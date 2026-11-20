@@ -32,4 +32,11 @@
     font-weight: 700;
     text-decoration: underline;
   }
+
+  .ssh-file-document {
+    inline-size: 100%;
+    min-block-size: 12rem;
+    resize: vertical;
+    font-family: var(--font-mono);
+  }
 }

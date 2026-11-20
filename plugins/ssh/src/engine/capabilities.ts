@@ -4,7 +4,7 @@ import { ConfigureHost, CopyHost, HostAuthSummary, HostRevision, LegacyHostInput
 import { DirectoryQuery, DirectoryUpdate, DirectoryView } from "./directory-schema.js";
 import { hostImportConfirmDescriptor, hostImportPreviewDescriptor } from "./import/capability.js";
 import { WorkspaceRun, WorkspaceTemplate } from "../shared/workspace.js";
-import { FileDirectory, FileSearch, FileSession, FileSessionId } from "../shared/files.js";
+import { EDIT_MAX_BYTES, FileDirectory, FileDocument, FileDocumentRevision, FileDocumentVersion, FileSearch, FileSession, FileSessionId } from "../shared/files.js";
 import { RunId, SaveRunTemplate, StartWorkspace } from "./workspace-runs.js";
 import { SaveTemplate, TemplateRevision } from "./workspace-templates.js";
 
@@ -295,6 +295,26 @@ export const sshCapabilityDescriptors = {
     risk: "normal",
     input: FileSessionId,
     output: z.object({ cancelled: z.boolean() }),
+  }),
+  fileSessionsDocumentOpen: defineCapabilityDescriptor({
+    ...ssh,
+    name: "ssh.fileSessions.document.open",
+    title: "读取绑定会话的编辑文档",
+    description: "读取 UTF-8 文件、本次编辑版本及权限。",
+    scope: "read",
+    risk: "normal",
+    input: FileSessionId.extend({ path: z.string() }),
+    output: FileDocument,
+  }),
+  fileSessionsDocumentSave: defineCapabilityDescriptor({
+    ...ssh,
+    name: "ssh.fileSessions.document.save",
+    title: "按版本保存绑定会话的文档",
+    description: "核对打开时的版本并以受检查的暂存文件替换原文件。",
+    scope: "execute",
+    risk: "high",
+    input: FileSessionId.extend({ path: z.string(), text: z.string().max(EDIT_MAX_BYTES), expectedVersion: FileDocumentVersion }),
+    output: FileDocumentRevision,
   }),
   sftpList: defineCapabilityDescriptor({
     ...ssh,

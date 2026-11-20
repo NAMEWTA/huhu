@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { WorkspaceRun, WorkspaceTemplate } from "../../../plugins/ssh/src/shared/workspace.js";
-import type { FileSession } from "../../../plugins/ssh/src/shared/files.js";
+import type { FileDocument, FileSession } from "../../../plugins/ssh/src/shared/files.js";
 import { openApp, root, USER_DATA_ARG } from "../helpers/launch.js";
 
 async function sshCall<T>(page: Page, capability: string, input: unknown = {}): Promise<{ ok: boolean; data: T; error?: { code: string; message: string } }> {
@@ -425,5 +425,104 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
   } finally {
     await fixture.close();
     await Promise.all([remoteA.close(), remoteB.close()]);
+  }
+});
+
+test("H6.3 远端编辑保持权限和文本格式，版本冲突保留两份内容", async () => {
+  test.setTimeout(90_000);
+  const password = randomUUID();
+  let duringStage: (() => void) | undefined;
+  const remote = await startFakeSsh({
+    password,
+    onWriteFile: (file) => {
+      if (file.includes(".huhu-upload-")) duringStage?.();
+    },
+  });
+  const fixture = await openApp();
+  const editPath = "/home/test/edit.txt";
+  try {
+    const { page } = fixture;
+    remote.fs.files.set(editPath, Buffer.from("\uFEFFalpha\r\nsecond\r\n"));
+    remote.fs.permissions.set(editPath, 0o640);
+    remote.fs.files.set("/home/test/too-big.txt", Buffer.alloc(1024 * 1024 + 1, 97));
+    remote.fs.files.set("/home/test/not-utf8.txt", Buffer.from([0xc3, 0x28]));
+    await openWorkspace(page);
+    const host = await configureLoopback(page, "编辑夹具", remote.port, password);
+    expect(
+      (
+        await sshCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
+          name: "测试远端文本",
+          layout: { kind: "one" },
+          panes: [{ hostId: host.hostId }],
+        })
+      ).ok,
+    ).toBe(true);
+    await page.getByRole("button", { name: /测试远端文本.*代次 1/ }).click();
+    const run = page.getByTestId("ssh-workspace-run");
+    await run.getByRole("button", { name: "信任并连接" }).click();
+    await run.getByRole("button", { name: "分栏文件" }).click();
+    await run.getByRole("button", { name: "打开独立双栏" }).click();
+    const pinned = page.getByTestId("ssh-independent-files").filter({ visible: true }).getByTestId("files-panel");
+    await pinned.getByRole("button", { name: "编辑 too-big.txt", exact: true }).click();
+    await expect(pinned.getByRole("alert")).toContainText("超过 1 MiB");
+    await pinned.getByRole("button", { name: "编辑 not-utf8.txt", exact: true }).click();
+    await expect(pinned.getByRole("alert")).toContainText("不是 UTF-8");
+    await pinned.getByRole("button", { name: "编辑 edit.txt", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "编辑远端文本" });
+    const draft = editor.getByLabel("正文");
+    await expect(draft).toHaveValue("alpha\nsecond\n");
+    await editor.getByLabel("查找", { exact: true }).fill("alpha");
+    await editor.getByRole("button", { name: "下一个匹配" }).click();
+    await editor.getByLabel("替换为").fill("beta");
+    await editor.getByRole("button", { name: "替换当前匹配" }).click();
+    await editor.getByLabel("行号", { exact: true }).fill("2");
+    await editor.getByRole("button", { name: "跳到行" }).click();
+    await expect(editor.getByText("第 2 行，共 3 行")).toBeVisible();
+    await editor.getByRole("button", { name: "缩进选中行" }).click();
+    await expect(draft).toHaveValue("beta\n  second\n");
+    await editor.getByRole("button", { name: "保存远端文件" }).click();
+    await expect(editor.getByRole("status")).toContainText("已保存远端文件");
+    expect(remote.fs.files.get(editPath)?.toString()).toBe("\uFEFFbeta\r\n  second\r\n");
+    expect(remote.fs.permissions.get(editPath)).toBe(0o640);
+
+    const other = await sshCall<FileSession>(page, "ssh.fileSessions.open", { hostId: host.hostId });
+    expect(other.ok).toBe(true);
+    const read = await sshCall<FileDocument>(page, "ssh.fileSessions.document.open", { fileSessionId: other.data.fileSessionId, path: editPath });
+    expect(read.ok).toBe(true);
+    const secondWrite = await sshCall(page, "ssh.fileSessions.document.save", {
+      fileSessionId: other.data.fileSessionId,
+      path: editPath,
+      expectedVersion: read.data.version,
+      text: "另一会话的新内容\n",
+    });
+    expect(secondWrite.ok, secondWrite.error?.message).toBe(true);
+    await draft.fill("待保留的本地草稿\n");
+    await editor.getByRole("button", { name: "保存远端文件" }).click();
+    await expect(editor.getByRole("alert")).toContainText("远端文件已更改");
+    await expect(draft).toHaveValue("待保留的本地草稿\n");
+    await editor.getByRole("button", { name: "读取远端新版本" }).click();
+    await expect(editor.getByLabel("远端新版本")).toHaveValue("另一会话的新内容\n");
+    expect(remote.fs.files.get(editPath)?.toString()).toBe("\uFEFF另一会话的新内容\r\n");
+    expect(remote.fs.permissions.get(editPath)).toBe(0o640);
+    await expect(draft).toHaveValue("待保留的本地草稿\n");
+    await editor.getByRole("button", { name: "关闭编辑" }).click();
+
+    const latest = await sshCall<FileDocument>(page, "ssh.fileSessions.document.open", { fileSessionId: other.data.fileSessionId, path: editPath });
+    duringStage = () => {
+      duringStage = undefined;
+      remote.fs.files.set(editPath, Buffer.from("暂存期间外部改动"));
+    };
+    const raced = await sshCall(page, "ssh.fileSessions.document.save", {
+      fileSessionId: other.data.fileSessionId,
+      path: editPath,
+      expectedVersion: latest.data.version,
+      text: "这次保存必须停止",
+    });
+    expect(raced.error?.code).toBe("VERSION_CONFLICT");
+    expect(remote.fs.files.get(editPath)?.toString()).toBe("暂存期间外部改动");
+    expect([...remote.fs.files.keys()].filter((file) => file.includes(".huhu-"))).toEqual([]);
+  } finally {
+    await fixture.close();
+    await remote.close();
   }
 });

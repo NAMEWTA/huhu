@@ -4,12 +4,13 @@ import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
 import type { FileDirectory, FileEntry, FileSession } from "../shared/files.js";
 import type { SshManager, SftpSource } from "./manager.js";
-import { searchNames } from "./sftp.js";
+import { documentPath, openDocument, saveDocument, searchNames } from "./sftp.js";
 
 type Binding = { session: FileSession; controller: AbortController; detached: boolean; localRoot?: string; search?: AbortController };
 
 export class FileSessions {
   private readonly bindings = new Map<string, Binding>();
+  private readonly documentWrites = new Map<string, Promise<unknown>>();
   private disposed = false;
 
   constructor(private readonly manager: SshManager) {}
@@ -69,6 +70,36 @@ export class FileSessions {
     if (!search) return false;
     search.abort();
     return true;
+  }
+
+  readDocument(id: string, file: string, signal: AbortSignal) {
+    return this.manager.withSftp(this.source({ fileSessionId: id }), "document.open", file, (channel, active) => openDocument(channel, file, active), { signal });
+  }
+
+  writeDocument(id: string, file: string, text: string, version: string, signal: AbortSignal) {
+    const { session } = this.lookup(id);
+    return this.manager.withSftp(
+      this.source({ fileSessionId: id }),
+      "document.save",
+      file,
+      async (channel, active) => {
+        const abs = await documentPath(channel, file);
+        const key = JSON.stringify([session.host.toLowerCase(), session.port, abs]);
+        const writing = (this.documentWrites.get(key) ?? Promise.resolve())
+          .catch(() => undefined)
+          .then(() => {
+            active.throwIfAborted();
+            return saveDocument(channel, abs, text, version, active);
+          });
+        this.documentWrites.set(key, writing);
+        try {
+          return await writing;
+        } finally {
+          if (this.documentWrites.get(key) === writing) this.documentWrites.delete(key);
+        }
+      },
+      { signal },
+    );
   }
 
   async localList(id: string, parts: string[], root?: string): Promise<FileDirectory> {

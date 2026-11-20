@@ -1,8 +1,9 @@
 import { Button, EmptyState } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import type { FileDirectory, FileEntry, FileSearch, FileSession } from "../shared/files.js";
+import type { FileDirectory, FileDocument, FileEntry, FileSearch, FileSession } from "../shared/files.js";
 import { FileTable } from "./FileTable.js";
+import { RemoteTextEditor } from "./RemoteTextEditor.js";
 import { t } from "./i18n.js";
 
 type Pending = { kind: "overwrite"; what: string; retry: () => Promise<void> } | { kind: "delete"; name: string; path: string } | { kind: "download"; name: string; remote: string } | { kind: "rename"; name: string; from: string };
@@ -24,6 +25,7 @@ export function FilesPanel({ session, toolbar, title = t.files.title, search = f
   const [note, setNote] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [preview, setPreview] = useState<{ name: string; text: string } | null>(null);
+  const [document, setDocument] = useState<FileDocument>();
   const [folder, setFolder] = useState("");
   const [upFrom, setUpFrom] = useState("");
   const [field, setField] = useState("");
@@ -121,6 +123,14 @@ export function FilesPanel({ session, toolbar, title = t.files.title, search = f
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+  async function editEntry(e: FileEntry) {
+    setError(null);
+    try {
+      setDocument(await engine.call<FileDocument>("ssh.fileSessions.document.open", { fileSessionId, path: join(cwd, e.name) }));
+    } catch (error) {
+      if (error instanceof Error) setError(error.message);
+    }
+  }
   const up = cwd.split("/").slice(0, -1).join("/") || "/";
 
   return (
@@ -319,6 +329,11 @@ export function FilesPanel({ session, toolbar, title = t.files.title, search = f
           onOpen={(entry) => void openEntry(entry)}
           actions={(e) => (
             <>
+              {e.type === "file" && (
+                <Button disabled={!ready} aria-label={`编辑 ${e.name}`} onClick={() => void editEntry(e)}>
+                  编辑
+                </Button>
+              )}
               {e.type === "file" ? (
                 <Button
                   aria-label={`${t.files.download} ${e.name}`}
@@ -358,6 +373,7 @@ export function FilesPanel({ session, toolbar, title = t.files.title, search = f
           </pre>
         </>
       ) : null}
+      {document && <RemoteTextEditor key={document.path} initial={document} session={session} onClose={() => setDocument(undefined)} />}
 
       <form
         className="hu-form"

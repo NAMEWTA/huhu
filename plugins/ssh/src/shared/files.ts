@@ -25,3 +25,9 @@ export type FileSession = z.infer<typeof FileSession>;
 
 export const FileSearch = z.object({ hits: z.array(z.object({ folder: z.string(), entry: FileEntry })), limited: z.boolean(), skipped: z.number() });
 export type FileSearch = z.infer<typeof FileSearch>;
+
+export const EDIT_MAX_BYTES = 1024 * 1024;
+export const FileDocumentVersion = z.string().regex(/^[a-f0-9]{64}$/);
+export const FileDocumentRevision = z.object({ path: z.string(), version: FileDocumentVersion, mode: z.string() });
+export const FileDocument = FileDocumentRevision.extend({ text: z.string() });
+export type FileDocument = z.infer<typeof FileDocument>;
