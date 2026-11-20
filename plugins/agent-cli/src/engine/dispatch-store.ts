@@ -24,7 +24,7 @@ export const LaunchOptions = z.strictObject({
 });
 export const DispatchTarget = z.discriminatedUnion("mode", [
   LaunchOptions.extend({ mode: z.literal("new"), spaceId: Id, spaceRevision: z.number().int().positive(), provider, configurationId: Fingerprint }),
-  z.strictObject({ mode: z.literal("existing"), spaceId: Id, binding: ExecutionSessionBindingSchema }),
+  z.strictObject({ mode: z.literal("existing"), spaceId: Id, spaceRevision: z.number().int().positive().optional(), binding: ExecutionSessionBindingSchema }),
   z.strictObject({ mode: z.literal("resume"), spaceId: Id, provider, nativeSessionId: Id }),
 ]);
 export const DispatchInput = DispatchLookup.extend({
@@ -39,6 +39,7 @@ export const DispatchInput = DispatchLookup.extend({
     .string()
     .min(1)
     .max(64_000)
+    // oxlint-disable-next-line eslint/no-control-regex -- Terminal input allows tab and LF and rejects terminal control characters.
     .refine((s) => /\S/.test(s) && !/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(s)),
   target: DispatchTarget,
 });
