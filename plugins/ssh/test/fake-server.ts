@@ -21,6 +21,7 @@ export interface FakeSshOptions {
   /** 记录收到的认证尝试（用于断言"主机密钥不符时没有发送凭据"）。 */
   onAuth?: (user: string, method: string) => void;
   onShellInput?: (text: string) => void;
+  holdReadDirectory?: (dir: string) => boolean;
   hostKey?: string;
 }
 
@@ -85,13 +86,18 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
         });
         session.on("sftp", (acceptSftp, rejectSftp) => {
           if (o.noSftp) return rejectSftp();
-          serveSftp(acceptSftp(), fs, () => {
-            if (o.dropAfterWrites !== undefined && ++writes >= o.dropAfterWrites) {
-              client.end();
-              return true;
-            }
-            return false;
-          });
+          serveSftp(
+            acceptSftp(),
+            fs,
+            () => {
+              if (o.dropAfterWrites !== undefined && ++writes >= o.dropAfterWrites) {
+                client.end();
+                return true;
+              }
+              return false;
+            },
+            o.holdReadDirectory,
+          );
         });
         session.on("exec", (acceptExec, _rej, info) => {
           const ch = acceptExec();
@@ -157,7 +163,7 @@ const norm = (p: string): string => {
 const parent = (p: string): string => norm(p.split("/").slice(0, -1).join("/") || "/");
 
 /** 极简内存 SFTP 服务端（协议 v3 语义：RENAME 目标已存在则失败，没有 posix-rename 扩展）。 */
-function serveSftp(sftp: import("ssh2").SFTPWrapper, fs: FakeFs, onWrite: () => boolean): void {
+function serveSftp(sftp: import("ssh2").SFTPWrapper, fs: FakeFs, onWrite: () => boolean, holdReadDirectory?: (dir: string) => boolean): void {
   type H = { kind: "file"; path: string; flags: number } | { kind: "dir"; path: string; sent: boolean };
   const handles = new Map<number, H>();
   let next = 1;
@@ -196,6 +202,7 @@ function serveSftp(sftp: import("ssh2").SFTPWrapper, fs: FakeFs, onWrite: () => 
   sftp.on("READDIR", (id, h) => {
     const d = get(h);
     if (!d || d.kind !== "dir" || d.sent) return st(id, STATUS_CODE.EOF);
+    if (holdReadDirectory?.(d.path)) return;
     d.sent = true;
     const prefix = d.path === "/" ? "/" : `${d.path}/`;
     const names = [...fs.dirs, ...fs.files.keys(), ...fs.links.keys()].filter((x) => x !== d.path && x.startsWith(prefix) && !x.slice(prefix.length).includes("/"));

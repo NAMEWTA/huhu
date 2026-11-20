@@ -5,6 +5,7 @@ import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
 import { HuhuError, errors } from "@huhu/contracts";
 import type { SFTPWrapper } from "ssh2";
+import type { FileSearch } from "../shared/files.js";
 
 /** 文本预览上限（规格：< 2 MiB）。 */
 export const SFTP_PREVIEW_MAX = 2 * 1024 * 1024;
@@ -19,7 +20,7 @@ export interface SftpEntry {
   mode: string;
 }
 
-const SSH_FX = { NO_SUCH_FILE: 2, PERMISSION_DENIED: 3 } as const;
+const SSH_FX = { EOF: 1, NO_SUCH_FILE: 2, PERMISSION_DENIED: 3 } as const;
 
 /** 把 ssh2 的 SFTP 状态错误变成明确的错误码。 */
 export function mapSftpError(e: unknown, what: string): HuhuError {
@@ -59,6 +60,57 @@ export async function list(s: SFTPWrapper, dir: string): Promise<{ path: string;
   const entries = items.filter((i) => i.filename !== "." && i.filename !== "..").map((i): SftpEntry => ({ name: i.filename, type: typeOf(i.attrs.mode), size: i.attrs.size, mtime: i.attrs.mtime * 1000, mode: modeStr(i.attrs.mode) }));
   entries.sort((a, b) => (a.type === "dir" ? 0 : 1) - (b.type === "dir" ? 0 : 1) || a.name.localeCompare(b.name));
   return { path: abs, entries };
+}
+
+export async function searchNames(s: SFTPWrapper, dir: string, query: string, signal: AbortSignal): Promise<FileSearch> {
+  const normalized = normalizeRemote(dir);
+  const root = await realpath(s, normalized);
+  if (normalized !== "." && root !== normalized) throw errors.invalidInput("搜索根目录不能经过符号链接");
+  const pending = [{ path: root, depth: 0 }];
+  const needle = query.toLowerCase();
+  const hits: FileSearch["hits"] = [];
+  let visited = 0;
+  let entries = 0;
+  let skipped = 0;
+  let limited = false;
+  for (const folder of pending) {
+    signal.throwIfAborted();
+    if (++visited > 128) return { hits, limited: true, skipped };
+    try {
+      if ((await realpath(s, folder.path)) !== folder.path || typeOf((await statOrNull(s, folder.path))?.mode ?? 0) !== "dir") {
+        skipped++;
+        continue;
+      }
+      const handle = await call<Buffer>((cb) => s.opendir(folder.path, cb));
+      try {
+        for (;;) {
+          signal.throwIfAborted();
+          const batch = await call<import("ssh2").FileEntryWithStats[]>((cb) => s.readdir(handle, (error, items) => ((error as { code?: number } | undefined)?.code === SSH_FX.EOF ? cb(undefined, []) : cb(error, items))));
+          if (!batch.length) break;
+          for (const { filename, attrs } of batch) {
+            if (!filename || filename === "." || filename === ".." || filename.includes("/") || filename.includes("\0")) continue;
+            if (++entries > 2000) return { hits, limited: true, skipped };
+            const entry: SftpEntry = { name: filename, type: typeOf(attrs.mode), size: attrs.size, mtime: attrs.mtime * 1000, mode: modeStr(attrs.mode) };
+            if (filename.toLowerCase().includes(needle)) {
+              hits.push({ folder: folder.path, entry });
+              if (hits.length >= 100) return { hits, limited: true, skipped };
+            }
+            if (entry.type !== "dir") continue;
+            if (folder.depth >= 6) limited = true;
+            else pending.push({ path: path.posix.join(folder.path, filename), depth: folder.depth + 1 });
+          }
+        }
+      } finally {
+        if (!signal.aborted) await callv((cb) => s.close(handle, cb)).catch(() => undefined);
+      }
+    } catch (error) {
+      if (signal.aborted || folder.depth === 0) throw error;
+      const problem = mapSftpError(error, folder.path);
+      if (problem.code !== "NOT_FOUND" && problem.code !== "PERMISSION_DENIED") throw problem;
+      skipped++;
+    }
+  }
+  return { hits, limited, skipped };
 }
 
 async function statOrNull(s: SFTPWrapper, p: string): Promise<{ mode: number; size: number } | null> {
