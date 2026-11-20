@@ -3,6 +3,7 @@ import { Activity, ArrowRight, Cable, Fingerprint, Folder, KeyRound, LockKeyhole
 import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Fragment, useState } from "react";
 import { FilesPanel } from "./FilesPanel.js";
+import { WorkspaceLibrary } from "./WorkspaceLibrary.js";
 import { t } from "./i18n.js";
 
 interface Host {
@@ -74,6 +75,7 @@ export function SshModule() {
   const [tab, setTab] = useState<Tab>("overview");
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
+  const [workspaces, setWorkspaces] = useState(false);
   const host = (hosts.data ?? []).find((h) => h.id === sel) ?? hosts.data?.[0] ?? null;
   const shells = useCapability<Shell[]>("ssh.shells.list", host ? { hostId: host.id } : {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("ssh.") });
@@ -191,10 +193,14 @@ export function SshModule() {
         return n;
       }),
     );
+  if (workspaces) return <WorkspaceLibrary onHosts={() => setWorkspaces(false)} />;
   return (
     <div className="hu-module-layout hu-execution-module" data-testid="ssh-module">
       <aside className="hu-resource-pane" aria-label={t.title}>
         <div className="hu-resource-head ssh-resource-head">
+          <Button variant="ghost" onClick={() => setWorkspaces(true)}>
+            工作区
+          </Button>
           <div className="row">
             <span className="grow ssh-resource-title">{t.hosts}</span>
             <span className="ssh-count">{(hosts.data ?? []).length}</span>
@@ -391,7 +397,19 @@ export function SshModule() {
                 <Button data-testid="ssh-host-edit" onClick={() => openEditor(host)}>
                   编辑主机
                 </Button>
-                <Button variant="danger" onClick={() => void engine.call("ssh.hosts.delete", { id: host.id }, { write: true }).then(() => (setSel(null), refresh()))}>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setError(null);
+                    void engine
+                      .call("ssh.hosts.delete", { id: host.id }, { write: true })
+                      .then(() => {
+                        setSel(null);
+                        return refresh();
+                      })
+                      .catch((cause) => setError(message(cause)));
+                  }}
+                >
                   删除主机
                 </Button>
               </div>
