@@ -276,7 +276,10 @@ export function registerDrafts(api: HuhuApi, accounts: MailAccounts | undefined,
   } satisfies MailDraftAttachments);
   api.provide(MAIL_OUTBOX_SERVICE, {
     submit: outbox.submit.bind(outbox),
+    retry: outbox.retry.bind(outbox),
     status: outbox.status.bind(outbox),
+    list: outbox.list.bind(outbox),
+    deleteLocal: outbox.deleteLocal.bind(outbox),
   } satisfies MailOutboxService);
   api.defineCapability(
     defineCapability({
