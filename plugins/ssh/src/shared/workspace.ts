@@ -52,6 +52,34 @@ export const WorkspaceTemplate = WorkspaceDraft.extend({
 export type WorkspaceTemplate = z.infer<typeof WorkspaceTemplate>;
 export type WorkspaceDraft = z.infer<typeof WorkspaceDraft>;
 
+const TrustPrompt = z.object({
+  attemptId: z.string(),
+  hostId: z.string(),
+  hop: z.number().int(),
+  fingerprint: z.string(),
+  keyType: z.string(),
+  reason: z.enum(["first", "changed"]),
+});
+const RunPane = z.object({
+  paneId: z.uuid(),
+  hostId: z.string(),
+  label: z.string(),
+  phase: z.enum(["reconnect", "connecting", "trust", "ready", "failed", "ended"]),
+  sessionId: z.string().optional(),
+  prompt: TrustPrompt.optional(),
+  error: z.object({ code: z.string(), message: z.string() }).optional(),
+});
+export const WorkspaceRun = z.object({
+  id: z.uuid(),
+  templateId: z.uuid().optional(),
+  name: WorkspaceName,
+  generation: z.number().int().min(1),
+  layout: WorkspaceLayout,
+  panes: z.array(RunPane).min(1).max(MAX_WORKSPACE_PANES),
+});
+export type WorkspaceRun = z.infer<typeof WorkspaceRun>;
+export type WorkspaceRunPane = WorkspaceRun["panes"][number];
+
 // Leaves correspond to panes in reading order, as in Motty workspace/spec.go.
 export function splitTree(count: number): SplitTree {
   return count < 2 ? { kind: "pane" } : { kind: "split", axis: "row", firstPercent: Math.max(10, Math.round(100 / count)), first: { kind: "pane" }, second: splitTree(count - 1) };

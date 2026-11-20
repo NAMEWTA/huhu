@@ -81,7 +81,7 @@ export function SshModule() {
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("ssh.") });
 
   useEngineEvents((e) => {
-    if (e.type === "ssh.hostKeyPrompt") setPrompt(e.payload as Prompt);
+    if (e.type === "ssh.hostKeyPrompt" && !workspaces) setPrompt(e.payload as Prompt);
     if (e.type === "ssh.connectionChanged") {
       const p = e.payload as { hostId: string; state: string };
       setConnected((s) => {

@@ -20,6 +20,7 @@ export interface FakeSshOptions {
   publicKey?: string;
   /** 记录收到的认证尝试（用于断言"主机密钥不符时没有发送凭据"）。 */
   onAuth?: (user: string, method: string) => void;
+  onShellInput?: (text: string) => void;
   hostKey?: string;
 }
 
@@ -73,6 +74,7 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
           ch.write("welcome\n");
           ch.on("data", (d: Buffer) => {
             const text = d.toString();
+            o.onShellInput?.(text);
             if (text.includes("exit")) {
               ch.exit(0);
               ch.end();

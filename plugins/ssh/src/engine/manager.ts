@@ -6,7 +6,8 @@ import { Client, type ClientChannel, type SFTPWrapper } from "ssh2";
 import * as sftp from "./sftp.js";
 import { KnownHosts, fingerprintSha256 } from "./known-hosts.js";
 import { agentAuth, type ConnectionAuth, type HostRecord, type ManagedHost } from "./host-configurations.js";
-import { findJumpCycle, type SshHost } from "./hosts.js";
+import type { SshHost } from "./hosts.js";
+import { routeForHost, workspaceTarget } from "./workspace-target.js";
 
 export interface AuditEntry {
   at: string;
@@ -33,6 +34,12 @@ interface Conn {
   routeIdentity: string;
   clients: Client[];
   target: Client;
+}
+type HostKeyPrompt = EventPayload<"ssh.hostKeyPrompt">;
+type DialResult = { attemptId: string; connection: Conn };
+
+function connectionIdentity(chain: readonly HostRecord[]): string {
+  return JSON.stringify(chain.map((host) => ("revision" in host ? [host.id, host.revision] : [host.id, host.host, host.port, host.user, host.auth, host.connectTimeoutSec])));
 }
 interface ExecRun {
   channel: ClientChannel;
@@ -66,6 +73,7 @@ export class SshManager {
   private conns = new Map<string, Conn>();
   private shells = new Map<string, ShellRec>();
   private attempts = new Map<string, Map<number, (accept: boolean) => void>>();
+  private awaitingTrust = new Map<string, { target: string; prompt: HostKeyPrompt }>();
   private execs = new Map<string, ExecRun>();
   /** 正在传输（上传/下载）的主机：同一主机同时只传一个文件。 */
   private transferring = new Map<string, AbortController>();
@@ -106,18 +114,9 @@ export class SshManager {
     return true;
   }
 
-  private route(hostId: string, hosts: HostRecord[]): HostRecord[] {
-    const chain: HostRecord[] = [];
-    const byId = new Map(hosts.map((host) => [host.id, host]));
-    if (findJumpCycle(hosts, hostId)) throw errors.invalidInput("SSH 跳板链不能形成循环");
-    const walk = (id: string) => {
-      const h = byId.get(id);
-      if (!h) throw errors.notFound("SSH 主机不存在");
-      for (const jump of h.jumpHostIds) walk(jump);
-      chain.push(h);
-    };
-    walk(hostId);
-    return chain;
+  private async route(hostId: string): Promise<HostRecord[]> {
+    const hosts = await this.d.hosts.list();
+    return routeForHost(new Map(hosts.map((host) => [host.id, host])), hostId);
   }
 
   private legacyAuth(h: SshHost): ConnectionAuth {
@@ -127,24 +126,31 @@ export class SshManager {
     return { privateKey, ...(h.auth.passphraseRef ? { passphrase: this.d.resolveSecret(h.auth.passphraseRef, `ssh:${h.id}`) } : {}) };
   }
 
-  private connecting = new Map<string, { abort: AbortController; promise: Promise<{ attemptId: string }> }>();
+  private connecting = new Map<string, { abort: AbortController; promise: Promise<DialResult> }>();
 
   /** 同一主机的并发 connect 合并为一次，避免产生被遗弃的重复连接。 */
-  connect(hostId: string, signal?: AbortSignal): Promise<{ attemptId: string }> {
+  async connect(hostId: string, signal?: AbortSignal): Promise<{ attemptId: string }> {
+    const { attemptId } = await this.startConnection(hostId, signal);
+    return { attemptId };
+  }
+
+  private startConnection(hostId: string, signal?: AbortSignal, chain?: HostRecord[]): Promise<DialResult> {
     const running = this.connecting.get(hostId);
     if (running) return running.promise;
     const abort = new AbortController();
-    const promise = this.doConnect(hostId, signal ? AbortSignal.any([signal, abort.signal]) : abort.signal).finally(() => this.connecting.delete(hostId));
+    const promise = this.doConnect(hostId, signal ? AbortSignal.any([signal, abort.signal]) : abort.signal, chain).finally(() => this.connecting.delete(hostId));
     this.connecting.set(hostId, { abort, promise });
     return promise;
   }
 
-  private async doConnect(hostId: string, signal: AbortSignal): Promise<{ attemptId: string }> {
-    const chain = this.route(hostId, await this.d.hosts.list());
+  private async doConnect(hostId: string, signal: AbortSignal, frozen?: HostRecord[]): Promise<DialResult> {
+    const chain = frozen ?? (await this.route(hostId));
     if (signal.aborted) throw new HuhuError("SSH_DISCONNECTED", "SSH 连接已取消");
     const target = chain[chain.length - 1]!;
-    const routeIdentity = JSON.stringify(chain.map((host) => ("revision" in host ? [host.id, host.revision] : [host.id, host.host, host.port, host.user, host.auth, host.connectTimeoutSec])));
-    if (this.conns.get(hostId)?.routeIdentity === routeIdentity) return { attemptId: "existing" };
+    const routeIdentity = connectionIdentity(chain);
+    const existing = this.conns.get(hostId);
+    if (existing?.routeIdentity === routeIdentity) return { attemptId: "existing", connection: existing };
+    const boundTarget = workspaceTarget(chain);
     this.drop(hostId);
     const attemptId = newId("cap").replace("cap", "att");
     this.attempts.set(attemptId, new Map());
@@ -158,11 +164,19 @@ export class SshManager {
       for (const [hop, h] of chain.entries()) {
         const client = new Client();
         opened.push(client);
+        const onPrompt = (prompt: HostKeyPrompt) => {
+          if (prompt.reason === "first") this.awaitingTrust.set(hostId, { target: boundTarget, prompt });
+          this.d.publish("ssh.hostKeyPrompt", prompt);
+        };
+        const onSettled = () => {
+          const current = this.awaitingTrust.get(hostId)?.prompt;
+          if (current?.attemptId === attemptId && current.hop === hop) this.awaitingTrust.delete(hostId);
+        };
         if ("revision" in h) {
           if (!this.d.withManagedAuth) throw new HuhuError("SSH_AUTH_FAILED", "SSH 本机认证不可用");
-          await this.d.withManagedAuth(h, (auth) => this.connectHop(client, h, hop, attemptId, auth, sock, signal));
+          await this.d.withManagedAuth(h, (auth) => this.connectHop(client, h, hop, attemptId, auth, sock, signal, onPrompt, onSettled));
         } else {
-          await this.connectHop(client, h, hop, attemptId, this.legacyAuth(h), sock, signal);
+          await this.connectHop(client, h, hop, attemptId, this.legacyAuth(h), sock, signal, onPrompt, onSettled);
         }
         client.setNoDelay(true); // SFTP/交互 shell 都是小包往返，Nagle + 延迟确认会让每次往返多出几十毫秒
         if (hop < chain.length - 1) {
@@ -178,7 +192,7 @@ export class SshManager {
       });
       this.audit({ hostId, action: "connect", result: "ok", detail: `${target.user}@${target.host}:${target.port}（${chain.length - 1} 个跳板）` });
       this.d.publish("ssh.connectionChanged", { hostId, state: "connected" });
-      return { attemptId };
+      return { attemptId, connection };
     } catch (e) {
       closeOpened();
       this.audit({ hostId, action: "connect", result: "failed", detail: e instanceof HuhuError ? e.code : "error" });
@@ -190,7 +204,7 @@ export class SshManager {
     }
   }
 
-  private connectHop(client: Client, h: HostRecord, hop: number, attemptId: string, auth: ConnectionAuth, sock: unknown, signal: AbortSignal): Promise<void> {
+  private connectHop(client: Client, h: HostRecord, hop: number, attemptId: string, auth: ConnectionAuth, sock: unknown, signal: AbortSignal, onPrompt: (prompt: HostKeyPrompt) => void, onSettled: () => void): Promise<void> {
     return new Promise((resolve, reject) => {
       let mismatch = false;
       let rejectedByUser = false;
@@ -201,6 +215,7 @@ export class SshManager {
         done = true;
         if (timer) clearTimeout(timer);
         this.attempts.get(attemptId)?.delete(hop);
+        onSettled();
         signal.removeEventListener("abort", cancel);
         if (error) reject(error);
         else resolve();
@@ -235,16 +250,18 @@ export class SshManager {
             if (check.state === "trusted") return verify(true);
             if (check.state === "mismatch") {
               mismatch = true; // 认证之前就拒绝：不发送任何凭据
-              this.d.publish("ssh.hostKeyPrompt", { attemptId, hostId: h.id, hop, fingerprint: fingerprintSha256(key), keyType: type, reason: "changed" });
+              onPrompt({ attemptId, hostId: h.id, hop, fingerprint: fingerprintSha256(key), keyType: type, reason: "changed" });
               return verify(false);
             }
             timer = setTimeout(() => {
               this.attempts.get(attemptId)?.delete(hop);
+              onSettled();
               rejectedByUser = true;
               verify(false);
             }, this.d.decisionTimeoutMs ?? 120_000);
             this.attempts.get(attemptId)?.set(hop, (accept) => {
               clearTimeout(timer);
+              onSettled();
               if (accept) {
                 try {
                   this.known.trust(h.host, h.port, type, key);
@@ -255,7 +272,7 @@ export class SshManager {
               } else rejectedByUser = true;
               verify(accept);
             });
-            this.d.publish("ssh.hostKeyPrompt", { attemptId, hostId: h.id, hop, fingerprint: fingerprintSha256(key), keyType: type, reason: "first" });
+            onPrompt({ attemptId, hostId: h.id, hop, fingerprint: fingerprintSha256(key), keyType: type, reason: "first" });
           },
         } as never);
       } catch {
@@ -265,15 +282,48 @@ export class SshManager {
   }
 
   // ---- Shell ----
-  async openShell(hostId: string, size: { cols: number; rows: number } = { cols: 80, rows: 24 }): Promise<ShellInfo> {
+  workspacePrompt(hostId: string, target: string): HostKeyPrompt | undefined {
+    const waiting = this.awaitingTrust.get(hostId);
+    return waiting?.target === target ? waiting.prompt : undefined;
+  }
+
+  async openWorkspaceShell(pane: { hostId: string; target: string; loginCommand?: string | undefined }, signal: AbortSignal, onEnd: () => void): Promise<ShellInfo> {
+    const { hostId, target, loginCommand } = pane;
+    const chain = await this.route(hostId);
+    const bindingChanged = () => new HuhuError("VERSION_CONFLICT", "绑定的 SSH 主机、账户或跳板身份已变更");
+    if (workspaceTarget(chain) !== target) throw bindingChanged();
+    signal.throwIfAborted();
+    // The transport is shared. Closing this run aborts its own shell setup,
+    // while an existing connection or concurrent consumer still owns the dial.
+    const { connection } = await this.startConnection(hostId, undefined, chain);
+    if (connection.routeIdentity !== connectionIdentity(chain)) throw bindingChanged();
+    signal.throwIfAborted();
+    const shell = await this.openShell(hostId, undefined, connection, onEnd);
+    if (signal.aborted) {
+      this.closeShell(shell.id);
+      signal.throwIfAborted();
+    }
+    if (loginCommand) {
+      const rec = this.shells.get(shell.id);
+      if (rec?.state === "running") rec.channel.write(loginCommand + "\r");
+    }
+    return shell;
+  }
+
+  async openShell(hostId: string, size: { cols: number; rows: number } = { cols: 80, rows: 24 }, expected?: Conn, onEnd?: () => void): Promise<ShellInfo> {
     const conn = this.conns.get(hostId);
-    if (!conn) throw new HuhuError("SSH_DISCONNECTED", "尚未连接该主机");
+    if (!conn || (expected && conn !== expected)) throw new HuhuError("SSH_DISCONNECTED", "该主机的原连接已结束");
     const channel = await new Promise<ClientChannel>((resolve, reject) =>
       conn.target.shell({ term: "xterm-256color", cols: size.cols, rows: size.rows }, (err, ch) => (err ? reject(new HuhuError("SSH_DISCONNECTED", `打开 Shell 失败：${err.message}`)) : resolve(ch))),
     );
+    if (this.conns.get(hostId) !== conn) {
+      channel.close();
+      throw new HuhuError("SSH_DISCONNECTED", "该主机的原连接已结束");
+    }
     const id = `ssh-${newId("cap").replace("cap-", "")}`;
     const rec: ShellRec = { id, hostId, name: `Shell ${this.listShells(hostId).length + 1}`, state: "running", createdAt: this.d.now().toISOString(), channel, buffer: [], bufferSize: 0, viewers: new Set(), closers: new Set() };
     this.shells.set(id, rec);
+    if (onEnd) rec.closers.add(onEnd);
     channel.on("data", (b: Buffer) => {
       rec.buffer.push(b);
       rec.bufferSize += b.length;
@@ -290,6 +340,10 @@ export class SshManager {
 
   private info(r: ShellRec): ShellInfo {
     return { id: r.id, hostId: r.hostId, name: r.name, state: r.state, createdAt: r.createdAt };
+  }
+  shellInfo(id: string): ShellInfo | undefined {
+    const shell = this.shells.get(id);
+    return shell && this.info(shell);
   }
   listShells(hostId?: string): ShellInfo[] {
     return [...this.shells.values()].filter((s) => !hostId || s.hostId === hostId).map((s) => this.info(s));
