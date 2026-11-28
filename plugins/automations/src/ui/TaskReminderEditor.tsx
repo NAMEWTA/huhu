@@ -18,7 +18,7 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitted = useRef(false);
-  const { dismiss, confirmation } = useDraftDismissal({ dirty: Boolean(taskId || scheduledFor), locked: busy || pending !== null, close: onClose, registerLeaveGuard });
+  const { dismiss, confirmation } = useDraftDismissal({ dirty: Boolean(taskId || scheduledFor), locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
   const validTime = scheduledFor !== null && Date.parse(scheduledFor) > Date.now();
 
   async function save() {

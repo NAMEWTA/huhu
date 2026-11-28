@@ -34,7 +34,7 @@ export function RuleDraftDialog({ rule, template, onClose, onSaved, registerLeav
   const [reviewed, setReviewed] = useState<EditableRule | null>(null);
   const submitted = useRef(false);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: busy || pending !== null, close: onClose, registerLeaveGuard });
+  const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
 
   async function save(fields: RuleDraft): Promise<boolean> {
     if (submitted.current || current) return false;

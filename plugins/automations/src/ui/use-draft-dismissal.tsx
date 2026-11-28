@@ -2,10 +2,39 @@ import { Button, Dialog } from "@huhu/ui";
 import { registerExitParticipant, type ExitParticipant, type ModuleProps } from "@huhu/workbench";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export function useDraftDismissal({ dirty, locked, close, registerLeaveGuard, enabled = true }: { dirty: boolean; enabled?: boolean; locked: boolean; close(): void; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
+interface DismissalState {
+  dirty: boolean;
+  enabled: boolean;
+  locked: boolean;
+  saving: boolean;
+  mounted: boolean;
+}
+
+/**
+ * `locked` 表示写入尚未定论（请求在途，或失败后等待用户核对），此时不允许离场。
+ * `saving` 单独标出请求仍在途：离场检查此时等待请求结束，而不是立即拒绝，
+ * 否则保存期间的退出会被静默取消。
+ */
+export function useDraftDismissal({
+  dirty,
+  locked,
+  saving = false,
+  close,
+  registerLeaveGuard,
+  enabled = true,
+}: {
+  dirty: boolean;
+  enabled?: boolean;
+  locked: boolean;
+  saving?: boolean;
+  close(): void;
+  registerLeaveGuard: ModuleProps["registerLeaveGuard"];
+}) {
   const [confirming, setConfirming] = useState(false);
   const keep = useRef<HTMLButtonElement>(null);
   const decision = useRef<{ promise: Promise<boolean>; resolve(value: boolean): void } | null>(null);
+  const latest = useRef<DismissalState>({ dirty, enabled, locked, saving, mounted: true });
+  const settling = useRef(new Set<() => void>());
 
   const finish = useCallback(
     (discard: boolean) => {
@@ -29,14 +58,44 @@ export function useDraftDismissal({ dirty, locked, close, registerLeaveGuard, en
     return promise;
   }, []);
 
+  const releaseSettling = useCallback(() => {
+    for (const resolve of settling.current) resolve();
+  }, []);
+
+  // 先同步最新状态，再放行等待者，让它们按落定后的状态重新判断。
+  useEffect(() => {
+    latest.current = { ...latest.current, dirty, enabled, locked, saving };
+    if (!saving || !enabled) releaseSettling();
+  }, [dirty, enabled, locked, saving, releaseSettling]);
+
   useEffect(() => {
     if (!enabled) return;
-    const guard: ExitParticipant = (request) => {
-      if (locked || request.signal.aborted) return false;
-      if (!dirty) return true;
-      const abort = () => finish(false);
-      request.signal.addEventListener("abort", abort, { once: true });
-      return request.waitForUser(confirm()).finally(() => request.signal.removeEventListener("abort", abort));
+    // 等到在途请求结束；请求被中止时立即返回，且不留下监听。
+    const settled = (signal: AbortSignal) =>
+      new Promise<void>((resolve) => {
+        const done = () => {
+          settling.current.delete(done);
+          signal.removeEventListener("abort", done);
+          resolve();
+        };
+        settling.current.add(done);
+        signal.addEventListener("abort", done, { once: true });
+      });
+    const guard: ExitParticipant = async (request) => {
+      for (;;) {
+        if (request.signal.aborted) return false;
+        const state = latest.current;
+        if (!state.mounted || !state.enabled) return true;
+        if (state.saving) {
+          await request.waitForUser(settled(request.signal));
+          continue;
+        }
+        if (state.locked) return false;
+        if (!state.dirty) return true;
+        const abort = () => finish(false);
+        request.signal.addEventListener("abort", abort, { once: true });
+        return request.waitForUser(confirm()).finally(() => request.signal.removeEventListener("abort", abort));
+      }
     };
     const unregisterLeave = registerLeaveGuard?.(guard);
     const unregisterExit = registerExitParticipant(guard);
@@ -44,15 +103,17 @@ export function useDraftDismissal({ dirty, locked, close, registerLeaveGuard, en
       unregisterLeave?.();
       unregisterExit();
     };
-  }, [confirm, dirty, enabled, finish, locked, registerLeaveGuard]);
+  }, [confirm, enabled, finish, registerLeaveGuard]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    latest.current.mounted = true;
+    return () => {
+      latest.current.mounted = false;
+      releaseSettling();
       decision.current?.resolve(false);
       decision.current = null;
-    },
-    [],
-  );
+    };
+  }, [releaseSettling]);
 
   return {
     dismiss() {

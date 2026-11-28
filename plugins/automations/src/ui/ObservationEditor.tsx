@@ -46,7 +46,7 @@ export function ObservationEditor({
   const [current, setCurrent] = useState<ObservationConfiguration | null>(null);
   const [revision, setRevision] = useState(original?.revision);
   const submitted = useRef(false);
-  const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: busy || pending !== null, close: onClose, registerLeaveGuard });
+  const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
   const tasks = useCapability<{ id: string; title: string }[]>("tasks.list", {}, { enabled: kind === "task" });
   const agents = useCapability<{ id: string; name: string }[]>("agent.sessions.list", {}, { enabled: kind === "agent-session" });
   const targets = kind === "task" ? tasks.data : agents.data?.map(({ id, name }) => ({ id, title: name }));

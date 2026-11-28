@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -14,6 +14,7 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { planReminderOccurrenceId } from "../../../plugins/automations/src/engine/reminder-deliveries.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { openApp, rmTree } from "../helpers/launch.js";
+import { observeTaskQuit } from "../helpers/perf-diagnostics.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
 
 const listPlans = (page: Page) => call<{ plans: PlanSummary[] }>(page, "automations.plans.list", {});
@@ -829,5 +830,52 @@ test("旧提醒候选取消，评论效果中断后按原发生核实", async ()
     } finally {
       await close();
     }
+  }
+});
+
+test("AW3：保存请求在途时退出不被取消，响应返回后桌面进程退出", async () => {
+  test.setTimeout(90_000);
+  const bin = mkdtempSync(path.join(tmpdir(), "huhu-e2e-bin-"));
+  writeFileSync(path.join(bin, "claude"), "#!/bin/sh\necho '2.0.0 (Claude Code)'\n");
+  chmodSync(path.join(bin, "claude"), 0o755);
+  const { app, page, vault, close } = await openApp({ PATH: `${bin}${path.delimiter}${process.env["PATH"] ?? ""}` });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let createHeld = false;
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+    await page.getByTestId("rule-new").click();
+    const editor = page.getByTestId("rule-editor");
+    await editor.getByLabel("规则名称").fill("整理周报");
+    await editor.getByTestId("rule-kind").selectOption("agent_prompt");
+    await expect(editor.getByTestId("rule-provider")).toContainText("Claude Code", { timeout: 15_000 });
+    await editor.getByTestId("rule-space").selectOption({ index: 1 });
+    await editor.getByTestId("rule-provider").selectOption("claude");
+    await editor.getByTestId("rule-prompt").fill("请整理本周的工作记录，写成周报。");
+    await editor.getByTestId("rule-preset").selectOption("daily");
+    await editor.getByLabel("时刻", { exact: true }).fill("09:30");
+    await page.route("**/api/v1/call", async (route) => {
+      if (!route.request().postData()?.includes("automations.create")) return route.fallback();
+      createHeld = true;
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    await editor.getByTestId("rule-save").click();
+    await expect.poll(() => createHeld).toBe(true);
+    await observeTaskQuit(app, vault);
+    const exited = new Promise<"exited">((resolve) => app.process().once("exit", () => resolve("exited")));
+    await app.evaluate(({ app }) => app.quit());
+    // 请求仍在途时退出检查应等待，而不是立即回答“留下”。
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    release();
+    const outcome = await Promise.race([exited, new Promise<"still-running">((resolve) => setTimeout(() => resolve("still-running"), 12_000))]);
+    expect(outcome).toBe("exited");
+  } finally {
+    release();
+    await close().catch(() => undefined);
+    rmTree(vault);
+    rmTree(bin);
   }
 });

@@ -62,6 +62,7 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
     enabled: editing || deleting,
     dirty,
     locked: !writable,
+    saving: busy,
     close: () => {
       setEditing(false);
       setDeleting(false);
