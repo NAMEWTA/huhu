@@ -537,7 +537,9 @@ test("L7 账本启用和中心暂停操作同一个固定收支计划，预览�
     const read = () => call<{ rows: { plan: { planId: string; revision: string; nextAt: string | null; intent: string } }[] }>(page, "ledger.recurring.list", { bookId: activeBookId });
     const [{ plan: paused }] = (await read()).rows as [{ plan: { planId: string; revision: string } }];
     await row.getByRole("button", { name: "启用计划" }).click();
-    await expect(row).toContainText(next);
+    // The row already shows the start day (`next`) while paused; wait for the enabled plan's next occurrence.
+    await expect(row).toContainText("已启用");
+    await expect(row).toContainText("下次或待补 " + next);
     const enabled = (await read()).rows[0]!.plan;
     expect(enabled).toMatchObject({ planId: paused.planId, intent: "enabled", nextAt: ledgerBusinessDayRange(next, "Asia/Taipei").from });
     expect(enabled.revision).not.toBe(paused.revision);
