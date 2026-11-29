@@ -1,0 +1,20 @@
+{
+  "author": {
+    "id": "MDQ6VXNlcjY3NDAwNjg3",
+    "is_bot": false,
+    "login": "NAMEWTA",
+    "name": "Anner"
+  },
+  "comments": [],
+  "createdAt": "2026-11-29T03:01:08Z",
+  "id": "I_kwDOVmq61M8AAAABjc-U4g",
+  "labels": [],
+  "number": 18,
+  "state": "OPEN",
+  "title": "[知识库长期记忆] Markdown 原件 + 分层混合检索 + 增量 Wiki，统一通过 MCP / CLI 服务外部 Harness",
+  "updatedAt": "2026-11-29T06:24:59Z",
+  "url": "https://github.com/NAMEWTA/huhu/issues/18",
+  "bodyFile": "issue-18.md",
+  "bodySha256": "5bd833c09a349ba5af35878000ad4e75eaec67e0a29d9688098b1a4043861cc2",
+  "retrievedAt": "2026-11-29T14:40:42+00:00"
+}

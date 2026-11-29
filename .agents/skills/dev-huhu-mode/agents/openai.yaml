@@ -1,0 +1,4 @@
+interface:
+  display_name: "Huhu 工程方式"
+  short_description: "按 Huhu 用户已确认的复刻、验证、发布与收尾方式工作"
+  default_prompt: "使用 $dev-huhu-mode 按 Huhu 的工程方式推进当前任务。"

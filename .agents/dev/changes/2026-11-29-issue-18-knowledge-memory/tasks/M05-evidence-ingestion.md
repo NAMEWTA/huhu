@@ -1,0 +1,18 @@
+# M5 从已授权历史得到可审核候选
+
+让来源设置分别表达读取、留存、提取和模型用途；从受信来源增量读片段，验证引用原句，生成有根证据的候选。接入选定文档、Task 回执、外部规范化片段及授权附件。
+
+- 规格定位为 §2 U02、§6、§10、§11.1，行为及验收定义以[正式规格](../spec.md)为准。
+- 责任范围为Agent CLI 证据端口与 Notes 准入。直接依赖为[M3 主体、通用文件和历史回执的授权](M03-authorization.md)。
+- 对应验收为 A11、A13、A14、A15、A19、A20、A27、A63。跨入口最终签收归 M11。
+
+## 实施入口
+
+[scanner.ts](../../../../../plugins/agent-cli/src/engine/history/scanner.ts) · [transcript.ts](../../../../../plugins/agent-cli/src/engine/history/transcript.ts) · [ai-transport.ts](../../../../../plugins/mail/src/engine/ai-transport.ts) · [index.ts](../../../../../plugins/notes/src/engine/index.ts)
+
+## 验收
+
+- [ ] 分别制作 Codex、Claude、Pi 合成历史，跨 4 MiB/200 条查回早期证据；在半行和轮转处重启，核对偏移、缺源状态及去重。
+- [ ] 投影同源 fork、召回回声、凭据与无原句提案，核对根数、脱敏和拒绝原因。explicit_only 无后台提取；关闭用途后在途结果无法接纳。
+
+[本票验收报告](../evidences/M05-evidence-ingestion.md)

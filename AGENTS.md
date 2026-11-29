@@ -4,6 +4,8 @@
 
 使用 Herdr Core 编排，按 `.agents/skills/system-herdr-core/SKILL.md` 和本机 `hc --skill` 操作。分工、前端实现和同一 Bug 两次修复失败后的升级，按[模型角色分工](.agents/dev/context/team/huhu-development.md)执行。Codex 使用 `--no-daemon`，不用 fast，不传 `-c service_tier=fast`，也不从旧模板继承 fast 或权限绕过参数。
 
+开发、复刻、发布与收尾按 [Huhu 工程方式](.agents/skills/dev-huhu-mode/SKILL.md) 执行，编排中的已知陷阱见 [Agent 编排陷阱](.agents/dev/notes/errors/agent-orchestration-pitfalls.md)。
+
 ## 本机资源硬限制
 
 本机有 8 个逻辑 CPU、约 30 GiB 内存。2026-11-22，类型检查、E2E 和打包叠加，内存峰值约 27 GiB，`systemd-oomd` 终止了整个 Herdr Core 任务组。以下上限由 Lead 在本机所有 Huhu 任务间统一执行，不按分支、worktree 或 CLI 分别计算。
@@ -26,6 +28,7 @@
 - **只有最终验收才运行全量套件。** Lead 先回收已完成的 worker，再在一个验收 worktree 中按交付要求对整合版本串行运行完整套件。每个套件在同一候选版本上集中跑一次，不在全量验证期间另行派发。Vitest 的 `maxWorkers` 不得超过根配置的 3；Playwright E2E 固定为 1 个 worker。
 - **实施者只运行定向单测，每次一个文件。** 实施者编写业务代码、单测和对应的 Playwright spec。E2E 只写不跑，报告中列出需由 Lead 执行的 spec 和用例名。实施者不得运行构建、打包、安装包检查、全仓类型检查、全仓 lint、`pnpm knip` 或视觉截图取证。
 - 报告须单列未运行的验证，不得将其记为通过。
+- 用户放宽的是验证范围，不是交付范围。例如「只需 Linux 验证」时，发布仍通过 CI 产出 Windows、macOS 和 Linux 三个平台的安装包。
 
 ## 获取项目 Issue
 

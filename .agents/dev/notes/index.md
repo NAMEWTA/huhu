@@ -15,5 +15,6 @@
 | 能力网关与 MCP | `/mcp` 入站、外部 MCP 来源、工具开放与撤权、受控 Task 精确委派 | [context/mcp-gateway.md](context/mcp-gateway.md) |
 | 账本 | 最小单位金额、业务日、固定收支期次、贷款预览确认、HomiBook 来源 | [context/ledger.md](context/ledger.md) |
 | 候选验收与发布陷阱 | 跑全量/打包验收、发预览版、补 Windows/macOS 包、派 Codex 做发布 | [errors/release-and-acceptance-pitfalls.md](errors/release-and-acceptance-pitfalls.md) |
+| Agent 编排陷阱 | 派 Codex/Claude worker、Core 重启恢复、内容拦截、并发会话、平台专有失败诊断 | [errors/agent-orchestration-pitfalls.md](errors/agent-orchestration-pitfalls.md) |
 
 0.0.1 的完整规格与决策台账（D-01…D-43）：[archive/changes/implemented/feature_2026-11-09-huhu-workbench-definition](../archive/changes/implemented/feature_2026-11-09-huhu-workbench-definition/README.md)
