@@ -20,4 +20,6 @@ gh workflow run preview-platforms.yml --repo NAMEWTA/huhu --ref main \
 
 工作流核对输入标签、标签指向的提交、checkout、包版本和 runner 架构，补包后再核对 GitHub 附件。两平台的包内验收均通过时才向同一个公开预发布补附件并合并 `SHA256SUMS.txt`。使用 GitHub Release API 核对附件状态、大小和 SHA-256，同时确认 Linux 原件摘要一致。标签触发的 release 与补包按标签互斥排队，完整 CI 独立运行。
 
+安装包从标签构建；包内测试使用工作流提交中的 `tests/e2e`，前提是 `package.json`、`pnpm-lock.yaml` 和 `playwright.packaged.config.ts` 与标签一致。这样修正包内测试时不必移动标签。包内测试数量变化时，同步更新工作流中的 `[passed, skipped, failed, flaky]` 门禁。macOS 钥匙串按 `HOME` 查找默认钥匙串，需要保存凭据的包内用例在 macOS 上保留真实 `HOME`。
+
 Windows 用 PowerShell 下载和解压 Core，避免 GNU tar 将盘符解析为远程地址。macOS 包内验收用短 `TMPDIR`，为隔离夹具的 Unix socket 留出路径长度。
