@@ -3,7 +3,7 @@
 - 共享根 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory
 - 执行身份 — t1ys / task01.md，Lead 为 t1hr
 - 工作版本 — main `793366cf`，执行结果为 done（顾问诊断完成）
-- 业务验收 — [042-s4.md](../../../../dev/changes/2026-11-24-issue-inventory/evidences/042-s4.md)，仍待 Lead 复验
+- 业务验收 — [042-s4.md](../../../../dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/042-s4.md)，仍待 Lead 复验
 
 **最可能的故障点在双栏拖放手势到批次提交之间。** 优先验证用例在移动到目标时是否仍从 `pull` 把手发起了原生拖动，以及本机栏是否接到了可接受的释放。S7 的操作已经返回，具体中断在哪个 DOM 事件、桌面用户能否同样触发，现有记录无法判定。建议在一次定向 E2E 中先定位这条边界，再决定改用例还是改产品。
 

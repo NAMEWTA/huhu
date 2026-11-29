@@ -30,7 +30,7 @@ HUHU 是一个本地优先的 Electron 工作台，用本机目录作为 Vault�
 - **Windows x64。** 若所选版本提供 `.exe`，用它安装应用。遇到 SmartScreen 提示时，核对摘要后选择「仍要运行」。
 - **macOS Apple Silicon。** 若所选版本提供 `.dmg`，打开磁盘映像并将 HUHU 拖到「应用程序」。遇到首次启动拦截，可右键选择「打开」，或执行 `xattr -dr com.apple.quarantine /Applications/HUHU.app`。
 
-预览版安装包未签名，也未启用自动更新。已有 Linux x64 的验收证据。作为本版开发基线的 CI 中，Ubuntu 通过，macOS 停在 lint，Windows 停在单测。各版安装包的结果见[发布记录](.agents/dev/deploy/github/releases/)，真实账号和外部服务的覆盖范围见[七子项验收记录](.agents/dev/changes/2026-11-24-issue-inventory/evidences/134-sign.md)与 [GitHub Actions](https://github.com/NAMEWTA/huhu/actions/runs/46222302003)。
+预览版安装包未签名，也未启用自动更新。已有 Linux x64 的验收证据。作为本版开发基线的 CI 中，Ubuntu 通过，macOS 停在 lint，Windows 停在单测。各版安装包的结果见[发布记录](.agents/dev/deploy/github/releases/)，真实账号和外部服务的覆盖范围见[七子项验收记录](.agents/dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/134-sign.md)与 [GitHub Actions](https://github.com/NAMEWTA/huhu/actions/runs/46222302003)。
 
 ## 打开 Vault 并接入工具
 

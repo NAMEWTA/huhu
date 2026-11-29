@@ -5,7 +5,7 @@
 - task — task10.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1tw/task10.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1tw/report10.md
-- 业务验收报告 — [040-s2.md](../../../../../.agents/dev/changes/2026-11-24-issue-inventory/evidences/040-s2.md)、[041-s3.md](../../../../../.agents/dev/changes/2026-11-24-issue-inventory/evidences/041-s3.md)、[042-s4.md](../../../../../.agents/dev/changes/2026-11-24-issue-inventory/evidences/042-s4.md)
+- 业务验收报告 — [040-s2.md](../../../../dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/040-s2.md)、[041-s3.md](../../../../dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/041-s3.md)、[042-s4.md](../../../../dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/042-s4.md)
 - 执行结果 — done，交回 S2/S3 两处 E2E 返修和 S4 已完成部分
 
 ## 成果与运行指针

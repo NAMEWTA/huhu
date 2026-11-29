@@ -46,4 +46,4 @@
 
 ## 原型依据
 
-工作台界面按用户 2026-11-25 确认的修订原型 `.agents/dev/changes/2026-11-24-issue-inventory/prototype/workbench/`（指纹 9f5db0cb02b2aaf035ab4d80177bb1411ebce2291dc84b8a3e23cdc8d8ed42bb）实施，确认记录见同目录 prototype-review 文件。用户意见：Agent 工作区学习 herdr-app 布局，分栏操作用小 icon 按钮；Tab 显示对应 Agent 图标（复用原型中从 herdr-app 复制的图标及许可）；Spaces 侧栏中的会话使用同一套图标。
+工作台界面按用户 2026-11-25 确认的修订原型 `.agents/dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/prototype/workbench/`（指纹 9f5db0cb02b2aaf035ab4d80177bb1411ebce2291dc84b8a3e23cdc8d8ed42bb）实施，确认记录见同目录 prototype-review 文件。用户意见：Agent 工作区学习 herdr-app 布局，分栏操作用小 icon 按钮；Tab 显示对应 Agent 图标（复用原型中从 herdr-app 复制的图标及许可）；Spaces 侧栏中的会话使用同一套图标。

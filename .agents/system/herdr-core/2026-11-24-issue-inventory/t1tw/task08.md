@@ -45,7 +45,7 @@
 
 ## SSH 范围说明
 
-#7 的 S1–S7 是总票，具体领域票在 `.agents/dev/changes/2026-11-19-issue-7-ssh-module/tasks/`（40 张，验收报告均「未验证」，当前树已有大部分 SSH 能力）。本任务：
+#7 的 S1–S7 是总票，具体领域票在 `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/tasks/`（40 张，验收报告均「未验证」，当前树已有大部分 SSH 能力）。本任务：
 
 1. **S1**：按票据把主线、暂停快照、缺实现、待实机四类差异整理成对照表，写到 `/home/wta/projects/huhu/temp/dev/2026-11-24-issue-inventory/runs/t1tw/task08/s1-gap-map.md`，逐项指向原 SSH 领域票、现有代码和现有测试（单测与 `tests/e2e/ssh/**`），并给出 S2–S6 各自需要补的实现清单与建议的验收用例名。不得改 `.agents/dev/changes/**`。
 2. **已知基线失败（并入 S2/S6）**：

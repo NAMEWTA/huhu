@@ -5,7 +5,7 @@
 - task — `task08.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1v2/task08.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1v2/report08.md`
-- 业务验收报告 — `.agents/dev/changes/2026-11-24-issue-inventory/evidences/{104-aw6,108-aw7}.md`，由 Lead 写入
+- 业务验收报告 — `.agents/dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/{104-aw6,108-aw7}.md`，由 Lead 写入
 - 执行结果 — `done`，交回实施与证据，AW2 根因和实机复验待 Lead
 
 ## 成果与运行指针

@@ -24,6 +24,6 @@ git bundle list-heads temp/dev/2026-11-19-huhu-issues-3-10/integration/legacy-79
 git fetch temp/dev/2026-11-19-huhu-issues-3-10/integration/legacy-7984bff4/retired-branches.bundle refs/heads/<原分支名>:refs/heads/<恢复分支名>
 ```
 
-原 SSH stash `19f86bbd` 单独保存在 `.agents/dev/changes/2026-11-19-issue-7-ssh-module/recovery/ssh-stash.bundle`，可用 `git fetch <bundle路径> refs/archive/huhu-paused-ssh-stash:refs/heads/restored-ssh-stash` 恢复。原 resume-linux 的未完成 SSH 合并另存于 `.agents/dev/changes/2026-11-19-issue-7-ssh-module/recovery/`：原工作文件 tar、三阶段 index 清单、staged/unstaged diff 和状态。原暂停 change 与已集成 SSH 代码仍在 main，未开展新 SSH 开发。仓库外完整引用备份及每个工作树的 diff/untracked 快照的历史记录路径为 `/home/wta/projects/huhu-git-cleanup-2026-11-23/`。本机本次依靠上面的可验证恢复包。
+原 SSH stash `19f86bbd` 单独保存在 `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/recovery/ssh-stash.bundle`，可用 `git fetch <bundle路径> refs/archive/huhu-paused-ssh-stash:refs/heads/restored-ssh-stash` 恢复。原 resume-linux 的未完成 SSH 合并另存于 `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/recovery/`：原工作文件 tar、三阶段 index 清单、staged/unstaged diff 和状态。原暂停 change 与已集成 SSH 代码仍在 main，未开展新 SSH 开发。仓库外完整引用备份及每个工作树的 diff/untracked 快照的历史记录路径为 `/home/wta/projects/huhu-git-cleanup-2026-11-23/`。本机本次依靠上面的可验证恢复包。
 
 只删除分支引用和已归档 stash；附加工作树转为 detached，保留安装包、证据、忽略文件和本地依赖。保留 main、远端默认分支标识和已有 tag。不重写已发布提交，不强推 main。当前清理仅增加资料与配置，不改变产品代码，复用既有固定包验收。

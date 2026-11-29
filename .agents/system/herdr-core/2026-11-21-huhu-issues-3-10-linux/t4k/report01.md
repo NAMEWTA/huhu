@@ -15,7 +15,7 @@
 
 ## 核对依据与现有行为
 
-代码行号以集成提交 `ade79b58f3bd386207edeb36599b1efc12753591` 为准，SSH 候选 `53e516ca` 已合入。Issue 来源为项目保存的 `.agents/dev/changes/2026-11-19-issue-7-ssh-module/source.md:3,126,285–289,368`。其中要求插件卸载及 Vault 切换时释放 SSH 原生资源，临时关闭视图只释放视图。切片 `tasks/H5.4-local-shell.md:11–16` 还要求更换默认后按旧环境重连、环境丢失时给出原因并检查进程。[原 Issue #7](https://github.com/NAMEWTA/huhu/issues/7)
+代码行号以集成提交 `ade79b58f3bd386207edeb36599b1efc12753591` 为准，SSH 候选 `53e516ca` 已合入。Issue 来源为项目保存的 `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/source.md:3,126,285–289,368`。其中要求插件卸载及 Vault 切换时释放 SSH 原生资源，临时关闭视图只释放视图。切片 `tasks/H5.4-local-shell.md:11–16` 还要求更换默认后按旧环境重连、环境丢失时给出原因并检查进程。[原 Issue #7](https://github.com/NAMEWTA/huhu/issues/7)
 
 | 已核对的问题 | 当前实现与证据 |
 | --- | --- |

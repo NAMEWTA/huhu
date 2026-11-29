@@ -26,7 +26,7 @@
 
 ## 验证到哪里
 
-- `4d86c84b` 的本机 Windows 生产入口日志 `temp/issue-baseline/4d86c84b-production-canary.log` 记录 5 文件、66 项定向回归通过，以及实际 Pi + Core 的普通会话回放和 SSH 外部资源的 2 项桌面用例通过。SSH 详情在集成分支的 `.agents/dev/changes/2026-11-19-issue-7-ssh-module/verification/H11.1-public-resources-windows.md`。
+- `4d86c84b` 的本机 Windows 生产入口日志 `temp/issue-baseline/4d86c84b-production-canary.log` 记录 5 文件、66 项定向回归通过，以及实际 Pi + Core 的普通会话回放和 SSH 外部资源的 2 项桌面用例通过。SSH 详情在集成分支的 `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/verification/H11.1-public-resources-windows.md`。
 - Mail AI 独立分支报告记录 53 项 Mail 测试和 2 项 Electron 用例通过，使用合成邮件与回环模型服务；观察到只发送确认片段，采纳后进入可编辑草稿，并未自动发信。未在最新集成安装包验收。
 - `40822efd` 是有阶段安装包证据的旧候选。安装包 SHA-256、38 项桌面/Web 和 4 项包内用例见集成分支的 `.agents/dev/archive/changes/implemented/feature_2026-11-19-huhu-issues-3-10/verification/windows-stage-combined-40822efd.md`。**尚无同一最终组合版本的全量与安装包验收**；不能把旧包、独立分支或合成测试的通过合并计算为最终通过。
 

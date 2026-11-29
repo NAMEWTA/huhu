@@ -15,7 +15,7 @@
 
 固定候选已经能建完整 BrowserWindow、独立关闭每个窗、从另一视图重新附着同一个 SSH shell。**尚缺三处连接**：源窗没有面向活分栏的宿主开窗动作，新 renderer 没有按地址选中 SSH 运行/分栏的启动入口，终端桥也没有把控制权定向交给指定观察者的操作。只增加按钮或 URL 会留下“窗口打开但 shell 不对”或“第三个视图接管输入”的可见故障。
 
-需求依据是 `.agents/dev/changes/2026-11-19-issue-7-ssh-module/{source.md,spec.md,design.md,tasks/H4.3-pane-layout.md}`。W05 约束调整布局时的运行与焦点；W06 区分同进程重挂和进程重启；A04 保留模板、顺序、登录命令及保存后拨号的已有语义；A05 要求相邻终端、文件、监控、转发有独立生命周期。本片不修改模板/运行的持久布局。原文另有独立 SFTP 新窗 F01/A07，其来源绑定和验收另属文件工作区。
+需求依据是 `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/{source.md,spec.md,design.md,tasks/H4.3-pane-layout.md}`。W05 约束调整布局时的运行与焦点；W06 区分同进程重挂和进程重启；A04 保留模板、顺序、登录命令及保存后拨号的已有语义；A05 要求相邻终端、文件、监控、转发有独立生命周期。本片不修改模板/运行的持久布局。原文另有独立 SFTP 新窗 F01/A07，其来源绑定和验收另属文件工作区。
 
 ## 候选中真实可复用的入口
 

@@ -6,4 +6,4 @@
 - Linux 全量单测初跑 2217 通过、7 失败、30 跳过。6 个非 SSH 失败经修正后对应文件复验通过。SSH 跳板修订断言仍失败。真实线上账号、第二台局域网设备和其他平台的用户实机验证保留为后续事项。 [最终制品回执](../feature_2026-11-23-closeout-preview-release/progress.md#最终制品与-issue-关闭)
 - `f6c4e0d5` 的较早固定包证据及其交付范围见[非 SSH 收口记录](verification/non-ssh-final-delivery.md)。分支备份和恢复方式见[分支清理记录](branch-cleanup-2026-11-23.md)。
 
-[#7 SSH](../../../../changes/2026-11-19-issue-7-ssh-module/plan.md) 保持暂停，原型、任务和恢复资料随活跃变更保留。
+[#7 SSH](../feature_2026-11-19-issue-7-ssh-module/plan.md) 保持暂停，原型、任务和恢复资料随活跃变更保留。

@@ -5,7 +5,7 @@
 - task — task01.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1y6/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1y6/report01.md
-- 业务验收报告 — [041-s3.md](../../../../../.agents/dev/changes/2026-11-24-issue-inventory/evidences/041-s3.md)、[099-s6.md](../../../../../.agents/dev/changes/2026-11-24-issue-inventory/evidences/099-s6.md)
+- 业务验收报告 — [041-s3.md](../../../../dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/041-s3.md)、[099-s6.md](../../../../dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/099-s6.md)
 - 执行结果 — done，交回 H5.2 第二次修复和 S6 已实现部分。业务验收及余项见下。
 
 ## 成果与运行指针

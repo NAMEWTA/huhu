@@ -1,0 +1,16 @@
+# 候选验收与发布的重复陷阱
+
+核对：2026-11-29，main `b423453d`。来源为 issue-inventory 的 11 轮全量候选与 0.0.3-rc.1 发布中实际发生的失败。发布步骤本身见 [GitHub runbook](../../deploy/github/runbook.md)。
+
+| 现象 | 原因 | 做法 |
+| --- | --- | --- |
+| 打包验收 15 个模式全部 rc=1，产品没变 | `scripts/accept-linux-candidate.sh` 要求 HEAD 等于候选提交且工作区干净；验收期间有人往同一检出提交了文档 | 全量与打包验收放在独立 detached worktree 中跑；运行期间主检出也不要提交或留下未跟踪文件 |
+| 内存耗尽，`systemd-oomd` 杀掉整个任务组 | 类型检查、E2E 与打包叠加，峰值约 27 GiB | 一次只跑一项重负载；启动前查 `MemAvailable`（见根 `AGENTS.md`） |
+| 全量里 1–2 条单测或 E2E 失败，单独跑通过 | 满载下的超时或采样不足 | 单独复跑最多 3 次并记录为偶发；同一用例反复出现就按真缺陷查（例如历史目录继承、偏好污染，见 [E2E 陷阱](electron-e2e-and-ui-pitfalls.md)） |
+| 验收脚本判失败，但用例都通过 | 脚本或工作流写死了用例数量，新增用例后未更新（web 模式 1→2；preview-platforms 包内 `[4,1,0,0]`→`[5,1,0,0]`） | 新增或删除包内、验收用例时，同步更新 `accept-linux-candidate.sh` 与 `.github/workflows/preview-platforms.yml` 的期望数量 |
+| macOS 包内用例 `SSH_AUTH_FAILED`，Linux/Windows 通过 | 测试隔离 `HOME`，macOS 按 `HOME` 找默认钥匙串 | 需要凭据的 macOS 用例保留真实 `HOME`；先打出 `details.reason` 和底层错误再判断，不要先猜签名问题（ad-hoc 签名已实测无效） |
+| 标签工作流的 macOS/Windows 打包被 lint 或单测挡住，Release 作业跳过 | `release.yml` 要求三平台全部通过，而 macOS lint、Windows 单测在完整 CI 中仍失败 | Linux 用本机验收的制品发 prerelease，Windows/macOS 用 `preview-platforms.yml` 补包；不要削弱 `release.yml` 门禁 |
+| 包内测试缺陷修好了，但标签上的测试还是旧的 | 补包工作流从标签构建 | 工作流从标签构建安装包，用自身提交中的 `tests/e2e` 跑包内测试，前提是 `package.json`、`pnpm-lock.yaml` 与包内测试配置和标签一致；不移动标签 |
+| 标签工作流的 Linux CLI 冒烟失败 `CAPABILITY_NOT_EXPOSED` | `scripts/smoke-cli.sh` 调用未开放的 `vault.info` | 待修：冒烟脚本先开放所需能力再调用。本机包内验收已按先开放后调用通过 |
+| `gh release create` 上传大文件报 HTTP 408 | 上传连接空闲超时 | 用 API 确认附件是否已存在，再逐个补传；公开前用 Release API 核对每个附件的 `uploaded`、大小和 `digest` |
+| Codex worker 无法建 worktree、装依赖或写记录 | Codex 沙箱中 `.git` 和 `.agents` 是只读挂载，pnpm 打不开 store 锁 | Lead 负责建 worktree、跑候选、写 `.agents` 下的记录；Codex 把草稿写到 `temp/dev/` 后由 Lead 复核放入 |

@@ -261,7 +261,7 @@
 | G5b.1 经单一外部入口完成任务问答 | 待验证 | `plugins/agent-cli/test/native-receipts.live.test.ts` · `plugins/tasks/src/engine/index.ts`（首项文件版本 7688c302） | 完成两个独立入口的真实包完整 Task 旅程 |
 | G5b.2 外部管理自动化规则和已排队任务 | 待验证 | `plugins/automations/test/task-scan-occurrences.test.ts` · `plugins/automations/src/engine/index.ts`（首项文件版本 bc371828） | 对现有 taskScan、runs、终端批准分别跑创建至取消；复查普通规则 |
 | G5b.3 按指定 Space 观察与恢复 Agent 会话 | WIP | `apps/engine/test/agent-workspace.test.ts` · `plugins/agent-cli/src/engine/index.ts`（首项文件版本 8d836829） | agent.spaces.list、agent.workspace.launch 硬关闭；开放指定 Space 的合约后验证只读零启动、unsupported 明示 |
-| G5c.1 从公共目录看到 SSH 资源与等待项 | WIP | `.agents/dev/changes/2026-11-19-issue-7-ssh-module/verification/H11.1-public-resources-windows.md` · `plugins/ssh/src/engine/index.ts`（首项文件版本 be7a8b8e） | H11.1 已集成；等待 t5 作业状态/输出/取消，再复核外部流控制和 SFTP |
+| G5c.1 从公共目录看到 SSH 资源与等待项 | WIP | `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/verification/H11.1-public-resources-windows.md` · `plugins/ssh/src/engine/index.ts`（首项文件版本 be7a8b8e） | H11.1 已集成；等待 t5 作业状态/输出/取消，再复核外部流控制和 SFTP |
 | G5c.2 按真实可用性发现 Mail 同步操作 | WIP | `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-6-unified-tools-web/evidences/G1.1-action-inventory.md` · `packages/kernel/src/capabilities/define.ts`（首项文件版本 ca8290d0） | 逐项接 #8 Mail 同步及未入集成的 AI 能力，核对停用目录和授权 |
 | G5c.3 分开授权摘要读取与显式查看 | 待验证 | `packages/kernel/src/dispatcher.ts` · `plugins/safe/src/engine/index.ts`（首项文件版本 31d1379a） | 558af632 后用两个权限分别读摘要与显式值，Safe 锁定/撤权 |
 | G5c.4 卡片只读取已允许的业务数据 | 待验证 | `tests/e2e/workflows/acceptance.spec.ts` · `packages/kernel/src/capabilities/define.ts`（首项文件版本 558af632） | 核对 #10 Widget 定义与实际数据读取均服从授权，停用保留实例 |

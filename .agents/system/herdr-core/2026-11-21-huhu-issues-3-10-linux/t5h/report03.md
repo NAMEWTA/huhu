@@ -13,7 +13,7 @@
 
 **第一片应交付可实际使用的首段 SOCKS5 / HTTP CONNECT。** 用户在 SSH 路由页给 Vault 设置默认代理，或给目标主机选择继承、直连或覆盖。连接详情应能回答“哪个配置生效、从哪里拨到哪一跳、在哪一步失败”。工作台、草稿、CLI、MCP 和专用连接都经过同一个 SSH Manager。实现只需让首跳也能拿到一条双向字节流，后续每跳继续使用现有 ssh2 Client、主机密钥核验、认证和通道管理。SOCKS5 有已锁定的库，HTTP CONNECT 有 Node 原生接口。引入独立代理进程会增加进程、凭据交接及取消的所有权，当前没有这项需要。
 
-R04 的本机 ProxyCommand 和 R05 的 ViaShell 分别需要本机程序授权和远端跳板授权，应独立交付。第一片完成后可验收 R04 的网络代理部分。A03 的整项验收还要把两类中继的运行证据与 H3.2 路由编辑、批量启停、拒绝循环的既有证据合并。三跳指 A、B、C 三个跳板，另外还有目标 T，共四次 SSH 握手。需求依据为 `.agents/dev/changes/2026-11-19-issue-7-ssh-module/{source.md,spec.md,tasks/H3.3-route-attempt.md}` 的 R02–R06、H09、P07、A03，以及 `2026-11-19-issue-6-unified-tools-web/tasks/{G2.3-effective-access,G3.3-intent-outcomes}.md`。
+R04 的本机 ProxyCommand 和 R05 的 ViaShell 分别需要本机程序授权和远端跳板授权，应独立交付。第一片完成后可验收 R04 的网络代理部分。A03 的整项验收还要把两类中继的运行证据与 H3.2 路由编辑、批量启停、拒绝循环的既有证据合并。三跳指 A、B、C 三个跳板，另外还有目标 T，共四次 SSH 握手。需求依据为 `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/{source.md,spec.md,tasks/H3.3-route-attempt.md}` 的 R02–R06、H09、P07、A03，以及 `2026-11-19-issue-6-unified-tools-web/tasks/{G2.3-effective-access,G3.3-intent-outcomes}.md`。
 
 ## Huhu 的调用路径与改动落点
 

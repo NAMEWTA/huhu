@@ -10,7 +10,7 @@
 
 ## 问题（按团队规则：同一缺陷两次修复后仍失败，第三次实施前请顾问）
 
-`tests/e2e/workflows/ssh-workspaces.spec.ts`「H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃逸」（票据 .agents/dev/changes/2026-11-24-issue-inventory/tasks/042-s4.md，#7 SSH 文件传输）。Linux X11 Electron 44.9.1，xvfb，Playwright 1 worker。
+`tests/e2e/workflows/ssh-workspaces.spec.ts`「H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃逸」（票据 .agents/dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/tasks/042-s4.md，#7 SSH 文件传输）。Linux X11 Electron 44.9.1，xvfb，Playwright 1 worker。
 
 1. 首次（main 合入 S4 `d55af36d` 后）：第 1175 行读本机 `pull/sub/pulled.txt` ENOENT。日志 /home/wta/projects/huhu/temp/dev/2026-11-24-issue-inventory/runs/lead/e2e-ssh-ws-s4.log。
 2. 第 1 次修复 `a395aab1`（假设：`first().partial` 先匹配缓存的上传批次；改为等含「pulled.txt · 已完成」的下载批次）：该批次元素不存在（期望 data-state=partial）。日志 /home/wta/projects/huhu/temp/dev/2026-11-24-issue-inventory/runs/lead/e2e-ssh-s5.log，trace /home/wta/projects/huhu/temp/dev/2026-11-24-issue-inventory/runs/lead/s5/workflows-ssh-workspaces-H7-1–2-批量目录逐项确认.zip。

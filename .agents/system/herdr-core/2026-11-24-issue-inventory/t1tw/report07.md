@@ -5,7 +5,7 @@
 - task — task07.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1tw/task07.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1tw/report07.md
-- 业务验收报告 — [059-ux18.md](../../../../../.agents/dev/changes/2026-11-24-issue-inventory/evidences/059-ux18.md)、[093-tw8.md](../../../../../.agents/dev/changes/2026-11-24-issue-inventory/evidences/093-tw8.md)
+- 业务验收报告 — [059-ux18.md](../../../../dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/059-ux18.md)、[093-tw8.md](../../../../dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/093-tw8.md)
 - 执行结果 — done，待 Lead 验收
 
 ## 成果与运行指针

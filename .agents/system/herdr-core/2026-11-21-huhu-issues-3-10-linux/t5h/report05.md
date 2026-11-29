@@ -16,7 +16,7 @@
 
 固定候选已经有继承／直连／覆盖、SOCKS5、HTTP CONNECT、加密代理账号及首段路径版本。第一步应先交付**来源与审批守卫，加桌面显式启动的本机 ProxyCommand**；ViaShell 可以在同一守卫之后独立交付。首版两者默认关闭，CLI、HTTP、MCP、插件、Web 工作台及无人值守恢复均不能启动依赖它们的连接。已有普通网络代理和外部授权连接继续按原合同使用。整项 A03 须等两个执行位置各有真实回环证据。
 
-需求定位为 `.agents/dev/changes/2026-11-19-issue-7-ssh-module/source.md` 的 R03–R06、H09、A03 及 `tasks/H3.3-route-attempt.md`。P07 另约束端口转发规则中的显式中继及其可用模式；本片实现路由边，不能据此宣称所有转发模式已经支持 ViaShell。
+需求定位为 `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/source.md` 的 R03–R06、H09、A03 及 `tasks/H3.3-route-attempt.md`。P07 另约束端口转发规则中的显式中继及其可用模式；本片实现路由边，不能据此宣称所有转发模式已经支持 ViaShell。
 
 ## 实际调用与最小改动
 

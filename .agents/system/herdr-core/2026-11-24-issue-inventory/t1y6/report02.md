@@ -5,7 +5,7 @@
 - task — task02.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1y6/task02.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory/t1y6/report02.md
-- 业务验收报告 — [099-s6.md](../../../../../.agents/dev/changes/2026-11-24-issue-inventory/evidences/099-s6.md)
+- 业务验收报告 — [099-s6.md](../../../../dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/evidences/099-s6.md)
 - 执行结果 — done，交回 S6 设置用例的首次修复。
 
 ## 成果与运行指针

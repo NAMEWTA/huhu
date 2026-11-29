@@ -6,7 +6,7 @@
 
 - 桌面「远程连接 → 导入主机」接受八种格式的单个本机文件。复用 `@huhu/ui` 的 `Dialog`、`Button`、`Badge`、表单和表格样式，以及 `ssh.hosts.import.preview` 和 `ssh.hosts.import.confirm` 的现有类型与入口。按行呈现来源、目标、分组、冲突和警告。用户可取消、取消勾选或显式更名。
 - 过期时保留原结果给用户查看，撤下确认按钮，并要求重新预览。分组待补齐时提示主机已保存，保留原文件字节、预览标识和选择，用新的传输幂等键重新执行同一批确认。成功结果通过主机列表与目录查询刷新，主机概览展示分组路径。Web 入口可查看主机和分组，导入入口由桌面宿主提供。
-- 实现文件为 `plugins/ssh/src/ui/{HostImportDialog.tsx,SshModule.tsx,ssh.css}`，新回归为 `tests/e2e/ssh/import.spec.ts`。已更新 `.agents/dev/changes/2026-11-19-issue-7-ssh-module/tasks/H2.4-import-preview.md` 的 Windows 客户端证据。
+- 实现文件为 `plugins/ssh/src/ui/{HostImportDialog.tsx,SshModule.tsx,ssh.css}`，新回归为 `tests/e2e/ssh/import.spec.ts`。已更新 `.agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/tasks/H2.4-import-preview.md` 的 Windows 客户端证据。
 - 六个原型资源重新计算的 SHA-256 与用户确认的 `0a890ec3a9f26bbedc304f7b61e9cb41975d8b48df4ca2a96a33ee05fb473d2b` 一致。比对了本机 `temp/sources/motty` 的 `internal/workbench/session_import.go` 和 `internal/sessionimport/sessionimport.go`，版本 `2daa9db582e16edf60a60b7ada26f47f808f973c`，Apache-2.0。参照范围是显式选文件、取消、来源诊断和导入结果，界面由 Huhu 原型与组件实现。现有解析器的来源见 `docs/upstream/ledger.md` 的 R-54。
 
 ## 实跑证据
@@ -15,7 +15,7 @@ Windows x64，Node 24.21.0，使用本机缓存的 `corepack pnpm@12.10.1 --conf
 
 | 检查 | 命令及实际结果 |
 | --- | --- |
-| 原型 | `exec node .agents/skills/dev-prototype/scripts/fingerprint.mjs .agents/dev/changes/2026-11-19-issue-7-ssh-module/prototype --expect 0a890ec3a9f26bbedc304f7b61e9cb41975d8b48df4ca2a96a33ee05fb473d2b` 匹配六文件指纹。 |
+| 原型 | `exec node .agents/skills/dev-prototype/scripts/fingerprint.mjs .agents/dev/archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/prototype --expect 0a890ec3a9f26bbedc304f7b61e9cb41975d8b48df4ca2a96a33ee05fb473d2b` 匹配六文件指纹。 |
 | 类型与构建 | `--filter @huhu/plugin-ssh run typecheck` 通过。`--filter @huhu/desktop exec electron-vite build` 成功生成主进程、preload、渲染进程。构建报告 `packages/contracts/src/ids.ts` 的 Node `crypto` 浏览器外置提示，实测 Web 入口仍可使用。 |
 | SSH Engine 回归 | `exec vitest run --maxWorkers=1 --minWorkers=1 plugins/ssh/test/host-import.test.ts plugins/ssh/test/directory.test.ts`，2 文件、14 项通过。 |
 | SSH 端到端 | `exec playwright test tests/e2e/ssh/import.spec.ts --timeout=120000 --trace=off`，最终 3 项通过（13.7 秒）。八格式均通过真实文件选择器输入并落盘，重新打开后对比映射和稳定 ID。 |

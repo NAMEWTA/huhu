@@ -17,11 +17,11 @@
 
 ## 目标与输入
 
-**第一部分：补账本原型场景（先做，单独提交）。** 读取 `.agents/skills/dev-prototype/SKILL.md` 并按其流程，在已确认的账本原型 `.agents/dev/changes/2026-11-24-issue-inventory/prototype/ledger/`（确认指纹 3cb52433…40bb）基础上补三类场景，保持现有视觉、组件和交互基线：
+**第一部分：补账本原型场景（先做，单独提交）。** 读取 `.agents/skills/dev-prototype/SKILL.md` 并按其流程，在已确认的账本原型 `.agents/dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/prototype/ledger/`（确认指纹 3cb52433…40bb）基础上补三类场景，保持现有视觉、组件和交互基线：
 1. L6 预算页：预算列表与进度、分页明细、批量编辑对话框、跨月复制及冲突跳过明细。
 2. L10 财务笔记：在账本、预算或流水上选择并打开已有笔记/档案，资源缺失与 Notes 停用的修复提示，期间复盘预览与保存。
 3. L11 总览卡片：当月预算、固定收支下一期、贷款补记三张卡片及其跳转。
-数据形状以已合入的 `ledger.budgets.*`、`ledger.references.*`、`ledger.overview.activity` 能力为准。本原型场景表写进 prototype-review-ledger.md 的新小节（标注「待用户确认」，不得写成已确认），并用 `node .agents/skills/dev-prototype/scripts/fingerprint.mjs <目录>` 计算新指纹写入回执。此部分允许修改 `.agents/dev/changes/2026-11-24-issue-inventory/prototype/ledger/**` 与 `prototype-review-ledger.md`，其余 `.agents/dev/changes/**` 仍禁止。不要实现产品界面，等用户确认。
+数据形状以已合入的 `ledger.budgets.*`、`ledger.references.*`、`ledger.overview.activity` 能力为准。本原型场景表写进 prototype-review-ledger.md 的新小节（标注「待用户确认」，不得写成已确认），并用 `node .agents/skills/dev-prototype/scripts/fingerprint.mjs <目录>` 计算新指纹写入回执。此部分允许修改 `.agents/dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/prototype/ledger/**` 与 `prototype-review-ledger.md`，其余 `.agents/dev/changes/**` 仍禁止。不要实现产品界面，等用户确认。
 
 **第二部分：** 按顺序实现以下票据。
 

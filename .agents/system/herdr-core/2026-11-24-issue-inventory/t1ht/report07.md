@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-工作目录 `/home/wta/projects/huhu/.agents/dev/worktree/inv-w2`，分支 `inv/w2`，基线 `825b0c0327954680c1133a4307730db5e94b33ca`。三个提交按票据顺序落地。工作树干净，整批 `git diff --check` 通过。原型及审阅记录位于工作树内的 `.agents/dev/changes/2026-11-24-issue-inventory/`。
+工作目录 `/home/wta/projects/huhu/.agents/dev/worktree/inv-w2`，分支 `inv/w2`，基线 `825b0c0327954680c1133a4307730db5e94b33ca`。三个提交按票据顺序落地。工作树干净，整批 `git diff --check` 通过。原型及审阅记录位于工作树内的 `.agents/dev/archive/changes/implemented/feature_2026-11-24-issue-inventory/`。
 
 ### 020-l0a · 账本领域与来源（#11）
 

@@ -6,7 +6,7 @@
 
 **可见结果与边界**　#6 只接工具选择与流授权；#7 拥有 SSH handler、认证、文件、作业和等待项。接口可用合成快照先行对接。实施验收使用已授权测试主机，从公共入口和 SSH 模块分别读回同一实际资源。
 
-**前置产物**　[G3.1 CLI 与外部 API 发现并调用同一能力](G3.1-cli-api.md)；[G3.2 两种 MCP 传输读取同一份目录与变更](G3.2-mcp-discovery.md)；[#7 的主机、信任待答及作业/文件对象；取 H2、H3、H6、H11 的领域合同，公共适配仍归 #6](../../../../../changes/2026-11-19-issue-7-ssh-module/spec.md)
+**前置产物**　[G3.1 CLI 与外部 API 发现并调用同一能力](G3.1-cli-api.md)；[G3.2 两种 MCP 传输读取同一份目录与变更](G3.2-mcp-discovery.md)；[#7 的主机、信任待答及作业/文件对象；取 H2、H3、H6、H11 的领域合同，公共适配仍归 #6](../../feature_2026-11-19-issue-7-ssh-module/spec.md)
 
 **已有代码入口**　[plugins/ssh/src/engine/index.ts](../../../../../../../plugins/ssh/src/engine/index.ts)、[packages/kernel/src/dispatcher.ts](../../../../../../../packages/kernel/src/dispatcher.ts)。
 

@@ -22,6 +22,13 @@
 - 终端规则按 `autorun-<runId>` 对账。现役受保护值由自动化模块按审批和本轮运行解析，再交本机受保护终端；旧 `envRefs` 只作为旧规则识别信息，规则需重新配置。会话的 `hasEnv` 用于输出脱敏及退出后的清理与重试，不能从可编辑的当前规则反推历史。 [终端环境](../../../../plugins/automations/src/engine/terminal-environment.ts) · [运行与释放](../../../../plugins/automations/src/engine/service.ts)
 - `WaitingWatcher` 继续用 Core 事件与快照同步会话等待状态，`waitingTasks` 控制相应提示。原生任务问题的等待和回答以已绑定执行回执为准，状态提示与实际送达各有证据。 [等待监视](../../../../plugins/agent-cli/src/engine/waiting.ts) · [任务问答](../../../../plugins/tasks/src/engine/native-replies.ts)
 
+## 统一计划（2026-11-29 按 `b423453d` 核对）
+
+- 所有用户业务定时都进入自动化插件的统一计划。计划身份是 `planId + revision`（`PlanRefSchema`），来源对象为 `PlanSource { plugin, object }`，归属分 vault/device/connection 三级（`packages/contracts/src/automation-plan.ts`）。账本固定收支、Mail 同步、SSH 监控和 Versioning 通过 `PeriodicPlanSource` 登记（`plugins/automations/src/engine/periodic-plans.ts`），中心与来源页打开的是同一计划和修订，过期修改返回冲突。
+- 插件 engine/shared 代码不得自建周期定时器或直接调用通知回退，由 oxlint 插件 `scripts/lint-scheduling.mjs` 的 `huhu-scheduling/no-private-periodic-timer`、`no-direct-notification-fallback` 强制。ACK、面板租约和已受理运行的收尾不属于业务计划，仍由各自模块处理。
+- 暂停或删除计划后，未受理或可取消的动作停止；发送状态未知的动作先按原发生核实，核实为未发也不重新认领旧计划。手动执行使用独立发生，不改原排期。
+- 周期检查按计划槽而不是完成时间推算下一次，否则会跳过下一槽（Mail 曾犯此错，`a3fad1df`）。
+
 Linux 固定包已有任务跨日触发、原生问答、回执重交及 CLI/MCP 会话验收。Windows/macOS 安装与系统后端、其他设备及真实 OS 输入法仍在交付验证范围之外。凭据所有权见 [工作台总体](workbench.md#模块凭据与邮件通知)。
 
 2026-11-23 外部工具评论边界补齐：授权后的 CLI/MCP 可给 Agent 任务添加普通讨论，服务端确定评论身份和来源；普通评论不变成执行输入，也不能伪造运行或问题回执。显式派遣、问答与补充仍使用各自能力和原 execution 身份。[评论入口](../../../../plugins/tasks/src/engine/index.ts) · [回归](../../../../plugins/tasks/test/persistence-http.test.ts)

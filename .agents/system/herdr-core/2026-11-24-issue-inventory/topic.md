@@ -4,7 +4,7 @@
 
 ## 目标与验收
 
-- 目标 — 完成 `.agents/dev/changes/2026-11-24-issue-inventory` 的 134 张票（#7/#11/#12/#13/#14/#16/#17，#15 统筹），合入 main 并推送 origin/main。
+- 目标 — 完成 `.agents/dev/archive/changes/implemented/feature_2026-11-24-issue-inventory` 的 134 张票（#7/#11/#12/#13/#14/#16/#17，#15 统筹），合入 main 并推送 origin/main。
 - 验收 — 每票按 `tasks/<票>.md` 验收条目在 Linux 与独立 Web 上取得真实证据，Lead 回写 `evidences/<票>.md`；组合验收 J01–J22 在同一候选执行。
 - 约束 — 用户 2026-11-24 决定：Windows 和 macOS 不做验证，只验证 Linux 与 Web。项目资源限制见根 `AGENTS.md`：1 Lead + 2 worker，3 个检出，同机 1 项重验证。worker 只跑定向单测（一次一个文件），E2E 只写不跑。
 
@@ -14,7 +14,7 @@
 - Core 连接 — 本机默认 herdr-core（hc 0.1.22），无远端
 - 共享根 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-11-24-issue-inventory`
 - 目录规则 — `encodeURIComponent(terminal_address)`
-- 协调项目根 — `/home/wta/projects/huhu`，Change `.agents/dev/changes/2026-11-24-issue-inventory`
+- 协调项目根 — `/home/wta/projects/huhu`，Change `.agents/dev/archive/changes/implemented/feature_2026-11-24-issue-inventory`
 - worker 代码目录 — `/home/wta/projects/huhu/.agents/dev/worktree/inv-w1`（分支 `inv/w1`）、`/home/wta/projects/huhu/.agents/dev/worktree/inv-w2`（分支 `inv/w2`）
 - Issue 快照 — `/home/wta/projects/huhu/temp/dev/2026-11-24-issue-inventory/integration/20261124T094741Z/<NN>.md`
 

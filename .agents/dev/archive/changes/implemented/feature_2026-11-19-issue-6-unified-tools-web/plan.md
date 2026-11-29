@@ -30,7 +30,7 @@
 | G5b | [G5b.1 经单一外部入口完成任务问答](tasks/G5b.1-task-run.md) | [G3.1](tasks/G3.1-cli-api.md)、[G3.2](tasks/G3.2-mcp-discovery.md)、[G3.3](tasks/G3.3-intent-outcomes.md)、[#5](../feature_2026-11-19-issue-5-task-automation/spec.md) |
 | G5b | [G5b.2 外部管理自动化规则和已排队任务](tasks/G5b.2-automation-rules.md) | [G3.1](tasks/G3.1-cli-api.md)、[G3.2](tasks/G3.2-mcp-discovery.md)、[G3.3](tasks/G3.3-intent-outcomes.md)、[#5](../feature_2026-11-19-issue-5-task-automation/spec.md) |
 | G5b | [G5b.3 按指定 Space 观察与恢复 Agent 会话](tasks/G5b.3-agent-sessions.md) | [G3.1](tasks/G3.1-cli-api.md)、[G3.2](tasks/G3.2-mcp-discovery.md)、[#4](../feature_2026-11-19-issue-4-agent-cli/spec.md) |
-| G5c | [G5c.1 从公共目录看到 SSH 资源与等待项](tasks/G5c.1-ssh-consumer.md) | [G3.1](tasks/G3.1-cli-api.md)、[G3.2](tasks/G3.2-mcp-discovery.md)、[#7](../../../../changes/2026-11-19-issue-7-ssh-module/spec.md) |
+| G5c | [G5c.1 从公共目录看到 SSH 资源与等待项](tasks/G5c.1-ssh-consumer.md) | [G3.1](tasks/G3.1-cli-api.md)、[G3.2](tasks/G3.2-mcp-discovery.md)、[#7](../feature_2026-11-19-issue-7-ssh-module/spec.md) |
 | G5c | [G5c.2 按真实可用性发现 Mail 同步操作](tasks/G5c.2-mail-consumer.md) | [G3.1](tasks/G3.1-cli-api.md)、[#8](../feature_2026-11-19-issue-8-mail-module/spec.md) |
 | G5c | [G5c.3 分开授权摘要读取与显式查看](tasks/G5c.3-safe-consumer.md) | [G3.1](tasks/G3.1-cli-api.md)、[G3.2](tasks/G3.2-mcp-discovery.md)、[#9](../feature_2026-11-19-issue-9-safe-accounts/spec.md) |
 | G5c | [G5c.4 卡片只读取已允许的业务数据](tasks/G5c.4-widget-consumer.md) | [G2.3](tasks/G2.3-effective-access.md)、[#10](../feature_2026-11-19-issue-10-widget-dashboard/spec.md) |
@@ -39,8 +39,8 @@
 | G6 | [G6.3 重取同一邀请并让两台设备分别加入](tasks/G6.3-repeatable-invite.md) | [G6.1](tasks/G6.1-web-listener.md)、[G6.2](tasks/G6.2-host-bootstrap.md) |
 | G6 | [G6.4 撤销邀请并断开它建立的会话](tasks/G6.4-revoke-invite.md) | [G6.3](tasks/G6.3-repeatable-invite.md) |
 | G6 | [G6.5 两台设备看到同一任务版本](tasks/G6.5-two-device-edits.md) | [G6.3](tasks/G6.3-repeatable-invite.md)、[G2.3](tasks/G2.3-effective-access.md) |
-| G7 | [G7.1 文件落在选择它的设备](tasks/G7.1-device-files.md) | [G6.3](tasks/G6.3-repeatable-invite.md)、[#7](../../../../changes/2026-11-19-issue-7-ssh-module/plan.md) |
-| G7 | [G7.2 刷新浏览器后接续原会话](tasks/G7.2-terminal-ownership.md) | [G6.3](tasks/G6.3-repeatable-invite.md)、[G2.3](tasks/G2.3-effective-access.md)、[#4](../feature_2026-11-19-issue-4-agent-cli/spec.md)、[#7](../../../../changes/2026-11-19-issue-7-ssh-module/plan.md) |
+| G7 | [G7.1 文件落在选择它的设备](tasks/G7.1-device-files.md) | [G6.3](tasks/G6.3-repeatable-invite.md)、[#7](../feature_2026-11-19-issue-7-ssh-module/plan.md) |
+| G7 | [G7.2 刷新浏览器后接续原会话](tasks/G7.2-terminal-ownership.md) | [G6.3](tasks/G6.3-repeatable-invite.md)、[G2.3](tasks/G2.3-effective-access.md)、[#4](../feature_2026-11-19-issue-4-agent-cli/spec.md)、[#7](../feature_2026-11-19-issue-7-ssh-module/plan.md) |
 | G8 | [G8.1 全仓调用方切到唯一新合同](tasks/G8.1-one-contract.md) | [G3.4](tasks/G3.4-extension-actions.md)、[G4.2](tasks/G4.2-bulk-preview.md)、[G5a.1](tasks/G5a.1-notes-domain.md)、[G5a.2](tasks/G5a.2-archives.md)、[G5a.3](tasks/G5a.3-inbox.md)、[G5a.4](tasks/G5a.4-versioning.md)、[G5a.5](tasks/G5a.5-agent-guide.md)、[G5a.6](tasks/G5a.6-kernel-admin.md)、[G5b.1](tasks/G5b.1-task-run.md)、[G5b.2](tasks/G5b.2-automation-rules.md)、[G5b.3](tasks/G5b.3-agent-sessions.md)、[G5c.1](tasks/G5c.1-ssh-consumer.md)、[G5c.2](tasks/G5c.2-mail-consumer.md)、[G5c.3](tasks/G5c.3-safe-consumer.md)、[G5c.4](tasks/G5c.4-widget-consumer.md) |
 | G8 | [G8.2 在同一构建复核跨入口结果](tasks/G8.2-integration-evidence.md) | [G8.1](tasks/G8.1-one-contract.md)、[G6.4](tasks/G6.4-revoke-invite.md)、[G6.5](tasks/G6.5-two-device-edits.md)、[G7.1](tasks/G7.1-device-files.md)、[G7.2](tasks/G7.2-terminal-ownership.md) |
 
