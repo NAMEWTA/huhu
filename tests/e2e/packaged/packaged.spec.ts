@@ -29,13 +29,15 @@ test.skip(!EXE && !candidateAcceptance, "需要 HUHU_PACKAGED_EXE 指向打包�
 
 async function start(
   vault = mkdtempSync(path.join(tmpdir(), "huhu-pk-")),
+  options: { systemKeychain?: boolean } = {},
 ): Promise<{ app: ElectronApplication; page: Page; vault: string; env: Record<string, string>; call(cap: string, input?: unknown): Promise<any>; stop(): Promise<void> }> {
   // 不传 HUHU_HERDR_BIN：必须用随包的 Herdr Core，而不是源码树里的那份
   const profile = mkdtempSync(path.join(tmpdir(), "huhu-pk-profile-"));
   const env: Record<string, string> = {
     ...candidateEnvironment(),
     HUHU_VAULT: vault,
-    HOME: path.join(profile, "home"),
+    // macOS Keychain finds the default keychain through HOME. Tests that save credentials keep the real HOME there.
+    HOME: options.systemKeychain && process.platform === "darwin" && process.env["HOME"] ? process.env["HOME"] : path.join(profile, "home"),
     USERPROFILE: path.join(profile, "home"),
     XDG_RUNTIME_DIR: path.join(profile, "runtime"),
     XDG_CONFIG_HOME: path.join(profile, "config"),
@@ -232,7 +234,7 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
   }
   try {
     const listenPort = await probePort(0);
-    const { page, stop } = await start();
+    const { page, stop } = await start(undefined, { systemKeychain: true });
     try {
       const call = <T>(capability: string, input?: unknown) => desktopCall<T>(page, capability, input);
       const { hostId } = await call<{ hostId: string }>("ssh.hosts.configure", {

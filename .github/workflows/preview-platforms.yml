@@ -114,6 +114,13 @@ jobs:
           console.log(info);
           copyFileSync(file, 'apps/desktop/release/build-info.json');
           NODE
+      - name: Use the packaged tests from the workflow revision
+        # The installers are built from the tag above. Packaged-test fixes made after the tag apply without moving it.
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git diff --quiet "$SOURCE_COMMIT" "$GITHUB_SHA" -- package.json pnpm-lock.yaml playwright.packaged.config.ts
+          git diff --stat "$SOURCE_COMMIT" "$GITHUB_SHA" -- tests/e2e
+          git checkout "$GITHUB_SHA" -- tests/e2e
       - name: Test the packaged executable
         run: |
           test -f "$PACKAGED_EXE"
@@ -129,7 +136,7 @@ jobs:
           import { readFileSync } from 'node:fs';
           const { stats } = JSON.parse(readFileSync('packaged-results.json', 'utf8'));
           console.log(`Packaged E2E: ${stats.expected} passed, ${stats.skipped} skipped, ${stats.unexpected} failed, ${stats.flaky} flaky`);
-          assert.deepEqual([stats.expected, stats.skipped, stats.unexpected, stats.flaky], [4, 1, 0, 0]);
+          assert.deepEqual([stats.expected, stats.skipped, stats.unexpected, stats.flaky], [5, 1, 0, 0]);
           NODE
       - name: Select the installer
         id: installer
