@@ -36,7 +36,7 @@ HUHU 是一个本地优先的 Electron 工作台，用本机目录作为 Vault�
 
 1. 启动 HUHU，选择「打开 Vault 文件夹」，或在空目录中「新建空白 Vault」。想先熟悉界面时，可以选择「打开示例 Vault」。
 2. 在已安装的桌面版中，打开能力网关的「CLI 命令行」，选择「安装到终端」。Linux 上可用 `.deb`，或先将 AppImage 用 `--appimage-extract` 解压到固定目录，再启动解压后的应用安装 CLI。
-3. 在 Vault 目录中打开一个新终端，查看可用命令并读取 Vault 信息。也可在 `vault info` 或 `call` 后加 `--vault <路径>` 指定 Vault。
+3. 在能力网关的「Tools」中开放 `vault.info`，允许 CLI 调用。然后在 Vault 目录中打开一个新终端，用下面的命令查看帮助和读取 Vault 信息。也可在 `vault info` 或 `call` 后加 `--vault <路径>` 指定 Vault。
 
    ```sh
    huhu --help
