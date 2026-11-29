@@ -7,7 +7,10 @@ on:
         description: Published preview tag to supplement
         type: string
         required: true
-        default: v0.0.2-rc.1
+      source_commit:
+        description: Expected full commit SHA for the preview tag
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -19,8 +22,7 @@ concurrency:
 
 env:
   RELEASE_TAG: ${{ inputs.release_tag }}
-  PREVIEW_TAG: v0.0.2-rc.1
-  SOURCE_COMMIT: e14bc4c790c0afb6f5e75a25bbbb740a2202be25
+  SOURCE_COMMIT: ${{ inputs.source_commit }}
 
 jobs:
   package:
@@ -46,10 +48,14 @@ jobs:
       EXTENSION: ${{ matrix.extension }}
       PACKAGED_EXE: ${{ matrix.executable }}
     steps:
-      - name: Validate release tag input
+      - name: Validate preview inputs
         run: |
-          if [[ "$RELEASE_TAG" != "$PREVIEW_TAG" ]]; then
-            echo "::error::This workflow only accepts $PREVIEW_TAG"
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]; then
+            echo "::error::Expected a release candidate tag (vMAJOR.MINOR.PATCH-rc.N)"
+            exit 1
+          fi
+          if [[ ! "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Expected a full lowercase source commit SHA"
             exit 1
           fi
           git check-ref-format "refs/tags/$RELEASE_TAG"
@@ -221,7 +227,7 @@ jobs:
               require(asset.get('state') == 'uploaded' and asset.get('digest') == f'sha256:{sha}',
                       f'Missing, incomplete or different release asset {name}')
 
-          require(tag == os.environ['PREVIEW_TAG'], 'Unsupported preview tag')
+          require(re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+', tag), 'Unsupported preview tag')
           version = tag[1:]
           installers = {}
           for target, extension in [('win32-x64', 'exe'), ('darwin-arm64', 'dmg')]:
@@ -241,8 +247,9 @@ jobs:
 
           def release_assets():
               release = api(f'releases/{release_id}')
-              require(release['tag_name'] == tag and not release['draft'] and release['published_at'] and not release.get('immutable'),
-                      f'Expected a published, editable release for {tag}')
+              require(release['tag_name'] == tag and release['prerelease'] and not release['draft']
+                      and release['published_at'] and not release.get('immutable'),
+                      f'Expected a published, editable prerelease for {tag}')
               assets = {asset['name']: asset for asset in release['assets']}
               require(len(assets) == len(release['assets']), 'Duplicate release asset names')
               return assets
