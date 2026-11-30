@@ -35,3 +35,12 @@ Linux x64，使用共享锁 `/home/wta/projects/huhu/temp/dev/verify.lock` 和 N
 - `tests/e2e/agents/homecli-workbench-tools.spec.ts`「#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路径且不回车」。
 - 工作台与冻结版 herdr-app 的同态实机视觉、实际 Electron 缩放与跨显示器 DPR，由 Lead 在候选上核对。本轮未运行 E2E、开发服务器、打包或截图取证。
 - 远端上传通过 HC，桌面控制权为前置。目录复制、跨机器引用路径与未获控制权的输入没有入口。Windows/macOS、真实 SSH/密钥、物理远端机器和发布制品 **未验证（用户自测）**。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/09-workbench-tools/)
+
+### 第三轮审查复验（task06）
+
+修复提交 `873f9f3e75856995d434c7d1484abda6398ea1ac`。
+
+- 本机与目标机 Changes 用同一 Git 内容快照计算版本。打开差异时核对列表版本并从快照读取，提交时从同一快照构造所选文件的预期树。Git 仍负责提交指定文件并保留未选暂存。提交前对 Git 已准备的索引核对树、HEAD 和分支，拦住确认后到落盘前的再次改写。选中和未选中的索引边界由真实 Git 夹具验证。 [Git 提交实现](https://github.com/git/git/blob/v2.53.0/builtin/commit.c)
+- 目标文件写入前记录仅含路径与机器身份的清理凭据。写入必须使用已创建的目录。取消、错误回执或失去控制权时，用独立的限时请求清理原目录。目标离线时保留清理记录，重连后继续核对并清理。成功返回的文件仍可供终端使用。
+- Linux、Node 24.22.1，持共享验证锁运行 `pnpm exec vitest run plugins/homecli/test/workbench-tools.test.ts` 和 `pnpm exec vitest run plugins/homecli/test/target-workspaces.test.ts`，分别 3、6 项通过。复验覆盖同一文件、同状态的两次保存，最后一次 Git 提交进程启动前改写，目标写入取消、掉线重连、迟到写入及控制权撤销。三条失败基线及通过日志见 `/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/08-terminal-canvas/review03/` 下的 `local-red.log`、`target-red.log`、`transfer-red.log`、`local-final.log`、`target-verified.log`。 `pnpm --filter @huhu/plugin-homecli run typecheck` 通过，见 `types-verified.log`。
+- Lead 在 [homecli-workbench-tools.spec.ts](../../../../../tests/e2e/agents/homecli-workbench-tools.spec.ts) 运行「#19 09 同一文件再次保存后，旧的提交确认会被拒绝」及「#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路径且不回车」，并复跑 [homecli-machines.spec.ts](../../../../../tests/e2e/agents/homecli-machines.spec.ts) 的「homecli 同路径双机各自预览、探测 CLI、启动和提交，移除 worktree 前确认影响」。真实远程 HC、SSH 主机及密钥、Windows/macOS 和 release 打包 **未验证（用户自测）**。
