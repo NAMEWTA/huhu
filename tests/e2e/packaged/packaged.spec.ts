@@ -102,7 +102,8 @@ async function start(
         expect(alive(), "Engine 进程在退出后 10 秒内仍存在").toBe(false);
       }
       if (process.platform === "linux") {
-        const core = path.join(env["HOME"]!, ".local/bin/hc");
+        const installedCore = path.join(env["HOME"]!, ".local/bin/hc");
+        const core = existsSync(installedCore) ? installedCore : "hc";
         for (const file of readdirSync(env["XDG_RUNTIME_DIR"]!)) {
           if (!/^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(file)) continue;
           const cli = fixtureCoreCli(core, { ...env, HC_SESSION: "huhu", HC_SOCKET: path.join(env["XDG_RUNTIME_DIR"]!, file) });
