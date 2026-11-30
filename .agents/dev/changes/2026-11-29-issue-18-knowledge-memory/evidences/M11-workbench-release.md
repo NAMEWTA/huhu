@@ -110,6 +110,14 @@
 - 持共享锁、Node 24.22.1 逐文件检查。Vendor Wiki 激活、Workbench 命令面板、Notes 文档会话、文件树依赖与 PDF 生命周期依次通过 12、4、119、11、3 例。四份 spec 的定向 oxlint 和 oxfmt 均通过。日志、原 trace 摘录和回告用例清单见 M11 附件 `task12-t242-*` 与 `report12.md`。
 - Lead 先以 `LEAK_ROUNDS=20 pnpm e2e tests/e2e/knowledge/leak.spec.ts -g 'H06 / F10'` 定位保留对象，修复后按默认 200 轮验收。其余六例在整合后的 Linux 候选复跑。Windows/macOS、真实 SSH／密钥、真实远程 HC machine 与 release 打包未验证（用户自测）。
 
+### 最终候选复跑后的 A02 与 F10 接续
+
+- Lead 在 `main@70102ff1` 复跑，C06 两例及工作流三例均通过。A02 的 Wiki chip 停在 `unresolved`，确认进入产品修复。Explorer 与编辑器都更新 OK 共享页面缓存，Explorer 缺少 `/api/pages` 宿主路由，因此会发布空页面集合。
+- `e18b4ca6` 为 Explorer 增加从获准 Markdown 清单生成的页面路由。页面与文档清单并发读取时复用同一次请求，`hiddenPaths` 仍只用于树列举。新增回归先证实旧路径返回空集合，修正后通过，继续核对隐藏目录不显示、全路径双链仍解析以及读请求只执行一次。
+- F10 的 20 轮确认监听器增长 160（预算 50）。`leak-dom-counters.json` 已从 Lead 的 `c3-e2e-leak20` 轨迹 ZIP 提取。脱离 DOM 的根主要是 20 棵 Notes 文档及 41 棵 TabStrip 标签项。汇总只能识别被保留的对象类别，保留路径待堆快照。`9a0db337` 将诊断 JSON 另写为独立文件，增加按需堆快照输出。
+- Node 24.22.1 持共享锁逐文件验证。Host Files、Host Fetch Scope、Vendor Wiki 激活和 Notes Explorer 依次通过 20、6、12、11 例。Editor 包级 typecheck 和三份变更文件的 oxlint、oxfmt 通过。原始结果位于 M11 附件 `task12-followup-*`。
+- Lead 在包含修复的候选复跑 `tests/e2e/knowledge/journey.spec.ts` 的 A02/A03/OP-D11 用例。在 F10 诊断候选执行 `LEAK_ROUNDS=20 LEAK_HEAP_SNAPSHOT=1 pnpm e2e tests/e2e/knowledge/leak.spec.ts -g 'H06 / F10'` 并回传本机堆快照路径。F10 产品根因与默认 200 轮验收待完成。
+
 ### 待统一候选验收与用户自测
 
 - 目录继承的实现与待跑 E2E 见上文「Vault 与目录用途验收补充」。
