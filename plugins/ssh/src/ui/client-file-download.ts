@@ -4,7 +4,7 @@ import { createRequestId, type EngineClient } from "@huhu/workbench";
 import type { FileSession } from "../shared/files.js";
 
 const fallbackBytes = 32 * 1024 * 1024;
-type Page = { dataBase64: string; size: number; nextOffset: number; eof: boolean; revision: string; sha256: string };
+type Page = { dataBase64: string; size: number; nextOffset: number; revision: string; sha256: string } & ({ eof: false } | { eof: true; fileSha256: string });
 type State = "selecting" | "downloading" | "saving" | "cancelling" | "done" | "cancelled" | "failed";
 type Download = { id: string; name: string; size: number; bytes: number; state: State; error?: string };
 const finished = new Set<State>(["done", "cancelled", "failed"]);
@@ -85,6 +85,7 @@ async function downloadClientFile(engine: EngineClient, session: FileSession, re
     copy = await engine.call<FileSession>("ssh.fileSessions.open", { fromFileSessionId: session.fileSessionId }, { write: true });
     signal.throwIfAborted();
     show({ state: "downloading" });
+    const digest = sha256.create();
     let offset = 0;
     let expectedRevision: string | undefined;
     while (true) {
@@ -108,6 +109,8 @@ async function downloadClientFile(engine: EngineClient, session: FileSession, re
       expectedRevision = page.revision;
       offset = page.nextOffset;
       if (offset > size || (page.eof && offset !== size)) throw new Error("远端文件大小已变化，请刷新后重新下载。");
+      digest.update(bytes);
+      if (page.eof && bytesToHex(digest.digest()) !== page.fileSha256) throw new Error("远端文件整文件摘要不符，未保存下载");
       if (writer) await writer.write(bytes);
       else {
         if (offset > fallbackBytes) throw new Error("此浏览器的下载超出 32 MiB 上限。");

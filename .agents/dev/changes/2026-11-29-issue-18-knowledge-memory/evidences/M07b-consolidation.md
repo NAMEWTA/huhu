@@ -20,3 +20,10 @@
 
 - Lead 运行 `tests/e2e/knowledge/memory-maintenance.spec.ts`「M7b 桌面显示整理预算和运行结果并保留人工锁定核心项」。跨入口最终签收归 M11。
 - Windows/macOS、真实 SSH 主机及密钥、真实远程 HC machine、release 打包未验证（用户自测）。
+
+## 第三轮审查修复
+
+- `cf959fa3` 将临时日额度等待记为独立状态。模型未调用且未产生费用时保留既有失败次数，按 UTC 下一日重领；整日预算本身装不下材料时仍报告配置预算失败。
+- 跨日夹具先记录一次真正失败，连续三天耗尽共享额度，恢复预算后以第二次处理继续并提交。永久失败用例仍在第三次进入死信。
+- 持锁 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-maintenance.test.ts` 通过 7 例。同入口运行 `plugins/notes/test/knowledge-maintenance.engine.test.ts` 通过 1 例。引擎夹具等待 Automations 外层发生进入终态后再触发同计划。
+- 日志位于 `/home/wta/projects/huhu/temp/dev/2026-11-29-issue-18-knowledge-memory/M11-workbench-release/` 下 `maintenance-budget-{red,green,engine-rerun}.log`。

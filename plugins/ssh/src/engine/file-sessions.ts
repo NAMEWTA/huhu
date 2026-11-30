@@ -104,8 +104,7 @@ export class FileSessions {
     if (path.isAbsolute(relative) || relative === ".." || relative.startsWith(`..${path.sep}`)) throw errors.invalidInput("本机目录超出所选范围");
   }
 
-  source(input: { hostId: string } | { fileSessionId: string }): SftpSource {
-    if ("hostId" in input) return input.hostId;
+  source(input: { fileSessionId: string }): SftpSource {
     const { session, controller, owned } = this.lookup(input.fileSessionId);
     if (owned) return { ...session, externalClient: owned.client, signal: AbortSignal.any([controller.signal, owned.signal]) };
     return { ...session, signal: controller.signal };

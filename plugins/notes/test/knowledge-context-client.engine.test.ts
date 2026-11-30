@@ -1,0 +1,156 @@
+import { randomUUID } from "node:crypto";
+import { mkdtempDisposableSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { CapabilityResult, KnowledgeCapabilityOutput } from "@huhu/contracts";
+import { expect, test } from "vitest";
+import { boot } from "../../../apps/engine/src/boot.js";
+
+type Snapshot = KnowledgeCapabilityOutput<"knowledge.context.get">;
+type Source = {
+  call(name: string, input: object): Promise<unknown>;
+  close?(): Promise<void>;
+};
+type Examples = {
+  cliKnowledge(options: { vault: string; executable: string; prefix: string[] }): Source;
+  mcpKnowledge(options: { url: string; token: string }): Promise<Source>;
+  knowledgeSession(options: { clearDerived(): void; now(): number }): {
+    bind(source: Source): void;
+    forModel<T>(start: (snapshot: Snapshot) => T): Promise<T>;
+    disconnect(): void;
+  };
+};
+
+test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect, subject change and disconnect", async () => {
+  using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-context-client-"));
+  const engine = await boot({ vaultPath: tmp.path, create: true });
+  const examplesPath = new URL("../../../apps/cli/examples/knowledge-context.mjs", import.meta.url).pathname;
+  const { cliKnowledge, mcpKnowledge, knowledgeSession } = (await import(/* @vite-ignore */ examplesPath)) as Examples;
+  const clients: Source[] = [];
+  const desktop = async <T>(capability: string, input: object = {}) => {
+    const reply = (await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() })) as CapabilityResult<T>;
+    if (!reply.ok) throw new Error(JSON.stringify(reply.error));
+    return reply.data;
+  };
+  try {
+    const scope = { scopeId: "scope-context", projectId: "client test" };
+    const other = { scopeId: "scope-other", projectId: "other client" };
+    const first = await desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "First context client" });
+    const second = await desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "Other context client" });
+    const grants = [
+      { subject: "cli", scope, purposes: ["recall"] },
+      { subject: "mcp:" + first.id, scope, purposes: ["recall"] },
+      { subject: "mcp:" + second.id, scope: other, purposes: ["recall"] },
+    ];
+    const policy = await desktop<{ revision: string }>("knowledge.policy.read");
+    await desktop("knowledge.policy.update", { expectedRevision: policy.revision, grants });
+    const resources = { "knowledge.scopes": [scope.scopeId, other.scopeId] };
+    const preview = await desktop<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources });
+    await desktop("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+    for (const capability of ["knowledge.describe", "knowledge.context.get", "knowledge.context.check"]) await desktop("gateway.update", { capability, exposed: true });
+    await desktop("gateway.mcp.update", { enabled: false });
+    await desktop("memory.remember", { statement: "Context owner one", type: "decision", scope, core: true });
+    await desktop("memory.remember", { statement: "Context owner two", type: "decision", scope: other, core: true });
+
+    const cliPath = new URL("../../../apps/cli/src/bin.ts", import.meta.url).pathname;
+    const tsxPath = new URL("../../../apps/cli/node_modules/tsx/dist/loader.mjs", import.meta.url).href;
+    const cli = cliKnowledge({ vault: tmp.path, executable: process.execPath, prefix: ["--import", tsxPath, cliPath] });
+    const derived = { toolResults: [] as string[], summary: "" };
+    let expireOnce: number | undefined;
+    const harness = knowledgeSession({
+      clearDerived: () => {
+        derived.summary = "";
+        derived.toolResults.length = 0;
+      },
+      now: () => {
+        const time = expireOnce;
+        expireOnce = undefined;
+        return time ?? Date.now();
+      },
+    });
+    const next = () => harness.forModel((snapshot) => snapshot);
+    const retain = () => {
+      derived.toolResults.push("old tool reply");
+      derived.summary = "old summary";
+    };
+    const cleared = () => expect(derived).toEqual({ toolResults: [], summary: "" });
+
+    harness.bind(cli);
+    const before = await next();
+    expect(before.items.map(({ summary }) => summary)).toEqual(["Context owner one"]);
+    retain();
+    expect((await next()).snapshotId).toBe(before.snapshotId);
+    expect(derived.summary).toBe("old summary");
+    const oldPolicy = await desktop<{ revision: string }>("knowledge.policy.read");
+    await desktop("knowledge.policy.update", { expectedRevision: oldPolicy.revision, grants });
+    expect((await next()).snapshotId).not.toBe(before.snapshotId);
+    cleared();
+
+    await desktop("gateway.mcp.update", { enabled: true });
+    const url = "http://127.0.0.1:" + engine.port + "/mcp";
+    async function connect(token: string) {
+      const source = await mcpKnowledge({ url, token });
+      clients.push(source);
+      return source;
+    }
+    const sdk = await connect(first.token);
+    harness.bind(sdk);
+    const one = await next();
+    expect(one.items.map(({ summary }) => summary)).toEqual(["Context owner one"]);
+
+    retain();
+    expireOnce = Date.parse(one.expiresAt) + 1;
+    const afterExpiry = await next();
+    expect(afterExpiry.snapshotId).not.toBe(one.snapshotId);
+    cleared();
+
+    retain();
+    await sdk.close?.();
+    cleared();
+    await expect(next()).rejects.toThrow("HUHU_DISCONNECTED");
+    harness.bind(await connect(first.token));
+    const reconnected = await next();
+    expect(reconnected.snapshotId).not.toBe(afterExpiry.snapshotId);
+
+    retain();
+    const otherClient = await connect(second.token);
+    expect(
+      await otherClient.call("knowledge.context.check", {
+        snapshotId: reconnected.snapshotId,
+        policyEpoch: reconnected.policyEpoch,
+        deletionEpoch: reconnected.deletionEpoch,
+      }),
+    ).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
+    let finishOld!: (reply: string) => void;
+    let startOld!: () => void;
+    const running = new Promise<string>((resolve) => {
+      finishOld = resolve;
+    });
+    const dispatched = new Promise<void>((resolve) => {
+      startOld = resolve;
+    });
+    const completion = harness.forModel(() => {
+      startOld();
+      return running;
+    });
+    const discard = expect(completion).rejects.toThrow("HUHU_SESSION_CHANGED");
+    await Promise.race([dispatched, completion]);
+    harness.bind(otherClient);
+    finishOld("stale reply");
+    await discard;
+    cleared();
+    expect((await next()).items.map(({ summary }) => summary)).toEqual(["Context owner two"]);
+
+    retain();
+    await desktop("gateway.mcp.update", { enabled: false });
+    const unexpectedModel = () => {
+      throw new Error("MODEL_STARTED_WITHOUT_AUTHORIZATION");
+    };
+    await expect(harness.forModel(unexpectedModel)).rejects.not.toThrow("MODEL_STARTED_WITHOUT_AUTHORIZATION");
+    cleared();
+    harness.disconnect();
+  } finally {
+    for (const client of clients) await client.close?.();
+    await engine.shutdown();
+  }
+}, 90_000);

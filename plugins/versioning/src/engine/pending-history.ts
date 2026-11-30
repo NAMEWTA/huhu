@@ -55,7 +55,7 @@ export class PendingHistory {
       const stat = statSync(this.files.abs(file), { throwIfNoEntry: false });
       if (saved === undefined && (!stat?.isFile() || stat.size > HISTORY_MAX_BYTES)) return;
       const bytes = saved === undefined ? readAsset(this.files.root, file, 0, HISTORY_MAX_BYTES, undefined, HISTORY_MAX_BYTES).bytes : Buffer.from(saved);
-      if (bytes.length > HISTORY_MAX_BYTES) return;
+      if (bytes.length > HISTORY_MAX_BYTES || !this.history.canRecord(file, bytes)) return;
       const version = versionOf(bytes);
       const executable = !!stat && (stat.mode & 0o100) !== 0;
       const slot: Pending = this.pending.get(file) ?? { rows: [], recover: new Set<string>() };
@@ -89,6 +89,25 @@ export class PendingHistory {
     clearTimeout(slot.timer);
     await this.flush(file, slot);
     if (slot.rows.length) throw new HuhuError("INTERNAL", "此文件有待重试的历史版本", { retryable: true });
+  }
+
+  async prune(paths: ReadonlySet<string>, sources: ReadonlySet<string>, sensitive: (text: string) => boolean) {
+    for (const relative of new Set([...paths, ...sources])) {
+      const slot = this.pending.get(relative);
+      clearTimeout(slot?.timer);
+      await slot?.processing;
+      const file = this.files.read(`${this.directory}/${pathKey(relative)}.json`);
+      const rows = file ? journal.parse(JSON.parse(file.bytes.toString("utf8"))).rows : [];
+      const retained = paths.has(relative) ? [] : rows.filter(({ bytes }) => !sensitive(Buffer.from(bytes, "base64").toString("utf8")));
+      this.persist(relative, retained);
+      if (slot) {
+        slot.rows = retained;
+        slot.recover = new Set(retained.map(({ id }) => id));
+        slot.dirty = false;
+        if (retained.length) this.schedule(relative, slot, this.debounceMs);
+        else this.pending.delete(relative);
+      }
+    }
   }
 
   async close(): Promise<void> {
@@ -128,7 +147,10 @@ export class PendingHistory {
         const recovered = journal.parse(JSON.parse(readFileSync(this.files.abs(`${this.directory}/${name}`), "utf8")));
         const rel = normalizeRelPath(recovered.path);
         if (!historyPathSupported(rel) || name !== `${pathKey(rel)}.json`) throw new Error("Invalid history journal identity");
-        const slot = { rows: recovered.rows, recover: new Set(recovered.rows.map(({ id }) => id)) };
+        const rows = recovered.rows.filter(({ bytes }) => this.history.canRecord(rel, Buffer.from(bytes, "base64")));
+        if (rows.length !== recovered.rows.length) this.persist(rel, rows);
+        if (!rows.length) continue;
+        const slot = { rows, recover: new Set(rows.map(({ id }) => id)) };
         this.pending.set(rel, slot);
         this.schedule(rel, slot, 0);
       } catch {

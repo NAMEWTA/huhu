@@ -10,13 +10,13 @@
 
 ## 实施入口
 
-[scanner.ts](../../../../../plugins/agent-cli/src/engine/history/scanner.ts) · [transcript.ts](../../../../../plugins/agent-cli/src/engine/history/transcript.ts) · [ai-transport.ts](../../../../../plugins/mail/src/engine/ai-transport.ts) · [index.ts](../../../../../plugins/notes/src/engine/index.ts)
+[scanner.ts](../../../../../plugins/homecli/src/engine/history/scanner.ts) · [transcript.ts](../../../../../plugins/homecli/src/engine/history/transcript.ts) · [ai-transport.ts](../../../../../plugins/mail/src/engine/ai-transport.ts) · [index.ts](../../../../../plugins/notes/src/engine/index.ts)
 
 ## 验收
 
 - [ ] 两台 HC machine 上有同一 session ID 的会话，身份不碰撞，只读取获准的原句；撤销一条来源后不再读取。来源撤销或轮转时，旧游标不能在另一台机器接续。
 - [ ] 分别制作 Codex、Claude、Pi 合成历史，超过 4 MiB/200 条仍能查回早期证据；在半行、追加、轮转、截断处重启，偏移、缺源状态与去重正确。
 - [ ] 投入同源 fork、召回回声、凭据和无原句的提案，核对根证据数、脱敏和拒绝原因。`explicit_only` 时没有后台提取；关闭用途后在途结果无法接纳。
-- [ ] 能力名在 #19 10 改为 `homecli` 的同一提交中切换，不留别名。
+- [ ] 随 #19 10 核对正式 `homecli` 能力和 `NATIVE_HISTORY_SERVICE`。
 
 [本票验收报告](../evidences/M05-evidence-ingestion.md)

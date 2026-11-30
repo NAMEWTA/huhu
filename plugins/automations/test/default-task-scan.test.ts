@@ -6,7 +6,7 @@ import type { AutomationRuleFrontmatter } from "@huhu/contracts";
 import { VaultFiles } from "@huhu/vault";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
-import { AgentDetector } from "../../agent-cli/src/engine/detect.js";
+import { AgentDetector } from "../../homecli/src/engine/detect.js";
 import { DEFAULT_TASK_SCAN_RULE_ID as ruleId } from "../src/engine/default-task-scan.js";
 import { Scheduler } from "../src/engine/scheduler.js";
 import { AutomationsService } from "../src/engine/service.js";

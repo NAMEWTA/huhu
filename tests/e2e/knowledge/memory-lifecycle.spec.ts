@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+import { existsSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
+import { openApp, rmTree } from "../helpers/launch.js";
+import { treeItem, treeSettled } from "../helpers/tree.js";
+import { call, engineReady } from "./session-slow-bridge.js";
+
+test("M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔记仍可还原", async () => {
+  test.skip(process.platform !== "linux", "此用例核对 Linux 的 XDG Trash 目录");
+  const dataHome = mkdtempSync(path.join(tmpdir(), "huhu-m8-xdg-"));
+  const original = "无关笔记.md";
+  const marker = "回收站还原唯一标记 77ce0729";
+  try {
+    const { page, vault, close } = await openApp({ XDG_DATA_HOME: dataHome }, (root) => {
+      writeFileSync(path.join(root, original), "# 无关笔记\n独立证据");
+    });
+    try {
+      await engineReady(page);
+      const saved = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement: marker, scope: {}, type: "fact" });
+      const item = await call<KnowledgeCapabilityOutput<"knowledge.read">>(page, "knowledge.read", { ref: saved.ref });
+      await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+      const views = page.getByRole("tablist", { name: "知识库视图" });
+      await views.getByRole("tab", { name: "记忆", exact: true }).click();
+      const row = page.getByRole("row").filter({ hasText: marker });
+      await row.click();
+      await page.getByRole("button", { name: "遗忘…", exact: true }).click();
+      const confirm = page.getByRole("dialog", { name: "遗忘记忆" });
+      await expect(confirm.getByRole("button", { name: "取消" })).toBeFocused();
+      await expect(confirm.getByRole("button", { name: "确认遗忘" })).toBeEnabled();
+      await confirm.getByRole("button", { name: "取消" }).click();
+      await call(page, "notes.delete", { path: item.path });
+      const trash = path.join(dataHome, "Trash", "files");
+      const originalManaged = path.join(trash, path.basename(item.path!));
+      expect(readFileSync(originalManaged, "utf8")).toContain(marker);
+      const forgotten = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", {
+        mode: "apply", ref: item.ref, expectedRevision: item.revision,
+      });
+      expect(forgotten.mode).toBe("apply");
+      await call(page, "notes.delete", { path: original });
+      expect(existsSync(path.join(vault, original))).toBe(false);
+      renameSync(originalManaged, path.join(vault, item.path!));
+      renameSync(path.join(trash, original), path.join(vault, original));
+      await views.getByRole("tab", { name: "全部资料", exact: true }).click();
+      await treeSettled(page);
+      await expect(treeItem(page, original)).toBeVisible();
+      await expect(treeItem(page, path.basename(item.path!))).toHaveCount(0);
+      await expect.poll(() => call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { query: marker }))
+        .toMatchObject({ hits: [] });
+      await expect(call(page, "notes.read", { path: item.path })).rejects.toThrow("NOT_FOUND");
+      await page.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: "记忆", exact: true }).click();
+      await page.getByRole("tablist", { name: "记忆功能" }).getByRole("tab", { name: "遗忘记录", exact: true }).click();
+      await expect(page.getByText("已阻断读取 · 删除代次 1")).toBeVisible();
+      await expect(page.getByText(/外部备份、已发送内容与第三方日志/)).toBeVisible();
+    } finally {
+      await close();
+    }
+  } finally {
+    rmTree(dataHome);
+  }
+});

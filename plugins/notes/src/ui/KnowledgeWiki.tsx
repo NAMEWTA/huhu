@@ -1,8 +1,8 @@
 import { decodeKnowledgeRef, type EventPayload, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { Button, DataTable, EmptyState, Field, Segmented, type DataTableColumn } from "@huhu/ui";
+import { Button, DataTable, Dialog, EmptyState, Field, Segmented, Select, type DataTableColumn } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
 import { BookOpen } from "lucide-react";
-import { lazy, Suspense, useId, useState } from "react";
+import { lazy, Suspense, useId, useRef, useState } from "react";
 import type { WikiPages } from "../shared/wiki.js";
 
 const Article = lazy(() => import("@huhu/editor/rich").then((module) => ({ default: module.CompactMarkdownView })));
@@ -34,6 +34,8 @@ export function KnowledgeWiki({ writable, selectedFile, pageId, select, project,
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [checked, setChecked] = useState<string[]>([]);
+  const [rebuild, setRebuild] = useState(false);
+  const cancelRebuild = useRef<HTMLButtonElement>(null);
   const selector = project.trim() ? { scope: { projectId: project.trim() } } : {};
   const status = useCapability<Status>("wiki.status", selector);
   const catalog = useCapability<WikiPages>("wiki.pages", selector);
@@ -73,15 +75,30 @@ export function KnowledgeWiki({ writable, selectedFile, pageId, select, project,
     }
   }
 
+  const enqueue = (mode: "incremental" | "rebuild") => {
+    setView("build");
+    return act(() => engine.call("wiki.compile", { ...selector, ...(selected.length && { sourceIds: selected }), mode },
+      { write: true, intentKey: createPlanIntentId() }), "已安排 Wiki 构建。");
+  };
+
   return <section className="knowledge-memory wiki-workspace" aria-label="Wiki">
     <div className="knowledge-memory-bar">
       <Segmented label="Wiki 视图" value={view} options={[{ value: "home", label: "Wiki 首页" }, { value: "build", label: "构建状态" }]}
         onChange={(value) => { select(null); setView(value); }} />
-      {writable && <Button loading={busy} disabled={running} onClick={() => {
-        setView("build");
-        void act(() => engine.call("wiki.compile", { ...selector, ...(selected.length && { sourceIds: selected }) },
-          { write: true, intentKey: createPlanIntentId() }), "已安排 Wiki 构建。");
-      }}>立即更新</Button>}
+      {writable && <div className="knowledge-memory-actions">
+        <Button loading={busy && !rebuild} disabled={running} onClick={() => void enqueue("incremental")}>
+          {latest?.work && (latest.work.backlog || latest.work.pendingTopics) ? "继续构建" : "立即更新"}
+        </Button>
+        {view === "build" && <Button disabled={running || busy} onClick={() => setRebuild(true)}>完整重建…</Button>}
+      </div>}
+      {rebuild && <Dialog open title="完整重建 Wiki" initialFocusRef={cancelRebuild}
+        onClose={() => { if (!busy) setRebuild(false); }}
+        actions={<>
+          <Button ref={cancelRebuild} disabled={busy} onClick={() => setRebuild(false)}>取消</Button>
+          <Button variant="primary" loading={busy} onClick={() => { setRebuild(false); void enqueue("rebuild"); }}>开始重建</Button>
+        </>}>
+        <p>从当前获准的来源逐批重建。核对完成后切换发布，人工段落会保留。</p>
+      </Dialog>}
     </div>
     <div className="wiki-content">
       {error && <p role="alert" className="hu-field-error">{error}</p>}
@@ -108,6 +125,13 @@ export function KnowledgeWiki({ writable, selectedFile, pageId, select, project,
             <dt>已处理</dt><dd>{latest.manifest.processed}</dd>
             <dt>失败</dt><dd>{latest.manifest.failed}</dd>
             <dt>跳过</dt><dd>{latest.manifest.skipped}</dd>
+            {latest.work && <>
+              <dt>本批提取</dt><dd>{latest.work.extracted}</dd>
+              <dt>复用</dt><dd>{latest.work.reused}</dd>
+              <dt>待处理</dt><dd>{latest.work.backlog}</dd>
+              <dt>待核主题批次</dt><dd>{latest.work.pendingTopics}</dd>
+              <dt>重核主题</dt><dd>{latest.work.reviewedTopics}</dd>
+            </>}
           </dl>
           {latest.coverage.state !== "complete" && <ul>{latest.coverage.gaps.map(({ ref, reason }, index) => <li key={String(ref) + index}>{reason}</li>)}</ul>}
           {running && writable && <Button disabled={busy} onClick={() =>
@@ -115,7 +139,12 @@ export function KnowledgeWiki({ writable, selectedFile, pageId, select, project,
         </>}
         <h3>结构与来源检查</h3>
         {lint.error && <p role="alert">{message(lint.error)}</p>}
-        {lint.data?.diagnostics.length ? <ul>{lint.data.diagnostics.map((finding, index) => <li key={finding.code + index}>{finding.message}</li>)}</ul>
+        {lint.data?.diagnostics.length ? <ul>{lint.data.diagnostics.map((finding, index) => {
+          const page = finding.ref && rows.find(({ id }) => id === decodeKnowledgeRef(finding.ref!).id);
+          return <li key={finding.code + index}>{finding.message}
+            {page && <Button onClick={() => { select(page.id); setView("home"); }}>{page.title}</Button>}
+          </li>;
+        })}</ul>
           : lint.data && <p>{lint.data.coverage.state === "unknown" ? "还没有可检查的发布。" : "已检查页面结构和证据锚点。事实准确性由来源复核。"}</p>}
         {plan.data?.plan && openAutomations && <Button onClick={() => {
           writeAutomationPlanLink(engine.vaultId, plan.data!.plan!.planId);
@@ -160,21 +189,66 @@ function WikiArticle({ page, pages, writable, select, open }: {
   page: Page; pages: Page[]; writable: boolean; select(id: string | null): void; open(path: string): void;
 }) {
   const [ref, setRef] = useState<KnowledgeRef | undefined>();
+  const engine = useEngine();
+  const cache = useQueryClient();
+  const fieldId = useId();
+  const cancel = useRef<HTMLButtonElement>(null);
   const [compare, setCompare] = useState(false);
+  const [selectedRevision, setRevision] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const versions = useCapability<KnowledgeCapabilityOutput<"wiki.history">>("wiki.history", { pageId: page.id }, { enabled: compare });
+  const older = versions.data?.find(({ revision, current }) => !current && revision === selectedRevision)
+    ?? versions.data?.find(({ current }) => !current);
+  const restorable = writable && older && ["entity", "topic", "relation", "metric"].includes(page.category);
+  async function restore() {
+    if (!older || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await engine.call("wiki.restore", { ref: older.ref, expectedRevision: page.revision }, { write: true, intentKey: createPlanIntentId() });
+      setConfirm(false);
+      setRevision("");
+      await cache.invalidateQueries({ predicate: ({ queryKey: [vaultId, name] }) => vaultId === engine.vaultId
+        && typeof name === "string" && (name.startsWith("wiki.") || name === "knowledge.read") });
+    } catch (failure) {
+      setError(message(failure));
+    } finally { setBusy(false); }
+  }
   const document = useCapability<Read>("knowledge.read", { ref: page.ref, freshness: "allow_stale" });
   const diff = useCapability<KnowledgeCapabilityOutput<"wiki.diff">>("wiki.diff",
-    { pageId: page.id, fromRevision: page.previousRevision ?? page.revision, toRevision: page.revision }, { enabled: compare });
+    { pageId: page.id, fromRevision: older?.revision ?? page.previousRevision ?? page.revision, toRevision: page.revision }, { enabled: compare });
   return <div className="wiki-page-layout">
     <article>
       <Button onClick={() => select(null)}>返回 Wiki 首页</Button>
       <h2>{page.title}</h2>
       <p className="wiki-path">{page.path} · {page.revision}</p>
+      {page.checkedReason && <p>{page.checkedReason}</p>}
       {page.freshness.state !== "current" && <p role="status">此页需要核对最新来源。请按准确修订核对引用。</p>}
       {page.override && <p role="status">生成区有人工改动，可查看三方差异。</p>}
       <div className="knowledge-memory-actions">
         {writable && page.category !== "schema" && page.category !== "usage" && <Button onClick={() => open(page.path)}>打开笔记编辑</Button>}
         {(page.previousRevision || page.override) && <Button onClick={() => setCompare(!compare)}>{compare ? "关闭版本比较" : "版本比较"}</Button>}
       </div>
+      {compare && <section aria-label="Wiki 版本">
+        {versions.error && <p role="alert">{message(versions.error)}</p>}
+        {older && <Field label="历史修订" htmlFor={fieldId}>
+          <Select id={fieldId} value={older.revision} onChange={(event) => setRevision(event.target.value)}>
+            {versions.data?.filter(({ current }) => !current).map(({ revision, at, reason }) =>
+              <option key={revision} value={revision}>{at} · {reason}</option>)}
+          </Select>
+        </Field>}
+        {restorable && <Button onClick={() => { setError(null); setConfirm(true); }}>恢复此修订…</Button>}
+      </section>}
+      {confirm && older && <Dialog open title="恢复 Wiki 修订" initialFocusRef={cancel} error={error}
+        onClose={() => { if (!busy) setConfirm(false); }}
+        actions={<>
+          <Button ref={cancel} disabled={busy} onClick={() => setConfirm(false)}>取消</Button>
+          <Button variant="primary" loading={busy} onClick={() => void restore()}>发布恢复版本</Button>
+        </>}>
+        <p>将核对 {older.revision} 的来源和当前许可。通过后发布新生成区，保留当前人工段落。</p>
+      </Dialog>}
       {diff.data && compare && <pre className="knowledge-memory-text">{diff.data.diff}</pre>}
       {diff.error && compare && <p role="alert">{message(diff.error)}</p>}
       {document.error && <p role="alert">{message(document.error)}</p>}

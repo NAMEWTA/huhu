@@ -57,7 +57,7 @@ test("model runs in Automations, detects a replacement with original evidence an
   const address = model.address();
   if (!address || typeof address === "string") throw new Error("fixture endpoint unavailable");
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
-  const call = async <C extends KnowledgeCapabilityName | "knowledge.model.configure">(capability: C, input: object = {}) => {
+  const call = async <C extends KnowledgeCapabilityName | "knowledge.model.configure" | "automations.plans.readOccurrence">(capability: C, input: object = {}) => {
     type Output = C extends KnowledgeCapabilityName ? KnowledgeCapabilityOutput<C> : unknown;
     const answer = (await engine.dispatcher.call("desktop", {
       capability,
@@ -106,6 +106,10 @@ test("model runs in Automations, detects a replacement with original evidence an
     const blocked = await start({ stage: "consolidate", scope, budget: { maxTokens: 100 } });
     await expect.poll(() => call("knowledge.jobs.read", { jobId: blocked })).toMatchObject({ state: "dead-letter", maintenance: { reason: "budget" } });
     expect(calls).toEqual(["extract", "extract"]);
+    // The inner projection can become terminal before Automations releases the occurrence.
+    const { occurrenceId } = await call("knowledge.jobs.read", { jobId: blocked });
+    expect(occurrenceId).toBeDefined();
+    await expect.poll(() => call("automations.plans.readOccurrence", { occurrenceId })).toMatchObject({ state: "failed" });
 
     const run = await start({ stage: "consolidate", scope });
     await expect

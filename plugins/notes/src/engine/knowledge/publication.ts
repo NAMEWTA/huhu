@@ -1,3 +1,4 @@
+import { lstatSync, readdirSync, rmSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import {
   HuhuError, KnowledgeCollectionVersion, KnowledgeEpochs, KnowledgeHash, KnowledgePublication, KnowledgePublicationManifest,
@@ -43,6 +44,7 @@ export interface KnowledgeCommit {
   intentKey: string;
   fingerprint: string;
   writes: readonly WriteStep[];
+  removes?: readonly string[];
   work?: readonly KnowledgeWorkIntent[];
   collections?: readonly z.infer<typeof KnowledgeCollectionVersion>[];
   fence?: (phase: "writing" | "finalizing") => void;
@@ -191,7 +193,7 @@ export class KnowledgeWriter {
     const receipt = Receipt.parse({ opId, commitSeq, fingerprint: request.fingerprint });
     const generation = `${KNOWLEDGE_DIR}/generations/${opId}`;
     const manifest = new Map(snapshot.manifest.files.map((file) => [file.logicalPath, file]));
-    const steps: WriteStep[] = [];
+    const steps: OpStep[] = [];
     const seen = new Set<string>();
     const stage = (write: WriteStep) => {
       const rel = KnowledgeVaultPath.parse(write.path);
@@ -211,6 +213,18 @@ export class KnowledgeWriter {
       }
       manifest.set(rel, entry);
     };
+    for (const path of request.removes ?? []) {
+      const rel = KnowledgeVaultPath.parse(path);
+      if (seen.has(rel) || rel === PUBLICATION_PATH) throw errors.invalidInput("发布路径重复或保留");
+      seen.add(rel);
+      const entry = manifest.get(rel);
+      if (!entry) continue;
+      manifest.delete(rel);
+      if (!rel.startsWith(KNOWLEDGE_DIR + "/")) {
+        const version = this.files.currentVersion(rel);
+        if (version) steps.push({ action: "delete", path: rel, expectedVersion: version });
+      }
+    }
     for (const write of request.writes) stage(write);
     for (const intent of request.work ?? []) {
       const entry = KnowledgeWorkIntent.parse(intent);
@@ -251,6 +265,44 @@ export class KnowledgeWriter {
     hooks?.afterCommitted?.();
     await this.finishProof(publication, hashKnowledgeBytes(bytes));
     return receipt;
+  }
+
+  /** Keep the current graph intact while removing old bytes for the affected logical paths. */
+  purgeVersions(logicalPaths: ReadonlySet<string>, paths: ReadonlySet<string>): Promise<number> {
+    const work = this.pending.then(() => {
+      this.files.assertWritable();
+      const view = this.snapshot();
+      const current = new Set(view.manifest.files.map(({ path }) => path));
+      const candidates = new Set(paths);
+      const generations = `${KNOWLEDGE_DIR}/generations`;
+      const directory = this.files.abs(generations);
+      const objects: string[] = [];
+      if (lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) {
+        for (const entry of readdirSync(directory, { withFileTypes: true })) {
+          if (!entry.isDirectory() || !CommitProof.shape.opId.safeParse(entry.name).success) continue;
+          const prefix = `${generations}/${entry.name}/`;
+          for (const logical of logicalPaths) {
+            if (!logical.startsWith(KNOWLEDGE_DIR + "/")) continue;
+            const relative = prefix + logical.slice(KNOWLEDGE_DIR.length + 1);
+            if (current.has(relative)) continue;
+            candidates.add(relative);
+            const info = lstatSync(this.files.abs(relative), { throwIfNoEntry: false });
+            if (info && (!info.isFile() || info.nlink !== 1)) throw errors.invalidInput("待清理的对象不再是独立文件");
+            if (info) objects.push(relative);
+          }
+          if (objects.some((rel) => rel.startsWith(prefix)) && view.publication?.manifest.path !== prefix + "manifest.json") {
+            candidates.add(prefix + "manifest.json");
+            if (this.files.exists(prefix + "manifest.json")) objects.push(prefix + "manifest.json");
+          }
+        }
+      }
+      const retained = this.operations.purgeRetained(candidates);
+      this.files.guardSynchronousCommit(objects);
+      for (const object of objects) rmSync(this.files.abs(object), { force: true });
+      return retained + objects.length;
+    });
+    this.pending = work.catch(() => undefined);
+    return work;
   }
 
   /** Rebuild an expendable projection against one generation, retrying if a commit overtakes it. */

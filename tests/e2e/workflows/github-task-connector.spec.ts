@@ -9,8 +9,8 @@ import { expect, test, type Page } from "@playwright/test";
 import type { CapabilityResult, PlanOccurrence, TaskDto, TaskRunSummary } from "../../../packages/contracts/src/index.js";
 import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt-inbox.js";
 import type { z } from "zod";
-import type { AgentSettingsFile } from "../../../plugins/agent-cli/src/shared/settings.js";
-import { startCodexResponsesFixture } from "../../../plugins/agent-cli/test/fixtures/codex-responses.js";
+import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
+import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { githubAuthor, githubCommentEvent, githubIssue, githubIssueEvent, githubRepository } from "../../../plugins/tasks/test/github-fixture.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { openApp, rmTree } from "../helpers/launch.js";
@@ -197,13 +197,13 @@ async function githubDeliveryJourney(mode: "list" | "echo" | "success" | "schedu
     expect(created).toMatchObject({ state: "created" });
     const id = created!.taskId;
     await desktop("tasks.github.deliveries.allow", { sourceId: source.sourceId, issueId: githubIssue.id, actorId: sender.id });
-    const { settings } = await desktop<{ settings: AgentSettingsFile }>("agent.settings.get");
-    await desktop("agent.settings.update", {
+    const { settings } = await desktop<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
+    await desktop("homecli.runtime.settings.update", {
       ...settings,
       expectedRevision: settings.revision,
       agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } } },
     });
-    const [space] = await desktop<{ id: string }[]>("agent.spaces.list");
+    const [space] = await desktop<{ id: string }[]>("homecli.workspaces.local.list");
     const original = await desktop<TaskDto>("tasks.read", { id });
     await desktop("tasks.update", { id, expectedVersion: original.version, patch: { type: "agent", execution: { spaceId: space!.id, provider: "codex" } } });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();

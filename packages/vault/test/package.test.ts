@@ -71,18 +71,50 @@ describe("数据包", () => {
   test("导入只还原业务定义，忽略旧包内的本地 Core 状态与会话回执", () => {
     const file = evilZip({
       ".huhu/vault.json": VJ,
-      ".huhu/agent-cli/spaces/space-fixture.json": "{}",
+      ".huhu/homecli/spaces/space-fixture.json": "{}",
       ".huhu/Gateways.json": '{"tokens":[{"id":"local-fixture"}]}',
       ".huhu/runtime/win/herdr/state/herdr-core/huhu/docs.json": "{}",
-      ".huhu/agent-cli/sessions/sess-fixture.json": "{}",
-      ".huhu/agent-cli/launch-requests/fixture.json": "{}",
+      ".huhu/homecli/sessions/sess-fixture.json": "{}",
+      ".huhu/homecli/launch-requests/fixture.json": "{}",
     });
     const target = path.join(tmp(), "unpacked");
     expect(importPackage(file, target).files).toBe(2);
-    expect(readFileSync(path.join(target, ".huhu/agent-cli/spaces/space-fixture.json"), "utf8")).toBe("{}");
+    expect(readFileSync(path.join(target, ".huhu/homecli/spaces/space-fixture.json"), "utf8")).toBe("{}");
     expect(existsSync(path.join(target, ".huhu/runtime"))).toBe(false);
-    expect(existsSync(path.join(target, ".huhu/agent-cli/sessions"))).toBe(false);
-    expect(existsSync(path.join(target, ".huhu/agent-cli/launch-requests"))).toBe(false);
+    expect(existsSync(path.join(target, ".huhu/homecli/sessions"))).toBe(false);
+    expect(existsSync(path.join(target, ".huhu/homecli/launch-requests"))).toBe(false);
+  });
+  test("数据包保留受管版本和工作区定义，排除本机历史和会话状态", async () => {
+    const root = makeVault();
+    const portable = [
+      ".huhu/history/managed-versions/fixture.json",
+      ".huhu/homecli/spaces/space-fixture.json",
+    ];
+    const local = [
+      ".huhu/history/local/fixture.json",
+      ".huhu/homecli/sessions/session-fixture.json",
+      ".huhu/homecli/launch-requests/request-fixture.json",
+      ".huhu/agent-cli/fixture.json",
+    ];
+    for (const relative of [...portable, ...local]) {
+      const target = path.join(root, relative);
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, relative);
+    }
+
+    const zip = path.join(tmp(), "exported.zip");
+    const { files } = await exportPackage(root, zip);
+    const entries = files.map((file) => file.path);
+    const imported = path.join(tmp(), "imported");
+    importPackage(zip, imported);
+    for (const relative of portable) {
+      expect(entries).toContain(relative);
+      expect(readFileSync(path.join(imported, relative), "utf8")).toBe(relative);
+    }
+    for (const relative of local) {
+      expect(entries).not.toContain(relative);
+      expect(existsSync(path.join(imported, relative))).toBe(false);
+    }
   });
   test("同 id 已存在 → 生成新 id", async () => {
     const zip = path.join(tmp(), "o.zip");

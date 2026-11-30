@@ -59,7 +59,7 @@ export const t = {
   prompt: "发送给 Agent 的提示词",
   choose: "请选择…",
   unavailable: "当前不可用",
-  noProvider: "没有检测到可无界面运行的 Agent CLI，先在 Agent CLI 模块里确认已安装。",
+  noProvider: "没有检测到可无界面运行的 Agent CLI，先在 homecli 里确认已安装。",
   frequency: "激活频率",
   timeOfDay: "时刻",
   zone: "时区",

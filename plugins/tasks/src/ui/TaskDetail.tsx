@@ -57,7 +57,7 @@ export function TaskDetail({
   const [source, setSource] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const agent = task.type === "agent" ? task.execution : null;
-  const spaces = useCapability<Space[]>("agent.spaces.list", {});
+  const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {});
   const space = agent ? (spaces.data ?? []).find((s) => s.id === agent.spaceId) : undefined;
   const file = useCapability<{ text: string }>("vault.readFile", { path: task.path });
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;

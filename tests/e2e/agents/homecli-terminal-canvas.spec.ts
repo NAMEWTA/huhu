@@ -1,22 +1,22 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { WorkspaceView } from "../../../plugins/agent-cli/src/shared/workspace-layout.js";
+import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function createTwoTabs(page: Page) {
   await engineReady(page);
-  await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
-  const strip = page.getByTestId("agent-workspace-tabstrip");
+  await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+  const strip = page.getByTestId("homecli-workspace-tabstrip");
   for (let count = 1; count <= 2; count++) {
     await strip.getByRole("button", { name: "新终端" }).click();
     await page.getByTestId("launch-shell").click();
     await expect(strip.getByRole("tab")).toHaveCount(count);
     await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
   }
-  const selectedSpace = page.getByTestId("agent-space-item").and(page.locator('[aria-pressed="true"]'));
+  const selectedSpace = page.getByTestId("homecli-space-item").and(page.locator('[aria-pressed="true"]'));
   const spaceId = (await selectedSpace.getAttribute("data-space-id"))!;
   const tabs = strip.getByRole("tab");
-  return { strip, tabs, spaceId, read: () => call<WorkspaceView>(page, "agent.workspace.get", { spaceId }) };
+  return { strip, tabs, spaceId, read: () => call<WorkspaceView>(page, "homecli.layout.local.get", { spaceId }) };
 }
 
 async function center(item: Locator) {
@@ -33,7 +33,7 @@ test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次
     const pane = page.getByTestId("workspace-pane");
     const begin = async () => {
       await tabs.first().click();
-      const source = await center(pane.locator(".agent-pane-drag-handle"));
+      const source = await center(pane.locator(".homecli-pane-drag-handle"));
       await page.mouse.move(source.x, source.y);
       await page.mouse.down();
       const destinationTab = await center(tabs.last());
@@ -63,7 +63,7 @@ test("#19 08 批量关闭只弹一次，安全焦点和取消返回后可收起�
   const { page, close } = await openApp();
   try {
     const { strip, tabs, spaceId, read } = await createTwoTabs(page);
-    const sessions = () => call<{ id: string; terminalId: string; state: string }[]>(page, "agent.sessions.list", { spaceId });
+    const sessions = () => call<{ id: string; terminalId: string; state: string }[]>(page, "homecli.sessions.list", { spaceId });
     const original = await sessions();
     expect(original).toHaveLength(2);
     const before = await read();

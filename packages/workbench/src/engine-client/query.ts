@@ -9,9 +9,9 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "task-run": ["tasks.", "automations.plans."],
   "task-follow-up": ["automations.followUps.get", "automations.plans."],
   "automation-rule": ["automations.list", "automations.read", "automations.plans."],
-  "agent-catalog": ["agent.catalog.detect", "agent.settings.get", "automations.plans.list", "automations.plans.read", "automations.plans.summary"],
-  "agent-session": ["agent.sessions.list", "agent.history.list"],
-  "agent-workspace": ["agent.workspace.get"],
+  "homecli-catalog": ["homecli.runtime.catalog.detect", "homecli.runtime.settings.get", "automations.plans.list", "automations.plans.read", "automations.plans.summary"],
+  "homecli-session": ["homecli.sessions.list", "homecli.history.local.list"],
+  "homecli-workspace": ["homecli.layout.local.get"],
   note: ["notes.", "vault.", "archives.", "ledger.references."], // 档案的 index.md 就是笔记：笔记变了，档案视图也要刷新
   archive: ["archives.", "notes.", "vault.", "ledger.references."],
   capture: ["inbox."],
@@ -181,7 +181,7 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
   else if (e.type === "plugin.stateChanged") {
     prefixes.push("plugins.", "capabilities.");
     if (p["id"] === "tasks") prefixes.push("tasks.", "automations.plans.", "automations.followUps.");
-    if (p["id"] === "agent-cli") prefixes.push("automations.plans.");
+    if (p["id"] === "homecli") prefixes.push("automations.plans.");
     if (p["id"] === "notes") prefixes.push("ledger.references.");
     if (p["id"] === "ssh") prefixes.push("ssh.hosts.");
     if (p["id"] === "mcp") prefixes.push("mcp.", "gateway.get");

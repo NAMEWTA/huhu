@@ -1,5 +1,6 @@
+import { createHash, type Hash } from "node:crypto";
 import type { SFTPWrapper } from "ssh2";
-import { errors } from "@huhu/contracts";
+import { HuhuError, errors } from "@huhu/contracts";
 import type { z } from "zod";
 import type { FileSessions } from "./file-sessions.js";
 import type { SshManager } from "./manager.js";
@@ -13,6 +14,7 @@ type Session = {
   remotePath: string;
   controller: AbortController;
   nextOffset: number;
+  hash: Hash;
   revision?: string;
   busy: boolean;
   ready: Promise<{ channel: SFTPWrapper; signal: AbortSignal }>;
@@ -65,7 +67,7 @@ export class WorkbenchDownloads {
           this.sessions.delete(key);
         }
       });
-    const session: Session = { fileSessionId: input.fileSessionId, remotePath: input.remotePath, controller, nextOffset: 0, ready, busy: false, done, finish };
+    const session: Session = { fileSessionId: input.fileSessionId, remotePath: input.remotePath, controller, nextOffset: 0, hash: createHash("sha256"), ready, busy: false, done, finish };
     this.sessions.set(key, session);
     return session;
   }
@@ -85,9 +87,11 @@ export class WorkbenchDownloads {
       const active = AbortSignal.any([signal, current.signal]);
       const page = await downloadChunk(current.channel, input.remotePath, input.offset, input.limit, active, input.expectedRevision);
       active.throwIfAborted();
+      session.hash.update(Buffer.from(page.dataBase64, "base64"));
       session.nextOffset = page.nextOffset;
       session.revision = page.revision;
       if (page.eof) {
+        if (session.hash.digest("hex") !== page.fileSha256) throw new HuhuError("VERSION_CONFLICT", "远端文件整文件摘要不符，未保存下载");
         session.finish();
         await session.done;
       } else {

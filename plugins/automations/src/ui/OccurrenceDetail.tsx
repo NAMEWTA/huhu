@@ -178,13 +178,13 @@ function TaskLink({ id, runId, onNavigate }: { id: string; runId?: string; onNav
 }
 
 function BoundSession({ vaultId, sessionId, generation, spaceId, onNavigate }: { vaultId: string; sessionId: string; generation: string; spaceId?: string; onNavigate: Navigate }) {
-  const sessions = useCapability<{ id: string; spaceId: string; generation?: string }[]>("agent.sessions.list", spaceId ? { spaceId } : {}, { enabled: !!onNavigate });
+  const sessions = useCapability<{ id: string; spaceId: string; generation?: string }[]>("homecli.sessions.list", spaceId ? { spaceId } : {}, { enabled: !!onNavigate });
   const original = sessions.data?.find((row) => row.id === sessionId && row.generation === generation);
   return original && onNavigate ? (
     <Button
       onClick={() => {
         requestOpenAgentSession({ vaultId, spaceId: original.spaceId, sessionId: original.id });
-        onNavigate("agent-cli");
+        onNavigate("homecli");
       }}
     >
       定位原会话

@@ -1,3 +1,4 @@
+import { openAgentHistory } from "../helpers/homecli-tools.js";
 import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -11,10 +12,10 @@ import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../pack
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
-import type { AgentSettingsFile } from "../../../plugins/agent-cli/src/shared/settings.js";
-import { leaves, type WorkspaceView } from "../../../plugins/agent-cli/src/shared/workspace-layout.js";
-import { huhuMcpStep, huhuMcpTools, startCodexResponsesFixture } from "../../../plugins/agent-cli/test/fixtures/codex-responses.js";
-import { fixtureCoreCli } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
+import { leaves, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
+import { huhuMcpStep, huhuMcpTools, startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
+import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt-inbox.js";
 import { candidatePackage, candidateEnvironment, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
@@ -108,7 +109,7 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
     await pauseRules(call);
-    const [space] = await call<{ id: string }[]>("agent.spaces.list");
+    const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
     const { at, trigger } = schedule(18);
     const task = await call<TaskDto>("tasks.create", {
       title: "后台派遣的原任务",
@@ -141,7 +142,7 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
     const managed = detail.getByTestId("managed-task-run");
     await expect(managed).toHaveAttribute("data-run-id", dispatch!.runId);
     await expect(managed).toContainText("原会话未连接或已不可用", { timeout: 12_000 });
-    expect(await call("agent.sessions.list", { spaceId: space!.id })).toEqual([]);
+    expect(await call("homecli.sessions.list", { spaceId: space!.id })).toEqual([]);
     expect(await readdir(vault)).not.toContain("Task Runs");
     await detail.getByTestId("task-status").click();
     await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
@@ -176,9 +177,9 @@ test("TW1 已受理的 Codex 失败显示在原任务且业务任务仍打开", 
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
     await pauseRules(call);
-    const [space] = await call<{ id: string }[]>("agent.spaces.list");
-    const { settings } = await call<{ settings: AgentSettingsFile }>("agent.settings.get");
-    await call("agent.settings.update", {
+    const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+    const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
+    await call("homecli.runtime.settings.update", {
       ...settings,
       expectedRevision: settings.revision,
       agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } } },
@@ -237,9 +238,9 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
     await pauseRules(call);
-    const [space] = await call<{ id: string; root: string }[]>("agent.spaces.list");
-    const { settings } = await call<{ settings: AgentSettingsFile }>("agent.settings.get");
-    await call("agent.settings.update", {
+    const [space] = await call<{ id: string; root: string }[]>("homecli.workspaces.local.list");
+    const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
+    await call("homecli.runtime.settings.update", {
       ...settings,
       expectedRevision: settings.revision,
       agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: privateHome } } },
@@ -275,7 +276,7 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     expect(await withFixtureDeadline(25_000, () => page.evaluate((vault) => window.huhuHost.vault.open(vault), desktop!.vault))).toMatchObject({ ok: true });
     await page.reload({ timeout: 20_000 });
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
-    expect(await call("agent.sessions.list", { spaceId: space!.id })).toEqual([]);
+    expect(await call("homecli.sessions.list", { spaceId: space!.id })).toEqual([]);
     expect(responses.requests).toHaveLength(sourceRequests.length);
 
     const targets = () => call<{ mode: string; nativeSessionId?: string; history?: TaskHistorySelection; available: boolean; reason?: string }[]>("tasks.dispatch.targets", { spaceId: space!.id });
@@ -310,7 +311,7 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
         execution: { spaceId: space!.id, provider: "codex", target: { mode: "resume", nativeSessionId: a.id, history: sourceA!.history } },
       }),
     ).rejects.toThrow("INVALID_INPUT");
-    expect(await call("agent.sessions.list", { spaceId: space!.id })).toEqual([]);
+    expect(await call("homecli.sessions.list", { spaceId: space!.id })).toEqual([]);
     expect(responses.requests).toHaveLength(sourceRequests.length);
 
     // Add newer rollouts outside the frozen target's Space after its selection.
@@ -330,7 +331,7 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     const questions = () => call<ReturnType<typeof TaskQuestionView.parse>[]>("tasks.questions.list", { taskId: task.id });
     await expect.poll(questions, { timeout: 45_000 }).toMatchObject([{ mode: "native_deferred", status: "awaiting" }]);
     const [run] = await listDispatches(call, task.id);
-    const sessions = await call<{ id: string; nativeSessionId: string; cwd: string }[]>("agent.sessions.list", { spaceId: space!.id });
+    const sessions = await call<{ id: string; nativeSessionId: string; cwd: string }[]>("homecli.sessions.list", { spaceId: space!.id });
     expect(sessions).toHaveLength(1);
     const [session] = sessions;
     expect(session).toMatchObject({ id: run!.session!.id, nativeSessionId: b.id, cwd });
@@ -491,9 +492,9 @@ test("TW6 历史消失后从所选摘要与产物显式开始新轮次", async (
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
     await pauseRules(call);
-    const [space] = await call<{ id: string }[]>("agent.spaces.list");
-    const { settings } = await call<{ settings: AgentSettingsFile }>("agent.settings.get");
-    await call("agent.settings.update", {
+    const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+    const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
+    await call("homecli.runtime.settings.update", {
       ...settings,
       expectedRevision: settings.revision,
       agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } } },
@@ -524,8 +525,8 @@ test("TW6 历史消失后从所选摘要与产物显式开始新轮次", async (
     const closed = await questions();
     expect(closed).toMatchObject([{ runId: old!.runId, status: "closed" }]);
     expect(closed[0]).not.toHaveProperty("reply");
-    await call("agent.sessions.kill", { id: old!.session!.id });
-    await expect.poll(async () => (await call<{ id: string; state: string }[]>("agent.sessions.list", { spaceId: space!.id })).some(({ id, state }) => id === old!.session!.id && state !== "exited")).toBe(false);
+    await call("homecli.sessions.kill", { id: old!.session!.id });
+    await expect.poll(async () => (await call<{ id: string; state: string }[]>("homecli.sessions.list", { spaceId: space!.id })).some(({ id, state }) => id === old!.session!.id && state !== "exited")).toBe(false);
     const summary = "SUMMARY-SELECTED";
     const excluded = "SUMMARY-EXCLUDED";
     const { comment } = await call<{ comment: { id: string } }>("tasks.comments.add", { taskId: task.id, body: `${summary} [[${artifact}]]` });
@@ -597,7 +598,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     // The backdoor caller bypasses the workbench cache invalidation, so reload to read the new zone.
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const [space] = await call<{ id: string }[]>("agent.spaces.list");
+    const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
     const task = await call<TaskDto>("tasks.create", { title: "回拨与截止", type: "agent", execution: { spaceId: space!.id, provider: "codex" }, due: "2099-12-01" });
     const detail = await openTask(page, task.title);
     await detail.getByTestId("detail-edit").click();
@@ -724,7 +725,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       const call = caller(page);
       ({ id: vaultId } = await call<{ id: string }>("vault.info"));
       await pauseRules(call);
-      const [space] = await call<{ id: string }[]>("agent.spaces.list");
+      const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
       const seed = await call<TaskDto>("tasks.create", {
         title: "原会话夹具",
         body: "Reply only with READY. Do not run tools.",
@@ -778,7 +779,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       await expect.poll(() => readFile(path.join(gate, "pending.json"), "utf8").catch(() => ""), { timeout: 45_000 }).toMatch(/^\{.+\}$/);
       const pending = JSON.parse(await readFile(path.join(gate, "pending.json"), "utf8")) as ExecutionReceipt;
       expect(pending).toMatchObject({ kind: "result", execution: { dispatchId: run!.dispatchId, runId: run!.runId } });
-      const agentRoot = path.join(userData, "agent-cli", "codex-dispatch");
+      const agentRoot = path.join(userData, "homecli", "codex-dispatch");
       const [localVault] = await readdir(agentRoot);
       const agentReceipts = path.join(agentRoot, localVault!, "agent-receipts");
       const agentRows = await Promise.all((await readdir(agentReceipts)).filter((file) => file.endsWith(".json")).map(async (file) => JSON.parse(await readFile(path.join(agentReceipts, file), "utf8")) as { receipt: ExecutionReceipt }));
@@ -871,13 +872,13 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       const templateResponses = await startCodexResponsesFixture({ seedReply: "TEMPLATE-JOURNEY-RESULT" });
       try {
         await writeFile(path.join(providerHome, "config.toml"), templateResponses.config, { mode: 0o600 });
-        const { settings } = await call<{ settings: AgentSettingsFile }>("agent.settings.get");
-        await call("agent.settings.update", {
+        const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
+        await call("homecli.runtime.settings.update", {
           expectedRevision: settings.revision,
           defaultAgent: settings.defaultAgent,
           agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider!, enabled: true } },
         });
-        const available = await call<{ id: string; installed: boolean; headless: boolean; path?: string }[]>("agent.catalog.refresh");
+        const available = await call<{ id: string; installed: boolean; headless: boolean; path?: string }[]>("homecli.runtime.catalog.refresh");
         expect(available.find(({ id }) => id === "codex")).toMatchObject({ installed: true, headless: true, path: provider });
         const template = await call<Rule>("automations.create", {
           title: "候选包新模板",
@@ -890,7 +891,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
         expect(await call("automations.runNow", intent)).toEqual(invocation);
         const linked = await call<{ dispatches: { taskId: string; runId: string }[] }>("automations.activations.dispatches", { ruleId: template.id, activationId: invocation.activationId });
         if (linked.dispatches.length !== 1) {
-          const catalog = await call<{ id: string; installed: boolean; headless: boolean; path?: string }[]>("agent.catalog.detect");
+          const catalog = await call<{ id: string; installed: boolean; headless: boolean; path?: string }[]>("homecli.runtime.catalog.detect");
           const detected = catalog.find(({ id }) => id === "codex");
           const occurrence = JSON.parse(await readFile(path.join(vault, ".huhu", "automations", "task-scan-occurrences", `${invocation.activationId}.json`), "utf8")) as {
             id: string;
@@ -1030,14 +1031,14 @@ esac
     const catalog = await call<{ name: string; exposed: boolean; exposable: boolean }[]>("capabilities.list", { includeInactive: true });
     expect(catalog.every(({ exposed }) => !exposed)).toBe(true);
     expect(catalog.find(({ name }) => name === "tasks.receipts.consume")).toMatchObject({ exposable: false });
-    const catalogPolicy = (exposed: boolean) => call("gateway.update", { capability: "agent.catalog.detect", exposed });
+    const catalogPolicy = (exposed: boolean) => call("gateway.update", { capability: "homecli.runtime.catalog.detect", exposed });
     expect(await catalogPolicy(true)).toMatchObject({ exposed: true });
-    const [homeSpace] = await call<Space[]>("agent.spaces.list");
-    const settings = await call<{ settings: { revision: number } }>("agent.settings.get");
-    await call("agent.settings.update", { expectedRevision: settings.settings.revision, defaultAgent: null, agents: { claude: { enabled: false }, pi: { command: pi, args: [] } } });
-    const sessions = (spaceId: string) => call<Session[]>("agent.sessions.list", { spaceId });
-    const workspace = (spaceId: string) => call<WorkspaceView>("agent.workspace.get", { spaceId });
-    const agent = () => page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    const [homeSpace] = await call<Space[]>("homecli.workspaces.local.list");
+    const settings = await call<{ settings: { revision: number } }>("homecli.runtime.settings.get");
+    await call("homecli.runtime.settings.update", { expectedRevision: settings.settings.revision, defaultAgent: null, agents: { claude: { enabled: false }, pi: { command: pi, args: [] } } });
+    const sessions = (spaceId: string) => call<Session[]>("homecli.sessions.list", { spaceId });
+    const workspace = (spaceId: string) => call<WorkspaceView>("homecli.layout.local.get", { spaceId });
+    const agent = () => page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
     const startShell = async (trigger: ReturnType<Page["getByTestId"]>, count: number) => {
       await trigger.click();
@@ -1055,9 +1056,9 @@ esac
     await page.getByLabel("Space 名称").fill("W8 第二工作区");
     await page.getByLabel("工作目录", { exact: true }).fill(other);
     await page.getByTestId("space-save").click();
-    await expect(page.getByTestId("agent-space-item").filter({ hasText: "W8 第二工作区" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "W8 第二工作区" })).toHaveAttribute("aria-pressed", "true");
     await startShell(page.getByTestId("workspace-pane-launch"), 1);
-    const otherSpace = (await call<Space[]>("agent.spaces.list")).find(({ name }) => name === "W8 第二工作区")!;
+    const otherSpace = (await call<Space[]>("homecli.workspaces.local.list")).find(({ name }) => name === "W8 第二工作区")!;
     const otherLayout = await workspace(otherSpace.id);
     expect((await workspace(homeSpace!.id)).layout).toEqual(originalLayout.layout);
 
@@ -1085,7 +1086,7 @@ esac
     expect(currentLeaves).toEqual(expect.arrayContaining([...leaves(originTab!.pane), expect.objectContaining({ sessionId: session.id })]));
     expect(currentLeaves).toHaveLength(leaves(originTab!.pane).length + 1);
     await expect(pane(anchor!.id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-    await pane(session.id).getByTestId("agent-review-toggle").click();
+    await pane(session.id).getByTestId("homecli-review-toggle").click();
     await expect(page.getByTestId("review-panel").getByTestId("review-file").filter({ hasText: "w8-review.md" })).toBeVisible();
 
     await app!.close();
@@ -1107,8 +1108,8 @@ esac
     await expect.poll(() => readFile(heldFile, "utf8").catch(() => ""), { timeout: 35_000 }).toMatch(/^\{.+\}$/);
     const held = JSON.parse(await readFile(heldFile, "utf8")) as ExecutionReceiptAck;
     expect(held).toMatchObject({ stage: "tasks_consumed", receipt: { execution: { dispatchId, runId: run.runId, attempt: 1, sessionBinding: { sessionId: session.id, coreAddress: session.terminalId } } } });
-    const [localVault] = await readdir(path.join(userData, "agent-cli", "codex-dispatch"));
-    const agentRoot = path.join(userData, "agent-cli", "codex-dispatch", localVault!);
+    const [localVault] = await readdir(path.join(userData, "homecli", "codex-dispatch"));
+    const agentRoot = path.join(userData, "homecli", "codex-dispatch", localVault!);
     const books = path.join(agentRoot, "agent-receipts");
     const saved = await Promise.all(
       (await readdir(books))
@@ -1168,9 +1169,8 @@ esac
     expect((await listDispatches(call, task.id))[0]).toMatchObject({ runId: run.runId, dispatchId, attempt: 1 });
 
     await agent();
-    await page.getByTestId("agent-space-item").filter({ hasText: homeSpace!.name }).click();
-    const toggleHistory = page.getByTestId("agent-history-toggle");
-    if (!(await page.getByTestId("agent-history").isVisible())) await toggleHistory.click();
+    await page.getByTestId("homecli-space-item").filter({ hasText: homeSpace!.name }).click();
+    await openAgentHistory(page);
     const history = page.getByTestId("history-item").filter({ hasText: "W8 原历史" });
     await history.getByTestId("history-resume").click();
     await page.getByTestId("history-launch").getByRole("button", { name: "恢复会话" }).click();
@@ -1181,7 +1181,7 @@ esac
     await call("tasks.dispatch", { taskId: next.id, dispatchId: randomUUID(), expectedVersion: next.version, inputRevision: next.inputRevision, inputHash: next.inputHash });
     await expect.poll(() => listDispatches(call, next.id)).toMatchObject([{ state: "blocked", reason: "target_unavailable" }]);
     await expect.poll(comments).toHaveLength(1);
-    const core = await call<{ version: string }>("agent.core.status");
+    const core = await call<{ version: string }>("homecli.runtime.coreStatus");
     const codexVersion = execFileSync(provider!, ["--version"], { env, encoding: "utf8" }).trim();
     await testInfo.attach("W8 原生会话与两段 ACK", {
       contentType: "application/json",
@@ -1228,13 +1228,13 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     source = await openCandidateDesktop({ identityAttachment: "workspace-package-source", disableProviderDetection: true });
     const page = source.page;
     const call = caller(page);
-    const spaces = await call<{ id: string; root: string; name: string }[]>("agent.spaces.list");
+    const spaces = await call<{ id: string; root: string; name: string }[]>("homecli.workspaces.local.list");
     const space = spaces.find(({ root }) => root === source?.vault)!;
     expect(space).toBeDefined();
-    const outside = await call<{ id: string }>("agent.spaces.save", { root: external, name: "原外部目录" });
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    const outside = await call<{ id: string }>("homecli.workspaces.local.save", { root: external, name: "原外部目录" });
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page
-      .getByTestId("agent-space-item")
+      .getByTestId("homecli-space-item")
       .filter({ has: page.getByText(space.name, { exact: true }) })
       .click();
     await page.getByTestId("workspace-pane-launch").click();
@@ -1243,7 +1243,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     await page.getByTestId("workspace-split-right").click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveCount(2, { timeout: 15_000 });
-    const original = await call<WorkspaceView>("agent.workspace.get", { spaceId: space.id });
+    const original = await call<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id });
     expect(original.layout.tabs[0]?.pane).toMatchObject({ kind: "split", axis: "columns" });
     const before = leaves(original.layout.tabs[0]!.pane);
     expect(before.every(({ sessionId }) => !!sessionId)).toBe(true);
@@ -1252,28 +1252,28 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     target = await openCandidateDesktop({ identityAttachment: "workspace-package-target", vault: targetDir, importPackage: zipPath });
     const sourceIdentity = await source.confirmEngine();
     expect((await target.confirmEngine()).vaultId).not.toBe(sourceIdentity.vaultId);
-    expect(await call<WorkspaceView>("agent.workspace.get", { spaceId: space.id })).toEqual(original);
+    expect(await call<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id })).toEqual(original);
     const restoredPage = target.page;
     const read = caller(restoredPage);
-    await restoredPage.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    await restoredPage.getByRole("button", { name: "homecli", exact: true }).first().click();
     await restoredPage
-      .getByTestId("agent-space-item")
+      .getByTestId("homecli-space-item")
       .filter({ has: restoredPage.getByText(space.name, { exact: true }) })
       .click();
     await expect(restoredPage.getByTestId("workspace-pane").filter({ hasText: "未绑定终端" })).toHaveCount(2);
     await expect(restoredPage.getByTestId("terminal-view")).toHaveCount(0);
-    const restored = await read<WorkspaceView>("agent.workspace.get", { spaceId: space.id });
+    const restored = await read<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id });
     expect(restored).toMatchObject({ version: 0, layout: { tabs: [{ pane: { kind: "split", axis: "columns", ratio: 0.5 } }] } });
     expect(leaves(restored.layout.tabs[0]!.pane)).toMatchObject([
       { sessionId: null, unbound: true },
       { sessionId: null, unbound: true },
     ]);
-    expect(await read("agent.sessions.list", { spaceId: space.id })).toEqual([]);
-    await restoredPage.getByTestId("agent-space-item").filter({ hasText: "原外部目录" }).click();
-    expect(await read("agent.spaces.list")).toContainEqual(expect.objectContaining({ id: outside.id, root: "", binding: { status: "needs-binding", reason: "external" } }));
+    expect(await read("homecli.sessions.list", { spaceId: space.id })).toEqual([]);
+    await restoredPage.getByTestId("homecli-space-item").filter({ hasText: "原外部目录" }).click();
+    expect(await read("homecli.workspaces.local.list")).toContainEqual(expect.objectContaining({ id: outside.id, root: "", binding: { status: "needs-binding", reason: "external" } }));
     await expect(restoredPage.getByText("请在此 Vault 中重新选择外部工作目录。", { exact: false })).toBeVisible();
     await expect(restoredPage.getByTestId("workspace-pane-launch")).toBeDisabled();
-    expect(await read("agent.core.status")).toMatchObject({ state: "idle" });
+    expect(await read("homecli.runtime.coreStatus")).toMatchObject({ state: "idle" });
     await expect(lstat(path.join(targetDir, ".huhu/runtime", machineId(), "herdr"))).rejects.toMatchObject({ code: "ENOENT" });
     await testInfo.attach("workspace-package-restore", { contentType: "application/json", body: JSON.stringify({ exported, original: { version: original.version, panes: before.length }, restored }) });
   }, [
@@ -1323,8 +1323,8 @@ async function withTaskCodex(
     const call = caller(page);
     ({ id: vaultId } = await call<{ id: string }>("vault.info"));
     await pauseRules(call);
-    const { settings } = await call<{ settings: AgentSettingsFile }>("agent.settings.get");
-    await call("agent.settings.update", {
+    const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
+    await call("homecli.runtime.settings.update", {
       ...settings,
       expectedRevision: settings.revision,
       agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } } },
@@ -1367,7 +1367,7 @@ async function expectTaskResult(call: Call, task: TaskDto, text: string) {
 }
 
 async function taskFixtureBearer(root: string): Promise<string> {
-  const launches = path.join(root, "desktop", "agent-cli", "codex-dispatch");
+  const launches = path.join(root, "desktop", "homecli", "codex-dispatch");
   for (const vaultDir of await readdir(launches)) {
     for (const attempt of await readdir(path.join(launches, vaultDir))) {
       const marker = await readFile(path.join(launches, vaultDir, attempt, "task-mcp-active.json"), "utf8").catch(() => "");
@@ -1416,7 +1416,7 @@ test("受控 Task 只调用授权工具，结束和撤销后旧会话失效", as
         for (const source of [allowedSource, otherSource]) {
           expect(await call("mcp.sources.refresh", { sourceId: source.sourceId, expectedRevision: source.revision })).toMatchObject({ state: "ready", toolCount: 1 });
         }
-        const [space] = await call<{ id: string }[]>("agent.spaces.list");
+        const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
         async function createAuthorizedTask(title: string) {
           const task = await call<TaskDto>("tasks.create", { title, body: "调用经授权的工具。", type: "agent", execution: { spaceId: space!.id, provider: "codex" } });
           const detail = await openTask(page, task.title);
@@ -1495,8 +1495,8 @@ test("同一受控任务写授权文件、调用内置与外部工具并按原�
       async ({ desktop: { page }, call, responses, root }) => {
         workspace = path.join(root, "workspace");
         await mkdir(workspace);
-        const space = await call<{ id: string; revision: number }>("agent.spaces.save", { name: "Task MCP 写入空间", root: workspace });
-        await call("agent.spaces.dispatchWriteApproval", { id: space.id, expectedRevision: space.revision, allowed: true });
+        const space = await call<{ id: string; revision: number }>("homecli.workspaces.local.save", { name: "Task MCP 写入空间", root: workspace });
+        await call("homecli.workspaces.local.dispatchWriteApproval", { id: space.id, expectedRevision: space.revision, allowed: true });
         const source = await publishTaskEcho(call, upstream.url, "task_workspace");
         await call("gateway.update", { capability: "vault.info", exposed: true });
         await call("gateway.mcp.update", { enabled: true });
@@ -1551,7 +1551,7 @@ test("TW1 各可信终态显示独立运行结果并释放已证结束的占用"
         return { result: "迟到结果" };
       },
       async ({ desktop: { page }, call, responses, gate }) => {
-        const [space] = await call<{ id: string }[]>("agent.spaces.list");
+        const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
         const dispatch = async (title: string, dispatchId: string) => {
           const task = await call<TaskDto>("tasks.create", { title, body: title, type: "agent", execution: { spaceId: space!.id, provider: "codex" } });
           await call("tasks.dispatch", { taskId: task.id, dispatchId, expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash });
@@ -1606,7 +1606,7 @@ test("停用时已受理的手动和定时运行继续收尾，未受理队列�
         return { result: body.includes("G1-MANUAL") ? "原手动运行已收尾" : "原定时运行已收尾" };
       },
       async ({ desktop: { page, vault }, call, responses }) => {
-        const [space] = await call<{ id: string }[]>("agent.spaces.list");
+        const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
         const create = (title: string, tags: string[], availableAt?: string) =>
           call<TaskDto>("tasks.create", { title, body: title, tags, type: "agent", execution: { spaceId: space!.id, provider: "codex" }, ...(availableAt && { availableAt }) });
         const manual = await create("G1-MANUAL", ["g1-manual"]);
@@ -1689,7 +1689,7 @@ test("受控 Task 经公开入口使用 SSH 和账本，撤权后原运行仍可
         const preview = await call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources, changes });
         await call("gateway.policy.update", { resources, changes, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
         await call("gateway.mcp.update", { enabled: true });
-        const [space] = await call<{ id: string }[]>("agent.spaces.list");
+        const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
         const task = await call<TaskDto>("tasks.create", {
           title: "SSH 和账本联合运行",
           body: "读取授权的 SSH 主机和账本记录。",

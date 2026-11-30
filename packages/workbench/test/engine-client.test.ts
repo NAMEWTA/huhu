@@ -152,17 +152,17 @@ describe("查询失效", () => {
   test("原生会话身份确认后，正在读取的历史列表随后重查并恢复资格", async () => {
     const qc = new QueryClient();
     let childConfirmed = false;
-    const historyKey = queryKey("vault-a", "agent.history.list", { spaceId: "space", query: "parent", offset: 0 });
+    const historyKey = queryKey("vault-a", "homecli.history.local.list", { spaceId: "space", query: "parent", offset: 0 });
     const history = watchVersion(qc, historyKey, () => Number(childConfirmed));
-    const sessionsKey = queryKey("vault-a", "agent.sessions.list", { spaceId: "space" });
-    const otherVault = queryKey("vault-b", "agent.history.list", { spaceId: "space" });
-    const transcript = queryKey("vault-a", "agent.history.read", { historyId: "parent" });
+    const sessionsKey = queryKey("vault-a", "homecli.sessions.list", { spaceId: "space" });
+    const otherVault = queryKey("vault-b", "homecli.history.local.list", { spaceId: "space" });
+    const transcript = queryKey("vault-a", "homecli.history.local.read", { historyId: "parent" });
     for (const key of [sessionsKey, otherVault, transcript]) qc.setQueryData(key, {});
     try {
       const oldRead = history.observer.refetch();
       expect(history.requests.map(({ version }) => version)).toEqual([0]);
       childConfirmed = true;
-      const refreshed = invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "agent-session", id: "child", op: "updated" } });
+      const refreshed = invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "homecli-session", id: "child", op: "updated" } });
       expect(history.requests[0]?.signal.aborted).toBe(false);
       history.requests[0]?.finish();
       await oldRead;
@@ -510,12 +510,12 @@ describe("查询失效", () => {
 
   test("Agent 目录变动刷新当前 Vault 的计划可用性与提供者，运行历史保持缓存", async () => {
     const qc = new QueryClient();
-    const affected = ["agent.settings.get", "agent.catalog.detect", "automations.plans.list", "automations.plans.read", "automations.plans.summary"];
-    const unrelated = ["automations.plans.history", "agent.sessions.list"];
+    const affected = ["homecli.runtime.settings.get", "homecli.runtime.catalog.detect", "automations.plans.list", "automations.plans.read", "automations.plans.summary"];
+    const unrelated = ["automations.plans.history", "homecli.sessions.list"];
     for (const vault of ["vault-a", "vault-b"]) {
       for (const name of [...affected, ...unrelated]) qc.setQueryData(queryKey(vault, name), {});
     }
-    await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "agent-catalog", id: "providers", op: "updated" } });
+    await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "homecli-catalog", id: "providers", op: "updated" } });
     for (const name of affected) {
       expect(qc.getQueryState(queryKey("vault-a", name))?.isInvalidated).toBe(true);
       expect(qc.getQueryState(queryKey("vault-b", name))?.isInvalidated).toBe(false);

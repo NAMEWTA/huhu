@@ -44,7 +44,8 @@ export const DownloadBytes = TransferHandle.extend({
   limit: z.int().min(1).max(chunkLimit).default(chunkLimit),
   expectedRevision: TargetRevision.optional(),
 });
-export const DownloadPage = z.strictObject({ dataBase64: z.base64(), size: z.int().min(0).max(chunkLimit), nextOffset: z.int().nonnegative(), eof: z.boolean(), revision: TargetRevision, sha256: TargetRevision });
+const DownloadPageFields = z.strictObject({ dataBase64: z.base64(), size: z.int().min(0).max(chunkLimit), nextOffset: z.int().nonnegative(), revision: TargetRevision, sha256: TargetRevision });
+export const DownloadPage = z.discriminatedUnion("eof", [DownloadPageFields.extend({ eof: z.literal(false) }), DownloadPageFields.extend({ eof: z.literal(true), fileSha256: TargetRevision })]);
 const Size = z.strictObject({ size: z.int().nonnegative() });
 const Ok = z.strictObject({ ok: z.literal(true) });
 
@@ -159,7 +160,7 @@ export class PublicFileSessions {
     }
   }
 
-  withSftp<T>(context: CapabilityContext, id: string, work: (channel: SFTPWrapper, signal: AbortSignal) => Promise<T>, request?: { kind: "transfer" | "search"; id: string }) {
+  withSftp<T>(context: CapabilityContext, id: string, work: (channel: SFTPWrapper, signal: AbortSignal) => Promise<T>, request?: { kind: "transfer" | "search"; id: string; timeoutMs?: number }) {
     if (request) {
       const generation = JSON.stringify([request.kind, request.id]);
       const key = JSON.stringify([id, generation]);
@@ -172,7 +173,7 @@ export class PublicFileSessions {
         const signal = AbortSignal.any([context.signal, controller.signal]);
         this.activeRequests.set(key, controller);
         try {
-          return await this.manager.withSftp(files.source({ fileSessionId: id }), "external", "", work, { signal, timeoutMs: 30_000 });
+          return await this.manager.withSftp(files.source({ fileSessionId: id }), "external", "", work, { signal, timeoutMs: request.timeoutMs ?? 30_000 });
         } finally {
           this.activeRequests.delete(key);
         }
@@ -182,7 +183,7 @@ export class PublicFileSessions {
   }
 
   download(context: CapabilityContext, { fileSessionId, remotePath, offset, limit, transferId, expectedRevision }: z.infer<typeof DownloadBytes>) {
-    return this.withSftp(context, fileSessionId, (channel, signal) => sftp.downloadChunk(channel, remotePath, offset, limit, signal, expectedRevision), { kind: "transfer", id: transferId });
+    return this.withSftp(context, fileSessionId, (channel, signal) => sftp.downloadChunk(channel, remotePath, offset, limit, signal, expectedRevision), { kind: "transfer", id: transferId, timeoutMs: 30 * 60_000 });
   }
 
   cancelTransfer(context: CapabilityContext, { fileSessionId, transferId, intentKey }: z.infer<typeof TransferHandle> & { intentKey?: string | undefined }) {

@@ -124,16 +124,25 @@ export function terminalHighlightViewport(buffer: IBuffer, cols: number, firstRo
   };
 }
 
-export function terminalLinks(buffer: IBuffer, cols: number, row: number): { range: IBufferRange; text: string }[] {
+const referencePattern = /^(?:file:\/\/[^\p{Cc}]+|(?:[a-z0-9_.-]+\/)?t[0-9a-z]+|(?:(?:[a-z]:)?[/\\]|\.\.?[/\\]|[\p{L}\p{N}_-][\p{L}\p{N}_.-]*[/\\])[^\s<>:"'|?*]+(?::[0-9]+(?::[0-9]+)?)?)$/iu;
+
+export function terminalReference(value: string): string | undefined {
+  return referencePattern.test(value) ? value : undefined;
+}
+
+export function terminalLinks(buffer: IBuffer, cols: number, row: number, references = false): { range: IBufferRange; text: string }[] {
   let first = row;
   while (first > 0 && buffer.getLine(first)?.isWrapped) first--;
   const { parts, text } = readLine(buffer, cols, first);
-  return [...text.matchAll(/https?:\/\/[^\s<>"'`]+/giu)].flatMap((match) => {
+  const matcher = references ? /[^\s<>"'`]+/gu : /https?:\/\/[^\s<>"'`]+/giu;
+  return [...text.matchAll(matcher)].slice(0, 1024).flatMap((match) => {
     let value = match[0].replace(/[.,;!?]+$/gu, "");
     let extra = value.split(")").length - value.split("(").length;
     while (extra-- > 0 && value.endsWith(")")) value = value.slice(0, -1);
-    if (!terminalHttpUrl(value)) return [];
-    const position = range(parts, cols, match.index, value.length);
+    const leading = references ? /^[([{]+/u.exec(value)?.[0].length ?? 0 : 0;
+    value = value.slice(leading).replace(/[\]}]+$/gu, "");
+    if (!terminalHttpUrl(value) && !(references && terminalReference(value))) return [];
+    const position = range(parts, cols, match.index + leading, value.length);
     return position.start.y <= row && position.end.y >= row ? [{ range: position, text: value }] : [];
   });
 }

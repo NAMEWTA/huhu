@@ -306,9 +306,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     call: (capability, input, idempotencyKey) => api.call(capability, input, idempotencyKey ? { idempotencyKey } : undefined),
     launchTerminal: (ruleId, action, input, signal, expectedEnvironmentRevision) =>
       terminalEnvironments.use(ruleId, action, input, expectedEnvironmentRevision, async (env) => {
-        if (!env) return (await api.call("agent.sessions.launch", input, { idempotencyKey: input.requestId, signal })) as { id: string };
-        const agent = api.service<{ launch(request: typeof input & { env: Record<string, string> }, signal: AbortSignal): Promise<{ id: string }> }>("agentProtectedTerminal");
-        if (!agent) throw errors.invalidInput("Agent CLI 的受保护启动服务不可用");
+        if (!env) return (await api.call("homecli.sessions.launch", input, { idempotencyKey: input.requestId, signal })) as { id: string };
+        const agent = api.service<{ launch(request: typeof input & { env: Record<string, string> }, signal: AbortSignal): Promise<{ id: string }> }>("homecliProtectedTerminal");
+        if (!agent) throw errors.invalidInput("homecli 的受保护启动服务不可用");
         return agent.launch({ ...input, env }, signal);
       }),
     notify: opts.notify ?? (() => undefined),
@@ -387,8 +387,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     () => reminders,
     async (target, signal) => {
       const { kind, id } = target;
-      if (kind === "hc-machine" || kind === "hc-session") return (await api.service<AgentObservation>("agentObservation")?.hcStatus(target, signal)) ?? "unknown";
-      if (kind === "agent-session") return (await api.service<AgentObservation>("agentObservation")?.status(id)) ?? "unknown";
+      if (kind === "hc-machine" || kind === "hc-session") return (await api.service<AgentObservation>("homecliObservation")?.hcStatus(target, signal)) ?? "unknown";
+      if (kind === "homecli-session") return (await api.service<AgentObservation>("homecliObservation")?.status(id)) ?? "unknown";
       const task = await api.service<TaskActivityQuery>("taskActivity")?.readTaskActivity(id, signal);
       if (!task) return "unknown";
       if (task.status === "completed") return "completed";
@@ -397,7 +397,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     },
     now,
     (id) => api.events.publish("entity.changed", { kind: "automation-activation", id, op: "updated" }),
-    ({ kind }) => (kind === "task" ? !!api.service<TaskActivityQuery>("taskActivity") : !!api.service<AgentObservation>("agentObservation")),
+    ({ kind }) => (kind === "task" ? !!api.service<TaskActivityQuery>("taskActivity") : !!api.service<AgentObservation>("homecliObservation")),
     gate.allows,
   );
   const focus = opts.focusDeadline ? new FocusDeadlinePlans(opts.focusDeadline, svc, () => reminders, api.vault.vaultId, stateFiles.readOnly, now, gate.allows) : undefined;

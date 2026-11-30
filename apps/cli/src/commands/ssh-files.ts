@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { constants } from "node:fs";
-import { link, mkdtemp, open, rename, rm, type FileHandle } from "node:fs/promises";
+import { constants, linkSync, renameSync, rmSync } from "node:fs";
+import { mkdtemp, open, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { CapabilityIntentKeySchema, errors, HuhuError, type CapabilityResult } from "@huhu/contracts";
 import type { CapabilityConnection } from "../connect.js";
@@ -12,11 +12,11 @@ const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex")
 const validDigest = (value: unknown): value is string => typeof value === "string" && /^[a-f0-9]{64}$/u.test(value);
 
 type Upload = { transferId: string; offset: number; chunkBytes: number; maxBytes: number };
-type DownloadPage = { dataBase64: string; size: number; nextOffset: number; eof: boolean; revision: string; sha256: string };
+type DownloadPage = { dataBase64: string; size: number; nextOffset: number; revision: string; sha256: string } & ({ eof: false } | { eof: true; fileSha256: string });
 type UploadReceipt = { transferId: string; size: number; sha256: string };
 
-async function call<T>(connection: CapabilityConnection, capability: string, input: object): Promise<T> {
-  const result = await callCapability(connection, capability, input);
+async function call<T>(connection: CapabilityConnection, capability: string, input: object, signal?: AbortSignal): Promise<T> {
+  const result = await callCapability(connection, capability, input, undefined, signal);
   if (!result.ok) {
     const { code, message, retryable, details, recovery } = result.error;
     throw new HuhuError(code, message, { retryable, ...(details && { details }), ...(recovery && { recovery }) });
@@ -97,11 +97,13 @@ export async function uploadSshFile(connection: CapabilityConnection, options: {
   }
 }
 
-export async function downloadSshFile(connection: CapabilityConnection, options: { fileSessionId: string; remotePath: string; localPath: string; overwrite?: boolean }): Promise<CapabilityResult<unknown>> {
+export async function downloadSshFile(connection: CapabilityConnection, options: { fileSessionId: string; remotePath: string; localPath: string; overwrite?: boolean; signal: AbortSignal }): Promise<CapabilityResult<unknown>> {
+  const { signal } = options;
   const destination = path.resolve(options.localPath);
   let pending: string | undefined;
   let file: FileHandle | undefined;
   try {
+    signal.throwIfAborted();
     pending = await mkdtemp(path.join(path.dirname(destination), ".huhu-download-"));
     const staged = path.join(pending, "download");
     file = await open(staged, "wx", 0o600);
@@ -109,14 +111,20 @@ export async function downloadSshFile(connection: CapabilityConnection, options:
     let offset = 0;
     let expectedRevision: string | undefined;
     while (true) {
-      const page = await call<DownloadPage>(connection, "ssh.sftp.download", {
-        fileSessionId: options.fileSessionId,
-        remotePath: options.remotePath,
-        transferId: randomUUID(),
-        offset,
-        limit: block,
-        ...(expectedRevision && { expectedRevision }),
-      });
+      const page = await call<DownloadPage>(
+        connection,
+        "ssh.sftp.download",
+        {
+          fileSessionId: options.fileSessionId,
+          remotePath: options.remotePath,
+          transferId: randomUUID(),
+          offset,
+          limit: block,
+          ...(expectedRevision && { expectedRevision }),
+        },
+        signal,
+      );
+      signal.throwIfAborted();
       const bytes = Buffer.from(page.dataBase64, "base64");
       if (
         !validDigest(page.revision) ||
@@ -133,19 +141,27 @@ export async function downloadSshFile(connection: CapabilityConnection, options:
       digest.update(bytes);
       offset = page.nextOffset;
       expectedRevision = page.revision;
-      if (page.eof) break;
+      if (!page.eof) continue;
+      if (digest.digest("hex") !== page.fileSha256) throw new HuhuError("VERSION_CONFLICT", "远端文件整文件摘要不符，未保存下载");
+      await file.sync();
+      await file.close();
+      file = undefined;
+      signal.throwIfAborted();
+      if (options.overwrite) renameSync(staged, destination);
+      else linkSync(staged, destination);
+      return { ok: true, data: { path: destination, size: offset, sha256: page.fileSha256, revision: expectedRevision } };
     }
-    await file.sync();
-    await file.close();
-    file = undefined;
-    if (options.overwrite) await rename(staged, destination);
-    else await link(staged, destination);
-    return { ok: true, data: { path: destination, size: offset, sha256: digest.digest("hex"), revision: expectedRevision } };
   } catch (failure) {
-    const error = failure instanceof HuhuError ? failure : (failure as NodeJS.ErrnoException).code === "EEXIST" ? errors.nameConflict(destination) : new HuhuError("INTERNAL", "无法保存下载，客户端原目标保留");
+    const error = signal.aborted
+      ? errors.invalidInput("下载已取消")
+      : failure instanceof HuhuError
+        ? failure
+        : (failure as NodeJS.ErrnoException).code === "EEXIST"
+          ? errors.nameConflict(destination)
+          : new HuhuError("INTERNAL", "无法保存下载，客户端原目标保留");
     return { ok: false, error: error.toJSON() };
   } finally {
     await file?.close().catch(() => undefined);
-    if (pending) await rm(pending, { recursive: true, force: true }).catch(() => undefined);
+    if (pending) rmSync(pending, { recursive: true, force: true });
   }
 }

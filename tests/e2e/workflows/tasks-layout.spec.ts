@@ -58,7 +58,7 @@ test("U04 任务状态写入失败恢复原行，Agent 的进行中菜单项禁�
   try {
     await engineReady(page);
     const task = await call<TaskDto>(page, "tasks.create", { title: "磁盘失败时保持未开始" });
-    const [space] = await call<{ id: string }[]>(page, "agent.spaces.list", {});
+    const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     const agent = await call<TaskDto>(page, "tasks.create", { title: "等待自动派遣", type: "agent", execution: { spaceId: space!.id, provider: "codex" } });
     const list = page.getByTestId("task-list");
     await openTasks(page);
@@ -101,7 +101,7 @@ for (const zoom of [1, 1.25]) {
       }, zoom);
       await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor())).toBe(zoom);
       await page.route("**/api/v1/call", async (route) => {
-        if (route.request().postDataJSON()?.capability !== "agent.catalog.detect") return route.continue();
+        if (route.request().postDataJSON()?.capability !== "homecli.runtime.catalog.detect") return route.continue();
         return route.fulfill({ json: { ok: true, data: [{ id: "codex", displayName: "Codex", headless: true, installed: true }] } });
       });
       await openTasks(page);
@@ -141,7 +141,7 @@ for (const zoom of [1, 1.25]) {
       await chooseLastOption(taskType);
       await expect(taskType).toHaveValue("agent");
       const space = editor.getByRole("combobox", { name: "工作目录（Space）" });
-      const cli = editor.getByRole("combobox", { name: "任务Agent CLI" });
+      const cli = editor.getByRole("combobox", { name: "任务homecli" });
       await expect(editor.getByTestId("task-available-at")).toBeInViewport();
       await expect(space.locator('option[value]:not([value=""])').first()).toBeAttached();
       await chooseLastOption(space);

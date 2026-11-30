@@ -144,7 +144,7 @@ test("原 v1 业务卡备份保留实例 ID、布局与配置，恢复为插件�
     ["tasks", "widget:tasks:tasks", { filter: "today" }],
     ["notes", "widget:notes:recent", {}],
     ["inbox", "widget:inbox:inbox", {}],
-    ["agent", "widget:agent-cli:entry", {}],
+    ["agent", "widget:homecli:entry", {}],
   ] as const;
   const legacy = {
     ...backup,

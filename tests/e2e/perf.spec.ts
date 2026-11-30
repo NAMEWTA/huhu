@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { HerdrClient, HerdrCore } from "../../packages/herdr-client/src/index.js";
 import { machineId } from "../../packages/vault/src/vault.js";
-import { fixtureProcessRunning } from "../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureProcessRunning } from "../../plugins/homecli/test/fixtures/core-cli.js";
 import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
 import { createScaleVault } from "../perf/scale-vault.js";
 import { withFixtureCleanup, withFixtureDeadline } from "./helpers/candidate-desktop.js";
@@ -510,8 +510,8 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   signal.throwIfAborted();
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
   signal.throwIfAborted();
-  await page.getByRole("button", { name: "Agent CLI" }).first().click();
-  // Core starts on the first real terminal request; merely viewing Agent CLI does not start it.
+  await page.getByRole("button", { name: "homecli" }).first().click();
+  // Core starts on the first real terminal request; merely viewing homecli does not start it.
   signal.throwIfAborted();
   await page.getByRole("button", { name: "新终端", exact: true }).click();
   signal.throwIfAborted();
@@ -872,7 +872,7 @@ test("F09 Agent 历史分页与原记录预览", async () => {
     });
     const { page } = fixture;
     await engineReady(page);
-    const [space] = await engineCall<{ id: string }[]>(page, "agent.spaces.list", {});
+    const [space] = await engineCall<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     const samples = [];
     const measure = async <T>(stage: string, capability: string, input: object) => {
       const start = performance.now();
@@ -883,17 +883,17 @@ test("F09 Agent 历史分页与原记录预览", async () => {
     type Entry = { provider: string; nativeSessionId: string; historyId: string; revision: string; title: string };
     type History = { entries: Entry[]; total: number; nextOffset: number | null };
     const scope = { spaceId: space!.id };
-    const first = await measure<History>("first-page", "agent.history.list", { ...scope, limit: 50 });
+    const first = await measure<History>("first-page", "homecli.history.local.list", { ...scope, limit: 50 });
     expect(first).toMatchObject({ total: 52, nextOffset: 50 });
     expect(first.entries.map(({ title }) => title).sort()).toEqual(Array.from({ length: 50 }, (_, index) => `较新记录 ${index}`).sort());
-    const second = await measure<History>("second-page", "agent.history.list", { ...scope, limit: 50, offset: 50 });
+    const second = await measure<History>("second-page", "homecli.history.local.list", { ...scope, limit: 50, offset: 50 });
     expect(second).toMatchObject({ total: 52, nextOffset: null });
     expect(second.entries.map(({ title }) => title).sort()).toEqual(["Codex 原有记录", "Pi 原有记录"]);
     for (const { provider, nativeSessionId, historyId, revision, title } of second.entries) {
-      const transcript = await measure(`${provider}-preview`, "agent.history.read", { ...scope, provider, nativeSessionId, historyId, historyRevision: revision });
+      const transcript = await measure(`${provider}-preview`, "homecli.history.local.read", { ...scope, provider, nativeSessionId, historyId, historyRevision: revision });
       expect(transcript).toMatchObject({ truncated: false, messages: [{ role: "user", text: title }] });
     }
-    await test.info().attach("f09-agent-history", { body: JSON.stringify({ outside: 4_002, visible: 52, samples }), contentType: "application/json" });
+    await test.info().attach("f09-homecli-history", { body: JSON.stringify({ outside: 4_002, visible: 52, samples }), contentType: "application/json" });
   }, [
     ["关闭历史测量桌面", () => fixture?.close()],
     ["清理独立历史目录", () => rmTree(directory)],

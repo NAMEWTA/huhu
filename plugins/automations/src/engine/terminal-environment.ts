@@ -214,7 +214,7 @@ export function registerTerminalEnvironments(
   };
   const resolveSpace = (action: TerminalAction) =>
     api
-      .service<{ spaces: { list(): Space[] } }>("agentCli")
+      .service<{ spaces: { list(): Space[] } }>("homecli")
       ?.spaces.list()
       .find((space) => (action.spaceId ? space.id === action.spaceId : sameDir(space.root, api.vault.files.root)));
   const fingerprint = (ruleId: string) => {
@@ -243,7 +243,7 @@ export function registerTerminalEnvironments(
     if (!local || api.vault.files.readOnly) throw errors.permissionDenied("本机规则批准不可用");
     return local.write(approvalPath(ruleId), Buffer.from(JSON.stringify({ format: 1, approval: next, ...(suspended && { suspended: true }) }) + "\n"), { expectedVersion });
   };
-  const protectedTerminal = () => api.service<ProtectedTerminal>("agentProtectedTerminal");
+  const protectedTerminal = () => api.service<ProtectedTerminal>("homecliProtectedTerminal");
   rules.setApprovedShellCancellationLookup((requestId) => protectedTerminal()?.readApprovedShellCancellation?.(requestId));
   const canLaunchApprovedShell = () => typeof protectedTerminal()?.launchApprovedShell === "function";
   const requireApprovedShell = (shell: ApprovedLinuxShell | undefined) => {

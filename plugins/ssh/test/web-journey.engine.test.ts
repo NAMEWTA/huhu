@@ -120,18 +120,20 @@ test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH ro
     remote.fs.files.set(largePath, large);
     const { fileSessionId: copyId } = data(await web<{ fileSessionId: string }>("ssh.fileSessions.open", { fromFileSessionId: fileSessionId }));
     const copy = { fileSessionId: copyId };
-    await expect.poll(() => {
-      const { opened, closed } = remote.sftpChannels();
-      return opened - closed;
-    }).toBe(0);
+    await expect
+      .poll(() => {
+        const { opened, closed } = remote.sftpChannels();
+        return opened - closed;
+      })
+      .toBe(0);
     const beforeDownload = remote.sftpChannels();
     const request = { ...copy, remotePath: largePath, transferId: randomUUID() };
-    type Page = { dataBase64: string; nextOffset: number; revision: string; eof: boolean };
+    type Page = { dataBase64: string; nextOffset: number; revision: string; eof: boolean; fileSha256?: string };
     const first = data(await web<Page>("ssh.sftp.download", request));
     expect(first.eof).toBe(false);
     const rest = { ...request, offset: first.nextOffset, expectedRevision: first.revision };
     const last = data(await web<Page>("ssh.sftp.download", rest));
-    expect(last.eof).toBe(true);
+    expect(last).toMatchObject({ eof: true, fileSha256: createHash("sha256").update(large).digest("hex") });
     expect(Buffer.concat([Buffer.from(first.dataBase64, "base64"), Buffer.from(last.dataBase64, "base64")])).toEqual(large);
     await expect.poll(remote.sftpChannels).toEqual({ opened: beforeDownload.opened + 1, closed: beforeDownload.closed + 1 });
 
@@ -141,6 +143,12 @@ test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH ro
     expect(await web("ssh.sftp.cancel", { ...copy, transferId: cancelled.transferId })).toMatchObject({ ok: true, data: { cancelled: true } });
     await expect.poll(remote.sftpChannels).toEqual({ opened: beforeDownload.opened + 2, closed: beforeDownload.closed + 2 });
     expect(await web("ssh.sftp.download", { ...rest, transferId: cancelled.transferId })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    remote.fs.timestamps.set(largePath, 1_701_234_567);
+    const changing = { ...request, transferId: randomUUID() };
+    const old = data(await web<Page>("ssh.sftp.download", changing));
+    remote.fs.files.set(largePath, Buffer.alloc(large.length, 37));
+    expect(await web("ssh.sftp.download", { ...changing, offset: old.nextOffset, expectedRevision: old.revision })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT", message: expect.stringContaining("整文件摘要不符") } });
+    await expect.poll(remote.sftpChannels).toEqual({ opened: beforeDownload.opened + 3, closed: beforeDownload.closed + 3 });
     data(await web("ssh.fileSessions.close", copy));
 
     const rule = data(await web<ForwardRule>("ssh.forwarding.rules.save", { hostId, mode: "local", name: "Web Engine listener", listenPort: 0, resume: false, target: { host: "127.0.0.1", port: 23456 } }));

@@ -17,6 +17,14 @@ export interface GuideFile {
 
 const SCOPE: Record<string, string> = { read: "只读", write: "写入", execute: "执行" };
 
+const knowledge = `## 知识读取
+
+1. 从当前能力目录确认权限，调用 \`knowledge.describe\` 核对范围、覆盖和可用视图，再用 \`knowledge.context.get\` 取有限核心上下文。
+2. 按问题调用 \`knowledge.search\`，用命中的准确引用和修订调用 \`knowledge.read\`。关键结论继续读取 \`sourceRefs\` 中的证据。
+3. 回答附引用、证据日期和已知冲突。过期、缺源或 partial 时说明缺口，并在原文获准时核读原文。只有用户明确要求保存或具备后台准入授权时才调用写入能力。
+4. 增强客户端在每次模型请求前，发送 \`snapshotId\`、\`policyEpoch\`、\`deletionEpoch\` 给 \`knowledge.context.check\`。校验失败、过期、断线、重连或切换主体时，清空旧快照、派生工具历史与摘要。重取并检查新快照后再组装模型请求。
+5. 只通过 CLI 或授权的 MCP 接入。受控任务使用该任务被委派的工具。在途请求和已到达外部的副本由客户端负责管理。`;
+
 export function buildGuideFiles(version: string, capabilities: readonly GuideCapability[]): GuideFile[] {
   const rows = [...capabilities]
     .filter((c) => c.exposable)
@@ -44,6 +52,8 @@ metadata:
 
 - CLI：见 [references/cli.md](references/cli.md)。
 - MCP：见 [references/mcp.md](references/mcp.md)。这里只介绍 HUHU 自己提供的服务。
+
+知识任务沿用 [CLI 手册的知识读取流程](references/cli.md#知识读取)。
 
 ## 约束
 
@@ -76,6 +86,12 @@ metadata:
 \`huhu call notes.read --input-json '{"path":"由 notes.list 返回的路径"}' --json\`
 
 示例中的路径与 ID 必须先通过查询得到，不能当作真实对象。
+
+${knowledge}
+
+## homecli 工作台
+
+用能力目录确认当前 Vault 开放的 \`homecli.*\` 能力。读取选定机器、工作区或会话的 ID 和修订后，沿用同一目标发起调用。宿主安装、机器登录与终端输入控制使用桌面工作台。
 
 ## SSH 与客户端文件
 
@@ -130,6 +146,8 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 - Resources：\`huhu://vault/summary\`、\`huhu://notes/recent\`，用 resources/read。
 - Templates：\`huhu://notes/{id}\`，按笔记 ID 或相对路径读取正文。
 - Prompts：\`daily-review\`、\`knowledge-synthesis\`，用 prompts/get。
+
+知识读取与快照校验见 [CLI 手册的知识读取流程](cli.md#知识读取)。MCP 对应工具名用下划线，例如 \`knowledge_context_check\`。
 
 ## 权限
 

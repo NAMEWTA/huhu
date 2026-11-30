@@ -81,8 +81,8 @@ export function RuleEditor({
   waiting?: boolean;
 }) {
   const engine = useEngine();
-  const spaces = useCapability<Space[]>("agent.spaces.list", {});
-  const providers = useCapability<Detected[]>("agent.catalog.detect", {});
+  const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {});
+  const providers = useCapability<Detected[]>("homecli.runtime.catalog.detect", {});
   const [start] = useState(rule);
   const a = start?.data.action;
   const [title, setTitle] = useState(rule?.data.title ?? template?.title ?? "");

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { TaskExecution } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
-import { AgentDispatchInputSchema, AgentDispatchResponseSchema, AgentDispatchTargetInfoSchema, AgentDispatchTargetSchema, AgentNativeStopStatusSchema } from "@huhu/plugin-agent-cli/engine";
+import { AgentDispatchInputSchema, AgentDispatchResponseSchema, AgentDispatchTargetInfoSchema, AgentDispatchTargetSchema, AgentNativeStopStatusSchema } from "@huhu/plugin-homecli/engine";
 import { z } from "zod";
 import type { TaskDispatchExecutor, TaskDispatchReadiness, TaskDispatchResult, TaskDispatchWork } from "./dispatch.js";
 import { dispatchSnapshotText, fingerprint } from "./dispatch-store.js";
@@ -84,7 +84,7 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
     }
     let listing: z.infer<typeof Targets>;
     try {
-      listing = Targets.parse(await api.call("agent.targets.list", { ...scope, spaceId }, { signal }));
+      listing = Targets.parse(await api.call("homecli.workspaces.targets", { ...scope, spaceId }, { signal }));
     } catch (error) {
       signal.throwIfAborted();
       const code = errorCode(error);
@@ -121,7 +121,7 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
       const options = preference.mode === "new" ? { ...(model != null && { model }), ...(effort != null && { effort }), fast, ...(profile && { profile }) } : undefined;
       let listing: z.infer<typeof Targets>;
       try {
-        listing = Targets.parse(await api.call("agent.targets.list", { ...scope, spaceId, includeResume: false, ...(options && { options }) }, { signal }));
+        listing = Targets.parse(await api.call("homecli.workspaces.targets", { ...scope, spaceId, includeResume: false, ...(options && { options }) }, { signal }));
       } catch (error) {
         signal.throwIfAborted();
         const code = errorCode(error);
@@ -161,7 +161,7 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
       try {
         const { input: body, ...intent } = input.data;
         const inputSha256 = createHash("sha256").update(body).digest("hex");
-        const receipt = AgentDispatchResponseSchema.parse(await api.call("agent.runs.dispatch", { ...intent, inputSha256 }, { idempotencyKey: work.dispatchId, signal }));
+        const receipt = AgentDispatchResponseSchema.parse(await api.call("homecli.runs.dispatch", { ...intent, inputSha256 }, { idempotencyKey: work.dispatchId, signal }));
         signal.throwIfAborted();
         if (receipt.status === "unsupported" && (receipt.reason === "history_selection_changed" || receipt.reason === "AGENT_DISABLED")) return "unavailable";
         if (receipt.status === "unsupported") return "unsupported";
@@ -176,7 +176,7 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
       const input = dispatchInput(work);
       if (!input.success) return "unsupported";
       try {
-        const value = await api.call("agent.runs.dispatch", input.data, { idempotencyKey: work.dispatchId, signal });
+        const value = await api.call("homecli.runs.dispatch", input.data, { idempotencyKey: work.dispatchId, signal });
         signal.throwIfAborted();
         const receipt = AgentDispatchResponseSchema.parse(value);
         if (definitelyUnsent(receipt)) {
@@ -194,25 +194,25 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
     },
 
     async inspect(work, signal) {
-      const value = await api.call("agent.runs.inspect", keyOf(work), { signal });
+      const value = await api.call("homecli.runs.inspect", keyOf(work), { signal });
       signal.throwIfAborted();
       return outcome(AgentDispatchResponseSchema.parse(value), work);
     },
 
     async answer(input, signal) {
-      return AgentReplyResult.parse(await api.call("agent.runs.answer", input, { idempotencyKey: input.replyId, signal }));
+      return AgentReplyResult.parse(await api.call("homecli.runs.answer", input, { idempotencyKey: input.replyId, signal }));
     },
 
     async inspectAnswer(input, signal) {
-      return AgentReplyResult.parse(await api.call("agent.runs.answer.inspect", input, { signal }));
+      return AgentReplyResult.parse(await api.call("homecli.runs.answer.inspect", input, { signal }));
     },
 
     async stop(input, signal) {
-      return StopResult.parse(await api.call("agent.runs.stop", input, { idempotencyKey: input.stopId, signal })).status;
+      return StopResult.parse(await api.call("homecli.runs.stop", input, { idempotencyKey: input.stopId, signal })).status;
     },
 
     async inspectStop(input, signal) {
-      return StopResult.parse(await api.call("agent.runs.stop.inspect", input, { signal })).status;
+      return StopResult.parse(await api.call("homecli.runs.stop.inspect", input, { signal })).status;
     },
   };
 }

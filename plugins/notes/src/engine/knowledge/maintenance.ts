@@ -213,14 +213,10 @@ export class KnowledgeMaintenance {
       const writes: ReturnType<KnowledgeMemory["maintenanceWrites"]> = [];
       if ((stage === "consolidate" || stage === "reflect") && material.length) {
         const cap = lease.usage.maxTokens;
-        if (cap < 100 && cap < requested.maxTotalTokens) {
-          const result = await this.work.settle(lease, "blocked", usage, [], [], current, "daily-budget");
-          if (result?.maintenance.retryAt) ctx.wake(Date.parse(result.maintenance.retryAt) - this.now());
-          return "failed";
-        }
-        if (cap < 100) throw new KnowledgeModelError("budget");
-        const maxOutputTokens = Math.min(requested.maxOutputTokens, Math.max(1, Math.floor(cap / 4)));
-        const maxInputTokens = Math.min(requested.maxInputTokens, cap - maxOutputTokens);
+        const outputLimit = (total: number) => Math.min(requested.maxOutputTokens, Math.max(1, Math.floor(total / 4)));
+        const inputLimit = (total: number) => Math.min(requested.maxInputTokens, total - outputLimit(total));
+        const maxOutputTokens = outputLimit(cap);
+        const maxInputTokens = inputLimit(cap);
         const inputRows = batch.filter((row) => material.some(({ ref }) => row.sourceRefs.includes(ref)) && safeKnowledgeText(row.statement)).map((row) => ({ ref: memoryRef(row), statement: row.statement, status: row.status }));
         const encode = (evidence: readonly MaintenanceEvidence[]) =>
           JSON.stringify({
@@ -228,8 +224,15 @@ export class KnowledgeMaintenance {
             evidence: evidence.map(({ ref, text, workflow }) => ({ ref, text, workflow })),
           });
         const overhead = Buffer.byteLength(encode(material.map((row) => ({ ...row, text: "" })))) + Buffer.byteLength(instruction) + 32;
+        const minimumInput = overhead + 64 * material.length;
+        const fullDayCap = Math.min(lease.usage.dailyLimit, requested.maxTotalTokens);
+        if ((cap < 100 || maxInputTokens < minimumInput) && fullDayCap >= 100 && inputLimit(fullDayCap) >= minimumInput) {
+          const result = await this.work.settle(lease, "blocked", usage, [], [], current, "daily-budget");
+          if (result?.maintenance.retryAt) ctx.wake(Date.parse(result.maintenance.retryAt) - this.now());
+          return "failed";
+        }
+        if (cap < 100 || maxInputTokens < minimumInput) throw new KnowledgeModelError("budget");
         const clipBudget = Math.min(1800, Math.floor((maxInputTokens - overhead) / material.length));
-        if (clipBudget < 64) throw new KnowledgeModelError("budget");
         const supplied = material.map((fragment) => ({
           ...fragment,
           text: Buffer.from(fragment.text).subarray(0, clipBudget).toString("utf8").replace(/�$/u, ""),

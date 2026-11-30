@@ -24,6 +24,8 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     const raw = success(await call("knowledge.search", { query: "Qt6", view: "raw" }));
     const source = raw.hits[0]!;
     expect(source).toMatchObject({ path: "项目 A.md", contentKind: "source" });
+    expect(success(await call("knowledge.sources.list", { path: "项目 A.md" })).sources).toMatchObject([{ locator: { kind: "vault", path: "项目 A.md" } }]);
+    expect(success(await call("knowledge.sources.list", { path: "未登记.md" })).sources).toEqual([]);
     expect(success(await call("knowledge.read", { ref: source.ref }))).toMatchObject({ content: expect.stringContaining("项目 A 采用 Qt6。") });
     const input = { statement: "项目 A 采用 Qt6。", type: "decision", scope: { projectId: "项目 A" }, sourceRefs: [source.ref], core: true };
     const saved = success(await call("memory.remember", input));
@@ -58,6 +60,16 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(success(await call("knowledge.context.check", { snapshotId: beforeRebuild.snapshotId }))).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
     expect(success(await call("memory.forget", { mode: "apply", ref: corrected.ref, expectedRevision: current.revision }))).toMatchObject({ mode: "apply", deletionEpoch: 1 });
     expect(await call("knowledge.read", { ref: corrected.ref })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+
+    const pinned = success(await call("memory.remember", { statement: "保留在普通记忆", type: "fact", scope: {}, core: true }));
+    const pinnedItem = success(await call("knowledge.read", { ref: pinned.ref }));
+    const oldCore = success(await call("knowledge.context.get", {}));
+    expect(oldCore.items.map((item) => item.ref)).toContain(pinned.ref);
+    expect(await call("memory.core.remove", { ref: pinned.ref, expectedRevision: "r999" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    const removed = success(await call("memory.core.remove", { ref: pinned.ref, expectedRevision: pinnedItem.revision }));
+    expect(success(await call("knowledge.context.check", { snapshotId: oldCore.snapshotId }))).toMatchObject({ valid: false });
+    expect(success(await call("knowledge.context.get", {})).items).toEqual([]);
+    expect(success(await call("knowledge.read", { ref: removed.ref }))).toMatchObject({ content: "保留在普通记忆", trust: { status: "active" } });
   } finally {
     await engine.shutdown();
   }
@@ -164,6 +176,25 @@ test("knowledge.read applies budget and continuation to the requested Markdown s
     expect(continued.content).not.toContain("Adjacent");
     expect(await call("knowledge.read", { ...input, section: "Nested", cursor: first.nextCursor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     expect(await call("knowledge.read", { ...input, section: "Absent" })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);
+
+test("required search freshness becomes unknown when the source check exhausts its budget", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-check-budget-"));
+  for (let index = 0; index < 32; index++) writeFileSync(path.join(directory.path, `Check-${index}.md`), "# Budget coverage\nCheck canary.");
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  try {
+    const call = (budget: { maxMs: number }) => engine.dispatcher.call("desktop", {
+      capability: "knowledge.search", requestId: randomUUID(), input: { view: "raw", query: "canary", freshness: "required", budget },
+    }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<"knowledge.search">>>;
+    expect(success(await call({ maxMs: 1000 })).freshness.state).toBe("current");
+    const limited = success(await call({ maxMs: 1 }));
+    expect(limited.freshness).toMatchObject({ state: "unknown", reason: "check_budget", processedThrough: null });
+    expect(limited.coverage).toMatchObject({ state: "partial", reason: "check_budget" });
+    expect(limited.index.partial).toBe(true);
+    expect(limited.hits.every(({ freshness }) => freshness.state === "unknown")).toBe(true);
   } finally {
     await engine.shutdown();
   }

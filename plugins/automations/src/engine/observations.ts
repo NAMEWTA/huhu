@@ -6,7 +6,7 @@ import { planReminderOccurrenceId, type ReminderDeliveries } from "./reminder-de
 import type { AutomationsService } from "./service.js";
 
 const file = "automations/observation-plans.json";
-const Target = z.union([z.strictObject({ kind: z.enum(["task", "agent-session"]), id: z.string().min(1).max(256) }), HcObservationTarget]);
+const Target = z.union([z.strictObject({ kind: z.enum(["task", "homecli-session"]), id: z.string().min(1).max(256) }), HcObservationTarget]);
 const Status = z.enum(["not_started", "running", "waiting_input", "completed", "failed", "unknown"]);
 const Cadence = z.int().positive().max(86_400);
 const Condition = z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("change") }), z.strictObject({ kind: z.literal("threshold"), status: Status.exclude(["unknown"]), seconds: Cadence })]);
@@ -28,6 +28,8 @@ export const ObservationEditView = Settings.extend(PlanRefSchema.shape);
 export type ObservationConfiguration = z.output<typeof ObservationEditView>;
 const Store = z.array(
   Settings.extend({
+    // Keep the recorded target when its provider or target kind has been removed.
+    target: z.looseObject({ kind: z.string().min(1), id: z.string().min(1) }),
     planId: z.string(),
     revision: z.string(),
     createdAt: z.iso.datetime(),
@@ -45,7 +47,8 @@ const Store = z.array(
 );
 type Observation = z.infer<typeof Store>[number];
 export type ObservationStatus = z.infer<typeof Status>;
-type ReadStatus = (target: Observation["target"], signal: AbortSignal) => Promise<ObservationStatus>;
+type ObservationTarget = z.infer<typeof Target>;
+type ReadStatus = (target: ObservationTarget, signal: AbortSignal) => Promise<ObservationStatus>;
 
 function validateEffect(input: z.output<typeof Settings>): void {
   if (input.effect === "comment" && input.target.kind !== "task") throw errors.invalidInput("只有任务观察能向原任务追加评论");
@@ -64,7 +67,7 @@ export class ObservationPlans {
     private readonly observe: ReadStatus,
     private readonly now: () => Date,
     private readonly changed: (id: string) => void,
-    private readonly sourceAvailable: (target: Observation["target"]) => boolean = () => true,
+    private readonly sourceAvailable: (target: ObservationTarget) => boolean = () => true,
     private readonly allowsSchedule: (slot: string) => boolean = () => true,
   ) {}
 
@@ -82,7 +85,8 @@ export class ObservationPlans {
   }
 
   private eligible(plan: Observation): boolean {
-    return !this.stopped && !plan.stopped && plan.intent === "enabled" && (!plan.machineId || plan.machineId === this.owner.machineId) && this.sourceAvailable(plan.target);
+    const target = Target.safeParse(plan.target);
+    return target.success && !this.stopped && !plan.stopped && plan.intent === "enabled" && (!plan.machineId || plan.machineId === this.owner.machineId) && this.sourceAvailable(target.data);
   }
 
   current(planId: string, revision: string, scheduledFor: string): boolean {
@@ -93,17 +97,20 @@ export class ObservationPlans {
   private summary(plan: Observation): PlanSummary {
     const { planId, revision, machineId, target, title, createdAt, updatedAt, intent } = plan;
     const foreign = !!machineId && machineId !== this.owner.machineId;
+    const supported = Target.safeParse(target);
     const availability: PlanSummary["availability"] = this.files.readOnly
       ? { state: "blocked", reason: "read-only" }
       : foreign
         ? { state: "blocked", reason: "foreign-owner" }
-        : !this.deliveries() || !this.sourceAvailable(target)
-          ? { state: "blocked", reason: "plugin-disabled" }
-          : { state: "ready" };
-    const actions: PlanSummary["actions"] = this.files.readOnly || foreign || intent === "deleted" ? [] : ["delete", "reschedule"];
+        : !supported.success
+          ? { state: "blocked", reason: "target-unavailable", detail: "原观察目标已失效，请重新创建观察计划。" }
+          : !this.deliveries() || !this.sourceAvailable(supported.data)
+            ? { state: "blocked", reason: "plugin-disabled" }
+            : { state: "ready" };
+    const actions: PlanSummary["actions"] = this.files.readOnly || foreign || intent === "deleted" ? [] : supported.success ? ["delete", "reschedule"] : ["delete"];
     if (actions.length && intent === "enabled" && !plan.stopped) actions.push("pause");
     else if (actions.length && availability.state === "ready") actions.push("resume");
-    const object = { kind: target.kind, id: target.id };
+    const object = { kind: supported.success ? target.kind : "unavailable", id: target.id };
     const recent = plan.lastOccurrenceId ? this.deliveries()?.readPlanOccurrence(plan.lastOccurrenceId) : null;
     return {
       planId,
@@ -115,9 +122,9 @@ export class ObservationPlans {
       availability,
       actions,
       owner: machineId ? { scope: "device", vaultId: this.owner.vaultId, machineId } : { scope: "vault", vaultId: this.owner.vaultId },
-      source: { plugin: target.kind === "task" ? "tasks" : "agent-cli", object },
+      source: { plugin: target.kind === "task" ? "tasks" : "homecli", object },
       action: { capability: "automations.plans.createObservation", object, summary: effectLabel[plan.effect] },
-      trigger: { kind: "observe", query: target.kind === "task" ? "task.status" : target.kind === "agent-session" ? "agent.sessionState" : "homecli.hcState", object, everySeconds: plan.everySeconds },
+      trigger: { kind: "observe", query: !supported.success ? "unavailable" : target.kind === "task" ? "task.status" : target.kind === "homecli-session" ? "homecli.sessions.state" : "homecli.sessions.hcState", object, everySeconds: plan.everySeconds },
       nextAt: availability.state === "ready" && this.eligible(plan) ? plan.nextAt : null,
       lastOccurrence: recent ? { occurrenceId: recent.occurrenceId, at: recent.acceptedAt ?? plan.updatedAt, state: recent.state } : null,
     };
@@ -138,7 +145,9 @@ export class ObservationPlans {
     const plan = this.load().plans.find((entry) => entry.planId === planId && entry.intent !== "deleted");
     if (!plan) return null;
     const { title, target, everySeconds, condition, repeat, stopAtTerminal, effect, revision } = plan;
-    return { planId, revision, title, target, everySeconds, condition, repeat, stopAtTerminal, effect };
+    const supported = Target.safeParse(target);
+    if (!supported.success) return null;
+    return { planId, revision, title, target: supported.data, everySeconds, condition, repeat, stopAtTerminal, effect };
   }
 
   async create({ intentId, startPaused, ...input }: z.output<typeof ObservationInput>, signal: AbortSignal): Promise<PlanSummary> {
@@ -215,13 +224,15 @@ export class ObservationPlans {
       else if (write.change === "set-intent") {
         next.intent = write.intent;
         if (write.intent === "enabled") {
-          if (!this.deliveries() || !this.sourceAvailable(plan.target)) throw errors.invalidInput("原观察来源暂不可用");
+          const target = Target.safeParse(plan.target);
+          if (!target.success || !this.deliveries() || !this.sourceAvailable(target.data)) throw errors.invalidInput("原观察来源暂不可用");
           next.stopped = false;
           next.nextAt = this.instant();
           next.since = null;
           next.alerted = false;
         }
       } else if (write.change === "reschedule" && write.trigger.kind === "observe") {
+        if (!Target.safeParse(plan.target).success) throw errors.invalidInput("请重新创建观察计划");
         const seconds = Cadence.safeParse(write.trigger.everySeconds);
         if (!seconds.success || write.trigger.object.id !== plan.target.id || write.trigger.object.kind !== plan.target.kind) throw errors.invalidInput("观察间隔或来源无效");
         next.everySeconds = seconds.data;
@@ -260,6 +271,7 @@ export class ObservationPlans {
     const facts = new Map<string, Promise<ObservationStatus>>();
     for (const plan of this.load().plans) {
       if (!this.eligible(plan) || plan.nextAt > stamp) continue;
+      const target = Target.parse(plan.target);
       try {
         if (!this.allowsSchedule(plan.nextAt)) {
           await this.rules.withRuleConfiguration(async () => {
@@ -283,8 +295,8 @@ export class ObservationPlans {
           });
           continue;
         }
-        const key = JSON.stringify(plan.target);
-        const fact = facts.get(key) ?? this.observe(plan.target, this.lifetime.signal);
+        const key = JSON.stringify(target);
+        const fact = facts.get(key) ?? this.observe(target, this.lifetime.signal);
         facts.set(key, fact);
         await this.check(plan, deliveries, await fact);
       } catch {

@@ -12,10 +12,10 @@ import { importPackage, machineId, VaultFiles, versionOf } from "@huhu/vault";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
-import { AgentDetector } from "../../agent-cli/src/engine/detect.js";
-import { HerdrCore } from "../../agent-cli/src/engine/herdr-core.js";
-import type { AgentCliOptions } from "../../agent-cli/src/engine/index.js";
-import { SessionsService } from "../../agent-cli/src/engine/sessions.js";
+import { AgentDetector } from "../../homecli/src/engine/detect.js";
+import { HerdrCore } from "../../homecli/src/engine/herdr-core.js";
+import type { HomecliOptions } from "../../homecli/src/engine/index.js";
+import { SessionsService } from "../../homecli/src/engine/sessions.js";
 import type { FollowUps } from "../../automations/src/engine/follow-ups.js";
 import type { TaskDispatchExecutor } from "../src/engine/dispatch.js";
 import type { DispatchReceipt, DispatchRecord, RuleSource } from "../src/engine/dispatch-store.js";
@@ -31,10 +31,10 @@ const dirs: string[] = [];
 const engines: RunningEngine[] = [];
 const fixture: { now?: Date; executor?: TaskDispatchExecutor; rule?: TaskRuleDispatch; errors: unknown[]; checkMs?: number; followUpClock?: boolean; followUps?: FollowUps } = { errors: [] };
 let mailOutboxFixture: { submit(input: { draftId: string; expectedRevision: string }): Promise<{ operationId: string; messageId: string }> } | undefined;
-let targetProviders: AgentCliOptions["dispatchProviders"];
+let targetProviders: HomecliOptions["dispatchProviders"];
 
-vi.mock("@huhu/plugin-agent-cli/engine", async (original) => {
-  const agent = await original<typeof import("../../agent-cli/src/engine/index.js")>();
+vi.mock("@huhu/plugin-homecli/engine", async (original) => {
+  const agent = await original<typeof import("../../homecli/src/engine/index.js")>();
   return {
     ...agent,
     apply: ((ctx, api, opts) => agent.apply(ctx, api, { ...opts, ...(targetProviders && { dispatchProviders: targetProviders }) })) satisfies typeof agent.apply,
@@ -298,7 +298,7 @@ test("Human、缺配 Agent 和显式已有会话在重启后可读，保存或�
   writeFileSync(path.join(root, "Notes/reference.md"), "# 测试引用\n");
   const human = await call<TaskDto>(engine, "tasks.create", { title: "默认人工任务" });
   expect(human).toMatchObject({ ok: true, data: { type: "human", status: "not_started", origin: { kind: "desktop" }, execution: null } });
-  const spaces = await call<{ id: string }[]>(engine, "agent.spaces.list", {});
+  const spaces = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   const spaceId = spaces.data[0]!.id;
   const agent = await call<TaskDto>(engine, "tasks.create", {
     title: "缺工作目录的 Agent",
@@ -371,7 +371,7 @@ test("Human、缺配 Agent 和显式已有会话在重启后可读，保存或�
 });
 
 async function createDispatchable(engine: RunningEngine, title = "派遣夹具") {
-  const spaces = await call<{ id: string }[]>(engine, "agent.spaces.list", {});
+  const spaces = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   const task = await call<TaskDto>(engine, "tasks.create", {
     title,
     type: "agent",
@@ -430,7 +430,7 @@ test("最早派遣按显式时区保存，只有工作台可以提前派遣当�
   fake.ready = ready;
   fixture.executor = fake;
   const first = await start(root, true);
-  const [space] = (await call<{ id: string }[]>(first, "agent.spaces.list", {})).data;
+  const [space] = (await call<{ id: string }[]>(first, "homecli.workspaces.local.list", {})).data;
   const create = (engine: RunningEngine, availableAt: string) =>
     call<TaskDto>(engine, "tasks.create", { title: "有最早派遣时间", type: "agent", body: "合成任务", due: "2026-11-23", availableAt, execution: { spaceId: space!.id, provider: "codex" } });
   expect(await create(first, "2026-11-21T09:00:00")).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
@@ -500,7 +500,7 @@ async function startBoundRun() {
 }
 
 function submitReceipt(engine: RunningEngine, receipt: ExecutionReceipt) {
-  return engine.dispatcher.call("plugin:agent-cli", { capability: "tasks.receipts.consume", input: receipt, requestId: randomUUID(), idempotencyKey: receipt.receiptId });
+  return engine.dispatcher.call("plugin:homecli", { capability: "tasks.receipts.consume", input: receipt, requestId: randomUUID(), idempotencyKey: receipt.receiptId });
 }
 
 test("TW6 明确的新轮次从选中的消息和产物版本继续，保持任务输入修订", async () => {
@@ -712,7 +712,7 @@ test("命令行分别授权 Agent 任务创建与派遣，不能替换工作区�
   const engine = await start(root, true);
   const {
     data: [space],
-  } = await call<{ id: string }[]>(engine, "agent.spaces.list", {});
+  } = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   const token = engine.cliToken;
   const input = { title: "外部任务工具", body: "只使用测试工作区", execution: { spaceId: space!.id, provider: "codex" }, availableAt: "2099-11-21T09:00:00Z" };
   const denied = { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } };
@@ -737,7 +737,7 @@ test("命令行分别授权 Agent 任务创建与派遣，不能替换工作区�
   expect(await call(engine, "tasks.dispatch", { ...attempt, allowEarly: true }, token)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
   expect(await call(engine, "tasks.dispatch", attempt, token)).toMatchObject({ ok: false, error: { details: { reason: "not_due" } } });
   expect(await call(engine, "tasks.dispatch.list", { taskId: task.data.id })).toMatchObject({ ok: true, data: [] });
-  expect(await call(engine, "agent.runs.dispatch", {}, token)).toMatchObject(denied);
+  expect(await call(engine, "homecli.runs.dispatch", {}, token)).toMatchObject(denied);
 });
 
 test("持久收件后无需扫描定时器即可投递结果，重复收件仅保留原评论", async () => {
@@ -890,7 +890,7 @@ test("UX06 / TW8 转换保留原捕获身份，待回答问题通过原运行投
   expect(await call(engine, "tasks.create", { title, inboxCaptureId: capture.id })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
   const {
     data: [space],
-  } = await call<{ id: string }[]>(engine, "agent.spaces.list", {});
+  } = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   const { data: agentTask } = await call<TaskDto>(engine, "tasks.create", { title: "等待回答的任务", type: "agent", execution: { provider: "codex", spaceId: space!.id } });
   const { runId, requestId, text } = await seedAttentionQuestion(new VaultFiles(engine.vault.stateDir), engine.vault.id, agentTask);
   const question = { taskId: agentTask.id, title: agentTask.title, runId, questionId: requestId, state: "awaiting" };
@@ -2111,11 +2111,11 @@ test.each(externalEntries)("%s 逐项开放和撤销 Tasks 目标快照，冷与
     claude: { id: "fixture", modes: ["new", "existing"], ready: vi.fn().mockResolvedValue(true), acceptance: vi.fn().mockResolvedValue(null) },
   };
   const engine = await start(tempVault(), true);
-  const [space] = (await call<{ id: string; root: string }[]>(engine, "agent.spaces.list", {})).data;
+  const [space] = (await call<{ id: string; root: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
   expect(space).toBeDefined();
   const command = path.join(engine.vault.root, "fixture-agent");
   writeFileSync(command, "", { mode: 0o755 });
-  expect(await call(engine, "agent.settings.update", { expectedRevision: 0, defaultAgent: "claude", agents: { claude: { command } } })).toMatchObject({ ok: true });
+  expect(await call(engine, "homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: "claude", agents: { claude: { command } } })).toMatchObject({ ok: true });
   const {
     data: { token },
   } = await call<{ token: string }>(engine, "gateway.tokens.create", { name: "target-snapshot" });
@@ -2125,7 +2125,7 @@ test.each(externalEntries)("%s 逐项开放和撤销 Tasks 目标快照，冷与
   const input = { spaceId: space!.id };
   const denied = { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } };
   const configure = (exposed: boolean) => call(engine, "gateway.update", { capability: id, exposed });
-  const targetDir = path.join(engine.vault.stateDir, "agent-cli", "sessions");
+  const targetDir = path.join(engine.vault.stateDir, "homecli", "sessions");
   const targetFile = path.join(targetDir, "session-fixture.json");
   const existing = {
     id: "session-fixture",
@@ -2274,7 +2274,7 @@ test("TW4 GitHub 已认证事件仍按真实作者、原对象及当前版本消
     data: { taskId },
   } = await submit(githubIssueEvent());
   const { data: original } = await call<TaskDto>(engine, "tasks.read", { id: taskId });
-  const { data: spaces } = await call<{ id: string }[]>(engine, "agent.spaces.list", {});
+  const { data: spaces } = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   const { data: task } = await call<TaskDto>(engine, "tasks.update", {
     id: taskId,
     expectedVersion: original.version,
@@ -2320,7 +2320,7 @@ test.each(["echo", "list", "none"] as const)("TW5 GitHub 丢失 POST 回包（%s
     data: { taskId },
   } = await receive(githubIssueEvent());
   const { data: original } = await call<TaskDto>(engine, "tasks.read", { id: taskId });
-  const { data: spaces } = await call<{ id: string }[]>(engine, "agent.spaces.list", {});
+  const { data: spaces } = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   const { data: task } = await call<TaskDto>(engine, "tasks.update", {
     id: taskId,
     expectedVersion: original.version,

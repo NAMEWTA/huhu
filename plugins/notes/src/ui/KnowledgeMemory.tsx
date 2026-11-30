@@ -1,8 +1,12 @@
 import { decodeKnowledgeRef, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
-import { Button, CalendarDateField, DataTable, Dialog, EmptyState, Field, Segmented, Select, type DataTableColumn } from "@huhu/ui";
-import { CapabilityError, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { Button, CalendarDateField, DataTable, Dialog, EmptyState, Field, Segmented, Select, buildDiffRows, type DataTableColumn } from "@huhu/ui";
+import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Brain, Plus } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { ForgetMemory, ForgottenMemory, MemoryTimeline, TimeQueryField } from "./KnowledgeLifecycle.js";
+import { KnowledgeSkillsPanel, ProposeSkill } from "./KnowledgeSkills.js";
+import { KnowledgeCore, KnowledgeSearch } from "./KnowledgeSearch.js";
+import { KnowledgeSources } from "./KnowledgeSources.js";
 
 type Result = KnowledgeCapabilityOutput<"knowledge.search">;
 type Details = KnowledgeCapabilityOutput<"knowledge.read">;
@@ -105,28 +109,43 @@ const columns: DataTableColumn<KnowledgeReadItem>[] = [
   { id: "date", header: "有效起", width: 104, cell: (row) => date(row.time.validFrom) },
 ];
 
-export function KnowledgeMemoryPanel({ writable, selection, select, remember, open }: {
-  writable: boolean; selection: KnowledgeRef | undefined; select(ref: KnowledgeRef | undefined): void; remember(): void; open(path: string): void;
+export function KnowledgeMemoryPanel({ writable, selection, select, remember, open, openGateway }: {
+  writable: boolean; selection: KnowledgeRef | undefined; select(ref: KnowledgeRef | undefined): void; remember(): void; open(path: string): void; openGateway?(): void;
 }) {
   const id = useId();
-  const [page, setPage] = useState<"list" | "review">("list");
+  const [page, setPage] = useState<"list" | "review" | "search" | "sources" | "agent" | "core" | "skills" | "forgotten">("list");
   const [kind, setKind] = useState("");
   const [query, setQuery] = useState("");
   const [project, setProject] = useState("");
+  const [user, setUser] = useState("");
+  const [agent, setAgent] = useState("");
+  const [team, setTeam] = useState("");
   const [notice, setNotice] = useState("");
-  const input = { view: "memory", query: query.trim() || "*", ...(project.trim() && { scope: { projectId: project.trim() } }) };
-  const results = useCapability<Result>("knowledge.search", input);
+  const [skillId, setSkillId] = useState<string>();
+  const [cleanupId, setCleanupId] = useState<string>();
+  const [validAt, setValidAt] = useState<string | null>(null);
+  const [knownAt, setKnownAt] = useState<string | null>(null);
+  const scope = { ...(project.trim() && { projectId: project.trim() }), ...(user.trim() && { userId: user.trim() }),
+    ...(agent.trim() && { agentId: agent.trim() }), ...(team.trim() && { teamId: team.trim() }) };
+  const input = { view: "memory", query: query.trim() || "*", ...(validAt && { validAt }), ...(knownAt && { knownAt }), scope };
+  const results = useCapability<Result>("knowledge.search", input, { enabled: page === "list" || page === "review" });
   const rows = results.data?.hits ?? [];
   const pending = rows.filter((row) => row.trust.status === "candidate");
-  const shown = (page === "review" ? pending : rows.filter((row) => row.trust.status === "active")).filter((row) => !kind || row.memoryType === kind);
+  const shown = (page === "review" ? pending : rows.filter((row) => (row.trust.status === "active" || (validAt || knownAt) && row.trust.status === "superseded"))).filter((row) => !kind || row.memoryType === kind);
   return <section className="knowledge-memory" aria-label="记忆" data-testid="knowledge-memory">
     <div className="knowledge-memory-bar">
-      <Segmented label="记忆功能" value={page} options={[
+      <Segmented<"list" | "review" | "search" | "sources" | "agent" | "core" | "skills" | "forgotten"> label="记忆功能" value={page} options={[
         { value: "list", label: "记忆" }, { value: "review", label: pending.length ? `审核队列 (${pending.length})` : "审核队列" },
+        { value: "search", label: "知识检索" }, { value: "sources", label: "来源" }, { value: "core", label: "核心 L0" },
+        { value: "skills", label: "技能" }, { value: "agent", label: "Agent 接入" },
+        ...(writable ? [{ value: "forgotten" as const, label: "遗忘记录" }] : []),
       ]} onChange={(value) => { setPage(value); select(undefined); }} />
       {writable && <Button icon={Plus} onClick={remember}>记住</Button>}
     </div>
-    <div className="knowledge-memory-grid">
+    {page === "sources" ? <KnowledgeSources writable={writable} />
+      : page === "search" || page === "agent" ? <KnowledgeSearch key={page} agent={page === "agent"} {...(openGateway && { openGateway })} />
+      : page === "core" ? <KnowledgeCore writable={writable} />
+      : page === "skills" ? <KnowledgeSkillsPanel writable={writable} selected={skillId} select={setSkillId} /> : page === "forgotten" ? <ForgottenMemory selected={cleanupId} select={setCleanupId} /> : <div className="knowledge-memory-grid">
       <div>
         <div className="knowledge-filters">
           <Field label="搜索记忆" htmlFor={id + "-query"}><input id={id + "-query"} className="hu-input" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
@@ -136,25 +155,39 @@ export function KnowledgeMemoryPanel({ writable, selection, select, remember, op
           </Select></Field>
           <Field label="项目" htmlFor={id + "-scope"}><input id={id + "-scope"} className="hu-input" value={project} onChange={(e) => setProject(e.target.value)} /></Field>
         </div>
+        <details><summary>细分范围</summary><div className="knowledge-fields">
+          <Field label="用户" htmlFor={id + "-user"}><input id={id + "-user"} className="hu-input" value={user} onChange={(e) => setUser(e.target.value)} /></Field>
+          <Field label="Agent" htmlFor={id + "-agent"}><input id={id + "-agent"} className="hu-input" value={agent} onChange={(e) => setAgent(e.target.value)} /></Field>
+          <Field label="团队" htmlFor={id + "-team"}><input id={id + "-team"} className="hu-input" value={team} onChange={(e) => setTeam(e.target.value)} /></Field>
+        </div></details>
+        {page === "list" && <details><summary>历史时点</summary><div className="knowledge-fields">
+          <TimeQueryField label="生效时点" value={validAt} set={setValidAt} />
+          <TimeQueryField label="获知时点" value={knownAt} set={setKnownAt} />
+        </div></details>}
         {results.error && <p role="alert" className="hu-field-error">{message(results.error)}</p>}
         <DataTable label={page === "review" ? "待审核记忆" : "记忆列表"} rows={shown} columns={columns} rowKey={(row) => row.id}
           selectedKey={selection ? decodeKnowledgeRef(selection).id : null} onOpen={(row) => select(row.ref)} onSelect={(row) => select(row.ref)}
           loading={results.isLoading} empty={<EmptyState icon={Brain} title={page === "review" ? "没有待审核记忆" : "没有匹配的记忆"} />} />
         {results.data?.budget.budgetExceeded && <p role="status">已达到当前读取预算，请缩小搜索范围。</p>}
       </div>
-      {selection && <MemoryDetails key={selection} reference={selection} writable={writable} select={select} open={open} notice={setNotice} />}
-    </div>
+      {selection && <MemoryDetails key={selection} reference={selection} writable={writable} select={select} open={open} notice={setNotice} skill={(id) => { setSkillId(id); select(undefined); setPage("skills"); }} forgotten={(id) => { setCleanupId(id); select(undefined); setPage("forgotten"); }} />}
+    </div>}
     {notice && <p className="knowledge-memory-notice" role="status">{notice}</p>}
   </section>;
 }
 
-function MemoryDetails({ reference, writable, select, open, notice }: {
-  reference: KnowledgeRef; writable: boolean; select(ref: KnowledgeRef | undefined): void; open(path: string): void; notice(text: string): void;
+function MemoryDetails({ reference, writable, select, open, notice, skill, forgotten }: {
+  reference: KnowledgeRef; writable: boolean; select(ref: KnowledgeRef | undefined): void; open(path: string): void; notice(text: string): void; skill(id: string): void; forgotten(id: string): void;
 }) {
   const api = useEngine();
   const qc = useQueryClient();
   const details = useCapability<Details>("knowledge.read", { ref: reference });
   const [editing, edit] = useState(false);
+  const [proposingSkill, setProposingSkill] = useState(false);
+  const [forget, setForget] = useState(false);
+  const [effective, setEffective] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [coexist, setCoexist] = useState(false);
   const [draft, setDraft] = useState("");
   const [suppress, setSuppress] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -165,6 +198,16 @@ function MemoryDetails({ reference, writable, select, open, notice }: {
   const [conflict, setConflict] = useState(false);
   const id = useId();
   const value = latest ?? details.data;
+  useEngineEvents((event) => {
+    if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") select(undefined);
+  });
+  const comparison = useMemo(() => {
+    if (!prior?.content || !value?.content) return;
+    try {
+      return buildDiffRows(prior.content, editing ? draft : value.content).unified
+        .filter((line) => line.kind !== "same").map((line) => (line.kind === "add" ? "+ " : "− ") + line.text).join("\n");
+    } catch (failure) { return message(failure); }
+  }, [prior?.content, value?.content, editing, draft]);
 
   async function write(capability: string, input: object) {
     if (!value || busy) return;
@@ -195,6 +238,7 @@ function MemoryDetails({ reference, writable, select, open, notice }: {
   return <aside className="knowledge-memory-detail" aria-label="记忆详情">
     <header><h3>{value.title}</h3><Button variant="ghost" onClick={() => select(undefined)}>关闭</Button></header>
     <p>{states[value.trust.status]} · {value.revision} · {value.rootEvidenceIds.length} 条独立证据</p>
+    <MemoryTimeline reference={value.ref} select={select} />
     <h4>来源原文</h4>
     {value.sourceRefs.length ? value.sourceRefs.map((ref, index) =>
       <Button key={ref} onClick={() => void api.call<Details>("knowledge.read", { ref }).then(setSource, (failure) => setError(message(failure)))}>打开证据 {index + 1}</Button>
@@ -202,14 +246,29 @@ function MemoryDetails({ reference, writable, select, open, notice }: {
     {source && <div><p className="knowledge-memory-text">{source.content ?? "原文超出当前读取预算。"}</p>
       {source.path && <Button onClick={() => open(source.path!)}>在知识库中打开</Button>}</div>}
     <h4>{candidate ? "候选内容" : "记忆正文"}</h4>
-    {editing ? <Field label="更正草稿" htmlFor={id + "-draft"}>
-      <textarea className="hu-input" id={id + "-draft"} rows={5} value={draft} onChange={(e) => setDraft(e.target.value)} />
+    {editing && !candidate ? <form id={id + "-correction"} className="knowledge-notes-section" onSubmit={(event) => {
+      event.preventDefault();
+      if (!draft.trim() || !reason.trim()) return;
+      void write("memory.correct", { statement: draft, reason: reason.trim(), resolution: coexist ? "coexist" : "correct", ...(effective && { validFrom: effective }) });
+    }}>
+      <Field label="更正草稿" htmlFor={id + "-draft"}>
+        <textarea className="hu-input" id={id + "-draft"} rows={5} required maxLength={8000} value={draft} onChange={(event) => setDraft(event.target.value)} />
+      </Field>
+      <Field label="更正原因" htmlFor={id + "-reason"}>
+        <input id={id + "-reason"} className="hu-input" required value={reason} onChange={(event) => setReason(event.target.value)} />
+      </Field>
+      <TimeQueryField label="更正生效时点" value={effective} set={setEffective} />
+      <label><input type="checkbox" checked={coexist} onChange={(event) => setCoexist(event.target.checked)} /> 保留原结论为并存版本</label>
+      {latest?.content && <details open><summary>当前修订 {latest.revision}</summary><p className="knowledge-memory-text">{latest.content}</p></details>}
+    </form> : editing ? <Field label="候选编辑稿" htmlFor={id + "-draft"}>
+      <textarea className="hu-input" id={id + "-draft"} rows={5} value={draft} onChange={(event) => setDraft(event.target.value)} />
     </Field> : <p className="knowledge-memory-text">{value.content ?? "正文超出当前读取预算。"}</p>}
     {value.trust.epistemic === "disputed" && <p>这条记忆存在争议。</p>}
     {replacement && <div>
       <h4>拟替换的记忆</h4>
       <Button onClick={() => void api.call<Details>("knowledge.read", { ref: replacement.ref }).then(setPrior, (failure) => setError(message(failure)))}>查看现有记忆</Button>
       {prior && <p className="knowledge-memory-text">{prior.content}</p>}
+      {comparison !== undefined && <pre className="knowledge-memory-text" aria-label="候选与既有内容的差异">{comparison || "正文一致。"}</pre>}
     </div>}
     {error && <p className="hu-field-error" role="alert">{error}</p>}
     {conflict && <Button onClick={() => {
@@ -227,8 +286,19 @@ function MemoryDetails({ reference, writable, select, open, notice }: {
         {!editing && <Button onClick={() => { setDraft(value.content ?? ""); edit(true); }}>修改后接纳</Button>}
         <Button disabled={busy} onClick={() => void write("memory.review", { action: "reject", suppressRepeat: suppress })}>拒绝</Button>
         <label><input type="checkbox" checked={suppress} onChange={(e) => setSuppress(e.target.checked)} /> 阻止重复提案</label>
-      </> : editing ? <Button variant="primary" loading={busy} disabled={!draft.trim()} onClick={() => void write("memory.correct", { statement: draft, resolution: "correct", reason: "用户更正" })}>保存更正</Button>
-        : <Button onClick={() => { setDraft(value.content ?? ""); edit(true); }}>更正</Button>}
+      </> : editing ? <>
+        <Button variant="primary" form={id + "-correction"} type="submit" loading={busy}>保存更正</Button>
+        <Button disabled={busy} onClick={() => { edit(false); setConflict(false); setError(null); }}>放弃草稿</Button>
+      </>
+        : value.trust.status === "active" && <Button onClick={() => { setDraft(value.content ?? ""); edit(true); }}>更正</Button>}
+      {value.trust.status === "active" && value.memoryType === "experience" && value.sourceRefs.length > 0 && <Button onClick={() => setProposingSkill(true)}>新建技能草案…</Button>}
+      {(value.trust.status === "active" || candidate) && <Button onClick={() => setForget(true)}>遗忘…</Button>}
     </div>}
+    {proposingSkill && <ProposeSkill reference={value.ref} close={() => setProposingSkill(false)} saved={skill} />}
+    {forget && <ForgetMemory item={value} close={() => setForget(false)} forgotten={(id) => {
+      void qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] });
+      void qc.invalidateQueries({ queryKey: [api.vaultId, "memory.cleanup.list"] });
+      forgotten(id);
+    }} />}
   </aside>;
 }

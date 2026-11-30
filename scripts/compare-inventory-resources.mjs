@@ -58,7 +58,7 @@ function attachments(report, directory) {
       for (const test of spec.tests) {
         if (test.status !== "expected" || test.results.at(-1)?.status !== "passed") throw new Error(`Missing passing result: ${spec.title}`);
         for (const attachment of (test.results.at(-1)?.attachments ?? []).filter(({ contentType }) => contentType === "application/json")) {
-          if (!["f09-agent-history", "f12-mime-journey", "f23-save-journey"].includes(attachment.name)) continue;
+          if (!["f09-homecli-history", "f12-mime-journey", "f23-save-journey"].includes(attachment.name)) continue;
           const content = attachment.body === undefined ? readFileSync(path.resolve(directory, attachment.path), "utf8") : Buffer.from(attachment.body, "base64").toString("utf8");
           observations.push({ name: attachment.name, result: JSON.parse(content) });
         }
@@ -66,7 +66,7 @@ function attachments(report, directory) {
     for (const child of suite.suites ?? []) add(child);
   }
   for (const suite of report.suites) add(suite);
-  exact(observations.map(({ name }) => name).sort(), ["f09-agent-history", "f12-mime-journey", "f23-save-journey"], "Playwright measurements");
+  exact(observations.map(({ name }) => name).sort(), ["f09-homecli-history", "f12-mime-journey", "f23-save-journey"], "Playwright measurements");
   return observations;
 }
 

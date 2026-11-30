@@ -5,12 +5,12 @@ import path from "node:path";
 import type { PlanSummary } from "@huhu/contracts";
 import { HerdrClient } from "@huhu/herdr-client";
 import { NotificationStore } from "@huhu/kernel";
-import type { HerdrCore } from "@huhu/plugin-agent-cli/engine";
+import type { HerdrCore } from "@huhu/plugin-homecli/engine";
 import { AutomationsService } from "@huhu/plugin-automations/engine";
 import { expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { ObservationPlans } from "../../../plugins/automations/src/engine/observations.js";
-import { fixtureProcessRunning } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 
 const fixture = vi.hoisted(() => ({
@@ -23,8 +23,8 @@ vi.mock("@huhu/plugin-automations/engine", async (original) => {
   return { ...plugin, apply: ((ctx, api, options) => plugin.apply(ctx, api, { ...options, now: () => fixture.now })) satisfies typeof plugin.apply };
 });
 
-vi.mock("@huhu/plugin-agent-cli/engine", async (original) => {
-  const plugin = await original<typeof import("@huhu/plugin-agent-cli/engine")>();
+vi.mock("@huhu/plugin-homecli/engine", async (original) => {
+  const plugin = await original<typeof import("@huhu/plugin-homecli/engine")>();
   return {
     ...plugin,
     apply: ((ctx, api, options) => {
@@ -113,9 +113,9 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
         const sockets: ReturnType<typeof subscribe>[] = [];
         try {
           const running = (engine = await boot({ vaultPath: dir, create: true }));
-          const [space] = (await call<{ id: string; revision: number }[]>(running, "agent.spaces.list", {})).data;
+          const [space] = (await call<{ id: string; revision: number }[]>(running, "homecli.workspaces.local.list", {})).data;
           const session = (
-            await call<{ id: string }>(running, "agent.sessions.launch", {
+            await call<{ id: string }>(running, "homecli.sessions.launch", {
               provider: "shell",
               spaceId: space!.id,
               spaceRevision: space!.revision,
@@ -143,7 +143,7 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
               "automations.plans.createObservation",
               {
                 title,
-                target: { kind: "agent-session", id: session.id },
+                target: { kind: "homecli-session", id: session.id },
                 everySeconds: 1,
                 condition: { kind: "threshold", status: "running", seconds: 1 },
                 stopAtTerminal: false,

@@ -1506,6 +1506,24 @@
     border-bottom: 1px solid var(--border);
   }
 
+  .knowledge-notes-section,
+  .knowledge-search-results {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .knowledge-search-results {
+    padding-inline-start: var(--space-4);
+  }
+
+  .knowledge-search-results > li > small {
+    display: block;
+    color: var(--muted-foreground);
+  }
+
   .knowledge-memory-grid,
   .knowledge-remember-layout {
     display: grid;

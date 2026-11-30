@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { HcObservationTarget } from "@huhu/contracts";
@@ -69,4 +69,37 @@ test("HC observation retargets later occurrences, pauses, and stays deleted afte
       expect(pending.has(old.occurrenceId)).toBe(true);
     } finally { await restored.close(); }
   } finally { await store.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test("已退役的会话目标保留计划并要求重建，其他观察继续执行", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "huhu-observation-cutover-"));
+  const files = new VaultFiles(root);
+  const now = () => new Date("2026-11-30T10:00:00Z");
+  const observe = vi.fn(async (_target: unknown): Promise<ObservationStatus> => "running");
+  const deliveries = { readPlanOccurrence: () => undefined } as unknown as ReminderDeliveries;
+  const rules = { withRuleConfiguration: async <T>(fn: () => T | Promise<T>) => fn() };
+  const store = new ObservationPlans(files, { vaultId: "vault", machineId: "device" }, rules, () => deliveries, observe, now, () => undefined);
+  const file = files.abs("automations/observation-plans.json");
+  try {
+    const retired = {
+      planId: "observation-retired", revision: "old-revision", title: "原会话观察",
+      target: { kind: "agent-session", id: "old-session", originalBinding: "preserve" },
+      everySeconds: 1, condition: { kind: "change" }, repeat: false, stopAtTerminal: false, effect: "notification",
+      createdAt: now().toISOString(), updatedAt: now().toISOString(), nextAt: now().toISOString(), intent: "enabled",
+      stopped: false, machineId: "device", status: null, since: null, alerted: false, lastOccurrenceId: null,
+    };
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify([retired]));
+    const setting = { title: "现有 HC 会话", target: box, everySeconds: 1, condition: { kind: "change" as const }, repeat: false, stopAtTerminal: false, effect: "notification" as const };
+    await store.create({ ...setting, intentId: intent(1) }, signal);
+    await store.tick();
+    expect(observe).toHaveBeenCalledExactlyOnceWith(box, expect.any(AbortSignal));
+    expect(store.read(retired.planId)).toMatchObject({ availability: { state: "blocked", reason: "target-unavailable", detail: expect.stringContaining("重新创建") }, nextAt: null });
+    expect(store.configuration(retired.planId)).toBeNull();
+    await expect(store.change({ change: "set-intent", intent: "enabled", intentId: intent(2), planId: retired.planId, expectedRevision: retired.revision }, signal)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(JSON.parse(await readFile(file, "utf8"))[0]).toEqual(retired);
+  } finally {
+    await store.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });

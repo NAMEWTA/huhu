@@ -27,8 +27,8 @@ import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapability, defineCapabilityDescriptor, ExposureStore, systemDeletionOptions, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { machineId, resolveReadableAsset, VaultFiles, versionOf, type DeviceDispatchBudget } from "@huhu/vault";
 import { newId, type TaskFollowUpDispatch, type TaskRuleDispatch, type TaskScheduleAdmission } from "@huhu/contracts";
-import { AgentDispatchTargetInfoSchema } from "@huhu/plugin-agent-cli/engine";
-import { agentById } from "@huhu/plugin-agent-cli/shared";
+import { AgentDispatchTargetInfoSchema } from "@huhu/plugin-homecli/engine";
+import { agentById } from "@huhu/plugin-homecli/shared";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -435,7 +435,7 @@ export function originOf(caller: string): TaskOrigin {
     const id = caller.slice("plugin:".length);
     if (id === "inbox") return { kind: "inbox" };
     if (id === "automations") return { kind: "automation" };
-    if (id === "agent-cli") return { kind: "session" };
+    if (id === "homecli") return { kind: "session" };
     return { kind: "plugin", id };
   }
   return { kind: "external", caller };
@@ -578,7 +578,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   const validateAgentTarget = (execution: TaskExecution | null | undefined) => {
     if (!execution) throw errors.invalidInput("请配置 Agent 任务的执行目标");
     const { spaceId, target, provider, model, effort } = execution;
-    const spaces = api.service<{ spaces: { list(): { id: string }[] } }>("agentCli")?.spaces;
+    const spaces = api.service<{ spaces: { list(): { id: string }[] } }>("homecli")?.spaces;
     if (!spaceId || !spaces?.list().some(({ id }) => id === spaceId)) throw errors.invalidInput("请选择当前 Vault 已配置的工作区");
     if (target?.mode !== "existing" && (!provider || !agentById(provider))) throw errors.invalidInput("请选择已知的 Agent");
     if (model?.startsWith("-") || effort?.startsWith("-")) throw errors.invalidInput("模型或推理强度不能以命令选项开头");
@@ -596,7 +596,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     if (previous?.target?.mode === "resume" && previous.spaceId === execution.spaceId && previous.provider === execution.provider && JSON.stringify(previous.target) === JSON.stringify(target)) return;
     const targets = z.array(AgentDispatchTargetInfoSchema).parse(
       await api.call(
-        "agent.targets.list",
+        "homecli.workspaces.targets",
         {
           vaultId: api.vault.vaultId,
           machineId: machine,
@@ -639,7 +639,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       input: ExecutionReceiptSchema,
       output: ExecutionReceiptAckSchema,
       handler: async ({ caller, signal }, input) => {
-        if (caller !== "plugin:agent-cli") throw errors.permissionDenied("接收 Agent 任务回执");
+        if (caller !== "plugin:homecli") throw errors.permissionDenied("接收 Agent 任务回执");
         const result = await dispatch.consumeReceipt(input, signal);
         if (result.stage === "tasks_consumed") {
           publishRun(input.execution.runId);
@@ -707,7 +707,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
         ...(profile && { options: { profile } }),
         ...(!isWorkbenchCaller(caller) && { mode: "snapshot" }),
       };
-      const response = await api.call("agent.targets.list", input, { signal }).catch((error: unknown) => {
+      const response = await api.call("homecli.workspaces.targets", input, { signal }).catch((error: unknown) => {
         const code = ErrorCodeSchema.safeParse(error instanceof Error && "code" in error ? error.code : undefined);
         if (code.success && error instanceof Error) throw new HuhuError(code.data, error.message);
         throw error;
@@ -737,7 +737,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatchResources, ({ caller }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("查看本机派遣资源");
-      const retained = api.service<{ dispatchRetained(): number }>("agentCli")?.dispatchRetained();
+      const retained = api.service<{ dispatchRetained(): number }>("homecli")?.dispatchRetained();
       return dispatch.resources(retained ?? null);
     }),
   );

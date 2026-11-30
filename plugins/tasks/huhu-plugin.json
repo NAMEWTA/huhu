@@ -5,8 +5,8 @@
   "version": "0.0.3-rc.1",
   "origin": "builtin",
   "dependsOn": [],
-  "optionalDeps": ["agent-cli", "automations", "mail"],
-  "permissions": ["agent.task-input"],
+  "optionalDeps": ["homecli", "automations", "mail"],
+  "permissions": ["homecli.runs.taskInput"],
   "activation": "vault-open",
   "contributes": {
     "modules": ["tasks"],

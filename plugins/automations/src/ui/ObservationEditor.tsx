@@ -52,10 +52,10 @@ export function ObservationEditor({
   const submitted = useRef(false);
   const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
   const tasks = useCapability<{ id: string; title: string }[]>("tasks.list", {}, { enabled: kind === "task" });
-  const agents = useCapability<{ id: string; name: string }[]>("agent.sessions.list", {}, { enabled: kind === "agent-session" });
-  const hc = useCapability<HcObservationOption[]>("homecli.observations.targets", {}, { enabled: kind === "hc-machine" || kind === "hc-session" });
+  const agents = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: kind === "homecli-session" });
+  const hc = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: kind === "hc-machine" || kind === "hc-session" });
   const targets: { target: Target; title: string }[] = kind === "task" ? (tasks.data ?? []).map(({ id, title }) => ({ target: { kind, id }, title }))
-    : kind === "agent-session" ? (agents.data ?? []).map(({ id, name }) => ({ target: { kind, id }, title: name }))
+    : kind === "homecli-session" ? (agents.data ?? []).map(({ id, name }) => ({ target: { kind, id }, title: name }))
     : (hc.data ?? []).filter(({ target }) => target.kind === kind);
   const targetOf = (key: string) => targets.find(({ target }) => targetKey(target) === key)?.target
     ?? (original && targetKey(original.target) === key ? original.target : undefined);
@@ -132,7 +132,7 @@ export function ObservationEditor({
             观察类型{" "}
             <select value={kind} onChange={(event) => setKind(event.target.value as Target["kind"])}>
               <option value="task">任务</option>
-              <option value="agent-session">本机 Agent 会话</option>
+              <option value="homecli-session">本机 Agent 会话</option>
               <option value="hc-machine">HC 机器</option>
               <option value="hc-session">HC 远端会话</option>
             </select>

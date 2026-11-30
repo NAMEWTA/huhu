@@ -38,7 +38,7 @@ test("the bound input uses the frozen body and requires a matching provider ACK"
   call.mockResolvedValueOnce([{ ...work.agentTarget, binding: null, available: true, reason: null, structuredReply: false, structuredResult: false, cancel: false }]);
   expect(await executor.ready(work, signal)).toEqual({ state: "ready", target: work.agentTarget });
   expect(call).toHaveBeenCalledExactlyOnceWith(
-    "agent.targets.list",
+    "homecli.workspaces.targets",
     { vaultId: key.vaultId, machineId: "machine-fixture", spaceId: "original-space", options: { model: "opus", effort: "high", fast: true }, includeResume: false },
     { signal },
   );
@@ -46,14 +46,14 @@ test("the bound input uses the frozen body and requires a matching provider ACK"
   call.mockResolvedValueOnce({ ...receipt, providerAcceptance: { id: "fixture-ack", execution, inputSha256: "0".repeat(64) } });
   expect(await executor.dispatch(work, signal)).toBe("unknown");
   expect(call).toHaveBeenCalledExactlyOnceWith(
-    "agent.runs.dispatch",
+    "homecli.runs.dispatch",
     { ...key, machineId: "machine-fixture", input, eventIds: [work.eventId], inputSnapshotRef: work.eventId, inputSnapshotHash: work.snapshotHash, target: work.agentTarget },
     { signal, idempotencyKey: dispatchId },
   );
   expect(snapshot.body).toBe("Frozen body\r\nSecond line");
   call.mockResolvedValueOnce({ ...receipt, providerAcceptance: { id: "fixture-ack", execution, inputSha256: createHash("sha256").update(input).digest("hex") } });
   expect(await executor.inspect(work, signal)).toEqual({ state: "accepted", execution });
-  expect(call).toHaveBeenLastCalledWith("agent.runs.inspect", { ...key, machineId: "machine-fixture" }, { signal });
+  expect(call).toHaveBeenLastCalledWith("homecli.runs.inspect", { ...key, machineId: "machine-fixture" }, { signal });
 });
 
 test("an ended bound session is unavailable while an unverified binding remains pending", async () => {
@@ -98,7 +98,7 @@ test("an ended bound session is unavailable while an unverified binding remains 
   expect(await executor.ready(work, signal)).toBe("busy");
   call.mockResolvedValueOnce([{ ...target, reason: "session_ended" }]);
   expect(await executor.ready(work, signal)).toBe("unavailable");
-  expect(call.mock.calls.map(([capability]) => capability)).toEqual(["agent.targets.list", "agent.targets.list"]);
+  expect(call.mock.calls.map(([capability]) => capability)).toEqual(["homecli.workspaces.targets", "homecli.workspaces.targets"]);
 });
 
 test("native resume freezes only the exact selected source and reuses it after the directory changes", async () => {
@@ -145,7 +145,7 @@ test("native resume freezes only the exact selected source and reuses it after t
   expect(call).not.toHaveBeenCalled();
   call.mockResolvedValueOnce({ status: "not_sent", reason: "resume_ready", acceptedAt: null, execution: null, ownerActive: false, coreWrite: "not_sent", nativeWrite: "not_sent", providerAcceptance: null });
   expect(await executor.prepareResume?.(frozen, signal)).toBe("ready");
-  expect(call).toHaveBeenCalledExactlyOnceWith("agent.runs.dispatch", expect.objectContaining({ target, inputSha256: createHash("sha256").update(snapshot.body).digest("hex") }), { idempotencyKey: work.dispatchId, signal });
+  expect(call).toHaveBeenCalledExactlyOnceWith("homecli.runs.dispatch", expect.objectContaining({ target, inputSha256: createHash("sha256").update(snapshot.body).digest("hex") }), { idempotencyKey: work.dispatchId, signal });
   expect(call.mock.calls[0]?.[1]).not.toHaveProperty("input");
   expect(await executor.ready({ ...work, snapshot: { ...snapshot, execution: { ...snapshot.execution, target: { mode: "resume", nativeSessionId: preference.nativeSessionId } } } }, signal)).toBe("unsupported");
 });

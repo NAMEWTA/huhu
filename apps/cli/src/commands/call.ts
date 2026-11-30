@@ -47,6 +47,7 @@ async function request(conn: CapabilityConnection, route: string, init?: Request
     headers.set("authorization", `Bearer ${conn.token}`);
     return await fetch(`${conn.baseUrl}${route}`, { ...init, headers, redirect: "error" });
   } catch {
+    init?.signal?.throwIfAborted();
     throw new ConnectError("无法连接 Engine（端点已失效）");
   }
 }
@@ -58,10 +59,11 @@ async function requestError(res: Response): Promise<CapabilityResult<never>> {
   return { ok: false, error: { code: "INTERNAL", message: typeof body?.error === "string" ? body.error : `HTTP ${res.status}`, retryable: false } };
 }
 
-export async function callCapability(conn: CapabilityConnection, capability: string, input: unknown, intentKey?: string): Promise<CapabilityResult<unknown>> {
+export async function callCapability(conn: CapabilityConnection, capability: string, input: unknown, intentKey?: string, signal?: AbortSignal): Promise<CapabilityResult<unknown>> {
   const res = await request(conn, "/api/v1/call", {
     method: "POST",
     headers: { "content-type": "application/json" },
+    ...(signal && { signal }),
     body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey !== undefined && { intentKey }) }),
   });
   if (!res.ok) return requestError(res);

@@ -314,8 +314,9 @@ export class OperationLog {
     return relative;
   }
 
-  private clearStaging(op: OpRecord): void {
+  private clearStaging(op: OpRecord, only?: ReadonlySet<string>): void {
     for (const [i, s] of op.steps.entries()) {
+      if (only && !only.has(s.path) && (!s.from || !only.has(s.from))) continue;
       const at = (relative: string) => this.entryPath(this.stagePath(op, i, relative));
       try {
         if (s.creationStage && s.creationStageIdentity) {
@@ -463,6 +464,23 @@ export class OperationLog {
     if ((stage && at !== stage) || this.files.exists(s.from) || lstatSync(source, { throwIfNoEntry: false })) return false;
     renameNoReplace(at, source, s.from);
     return true;
+  }
+
+  purgeRetained(paths: ReadonlySet<string>): number {
+    let cleared = 0;
+    for (const op of this.list()) {
+      const targets = op.steps.filter((step) => paths.has(step.path) || (step.from && paths.has(step.from)));
+      if (!targets.length) continue;
+      if (op.state === "prepared" || op.state === "needs_attention") {
+        throw new HuhuError("WRITE_PARTIAL", "待恢复操作仍持有需清理的版本", { retryable: true });
+      }
+      for (const step of targets) if (step.retained && this.files.exists(step.retained.dir)) cleared++;
+      this.clearStaging(op, paths);
+      for (const step of targets) {
+        if (step.retained && this.files.exists(step.retained.dir)) throw errors.permissionDenied("仍有待清理的操作副本");
+      }
+    }
+    return cleared;
   }
 
   /** 启动恢复：处理所有 prepared 日志并清理 30 天前的已结束日志。 */

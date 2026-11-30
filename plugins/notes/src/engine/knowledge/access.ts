@@ -7,7 +7,9 @@ import { bindCapability, defineCapabilityDescriptor, durableExternal, type HuhuA
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
+import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
+import { containsFingerprint, knowledgeIsolated, RESTORE_ISOLATION, tombstones } from "./tombstones.js";
 import { KNOWLEDGE_DIR, KnowledgeWriter, type KnowledgeSnapshot } from "./publication.js";
 
 const POLICY_PATH = `${KNOWLEDGE_DIR}/governance/policy.json`;
@@ -38,6 +40,8 @@ export function knowledgeAccessState(
     if (files.exists(`${KNOWLEDGE_DIR}/commits`)) throw errors.notFound("知识发布凭据不可用");
     return { active: pending.length > 0 || files.exists(KNOWLEDGE_DIR), available: true, roots: [], paths: pending, grants: [] };
   }
+  const forgotten = tombstones(view);
+  const isolated = knowledgeIsolated(view);
   const roots = Object.values(readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data ?? {});
   const policy = readKnowledgeRecord(view, POLICY_PATH, Policy)?.data ?? initial;
   const authorities = view.entries(RESOURCE_PREFIX).map((rel) => readKnowledgeRecord(view, rel, KnowledgeAccessResource)!.data);
@@ -59,8 +63,10 @@ export function knowledgeAccessState(
       const stat = lstatSync(files.abs(path), { throwIfNoEntry: false });
       if (stat?.isFile() && stat.nlink === 1) return source;
     }) ?? [];
-    const live = !r.wiki || (r.wiki.deletionEpoch === view.publication!.deletionEpoch
-      && dependencies.every((source) => source?.admittedHash && source.permissions.wiki && source.permissions.model));
+    const deleted = forgotten.some(({ entities, paths, deletionEpoch }) => (entities.includes(r.id) || paths.includes(relative))
+      && (!r.wiki || r.wiki.deletionEpoch < deletionEpoch));
+    const live = !isolated && !deleted && (!r.wiki || (r.wiki.deletionEpoch === view.publication!.deletionEpoch
+      && dependencies.every((source) => source?.admittedHash && source.permissions.wiki && source.permissions.model)));
     return {
       path: relative, id: r.id, scope: r.scope,
       purposes: r.purposes.filter((purpose) => dependencies.every((source) => source?.permissions[purpose] === true)),
@@ -73,6 +79,16 @@ export function knowledgeAccessState(
     return [asRule(r), ...(current && current !== r.path ? [asRule(r, current)] : [])];
   })];
   const ids = new Set(authorities.map(({ id }) => id));
+  const externalRestricted = (id: string | undefined, relative: string) => {
+    const relevant = forgotten.filter((row) => !!id && row.sourceIds.includes(id) || row.sourcePaths.includes(relative));
+    return () => {
+      if (!relevant.length) return false;
+      const stat = lstatSync(files.abs(relative), { throwIfNoEntry: false });
+      if (!stat?.isFile() || stat.size > 512_000) return true;
+      const bytes = files.read(relative)?.bytes;
+      return !bytes || containsFingerprint(bytes.toString("utf8"), relevant.flatMap(({ content }) => content));
+    };
+  };
   for (const source of sources) {
     if (source.locator.kind !== "vault" || ids.has(source.sourceId)) continue;
     const relative = pathsById.get(source.sourceId) ?? source.locator.path;
@@ -82,19 +98,28 @@ export function knowledgeAccessState(
         id: source.sourceId,
         scope: source.scope,
         state: notesEnabled ? "admitted" : "withdrawn",
+        externalRestricted: isolated ? () => true : externalRestricted(source.sourceId, filename),
         purposes: source.admittedHash ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose]) : [],
         current: verified(filename, source.admittedHash ?? source.contentHash),
       });
     }
   }
+  for (const relative of new Set(forgotten.flatMap(({ sourcePaths }) => sourcePaths))) {
+    if (paths.some((rule) => rule.path === relative)) continue;
+    paths.push({ path: relative, scope: {}, purposes: [], state: "admitted", externalRestricted: externalRestricted(undefined, relative) });
+  }
+  for (const relative of new Set(forgotten.flatMap(({ paths }) => paths))) {
+    if (paths.some((rule) => rule.path === relative)) continue;
+    paths.push({ path: relative, scope: {}, purposes: [], state: "withdrawn" });
+  }
   return {
     active: true, available: true, revision: view.commitSeq,
     policyEpoch: view.publication.policyEpoch, deletionEpoch: view.publication.deletionEpoch,
     roots: notesEnabled ? roots : [...new Set([...roots, ...Object.values(DEFAULT_MANAGED_ROOTS)])],
-    paths, grants: notesEnabled ? policy.grants : [],
+    paths, grants: notesEnabled && !isolated ? policy.grants : [],
     scopedSources: sources.filter(({ locator }) => locator.kind !== "vault").map((source) => ({
       id: source.sourceId, scope: source.scope,
-      purposes: notesEnabled && source.admittedHash === source.contentHash
+      purposes: notesEnabled && !isolated && source.admittedHash === source.contentHash
         ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose]) : [],
     })),
   };
@@ -111,9 +136,40 @@ const update = defineCapabilityDescriptor({
   title: "更新知识授权策略", description: "按修订号保存知识主体与用途授权。",
   ...KNOWLEDGE_CAPABILITY_CONTRACTS["knowledge.policy.update"],
 });
-export const knowledgePolicyDescriptors = [read, update];
+const restoreStatus = defineCapabilityDescriptor({
+  ...base, name: "knowledge.restore.status", scope: "read", risk: "normal",
+  title: "查看恢复治理状态", description: "显示恢复的知识是否还需要核对删除记录。",
+  ...KNOWLEDGE_CAPABILITY_CONTRACTS["knowledge.restore.status"],
+});
+const approveRestore = defineCapabilityDescriptor({
+  ...base, name: "knowledge.restore.approve", scope: "write", risk: "high", ...durableExternal,
+  title: "确认恢复的知识治理", description: "按删除代次解除恢复隔离，保留已知墓碑，来源用途与主体授权仍单独设置。",
+  ...KNOWLEDGE_CAPABILITY_CONTRACTS["knowledge.restore.approve"],
+});
+export const knowledgePolicyDescriptors = [read, update, restoreStatus, approveRestore];
 
 export function registerKnowledgePolicy(api: HuhuApi, writer: KnowledgeWriter): void {
+  api.defineCapability(bindCapability(restoreStatus, () => {
+    const view = writer.snapshot();
+    return { isolated: knowledgeIsolated(view), deletionEpoch: view.publication?.deletionEpoch ?? 0 };
+  }));
+  api.defineCapability(bindCapability(approveRestore, async (ctx, input) => {
+    const view = writer.snapshot();
+    const deletionEpoch = view.publication?.deletionEpoch ?? 0;
+    if (deletionEpoch !== input.expectedDeletionEpoch) throw errors.versionConflict(String(deletionEpoch));
+    if (!knowledgeIsolated(view)) return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed" as const, commitSeq: view.commitSeq };
+    const policyEpoch = (view.publication?.policyEpoch ?? 0) + 1;
+    const policy = readKnowledgeRecord(view, POLICY_PATH, Policy);
+    const receipt = await writer.commit({
+      expectedCommitSeq: view.commitSeq, epochs: { deletionEpoch, policyEpoch },
+      intentKey: `knowledge-restore:${ctx.parentOperationId ?? ctx.requestId}`, fingerprint: hashKnowledgeBytes(JSON.stringify(input)),
+      writes: [knowledgeRecordStep(POLICY_PATH, { policyEpoch, deletionEpoch, grants: [], revision: `r${view.commitSeq + 1}` }, policy?.version ?? null)],
+      removes: [RESTORE_ISOLATION],
+      ...(ctx.assertCapabilityCurrent && { fence: ctx.assertCapabilityCurrent }),
+    });
+    api.events.publish("knowledge.policyChanged", {});
+    return { operationId: ctx.parentOperationId ?? receipt.opId, state: "committed" as const, commitSeq: receipt.commitSeq };
+  }));
   const policyAt = (view: KnowledgeSnapshot) => readKnowledgeRecord(view, POLICY_PATH, Policy);
   api.defineCapability(bindCapability(read, (_ctx, input) => {
     const current = policyAt(writer.snapshot())?.data ?? initial;
@@ -140,4 +196,28 @@ export function registerKnowledgePolicy(api: HuhuApi, writer: KnowledgeWriter): 
     api.events.publish("knowledge.policyChanged", {});
     return next;
   }));
+}
+
+export function managedKnowledgeHistory(writer: KnowledgeWriter) {
+  return {
+    resolve(path: string): { id?: string; blocked: boolean } | undefined {
+      const view = writer.snapshot();
+      const resource = view.entries(RESOURCE_PREFIX).map((entry) => readKnowledgeRecord(view, entry, KnowledgeAccessResource)!.data)
+        .find((row) => row.path === path);
+      const forgotten = tombstones(view).some((row) => row.paths.includes(path) && (!resource?.wiki || resource.wiki.deletionEpoch < row.deletionEpoch));
+      if (resource) return { id: resource.id, blocked: resource.state === "withdrawn" || forgotten || knowledgeIsolated(view) };
+      if (forgotten) return { blocked: true };
+      const roots = readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data ?? {};
+      return Object.values(roots).some((root) => path === root || path.startsWith(root + "/")) ? { blocked: true } : undefined;
+    },
+    permits(path: string, bytes: Uint8Array) {
+      const view = writer.snapshot();
+      const deleted = tombstones(view);
+      const text = Buffer.from(bytes).toString("utf8");
+      const content = deleted.filter((row) => row.sourcePaths.includes(path)).flatMap((row) => row.content);
+      const coreRoot = readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data.core ?? DEFAULT_MANAGED_ROOTS.core;
+      return !containsFingerprint(text, content) && (!isCoreIndex(path, coreRoot)
+        || pruneCoreReferences(text, new Set(deleted.flatMap(({ entities }) => entities))) === text);
+    },
+  };
 }

@@ -61,3 +61,23 @@
 ### Modern Web Guidance
 
 - 我为整笔浏览器下载使用具名原生进度条，按已收到并写入或缓存的字节更新。依据 progress 指南的 “Use a native <progress> element”。
+
+### 第三轮审查复核（task07）
+
+实施提交 `acb06e3b6082a592c798a3d13bc5af8d9c6c8c60`。Engine 在 EOF 页独立顺序重读远端文件，返回 `fileSha256`，同时保留各页修订、偏移与块摘要。获邀 Web 的 Engine 和浏览器分别以增量 SHA-256 核对交付的整笔字节。CLI 在本机暂存并核对后才发布，MCP 客户端也可用 EOF 页的独立摘要核对组装结果。文件大小、权限和秒级时间戳相同的在途改写会产生摘要冲突，CLI 原目标保留。
+
+CLI 下载命令在本次操作内接收 SIGINT。取消会中止 HTTP 读取，关闭本机文件描述符并在退出前同步移除专用暂存目录。Linux 真子进程在第二页挂起时收到 SIGINT，返回 130，原目标及目录列表通过核对。
+
+Linux 验证逐项持共享锁，使用 Node 24.22.1。
+
+- `pnpm exec vitest run apps/cli/test/ssh-client-files.test.ts`，2 通过。[review03-cli-final.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-cli-final.log)
+- `pnpm exec vitest run plugins/ssh/test/web-journey.engine.test.ts`，1 通过。[review03-web-verified.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-web-verified.log)
+- `pnpm exec vitest run plugins/ssh/test/public-resources.engine.test.ts -t 'binds byte transfers to owned SFTP sessions'`，2 通过。[review03-owned-downloads.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-owned-downloads.log)
+- `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[review03-ssh-typecheck.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-ssh-typecheck.log)
+- `pnpm --filter @huhu/cli run typecheck`，0 错误。[review03-cli-typecheck.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-cli-typecheck.log)
+
+修复前的真实 CLI 发布了同大小换版本后的拼接字节，并在 SIGINT 后留下暂存目录。Web 原 EOF 页缺少独立摘要。[review03-cli-regression-before.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-cli-regression-before.log) · [review03-web-red.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-web-red.log)
+
+Lead 运行 `tests/e2e/ssh/client-files.spec.ts` 的「D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原件」。用例追加同大小、同修改时间的切页改写，检查摘要冲突和浏览器无文件发布。`tests/e2e/ssh/entry-parity.spec.ts` 与 `tests/e2e/ssh/owned.spec.ts` 的 CLI/HTTP MCP 用例继续用于同一候选复验。
+
+真实 SSH、真实密钥、异机文件系统、Windows/macOS 和发布包为未验证（用户自测）。Linux 浏览器和系统保存选择器待 Lead 复验。

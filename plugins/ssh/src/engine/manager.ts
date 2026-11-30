@@ -120,7 +120,7 @@ type PublicChallengeIdentity = { promptId: string; hop: number; serverHostId: st
 export type PublicAuthenticationPrompt = PublicChallengeIdentity & ({ method: "password" } | { method: "keyboard-interactive"; instructions: string; prompts: { label: string; echo: boolean }[] });
 type DialResult = { attemptId: string; connection: Conn };
 export type PrivilegedFileLease = { channel: SFTPWrapper; lifetime: AbortController; tail: Promise<void> };
-export type SftpSource = string | { hostId: string; connectionId: string; fileSessionId: string; signal: AbortSignal; externalClient?: Client; privileged?: PrivilegedFileLease };
+export type SftpSource = { hostId: string; connectionId: string; fileSessionId: string; signal: AbortSignal; externalClient?: Client; privileged?: PrivilegedFileLease };
 type ForwardOwner = (status: ConnectionStatus) => void;
 type ForwardDial = {
   id: string;
@@ -184,7 +184,7 @@ export class SshManager {
   private statuses = new Map<string, ConnectionStatus>();
   private execs = new Map<string, () => boolean>();
   /** 每台 SSH 传输连接同一时间仅运行一个旧入口文件传输。 */
-  private transferring = new Map<string, { controller: AbortController; fileSessionId?: string }>();
+  private transferring = new Map<string, { controller: AbortController; fileSessionId: string }>();
   private known: KnownHosts;
 
   constructor(private readonly d: SshDeps) {
@@ -1674,20 +1674,16 @@ export class SshManager {
   }
 
   /** SFTP：每次操作借用绑定的 SSH 连接，独立开关通道。 */
-  async withSftp<T>(source: SftpSource, action: string, detail: string, fn: (s: SFTPWrapper, signal: AbortSignal) => Promise<T>, opts: { transfer?: boolean; signal?: AbortSignal; timeoutMs?: number; elevated?: boolean } = {}): Promise<T> {
-    const binding = typeof source === "string" ? undefined : source;
-    const hostId = typeof source === "string" ? source : source.hostId;
-    const conn = binding ? this.findConnection(hostId, binding.connectionId) : this.conns.get(hostId);
-    const external = binding?.externalClient;
-    const target = external ?? conn?.target;
-    if (!target) throw new HuhuError("SSH_DISCONNECTED", binding ? "文件会话的原连接已断开" : "尚未连接该主机");
-    const transferKey = binding?.connectionId ?? this.fileOrigin(hostId)!.connectionId;
-    if (opts.transfer && this.transferring.has(transferKey)) throw errors.invalidInput("这台主机正在传输另一个文件，请等它完成后再试");
+  async withSftp<T>(binding: SftpSource, action: string, detail: string, fn: (s: SFTPWrapper, signal: AbortSignal) => Promise<T>, opts: { transfer?: boolean; signal?: AbortSignal; timeoutMs?: number; elevated?: boolean } = {}): Promise<T> {
+    const { hostId, connectionId, fileSessionId, externalClient: external } = binding;
+    const target = external ?? this.findConnection(hostId, connectionId)?.target;
+    if (!target) throw new HuhuError("SSH_DISCONNECTED", "文件会话的原连接已断开");
+    if (opts.transfer && this.transferring.has(connectionId)) throw errors.invalidInput("这台主机正在传输另一个文件，请等它完成后再试");
     const ac = new AbortController();
-    const privileged = opts.elevated ? binding?.privileged : undefined;
-    const signal = AbortSignal.any([ac.signal, ...(binding ? [binding.signal] : []), ...(opts.signal ? [opts.signal] : []), ...(privileged ? [privileged.lifetime.signal] : [])]);
+    const privileged = opts.elevated ? binding.privileged : undefined;
+    const signal = AbortSignal.any([ac.signal, binding.signal, ...(opts.signal ? [opts.signal] : []), ...(privileged ? [privileged.lifetime.signal] : [])]);
     signal.throwIfAborted();
-    if (opts.transfer) this.transferring.set(transferKey, { controller: ac, ...(binding ? { fileSessionId: binding.fileSessionId } : {}) });
+    if (opts.transfer) this.transferring.set(connectionId, { controller: ac, fileSessionId });
     let session: SFTPWrapper | undefined;
     let unlock: (() => void) | undefined;
     let detach = (): void => undefined;
@@ -1771,42 +1767,41 @@ export class SshManager {
         /* 连接已断 */
       }
       unlock?.();
-      if (opts.transfer) this.transferring.delete(transferKey);
+      if (opts.transfer) this.transferring.delete(connectionId);
     }
   }
 
-  /** 取消这台主机上正在进行的传输。 */
+  /** 取消原文件会话正在进行的传输。 */
   sftpCancel(source: SftpSource): boolean {
-    const connectionId = typeof source === "string" ? this.fileOrigin(source)?.connectionId : source.connectionId;
-    const transfer = connectionId && this.transferring.get(connectionId);
-    if (!transfer || (typeof source !== "string" && transfer.fileSessionId !== source.fileSessionId)) return false;
+    const transfer = this.transferring.get(source.connectionId);
+    if (!transfer || transfer.fileSessionId !== source.fileSessionId) return false;
     transfer.controller.abort();
     return true;
   }
 
-  sftpList(hostId: SftpSource, dir: string, signal?: AbortSignal) {
-    return this.withSftp(hostId, "list", dir || "~", (s) => sftp.list(s, dir), signal ? { signal } : {});
+  sftpList(source: SftpSource, dir: string, signal?: AbortSignal) {
+    return this.withSftp(source, "list", dir || "~", (s) => sftp.list(s, dir), signal ? { signal } : {});
   }
-  sftpRead(hostId: SftpSource, p: string) {
-    return this.withSftp(hostId, "read", p, (s, sig) => sftp.readText(s, p, sig));
+  sftpRead(source: SftpSource, p: string) {
+    return this.withSftp(source, "read", p, (s, sig) => sftp.readText(s, p, sig));
   }
-  sftpWrite(hostId: SftpSource, p: string, text: string, overwrite: boolean) {
-    return this.withSftp(hostId, "write", p, (s, sig) => sftp.writeAtomic(s, p, Readable.from(Buffer.from(text, "utf8")), { overwrite, signal: sig }));
+  sftpWrite(source: SftpSource, p: string, text: string, overwrite: boolean) {
+    return this.withSftp(source, "write", p, (s, sig) => sftp.writeAtomic(s, p, Readable.from(Buffer.from(text, "utf8")), { overwrite, signal: sig }));
   }
-  sftpUpload(hostId: SftpSource, localPath: string, remotePath: string, overwrite: boolean, signal?: AbortSignal) {
-    return this.withSftp(hostId, "upload", remotePath, (s, sig) => sftp.uploadLocal(s, localPath, remotePath, { overwrite, signal: sig }), { transfer: true, ...(signal ? { signal } : {}) });
+  sftpUpload(source: SftpSource, localPath: string, remotePath: string, overwrite: boolean, signal?: AbortSignal) {
+    return this.withSftp(source, "upload", remotePath, (s, sig) => sftp.uploadLocal(s, localPath, remotePath, { overwrite, signal: sig }), { transfer: true, ...(signal ? { signal } : {}) });
   }
-  sftpDownload(hostId: SftpSource, remotePath: string, localPath: string, overwrite: boolean, signal?: AbortSignal) {
-    return this.withSftp(hostId, "download", remotePath, (s, sig) => sftp.downloadToLocal(s, remotePath, localPath, { overwrite, signal: sig }), { transfer: true, ...(signal ? { signal } : {}) });
+  sftpDownload(source: SftpSource, remotePath: string, localPath: string, overwrite: boolean, signal?: AbortSignal) {
+    return this.withSftp(source, "download", remotePath, (s, sig) => sftp.downloadToLocal(s, remotePath, localPath, { overwrite, signal: sig }), { transfer: true, ...(signal ? { signal } : {}) });
   }
-  sftpMkdir(hostId: SftpSource, p: string) {
-    return this.withSftp(hostId, "mkdir", p, (s) => sftp.mkdir(s, p));
+  sftpMkdir(source: SftpSource, p: string) {
+    return this.withSftp(source, "mkdir", p, (s) => sftp.mkdir(s, p));
   }
-  sftpRename(hostId: SftpSource, from: string, to: string, overwrite: boolean) {
-    return this.withSftp(hostId, "rename", `${from} → ${to}`, (s) => sftp.rename(s, from, to, overwrite));
+  sftpRename(source: SftpSource, from: string, to: string, overwrite: boolean) {
+    return this.withSftp(source, "rename", `${from} → ${to}`, (s) => sftp.rename(s, from, to, overwrite));
   }
-  sftpDelete(hostId: SftpSource, p: string) {
-    return this.withSftp(hostId, "delete", p, (s) => sftp.remove(s, p));
+  sftpDelete(source: SftpSource, p: string) {
+    return this.withSftp(source, "delete", p, (s) => sftp.remove(s, p));
   }
 
   cancel(execId: string): boolean {

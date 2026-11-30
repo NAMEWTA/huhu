@@ -28,6 +28,7 @@ import { hashKnowledgeBytes, vaultEvidenceRoot } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 
 import { KnowledgeMaintenance, maintenanceStage } from "./maintenance.js";
+import { deniesAdmission, knowledgeIsolated, vaultSourceFragment } from "./tombstones.js";
 import { WikiCompiler } from "../wiki/compiler.js";
 
 const stage = z.enum(["extract", "consolidate", "compile", "index"]);
@@ -65,7 +66,7 @@ const plan = describe({ ...namespace, name: "knowledge.jobs.plan", scope: "read"
 export const knowledgeJobDescriptors = [list, read, run, cancel, plan];
 
 const checkpoint = z.array(z.string());
-const resultSummary = z.strictObject({ state: z.enum(["committed", "no-op"]), count: z.int().nonnegative(), updatedAt: z.iso.datetime() });
+const resultSummary = z.strictObject({ state: z.enum(["committed", "no-op", "blocked"]), reason: z.literal("MATERIAL_BUDGET").optional(), count: z.int().nonnegative(), updatedAt: z.iso.datetime() });
 const resultRecord = resultSummary.extend({
   candidates: KnowledgeCandidateBatch.shape.candidates.optional(),
   candidateRoots: z.array(z.array(z.string())).optional(),
@@ -108,6 +109,10 @@ export function registerKnowledgeJobs(
       if (name === "consolidate" && maintenance.hasRows({ stage: name })) {
         const delay = maintenance.nextWake(limits(undefined));
         if (delay !== undefined) scheduler.wake(current, delay);
+        continue;
+      }
+      if (name === "compile" && wiki.nextBatch()) {
+        scheduler.wake(current, 0);
         continue;
       }
       const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
@@ -155,11 +160,13 @@ export function registerKnowledgeJobs(
     verify?: () => void,
     admission?: { candidateRoots: string[][]; rejected: string[] },
     candidateWrites: ReturnType<KnowledgeMemory["stageCandidates"]> = [],
+    materialBudget = false,
   ) {
     const checkpointFile = checkpointPath(name);
     const known = readKnowledgeRecord(view, checkpointFile, checkpoint);
     const results = resultRecord.parse({
-      state: didWork ? "committed" : "no-op",
+      state: materialBudget ? "blocked" : didWork ? "committed" : "no-op",
+      ...(materialBudget && { reason: "MATERIAL_BUDGET" }),
       count: candidates?.length ?? 0,
       updatedAt: new Date().toISOString(),
       ...(candidates && { candidates }),
@@ -185,10 +192,10 @@ export function registerKnowledgeJobs(
 
   const execute: PeriodicPlanSource["run"] = async (spec, ctx) => {
     const name = stageOf(spec.planId);
-    if (!name || !ctx.isCurrent()) return "skipped";
+    if (!name || !ctx.isCurrent() || knowledgeIsolated(catalog.writer.snapshot())) return "skipped";
     const manual = ctx.manualInput !== undefined;
     if (name === "compile") {
-      if (!manual) return wiki.run({ mode: "incremental" }, ctx);
+      if (!manual) return wiki.run(wiki.nextBatch() ?? { mode: "incremental" }, ctx);
       const fromWiki = contracts["wiki.compile"].input.safeParse(ctx.manualInput);
       if (fromWiki.success) return wiki.run(fromWiki.data, ctx);
       const { scope, sourceIds, budget } = run.input.parse(ctx.manualInput);
@@ -254,32 +261,43 @@ export function registerKnowledgeJobs(
     const material: (ExtractionMaterial & { path?: string; version?: string; sourcePath: string })[] = [];
     const maxTextBytes = Math.min(10000, Math.floor(limits(input.budget).maxInputTokens / 2));
     let textBytes = 0;
+    let overBudget = false;
     for (const source of eligible.slice(0, 8)) {
       if (!ctx.isCurrent()) return "skipped";
       if (source.locator.kind !== "vault") {
         for (const fragment of await ingestion.extractMaterial(source, view, ctx.signal)) {
           const bytes = Buffer.byteLength(fragment.text);
-          if (!safeKnowledgeText(fragment.text) || textBytes + bytes > maxTextBytes) continue;
+          if (!safeKnowledgeText(fragment.text) || deniesAdmission(view, fragment.text, [fragment.ref])) continue;
+          if (textBytes + bytes > maxTextBytes) {
+            overBudget = true;
+            continue;
+          }
           textBytes += bytes;
           material.push({ ...fragment, sourcePath: sourceRecordPath(source.sourceId) });
         }
         continue;
       }
       const text = await catalog.readRevision(source.sourceId, source.sourceRevision, view).catch(() => undefined);
-      if (!text || !safeKnowledgeText(text) || textBytes + Buffer.byteLength(text) > maxTextBytes) continue;
+      if (!text || !safeKnowledgeText(text)) continue;
       const sourcePath = source.locator.kind === "vault" ? source.locator.path : undefined;
       const stat = sourcePath && lstatSync(api.vault.files.abs(sourcePath), { throwIfNoEntry: false });
       const file = stat && stat.isFile() && stat.size <= 10 * 1024 * 1024 && api.vault.files.read(sourcePath!);
       const version = file && hashKnowledgeBytes(file.bytes) === source.contentHash && file.version;
       if (sourcePath && !version) continue;
-      textBytes += Buffer.byteLength(text);
-      const fragmentId = `frag-${hashKnowledgeBytes(JSON.stringify([source.sourceId, source.sourceRevision]))}`;
+      const bytes = Buffer.byteLength(text);
+      if (textBytes + bytes > maxTextBytes) {
+        overBudget = true;
+        continue;
+      }
+      textBytes += bytes;
+      const original = file ? file.bytes.toString("utf8").replace(/^\ufeff/u, "").replace(/\r\n?/g, "\n") : "";
+      const fragmentId = vaultSourceFragment(view, source.sourceId, source.sourceRevision, sourcePath!, text !== original);
       const ref = encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision, fragmentId });
       material.push({ ref, text, rootEvidenceIds: [vaultEvidenceRoot(source.contentHash)], sourcePath: sourcePath!, ...(version && { path: sourcePath!, version }) });
     }
     if (!material.length) {
-      if (manual) await publishRun(name, view, ctx, [], undefined, false, config);
-      return;
+      if (manual || overBudget) await publishRun(name, view, ctx, [], undefined, false, config, undefined, undefined, [], overBudget);
+      return overBudget ? "failed" : undefined;
     }
     const prompt = material.map(({ ref, text }) => ({ ref, text }));
     try {
@@ -293,7 +311,9 @@ export function registerKnowledgeJobs(
         ),
       );
       if (!ctx.isCurrent()) return "skipped";
-      const { accepted, rejected } = verifyCandidates(candidates, material);
+      const verified = verifyCandidates(candidates, material);
+      const accepted = verified.accepted.filter(({ candidate }) => !deniesAdmission(view, candidate.statement, candidate.evidence.map(({ ref }) => ref)));
+      const rejected = verified.rejected;
       const drafts: Parameters<KnowledgeMemory["stageCandidates"]>[1][number][] = [];
       for (const { candidate } of accepted) {
         if (name !== "extract" && name !== "consolidate") break;
@@ -374,7 +394,7 @@ export function registerKnowledgeJobs(
       stage: name === "consolidate" && input.success ? input.data.stage : name,
       state,
       ...(processed && { maintenance: processed.maintenance }),
-      ...(!processed && row.state === "failed" && name !== "index" && { reason: "MODEL_UNAVAILABLE" as const }),
+      ...(saved?.reason ? { reason: saved.reason } : !processed && row.state === "failed" && name !== "index" ? { reason: "MODEL_UNAVAILABLE" as const } : {}),
       ...(sourceId && { sourceId }),
       updatedAt: processed?.updatedAt ?? saved?.updatedAt ?? row.acceptedAt ?? "1970-01-01T00:00:00Z",
     };

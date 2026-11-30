@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createReadStream as localRead, createWriteStream as localWrite, lstatSync, existsSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { Readable, Transform } from "node:stream";
+import { Readable, Transform, Writable } from "node:stream";
 import { HuhuError, errors } from "@huhu/contracts";
 import type { InputAttributes, SFTPWrapper, Stats } from "ssh2";
 import { EDIT_MAX_BYTES, type FileAttributes, type FileDocument, type FileProperties, type FileSearch } from "../shared/files.js";
@@ -234,9 +234,31 @@ export async function downloadChunk(s: SFTPWrapper, input: string, offset: numbe
   if (offset > before.size) throw errors.invalidInput("下载偏移超过文件范围");
   const count = Math.min(limit, before.size - offset);
   const bytes = count ? await readBounded(s, before.path, count, "下载块超过长度上限", signal, { start: offset, end: offset + count - 1 }) : Buffer.alloc(0);
+  const nextOffset = offset + bytes.length;
+  const eof = nextOffset === before.size;
+  const sourceSize = before.size;
+  const hash = eof ? createHash("sha256") : undefined;
+  let hashed = 0;
+  if (hash && bytes.length === count) {
+    // SFTP attributes can stay identical after an in-place rewrite. Read the
+    // source independently so the client can verify the bytes it assembled.
+    await pipeline(
+      s.createReadStream(before.path),
+      new Writable({
+        write(chunk: Buffer, _encoding, done) {
+          hashed += chunk.length;
+          if (hashed > sourceSize) return done(errors.versionConflict(before.revision));
+          hash.update(chunk);
+          done();
+        },
+      }),
+      { signal },
+    );
+  }
   const after = await properties(s, before.path);
-  if (after.revision !== before.revision || bytes.length !== count) throw errors.versionConflict(after.revision);
-  return { dataBase64: bytes.toString("base64"), size: bytes.length, nextOffset: offset + bytes.length, eof: offset + bytes.length === before.size, revision: before.revision, sha256: createHash("sha256").update(bytes).digest("hex") };
+  if (after.revision !== before.revision || bytes.length !== count || (eof && hashed !== before.size)) throw errors.versionConflict(after.revision);
+  const page = { dataBase64: bytes.toString("base64"), size: bytes.length, nextOffset, revision: before.revision, sha256: createHash("sha256").update(bytes).digest("hex") };
+  return hash ? { ...page, eof: true as const, fileSha256: hash.digest("hex") } : { ...page, eof: false as const };
 }
 
 async function readBounded(s: SFTPWrapper, abs: string, max: number, tooLarge: string, signal?: AbortSignal, range?: { start: number; end: number }): Promise<Buffer> {

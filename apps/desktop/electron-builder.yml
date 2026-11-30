@@ -14,9 +14,9 @@ files:
   - "!**/{__tests__,__fixtures__,test-utils,test-results,test,tests}/**"
   - "!**/open-knowledge/**/{test,tests,fixtures}/**"
 extraResources:
-  - from: ../../plugins/agent-cli/src/engine/codex-dispatch-helper.cjs
+  - from: ../../plugins/homecli/src/engine/codex-dispatch-helper.cjs
     to: codex-dispatch/helper.cjs
-  - from: ../../plugins/agent-cli/src/engine/protected-launch-helper.cjs
+  - from: ../../plugins/homecli/src/engine/protected-launch-helper.cjs
     to: protected-launch/helper.cjs
   - from: resources/bin
     to: bin

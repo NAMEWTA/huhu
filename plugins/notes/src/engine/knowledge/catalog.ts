@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { NotesService } from "../service.js";
 import { detectSourceFormat, hashKnowledgeBytes, normalizeVaultSource, type NormalizedSource, type SourceParser } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, KnowledgeSnapshot, KnowledgeWriter, type KnowledgeWorkIntent } from "./publication.js";
+import { redactSource } from "./tombstones.js";
 export const DEFAULT_MANAGED_ROOTS = { memory: "Memories", evidence: "Evidence", wiki: "Wiki", core: "Memory/Core", skill: "SkillDrafts" } as const;
 const managedKind = z.enum(["memory", "evidence", "wiki", "core", "skill"]);
 type ManagedKind = z.infer<typeof managedKind>;
@@ -127,17 +128,28 @@ export class KnowledgeCatalog {
         }
         if (actual === source.contentHash && rel === source.locator.path) continue;
         const key = JSON.stringify([source.sourceId, source.sourceRevision, rel, actual]);
-        const view = this.writer.snapshot();
-        if (this.source(source.sourceId, view)?.sourceRevision !== source.sourceRevision) continue;
-        await this.writer.commit({
-          expectedCommitSeq: view.commitSeq, intentKey: `reconcile:${key}`, fingerprint: fullHash(key), writes: [],
-          work: [{ key, kind: "reconcile", path: rel, status: "pending" }],
-        });
-        this.dirty?.();
+        for (let attempt = 0; ; attempt++) {
+          const view = this.writer.snapshot();
+          if (this.source(source.sourceId, view)?.sourceRevision !== source.sourceRevision) break;
+          try {
+            await this.writer.commit({
+              expectedCommitSeq: view.commitSeq, intentKey: `reconcile:${key}`, fingerprint: fullHash(key), writes: [],
+              work: [{ key, kind: "reconcile", path: rel, status: "pending" }],
+            });
+            this.dirty?.();
+            break;
+          } catch (error) {
+            if (!(error instanceof HuhuError) || error.code !== "VERSION_CONFLICT" || attempt === 3) throw error;
+          }
+        }
       }
     });
     this.reconciling = work.then(() => { this.reconcileFailed = false; }, () => { this.reconcileFailed = true; });
     return work;
+  }
+
+  waitForReconciliation() {
+    return this.reconciling;
   }
 
   revision(id: string, revision: string, view = this.writer.snapshot()): KnowledgeRevision | null {
@@ -160,7 +172,7 @@ export class KnowledgeCatalog {
     return this.observeFile(rel, source.scope);
   }
 
-  private registeredFilePath(id: string, fallback: string) {
+  registeredFilePath(id: string, fallback: string) {
     return Object.entries(this.notes.identities()).find(([, noteId]) => id === noteId)?.[0] ?? fallback;
   }
 
@@ -225,7 +237,7 @@ export class KnowledgeCatalog {
     if (version.retained) {
       const retained = view.read(revisionPath(id, revision) + ".txt");
       if (!retained || fullHash(retained.bytes) !== version.normalizedTextHash) throw unavailable();
-      return retained.bytes.toString("utf8");
+      return redactSource(view, id, retained.bytes.toString("utf8"));
     }
     const current = this.source(id, view);
     if (current?.locator.kind !== "vault" || current.sourceRevision !== revision) throw unavailable();
@@ -235,7 +247,7 @@ export class KnowledgeCatalog {
       throw error;
     });
     if (observed.contentHash !== version.contentHash || observed.text === undefined) throw unavailable();
-    return observed.text;
+    return redactSource(view, id, observed.text, rel);
   }
 
   async recordEvidence(input: KnowledgeEvidence): Promise<void> {

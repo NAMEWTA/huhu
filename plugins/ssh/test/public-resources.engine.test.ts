@@ -14,7 +14,7 @@ import { z } from "zod";
 import { run } from "../../../apps/cli/src/main.js";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { HerdrCore } from "../../agent-cli/src/engine/herdr-core.js";
+import { HerdrCore } from "../../homecli/src/engine/herdr-core.js";
 import type { ExecOutputPage } from "../src/shared/exec.js";
 import type { ExecJobStatus } from "../src/engine/public-jobs.js";
 import { LINUX_SAMPLE, PLATFORM_COMMAND } from "../src/engine/monitor-sample.js";
