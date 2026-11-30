@@ -515,7 +515,7 @@ export class Dispatcher {
       if (outer.aborted) return this.cancelled(parentOperationId);
       knowledge?.assert(binding);
       const data = await Promise.race([Promise.resolve(def.handler(context, input)), timeout]);
-      const domainReceipt = /^(?:memory\.(?:remember|propose|review|correct|forget)|knowledge\.jobs\.(?:run|cancel))$/.test(def.name);
+      const domainReceipt = /^(?:memory\.(?:remember|propose|review|correct|forget)|knowledge\.jobs\.(?:run|cancel)|knowledge\.sources\.(?:configure|ingest)|knowledge\.cite)$/.test(def.name);
       if (knowledge && knowledgeSurface(def.name) && !domainReceipt && this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp) {
         return this.fail(errors.notFound("资料不存在或不可访问"));
       }

@@ -19,7 +19,7 @@ export const NativeHistoryFragment = z.strictObject({
   byteOffset: z.int().nonnegative(),
   nativeEventId: id.nullable(),
   parentEventId: id.nullable(),
-  role: z.enum(["user", "assistant"]),
+  role: z.enum(["user", "assistant", "tool"]),
   quote: z.string().min(1),
   at: z.string().nullable(),
 });
@@ -28,7 +28,7 @@ export const NativeHistoryWindow = z.strictObject({
   state: z.enum(["exact", "partial", "missing", "changed"]),
   fragments: z.array(NativeHistoryFragment),
   cursor: z.string().nullable(),
-  omissions: z.array(z.enum(["incomplete-line", "oversized-line", "unreadable-line"])),
+  omissions: z.array(z.enum(["incomplete-line", "oversized-line", "unreadable-line", "tool-result-too-large", "tool-result-unsupported"])),
 });
 
 export const NATIVE_HISTORY_SERVICE = "agentNativeHistory";

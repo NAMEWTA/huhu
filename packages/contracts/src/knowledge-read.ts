@@ -84,6 +84,7 @@ export const KnowledgeReadItem = z.strictObject({
   revision: KnowledgeRevisionId,
   title: z.string(),
   path: KnowledgeVaultPath.optional(),
+  sourceProperties: z.strictObject({ text: z.string(), managedKeys: z.array(z.string()) }).optional(),
   memoryType: KnowledgeMemoryType.optional(),
   ref: KnowledgeRef,
   sourceRefs: z.array(KnowledgeRef),

@@ -31,6 +31,7 @@ import {
   mcpToolName,
   builtinMcpDirectory,
   type ExternalMcpTools,
+  type CapabilityContext,
   registerHealthCapabilities,
   type HealthCheck,
   type LocalCredentialProtection,
@@ -60,7 +61,7 @@ import agentCliManifest from "@huhu/plugin-agent-cli/manifest" with { type: "jso
 import automationsManifest from "@huhu/plugin-automations/manifest" with { type: "json" };
 import versioningManifest from "@huhu/plugin-versioning/manifest" with { type: "json" };
 import sshManifest from "@huhu/plugin-ssh/manifest" with { type: "json" };
-import { errors, HuhuError, PluginManifestSchema } from "@huhu/contracts";
+import { errors, HuhuError, PluginManifestSchema, type Caller } from "@huhu/contracts";
 import type { HerdrCore } from "@huhu/herdr-client";
 import type { PrivateMailAttachmentRequest, SelectDraftAttachmentResult } from "@huhu/plugin-mail/desktop-attachments";
 import {
@@ -448,7 +449,11 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       })),
     );
   };
-  // 委托 notes.list / notes.read：传原 caller、subject、signal，两次委托各自复核现行授权；列表被拒即停止，单篇被拒则省略其正文片段
+  const callHomeDependency = (ctx: CapabilityContext, capability: string, input: unknown) => {
+    const principal = ctx.session ? { identity: ctx.session, signal: ctx.signal } : ctx.subject ?? ctx.caller;
+    return dispatcherRef.current?.call(ctx.caller as Caller, { capability, input, requestId: ctx.requestId }, ctx.signal, principal);
+  };
+  // 首页的委托读取和响应投影都复核调用者的当前授权。
   registerKernelCapability(registry, {
     name: "home.notes.recent",
     plugin: "kernel",
@@ -459,14 +464,12 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     input: z.object({}),
     output: z.array(RecentNote),
     handler: async (hc) => {
-      const dispatcher = dispatcherRef.current;
-      if (!dispatcher) throw new HuhuError("INTERNAL", "笔记读取暂不可用");
-      const call = (capability: string, input: object) => dispatcher.call(hc.caller as never, { capability, input, requestId: hc.requestId }, hc.signal, hc.subject ?? hc.caller);
-      const notes = await call("notes.list", { filter: "all" });
+      const notes = await callHomeDependency(hc, "notes.list", { filter: "all" });
+      if (!notes) throw new HuhuError("INTERNAL", "笔记读取暂不可用");
       if (!notes.ok) throw new HuhuError(notes.error.code, notes.error.message);
       return recentNotes(notes.data as { path: string; title: string }[], async (relative) => {
-        const result = await call("notes.read", { path: relative });
-        return result.ok ? (result.data as { text: string }).text : "";
+        const result = await callHomeDependency(hc, "notes.read", { path: relative });
+        return result?.ok ? (result.data as { text: string }).text : "";
       });
     },
   });
@@ -491,7 +494,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       handler: async (hc) => {
         const ask = async <T>(cap: string, input: unknown, fallback: T): Promise<T> => {
           if (!plugins.isEnabled(cap.split(".")[0] === "inbox" ? "inbox" : (cap.split(".")[0] as string))) return fallback; // 对应插件停用：该卡片为空，不报错
-          const r = await dispatcherRef.current?.call(hc.caller as never, { capability: cap, input, requestId: "home" }, hc.signal, hc.subject ?? hc.caller);
+          const r = await callHomeDependency(hc, cap, input);
           return r?.ok ? (r.data as T) : fallback;
         };
         const open = await ask<{ id: string }[]>("tasks.list", { status: ["not_started", "in_progress"] }, []);

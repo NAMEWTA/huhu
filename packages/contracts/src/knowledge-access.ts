@@ -9,5 +9,10 @@ export const KnowledgeAccessResource = z.strictObject({
   contentHash: KnowledgeHash,
   purposes: z.array(KnowledgePurpose),
   state: z.enum(["admitted", "pending", "withdrawn"]),
+  wiki: z.strictObject({
+    deletionEpoch: z.int().nonnegative(),
+    sources: z.array(z.strictObject({ id: KnowledgeId, scope: KnowledgeScope })),
+    editable: z.boolean(),
+  }).optional(),
 });
 export type KnowledgeAccessResource = z.infer<typeof KnowledgeAccessResource>;

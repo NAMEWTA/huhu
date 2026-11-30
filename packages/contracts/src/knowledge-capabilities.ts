@@ -3,7 +3,7 @@ import {
   KNOWLEDGE_LIMITS, KnowledgeAnchor, KnowledgeEpochs, KnowledgeHash, KnowledgeId,
   KnowledgeInstant, KnowledgeMemoryType, KnowledgePurpose, KnowledgeReason, KnowledgeRef,
   KnowledgeRevisionId, KnowledgeScope, KnowledgeSequence, KnowledgeSessionIdentity,
-  KnowledgeSource, KnowledgeSourcePermissions, KnowledgeValidTimeFields,
+  KnowledgeSource, KnowledgeSourcePermissions, KnowledgeValidTimeFields, KnowledgeVaultPath,
 } from "./knowledge.js";
 import {
   KnowledgeBudget, KnowledgeContextCheckInput, KnowledgeContextCheckOutput, KnowledgeContextGetInput,
@@ -11,6 +11,7 @@ import {
   KnowledgeFreshness, KnowledgeIndexRun, KnowledgeIndexStatus, KnowledgeQueryLimit, KnowledgeReadInput,
   KnowledgeReadOutput, KnowledgeSearchInput, KnowledgeSearchOutput,
 } from "./knowledge-read.js";
+import { NativeHistorySource } from "./native-history.js";
 
 const cursor = z.string().min(1).optional();
 const expectedRevision = KnowledgeRevisionId;
@@ -41,9 +42,24 @@ const sessionMessage = z.strictObject({
   text: z.string(),
   ref: KnowledgeRef,
   inheritedFrom: KnowledgeRef.optional(),
+  parentEventId: z.string().min(1).optional(),
 });
 const sessionStatus = z.enum(["exact", "partial", "truncated", "missingSource"]);
 const sessionSelector = z.strictObject({ sourceId, sessionId: z.string().min(1).optional(), cursor, budget });
+const retention = z.boolean().default(false);
+const admissionMode = z.enum(["explicit_only", "auto"]).default("explicit_only");
+const sourceRegistration = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("session"), target: NativeHistorySource }),
+  z.strictObject({ kind: z.literal("vault"), path: KnowledgeVaultPath }),
+  z.strictObject({ kind: z.literal("external"), producerId: z.string().min(1).max(256), externalId: z.string().min(1).max(256) }),
+  z.strictObject({ kind: z.literal("run"), taskId: z.string().min(1).max(256), runId: z.string().min(1).max(256), attemptId: z.string().min(1).max(256).describe("任务派遣 ID") }),
+]);
+const ingestMessage = sessionMessage.omit({ ref: true, inheritedFrom: true, parentEventId: true }).extend({
+  anchor: KnowledgeAnchor,
+  sourceRevision: KnowledgeRevisionId,
+  kind: z.enum(["message", "tool-receipt", "reasoning", "system", "recall", "automation", "subagent"]).default("message"),
+  inheritedEventId: z.string().min(1).max(256).optional(),
+});
 const memoryChange = z.strictObject({
   statement: z.string().trim().min(1),
   type: KnowledgeMemoryType,
@@ -51,6 +67,7 @@ const memoryChange = z.strictObject({
   sourceRefs: z.array(KnowledgeRef).default([]),
   condition: z.string().min(1).optional(),
   core: z.boolean().optional(),
+  locked: z.boolean().optional(),
   validFrom: KnowledgeValidTimeFields.validFrom.optional(),
   validTo: KnowledgeValidTimeFields.validTo.optional(),
 }).refine(({ validFrom, validTo }) => !validFrom || !validTo || Date.parse(validFrom) < Date.parse(validTo),
@@ -91,6 +108,13 @@ const wikiDiagnostic = z.strictObject({
 
 const jobStage = z.enum(["ingest", "extract", "consolidate", "reflect", "promote", "demote", "compile", "cleanup", "index"]);
 const jobBlocked = z.enum(["scheduler-unavailable", "model-unconfigured", "plan-unavailable", "stage-unavailable"]);
+export const KnowledgeMaintenanceUsage = z.strictObject({
+  calls: KnowledgeSequence,
+  chargedTokens: KnowledgeSequence,
+  maxTokens: KnowledgeSequence,
+  dayTokens: KnowledgeSequence,
+  dailyLimit: KnowledgeSequence,
+});
 const job = z.strictObject({
   jobId: KnowledgeId,
   stage: jobStage,
@@ -99,6 +123,17 @@ const job = z.strictObject({
   occurrenceId: z.string().min(1).optional(),
   reason: z.union([KnowledgeReason, jobBlocked]).optional(),
   updatedAt: KnowledgeInstant,
+  maintenance: z.strictObject({
+    attempt: KnowledgeSequence,
+    retryAt: KnowledgeInstant.optional(),
+    usage: KnowledgeMaintenanceUsage,
+    changes: z.array(z.strictObject({
+      kind: z.enum(["merged", "replacement", "disputed", "retracted", "promoted", "demoted", "skill", "skipped"]),
+      ref: KnowledgeRef.optional(),
+      reason: z.string(),
+    })),
+    reason: z.string().optional(),
+  }).optional(),
 });
 const skill = z.strictObject({
   skillId: KnowledgeId,
@@ -152,22 +187,26 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
   },
   "knowledge.sources.list": {
     input: z.strictObject({ scope, cursor, limit: KnowledgeQueryLimit }),
-    output: z.strictObject({ sources: z.array(KnowledgeSource), nextCursor: cursor }),
+    output: z.strictObject({ sources: z.array(KnowledgeSource.extend({
+      configurationRevision: expectedRevision,
+      retain: z.boolean(),
+      admission: admissionMode,
+      checkpoint: sourceCheckpoint.optional(),
+    })), nextCursor: cursor }),
   },
   "knowledge.sources.configure": {
-    input: z.strictObject({ sourceId, expectedRevision, permissions: KnowledgeSourcePermissions }),
-    output: operationReceipt,
+    input: z.strictObject({ sourceId: sourceId.optional(), expectedRevision, permissions: KnowledgeSourcePermissions,
+      registration: sourceRegistration.optional(), scope, retain: retention, admission: admissionMode }),
+    output: operationReceipt.extend({ sourceId, configurationRevision: expectedRevision }),
   },
   "knowledge.sources.ingest": {
     input: z.strictObject({
       sourceId,
       expectedRevision,
-      events: z.array(sessionMessage.omit({ ref: true, inheritedFrom: true }).extend({
-        anchor: KnowledgeAnchor,
-        sourceRevision: KnowledgeRevisionId,
-      })).min(1),
+      events: z.array(ingestMessage).min(1).max(40).optional(),
     }),
-    output: operationReceipt.extend({ accepted: KnowledgeSequence, rejected: KnowledgeSequence, checkpoint: sourceCheckpoint.optional() }),
+    output: operationReceipt.extend({ accepted: KnowledgeSequence, rejected: KnowledgeSequence, checkpoint: sourceCheckpoint.optional(),
+      status: sessionStatus, reasons: z.array(z.string()), more: z.boolean() }),
   },
   "knowledge.cite": {
     input: z.union([
@@ -190,7 +229,7 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
   },
   "memory.review": {
     input: z.discriminatedUnion("action", [
-      target.extend({ action: z.literal("accept"), edit: memoryChange.optional() }),
+      target.extend({ action: z.literal("accept"), edit: memoryChange.optional(), resolution: z.enum(["replace", "keep"]).optional() }),
       target.extend({ action: z.literal("reject"), suppressRepeat: z.boolean().default(false) }),
     ]),
     output: operationReceipt,
@@ -225,7 +264,7 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
   },
   "knowledge.jobs.read": { input: z.strictObject({ jobId: KnowledgeId }), output: job },
   "knowledge.jobs.run": {
-    input: z.strictObject({ stage: jobStage, sourceIds: z.array(sourceId).optional(), scope, budget }),
+    input: z.strictObject({ stage: jobStage, sourceIds: z.array(sourceId).optional(), scope, budget, maxDailyTokens: z.int().min(100).max(1_000_000).optional(), batchSize: z.int().min(1).max(24).optional() }),
     output: z.union([occurrenceReceipt, operationReceipt.omit({ state: true }).extend({ state: z.literal("blocked"), reason: jobBlocked })]),
   },
   "knowledge.jobs.cancel": { input: z.strictObject({ jobId: KnowledgeId }), output: operationReceipt },

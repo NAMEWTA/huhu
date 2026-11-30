@@ -36,7 +36,7 @@ function snippet(body: string, query: string, offset: number | undefined, relaxe
 export function rankKnowledge(
   documents: readonly SearchDocument[],
   query: string,
-  allMemories: boolean,
+  listAll: boolean,
   vector: readonly KnowledgeMatch[],
   deadline: number,
 ) {
@@ -51,19 +51,19 @@ export function rankKnowledge(
       const path = item.path ?? item.ref;
       bytes += Buffer.byteLength(body);
       map.set(item.ref, row);
-      if ((allMemories && item.corpus === "memory") || path === query) exact.push({ key: item.ref });
+      if (listAll || path === query) exact.push({ key: item.ref });
       if (bytes > MAX_LEXICAL_BYTES || performance.now() >= deadline) {
         partial = true;
         continue;
       }
-      if (!allMemories) index.add({ path, id: item.ref, body, kind: item.corpus, tags, title: item.title });
+      if (!listAll) index.add({ path, id: item.ref, body, kind: item.corpus, tags, title: item.title });
     }
-    const fts = allMemories ? { hits: [], relaxed: false } : index.search(query, MAX_RESULTS);
+    const fts = listAll ? { hits: [], relaxed: false } : index.search(query, MAX_RESULTS);
     const selected = fuseKnowledgeRanks({
       exact, fts: fts.hits.map(({ id }) => ({ key: id! })), vector: vector.filter(({ key }) => map.has(key)),
     }, (key) => {
       const { item } = map.get(key)!;
-      return !allMemories && item.rootEvidenceIds.length ? [...item.rootEvidenceIds].sort().join(",") : item.id;
+      return !listAll && item.rootEvidenceIds.length ? [...item.rootEvidenceIds].sort().join(",") : item.id;
     });
     return {
       partial,

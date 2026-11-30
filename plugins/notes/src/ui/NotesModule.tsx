@@ -28,6 +28,7 @@ import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { dailyNoteDate, dailyNotePath, todayInZone } from "../shared/daily.js";
 import { noteTemplateInput } from "./explorer/filesDeps.js";
 import { KnowledgeMemoryPanel, RememberMemory, type RememberDraft } from "./KnowledgeMemory.js";
+import { KnowledgeWiki } from "./KnowledgeWiki.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
@@ -69,7 +70,9 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const notesRoot = useRef<HTMLDivElement>(null);
   const reveal = treeReveal?.tab === tab ? treeReveal : null;
   const [error, setError] = useState<string | null>(null);
-  const [knowledgeView, setKnowledgeView] = useState<"files" | "memory">("files");
+  const [knowledgeView, setKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
+  const [wikiPage, setWikiPage] = useState<string | null>(null);
+  const [wikiProject, setWikiProject] = useState("");
   const [rememberDraft, setRememberDraft] = useState<RememberDraft | null>(null);
   const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
   useEffect(() => {
@@ -580,12 +583,15 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
       />
       <div className="notes-main" ref={notesMain}>
         <div className="knowledge-memory-bar knowledge-views">
-          <Segmented<"files" | "memory"> label="知识库视图" value={knowledgeView} options={[{ value: "files", label: "全部资料" }, { value: "memory", label: "记忆" }]} onChange={setKnowledgeView} />
+          <Segmented<"files" | "wiki" | "memory"> label="知识库视图" value={knowledgeView} options={[{ value: "files", label: "全部资料" }, { value: "wiki", label: "Wiki" }, { value: "memory", label: "记忆" }]} onChange={setKnowledgeView} />
           {knowledgeView === "files" && !engine.endpoint.browserSessionId && vault.data?.readOnly === false && <Button onClick={() => {
             const text = editorPort?.getSelection()?.text.trim() ?? "";
             setRememberDraft({ text, ...(text && selected && { sourcePath: selected }) });
           }}>记住…</Button>}
         </div>
+        {knowledgeView === "wiki" && <KnowledgeWiki writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false}
+          selectedFile={selected} pageId={wikiPage} select={setWikiPage} project={wikiProject} setProject={setWikiProject} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }}
+          {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         {knowledgeView === "memory" && !engine.endpoint.browserSessionId && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         {knowledgeView === "memory" && <KnowledgeMemoryPanel writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false} selection={memoryRef}
           select={setMemoryRef} remember={() => setRememberDraft({ text: "" })} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }} />}
