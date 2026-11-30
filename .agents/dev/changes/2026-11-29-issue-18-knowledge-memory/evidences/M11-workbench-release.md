@@ -93,6 +93,15 @@
 - Linux 单测用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm exec vitest run <单文件>`。同锁、同 Node 对 `@huhu/contracts`、`@huhu/vault`、`@huhu/plugin-versioning`、`@huhu/desktop`、`@huhu/editor`、`@huhu/kernel`、`@huhu/plugin-notes` 逐包 `pnpm --filter <包名> run typecheck`，全部退出 0。改动文件的 `pnpm exec oxlint -c oxlint.json <文件…>` 和两份 CSS 的 stylelint 通过。原始日志见 M11 附件 `task10-t242-*`。
 - Lead 在整合候选复跑全量 Vitest、lint、Knip 和 `tests/e2e/knowledge/remembered-passages.spec.ts`「M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提示选区失效」。Worker 未运行这些检查及构建、打包。Windows/macOS、真实 SSH／密钥、远程 HC machine 与 release 打包未验证（用户自测）。
 
+### 最终候选 Notes 类名与测试依赖
+
+- 状态 — 实施完成，待 Lead 验收。检出快进到包含格式化的 `main@90936598`。
+- `562c12da` 将 Notes 的 20 个类名统一到 `notes-` 前缀，覆盖清单中的 35 处 CSS 选择器，同步 TSX 引用和 Wiki 首次构建的 Playwright 选择器。反向替换类名后，CSS 与候选基线逐字相同。
+- `d6e14084` 将内联的 `createRequire(...).resolve("tsx")` 改为可静态识别的 `require.resolve("tsx")`。使用本机 Knip 的调用解析器直接比对该文件，旧写法未产生依赖记录，新写法记录了 Notes 测试直接使用的 `tsx`。正式清单与锁文件继续声明同一测试依赖 `tsx@4.23.15`。`pnpm install --frozen-lockfile` 退出 0。
+- Linux 持共享验证锁并使用 Node 24.22.1。逐文件 `pnpm exec vitest run <文件>`，`plugins/notes/test/knowledge-context-client.engine.test.ts` 1 例通过，`plugins/notes/test/explorer-deps.test.ts` 11 例通过。`pnpm --filter @huhu/plugin-notes run typecheck`、改动文件的 oxlint 与 oxfmt、`notes.css` 的 stylelint 均退出 0。
+- `node scripts/check-css-classes.mjs` 已清除 Notes 告警，候选上仍报告 `plugins/ssh/src/ui/WorkspaceLayout.tsx:36` 的 `ssh-workspace-tabstrip` 缺失定义。原始日志见 M11 附件目录 `task11-t242-*`。
+- Lead 在合并后的候选复跑全仓 lint 和 Knip，以及 `tests/e2e/knowledge/wiki-first-build.spec.ts`「M09a Wiki 构建可查看准确来源并保留并发编辑草稿」。Windows/macOS、真实 SSH／密钥、真实远程 HC machine 与 release 打包未验证（用户自测）。
+
 ### 待统一候选验收与用户自测
 
 - 目录继承的实现与待跑 E2E 见上文「Vault 与目录用途验收补充」。
