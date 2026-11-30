@@ -24,7 +24,32 @@ interface Pending {
   switchToFramed: boolean;
 }
 
+export interface CoreHello {
+  core: { id: string; name: string };
+  version: string;
+  generation: number;
+  features: string[];
+  methods: string[];
+  framed: boolean;
+}
+
+export function verifyCoreHello(value: unknown, methods: readonly string[] = [], features: readonly string[] = []): CoreHello {
+  const hello = value as Partial<CoreHello> | null;
+  const advertisedMethods = hello?.methods;
+  const advertisedFeatures = hello?.features;
+  if (
+    hello?.generation !== 1 || typeof hello.core?.id !== "string" || !hello.core.id ||
+    typeof hello.core.name !== "string" || typeof hello.version !== "string" || typeof hello.framed !== "boolean" ||
+    !Array.isArray(advertisedMethods) || !advertisedMethods.every((method) => typeof method === "string") ||
+    !Array.isArray(advertisedFeatures) || !advertisedFeatures.every((feature) => typeof feature === "string") ||
+    !methods.every((method) => advertisedMethods.includes(method)) ||
+    !features.every((feature) => advertisedFeatures.includes(feature))
+  ) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 未提供所需的协议代次、方法或特性");
+  return hello as CoreHello;
+}
+
 const MAX_PLAIN_LINE_BYTES = MAX_PAYLOAD;
+const STARTING_STREAM_BUFFER = 8 * 1024 * 1024;
 
 export interface HerdrClientOptions {
   /** Unix socket 路径或 Windows 命名管道名。 */
@@ -50,6 +75,7 @@ export class HerdrClient {
   private streams = new Map<number, (f: Frame) => void>();
   /** attach 回复之后、订阅注册之前到达的流帧先缓存，避免丢首屏。 */
   private early = new Map<number, Frame[]>();
+  private earlyBytes = 0;
 
   constructor(private readonly o: HerdrClientOptions) {}
 
@@ -74,14 +100,20 @@ export class HerdrClient {
         clean();
         s.off("error", onErr);
         this.socket = s;
-        s.on("data", (d) => this.onData(d));
+        s.on("data", (d) => {
+          if (this.socket === s) this.onData(d);
+        });
         s.on("error", () => undefined); // 连接建立后的错误（ECONNRESET 等）由 close 事件处理，不能变成未捕获异常
         s.on("close", () => {
+          if (this.socket !== s) return;
+          this.socket = null;
           for (const p of this.pending.values()) p.reject(new HuhuError("HERDR_UNAVAILABLE", "与 Herdr Core 的连接已断开"));
           this.clearPlainLine();
           this.framed = false;
           this.decoder = new FrameDecoder();
-          this.socket = null;
+          this.early.clear();
+          this.earlyBytes = 0;
+          this.streams.clear();
           this.o.onClose?.();
         });
         resolve();
@@ -143,11 +175,17 @@ export class HerdrClient {
 
   private dispatchFrames(frames: Frame[]): void {
     for (const f of frames) {
-      if (f.channel === 0 && f.kind === FrameKind.DATA) this.onMessage(f.payload.toString("utf8"));
+      if (f.channel === 0 && f.kind === FrameKind.DATA) this.onMessage(this.plainUtf8.decode(f.payload));
       else {
         const h = this.streams.get(f.channel);
         if (h) h(f);
-        else this.early.set(f.channel, [...(this.early.get(f.channel) ?? []), f]);
+        else {
+          this.earlyBytes += f.payload.length + 9;
+          if (this.earlyBytes > STARTING_STREAM_BUFFER) throw new RangeError("Herdr 首屏帧缓冲超限");
+          let queue = this.early.get(f.channel);
+          if (!queue) this.early.set(f.channel, queue = []);
+          queue.push(f);
+        }
       }
     }
   }
@@ -164,7 +202,13 @@ export class HerdrClient {
       if (!p) return;
       if (msg.error) p.reject(new HerdrError(msg.error));
       else {
-        if (p.switchToFramed) this.framed = true;
+        if (p.switchToFramed) {
+          if ((msg.result as { framed?: boolean } | undefined)?.framed !== true) {
+            p.reject(new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 未接受帧协议"));
+            return;
+          }
+          this.framed = true;
+        }
         p.resolve(msg.result);
       }
     } else if (msg.method === "event" && msg.params) this.o.onEvent?.(msg.params);
@@ -212,14 +256,18 @@ export class HerdrClient {
   }
 
   /** 切换到 framed 模式（attach 需要）。 */
-  hello(signal?: AbortSignal): Promise<unknown> {
-    return this.request("hello", { framed: true }, signal, true);
+  async hello(signal?: AbortSignal, features: string[] = []): Promise<CoreHello> {
+    return verifyCoreHello(await this.request("hello", { generation: 1, framed: true, features }, signal, true), [], ["framed"]);
   }
 
   onStream(channel: number, fn: (f: Frame) => void): () => void {
     this.streams.set(channel, fn);
-    for (const f of this.early.get(channel) ?? []) fn(f);
+    const queued = this.early.get(channel) ?? [];
     this.early.delete(channel);
+    for (const f of queued) {
+      this.earlyBytes -= f.payload.length + 9;
+      fn(f);
+    }
     return () => this.streams.delete(channel);
   }
 
@@ -244,7 +292,17 @@ export interface TerminalStream {
  * 在独立连接上 attach 到终端：返回字节流。framed 模式只影响这条连接，不影响共享的 plain 客户端。
  * 每转交一段输出就回报 CREDIT（Herdr 的流控）。
  */
-export async function attachTerminal(endpoint: string, o: { terminal: string; cols: number; rows: number; observe?: boolean; history?: number; canSend?: () => boolean; signal?: AbortSignal }): Promise<TerminalStream> {
+export async function attachTerminal(endpoint: string, o: {
+  terminal: string;
+  cols: number;
+  rows: number;
+  observe?: boolean;
+  history?: number;
+  canSend?: () => boolean;
+  signal?: AbortSignal;
+  verify?: (client: HerdrClient, hello: CoreHello) => Promise<void>;
+  verifyTerminal?: (terminal: unknown) => void;
+}): Promise<TerminalStream> {
   const dataFns: ((b: Buffer) => void)[] = [];
   const closeFns: Parameters<TerminalStream["onClose"]>[0][] = [];
   // 订阅者尚未注册时到达的输出/结束事件先暂存，注册时补发（首屏和 CLOSE 不会丢）
@@ -252,11 +310,15 @@ export async function attachTerminal(endpoint: string, o: { terminal: string; co
   let pendingClose: { reason: Parameters<Parameters<TerminalStream["onClose"]>[0]>[0] } | null = null;
   let closed = false;
   const c = new HerdrClient({ endpoint, timeoutMs: 10_000, onClose: () => finish(null) });
-  let r: { channel: number };
+  let r: { channel: number; terminal?: unknown };
   try {
     await c.connect(o.signal);
-    await c.hello(o.signal);
-    r = await c.call<{ channel: number }>("terminal.attach", { terminal: o.terminal, cols: o.cols, rows: o.rows, ...(o.observe ? { observe: true } : {}), ...(o.history ? { history: o.history } : {}) }, o.signal);
+    const hello = await c.hello(o.signal);
+    verifyCoreHello(hello, ["terminal.attach"], ["attach"]);
+    await o.verify?.(c, hello);
+    r = await c.call<typeof r>("terminal.attach", { terminal: o.terminal, cols: o.cols, rows: o.rows, ...(o.observe ? { observe: true } : {}), ...(o.history ? { history: o.history } : {}) }, o.signal);
+    if (!Number.isSafeInteger(r?.channel) || r.channel <= 0) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 返回无效的终端通道");
+    o.verifyTerminal?.(r.terminal);
   } catch (e) {
     c.close(); // attach 失败：不留下泄漏的 socket
     throw e;
@@ -276,8 +338,10 @@ export async function attachTerminal(endpoint: string, o: { terminal: string; co
   c.onStream(r.channel, (f) => {
     if (f.kind === FrameKind.DATA) {
       if (dataFns.length === 0) pendingData.push(f.payload);
-      else for (const fn of dataFns) fn(f.payload);
-      credit(f.payload.length);
+      else {
+        for (const fn of dataFns) fn(f.payload);
+        credit(f.payload.length);
+      }
     } else if (f.kind === FrameKind.CLOSE) {
       let reason = null;
       try {
@@ -291,7 +355,10 @@ export async function attachTerminal(endpoint: string, o: { terminal: string; co
   return {
     onData: (fn) => {
       dataFns.push(fn);
-      for (const b of pendingData.splice(0)) fn(b);
+      for (const b of pendingData.splice(0)) {
+        fn(b);
+        credit(b.length);
+      }
     },
     onClose: (fn) => {
       closeFns.push(fn);
@@ -302,10 +369,10 @@ export async function attachTerminal(endpoint: string, o: { terminal: string; co
       }
     },
     write: (b) => {
-      if (!closed) c.sendFrame({ channel: r.channel, kind: FrameKind.DATA, payload: b });
+      if (!closed && !o.observe) c.sendFrame({ channel: r.channel, kind: FrameKind.DATA, payload: b });
     },
     resize: (cols, rows) => {
-      if (!closed) c.sendFrame({ channel: r.channel, kind: FrameKind.RESIZE, payload: resizeFrame(0, cols, rows).subarray(9) });
+      if (!closed && !o.observe) c.sendFrame({ channel: r.channel, kind: FrameKind.RESIZE, payload: resizeFrame(0, cols, rows).subarray(9) });
     },
     close: () => {
       if (!closed) {
@@ -319,6 +386,7 @@ export async function attachTerminal(endpoint: string, o: { terminal: string; co
 export interface EventSubscription {
   /** 订阅时的快照（匹配的终端记录）。 */
   snapshot: { seq: number; terminals: Record<string, unknown>[] };
+  readonly closed: boolean;
   close(): void;
 }
 
@@ -328,21 +396,44 @@ export interface EventSubscription {
  */
 export async function subscribeEvents(
   endpoint: string,
-  o: { labels?: Record<string, string>; onEvent(e: { seq: number; type: string; terminal?: string; data?: unknown }): void; onLost(reason: "closed" | "missed"): void },
+  o: {
+    labels?: Record<string, string>;
+    onSnapshot?(snapshot: EventSubscription["snapshot"]): Promise<void> | void;
+    onEvent(e: { seq: number; type: string; terminal?: string; data?: unknown }): void;
+    onLost(reason: "closed" | "missed"): void;
+  },
 ): Promise<EventSubscription> {
   let closed = false;
+  let seq: number | undefined;
+  const early: Parameters<typeof o.onEvent>[0][] = [];
   const lost = (r: "closed" | "missed") => {
     if (closed) return;
     closed = true;
     c.close();
     o.onLost(r);
   };
-  const c = new HerdrClient({ endpoint, timeoutMs: 10_000, onEvent: (e) => o.onEvent(e), onNotify: (m) => m === "missed" && lost("missed"), onClose: () => lost("closed") });
+  const onEvent: typeof o.onEvent = (event) => {
+    if (closed) return;
+    if (seq === undefined) {
+      early.push(event);
+      if (early.length > 1024) lost("missed");
+    } else if (Number.isSafeInteger(event.seq) && event.seq > seq) {
+      if (!o.labels && event.seq !== seq + 1) return lost("missed");
+      seq = event.seq;
+      o.onEvent(event);
+    }
+  };
+  const c = new HerdrClient({ endpoint, timeoutMs: 10_000, onEvent, onNotify: (m) => m === "missed" && lost("missed"), onClose: () => lost("closed") });
   try {
     await c.connect();
     const snapshot = await c.call<EventSubscription["snapshot"]>("events.subscribe", o.labels ? { labels: o.labels } : {});
+    if (!Number.isSafeInteger(snapshot?.seq) || !Array.isArray(snapshot.terminals)) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 返回无效的订阅快照");
+    await o.onSnapshot?.(snapshot);
+    seq = snapshot.seq;
+    for (const event of early.splice(0)) onEvent(event);
     return {
       snapshot,
+      get closed() { return closed; },
       close: () => {
         closed = true;
         c.close();

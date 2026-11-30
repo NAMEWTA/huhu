@@ -8,6 +8,8 @@ import { FrameDecoder, FrameKind, HerdrClient, HerdrError, MAX_PAYLOAD, creditFr
 
 /** 假 Core 的监听地址：Windows 用命名管道（临时目录里的 .sock 文件在 Windows 上不能 listen）。 */
 const sockIn = (dir: string, name: string): string => (process.platform === "win32" ? `\\\\.\\pipe\\huhu-${path.basename(dir)}-${name}` : path.join(dir, name));
+const hello = { core: { id: "core-fixture", name: "中文📌" }, version: "0.1.22", generation: 1, framed: true, methods: ["terminal.attach"], features: ["framed", "attach", "automatic_input"] };
+
 
 describe("帧编解码", () => {
   test("往返；任意切分都能还原；多帧粘包", () => {
@@ -59,7 +61,7 @@ describe("HerdrClient（假 Core）", () => {
       const handle = (text: string) => {
         const req = JSON.parse(text) as { id: number; method: string; params: unknown };
         if (req.method === "hello") {
-          reply({ jsonrpc: "2.0", id: req.id, result: { features: ["automatic_input"] } });
+          reply({ jsonrpc: "2.0", id: req.id, result: hello });
           framed = true;
         } else if (req.method === "terminal.list") reply({ jsonrpc: "2.0", id: req.id, result: { terminals: [] } });
         else if (req.method === "terminal.get") reply({ jsonrpc: "2.0", id: req.id, error: { code: -32000, message: "no terminal t9", data: { kind: "not_found" } } });
@@ -193,6 +195,44 @@ describe("HerdrClient 字节流", () => {
     }
   });
 
+  test("订阅只交付连续的新事件，缺口触发重取且丢弃旧连接消息", async () => {
+    const wire = controlledSocket();
+    const onEvent = vi.fn();
+    const onLost = vi.fn();
+    try {
+      const pending = subscribeEvents("fixture", { onEvent, onLost });
+      wire.socket.emit("connect");
+      await Promise.resolve();
+      const event = (seq: number) => line({ method: "event", params: { seq, type: "status" } });
+      wire.data(Buffer.concat([line({ id: 1, result: { seq: 40, terminals: [] } }), event(40), event(41), event(43), event(44)]));
+      await pending;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(onEvent.mock.calls).toEqual([[{ seq: 41, type: "status" }]]);
+      expect(onLost).toHaveBeenCalledExactlyOnceWith("missed");
+    } finally {
+      wire.cleanup();
+    }
+  });
+
+  test("Core 未接受帧模式时保持 plain", async () => {
+    const wire = controlledSocket();
+    const client = new HerdrClient({ endpoint: "fixture" });
+    try {
+      const connected = client.connect();
+      wire.socket.emit("connect");
+      await connected;
+      const pending = client.hello();
+      wire.data(line({ id: 1, result: { ...hello, framed: false } }));
+      await expect(pending).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+      const status = client.call("server.status");
+      wire.data(line({ id: 2, result: { version: "0.1.22" } }));
+      await expect(status).resolves.toMatchObject({ version: "0.1.22" });
+    } finally {
+      client.close();
+      wire.cleanup();
+    }
+  });
+
   test("未结束行积累超过上限时关闭 socket 并拒绝待定调用", async () => {
     const wire = controlledSocket();
     const client = new HerdrClient({ endpoint: "fixture" });
@@ -236,14 +276,14 @@ describe("HerdrClient 字节流", () => {
       await connected;
       client.onStream(7, onFrame);
       const pending = client.hello();
-      const reply = line({ id: 1, result: { name: "中文📌" } });
+      const reply = line({ id: 1, result: hello });
       const payload = Buffer.from([0xff, 0x0a, 0x00, 0xe4, 0xb8]);
       const frame = encodeFrame({ channel: 7, kind: FrameKind.DATA, payload });
       const cut = reply.indexOf(Buffer.from("📌")) + 2;
       wire.data(reply.subarray(0, cut));
       wire.data(Buffer.concat([reply.subarray(cut), frame.subarray(0, 5)]));
       wire.data(frame.subarray(5));
-      await expect(pending).resolves.toEqual({ name: "中文📌" });
+      await expect(pending).resolves.toEqual(hello);
       expect(onFrame).toHaveBeenCalledExactlyOnceWith({ channel: 7, kind: FrameKind.DATA, payload });
     } finally {
       wire.cleanup();
@@ -269,7 +309,7 @@ describe("attachTerminal 审计回归", () => {
       const handle = (text: string) => {
         const req = JSON.parse(text) as { id: number; method: string };
         if (req.method === "hello") {
-          reply({ jsonrpc: "2.0", id: req.id, result: {} });
+          reply({ jsonrpc: "2.0", id: req.id, result: hello });
           framed = true;
         } else if (req.method === "terminal.attach") {
           onAttach(s);
@@ -335,7 +375,7 @@ describe("attachTerminal 审计回归", () => {
       const handle = (text: string) => {
         const req = JSON.parse(text) as { id: number; method: string };
         if (req.method === "hello") {
-          reply({ jsonrpc: "2.0", id: req.id, result: {} });
+          reply({ jsonrpc: "2.0", id: req.id, result: hello });
           framed = true;
         } else reply({ jsonrpc: "2.0", id: req.id, error: { code: -32000, message: "no terminal", data: { kind: "not_found" } } });
       };
