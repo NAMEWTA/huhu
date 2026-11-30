@@ -70,3 +70,52 @@
 - `pnpm --filter @huhu/plugin-ledger run typecheck` · 0 错误 · [task08-type-ledger.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-type-ledger.log)
 
 Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 SSH 主机和密钥、真实远程机器及 release 打包未验证（用户自测）。
+
+
+### 第六批整合 E2E 回归
+
+- 状态 — 2026-12-01 实施完成，待 Lead 验收。按派发执行 `git merge --no-edit main`，`wave/ux` 快进至第六批 Linux 基线 `ba5104c0`。
+- `aea4499d8d757b5fe7ea12fb75bf5f2a1eb92953` · 修正四个 spec 的可复现失败。扩展用例精确定位已安装的剪藏命令，知识库同名检索入口仍独立可用。自动化派遣用例已完成运行、结果与 session ID 核对，随后直接验证「定位原会话」打开该 ID 对应的预览，单次派遣断言保留。原失败是预览里的「放入新标签」在当前会话状态被禁用，该操作有独立的控制权要求。[Shell 原日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-6-1.log)
+- U04 两种缩放均在键盘选工作目录后停于旧定位「任务homecli」。改为当前表单的「任务 CLI」，保留 Codex 选项、键盘选择、双栏、零内部滚动和真实保存断言。[任务表单原日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-6-2.log)
+- U05 九页用例按完整名称检查「首个账户」数据单元格。筛选无结果用例按列头实际可见文字找到「金额」，列宽手柄有自己的可访问名称。保留账户、空态、金额及业务日一致性断言。[账本原日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-6-4.log)
+- MCP 根目录 spec 直接相对导入现有 ID 生成器。Playwright 能加载整个 spec 并发现全部 12 个用例。[原加载错误](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-6-6.log) · [发现结果](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task12-mcp-discovery.log)
+- `019391d1cfaba647c7035a02e64c6961931c611f` · U07 的 Agent 提示词表单在 125% 下已有双栏，trace 重复记录纵向溢出 8px。短视口的自动化规则弹窗使用同一套对话框布局，将竖直留白总量由 56px 调整为 32px。原四种规则严格检查双栏和零内部滚动。[U07 原日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-6-5.log) · [几何 trace 摘录](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task12-automation-trace.log)
+- 复用共享 DataTable、FormDialog 和工作台原会话预览。账本沿用 HomiBook 固定复刻记录。[复用台账](../../../../../docs/upstream/ledger.md#账本工作台九页u05)
+
+#### Linux 已运行
+
+串行使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1`。
+
+- `pnpm exec playwright test --list tests/e2e/workflows/mcp-aggregation.spec.ts` · 发现 12 个用例，退出 0。[发现日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task12-mcp-discovery.log)
+- `pnpm exec vitest run plugins/automations/test/cron-presets.test.ts` · 13 项通过。[定向单测](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task12-automation-presets.log)
+- `pnpm --filter @huhu/plugin-automations run typecheck` · 0 错误。[包级类型检查](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task12-automation-types.log)
+- 四份改动的 Playwright spec 无 TypeScript 语法错误，`git diff --check` 通过。[语法检查](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task12-spec-syntax.log)
+
+#### Lead 复跑
+
+| Playwright spec | 用例 |
+| --- | --- |
+| `tests/e2e/shell.spec.ts` | 外部扩展（ACC-PL-03/04）：发现页安装快速剪藏，权限确认后运行命令写入收件箱；卸载保留数据 |
+| `tests/e2e/shell.spec.ts` | 自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成和结果并可定位原会话 |
+| `tests/e2e/workflows/tasks-layout.spec.ts` | U04 1280×800 100% 个人待办和 Agent 双栏键盘创建 |
+| `tests/e2e/workflows/tasks-layout.spec.ts` | U04 1280×800 125% 个人待办和 Agent 双栏键盘创建 |
+| `tests/e2e/workflows/ledger.spec.ts` | U05 账本九页共用页头，建立空账后按页面显示空态 |
+| `tests/e2e/workflows/ledger.spec.ts` | U05 记账后总览、流水、日历和报表对应业务日，筛选无结果保留卡片与表头 |
+| `tests/e2e/workflows/automation-forms.spec.ts` | U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘要与保存计划一致 |
+
+`tests/e2e/workflows/mcp-aggregation.spec.ts` 的用例名单如下。回环 OAuth 用例沿用现有凭据宿主开关。
+
+- UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓存工具名
+- U08 统一目录多选来源与状态，开关失败回滚，混合批量与 CLI 和 MCP 结果一致
+- U08 网关工具写入与独立 SSH 授权保留知识资源组
+- P1 Gateway 添加本地 stdio、检查并开放 echo，重开 Vault 后公开名稳定
+- 关闭发布后短检结束即回收，停插件和切库无旧连接
+- L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权与停用
+- P2 导入三个本地来源、聚合同名工具、刷新分页目录并即时撤权
+- P3 正式来源页面添加服务、预览发布并访问真实资源和提示
+- P7 来源详情显示上游所需的未支持客户端能力
+- 桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊断，键盘可取消并恢复焦点
+- P4 独立 Web 工作台通过正式来源页面预览、导入并读取脱敏配置
+- P4 桌面来源页面完成回环 OAuth 登录并注销
+
+**未运行。** 本轮未执行 Playwright 用例或截图对照，U07 的实测一屏高度与原会话预览由 Lead 在整合候选复跑。自动化派遣的真实 Codex 仍使用既定 `HUHU_CODEX_DISPATCH_BIN`。Windows/macOS、真实 SSH 与密钥、真实远程 HC machine 和发布打包未验证（用户自测）。

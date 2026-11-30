@@ -725,6 +725,12 @@
     padding-block: var(--space-3);
   }
 
+  @media (max-height: 700px) {
+    .automations-rule-dialog {
+      max-height: calc(100dvh - 32px);
+    }
+  }
+
   .automations-rule-dialog :is(.hu-form-columns, .automations-form-fields, .automations-action-fields) {
     gap: var(--space-2);
   }
