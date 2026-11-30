@@ -33,7 +33,7 @@ export function WorkspaceLayout({ layout, labels, pane, active, onActive }: { la
   if (layout.kind === "tabs") {
     return (
       <div className="ssh-workspace-tabs" data-tab-side={tabs}>
-        <div className="ssh-workspace-tabstrip" aria-label="内部标签">
+        <div aria-label="内部标签">
           {labels.map((label, index) => (
             <button key={index} type="button" aria-pressed={index === current} onClick={() => activate(index)}>
               {label}
