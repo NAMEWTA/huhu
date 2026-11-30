@@ -52,3 +52,10 @@
 ### 未验证
 
 本轮未运行 Playwright、候选构建、安装包检查或视觉截图。Windows/macOS、真实 SSH 主机与密钥、真实远程 HC machine 和发布打包未验证（用户自测）。Linux 安装包与生产制品检查由 Lead 负责。
+
+### 第二轮独立审查
+
+- 状态 — 审查完成，待 Lead 签收。按票据规格和项目规范确认 1 项 P1、10 项 P2。P1 为远端 worktree 的删除确认未绑定未提交文件的最新内容。[详细审查、代码位置与复核用例](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/review/t245-review02.md)
+- 审查版本 — #20 04–07 用 main 的 `283f71b9`，排除 t245 的 #20 04 测试。#19 04–06 用 `9e3f89bf`、`7c549d92`、`0b4db3d5`、`8b2b5ca2`。#18 M5、M6、M7a 用 `67626a1f`、`c3e271e9`、`825f51e8`。U07 用 `33f5250d`。
+- 审查证据 — 固定 Git 对象、验收条款、确认原型和项目复用台账。需合入后复核的 #19 06 与 M5 以分支固定提交为本次证据。原型复用来源仍见项目台账。[复用台账](../../../../../docs/upstream/ledger.md)
+- 未验证 — 本轮为只读审查，单测、包级类型检查和 Playwright 未运行。真实 SSH 主机与密钥、真实远程 HC machine、Windows/macOS 及发布打包未验证（用户自测）。
