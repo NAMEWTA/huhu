@@ -120,7 +120,9 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
         journal = scoped.get(caller) ?? new EventReplay();
         if (!scoped.has(caller)) {
           scoped.set(caller, journal);
-          signal.addEventListener("abort", () => scoped.delete(caller), { once: true });
+          // Desktop credentials share the listener's desktop journal.
+          // An invited Web session owns its journal and ends with its credential.
+          if (caller !== "desktop") signal.addEventListener("abort", () => scoped.delete(caller), { once: true });
         }
       }
       const last = url.searchParams.get("lastSeq");

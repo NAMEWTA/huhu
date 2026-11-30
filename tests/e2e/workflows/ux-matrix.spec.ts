@@ -547,7 +547,8 @@ for (const scene of scenes) {
   test.describe(`U09 ${scene.title}`, () => {
     for (const cell of matrix) {
       const { width, height, dpr, mode, textScale } = cell;
-      test(`${width}×${height} DPR ${dpr} ${mode} text ${textScale * 100}%`, async ({}, info) => {
+      test(`${width}×${height} DPR ${dpr} ${mode} text ${textScale * 100}%`, async () => {
+        const info = test.info();
         const core = scene.needsCore ? await coreFixture() : undefined;
         let desktop: Desktop | undefined;
         try {

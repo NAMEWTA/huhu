@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["vendor/**", "packages/editor/src/vendor/**", ".agents/**", "scripts/lint-samples/**", "examples/**", "packages/editor/build/**", "packages/editor/harness/**", "playwright.vendor.config.ts"],
+  "ignore": ["vendor/**", "packages/editor/src/vendor/**", ".agents/**", "examples/**", "packages/editor/build/**", "packages/editor/harness/**", "playwright.vendor.config.ts"],
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {

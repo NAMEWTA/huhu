@@ -442,15 +442,13 @@ export function PropertyPanel({ provider, reservedKeys, readOnlyKeys, readOnlyHi
   const dupCount = new Map<string, number>();
   for (const k of renderKeys) dupCount.set(k, (dupCount.get(k) ?? 0) + 1);
 
-  if (
+  const empty =
     renderKeys.length === 0 &&
     adding.length === 0 &&
     !parseError &&
     !identitySlot &&
-    invalidProperties.length === 0
-  ) {
-    return null;
-  }
+    invalidProperties.length === 0;
+  if (empty && !heading) return null;
 
   const offerableFields: AddPropertyFieldSuggestion[] = [...schemaFields]
     .filter(([name]) => !Object.hasOwn(map, name) && !reserved.has(name) && !readOnly.has(name))
@@ -485,7 +483,7 @@ export function PropertyPanel({ provider, reservedKeys, readOnlyKeys, readOnlyHi
       {addLabel ?? <Trans>Add property</Trans>}
     </Button>
   );
-  if (heading && !renderKeys.length && !adding.length && !parseError && !identitySlot) {
+  if (empty) {
     return <div className="editor-content-aligned p-1" data-testid="property-panel">{addButton}</div>;
   }
   return (

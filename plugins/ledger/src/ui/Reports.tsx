@@ -114,7 +114,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
       title="账本报表"
       actions={<Button onClick={() => setReview(true)}>期间复盘</Button>}
       toolbarStart={
-        <search aria-label="筛选报表" className="hu-toolbar-start">
+        <search aria-label="筛选报表" className="ledger-report-filters">
           <CalendarDateRangeField
             label="报表期间"
             showLabel

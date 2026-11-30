@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "05d600f973829c5e1948f464a17d266b71ba41c92f35c911b17aa052559d6ee5",
+      "sha256": "3623df9d025051f33374b73270a541e04cc3f6374367bf43c33ea689bc450b6d",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -68,7 +68,7 @@
       "blob": null,
       "sha256": "00a8bd6de54df75168cc5439344fe32e0cce0cd093c8a54748346fc453bf964e",
       "method": "local",
-      "description": "PATCHES.md:605 - `app/src/comments/CommentMarkdown.dom.test.tsx`：验证语义节点、浏览器外链入口及内容安全边界。"
+      "description": "PATCHES.md:611 - `app/src/comments/CommentMarkdown.dom.test.tsx`：验证语义节点、浏览器外链入口及内容安全边界。"
     },
     {
       "target": "app/src/comments/CommentMarkdown.tsx",
@@ -76,7 +76,7 @@
       "blob": null,
       "sha256": "32860ce9713764324e809a8466885dd39801698aa9fc10897496d04f4a6fc4f5",
       "method": "local",
-      "description": "PATCHES.md:604 - `app/src/comments/CommentMarkdown.tsx`：复用 OK 的 Markdown 解析依赖，按允许的元素生成 React 节点，禁止 HTML 与自动图片，链接交由现有外链策略。宿主回调限定在评论渲染范围。"
+      "description": "PATCHES.md:610 - `app/src/comments/CommentMarkdown.tsx`：复用 OK 的 Markdown 解析依赖，按允许的元素生成 React 节点，禁止 HTML 与自动图片，链接交由现有外链策略。宿主回调限定在评论渲染范围。"
     },
     {
       "target": "app/src/comments/CommentProjectPanel.tsx",
@@ -99,7 +99,7 @@
       "blob": "3e7398982114305d282136b239afab9e2073e58d",
       "sha256": "dcd567fc9a456674cde20b5862e420108f445ab76ac25d8fa30c17efe6945b38",
       "method": "patch",
-      "description": "PATCHES.md:636 - `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/CommentSendFooter.tsx`、`app/src/comments/PropertyCommentButton.tsx`、`app/src/comments/ThreadCard.tsx`、`app/src/comments/comment-chips.tsx`、`app/src/comments/property-anchor-click.ts`、`app/src/comments/property-anchor-click.dom.test.tsx`、`app/src/comments/use-send-queue.ts`：把批注读取和写入绑定到打开该操作的上下文。"
+      "description": "PATCHES.md:642 - `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/CommentSendFooter.tsx`、`app/src/comments/PropertyCommentButton.tsx`、`app/src/comments/ThreadCard.tsx`、`app/src/comments/comment-chips.tsx`、`app/src/comments/property-anchor-click.ts`、`app/src/comments/property-anchor-click.dom.test.tsx`、`app/src/comments/use-send-queue.ts`：把批注读取和写入绑定到打开该操作的上下文。"
     },
     {
       "target": "app/src/comments/CommentedDocContext.tsx",
@@ -121,7 +121,7 @@
       "blob": "5495bef1caaa8283666e30ebfcd7ccc301c768a1",
       "sha256": "fc2eb44ce25790e46cab42a26c34b7a2e155fe8ab5d3c61ca4511935d1751307",
       "method": "patch",
-      "description": "PATCHES.md:609 - `app/src/comments/CommentsPanel.tsx`：单篇批注读取失败时保留已加载的线程，显示错误和重试入口。未成功读取时隐藏空列表文案。"
+      "description": "PATCHES.md:615 - `app/src/comments/CommentsPanel.tsx`：单篇批注读取失败时保留已加载的线程，显示错误和重试入口。未成功读取时隐藏空列表文案。"
     },
     {
       "target": "app/src/comments/CommentsTab.tsx",
@@ -232,7 +232,7 @@
       "blob": "f1587996308b8423d1145ea4ade248c8faa0e8b0",
       "sha256": "c454e368087471e759299b814780ac8f09adb3d287352e7f7d2dbcf198930931",
       "method": "patch",
-      "description": "PATCHES.md:636 - `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/CommentSendFooter.tsx`、`app/src/comments/PropertyCommentButton.tsx`、`app/src/comments/ThreadCard.tsx`、`app/src/comments/comment-chips.tsx`、`app/src/comments/property-anchor-click.ts`、`app/src/comments/property-anchor-click.dom.test.tsx`、`app/src/comments/use-send-queue.ts`：把批注读取和写入绑定到打开该操作的上下文。"
+      "description": "PATCHES.md:642 - `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/CommentSendFooter.tsx`、`app/src/comments/PropertyCommentButton.tsx`、`app/src/comments/ThreadCard.tsx`、`app/src/comments/comment-chips.tsx`、`app/src/comments/property-anchor-click.ts`、`app/src/comments/property-anchor-click.dom.test.tsx`、`app/src/comments/use-send-queue.ts`：把批注读取和写入绑定到打开该操作的上下文。"
     },
     {
       "target": "app/src/comments/comment-hue-contrast.test.ts",
@@ -311,7 +311,7 @@
       "blob": "87d304fb872ee07d40505ee9cac19a80f01c64ec",
       "sha256": "2fa2b0d54b87de7d2de0e24f0f75e83f260c439bfdbb52093561752719504087",
       "method": "patch",
-      "description": "PATCHES.md:280 - `app/src/comments/property-anchor-click.dom.test.tsx`：原样迁入固定上游 DOM 用例。"
+      "description": "PATCHES.md:277 - `app/src/comments/property-anchor-click.dom.test.tsx`：原样迁入固定上游 DOM 用例。"
     },
     {
       "target": "app/src/comments/property-anchor-click.test.ts",
@@ -326,7 +326,7 @@
       "blob": "8ef5062f2bfc92224d9b297f981be10214e4802c",
       "sha256": "74c93319e119789144948e58d5c169a48744390921d15ccb95db00f412c480de",
       "method": "patch",
-      "description": "PATCHES.md:636 - `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/CommentSendFooter.tsx`、`app/src/comments/PropertyCommentButton.tsx`、`app/src/comments/ThreadCard.tsx`、`app/src/comments/comment-chips.tsx`、`app/src/comments/property-anchor-click.ts`、`app/src/comments/property-anchor-click.dom.test.tsx`、`app/src/comments/use-send-queue.ts`：把批注读取和写入绑定到打开该操作的上下文。"
+      "description": "PATCHES.md:642 - `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/CommentSendFooter.tsx`、`app/src/comments/PropertyCommentButton.tsx`、`app/src/comments/ThreadCard.tsx`、`app/src/comments/comment-chips.tsx`、`app/src/comments/property-anchor-click.ts`、`app/src/comments/property-anchor-click.dom.test.tsx`、`app/src/comments/use-send-queue.ts`：把批注读取和写入绑定到打开该操作的上下文。"
     },
     {
       "target": "app/src/comments/property-row-rect.dom.test.tsx",
@@ -483,7 +483,7 @@
       "blob": "f7e8655fb6a91e31d6932febf5c712c68ee54014",
       "sha256": "fe38a35d51285d88036e49be060d817dcca7185a3732d47d7fc6090e8dc1dd3f",
       "method": "patch",
-      "description": "PATCHES.md:636 - `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/CommentSendFooter.tsx`、`app/src/comments/PropertyCommentButton.tsx`、`app/src/comments/ThreadCard.tsx`、`app/src/comments/comment-chips.tsx`、`app/src/comments/property-anchor-click.ts`、`app/src/comments/property-anchor-click.dom.test.tsx`、`app/src/comments/use-send-queue.ts`：把批注读取和写入绑定到打开该操作的上下文。"
+      "description": "PATCHES.md:642 - `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/CommentSendFooter.tsx`、`app/src/comments/PropertyCommentButton.tsx`、`app/src/comments/ThreadCard.tsx`、`app/src/comments/comment-chips.tsx`、`app/src/comments/property-anchor-click.ts`、`app/src/comments/property-anchor-click.dom.test.tsx`、`app/src/comments/use-send-queue.ts`：把批注读取和写入绑定到打开该操作的上下文。"
     },
     {
       "target": "app/src/comments/visible-scope.ts",
@@ -498,7 +498,7 @@
       "blob": "05afa75ad90349e97b679572701a54ef2bfa66ce",
       "sha256": "48fd31e6d32ec49e3fab00a9d4a4b1f06019779cef4de945c079fbcfe93bfacb",
       "method": "patch",
-      "description": "PATCHES.md:343 - `app/src/components/ActivityModeContent.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:339 - `app/src/components/ActivityModeContent.tsx`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/components/ActivityPanelBurstRow.test.tsx",
@@ -610,7 +610,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "177b08943571da1cae3bb215891b4ff72f3500a638ae65cbf3919f0b67b72c28",
+      "sha256": "f28ea45f085c2f7723939cb5925c64e231448071f018908ce40cc22e03900888",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -669,7 +669,7 @@
       "blob": "bf3086afd3b87a2aab6cd064cc650bf97ec5f569",
       "sha256": "cb6cc70dc16499fee2e98db795f383fae9bc0c4aa93b7b6b298967ce65ff9867",
       "method": "patch",
-      "description": "PATCHES.md:344 - `app/src/components/GraphPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:340 - `app/src/components/GraphPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/components/GraphView.tsx",
@@ -677,7 +677,7 @@
       "blob": "8a6e893ca1d75dbf39d5ed0d423ea1f28b4f5bfc",
       "sha256": "ba04ad192f20f84a136880716ec580237b8cd407d916dd8851584e218712888d",
       "method": "patch",
-      "description": "PATCHES.md:345 - `app/src/components/GraphView.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:341 - `app/src/components/GraphView.tsx`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/components/InteractionPropPanel.tsx",
@@ -692,7 +692,7 @@
       "blob": "604a80c7c80d5c73f27a0cf472e45c59a5ebe579",
       "sha256": "c2a0bf3c86d6ca271e66772946eebb5bce5c5dfb617c0c15d626c6c97788b1e5",
       "method": "patch",
-      "description": "PATCHES.md:346 - `app/src/components/LinksPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:342 - `app/src/components/LinksPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/components/NewItemDialog.test.ts",
@@ -707,7 +707,7 @@
       "blob": "abe24dc998e0181e607412a279b32aa8fdff0bf5",
       "sha256": "acef4e909f8cc9b5b4c5c45e9769b128a5bc6e9f58dc7e6d9b356837f26c279a",
       "method": "patch",
-      "description": "PATCHES.md:638 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-listing-transport.ts`、`app/src/components/use-file-tree-listing.ts`、`app/src/components/NewItemDialog.tsx`、`app/src/hooks/use-folder-config.ts`、`app/src/lib/folder-config-api.ts`、`app/src/lib/create-page-request.ts`、`app/src/lib/use-workspace.ts`：树列举、写操作和对话框使用各自根传入的请求。"
+      "description": "PATCHES.md:644 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-listing-transport.ts`、`app/src/components/use-file-tree-listing.ts`、`app/src/components/NewItemDialog.tsx`、`app/src/hooks/use-folder-config.ts`、`app/src/lib/folder-config-api.ts`、`app/src/lib/create-page-request.ts`、`app/src/lib/use-workspace.ts`：树列举、写操作和对话框使用各自根传入的请求。"
     },
     {
       "target": "app/src/components/ObjectWidget.tsx",
@@ -743,7 +743,7 @@
       "blob": "a2520b387ee64cbacd0d8ac074860a3f48b78830",
       "sha256": "6808c1685c463435920bdfc5e2a1e52aa3918342765a9d1196531d0a73ccda35",
       "method": "patch",
-      "description": "PATCHES.md:347 - `app/src/components/OutlinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:343 - `app/src/components/OutlinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/components/PageHeaderWidgets.tsx",
@@ -765,7 +765,7 @@
       "blob": "5cd8389b4831ee2f1c5394572bd21d64b4ca1a36",
       "sha256": "3f2155f2f7d1b22928f1149ffa05cb863a43e590d07d194199e9d338edb8f802",
       "method": "patch",
-      "description": "PATCHES.md:348 - `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:344 - `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/components/PanelScopeHeader.tsx",
@@ -834,22 +834,25 @@
       "target": "app/src/components/PropertyPanel.test.tsx",
       "upstream": "packages/app/src/components/PropertyPanel.test.tsx",
       "blob": "8171c1a237bcaf473e781ed551f3c65b62bf6cdf",
-      "sha256": "6c124a43cb5c103a2e93895adc1eb5f4e0224ca9c02d8688be437d625bca684d",
-      "method": "copy"
+      "sha256": "61e5b0772c0cea0ef4508e4a57649686d81d98991b6af618589b173b09a346bf",
+      "method": "patch",
+      "description": "PATCHES.md:437 - `app/src/components/PropertyPanel.test.tsx`：固定上游测试原样迁入。"
     },
     {
       "target": "app/src/components/PropertyPanel.tsx",
       "upstream": "packages/app/src/components/PropertyPanel.tsx",
       "blob": "3fa97714cb55d3f52319132e5433ce9dd61cf013",
-      "sha256": "2a6379b099b43bf36f94690dbce95504b570d77451532a9a4f2e06102743ee25",
-      "method": "copy"
+      "sha256": "1fb685f6cf8104b71301fa7c9e31e48daf29e2197014c83aad4ce7e390e84f4d",
+      "method": "patch",
+      "description": "PATCHES.md:593 - `app/src/components/PropertyPanel.tsx`：按存在的 YAML 键渲染，包括宿主指定的只读属性。新增按钮接受宿主标签，无属性时显示独立的新增按钮。"
     },
     {
       "target": "app/src/components/PropertyWidgets.dom.test.tsx",
       "upstream": "packages/app/src/components/PropertyWidgets.dom.test.tsx",
       "blob": "670e75115559a3b203f802940be027712f780f20",
-      "sha256": "d4bd8d16ee291e9bce345c1aeeafe28ad98779cbc42394a13063a63ba2dae0fe",
-      "method": "copy"
+      "sha256": "a17c836d134f66210355969650c0f4a20d66eb7beb257b1aad505e521cd07e4e",
+      "method": "patch",
+      "description": "PATCHES.md:284 - `app/src/components/PropertyWidgets.dom.test.tsx`：验证 YAML 标签显示为普通文本标签，属性输入沿用原编辑路径。"
     },
     {
       "target": "app/src/components/PropertyWidgets.test.ts",
@@ -862,9 +865,9 @@
       "target": "app/src/components/PropertyWidgets.tsx",
       "upstream": "packages/app/src/components/PropertyWidgets.tsx",
       "blob": "e2c9d6cb6e4e14f130209d4076d452af863b8f6c",
-      "sha256": "ad97f036c9f1fe6af2d0d240e67393d0089f5c433810055fab5c855c584609f0",
+      "sha256": "1f8c82424725f455ba0fd2fa66d018699c3349e03c2813953c66842a5088a054",
       "method": "patch",
-      "description": "PATCHES.md:268 - `app/src/editor/extensions/tag-click-plugin.ts`、`app/src/components/PropertyWidgets.tsx`：随标签事件携带点击元素，隔离多个编辑面并支持关闭后焦点恢复。"
+      "description": "PATCHES.md:595 - `app/src/components/PropertyWidgets.tsx`：属性列表的标签以文本块展示，复用只读复杂值的简要表示。"
     },
     {
       "target": "app/src/components/ReadonlyPropertyPanel.dom.test.tsx",
@@ -877,8 +880,9 @@
       "target": "app/src/components/ReadonlyPropertyPanel.tsx",
       "upstream": "packages/app/src/components/ReadonlyPropertyPanel.tsx",
       "blob": "cca2ca4f36db83328800b6caaa09dc2ca0184a0e",
-      "sha256": "bf5e6fe7a390606a232b82406b69c9ddd0f11c32bf02e52b64557f0e74010993",
-      "method": "copy"
+      "sha256": "d952016c430ce1170a58e840695364466f944d6eda9332e0dd6a2a1c234f6d7b",
+      "method": "patch",
+      "description": "PATCHES.md:588 - `app/src/components/ReadonlyPropertyPanel.tsx`：阅读属性接受宿主标题、受管键与提示，受管复杂值按文本展示。"
     },
     {
       "target": "app/src/components/RestartServerButton.tsx",
@@ -900,7 +904,7 @@
       "blob": "6d663c4abacfdde342bb8bd055f0f7a019436b7c",
       "sha256": "1a295cf15d3881d216909bab30fcdf50792b427f0e4c787672d57c7917fa2948",
       "method": "patch",
-      "description": "PATCHES.md:349 - `app/src/components/TimelinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:345 - `app/src/components/TimelinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/components/TrashFailureModal.dom.test.tsx",
@@ -1006,7 +1010,7 @@
       "blob": "19c2ec17d73d5377245a52053e26176627f9a40e",
       "sha256": "fb26996e0d1745a04537695f008fbd07d27a17c1b56b6b8600267d778afb8885",
       "method": "patch",
-      "description": "PATCHES.md:262 - `app/src/components/emoji-picker.tsx`：按编辑器语言加载离线表情名称和分类，中文数据保留英文搜索别名。依赖是现有 Frimousse 0.3.0，数据钉在其上游开发包版本 emojibase-data 16.0.2。"
+      "description": "PATCHES.md:261 - `app/src/components/emoji-picker.tsx`：按编辑器语言加载离线表情名称和分类，中文数据保留英文搜索别名。依赖是现有 Frimousse 0.3.0，数据钉在其上游开发包版本 emojibase-data 16.0.2。"
     },
     {
       "target": "app/src/components/extension-picker-utils.test.ts",
@@ -1100,7 +1104,7 @@
       "blob": "b20a1dfced75e67415d0824ef17f21e816828c47",
       "sha256": "59f37c076fd2f75da9247d49258e7be677b108a57ce258d5eadb58d889e32854",
       "method": "patch",
-      "description": "PATCHES.md:350 - `app/src/components/file-tree-listing-transport.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:346 - `app/src/components/file-tree-listing-transport.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/components/file-tree-merge.test.ts",
@@ -1432,7 +1436,7 @@
       "blob": "74cf5151136cff4702e45f7a30d9d91ca50f13cc",
       "sha256": "ddc9c1894eab292fb79c4ed3ea842ebc0272b7f4f3a9837297f0d3fe5f3b7d9a",
       "method": "patch",
-      "description": "PATCHES.md:351 - `app/src/components/handoff/useInstalledAgents.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:347 - `app/src/components/handoff/useInstalledAgents.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/components/icons/AgentIcon.tsx",
@@ -1580,7 +1584,7 @@
       "blob": null,
       "sha256": "7d96f8d2f23e3661bb09f85f5994063e2c00e39b17d432b3d52eb39073ee126b",
       "method": "local",
-      "description": "PATCHES.md:398 - `app/src/components/page-header-media.test.ts`：检查图标、封面 URL 编码及无效 Vault 路径。"
+      "description": "PATCHES.md:393 - `app/src/components/page-header-media.test.ts`：检查图标、封面 URL 编码及无效 Vault 路径。"
     },
     {
       "target": "app/src/components/page-header-utils.ts",
@@ -1588,7 +1592,7 @@
       "blob": "6cf7e62f4c3752687c459b0bbd4fe74f7b28b144",
       "sha256": "a12fe6e93210174865f30caea99c009f9d53df58505d2f9bdc2a83724ce1a0ca",
       "method": "patch",
-      "description": "PATCHES.md:397 - `app/src/components/page-header-utils.ts`：图标和封面改用 Huhu 已有受保护的 Vault 媒体 URL，逐段编码。两处消费者此前使用当前宿主未提供的 `/api/asset`。"
+      "description": "PATCHES.md:392 - `app/src/components/page-header-utils.ts`：图标和封面改用 Huhu 已有受保护的 Vault 媒体 URL，逐段编码。两处消费者此前使用当前宿主未提供的 `/api/asset`。"
     },
     {
       "target": "app/src/components/page-membership.ts",
@@ -1631,7 +1635,7 @@
       "blob": "57407fa67af612b0705498b653e507f5aed02d3f",
       "sha256": "b931bc586f95b5409f7c3adb0266370a02a8388e00280dd6eb9d59116d6b7ad8",
       "method": "patch",
-      "description": "PATCHES.md:293 - `app/src/components/properties-collapsed-store.dom.test.tsx`：为 Node/jsdom 测试注入隔离 Storage，保留持久化断言。"
+      "description": "PATCHES.md:290 - `app/src/components/properties-collapsed-store.dom.test.tsx`：为 Node/jsdom 测试注入隔离 Storage，保留持久化断言。"
     },
     {
       "target": "app/src/components/properties-collapsed-store.test.ts",
@@ -2156,7 +2160,7 @@
       "blob": "7a895f427619de3999e68acb5cc4aa219f0f583d",
       "sha256": "5f55483f715ad6487a93f1a23b46a35e59b7ef551a1328053514268d21b7a1d8",
       "method": "patch",
-      "description": "PATCHES.md:638 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-listing-transport.ts`、`app/src/components/use-file-tree-listing.ts`、`app/src/components/NewItemDialog.tsx`、`app/src/hooks/use-folder-config.ts`、`app/src/lib/folder-config-api.ts`、`app/src/lib/create-page-request.ts`、`app/src/lib/use-workspace.ts`：树列举、写操作和对话框使用各自根传入的请求。"
+      "description": "PATCHES.md:644 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-listing-transport.ts`、`app/src/components/use-file-tree-listing.ts`、`app/src/components/NewItemDialog.tsx`、`app/src/hooks/use-folder-config.ts`、`app/src/lib/folder-config-api.ts`、`app/src/lib/create-page-request.ts`、`app/src/lib/use-workspace.ts`：树列举、写操作和对话框使用各自根传入的请求。"
     },
     {
       "target": "app/src/components/use-selection-mirror.ts",
@@ -2186,7 +2190,7 @@
       "blob": "42c056350f7837dfdfbe51c247d76249b6dbd5bb",
       "sha256": "fb220c1261f99629fa9060128da5a570ac7f934f57da2862c766476ac241e1af",
       "method": "patch",
-      "description": "PATCHES.md:295 - `app/src/editor/EditorContent.dom.test.tsx`：原样迁入固定上游 DOM 用例。"
+      "description": "PATCHES.md:292 - `app/src/editor/EditorContent.dom.test.tsx`：原样迁入固定上游 DOM 用例。"
     },
     {
       "target": "app/src/editor/EditorContent.tsx",
@@ -2194,7 +2198,7 @@
       "blob": "8aeec51bf6dbea381945724675e0f66a28d77b47",
       "sha256": "17b18fd78120493569eaadfc04d88a2e7641a054e30ec9cdd6a8b998cabc0b60",
       "method": "patch",
-      "description": "PATCHES.md:649 - `app/src/editor/EditorContent.tsx`、`app/src/editor/components/snapshot-url-pool.ts`：待挂载的 Blob URL 在已连接或由 TipTap 停放的画板中保留。文档和停放树中的图片移除或更换源时，最后一个消费者离场即释放旧 URL。停放树随 EditorContent 重接、换绑或 TipTap 视图销毁结束观察。"
+      "description": "PATCHES.md:655 - `app/src/editor/EditorContent.tsx`、`app/src/editor/components/snapshot-url-pool.ts`：待挂载的 Blob URL 在已连接或由 TipTap 停放的画板中保留。文档和停放树中的图片移除或更换源时，最后一个消费者离场即释放旧 URL。停放树随 EditorContent 重接、换绑或 TipTap 视图销毁结束观察。"
     },
     {
       "target": "app/src/editor/SourceEditor.dom.test.tsx",
@@ -2202,7 +2206,7 @@
       "blob": "c5f5daab14b82cb80e14c780427eeaac974ad4a9",
       "sha256": "50b44878a7a0309987f6f9ad2ba7f765431615e6fd9ad9e11faeaeb8d1e8fec6",
       "method": "patch",
-      "description": "PATCHES.md:296 - `app/src/editor/SourceEditor.dom.test.tsx`：移除 OK 专属 Ask AI 与 Problems 组，保留源码行为。"
+      "description": "PATCHES.md:293 - `app/src/editor/SourceEditor.dom.test.tsx`：移除 OK 专属 Ask AI 与 Problems 组，保留源码行为。"
     },
     {
       "target": "app/src/editor/SourceEditor.tsx",
@@ -2210,7 +2214,7 @@
       "blob": "215ddcd7c554201341b0ee5533bc9f81b908ecee",
       "sha256": "cb26ef8f7bf269d17f3a8b6997831ac014c848dec1c8312b39894749d0a181b0",
       "method": "patch",
-      "description": "PATCHES.md:352 - `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。"
+      "description": "PATCHES.md:348 - `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。"
     },
     {
       "target": "app/src/editor/TiptapEditor.tsx",
@@ -2218,7 +2222,7 @@
       "blob": "dc5884c87bff1042f17c535856abaecb5dd61a1a",
       "sha256": "2f566340e30f21bc75b813a0bea3a39f2e9d918c2a82e3cd28b722660c26fead",
       "method": "patch",
-      "description": "PATCHES.md:326 - P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。"
+      "description": "PATCHES.md:322 - P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。"
     },
     {
       "target": "app/src/editor/active-editor.test.ts",
@@ -2352,7 +2356,7 @@
       "blob": "533db2757133934371abd966746659ffa9c7fbf0",
       "sha256": "5f1be8558b156e7a8b5e60f26e2e6684b3a41048808710d1d1816ee77eb38d7e",
       "method": "patch",
-      "description": "PATCHES.md:599 - P-H06-01 `app/src/editor/awareness-heartbeat.ts`：当前 awareness 解绑时停止 ticker，避免最后一个编辑器离开后 Worker 仍运行；下一次挂载按现有入口重启。"
+      "description": "PATCHES.md:605 - P-H06-01 `app/src/editor/awareness-heartbeat.ts`：当前 awareness 解绑时停止 ticker，避免最后一个编辑器离开后 Worker 仍运行；下一次挂载按现有入口重启。"
     },
     {
       "target": "app/src/editor/awareness-heartbeat.worker.ts",
@@ -2410,7 +2414,7 @@
       "blob": "9f6b3d8e2baf23063543be4e48c7d03650ce1027",
       "sha256": "a6f64967df19b200cf24d86ee0311d2711ad6526f77ee12d80dfccce5c0dcddc",
       "method": "patch",
-      "description": "PATCHES.md:332 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
+      "description": "PATCHES.md:328 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
     {
       "target": "app/src/editor/bubble-menu/FileBubbleButtons.tsx",
@@ -2525,7 +2529,7 @@
       "blob": "b05bf37fc5d108f67b34fa55ad789541750c331c",
       "sha256": "35bb348e9c3873f5385e2e2b7671ea3e52403a7bf4515950774f34087af04ac6",
       "method": "patch",
-      "description": "PATCHES.md:327 - P-F09-08 `app/src/editor/caret-label-layer.ts`：首次注册协作光标标签前跳过编辑 DOM 的扫描，标签层仍在原时机创建和放置。"
+      "description": "PATCHES.md:323 - P-F09-08 `app/src/editor/caret-label-layer.ts`：首次注册协作光标标签前跳过编辑 DOM 的扫描，标签层仍在原时机创建和放置。"
     },
     {
       "target": "app/src/editor/client-persistence.ts",
@@ -2639,7 +2643,7 @@
       "blob": "93ecec3074831f0de4f43e39bf17d1af87a0938b",
       "sha256": "2cb9fc735455fccb51c28072a96234efaafd9d5e267446bedb7dc1fcd6548a71",
       "method": "patch",
-      "description": "PATCHES.md:611 - `app/src/editor/clipboard/copy-image.ts`：浏览器剪贴板回退失败时经已有通知组件显示错误。"
+      "description": "PATCHES.md:617 - `app/src/editor/clipboard/copy-image.ts`：浏览器剪贴板回退失败时经已有通知组件显示错误。"
     },
     {
       "target": "app/src/editor/clipboard/detect-source.test.ts",
@@ -2994,7 +2998,7 @@
       "blob": "5b1dbca8b267aae19d0f92539e596b1e017eb059",
       "sha256": "c98fb08a66d4e4f15c941a802a26cbb793d98000950ff253fbc76775254e07fe",
       "method": "patch",
-      "description": "PATCHES.md:265 - `app/src/editor/components/EmojiInsertPopover.tsx`：允许按编辑区限制事件归属，Radix 关闭时沿用选中或取消分支各自的焦点行为。"
+      "description": "PATCHES.md:264 - `app/src/editor/components/EmojiInsertPopover.tsx`：允许按编辑区限制事件归属，Radix 关闭时沿用选中或取消分支各自的焦点行为。"
     },
     {
       "target": "app/src/editor/components/ExcalidrawEmbed.dom.test.tsx",
@@ -3002,7 +3006,7 @@
       "blob": "6d97843a9e71392d6b5d2b2d14561daae5439927",
       "sha256": "ddcc00517e0fc6788d747f8b589de430b950987c08c9a6b2c671537abe3db885",
       "method": "patch",
-      "description": "PATCHES.md:623 - `app/src/editor/components/ExcalidrawEmbed.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。"
+      "description": "PATCHES.md:629 - `app/src/editor/components/ExcalidrawEmbed.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。"
     },
     {
       "target": "app/src/editor/components/ExcalidrawEmbed.tsx",
@@ -3010,7 +3014,7 @@
       "blob": "1b327ceff1fbbd2ffa85ac312add5fa73a2b55f1",
       "sha256": "570f4c537e3bed55747b9f9e140c2742da9bfd9a044d5047d36fc08276bde159",
       "method": "patch",
-      "description": "PATCHES.md:365 - `app/src/editor/components/ExcalidrawEmbed.tsx`：接受桌面工作台中同宿主的画板地址。"
+      "description": "PATCHES.md:360 - `app/src/editor/components/ExcalidrawEmbed.tsx`：接受桌面工作台中同宿主的画板地址。"
     },
     {
       "target": "app/src/editor/components/File.test.tsx",
@@ -3047,7 +3051,7 @@
       "blob": "0a37de560170fd8d12f1f351fe992c0fead3cfd0",
       "sha256": "50031bb2469fc6245992f4a6837fa9e83abb1f89286032ee9b80a9bed47ecc0c",
       "method": "patch",
-      "description": "PATCHES.md:332 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
+      "description": "PATCHES.md:328 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
     {
       "target": "app/src/editor/components/Math.test.tsx",
@@ -3118,7 +3122,7 @@
       "blob": "26083bde2287fa2bc5df19ff0bbf95f6a72f9ab1",
       "sha256": "d8c5212d6914222b4b59db3ceef7bebe78824d041794ecefcb7b346bd9e90716",
       "method": "patch",
-      "description": "PATCHES.md:368 - `app/src/editor/components/Pdf.tsx`：本地 PDF 从 Vault 读取，按失效通知重载，撤销请求并销毁旧任务。"
+      "description": "PATCHES.md:363 - `app/src/editor/components/Pdf.tsx`：本地 PDF 从 Vault 读取，按失效通知重载，撤销请求并销毁旧任务。"
     },
     {
       "target": "app/src/editor/components/PreviewBlockedNotice.dom.test.tsx",
@@ -3226,42 +3230,6 @@
       "description": "PATCHES.md:98 - `app/src/editor/components/Accordion.tsx`、`app/src/editor/components/Tabs.tsx`、`app/src/editor/utils/validate-css-length.ts`、`app/src/editor/utils/validate-media-url.ts`：翻译内置块默认标题以及属性提示和错误。"
     },
     {
-      "target": "app/src/editor/components/TagDialog.test.tsx",
-      "upstream": "packages/app/src/editor/components/TagDialog.test.tsx",
-      "blob": "cddbf53012a3a2a530b340962adee3bc44c9a085",
-      "sha256": "3d5d0a3f97f01bafd2d5b2b2a811c36e3923a43eda54f7dd897a8c0b0d296c11",
-      "method": "copy"
-    },
-    {
-      "target": "app/src/editor/components/TagDialog.tsx",
-      "upstream": "packages/app/src/editor/components/TagDialog.tsx",
-      "blob": "6e748976cfa677255925f64c1aa4c661f76194d1",
-      "sha256": "d83d3771367c3e2efb94463ff7e5812629a9a72b4e8d8586a013bcdaecea2fcb",
-      "method": "patch",
-      "description": "PATCHES.md:267 - `app/src/editor/components/TagDialog.tsx`：迁入上游标签弹窗，按当前编辑面接收事件，通过宿主本地标签索引查询与打开笔记。"
-    },
-    {
-      "target": "app/src/editor/components/TagView.dom.test.tsx",
-      "upstream": "packages/app/src/editor/components/TagView.dom.test.tsx",
-      "blob": "4669003dc0da0cc6f81407c926618bcab7027ec6",
-      "sha256": "b433b86ceab5f8d7df8e745649f7b4ec02a3d2573a662d98aa3e5b1b3c40ce85",
-      "method": "copy"
-    },
-    {
-      "target": "app/src/editor/components/TagView.test.tsx",
-      "upstream": "packages/app/src/editor/components/TagView.test.tsx",
-      "blob": "c062a42c52bdea1ea10c3eb23255eefc23c81288",
-      "sha256": "b41e176479ba61a654164676a154be18c0294477b93341fb046c96cddeb536d3",
-      "method": "copy"
-    },
-    {
-      "target": "app/src/editor/components/TagView.tsx",
-      "upstream": "packages/app/src/editor/components/TagView.tsx",
-      "blob": "49cf1f56ac05381a12b8c29000b5a657b76550b5",
-      "sha256": "36723dbeec13ea9ea46f7bb473d8a55a5ffe5ec982554d064823dcde3ecaf7e4",
-      "method": "copy"
-    },
-    {
       "target": "app/src/editor/components/Video.dom.test.tsx",
       "upstream": "packages/app/src/editor/components/Video.dom.test.tsx",
       "blob": "4fcc64ffea79a222332e3edd41e9d836cc2f9160",
@@ -3297,7 +3265,7 @@
       "blob": "3e266fb441a332705fc086830a03221eaa80bff1",
       "sha256": "c20103ce8e4a903142c25d5f5d35decaec109a9da54c974312c1c307b2accb9b",
       "method": "patch",
-      "description": "PATCHES.md:264 - `app/src/editor/components/image-target-existence.ts` 将桌面笔记索引之外的图片交给已有 Vault 媒体协议判定，避免将存在的相对路径图片标记为丢失。"
+      "description": "PATCHES.md:263 - `app/src/editor/components/image-target-existence.ts` 将桌面笔记索引之外的图片交给已有 Vault 媒体协议判定，避免将存在的相对路径图片标记为丢失。"
     },
     {
       "target": "app/src/editor/components/jsx-host-context.tsx",
@@ -3319,7 +3287,7 @@
       "blob": "b10a9b56827825dbded6dc12d6a1091fefb1dca5",
       "sha256": "227a5a310b5f3b09f33ce807ad3d47bb3030aade2f5511cebc31cf8f589fb183",
       "method": "patch",
-      "description": "PATCHES.md:366 - `app/src/editor/components/live-doc-pool.ts`：有本地宿主时通过 Vault 读取快照，订阅失效并取消旧请求。"
+      "description": "PATCHES.md:361 - `app/src/editor/components/live-doc-pool.ts`：有本地宿主时通过 Vault 读取快照，订阅失效并取消旧请求。"
     },
     {
       "target": "app/src/editor/components/lucide-icon-allowlist.test.ts",
@@ -3377,7 +3345,7 @@
       "blob": "8744fcba5b34e026130cae34563f75db293e6c08",
       "sha256": "db05ed07de38c6c915dcf0c8c5c53ba9aaf2ab5f82d81402b33aae77fb839c23",
       "method": "patch",
-      "description": "PATCHES.md:649 - `app/src/editor/EditorContent.tsx`、`app/src/editor/components/snapshot-url-pool.ts`：待挂载的 Blob URL 在已连接或由 TipTap 停放的画板中保留。文档和停放树中的图片移除或更换源时，最后一个消费者离场即释放旧 URL。停放树随 EditorContent 重接、换绑或 TipTap 视图销毁结束观察。"
+      "description": "PATCHES.md:655 - `app/src/editor/EditorContent.tsx`、`app/src/editor/components/snapshot-url-pool.ts`：待挂载的 Blob URL 在已连接或由 TipTap 停放的画板中保留。文档和停放树中的图片移除或更换源时，最后一个消费者离场即释放旧 URL。停放树随 EditorContent 重接、换绑或 TipTap 视图销毁结束观察。"
     },
     {
       "target": "app/src/editor/components/use-app-color-mode.dom.test.tsx",
@@ -3415,7 +3383,7 @@
       "blob": "72a99bede4ba3d20e1eb39f47df8e3a1a9d29265",
       "sha256": "cbfd623b38f5df6db9fac30c8237974b4256fcf25e05e58c1782d800ed7ee1eb",
       "method": "patch",
-      "description": "PATCHES.md:367 - `app/src/editor/components/use-mirror-source.ts`：复用镜像解析处理本地 Markdown 快照，保留固定上游协作路径。"
+      "description": "PATCHES.md:362 - `app/src/editor/components/use-mirror-source.ts`：复用镜像解析处理本地 Markdown 快照，保留固定上游协作路径。"
     },
     {
       "target": "app/src/editor/composer-mention/ComposerMentionMenu.tsx",
@@ -3463,9 +3431,9 @@
       "target": "app/src/editor/document-history.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "ed2a2a24e12a51626b751047bbf2b40616fdce65d3b14c294d001c18c508add9",
+      "sha256": "79a315e83e368a53c953f14773c91e10f03acd7046be1434224b1d7b8630a12e",
       "method": "local",
-      "description": "PATCHES.md:381 - `app/src/editor/document-history.ts`：源码与富文本使用相同的文档撤销管理器。"
+      "description": "PATCHES.md:376 - `app/src/editor/document-history.ts`：源码与富文本使用相同的文档撤销管理器。"
     },
     {
       "target": "app/src/editor/document-scrollports.dom.test.ts",
@@ -3552,7 +3520,7 @@
       "blob": "cb0da5ad5e7df62b230f56c4f5f94a831e48c897",
       "sha256": "954ffe8d83d65fd00d05d6ba86c85079ac82a1600f93c661a55a4faa90a055ca",
       "method": "patch",
-      "description": "PATCHES.md:258 - `app/src/editor/extensions/CodeBlockView.dom.test.tsx`：测试改动，按共享预览内页 URL 和隔离 CSP 校验发出的正文，继续断言无 `srcdoc`。"
+      "description": "PATCHES.md:257 - `app/src/editor/extensions/CodeBlockView.dom.test.tsx`：测试改动，按共享预览内页 URL 和隔离 CSP 校验发出的正文，继续断言无 `srcdoc`。"
     },
     {
       "target": "app/src/editor/extensions/CodeBlockView.tsx",
@@ -3575,7 +3543,7 @@
       "blob": "53f579e1d95f27068768a9494aeb98adaf5a86ad",
       "sha256": "7849e85aebc2590df75a357aa7e87302e43b2c49a20c7c2b32eb086c6b0415ae",
       "method": "patch",
-      "description": "PATCHES.md:332 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
+      "description": "PATCHES.md:328 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
     {
       "target": "app/src/editor/extensions/ImageReferenceView.dom.test.tsx",
@@ -3597,7 +3565,7 @@
       "blob": "ad4ce50e9610060890518789694cb7d0807e728d",
       "sha256": "147040fa71a63d8555a5f9f663c2947f40fadb4a0c10906b73bde082cb4d3f5d",
       "method": "patch",
-      "description": "PATCHES.md:332 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
+      "description": "PATCHES.md:328 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
     {
       "target": "app/src/editor/extensions/InternalLinkPropPanel.dom.test.tsx",
@@ -3619,7 +3587,7 @@
       "blob": "6d360443840d447f4df5a400b628d5673d08ca6e",
       "sha256": "71799f020fea812d734cd1b48e659cd99421dbdbf7c81009b6a2b75e4430e3bb",
       "method": "patch",
-      "description": "PATCHES.md:640 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
+      "description": "PATCHES.md:646 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
     },
     {
       "target": "app/src/editor/extensions/JsxComponentView.mirror.dom.test.tsx",
@@ -3720,7 +3688,7 @@
       "blob": "b641093c79371ffa92a1ea0d1e37eefdf441820d",
       "sha256": "77245301397e7e0f045b7563f851a5e1a6d43bd0ac7712c0e01cfa2da40e2f55",
       "method": "patch",
-      "description": "PATCHES.md:640 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
+      "description": "PATCHES.md:646 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
     },
     {
       "target": "app/src/editor/extensions/autonomous-fragment-edit.test.ts",
@@ -3749,7 +3717,7 @@
       "blob": "f6402876fed3b2fc9dbf951c838bd52864ccff9e",
       "sha256": "c0073fa1ef57ae153c7877f0bafdf2caf0a2f5c7f4aa539bd14260c62ac9f0ed",
       "method": "patch",
-      "description": "PATCHES.md:321 - P-F09-02 `app/src/editor/extensions/bare-html-image-decoration.tsx`：旧装饰为空时，检查插入所在段落的 HTML 和插入点的字面文本上下文。其余文档变更沿用原图片扫描和渲染。"
+      "description": "PATCHES.md:317 - P-F09-02 `app/src/editor/extensions/bare-html-image-decoration.tsx`：旧装饰为空时，检查插入所在段落的 HTML 和插入点的字面文本上下文。其余文档变更沿用原图片扫描和渲染。"
     },
     {
       "target": "app/src/editor/extensions/block-mover.test.ts",
@@ -3778,7 +3746,7 @@
       "blob": "4be26e6969bb73ac37473f3efb18af0db3b17625",
       "sha256": "1eb5ea23e3b477010c490a3f51e7c565f586f310073e899d74a0dc7d9afd108b",
       "method": "patch",
-      "description": "PATCHES.md:322 - P-F09-03 `app/src/editor/extensions/bridge-id-plugin.ts`：旧位置索引为空且事务无法新增 JSX 时保留已有插件状态，省去遍历 Yjs 映射与正文。"
+      "description": "PATCHES.md:318 - P-F09-03 `app/src/editor/extensions/bridge-id-plugin.ts`：旧位置索引为空且事务无法新增 JSX 时保留已有插件状态，省去遍历 Yjs 映射与正文。"
     },
     {
       "target": "app/src/editor/extensions/cell-insertion-gate.test.ts",
@@ -3838,7 +3806,7 @@
       "blob": "d0e980befa4eca2bef69dae7281e8e67da3c693a",
       "sha256": "f06b062ee90fbd4f47faead8fabe6c24c43b46909ab9c01ee134974a0f0c7a03",
       "method": "patch",
-      "description": "PATCHES.md:324 - P-F09-05 `app/src/editor/extensions/code-block-lowlight-plugin.ts`：在普通段落插字且选区未涉及高亮块时映射已有装饰，保留可能改变高亮的事务的完整检查。"
+      "description": "PATCHES.md:320 - P-F09-05 `app/src/editor/extensions/code-block-lowlight-plugin.ts`：在普通段落插字且选区未涉及高亮块时映射已有装饰，保留可能改变高亮的事务的完整检查。"
     },
     {
       "target": "app/src/editor/extensions/code-block-meta.test.ts",
@@ -3945,7 +3913,7 @@
       "blob": "902ebc9e608abd76aa158adb9f36143353adff54",
       "sha256": "0bfc7d7fa1413daf4f92fba8e0c5e01682706c8949cac9ae5156a9500a8935d7",
       "method": "patch",
-      "description": "PATCHES.md:325 - P-F09-06 `app/src/editor/extensions/heading-anchors.ts`：将标题装饰存入插件状态，普通顶层段落插字只映射位置，可能改变标题或结构时重新分配 slug。"
+      "description": "PATCHES.md:321 - P-F09-06 `app/src/editor/extensions/heading-anchors.ts`：将标题装饰存入插件状态，普通顶层段落插字只映射位置，可能改变标题或结构时重新分配 slug。"
     },
     {
       "target": "app/src/editor/extensions/image-inline-zoom.ts",
@@ -4087,7 +4055,7 @@
       "blob": "62224684626403ff96d93ff00a6c01c1b74b6942",
       "sha256": "eb385b9e24f1e3dbe0c80cea27bfaf0eeffe38c486cfbb88a2fbefaf05cae163",
       "method": "patch",
-      "description": "PATCHES.md:332 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
+      "description": "PATCHES.md:328 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
     {
       "target": "app/src/editor/extensions/mark-identity-decoration.test.ts",
@@ -4116,7 +4084,7 @@
       "blob": "a5c564ba570262845e82ad043fa2cdb3b60cc4b5",
       "sha256": "b546fd55ad48bf16a65804466c167f949e82d8049fdc77a5f055109a6387c03f",
       "method": "patch",
-      "description": "PATCHES.md:323 - P-F09-04 `app/src/editor/extensions/mark-identity.ts`：旧标记 ID 表为空且仅插入无标记文本时保留插件状态，沿用原有注册与注销回调。"
+      "description": "PATCHES.md:319 - P-F09-04 `app/src/editor/extensions/mark-identity.ts`：旧标记 ID 表为空且仅插入无标记文本时保留插件状态，沿用原有注册与注销回调。"
     },
     {
       "target": "app/src/editor/extensions/mark-interaction-bridge.test.tsx",
@@ -4138,7 +4106,7 @@
       "blob": "5639997e070ec697888615d77ab8d69b05d32473",
       "sha256": "e104a602ce2191e7f843656fecf737058df454678a754016cc8d6af5310f9095",
       "method": "patch",
-      "description": "PATCHES.md:332 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
+      "description": "PATCHES.md:328 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
     {
       "target": "app/src/editor/extensions/math-inline.ts",
@@ -4174,7 +4142,7 @@
       "blob": null,
       "sha256": "01c0df0d9afb887cac8c9ac8fbf839af820893b430c274203a34846046fa16ad",
       "method": "local",
-      "description": "PATCHES.md:328 - P-F09-09 `app/src/editor/extensions/paragraph-fast-path.test.ts`：新增装饰和 ID 等价性测试，覆盖输入守卫、占位提示及协作标签回退。"
+      "description": "PATCHES.md:324 - P-F09-09 `app/src/editor/extensions/paragraph-fast-path.test.ts`：新增装饰和 ID 等价性测试，覆盖输入守卫、占位提示及协作标签回退。"
     },
     {
       "target": "app/src/editor/extensions/preview-frame-policy.ts",
@@ -4213,7 +4181,7 @@
       "blob": "a9955de1c22a150c0306a54de44d0a82075faa3f",
       "sha256": "44360ae09f26174d1a6bb77d6e5c19a79bc4f0e2e5ee475cde14f7ea837b0ddd",
       "method": "patch",
-      "description": "PATCHES.md:256 - `app/src/editor/extensions/preview-iframe-theme.test.ts`"
+      "description": "PATCHES.md:255 - `app/src/editor/extensions/preview-iframe-theme.test.ts`"
     },
     {
       "target": "app/src/editor/extensions/preview-live-tokens.test.ts",
@@ -4283,7 +4251,7 @@
       "target": "app/src/editor/extensions/shared.ts",
       "upstream": "packages/app/src/editor/extensions/shared.ts",
       "blob": "71f7c68a57373c7434551067183f5c84a73d2f75",
-      "sha256": "ad6ae98171a570d3621f0c15f15e7cdf89d7e91a886ed9b2e14d363ec1cafc6d",
+      "sha256": "2e16cd6838a13fcd226981b4780e9cceb0d11bfcb882ced927a391d85f631f6d",
       "method": "patch",
       "description": "PATCHES.md:100 - `core/src/extensions/footnote-definition.ts`、`app/src/editor/extensions/shared.ts`：由客户端注入脚注返回链接的读屏名称。"
     },
@@ -4314,7 +4282,7 @@
       "blob": "221c60abd1fa585297e0273ef6792507862f6fb1",
       "sha256": "c25ac2cec3329574a24444b5fddab8d4478125f3a44095a7acae8b725db4e854",
       "method": "patch",
-      "description": "PATCHES.md:390 - `app/src/editor/extensions/slash-command.ts`：组合输入期间将确认键交回输入法。"
+      "description": "PATCHES.md:385 - `app/src/editor/extensions/slash-command.ts`：组合输入期间将确认键交回输入法。"
     },
     {
       "target": "app/src/editor/extensions/source-dirty-flip.dom.test.tsx",
@@ -4377,8 +4345,9 @@
       "target": "app/src/editor/extensions/suggestion-atomicity.dom.test.tsx",
       "upstream": "packages/app/src/editor/extensions/suggestion-atomicity.dom.test.tsx",
       "blob": "6fea7f2556f5b1e7d3fb0c91478022e8a4e7fd18",
-      "sha256": "e7c22b91dc35e2665f1b19fa4c8b2ac4d63fde6d0481b122a0e1ab8a7b16547f",
-      "method": "copy"
+      "sha256": "1b1cc99553a621df952dae37c2ad83187645cb02860f3eb20a9ffb9b444527d1",
+      "method": "patch",
+      "description": "PATCHES.md:226 - `app/src/editor/extensions/suggestion-atomicity.dom.test.tsx`"
     },
     {
       "target": "app/src/editor/extensions/suggestion-floating-ui.dom.test.ts",
@@ -4393,7 +4362,7 @@
       "blob": "dfa5fce22a9ffb8692077590a032b9bbcd0d569b",
       "sha256": "a315ae2417211cfa41216014098b3a33a624acd0eaea0c531e98ef6f2ae2c17f",
       "method": "patch",
-      "description": "PATCHES.md:332 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
+      "description": "PATCHES.md:328 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
     {
       "target": "app/src/editor/extensions/suggestion-ime-triggers.dom.test.tsx",
@@ -4459,42 +4428,12 @@
       "method": "copy"
     },
     {
-      "target": "app/src/editor/extensions/tag-click-plugin.ts",
-      "upstream": "packages/app/src/editor/extensions/tag-click-plugin.ts",
-      "blob": "5e77611d964b08d70cfb654ddf7dcf040700bb0d",
-      "sha256": "c2cf60440cab6aa6996804bdba649a9a739735e8465d948dafae2d89ac6bc9c9",
-      "method": "patch",
-      "description": "PATCHES.md:268 - `app/src/editor/extensions/tag-click-plugin.ts`、`app/src/components/PropertyWidgets.tsx`：随标签事件携带点击元素，隔离多个编辑面并支持关闭后焦点恢复。"
-    },
-    {
-      "target": "app/src/editor/extensions/tag-suggestion.test.ts",
-      "upstream": "packages/app/src/editor/extensions/tag-suggestion.test.ts",
-      "blob": "444d8dabde7594050a46d36002f685229463fe25",
-      "sha256": "4685f4e969a1e5300950e24760e63c6a882a3cd2d761b287c6e2585d305f8da0",
-      "method": "copy"
-    },
-    {
-      "target": "app/src/editor/extensions/tag-suggestion.ts",
-      "upstream": "packages/app/src/editor/extensions/tag-suggestion.ts",
-      "blob": "148db34132f3438fcc148d616d009e35112ff2d7",
-      "sha256": "2e09d72b7c6f36853126429d2597574ceb0272036163a0e2a3232cb4dd630bfd",
-      "method": "patch",
-      "description": "PATCHES.md:353 - `app/src/editor/extensions/tag-suggestion.ts`：通过 OK 的局部请求入口访问宿主路由。"
-    },
-    {
-      "target": "app/src/editor/extensions/tag-view.ts",
-      "upstream": "packages/app/src/editor/extensions/tag-view.ts",
-      "blob": "2e62284c7ee092eb1adbdd84a73573a1b4a6cfe1",
-      "sha256": "d6f50d3c567b04f8c7410ba6cf34f62483b20cfed385d754cdbd4a13406ab0d1",
-      "method": "copy"
-    },
-    {
       "target": "app/src/editor/extensions/top-level-paragraph-insert.ts",
       "upstream": null,
       "blob": null,
       "sha256": "183c29887000cfaf1e54be06346cc61e203f40c9d58320ed0e6ff47cdc925e35",
       "method": "local",
-      "description": "PATCHES.md:320 - P-F09-01 `app/src/editor/extensions/top-level-paragraph-insert.ts`：新增共享事务守卫，只接受一个闭合切片中的无标记文本插入，且位置在顶层段落内。历史和远端同步事务沿用完整计算。"
+      "description": "PATCHES.md:316 - P-F09-01 `app/src/editor/extensions/top-level-paragraph-insert.ts`：新增共享事务守卫，只接受一个闭合切片中的无标记文本插入，且位置在顶层段落内。历史和远端同步事务沿用完整计算。"
     },
     {
       "target": "app/src/editor/extensions/trailing-affordance.dom.test.ts",
@@ -4502,7 +4441,7 @@
       "blob": "99375effa77a5dcb3298297c43ebb7d4d97df73c",
       "sha256": "7745e5865acae5e6e01aa70e0ae8b79f2db8a47008d3758f597b74a907423fbf",
       "method": "patch",
-      "description": "PATCHES.md:232 - `app/src/editor/extensions/trailing-affordance.dom.test.ts`"
+      "description": "PATCHES.md:231 - `app/src/editor/extensions/trailing-affordance.dom.test.ts`"
     },
     {
       "target": "app/src/editor/extensions/trailing-affordance.ts",
@@ -4567,7 +4506,7 @@
       "blob": "cac5306b08189d73f1acc51fbfaeb1cda0fd8ef0",
       "sha256": "c4389e37bd7b50e27cbbf8c2d318845ecad85a4e4205fbed78cb0b5a5a11d7a5",
       "method": "patch",
-      "description": "PATCHES.md:234 - `app/src/editor/extensions/wiki-link.doc-activation.test.ts`"
+      "description": "PATCHES.md:233 - `app/src/editor/extensions/wiki-link.doc-activation.test.ts`"
     },
     {
       "target": "app/src/editor/extensions/wiki-link.external-open.test.ts",
@@ -4575,7 +4514,7 @@
       "blob": "4b83db24d75b371d523a9ffa10ad1e60386503fb",
       "sha256": "a5ca8a3a3e830e520b29a38b2a788d5a0f6649c8ed95e6b4535cf434fd6ab4ef",
       "method": "patch",
-      "description": "PATCHES.md:235 - `app/src/editor/extensions/wiki-link.external-open.test.ts`"
+      "description": "PATCHES.md:234 - `app/src/editor/extensions/wiki-link.external-open.test.ts`"
     },
     {
       "target": "app/src/editor/extensions/wiki-link.resolution-cache.test.ts",
@@ -4590,7 +4529,7 @@
       "blob": "cf51a12c12f98a0901ae783064cf07ab714c5784",
       "sha256": "aab469e1bf4efc9441d6857efca08b5e9d7c3aa3b8b61914e907558c8974551c",
       "method": "patch",
-      "description": "PATCHES.md:644 - `app/src/editor/extensions/wiki-link.ts`：文档链接同窗口导航沿用资产分支的 `Location.hash`，在宿主带 `<base>` 时保留当前 pathname 和 query，避免片段链接解析到根页面并重载。来源仍为 R-46 / Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4` / GPL-3.0-or-later；G07 回归检查真实点击、目标文档、HashChangeEvent 和页面 timeOrigin。"
+      "description": "PATCHES.md:650 - `app/src/editor/extensions/wiki-link.ts`：文档链接同窗口导航沿用资产分支的 `Location.hash`，在宿主带 `<base>` 时保留当前 pathname 和 query，避免片段链接解析到根页面并重载。来源仍为 R-46 / Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4` / GPL-3.0-or-later；G07 回归检查真实点击、目标文档、HashChangeEvent 和页面 timeOrigin。"
     },
     {
       "target": "app/src/editor/find-replace/FindReplaceBar.tsx",
@@ -4698,7 +4637,7 @@
       "blob": "6de6474a56eba56499f119679a757b36207c0ab4",
       "sha256": "059e35423f43ad5fd6484dddc87d486c7b40e279ee1301109ad8237b50bb3b0e",
       "method": "patch",
-      "description": "PATCHES.md:354 - `app/src/editor/image-upload/index.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:349 - `app/src/editor/image-upload/index.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/editor/image-upload/pickInsertShape.test.ts",
@@ -4748,7 +4687,7 @@
       "blob": "548c02c55c4733cf4ce5ae45b92d26de03e24fcf",
       "sha256": "a86b74960cc600bf870532e2b321b34ce603044b538d8b31e41789414e6d565f",
       "method": "patch",
-      "description": "PATCHES.md:355 - `app/src/editor/image-upload/upload-file.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:350 - `app/src/editor/image-upload/upload-file.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/editor/inline-link-input-rule.ts",
@@ -4847,7 +4786,7 @@
       "blob": "ededf43e0975b532adb9a0b969bdd16cfd894dd0",
       "sha256": "6cfe3eafc9615adc1cef308360aff38152fb879bd23ac5d922588783f2ab0078",
       "method": "patch",
-      "description": "PATCHES.md:332 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
+      "description": "PATCHES.md:328 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
     {
       "target": "app/src/editor/link-preview/ExternalLinkPreviewCard.dom.test.tsx",
@@ -4904,7 +4843,7 @@
       "blob": "106fcc31f82048a5fb0a4b06feed2366f6b72b25",
       "sha256": "0f5cf36b9ab32cb75559f6f2647c011eb90c18a95f433e6c7dd006b5af95e4a9",
       "method": "patch",
-      "description": "PATCHES.md:356 - `app/src/editor/link-preview/external-link-preview.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:351 - `app/src/editor/link-preview/external-link-preview.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/editor/link-preview/internal-doc-preview.test.ts",
@@ -4919,7 +4858,7 @@
       "blob": "480d80209a56977fe4a988db5a630425d1e21d86",
       "sha256": "d48fa9efc62b9e2533e4d2e2145092e24b4f4578e685d4411ccb4c142ae98902",
       "method": "patch",
-      "description": "PATCHES.md:357 - `app/src/editor/link-preview/internal-doc-preview.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:352 - `app/src/editor/link-preview/internal-doc-preview.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/editor/link-preview/use-external-link-preview.ts",
@@ -4927,7 +4866,7 @@
       "blob": "5e1e9004712f85f9942f721968316cb3c9050837",
       "sha256": "711eef8d2df01f7d4fa675701cba6fd8a1c56e9759c10700450630592657c181",
       "method": "patch",
-      "description": "PATCHES.md:640 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
+      "description": "PATCHES.md:646 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
     },
     {
       "target": "app/src/editor/link-preview/use-internal-doc-preview.dom.test.tsx",
@@ -4942,7 +4881,7 @@
       "blob": "ea2c789337f213e944f05dbc9275d1a8aeb322f0",
       "sha256": "23c43512684ef68aa2ac256ee5fcba45f773efed9a27351d144b58359a1df3f4",
       "method": "patch",
-      "description": "PATCHES.md:640 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
+      "description": "PATCHES.md:646 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
     },
     {
       "target": "app/src/editor/link-validation-policy.ts",
@@ -5091,7 +5030,7 @@
       "blob": "896e04c5200b98b56c10398c0a366095bbeb884e",
       "sha256": "b6766668a67c7aa5693d3f0b722bf7fe22b857b83130a4b13b99c11ebd31cdf9",
       "method": "patch",
-      "description": "PATCHES.md:272 - `app/src/editor/plugins/asset-context-menu.ts`：识别 File 组件的本地文件目标（包括 .txt）及已带扩展名的双链，供宿主编辑器菜单复用。"
+      "description": "PATCHES.md:269 - `app/src/editor/plugins/asset-context-menu.ts`：识别 File 组件的本地文件目标（包括 .txt）及已带扩展名的双链，供宿主编辑器菜单复用。"
     },
     {
       "target": "app/src/editor/plugins/flash-shared.ts",
@@ -5389,7 +5328,7 @@
       "blob": "3a9d8c64a3d070716000bde999d3316cd5422f45",
       "sha256": "e7d67a4cffbf72432e97b9d90a7dd729743c026020b4de6b494b67e4f4560bbc",
       "method": "patch",
-      "description": "PATCHES.md:358 - `app/src/editor/slash-command/apply-item.ts`：在命令事务前后结束当前撤销分组。"
+      "description": "PATCHES.md:353 - `app/src/editor/slash-command/apply-item.ts`：在命令事务前后结束当前撤销分组。"
     },
     {
       "target": "app/src/editor/slash-command/auto-open-flag.test.ts",
@@ -5402,7 +5341,7 @@
       "target": "app/src/editor/slash-command/component-items.tsx",
       "upstream": "packages/app/src/editor/slash-command/component-items.tsx",
       "blob": "033deba8e7f0d9be047027583419ce832e2f2f91",
-      "sha256": "f773d018cf2d2ad2b093c4b15781f439bf34946b30c62dfef6706470df48cefc",
+      "sha256": "806ae56c1a084c35aac28cfc67146b114925338811046597cfbeb3aab350dc79",
       "method": "patch",
       "description": "PATCHES.md:104 - `app/src/editor/slash-command/SlashCommandMenu.tsx`、`app/src/editor/slash-command/component-items.tsx`、`app/src/editor/slash-command/embed-starter-items.tsx`：翻译分组、内置块和预览模板名称，原英文名称保留在搜索别名中。"
     },
@@ -5621,9 +5560,9 @@
       "target": "app/src/editor/source-undo-mode-flip.test.ts",
       "upstream": "packages/app/src/editor/source-undo-mode-flip.test.ts",
       "blob": "ae51948cfd95daacbedc4f63c1de4e7976b40f42",
-      "sha256": "3c2047575a8350737e9abcba130fcdef1502680bde85e154bc44b3b00eca8c51",
+      "sha256": "c10388b8a4b4c9c42e5ed4be2998d57907ef90ad6369bfcc72acbea4cb23702f",
       "method": "patch",
-      "description": "PATCHES.md:245 - `app/src/editor/source-undo-mode-flip.test.ts`"
+      "description": "PATCHES.md:244 - `app/src/editor/source-undo-mode-flip.test.ts`"
     },
     {
       "target": "app/src/editor/source-undo-mode-flip.ts",
@@ -5696,13 +5635,6 @@
       "method": "copy"
     },
     {
-      "target": "app/src/editor/tag-suggestion/TagSuggestionMenu.tsx",
-      "upstream": "packages/app/src/editor/tag-suggestion/TagSuggestionMenu.tsx",
-      "blob": "82655e881e3efdae29df297f131617900490a900",
-      "sha256": "8af5641328eb3ddc5c68cef6abe9f4a166e1b462adf191e2f8e90691fce09e2e",
-      "method": "copy"
-    },
-    {
       "target": "app/src/editor/typing-burst-detector.test.ts",
       "upstream": "packages/app/src/editor/typing-burst-detector.test.ts",
       "blob": "75c96c6bd525a1f36c530018df5ca0389563796c",
@@ -5722,7 +5654,7 @@
       "blob": "89d057dd5d46919dd9b19202cf06b70f79470c71",
       "sha256": "8b665eba371b21ccc5ec188b3f709963285d57bb671fe424230e5aaee094b0be",
       "method": "patch",
-      "description": "PATCHES.md:248 - `app/src/editor/undo-isolation.test.ts`"
+      "description": "PATCHES.md:247 - `app/src/editor/undo-isolation.test.ts`"
     },
     {
       "target": "app/src/editor/undo-isolation.ts",
@@ -5943,7 +5875,7 @@
       "blob": null,
       "sha256": "c53746ecc3be8540dfbfa60af90916a0f0de6df9e90bd08c3c729fff20ae19a4",
       "method": "local",
-      "description": "PATCHES.md:249 - `app/src/editor/walk-currency.test-helper.ts`"
+      "description": "PATCHES.md:248 - `app/src/editor/walk-currency.test-helper.ts`"
     },
     {
       "target": "app/src/editor/wiki-link-suggestion/WikiLinkSuggestionMenu.dom.test.tsx",
@@ -5978,7 +5910,7 @@
       "target": "app/src/globals.css",
       "upstream": "packages/app/src/globals.css",
       "blob": "8324f5ef9b5b1e31de4ae5ac6e654fbd828c5d64",
-      "sha256": "1510272c39137c2c3aa8bc162bbf0853dfff10d17342533be67b36733f793f1f",
+      "sha256": "7e8e8e263523ac6f5ce5b242b01f144ba3087723dcc1a257448928726f1fed9b",
       "method": "patch",
       "description": "PATCHES.md:39 - P-S2a-05 上游资源拷贝：`app/src/globals.css`、app/src/cmd-f.css、app/src/color-themes.generated.css（保留来源文件，Huhu 样式构建不导入）、`app/src/env.d.ts`、app/src/fontsource.d.ts、`app/src/locales/en/messages.po`、`app/src/locales/zh-Hans/messages.po`。"
     },
@@ -5988,7 +5920,7 @@
       "blob": "521f0bc292e0bfc81860ab31c15717b4ec6eea5b",
       "sha256": "b7263d3ff3e77f3fd628f4d1be74fb18474c0265b5e4e067374a724b898e575b",
       "method": "patch",
-      "description": "PATCHES.md:359 - `app/src/hooks/use-conflicts.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:354 - `app/src/hooks/use-conflicts.tsx`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/hooks/use-folder-config.ts",
@@ -5996,7 +5928,7 @@
       "blob": "bf36430e1f1a5cf3a8dd0078b3d71bea71d15d18",
       "sha256": "8692665d1462676964615e6c254bd163d26a9f0f4210c3046622b06a3adbf68b",
       "method": "patch",
-      "description": "PATCHES.md:360 - `app/src/hooks/use-folder-config.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:355 - `app/src/hooks/use-folder-config.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/hooks/use-git-sync-status.ts",
@@ -6004,7 +5936,7 @@
       "blob": "62492222a1e9e54ab83172a9609718dc09c422c1",
       "sha256": "8383f571c62dc7e7be70ec7874a3bad366bba0160192974d202f823683b6f213",
       "method": "patch",
-      "description": "PATCHES.md:361 - `app/src/hooks/use-git-sync-status.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:356 - `app/src/hooks/use-git-sync-status.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/hooks/use-is-embedded.test.ts",
@@ -6132,7 +6064,7 @@
       "blob": "1ff1279ad7b61b74a827b280caefc7984bec3645",
       "sha256": "1b39be7edda8f9741c805ea2d80a333d70888d6f4f9d269839ae889bd3a0d5e1",
       "method": "patch",
-      "description": "PATCHES.md:362 - `app/src/lib/agent-connections.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:357 - `app/src/lib/agent-connections.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/agent-diff-store.ts",
@@ -6175,7 +6107,7 @@
       "blob": "9bbba03c7690198604b8d93c1bc494c31e5dedca",
       "sha256": "8b7e5b56872e0b30d2e649aa85a965aad8bc38d1dbafcef8281526586f7c598f",
       "method": "patch",
-      "description": "PATCHES.md:363 - `app/src/lib/api-config.ts`：通过 OK 的局部请求入口访问宿主路由，接收当前根绑定的请求函数。"
+      "description": "PATCHES.md:358 - `app/src/lib/api-config.ts`：通过 OK 的局部请求入口访问宿主路由，接收当前根绑定的请求函数。"
     },
     {
       "target": "app/src/lib/bool-pref.ts",
@@ -6289,7 +6221,7 @@
       "blob": "03aa28747176f1dc8b465f64465cf6026fe8edc9",
       "sha256": "093df6a0a1a013efea660b8c19d44cdc12fbdb36b131d0806e01411a62fe4e06",
       "method": "patch",
-      "description": "PATCHES.md:369 - `app/src/lib/copy-image.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:364 - `app/src/lib/copy-image.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/create-page-request.test.ts",
@@ -6304,7 +6236,7 @@
       "blob": "d27849d58f937321ddc3a9814b19784ed2aa0209",
       "sha256": "dd756420415ffb5578d242dc9987916cfc9c31aefbd615f5b5ffc749cde978d3",
       "method": "patch",
-      "description": "PATCHES.md:370 - `app/src/lib/create-page-request.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:365 - `app/src/lib/create-page-request.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/create-page.test.ts",
@@ -6319,7 +6251,7 @@
       "blob": "ac396fce8dc0fc7c0537be75524007a4a9f04b51",
       "sha256": "baf9cb3d5d5820e74b294d5ee937923a2a1116840a2df1bec1d59bc7931e4b07",
       "method": "patch",
-      "description": "PATCHES.md:371 - `app/src/lib/create-page.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:366 - `app/src/lib/create-page.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/css-color-to-hex.ts",
@@ -6412,7 +6344,7 @@
       "blob": "f5e84bd84d424714995ffc8cba01dde8fee72d87",
       "sha256": "7e06f2ad8922ab7c68f7c399e2394b8e48a75c2c726c41c86f16387515918f40",
       "method": "patch",
-      "description": "PATCHES.md:372 - `app/src/lib/documents-fetch.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:367 - `app/src/lib/documents-fetch.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/editor-hidden-focus.ts",
@@ -6490,7 +6422,7 @@
       "blob": "706bb6e7955050c6bae30b8de9f32c9e75027769",
       "sha256": "ab175ef4d3cb046ac1645aeadbc558fc8595755963af12115825149c23eb6aac",
       "method": "patch",
-      "description": "PATCHES.md:373 - `app/src/lib/folder-config-api.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:368 - `app/src/lib/folder-config-api.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/frontmatter-enum-constraints.test.ts",
@@ -6533,7 +6465,7 @@
       "blob": "adc3e8f20d680147b4f294283b351122972981b4",
       "sha256": "e290b791a8eacd466e095d552feef4d6f8563962e7563d45bebfab971c50fdbc",
       "method": "patch",
-      "description": "PATCHES.md:374 - `app/src/lib/handoff/cowork-skill-install.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:369 - `app/src/lib/handoff/cowork-skill-install.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/handoff/dispatch.ts",
@@ -6541,7 +6473,7 @@
       "blob": "6c09f89f28e74eaca00428812d0de9cf0ad0c18c",
       "sha256": "04909b207941ad29830bccb5b92a2917fa77dce1557d7e69f246261f81200994",
       "method": "patch",
-      "description": "PATCHES.md:375 - `app/src/lib/handoff/dispatch.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:370 - `app/src/lib/handoff/dispatch.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/handoff/install-detect.ts",
@@ -6563,7 +6495,7 @@
       "blob": "aef55176441a6b8d379a5ed45a6e675e6016e70f",
       "sha256": "f05cae61b4e0eb42653988bb7198defec19d7566968164031495c9f3fbebd180",
       "method": "patch",
-      "description": "PATCHES.md:376 - `app/src/lib/handoff/skill-installer.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:371 - `app/src/lib/handoff/skill-installer.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/handoff/targets.ts",
@@ -6728,7 +6660,7 @@
       "blob": null,
       "sha256": "e8ff9e9e9002d4ee2eee1226dca4a93dd598abbb1ef3fb0a34afa1ecebd90239",
       "method": "local",
-      "description": "PATCHES.md:382 - `app/src/lib/ok-fetch.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:377 - `app/src/lib/ok-fetch.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/ok-portal.ts",
@@ -7045,7 +6977,7 @@
       "blob": "7213f06c63b78d20eeced5fca02c800e6cea1265",
       "sha256": "6a026190bb6cceba63602e0999b4147a2131a3c916a8d264ec38ba703dd76f00",
       "method": "patch",
-      "description": "PATCHES.md:377 - `app/src/lib/saved-themes-client.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:372 - `app/src/lib/saved-themes-client.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/self-scheduling-poll.test.ts",
@@ -7179,7 +7111,7 @@
       "blob": "b80e9e05b14b4ad65bb81639246e2b862545c987",
       "sha256": "ea30b511ebc8f5559cac76b607b0349853f8a51f68847aa65322a13ed167714d",
       "method": "patch",
-      "description": "PATCHES.md:378 - `app/src/lib/skills-api.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:373 - `app/src/lib/skills-api.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/storage-scope.ts",
@@ -7271,7 +7203,7 @@
       "blob": "a2b2ebe12edf2acba4d5ed362a3cad3c13594fa7",
       "sha256": "5d2154597c84bbceb434885f2f0431b3b2ca5cc810e21d404ec37684e4296170",
       "method": "patch",
-      "description": "PATCHES.md:379 - `app/src/lib/use-activity-panel.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:374 - `app/src/lib/use-activity-panel.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/use-apply-config-color-theme.ts",
@@ -7307,7 +7239,7 @@
       "blob": "13d7dd465e7aaf8d37f4c93fcfeb40a72c03712b",
       "sha256": "c7a28e9eb86133335bb14587ea507a2f78422f3a758998b8bafab755c3c6e956",
       "method": "patch",
-      "description": "PATCHES.md:364 - `app/src/lib/use-collab-url.ts`：使用当前根的请求函数，本地引用模式跳过协作发现。"
+      "description": "PATCHES.md:359 - `app/src/lib/use-collab-url.ts`：使用当前根的请求函数，本地引用模式跳过协作发现。"
     },
     {
       "target": "app/src/lib/use-editor-pane-on-screen.ts",
@@ -7343,7 +7275,7 @@
       "blob": "91f015d11520683dba4e7e1cff1006408f85dd62",
       "sha256": "7e59e647c4b4e48aabdf46e5d699e61307aa3e7abbf063faf8e8b45bde29deb6",
       "method": "patch",
-      "description": "PATCHES.md:380 - `app/src/lib/use-workspace.ts`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:375 - `app/src/lib/use-workspace.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
       "target": "app/src/lib/utils.ts",
@@ -7444,7 +7376,7 @@
       "blob": "c83d7922c6ba979b2c18c2f2ab80a3fb21156206",
       "sha256": "93e05dc7a5cfe82034c4ddc59465fc15548afc481f2eaf9db501033589f8acaf",
       "method": "patch",
-      "description": "PATCHES.md:253 - `app/tests/lingui-macro-shim.tsx`"
+      "description": "PATCHES.md:252 - `app/tests/lingui-macro-shim.tsx`"
     },
     {
       "target": "core/src/acp/codex-legacy-notice.ts",
@@ -7737,9 +7669,9 @@
       "target": "core/src/bridge/bind-frontmatter-doc.ts",
       "upstream": "packages/core/src/bridge/bind-frontmatter-doc.ts",
       "blob": "29a0e5675f7b7ed7e0aff65f21a84d972533d24b",
-      "sha256": "c7c9d0867a9b8db2689c37b6aad86e55a7c9778da5c721d12bbfdcec9afef7a3",
+      "sha256": "6288913bb6d97a21918fdcbd37a6dc95c446b5a50dd4e1b8a1f3b561af653ae9",
       "method": "patch",
-      "description": "PATCHES.md:594 - `core/src/extensions/frontmatter.ts`、`core/src/bridge/bind-frontmatter-doc.ts`：复用可识别 BOM 的围栏识别，从原围栏继承换行符，属性表单写入留住文档开头的 BOM。"
+      "description": "PATCHES.md:587 - `core/src/extensions/frontmatter.ts`、`core/src/bridge/bind-frontmatter-doc.ts`：复用可识别 BOM 的围栏识别，从原围栏继承换行符，属性表单写入留住文档开头的 BOM。"
     },
     {
       "target": "core/src/bridge/bridge-invariant.ts",
@@ -7777,6 +7709,14 @@
       "method": "copy"
     },
     {
+      "target": "core/src/bridge/form-write-origin.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "85d86c1bcf24cdae6402e476d00a32a58dfb6468a8f5c33ad3f5796b5b0e1cc9",
+      "method": "local",
+      "description": "PATCHES.md:601 - `core/src/bridge/form-write-origin.ts`、`core/src/bridge/index.ts`、`core/src/bridge/bind-frontmatter-doc.ts`、`app/src/editor/document-history.ts`、`app/src/editor/source-undo-mode-flip.test.ts`：属性表单事务标记加入共享文档撤销管理器，属性修改与正文可各自回退。"
+    },
+    {
       "target": "core/src/bridge/frontmatter-region.ts",
       "upstream": "packages/core/src/bridge/frontmatter-region.ts",
       "blob": "8b66f34a05ab33492cf307138a7527350dad03d7",
@@ -7802,8 +7742,9 @@
       "target": "core/src/bridge/index.ts",
       "upstream": "packages/core/src/bridge/index.ts",
       "blob": "b110b6306e512cdc5e991a947a8ded164ef76a5b",
-      "sha256": "e20a6bb5c69d4ed2a0f89c002ebf4f3d2eb41ffaedd79a93a2b20049eddb93d8",
-      "method": "copy"
+      "sha256": "adfd363e86eaabc506a3f075bbbaba74126abcfb28efe92255b081cbbd758183",
+      "method": "patch",
+      "description": "PATCHES.md:601 - `core/src/bridge/form-write-origin.ts`、`core/src/bridge/index.ts`、`core/src/bridge/bind-frontmatter-doc.ts`、`app/src/editor/document-history.ts`、`app/src/editor/source-undo-mode-flip.test.ts`：属性表单事务标记加入共享文档撤销管理器，属性修改与正文可各自回退。"
     },
     {
       "target": "core/src/bridge/intraline-predicate.ts",
@@ -7928,8 +7869,9 @@
       "target": "core/src/comments/leaf-text.ts",
       "upstream": "packages/core/src/comments/leaf-text.ts",
       "blob": "140b0e148349d24e2b316ed2cc61e9e543be7552",
-      "sha256": "f7edae69918afaa0430cc3bbfe19f457217e0956360425ac7b9350aef2d341e9",
-      "method": "copy"
+      "sha256": "21f6235bbcedf5b36bf753c457049382d068334bbd3e0639a50d15032e1974c8",
+      "method": "patch",
+      "description": "PATCHES.md:598 - `core/src/comments/leaf-text.ts`、`core/src/extensions/shared.ts`、`core/src/extensions/marked-inline-leaf-schema.test.ts`、`core/src/schema-snapshot.json`：正文结构和批注文本投影移除旧标签节点。"
     },
     {
       "target": "core/src/comments/passage-match.test.ts",
@@ -8498,7 +8440,7 @@
       "blob": "275b1a245271341d8a95fb497c91cb2752e31c30",
       "sha256": "58de0e5f9fefaa9e086d99d071bd08b62465d148a46bddeae67d89eb9b6bd845",
       "method": "patch",
-      "description": "PATCHES.md:594 - `core/src/extensions/frontmatter.ts`、`core/src/bridge/bind-frontmatter-doc.ts`：复用可识别 BOM 的围栏识别，从原围栏继承换行符，属性表单写入留住文档开头的 BOM。"
+      "description": "PATCHES.md:587 - `core/src/extensions/frontmatter.ts`、`core/src/bridge/bind-frontmatter-doc.ts`：复用可识别 BOM 的围栏识别，从原围栏继承换行符，属性表单写入留住文档开头的 BOM。"
     },
     {
       "target": "core/src/extensions/hard-break-fidelity.ts",
@@ -8616,8 +8558,9 @@
       "target": "core/src/extensions/marked-inline-leaf-schema.test.ts",
       "upstream": "packages/core/src/extensions/marked-inline-leaf-schema.test.ts",
       "blob": "457dcdb54e65eb8cbd017e8f6f502957ce512ef5",
-      "sha256": "d9265909f35b4c99f64c93bc1fb0e65e0d54dc4cf28f8b01cfe6dd12703db5e9",
-      "method": "copy"
+      "sha256": "16beb9a465986e76da85a7269fa6b219cfed3fe2d0f3d9dd3b11658b60d59827",
+      "method": "patch",
+      "description": "PATCHES.md:598 - `core/src/comments/leaf-text.ts`、`core/src/extensions/shared.ts`、`core/src/extensions/marked-inline-leaf-schema.test.ts`、`core/src/schema-snapshot.json`：正文结构和批注文本投影移除旧标签节点。"
     },
     {
       "target": "core/src/extensions/math-inline.ts",
@@ -8651,8 +8594,9 @@
       "target": "core/src/extensions/shared.ts",
       "upstream": "packages/core/src/extensions/shared.ts",
       "blob": "536bd3ae828170b6b8ef4216ebd95eafef1d6149",
-      "sha256": "9ac4d9e11bc5225ded2f6d69122ad2b3b907c82048f2eb7d38abc77780327bdc",
-      "method": "copy"
+      "sha256": "ee35fcfb4d703b09d591ffe88e4431456fd2984e598c06b62411faadd5dec4a5",
+      "method": "patch",
+      "description": "PATCHES.md:598 - `core/src/comments/leaf-text.ts`、`core/src/extensions/shared.ts`、`core/src/extensions/marked-inline-leaf-schema.test.ts`、`core/src/schema-snapshot.json`：正文结构和批注文本投影移除旧标签节点。"
     },
     {
       "target": "core/src/extensions/source-literal-mark.test.ts",
@@ -8680,13 +8624,6 @@
       "upstream": "packages/core/src/extensions/table-fidelity.ts",
       "blob": "f85c22edc6139100d723fcc54aab9d63ce24dde2",
       "sha256": "909e60409533b60f230293ad91cf866795ae7655a4714df32819352d98dad36d",
-      "method": "copy"
-    },
-    {
-      "target": "core/src/extensions/tag.ts",
-      "upstream": "packages/core/src/extensions/tag.ts",
-      "blob": "be2870e9e5f083c29b83ffe8d91b2c60a090c5b1",
-      "sha256": "8532cf29c6ea190b38c501e8abc96f1e6b6e1e8bb466e5d97eda1e97aa2f5303",
       "method": "copy"
     },
     {
@@ -8791,8 +8728,9 @@
       "target": "core/src/frontmatter/tags.ts",
       "upstream": "packages/core/src/frontmatter/tags.ts",
       "blob": "34adb090ade7346f146f4ce37bafce9d7565e87d",
-      "sha256": "96ca8fd23158551756c6d55d38563d7de80ebb1cfc75882fc35933a15d67bea8",
-      "method": "copy"
+      "sha256": "91b586140e262eb3e817166ac14c6be5a6771d55b84a092806dd14c1d560f7f0",
+      "method": "patch",
+      "description": "PATCHES.md:596 - `core/src/frontmatter/tags.ts`：从 YAML 的标量或列表读取字符串标签。"
     },
     {
       "target": "core/src/frontmatter/yaml-codec.test.ts",
@@ -9353,8 +9291,9 @@
       "target": "core/src/markdown/index.ts",
       "upstream": "packages/core/src/markdown/index.ts",
       "blob": "77f0dc5d7ed1fd32fc04ca591212a1a803003938",
-      "sha256": "d8ca18a8962f33eb4a0d1abf977de2320e5326b2d58aaf2f49291cea4ae0ce62",
-      "method": "copy"
+      "sha256": "26416556af9e72da863c6fc55fb751df8cd8dc6917fc153bee075bbb0716a210",
+      "method": "patch",
+      "description": "PATCHES.md:599 - `core/src/markdown/index.ts`、`core/src/markdown/mdast-augmentation.ts`、`core/src/markdown/mdast-to-hast-handlers.ts`、`core/src/markdown/merged-walker.ts`、`core/src/markdown/pipeline.ts`、`core/src/markdown/unknown-mdast-guard.ts`：正文 Markdown 的解析、渲染与序列化按普通文本处理井号。"
     },
     {
       "target": "core/src/markdown/interior-blank-runs.ts",
@@ -9591,15 +9530,17 @@
       "target": "core/src/markdown/mdast-augmentation.ts",
       "upstream": "packages/core/src/markdown/mdast-augmentation.ts",
       "blob": "9d2996d91f15587c2dadae8381b8e4a0ff8821a8",
-      "sha256": "b35dcec8c8471d1d3df9239a99cf7527499fed9f5956cf8cca4900c508fd009f",
-      "method": "copy"
+      "sha256": "5e1a48b945aceef4fb88dc72924c39d765cea267854b527e3e87ad595cf5f659",
+      "method": "patch",
+      "description": "PATCHES.md:599 - `core/src/markdown/index.ts`、`core/src/markdown/mdast-augmentation.ts`、`core/src/markdown/mdast-to-hast-handlers.ts`、`core/src/markdown/merged-walker.ts`、`core/src/markdown/pipeline.ts`、`core/src/markdown/unknown-mdast-guard.ts`：正文 Markdown 的解析、渲染与序列化按普通文本处理井号。"
     },
     {
       "target": "core/src/markdown/mdast-to-hast-handlers.ts",
       "upstream": "packages/core/src/markdown/mdast-to-hast-handlers.ts",
       "blob": "ed89371d0577bd784452a16e32e8513b959e30cd",
-      "sha256": "79215d5ec811ddb8209793eea03dc33d199b78b59af7df8e1b77fcb6796b5b21",
-      "method": "copy"
+      "sha256": "316e8ab49d11713fd120d1743d603e4b89087a3757a6d7e68f42fa98ea435f60",
+      "method": "patch",
+      "description": "PATCHES.md:599 - `core/src/markdown/index.ts`、`core/src/markdown/mdast-augmentation.ts`、`core/src/markdown/mdast-to-hast-handlers.ts`、`core/src/markdown/merged-walker.ts`、`core/src/markdown/pipeline.ts`、`core/src/markdown/unknown-mdast-guard.ts`：正文 Markdown 的解析、渲染与序列化按普通文本处理井号。"
     },
     {
       "target": "core/src/markdown/mdast-to-html.ts",
@@ -9612,8 +9553,9 @@
       "target": "core/src/markdown/merged-walker.ts",
       "upstream": "packages/core/src/markdown/merged-walker.ts",
       "blob": "861003fb43ef7caa9b5b5f4849358f4038115703",
-      "sha256": "b9910a7fb80bf4def5d84e2533e34630b3695ac14fcca9f336006bfefc4e147d",
-      "method": "copy"
+      "sha256": "35bfa1ee29fb7a7dafff39335b31cc2c00d01a8a9f3ee09224ef4bee7a68d75e",
+      "method": "patch",
+      "description": "PATCHES.md:599 - `core/src/markdown/index.ts`、`core/src/markdown/mdast-augmentation.ts`、`core/src/markdown/mdast-to-hast-handlers.ts`、`core/src/markdown/merged-walker.ts`、`core/src/markdown/pipeline.ts`、`core/src/markdown/unknown-mdast-guard.ts`：正文 Markdown 的解析、渲染与序列化按普通文本处理井号。"
     },
     {
       "target": "core/src/markdown/mermaid-promoter.ts",
@@ -9654,8 +9596,9 @@
       "target": "core/src/markdown/pipeline.ts",
       "upstream": "packages/core/src/markdown/pipeline.ts",
       "blob": "94d37efb67ba51bc4e6636832183e53ba036cacb",
-      "sha256": "cc8e9f4077b042c7ddbaa87a1b9355b23edb4dea57b668a8288bf6ab06e60ec4",
-      "method": "copy"
+      "sha256": "bf4cec060946cb72d501bc2aee37c55e62ad6f9e7780ceb80b2b0d0ee71c0698",
+      "method": "patch",
+      "description": "PATCHES.md:599 - `core/src/markdown/index.ts`、`core/src/markdown/mdast-augmentation.ts`、`core/src/markdown/mdast-to-hast-handlers.ts`、`core/src/markdown/merged-walker.ts`、`core/src/markdown/pipeline.ts`、`core/src/markdown/unknown-mdast-guard.ts`：正文 Markdown 的解析、渲染与序列化按普通文本处理井号。"
     },
     {
       "target": "core/src/markdown/position-aware-join.ts",
@@ -9882,20 +9825,6 @@
       "method": "copy"
     },
     {
-      "target": "core/src/markdown/tag-promotion.ts",
-      "upstream": "packages/core/src/markdown/tag-promotion.ts",
-      "blob": "eff16c6f7339a02bfef8ff748105783a64966782",
-      "sha256": "a63ae40431432c2212cd8a4c11d503b2a861f4c1472b39ae5b48d85944c07d29",
-      "method": "copy"
-    },
-    {
-      "target": "core/src/markdown/tag-to-markdown.ts",
-      "upstream": "packages/core/src/markdown/tag-to-markdown.ts",
-      "blob": "480234f3ede688b4f59c99a5c8c2cdafa4c1d2f4",
-      "sha256": "9ea28227c31679bebea3a45a97efc22447e8e793fe99fa3b2f6ce78b39bc6058",
-      "method": "copy"
-    },
-    {
       "target": "core/src/markdown/to-markdown-handlers.ts",
       "upstream": "packages/core/src/markdown/to-markdown-handlers.ts",
       "blob": "83369744d2b1face3795ae1c02d012db4f7ac28e",
@@ -9913,8 +9842,9 @@
       "target": "core/src/markdown/unknown-mdast-guard.ts",
       "upstream": "packages/core/src/markdown/unknown-mdast-guard.ts",
       "blob": "1a082bda7bae473915e0d8cd9ee8b606dd63f122",
-      "sha256": "1dac0041e98c5f532f80ab8a6e4bd97b662a00d56c4573cdcdadea36835d4459",
-      "method": "copy"
+      "sha256": "e71f9a027dccf5b7de8bc4a9dd24e2559ca87c41ce57029c1c60b84d92a12e6c",
+      "method": "patch",
+      "description": "PATCHES.md:599 - `core/src/markdown/index.ts`、`core/src/markdown/mdast-augmentation.ts`、`core/src/markdown/mdast-to-hast-handlers.ts`、`core/src/markdown/merged-walker.ts`、`core/src/markdown/pipeline.ts`、`core/src/markdown/unknown-mdast-guard.ts`：正文 Markdown 的解析、渲染与序列化按普通文本处理井号。"
     },
     {
       "target": "core/src/markdown/void-br-promoter.ts",
@@ -10068,8 +9998,9 @@
       "target": "core/src/schema-snapshot.json",
       "upstream": "packages/core/src/schema-snapshot.json",
       "blob": "cf8276f82029e5f5e30281fd12240c2c9af84c9b",
-      "sha256": "41bcb7a627fbc22c2682666cf1240982bb49975a1783722ac08d867e8ec4f3ab",
-      "method": "copy"
+      "sha256": "38a0b9fa4404697195f307691f0e617f1eab0ea7e7a87ad14622f93c8cdabfd9",
+      "method": "patch",
+      "description": "PATCHES.md:598 - `core/src/comments/leaf-text.ts`、`core/src/extensions/shared.ts`、`core/src/extensions/marked-inline-leaf-schema.test.ts`、`core/src/schema-snapshot.json`：正文结构和批注文本投影移除旧标签节点。"
     },
     {
       "target": "core/src/schemas/api.type-tests.ts",
@@ -11008,7 +10939,7 @@
       "blob": "7f7e7660e3b81226fbaba89fd78f4bf5b572fb7b",
       "sha256": "6bb9994632812a6e070efb34ee250d211bffe2793f8c391e096ad1cdc8ecadb6",
       "method": "patch",
-      "description": "PATCHES.md:383 - `server-bridge/link-preview/guarded-fetch.ts`：复用固定 OK 版本的主进程外链预览模块。"
+      "description": "PATCHES.md:378 - `server-bridge/link-preview/guarded-fetch.ts`：复用固定 OK 版本的主进程外链预览模块。"
     },
     {
       "target": "server-bridge/link-preview/html-metadata.ts",
@@ -11068,7 +10999,7 @@
       "blob": null,
       "sha256": "b6bd006fea8d2aee98a21466ca05925228192afc99f391ac34cbf70adf5b9e32",
       "method": "local",
-      "description": "PATCHES.md:392 - `server-bridge/observer-origin.ts`：与撤销管理器共享桥投影事务身份。"
+      "description": "PATCHES.md:387 - `server-bridge/observer-origin.ts`：与撤销管理器共享桥投影事务身份。"
     },
     {
       "target": "server-bridge/pre-drain-discriminator.ts",

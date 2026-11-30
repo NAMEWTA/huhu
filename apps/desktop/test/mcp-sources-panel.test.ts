@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
-import type { McpSourceDeletePreview, McpSourcesView } from "../../../packages/contracts/src/mcp-routing.js";
+import type { McpCatalogView, McpSourceDeletePreview, McpSourcesView } from "../../../packages/contracts/src/mcp-routing.js";
 import { EngineClient, EventStream } from "../../../packages/workbench/src/engine-client/client.js";
 import { EngineProvider } from "../../../packages/workbench/src/engine-client/react.js";
 import { McpSourcesPanel } from "../../../packages/workbench/src/gateway/McpSourcesPanel.js";
@@ -22,6 +22,7 @@ const list: McpSourcesView = {
   credentialHostAvailable: true,
   sources: [{ source, state: "ready", checkedAt: null, diagnostic: null, approved: true, credential: { state: "configured", account: "local-account" } }],
 };
+const emptyCatalog: McpCatalogView = { catalogRevision: 0, policyRevision: 0, entries: [] };
 
 let root: Root | undefined;
 let removeDialogShim: (() => void) | undefined;
@@ -68,7 +69,11 @@ async function mount(call: (name: string, input: unknown) => Promise<unknown>) {
     mounted.render(
       createElement(EngineProvider, {
         endpoint,
-        children: createElement(McpSourcesPanel, { kind: "tool", filter: "", published: true }),
+        children: createElement(McpSourcesPanel, {
+          kind: "tool",
+          published: true,
+          builtin: { entries: [], catalogFailed: false, policy: undefined, restriction: undefined },
+        }),
       }),
     ),
   );
@@ -96,17 +101,25 @@ async function clickButton(container: ParentNode, label: string) {
 
 test("renders visible loading and empty states for sources", async () => {
   const response = Promise.withResolvers<McpSourcesView>();
-  const panel = await mount(async (name) => (name === "mcp.sources.list" ? response.promise : { entries: [] }));
+  const catalog = Promise.withResolvers<McpCatalogView>();
+  const panel = await mount(async (name) => (name === "mcp.sources.list" ? response.promise : catalog.promise));
   expect(panel.querySelector('[role="status"]')?.textContent).toBe("正在读取外部来源…");
   response.resolve({ ...list, sources: [] });
   await waitFor(() => expect(panel.textContent).toContain("还没有外部来源。添加服务或导入已有配置。"));
-  expect(panel.querySelector('[role="status"]')).toBeNull();
+  const sourceList = panel.querySelector('[aria-label="外部 MCP 服务列表"]')!.closest("section")!;
+  expect(sourceList.querySelector('[role="status"]')).toBeNull();
+  expect(panel.querySelector('[role="status"][aria-label="加载中"]')).not.toBeNull();
+  catalog.resolve(emptyCatalog);
+  await waitFor(() => {
+    expect(panel.textContent).toContain("来源尚无已发现的能力");
+    expect(panel.querySelector('[role="status"]')).toBeNull();
+  });
 });
 
 test("renders source list read failure as an alert", async () => {
   const panel = await mount(async (name) => {
     if (name === "mcp.sources.list") throw new Error("来源暂时无法读取");
-    return { entries: [] };
+    return emptyCatalog;
   });
   await waitFor(() => expect(panel.querySelector('[role="alert"]')?.textContent).toBe("来源暂时无法读取"));
 });
@@ -121,7 +134,7 @@ test("shows scoped, redacted deletion effects and submits the previewed revision
       deleted = true;
       return { sourceId: source.sourceId };
     }
-    return { entries: [] };
+    return emptyCatalog;
   });
   const panel = await mount(call);
   await waitFor(() => expect(panel.textContent).toContain("目标来源"));
@@ -149,7 +162,7 @@ test.each(["empty", "error"])("renders %s deletion effects", async (state) => {
       if (state === "error") throw new Error("来源已变化");
       return { policyRevision: 0, entries: [], hasExecutionApproval: false, clearsLocalCredential: false };
     }
-    return { entries: [] };
+    return emptyCatalog;
   });
   await waitFor(() => expect(panel.textContent).toContain("目标来源"));
   await clickButton(panel, "目标来源");

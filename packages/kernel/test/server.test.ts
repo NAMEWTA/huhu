@@ -295,10 +295,12 @@ describe("HTTP", () => {
   });
 });
 
-function openWs(port: number, token: string, query = ""): Promise<{ ws: WebSocket; msgs: { type?: string; seq?: number }[] }> {
+type WsMessage = { type?: string; seq?: number; epoch?: string };
+
+function openWs(port: number, token: string, query = ""): Promise<{ ws: WebSocket; msgs: WsMessage[] }> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/events${query}`, [`bearer.${token}`]);
-    const msgs: { type?: string; seq?: number }[] = [];
+    const msgs: WsMessage[] = [];
     ws.on("message", (m) => msgs.push(JSON.parse(String(m))));
     ws.on("open", () => resolve({ ws, msgs }));
     ws.on("error", reject);
@@ -353,11 +355,12 @@ describe("WS 事件", () => {
     const second = tokens.issue("desktop");
     const a = await openWs(port, first);
     const b = await openWs(port, second);
+    await expect.poll(() => b.msgs[0]).toMatchObject({ type: "hello", seq: 0, epoch: expect.any(String) });
     const closed = once(a.ws, "close");
     tokens.removeHash(TokenTable.hashHex(first));
     await closed;
     events.publish("entity.changed", { kind: "task", id: "fixture", op: "created" });
-    await expect.poll(() => b.msgs.at(-1)?.type).toBe("entity.changed");
+    await expect.poll(() => b.msgs.at(-1)).toMatchObject({ type: "entity.changed", seq: 1, payload: { kind: "task", id: "fixture", op: "created" } });
     await expect(openWs(port, first)).rejects.toThrow(/401/);
     expect(b.ws.readyState).toBe(WebSocket.OPEN);
     b.ws.close();
@@ -417,23 +420,23 @@ describe("WS 事件", () => {
   test("断线重连按 lastSeq 补发；超出缓冲 resync", async () => {
     const { tokens, events, port } = await boot();
     const t = tokens.issue("desktop");
-    for (let i = 0; i < 3; i++) events.publish("entity.changed", { kind: "task", id: `task-${i}`, op: "created" });
-    const a = await openWs(port, t, "?lastSeq=1");
-    await tick();
-    expect(a.msgs.map((m) => m.seq)).toEqual([2, 3]);
+    const first = await openWs(port, t);
+    await expect.poll(() => first.msgs[0]).toMatchObject({ type: "hello", seq: 0, epoch: expect.any(String) });
+    const { epoch } = first.msgs[0]!;
+    events.publish("entity.changed", { kind: "task", id: "task-0", op: "created" });
+    await expect.poll(() => first.msgs.at(-1)).toMatchObject({ type: "entity.changed", seq: 1 });
+    const disconnected = once(first.ws, "close");
+    first.ws.close();
+    await disconnected;
+    for (let i = 1; i < 3; i++) events.publish("entity.changed", { kind: "task", id: `task-${i}`, op: "created" });
+    const a = await openWs(port, t, `?lastSeq=1&epoch=${epoch}`);
+    await expect.poll(() => a.msgs.map((m) => [m.type, m.seq])).toEqual([["entity.changed", 2], ["entity.changed", 3]]);
     a.ws.close();
-    const b = await openWs(port, t, "?lastSeq=999");
-    await tick();
-    expect(b.msgs[0]).toMatchObject({ type: "resync" });
-    b.ws.close();
-    const stale = await openWs(port, t, "?lastSeq=1&epoch=old-epoch");
-    await tick();
-    expect(stale.msgs[0]).toMatchObject({ type: "resync" });
-    stale.ws.close();
-    const c = await openWs(port, t, "?lastSeq=abc");
-    await tick();
-    expect(c.msgs[0]).toMatchObject({ type: "resync" });
-    c.ws.close();
+    for (const query of [`?lastSeq=999&epoch=${epoch}`, "?lastSeq=1&epoch=old-epoch", `?lastSeq=abc&epoch=${epoch}`]) {
+      const connection = await openWs(port, t, query);
+      await expect.poll(() => connection.msgs).toEqual([{ type: "resync", seq: 3, epoch }]);
+      connection.ws.close();
+    }
   });
   test("补发缓冲只保留 1000 条", () => {
     const r = new EventReplay();

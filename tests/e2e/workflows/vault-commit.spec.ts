@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { CapabilityResult, SystemDeletionResult, TaskDto } from "../../../packages/contracts/src/index.js";
 import { openApp } from "../helpers/launch.js";

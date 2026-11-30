@@ -56,3 +56,37 @@ Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 S
 - Linux 隔离 Engine 夹具通过。使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 plugins/tasks/node_modules/.bin/tsx /home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U08-extensions-gateway/task14-scope-probe.mts`。实际策略拒绝旧 ID 的两个字段，接受新 ID。写入知识资源组、授予 SSH 主机、开放 `notes.list`、撤销 SSH 主机后，修订号依次为 1、2、3、4，每次读回均保留原知识资源组。Playwright spec TypeScript 语法诊断为 0，`git diff --check` 通过。本次没有改动产品包，无包级类型检查。[探针脚本](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U08-extensions-gateway/task14-scope-probe.mts) · [探针日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U08-extensions-gateway/task14-scope-probe.log)
 
 Lead 复跑 `tests/e2e/workflows/mcp-aggregation.spec.ts` 的「U08 网关工具写入与独立 SSH 授权保留知识资源组」。Linux Electron UI 复跑尚未执行。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、release 打包未验证（用户自测）。
+
+### task15 全量 Vitest 与质量门禁修复
+
+- 状态 — 本次派发范围实施完成，待 Lead 在整合候选复验。Lead 的 Vitest 基线为 `main@6c19d729`，派发后在 `wave/ux@0babd8fe` 执行 `git merge --no-edit main`，已是最新。四个指派失败均在各自文件单跑中复现。[全量日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/final-vitest.log)
+- `c1e71cb4ab545b0dd7f31fda0aff0bcc043716ed` · MCP 来源面板夹具补齐内置能力目录并独立解析外部来源与外部目录。测试依次确认来源加载、来源空态与目录仍在加载、目录完成后所有加载提示均消失。
+- `0faeab049fd8404028669ec46e416fbd48c5b2ee` · 桌面事件日志属于监听器。撤销凭据仍会终止该凭据的 socket，其他桌面凭据继续收到同一日志中的事件。获邀 Web 的事件日志仍随该邀请会话结束。补发用例建立首次连接，实际收到第 1 帧后断开，再携原 epoch 和 lastSeq 补收第 2、3 帧。未来序号、未知 epoch、非法序号均验证精确 resync 帧。
+- `2b7a9810a22b55bc3e7b138622630f6989f2f95f` · AR-15 用现有系统回收站测试端口移动夹具目录，并断言档案删除回执的状态、路径、去向及实际文件内容。覆盖真实 CLI 能力调用，使用隔离目录充当回收站。
+- `e0c7798b4e4762d550e638992f796e2b8befc340` · UX 矩阵用 `test.info()` 获取当前用例信息，Vault 提交 spec 删除未用的导入。账本报表在 PageLayout 槽内保留原生筛选地标及折行布局，预算汇总选择器合并为一段。移除 Knip 指出的废弃忽略项。无新增 lint disable。[静态检查输入](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/pre-lint-t245.txt)
+- `7711e53cdeda461ec00d615e5bddcd7c8ad4ba9a` · U03 的属性测试依据 K3/K4 验证真实 YAML 键、有值和空数组标签、标量标签、完整的新增按钮名称。工作台空文档的新增按钮回归测试先复现提前返回，随后由统一空态条件修复。保留独立编辑器的空态和 YAML 诊断。按固定 OK 提交 `44a2e0a6acce5952da0764746e3693fded5025b4` 刷新 `PATCHES.md`、重放清单、压缩补丁及逐文件来源目录。ORCA 来源行逐字节一致。[原失败](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/pre-testvendor.log) · [原门禁输出](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/pre-okpatches-t245.txt) · [补丁登记](../../../../../packages/editor/src/vendor/open-knowledge/PATCHES.md)
+
+#### Linux 已运行
+
+以下验证使用 Node 24.22.1，并通过 `flock /home/wta/projects/huhu/temp/dev/verify.lock` 串行执行。日志在 [U08 原件目录](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U08-extensions-gateway/)。
+
+| 命令 | 单文件结果 |
+| --- | --- |
+| `pnpm exec vitest run apps/desktop/test/mcp-sources-panel.test.ts` | 修复前 1 失败、4 通过，修复后 5 通过。仍有 React `act` 提示。 |
+| `pnpm exec vitest run packages/kernel/test/server.test.ts` | 修复前 2 失败、18 通过，修复后 20 通过。 |
+| `pnpm exec vitest run apps/engine/test/engine.test.ts` | 修复前 1 失败、48 通过、4 跳过，修复后 49 通过、4 跳过。 |
+| `pnpm --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts --maxWorkers=1 --project ok-app src/vendor/open-knowledge/app/src/components/PropertyPanel.test.tsx` | 新增的空态断言修复前失败，修复后 40 通过。 |
+
+- 对 `@huhu/desktop`、`@huhu/kernel`、`@huhu/engine`、`@huhu/plugin-ledger`、`@huhu/editor` 分别执行 `pnpm --filter <包> run typecheck`，均退出 0。
+- `pnpm exec oxlint -c oxlint.json` 仅检查本轮相关桌面、内核、Engine、账本和两份 Playwright spec，退出 0。`pnpm exec stylelint plugins/ledger/src/ui/ledger.css` 与 `node scripts/check-css-duplicates.mjs` 退出 0。
+- `node scripts/ok-patches.mjs --check` 零漏登、零多登。用本机固定 OK 和 ORCA Git 副本执行 `--refresh-replay`、`--refresh-catalog`、`--check-vendor-directories`、`--check-catalog`、`--replay`，均退出 0。OK 从固定提交重放 1,544 个文件，文件集合和字节零差异。`git diff --check` 通过。
+
+#### Lead 复跑
+
+- 同一整合候选上的 `pnpm test`、`pnpm test:vendor`、`pnpm lint` 和 `pnpm knip`。
+- `tests/e2e/knowledge/editor-s3-properties.spec.ts` · 「U03 标签仅来自 YAML，受管属性在富文本中只读」。
+- `tests/e2e/workflows/ledger.spec.ts` · 「U05 记账后总览、流水、日历和报表对应业务日，筛选无结果保留卡片与表头」及「L6 预算进度和明细同源，复制冲突在独立 Web 中可核对」。
+- `tests/e2e/workflows/ux-matrix.spec.ts` · 「U09 K1–K4 W1 知识库」及「U09 L1–L2 D1 D3 S1 账本总览与报表」里各一例 `1280×800 DPR 1 light text 100%`。
+- `tests/e2e/workflows/vault-commit.spec.ts` · 「F04 获邀 Web 在系统拒收后可取消，按同一修订确认才永久删除」。
+
+本轮未运行 Playwright、整库套件、全仓 lint 或 Knip。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、release 打包未验证（用户自测）。
