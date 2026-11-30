@@ -16,6 +16,8 @@ export interface StripTab {
   icon?: ReactNode;
   kind?: string;
   groupHeading?: ReactNode;
+  /** Omitted from navigation while its group is collapsed. Bulk operations still include it. */
+  collapsed?: boolean;
   /** Only set running when closing the tab will stop the underlying process. */
   running?: boolean;
   dirty?: boolean;
@@ -232,7 +234,8 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
 
   const targetIndex = tabs.findIndex((tab) => tab.id === popup?.tabId);
   const target = tabs[targetIndex];
-  const results = tabs.filter((tab) => hidden.includes(tab.id) && tab.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const visibleTabs = tabs.filter((tab) => !tab.collapsed);
+  const results = visibleTabs.filter((tab) => hidden.includes(tab.id) && tab.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const selectedOption = results[Math.min(option, results.length - 1)];
   const anchor = {
     current: popup ? { getBoundingClientRect: () => popup.point ?? popup.trigger.getBoundingClientRect() } : null,
@@ -267,10 +270,8 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
       <RovingFocus.Root asChild orientation={orientation} loop>
         <div className="hu-tabstrip-list" ref={list} onScroll={measure}>
           {/* The visual rows also contain the separate close buttons. */}
-          {tabs.length > 0 ? (
-            <div className="hu-tabstrip-semantics" role="tablist" aria-label={label} aria-orientation={orientation} aria-owns={tabs.map(({ id }) => stripTabId(tabBase, id)).join(" ")} />
-          ) : null}
-          {tabs.map((tab) => {
+          {visibleTabs.length > 0 ? <div className="hu-tabstrip-semantics" role="tablist" aria-label={label} aria-orientation={orientation} aria-owns={visibleTabs.map(({ id }) => stripTabId(tabBase, id)).join(" ")} /> : null}
+          {visibleTabs.map((tab) => {
             const selected = tab.id === activeId;
             const contextOpen = popup?.kind === "context" && popup.tabId === tab.id;
             const hasMenu = Boolean(onClose || extraActions?.(tab).length);
