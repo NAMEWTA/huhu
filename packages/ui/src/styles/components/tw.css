@@ -260,6 +260,25 @@
 .hu-form-advanced[open] > summary {
   margin-block-end: var(--space-3);
 }
+.hu-schedule-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+}
+.hu-schedule-summary > p {
+  margin: 0;
+}
+.hu-schedule-summary > .hu-field-error,
+.hu-schedule-zone[open] {
+  grid-column: 1 / -1;
+}
+.hu-schedule-zone > summary {
+  cursor: pointer;
+}
+.hu-schedule-zone[open] > summary {
+  margin-block-end: var(--space-2);
+}
 @container hu-form (min-width: 560px) {
   .hu-form-grid:has(> .hu-form-aside) {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);

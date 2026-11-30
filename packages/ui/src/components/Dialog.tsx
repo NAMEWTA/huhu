@@ -105,15 +105,16 @@ export interface FormDialogProps extends Omit<DialogProps, "children" | "actions
   aside?: ReactNode;
   advanced?: ReactNode;
   actions(formId: string): ReactNode;
+  onChange?: FormEventHandler<HTMLFormElement>;
   onSubmit: FormEventHandler<HTMLFormElement>;
 }
 
 /** The body is the only scrollable area. Submit buttons in the fixed footer target the form by ID. */
-export function FormDialog({ main, aside, advanced, actions, onSubmit, wide = Boolean(aside), ...dialog }: FormDialogProps) {
+export function FormDialog({ main, aside, advanced, actions, onChange, onSubmit, wide = Boolean(aside), ...dialog }: FormDialogProps) {
   const formId = useId();
   return (
     <Dialog {...dialog} wide={wide} actions={actions(formId)}>
-      <form id={formId} className="hu-form-columns" onSubmit={onSubmit}>
+      <form id={formId} className="hu-form-columns" onChange={onChange} onSubmit={onSubmit}>
         <div className="hu-form-grid">
           <div className="hu-form-primary">{main}</div>
           {aside ? <div className="hu-form-aside">{aside}</div> : null}

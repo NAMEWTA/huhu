@@ -242,7 +242,12 @@ test("外部扩展（ACC-PL-03/04）：发现页安装快速剪藏，权限确�
     await page.getByRole("button", { name: "插件中心" }).first().click();
     await page.getByRole("tab", { name: "发现插件" }).click();
     await expect(page.getByTestId("plugin-example")).toHaveCount(3);
-    await page.locator('[data-testid="plugin-example"][data-plugin="quick-clip"]').getByTestId("plugin-example-install").click();
+    const card = page.locator('[data-testid="plugin-example"][data-plugin="quick-clip"]');
+    await expect(card.getByRole("heading", { name: "快速剪藏" })).toBeVisible();
+    await expect(card.getByRole("group", { name: "权限" }).locator("code")).toContainText("inbox.write");
+    await expect(card.getByRole("group", { name: "分类" })).toBeVisible();
+    expect(await card.getByRole("article").evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingInlineStart))).toBeGreaterThan(0);
+    await card.getByTestId("plugin-example-install").click();
     const dialog = page.getByTestId("plugin-permission-dialog");
     await expect(dialog).toContainText("inbox.write");
     await expect(dialog).toContainText("inbox.capture");
@@ -2968,7 +2973,7 @@ test("自动化规则编辑器：新建 Agent 规则（Space / CLI / 提示词 /
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-editor");
+    const editor = page.getByTestId("rule-dialog");
     await editor.getByLabel("规则名称").fill("整理周报");
     await editor.getByTestId("rule-kind").selectOption("agent_prompt");
     await expect(editor.getByTestId("rule-provider")).toContainText("Claude Code", { timeout: 15_000 }); // PATH 上的 claude 被检测到
@@ -2978,7 +2983,8 @@ test("自动化规则编辑器：新建 Agent 规则（Space / CLI / 提示词 /
     await editor.getByTestId("rule-prompt").fill("请整理本周的工作记录，写成周报。");
     await editor.getByTestId("rule-preset").selectOption("daily");
     await fillTime(editor.getByRole("group", { name: "时刻", exact: true }), "09:30");
-    await expect(editor.getByTestId("rule-cron")).toHaveText("30 9 * * *");
+    await expect(editor.getByTestId("rule-cron")).toHaveCount(0);
+    await expect(editor.getByTestId("schedule-summary")).toContainText("每天 09:30");
     await expect(editor.getByTestId("rule-upcoming")).toContainText("接下来三次"); // 合法时显示接下来三次激活
     await editor.getByTestId("rule-preset").selectOption("custom");
     await editor.getByLabel("cron 表达式").fill("not a cron");
@@ -2994,11 +3000,14 @@ test("自动化规则编辑器：新建 Agent 规则（Space / CLI / 提示词 /
     // 编辑：改提示词和时间
     await page.getByTestId("rule-row").filter({ hasText: "整理周报" }).click();
     await page.getByTestId("rule-edit").click();
-    const edit = page.getByTestId("rule-editor");
+    const edit = page.getByTestId("rule-dialog");
     await expect(edit.getByTestId("rule-prompt")).toHaveValue("请整理本周的工作记录，写成周报。");
     await expectTime(edit.getByRole("group", { name: "时刻", exact: true }), "09:30");
     await edit.getByTestId("rule-prompt").fill("改成：只列出已完成的事项。");
-    await edit.getByTestId("rule-preset").selectOption("weekdays");
+    await edit.getByTestId("rule-preset").selectOption("weekly");
+    for (const day of ["周一", "周二", "周三", "周四", "周五"]) {
+      await edit.getByRole("checkbox", { name: day, exact: true }).check();
+    }
     await fillTime(edit.getByRole("group", { name: "时刻", exact: true }), "18:00");
     await edit.getByTestId("rule-save").click();
     await expect.poll(ruleFile).toContain("改成：只列出已完成的事项。");
@@ -3129,7 +3138,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
 
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-editor");
+    const editor = page.getByTestId("rule-dialog");
     await editor.getByLabel("规则名称").fill(title);
     await editor.getByTestId("rule-kind").selectOption("agent_prompt");
     await editor.getByTestId("rule-space").selectOption({ index: 1 });
@@ -3327,15 +3336,12 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await page.getByLabel("筛选能力").fill("tasks.create");
     const row = page.getByTestId("cap-row").filter({ hasText: "tasks.create" }).first();
     const policyFile = path.join(vault, ".huhu/gateway/tool-access.json");
-    await row.getByRole("switch").click();
-    const enable = page.getByRole("dialog", { name: "开放工具" });
-    await expect(enable).toContainText("tasks.create");
     expect(JSON.parse(readFileSync(policyFile, "utf8")).choices["tasks.create"]).toBe(false);
-    await enable.getByRole("button", { name: "保存选择" }).click();
+    await row.getByRole("switch").click();
     await expect.poll(() => JSON.parse(readFileSync(policyFile, "utf8")).choices["tasks.create"]).toBe(true);
     await expect(row.getByRole("switch")).toBeChecked();
+    await expect(row.getByRole("switch")).toBeEnabled();
     await row.getByRole("switch").click();
-    await page.getByRole("dialog", { name: "关闭工具" }).getByRole("button", { name: "保存选择" }).click();
     await expect.poll(() => JSON.parse(readFileSync(policyFile, "utf8")).choices["tasks.create"]).toBe(false);
     await page.getByLabel("筛选能力").fill("gateway.tokens.create");
     await expect(page.getByTestId("cap-row").filter({ hasText: "gateway.tokens.create" }).getByRole("switch")).toHaveCount(0);
@@ -3345,19 +3351,19 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(revealRow).toContainText("逐项开放");
     await expect(revealRow.getByRole("switch")).not.toBeChecked();
     await revealRow.getByRole("checkbox").check();
-    await expect(page.getByRole("button", { name: "开启所选" })).toBeDisabled();
-    await page.getByLabel("批量范围").selectOption("plugin:safe");
-    await page.getByRole("button", { name: "预览批量操作" }).click();
+    await expect(page.getByRole("button", { name: "开放所选" })).toBeDisabled();
+    await page.getByRole("button", { name: "更多", exact: true }).click();
+    await page.getByRole("button", { name: "开启插件全部 · safe", exact: true }).click();
     const batch = page.getByRole("dialog", { name: "开启插件全部 · safe" });
     await expect(batch).toContainText("safe.entries.list");
     await expect(batch).not.toContainText("safe.accounts.reveal");
     await batch.getByRole("button", { name: "取消" }).click();
     await revealRow.getByRole("switch").click();
-    await page.getByRole("dialog", { name: "开放工具" }).getByRole("button", { name: "保存选择" }).click();
     await expect(revealRow.getByRole("switch")).toBeChecked();
+    await expect(revealRow.getByRole("switch")).toBeEnabled();
     await revealRow.getByRole("switch").click();
-    await page.getByRole("dialog", { name: "关闭工具" }).getByRole("button", { name: "保存选择" }).click();
     await expect(revealRow.getByRole("switch")).not.toBeChecked();
+    await expect(revealRow.getByRole("switch")).toBeEnabled();
 
     await page.getByRole("tab", { name: "服务端" }).click();
     await page.getByLabel("令牌名称").fill("自动化脚本");
@@ -3420,7 +3426,7 @@ test("自动化终端命令：新建 terminal 规则并立即运行，输出写�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-editor");
+    const editor = page.getByTestId("rule-dialog");
     await editor.getByLabel("规则名称").fill("打招呼");
     await editor.getByTestId("rule-kind").selectOption("terminal");
     await expect(editor.getByTestId("rule-save")).toBeDisabled(); // 没有命令不能保存

@@ -3,7 +3,7 @@ import type { TaskAttention } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { Badge, Button, CalendarDateField, Dialog, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented, Select } from "@huhu/ui";
-import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useEngine, useQueryClient, useReferenceIndex, type ModuleProps } from "@huhu/workbench";
+import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps } from "@huhu/workbench";
 import { Archive, ArrowRight, ArrowUpRight, Check, CircleCheck, FileText, Inbox, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
 import { t } from "./i18n.js";
@@ -108,7 +108,13 @@ const TARGET_TEXT: Record<Target, string> = { task: "任务", note: "笔记", ar
 const shortDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("zh-CN") : "");
 
 /** 收件箱（原型 InboxView）：左侧状态分段 + 搜索 + 来源筛选 + 批量归档的列表；右侧快速捕获条与详情（待处理的三种整理方式 / 已处理的结果 / 已归档的恢复）。 */
-export function InboxModule({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
+export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps, "onNavigate" | "registerLeaveGuard">) {
+  const InboxScheduleDialog = useTaskAutomationViews()?.InboxScheduleDialog;
+  const capabilities = useDiscoveredCapabilities();
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
+  const canSchedule = vault.data?.readOnly === false && capabilities.data?.some(({ name }) => name === "automations.create");
+  const [scheduling, setScheduling] = useState(false);
+  const [scheduleNotice, setScheduleNotice] = useState("");
   const engine = useEngine();
   const qc = useQueryClient();
   const [status, setStatus] = useState<Status>("pending");
@@ -267,11 +273,34 @@ export function InboxModule({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
           title={t.title}
           description="捕获想法，整理为笔记、任务或档案。"
           actions={
-            <Button icon={Plus} onClick={() => setDialog({ kind: "edit", item: null })}>
-              快速捕获
-            </Button>
+            <>
+              {InboxScheduleDialog && canSchedule ? (
+                <Button
+                  onClick={() => {
+                    setScheduleNotice("");
+                    setScheduling(true);
+                  }}
+                >
+                  安排整理提醒
+                </Button>
+              ) : null}
+              <Button icon={Plus} onClick={() => setDialog({ kind: "edit", item: null })}>
+                快速捕获
+              </Button>
+            </>
           }
         />
+        {scheduleNotice ? <p role="status">{scheduleNotice}</p> : null}
+        {scheduling && InboxScheduleDialog ? (
+          <InboxScheduleDialog
+            registerLeaveGuard={registerLeaveGuard}
+            onClose={() => setScheduling(false)}
+            onSaved={() => {
+              setScheduling(false);
+              setScheduleNotice("收件箱整理提醒已保存，可在自动化中启用。");
+            }}
+          />
+        ) : null}
         <form
           className="hu-knowledge-quick-capture"
           onSubmit={(e) => {

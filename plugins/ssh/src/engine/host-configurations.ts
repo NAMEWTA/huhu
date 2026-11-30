@@ -209,7 +209,6 @@ export class HostConfigurations {
       const id = hostId ?? `host-owned-${randomUUID().replaceAll("-", "")}`;
       const old = this.checkRevision(id, expectedRevision, existing);
       if (assertCurrent && (selectedKey !== undefined || (old?.definition.keyId && credentials.some(({ action }) => action !== "keep")))) throw errors.permissionDenied("SSH 密钥库关联");
-      if (assertCurrent && routeDisabled !== undefined && routeDisabled !== Boolean(old?.definition.routeDisabled)) throw errors.permissionDenied("SSH 跳板路由状态");
       if (assertCurrent && outboundProxy !== undefined) throw errors.permissionDenied("SSH 出站代理选择");
       if (assertCurrent && viaShell !== undefined) throw errors.permissionDenied("SSH ViaShell 设置");
       if (selectedKey && authKind !== "key") throw errors.invalidInput("只可为私钥认证选择密钥库");

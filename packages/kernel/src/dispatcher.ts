@@ -15,7 +15,7 @@ import {
   type HuhuEvent,
 } from "@huhu/contracts";
 import type { CapabilityContext, CapabilityDefinition, CapabilityRegistry } from "./capabilities/define.js";
-import { toolResourceIds, toolSelection } from "./exposure.js";
+import { activeSshManagementGrant, toolResourceIds, toolSelection } from "./exposure.js";
 import type { GatewayAudit } from "./gateway-audit.js";
 import { canonicalJson, IdempotencyStore } from "./idempotency.js";
 import { bindKnowledgeResources, knowledgeSurface, type KnowledgeAccessGate, type KnowledgeActor, type KnowledgeBinding } from "./knowledge-access.js";
@@ -28,6 +28,7 @@ export interface DispatcherDeps {
   isPluginEnabled(plugin: string): boolean;
   /** 来自当前 Vault 的工具开放策略。 */
   toolAccess(): ToolAccessSnapshot;
+  sshManagementHostIds?(): readonly string[];
   /** plugin:<id> 已授予的权限。 */
   grantedPermissions(pluginId: string): readonly string[];
   /** 插件来源：内置插件与第三方插件的授权规则不同（见 permissionsAllow）。 */
@@ -48,6 +49,7 @@ type Invocation = {
   subject: string;
   session?: McpSessionIdentity | undefined;
   recovered?: true;
+  taskScoped?: true;
   forwarder?: CapabilityDefinition | undefined;
   delegatedBy?: CapabilityContext["delegatedBy"];
 };
@@ -91,7 +93,17 @@ export class Dispatcher {
     const session = typeof principal === "string" ? undefined : principal.identity;
     const subject = typeof principal === "string" ? principal : mcpSessionSubject(principal.identity);
     const lifetime = typeof principal === "string" ? signal : AbortSignal.any([signal, principal.signal]);
-    return this.dispatch({ caller, subject, session, ...(typeof principal !== "string" && principal.recovered && { recovered: true }) }, req, lifetime);
+    return this.dispatch(
+      {
+        caller,
+        subject,
+        session,
+        ...(typeof principal !== "string" && principal.recovered && { recovered: true }),
+        ...(typeof principal !== "string" && principal.taskTools && { taskScoped: true }),
+      },
+      req,
+      lifetime,
+    );
   }
 
   private async dispatch(invocation: Invocation, req: CapabilityRequest, signal: AbortSignal): Promise<CapabilityResult<unknown>> {
@@ -471,12 +483,19 @@ export class Dispatcher {
     timeout.catch(() => undefined); // 避免 handler 先完成时的未处理拒绝
     const knowledge = this.d.knowledgeAccess?.guard(invocation);
     const binding = bindKnowledgeResources(def.name, input, def.scope !== "read");
+    const directSsh = def.plugin === "ssh" && !invocation.forwarder && !delegatedBy && !invocation.taskScoped;
+    const sshSubject = !directSsh ? undefined : session ? `mcp:${session.credentialId}` : caller === "cli" && subject === "cli" ? "cli" : undefined;
+    const sshManagementGrant = (policy = this.d.toolAccess()) => (sshSubject ? activeSshManagementGrant(policy, sshSubject, new Date(this.d.now?.() ?? Date.now())) : undefined);
     const context: CapabilityContext = {
       signal: ac.signal,
       caller,
       subject,
       requestId: req.requestId,
-      toolResourceIds: (group) => toolResourceIds(this.d.toolAccess(), group),
+      toolResourceIds: (group) => {
+        const policy = this.d.toolAccess();
+        return group === "ssh.hosts" && sshManagementGrant(policy) ? (this.d.sshManagementHostIds?.() ?? []) : toolResourceIds(policy, group);
+      },
+      ...(sshSubject && { sshManagementGrant: () => sshManagementGrant() }),
       ...(knowledge?.active && { knowledge }),
       ...(this.d.knowledgeAccess && { currentKnowledge: () => this.d.knowledgeAccess!.guard(invocation) }),
       assertCapabilityCurrent: () => {

@@ -16,11 +16,12 @@ import {
   type CapabilityCatalogEntry,
   type CapabilityRisk,
   type GatewayMcpStatus,
+  type ToolAccessIdGroup,
   type ToolAccessResources,
 } from "@huhu/contracts";
 import { z } from "zod";
 import { bindCapability, defineCapabilityDescriptor, type CapabilityDefinition, type CapabilityRegistry } from "./define.js";
-import { toolResourceChanges, toolResourceIds, toolSelection, type ExposureStore } from "../exposure.js";
+import { activeSshManagementGrant, sshManagementChanges, toolResourceChanges, toolResourceIds, toolSelection, type ExposureStore } from "../exposure.js";
 import { auditRecordSchema, type AuditRecord } from "../gateway-audit.js";
 import type { PluginManager } from "../plugin-manager.js";
 
@@ -75,7 +76,7 @@ export function registerSystemCapabilities(
   plugins: PluginManager,
   exposure: Pick<ExposureStore, "snapshot" | "setMany"> & { setPluginEnabled?(id: string, enabled: boolean): void; publishPolicyChange?(): void },
   gateway?: {
-    resourceValidators?: Partial<Record<keyof ToolAccessResources, (ids: readonly string[]) => boolean>>;
+    resourceValidators?: Partial<Record<ToolAccessIdGroup, (ids: readonly string[]) => boolean>>;
     audit?: { list(): AuditRecord[]; clear(): void };
     mcp?: {
       status(): GatewayMcpStatus;
@@ -139,6 +140,12 @@ export function registerSystemCapabilities(
 
   function checkResourceSelection(caller: string, resources: ToolAccessResources | undefined, policy: Parameters<typeof toolResourceChanges>[0]) {
     if (caller !== "desktop" && resources?.["knowledge.scopes"]) throw errors.permissionDenied("知识资源授权");
+    if (caller !== "desktop" && resources?.["ssh.management"]) throw errors.permissionDenied("SSH 配置管理授权");
+    const grants = sshManagementChanges(policy, resources)?.added.filter(({ subject }) => subject !== "cli");
+    if (grants?.length) {
+      const subjects = new Set(gateway?.tokens.list().map(({ id }) => `mcp:${id}`));
+      if (grants.some(({ subject }) => !subjects.has(subject))) throw errors.invalidInput("SSH 管理授权主体不存在");
+    }
     for (const { group, added } of toolResourceChanges(policy, resources)) {
       if (added.length && !gateway?.resourceValidators?.[group]?.(added)) throw errors.invalidInput(`资源组 ${group} 包含不存在的对象`);
     }
@@ -418,26 +425,24 @@ export function registerSystemCapabilities(
         const cap = registry.get(i.capability);
         const descriptor = registry.getDescriptor(i.capability);
         const availability = availabilityOf(registry.knownPlugin(i.capability), !!cap);
-        const verdict = (): { allowed: boolean; reason: string } => {
+        const policy = exposure.snapshot();
+        const verdict = (identity: "cli" | "mcp" | "http"): { allowed: boolean; reason: string } => {
           if (availability !== "active") return { allowed: false, reason: unavailableReasons[availability] };
           if (!cap) return { allowed: false, reason: unavailableReasons["handler-missing"] };
           if (!cap.exposable) return { allowed: false, reason: "该能力永不对外开放" };
-          const policy = exposure.snapshot();
           if (policy.state === "error") return { allowed: false, reason: policy.message };
           if (toolSelection(policy, cap.name) !== true) return { allowed: false, reason: "尚未开放：先在上面打开它的开关" };
-          if (cap.resourceGuarded && !toolResourceIds(policy, cap.resourceGuarded).length) return { allowed: false, reason: "尚未选择此能力所需的授权资源" };
+          const managesSsh = identity === "cli" && cap.resourceGuarded === "ssh.hosts" && activeSshManagementGrant(policy, identity);
+          if (cap.resourceGuarded && !managesSsh && !toolResourceIds(policy, cap.resourceGuarded).length) return { allowed: false, reason: "尚未选择此能力所需的授权资源" };
+          if (identity === "mcp" && gateway?.mcp?.status().enabled !== true) return { allowed: false, reason: "MCP 服务已关闭" };
           const requirement = cap.externalIntentRequired ? "（需要持久意图键）" : cap.scope === "write" || cap.scope === "execute" ? "（需要幂等键）" : "";
           return { allowed: true, reason: `允许调用${requirement}` };
         };
-        const v = verdict();
         return {
           found: availability !== "not-found",
           scope: availability === "not-found" ? null : (descriptor?.scope ?? cap?.scope ?? null),
           availability,
-          identities: (["cli", "mcp", "http"] as const).map((identity) => ({
-            identity,
-            ...(identity === "mcp" && v.allowed && gateway?.mcp?.status().enabled !== true ? { allowed: false, reason: "MCP 服务已关闭" } : v),
-          })),
+          identities: (["cli", "mcp", "http"] as const).map((identity) => ({ identity, ...verdict(identity) })),
         };
       },
     }),

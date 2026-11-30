@@ -6,6 +6,7 @@ import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CalendarDateField, CalendarDateRangeField, DateTimeField, type DateRange } from "../src/components/DateFields.js";
 import { Dialog } from "../src/components/Dialog.js";
+import { ScheduledInstantField } from "../src/components/ScheduleSummary.js";
 import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime } from "../src/components/date-values.js";
 import { HostDateField } from "../src/components/host-ui.js";
 
@@ -158,6 +159,25 @@ test("先聚焦对话框的日期编辑段，取消时回到打开按钮", async
   expect(document.activeElement).toBe(segment("year"));
   await act(() => container.querySelector("dialog")!.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true })));
   expect(document.activeElement).toBe(trigger);
+});
+
+test("更改提醒时区重算分段和摘要，保留原 UTC 时刻", async () => {
+  const instant = "2026-12-18T01:00:00.000Z";
+  const changed = vi.fn();
+  function Reminder({ zone }: { zone: string }) {
+    return <ScheduledInstantField label="提醒时间" value={instant} timeZone={zone} onChange={changed} onTimeZoneChange={() => undefined} />;
+  }
+
+  await act(() => root.render(<Reminder zone={taipei} />));
+  const summary = container.querySelector('[data-testid="schedule-summary"]')!;
+  expect(segment("hour").getAttribute("aria-valuenow")).toBe("9");
+  expect(summary.textContent).toContain(taipei);
+
+  await act(() => root.render(<Reminder zone={newYork} />));
+  expect(segment("hour").getAttribute("aria-valuenow")).toBe("20");
+  expect(segment("day").getAttribute("aria-valuenow")).toBe("17");
+  expect(summary.textContent).toContain(newYork);
+  expect(changed).not.toHaveBeenCalled();
 });
 
 test("区间组件保留两个日期，方向键编辑结束日期", async () => {

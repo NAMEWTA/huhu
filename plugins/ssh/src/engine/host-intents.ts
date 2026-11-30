@@ -4,7 +4,7 @@ import type { CapabilityContext, OperationReceipts } from "@huhu/kernel";
 import type { z } from "zod";
 import type { ConfigureHost } from "./auth-profile.js";
 import type { SshCredentialHost } from "./host-configurations.js";
-import { assertSshHosts, externalSshOwner } from "./public-resources.js";
+import { assertSshHosts, assertSshManagement, externalSshOwner } from "./public-resources.js";
 
 const resourceGroup = "ssh.hosts";
 
@@ -51,6 +51,8 @@ export async function withIntentSeal<T>(host: SshCredentialHost | undefined, run
 
 type Mutation<T> = {
   hosts: readonly string[];
+  requiresManagement?: boolean;
+  removesHost?: boolean;
   intentKey: string;
   input: unknown;
   output: z.ZodType<T>;
@@ -69,12 +71,22 @@ export class HostIntents {
   async run<T>(context: CapabilityContext, capability: string, mutation: Mutation<T>): Promise<T> {
     const owner = JSON.stringify([this.vaultInstance, externalSshOwner(context)]);
     context.signal.throwIfAborted();
-    assertSshHosts(context, mutation.hosts);
     const lookup = { capability, intentKey: mutation.intentKey };
     const previous = this.receipts.lookup(owner, lookup);
+    const requiresManagement = mutation.requiresManagement || !!previous?.resources?.["ssh.management"]?.length;
+    const grant = requiresManagement ? assertSshManagement(context) : undefined;
+    if (previous?.phase !== "completed" || !mutation.removesHost || !context.sshManagementGrant?.()) assertSshHosts(context, mutation.hosts);
     const hosts = previous?.resources?.[resourceGroup] ?? [...new Set(mutation.authorize())];
-    assertSshHosts(context, hosts);
-    const { entry, mismatch, fresh } = this.receipts.claim(owner, capability, mutation.intentKey, mutation.input, { [resourceGroup]: hosts });
+    const assertCurrentHosts = (allowRemoved = false) => {
+      if (requiresManagement) assertSshManagement(context);
+      const mayReplayRemoval = allowRemoved && mutation.removesHost && context.sshManagementGrant?.();
+      assertSshHosts(context, mayReplayRemoval ? hosts.filter((id) => id !== mutation.hosts[0]) : hosts);
+    };
+    assertCurrentHosts(previous?.phase === "completed");
+    const { entry, mismatch, fresh } = this.receipts.claim(owner, capability, mutation.intentKey, mutation.input, {
+      [resourceGroup]: hosts,
+      ...(grant && { "ssh.management": [grant] }),
+    });
     if (mismatch) throw errors.idempotencyMismatch();
     let result: CapabilityResult<unknown>;
     if (fresh && entry.phase === "accepted") {
@@ -83,7 +95,7 @@ export class HostIntents {
           const assertCurrent = () => {
             context.signal.throwIfAborted();
             context.assertCapabilityCurrent?.();
-            assertSshHosts(context, hosts);
+            assertCurrentHosts();
             mutation.authorize();
           };
           assertCurrent();
@@ -107,7 +119,7 @@ export class HostIntents {
       if (!pending) return this.unknown(entry.operationId);
       result = await pending;
     }
-    assertSshHosts(context, hosts);
+    assertCurrentHosts(result.ok);
     if (!result.ok) throw new HuhuError(result.error.code, result.error.message, { retryable: result.error.retryable, ...(result.error.details && { details: result.error.details }) });
     return mutation.output.parse(result.data);
   }

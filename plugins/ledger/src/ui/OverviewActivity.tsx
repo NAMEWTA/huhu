@@ -1,6 +1,6 @@
-import { Button } from "@huhu/ui";
+import { Button, Card } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import type { OverviewActivity } from "../shared/overview.js";
@@ -11,7 +11,7 @@ import { RecordDrill, type Drill } from "./Reports.js";
 
 export type CycleTarget = "fixed" | "loan";
 
-export function OverviewReportCharts({ book, today }: { book: Book; today: string }) {
+export function OverviewReportCharts({ book, today, openReports }: { book: Book; today: string; openReports(): void }) {
   const [drill, setDrill] = useState<Drill | null>(null);
   const month = today.slice(0, 7);
   const from = shiftMonth(month, -5) + "-01";
@@ -19,7 +19,17 @@ export function OverviewReportCharts({ book, today }: { book: Book; today: strin
   if (result.isPending) return <p role="status">正在读取近六个月的报表…</p>;
   if (result.isError) return <p role="alert">{result.error.message}</p>;
   const series = result.data.series.filter(({ count }) => count > 0);
-  if (!series.length) return <p>近六个月暂无流水。</p>;
+  if (!series.length)
+    return (
+      <>
+        <Card title="近六个月收支趋势" actions={<Button onClick={openReports}>查看报表</Button>}>
+          <p className="ledger-card-empty">近六个月暂无流水。</p>
+        </Card>
+        <Card title="本月支出分类">
+          <p className="ledger-card-empty">本月暂无支出分类。</p>
+        </Card>
+      </>
+    );
   return (
     <>
       {series.map(({ currency, charts }) => {
@@ -27,19 +37,18 @@ export function OverviewReportCharts({ book, today }: { book: Book; today: strin
         const latest = charts.periods.at(-1);
         const open: OpenDrill = (title, filters) => setDrill({ title, filters: { ...filters, currency, offset: false } });
         return (
-          <section key={currency} className="ledger-chart-grid" aria-label={currency + " 总览图表"}>
-            <div className="ledger-chart-section">
-              <h4>近六个月收支趋势 · {currency}</h4>
+          <Fragment key={currency}>
+            <Card title={`近六个月收支趋势 · ${currency}`} actions={<Button onClick={openReports}>查看报表</Button>}>
               <MonthlyTrend id="overview-trend" currency={currency} months={charts.months} open={open} compact />
-            </div>
+            </Card>
             <DistributionChart
               id="overview-spending"
               title={`本月支出分类 · ${currency}`}
               currency={currency}
               entries={latest?.categories.filter(({ kind }) => kind === "expense") ?? []}
-              open={(category) => open(category.label, { from: month + "-01", to: today, type: "expense", ...categoryFilter(category.id) })}
+              open={(category) => open(category.label, { from: month + "-01", to: today, types: ["expense"], ...categoryFilter(category.id) })}
             />
-          </section>
+          </Fragment>
         );
       })}
       {drill && <RecordDrill book={book} drill={drill} close={() => setDrill(null)} />}
@@ -63,15 +72,10 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
 
   return (
     <div className="ledger-activity-cards">
-      <article className="hu-card ledger-activity-card">
-        <h3>当月预算</h3>
+      <Card title="当月预算" actions={<Button onClick={openBudgets}>查看本月预算</Button>}>
         {budgetTotals.length ? <BudgetTotals totals={budgetTotals} /> : <p>本月暂无预算。</p>}
-        <div>
-          <Button onClick={openBudgets}>查看本月预算</Button>
-        </div>
-      </article>
-      <article className="hu-card ledger-activity-card">
-        <h3>固定收支下一期</h3>
+      </Card>
+      <Card title="固定收支下一期" actions={<Button onClick={() => openCycles("fixed")}>查看固定收支</Button>}>
         {next ? (
           <p>
             <time dateTime={next}>{nextLabel}</time> <span className="muted">{book.timeZone}</span>
@@ -84,12 +88,8 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
             {recurring.enabled} 项启用 · {recurring.failedPeriods} 期需处理
           </p>
         )}
-        <div>
-          <Button onClick={() => openCycles("fixed")}>查看固定收支</Button>
-        </div>
-      </article>
-      <article className="hu-card ledger-activity-card">
-        <h3>贷款补记</h3>
+      </Card>
+      <Card title="贷款补记" actions={<Button onClick={() => openCycles("loan")}>查看贷款补记</Button>}>
         {loans.count ? (
           <p>
             {loans.count} 项贷款 · 已补记 {loans.generated} / {loans.installments} 期
@@ -97,10 +97,7 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
         ) : (
           <p>暂无贷款。</p>
         )}
-        <div>
-          <Button onClick={() => openCycles("loan")}>查看贷款补记</Button>
-        </div>
-      </article>
+      </Card>
     </div>
   );
 }

@@ -1,9 +1,177 @@
 @layer components {
   .ledger-content {
+    display: flex;
     flex: 1;
     min-inline-size: 0;
     min-block-size: 0;
+  }
+  .ledger-content .hu-page-head > .hu-flex-fill,
+  .ledger-book-controls,
+  .ledger-option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .ledger-content .hu-page-head > .hu-flex-fill {
+    gap: var(--space-4);
+  }
+  .ledger-book-controls {
+    order: -1;
+  }
+  .ledger-book-controls > select {
+    inline-size: clamp(8rem, 19vw, 15rem);
+    max-inline-size: 100%;
+    min-block-size: var(--control-h);
+  }
+  .ledger-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: var(--space-3);
+  }
+  .ledger-summary-grid .ledger-amount {
+    font-size: var(--fs-page);
+    font-weight: 600;
+    margin: 0;
+  }
+  .ledger-amount {
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+  .ledger-money-list,
+  .ledger-book-details {
+    display: grid;
+    gap: var(--space-2) var(--space-3);
+    margin: 0;
+  }
+  .ledger-book-details {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+  .ledger-money-list > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .ledger-money-list dd,
+  .ledger-book-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .ledger-card-empty {
+    display: grid;
+    place-items: center;
+    min-block-size: 6rem;
+    margin: 0;
+    color: var(--muted);
+    text-align: center;
+  }
+  .ledger-content .hu-toolbar > :is(.hu-field, .hu-date-control) {
+    align-self: end;
+  }
+  .ledger-filter-picker,
+  .ledger-filter-chip,
+  .ledger-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .ledger-content .hu-toolbar > .ledger-filter-picker {
+    align-self: end;
+  }
+  .ledger-filter-chip,
+  .ledger-filter-count {
+    border-radius: var(--radius-pill, 999px);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    padding-inline: var(--space-2);
+    font-size: var(--fs-meta);
+  }
+  .ledger-filter-chip {
+    overflow-wrap: anywhere;
+  }
+  .ledger-filter-chip .hu-icon-btn {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    min-block-size: 1.5rem;
+  }
+  .ledger-filter-popover {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: min(11rem, var(--radix-popover-content-available-width));
+    max-inline-size: var(--radix-popover-content-available-width);
+    max-block-size: var(--radix-popover-content-available-height);
     overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2);
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-popover);
+    z-index: var(--z-popover);
+  }
+  .ledger-filter-popover fieldset {
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+  }
+  .ledger-filter-popover legend {
+    margin-block-end: var(--space-1);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .ledger-filter-choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-h);
+    padding-inline: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+  .ledger-filter-actions {
+    justify-content: end;
+  }
+  @media (pointer: coarse) {
+    .ledger-filter-choice,
+    .ledger-filter-chip .hu-icon-btn {
+      min-block-size: 44px;
+    }
+    .ledger-filter-chip .hu-icon-btn {
+      min-inline-size: 44px;
+    }
+  }
+  .ledger-recurring-actions {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: min(22rem, 65vw);
+  }
+  .ledger-recurring-actions ul {
+    padding-inline-start: var(--space-4);
+    overflow-wrap: anywhere;
+  }
+  .ledger-record-form > :is(.hu-modal-head, .hu-modal-footer) {
+    padding-block: var(--space-2);
+  }
+  .ledger-record-form .hu-modal-body {
+    padding-block: var(--space-3);
+  }
+  @container hu-form (max-width: 670px) {
+    .ledger-record-amount-date {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .ledger-record-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
   }
   .ledger-chart-grid {
     display: grid;
@@ -18,9 +186,6 @@
     gap: 8px;
     min-inline-size: 0;
     margin-block: 8px;
-  }
-  .ledger-chart-section h4 {
-    margin-block: 0;
   }
   .ledger-chart {
     position: relative;
@@ -45,22 +210,20 @@
     max-inline-size: 12rem;
     overflow-wrap: anywhere;
   }
-  .ledger-budget-card {
+  .ledger-budget-card,
+  .ledger-budget-totals {
     display: grid;
-    gap: 12px;
-    padding: 16px;
+    gap: var(--space-3);
   }
-  .ledger-budget-heading,
+  .ledger-budget-card {
+    padding: var(--space-4);
+  }
   .ledger-budget-options {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
   }
-  .ledger-budget-heading {
-    justify-content: space-between;
-  }
-  .ledger-budget-list,
   .ledger-budget-totals {
     list-style: none;
     display: grid;
@@ -70,21 +233,15 @@
   }
   .ledger-budget-totals {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    list-style: none;
+    padding: 0;
+    margin: 0;
   }
   .ledger-budget-totals > li,
   .ledger-budget-progress {
     display: grid;
     gap: 4px;
     overflow-wrap: anywhere;
-  }
-  .ledger-budget-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-    align-items: center;
-    justify-items: start;
-    gap: 12px;
-    border-top: 1px solid var(--line);
-    padding-block: 12px 4px;
   }
   .ledger-budget-progress progress {
     inline-size: min(100%, 15rem);
@@ -167,16 +324,5 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
     gap: 12px;
-  }
-  .ledger-activity-card {
-    display: flex;
-    min-inline-size: 0;
-    flex-direction: column;
-    gap: 8px;
-    padding: 16px;
-  }
-  .ledger-activity-card > :last-child {
-    margin-block-start: auto;
-    padding-block-start: 4px;
   }
 }

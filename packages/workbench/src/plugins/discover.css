@@ -1,0 +1,69 @@
+@layer shell {
+  .hu-discover {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .hu-discover > .row {
+    flex-wrap: wrap;
+  }
+
+  .hu-discover-search {
+    max-inline-size: 25rem;
+  }
+
+  .hu-discover-grid {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hu-discover-grid > li {
+    display: flex;
+    min-inline-size: 0;
+  }
+
+  .hu-discover-grid .hu-card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+  }
+
+  .hu-discover-grid .hu-card-body {
+    flex: 1;
+  }
+
+  .hu-discover-card-content {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .hu-discover-card-content > p {
+    margin: 0;
+  }
+
+  .hu-discover-description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .hu-discover-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1);
+  }
+
+  .hu-discover-permissions code {
+    padding: 2px var(--space-1);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--muted-bg);
+    font-size: var(--fs-meta);
+  }
+}

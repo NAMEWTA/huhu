@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { ledgerBusinessDayRange, type LedgerRecord } from "@huhu/contracts";
 import { OperationLog } from "@huhu/vault";
+import { csvParseRows } from "d3-dsv";
 import { afterEach, expect, test, vi } from "vitest";
 import { attachmentPath, bookDirectory } from "../src/engine/store.js";
 import type { Book } from "../src/shared/books.js";
@@ -83,7 +84,7 @@ test("calibration, income, expense and one exact transfer produce 95 and 125; fi
   expect(accounts.map(({ balanceMinor }) => balanceMinor)).toEqual(["9500", "12500"]);
   expect(accounts[0]?.bases.map(({ balanceMinor }) => balanceMinor)).toEqual(["0", "10000"]);
 
-  const request = { bookId: f.book.id, filters: { from: f.day, to: f.day, accountId: f.first.id, currency: "CNY", minMinor: "1000", maxMinor: "3000", payee: "商户" }, pageSize: 1 };
+  const request = { bookId: f.book.id, filters: { from: f.day, to: f.day, accountIds: [f.first.id], currency: "CNY", minMinor: "1000", maxMinor: "3000", payee: "商户" }, pageSize: 1 };
   const page = await f.engine.call<RecordsPage>("ledger.records.list", request);
   const next = await f.engine.call<RecordsPage>("ledger.records.list", { ...request, page: 2 });
   expect(page.total).toBe(3);
@@ -94,9 +95,55 @@ test("calibration, income, expense and one exact transfer produce 95 and 125; fi
   expect(
     await f.engine.call<RecordsPage>("ledger.records.list", {
       bookId: f.book.id,
-      filters: { toAccountId: f.second.id, minMinor: "2500", type: "transfer" },
+      filters: { toAccountId: f.second.id, minMinor: "2500", types: ["transfer"] },
     }),
   ).toMatchObject({ total: 1, rows: [{ title: "转账" }] });
+});
+
+test("multi-value filters share ordered pages, exact currency totals and CSV rows", async () => {
+  const f = await setup();
+  const unrelated = await f.engine.call<{ id: string }>("ledger.accounts.create", {
+    ...version((await f.view()).book),
+    account: { name: "现金", type: "cash", currency: "CNY", labels: { accountTypeId: null, bankId: null } },
+    openingMinor: "0",
+    effectiveBusinessDate: f.day,
+  });
+  const transfer = await f.create("账户间转账", f.transfer);
+  const income = await f.create("钱包收入", {
+    ...f.income,
+    occurredAt: new Date(Date.parse(f.income.occurredAt) + 1_000).toISOString(),
+    accountId: f.second.id,
+    amountMinor: "9007199254740993",
+  });
+  await f.create("第三个账户收入", { ...f.income, accountId: unrelated.id });
+  await f.create("银行支出", f.expense);
+  const filters = { types: ["income", "transfer"], accountIds: [f.first.id, f.second.id] };
+  const query = { bookId: f.book.id, filters };
+  const first = await f.engine.call<RecordsPage>("ledger.records.list", { ...query, pageSize: 1 });
+  const second = await f.engine.call<RecordsPage>("ledger.records.list", { ...query, pageSize: 1, page: 2 });
+  expect(first.total).toBe(2);
+  expect(second.total).toBe(2);
+  expect(first.rows.map(({ record }) => record.id)).toEqual([income.id]);
+  expect(second.rows.map(({ record }) => record.id)).toEqual([transfer.id]);
+  expect(first.totals).toEqual([{ currency: "CNY", incomeMinor: "9007199254740993", expenseMinor: "0", netMinor: "9007199254740993", transferInMinor: "2500", transferOutMinor: "2500" }]);
+  expect(second.totals).toEqual(first.totals);
+
+  const { csv, count } = await f.engine.call<{ csv: string; count: number }>("ledger.exports.csv", query);
+  expect(count).toBe(2);
+  expect(
+    csvParseRows(csv.slice(1))
+      .slice(1)
+      .map(([id, , , , , , , decimal]) => [id, decimal]),
+  ).toEqual([
+    [income.id, "90071992547409.93"],
+    [transfer.id, "25.00"],
+  ]);
+  expect(
+    await f.engine.invoke("ledger.records.list", {
+      bookId: f.book.id,
+      filters: { type: "income", accountId: f.first.id },
+    }),
+  ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
 });
 
 test("failed transfer publication leaves both balances intact across reopen; racing versions permit one complete transfer", async () => {
@@ -137,9 +184,22 @@ test("filters match both account identities and the destination amount of a cros
   ]);
   const filtered = await f.engine.call<RecordsPage>("ledger.records.list", {
     bookId: f.book.id,
-    filters: { accountId: f.first.id, toAccountId: jpy.id, currency: "JPY", minMinor: "510", maxMinor: "530" },
+    filters: { accountIds: [f.first.id], toAccountId: jpy.id, currency: "JPY", minMinor: "510", maxMinor: "530" },
   });
   expect(filtered).toMatchObject({ total: 1, totals: [{ currency: "JPY", transferInMinor: "520" }] });
+  const scope = { currency: "JPY", minMinor: "510", maxMinor: "530" };
+  expect(
+    await f.engine.call<RecordsPage>("ledger.records.list", {
+      bookId: f.book.id,
+      filters: { ...scope, accountIds: [f.first.id, f.second.id] },
+    }),
+  ).toMatchObject({ total: 0, totals: [] });
+  expect(
+    await f.engine.call<RecordsPage>("ledger.records.list", {
+      bookId: f.book.id,
+      filters: { ...scope, accountIds: [f.first.id, jpy.id] },
+    }),
+  ).toMatchObject({ total: 1, totals: [{ currency: "JPY", transferInMinor: "520" }] });
 });
 
 test("archive blocks new category references and batch edits or deletion must match a fresh preview", async () => {

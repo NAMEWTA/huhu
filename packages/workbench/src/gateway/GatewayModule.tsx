@@ -1,5 +1,5 @@
 import { McpLocalPortSchema, type CapabilityCatalogEntry, type GatewayMcpStatus, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, Field, PageHead, SearchBox, Segmented } from "@huhu/ui";
+import { Badge, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
 import { Activity, BookOpen, Blocks, Code2, Command, Copy, Database, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
@@ -10,7 +10,6 @@ import { tGateway as g } from "../i18n/zh-CN.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
 import { CliSection } from "./CliSection.js";
 import { SshHostGrants } from "./SshHostGrants.js";
-import { ToolPolicyCatalog } from "./ToolPolicyCatalog.js";
 import { WebSharePanel } from "./WebSharePanel.js";
 import { McpSourcesPanel } from "./McpSourcesPanel.js";
 
@@ -41,7 +40,6 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
   const gw = useCapability<{ mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot }>("gateway.get", {});
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const tokens = useCapability<{ id: string; name: string; createdAt: string }[]>("gateway.tokens.list", {});
-  const [filter, setFilter] = useState("");
   const [name, setName] = useState("");
   const [fresh, setFresh] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +66,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
   const toolPolicyRestriction = vault.data?.readOnly
     ? "Vault 以只读方式打开，可以查看已有授权。"
     : !engine.endpoint.token
-      ? "当前浏览器连接可以查看工具授权。请在桌面工作台更改授权。"
+      ? "当前浏览器连接可以查看内置工具授权。请在桌面工作台更改授权。"
       : canEditVault
         ? undefined
         : "Vault 状态暂不可用，工具授权无法修改。";
@@ -494,13 +492,13 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
               </Dialog>
               <div className="hu-capabilities-toolbar">
                 <Segmented<McpTab> label="MCP 条目类型" value={mcpTab} onChange={setMcpTab} options={MCP_TABS} />
-                {mcpTab === "tools" ? <SearchBox value={filter} onChange={setFilter} placeholder={g.filter} /> : null}
               </div>
-              <McpSourcesPanel kind={MCP_KIND[mcpTab]} filter={mcpTab === "tools" ? filter : ""} published={mcp?.enabled ?? false} />
-              <div hidden={mcpTab !== "tools"}>
-                <SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault} />
-                <ToolPolicyCatalog entries={caps.data} catalogFailed={caps.isError} filter={filter} policy={gw.data?.toolAccess} restriction={toolPolicyRestriction} published={mcp?.enabled === true} />
-              </div>
+              <McpSourcesPanel
+                kind={MCP_KIND[mcpTab]}
+                published={mcp?.enabled ?? false}
+                builtin={{ entries: caps.data, catalogFailed: caps.isError, policy: gw.data?.toolAccess, restriction: toolPolicyRestriction }}
+                resourcePanels={<SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault} desktop={!!engine.endpoint.token} tokens={tokens.data} />}
+              />
               <div className="hu-callout shell-system-note">
                 <ShieldCheck size={17} aria-hidden />
                 <p>发现工具与调用都会检查模块状态和工具开放设置。任务派遣需要单独授权，执行回执由所属模块签收。</p>

@@ -111,9 +111,9 @@
     margin: 20px 0 12px;
   }
   .automations-description-input {
-    min-height: 220px;
-    line-height: 1.85;
-    padding: 12px;
+    min-block-size: 72px;
+    line-height: 1.5;
+    padding: var(--space-2);
     resize: vertical;
   }
   .hu-tw-section-label {
@@ -347,9 +347,8 @@
     color: var(--text);
   }
   .automations-action-fields {
-    display: flex;
-    flex-direction: column;
-    gap: 17px;
+    display: grid;
+    gap: var(--space-3);
   }
   .automations-scan-contract {
     border: 1px solid var(--line);
@@ -718,18 +717,29 @@
 }
 
 @layer modules {
-  .automations-editor-fields {
+  .automations-form-fields {
+    display: grid;
+    gap: var(--space-3);
     border: 0;
     padding: 0;
     margin: 0;
     min-inline-size: 0;
   }
 
-  .automations-editor-fields .hu-form-primary h3 {
-    margin: 0;
+  .automations-form-fields > legend {
+    margin-block-end: var(--space-2);
+    padding: 0;
+    font-weight: 600;
   }
-  .automations-editor-fields :is(.hu-form-primary, .hu-form-aside) > :is(p, details, fieldset) {
+  .automations-form-fields > p,
+  .automations-plan-weekdays {
+    margin-block: 0;
+  }
+
+  .automations-draft-preview {
     margin: 0;
+    gap: var(--space-1);
+    padding: var(--space-2);
   }
 
   .automations-plan-weekdays {

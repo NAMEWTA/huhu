@@ -40,7 +40,7 @@ import { MonitorPlans, monitorForPlan } from "./monitor-plans.js";
 import { Monitors } from "./monitors.js";
 import { openContainerShell, readContainerLogs, readMonitorTool, terminateMonitorProcess } from "./monitor-tools.js";
 import { SshPreferences } from "./preferences.js";
-import { authorizedResourceRoute, boundSshRoutes, externalSshOwner, PublicHostView, readBoundRoute, readPortableHosts, readResourceRoute, selectedSshHosts, visibleSshRoutes } from "./public-resources.js";
+import { assertSshManagement, authorizedResourceRoute, boundSshRoutes, externalSshOwner, PublicHostView, readBoundRoute, readPortableHosts, readResourceRoute, selectedSshHosts, visibleSshRoutes } from "./public-resources.js";
 import { connectionIdentity } from "./workspace-target.js";
 import { HostRouteEditResult, type EditHostRoutes } from "./route-edits.js";
 import { ConnectOwned, DecidePublicProbe, PublicSshProbes } from "./public-probes.js";
@@ -66,6 +66,10 @@ export { SshManager } from "./manager.js";
 
 export function hasSavedSshHosts(files: HuhuApi["vault"]["files"], ids: readonly string[]): boolean {
   return readPortableHosts(files, new Set(ids)).length === ids.length;
+}
+
+export function savedSshHostIds(files: HuhuApi["vault"]["files"]): string[] {
+  return readPortableHosts(files).map(({ id }) => id);
 }
 
 export function sshPortablePackageFiles(files: HuhuApi["vault"]["files"]) {
@@ -631,12 +635,11 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
       if (isWorkbenchCaller(caller)) return apply(input, () => verifyPreview(input));
       if (!hostIntents || !("intentKey" in input)) throw errors.invalidInput("外部 SSH 路由编辑需要原路由绑定与意图键");
       const { targets, change, bindings, intentKey } = input;
-      if (change.action === "setJump") throw errors.permissionDenied("SSH 跳板配置管理");
       const ids = targets.map(({ hostId }) => hostId);
       const authorize = () => {
         const routes = boundSshRoutes(api.vault.files, context, bindings);
         const required = new Set(ids);
-        if (change.action === "associate") required.add(change.jumpHostId);
+        if ((change.action === "associate" || change.action === "setJump") && change.jumpHostId) required.add(change.jumpHostId);
         for (const { hostId, expectedRevision } of targets) {
           const current = routes.get(hostId);
           if (!current) throw errors.invalidInput("每个目标都需要原路由绑定");
@@ -652,6 +655,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
       };
       return hostIntents.run(context, sshCapabilityDescriptors.routesEdit.name, {
         hosts: ids,
+        requiresManagement: change.action === "setJump",
         intentKey,
         input: { targets, change, bindings },
         output: HostRouteEditResult,
@@ -662,7 +666,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.hostsConfigure, async (context, request) => {
-      const { intentKey, routeRevision, routePreviewRevision, ...input } = request;
+      const { intentKey, routeRevision, jumpRouteRevision, routePreviewRevision, ...input } = request;
       const save = async (assertCurrent?: () => void, verify?: () => void) => {
         const saved = await hosts.configure(input, context.signal, assertCurrent, verify);
         api.events.publish("entity.changed", { kind: "ssh-host", id: saved.hostId, op: input.hostId ? "updated" : "created" });
@@ -687,28 +691,34 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
         return save();
       }
       const { hostId, expectedRevision } = input;
-      if (!hostIntents || !intentKey || !routeRevision || !hostId || !expectedRevision) throw errors.invalidInput("外部编辑需要已授权主机、主机版本、路由版本和意图键");
+      if (!hostIntents || !intentKey) throw errors.invalidInput("外部配置 SSH 主机需要意图键");
+      if (hostId ? !routeRevision || !expectedRevision : expectedRevision !== null || routeRevision !== undefined) throw errors.invalidInput("外部编辑需要原主机及其路由版本，新建的预期版本为 null");
       externalSshOwner(context);
-      authorizedResourceRoute(api.vault.files, context, hostId);
       if (input.credentials.some(({ purpose, action }) => purpose === "identityFile" && action === "replace")) throw errors.permissionDenied("SSH 本机身份文件");
+      const current = hostId ? authorizedResourceRoute(api.vault.files, context, hostId).chain.at(-1) : undefined;
+      const jumpHostId = input.jumpHostIds[0];
+      const changesManagedFields = (target: NonNullable<typeof current>) =>
+        input.host.trim().toLowerCase() !== target.host.toLowerCase() ||
+        input.port !== target.port ||
+        input.user.trim() !== target.user ||
+        input.authKind !== target.auth.kind ||
+        jumpHostId !== target.jumpHostIds[0] ||
+        (input.routeDisabled !== undefined && input.routeDisabled !== Boolean(target.routeDisabled));
+      const requiresManagement = !current || changesManagedFields(current);
+      if (requiresManagement) assertSshManagement(context);
       const authorize = () => {
-        const { target, ids } = boundHost(context, { hostId, routeRevision, expectedRevision });
-        if (
-          input.host.trim().toLowerCase() !== target.host.toLowerCase() ||
-          input.port !== target.port ||
-          input.user.trim() !== target.user ||
-          input.authKind !== target.auth.kind ||
-          input.jumpHostIds.length !== target.jumpHostIds.length ||
-          input.jumpHostIds.some((id, index) => id !== target.jumpHostIds[index])
-        )
-          throw errors.permissionDenied("SSH 主机地址、跳板及认证类型变更");
-        return ids;
+        const original = hostId !== undefined && routeRevision !== undefined && expectedRevision !== null ? boundHost(context, { hostId, routeRevision, expectedRevision }) : undefined;
+        if (!original || changesManagedFields(original.target)) assertSshManagement(context);
+        if (!jumpHostId || (jumpHostId === original?.target.jumpHostIds[0] && (input.routeDisabled !== false || !original.target.routeDisabled))) return original?.ids ?? [];
+        if (!jumpRouteRevision) throw errors.invalidInput("新启用的 SSH 跳板需要路由版本");
+        return [...(original?.ids ?? []), ...readBoundRoute(api.vault.files, context, { hostId: jumpHostId, routeRevision: jumpRouteRevision }).map(({ id }) => id)];
       };
       const credentials = await sealCredentialPatches(input.credentials, credentialHost);
       return hostIntents.run(context, sshCapabilityDescriptors.hostsConfigure.name, {
-        hosts: [hostId],
+        hosts: hostId ? [hostId] : [],
+        requiresManagement,
         intentKey,
-        input: { ...input, routeRevision, credentials },
+        input: { ...input, routeRevision, jumpRouteRevision, credentials },
         output: PublicHostMutation,
         authorize,
         run: save,
@@ -760,6 +770,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
       if (!hostIntents || !intentKey || !routeRevision) throw errors.invalidInput("外部移除需要主机路由版本和意图键");
       return hostIntents.run(context, sshCapabilityDescriptors.hostsRemove.name, {
         hosts: [hostId],
+        removesHost: true,
         intentKey,
         input,
         output: sshCapabilityDescriptors.hostsRemove.output,

@@ -1,6 +1,7 @@
 import { _electron as electron, chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -10,6 +11,9 @@ import { loopbackOAuth } from "../../../packages/kernel/test/fixtures/mcp-oauth.
 import { openApp, root, rmTree, USER_DATA_ARG } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fixtureProcessRunning } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { OperationLog, VaultFiles } from "../../../packages/vault/src/index.js";
+import { knowledgeAccessResourceStep } from "../../../plugins/notes/src/engine/knowledge/access.js";
+import { KnowledgeWriter } from "../../../plugins/notes/src/engine/knowledge/publication.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -81,8 +85,8 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     }
     await expect(policy.getByRole("status").filter({ hasText: "选中 2 项" })).toBeVisible();
     await expect(policy.getByRole("button", { name: "关闭所选" })).toBeDisabled();
-    await policy.getByRole("button", { name: "开启所选" }).click();
-    const grant = page.getByRole("dialog", { name: "开启所选" });
+    await policy.getByRole("button", { name: "开放所选" }).click();
+    const grant = page.getByRole("dialog", { name: "开放所选" });
     await expect(grant.getByRole("listitem")).toHaveCount(2);
     await grant.getByRole("button", { name: "保存选择" }).click();
     await expect(policy.getByRole("status").filter({ hasText: "已保存 2 项工具选择" })).toBeVisible();
@@ -111,6 +115,10 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     await browser.close();
     browser = undefined;
 
+    for (const capability of capabilities) {
+      await filter.fill(capability);
+      await policy.getByRole("checkbox", { name: `选择 ${capability}`, exact: true }).check();
+    }
     const revokeButton = policy.getByRole("button", { name: "关闭所选" });
     await revokeButton.click();
     const revoke = page.getByRole("dialog", { name: "关闭所选" });
@@ -139,6 +147,180 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
   } finally {
     await browser?.close();
     await close();
+  }
+});
+
+test("U08 统一目录多选来源与状态，开关失败回滚，混合批量与 CLI 和 MCP 结果一致", async () => {
+  test.setTimeout(65_000);
+  const { page, vault, close } = await openApp();
+  const upstreams: Awaited<ReturnType<typeof localUpstream>>[] = [];
+  const releaseFailure = Promise.withResolvers<void>();
+  try {
+    await gateway(page);
+    const panel = page.getByRole("region", { name: "工具开放策略" });
+    const directory = panel.getByRole("table", { name: "MCP 能力目录" });
+    await expect(directory).toHaveCount(1);
+    await expect(directory.locator('[data-tool-source^="external:"]')).toHaveCount(0);
+    const filter = panel.getByRole("textbox", { name: "筛选能力" });
+    await filter.fill("u08-不存在");
+    await expect(directory.getByText("没有匹配的能力")).toBeVisible();
+    await panel.getByRole("button", { name: "清除筛选", exact: true }).click();
+
+    async function addSource(index: number) {
+      const upstream = await localUpstream("streamable-http");
+      upstreams.push(upstream);
+      const source = await call<Source>(page, "mcp.sources.create", {
+        displayName: `U08 来源 ${index}`,
+        namespace: `u08_fixture_${index}`,
+        configuration: { transport: "streamable-http", url: upstream.url, headers: {}, authentication: { kind: "none" } },
+      });
+      const enabled = await call<Source>(page, "mcp.sources.setEnabled", { ...sourceRef(source), enabled: true });
+      await call(page, "mcp.sources.check", sourceRef(enabled));
+      return source;
+    }
+    const first = await addSource(1);
+    await filter.fill("u08_fixture");
+    await expect(directory.getByTestId("cap-row")).toHaveCount(1);
+    await addSource(2);
+    await expect(directory.getByTestId("cap-row")).toHaveCount(2);
+
+    await panel.getByRole("button", { name: "来源", exact: true }).click();
+    const sources = page.getByRole("dialog", { name: "按来源筛选" });
+    await sources.getByRole("checkbox", { name: "U08 来源 1" }).check();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(1);
+    await sources.getByRole("checkbox", { name: "U08 来源 2" }).check();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    await panel.getByRole("button", { name: "移除筛选 U08 来源 2" }).click();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(1);
+    await panel.getByRole("button", { name: "状态", exact: true }).click();
+    const states = page.getByRole("dialog", { name: "按状态筛选" });
+    await states.getByRole("checkbox", { name: "已关闭", exact: true }).check();
+    await states.getByRole("checkbox", { name: "已开放", exact: true }).check();
+    await page.keyboard.press("Escape");
+    await panel.getByRole("button", { name: "移除筛选 已开放" }).click();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(1);
+
+    const external = directory.getByRole("switch", { name: "暴露 u08_fixture_1__echo", exact: true });
+    let failNext = true;
+    await page.route("**/api/v1/call", async (route) => {
+      if (!failNext || route.request().postDataJSON()?.capability !== "mcp.policy.update") return route.continue();
+      failNext = false;
+      await releaseFailure.promise;
+      await route.fulfill({ json: { ok: false, error: { code: "VERSION_CONFLICT", message: "夹具冲突" } } });
+    });
+    await external.click();
+    await expect(external).toBeChecked();
+    await expect(external).toBeDisabled();
+    releaseFailure.resolve();
+    await expect(panel.getByRole("alert").filter({ hasText: "策略或目录已变化" })).toBeVisible();
+    await expect(external).not.toBeChecked();
+    await expect(external).toBeEnabled();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(1);
+
+    await external.click();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(0);
+    await panel.getByRole("button", { name: "移除筛选 已关闭" }).click();
+    await expect(external).toBeChecked();
+    await expect(external).toBeEnabled();
+    await external.click();
+    await expect(external).not.toBeChecked();
+    await expect(external).toBeEnabled();
+
+    await directory.getByRole("checkbox", { name: "选择 u08_fixture_1__echo", exact: true }).check();
+    await panel.getByRole("button", { name: "移除筛选 U08 来源 1" }).click();
+    await filter.fill("notes.list");
+    await directory.getByRole("checkbox", { name: "选择 notes.list", exact: true }).check();
+    await panel.getByRole("button", { name: "开放所选", exact: true }).click();
+    const preview = page.getByRole("dialog", { name: "开放所选" });
+    await expect(preview).toContainText("网关策略版本");
+    await expect(preview).toContainText("外部发布策略版本");
+    await expect(preview.getByRole("listitem")).toHaveCount(2);
+    failNext = true;
+    await preview.getByRole("button", { name: "保存选择" }).click();
+    await expect(preview.getByRole("alert")).toContainText("已保存 1 项工具选择");
+    await expect(preview.getByRole("listitem")).toContainText("u08_fixture_1__echo");
+    expect(await call(page, "gateway.get", {})).toMatchObject({ toolAccess: { choices: { "notes.list": true } } });
+    await preview.getByRole("button", { name: "刷新预览" }).click();
+    await expect(preview.getByRole("listitem")).toHaveCount(1);
+    await preview.getByRole("button", { name: "保存选择" }).click();
+    await expect(panel.getByRole("status").filter({ hasText: "已保存 2 项工具选择" })).toBeVisible();
+
+    const token = await call<{ token: string }>(page, "gateway.tokens.create", { name: "U08 fixture" });
+    await call(page, "gateway.mcp.update", { enabled: true });
+    const rpc = await openClient(page, token.token);
+    const listed = async (): Promise<string[]> => (await rpc("tools/list")).result.tools.map(({ name }: { name: string }) => name);
+    expect(await listed()).toEqual(expect.arrayContaining(["notes_list", "u08_fixture_1__echo"]));
+    expect(await listed()).not.toContain("u08_fixture_2__echo");
+
+    const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
+    const { stdout } = await promisify(execFile)(process.execPath, [cli, "call", "mcp.catalog.list", "--vault", vault, "--input-json", JSON.stringify({ sourceId: first.sourceId }), "--json"]);
+    expect(JSON.parse(stdout)).toMatchObject({ ok: true, data: { entries: expect.arrayContaining([expect.objectContaining({ publicKey: "u08_fixture_1__echo", selected: true })]) } });
+
+    await panel.getByRole("button", { name: "撤销", exact: true }).click();
+    await page.getByRole("dialog", { name: "撤销批量操作" }).getByRole("button", { name: "保存选择" }).click();
+    await expect(page.getByRole("dialog", { name: "撤销批量操作" })).toBeHidden();
+    expect(await listed()).not.toContain("notes_list");
+    expect(await listed()).not.toContain("u08_fixture_1__echo");
+  } finally {
+    releaseFailure.resolve();
+    try {
+      await close();
+    } finally {
+      await Promise.all(upstreams.map((upstream) => upstream.close()));
+    }
+  }
+});
+
+test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async () => {
+  const seed = mkdtempSync(path.join(tmpdir(), "huhu-u08-scope-"));
+  let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    mkdirSync(path.join(seed, ".huhu"), { recursive: true });
+    const content = "U08 knowledge scope fixture";
+    const scope = { scopeId: "scope-u08-fixture", projectId: "u08" };
+    writeFileSync(path.join(seed, "Fixture.md"), content);
+    const files = new VaultFiles(seed);
+    const writer = new KnowledgeWriter(files, new OperationLog(files, path.join(seed, ".huhu", "operations")));
+    const digest = createHash("sha256").update(content).digest("hex");
+    await writer.commit({
+      expectedCommitSeq: 0,
+      intentKey: "u08-seed",
+      fingerprint: digest,
+      writes: [knowledgeAccessResourceStep({ id: "note-u08-fixture", path: "Fixture.md", scope, revision: "r1", contentHash: digest, purposes: ["recall"], state: "admitted" }, writer.snapshot())],
+    });
+    desktop = await openApp({}, (root) => cpSync(seed, root, { recursive: true }));
+    const { page } = desktop;
+    await gateway(page);
+    const host = await call<{ hostId: string }>(page, "ssh.hosts.configure", { name: "U08 主机夹具", host: "ssh-fixture.invalid", user: "fixture", authKind: "agent", expectedRevision: null });
+    const resources = { "knowledge.scopes": [scope.scopeId] };
+    const policy = () => call<{ toolAccess: { revision: number; choices: Record<string, boolean>; resources: Record<string, string[]> } }>(page, "gateway.get", {});
+    const seedPreview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
+    await call(page, "gateway.policy.update", { resources, expectedRevision: seedPreview.revision, catalogRevision: seedPreview.catalogRevision });
+    const hosts = page.getByRole("form", { name: "允许外部工具访问的 SSH 主机" });
+    const tools = page.getByRole("table", { name: "MCP 能力目录" });
+    await expect(tools.getByText("U08 主机夹具")).toHaveCount(0);
+    const hostCheckbox = hosts.getByRole("checkbox", { name: /^U08 主机夹具/ });
+    await hostCheckbox.check();
+    await hosts.getByRole("button", { name: "保存主机授权" }).click();
+    await expect(hosts.getByRole("status")).toContainText("已保存 SSH 主机授权");
+    expect(await policy()).toMatchObject({ toolAccess: { revision: seedPreview.revision + 2, resources: { ...resources, "ssh.hosts": [host.hostId] } } });
+    await page.getByRole("textbox", { name: "筛选能力" }).fill("notes.list");
+    const toggle = tools.getByRole("switch", { name: "暴露 notes.list", exact: true });
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toBeEnabled();
+    expect(await policy()).toMatchObject({ toolAccess: { revision: seedPreview.revision + 3, choices: { "notes.list": true }, resources: { ...resources, "ssh.hosts": [host.hostId] } } });
+    await hostCheckbox.uncheck();
+    await hosts.getByRole("button", { name: "保存主机授权" }).click();
+    await expect(hosts.getByRole("status")).toContainText("已保存 SSH 主机授权");
+    expect(await policy()).toMatchObject({ toolAccess: { revision: seedPreview.revision + 4, choices: { "notes.list": true }, resources: { ...resources, "ssh.hosts": [] } } });
+  } finally {
+    try {
+      await desktop?.close();
+    } finally {
+      rmTree(seed);
+    }
   }
 });
 
@@ -308,7 +490,8 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
       timeZone: "Asia/Taipei",
       firstAccount: { name: "银行" },
     });
-    const input = { bookId };
+    const { accounts } = await call<{ accounts: { id: string }[] }>(page, "ledger.accounts.list", { bookId });
+    const input = { bookId, filters: { types: ["income", "transfer"], accountIds: [accounts[0]!.id] } };
     const desktop = await call(page, "ledger.records.list", input);
 
     upstream = await localUpstream("streamable-http");
@@ -334,6 +517,13 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
 
     await selectLedger(true);
     expect(await listed()).toEqual(expect.arrayContaining([tool, echo]));
+    const { tools } = (await rpc("tools/list")).result;
+    const descriptor = tools.find(({ name }: { name: string }) => name === tool);
+    const filters = descriptor.inputSchema.properties.filters.properties;
+    expect(filters.types).toMatchObject({ type: "array", items: { enum: ["income", "expense", "transfer"] } });
+    expect(filters.accountIds).toMatchObject({ type: "array", items: { type: "string" } });
+    expect(filters).not.toHaveProperty("type");
+    expect(filters).not.toHaveProperty("accountId");
     expect((await view()).result.structuredContent.data).toEqual(desktop);
     const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
     const { stdout } = await promisify(execFile)(process.execPath, [cli, "call", "ledger.records.list", "--vault", vault, "--input-json", JSON.stringify(input), "--json"]);
@@ -469,7 +659,7 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
     await expect(approval.getByRole("button", { name: "取消" })).toBeFocused();
     await approval.getByRole("button", { name: "确认", exact: true }).click();
     await detail.getByRole("button", { name: "检查连接" }).click();
-    await expect(panel.getByRole("status")).toContainText("检查成功");
+    await expect(panel.getByRole("status").filter({ hasText: "检查成功" })).toBeVisible();
     const directory = panel.getByRole("table", { name: "MCP 能力目录" });
     const selectEntry = async (name: string) => {
       await directory.getByRole("button", { name: "选择开放 " + name, exact: true }).click();
@@ -478,7 +668,10 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
       await preview.getByRole("button", { name: "确认更新开放策略" }).click();
       await expect(preview).toBeHidden();
     };
-    await selectEntry("catalog_page__echo");
+    const echoSwitch = directory.getByRole("switch", { name: "暴露 catalog_page__echo", exact: true });
+    await echoSwitch.click();
+    await expect(echoSwitch).toBeChecked();
+    await expect(echoSwitch).toBeEnabled();
     await page.getByRole("tab", { name: "Resources" }).click();
     const uri = "mcp-source://catalog_page/fixture://note/1";
     await selectEntry(uri);

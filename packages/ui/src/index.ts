@@ -6,6 +6,7 @@ export { validTerminalPattern, type TerminalHighlightPattern } from "./component
 export * from "./components/Dialog.js";
 export * from "./components/Segmented.js";
 export * from "./components/DateFields.js";
+export * from "./components/ScheduleSummary.js";
 export { MonthCalendar } from "./components/MonthCalendar.js";
 export { dismissChildOnEscape, HostDateField, invokerOverlayContainer, overlayContainer, requestDialogClose } from "./components/host-ui.js";
 export * from "./components/controls.js";

@@ -1,17 +1,19 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
-import { Button, CalendarDateRangeField, Dialog, Select } from "@huhu/ui";
+import { Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useState } from "react";
 import type { Book } from "../shared/books.js";
 import type { RecordFilters, RecordsPage } from "../shared/entries.js";
 import { calendarMonth, HolidayData, ReportQuery, type ReportView } from "../shared/reports.js";
 import { PeriodReview } from "./FinancialNotes.js";
-import { ReportTable } from "./LedgerChart.js";
+import { LedgerLayout } from "./LedgerLayout.js";
+import { LedgerMoneySummary, ledgerDatePresets } from "./presentation.js";
+import { LedgerChart, ReportTable } from "./LedgerChart.js";
 import { BalanceCharts, CategoryTrend, DistributionChart, HealthChart, MonthlyTrend, categoryFilter } from "./ReportCharts.js";
+import { cartesianOption } from "./report-chart-options.js";
 import { displayMoney, LedgerField, useLedgerAction } from "./primitives.js";
 
 type Currency = ReportView["currencies"][number];
-type Flow = ReportView["series"][number];
 type Filter = { currency: Currency; includeOffset: boolean };
 export type Drill = { title: string; filters: RecordFilters };
 const day = 86_400_000;
@@ -24,24 +26,28 @@ function useScope(book: Book) {
 
 function ScopeFields({ scope, setScope, currencies }: { scope: Filter; setScope(scope: Filter): void; currencies: Currency[] }) {
   return (
-    <>
-      <LedgerField label="报表币种">
-        <Select
-          value={scope.currency}
-          onChange={(event) => {
-            const currency = currencies.find((value) => value === event.currentTarget.value);
-            if (currency) setScope({ ...scope, currency });
-          }}
-        >
-          {currencies.map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-        </Select>
-      </LedgerField>
-      <label>
-        <input type="checkbox" checked={scope.includeOffset} onChange={(event) => setScope({ ...scope, includeOffset: event.currentTarget.checked })} /> 包含已平账流水
-      </label>
-    </>
+    <LedgerField label="报表币种">
+      <Select
+        value={scope.currency}
+        onChange={(event) => {
+          const currency = currencies.find((value) => value === event.currentTarget.value);
+          if (currency) setScope({ ...scope, currency });
+        }}
+      >
+        {currencies.map((value) => (
+          <option key={value}>{value}</option>
+        ))}
+      </Select>
+    </LedgerField>
+  );
+}
+
+function OffsetSwitch({ scope, setScope }: { scope: Filter; setScope(scope: Filter): void }) {
+  return (
+    <div className="ledger-option">
+      <ChoiceSwitch label="包含已平账流水" checked={scope.includeOffset} onChange={(includeOffset) => setScope({ ...scope, includeOffset })} />
+      <span aria-hidden>包含已平账流水</span>
+    </div>
   );
 }
 
@@ -89,25 +95,6 @@ export function RecordDrill({ book, drill, close }: { book: Book; drill: Drill; 
   );
 }
 
-function MoneySummary({ row }: { row: Flow }) {
-  return (
-    <dl className="hu-toolbar" aria-label="期间汇总">
-      <div>
-        <dt>期间收入</dt>
-        <dd>{displayMoney(row.incomeMinor, row.currency)}</dd>
-      </div>
-      <div>
-        <dt>期间支出</dt>
-        <dd>{displayMoney(row.expenseMinor, row.currency)}</dd>
-      </div>
-      <div>
-        <dt>期间净收入</dt>
-        <dd>{displayMoney((BigInt(row.incomeMinor) - BigInt(row.expenseMinor)).toString(), row.currency)}</dd>
-      </div>
-    </dl>
-  );
-}
-
 export function LedgerReports({ book, readOnly, openResource }: { book: Book; readOnly: boolean; openResource(path: string): void }) {
   const { today, scope, setScope } = useScope(book);
   const [dates, setDates] = useState({ from: today.slice(0, 7) + "-01", to: today });
@@ -121,115 +108,150 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
   const filters: RecordFilters = { ...dates, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) };
   const open = (title: string, extra: RecordFilters = {}) => setDrill({ title, filters: { ...filters, ...extra } });
   const charts = row?.charts;
+  const recent = row?.days.slice(-10) ?? [];
   return (
-    <section className="hu-stack" aria-label="账本报表">
-      <div className="hu-toolbar">
-        <h2>账本报表</h2>
-        <Button onClick={() => setReview(true)}>期间复盘</Button>
-      </div>
-      <p>业务时区 {book.timeZone}</p>
+    <LedgerLayout
+      title="账本报表"
+      actions={<Button onClick={() => setReview(true)}>期间复盘</Button>}
+      toolbarStart={
+        <search aria-label="筛选报表" className="hu-toolbar">
+          <CalendarDateRangeField
+            label="报表期间"
+            showLabel
+            required
+            timeZone={book.timeZone}
+            value={dates}
+            onChange={(next) => {
+              if (next) setDates(next);
+            }}
+            presets={ledgerDatePresets(today)}
+          />
+          <ScopeFields scope={scope} setScope={setScope} currencies={currencies} />
+        </search>
+      }
+      toolbarEnd={
+        <>
+          <span className="muted">业务时区 {book.timeZone}</span>
+          <OffsetSwitch scope={scope} setScope={setScope} />
+        </>
+      }
+    >
       {review && <PeriodReview book={book} readOnly={readOnly} initial={{ ...dates, ...scope }} currencies={currencies} close={() => setReview(false)} openResource={openResource} />}
-      <search aria-label="筛选报表" className="hu-toolbar">
-        <CalendarDateRangeField
-          label="报表期间"
-          showLabel
-          required
-          timeZone={book.timeZone}
-          value={dates}
-          onChange={(next) => { if (next) setDates(next); }}
-          presets={[
-            { label: "本月", value: { from: today.slice(0, 7) + "-01", to: today } },
-            { label: "本年", value: { from: today.slice(0, 4) + "-01-01", to: today } },
-          ]}
-        />
-        <ScopeFields scope={scope} setScope={setScope} currencies={currencies} />
-      </search>
       {!valid ? <p role="alert">请选择顺序正确且不超过 366 天的期间。</p> : null}
       {valid && result.isPending ? <p role="status">正在计算报表…</p> : null}
       {result.error ? <p role="alert">{result.error.message}</p> : null}
       {row ? (
         <>
-          <MoneySummary row={row} />
+          <LedgerMoneySummary label="期间" {...row} netMinor={(BigInt(row.incomeMinor) - BigInt(row.expenseMinor)).toString()} />
           {row.count ? (
             <>
               <div className="hu-toolbar">
-                <Button onClick={() => open("收入明细", { type: "income" })}>查看收入明细</Button>
-                <Button onClick={() => open("支出明细", { type: "expense" })}>查看支出明细</Button>
-                <Button onClick={() => open("转账明细", { type: "transfer" })}>查看转账明细</Button>
+                <Button onClick={() => open("收入明细", { types: ["income"] })}>查看收入明细</Button>
+                <Button onClick={() => open("支出明细", { types: ["expense"] })}>查看支出明细</Button>
+                <Button onClick={() => open("转账明细", { types: ["transfer"] })}>查看转账明细</Button>
               </div>
-              <details open>
-                <summary>收支趋势</summary>
+              <div className="ledger-chart-grid">
                 {charts && (
                   <>
-                    <MonthlyTrend id="monthly-trend" currency={row.currency} months={charts.months} open={open} />
+                    <Card title="收支趋势">
+                      <MonthlyTrend id="monthly-trend" currency={row.currency} months={charts.months} open={open} />
+                    </Card>
                     <CategoryTrend
                       id="period-spending"
                       currency={row.currency}
                       categories={row.categories.filter(({ kind }) => kind === "expense")}
                       periods={charts.periods.map((period) => ({ ...period, categories: period.categories.filter(({ kind }) => kind === "expense") }))}
-                      open={(category, { from, to }) => open(category.label, { from, to, type: "expense", ...categoryFilter(category.id) })}
+                      open={(category, { from, to }) => open(category.label, { from, to, types: ["expense"], ...categoryFilter(category.id) })}
                     />
                   </>
                 )}
-                <ReportTable title="有流水的业务日期">
-                  <thead>
-                    <tr>
-                      <th scope="col">日期</th>
-                      <th scope="col">收入</th>
-                      <th scope="col">支出</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {row.days.map((entry) => (
-                      <tr key={entry.date}>
-                        <th scope="row">
-                          <Button variant="ghost" onClick={() => open(`${entry.date} 流水`, { from: entry.date, to: entry.date })}>
-                            {entry.date}
-                          </Button>
-                        </th>
-                        <td>{displayMoney(entry.incomeMinor, row.currency)}</td>
-                        <td>{displayMoney(entry.expenseMinor, row.currency)}</td>
+              </div>
+              <Card title="每日收支">
+                <LedgerChart
+                  id="daily-flow"
+                  compact
+                  build={(theme) => {
+                    return cartesianOption(
+                      theme,
+                      row.currency,
+                      recent.map(({ date }) => date),
+                      [
+                        { name: "收入", amounts: recent.map(({ incomeMinor }) => incomeMinor), color: theme.income },
+                        { name: "支出", amounts: recent.map(({ expenseMinor }) => expenseMinor), color: theme.expense },
+                      ],
+                      "bar",
+                    );
+                  }}
+                  onSelect={({ dataIndex }) => {
+                    const entry = recent[dataIndex];
+                    if (entry) open(`${entry.date} 流水`, { from: entry.date, to: entry.date });
+                  }}
+                />
+                <details>
+                  <summary>每日收支数据</summary>
+                  <ReportTable title="有流水的业务日期">
+                    <thead>
+                      <tr>
+                        <th scope="col">日期</th>
+                        <th scope="col">收入</th>
+                        <th scope="col">支出</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </ReportTable>
-              </details>
-              {row.categories.length > 0 && (
-                <details open>
-                  <summary>分类分布</summary>
-                  <div className="ledger-chart-grid">
-                    {(["income", "expense"] as const).map((kind) => (
-                      <DistributionChart
-                        key={kind}
-                        id={`category-${kind}`}
-                        title={kind === "income" ? "收入分类分布" : "支出分类分布"}
-                        currency={row.currency}
-                        entries={row.categories.filter((category) => category.kind === kind)}
-                        open={(category) => open(category.label, { type: kind, ...categoryFilter(category.id) })}
-                      />
-                    ))}
-                  </div>
+                    </thead>
+                    <tbody>
+                      {row.days.map((entry) => (
+                        <tr key={entry.date}>
+                          <th scope="row">
+                            <Button variant="ghost" onClick={() => open(`${entry.date} 流水`, { from: entry.date, to: entry.date })}>
+                              {entry.date}
+                            </Button>
+                          </th>
+                          <td>{displayMoney(entry.incomeMinor, row.currency)}</td>
+                          <td>{displayMoney(entry.expenseMinor, row.currency)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </ReportTable>
                 </details>
-              )}
+              </Card>
+              <div className="ledger-chart-grid">
+                {(["income", "expense"] as const).map((kind) => (
+                  <DistributionChart
+                    key={kind}
+                    id={`category-${kind}`}
+                    title={kind === "income" ? "收入分类分布" : "支出分类分布"}
+                    currency={row.currency}
+                    entries={row.categories.filter((category) => category.kind === kind)}
+                    open={(category) => open(category.label, { types: [kind], ...categoryFilter(category.id) })}
+                  />
+                ))}
+              </div>
             </>
           ) : (
-            <p role="status">所选期间没有流水。</p>
-          )}
-          <details open>
-            <summary>账户分布与余额</summary>
             <div className="ledger-chart-grid">
-              {(["income", "expense"] as const).map((kind) => (
-                <DistributionChart
-                  key={kind}
-                  id={`account-${kind}`}
-                  title={kind === "income" ? "收入账户分布" : "支出账户分布"}
-                  currency={row.currency}
-                  entries={row.accounts.map((account) => ({ ...account, amountMinor: kind === "income" ? account.incomeMinor : account.expenseMinor })).filter(({ amountMinor }) => amountMinor !== "0")}
-                  open={(account) => open(account.label, { type: kind, accountId: account.id })}
-                />
-              ))}
+              <Card title="收支趋势">
+                <p className="ledger-card-empty" role="status">
+                  所选期间没有流水。
+                </p>
+              </Card>
+              <Card title="每日收支">
+                <p className="ledger-card-empty">所选期间没有收支数据。</p>
+              </Card>
             </div>
-            {charts && <BalanceCharts currency={row.currency} charts={charts} open={open} />}
+          )}
+          <div className="ledger-chart-grid">
+            {(["income", "expense"] as const).map((kind) => (
+              <DistributionChart
+                key={kind}
+                id={`account-${kind}`}
+                title={kind === "income" ? "收入账户分布" : "支出账户分布"}
+                currency={row.currency}
+                entries={row.accounts.map((account) => ({ ...account, amountMinor: kind === "income" ? account.incomeMinor : account.expenseMinor })).filter(({ amountMinor }) => amountMinor !== "0")}
+                open={(account) => open(account.label, { types: [kind], accountIds: [account.id] })}
+              />
+            ))}
+          </div>
+          {charts && <BalanceCharts currency={row.currency} charts={charts} open={open} />}
+          <Card title="账户分布与余额">
             <ReportTable title="期末账户余额">
               <thead>
                 <tr>
@@ -242,7 +264,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
                 {row.accounts.map((account) => (
                   <tr key={account.id}>
                     <th scope="row">
-                      <Button variant="ghost" onClick={() => open(account.label, { accountId: account.id })}>
+                      <Button variant="ghost" onClick={() => open(account.label, { accountIds: [account.id] })}>
                         {account.label}
                       </Button>
                     </th>
@@ -252,7 +274,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
                 ))}
               </tbody>
             </ReportTable>
-          </details>
+          </Card>
           {charts && (
             <div className="ledger-chart-grid">
               <HealthChart id="health-overview" title="财务健康评估" metrics={charts.health} />
@@ -263,7 +285,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
         </>
       ) : null}
       {drill ? <RecordDrill book={book} drill={drill} close={() => setDrill(null)} /> : null}
-    </section>
+    </LedgerLayout>
   );
 }
 
@@ -303,24 +325,28 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
   }
 
   return (
-    <section className="hu-stack" aria-label="账本日历">
-      <h2>账本日历</h2>
-      <div className="hu-toolbar">
-        <Button onClick={() => step(-1)}>上个月</Button>
-        <strong>
-          {month} · {book.timeZone}
-        </strong>
-        <Button onClick={() => step(1)}>下个月</Button>
-        <Button
-          onClick={() => {
-            setMonth(today.slice(0, 7));
-            setFeedback("");
-          }}
-        >
-          本月
-        </Button>
-        <ScopeFields scope={scope} setScope={setScope} currencies={report.data?.currencies ?? [scope.currency]} />
-      </div>
+    <LedgerLayout
+      title="账本日历"
+      toolbarStart={
+        <>
+          <Button onClick={() => step(-1)}>上个月</Button>
+          <strong>
+            {month} · {book.timeZone}
+          </strong>
+          <Button onClick={() => step(1)}>下个月</Button>
+          <Button
+            onClick={() => {
+              setMonth(today.slice(0, 7));
+              setFeedback("");
+            }}
+          >
+            本月
+          </Button>
+          <ScopeFields scope={scope} setScope={setScope} currencies={report.data?.currencies ?? [scope.currency]} />
+        </>
+      }
+      toolbarEnd={<OffsetSwitch scope={scope} setScope={setScope} />}
+    >
       {report.error || holiday.error || action.error ? <p role="alert">{report.error?.message ?? holiday.error?.message ?? action.error}</p> : null}
       {holiday.isPending ? <p role="status">正在读取节假日…</p> : null}
       {holiday.data === null ? <p role="status">{year} 年节假日未配置</p> : null}
@@ -344,55 +370,57 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
         </LedgerField>
       ) : null}
       {feedback ? <p role="status">{feedback}</p> : null}
-      <ReportTable title={month + " 业务日历"}>
-        <thead>
-          <tr>
-            {["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map((value) => (
-              <th key={value} scope="col">
-                {value}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: cells.length / 7 }, (_, i) => (
-            <tr key={i}>
-              {cells.slice(i * 7, i * 7 + 7).map((date, column) => {
-                const activity = date ? days.get(date) : undefined;
-                const marking = date ? holidays.get(date) : undefined;
-                return (
-                  <td key={date ?? column}>
-                    {date ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          aria-label={date}
-                          onClick={() =>
-                            setDrill({
-                              title: `${date} 流水`,
-                              filters: { from: date, to: date, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) },
-                            })
-                          }
-                        >
-                          {Number(date.slice(-2))}
-                        </Button>
-                        {marking ? (
-                          <small>
-                            {marking.name}
-                            {marking.isWorkday ? " · 工作日" : ""}
-                          </small>
-                        ) : null}
-                        {activity ? <p>{activity.count} 笔</p> : null}
-                      </>
-                    ) : null}
-                  </td>
-                );
-              })}
+      <Card title={month + " 业务日历"}>
+        <ReportTable title={month + " 业务日历"}>
+          <thead>
+            <tr>
+              {["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map((value) => (
+                <th key={value} scope="col">
+                  {value}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </ReportTable>
+          </thead>
+          <tbody>
+            {Array.from({ length: cells.length / 7 }, (_, i) => (
+              <tr key={i}>
+                {cells.slice(i * 7, i * 7 + 7).map((date, column) => {
+                  const activity = date ? days.get(date) : undefined;
+                  const marking = date ? holidays.get(date) : undefined;
+                  return (
+                    <td key={date ?? column}>
+                      {date ? (
+                        <>
+                          <Button
+                            variant="ghost"
+                            aria-label={date}
+                            onClick={() =>
+                              setDrill({
+                                title: `${date} 流水`,
+                                filters: { from: date, to: date, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) },
+                              })
+                            }
+                          >
+                            {Number(date.slice(-2))}
+                          </Button>
+                          {marking ? (
+                            <small>
+                              {marking.name}
+                              {marking.isWorkday ? " · 工作日" : ""}
+                            </small>
+                          ) : null}
+                          {activity ? <p>{activity.count} 笔</p> : null}
+                        </>
+                      ) : null}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </ReportTable>
+      </Card>
       {drill ? <RecordDrill book={book} drill={drill} close={() => setDrill(null)} /> : null}
-    </section>
+    </LedgerLayout>
   );
 }

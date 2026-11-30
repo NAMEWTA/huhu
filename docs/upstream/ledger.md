@@ -117,6 +117,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+
+## 账本工作台九页（U05）
+
+以 HomiBook v1.2.4 的页面结构和已确认账本原型为基线。下列布局及交互接入 Huhu 的 PageLayout、Card、DataTable、FormDialog 和 DateFields。已有图表配置继续使用，业务时区、资金账户、期次、凭证与 Vault 备份由原能力提供。[HomiBook 固定提交](https://github.com/saaangxy/HomiBook/commit/5d3d71713de805c95245378408b73f101f69659a) · [U05 原型](../../.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-ledger.js)
+
+| 页面 | 固定来源 | Huhu 落点 |
+| --- | --- | --- |
+| 页头与账本设置 | [MainLayout](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/layouts/MainLayout.tsx) · [BookSwitcher](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/components/BookSwitcher.tsx) · [BooksPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/BooksPage.tsx) | [页头与账本设置](../../plugins/ledger/src/ui/index.tsx)沿用工作台九个入口，左侧同行放账本切换及新建，选择、归档和删除预览接原业务。 |
+| 总览与报表 | [HomePage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/HomePage.tsx) · [StatsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/StatsPage.tsx) | [总览](../../plugins/ledger/src/ui/Records.tsx)和[报表](../../plugins/ledger/src/ui/Reports.tsx)使用三张金额卡与图表网格。图表保留数据表和明细查询。 |
+| 流水与录入 | [RecordsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/RecordsPage.tsx) · [RecordFormDialog](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/components/records/RecordFormDialog.tsx) | [流水](../../plugins/ledger/src/ui/Records.tsx)接日期区间和表头全选。[录入](../../plugins/ledger/src/ui/RecordEditor.tsx)接双栏对话框，沿用跨币种和已平账的字段校验。 |
+| 账户、预算、固定收支与贷款 | [AccountsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/AccountsPage.tsx) · [BudgetsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/BudgetsPage.tsx) · [RecurringTransactionsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/RecurringTransactionsPage.tsx) | [账户](../../plugins/ledger/src/ui/Accounts.tsx)、[预算](../../plugins/ledger/src/ui/Budgets.tsx)、[固定收支](../../plugins/ledger/src/ui/Recurring.tsx)和[贷款](../../plugins/ledger/src/ui/Loans.tsx)共享表头、空态及操作列。改期和贷款补记沿用原计划及分期。 |
+| 日历、导入与恢复 | [CalendarPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/CalendarPage.tsx) · [ImportDialog](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/components/ImportDialog.tsx) | [日历](../../plugins/ledger/src/ui/Reports.tsx)和[导入与恢复](../../plugins/ledger/src/ui/Backups.tsx)沿用业务日期和备份确认能力。 |
+
+流水类型与账户筛选采用 HomiBook 的复选分组和已选标签交互，接入账本流水控件与查询契约。列表、分页汇总和 CSV 通过同一组 `types`、`accountIds` 筛选。转账按 Huhu 的任一账户端匹配，每笔只计一次。[Huhu 流水控件](../../plugins/ledger/src/ui/RecordFilterPicker.tsx) · [账本查询契约](../../plugins/ledger/src/shared/entries.ts) · [HomiBook 固定筛选实现](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/RecordsPage.tsx#L921-L945)
+
 ## MCP 聚合来源与合同（#12 P0）
 
 首选 Huhu 现有 Dispatcher、MCP 会话、工作台接入中心、VaultFiles 及模块凭据宿主。实施机的 `temp/sources` 未预置 Magpie，本次取回 v0.1.4676 固定提交 `700f4127e8044ac6dfbb0e0cc937e91c59a601ac`，保存在 `temp/sources/magpie` 下的 `refs/huhu-research/issue12`。根 LICENSE 为 MIT，版权 yetone（2026）。P0 适配连接和工具路由行为，未复制 Go 源码。 [固定提交][mcp-magpie] · [LICENSE][mcp-magpie-license]
@@ -217,6 +232,7 @@ SOFTWARE.
 | SSH 连接、分栏、终端、文件、隧道 | [Termix 跳板链](https://github.com/Termix-SSH/Termix/blob/c43f799d72db2253b24568cc581cf95b8a7a18c3/src/backend/hosts/jump-host-chain.ts) · [文件工作区](https://github.com/Termix-SSH/Plugin-File-Manager/blob/5ce2d165cf0b80b85b1b7cbf26c8e26d01447acf/src/frontend/FileManager.tsx) | SSH 插件的主机、工作区、FileSessions 和转发。03–07 复刻 Termix 与三个插件，对接既有 ssh2 连接及资源释放。[R01–R12 文件与落点](../../.agents/dev/changes/2026-11-30-program-workbench-wave/sources.md#ssh-工作台) |
 | 日期、任务行、账本、邮件、扩展与网关 | [React Aria DatePicker](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/react-aria-components/src/DatePicker.tsx) · [one-mail 三栏工作区](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/features/mailbox/mailbox-workspace/mailbox-workspace-view.tsx) | U02–U06、U08 复用 React Aria、已引入的 Open Knowledge、Super Productivity、HomiBook、one-mail 和 MCPHub，接入现有模块。U01/U07 以 Huhu 自身组件为起点。[各页文件与落点](../../.agents/dev/changes/2026-11-30-program-workbench-wave/sources.md#工作台界面) |
 | U06 邮件三栏工作区 | [工作区](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/features/mailbox/mailbox-workspace/mailbox-workspace-view.tsx) · [账号列表](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/account/account-list.tsx) · [会话列表](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/conversations/conversation-workspace/index.tsx) · [阅读区](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/conversations/conversation-workspace/conversation-pane.tsx) · [添加邮箱](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/account/add-account-dialog.tsx) · [写信](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/mail/mail-composer/index.tsx) · [全局搜索](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/conversations/conversation-workspace/global-search-dialog.tsx) | 将账号分组、会话行的头像和未读角标、主题分隔、双向气泡、编辑与搜索结构移植到 `plugins/mail/src/ui`。Huhu 的共享页头、字段与模态框承载现有缓存、草稿和投递入口。会话摘要使用现有元数据，打开邮件后才从缓存加载正文。[U06 实施票](../../.agents/dev/changes/2026-11-30-workbench-ux-repair/tasks/U06-mail.md) |
+| U08 扩展卡片与网关能力目录 | [MarketServerCard](https://github.com/samanhappy/mcphub/blob/f4aad3de1857385b234887bb46f81fbc2fbf8816/frontend/src/components/MarketServerCard.tsx) · [ServerToolConfig](https://github.com/samanhappy/mcphub/blob/f4aad3de1857385b234887bb46f81fbc2fbf8816/frontend/src/components/ServerToolConfig.tsx) · [ToolCard](https://github.com/samanhappy/mcphub/blob/f4aad3de1857385b234887bb46f81fbc2fbf8816/frontend/src/components/ui/ToolCard.tsx) | 移植卡片主体、分类标签、底部操作、按来源勾选及行级开关到 Workbench。Huhu 的共享 Card、DataTable、ChoiceSwitch、Popover 和 Dialog 承载已确认原型。内置工具与外部 MCP 各用各自的 CAS，SSH 主机授权通过独立面板插槽挂载。[U08 实施票](../../.agents/dev/changes/2026-11-30-workbench-ux-repair/tasks/U08-extensions-gateway.md) |
 
 ### #20 SSH 工作台 R01–R12
 
@@ -236,6 +252,10 @@ SOFTWARE.
 | R10 | [Netcatty SftpSidePanel.tsx](https://github.com/binaricat/Netcatty/blob/4b05b03776f6506a86ca766062dc04f702e752f3/components/SftpSidePanel.tsx) · [startSession.cjs](https://github.com/binaricat/Netcatty/blob/4b05b03776f6506a86ca766062dc04f702e752f3/electron/bridges/sshBridge/startSession.cjs) | 05/06 采用文件侧栏宽度、会话绑定和共享连接租约行为。落到 SSH WorkspaceCanvas/FilesPanel/manager，复用 Huhu 宿主。 |
 | R11 | [ssh2 client.js](https://github.com/mscdex/ssh2/blob/6b10d5e721304a5ff1403c8533d641cb0ecd4607/lib/client.js) · [README.md](https://github.com/mscdex/ssh2/blob/6b10d5e721304a5ff1403c8533d641cb0ecd4607/README.md) · [SFTP.md](https://github.com/mscdex/ssh2/blob/6b10d5e721304a5ff1403c8533d641cb0ecd4607/SFTP.md) · [node-ssh index.ts](https://github.com/steelbrain/node-ssh/blob/4ebbb2752f6570df7a714dfac3e8c4d2698530b4/src/index.ts) | 02/04/06/07 选 password/KBI、shell/exec、forwardOut/forwardIn、SFTP 流和取消边界。04 在 `manager.ts` 以 `authHandler` 选择协议提供的密码或交互认证，主机指纹核对后才请求缺失口令，每轮挑战单独绑定尝试、跳点和有效期。依赖按锁定的 ssh2 v1.17.0 与本地补丁运行。 |
 | R12 | [xterm 6.0.0 typings/xterm.d.ts](https://github.com/xtermjs/xterm.js/blob/f447274f430fd22513f6adbf9862d19524471c04/typings/xterm.d.ts) · [流控指南](https://xtermjs.org/docs/guides/flowcontrol/) · [安全集成指南](https://xtermjs.org/docs/guides/security/) · [ssh2-sftp-client index.js](https://github.com/theophilusx/ssh2-sftp-client/blob/5b3df8d58d340cf765cfe901ff7dccf9584387ee/src/index.js) · [README.md](https://github.com/theophilusx/ssh2-sftp-client/blob/5b3df8d58d340cf765cfe901ff7dccf9584387ee/README.md) | 05 从 xterm write 消费回调接 ACK、水位和有界队列，SSH 拥有 stream epoch 与 channel，#19 08 维护公共 TerminalView。06 采用 fastGet/fastPut 的服务器能力核对，归 SSH SFTP 与传输发布/恢复。 |
+
+### #20 08 SSH 配置管理授权
+
+网关 `SshHostGrants` 沿用 Huhu 授权原型的两类权限、主体总览、到期日和撤销确认。主机使用范围沿用既有策略组，管理范围单独绑定已认证主体，两组共用 M3 的策略 CAS。表格和到期日分别复用 U01 的 `DataTable` 与 U02 的 `CalendarDateField`。[授权原型固定提交](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype/settings.js)
 
 ### U02 共享日期组件
 
@@ -282,6 +302,11 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 ### U04 紧凑任务列表
 
 行首勾选、弹性标题、仅为已有元数据渲染标签、悬停或聚焦才显示次要按钮，参照 Super Productivity 的任务行和用户确认的 Huhu 原型。Huhu 的任务视图沿用共享勾选、弹层和表单原语。待撤销的完成预览保留在原组，窗口到期后通过现有版本保护的状态能力写入。 [固定任务行](https://github.com/johannesjo/super-productivity/blob/718aed4ce834705deb990a51e70785a87f2f3d76/src/app/features/tasks/task/task.component.html) · [固定任务行样式](https://github.com/johannesjo/super-productivity/blob/718aed4ce834705deb990a51e70785a87f2f3d76/src/app/features/tasks/task/task.component.scss) · [确认原型](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-tasks.js)
+
+### U07 自动化与提醒表单
+
+自动化规则沿用 Huhu 现有动作、cron 转换、Engine 预览和写入能力。按确认原型把规则、任务提醒和收件箱整理提醒接到同一共享表单骨架。定时摘要取拟保存的表达式与时区，待处理的保存或修订冲突继续沿用原意图。 [确认原型](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-automations.js) · [原规则编辑器](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/plugins/automations/src/ui/RuleEditor.tsx) · [原 cron 预设](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/plugins/automations/src/ui/cron-presets.ts)
+
 ### #18 统一读取与手动记忆（M4）
 
 | 固定来源 | Huhu 适配与验证 |

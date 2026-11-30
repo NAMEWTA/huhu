@@ -22,8 +22,8 @@ test("G8.2 同包批量授权拒绝陈旧策略，Web 缺资源和缺入口返�
       await filter.fill(capability);
       await page.getByRole("checkbox", { name: `选择 ${capability}`, exact: true }).check();
     }
-    await page.getByRole("button", { name: "开启所选" }).click();
-    const bulk = page.getByRole("dialog", { name: "开启所选" });
+    await page.getByRole("button", { name: "开放所选" }).click();
+    const bulk = page.getByRole("dialog", { name: "开放所选" });
     await expect(bulk.getByRole("listitem")).toHaveCount(2);
     const before = policy().revision;
     await expect(bulk).toContainText(`策略版本 ${before}`);

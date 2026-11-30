@@ -16,19 +16,22 @@ export function LedgerLoans({ book, readOnly, onRecord, headingRef }: { book: Bo
       </h2>
       {list.isPending ? <p role="status">正在读取贷款…</p> : null}
       {list.error ? <p role="alert">{list.error.message}</p> : null}
-      {list.data?.rows.length === 0 ? <p>还没有贷款。</p> : null}
-      {list.data?.rows.map((loan) => (
-        <article key={loan.id} className="hu-stack">
-          <h3>{loan.definition.name}</h3>
-          <p>
-            {loan.definition.method === "equal-payment" ? "等额本息" : "等额本金"} · {loan.definition.months} 期 · {displayMoney(loan.definition.principalMinor, loan.definition.currency)}
-          </p>
-          <div>
-            <Button onClick={() => setPreview(loan)}>预览贷款历史补记</Button>
-          </div>
-          <p>已补记 {loan.generated} 期</p>
-        </article>
-      ))}
+      {list.data && (
+        <DataTable
+          label="贷款"
+          rows={list.data.rows}
+          rowKey={({ id }) => id}
+          empty={<p>还没有贷款。</p>}
+          columns={[
+            { id: "name", header: "贷款名称", cell: ({ definition }) => definition.name },
+            { id: "method", header: "还款方式", cell: ({ definition }) => (definition.method === "equal-payment" ? "等额本息" : "等额本金") },
+            { id: "principal", header: "本金", compact: true, className: "ledger-amount", cell: ({ definition }) => displayMoney(definition.principalMinor, definition.currency) },
+            { id: "months", header: "总期数", compact: true, cell: ({ definition }) => `${definition.months} 期` },
+            { id: "generated", header: "补记", compact: true, cell: ({ generated }) => `已补记 ${generated} 期` },
+          ]}
+          rowActions={(loan) => <Button onClick={() => setPreview(loan)}>预览贷款历史补记</Button>}
+        />
+      )}
       {preview && <History key={preview.id} loan={preview} readOnly={readOnly || book.status !== "active"} close={() => setPreview(undefined)} onRecord={onRecord} />}
     </section>
   );
