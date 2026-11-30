@@ -48,3 +48,11 @@
 - `pnpm exec vitest run packages/kernel/test/mcp-sources.test.ts -t 'refreshing an enabled MCP source'` · 1 项通过 · [task08-mcp-catalog.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-mcp-catalog.log)
 
 Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 SSH 主机和密钥、真实远程机器及 release 打包未验证（用户自测）。
+
+### task14 第七批整合复跑修复
+
+- 状态 — 实施完成，待 Lead 验收。`wave/ux` 快进至 Lead Linux 基线 `6c19d729`。第七批复跑中任务布局 5 项通过，MCP 聚合 10 项通过、1 项跳过，失败集中在 U08 夹具的知识策略写入。[布局日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-7e-1.log) · [MCP 日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-7e-2.log)
+- `a842dc652424d2c8775481b266dceeaa3a0001e9` · task13 的夹具把作用域写成 `scope-u08`。后缀只有 3 个字符，`knowledge.policy.update` 在主体授权和目录规则两个位置拒绝该 ID。现复用 `newId("scope")`，通过公开知识策略接口保存生成的同一作用域。复查同一 spec 的其余调用，知识授权、目录规则和网关资源组共用这一个 ID。这次代码变更仅涉及 Playwright spec。[知识 ID 约束](../../../../../packages/contracts/src/knowledge.ts#L4) · [ID 生成器](../../../../../packages/contracts/src/ids.ts#L15)
+- Linux 隔离 Engine 夹具通过。使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 plugins/tasks/node_modules/.bin/tsx /home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U08-extensions-gateway/task14-scope-probe.mts`。实际策略拒绝旧 ID 的两个字段，接受新 ID。写入知识资源组、授予 SSH 主机、开放 `notes.list`、撤销 SSH 主机后，修订号依次为 1、2、3、4，每次读回均保留原知识资源组。Playwright spec TypeScript 语法诊断为 0，`git diff --check` 通过。本次没有改动产品包，无包级类型检查。[探针脚本](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U08-extensions-gateway/task14-scope-probe.mts) · [探针日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U08-extensions-gateway/task14-scope-probe.log)
+
+Lead 复跑 `tests/e2e/workflows/mcp-aggregation.spec.ts` 的「U08 网关工具写入与独立 SSH 授权保留知识资源组」。Linux Electron UI 复跑尚未执行。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、release 打包未验证（用户自测）。
