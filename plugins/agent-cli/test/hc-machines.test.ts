@@ -97,7 +97,7 @@ test("分别通过 Host 别名、带端口目标和原样 --via 添加，并在�
   }
 });
 
-test("登录提示通过可见官方 argv，协议重连和更新使用各自入口", async () => {
+test("首次指纹和 needs_login 可在可见终端继续，离线保留原错误", async () => {
   const f = await prepare();
   try {
     const input = machineAddInput.parse({ kind: "ssh", target: "login-needed", name: "pending" });
@@ -114,6 +114,12 @@ test("登录提示通过可见官方 argv，协议重连和更新使用各自入
       [process.execPath, "machine", "update", "--", "box"],
     ]);
     expect(runs.every(({ env, no_parent }) => no_parent && JSON.stringify(env) === JSON.stringify(f.core.commandEnvironment()))).toBe(true);
+    const first = machineAddInput.parse({ kind: "ssh", target: "first-key", name: "first" });
+    const retry = requestId(21);
+    expect(await f.machines.add(first, retry, false)).toMatchObject({ kind: "requires-terminal", reason: /Host key verification failed/u });
+    expect(await f.machines.add(first, retry, true)).toMatchObject({ kind: "terminal" });
+    expect(f.fake.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params.argv).toEqual([process.execPath, "machine", "add", "--name", "first", "--", "first-key"]);
+    await expect(f.machines.add(machineAddInput.parse({ kind: "ssh", target: "offline", name: "offline" }), requestId(22), false)).rejects.toMatchObject({ kind: "unreachable", message: /Connection timed out/u });
     expect(f.fake.calls.filter(({ method }) => method === "machine.connect")).toHaveLength(1);
   } finally {
     await f.close();

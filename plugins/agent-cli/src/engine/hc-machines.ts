@@ -38,7 +38,7 @@ const recordSchema = z.strictObject({
 });
 type MachineRecord = z.infer<typeof recordSchema>;
 
-const interactiveKinds = new Set(["hc_missing", "incompatible", "login_needed", "auth_failed", "host_key"]);
+const interactiveKinds = new Set(["hc_missing", "incompatible", "needs_login", "auth_failed", "host_key"]);
 const unavailable = (message: string) => new HuhuError("HERDR_UNAVAILABLE", message);
 const stale = () => new HuhuError("VERSION_CONFLICT", "原机器或终端已变化，请重新核对");
 const unknown = () => new HuhuError("RUN_UNKNOWN", "正在核对原终端，尚无法确认启动结果", { details: { outcome: "unknown" } });
@@ -147,7 +147,10 @@ export class HcMachines {
         }, current.signal);
         return { kind: "added" as const };
       } catch (error) {
-        if (!(error instanceof HerdrError) || !error.kind || !interactiveKinds.has(error.kind)) throw error;
+        if (!(error instanceof HerdrError) || !error.kind) throw error;
+        const firstHostKey = input.kind === "ssh" && error.kind === "unreachable"
+          && /host key verification failed|authenticity of host[^\n]*can.t be established/iu.test(error.message);
+        if (!interactiveKinds.has(error.kind) && !firstHostKey) throw error;
         return { kind: "requires-terminal" as const, reason: error.message };
       }
     }

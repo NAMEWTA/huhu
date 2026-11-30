@@ -256,3 +256,27 @@ test("自动化中心可切换 HC 观察目标并暂停、删除计划", async (
     try { await app?.close(); } finally { await core.close(); }
   }
 });
+
+test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端继续", async () => {
+  const core = await startHcMachineCore();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "HC 机器" }).click();
+    const dialog = page.getByRole("dialog", { name: "HC 机器" });
+    await dialog.getByText("添加机器", { exact: true }).click();
+    for (const [index, target] of ["login-needed", "first-key"].entries()) {
+      const name = `interactive-${index}`;
+      await dialog.getByLabel("OpenSSH 目标或 Host 别名").fill(target);
+      await dialog.getByLabel("机器名称").fill(name);
+      await dialog.getByRole("button", { name: "添加", exact: true }).click();
+      await dialog.getByRole("button", { name: "在终端中继续" }).click();
+      await expect(dialog.getByText(new RegExp(`添加机器 · t${index + 1}`, "u"))).toBeVisible();
+      expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params.argv).toEqual([expect.any(String), "machine", "add", "--name", name, "--", target]);
+    }
+  } finally {
+    try { await app?.close(); } finally { await core.close(); }
+  }
+});

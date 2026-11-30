@@ -58,7 +58,9 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
           reply({ machines: [...machines.values()] });
           break;
         case "machine.add": {
-          if (params.target === "login-needed") return fail("host_key", "请确认主机密钥");
+          if (params.target === "login-needed") return fail("needs_login", "SSH authentication to login-needed requires a password or verification code");
+          if (params.target === "first-key") return fail("unreachable", "cannot reach first-key: Host key verification failed.");
+          if (params.target === "offline") return fail("unreachable", "cannot reach offline: Connection timed out");
           const name = String(params.name ?? params.target);
           const machine = {
             id: `host-${name}`, name, host: "fixture-host", version: "0.1.22", state: "connected",
