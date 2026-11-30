@@ -102,6 +102,13 @@ export class SearchIndex {
     return this.ids.size;
   }
 
+  /** Logical SQLite page footprint, including FTS shadow tables and free pages. */
+  get storageBytes(): number {
+    const pages = this.db.prepare("PRAGMA page_count").get()?.page_count;
+    const pageSize = this.db.prepare("PRAGMA page_size").get()?.page_size;
+    return Number(pages) * Number(pageSize);
+  }
+
   query(term: string, opts: { kind?: string; limit?: number } = {}): SearchHit[] {
     const toks = [...new Set(tokenize(term))];
     if (toks.length === 0) return [];
