@@ -135,13 +135,20 @@ test("core promotion needs two distinct use sessions and refuses to replace an e
   const index = selected.writes[0]!.path;
   await f.catalog.writer.commit({ expectedCommitSeq: prepared.commitSeq, intentKey: key + "index", fingerprint: key, writes: selected.writes });
   const written = path.join(dir.path, index);
-  expect(readFileSync(written, "utf8")).toContain(a.id);
+  const generated = readFileSync(written, "utf8");
+  expect(generated).toContain(a.id);
   const promoted = { ...a, core: true };
   writeFileSync(written, "人工编辑保留");
   const declined = coreWrites(f.catalog.writer.snapshot(), f.files, "Memory/Core", [promoted], [promoted], evidence, new Map(), now + 91 * day, "demote");
   expect(declined.writes).toEqual([]);
   expect(declined.changes).toMatchObject([{ kind: "skipped", reason: "core-file-changed" }]);
   expect(readFileSync(written, "utf8")).toBe("人工编辑保留");
+
+  writeFileSync(written, generated);
+  const demoted = new Map<string, MemoryRecord>();
+  const again = coreWrites(f.catalog.writer.snapshot(), f.files, "Memory/Core", [promoted], [promoted], evidence, demoted, now + 91 * day, "demote");
+  expect(again.changes).toMatchObject([{ kind: "demoted", reason: "inactive-expired-or-unused" }]);
+  expect(demoted.get(a.id)).toMatchObject({ core: false, status: "active", statement: a.statement });
 });
 
 test("a Wiki quote and the original document keep a single provenance root", async () => {

@@ -136,6 +136,14 @@ test("model runs in Automations, detects a replacement with original evidence an
     await expect.poll(() => cancelled).toBe(true);
     await expect.poll(() => call("knowledge.jobs.read", { jobId: reflection })).toMatchObject({ stage: "reflect", state: "cancelled" });
     expect(await call("knowledge.read", { ref: accepted.ref! })).toMatchObject({ ref: accepted.ref, content: "Atlas uses GTK4" });
+
+    const lookup = await call("knowledge.search", { view: "memory", query: "GTK4", scope });
+    const live = lookup.hits.find(({ ref }) => ref === accepted.ref)!;
+    const receipt = await call("knowledge.cite", { queryId: lookup.queryId, refs: [live.ref] });
+    const repeat = await call("knowledge.cite", { queryId: lookup.queryId, refs: [live.ref] });
+    expect(receipt).toMatchObject({ state: "committed", commitSeq: expect.any(Number) });
+    expect(repeat.commitSeq).toBe(receipt.commitSeq);
+    expect(await call("knowledge.read", { ref: live.ref })).toMatchObject({ rootEvidenceIds: live.rootEvidenceIds });
   } finally {
     await engine.shutdown();
     model.closeAllConnections();

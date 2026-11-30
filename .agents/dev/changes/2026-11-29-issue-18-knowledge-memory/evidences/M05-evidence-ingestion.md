@@ -22,3 +22,9 @@
 - Lead 运行 `tests/e2e/knowledge/evidence-ingestion.spec.ts`「M05 桌面按原句读取已脱敏证据并在撤回用途后拒绝旧引用」。完整 Wiki 回流在 M9 整合时验证。跨入口最终签收归 M11。
 - #19 05 原生供方合入后完成两台真实 HC machine 联调，并随 #19 10 核对 `homecli` 能力切换。当前原生共享合同提供 user/assistant 消息，工具回执采用 Tasks 收据及获准的外部规范化事件。
 - Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、release 打包未验证（用户自测）。
+
+## 第二轮审查修复
+
+- P2 — `25fed76e0a0869cb1c5eeb81a3ad9b5f929f403f`。自动摄取先筛出使用原生历史窗口或 Task 回执的来源，再按稳定来源 ID 每次处理最多八项。记录每个作用域的扫描位置，已启用的提取计划在同一轮剩有来源时续跑，重启后恢复该位置。一轮结束后从头轮询，已完成来源仍可摄取后续追加历史。
+- 回归在三个自动 Vault 文档、八个已摄入的原生来源和两个待摄入来源下重开检出，验证续扫第九和第十项，再核对新一轮轮询已完成来源的追加内容。持锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-ingestion.test.ts`，9 项通过。持锁执行 `volta run --node 24.22.1 pnpm --filter @huhu/plugin-notes run typecheck`，0 错误。
+- 原始日志 — `/home/wta/projects/huhu/temp/dev/2026-11-29-issue-18-knowledge-memory/M05-evidence-ingestion/auto-sweep-verified.log`、`auto-sweep-verified-typecheck.log`。
