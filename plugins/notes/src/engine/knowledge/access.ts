@@ -75,6 +75,7 @@ export function knowledgeAccessState(
   }
   return {
     active: true, available: true, revision: view.commitSeq,
+    policyEpoch: view.publication.policyEpoch, deletionEpoch: view.publication.deletionEpoch,
     roots: notesEnabled ? roots : [...new Set([...roots, ...Object.values(DEFAULT_MANAGED_ROOTS)])],
     paths, grants: notesEnabled ? policy.grants : [],
   };

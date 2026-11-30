@@ -103,7 +103,7 @@ export const CapabilityCatalogEntrySchema = z.object({
 });
 export type CapabilityCatalogEntry = z.infer<typeof CapabilityCatalogEntrySchema>;
 
-export const CapabilityDiscoveryEntrySchema = CapabilityCatalogEntrySchema.pick({ name: true, plugin: true, input: true, output: true }).extend({
+export const CapabilityDiscoveryEntrySchema = CapabilityCatalogEntrySchema.pick({ name: true, plugin: true, input: true, output: true, title: true, description: true }).extend({
   scope: z.enum(CAPABILITY_SCOPES),
   durableIntent: z.literal(true).optional(),
   intentRequired: z.literal(true).optional(),

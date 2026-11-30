@@ -77,6 +77,11 @@ export class Dispatcher {
     return this.d.registry.list().filter((def) => this.d.isPluginEnabled(def.plugin) && (!this.closing || def.scope === "read") && !this.authorize(caller, def, policy));
   }
 
+  capabilityDescription(name: string) {
+    const descriptor = this.d.registry.getDescriptor(name);
+    return descriptor && { title: descriptor.title, description: descriptor.description };
+  }
+
   supportsDurableIntent(def: CapabilityDefinition): boolean {
     return (def.idempotency === "durable" || def.commandInvocation === "forward") && this.d.operations?.ledger.available === true;
   }
@@ -134,7 +139,8 @@ export class Dispatcher {
     try {
       guard.assert(binding);
       if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data) };
-      return result.error.code === "NOT_FOUND" ? this.fail(errors.notFound("资料不存在或不可访问")) : result;
+      const authorizedRevision = capability === "knowledge.read" && result.error.details?.["reason"] === "REVISION_UNAVAILABLE";
+      return result.error.code === "NOT_FOUND" && !authorizedRevision ? this.fail(errors.notFound("资料不存在或不可访问")) : result;
     } catch (error) {
       return this.fail(error instanceof HuhuError ? error : errors.notFound("资料不存在或不可访问"));
     }
@@ -352,7 +358,8 @@ export class Dispatcher {
     if (!parsed.success) return this.fail(errors.invalidInput("输入不符合要求", parsed.error.issues));
     const resources = bindKnowledgeResources(def.name, parsed.data, def.scope !== "read");
     const guard = this.d.knowledgeAccess?.guard(invocation);
-    const knowledge = resources?.purpose === "export" && guard?.active ? { ...resources, stamp: guard.stamp } : resources;
+    const knowledge = resources && guard && ((resources.purpose === "export" && guard.active) || def.name.startsWith("memory."))
+      ? { ...resources, stamp: resources.purpose === "export" ? guard.stamp : guard.policyStamp } : resources;
     try {
       guard?.assert(knowledge);
     } catch (error) {
@@ -489,7 +496,7 @@ export class Dispatcher {
       if (outer.aborted) return this.cancelled(parentOperationId);
       knowledge?.assert(binding);
       const data = await Promise.race([Promise.resolve(def.handler(context, input)), timeout]);
-      if (knowledge && knowledgeSurface(def.name) && this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp) {
+      if (knowledge && knowledgeSurface(def.name) && !def.name.startsWith("memory.") && this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp) {
         return this.fail(errors.notFound("资料不存在或不可访问"));
       }
       return this.projectKnowledge(invocation, def.name, binding, this.projectOutput(def, { ok: true, data }, parentOperationId));

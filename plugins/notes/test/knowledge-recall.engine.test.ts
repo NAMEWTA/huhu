@@ -1,0 +1,111 @@
+import { randomUUID } from "node:crypto";
+import { mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { type CapabilityResult, type KnowledgeCapabilityName, type KnowledgeCapabilityOutput } from "@huhu/contracts";
+import { boot } from "../../../apps/engine/src/boot.js";
+import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import { expect, test } from "vitest";
+
+function success<T>(result: CapabilityResult<T>) {
+  if (!result.ok) throw new Error(JSON.stringify(result.error));
+  return result.data;
+}
+
+test("offline raw recall, managed Markdown, candidate review and snapshot invalidation use one authority", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-"));
+  writeFileSync(path.join(directory.path, "项目 A.md"), "# 项目 A\n项目 A 采用 Qt6。\n");
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) => engine.dispatcher.call("desktop", {
+    capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
+  }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
+  try {
+    const raw = success(await call("knowledge.search", { query: "Qt6", view: "raw" }));
+    const source = raw.hits[0]!;
+    expect(source).toMatchObject({ path: "项目 A.md", contentKind: "source" });
+    expect(success(await call("knowledge.read", { ref: source.ref }))).toMatchObject({ content: expect.stringContaining("项目 A 采用 Qt6。") });
+    const input = { statement: "项目 A 采用 Qt6。", type: "decision", scope: { projectId: "项目 A" }, sourceRefs: [source.ref], core: true };
+    const saved = success(await call("memory.remember", input));
+    const duplicated = success(await call("memory.remember", input));
+    expect(duplicated.ref).toBe(saved.ref);
+    const markdown = readdirSync(path.join(directory.path, "Memories"));
+    expect(markdown).toHaveLength(1);
+    expect(readFileSync(path.join(directory.path, "Memories", markdown[0]!), "utf8")).toContain("项目 A 采用 Qt6。");
+    const memory = success(await call("knowledge.read", { ref: saved.ref }));
+    expect(memory).toMatchObject({ sourceRefs: [source.ref], rootEvidenceIds: source.rootEvidenceIds, trust: { status: "active", confirmed: true } });
+    const auto = success(await call("knowledge.search", { query: "Qt6", view: "auto" }));
+    expect(auto.hits).toHaveLength(1);
+    expect(auto.hits[0]?.contentKind).toBe("memory");
+    expect(success(await call("knowledge.cite", { queryId: auto.queryId, refs: [source.ref] })).state).toBe("committed");
+    const core = success(await call("knowledge.context.get", {}));
+    expect(core.items).toHaveLength(1);
+    expect(success(await call("knowledge.context.check", { snapshotId: core.snapshotId }))).toMatchObject({ valid: true });
+    expect(await call("memory.correct", { ref: saved.ref, expectedRevision: "r999", statement: "Qt7", resolution: "correct", reason: "更正" }))
+      .toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    const proposal = { ...input, statement: "项目 A 使用 GTK4" };
+    const candidate = success(await call("memory.propose", proposal));
+    const review = success(await call("knowledge.read", { ref: candidate.ref }));
+    expect(review.trust.status).toBe("candidate");
+    expect(success(await call("memory.review", { ref: candidate.ref, expectedRevision: review.revision, action: "reject", suppressRepeat: true })).state).toBe("committed");
+    expect(await call("memory.propose", proposal)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    const corrected = success(await call("memory.correct", { ref: saved.ref, expectedRevision: memory.revision, statement: "项目 A 采用 Qt7。", reason: "更正", resolution: "correct" }));
+    expect(corrected.ref).not.toBe(saved.ref);
+    expect(success(await call("knowledge.context.check", { snapshotId: core.snapshotId }))).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
+    const current = success(await call("knowledge.read", { ref: corrected.ref }));
+    expect(success(await call("memory.forget", { mode: "apply", ref: corrected.ref, expectedRevision: current.revision }))).toMatchObject({ mode: "apply", deletionEpoch: 1 });
+    expect(await call("knowledge.read", { ref: corrected.ref })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);
+
+test("a single MCP session charges tools, resources and bootstrap, with bounds and revocation", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-budget-"));
+  writeFileSync(path.join(directory.path, "Budget.md"), "budget-canary " + "x".repeat(7000));
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  const desktop = (capability: string, input: object) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  try {
+    const scope = { scopeId: "scope-budget", projectId: "test" };
+    const credential = success(await desktop("gateway.tokens.create", { name: "Budget fixture" })) as { id: string; token: string };
+    success(await desktop("gateway.mcp.update", { enabled: true }));
+    success(await desktop("knowledge.policy.update", { expectedRevision: "r0", grants: [{ subject: `mcp:${credential.id}`, scope, purposes: ["recall"] }] }));
+    const resources = { "knowledge.scopes": [scope.scopeId] };
+    const preview = success(await desktop("gateway.policy.preview", { resources })) as { revision: number; catalogRevision: string };
+    success(await desktop("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision }));
+    const input = { statement: "预算内的完整事实", type: "fact", scope, core: true };
+    success(await desktop("memory.remember", input));
+    const toolNames = ["knowledge.search", "knowledge.read", "knowledge.context.get"];
+    for (const capability of toolNames) success(await desktop("gateway.update", { capability, exposed: true }));
+    const endpoint = `http://127.0.0.1:${engine.port}/mcp`;
+    const session = await openMcpSession(endpoint, credential.token);
+    const rpc = async (method: string, params: object) => {
+      const response = await mcpRequest(endpoint, credential.token, mcpRpc(method, params), session);
+      expect(response.status).toBe(200);
+      return response.json() as Promise<{ result?: { structuredContent?: { data: unknown }; messages?: { content: { text: string } }[]; contents?: { text: string }[] }; error?: unknown }>;
+    };
+    const [tool, resource, prompt] = await Promise.all([
+      rpc("tools/call", { name: "knowledge_context_get", arguments: {} }),
+      rpc("resources/read", { uri: "huhu://knowledge/core" }),
+      rpc("prompts/get", { name: "knowledge-bootstrap" }),
+    ]);
+    const values = [
+      tool.result?.structuredContent?.data,
+      JSON.parse(resource.result!.contents![0]!.text),
+      JSON.parse(prompt.result!.messages![0]!.content.text.split("\n")[1]!),
+    ] as KnowledgeCapabilityOutput<"knowledge.context.get">[];
+    for (const result of values) expect(result.items[0]?.summary).toBe(input.statement);
+    const charged = values.map(({ budget }) => budget.sessionChars).sort((a, b) => a - b);
+    expect(charged).toEqual([1, 2, 3].map((count) => count * values[0]!.budget.returnedChars));
+    const search = await rpc("tools/call", { name: "knowledge_search", arguments: { query: "budget-canary", view: "raw" } });
+    const { hits } = search.result?.structuredContent?.data as KnowledgeCapabilityOutput<"knowledge.search">;
+    const small = await rpc("tools/call", { name: "knowledge_read", arguments: { ref: hits[0]!.ref, budget: { maxBytes: 1700 } } });
+    const partial = small.result?.structuredContent?.data as KnowledgeCapabilityOutput<"knowledge.read">;
+    expect(partial.truncated).toBe(true);
+    expect(partial.nextCursor).toBeTruthy();
+    expect(partial.content).toContain("budget-canary");
+    success(await desktop("gateway.update", { capability: "knowledge.context.get", exposed: false }));
+    expect((await rpc("resources/read", { uri: "huhu://knowledge/core" })).error).toBeDefined();
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);
