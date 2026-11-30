@@ -1,0 +1,22 @@
+{
+  "author": {
+    "id": "MDQ6VXNlcjY3NDAwNjg3",
+    "is_bot": false,
+    "login": "NAMEWTA",
+    "name": "Anner"
+  },
+  "comments": [],
+  "createdAt": "2026-11-29T15:38:49Z",
+  "id": "I_kwDOVmq61M8AAAABjjKaDQ",
+  "labels": [],
+  "number": 19,
+  "state": "OPEN",
+  "title": "[重构] Agent CLI → homecli：宿主 HC 自动安装、本地/远程 CLI 统一管理与 herdr-app 交互全量迁移（TypeScript）",
+  "updatedAt": "2026-11-29T15:38:49Z",
+  "url": "https://github.com/NAMEWTA/huhu/issues/19",
+  "bodyFile": "issue-19.md",
+  "bodyBytes": 67981,
+  "bodySha256": "de3379158f496df71a0c20477c6d095a74881f549c6689cb97641205a3de806c",
+  "retrievedAt": "2026-11-30T00:04:47+00:00",
+  "commentCount": 0
+}

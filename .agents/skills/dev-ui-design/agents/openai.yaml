@@ -1,4 +1,4 @@
 interface:
-  display_name: "界面与设计系统"
-  short_description: "按产品、设计系统或营销目标选择完整方法，复用代码中的 token 与组件并验证真实界面"
-  default_prompt: "使用 $dev-ui-design 为当前需求确定界面设计规则，复用已有样式与组件，明确状态和响应式行为；完整 change 的交互确认交给 dev-prototype。"
+  display_name: "项目 UI 设计与优化"
+  short_description: "提取项目设计规范，审计布局、交互与动效，按授权修复并用真实界面复验"
+  default_prompt: "使用 $dev-ui-design，从项目真实页面、样式和组件取证，按本次要求提取规范、审计、设计或实施优化，并说明验证范围。"

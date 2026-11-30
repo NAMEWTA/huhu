@@ -4,7 +4,7 @@
 
 | 现象 | 原因 | 做法 |
 | --- | --- | --- |
-| Codex worker 不能建 worktree、`pnpm install` 失败、写不了 `.agents` 下的报告 | 以 `-s workspace-write` 沙箱启动时，`.git` 与 `.agents` 是只读挂载，pnpm 打不开 store 锁（2026-11-29 发布、11-23 前后 21 次 `blocked (permission)`） | 启动参数以根 `AGENTS.md` 与 `system-herdr-core` 当前写法为准（两处冲突待用户裁定，见[偏好证据](../../../skills/dev-huhu-mode/references/preference-evidence.md)）。沙箱模式下由 Lead 建 worktree、跑安装与候选、写 `.agents` 记录，worker 把草稿写到 `temp/dev/` |
+| Codex worker 不能建 worktree、`pnpm install` 失败、写不了 `.agents` 下的报告 | 以 `-s workspace-write` 沙箱启动时，`.git` 与 `.agents` 是只读挂载，pnpm 打不开 store 锁（2026-11-29 发布、11-23 前后 21 次 `blocked (permission)`） | 按 `system-herdr-core` 启动：Codex 带 `--no-daemon --dangerously-bypass-approvals-and-sandbox`（用户 2026-11-30 确认默认跳过审批和沙箱）。若因故仍以沙箱启动，由 Lead 建 worktree、跑安装与候选、写 `.agents` 记录，worker 把草稿写到 `temp/dev/` |
 | Codex 中途停下，显示「This content can’t be shown…」 | Codex 内容策略拦截了 SSH、凭据类内容（2026-11-22，两个会话） | 不是任务失败，也不要改写措辞绕过。报告阻塞，改派给 Claude Code 的对应角色或请用户处理 |
 | Herdr Core 重启或 `systemd-oomd` 杀掉终端后，worker 从头重做 | 恢复指令没要求先看现场 | 恢复后先 `git status`、核对已有改动与产物，从中断处继续；恢复动作只做一次 |
 | 给 worker 连发 `continue` 仍无进展 | 没看终端真实状态就催 | 先 `hc read <t>` 判断是在跑、卡在提示、还是已结束，再决定发什么 |

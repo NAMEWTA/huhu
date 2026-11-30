@@ -16,5 +16,5 @@
 | 完成后归档、提交推送、只留 main | 明确要求，5 次 | 11-13 05:03 / 999304dc；11-18 05:50 / afc137f4「只留 main 一个分支」；11-23 03:54 / 01a201f1「远端和近端都清理」；11-24 07:48 / 01a20c52「防止无用的过大的文件加入到仓库」；11-29 14:39 / bccba7fd | 收尾 | 无 | 采用 |
 | Issue 直接改正文、不追加评论 | 明确要求 1 次 | 11-29 05:52 / bccba7fd「不要追加评论，而是直接完整地完善」 | 维护 Issue | 用户要求评论时例外 | 采用 |
 | 只跑改动相关测试，全量放最后 | 明确要求 3 次 | 11-20 09:40、11-22 00:40、00:46 | 开发阶段 | 已写入根 `AGENTS.md` | 不重复 |
-| Codex 启动是否带 `--dangerously-bypass-approvals-and-sandbox` | 用户 11-23 说「必须」，根 `AGENTS.md` 写「不从旧模板继承权限绕过参数」 | 11-23 03:44 / 01a201f1；`system-herdr-core/SKILL.md` 第 33 行 | Codex worker | 三处说法冲突，待用户裁定 | 待确认 |
+| Codex 启动是否带 `--dangerously-bypass-approvals-and-sandbox` | 用户 11-23 说「必须」，根 `AGENTS.md` 写「不从旧模板继承权限绕过参数」 | 11-23 03:44 / 01a201f1；`system-herdr-core/SKILL.md` 第 33 行 | Codex worker | 2026-11-30 用户裁定：按 `system-herdr-core` 默认跳过审批和沙箱；根 `AGENTS.md` 中相反的旧句已由用户删除 | 采用 |
 | 审查用 astra-low 还是 astra-high | 用户 11-18 说 low，现团队文件为 high | 11-18 08:57 / 01a1eddd | 代码审查 | 团队文件为后写，可能已有意更改 | 待确认 |
