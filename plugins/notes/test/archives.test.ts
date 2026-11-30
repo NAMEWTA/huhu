@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { OperationLog, Trash, VaultFiles, VaultIndex } from "@huhu/vault";
+import { OperationLog, SystemDeletion, VaultFiles, VaultIndex } from "@huhu/vault";
 import { afterEach, describe, expect, test } from "vitest";
 import { ArchivesService } from "../src/engine/archives/service.js";
 import { NotesService } from "../src/engine/service.js";
@@ -25,11 +25,17 @@ async function setup(files: Record<string, string> = {}) {
   const index = new VaultIndex(root);
   await index.build();
   const ops = new OperationLog(vf, path.join(d, "ops"));
-  const trash = new Trash(vf);
-  const notes = new NotesService({ files: vf, stateDir: path.join(vf.root, ".huhu"), ops, index, trash, now: () => new Date("2026-11-10T12:00:00Z"), zone: () => "UTC" });
+  const moved = path.join(d, "system-trash");
+  const deletion = new SystemDeletion(vf, async ({ path: relative }) => {
+    const target = path.join(moved, relative);
+    mkdirSync(path.dirname(target), { recursive: true });
+    renameSync(vf.abs(relative), target);
+    return true;
+  });
+  const notes = new NotesService({ files: vf, stateDir: path.join(vf.root, ".huhu"), ops, index, deletion, now: () => new Date("2026-11-10T12:00:00Z"), zone: () => "UTC" });
   const events: unknown[] = [];
   const svc = new ArchivesService({ files: vf, ops, index, notes, publish: (t, p) => events.push([t, p]), now: () => new Date("2026-11-10T12:00:00Z") });
-  return { svc, notes, root, put, rebuild: () => index.build(), events, ops, vf };
+  return { svc, notes, root, put, rebuild: () => index.build(), events, ops, vf, moved };
 }
 const rd = (root: string, p: string) => readFileSync(path.join(root, p), "utf8");
 const fields = [
@@ -250,23 +256,20 @@ describe("移动、改名与删除（AR-07 / AR-08 / AR-12 / AR-18）", () => {
     await rebuild();
     expect(svc.read(archive.path).backlinks.map((link) => link.path)).toEqual(["正确.md"]);
   });
-  test("AR-12 删除：整个文件夹进回收站并返回文件数；恢复后 noteId 与内容回来", async () => {
-    const { svc, notes, root, put, rebuild } = await setup({ "Archives/通讯录/index.md": "" });
-    const a = await svc.create({ type: "通讯录", name: "张三", body: "正文\n" });
+  test("AR-12 删除把整个档案目录交给系统回收站", async () => {
+    const { svc, root, put, rebuild, moved } = await setup({ "Archives/通讯录/index.md": "" });
+    const archive = await svc.create({ type: "通讯录", name: "张三", body: "正文\n" });
     put("Archives/通讯录/张三/资料.md", "# 资料\n");
     await rebuild();
-    expect(await svc.delete(a.path)).toEqual({ trashed: 2 });
+    expect(await svc.delete(archive.path, { owner: "fixture" })).toMatchObject({ status: "removed", disposition: "trash" });
     expect(existsSync(path.join(root, "Archives/通讯录/张三"))).toBe(false);
-    const item = notes.list("trash").find((x) => x.path === "Archives/通讯录/张三");
-    expect(item?.trashId).toBeTruthy();
-    await notes.restore(item!.trashId!);
-    expect(rd(root, "Archives/通讯录/张三/index.md")).toBe("正文\n");
-    expect(notes.noteId("Archives/通讯录/张三/index.md")).toBe(a.noteId);
+    expect(rd(moved, "Archives/通讯录/张三/index.md")).toBe("正文\n");
+    expect(rd(moved, "Archives/通讯录/张三/资料.md")).toBe("# 资料\n");
   });
   test("删除类型：整个类型文件夹进回收站", async () => {
     const { svc, root } = await setup({ "Archives/通讯录/index.md": "" });
     await svc.create({ type: "通讯录", name: "张三" });
-    expect((await svc.deleteType("Archives/通讯录/")).trashed).toBe(2);
+    expect(await svc.deleteType("Archives/通讯录/", { owner: "fixture" })).toMatchObject({ status: "removed", disposition: "trash" });
     expect(existsSync(path.join(root, "Archives/通讯录"))).toBe(false);
   });
   test("路径防护：不是两层/三层的 Archives 路径一律 NOT_FOUND", async () => {

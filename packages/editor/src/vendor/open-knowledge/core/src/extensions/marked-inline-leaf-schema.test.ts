@@ -6,7 +6,6 @@ const schema = getSchema(sharedExtensions);
 
 const MARKED_INLINE_LEAF_NODES = [
   'wikiLink',
-  'tag',
   'mathInline',
   'imageReference',
   'image',

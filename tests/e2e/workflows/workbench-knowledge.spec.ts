@@ -124,11 +124,11 @@ test("UX03：右栏收起时正文铺满，锚定批注可提交、编辑、定�
     await openKnowledge(page, filename);
     const inspector = page.getByTestId("note-inspector");
     await expect(inspector).toHaveCount(0);
-    await expect(page.getByTestId("editor-properties")).toHaveCount(0);
+    await expect(page.getByTestId("editor-properties")).toContainText("title");
     const toolbar = page.getByTestId("note-toolbar");
     const toggle = toolbar.getByRole("button", { name: "文档详情", exact: true });
     await toggle.click();
-    await expect(page.getByTestId("inspector-properties")).toContainText("title");
+    await expect(inspector.getByRole("tab", { name: "属性", exact: true })).toHaveCount(0);
     await expect(inspector.getByTestId("note-inspector-close")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(inspector).toHaveCount(0);

@@ -37,8 +37,6 @@ import { SuggestionCompositionEnd } from './suggestion-ime';
 import { TabFocusTrap } from './tab-focus-trap';
 import { TableInsertControls } from './table-insert-controls';
 import { TableRowEnter } from './table-row-enter';
-import { TagClickPlugin } from './tag-click-plugin';
-import { Tag } from './tag-view';
 import { TrailingAffordance } from './trailing-affordance';
 import { WikiLink } from './wiki-link';
 import { WikiLinkEmbed } from './wiki-link-embed';
@@ -64,7 +62,6 @@ export const sharedExtensions = [
     if (ext.name === 'wikiLinkEmbed') return WikiLinkEmbed;
     if (ext.name === 'link') return InternalLink;
     if (ext.name === 'mathInline') return MathInline;
-    if (ext.name === 'tag') return Tag;
     if (ext.name === 'codeBlock') return CodeBlockFidelity;
     if (ext.name === 'footnoteDefinition') return ext.configure({ backRefLabel: () => t`Back to reference` });
     return ext;
@@ -100,7 +97,6 @@ export const sharedExtensions = [
   }),
   HeadingAnchors,
   TiptapFindReplace,
-  TagClickPlugin,
   FootnoteAnchorScroll,
   BlockDragHandle,
   BlockMover,

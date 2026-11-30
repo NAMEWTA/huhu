@@ -1,6 +1,5 @@
 /**
- * One-transaction pin for every non-slash `@tiptap/suggestion` surface (precedent #58): tag,
- * wiki-link and the Ask-AI `@`-mention each land trigger delete and insert as one transaction.
+ * Wiki-link and Ask-AI mention suggestions replace their triggers in one transaction.
  */
 
 import { cleanup } from '@testing-library/react';
@@ -13,7 +12,6 @@ import {
   composerMentionSuggestionKey,
 } from '../composer-mention/composer-mention';
 import { sharedExtensions } from './shared';
-import { tagSuggestionKey } from './tag-suggestion';
 import { wikiLinkSuggestionKey } from './wiki-link-suggestion';
 
 function fetchResponse(status: number, body: unknown): unknown {
@@ -25,9 +23,6 @@ function stubCorpusFetch(): void {
     'fetch',
     vi.fn(async (input: unknown) => {
       const url = String(input);
-      if (url.includes('/api/tags')) {
-        return fetchResponse(200, { tags: [{ name: 'alpha', count: 3, isLeaf: true }] });
-      }
       if (url.includes('/api/pages')) {
         return fetchResponse(200, {
           pages: [
@@ -91,13 +86,6 @@ interface SurfaceCase {
 }
 
 const SURFACES: SurfaceCase[] = [
-  {
-    name: 'tag suggestion (#)',
-    extensions: () => sharedExtensions,
-    pluginKey: tagSuggestionKey,
-    trigger: '#alp',
-    insertedNodeType: 'tag',
-  },
   {
     name: 'wiki-link suggestion ([[)',
     extensions: () => sharedExtensions,

@@ -1,3 +1,4 @@
+import { SystemDeleteDialog } from "@huhu/workbench";
 import { Button, Dialog, EmptyState, stripTabId } from "@huhu/ui";
 import type { EventPayload, Settings, VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
@@ -7,7 +8,7 @@ import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo
 import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
 import { NoteContextMenu, type NoteContextMenuProps } from "./NoteContextMenu.js";
-import { MoveDialog, NameDialog, NewNoteDialog, TrashList } from "./NoteDialogs.js";
+import { MoveDialog, NameDialog, NewNoteDialog } from "./NoteDialogs.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
 import { archiveRecordTab, archiveSelectionOf, archiveTypeTab, archivesHomeTab, fileTab, loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
 import { TabStrip } from "./tabs/TabStrip.js";
@@ -35,8 +36,7 @@ export type DialogState =
   | { kind: "folder"; parent: string }
   | { kind: "rename"; note: NoteRef }
   | { kind: "move"; note: NoteRef }
-  | { kind: "trash"; note: NoteRef }
-  | { kind: "purge"; note: NoteRef }
+  | { kind: "delete"; paths: string[] }
   | { kind: "version"; note: NoteRef }
   | { kind: "copyPath"; path: string }
   | { kind: "daily"; date: string }
@@ -118,7 +118,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     setInspector(false);
     inspectorTrigger.current?.focus();
   };
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("outline");
   const [docText, setDocText] = useState("");
   const settings = useCapability<Settings>("settings.get", {});
   const [calendarClock, setCalendarClock] = useState(() => new Date());
@@ -130,15 +130,14 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     const timer = window.setInterval(() => setCalendarClock(new Date()), 30_000);
     return () => window.clearInterval(timer);
   }, [section]);
-  const [undo, setUndo] = useState<{ label: string; trashId: string } | null>(null);
+  const [deletionNotice, setDeletionNotice] = useState("");
   const flushRef = useRef<(() => Promise<boolean>) | null>(null);
   const [editorPort, setEditorPort] = useState<RichEditorPort | null>(null);
-  const [propertiesTarget, setPropertiesTarget] = useState<HTMLDivElement | null>(null);
   const registerFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
     flushRef.current = flush;
   }, []);
   const headings = useMemo(() => (inspector && inspectorTab === "outline" ? (editorPort?.getOutline(docText) ?? []) : []), [docText, editorPort, inspector, inspectorTab]);
-  const filter = section === "tags" ? (tag ? { tag } : "all") : section === "all" ? "all" : section;
+  const filter = section === "tags" ? { tag } : section;
   const list = useCapability<NoteRef[]>("notes.list", { filter });
   const every = useCapability<NoteRef[]>("notes.list", { filter: "all" });
   const dailyDates = useMemo(
@@ -355,7 +354,6 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   /** 打开档案首页（唯一的标签，重复点击只聚焦）。 */
   const openArchivesHome = () => {
     pendingArchive.current = null;
-    setSection((s) => (s === "trash" ? "all" : s));
     dispatch({ type: "open", tab: archivesHomeTab(vaultRef.current) });
   };
   /** 打开档案类型页（真实标签）。 */
@@ -363,7 +361,6 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     pendingArchive.current = null;
     const t = archiveTypeTab(vaultRef.current, typePath);
     if (!t) return openArchivesHome();
-    setSection((s) => (s === "trash" ? "all" : s));
     dispatch({ type: "open", tab: t });
     revealInArchives(archiveSelectionOf(t));
   };
@@ -373,7 +370,6 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     const t = archiveRecordTab(vaultRef.current, dir);
     if (!t) return openTarget(dir);
     const show = () => {
-      setSection((s) => (s === "trash" ? "all" : s));
       dispatch({ type: "open", tab: t });
       revealInArchives(archiveSelectionOf(t));
     };
@@ -412,7 +408,6 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   /** 文件树 / 标签条的打开：永远是文件标签（Markdown 视图）；档案的 index.md 在这里也是 Markdown（E04）。 */
   const openNote = (path: string, restricted = false) => {
     pendingArchive.current = null;
-    setSection((s) => (s === "trash" ? "all" : s));
     dispatch({ type: "open", tab: fileTab(vaultRef.current, path, restricted ? "viewer" : "rich") });
     expandTo(path.split("/").slice(0, -1).join("/")); // 展开它所在的文件夹，树里能定位到
   };
@@ -481,13 +476,11 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const archiveIndexOfTab = tab?.kind === "file" && archiveNoteRoute(tab.path) ? tab.path : null;
   const archivesActive = shell.sidebar.context === "archives";
   const detail =
-    inspector && selected && tab?.kind === "file" && !restrictedFile && section !== "trash" ? (
+    inspector && selected && tab?.kind === "file" && !restrictedFile ? (
       <NoteInspector
         id={inspectorId}
         path={selected}
         headings={headings}
-        propertiesRef={setPropertiesTarget}
-        tags={current?.tags ?? []}
         tab={inspectorTab}
         onTab={setInspectorTab}
         notePaths={(every.data ?? []).map((x) => x.path)}
@@ -503,7 +496,6 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   return (
     <div ref={notesRoot} className="hu-module-layout hu-knowledge-root notes-notes" data-testid="notes-module" data-notes-find-pane onClick={() => setMenu(null)}>
       <NoteExplorer
-        vaultName={vault.data?.name ?? "Vault"}
         section={section}
         onSection={(s) => {
           setSection(s);
@@ -526,7 +518,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
           if (action === "favorite") void run("notes.setFavorite", { path, favorite: !(note.favorite === true) });
           else setDialog({ kind: action, note });
         }}
-        onTrashed={(path, trashId) => setUndo({ label: path.split("/").at(-1) ?? path, trashId })}
+        onDelete={(paths) => setDialog({ kind: "delete", paths })}
         tags={tags.data ?? []}
         tag={tag}
         onTag={setTag}
@@ -578,8 +570,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
         calendarAvailableDates={dailyDates}
       />
       <div className="notes-main" ref={notesMain}>
-        {section !== "trash" ? (
-          <TabStrip
+        <TabStrip
             idBase={documentTabId}
             tabs={shell.tabs.tabs}
             activeKey={shell.tabs.activeKey}
@@ -593,14 +584,13 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             }}
             onNew={() => setDialog({ kind: "new", folder: "" })}
           />
-        ) : null}
         {error ? (
           <div role="alert" className="hu-field-error">
             {error}
           </div>
         ) : null}
-        <div className="hu-tabstrip-panel" role={tab && section !== "trash" ? "tabpanel" : undefined} aria-labelledby={tab && section !== "trash" ? stripTabId(documentTabId, tabKey(tab)) : undefined}>
-          {section !== "trash" && archiveTab ? (
+        <div className="hu-tabstrip-panel" role={tab ? "tabpanel" : undefined} aria-labelledby={tab ? stripTabId(documentTabId, tabKey(tab)) : undefined}>
+          {archiveTab ? (
             archiveTab.kind === "archives-home" ? (
               <ArchivesHome onOpenType={openArchiveType} />
             ) : archiveTab.kind === "archive-type" ? (
@@ -634,21 +624,21 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
                 />
               </>
             )
-          ) : selectedFile?.file && section !== "trash" ? (
+          ) : selectedFile?.file ? (
             <>
               <Suspense fallback={<p role="status">{t.loading}</p>}>
                 <FileViewer ownsCommands={active} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} />
               </Suspense>
               {detail}
             </>
-          ) : tab?.kind === "file" && section !== "trash" && (restrictedFile || !/\.md$/i.test(tab.path)) ? (
+          ) : tab?.kind === "file" && (restrictedFile || !/\.md$/i.test(tab.path)) ? (
             <>
               <Suspense fallback={<p role="status">{t.loading}</p>}>
                 <UnindexedFileViewer ownsCommands={active} key={tab.path} path={tab.path} />
               </Suspense>
               {detail}
             </>
-          ) : tab?.kind === "file" && section !== "trash" ? (
+          ) : tab?.kind === "file" ? (
             <>
               {archiveIndexOfTab ? (
                 <div className="notes-archive-crumb-bar">
@@ -673,7 +663,6 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
                 inspectorOpen={detail !== null}
                 inspectorId={inspectorId}
                 detail={detail}
-                propertiesTarget={propertiesTarget}
                 onToggleInspector={(trigger) => {
                   inspectorTrigger.current = trigger;
                   if (inspector) {
@@ -696,11 +685,11 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
                 onAddComment={vault.data?.readOnly === false ? addComment : undefined}
               />
             </>
-          ) : section === "trash" && selected && current === null ? null : (
+          ) : (
             <section className="notes-document-area">
               <EmptyState
                 icon={FileText}
-                title={section === "trash" ? n.noTrashDoc : n.noDoc}
+                title={n.noDoc}
                 hint={n.noDocHint}
                 action={
                   <Button variant="primary" icon={Plus} onClick={() => setDialog({ kind: "new", folder: "" })}>
@@ -711,34 +700,14 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             </section>
           )}
         </div>
-        {section === "trash" ? <TrashList notes={list.data ?? []} onRestore={(x) => x.trashId && void run("notes.restore", { trashId: x.trashId })} onPurge={(x) => setDialog({ kind: "purge", note: x })} /> : null}
-        {undo ? (
-          <div className="hu-knowledge-undo-banner">
-            <span>{n.undoRemoved(undo.label)}</span>
-            <button
-              type="button"
-              onClick={() =>
-                void run("notes.restore", { trashId: undo.trashId }).then(() => {
-                  setUndo(null);
-                })
-              }
-            >
-              {n.undo}
-            </button>
-            <button type="button" aria-label={n.closeUndo} onClick={() => setUndo(null)}>
-              ×
-            </button>
-          </div>
-        ) : null}
+        {deletionNotice ? <p role="status">{deletionNotice}</p> : null}
       </div>
       {menu ? (
         <NoteContextMenu
           menu={menu}
-          trash={section === "trash"}
           onOpen={openNote}
           onDialog={setDialog}
           onClose={() => setMenu(null)}
-          onRestore={(trashId) => void run("notes.restore", { trashId })}
           onDuplicate={(path) => void run<{ path: string }>("notes.duplicate", { path }).then((r) => r && openNote(r.path))}
           onFavorite={(note) => void run("notes.setFavorite", { path: note.path, favorite: note.favorite !== true })}
         />
@@ -852,59 +821,19 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
           }
         />
       ) : null}
-      {dialog?.kind === "trash" ? (
-        <Dialog
-          open
-          title={n.trashTitle}
-          description={
-            dialog.note.folder
-              ? `文件夹「${dialog.note.title}」及其中的 ${(every.data ?? []).filter((x) => x.path.startsWith(`${dialog.note.path}/`)).length} 篇笔记会整体移到回收站，可以恢复。`
-              : `「${dialog.note.title}」会移到回收站，可以恢复。`
-          }
-          error={error}
+      {dialog?.kind === "delete" ? (
+        <SystemDeleteDialog
+          capability="notes.delete"
+          entries={dialog.paths.map((path) => ({ path, input: { path } }))}
+          beforeDelete={(paths) => documentSessions.flushPaths(vaultId, paths)}
           onClose={() => setDialog(null)}
-          actions={
-            <>
-              <Button onClick={() => setDialog(null)}>{n.cancel}</Button>
-              <Button
-                variant="danger"
-                onClick={() =>
-                  void (async () => {
-                    if (!(await beforeMove(dialog.note))) return;
-                    const r = await run<{ trashId: string }>("notes.trash", { path: dialog.note.path });
-                    if (r) {
-                      setUndo({ label: dialog.note.folder ? dialog.note.title : `${dialog.note.title}.md`, trashId: r.trashId });
-                      setDialog(null);
-                    }
-                  })()
-                }
-              >
-                {n.trashDo}
-              </Button>
-            </>
-          }
-        >
-          <p className="hu-confirm-description">内部 ID 与关联保留；恢复后双链继续有效。</p>
-        </Dialog>
-      ) : null}
-      {dialog?.kind === "purge" ? (
-        <Dialog
-          open
-          title={n.purgeTitle}
-          description={n.purgeDesc}
-          error={error}
-          onClose={() => setDialog(null)}
-          actions={
-            <>
-              <Button onClick={() => setDialog(null)}>{n.cancel}</Button>
-              <Button variant="danger" onClick={() => dialog.note.trashId && void run("notes.deletePermanent", { trashId: dialog.note.trashId }).then((r) => r && setDialog(null))}>
-                {n.purgeDo}
-              </Button>
-            </>
-          }
-        >
-          <p className="hu-confirm-description">「{dialog.note.title}」将被永久删除。</p>
-        </Dialog>
+          onRemoved={(result) => {
+            setDeletionNotice(result.disposition === "trash" ? `${result.path} 已移到系统回收站` : `${result.path} 已永久删除`);
+            void refresh();
+          }}
+          testId="notes-delete-dialog"
+          confirmTestId="notes-delete-confirm"
+        />
       ) : null}
       {dialog?.kind === "copyPath" ? (
         <Dialog open title="复制路径" description="已选中路径，可以使用浏览器的复制命令。" onClose={() => setDialog(null)}>

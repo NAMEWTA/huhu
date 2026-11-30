@@ -28,13 +28,3 @@ export function parseWikiLinks(markdown: string): WikiLink[] {
   }
   return out;
 }
-
-/** 正文中的 #标签（不含代码、标题行 `# ` 与 URL 片段）。 */
-export function parseTags(markdown: string): string[] {
-  const tags = new Set<string>();
-  for (const m of stripCode(markdown).matchAll(/(?:^|\s)#([\p{L}\p{N}_/-]+)/gu)) {
-    const t = m[1] ?? "";
-    if (!/^\d+$/.test(t)) tags.add(t);
-  }
-  return [...tags];
-}

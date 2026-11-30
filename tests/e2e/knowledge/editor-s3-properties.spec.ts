@@ -25,11 +25,16 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
     await treeItem(page, "属性.md").click();
     await expect(prose(page)).toContainText("段落一", { timeout: 30_000 });
 
-    // C01：详情栏显示属性
+    // C01：正文上方显示属性
     const panel = await openNoteProperties(page);
     await expect(panel).toContainText("title");
     await expect(panel).toContainText("count");
     await expect(panel).toContainText("tags");
+    expect(await panel.evaluate((element) => element.compareDocumentPosition(document.querySelector('[data-testid="markdown-editor"] .ProseMirror')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+    const inspector = page.getByRole("button", { name: "文档详情", exact: true });
+    if ((await inspector.getAttribute("aria-expanded")) === "false") await inspector.click();
+    await expect(page.getByTestId("note-inspector")).toBeVisible();
+    await expect(page.getByTestId("note-inspector").getByRole("tab", { name: "属性", exact: true })).toHaveCount(0);
 
     // 无编辑不写盘：停留后磁盘不变（false / 0 / 前导零文本不被改写）
     const original = readFileSync(file, "utf8");
@@ -44,6 +49,12 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
     const afterProperty = original.replace("title: 标题甲", "title: 标题乙");
     await title.fill("标题乙");
     await title.blur();
+    await expect.poll(read, { timeout: 10_000 }).toBe(afterProperty);
+    await expect(saveState).toHaveText("已保存");
+
+    await page.getByRole("button", { name: "撤销", exact: true }).click();
+    await expect.poll(read, { timeout: 10_000 }).toBe(original);
+    await page.getByRole("button", { name: "重做", exact: true }).click();
     await expect.poll(read, { timeout: 10_000 }).toBe(afterProperty);
     await expect(saveState).toHaveText("已保存");
 
@@ -143,6 +154,7 @@ test("S3：坏 YAML 不被清空——面板给出诊断，源码里的原文保
     await page.waitForTimeout(2500);
     expect(readFileSync(file, "utf8")).toBe(bad); // 打开不改写
     await page.getByRole("tab", { name: "源码" }).click();
+    await expect(page.getByTestId("editor-properties")).toHaveCount(0);
     await expect(page.getByTestId("markdown-editor").locator(".cm-content").first()).toContainText("未闭合", { timeout: 20_000 });
   } finally {
     await close();
@@ -220,7 +232,7 @@ for (const [name, bom, eol] of [
 
       await page.getByRole("tab", { name: "阅读" }).click();
       {
-        const panel = detail;
+        const panel = await openNoteProperties(page);
         await expect(panel.getByTestId("readonly-property-value").and(panel.locator('[data-key="title"]'))).toHaveText("详情改");
         await expect(panel.getByTestId("readonly-property-value").and(panel.locator('[data-key="when"]'))).toHaveText("2026-11");
         await expect(panel.locator("textarea, input, [contenteditable=true]")).toHaveCount(0);
@@ -330,6 +342,35 @@ test("F02：Markdown、TXT 和 JSON 在显式转换前保留旧编码字节", as
       expect(readFileSync(file)).toEqual(Buffer.from(text));
       await page.getByRole("button", { name: `关闭 ${name.replace(/\.md$/i, "")}`, exact: true }).click();
     }
+  } finally {
+    await close();
+  }
+});
+
+test("U03 标签仅来自 YAML，受管属性在富文本中只读", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    writeFileSync(path.join(vault, "单值标签.md"), "---\ntags: 单值\n---\n\n正文 #正文标签\n");
+    writeFileSync(path.join(vault, "数组标签.md"), "---\ntags: [单值, 数组, 7, false]\n---\n\n正文\n");
+    writeFileSync(path.join(vault, "普通正文.md"), "正文 #正文标签\n");
+    writeFileSync(path.join(vault, "受管.md"), "---\nhuhu: {kind: memory, id: memory-demo}\nmemory: {revision: r1}\ntitle: 可修改\n---\n\n受管正文\n");
+    await gotoNotes(page);
+    await page.getByTestId("notes-section-tags").click();
+    const rows = page.getByTestId("notes-explorer-tree");
+    await expect(rows.getByTestId("note-item")).toHaveCount(2);
+    await expect(rows).toContainText("数组");
+    await expect(rows).not.toContainText("普通正文");
+    await expect(page.getByRole("button", { name: "正文标签", exact: true })).toHaveCount(0);
+    await rows.getByTestId("note-item").filter({ hasText: "单值标签" }).click();
+    await expect(prose(page)).toContainText("#正文标签");
+    await expect(prose(page).locator("[data-tag]")).toHaveCount(0);
+
+    await page.getByTestId("notes-section-all").click();
+    await treeItem(page, "受管.md").click();
+    const panel = await openNoteProperties(page);
+    await expect(panel.locator('[data-testid="readonly-property-row"][data-key="huhu"]')).toContainText("由记忆服务维护");
+    await expect(panel.locator('[data-testid="readonly-property-row"][data-key="memory"]')).toBeVisible();
+    await expect(panel.locator('textarea[data-key="title"]')).toBeEditable();
   } finally {
     await close();
   }

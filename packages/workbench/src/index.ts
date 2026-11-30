@@ -32,3 +32,4 @@ export * from "./state/automation-navigation.js";
 export { AutomationPlanLink } from "./AutomationPlanLink.js";
 export * from "./resources/index.js";
 export * from "./resources/useReferenceIndex.js";
+export { SystemDeleteDialog } from "./resources/SystemDeleteDialog.js";

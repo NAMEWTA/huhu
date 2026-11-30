@@ -65,18 +65,13 @@ test("A02 / A03：隐藏只改 hiddenPaths，树里消失；文件仍真实存�
   await app.close();
 });
 
-test("A07：复制 / 删除（回收站）走宿主能力", async () => {
+test("A07：复制与删除交给宿主", async () => {
   const { app, page } = await boot();
   await pick(page, "readme.md", "Duplicate");
   await expect.poll(() => tree(page, () => JSON.stringify(window.__tree.log))).toContain("duplicate");
   await pick(page, "data.json", "Delete");
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: /delete|move to/i })
-    .first()
-    .click();
   await expect.poll(() => tree(page, () => window.__tree.files.has("data.json"))).toBe(false);
-  expect(await tree(page, () => JSON.stringify(window.__tree.log))).toContain('"trash"');
+  expect(await tree(page, () => JSON.stringify(window.__tree.log))).toContain('"delete"');
   await app.close();
 });
 

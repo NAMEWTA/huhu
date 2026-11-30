@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Editor, EditorContent } from "@tiptap/react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Toaster } from "sonner";
 import { expect, test, vi } from "vitest";
 import { HostConfigProvider, linkPreviewRoutes } from "../src/host/config-provider";
 import { installDesktopBridge } from "../src/host/desktop-bridge";
 import { DEFAULT_FEATURES } from "../src/host/ok-host";
-import { DocumentProvider } from "../src/host/document-context";
 import { hostFetch, registerHostRoutes } from "../src/host/host-fetch";
 import { filesRoutes } from "../src/host/routes/files";
 import { coreRoutes } from "../src/host/routes/core";
@@ -16,8 +15,6 @@ import { CommentsBoundary } from "../src/vendor/open-knowledge/app/src/comments/
 import { CommentedDocProvider, useCommentedDocName } from "../src/vendor/open-knowledge/app/src/comments/CommentedDocContext";
 import { CommentsPanel } from "../src/vendor/open-knowledge/app/src/comments/CommentsPanel";
 import { CommentScopeProvider, createFileThread, deleteThread, replaceOrphan, editComment } from "../src/vendor/open-knowledge/app/src/comments/store";
-import { TagDialog } from "../src/vendor/open-knowledge/app/src/editor/components/TagDialog";
-import { dispatchTagClickEvent } from "../src/vendor/open-knowledge/app/src/editor/extensions/tag-click-plugin";
 import { setEditorDocName } from "../src/vendor/open-knowledge/app/src/editor/extensions/doc-context";
 import { scopeExtensionsToDocument, sharedExtensions } from "../src/vendor/open-knowledge/app/src/editor/extensions/shared";
 import { attachOkFetch, OkFetchContext } from "../src/vendor/open-knowledge/app/src/lib/ok-fetch";
@@ -32,57 +29,12 @@ import "./vendor-jsdom-setup";
 vi.mock("@lingui/core/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));
 vi.mock("@lingui/react/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));
 
-function Fixture() {
-  const scope = useRef<HTMLDivElement>(null);
-  return (
-    <DocumentProvider>
-      <div ref={scope}>
-        <button onClick={(event) => dispatchTagClickEvent("work", event.currentTarget)}>#work</button>
-        <TagDialog scope={scope} docName="source" />
-      </div>
-    </DocumentProvider>
-  );
-}
-
-test.each([
-  { failed: false, testId: "tag-dialog-list", text: "Matching note" },
-  { failed: true, testId: "tag-dialog-error", text: "暂时无法列出标签文档" },
-])("tag dialog renders the host route's $testId response", async ({ failed, testId, text }) => {
-  const dispose = registerHostRoutes(
-    coreRoutes({
-      listPages: () => {
-        if (failed) throw new Error("暂时无法列出标签文档");
-        return [{ docName: "other", title: "Matching note", tags: ["work/project"], size: 1, modified: "2026-11-20", docExt: "md" }];
-      },
-      listDocuments: () => [],
-      suggestions: {
-        listTags: async () => [],
-        readDocument: async () => null,
-        listBacklinks: async () => [],
-      },
-    }),
-  );
-  vi.stubGlobal("fetch", hostFetch);
-  try {
-    render(<Fixture />);
-    fireEvent.click(screen.getByRole("button", { name: "#work" }));
-    const result = await screen.findByTestId(testId);
-    expect(result.textContent).toContain(text);
-    expect(screen.getByRole("dialog").contains(result)).toBe(true);
-  } finally {
-    cleanup();
-    vi.unstubAllGlobals();
-    dispose();
-  }
-});
-
 const pages = [
   { docName: "alpha", title: "Alpha note", size: 1, modified: "2026-11-20", docExt: ".md" },
   { docName: "target", title: "Target note", size: 1, modified: "2026-11-20", docExt: ".md" },
 ];
 
 test.each([
-  { path: "/api/tags", trigger: "#", ok: ["project"], error: "Failed to load tags" },
   { path: "/api/pages", trigger: "[[", ok: ["Target note", "Alpha note"], error: "Failed to load pages" },
   { path: "/api/page-headings", trigger: "[[target#", ok: ["Target heading"], error: "Failed to load headings for target" },
   { path: "/api/forward-links", trigger: "[[", ok: ["Target note", "Alpha note"], fallback: ["Alpha note", "Target note"] },
@@ -97,7 +49,6 @@ test.each([
       listPages: () => guard("/api/pages", pages),
       listDocuments: () => [],
       suggestions: {
-        listTags: async () => guard("/api/tags", [{ tag: "project", count: 1 }]),
         readDocument: async (docName) => (docName === "source" ? guard("/api/forward-links", path === "/api/backlinks" ? "" : "[[target]]") : guard("/api/page-headings", "# Target heading")),
         listBacklinks: async () => guard("/api/backlinks", path === "/api/backlinks" ? [{ source: "target", title: "Target note" }] : []),
       },
@@ -305,7 +256,6 @@ test.each([{ errorPath: null }, { errorPath: "/api/document" }, { errorPath: "/a
       listPages: () => [{ ...pages[0]!, docName, title: "Previewed document" }],
       listDocuments: () => [],
       suggestions: {
-        listTags: async () => [],
         readDocument: async () => {
           if (errorPath === "/api/document") throw new Error("无法读取文档");
           return "Readable preview excerpt.";
@@ -359,7 +309,6 @@ test.each([{ errorPath: null }, { errorPath: "/api/folder-config" }, { errorPath
       showHidden: () => true,
       rename: async () => ({ moved: {} }),
       duplicate: async () => ({ path: "", paths: [] }),
-      trash: async () => ({ paths: [] }),
       createFolder: async ({ path }) => ({ path }),
       workspace: () => ({ root: "/vault", separator: "/" }),
     }),

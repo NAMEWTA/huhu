@@ -191,7 +191,7 @@ test("空文档显示占位符，Shift-Tab 保留编辑焦点，键入后持久�
   }
 });
 
-test("# 与 [[ 候选来自当前 Vault，插入后保存并重开", async () => {
+test("井号保持为正文，维基链接候选来自当前 Vault 并可保存重开", async () => {
   const { page, vault, close } = await openApp();
   const file = path.join(vault, filename);
   try {
@@ -203,10 +203,8 @@ test("# 与 [[ 候选来自当前 Vault，插入后保存并重开", async () =>
     await page.keyboard.press("End");
     // 起始 Markdown 尾随空格在富文本显示中被折叠。
     await page.keyboard.type(" #closeout");
-    const tag = page.getByTestId("tag-suggestion-tag-closeout");
-    await expect(tag).toBeVisible({ timeout: 10_000 });
-    await tag.click();
-    await expect(editor.locator("[data-tag]")).toContainText("closeout");
+    await expect(editor).toContainText("#closeout");
+    await expect(editor.locator("[data-tag]")).toHaveCount(0);
     await page.keyboard.press("End");
     await page.keyboard.type(" [[target-note#Vault");
     const target = page.getByRole("option").filter({ hasText: "Vault 目标" });
@@ -216,7 +214,7 @@ test("# 与 [[ 候选来自当前 Vault，插入后保存并重开", async () =>
     await expect.poll(() => readFileSync(file, "utf8"), { timeout: 10_000 }).toMatch(/#closeout.*\[\[target-note(?:\.md)?#[^\]]+\]\]/);
     const saved = readFileSync(file, "utf8");
     await reopenSavedNote(page, file, saved);
-    await expect(editor.locator("[data-tag]")).toContainText("closeout");
+    await expect(editor).toContainText("#closeout");
     await expect(editor.locator("[data-wiki-link]")).toContainText("target-note");
   } finally {
     await close();
@@ -500,7 +498,7 @@ test("气泡工具栏把选区转换为脚注，引用和定义保存重开后�
   }
 });
 
-test("Backspace 整体删除行尾标签和维基链接，保存重开后邻接文本仍在", async () => {
+test("Backspace 按字符编辑行尾井号正文，维基链接仍可整体删除", async () => {
   const { page, vault, close } = await openApp();
   const file = path.join(vault, filename);
   try {
@@ -508,20 +506,17 @@ test("Backspace 整体删除行尾标签和维基链接，保存重开后邻接�
     writeFileSync(file, "标签正文 #erase\n\n链接正文 [[target-note]]\n");
     await openNote(page);
     const editor = prose(page);
-    for (const fixture of [
-      { prefix: "标签正文", selector: "[data-tag]" },
-      { prefix: "链接正文", selector: "[data-wiki-link]" },
-    ]) {
-      await expect(editor.locator(fixture.selector)).toBeVisible();
-      await editor.getByText(fixture.prefix, { exact: false }).last().click();
-      await expect(editor).toBeFocused();
-      await page.keyboard.press("End");
-      await page.keyboard.press("Backspace");
-      await expect(editor.locator(fixture.selector)).toHaveCount(0);
-    }
-    await expect.poll(() => readFileSync(file, "utf8"), { timeout: 10_000 }).toMatch(/^标签正文 *\n\n链接正文 *\n$/);
+    await editor.getByText("标签正文", { exact: false }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    await expect(editor).toContainText("#eras");
+    await editor.getByText("链接正文", { exact: false }).last().click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    await expect(editor.locator("[data-wiki-link]")).toHaveCount(0);
+    await expect.poll(() => readFileSync(file, "utf8"), { timeout: 10_000 }).toMatch(/^标签正文 #eras *\n\n链接正文 *\n$/);
     await reopenSavedNote(page, file, readFileSync(file, "utf8"));
-    await expect(editor.getByText("标签正文", { exact: true })).toBeVisible();
+    await expect(editor.getByText("标签正文 #eras", { exact: true })).toBeVisible();
     await expect(editor.getByText("链接正文", { exact: true })).toBeVisible();
     await expect(editor.locator("[data-tag], [data-wiki-link]")).toHaveCount(0);
   } finally {

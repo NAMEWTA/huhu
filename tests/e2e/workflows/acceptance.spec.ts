@@ -1539,12 +1539,16 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
   }
 });
 
-test("知识库资源栏顶部的 Vault 名称按钮：打开“切换 Vault”对话框（原型 title=切换 Vault）", async () => {
+test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换 Vault", async () => {
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
-    await page.getByTestId("notes-vault-switch").click();
+    const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
+    await expect(explorer.getByText("文件资源管理器")).toBeVisible();
+    await expect(explorer.getByRole("button", { name: "切换 Vault" })).toHaveCount(0);
+    await page.getByTestId("vault-name").click();
+    await page.getByTestId("vault-open-other").click();
     await expect(page.getByTestId("svault-switch-dialog")).toBeVisible();
     await page.getByRole("button", { name: "取消" }).click();
     await expect(page.getByTestId("svault-switch-dialog")).toHaveCount(0);
@@ -2584,7 +2588,7 @@ test("AR-06 / AR-10 / AR-09 档案：笔记里的 [[Archives/…/]] 在阅读模
   }
 });
 
-test("AR-16 随包 demo vault：能看到“通讯录”示例，双链与被链接可用", async () => {
+test("AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可用", async () => {
   const { page, vault, close } = await openApp();
   try {
     const fs = await import("node:fs");
@@ -2596,6 +2600,13 @@ test("AR-16 随包 demo vault：能看到“通讯录”示例，双链与被链
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await page.getByTestId("notes-section-tags").click();
+    const tagged = page.getByTestId("notes-explorer-tree").getByTestId("note-item");
+    await expect(tagged.filter({ hasText: "欢迎使用 HUHU" })).toContainText("入门");
+    await expect(tagged.filter({ hasText: "双链示例" })).toContainText("示例");
+    await page.getByRole("button", { name: "入门", exact: true }).click();
+    await expect(tagged).toHaveCount(1);
+    await expect(tagged.first()).toContainText("欢迎使用 HUHU");
     await page.getByTestId("notes-open-archives").click();
     await expect(page.getByTestId("archive-category-card").filter({ hasText: "通讯录" })).toBeVisible();
     await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();

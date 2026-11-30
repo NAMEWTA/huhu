@@ -31,7 +31,7 @@ const RULES: [string, string, string, string][] = [
   ["语义内容", "任务、捕获、自动化规则、运行结果、批注", "Vault 内固定目录的 .md", "否 · 文件本身是真相来源"],
   ["配置", "设置、插件启停、网关、Space、SSH 主机", ".huhu/*.json · .huhu/<插件>/", "否 · 文件本身是真相来源"],
   ["秘密", "保险箱条目值", ".huhu/safe/sealed/（密文）", "否 · 密文 + 用户主密码"],
-  ["可靠性材料", "操作日志与备份、草稿、回收站、运行处理记录、提醒投递记录", ".huhu/operations/ · drafts/ · trash/ · automations/", "否 · 禁止当缓存清理"],
+  ["可靠性材料", "操作日志与备份、草稿、运行处理记录、提醒投递记录", ".huhu/operations/ · drafts/ · automations/", "否 · 禁止当缓存清理"],
   ["历史", "文件历史 shadow 仓库", ".huhu/history/git/", "否 · 可在设置中显式清理"],
   ["机器运行态", "Engine 端点、锁、日志、Herdr 状态、worker 输出", ".huhu/runtime/<机器>/", "应用未运行时可删，但会丢失可恢复的会话"],
   ["缓存", "缩略图、可重建数据", ".huhu/cache/", "是"],

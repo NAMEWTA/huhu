@@ -39,7 +39,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { dispatchTagClickEvent } from '@/editor/extensions/tag-click-plugin';
 import { dispatchExternalLinkClick } from '@/lib/external-link';
 import { cn } from '@/lib/utils';
 import { PropertyInlineLinks } from './PropertyInlineLinks';
@@ -432,24 +431,14 @@ export function ListWidget({ keyName, value, onCommit }: CommonWidgetProps<strin
             data-tag-invalid={renderAsInvalidTag ? 'true' : undefined}
             className={cn(
               'inline-flex max-w-full min-w-0 items-center break-all text-1sm gap-0.5 rounded-xl py-0.5 pl-2 pr-1.5 transition-colors',
-              renderAsTag &&
-                'bg-primary/10 font-medium text-primary has-[button[data-tag]:hover]:bg-primary/20 has-[button[data-tag]:active]:bg-primary/25',
+              renderAsTag && 'bg-primary/10 font-medium text-primary',
               renderAsInvalidTag &&
                 'bg-destructive/10 font-medium text-destructive ring-1 ring-destructive/40',
               !renderAsTag && !renderAsInvalidTag && 'bg-muted',
             )}
           >
             {renderAsTag ? (
-              <button
-                type="button"
-                data-tag={chip}
-                aria-label={t`Open documents tagged #${chip}`}
-                dir="auto"
-                onClick={(event) => dispatchTagClickEvent(chip, event.currentTarget)}
-                className="cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                #{chip}
-              </button>
+              <span dir="auto">#{chip}</span>
             ) : (
               <PropertyInlineLinks text={chip} />
             )}
@@ -749,7 +738,7 @@ export function ComplexValueWidget({ keyName, value }: ComplexValueWidgetProps) 
 
 const COMPLEX_PREVIEW_KEY_LIMIT = 4;
 
-function summarizeComplexValue(value: FrontmatterValue): string {
+export function summarizeComplexValue(value: FrontmatterValue): string {
   if (Array.isArray(value)) {
     return value.length === 1 ? '[1 item]' : `[${value.length} items]`;
   }

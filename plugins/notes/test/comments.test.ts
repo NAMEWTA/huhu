@@ -189,13 +189,11 @@ describe("CommentsService", () => {
     expect(svc.list("笔记.md")[0]?.state).toBe("orphaned");
     expect((await svc.relocate(created.id, at(original, "相同词句"))).state).toBe("anchored");
   });
-  test("文档改名：批注的 documentPath 同步；永久删除：批注一起删除", async () => {
+  test("文档改名时同步批注的 documentPath", async () => {
     const { svc } = await setup(DOC);
     const c = await svc.create({ path: "笔记.md", target: "file", text: "x", author: "我" });
     await svc.moveDocuments({ "笔记.md": "新/笔记.md" });
     expect(svc.list().find((x) => x.id === c.id)?.documentPath).toBe("新/笔记.md");
-    await svc.deleteForDocument("note-1", "新/笔记.md");
-    expect(svc.list()).toEqual([]);
   });
   test("CRLF 笔记：锚点按编辑器看到的 LF 文本计算", async () => {
     const crlf = "# 标题\r\n\r\n第二行的一句话。\r\n";
@@ -206,18 +204,16 @@ describe("CommentsService", () => {
     expect(c.anchor?.exact).toBe("一句话");
     expect(c.anchor?.start).toBe(sel.start);
   });
-  test("回收站里同路径旧笔记的批注不会贴到同名新笔记上，永久删除也不会误删新笔记的批注", async () => {
+  test("系统还原的同路径文件按新文档识别，旧批注仍按原文档身份保存", async () => {
     const { svc } = await setup(DOC);
     const old = await svc.create({ path: "笔记.md", target: "file", text: "旧笔记的批注", author: "我" });
-    // 模拟：旧笔记进回收站后，同名新笔记分配了新 id
+    // 模拟系统回收后同路径文件被当作外部文件重新接纳。
     const lookup = (svc as unknown as { d: { noteId(rel: string): string | null; ensureId(rel: string): Promise<string> } }).d;
     lookup.noteId = () => "note-新";
     lookup.ensureId = async () => "note-新";
     const fresh = await svc.create({ path: "笔记.md", target: "file", text: "新笔记的批注", author: "我" });
     expect(svc.list("笔记.md").map((c) => c.id)).toEqual([fresh.id]);
-    await svc.deleteForDocument("note-1", "笔记.md"); // 永久删除旧回收站条目（旧 id）
-    expect(svc.list("笔记.md").map((c) => c.id)).toEqual([fresh.id]);
-    expect(svc.list().map((c) => c.id)).not.toContain(old.id);
+    expect(svc.list().map((c) => c.id)).toEqual(expect.arrayContaining([old.id, fresh.id]));
   });
   test("旧回复只转换一次，保留原正文、作者、锚点及完整备份", async () => {
     const { svc, ops, root } = await setup(DOC);

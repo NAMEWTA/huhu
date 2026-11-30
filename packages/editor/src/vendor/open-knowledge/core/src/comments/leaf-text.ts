@@ -36,8 +36,6 @@ export function commentLeafText(node: PMNode): string {
       return attr(node, 'alias') || attr(node, 'target');
     case 'wikiLinkEmbed':
       return attr(node, 'target');
-    case 'tag':
-      return `#${attr(node, 'value')}`;
     case 'mathInline':
       return attr(node, 'formula');
     case 'image':

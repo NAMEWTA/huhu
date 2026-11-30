@@ -1,14 +1,15 @@
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
+import { inspectSystemDeletion } from "@huhu/vault";
 import { EngineSupervisor } from "../src/main/engine-supervisor.js";
 
-const { app, fork, openExternal } = vi.hoisted(() => ({ app: { isPackaged: false, getPath: () => "fixture-user-data" }, fork: vi.fn(), openExternal: vi.fn() }));
+const { app, fork, openExternal, trashItem } = vi.hoisted(() => ({ app: { isPackaged: false, getPath: () => "fixture-user-data" }, fork: vi.fn(), openExternal: vi.fn(), trashItem: vi.fn() }));
 vi.mock("electron", async () => {
   const { MessageChannel } = await import("node:worker_threads");
-  return { app, utilityProcess: { fork }, MessageChannelMain: MessageChannel, shell: { openExternal } };
+  return { app, utilityProcess: { fork }, MessageChannelMain: MessageChannel, shell: { openExternal, trashItem } };
 });
 
 class Child extends EventEmitter {
@@ -20,6 +21,7 @@ afterEach(() => {
   app.isPackaged = false;
   fork.mockReset();
   openExternal.mockReset();
+  trashItem.mockReset();
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });
@@ -57,6 +59,28 @@ test("邮箱授权只由在线 Engine 请求，并只打开预期的提供商及
     google: true,
     microsoft: true,
   });
+});
+
+test("Engine 只把通过路径和修订校验的文件交给系统回收站", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-host-trash-"));
+  try {
+    vi.stubEnv("HUHU_HERDR_BIN", "fixture-herdr");
+    const child = new Child();
+    fork.mockReturnValueOnce(child);
+    new EngineSupervisor(root, {}, () => undefined, "fixture-engine.js").start();
+    child.emit("message", { type: "ready", port: 1234, rendererToken: "fixture", vaultId: "v" });
+    writeFileSync(path.join(root, "note.md"), "source");
+    const { absolute, revision } = inspectSystemDeletion(root, "note.md");
+    trashItem.mockImplementation(async (file: string) => { renameSync(file, path.join(root, "host-result.md")); });
+    child.emit("message", { type: "system-trash:move", id: "stale", path: "note.md", revision: "old" });
+    child.emit("message", { type: "system-trash:move", id: "outside", path: "../outside", revision });
+    child.emit("message", { type: "system-trash:move", id: "allowed", path: "note.md", revision });
+    await vi.waitFor(() => expect(child.postMessage.mock.calls).toHaveLength(3));
+    expect(trashItem).toHaveBeenCalledExactlyOnceWith(absolute);
+    expect(Object.fromEntries(child.postMessage.mock.calls.map(([result]) => [result.id, result.accepted]))).toEqual({ stale: false, outside: false, allowed: true });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("安装资源缺失时不向 Engine 传递开发用受保护宿主", () => {

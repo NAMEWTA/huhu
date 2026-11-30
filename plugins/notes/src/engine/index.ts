@@ -1,9 +1,9 @@
 import { dailyNotePath, todayInZone } from "../shared/daily.js";
 import { legacyTextEncodings } from "../shared/text-encoding.js";
-import { errors, isWorkbenchCaller } from "@huhu/contracts";
+import { errors, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
-import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
+import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions } from "@huhu/kernel";
 import { normalizeRelPath, OperationLog, protectedKindOf, resolveReadableAsset, versionOf } from "@huhu/vault";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -29,9 +29,9 @@ const VersionedPath = Path.extend({ expectedVersion: z.string().optional() });
 const DraftView = Draft.extend({ version: z.string().optional() });
 const HiddenPreferences = z.object({ hiddenPaths: z.array(z.string()), version: z.string().optional() });
 const HiddenSetResult = z.union([HiddenPreferences, z.object({ version: z.string() })]);
-const NoteRef = z.object({ path: z.string(), id: z.string().nullable(), title: z.string(), trashId: z.string().optional(), deletedAt: z.string().optional(), favorite: z.boolean().optional(), tags: z.array(z.string()).optional() });
+const NoteRef = z.object({ path: z.string(), id: z.string().nullable(), title: z.string(), favorite: z.boolean().optional(), tags: z.array(z.string()).optional() });
 const Moved = z.object({ moved: z.record(z.string(), z.string()), rewrittenFiles: z.array(z.string()), ambiguous: z.array(z.string()) });
-const Filter = z.union([z.enum(["all", "favorites", "daily", "trash"]), z.object({ tag: z.string() })]);
+const Filter = z.union([z.enum(["all", "favorites", "daily"]), z.object({ tag: z.string().nullable() })]);
 
 const notesReadDescriptor = descriptor({
   name: "notes.read",
@@ -189,38 +189,16 @@ const noteTools = {
     }),
     output: z.object({ path: z.string(), size: z.number(), deduped: z.boolean() }),
   }),
-  trash: descriptor({
-    name: "notes.trash",
-    title: "移入笔记回收站",
-    description: "移入笔记回收站。",
+  delete: descriptor({
+    name: "notes.delete",
+    title: "删除笔记",
+    description: "将笔记移到系统回收站，系统拒收时返回永久删除确认。",
     ...publicTool,
     scope: "write",
     risk: "high",
     ...durableExternal,
-    input: VersionedPath.extend({ noteId: z.string().nullable().optional() }),
-    output: z.object({ trashId: z.string() }),
-  }),
-  restore: descriptor({
-    name: "notes.restore",
-    title: "恢复笔记",
-    description: "恢复笔记。",
-    ...publicTool,
-    scope: "write",
-    risk: "high",
-    ...durableExternal,
-    input: z.object({ trashId: z.string(), newName: z.string().optional() }),
-    output: z.object({ path: z.string() }),
-  }),
-  deletePermanent: descriptor({
-    name: "notes.deletePermanent",
-    title: "永久删除笔记",
-    description: "永久删除笔记。",
-    ...publicTool,
-    scope: "write",
-    risk: "high",
-    ...durableExternal,
-    input: z.object({ trashId: z.string(), confirmed: z.boolean().optional() }),
-    output: z.object({ ok: z.literal(true) }),
+    input: VersionedPath.extend({ noteId: z.string().nullable().optional(), confirmation: PermanentDeletionConfirmation.optional() }),
+    output: SystemDeletionResult,
   }),
   hiddenGet: descriptor({
     name: "notes.hidden.get",
@@ -435,14 +413,6 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
     if (!workbench(c)) resolveReadableAsset(files.root, rel);
     return rel;
   };
-  const trashEntry = (c: CapabilityContext, trashId: string) => {
-    const meta = api.vault.trash.list().find((entry) => entry.trashId === trashId);
-    if (!workbench(c)) {
-      if (!meta) throw errors.notFound("回收站条目不存在");
-      writePath(c, meta.originalPath);
-    }
-    return meta;
-  };
   const draftName = (rel: string) => `note-${createHash("sha1").update(rel).digest("hex").slice(0, 16)}.json`;
   const draftFile = (name: string) => path.join(api.vault.stateDir, "drafts", name);
   const draftFor = (c: CapabilityContext, rel: string) => {
@@ -472,7 +442,7 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
     stateDir: api.vault.stateDir,
     ops,
     index: api.vault.index,
-    trash: api.vault.trash,
+    deletion: api.vault.deletion,
     now: opts.now ?? (() => new Date()),
     zone: opts.zone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone),
     draftMoveSteps: (from, to) => {
@@ -618,38 +588,19 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
     }),
   );
   api.defineCapability(
-    bind(noteTools.trash, async (c, i) => {
+    bind(noteTools.delete, async (c, i) => {
       const rel = writePath(c, i.path);
       if (!workbench(c) || i.expectedVersion !== undefined) checkVersion(c, i.expectedVersion, noteVersion(rel));
       const currentId = svc.noteId(rel);
       if (!workbench(c) && currentId !== (i.noteId ?? null)) throw errors.invalidInput("笔记 ID 与当前路径不符");
-      const r = await svc.trash(rel, i.expectedVersion);
-      changed(null, "deleted");
-      return r;
-    }),
-  );
-  api.defineCapability(
-    bind(noteTools.restore, async (c, i) => {
-      trashEntry(c, i.trashId);
-      const p = await svc.restore(
-        i.trashId,
-        i.newName,
-        (rel) => writePath(c, rel),
-        (documents) => comments.trashProjection(documents, "restore"),
-      );
-      changed(null, "created");
-      return { path: p };
-    }),
-  );
-  api.defineCapability(
-    bind(noteTools.deletePermanent, async (c, i) => {
-      if (!workbench(c) && !i.confirmed) throw errors.invalidInput("必须确认永久删除指定回收站条目");
-      const meta = trashEntry(c, i.trashId);
-      await svc.deletePermanent(i.trashId, (documents) => comments.trashProjection(documents, "purge"));
-      if (meta) {
-        changed(meta.noteId, "deleted");
-      }
-      return { ok: true as const };
+      const options = systemDeletionOptions(c, noteTools.delete.name, i);
+      const result = await svc.delete(rel, { ...options, beforeCommit() {
+        options.beforeCommit();
+        writePath(c, rel);
+        if (!workbench(c) && svc.noteId(rel) !== currentId) throw errors.invalidInput("笔记 ID 与当前路径不符");
+      } });
+      if (result.status === "removed") changed(currentId, "deleted");
+      return result;
     }),
   );
   api.defineCapability(bind(noteTools.hiddenGet, (c) => (workbench(c) ? { hiddenPaths: svc.hiddenPaths() } : svc.hiddenPreferences())));

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { errors, HuhuError, isWorkbenchCaller, newId, type CaptureFrontmatter, type EventPayload, type EventType } from "@huhu/contracts";
 import { canonicalJson, type CapabilityContext } from "@huhu/kernel";
-import type { Entity, SemanticRepository, Trash } from "@huhu/vault";
+import type { DeletionOptions, Entity, SemanticRepository, SystemDeletion } from "@huhu/vault";
 
 export type CaptureSource = CaptureFrontmatter["source"];
 export type ConvertTarget = "task" | "note" | "archive";
@@ -22,7 +22,7 @@ export interface CaptureDto {
 
 export interface InboxDeps {
   repo: SemanticRepository;
-  trash: Trash;
+  deletion: SystemDeletion;
   publish<T extends EventType>(type: T, payload: EventPayload<T>): void;
   now(): Date;
   createTarget(kind: ConvertTarget, fields: Record<string, unknown>, conversionId: string, captureId: string, signal?: AbortSignal): Promise<void>;
@@ -182,10 +182,11 @@ export class InboxService {
     return this.setStatus(current, { status: "pending", processedAt: null, result: null, conversion: undefined });
   }
 
-  /** 只删除原始记录（进回收站）；转化生成的内容保留。 */
-  async delete(id: string): Promise<void> {
-    const cur = this.read(id);
-    await this.d.trash.moveIn(cur.path, cur.id, { expectedVersion: cur.version });
-    this.d.publish("entity.changed", { kind: "capture", id, op: "deleted" });
+  /** 已转换的目标独立于原收件项。 */
+  async delete(id: string, options: DeletionOptions) {
+    const current = this.read(id);
+    const result = await this.d.deletion.remove(current.path, { ...options, expectedVersion: options.expectedVersion ?? current.version });
+    if (result.status === "removed") this.d.publish("entity.changed", { kind: "capture", id, op: "deleted" });
+    return result;
   }
 }

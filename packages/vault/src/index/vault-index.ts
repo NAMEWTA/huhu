@@ -3,7 +3,7 @@ import path from "node:path";
 import { splitDocument, parseFrontmatter } from "../semantic/frontmatter.js";
 import { isIgnored, takeSnapshot } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
-import { parseTags, parseWikiLinks, type WikiLink } from "./links.js";
+import { parseWikiLinks, type WikiLink } from "./links.js";
 import { SearchIndex, type SearchHit } from "./search.js";
 
 const MAX_INDEX_BYTES = 10 * 1024 * 1024;
@@ -173,8 +173,8 @@ export class VaultIndex {
     // 文件夹笔记（文件夹里的 index.md）没有显式标题时，以文件夹名为标题（不取 H1）
     const folder = folderNoteDir(rel);
     const title = typeof fm.data["title"] === "string" ? (fm.data["title"] as string) : folder !== null ? path.posix.basename(folder) : (/^#\s+(.+)$/m.exec(body)?.[1] ?? base);
-    const fmTags = Array.isArray(fm.data["tags"]) ? (fm.data["tags"] as unknown[]).map(String) : [];
-    const tags = [...new Set([...fmTags, ...parseTags(body)])];
+    const yamlTags = fm.data["tags"];
+    const tags = [...new Set((Array.isArray(yamlTags) ? yamlTags : [yamlTags]).flatMap((tag) => typeof tag === "string" && tag.trim() ? [tag.trim()] : []))];
     const links = parseWikiLinks(body);
     if (!huhuKind) notes.set(rel, { path: rel, title, tags, links });
     else notes.delete(rel);

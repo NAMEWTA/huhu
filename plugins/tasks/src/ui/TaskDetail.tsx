@@ -1,7 +1,7 @@
 import type { RichEditorPort } from "@huhu/editor/rich";
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
 import { Badge, Button, IconButton } from "@huhu/ui";
-import { requestOpenPath, useCapability, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import { requestOpenPath, SystemDeleteDialog, useCapability, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { AlertTriangle, Copy, FileText, Pencil, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { t } from "./i18n.js";
@@ -186,28 +186,14 @@ export function TaskDetail({
         <CommentComposer key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} />
       </div>
       {confirmDelete ? (
-        <div className="hu-modal-backdrop" role="presentation">
-          <div className="hu-modal" role="alertdialog" aria-labelledby="del-title" aria-describedby="del-desc" data-testid="detail-delete-dialog">
-            <div className="hu-modal-head">
-              <div>
-                <h2 id="del-title">{t.detail.deleteTitle}</h2>
-              </div>
-            </div>
-            <div className="hu-modal-body">
-              <p id="del-desc" className="hu-confirm-description">
-                {t.detail.deleteBody(task.title)}
-              </p>
-            </div>
-            <div className="hu-modal-footer">
-              <Button autoFocus onClick={() => setConfirmDelete(false)}>
-                {t.detail.cancel}
-              </Button>
-              <Button variant="danger" onClick={onDelete} data-testid="detail-delete-confirm">
-                {t.detail.deleteDo}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <SystemDeleteDialog
+          capability="tasks.delete"
+          entries={[{ path: task.path, input: { id: task.id, expectedVersion: task.version } }]}
+          onClose={() => setConfirmDelete(false)}
+          onRemoved={onDelete}
+          testId="detail-delete-dialog"
+          confirmTestId="detail-delete-confirm"
+        />
       ) : null}
     </aside>
   );

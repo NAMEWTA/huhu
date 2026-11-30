@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { TaskOrigin, TaskWritable } from "@huhu/contracts";
-import { OperationLog, SemanticRepository, Trash, VaultFiles } from "@huhu/vault";
+import { OperationLog, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test } from "vitest";
 import { TasksService } from "../src/engine/service.js";
 
@@ -20,7 +20,8 @@ function setup(nowIso = "2026-11-10T12:00:00Z", over: { hasActiveRun?: (id: stri
   let now = new Date(nowIso);
   const svc = new TasksService({
     repo: new SemanticRepository(files, new OperationLog(files, path.join(d, "ops"))),
-    trash: new Trash(files),
+    deletion: new SystemDeletion(files, async ({ path: relative }) => { renameSync(files.abs(relative), path.join(d, "os-trash.md")); return true; }),
+    files,
     publish: (t, p) => events.push([t, p]),
     zone: () => "UTC",
     now: () => now,
@@ -232,9 +233,9 @@ describe("TasksService（schema 2）", () => {
       path.join(root, "Task Runs/r--run-aaa111.md"),
       `---\nhuhu: {kind: task-run, id: run-aaa111, schema: 1}\ntaskId: ${t.id}\nruleId: rule-1\nprocessingKey: k\nattempt: 1\nstate: succeeded\nprovider: codex\nspaceId: space-1\ncwd: /x\nmachineId: m\n---\n`,
     );
-    await svc.delete(t.id);
+    await expect(svc.delete(t.id, { owner: "fixture" })).resolves.toMatchObject({ status: "removed", disposition: "trash" });
     expect(() => svc.read(t.id)).toThrow();
     expect(readdirSync(path.join(root, "Task Runs"))).toHaveLength(1);
-    expect(readdirSync(path.join(root, ".huhu/trash"))).toHaveLength(1);
+    expect(readdirSync(path.dirname(root))).toContain("os-trash.md");
   });
 });

@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 import { FILE_TREE_TAG_NAME } from "@pierre/trees";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { Toaster } from "sonner";
 import { expect, test, vi } from "vitest";
 import { HostConfigProvider } from "../src/host/config-provider";
-import { installDesktopBridge } from "../src/host/desktop-bridge";
-import { DEFAULT_FEATURES } from "../src/host/ok-host";
 import { DocumentProvider } from "../src/host/document-context";
 import { hostFetch, registerHostRoutes } from "../src/host/host-fetch";
 import { filesRoutes, type HostFsEntry } from "../src/host/routes/files";
@@ -31,13 +29,12 @@ const newEntry = (path: string): HostFsEntry => ({ name: path, path, kind: "file
 test.each([
   { endpoint: "/api/duplicate-path", invoke: () => emitFileTreeMenuActionDuplicate(target), result: "copy.md", toast: "File duplicated" },
   { endpoint: "/api/rename-path", invoke: () => emitFileTreeMenuActionRename(target), rename: true, result: destination },
-  { endpoint: "/api/delete-path", invoke: () => emitFileTreeMenuActionDelete(target), confirm: true, result: null },
   { endpoint: "/api/template/import", invoke: () => emitFileTreeMenuActionImportTemplate(target, false), result: "模板/source.md", toast: "Template imported" },
   { endpoint: "/api/create-folder", createFolder: true },
   { endpoint: "/api/documents", listing: true },
   { endpoint: "/api/workspace", workspace: true },
   { endpoint: "/api/upload", upload: true, result: "upload.txt" },
-])("H04 resource tree $endpoint reflects accepted operations and rejected writes", async ({ endpoint, invoke, confirm, result, toast, createFolder, rename, listing, upload, workspace }) => {
+])("H04 resource tree $endpoint reflects accepted operations and rejected writes", async ({ endpoint, invoke, result, toast, createFolder, rename, listing, upload, workspace }) => {
   for (const failed of [true, false]) {
     const folders: string[] = [];
     const tree = createRef<FileTreeHandle>();
@@ -64,10 +61,6 @@ test.each([
         duplicate: async () => {
           change([...entries, newEntry("copy.md")]);
           return { path: "copy.md", paths: ["copy.md"] };
-        },
-        trash: async () => {
-          change([]);
-          return { paths: [path] };
         },
         importTemplate: async () => {
           change([...entries, newEntry("模板/source.md")]);
@@ -101,7 +94,6 @@ test.each([
       return response;
     });
     const query = new QueryClient();
-    const removeBridge = confirm ? installDesktopBridge({ features: DEFAULT_FEATURES, openExternal: () => {} }) : undefined;
     try {
       render(
         <QueryClientProvider client={query}>
@@ -157,10 +149,6 @@ test.each([
         fireEvent.input(input, { target: { value: "renamed" } });
         fireEvent.keyDown(input, { key: "Enter" });
       }
-      if (confirm) {
-        const dialog = await screen.findByRole("alertdialog", { name: /delete "source"/i });
-        fireEvent.click(within(dialog).getByRole("button", { name: "Move to Trash" }));
-      }
       await waitFor(() => expect(responses.map(({ status }) => status)).toContain(failed ? 500 : 200));
       if (failed) {
         const error = await screen.findByText(failure);
@@ -188,7 +176,6 @@ test.each([
     } finally {
       cleanup();
       query.clear();
-      removeBridge?.();
       stop();
       dispose();
       window.location.hash = "";

@@ -59,11 +59,11 @@ describe('ListWidget — render-side invalid tag flagging', () => {
     expect(chip?.getAttribute('data-slot')).not.toBe('tooltip-trigger');
   });
 
-  test('valid tags render as `#tag` clickable buttons (unchanged from pre-PR behavior)', () => {
+  test('valid tags render as plain chips with a remove control', () => {
     const { container } = renderWidget({ keyName: 'tags', value: ['showcase'] });
-    const tagBtn = container.querySelector('button[data-tag="showcase"]');
-    expect(tagBtn).not.toBeNull();
-    expect(tagBtn?.textContent).toBe('#showcase');
+    const chip = container.querySelector('[data-testid="list-chip"]');
+    expect(chip?.textContent).toBe('#showcase');
+    expect(chip?.querySelectorAll('button')).toHaveLength(1);
   });
 });
 

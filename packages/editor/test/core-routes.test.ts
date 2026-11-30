@@ -4,22 +4,12 @@ import { coreRoutes } from "../src/host/routes/core";
 import { loadBacklinkCount, loadDocContent, resetInternalDocPreviewCache } from "../src/vendor/open-knowledge/app/src/editor/link-preview/internal-doc-preview";
 import { parseApiError } from "../src/vendor/open-knowledge/app/src/lib/parse-api-error";
 
-const source = { docName: "source", title: "Source", size: 1, modified: "2026-11-20", docExt: "md", tags: ["work"] };
-const target = { ...source, docName: "target", title: "Target", tags: ["work/project"] };
+const source = { docName: "source", title: "Source", size: 1, modified: "2026-11-20", docExt: "md" };
+const target = { ...source, docName: "target", title: "Target" };
 
 const cases = [
   { path: "/api/pages", body: { pages: [source, target] } },
   { path: "/api/documents", body: { documents: [] } },
-  {
-    path: "/api/tags",
-    body: {
-      tags: [
-        { name: "work", count: 2, isLeaf: false },
-        { name: "work/project", count: 1, isLeaf: true },
-      ],
-    },
-  },
-  { path: "/api/tag-documents?tag=Work&docName=source", body: { docs: [{ docName: "target", title: "Target", matchingTags: ["work/project"] }] } },
   { path: "/api/page-headings?docName=source", body: { docName: "source", headings: [{ level: 1, text: "Outline", slug: "outline" }] } },
   { path: "/api/forward-links?docName=source", body: { docName: "source", forwardLinks: [{ kind: "doc", docName: "target", anchor: null, title: "Target", snippet: null }] } },
   { path: "/api/backlinks?docName=source", body: { docName: "source", backlinks: [{ source: "target", title: "Target", anchor: null, snippet: null }] } },
@@ -38,11 +28,6 @@ test.each(cases)("core host route $path returns its client shape and preserves t
       listPages: () => value([source, target]),
       listDocuments: () => value([]),
       suggestions: {
-        listTags: async () =>
-          value([
-            { tag: "work", count: 2 },
-            { tag: "work/project", count: 1 },
-          ]),
         readDocument: async (name) => value(name === "source" ? "# Outline\n\n```md\n# Hidden\n```\n\n[[target]]\n" : name === "target" ? "# Target\n" : null),
         listBacklinks: async (name) => value(name === "source" ? [{ source: "target", title: "Target" }] : []),
       },

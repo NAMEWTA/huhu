@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CapabilityResultSchema } from "@huhu/contracts";
+import { CapabilityResultSchema, SystemDeletionResult } from "@huhu/contracts";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { run } from "../../../apps/cli/src/main.js";
@@ -32,9 +32,16 @@ afterEach(async () => {
   work.clear();
 });
 
-async function fixture(entry: Entry) {
+async function fixture(entry: Entry, refuseTrash = false) {
   const root = mkdtempSync(path.join(tmpdir(), `huhu-domain-tools-${entry}-`));
-  let engine = await boot({ vaultPath: root, create: true });
+  const moveToSystemTrash = async ({ path: relative }: { path: string }) => {
+    if (refuseTrash) return false;
+    const retired = path.join(root, ".huhu", "system-trash-fixture", randomUUID());
+    mkdirSync(path.dirname(retired), { recursive: true });
+    renameSync(path.join(root, relative), retired);
+    return true;
+  };
+  let engine = await boot({ vaultPath: root, create: true, moveToSystemTrash });
   work.set(root, engine);
   const callDesktop = async (capability: string, input: unknown = {}) => {
     const reply = await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
@@ -94,7 +101,7 @@ async function fixture(entry: Entry) {
   };
   const restart = async () => {
     await engine.shutdown();
-    engine = await boot({ vaultPath: root });
+    engine = await boot({ vaultPath: root, moveToSystemTrash });
     work.set(root, engine);
     if (session) {
       expect((await mcpRequest(endpoint(), gateway.token, mcpRpc("tools/list"), session.handle)).status).toBe(404);
@@ -154,17 +161,13 @@ async function cases(f: Fixture): Promise<Case[]> {
   const write = (id: string, arrange: Case["arrange"], verify: Case["verify"], risk?: "high"): Case => ({ id, mode: "write", arrange, verify, ...(risk && { risk }) });
   const read = (id: string, arrange: Case["arrange"], verify: Case["verify"], risk?: "high"): Case => ({ id, mode: "read", arrange, verify, ...(risk && { risk }) });
   const makeNote = async (name: string) => z.object({ path: z.string(), id: z.string() }).parse(await f.callDesktop("notes.create", { name }));
-  const putInTrash = async (name: string) => {
-    const item = await makeNote(name);
-    return z.object({ trashId: z.string() }).parse(await f.callDesktop("notes.trash", { path: item.path }));
-  };
   const capture = async (title: string) => IdVersion.parse(await f.callDesktop("inbox.capture", { title, body: BODY }));
   const captureRead = async (id: string) => {
     const captures = z.array(z.object({ id: z.string(), version: z.string(), status: z.string(), body: z.string(), result: z.unknown() })).parse(await f.callDesktop("inbox.list"));
     return captures.find((item) => item.id === id);
   };
   const note = await makeNote("Favorite-and-attachment");
-  const trashes = { toTrash: await makeNote("ToTrash"), restore: await putInTrash("ToRestore"), destroy: await putInTrash("ToDestroy") };
+  const disposable = await makeNote("ToTrash");
   const drafts = await makeNote("DraftSource");
   f.put("Fixture Template.md", "# Fixture source");
   f.put("模板/Existing.md", "An existing template");
@@ -211,7 +214,7 @@ async function cases(f: Fixture): Promise<Case[]> {
       "archives.types.delete",
       () => ({ path: DELETABLE_TYPE, expectedVersion: typeVersion, confirmed: true }),
       (data) => {
-        expect(data).toMatchObject({ trashed: 2 });
+        expect(data).toMatchObject({ status: "removed", disposition: "trash" });
         expect(f.exists(DELETABLE_TYPE)).toBe(false);
       },
       "high",
@@ -274,29 +277,11 @@ async function cases(f: Fixture): Promise<Case[]> {
       },
     ),
     write(
-      "notes.trash",
-      () => ({ path: trashes.toTrash.path, noteId: trashes.toTrash.id, expectedVersion: f.version(trashes.toTrash.path) }),
+      "notes.delete",
+      () => ({ path: disposable.path, noteId: disposable.id, expectedVersion: f.version(disposable.path) }),
       (data) => {
-        expect(data).toMatchObject({ trashId: expect.any(String) });
-        expect(f.exists(trashes.toTrash.path)).toBe(false);
-      },
-      "high",
-    ),
-    write(
-      "notes.restore",
-      () => trashes.restore,
-      (data) => {
-        expect(data).toEqual({ path: "ToRestore.md" });
-        expect(f.exists("ToRestore.md")).toBe(true);
-      },
-      "high",
-    ),
-    write(
-      "notes.deletePermanent",
-      () => ({ ...trashes.destroy, confirmed: true }),
-      (data) => {
-        expect(data).toEqual({ ok: true });
-        expect(f.exists(`.huhu/trash/${trashes.destroy.trashId}`)).toBe(false);
+        expect(data).toEqual({ status: "removed", path: disposable.path, disposition: "trash" });
+        expect(f.exists(disposable.path)).toBe(false);
       },
       "high",
     ),
@@ -427,9 +412,9 @@ async function cases(f: Fixture): Promise<Case[]> {
     ),
     write(
       "inbox.delete",
-      () => ({ id: items.delete.id, expectedVersion: items.delete.version, confirmed: true }),
+      () => ({ id: items.delete.id, expectedVersion: items.delete.version }),
       async (data) => {
-        expect(data).toEqual({ ok: true });
+        expect(data).toMatchObject({ status: "removed", disposition: "trash" });
         expect(await captureRead(items.delete.id)).toBeUndefined();
       },
       "high",
@@ -509,7 +494,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const catalog = z.object({ name: z.string(), plugin: z.string(), scope: z.string().nullable(), risk: z.string().optional(), availability: z.string(), exposable: z.boolean(), selected: z.boolean().nullable() });
     const entries = z.array(catalog).parse(await f.callDesktop("capabilities.list"));
     const shared = entries.filter(({ plugin }) => ["notes", "inbox", "agent-guide"].includes(plugin));
-    expect(shared).toHaveLength(57);
+    expect(shared).toHaveLength(55);
     const commentNames = shared
       .map(({ name }) => name)
       .filter((name) => name.startsWith("comments."))
@@ -522,7 +507,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       expect(f.engine().registry.get(registered.name)?.defaultExposed).toBe(false);
     }
 
-    expect(matrix).toHaveLength(33);
+    expect(matrix).toHaveLength(31);
     for (const row of matrix) {
       const listedName = entry === "mcp" ? row.id.replaceAll(".", "_") : row.id;
       const input = await row.arrange();
@@ -680,6 +665,34 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     expect(await f.invoke("tasks.create", { title: "Direct Tool", body: regular }, randomUUID())).toMatchObject({ ok: true, data: { body: regular } });
   });
 
+  test("system refusal is non-destructive until a current explicit confirmation", { timeout: 45_000 }, async () => {
+    const f = await fixture(entry, true);
+    const rel = "拒收原件.md";
+    f.put(rel, "# 初始原件");
+    await f.choose("notes.delete", true);
+    const first = await f.invoke("notes.delete", { path: rel, expectedVersion: f.version(rel) }, randomUUID());
+    expect(first).toMatchObject({ ok: true });
+    const refusal = SystemDeletionResult.parse(first?.ok ? first.data : undefined);
+    if (refusal.status !== "confirm-permanent") throw new Error("fixture refused the system move");
+    const confirmation = { token: refusal.token, revision: refusal.revision };
+    expect(f.get(rel)).toBe("# 初始原件");
+
+    await f.choose("notes.delete", false);
+    expect(await f.invoke("notes.delete", { path: rel, expectedVersion: f.version(rel), confirmation }, randomUUID())).toMatchObject({ ok: false });
+    expect(f.get(rel)).toBe("# 初始原件");
+    await f.choose("notes.delete", true);
+
+    f.put(rel, "# 外部修改");
+    expect(await f.invoke("notes.delete", { path: rel, expectedVersion: f.version(rel), confirmation }, randomUUID())).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    const next = await f.invoke("notes.delete", { path: rel, expectedVersion: f.version(rel) }, randomUUID());
+    const current = SystemDeletionResult.parse(next?.ok ? next.data : undefined);
+    if (current.status !== "confirm-permanent") throw new Error("fixture refused the system move");
+    expect(await f.invoke("notes.delete", { path: rel, expectedVersion: f.version(rel), confirmation: { token: current.token, revision: current.revision } }, randomUUID())).toMatchObject({
+      ok: true, data: { path: rel, status: "removed", disposition: "deleted" },
+    });
+    expect(f.exists(rel)).toBe(false);
+  });
+
   test("guarded object paths and stale external versions remain untouched", { timeout: 45_000 }, async () => {
     const f = await fixture(entry);
     f.put("Automations/Original.txt", Buffer.from([0x63, 0x61, 0x66, 0xe9]));
@@ -695,7 +708,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       { id: "notes.templates.import", input: { path: "public.md", expectedVersion: f.version("public.md") }, code: "PERMISSION_DENIED" },
       { id: "notes.attach", input: { notePath: "public.md", dir: "alias", name: "x.png", dataBase64: "YQ==", expectedVersion: f.version("public.md") }, code: "INVALID_INPUT" },
       { id: "folders.create", input: { path: "alias/New Folder" }, code: "PERMISSION_DENIED" },
-      { id: "notes.trash", input: { path: "public.md", expectedVersion: "stale" }, code: "VERSION_CONFLICT" },
+      { id: "notes.delete", input: { path: "public.md", expectedVersion: "stale" }, code: "VERSION_CONFLICT" },
       { id: "notes.hidden.set", input: { hiddenPaths: [".huhu/vault.json"], expectedVersion: "stale" }, code: "PERMISSION_DENIED" },
       { id: "notes.draft.save", input: { path: "public.md", baseVersion: "stale", expectedDraftVersion: null, text: BODY }, code: "VERSION_CONFLICT" },
       { id: "archives.types.delete", input: { path: "Archives/unknown/", expectedVersion: "anything" }, code: "INVALID_INPUT" },
@@ -845,12 +858,8 @@ function mismatch(id: string): object {
       return { encoding: "big5" };
     case "notes.attach":
       return { name: "other.png" };
-    case "notes.trash":
+    case "notes.delete":
       return { expectedVersion: "other" };
-    case "notes.restore":
-      return { newName: "Other Name" };
-    case "notes.deletePermanent":
-      return { confirmed: false };
     case "notes.hidden.set":
       return { hiddenPaths: [] };
     case "notes.setFavorite":
@@ -872,7 +881,7 @@ function mismatch(id: string): object {
     case "inbox.undo":
       return { expectedVersion: "other" };
     case "inbox.delete":
-      return { confirmed: false };
+      return { expectedVersion: "other" };
     case "guide.preserve":
     case "guide.restoreBuiltin":
       return { expectedVersions: { [GUIDE]: "other" } };

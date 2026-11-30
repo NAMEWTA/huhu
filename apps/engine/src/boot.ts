@@ -4,6 +4,7 @@ import path from "node:path";
 import MailComposer from "nodemailer/lib/mail-composer";
 import SMTPConnection from "nodemailer/lib/smtp-connection";
 import { z } from "zod";
+import trashItem from "trash";
 import {
   CapabilityRegistry,
   Dispatcher,
@@ -68,7 +69,9 @@ import {
   OperationLog,
   readEngineEndpoint,
   SemanticRepository,
-  Trash,
+  SystemDeletion,
+  inspectSystemDeletion,
+  type SystemTrashPort,
   Vault,
   VaultIndex,
   VaultWatcher,
@@ -113,6 +116,7 @@ export interface BootOptions {
   moduleCredentialProtection?: LocalCredentialProtection;
   /** 当前桌面宿主的邮箱授权配置与可信浏览器入口。 */
   mailOAuth?: mail.MailOAuthRuntime;
+  moveToSystemTrash?: SystemTrashPort;
   lifecycle?: { mode: EngineMode; requestStop(): void };
 }
 
@@ -203,10 +207,18 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
   const repo = new SemanticRepository(vault.files, operations);
   repo.onWritten = (paths) => index.refreshPaths(paths);
-  const trash = new Trash(vault.files, undefined, operations);
+  const deletion = new SystemDeletion(vault.files, opts.moveToSystemTrash ?? (async (request) => {
+    const item = inspectSystemDeletion(vault.root, request.path);
+    if (item.revision !== request.revision) throw errors.versionConflict(item.revision);
+    try {
+      await trashItem(item.absolute, { glob: false });
+      return !existsSync(item.absolute);
+    } catch {
+      return false;
+    }
+  }));
   // 只读打开时不能回滚：未完成的多文件操作可能正由另一个（写者）实例执行，回滚会改写用户文件
   if (!vault.readOnly) {
-    trash.cleanupRetired();
     operations.recover();
   }
   void index.build();
@@ -218,7 +230,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   } = createHuhuContext({
     registry,
     events,
-    vault: { repo, files: vault.files, index, trash, vaultId: vault.id, stateDir: vault.stateDir },
+    vault: { repo, files: vault.files, index, deletion, vaultId: vault.id, stateDir: vault.stateDir },
     call: async (caller, capability, input, idempotencyKey, signal) => {
       const r = await dispatcherRef.current!.call(caller, { capability, input, requestId: `${caller}-${Date.now()}`, ...(idempotencyKey ? { idempotencyKey } : {}) }, signal);
       if (!r.ok) throw Object.assign(new Error(r.error.message), { code: r.error.code });

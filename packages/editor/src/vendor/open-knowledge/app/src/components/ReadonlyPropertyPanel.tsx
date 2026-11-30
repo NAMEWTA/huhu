@@ -1,11 +1,12 @@
 import { readFmKeys, readFmRegionWithError } from '@inkeep/open-knowledge-core/bridge';
 import { type FrontmatterValue, inferType } from '@inkeep/open-knowledge-core/frontmatter/schema';
+import type { ReactNode } from "react";
 import { Trans } from '@lingui/react/macro';
 import { PropertyDisclosure } from '@/components/PropertyDisclosure';
 import { PropertyDisplayRow } from '@/components/PropertyDisplayRow';
-import { ComplexValueWidget, isComplexValue, TYPE_ICON } from '@/components/PropertyWidgets';
+import { ComplexValueWidget, isComplexValue, summarizeComplexValue, TYPE_ICON } from '@/components/PropertyWidgets';
 
-export function ReadonlyPropertyPanel({ text }: { text: string }) {
+export function ReadonlyPropertyPanel({ text, heading, managedKeys, managedHint }: { text: string; heading?: ReactNode; managedKeys?: readonly string[]; managedHint?: string }) {
   const { map } = readFmRegionWithError(text);
   const orderedKeys = readFmKeys(text);
   const renderKeys = orderedKeys.length > 0 ? orderedKeys : Object.keys(map);
@@ -13,7 +14,7 @@ export function ReadonlyPropertyPanel({ text }: { text: string }) {
 
   return (
     <PropertyDisclosure
-      title={<Trans>Properties</Trans>}
+      title={heading ?? <Trans>Properties</Trans>}
       count={renderKeys.length}
       testId="readonly-property-panel"
       className="pt-4"
@@ -23,14 +24,14 @@ export function ReadonlyPropertyPanel({ text }: { text: string }) {
         if (value === undefined) return null;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: position-aware key for dup-name rows (matches PropertyPanel).
-          <ReadonlyRow key={`${key}-${idx}`} keyName={key} value={value} />
+          <ReadonlyRow key={`${key}-${idx}`} keyName={key} value={value} hint={managedKeys?.includes(key) ? managedHint : undefined} />
         );
       })}
     </PropertyDisclosure>
   );
 }
 
-function ReadonlyRow({ keyName, value }: { keyName: string; value: FrontmatterValue }) {
+export function ReadonlyRow({ keyName, value, hint }: { keyName: string; value: FrontmatterValue; hint?: string | undefined }) {
   const Icon = TYPE_ICON[inferType(value)];
   return (
     <PropertyDisplayRow
@@ -39,25 +40,25 @@ function ReadonlyRow({ keyName, value }: { keyName: string; value: FrontmatterVa
       testId="readonly-property-row"
       dataKey={keyName}
     >
-      <ReadonlyValue keyName={keyName} value={value} />
+      <ReadonlyValue keyName={keyName} value={value} managed={Boolean(hint)} />
+      {hint && <small className="text-muted-foreground">{hint}</small>}
     </PropertyDisplayRow>
   );
 }
 
-function ReadonlyValue({ keyName, value }: { keyName: string; value: FrontmatterValue }) {
+function ReadonlyValue({ keyName, value, managed }: { keyName: string; value: FrontmatterValue; managed: boolean }) {
   if (isComplexValue(value)) {
-    return <ComplexValueWidget keyName={keyName} value={value} />;
+    return managed ? <code className="text-xs">{summarizeComplexValue(value)}</code> : <ComplexValueWidget keyName={keyName} value={value} />;
   }
-  const display = Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string').join(', ')
-    : String(value);
   return (
     <div
       className="flex min-h-7 items-center px-2 py-1 text-sm break-words"
       data-testid="readonly-property-value"
       data-key={keyName}
     >
-      {display}
+      {Array.isArray(value) ? value.flatMap((entry, index) => typeof entry === 'string' ? [
+        <span key={index} className="rounded bg-muted px-1 me-1">{entry}</span>,
+      ] : []) : String(value)}
     </div>
   );
 }

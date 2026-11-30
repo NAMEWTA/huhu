@@ -1,5 +1,7 @@
-import { TAG_CHAR_PATTERN_SOURCE } from '../markdown/tag-promotion.ts';
 import { parseFrontmatterYaml } from './yaml-codec.ts';
+
+const TAG_CHAR_CLASS_SOURCE = '[\\p{L}\\p{M}\\p{N}_/-]';
+const TAG_CHAR_PATTERN_SOURCE = `(?:(?!\\p{DI})${TAG_CHAR_CLASS_SOURCE})`;
 
 export const FRONTMATTER_TAG_VALUE_RE = new RegExp(
   `^(?!\\p{DI})[\\p{L}\\p{N}]${TAG_CHAR_PATTERN_SOURCE}*$`,

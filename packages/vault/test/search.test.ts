@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SearchIndex, parseTags, parseWikiLinks, tokenize } from "../src/index.js";
+import { SearchIndex, parseWikiLinks, tokenize } from "../src/index.js";
 
 describe("双链与标签", () => {
   test("解析三种形式，跳过代码", () => {
@@ -11,7 +11,6 @@ describe("双链与标签", () => {
     ]);
   });
   test("标签", () => {
-    expect(parseTags("# 标题\n正文 #工作 #a/b 123 #2026\n`#code`")).toEqual(["工作", "a/b"]);
   });
 });
 

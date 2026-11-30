@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
@@ -173,12 +173,19 @@ test("A05：已挂载的树随外部 mkdir/rmdir 更新", async () => {
   }
 });
 
-test("A07：非 Markdown 在树里复制、回收，并从回收站原样恢复", async () => {
-  const { page, vault, close } = await openApp();
+test("A07：非 Markdown 副本送入系统回收站，外部还原保留字节", async () => {
+  const { app, page, vault, close } = await openApp();
   const original = path.join(vault, "原始 数据.json");
   const copy = path.join(vault, "原始 数据 · 副本.json");
-  const bytes = Buffer.from('\uFEFF{ "值": 42 }\r\n');
+  const payload = path.join(vault, ".huhu", "os-trash-fixture");
+  const bytes = Buffer.from('﻿{ "值": 42 }\r\n');
   try {
+    await app.evaluate(({ shell }, payload) => {
+      shell.trashItem = async (file) => {
+        const { renameSync } = require("node:fs") as typeof import("node:fs");
+        renameSync(file, payload);
+      };
+    }, payload);
     writeFileSync(original, bytes);
     await openTree(page);
     await treeMenu(page, treeItem(page, "原始 数据.json"), "创建副本");
@@ -186,12 +193,11 @@ test("A07：非 Markdown 在树里复制、回收，并从回收站原样恢复"
     expect(readFileSync(copy)).toEqual(bytes);
     const list = page.getByTestId("notes-resource-tree");
     await treeMenu(page, list.locator('[data-item-path="原始 数据 · 副本.json"]'), /删除|移到/);
-    const dialog = page.getByRole("alertdialog");
-    await dialog.getByRole("button", { name: /删除|移到/ }).click();
+    await page.getByTestId("notes-delete-confirm").click();
     await expect.poll(() => existsSync(copy)).toBe(false);
-    await page.getByTestId("notes-section-trash").click();
-    await page.getByRole("button", { name: "恢复笔记", exact: true }).click();
-    await expect.poll(() => existsSync(copy)).toBe(true);
+    expect(readFileSync(payload)).toEqual(bytes);
+    renameSync(payload, copy);
+    await expect(treeItem(page, "原始 数据 · 副本.json")).toBeVisible();
     expect(readFileSync(copy)).toEqual(bytes);
     expect(readFileSync(original)).toEqual(bytes);
   } finally {

@@ -818,7 +818,7 @@ export interface FileTreeHandle {
   subscribe(listener: () => void): () => void;
 }
 
-export function FileTree({ ref }: { ref?: Ref<FileTreeHandle | null> }) {
+export function FileTree({ ref, requestSystemDelete }: { ref?: Ref<FileTreeHandle | null>; requestSystemDelete?: (paths: string[]) => void }) {
   const request = useOkFetch();
   const { t, i18n } = useLingui();
   const contextMenuLabel = t`File options`;
@@ -883,6 +883,12 @@ export function FileTree({ ref }: { ref?: Ref<FileTreeHandle | null> }) {
   }
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const [deleteRequest, setDeleteRequest] = useState<FileTreeDeleteRequest | null>(null);
+  function requestDelete(targets: FileTreeTarget[]) {
+    if (!requestSystemDelete) return setDeleteRequest({ targets });
+    requestSystemDelete(targets.map(pathForTreeTarget));
+  }
+  const requestDeleteFromSubscription = useEffectEvent(requestDelete);
+
   const [templateConvertRequest, setTemplateConvertRequest] = useState<FileTreeTarget | null>(null);
   const [trashFailure, setTrashFailure] = useState<TrashFailureRequest | null>(null);
   const { conflicts: activeConflicts } = useConflicts();
@@ -2375,7 +2381,7 @@ export function FileTree({ ref }: { ref?: Ref<FileTreeHandle | null> }) {
         if (busyPathRef.current !== null) return;
         const targets = resolveKeyboardDeleteTargets(model, documentsRef.current);
         if (targets.length === 0 || targets.some((target) => restrictionRef.current(pathForTreeTarget(target)))) return;
-        setDeleteRequest({ targets });
+        requestDeleteFromSubscription(targets);
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -2936,7 +2942,7 @@ export function FileTree({ ref }: { ref?: Ref<FileTreeHandle | null> }) {
       const fileTreeTarget = fileTreeTargetFromNavigationTarget(target, documentsRef.current);
       if (fileTreeTarget) {
         if (!hasOkPathSegment(fileTreeTarget.path)) {
-          setDeleteRequest({ targets: [fileTreeTarget] });
+          requestDeleteFromSubscription([fileTreeTarget]);
         }
         return;
       }
@@ -3277,7 +3283,7 @@ export function FileTree({ ref }: { ref?: Ref<FileTreeHandle | null> }) {
               }
               onDuplicate={handleDuplicateTarget}
               onImportTemplate={handleImportTemplate}
-              onDelete={(targets) => setDeleteRequest({ targets })}
+              onDelete={requestDelete}
               onExpandSubtree={expandSubtree}
               onCollapseSubtree={collapseSubtree}
               folderTreePaths={folderTreePaths}

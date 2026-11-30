@@ -19,7 +19,7 @@ import {
   type TaskStatus,
   type TaskWritable,
 } from "@huhu/contracts";
-import { appendComment, buildTaskBody, idFromFilename, parseTaskBody, parseWikiLinks, replaceTaskSection, versionOf, type Entity, type NewComment, type SemanticRepository, type Trash } from "@huhu/vault";
+import { appendComment, buildTaskBody, idFromFilename, parseTaskBody, parseWikiLinks, replaceTaskSection, versionOf, type Entity, type NewComment, type SemanticRepository, type SystemDeletion, type DeletionOptions, type VaultFiles } from "@huhu/vault";
 import { inCategory, todayIn, type TaskCategory } from "../shared/categories.js";
 import { canonicalJson, inputHash, processingKey } from "../shared/input.js";
 import { matchesQuery } from "../shared/search.js";
@@ -27,7 +27,8 @@ import { WriteQueue } from "./write-queue.js";
 
 export interface TasksDeps {
   repo: SemanticRepository;
-  trash: Trash;
+  deletion: SystemDeletion;
+  files: VaultFiles;
   publish<T extends EventType>(type: T, payload: EventPayload<T>): void;
   zone(): string;
   now(): Date;
@@ -36,6 +37,8 @@ export interface TasksDeps {
   /** 任务是否有活动运行（automations 提供；缺省读 task-run 的状态）。 */
   hasActiveRun?(taskId: string): boolean | undefined;
 }
+
+const retiredTemplatePath = (id: string) => `.huhu/tasks/retired-templates/${id}.json`;
 
 type TaskData = {
   title: string;
@@ -271,7 +274,7 @@ export class TasksService {
         }
         return existing;
       }
-      if (this.d.trash.list().some(({ originalPath }) => originalPath.startsWith("Tasks/") && idFromFilename(originalPath) === taskId)) throw errors.notFound("此模板任务已移到回收站");
+      if (this.d.files.exists(retiredTemplatePath(taskId))) throw errors.notFound("此模板任务已删除");
       if (this.d.repo.problemList().some(({ kind, path }) => kind === "task" && idFromFilename(path) === taskId)) throw new HuhuError("WRITE_PARTIAL", "无法读取原模板任务", { details: { taskId } });
       return this.create(input, origin, taskId);
     });
@@ -440,10 +443,14 @@ export class TasksService {
     );
   }
 
-  /** 移入回收站；关联派遣记录留待恢复。 */
-  async delete(id: string): Promise<void> {
-    const cur = this.read(id);
-    await this.d.trash.moveIn(cur.path, cur.id, { expectedVersion: cur.version });
-    this.d.publish("entity.changed", { kind: "task", id, op: "deleted" });
+  async delete(id: string, options: DeletionOptions) {
+    const current = this.read(id);
+    if (current.readOnly) throw errors.invalidInput("只读任务无法删除");
+    const result = await this.d.deletion.remove(current.path, { ...options, expectedVersion: options.expectedVersion ?? current.version });
+    if (result.status === "removed") {
+      if (current.origin.kind === "automation") await this.d.files.write(retiredTemplatePath(id), Buffer.from(JSON.stringify({ id })));
+      this.d.publish("entity.changed", { kind: "task", id, op: "deleted" });
+    }
+    return result;
   }
 }

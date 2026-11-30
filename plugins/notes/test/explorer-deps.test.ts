@@ -57,14 +57,10 @@ describe("A07：重命名 / 移动走同一业务能力", () => {
   test("composeMoves 合成两步映射", () => {
     expect(composeMoves({ "a/x": "b/x" }, { "b/x": "b/y" })).toEqual({ "a/x": "b/y" });
   });
-  test("复制 / 回收站走 notes.duplicate / notes.trash，并回报 trashId", async () => {
-    const trashed: string[] = [];
-    const { engine, calls } = fakeEngine({ "notes.duplicate": () => ({ path: "x · 副本.md" }), "notes.trash": () => ({ trashId: "T1" }) });
-    const deps = createFilesDeps(opts(engine, { onTrashed: (p, id) => void trashed.push(`${p}:${id}`) }));
-    expect((await deps.duplicate({ kind: "file", path: "x.md" })).paths).toEqual(["x · 副本.md"]);
-    await deps.trash({ kind: "file", path: "x.md" });
-    expect(trashed).toEqual(["x.md:T1"]);
-    expect(calls.map((c) => c.cap)).toEqual(["notes.duplicate", "notes.trash"]);
+  test("复制调用 notes.duplicate 并回报路径", async () => {
+    const { engine, calls } = fakeEngine({ "notes.duplicate": () => ({ path: "x · 副本.md" }) });
+    expect((await createFilesDeps(opts(engine)).duplicate({ kind: "file", path: "x.md" })).paths).toEqual(["x · 副本.md"]);
+    expect(calls.map((c) => c.cap)).toEqual(["notes.duplicate"]);
   });
   test("创建页面只接受 Markdown；文件夹走 folders.create", async () => {
     const { engine, calls } = fakeEngine({ "notes.create": (i) => ({ path: `${i.folder ? `${i.folder}/` : ""}${i.name}.md` }), "folders.create": () => ({ ok: true }) });
@@ -78,12 +74,11 @@ describe("A07：重命名 / 移动走同一业务能力", () => {
 });
 
 describe("A08：脏文档先 flush，失败不丢草稿也不操作", () => {
-  test("beforeMutate 返回 false → 重命名 / 复制 / 删除都不调用引擎", async () => {
+  test("beforeMutate 返回 false → 重命名与复制都不调用引擎", async () => {
     const { engine, calls } = fakeEngine({});
     const deps = createFilesDeps(opts(engine, { beforeMutate: async () => false }));
     await expect(deps.rename({ kind: "file", fromPath: "a.md", toPath: "b.md" })).rejects.toThrow(/未保存/);
     await expect(deps.duplicate({ kind: "folder", path: "d" })).rejects.toThrow(/未保存/);
-    await expect(deps.trash({ kind: "file", path: "a.md" })).rejects.toThrow(/未保存/);
     expect(calls).toEqual([]);
   });
 });

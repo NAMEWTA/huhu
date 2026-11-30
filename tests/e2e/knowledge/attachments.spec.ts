@@ -177,11 +177,7 @@ test("笔记改名后附件引用仍有效；附件被删除后笔记原文不�
     // 删除附件（进回收站）：笔记原文不变，编辑器仍可用
     await treeFolder(page, "attachments").first().click();
     await treeMenu(page, treeItem(page, "图.png"), /^删除/);
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: /Move to|Delete|移到|删除/i })
-      .first()
-      .click();
+    await page.getByTestId("notes-delete-confirm").click();
     await expect.poll(() => existsSync(path.join(vault, "docs", "attachments", "图.png")), { timeout: 20_000 }).toBe(false);
     expect(readFileSync(path.join(vault, "docs", "新名.md"), "utf8")).toBe(text);
     await expect(prose(page)).toBeVisible();

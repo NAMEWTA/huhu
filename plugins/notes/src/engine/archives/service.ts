@@ -13,6 +13,7 @@ import {
   replaceBody,
   resolveFolderLink,
   sanitizeTitle,
+  type DeletionOptions,
   type OperationLog,
   type OpStep,
   type VaultFiles,
@@ -264,17 +265,14 @@ export class ArchivesService {
     return this.toType(dir);
   }
 
-  /** 整个文件夹进入笔记回收站，返回其中的文件数。 */
-  private async trashDir(dir: string): Promise<{ trashed: number }> {
-    const n = this.d.index.entries(dir).filter((e) => e.type === "file").length;
-    await this.d.notes.trash(dir);
-    return { trashed: n };
+  private async deleteDir(dir: string, options: DeletionOptions) {
+    const result = await this.d.notes.delete(dir, options);
+    if (result.status === "removed") this.emit(dir, "deleted");
+    return result;
   }
-  async deleteType(input: string): Promise<{ trashed: number }> {
-    const dir = this.typeDir(input);
-    const r = await this.trashDir(dir);
-    this.emit(dir, "deleted");
-    return r;
+
+  deleteType(input: string, options: DeletionOptions) {
+    return this.deleteDir(this.typeDir(input), options);
   }
 
   // ---- 档案 ----
@@ -481,10 +479,7 @@ export class ArchivesService {
     return { path: rel };
   }
 
-  async delete(input: string): Promise<{ trashed: number }> {
-    const { dir } = this.archiveDir(input);
-    const r = await this.trashDir(dir);
-    this.emit(dir, "deleted");
-    return r;
+  delete(input: string, options: DeletionOptions) {
+    return this.deleteDir(this.archiveDir(input).dir, options);
   }
 }

@@ -31,7 +31,6 @@ export interface NoteDocumentProps {
   inspectorOpen: boolean;
   inspectorId: string;
   detail: ReactNode;
-  propertiesTarget: HTMLElement | null;
   onToggleInspector(trigger: HTMLButtonElement): void;
   onToggleFavorite(): void;
   onOpen(path: string): void;
@@ -368,7 +367,7 @@ export function NoteDocument(props: NoteDocumentProps) {
                 value={text}
                 onChange={onChange}
                 mode={VIEW[mode]}
-                propertiesTarget={props.propertiesTarget}
+                persistedPropertySource={session?.getPersistedText() ?? text}
                 readOnly={readOnly}
                 retainSession={retainSession}
                 notes={all.data ?? []}

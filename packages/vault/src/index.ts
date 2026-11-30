@@ -18,7 +18,7 @@ export * from "./index/search.js";
 export * from "./index/vault-index.js";
 export * from "./package/package.js";
 export * from "./package/bounded-zip.js";
-export * from "./trash.js";
+export * from "./system-deletion.js";
 export * from "./list.js";
 export * from "./read-asset.js";
 export { renameNoReplace } from "./rename.js";

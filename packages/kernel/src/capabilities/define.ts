@@ -1,4 +1,4 @@
-import { HuhuError, type CapabilityRisk, type CapabilityScope, type McpSessionIdentity, type ToolAccessResources } from "@huhu/contracts";
+import { HuhuError, type CapabilityRisk, type CapabilityScope, type McpSessionIdentity, type ToolAccessResources, type PermanentDeletionConfirmation } from "@huhu/contracts";
 import type { z } from "zod";
 
 export interface CapabilityContext {
@@ -17,6 +17,19 @@ export interface CapabilityContext {
   intentKey?: string;
   parentOperationId?: string;
   delegatedBy?: { pluginId: string; command: string; caller: string; subject: string; vaultInstance: string };
+}
+
+/** Keep a second-step deletion confirmation bound to the live transport subject and capability. */
+export function systemDeletionOptions(context: CapabilityContext, capability: string, input: { expectedVersion?: string | undefined; confirmation?: PermanentDeletionConfirmation | undefined }) {
+  return {
+    expectedVersion: input.expectedVersion,
+    confirmation: input.confirmation,
+    owner: JSON.stringify([capability, context.caller, context.subject ?? null, context.delegatedBy ?? null]),
+    beforeCommit() {
+      context.signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+    },
+  };
 }
 
 interface CapabilityContract<I, O> {
