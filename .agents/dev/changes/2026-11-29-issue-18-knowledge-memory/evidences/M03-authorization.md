@@ -26,6 +26,14 @@
 - 由 Lead 运行 [governance.spec.ts](../../../../../tests/e2e/knowledge/governance.spec.ts) 的 `M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回`。该用例使用两个真实邀请浏览器会话、Linux Electron、CLI 和真实 MCP 工具调用。跨入口签收归 M11，受控历史与 Git 发布、墓碑传播与物理清理归 M8。
 - 未运行构建、打包与全仓套件。Windows/macOS、release、真实 SSH/密钥及远程 HC 未验证（用户自测）。
 
+### 目录授权保存与撤回
+
+- 状态 — 实施完成，待 Lead 验收。提交 `ac5c4b5a`。
+- `knowledge.policy.update` 复用 M3 修订号及治理代次。按路径更新用途规则会保留主体授权，主体更新会保留用途规则。两种陈旧提交都返回版本冲突，Engine 重开保留规则与授权。
+- 桌面知识检索、获邀 Web 的资源主体、普通 CLI 和当前 MCP 会话共用生效用途及来源修订。主体作用域、网关资源选择和工具开放均继续参与判断。撤回父目录用途立即阻断继承引用、Wiki 及导出，已明确授权的单文件仍可使用。桌面所有者继续在普通编辑器读写原件。
+- 在共享锁内逐文件执行 `volta run --node 24.22.1 pnpm exec vitest run <文件>`。目录 Engine、Catalog、摄取、授权 Engine、Kernel 各通过 2、4、10、2、3 例。同一锁内对 `@huhu/contracts`、`@huhu/kernel`、`@huhu/plugin-notes` 运行 `pnpm --filter <包名> run typecheck`，均退出 0。原始记录见本票 M11 附件目录的 `task08-*.log`。
+- 待 Lead 运行 `tests/e2e/knowledge/vault-purpose.spec.ts`「M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP」。 本轮未运行 Electron / 邀请 Web E2E、构建、打包或全量套件。Windows/macOS、真实 SSH／密钥和真实远程 HC 未验证（用户自测）。
+
 ## Lead 验收
 
 **通过**（2026-11-30，Lead t23z）在整合检出 main@261f75b9（Linux，xvfb）运行 `tests/e2e/knowledge/governance.spec.ts`「M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回」通过（日志 temp/dev/2026-11-30-program-workbench-wave/lead/e2e-2-13.log）。资源组 CAS 契约已交 #20 08 与 U08 使用。

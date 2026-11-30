@@ -38,9 +38,16 @@
 | `tests/e2e/knowledge/session-persistence.spec.ts`、`tests/e2e/knowledge/session-flush.spec.ts`、`tests/e2e/knowledge/theme-ok-tokens.spec.ts` | H01 关闭无编辑笔记零次保存，单次输入只保存一次，重开读取同一内容；C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版；F08：四主题的明暗色、紧凑与减少动效 |
 | `tests/e2e/workflows/web-share.spec.ts`、`tests/e2e/workflows/mcp-aggregation.spec.ts` | Web 分享：两份邀请和三个浏览器会话，单份撤销与看板保存重开；其余知识协议见组合 2 与 M10 |
 
+### Vault 与目录用途验收补充
+
+- `ac5c4b5a` 在来源设置加入 Vault／目录用途表，文件详情显示继承范围，文件覆盖可还原。用途关闭沿祖先级联，文件明确设置的用途优先。
+- 权威写入复用 M3 的修订 CAS。合成 Engine 覆盖目录与 Vault 首次规则、目录边界、自动发现、文件覆盖和恢复、重开、四类调用者以及 Wiki、受管记忆、数据包和 Git 投影。在共享锁内逐文件执行 `volta run --node 24.22.1 pnpm exec vitest run <文件>`。目录 Engine、Catalog、摄取、授权 Engine、Kernel 各通过 2、4、10、2、3 例。同一锁内对 `@huhu/contracts`、`@huhu/kernel`、`@huhu/plugin-notes` 运行 `pnpm --filter <包名> run typecheck`，均退出 0。原始记录见本票 M11 附件目录的 `task08-*.log`。
+- 待 Lead 运行 `tests/e2e/knowledge/vault-purpose.spec.ts`「M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP」。 本轮未运行 Electron / 邀请 Web E2E、构建、打包或全量套件。Windows/macOS、真实 SSH／密钥和真实远程 HC 未验证（用户自测）。
+- 界面复用现有 `DataTable`、`Dialog`、`Field` 与 `Select`。相关指南记录在 M11 附件的 `task08-web-retrieve.log`。
+
 ### 尚缺交互和验证
 
-- 资料用途支持逐文件与已登记来源。整个 Vault／目录的用途继承需要来源策略表达目录规则；当前配置接口绑定单个来源。选文记忆保留准确来源修订，正文持续高亮需要稳定的片段锚点；当前手动记住从文件引用建立依据。来源侧栏可以反查 Wiki，反查关联记忆尚缺按来源查询的接口。
+- 目录继承的实现与待跑 E2E 见上文「Vault 与目录用途验收补充」。选文记忆保留准确来源修订，正文持续高亮需要稳定的片段锚点；当前手动记住从文件引用建立依据。来源侧栏可以反查 Wiki，反查关联记忆尚缺按来源查询的接口。
 - Worker 未运行 Electron 或邀请 Web E2E、三平台安装包、全量套件。Lead 需复跑同一候选的 U01–U15、窄窗与中文输入、主题与焦点、草稿与断连恢复。组合用例已写入，结果待运行。
 - K24 的冻结原文基线与 M9b 的混合库各自有数据。相同候选中 raw、Wiki、auto 的引用正确率、过期率、缺口率、更新成本、时延和资源对照仍待采集。
 - Windows x64、macOS arm64、release 安装包、真实 SSH 主机与密钥、真实远程 HC machine 及其真实模型质量，未验证（用户自测）。
@@ -154,7 +161,7 @@
 | U05 | [M04](M04-unified-read-memory.md)/[M10](M10-skills-clients.md) snapshot/read/cite；[M05](M05-evidence-ingestion.md) 会话证据；M11 知识检索和核心视图。 |
 | U06 | [M09a](M09a-first-wiki.md) 准确来源；[M09b](M09b-wiki-maintenance.md) 增量导航；Lead 运行 wiki-first-build 和 wiki-maintenance。 |
 | U07 | [M08](M08-time-forget-restore.md) 遗忘/清理/备份；[M10](M10-skills-clients.md) Skills；M11 组合 3。 |
-| U08 | [M03](M03-authorization.md) 治理；[M05](M05-evidence-ingestion.md) 同名历史；M11 组合 2，Web 双身份交 Lead。 |
+| U08 | [M03](M03-authorization.md) 治理及目录继承 CAS；M11 目录继承组合用例已写入；[M05](M05-evidence-ingestion.md) 同名历史；M11 组合 2，Web 双身份交 Lead。 |
 | U09 | [M07a](M07a-knowledge-plans.md)/[M07b](M07b-consolidation.md) 统一计划、暂停手动运行和删除后保持；Lead 运行 knowledge-plans。 |
 | U10 | [M02](M02-publication.md) 索引删除重建；[M08](M08-time-forget-restore.md) 恢复隔离；组合 3 的系统回收站还原。 |
 | U11 | [M07b](M07b-consolidation.md) 双独立经验产草案；[M10](M10-skills-clients.md) 哈希绑定；Lead 运行 skill-review。 |

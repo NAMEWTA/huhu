@@ -18,6 +18,14 @@
 - `volta run --node 24.22.1 pnpm --filter <包名> run typecheck` — `@huhu/contracts`、`@huhu/vault`、`@huhu/plugin-notes` 均通过。
 - 实际应用界面与授权入口留待对应票联验。Windows/macOS、release、真实 SSH/密钥及远程 HC 未验证（用户自测）。
 
+### Vault 与目录用途继承
+
+- 状态 — 实施完成，待 Lead 验收。提交 `ac5c4b5a`。
+- 用途规则与主体授权保存在原有知识策略记录。Vault 根以 `null` 表示。未设置的用途从祖先继承，祖先关闭某用途后其下级的该项继承立即失效。文件级明确用途优先，文件可恢复范围继承。
+- 沿用 Vault 遍历、Notes 身份、精确内容 hash、原文规范化和持久发布。经规则接纳的既有文件及 watcher 新文件进入同一目录与解析覆盖；跳过保护目录、受管派生目录、软链接与硬链接。复用项目实现及用户已确认的来源设置原型，未新移植上游。
+- 在共享锁内逐文件执行 `volta run --node 24.22.1 pnpm exec vitest run <文件>`。目录 Engine、Catalog、摄取、授权 Engine、Kernel 各通过 2、4、10、2、3 例。同一锁内对 `@huhu/contracts`、`@huhu/kernel`、`@huhu/plugin-notes` 运行 `pnpm --filter <包名> run typecheck`，均退出 0。原始记录见本票 M11 附件目录的 `task08-*.log`。
+- 待 Lead 运行 `tests/e2e/knowledge/vault-purpose.spec.ts`「M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP」。 本轮未运行 Electron / 邀请 Web E2E、构建、打包或全量套件。Windows/macOS、真实 SSH／密钥和真实远程 HC 未验证（用户自测）。
+
 ## Lead 验收
 
 **通过**（2026-11-30，Lead t23z）整合检出 main@261f75b9 复核了提交与定向单测记录；本票无单独 E2E，跨入口签收归 M11。
