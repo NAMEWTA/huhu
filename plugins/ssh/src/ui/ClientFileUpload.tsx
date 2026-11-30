@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { FileProperties, FileSession } from "../shared/files.js";
 
 type Choice = "skip" | "replace" | "keep-both";
+type Decision = { action: Choice; remaining: boolean };
 type Upload = { transferId: string; offset: number; chunkBytes: number; maxBytes: number };
 type Publication = { transferId: string; size: number; sha256: string };
 
@@ -19,9 +20,10 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
   const engine = useEngine();
   const inputId = useId();
   const selection = useRef<HTMLInputElement>(null);
-  const choice = useRef<{ name: string; answer(value: Choice): void }>(undefined);
+  const choice = useRef<(decision: Decision) => void>(undefined);
   const [picked, setPicked] = useState(false);
-  const [conflict, setConflict] = useState<string>();
+  const [conflict, setConflict] = useState<{ name: string; following: boolean }>();
+  const [applyToRemaining, setApplyToRemaining] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState<{ name: string; size: number; offset: number }>();
@@ -33,12 +35,12 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
     mounted.current = true;
     return () => {
       mounted.current = false;
-      choice.current?.answer("skip");
+      choice.current?.({ action: "skip", remaining: false });
     };
   }, []);
 
-  function answer(value: Choice) {
-    choice.current?.answer(value);
+  function answer(action: Choice, remaining = false) {
+    choice.current?.({ action, remaining });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -54,11 +56,13 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
     setProgress({ name: items[0]!.name, size: items[0]!.size, offset: 0 });
     let fileSessionId: string | undefined;
     let completed = 0;
+    let remainingChoice: Choice | undefined;
     try {
       // This copy keeps the exact connection available while the source panel or tab changes.
       ({ fileSessionId } = await engine.call<FileSession>("ssh.fileSessions.open", { fromFileSessionId: session.fileSessionId }, write));
-      for (const file of items) {
+      for (const [index, file] of items.entries()) {
         controller.signal.throwIfAborted();
+        if (mounted.current) setProgress({ name: file.name, size: file.size, offset: 0 });
         const start = (name: string, revision?: string) =>
           engine.call<Upload>(
             "ssh.transfers.upload.start",
@@ -78,19 +82,24 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
           upload = await start(name);
         } catch (reason) {
           if (!(reason instanceof CapabilityError) || reason.code !== "NAME_CONFLICT") throw reason;
-          if (!mounted.current) continue;
+          if (remainingChoice === "skip" || (!remainingChoice && !mounted.current)) continue;
           const original = await engine.call<FileProperties>("ssh.fileSessions.properties", { fileSessionId, path: join(directory, name) });
-          const action = await new Promise<Choice>((resolve) => {
-            choice.current = {
-              name,
-              answer(value) {
+          let action: Choice;
+          if (remainingChoice) action = remainingChoice;
+          else {
+            if (!mounted.current) continue;
+            const decision = await new Promise<Decision>((resolve) => {
+              choice.current = (value) => {
                 choice.current = undefined;
-                setConflict(undefined);
+                if (mounted.current) setConflict(undefined);
                 resolve(value);
-              },
-            };
-            setConflict(name);
-          });
+              };
+              setApplyToRemaining(false);
+              setConflict({ name, following: index < items.length - 1 });
+            });
+            action = decision.action;
+            if (decision.remaining) remainingChoice = action;
+          }
           if (action === "skip") continue;
           if (action === "replace") upload = await start(name, original.revision);
           else {
@@ -162,19 +171,25 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
           onClose={() => answer("skip")}
           actions={
             <>
-              <Button autoFocus onClick={() => answer("skip")}>
+              <Button autoFocus onClick={() => answer("skip", applyToRemaining)}>
                 跳过
               </Button>
-              <Button onClick={() => answer("keep-both")}>保留两者</Button>
-              <Button variant="danger" onClick={() => answer("replace")}>
+              <Button onClick={() => answer("keep-both", applyToRemaining)}>保留两者</Button>
+              <Button variant="danger" onClick={() => answer("replace", applyToRemaining)}>
                 确认覆盖
               </Button>
             </>
           }
         >
           <p>
-            远端目标 <code>{join(directory, conflict)}</code> 已存在。
+            远端目标 <code>{join(directory, conflict.name)}</code> 已存在。
           </p>
+          {conflict.following && (
+            <label className="row">
+              <input type="checkbox" checked={applyToRemaining} onChange={(event) => setApplyToRemaining(event.currentTarget.checked)} />
+              将此操作用于本批次后续的同名文件
+            </label>
+          )}
         </Dialog>
       )}
     </>

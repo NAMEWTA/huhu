@@ -9,6 +9,7 @@
 - 实施提交 `37c08fc40e972c0bcb9279695647dffdf83f16d3`。
 - 新增客户端上传 start、chunk、complete、cancel，绑定主体、FileSession、原连接和目标版本。单文件上限 4 GiB、块上限 256 KiB，检查块偏移、块摘要和整文件摘要。相同块可重放，乱序与内容变化被拒绝。核对远端暂存摘要后提交，发布回执丢失时保留结果待核实。
 - 获邀 Web 从浏览器选文件，下载核对块 SHA-256 和远端修订。支持保存选择器时流式写入客户端文件，其他浏览器用最多 32 MiB 的下载回退。Engine 本机路径只由桌面入口使用，外部客户端走有界块。
+- 浏览器同名操作可只应用当前文件，或应用本批次的后续同名项。每个覆盖目标仍单独检查版本。
 - 文件传输和浏览器上传可以保留两者，原目标和同名兄弟保持原内容。远端文本冲突继续保留草稿，并说明 SFTP 预检到改名之间的竞争窗口。普通文件、递归批次和符号链接限制沿用已有 FileSessions 与 Transfers。
 
 ### 复用与来源
@@ -22,7 +23,7 @@
 - `pnpm exec vitest run plugins/ssh/test/sftp.test.ts`，14 通过。[06-sftp.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/05-terminal-workspace/06-sftp.log)
 - `pnpm exec vitest run plugins/ssh/test/transfer-publication.test.ts`，13 通过。[06-publication-final.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/05-terminal-workspace/06-publication-final.log)
 - `pnpm exec vitest run plugins/ssh/test/public-resources.engine.test.ts -t 'client SSH upload|binds byte transfers'`，3 通过。[06-client-download.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/05-terminal-workspace/06-client-download.log)
-- `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[final-typecheck.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/05-terminal-workspace/final-typecheck.log)
+- `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[07-typecheck.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/05-terminal-workspace/07-typecheck.log)
 
 ### Lead 运行的 Playwright 用例
 

@@ -57,13 +57,19 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
     expect(server.fs.files.get("/home/test/空文件.txt")?.length).toBe(0);
 
     const replacement = Buffer.from("different local file");
-    await selected.setInputFiles({ name: label, mimeType: "application/octet-stream", buffer: replacement });
+    await selected.setInputFiles([
+      { name: label, mimeType: "application/octet-stream", buffer: replacement },
+      { name: "空文件.txt", mimeType: "text/plain", buffer: replacement },
+    ]);
     await files.getByRole("button", { name: "从浏览器上传" }).click();
     const conflict = web.getByRole("dialog", { name: "远端已有同名文件" });
+    await conflict.getByLabel("将此操作用于本批次后续的同名文件").check();
     await conflict.getByRole("button", { name: "保留两者" }).click();
-    await expect(files.getByText("已发布 1 个文件。", { exact: true })).toBeVisible();
+    await expect(files.getByText("已发布 2 个文件。", { exact: true })).toBeVisible();
     expect(server.fs.files.get(remote)).toEqual(bytes);
     expect(server.fs.files.get("/home/test/中文 文件 (1).bin")).toEqual(replacement);
+    expect(server.fs.files.get("/home/test/空文件.txt")?.length).toBe(0);
+    expect(server.fs.files.get("/home/test/空文件 (1).txt")).toEqual(replacement);
 
     const downloading = web.waitForEvent("download");
     await files.getByRole("button", { name: "下载 " + label, exact: true }).click();
