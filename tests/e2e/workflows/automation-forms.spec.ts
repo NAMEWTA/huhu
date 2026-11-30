@@ -1,0 +1,134 @@
+import { expect, test, type Locator } from "@playwright/test";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fillDate, fillTime } from "../helpers/date-fields.js";
+import { openApp, rmTree } from "../helpers/launch.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+async function expectOneScreen(dialog: Locator) {
+  await expect(dialog.getByTestId("rule-save")).toBeInViewport();
+  await expect(dialog.locator("details.hu-form-advanced")).not.toHaveAttribute("open", "");
+  await expect
+    .poll(() =>
+      dialog.locator(".hu-form-grid").evaluate((grid) => {
+        const main = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
+        const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
+        const body = grid.closest(".hu-modal-body")!;
+        return aside.left >= main.right && Math.abs(aside.top - main.top) < 2 && body.scrollHeight <= body.clientHeight + 1;
+      }),
+    )
+    .toBe(true);
+}
+
+test("U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘要与保存计划一致", async () => {
+  const bin = mkdtempSync(path.join(tmpdir(), "huhu-automation-form-"));
+  const claude = path.join(bin, "claude");
+  writeFileSync(claude, "#!/bin/sh\necho '2.0.0 (Claude Code)'\n");
+  chmodSync(claude, 0o755);
+  try {
+    const { app, page, close } = await openApp({ PATH: `${bin}${path.delimiter}${process.env["PATH"] ?? ""}` });
+    try {
+      await engineReady(page);
+      await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+      await page.reload();
+      await engineReady(page);
+      await app.evaluate(({ BrowserWindow }) => {
+        const win = BrowserWindow.getAllWindows()[0]!;
+        win.setContentSize(1280, 800);
+        win.webContents.setZoomFactor(1.25);
+      });
+      await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+      const editor = page.getByTestId("rule-dialog");
+      const cases = [
+        { kind: "reminder", title: "一屏周期提醒" },
+        { kind: "agent_tasks", title: "一屏任务扫描" },
+        { kind: "agent_prompt", title: "一屏固定提示" },
+        { kind: "terminal", title: "一屏终端规则" },
+      ];
+      for (const { kind, title } of cases) {
+        await page.getByTestId("rule-new").click();
+        await expect(editor.getByLabel("规则名称")).toBeFocused();
+        await editor.getByLabel("规则名称").fill(title);
+        await editor.getByTestId("rule-kind").selectOption(kind);
+        if (kind === "reminder") await editor.getByLabel("通知内容").fill("手动核对提醒");
+        if (kind === "agent_prompt") {
+          await expect(editor.getByTestId("rule-provider")).toContainText("Claude Code", { timeout: 15_000 });
+          await editor.getByTestId("rule-space").selectOption({ index: 1 });
+          await editor.getByTestId("rule-provider").selectOption("claude");
+          await editor.getByTestId("rule-prompt").fill("列出本周完成的事项。");
+        }
+        if (kind === "terminal") await editor.getByTestId("rule-command").fill("echo U07");
+        await expectOneScreen(editor);
+        if (kind === "reminder") {
+          const preset = editor.getByTestId("rule-preset");
+          const summary = editor.getByTestId("schedule-summary");
+          await expect(summary).toContainText("每 5 分钟（Asia/Taipei）");
+          await preset.selectOption("daily");
+          await fillTime(editor.getByRole("group", { name: "时刻", exact: true }), "09:30");
+          await expect(summary).toHaveText("每天 09:30（Asia/Taipei）");
+          await expect(editor.getByTestId("rule-cron")).toHaveCount(0);
+          await preset.selectOption("custom");
+          await expect(editor.getByTestId("rule-cron")).toHaveValue("30 9 * * *");
+          await editor.getByTestId("rule-cron").fill("30 9 * * 1-5");
+          await expect(summary).toHaveText("每个工作日 09:30（Asia/Taipei）");
+          await expect(editor.getByTestId("rule-upcoming").locator("time")).toHaveCount(3);
+        }
+        await editor.getByTestId("rule-save").click();
+        await expect(editor).toBeHidden();
+      }
+      const rules = await call<{ data: { title: string }; id: string }[]>(page, "automations.list", {});
+      expect(rules.map(({ data }) => data.title)).toEqual(expect.arrayContaining(cases.map(({ title }) => title)));
+      const reminder = rules.find(({ data }) => data.title === "一屏周期提醒")!;
+      expect(await call(page, "automations.read", { id: reminder.id })).toMatchObject({
+        data: { enabled: false, trigger: { cron: "30 9 * * 1-5", zone: "Asia/Taipei" }, action: { kind: "reminder", text: "手动核对提醒" } },
+      });
+    } finally {
+      await close();
+    }
+  } finally {
+    rmTree(bin);
+  }
+});
+
+test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实际计划", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    await page.reload();
+    await engineReady(page);
+    const task = await call<{ id: string }>(page, "tasks.create", { title: "一次性提醒关联任务" });
+
+    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
+    const invoker = page.getByRole("button", { name: "安排整理提醒" });
+    await invoker.click();
+    const editor = page.getByTestId("rule-dialog");
+    await expect(editor.getByLabel("规则名称")).toHaveValue("收件箱整理提醒");
+    await expect(editor.getByTestId("schedule-summary")).toHaveText("每天 09:00（Asia/Taipei）");
+    await editor.getByTestId("rule-save").click();
+    await expect(invoker).toBeFocused();
+    const plans = await call<{ plans: { title: string }[] }>(page, "automations.plans.list", {});
+    expect(plans.plans).toContainEqual(
+      expect.objectContaining({
+        title: "收件箱整理提醒",
+        intent: "paused",
+        trigger: { kind: "cron", expression: "0 9 * * *", zone: "Asia/Taipei" },
+      }),
+    );
+
+    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+    await page.getByRole("button", { name: "从模板新建" }).click();
+    await page.getByRole("button", { name: "使用模板 · 一次性任务提醒" }).click();
+    const reminder = page.getByRole("dialog", { name: "一次性任务提醒" });
+    await reminder.getByLabel("关联任务").selectOption(task.id);
+    await fillDate(reminder.getByRole("group", { name: "提醒时间", exact: true }), "2099-04-10T09:00");
+    await expect(reminder.getByTestId("schedule-summary")).toContainText("Asia/Taipei");
+    await reminder.getByRole("button", { name: "保存提醒" }).click();
+    await expect(reminder).toBeHidden();
+    const taskPlans = await call<{ plans: unknown[] }>(page, "automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: task.id } } });
+    expect(taskPlans.plans).toContainEqual(expect.objectContaining({ intent: "paused", trigger: expect.objectContaining({ kind: "once", scheduledFor: "2099-04-10T01:00:00.000Z" }) }));
+  } finally {
+    await close();
+  }
+});

@@ -282,3 +282,7 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 ### U04 紧凑任务列表
 
 行首勾选、弹性标题、仅为已有元数据渲染标签、悬停或聚焦才显示次要按钮，参照 Super Productivity 的任务行和用户确认的 Huhu 原型。Huhu 的任务视图沿用共享勾选、弹层和表单原语。待撤销的完成预览保留在原组，窗口到期后通过现有版本保护的状态能力写入。 [固定任务行](https://github.com/johannesjo/super-productivity/blob/718aed4ce834705deb990a51e70785a87f2f3d76/src/app/features/tasks/task/task.component.html) · [固定任务行样式](https://github.com/johannesjo/super-productivity/blob/718aed4ce834705deb990a51e70785a87f2f3d76/src/app/features/tasks/task/task.component.scss) · [确认原型](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-tasks.js)
+
+### U07 自动化与提醒表单
+
+自动化规则沿用 Huhu 现有动作、cron 转换、Engine 预览和写入能力。按确认原型把规则、任务提醒和收件箱整理提醒接到同一共享表单骨架。定时摘要取拟保存的表达式与时区，待处理的保存或修订冲突继续沿用原意图。 [确认原型](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-automations.js) · [原规则编辑器](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/plugins/automations/src/ui/RuleEditor.tsx) · [原 cron 预设](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/plugins/automations/src/ui/cron-presets.ts)

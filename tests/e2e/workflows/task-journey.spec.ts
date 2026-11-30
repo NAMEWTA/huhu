@@ -592,6 +592,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
+    await pauseRules(call);
     await call("settings.update", { patch: { dateTime: { zone: "America/New_York" } } });
     // The backdoor caller bypasses the workbench cache invalidation, so reload to read the new zone.
     await page.reload();
@@ -605,6 +606,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await fillDate(availableAt, "2026-03-08T02:30");
     await editor.getByTestId("task-save").click();
     await expect(editor.getByRole("alert")).toContainText("此时区没有这个时间");
+    expect(await call("tasks.read", { id: task.id })).toMatchObject({ availableAt: null });
     await fillDate(availableAt, "2026-11-01T01:30");
     await calendarTrigger(availableAt).click();
     const calendar = editor.getByRole("dialog", { name: "选择最早派遣时间" });
@@ -630,8 +632,9 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByRole("button", { name: "打开自动化 保持启用的规则" }).click();
     await page.getByTestId("rule-edit").click();
-    const ruleEditor = page.getByTestId("rule-editor");
+    const ruleEditor = page.getByTestId("rule-dialog");
     await expect(ruleEditor).toContainText("保存后保持启用");
+    await ruleEditor.getByText("修改时区", { exact: true }).click();
     await ruleEditor.getByLabel("时区", { exact: true }).fill("invalid/zone");
     await expect(ruleEditor.getByTestId("rule-trigger-error")).toBeVisible();
     const enginePreview = page.waitForResponse((response) => {

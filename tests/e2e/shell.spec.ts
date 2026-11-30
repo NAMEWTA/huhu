@@ -2968,7 +2968,7 @@ test("自动化规则编辑器：新建 Agent 规则（Space / CLI / 提示词 /
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-editor");
+    const editor = page.getByTestId("rule-dialog");
     await editor.getByLabel("规则名称").fill("整理周报");
     await editor.getByTestId("rule-kind").selectOption("agent_prompt");
     await expect(editor.getByTestId("rule-provider")).toContainText("Claude Code", { timeout: 15_000 }); // PATH 上的 claude 被检测到
@@ -2978,7 +2978,8 @@ test("自动化规则编辑器：新建 Agent 规则（Space / CLI / 提示词 /
     await editor.getByTestId("rule-prompt").fill("请整理本周的工作记录，写成周报。");
     await editor.getByTestId("rule-preset").selectOption("daily");
     await fillTime(editor.getByRole("group", { name: "时刻", exact: true }), "09:30");
-    await expect(editor.getByTestId("rule-cron")).toHaveText("30 9 * * *");
+    await expect(editor.getByTestId("rule-cron")).toHaveCount(0);
+    await expect(editor.getByTestId("schedule-summary")).toContainText("每天 09:30");
     await expect(editor.getByTestId("rule-upcoming")).toContainText("接下来三次"); // 合法时显示接下来三次激活
     await editor.getByTestId("rule-preset").selectOption("custom");
     await editor.getByLabel("cron 表达式").fill("not a cron");
@@ -2994,11 +2995,14 @@ test("自动化规则编辑器：新建 Agent 规则（Space / CLI / 提示词 /
     // 编辑：改提示词和时间
     await page.getByTestId("rule-row").filter({ hasText: "整理周报" }).click();
     await page.getByTestId("rule-edit").click();
-    const edit = page.getByTestId("rule-editor");
+    const edit = page.getByTestId("rule-dialog");
     await expect(edit.getByTestId("rule-prompt")).toHaveValue("请整理本周的工作记录，写成周报。");
     await expectTime(edit.getByRole("group", { name: "时刻", exact: true }), "09:30");
     await edit.getByTestId("rule-prompt").fill("改成：只列出已完成的事项。");
-    await edit.getByTestId("rule-preset").selectOption("weekdays");
+    await edit.getByTestId("rule-preset").selectOption("weekly");
+    for (const day of ["周一", "周二", "周三", "周四", "周五"]) {
+      await edit.getByRole("checkbox", { name: day, exact: true }).check();
+    }
     await fillTime(edit.getByRole("group", { name: "时刻", exact: true }), "18:00");
     await edit.getByTestId("rule-save").click();
     await expect.poll(ruleFile).toContain("改成：只列出已完成的事项。");
@@ -3129,7 +3133,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
 
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-editor");
+    const editor = page.getByTestId("rule-dialog");
     await editor.getByLabel("规则名称").fill(title);
     await editor.getByTestId("rule-kind").selectOption("agent_prompt");
     await editor.getByTestId("rule-space").selectOption({ index: 1 });
@@ -3420,7 +3424,7 @@ test("自动化终端命令：新建 terminal 规则并立即运行，输出写�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-editor");
+    const editor = page.getByTestId("rule-dialog");
     await editor.getByLabel("规则名称").fill("打招呼");
     await editor.getByTestId("rule-kind").selectOption("terminal");
     await expect(editor.getByTestId("rule-save")).toBeDisabled(); // 没有命令不能保存

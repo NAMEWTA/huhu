@@ -1845,7 +1845,7 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
     expect(task.ok).toBe(true);
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-editor");
+    const editor = page.getByTestId("rule-dialog");
     await editor.getByLabel("规则名称").fill("周期校对提醒");
     await editor.getByLabel("关联任务").selectOption(task.data.id);
     await editor.getByLabel("通知内容").fill("检查校对记录");

@@ -1,7 +1,7 @@
 import type { TaskDto, TaskFollowUpView as FollowUp } from "@huhu/contracts";
-import { Button, DateTimeField, Dialog } from "@huhu/ui";
+import { Button, Dialog, FormDialog, ScheduledInstantField, isScheduleTimeZone } from "@huhu/ui";
 import { AutomationPlanLink, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 const stateText: Record<FollowUp["state"], string> = {
   scheduled: "待触发",
@@ -107,13 +107,14 @@ export function TaskFollowUp({ task, zone, onNavigate }: { task: TaskDto; zone: 
 }
 
 function FollowUpEditor({ open, zone, title, initial, busy, error, onClose, onSave }: { open: boolean; zone: string; title: string; initial: string | number; busy: boolean; error: string; onClose(): void; onSave(instant: string): void }) {
-  const form = useId();
-  const [instant, setInstant] = useState<string | null>(() => typeof initial === "number" ? new Date(Math.floor(initial / 60_000) * 60_000).toISOString() : initial);
+  const [instant, setInstant] = useState<string | null>(() => (typeof initial === "number" ? new Date(Math.floor(initial / 60_000) * 60_000).toISOString() : initial));
   const [invalid, setInvalid] = useState("");
+  const [timeZone, setTimeZone] = useState(zone);
+  const zoneValid = isScheduleTimeZone(timeZone);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !zoneValid) return;
     if (!instant || Date.parse(instant) <= Date.now()) {
       setInvalid("请选择晚于当前时间的跟进时点。");
       return;
@@ -122,38 +123,45 @@ function FollowUpEditor({ open, zone, title, initial, busy, error, onClose, onSa
   }
 
   return (
-    <Dialog
+    <FormDialog
       open={open}
       title="一次性跟进"
-      description={`原任务「${title}」· 使用时区 ${zone}。任务关闭时跳过。`}
       onClose={onClose}
-      error={invalid || error}
-      actions={
+      error={error}
+      onSubmit={submit}
+      main={
+        <>
+          <h3>做什么</h3>
+          <p>跟进任务「{title}」。任务关闭时跳过。</p>
+        </>
+      }
+      aside={
+        <>
+          <h3>何时</h3>
+          <ScheduledInstantField
+            label="跟进时间"
+            disabled={busy}
+            value={instant}
+            timeZone={timeZone}
+            onTimeZoneChange={setTimeZone}
+            error={invalid}
+            onChange={(next) => {
+              setInstant(next);
+              setInvalid("");
+            }}
+          />
+        </>
+      }
+      actions={(formId) => (
         <>
           <Button disabled={busy} onClick={onClose}>
             取消
           </Button>
-          <Button variant="primary" type="submit" form={form} disabled={busy} loading={busy}>
+          <Button variant="primary" type="submit" form={formId} disabled={busy || !zoneValid} loading={busy}>
             保存跟进
           </Button>
         </>
-      }
-    >
-      <form id={form} className="hu-form-body" onSubmit={submit}>
-        <DateTimeField
-          label="跟进时间"
-          showLabel
-          required
-          disabled={busy}
-          field={{ kind: "instant", value: instant }}
-          timeZone={zone}
-          onChange={(next) => {
-            if (next.kind !== "instant") return;
-            setInstant(next.value);
-            setInvalid("");
-          }}
-        />
-      </form>
-    </Dialog>
+      )}
+    />
   );
 }
