@@ -1531,6 +1531,7 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
       await expect.poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id)).toMatchObject({ state: "running", cwd });
       const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id)!;
       await page.getByTestId("history-item").getByTestId("history-locate").click();
+      await expect(search).toBeHidden(); // 定位请求完成后才收起历史，分栏可能已经处于选中状态。
       await expect(page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${restored.id}"]`))).toHaveAttribute("data-active", "true");
       await openAgentHistory(page);
       await expect(search).toBeVisible();
