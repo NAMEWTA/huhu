@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { DocumentListSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/document-read.ts";
-import { CreateFolderSuccessSchema, CreatePageSuccessSchema, DuplicatePathSuccessSchema, RenamePathSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/pages.ts";
+import { CreateFolderSuccessSchema, CreatePageSuccessSchema, DuplicatePathSuccessSchema, PagesSuccessSchema, RenamePathSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/pages.ts";
 import { WorkspaceSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/history.ts";
-import { hostFetch, registerHostRoutes } from "../src/host/host-fetch";
+import { createHostFetch, hostFetch, registerHostRoutes } from "../src/host/host-fetch";
 import { filesRoutes, isHidden, type FilesRouteDeps, type HostFsEntry } from "../src/host/routes/files";
 
 import { parseApiError } from "../src/vendor/open-knowledge/app/src/lib/parse-api-error";
+import { resolveWikiLinkTarget } from "../src/vendor/open-knowledge/core/src/utils/wiki-link-resolve";
 
 const e = (path: string, kind: HostFsEntry["kind"], extra: Partial<HostFsEntry> = {}): HostFsEntry => ({ name: path.split("/").at(-1)!, path, kind, size: 3, mtimeMs: 1_700_000_000_000, ...extra });
 const tree: Record<string, HostFsEntry[]> = {
@@ -100,6 +101,30 @@ describe("A02 / A03：隐藏只作用于树视图", () => {
     deps.listDocumentPaths = async () => [e("Notes/a.md", "file"), e("x.png", "file")];
     expect(DocumentListSuccessSchema.parse(await get("/api/documents")).documents.map((d) => d.docName)).toEqual(["Notes/a"]);
     hidden = [];
+  });
+  test("A02：Explorer 刷新页面清单后，指向已隐藏目录的双链仍解析为笔记", async () => {
+    const target = "隐藏目录/隐蔽目标.md";
+    let catalogReads = 0;
+    const request = createHostFetch(
+      filesRoutes({
+        ...deps,
+        list: async () => ({ entries: [e("隐藏目录", "dir")] }),
+        listDocumentPaths: async () => {
+          catalogReads++;
+          return [e(target, "file"), e("封面.png", "file")];
+        },
+        hiddenPaths: () => ["隐藏目录"],
+        showHidden: () => false,
+      }),
+    );
+    const tree = DocumentListSuccessSchema.parse(await (await request("/api/documents?showAll=true")).json());
+    expect(tree.documents).toEqual([]);
+    const [pageResponse, documentResponse] = await Promise.all([request("/api/pages"), request("/api/documents")]);
+    const { pages } = PagesSuccessSchema.parse(await pageResponse.json());
+    expect(DocumentListSuccessSchema.parse(await documentResponse.json()).documents.map(({ docName }) => docName)).toEqual(["隐藏目录/隐蔽目标"]);
+    expect(catalogReads).toBe(1);
+    expect(pages.map(({ docName }) => docName)).toEqual(["隐藏目录/隐蔽目标"]);
+    expect(resolveWikiLinkTarget(target, null, new Set(pages.map(({ docName }) => docName)))).toMatchObject({ kind: "doc" });
   });
   test("isHidden 命中规则本身与后代，不误伤同前缀兄弟", () => {
     expect(isHidden("a/b", ["a"])).toBe(true);

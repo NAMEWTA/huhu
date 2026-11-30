@@ -140,13 +140,27 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
     return /\.[^/.]+$/.test(p.split("/").at(-1) ?? "") ? p : `${p}.md`;
   };
   const sameExt = (from: string, to: string): string => (MD_EXT.test(to) || /\.[^/.]+$/.test(to.split("/").at(-1) ?? "") ? to : `${to}${extOf(from)}`);
+  let listing: Promise<HostFsEntry[]> | undefined;
+  function listMarkdownPaths(): Promise<HostFsEntry[]> {
+    // OK refreshes the page and document catalogs together.
+    return (listing ??= (async () => ((await deps.listDocumentPaths?.()) ?? []).filter((entry) => MD_EXT.test(entry.name)))().finally(() => {
+      listing = undefined;
+    }));
+  }
   return {
+    ...(deps.listDocumentPaths && {
+      "GET /api/pages": async () => ({
+        pages: (await listMarkdownPaths())
+          .filter((entry) => entry.kind === "file")
+          .map((entry) => ({ docName: docNameOf(entry.path), title: docNameOf(entry.name), docExt: extOf(entry.name), size: entry.size ?? 0, modified: iso(entry.mtimeMs) })),
+      }),
+    }),
     "GET /api/documents": async ({ url }) => {
       const showAll = url.searchParams.get("showAll") === "true";
       if (!showAll) {
-        const all = (await deps.listDocumentPaths?.()) ?? [];
+        const all = await listMarkdownPaths();
         remember(all);
-        return { documents: all.filter((e) => MD_EXT.test(e.name)).map(toDocumentEntry) };
+        return { documents: all.map(toDocumentEntry) };
       }
       const dir = url.searchParams.get("dir") ?? "";
       const { entries, truncated } = await deps.list(dir);

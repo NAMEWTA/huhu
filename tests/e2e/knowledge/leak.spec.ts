@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
@@ -162,6 +162,26 @@ test(`H06 / F10：逐轮打开、切换并关闭笔记和预览（${rounds} 轮�
     const listenerBudget = Math.max(50, warm.listeners * 0.05);
     const nodeBudget = Math.max(200, warm.nodes * 0.05);
     if (last.listeners - warm.listeners > listenerBudget || last.nodes - warm.nodes > nodeBudget) {
+      let heapSnapshotError: string | undefined;
+      if (process.env["LEAK_HEAP_SNAPSHOT"] === "1") {
+        const fd = openSync(test.info().outputPath("leak-heap.heapsnapshot"), "w", 0o600);
+        const writeChunk = ({ chunk }: { chunk: string }) => {
+          try {
+            if (heapSnapshotError === undefined) writeSync(fd, chunk);
+          } catch (error) {
+            heapSnapshotError = String(error);
+          }
+        };
+        cdp.on("HeapProfiler.addHeapSnapshotChunk", writeChunk);
+        try {
+          await cdp.send("HeapProfiler.takeHeapSnapshot");
+        } catch (error) {
+          heapSnapshotError = String(error);
+        } finally {
+          cdp.off("HeapProfiler.addHeapSnapshotChunk", writeChunk);
+          closeSync(fd);
+        }
+      }
       const dom = await cdp.send("Memory.getDOMCounters").catch((error: unknown) => ({ error: String(error) }));
       const retained = await cdp.send("DOM.getDetachedDomNodes").then(
         ({ detachedNodes }) => {
@@ -180,7 +200,9 @@ test(`H06 / F10：逐轮打开、切换并关闭笔记和预览（${rounds} 轮�
         },
         (error: unknown) => ({ error: String(error) }),
       );
-      await test.info().attach("leak-dom-counters.json", { body: JSON.stringify({ dom, retained }, null, 2), contentType: "application/json" });
+      const countersPath = test.info().outputPath("leak-dom-counters.json");
+      writeFileSync(countersPath, JSON.stringify({ dom, retained, heapSnapshotError }, null, 2));
+      await test.info().attach("leak-dom-counters.json", { path: countersPath, contentType: "application/json" });
     }
     expect(last.urlsCreated).toBeGreaterThan(baseline.urlsCreated);
     expect(last.urlsRevoked - baseline.urlsRevoked).toBe(last.urlsCreated - baseline.urlsCreated);
