@@ -547,18 +547,20 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
       await page.getByLabel("Space 名称").fill(name);
       await page.getByLabel("工作目录").fill(dir);
       await page.getByTestId("space-save").click();
-      await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toBeVisible();
+      await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
     }
     await openAgentHistory(page);
     const history = page.getByTestId("homecli-history");
     const items = history.getByTestId("history-item");
     const search = history.getByRole("searchbox", { name: "搜索会话历史" });
-    await expect(history.getByText("空间乙", { exact: true })).toBeVisible();
+    await expect(history.getByText(realpathSync(dirB), { exact: true })).toBeVisible();
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("乙目录里的提问");
     await search.fill("乙目录");
-    await page.getByTestId("homecli-space-item").filter({ hasText: "空间甲" }).click();
-    await expect(history.getByText("空间甲", { exact: true })).toBeVisible();
+    const first = page.getByRole("button", { name: "空间甲", exact: true });
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    await expect(history.getByText(realpathSync(dirA), { exact: true })).toBeVisible();
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("甲目录里的提问");
     await expect(search).toHaveValue("");

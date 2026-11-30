@@ -203,3 +203,14 @@ Linux、Node 24.22.1 持共享锁逐项执行。 [运行附件](/home/wta/projec
 | 三份 spec 与共享 helper 的定向 oxlint、oxfmt、TS 语法检查 | 均通过。见 `11-oxlint.log`、`11-oxfmt-final.log`、`11-spec-syntax.log`。 |
 
 本轮改动限于 Playwright spec 和测试 helper，包级类型检查无受影响的包。实施者未运行 Playwright、构建、打包或截图取证。Lead 复跑上表九例后记录 E2E 与 10 MiB 性能结果。Windows/macOS、真实远程 HC、真实 SSH 和密钥及发布打包未验证（用户自测）。
+
+### 第三轮候选复跑补充（2026-12-01）
+
+基线 `main@70102ff1`。10 MiB 负载测量已达标，38 个窗内样本的 p95 为 32.8 ms，最大 35.0 ms，尾标可见。该次测试失败发生在夹具回收。关闭请求约 1.7 秒后收到保存完成回执，Engine 的 15 秒停机窗口结束后 Electron 退出。原夹具于 12 秒先行报错，保留了包含 Engine 描述符的目录。此次补丁按桌面保存与停机预算等待，随后核对 Electron 与 Engine 的 PID 已退出。继续独立确认 Core 与 holder 回收，再清理目录，附件记录 Engine 描述符是否由应用正常删除。日志可定位到 Engine 停机阶段，尚未定位该轮用尽停机窗口的内部步骤。 [Lead 日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c3-e2e-rest.log)
+
+- Claude/Codex 分支与恢复用例点击“定位”后，原分栏可以已处于选中状态。trace 显示测试在异步定位收起历史前检查面板可见性，随后没有重新打开。现在等待定位动作收起历史，再核对目标分栏并从原入口重新打开历史。 [trace](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/results/c3-e2e-rest/shell-homecli-历史：Claude-与-Codex-在原目录创建独立分支，恢复原会话并定位分栏/)
+- ACC-AG-05 的快照已显示空间乙被选中、当前项目目录和历史搜索框可见。Space 名与路径属于同一段文本，精确匹配单独的“空间乙”无结果。用例以 Spaces 的选中状态和历史栏中实际显示的规范化路径核对作用域，继续检查唯一历史条目与搜索清空。
+
+补丁提交 `c3b829d43ecdfce060088a4e1c290408486eed56`。Linux、Node 24.22.1 持共享锁分别执行 `pnpm exec vitest run apps/desktop/test/engine-supervisor.test.ts` 和 `pnpm exec vitest run plugins/homecli/test/history.test.ts`，分别 7 项和 17 项通过。三个 spec 的定向 oxlint、oxfmt 与 `git diff --check` 通过。清理探针覆盖实际关闭耗时所需预算、两个 PID 的退出核对、Engine 仍存活时拒绝成功，以及描述符无效时仍调用 Electron 关闭。日志以 `11-c3-` 开头。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
+
+Lead 在同一候选复跑 `tests/e2e/perf.spec.ts` 的 10 MiB 吞吐用例、`tests/e2e/shell.spec.ts` 的 Claude/Codex 分支恢复用例、`tests/e2e/workflows/acceptance.spec.ts` 的 ACC-AG-05。实施者本轮未运行 Playwright。Windows/macOS、真实远程 HC、真实 SSH 和密钥、发布打包未验证（用户自测）。
