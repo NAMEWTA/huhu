@@ -214,3 +214,25 @@ Linux、Node 24.22.1 持共享锁逐项执行。 [运行附件](/home/wta/projec
 补丁提交 `c3b829d43ecdfce060088a4e1c290408486eed56`。Linux、Node 24.22.1 持共享锁分别执行 `pnpm exec vitest run apps/desktop/test/engine-supervisor.test.ts` 和 `pnpm exec vitest run plugins/homecli/test/history.test.ts`，分别 7 项和 17 项通过。三个 spec 的定向 oxlint、oxfmt 与 `git diff --check` 通过。清理探针覆盖实际关闭耗时所需预算、两个 PID 的退出核对、Engine 仍存活时拒绝成功，以及描述符无效时仍调用 Electron 关闭。日志以 `11-c3-` 开头。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
 
 Lead 在同一候选复跑 `tests/e2e/perf.spec.ts` 的 10 MiB 吞吐用例、`tests/e2e/shell.spec.ts` 的 Claude/Codex 分支恢复用例、`tests/e2e/workflows/acceptance.spec.ts` 的 ACC-AG-05。实施者本轮未运行 Playwright。Windows/macOS、真实远程 HC、真实 SSH 和密钥、发布打包未验证（用户自测）。
+
+### Engine 停机定位（task12）
+
+基线 `1d35470f`。Lead 的 C6 三例复跑通过，吞吐 p95 为 31.9 ms，共 35 个窗内样本。该次保存回执后 80 ms 已移除端点描述符，139 ms 后确认 Engine 退出。C3 的 15 秒停机窗口因此不能解释为 Core 的固定排空时长。 [C6 日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c6-e2e-hc.log)
+
+Linux 的 Engine 级探针使用私有 0.1.22 Core，经实际终端 WebSocket 收满 10 MiB 和尾标，同时连接工作台事件流并发起 42 次历史读取。六轮普通负载的 Engine 停机耗时为 13–23 ms，端点描述符均移除，原终端仍为 `live`。随后在相同负载下保留一条等待请求断开才返回的 HTTP 读取。homecli 插件在 12–14 ms 完成回收，`server.close()` 在 21 ms 开始。到 3 秒时唯一阻塞连接为活动的 `POST /api/v1/call`，探针主动回收连接后端点描述符和 Vault 才完成清理。该路径能使停机等待外部连接，C3 的具体请求在旧 trace 中无法确认。 [原始阶段日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
+
+Engine 的回环监听器复用已有的 `closeHttp`。关闭 MCP 和 WebSocket 后一并结束尚未完成的 HTTP 连接，重复关闭共用一次结果。Kernel 回归使用真实 HTTP 请求和事件 WebSocket，确认关闭完成、请求和事件连接断开，以及请求收到取消信号。修复前，关闭完成断言在 1 秒内一直为假，见 `12-http-shutdown-red.log`。
+
+吞吐用例在回收时还须确认 Engine 已移除端点描述符。外层 24 秒仍覆盖 Electron 保存流程与停机窗口，端点残留会使测试失败。10 MiB 负载、采样和 100 ms 阈值沿用原判据。
+
+修复提交 `010d1aaf61b1173f7e753ced601823558182de62`。Linux、Node 24.22.1 在共享锁下逐项验证。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
+
+| 命令或检查 | 结果 |
+| --- | --- |
+| `pnpm exec vitest run packages/kernel/test/server.test.ts` | 修复后 21 项通过，`12-http-shutdown-green-final.log`。 |
+| `pnpm exec vitest run apps/engine/test/endpoint-contract.test.ts` | 4 项通过，含复用端点、端口冲突、Vault 隔离，`12-endpoint-contract.log`。 |
+| 持有 HTTP 读取的 10 MiB 探针复跑三轮 | HTTP 关闭约 1 ms，停机至 Vault 清理完成 13–29 ms。守护超时均未触发，端点描述符已移除，原终端保持 `live`。日志为 `12-flood-probe-fixed-final.log`，探针源码在 `12-terminal-shutdown.probe.test.ts`。 |
+| `pnpm --filter @huhu/kernel run typecheck` | 测试能力补齐显式授权字段后通过，`12-kernel-types-final.log`。 |
+| 三个改动文件的定向 oxlint、oxfmt 和 `git diff --check` | 通过，`12-oxlint-final.log`、`12-oxfmt-final.log`。 |
+
+Lead 在包含该提交的候选上复跑 `tests/e2e/perf.spec.ts`「终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 100 ms」，同时核对 p95、`engineDescriptorRemoved` 和夹具目录删除。实施者未运行 Playwright、构建、打包或截图取证。Windows/macOS、真实远程 HC、真实 SSH 和密钥及发布打包未验证（用户自测）。
