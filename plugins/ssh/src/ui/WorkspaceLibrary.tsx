@@ -223,7 +223,7 @@ export function WorkspaceLibrary({
   }
 
   async function runAction(capability: "reconnect" | "close" | "saveTemplate", id: string) {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     setError(undefined);
     try {
@@ -238,8 +238,10 @@ export function WorkspaceLibrary({
         await runs.refetch();
         if (capability === "close") selectRun("");
       }
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -387,6 +389,7 @@ export function WorkspaceLibrary({
                   hosts={hosts}
                   onTrust={trust}
                   onOpenFiles={onFiles}
+                  onCloseRun={() => runAction("close", item.id)}
                   onMove={(moving) => setMovingRuns((ids) => (moving ? [...ids, item.id] : ids.filter((id) => id !== item.id)))}
                 />
               </div>

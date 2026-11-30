@@ -36,6 +36,8 @@ export interface TerminalViewProps {
   handoffId?: string;
   focusOnHandoff?: boolean;
   attachWhenHidden?: boolean;
+  /** SSH reports bytes consumed by xterm. Terminals with their own protocol keep the default. */
+  acknowledgeOutput?: boolean;
   onTerminalHandoff?(prepare: PrepareTerminalHandoff | undefined): void;
   onHandoffControl?(): void;
   onTerminalKey?(keys: string): void;
@@ -73,6 +75,7 @@ export function TerminalView({
   handoffId,
   focusOnHandoff = true,
   attachWhenHidden = false,
+  acknowledgeOutput = false,
   onTerminalHandoff,
   onHandoffControl,
   onTerminalKey,
@@ -267,6 +270,19 @@ export function TerminalView({
       url.searchParams.set("rows", String(rows));
       if (observe || handoffId) url.searchParams.set("mode", "observe");
       const socket = new WebSocket(url.toString(), token ? [`bearer.${token}`] : undefined);
+      let outputGeneration: number | undefined;
+      let outputPosition = 0;
+      function writeOutput(bytes: Uint8Array) {
+        const generation = outputGeneration;
+        if (generation === undefined) return term.write(bytes);
+        outputPosition += bytes.byteLength;
+        const position = outputPosition;
+        term.write(bytes, () => {
+          if (!disposed && generation === outputGeneration && socket === ws && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: "output-ack", generation, position }));
+          }
+        });
+      }
       ws = socket;
       socket.binaryType = "arraybuffer";
       setDemoted(false);
@@ -282,7 +298,13 @@ export function TerminalView({
         if (disposed) return;
         if (typeof m.data === "string") {
           try {
-            const msg = JSON.parse(m.data) as { type?: string; mode?: string; id?: string; controlId?: string; reason?: { reason?: string; exit_code?: number | null } | null };
+            const msg = JSON.parse(m.data) as { type?: string; mode?: string; id?: string; controlId?: string; generation?: number; position?: number; reason?: { reason?: string; exit_code?: number | null } | null };
+            if (acknowledgeOutput && msg.type === "output-window" && Number.isSafeInteger(msg.generation) && Number.isSafeInteger(msg.position)) {
+              outputGeneration = msg.generation;
+              outputPosition = msg.position!;
+              writeOutput(new Uint8Array());
+            }
+            if (acknowledgeOutput && msg.type === "output-gap") term.writeln("\r\n[先前终端输出已截断]");
             if (msg.type === "handoff-prepared" && prepared && prepared.id === msg.id) prepared.resolve(true);
             if (msg.type === "mode" && msg.mode === "control" && !observe) {
               observing = false;
@@ -320,7 +342,7 @@ export function TerminalView({
           } catch {
             /* 非 JSON 文本忽略 */
           }
-        } else term.write(new Uint8Array(m.data as ArrayBuffer));
+        } else writeOutput(new Uint8Array(m.data as ArrayBuffer));
       };
       socket.onclose = () => {
         revokeInput();
@@ -403,7 +425,7 @@ export function TerminalView({
       ws?.close(); // detach
       term.dispose();
     };
-  }, [baseUrl, token, sessionId, observe, attempt, onTerminalInput, hasLinkHandler, scrollbackSearch, handoffId, attachWhenHidden, supportsHighlight]);
+  }, [baseUrl, token, sessionId, observe, attempt, onTerminalInput, hasLinkHandler, scrollbackSearch, handoffId, attachWhenHidden, acknowledgeOutput, supportsHighlight]);
 
   useEffect(() => applyDisplay.current?.(displayOptions), [displayOptions]);
   useEffect(() => refreshHighlights.current?.(), [highlightRules]);

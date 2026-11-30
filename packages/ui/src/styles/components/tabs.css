@@ -20,6 +20,33 @@
   flex-wrap: wrap;
   overflow: visible;
 }
+.hu-tabstrip[data-orientation="vertical"] {
+  flex-direction: column;
+  align-items: stretch;
+  min-inline-size: 0;
+  overflow: hidden;
+  border-inline-end: 1px solid var(--line);
+  border-block-end: 0;
+}
+.hu-tabstrip[data-orientation="vertical"] .hu-tabstrip-list {
+  flex-flow: column nowrap;
+  max-block-size: 60vh;
+  overflow: auto;
+}
+.hu-tabstrip[data-orientation="vertical"] .hu-tabstrip-item {
+  min-width: 0;
+  max-width: none;
+  border-inline-end: 0;
+}
+.hu-tabstrip[data-orientation="vertical"] .hu-tabstrip-item[data-selected] {
+  box-shadow: inset 2px 0 var(--accent);
+}
+.hu-tabstrip-group {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
 .hu-tabstrip-item {
   display: flex;
   align-items: center;

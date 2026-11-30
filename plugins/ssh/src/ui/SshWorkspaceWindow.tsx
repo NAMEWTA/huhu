@@ -50,7 +50,6 @@ function MovedWorkspace({ run, target }: { run: WorkspaceRun; target: SshWorkspa
         onActive={setActive}
         onSwap={() => undefined}
         onResize={async () => undefined}
-        tabActions={() => []}
         render={(pane) => (
           <article className="ssh-workspace-run-pane" data-testid="ssh-workspace-run-pane" data-pane-id={pane.paneId} data-session-id={pane.sessionId} aria-label={pane.label}>
             <header>
