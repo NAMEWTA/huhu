@@ -138,3 +138,21 @@ Linux 使用 `volta run --node 24.22.1 pnpm` 和共享验证锁逐项执行。�
 - `tests/e2e/workflows/web-share.spec.ts`，筛选「#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作区并按入口撤权」。
 
 实现者未运行 Playwright、构建和打包。真实远程 HC、真实 SSH/密钥、Windows/macOS、发布包未验证（用户自测）。
+
+### 第七批 E2E 后续修复（2026-12-01）
+
+`git merge --no-edit main` 快进到 Lead 第七批基线 `06922041`。实现提交 `75a68f220847bd9ee4a1f0d0d97dc198a3ca1bdf`。第七批的七项机器用例、四入口切换和终端上传已由 Lead 跑通。 [提交确认修复](09-workbench-tools.md#第七批-e2e-后续修复2026-12-01)
+
+`e2e-7a-9` 的页面快照显示 `box 项目` 已打开，`空分栏` 仍为选中标签，已启动的 `Agent · box` 位于另一个标签。用例在首次附着前找不到终端节点。现在用例进入目标 Space 后显式选择同机 Agent 标签，并从同名面板定位终端，首次附着、切换到另一台以及重挂时都使用这一入口。双机地址、PID 与进程创建时间、断流、重挂输入回显及历史隔离断言保留。 [Lead 日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-7a-9.log) · [页面快照及 trace](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/results/e2e-7a-9/)
+
+Linux、Node 24.22.1 持共享锁逐项执行。以下日志位于本票运行附件目录。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
+
+| 命令 | 结果 |
+| --- | --- |
+| `pnpm --filter @huhu/plugin-homecli run typecheck` | 通过，`07-e2e-homecli-typecheck.log`。 |
+| `pnpm exec vitest run plugins/homecli/test/workbench-tools.test.ts` | 3 项通过，`07-e2e-workbench-tools.log`。 |
+| `pnpm exec vitest run plugins/homecli/test/terminal-bridge.test.ts` | 2 项通过，含中继断流后关闭原附着并停止输入，`07-e2e-terminal-bridge.log`。 |
+| `HUHU_TEST_HOMECLI_HC=/home/wta/.local/bin/hc pnpm exec vitest run plugins/homecli/test/hc-machines.test.ts` | 6 项通过，含官方 HC 0.1.22 两个本机隔离 Core 转发和重挂，`07-e2e-hc-machines.log`。 |
+| 两份 spec 使用 TypeScript `transpileModule` 检查语法 | 通过，`07-e2e-spec-syntax.log`。 |
+
+Lead 复跑 [homecli-candidate.spec.ts](../../../../../tests/e2e/agents/homecli-candidate.spec.ts) 的「#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区分同名历史」，以及 [09 工作区变更](09-workbench-tools.md#第七批-e2e-后续修复2026-12-01) 的旧提交确认用例。实施者未运行 Playwright、构建、打包或截图取证。真实远程 HC、真实 SSH 和密钥、Windows/macOS 及发布打包未验证（用户自测）。

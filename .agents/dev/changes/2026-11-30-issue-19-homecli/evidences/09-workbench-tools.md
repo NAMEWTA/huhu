@@ -50,3 +50,11 @@ Linux x64，使用共享锁 `/home/wta/projects/huhu/temp/dev/verify.lock` 和 N
 实现提交 `b1868c5f`。Lead 的 `e2e-6-21` 两例和 `e2e-6-22` 五例在进入工作台后被裁剪区挡住了真实点击。homecli 的外层是 `inline-size` 查询容器，也是 shell 内容区的 flex 子项。外层因缺少伸展规则而按零内在宽度计算。修复让它取得 shell 的可用宽度，并以这段实际宽度触发原有容器断点。
 
 同一 Chromium 几何夹具在 1280×800 和 800×600、125% 缩放两档复现旧外层宽度为 0。修复后外层分别填满 1280 px 和 800 px，添加机器、新终端、工作台命令三处中心命中均成立。此处只加载项目 CSS 和最小 DOM。现有用例保留真实点击。Linux、Node 24.22.1 持共享锁运行 `workbench-tools.test.ts` 3 项通过。Lead 复跑 [homecli-workbench-tools.spec.ts](../../../../../tests/e2e/agents/homecli-workbench-tools.spec.ts) 两例与机器入口。日志和用例见 [11 候选](11-candidate.md#第六批-e2e-后续修复2026-12-01)。
+
+### 第七批 E2E 后续修复（2026-12-01）
+
+实现提交 `75a68f220847bd9ee4a1f0d0d97dc198a3ca1bdf`。`main@06922041` 的 `e2e-7a-7` 已进入工作区变更面板并读到 `reviewed.txt` 的差异。共享 `Field` 缺少 `htmlFor` 时以 `span` 渲染字段名，现有用例因此无法通过“提交说明”定位输入框。`WorkbenchChanges` 用 React `useId` 为每个实例建立原生 `label` 和输入框的关联。旧确认拒绝用例继续按标签输入、打开确认、再次保存，并核对提示、HEAD 和未提交文件。 [Lead 日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-7a-7.log)
+
+Linux、Node 24.22.1 持共享锁运行 `pnpm exec vitest run plugins/homecli/test/workbench-tools.test.ts`，3 项通过，包含同一文件、同一状态再次保存后拒绝提交。`pnpm --filter @huhu/plugin-homecli run typecheck` 及 spec 的 TS 语法检查通过。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
+
+Lead 复跑 [homecli-workbench-tools.spec.ts](../../../../../tests/e2e/agents/homecli-workbench-tools.spec.ts) 的「#19 09 同一文件再次保存后，旧的提交确认会被拒绝」。实施者未运行 E2E。真实远程 HC、真实 SSH 和密钥、Windows/macOS 及发布打包未验证（用户自测）。
