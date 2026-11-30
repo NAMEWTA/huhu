@@ -25,3 +25,18 @@
 Lead 的安装与制品入口为「打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell 会话」。候选启动入口检查包内资源。E2E 由 Lead 执行。Windows/macOS、真实远程 SSH/密钥及 release 打包 **未验证（用户自测）**。 [packaged.spec.ts](../../../../../tests/e2e/packaged/packaged.spec.ts)
 
 最终包级检查使用已提交的 SSH 与共享 UI 基线 `869650d58cc3837c79113d36e3f51919dfefcf21`，以隔离同检出的后续票未提交源码。读取记录及 0 错误日志位于运行附件的 `peer-typecheck-baseline/reads-complete.log` 与 `candidate-types-*.log`。
+
+### 独立审查补充
+
+实施提交 `8a98c2afac4e1945b79b69fecce0d919254bdd09`。
+
+- HC 准备和更新分别记录进行中的意图。更新在准备结束后取得宿主维护锁，运行一次官方 `hc update --json`，重新发现并返回更新后的版本。并发的同类更新共享这次结果。
+- Space 只读当前便携格式。删除旧格式读取、内存投影、启动迁移与接受旧格式的夹具。桌面冷导出从通过校验的 Space 元数据生成 ZIP 条目，源文件保留在用户 Vault 中。即使停用 Agent，旧 Space 内的绝对路径与 `machineId` 也不会被复制进 ZIP，冷导出不准备 HC；导入拒绝无效的 Space 条目。 [不做兼容的决策](../decisions.md)
+
+以下 Linux 定向验证每次一个文件，在共享锁与 Node 24.22.1 下运行。
+
+- `pnpm exec vitest run plugins/agent-cli/test/hc-host-runtime.test.ts`，6 项通过。新回归让两个更新在首次准备期间排队，确认两次更新均得到由同一官方更新命令产生的新版本。本轮跳过需联网的官方安装用例，原实施记录保留其既有运行证据。
+- `HUHU_AGENT_LAUNCH_TEST_BIN=$(command -v hc) volta run --node 24.22.1 pnpm exec vitest run apps/engine/test/agent-workspace.test.ts -t '数据包|冷导出'`，4 项通过。覆盖停用 Agent 后冷导出的格式裁剪、源文件保留、布局核对、重试和真实本机 Core 的冷热导出。整文件一次运行另有 1 项关闭用例因同检出的 #19 08 已换用 `selection` 而失败，t241 迁移三处调用后，单独复跑该关闭用例，真实本机 HC 通过 1 项。 [08 关闭用例日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/08-terminal-canvas/engine-agent-workspace-real-hc.log)
+- `pnpm exec vitest run plugins/agent-cli/test/spaces-package.test.ts` 2 项，`plugins/agent-cli/test/agent.test.ts -t Space` 4 项，`plugins/agent-cli/test/launch-reconcile.test.ts` 17 项，`plugins/agent-cli/test/sessions.test.ts` 59 项（1 项跳过），`plugins/agent-cli/test/target-workspaces.test.ts` 3 项通过。
+
+候选的 `@huhu/plugin-agent-cli`、`@huhu/engine` 包级类型检查均退出 0，TypeScript 读取冻结的 Git 候选源码以隔离同检出的后续票未提交内容。打包和 Playwright 仍由 Lead 验收。Windows/macOS、真实 SSH/密钥及物理远程机器 **未验证（用户自测）**。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/05-native-history/)

@@ -17,7 +17,7 @@
 | `pnpm exec vitest run plugins/agent-cli/test/remote-task-dispatch.test.ts` | 1 项通过。两个同名终端的 HC 夹具模拟发送后丢回包、断线重查、签名结果、观察者隔离，以及同一 worker 第二项任务。 |
 | `pnpm exec vitest run plugins/tasks/test/agent-dispatch-executor.test.ts` | 4 项通过。错误主机、Core、attempt 和缺少原生受理的响应均保持待核对。 |
 | `pnpm exec vitest run plugins/automations/test/hc-observation-plans.test.ts` | 1 项通过。改目标保留旧发生，暂停和删除停止读取，重开仍保持删除。 |
-| `pnpm --filter <包> run typecheck` | `@huhu/contracts`、`@huhu/plugin-agent-cli`、`@huhu/plugin-tasks`、`@huhu/plugin-automations`、`@huhu/engine`。并行工作时由 TypeScript 读取冻结的候选 Git 源码，包级日志与读取记录均在附件。 |
+| `pnpm --filter <包> run typecheck` | `@huhu/contracts`、`@huhu/plugin-agent-cli`、`@huhu/plugin-tasks`、`@huhu/plugin-automations`、`@huhu/engine` 均退出 0。主线合并及 U04 适配后 Tasks 和 Automations 复跑均退出 0。TypeScript 读取冻结的候选 Git 源码，包级日志与读取记录均在附件。 |
 
 ### Lead 待运行
 
