@@ -40,6 +40,11 @@ SSH 使用自己的 ssh2 远程连接及终端桥。Desktop 专用远程快速�
 - 完整无 HC 的四隧道、CLI/MCP 组合矩阵与实际 RSS 对照归 10 的整体验收。
 - 真实 SSH、密钥、真实远程机器、Windows/macOS 与 release 打包为**未验证（用户自测）**。
 
+### task05 回归修订
+
+- `61a1439e8731543b79499a358470d2e31db323d5` 在 `tests/e2e/ssh/settings.spec.ts` 的「H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设置应用到运行视图」移除已删除的「本地终端」入口和未定义的 `localShell` 断言。远端工作区保留拖动、键盘调整、重载、恢复及独立双栏列位置断言。
+- 待 Lead 定向重跑该 Playwright 用例。[审查记录](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/review/t245-review01.md)
+
 ## Lead 验收
 
 **通过**（2026-11-30，Lead t23z）在整合检出 main@261f75b9 运行 `tests/e2e/ssh/independent-runtime.spec.ts` 与 `tests/e2e/ssh/workbench-baseline.spec.ts` 均通过（e2e-2-14、e2e-2-15）。本机 Shell 已移除，已解除 #19 03 删除随包 HC 的前置。真实 SSH 主机为未验证（用户自测）。
