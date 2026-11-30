@@ -145,13 +145,22 @@ test("late correction separates known and valid boundaries and forgetting blocks
   }
 }, 30_000);
 
-test("restoring a forgotten managed file via the system-delete port keeps the original path and old reference blocked", async () => {
+test("system trash preserves an unrelated deletion receipt during forgetting and allows only the unrelated file to be restored", async () => {
   using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-trash-"));
   const vault = path.join(tmp.path, "vault");
   const trash = path.join(tmp.path, "trash");
   mkdirSync(vault);
   mkdirSync(trash);
+  const unrelated = "Unrelated.md";
+  const original = "Independent contents to restore";
+  writeFileSync(path.join(vault, unrelated), original);
+  const enteredTrash = Promise.withResolvers<void>();
+  const finishTrash = Promise.withResolvers<void>();
   const engine = await boot({ vaultPath: vault, create: true, moveToSystemTrash: async ({ path: relative }) => {
+    if (relative === unrelated) {
+      enteredTrash.resolve();
+      await finishTrash.promise;
+    }
     renameSync(path.join(vault, relative), path.join(trash, path.basename(relative)));
     return true;
   } });
@@ -165,14 +174,23 @@ test("restoring a forgotten managed file via the system-delete port keeps the or
     const moved = path.join(trash, path.basename(rel));
     success(await call("notes.delete", { path: rel }));
     expect(existsSync(moved)).toBe(true);
+    const pending = call("notes.delete", { path: unrelated });
+    await enteredTrash.promise;
     const forgotten = await k("memory.forget", { mode: "apply", ref: before.ref, expectedRevision: before.revision });
     expect(forgotten.mode).toBe("apply");
+    finishTrash.resolve();
+    const receipt = await pending;
+    expect(receipt, JSON.stringify(receipt)).toMatchObject({ ok: true, data: { status: "removed", path: unrelated, disposition: "trash" } });
+    expect(existsSync(path.join(vault, unrelated))).toBe(false);
     renameSync(moved, path.join(vault, rel));
+    renameSync(path.join(trash, unrelated), path.join(vault, unrelated));
     expect(readFileSync(path.join(vault, rel), "utf8")).toContain(statement);
     expect(await call("notes.read", { path: rel })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(await call("knowledge.read", { ref: before.ref })).toMatchObject({ ok: false });
     expect((await k("knowledge.search", { view: "auto", query: statement })).hits).toHaveLength(0);
+    await expect.poll(() => call("notes.read", { path: unrelated })).toMatchObject({ ok: true, data: { text: original } });
   } finally {
+    finishTrash.resolve();
     await engine.shutdown();
   }
 }, 20_000);
