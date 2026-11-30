@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
-import path from "node:path/posix";
 import {
   HuhuError, KINDS, KnowledgeClaim, KnowledgeEvidence, KnowledgeId, KnowledgeRevision, KnowledgeRevisionId,
   KnowledgeSessionIdentity, KnowledgeSource, KnowledgeSourceLocator, KnowledgeVaultPath, errors, type KnowledgeScope,

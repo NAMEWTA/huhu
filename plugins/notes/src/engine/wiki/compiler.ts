@@ -17,7 +17,7 @@ import { deniesAdmission, knowledgeIsolated } from "../knowledge/tombstones.js";
 import { KNOWLEDGE_DIR } from "../knowledge/publication.js";
 import { PAGE_TYPES, WIKI_STAGE_VERSION, asEvidence, evidenceRef, extractWikiSource, mergeFacts, organizeWiki, WikiStageError, type WikiExtraction } from "./pipeline.js";
 import { mentionedTopics, reviewTopics, topicBatches } from "./incremental.js";
-import { PREFIX, WikiStore, pageId, wikiBuildSummary, wikiShadow, type WikiBuildSummary, type WikiPage, type WikiPublication } from "./store.js";
+import { PREFIX, WikiStore, pageId, wikiBuildSummary, wikiShadow, type WikiBuildSummary, type WikiPublication } from "./store.js";
 
 export type WikiInput = Pick<KnowledgeCapabilityInput<"wiki.compile">, "scope" | "sourceIds" | "collectionId" | "mode" | "budget">;
 type Model = Pick<ReturnType<typeof registerKnowledgeModel>, "configured" | "stamp" | "run">;

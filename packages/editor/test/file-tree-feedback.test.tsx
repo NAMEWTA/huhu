@@ -14,7 +14,7 @@ import { PageListProvider } from "../src/vendor/open-knowledge/app/src/component
 import { ExternalHandoffGateProvider } from "../src/vendor/open-knowledge/app/src/components/handoff/ExternalHandoffGate";
 import { SidebarProvider } from "../src/vendor/open-knowledge/app/src/components/ui/sidebar";
 import { TooltipProvider } from "../src/vendor/open-knowledge/app/src/components/ui/tooltip";
-import { emitFileTreeMenuActionDelete, emitFileTreeMenuActionDuplicate, emitFileTreeMenuActionImportTemplate, emitFileTreeMenuActionRename } from "../src/vendor/open-knowledge/app/src/lib/file-tree-menu-action-events";
+import { emitFileTreeMenuActionDuplicate, emitFileTreeMenuActionImportTemplate, emitFileTreeMenuActionRename } from "../src/vendor/open-knowledge/app/src/lib/file-tree-menu-action-events";
 import { attachOkFetch } from "../src/vendor/open-knowledge/app/src/lib/ok-fetch";
 import "./vendor-jsdom-setup";
 

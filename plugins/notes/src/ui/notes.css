@@ -746,10 +746,6 @@
       padding: 22px;
     }
   }
-  @media (max-width: 620px) {
-  }
-  @media (max-width: 620px) {
-  }
   .hu-knowledge-root .notes-note-list {
     width: 264px;
     flex-basis: 264px;
@@ -1601,11 +1597,4 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-}
-
-.notes-editor-body mark.huhu-remembered-passage {
-  background: var(--accent-soft);
-  color: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 0.2em;
 }

@@ -12,7 +12,7 @@ import { commentQuoteText } from "@inkeep/open-knowledge-core/comments/leaf-text
 import { findAllPassages } from "@inkeep/open-knowledge-core/comments/passage-match";
 import type { EditorViewMode } from "./RichMarkdownEditor";
 
-const className = "huhu-remembered-passage";
+const className = "editor-remembered-passage";
 const pluginKey = new PluginKey<DecorationSet>("huhu-remembered-passages");
 const compartment = new Compartment();
 
