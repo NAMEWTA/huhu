@@ -34,8 +34,6 @@ export interface FilesRouteDeps {
   showHidden(): boolean;
   rename(input: { kind: "file" | "folder" | "asset"; fromPath: string; toPath: string }): Promise<{ moved: Record<string, string> }>;
   duplicate(input: { kind: "file" | "folder" | "asset"; path: string }): Promise<{ path: string; paths: string[] }>;
-  /** 移入回收站（可恢复）。 */
-  trash(input: { kind: "file" | "folder" | "asset"; path: string }): Promise<{ paths: string[] }>;
   createPage(input: { path: string; template?: string }): Promise<{ path: string }>;
   listTemplates?(): Promise<string[]>;
   importTemplate?(sourcePath: string): Promise<{ path: string }>;
@@ -178,13 +176,6 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
       const r = await deps.duplicate({ kind, path: realFile(kind, pathFromBody(body, "path")) });
       return { kind: kind === "asset" ? "file" : kind, path: r.path, duplicatedDocNames: r.paths.filter((p) => MD_EXT.test(p)).map(docNameOf) };
     },
-    "POST /api/delete-path": async ({ body }) => {
-      const kind = ((body as { kind?: "file" | "folder" | "asset" }).kind ?? "file") as "file" | "folder" | "asset";
-      const r = await deps.trash({ kind, path: realFile(kind, pathFromBody(body, "path")) });
-      return { deletedDocNames: r.paths.filter((p) => MD_EXT.test(p)).map(docNameOf) };
-    },
-    // 回收站清理：Huhu 的“永久删除”在回收站列表里完成（需要 trashId），树里没有该入口。
-    "POST /api/trash/cleanup": () => ({ deletedDocNames: [] }),
     ...(deps.listTemplates
       ? {
           "GET /api/folder-config": async ({ url }: Parameters<HostRoutes[string]>[0]) => {

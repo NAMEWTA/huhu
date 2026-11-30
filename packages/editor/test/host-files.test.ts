@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DocumentListSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/document-read.ts";
-import { CreateFolderSuccessSchema, CreatePageSuccessSchema, DeletePathSuccessSchema, DuplicatePathSuccessSchema, RenamePathSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/pages.ts";
+import { CreateFolderSuccessSchema, CreatePageSuccessSchema, DuplicatePathSuccessSchema, RenamePathSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/pages.ts";
 import { WorkspaceSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/history.ts";
 import { hostFetch, registerHostRoutes } from "../src/host/host-fetch";
 import { filesRoutes, isHidden, type FilesRouteDeps, type HostFsEntry } from "../src/host/routes/files";
@@ -21,7 +21,6 @@ const deps: FilesRouteDeps = {
   showHidden: () => showHidden,
   rename: async (i) => (received.push(["rename", i]), { moved: { [i.fromPath]: i.toPath } }),
   duplicate: async (i) => (received.push(["duplicate", i]), { path: `${i.path} 副本`, paths: [`${i.path} 副本.md`] }),
-  trash: async (i) => (received.push(["trash", i]), { paths: [i.path] }),
   createPage: async (i) => ({ path: i.path }),
   createFolder: async (i) => ({ path: i.path }),
   workspace: () => ({ root: "/vault", separator: "/" }),
@@ -116,9 +115,8 @@ describe("A07：写操作走同一业务能力", () => {
     const f = RenamePathSuccessSchema.parse(await post("/api/rename-path", { kind: "asset", fromPath: "x.png", toPath: "y.png" }));
     expect(f.renamedAssets).toEqual([{ fromPath: "x.png", toPath: "y.png" }]);
   });
-  test("复制 / 删除（回收站）/ 创建页面与文件夹 / workspace", async () => {
+  test("复制、创建页面与文件夹和读取工作区", async () => {
     expect(DuplicatePathSuccessSchema.parse(await post("/api/duplicate-path", { kind: "file", path: "a" })).duplicatedDocNames).toEqual(["a.md 副本"]);
-    expect(DeletePathSuccessSchema.parse(await post("/api/delete-path", { kind: "file", path: "a.md" })).deletedDocNames).toEqual(["a"]);
     expect(CreatePageSuccessSchema.parse(await post("/api/create-page", { path: "n/new.md" })).docName).toBe("n/new");
     expect(CreateFolderSuccessSchema.parse(await post("/api/create-folder", { path: "n/dir" })).path).toBe("n/dir");
     expect(WorkspaceSuccessSchema.parse(await get("/api/workspace")).pathSeparator).toBe("/");
@@ -127,11 +125,9 @@ describe("A07：写操作走同一业务能力", () => {
     received.length = 0;
     await get("/api/documents?showAll=true&dir=Notes"); // 记住 Notes/a → .md
     await post("/api/rename-path", { kind: "file", fromPath: "Notes/a", toPath: "Other/a" });
-    await post("/api/delete-path", { kind: "file", path: "Notes/a" });
     await post("/api/rename-path", { kind: "file", fromPath: "x.txt", toPath: "y.txt" }); // 已带扩展名（上游把 .txt 当文档）
     expect(received).toEqual([
       ["rename", { kind: "file", fromPath: "Notes/a.md", toPath: "Other/a.md" }],
-      ["trash", { kind: "file", path: "Notes/a.md" }],
       ["rename", { kind: "file", fromPath: "x.txt", toPath: "y.txt" }],
     ]);
   });
@@ -147,7 +143,6 @@ test.each([
   { method: "GET", path: "/api/folder-config?path=docs", shape: { folder: { path: "docs" } } },
   { method: "POST", path: "/api/rename-path", payload: { fromPath: "a.md", toPath: "b.md" }, shape: { renamed: [{ fromDocName: "a", toDocName: "b" }] } },
   { method: "POST", path: "/api/duplicate-path", payload: { path: "a.md" }, shape: { duplicatedDocNames: ["a copy"] } },
-  { method: "POST", path: "/api/delete-path", payload: { path: "a.md" }, shape: { deletedDocNames: ["a"] } },
   { method: "POST", path: "/api/create-page", payload: { path: "new.md" }, shape: { docName: "new" } },
   { method: "POST", path: "/api/create-folder", payload: { path: "docs" }, shape: { path: "docs" } },
   { method: "POST", path: "/api/template/import", payload: { sourcePath: "docs/a.md", targetFolder: "docs" }, shape: { created: true, path: "docs/模板/a.md" } },
@@ -164,7 +159,6 @@ test.each([
       workspace: () => result({ root: "/vault", separator: "/" }),
       rename: async () => result({ moved: { "a.md": "b.md" } }),
       duplicate: async () => result({ path: "a copy.md", paths: ["a copy.md"] }),
-      trash: async () => result({ paths: ["a.md"] }),
       createPage: async ({ path }) => result({ path }),
       createFolder: async ({ path }) => result({ path }),
       listTemplates: async () => result([]),

@@ -378,22 +378,6 @@
     background: var(--success);
     border-radius: 50%;
   }
-  .hu-knowledge-trash-banner {
-    padding: 13px 20px;
-    display: flex;
-    gap: 15px;
-    align-items: center;
-    justify-content: space-between;
-    background: var(--warning-bg);
-    border-bottom: 1px solid var(--line);
-    color: var(--warning-text);
-    font-size: 12px;
-  }
-  .hu-knowledge-trash-banner > div:first-child {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
   .notes-inspector {
     position: absolute;
     max-width: 100%;
@@ -763,18 +747,8 @@
     }
   }
   @media (max-width: 620px) {
-    .hu-knowledge-trash-banner {
-      padding: 13px 15px;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 10px;
-    }
   }
   @media (max-width: 620px) {
-    .hu-knowledge-trash-banner > .row {
-      width: 100%;
-      justify-content: flex-end;
-    }
   }
   .hu-knowledge-root .notes-note-list {
     width: 264px;
@@ -930,32 +904,6 @@
   .notes-note-list > .hu-month-calendar {
     border-block-end: 1px solid var(--line);
   }
-  .hu-knowledge-undo-banner {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 10px 12px;
-    border-top: 1px solid var(--line);
-    background: var(--warning-bg);
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .hu-knowledge-undo-banner > span {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hu-knowledge-undo-banner > button:not(.hu-icon-btn) {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    color: var(--text);
-    padding: 3px 0;
-    flex-shrink: 0;
-  }
   .hu-knowledge-document-toolbar {
     min-height: 48px;
   }
@@ -1104,51 +1052,6 @@
   }
   .notes-save-dot.notes-unsaved {
     background: var(--warning);
-  }
-  .notes-vault-head {
-    padding: 14px 12px 10px;
-    flex-shrink: 0;
-  }
-  .notes-vault-head > button {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 40px;
-    width: 100%;
-    padding: 5px 7px;
-    border-radius: 7px;
-    text-align: left;
-  }
-  .notes-vault-head > button:hover {
-    background: var(--muted-bg);
-  }
-  .notes-vault-symbol {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 32px;
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    background: var(--bg);
-    color: var(--muted);
-  }
-  .notes-vault-head > button > span:nth-child(2) {
-    flex: 1;
-    min-width: 0;
-  }
-  .notes-vault-head strong {
-    display: block;
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .notes-vault-head small {
-    display: block;
-    font-size: 12px;
-    color: var(--faint);
-    margin-top: 3px;
   }
   .notes-tree-chevron {
     display: grid;
@@ -1315,16 +1218,6 @@
     font-size: var(--fs-meta);
     line-height: 18px;
     border-radius: 6px;
-  }
-  .notes-vault-head {
-    padding: 20px 16px 16px;
-  }
-  .notes-vault-head strong {
-    font-size: var(--fs-list);
-    font-weight: 600;
-  }
-  .notes-vault-head small {
-    font-size: var(--fs-meta);
   }
   .notes-explorer-filters {
     gap: 2px;
@@ -1532,5 +1425,13 @@
   }
   [data-editor-mode] [class~="tiptap-editor-portal-content"] > .ProseMirror:where(.ok-root *) pre {
     overflow-wrap: normal;
+  }
+}
+
+@layer modules {
+  .notes-row-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
   }
 }

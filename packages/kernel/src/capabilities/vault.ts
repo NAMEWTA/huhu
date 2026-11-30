@@ -13,7 +13,7 @@ const DOMAIN_BY_DIR: Record<string, string> = Object.fromEntries(
   Object.values(KINDS).map((k) => [k.dir, k.plugin === "tasks" ? "tasks" : k.plugin === "inbox" ? "inbox" : k.plugin === "notes" ? "comments" : k.dir === "Automations" ? "automations" : "runs"]),
 );
 /** .huhu 下不作为“受管数据”列出的目录：运行态、历史仓库、缓存、草稿/回收站/操作日志（可靠性材料）、保险箱密文、界面状态。 */
-const HIDDEN_STATE_DIRS = new Set(["runtime", "history", "cache", "drafts", "trash", "operations", "safe", "ui", "diagnostics", "tmp"]);
+const HIDDEN_STATE_DIRS = new Set(["runtime", "history", "cache", "drafts", "operations", "safe", "ui", "diagnostics", "tmp"]);
 const MANAGED_EXT = new Set([".md", ".json"]);
 const MAX_MANAGED = 20_000;
 const VAULT_INFO_PATH = ".huhu/vault.json";
@@ -25,7 +25,6 @@ const publicOperationKinds = new Set([
   "rename-case",
   "move-folder",
   "move-file",
-  "trash-ids",
   "restore-ids",
   "archive-template-save",
 ]);

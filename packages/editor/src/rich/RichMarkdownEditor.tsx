@@ -4,21 +4,19 @@
 // 只有与“最近交给会话的文本”不同的 `value` 才会被当作外部变化，用 replaceRawBody 写回（不进撤销栈）。
 // 无编辑 = Y.Text 不变 = 不触发 onChange = 不写盘（B10）。
 import { hasMixedMarkdownLineEndings, markdownFileBody, observeMarkdownFileHistory, restoreMarkdownFileEnvelope } from "../host/markdown-file-envelope";
-import type { EditorPort } from "@huhu/contracts";
+import { managedKnowledgePropertyKeys, type EditorPort } from "@huhu/contracts";
+import { readFmRegionWithError } from "@inkeep/open-knowledge-core/bridge";
 import { Compartment, EditorState, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { useLingui } from "@lingui/react/macro";
 import { Component, type ErrorInfo, type ReactNode, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
 import { toString } from "mdast-util-to-string";
 import { visit } from "unist-util-visit";
 import type { Editor } from "@tiptap/core";
 import type * as Y from "yjs";
 import { Toaster } from "sonner";
-import { useTheme } from "next-themes";
 import { getEditorForDoc, subscribeEditorRegistry } from "@/editor/active-editor";
 import { EmojiInsertPopover } from "@/editor/components/EmojiInsertPopover";
-import { TagDialog } from "@/editor/components/TagDialog";
 import { captureModeSwitchAnchor, requestViewInSource } from "@/editor/mode-switch-landing";
 import { peekPendingSourceNavigation } from "@/editor/source-editor-navigation";
 import { VIEW_IN_SOURCE_EVENT, type ViewInSourceDetail } from "@/editor/view-in-source-event";
@@ -40,7 +38,6 @@ import { EditorAssetMenu, type EditorAssetActions } from "./EditorAssetMenu";
 import { FILE_LOAD_ORIGIN } from "../host/doc-source";
 import type { LocalDocProvider } from "../host/hocuspocus-provider";
 import { DocumentProvider, useDocumentContext } from "../host/document-context";
-import { okRootClassName } from "./OkRoot";
 
 export type EditorViewMode = "rich" | "source" | "read";
 export type EditorVariant = "document" | "compact";
@@ -62,7 +59,7 @@ function outlineHeadings(source: string): OutlineHeading[] {
   return headings;
 }
 
-function ReadonlyProperties({ provider }: { provider: LocalDocProvider }) {
+function ReadonlyProperties({ provider, heading, managedKeys, managedHint }: { provider: LocalDocProvider; heading: string; managedKeys: readonly string[]; managedHint: string }) {
   const ytext = provider.document.getText("source");
   const subscribe = useCallback(
     (onChange: () => void) => {
@@ -73,7 +70,7 @@ function ReadonlyProperties({ provider }: { provider: LocalDocProvider }) {
   );
   const snapshot = useCallback(() => stripFrontmatter(ytext.toString()).frontmatter, [ytext]);
   const frontmatter = useSyncExternalStore(subscribe, snapshot, snapshot);
-  return <ReadonlyPropertyPanel text={frontmatter} />;
+  return <ReadonlyPropertyPanel text={frontmatter} heading={heading} managedKeys={managedKeys} managedHint={managedHint} />;
 }
 
 /** EditorPort + 大纲跳转 / 撤销重做。批注锚点不经由这里：富文本选区不会被换算成源码偏移（S4，D05）。 */
@@ -106,7 +103,8 @@ export interface RichMarkdownEditorProps {
   ariaLabel?: string;
   /** 顶部 YAML 属性面板（OK PropertyPanel；默认：document 变体开启）。属性与正文共用同一 Y.Text，只改 frontmatter 段。 */
   properties?: boolean;
-  propertiesTarget?: HTMLElement | null;
+  persistedPropertySource?: string;
+  readOnlyPropertyKeys?: readonly string[];
   /** 字号（px）与正文可读宽度（px，null = 不限制）：来自笔记设置 */
   fontSize?: number;
   contentWidth?: number | null;
@@ -137,8 +135,7 @@ class Boundary extends Component<{ onError?(e: Error): void; children: ReactNode
 }
 
 export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
-  const { t } = useLingui();
-  const { resolvedTheme } = useTheme();
+  const { t, i18n } = useLingui();
   const { docName, value, onChange, mode = "rich", variant = "document", readOnly = false, placeholder, properties, onPort, className, fontSize, contentWidth, referenceSearch, ariaLabel } = props;
   const [provider, setProvider] = useState<LocalDocProvider | null>(null);
   const editorScope = useRef<HTMLDivElement>(null);
@@ -162,7 +159,15 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     window.addEventListener("keydown", selectCurrentLink, true);
     return () => window.removeEventListener("keydown", selectCurrentLink, true);
   }, [docName, linkShortcut]);
-  const showProperties = properties ?? variant === "document";
+  const showProperties = (properties ?? variant === "document") && mode !== "source";
+  const propertyKeys = useMemo(() => {
+    if (props.readOnlyPropertyKeys) return props.readOnlyPropertyKeys;
+    if (props.persistedPropertySource === undefined) return [];
+    return managedKnowledgePropertyKeys(readFmRegionWithError(props.persistedPropertySource).map);
+  }, [props.readOnlyPropertyKeys, props.persistedPropertySource]);
+  const isChinese = i18n.locale.startsWith("zh");
+  const propertyHeading = isChinese ? "笔记属性" : "Note properties";
+  const managedHint = isChinese ? "由记忆服务维护" : "Managed by the memory service";
   const propertiesReadOnly = readOnly || mode === "read";
   useEffect(() => {
     if (!onRevealSource || !enableEmojiPicker) return;
@@ -591,23 +596,14 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
           {variant === "document" ? (
             <>
               <Toaster richColors closeButton containerAriaLabel={t`Notifications`} />
-              <TagDialog key={docName} scope={editorScope} docName={docName} />
               {props.assetActions && mode !== "source" ? <EditorAssetMenu key={docName} scope={editorScope} docName={docName} actions={props.assetActions} /> : null}
             </>
           ) : null}
           {provider && showProperties ? (
             <div className="editor-ok-properties" data-testid="editor-properties" style={{ flex: "0 0 auto" }}>
-              {propertiesReadOnly ? <ReadonlyProperties provider={provider} /> : <PropertyPanel provider={provider as never} />}
+              {propertiesReadOnly ? <ReadonlyProperties provider={provider} heading={propertyHeading} managedKeys={propertyKeys} managedHint={managedHint} /> : <PropertyPanel provider={provider as never} heading={propertyHeading} readOnlyKeys={propertyKeys} readOnlyHint={managedHint} addLabel={isChinese ? "添加笔记属性" : "Add note property"} />}
             </div>
           ) : null}
-          {provider && props.propertiesTarget
-            ? createPortal(
-                <div className={okRootClassName(resolvedTheme === "dark")} data-testid="inspector-properties">
-                  {propertiesReadOnly ? <ReadonlyProperties provider={provider} /> : <PropertyPanel provider={provider as never} />}
-                </div>,
-                props.propertiesTarget,
-              )
-            : null}
           {provider ? (
             <div style={variant === "document" ? { flex: "1 1 0", minHeight: 0, position: "relative" } : { display: "contents" }}>
               {/* 富文本 / 阅读：Tiptap（其 chrome 是 h-full，内容挂在滚动容器 portal 里）；源码模式整块隐藏 */}

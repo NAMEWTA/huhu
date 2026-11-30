@@ -1,7 +1,6 @@
-import { Button, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
-import { Archive, CalendarDays, ChevronDown, FilePlus2, FileText, Folder, FolderOpen, FolderPlus, Hash, MoreHorizontal, Star, Trash2, Upload } from "lucide-react";
-import { VaultSwitchDialog, host } from "@huhu/workbench";
-import { useRef, useState } from "react";
+import { Badge, Button, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
+import { Archive, CalendarDays, FilePlus2, FileText, Folder, FolderPlus, Hash, MoreHorizontal, Star, Upload } from "lucide-react";
+import { useRef } from "react";
 import { ResourceTree } from "./explorer/ResourceTree.js";
 import { n } from "./i18n.js";
 
@@ -9,8 +8,6 @@ export interface NoteRef {
   path: string;
   id: string | null;
   title: string;
-  trashId?: string;
-  deletedAt?: string;
   favorite?: boolean;
   tags?: string[];
   /** 文件夹（只在文件资源管理器的菜单里用，path 是文件夹路径）。 */
@@ -18,12 +15,11 @@ export interface NoteRef {
   /** 非 Markdown 文件（图片、日志……）：只显示元信息，不当作文本加载。 */
   file?: { size: number; mtimeMs: number };
 }
-export type Section = "all" | "favorites" | "daily" | "tags" | "trash";
-const SECTIONS: Section[] = ["all", "favorites", "daily", "tags", "trash"];
-const SECTION_ICON = { all: Folder, favorites: Star, daily: CalendarDays, tags: Hash, trash: Trash2 } as const;
+export type Section = "all" | "favorites" | "daily" | "tags";
+const SECTIONS: Section[] = ["all", "favorites", "daily", "tags"];
+const SECTION_ICON = { all: Folder, favorites: Star, daily: CalendarDays, tags: Hash } as const;
 
 export interface ExplorerProps {
-  vaultName: string;
   section: Section;
   onSection(s: Section): void;
   notes: NoteRef[];
@@ -48,7 +44,7 @@ export interface ExplorerProps {
   holdOpenPaths<T>(from: string, move: () => Promise<T>): Promise<T>;
   /** 树里的内部改名 / 移动完成：标签、选中项重定位。 */
   onMoved(moved: Record<string, string>): void;
-  onTrashed?: ((path: string, trashId: string) => void) | undefined;
+  onDelete(paths: string[]): void;
   onMenuAction(action: "move" | "favorite" | "version", path: string, kind: "file" | "folder"): void;
   isFavorite(path: string): boolean;
   onNewFolder(parent?: string): void;
@@ -67,13 +63,11 @@ function SectionIcon({ section }: { section: Section }) {
   return <Icon size={13} aria-hidden />;
 }
 
-/** 左侧资源栏（原型 knowledge-note-list）：Vault 头 → 文件资源管理器（新建 / 搜索 / 分类）→ 文件树 / 标签云 / 日记选择 → 底部导入。 */
+/** 左侧资源栏（原型 knowledge-note-list）：文件资源管理器（新建 / 搜索 / 分类）→ 文件树 / 标签云 / 日记选择 → 底部导入。 */
 export function NoteExplorer(p: ExplorerProps) {
   const fileInput = useRef<HTMLInputElement>(null);
-  const [switchOpen, setSwitchOpen] = useState(false);
   const caption = p.query ? n.caption.search(p.notes.length) : n.caption[p.section];
 
-  const trash = p.section === "trash";
   const fileRow = (note: NoteRef, depth: number) => (
     <div key={note.path} className={`hu-knowledge-tree-line${note.path === p.selected ? " is-selected" : ""}`} style={{ ["--tree-depth" as string]: depth }}>
       <button type="button" aria-current={note.path === p.selected ? "true" : undefined} className="notes-tree-item" data-testid={note.file ? "file-item" : "note-item"} onClick={() => p.onOpen(note.path)}>
@@ -83,33 +77,17 @@ export function NoteExplorer(p: ExplorerProps) {
         {note.file ? null : <span className="notes-tree-extension">.md</span>}
         {note.favorite ? <Star size={11} className="notes-star" aria-label="已星标" /> : null}
       </button>
+      {p.section === "tags" && note.tags?.length ? <span className="notes-row-tags">{note.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</span> : null}
       {note.file ? null : <IconButton icon={MoreHorizontal} label={`文件操作 ${note.title}`} className="hu-knowledge-tree-more" onClick={(e) => (e.stopPropagation(), p.onMenu(note, e.currentTarget))} />}
     </div>
   );
   return (
     <aside className="hu-resource-pane notes-note-list" aria-label="知识库">
-      <div className="notes-vault-head">
-        <button type="button" title="切换 Vault" data-testid="notes-vault-switch" disabled={!host()?.vault} onClick={() => setSwitchOpen(true)}>
-          <span className="notes-vault-symbol">
-            <FolderOpen size={17} aria-hidden />
-          </span>
-          <span>
-            <strong>{p.vaultName}</strong>
-            <small>{n.vaultSub}</small>
-          </span>
-          <ChevronDown size={13} aria-hidden />
-        </button>
-        {host()?.vault ? <VaultSwitchDialog open={switchOpen} onClose={() => setSwitchOpen(false)} /> : null}
-      </div>
       <div className="hu-resource-head hu-knowledge-explorer-head">
         <div className="row">
           <strong className="hu-flex-fill">{n.explorer}</strong>
-          {!trash ? (
-            <>
-              <IconButton icon={FilePlus2} label={n.newNote} onClick={() => p.onNewNote()} />
-              <IconButton icon={FolderPlus} label={n.newFolder} onClick={() => p.onNewFolder()} />
-            </>
-          ) : null}
+          <IconButton icon={FilePlus2} label={n.newNote} onClick={() => p.onNewNote()} />
+          <IconButton icon={FolderPlus} label={n.newFolder} onClick={() => p.onNewFolder()} />
         </div>
         <SearchBox value={p.query} onChange={p.onQuery} placeholder={n.searchPlaceholder} />
         <div className="notes-explorer-filters" role="tablist" aria-label="文件分类">
@@ -166,14 +144,18 @@ export function NoteExplorer(p: ExplorerProps) {
               beforeMutate={p.beforeMutate}
               holdOpenPaths={p.holdOpenPaths}
               onMoved={p.onMoved}
-              onTrashed={p.onTrashed}
+              onDelete={p.onDelete}
               onMenuAction={p.onMenuAction}
               isFavorite={p.isFavorite}
             />
           ) : (
             p.notes.map((note) => fileRow(note, 0))
           )}
-          {p.notes.length === 0 && (p.query || p.section !== "all") ? <EmptyState icon={FileText} title={trash ? n.emptyTrash : n.noMatch} /> : null}
+          {p.notes.length === 0 && (p.query || p.section !== "all") ? (
+            p.section === "tags" && !p.tags.length
+              ? <EmptyState icon={Hash} title="还没有带标签的笔记" hint="在笔记属性里添加 tags。" />
+              : <EmptyState icon={FileText} title={n.noMatch} />
+          ) : null}
         </div>
       )}
       <div className="hu-knowledge-resource-footer">

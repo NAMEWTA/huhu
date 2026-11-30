@@ -85,7 +85,7 @@ test("关联真实笔记和档案，沿原身份打开，关闭知识库或缺�
       status: "available",
       resource: { path: "已整理采购清单.md", documentId: note.id },
     });
-    await call("notes.trash", { path: "已整理采购清单.md" });
+    await call("notes.delete", { path: "已整理采购清单.md" });
     expect(await open(recordOwner, noteLink.id)).toMatchObject({ status: "missing", id: noteLink.id });
     await plugins.disable("notes");
     expect(await open(recordOwner, noteLink.id)).toMatchObject({ status: "notes-disabled" });

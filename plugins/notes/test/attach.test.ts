@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { OperationLog, Trash, VaultFiles, VaultIndex } from "@huhu/vault";
+import { OperationLog, SystemDeletion, VaultFiles, VaultIndex } from "@huhu/vault";
 import { afterEach, describe, expect, test } from "vitest";
 import { NotesService } from "../src/engine/service.js";
 import { hasProtectedSegment, isAllowedAttachment, MAX_ATTACH_BYTES, sanitizeAttachmentName, uniqueName } from "../src/shared/attachments.js";
@@ -25,7 +25,7 @@ async function setup(files: Record<string, string> = {}) {
   const index = new VaultIndex(root);
   await index.build();
   const ops = new OperationLog(vf, path.join(d, "ops"));
-  const svc = new NotesService({ files: vf, stateDir: path.join(vf.root, ".huhu"), ops, index, trash: new Trash(vf), now: () => new Date("2026-11-10T12:00:00Z"), zone: () => "UTC" });
+  const svc = new NotesService({ files: vf, stateDir: path.join(vf.root, ".huhu"), ops, index, deletion: new SystemDeletion(vf, async () => false), now: () => new Date("2026-11-10T12:00:00Z"), zone: () => "UTC" });
   return { svc, root, opsDir: path.join(d, "ops") };
 }
 

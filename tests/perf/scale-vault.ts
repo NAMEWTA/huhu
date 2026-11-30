@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { OperationLog, SemanticRepository, Trash, VaultFiles } from "../../packages/vault/src/index.js";
+import { OperationLog, SemanticRepository, SystemDeletion, VaultFiles } from "../../packages/vault/src/index.js";
 import { TasksService } from "../../plugins/tasks/src/engine/service.js";
 
 /**
@@ -35,7 +35,7 @@ export async function createScaleVault(root: string, o: ScaleOptions = {}): Prom
   const scratch = mkdtempSync(path.join(tmpdir(), "huhu-scale-ops-"));
   const files = new VaultFiles(root);
   const repo = new SemanticRepository(files, new OperationLog(files, path.join(scratch, "ops")));
-  const taskSvc = new TasksService({ repo, trash: new Trash(files), publish: () => undefined, zone: () => "UTC", now: () => new Date(), pathKind: () => null });
+  const taskSvc = new TasksService({ repo, files, deletion: new SystemDeletion(files, async () => false), publish: () => undefined, zone: () => "UTC", now: () => new Date(), pathKind: () => null });
   for (let i = 0; i < tasks; i++) {
     await taskSvc.create(
       { title: `任务 ${i} ${WORDS[i % WORDS.length]}`, type: "human", body: `任务正文 ${i}`, tags: [WORDS[i % WORDS.length] as string], due: null, project: `项目${i % 20}`, execution: null, reminders: [] },

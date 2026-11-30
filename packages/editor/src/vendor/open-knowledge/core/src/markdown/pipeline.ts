@@ -47,7 +47,6 @@ import { positionAwareBlankLineJoin } from './position-aware-join.ts';
 import { remarkMdxAgnostic } from './remark-mdx-agnostic.ts';
 import { singleDollarMathPromoterPlugin } from './single-dollar-math-promoter.ts';
 import { stripTrailingEdge } from './strip-trailing-edge.ts';
-import { remarkTags } from './tag-to-markdown.ts';
 import { underlinePromoterPlugin } from './underline-promoter.ts';
 import { voidBrPromoterPlugin } from './void-br-promoter.ts';
 import { remarkWikiLink } from './wiki-link-micromark.ts';
@@ -146,7 +145,6 @@ export function createSerializeProcessor(
     .use(remarkMath, { singleDollarTextMath: false })
     .use(remarkMdxAgnostic)
     .use(remarkWikiLink)
-    .use(remarkTags)
     .use(remarkStringify, {
       bullet: '-',
       fences: true,

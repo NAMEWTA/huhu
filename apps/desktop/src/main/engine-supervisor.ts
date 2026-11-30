@@ -1,7 +1,7 @@
 import { app, MessageChannelMain, shell, utilityProcess, type UtilityProcess } from "electron";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { probeEngine, readEngineEndpoint, type EngineEndpointRecord } from "@huhu/vault";
+import { inspectSystemDeletion, probeEngine, readEngineEndpoint, type EngineEndpointRecord, type SystemTrashRequest } from "@huhu/vault";
 import type { PrivateMailAttachmentRequest, SelectDraftAttachmentResult } from "@huhu/plugin-mail/desktop-attachments";
 
 const mailGoogleClientSecret = process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"];
@@ -226,8 +226,27 @@ export class EngineSupervisor {
         }
       }
     });
-    child.on("message", (m: ReadyMessage | OAuthOpenMessage) => {
+    child.on("message", (m: ReadyMessage | OAuthOpenMessage | ({ type: "system-trash:move"; id: string } & SystemTrashRequest)) => {
       if (this.child !== child || !m || typeof m !== "object") return;
+      if (m.type === "system-trash:move") {
+        if (typeof m.id !== "string" || typeof m.path !== "string" || typeof m.revision !== "string") return;
+        void (async () => {
+          let accepted = false;
+          try {
+            if (this.state === "ready" && !this.stopping && !this.flags.readOnly) {
+              const item = inspectSystemDeletion(this.vaultPath, m.path);
+              if (item.revision === m.revision) {
+                await shell.trashItem(item.absolute);
+                accepted = !existsSync(item.absolute);
+              }
+            }
+          } catch {
+            // Only the Engine can issue a permanent-deletion confirmation.
+          }
+          if (this.child === child) child.postMessage({ type: "system-trash:result", id: m.id, accepted });
+        })().catch(() => {});
+        return;
+      }
       if (m.type === "mail-oauth:open") {
         const url = this.state === "ready" && !this.stopping ? mailAuthorizationUrl(m.url) : undefined;
         void (

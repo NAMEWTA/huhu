@@ -5,7 +5,7 @@ import * as fsPromises from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { exportPackage, OperationLog, ReceiptLog, Trash, VaultFiles, versionOf } from "../src/index.js";
+import { exportPackage, OperationLog, ReceiptLog, VaultFiles, versionOf } from "../src/index.js";
 import * as moves from "../src/rename.js";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -320,19 +320,6 @@ describe("多文件操作", () => {
     expect((await moved).state).toBe("committed");
     expect(existsSync(path.join(root, "folder"))).toBe(false);
     expect(read(root, "next/note.md")).toBe("old");
-  });
-
-  test("回收站与在途写入冲突时拒绝搬移，重试可回收已提交版本", async () => {
-    const { root } = init();
-    const files = new VaultFiles(root);
-    const trash = new Trash(files);
-    const writing = files.write("a.md", Buffer.from("saved"));
-    const stale = expect(trash.moveIn("a.md")).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "rolled_back" } });
-    await writing;
-    await stale;
-    const { trashId } = await trash.moveIn("a.md");
-    expect(read(root, "a.md")).toBeNull();
-    expect(read(root, `.huhu/trash/${trashId}/payload/entry`)).toBe("saved");
   });
 
   test("后续步骤按同一规范路径的中间版本检查并保留各步回执", async () => {

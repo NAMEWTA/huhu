@@ -1,10 +1,10 @@
 import { InboxDocumentReceipt, inboxDocumentReceiptPath } from "@huhu/vault";
-import { errors, isWorkbenchCaller, KINDS } from "@huhu/contracts";
+import { errors, isWorkbenchCaller, KINDS, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
 import { lstatSync } from "node:fs";
 import path from "node:path";
 import type { CapabilityContext } from "@huhu/kernel";
 import type { Context } from "@huhu/cordis";
-import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, type HuhuApi } from "@huhu/kernel";
+import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { InboxService, type CaptureDto, type ConvertTarget } from "./service.js";
 
@@ -110,8 +110,8 @@ export const inboxCapabilityDescriptors = {
     scope: "write",
     risk: "high",
     ...durableExternal,
-    input: Versioned.extend({ confirmed: z.boolean().optional() }),
-    output: z.object({ ok: z.literal(true) }),
+    input: Versioned.extend({ confirmation: PermanentDeletionConfirmation.optional() }),
+    output: SystemDeletionResult,
   }),
 };
 
@@ -123,7 +123,7 @@ export interface InboxOptions {
 export function apply(_ctx: Context, api: HuhuApi, opts: InboxOptions = {}): InboxService {
   const svc = new InboxService({
     repo: api.vault.repo,
-    trash: api.vault.trash,
+    deletion: api.vault.deletion,
     publish: (t, p) => api.events.publish(t, p),
     now: opts.now ?? (() => new Date()),
     isTargetEnabled: (k) => opts.isPluginEnabled?.(TARGET_PLUGIN[k]) ?? true,
@@ -194,11 +194,7 @@ export function apply(_ctx: Context, api: HuhuApi, opts: InboxOptions = {}): Inb
   api.defineCapability(bindCapability(inboxCapabilityDescriptors.undo, (c, i) => change(c, i, "processed", async () => view(c, await svc.undo(i.id)))));
   api.defineCapability(
     bindCapability(inboxCapabilityDescriptors.delete, (c, i) =>
-      change(c, i, undefined, async () => {
-        if (!trusted(c) && !i.confirmed) throw errors.invalidInput("必须确认移除原收件项");
-        await svc.delete(i.id);
-        return { ok: true as const };
-      }),
+      change(c, i, undefined, () => svc.delete(i.id, systemDeletionOptions(c, inboxCapabilityDescriptors.delete.name, i))),
     ),
   );
   return svc;

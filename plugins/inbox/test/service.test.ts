@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { OperationLog, SemanticRepository, Trash, VaultFiles } from "@huhu/vault";
+import { OperationLog, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { InboxService, sourceFor, type ConvertTarget } from "../src/engine/service.js";
 
@@ -22,7 +22,7 @@ function setup(opts: { disabled?: ConvertTarget[]; failBeforeCreate?: boolean; l
   const service = () =>
     new InboxService({
       repo,
-      trash: new Trash(files),
+      deletion: new SystemDeletion(files, async ({ path: relative }) => { renameSync(files.abs(relative), path.join(d, "os-trash.md")); return true; }),
       publish: () => undefined,
       now: () => new Date("2026-11-10T12:00:00Z"),
       isTargetEnabled: (k) => !(opts.disabled ?? []).includes(k),
@@ -153,8 +153,8 @@ describe("转换", () => {
   test("删除只移走原始记录", async () => {
     const { svc, root } = setup();
     const c = await svc.capture({ body: "x", source: "quick" });
-    await svc.delete(c.id);
+    await expect(svc.delete(c.id, { owner: "fixture" })).resolves.toMatchObject({ status: "removed", disposition: "trash" });
     expect(readdirSync(path.join(root, "Inbox"))).toEqual([]);
-    expect(readdirSync(path.join(root, ".huhu/trash"))).toHaveLength(1);
+    expect(readdirSync(path.dirname(root))).toContain("os-trash.md");
   });
 });

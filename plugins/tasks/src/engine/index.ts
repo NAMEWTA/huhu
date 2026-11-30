@@ -5,6 +5,8 @@ import {
   ExecutionReceiptSchema,
   HuhuError,
   isWorkbenchCaller,
+  PermanentDeletionConfirmation,
+  SystemDeletionResult,
   TaskAttentionSchema,
   TaskCategorySchema,
   TaskCommentSchema,
@@ -22,7 +24,7 @@ import {
   type TaskOrigin,
 } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
-import { bindCapability, defineCapability, defineCapabilityDescriptor, ExposureStore, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
+import { bindCapability, defineCapability, defineCapabilityDescriptor, ExposureStore, systemDeletionOptions, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { machineId, resolveReadableAsset, VaultFiles, versionOf, type DeviceDispatchBudget } from "@huhu/vault";
 import { newId, type TaskFollowUpDispatch, type TaskRuleDispatch, type TaskScheduleAdmission } from "@huhu/contracts";
 import { AgentDispatchTargetInfoSchema } from "@huhu/plugin-agent-cli/engine";
@@ -370,10 +372,10 @@ export const taskToolDescriptors = {
     scope: "write",
     exposable: true,
     defaultExposed: false,
-    input: Id,
-    output: z.object({ ok: z.literal(true) }),
+    input: Id.extend({ expectedVersion: z.string().optional(), confirmation: PermanentDeletionConfirmation.optional() }),
+    output: SystemDeletionResult,
     title: "删除任务",
-    description: "将指定任务移入回收站。",
+    description: "将任务移到系统回收站，系统拒收时返回永久删除确认。",
     risk: "high",
   }),
   setStatus: defineCapabilityDescriptor({
@@ -470,7 +472,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   const now = opts.now ?? (() => new Date());
   const svc = new TasksService({
     repo: api.vault.repo,
-    trash: api.vault.trash,
+    deletion: api.vault.deletion,
+    files: api.vault.files,
     publish: (t, p) => api.events.publish(t, p),
     zone: opts.zone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone),
     now,
@@ -876,10 +879,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     }),
   );
   api.defineCapability(
-    bindCapability(taskToolDescriptors.delete, (_c, i) =>
-      svc.withTaskWrite(i.id, async () => {
-        await svc.delete(i.id);
-        return { ok: true as const };
+    bindCapability(taskToolDescriptors.delete, (c, i) =>
+      svc.withTaskWrite(i.id, () => {
+        if (!isWorkbenchCaller(c.caller) && i.expectedVersion === undefined) throw errors.invalidInput("必须提供任务版本");
+        return svc.delete(i.id, systemDeletionOptions(c, taskToolDescriptors.delete.name, i));
       }),
     ),
   );

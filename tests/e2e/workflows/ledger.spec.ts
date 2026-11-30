@@ -1115,7 +1115,7 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
       owner,
       resource: { kind: "note", path: missing.path },
     });
-    await call(desktop, "notes.trash", { path: missing.path });
+    await call(desktop, "notes.delete", { path: missing.path });
 
     const url = await inviteWorkbench(desktop);
     browser = await chromium.launch();

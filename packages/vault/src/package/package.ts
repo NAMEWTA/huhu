@@ -24,7 +24,7 @@ const ManifestSchema = z.object({
 export type PackageManifest = z.infer<typeof ManifestSchema>;
 export type ValidatePackageStaging = (files: VaultFiles, restored: ReadonlyMap<string, string>) => void;
 
-const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "history", "gateways.json", "trash-retired"]);
+const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "history", "gateways.json"]);
 const IGNORED_ROOT = new Set([".git", "node_modules", ".agents"]);
 
 function localState(relative: string): boolean {

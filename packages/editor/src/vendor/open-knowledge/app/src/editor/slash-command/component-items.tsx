@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { Editor } from '@tiptap/react';
-import { CopyPlus, ExternalLink, FileUp, Hash, Link2 } from 'lucide-react';
+import { CopyPlus, ExternalLink, FileUp, Link2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { setPendingLinkEdit } from '../extensions/link-edit-autoopen';
 import { findMarkIdAt } from '../extensions/mark-identity';
@@ -561,33 +561,6 @@ export function getInlineComponentItems(): SlashCommandItem[] {
             getInteractionLayer(editor).setActiveNode(markId);
           });
         });
-      },
-    },
-    {
-      name: 'component-Tag',
-      label: t`Tag`,
-      icon: Hash,
-      category: 'content',
-      aliases: ['#', 'hashtag', 'label'],
-      description: 'Inline tag (`#tagname`) for cross-doc linking',
-      preview: {
-        description: t`Inline hashtag for cross-doc grouping.`,
-        render: () => (
-          <p className="text-sm leading-7">
-            <Trans>
-              See{' '}
-              <a // oxlint-disable-line jsx-a11y/anchor-is-valid -- preview mockup of an <a className="tag"> — no real navigation target needed inside the slash menu's pointer-events-none preview frame
-                className="tag pointer-events-none"
-              >
-                #design-docs
-              </a>{' '}
-              for the latest specs.
-            </Trans>
-          </p>
-        ),
-      },
-      command: ({ chain }) => {
-        chain().insertTag('').run();
       },
     },
   ];

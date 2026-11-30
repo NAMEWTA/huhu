@@ -330,6 +330,10 @@ export class DocumentSession {
     };
   }
 
+  getPersistedText(): string | null {
+    return this.savedText;
+  }
+
   private hasUnsavedText(): boolean {
     return this.interruptedWrite !== null || this.lateWriteConflict?.unknown === true || (this.savedText !== null && this.text !== this.savedText);
   }

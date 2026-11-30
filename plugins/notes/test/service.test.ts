@@ -1,10 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, existsSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { listDir, OperationLog, SemanticRepository, Trash, VaultFiles, VaultIndex, versionOf } from "@huhu/vault";
+import { listDir, OperationLog, SystemDeletion, VaultFiles, VaultIndex, versionOf } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { NotesService } from "../src/engine/service.js";
-import { CommentsService } from "../src/engine/comments/service.js";
 import { todayInZone } from "../src/shared/daily.js";
 
 const dirs: string[] = [];
@@ -25,99 +24,52 @@ async function setup(files: Record<string, string> = {}, draftMoveSteps?: Constr
   const index = new VaultIndex(root);
   await index.build();
   const ops = new OperationLog(vf, path.join(d, "ops"));
-  const trash = new Trash(vf, undefined, ops);
-  const svc = new NotesService({ files: vf, stateDir: path.join(vf.root, ".huhu"), ops, index, trash, now: () => new Date("2026-11-10T12:00:00Z"), zone: () => "UTC", ...(draftMoveSteps ? { draftMoveSteps } : {}) });
+  const systemFolder = path.join(d, "os-trash");
+  const deletion = new SystemDeletion(vf, async ({ path: relative }) => {
+    const destination = path.join(systemFolder, relative);
+    mkdirSync(path.dirname(destination), { recursive: true });
+    renameSync(vf.abs(relative), destination);
+    return true;
+  });
+  const svc = new NotesService({ files: vf, stateDir: path.join(vf.root, ".huhu"), ops, index, deletion, now: () => new Date("2026-11-10T12:00:00Z"), zone: () => "UTC", ...(draftMoveSteps ? { draftMoveSteps } : {}) });
   const rebuild = () => index.build();
-  return { svc, root, rebuild, vf, ops, trash };
+  return { svc, root, rebuild, vf, ops, systemFolder };
 }
 const rd = (root: string, p: string) => readFileSync(path.join(root, p), "utf8");
 
-describe("F04 回收站操作", () => {
-  test("meta.json 文件与同名目录分别保留原始字节、空目录和元数据", async () => {
-    const { svc, root, trash, ops } = await setup({ "meta.json": "{原始文件}", "tree/meta.json/inside.md": "原始目录" });
-    mkdirSync(path.join(root, "tree/meta.json/empty"));
-    for (const rel of ["meta.json", "tree/meta.json"]) {
-      const { trashId } = await svc.trash(rel);
-      const entry = `.huhu/trash/${trashId}`;
-      expect(JSON.parse(rd(root, `${entry}/meta.json`))).toMatchObject({ trashId, originalPath: rel, layout: 2 });
-      expect(ops.load(trashId)?.state).toBe("committed");
-      expect(trash.list()).toMatchObject([{ trashId }]);
-      expect(await svc.restore(trashId)).toBe(rel);
-      expect(trash.list()).toEqual([]);
-      expect(existsSync(path.join(root, entry))).toBe(false);
-    }
-    expect(rd(root, "meta.json")).toBe("{原始文件}");
-    expect(rd(root, "tree/meta.json/inside.md")).toBe("原始目录");
-    expect(readdirSync(path.join(root, "tree/meta.json/empty"))).toEqual([]);
-  });
+test("系统回收站拒收时保留文件，确认后删除", async () => {
+  const { svc, root } = await setup({ "note.md": "原件" });
+  const refused = new SystemDeletion(new VaultFiles(root), async () => false);
+  const first = await refused.remove("note.md", { owner: "fixture" });
+  expect(first.status).toBe("confirm-permanent");
+  expect(svc.list("all").map(({ path }) => path)).toEqual(["note.md"]);
+  if (first.status !== "confirm-permanent") throw new Error("fixture expected a refusal");
+  const confirmation = { token: first.token, revision: first.revision };
+  await expect(refused.remove("note.md", { owner: "other", confirmation })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(rd(root, "note.md")).toBe("原件");
+  await expect(refused.remove("note.md", { owner: "fixture", confirmation })).resolves.toEqual({ status: "removed", path: "note.md", disposition: "deleted" });
+});
 
-  test.each([0, 1, 2, 3])("回收步骤 %i 发布后失败时还原全部原数据与身份", async (failAfter) => {
-    const { svc, root, ops, trash } = await setup({ "tree/note.md": "original" });
-    await svc.createFolder("tree/empty");
-    const noteId = await svc.ensureId("tree/note.md");
-    const run = ops.run.bind(ops);
-    vi.spyOn(ops, "run").mockImplementationOnce((id, kind, steps) =>
-      run(id, kind, steps, {
-        afterPublish: (index) => {
-          if (index === failAfter) throw new Error("injected publication failure");
-        },
-      }),
-    );
-    await expect(svc.trash("tree")).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "rolled_back" } });
-    expect(trash.list()).toEqual([]);
-    expect(rd(root, "tree/note.md")).toBe("original");
-    expect(svc.noteId("tree/note.md")).toBe(noteId);
-    expect(svc.folders()).toContain("tree/empty");
-    expect(ops.recover()).toEqual([]);
+test("只索引 YAML 标签，字符串和数组均可用", async () => {
+  const { svc } = await setup({
+    "单值.md": "---\ntags: 计划\n---\n正文 #忽略\n",
+    "多值.md": "---\ntags: [计划, 发布, 42, true, null, {}, 发布]\n---\n#忽略\n",
+    "正文.md": "#发布 #忽略",
   });
+  expect(svc.list({ tag: null }).map(({ path, tags }) => [path, tags])).toEqual(expect.arrayContaining([["单值.md", ["计划"]], ["多值.md", ["计划", "发布"]]]));
+  expect(svc.list({ tag: null })).toHaveLength(2);
+  expect(svc.list({ tag: "发布" }).map(({ path }) => path)).toEqual(["多值.md"]);
+  expect(svc.list({ tag: "忽略" })).toEqual([]);
+});
 
-  test("换名恢复原批注、星标和空目录，永久删除只清理原身份", async () => {
-    const { svc, root, vf, ops, trash } = await setup({ "tree/note.md": "original" });
-    const comments = new CommentsService({
-      repo: new SemanticRepository(vf, ops),
-      files: vf,
-      ensureId: (rel) => svc.ensureId(rel),
-      noteId: (rel) => svc.noteId(rel),
-      publish: () => undefined,
-      now: () => new Date("2026-11-10T12:00:00Z"),
-    });
-    const create = (file: string, text: string) => comments.create({ path: file, target: "file", text, author: "fixture" });
-    await svc.createFolder("tree/empty");
-    await svc.setFavorite("tree/note.md", true);
-    const original = await create("tree/note.md", "old");
-    const { trashId } = await svc.trash("tree");
-    const replacement = await svc.create({ name: "note", folder: "tree" });
-    const replacementComment = await create(replacement.path, "replacement");
-    await expect(svc.restore(trashId)).rejects.toMatchObject({ code: "NAME_CONFLICT", details: { path: "tree" } });
-    const project = (documents: ReadonlyMap<string, string>) => comments.trashProjection(documents, "restore");
-    const run = ops.run.bind(ops);
-    vi.spyOn(ops, "run").mockImplementationOnce((id, kind, steps) =>
-      run(id, kind, steps, {
-        afterPublish: (index) => {
-          if (index === steps.length - 2) throw new Error("restore interrupted after payload move");
-        },
-      }),
-    );
-    await expect(svc.restore(trashId, "recovered", undefined, project)).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "rolled_back" } });
-    expect(trash.list()).toMatchObject([{ trashId }]);
-    expect(svc.noteId("recovered/note.md")).toBeNull();
-    expect(comments.list().find(({ id }) => id === original.id)?.documentPath).toBe("tree/note.md");
-    expect(existsSync(path.join(root, "recovered/note.md"))).toBe(false);
-
-    await expect(svc.restore(trashId, "recovered", undefined, project)).resolves.toBe("recovered");
-    expect(svc.noteId("recovered/note.md")).toBe(original.documentId);
-    expect(svc.favorites()).toContain(original.documentId);
-    expect(svc.folders()).toContain("recovered/empty");
-    expect(comments.list("recovered/note.md")).toMatchObject([{ id: original.id, documentPath: "recovered/note.md" }]);
-    expect(comments.list(replacement.path)).toMatchObject([{ id: replacementComment.id }]);
-    const purging = await svc.trash("recovered");
-    await svc.deletePermanent(purging.trashId, (documents) => comments.trashProjection(documents, "purge"));
-    expect(comments.list().map(({ id }) => id)).toEqual([replacementComment.id]);
-    expect(svc.favorites()).not.toContain(original.documentId);
-    expect(trash.list()).toEqual([]);
-    new Trash(vf, undefined, ops).cleanupRetired();
-    expect(ops.recover()).toEqual([]);
-  });
+test("源码保存可编辑管理笔记正文和普通属性，不能覆盖治理键", async () => {
+  const source = "---\nhuhu: {kind: memory, id: mem-1}\nmemory: {revision: r1}\ntags: draft\n---\n正文\n";
+  const { svc } = await setup({ "受管.md": source });
+  const current = svc.read("受管.md");
+  await expect(svc.save("受管.md", source.replace("r1", "r2"), current.version)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  const next = source.replace("draft", "reviewed").replace("正文", "新版正文");
+  await svc.save("受管.md", next, current.version);
+  expect(svc.read("受管.md").text).toBe(next);
 });
 
 test("改名提交撞名后保留两份笔记及原有双链", async () => {
@@ -290,36 +242,17 @@ describe("移动", () => {
     expect(rd(root, "ref.md")).toBe("[[N]]");
     expect(r.ambiguous).toEqual(["N"]);
   });
-  test("删除文件夹：整体进回收站，笔记列表不再包含；恢复后原样回来", async () => {
-    const { svc, root } = await setup({ "docs/p.md": "p", "docs/sub/q.md": "q", "keep.md": "k" });
-    const { trashId } = await svc.trash("docs");
-    expect(existsSync(path.join(root, "docs"))).toBe(false);
-    expect(svc.list("all").map((x) => x.path)).toEqual(["keep.md"]);
-    expect(svc.list("trash").map((x) => x.path)).toEqual(["docs"]);
-    expect(await svc.restore(trashId)).toBe("docs");
+  test("删除文件夹后外部写回可重新进入索引，字节与空目录完整", async () => {
+    const { svc, root, rebuild, systemFolder } = await setup({ "docs/p.md": "p", "docs/sub/q.md": "q", "keep.md": "k" });
+    await svc.createFolder("docs/empty");
+    expect(await svc.delete("docs", { owner: "fixture" })).toEqual({ status: "removed", path: "docs", disposition: "trash" });
+    expect(svc.list("all").map((note) => note.path)).toEqual(["keep.md"]);
+    expect(svc.folders()).not.toContain("docs/empty");
+    renameSync(path.join(systemFolder, "docs"), path.join(root, "docs"));
+    await rebuild();
     expect(rd(root, "docs/sub/q.md")).toBe("q");
-    expect(
-      svc
-        .list("all")
-        .map((x) => x.path)
-        .sort(),
-    ).toEqual(["docs/p.md", "docs/sub/q.md", "keep.md"]);
-  });
-  test("回收后同名新建得到新 id；恢复（改名）把原 id 带回；回收文件夹同时取消登记", async () => {
-    const { svc } = await setup({ "a.md": "# a" });
-    const oldId = await svc.ensureId("a.md");
-    const { trashId } = await svc.trash("a.md");
-    expect(svc.noteId("a.md")).toBeNull();
-    const fresh = await svc.create({ name: "a" });
-    expect(fresh.id).not.toBe(oldId);
-    const back = await svc.restore(trashId, "a-旧");
-    expect(svc.noteId(back)).toBe(oldId);
-    await svc.createFolder("空目录");
-    expect(svc.folders()).toContain("空目录");
-    const f = await svc.trash("空目录");
-    expect(svc.folders()).not.toContain("空目录");
-    await svc.restore(f.trashId);
-    expect(svc.folders()).toContain("空目录");
+    expect(readdirSync(path.join(root, "docs/empty"))).toEqual([]);
+    expect(svc.list("all").map(({ path }) => path).sort()).toEqual(["docs/p.md", "docs/sub/q.md", "keep.md"]);
   });
   test("空文件夹改名只改登记", async () => {
     const { svc, root } = await setup();
@@ -374,7 +307,7 @@ describe("复制、回收站", () => {
   });
   test("A07：复制和身份一步提交；非 Markdown 回收再恢复原字节", async () => {
     const original = '\uFEFF{ "值": 99 }\r\n';
-    const { svc, root, ops } = await setup({ "data.json": original });
+    const { svc, root, ops, systemFolder } = await setup({ "data.json": original });
     const d = await svc.duplicate("data.json");
     expect(d.path).toBe("data · 副本.json");
     expect(ops.list()).toContainEqual(
@@ -384,9 +317,9 @@ describe("复制、回收站", () => {
         steps: expect.arrayContaining([expect.objectContaining({ path: d.path }), expect.objectContaining({ path: ".huhu/notes/identities.json" })]),
       }),
     );
-    const { trashId } = await svc.trash(d.path);
+    await svc.delete(d.path, { owner: "fixture" });
     expect(existsSync(path.join(root, d.path))).toBe(false);
-    expect(await svc.restore(trashId)).toBe(d.path);
+    renameSync(path.join(systemFolder, d.path), path.join(root, d.path));
     expect(readFileSync(path.join(root, d.path))).toEqual(Buffer.from(original));
     expect(readFileSync(path.join(root, "data.json"))).toEqual(Buffer.from(original));
   });
@@ -429,7 +362,7 @@ describe("复制、回收站", () => {
       () => svc.move("inside.txt", ".."),
       () => svc.moveEntry("inside.txt", "../outside.txt"),
       () => svc.duplicate("../outside.txt"),
-      () => svc.trash("../outside.txt"),
+      () => svc.delete("../outside.txt", { owner: "fixture" }),
     ];
     for (const operate of operations) {
       await expect(operate()).rejects.toMatchObject({ code: "PATH_OUTSIDE_VAULT" });
@@ -437,18 +370,7 @@ describe("复制、回收站", () => {
     }
     expect(readdirSync(path.dirname(root)).sort()).toEqual(["outside.txt", "v"]);
   });
-  test("ACC-KN-07 恢复：原路径有同名 → 要求新名称，原有文件不变；永久删除", async () => {
-    const { svc, root } = await setup({ "n.md": "旧" });
-    const { trashId } = await svc.trash("n.md");
-    writeFileSync(path.join(root, "n.md"), "新占位");
-    await expect(svc.restore(trashId)).rejects.toThrowError(/已存在/);
-    expect(rd(root, "n.md")).toBe("新占位");
-    expect(await svc.restore(trashId, "n-恢复")).toBe("n-恢复.md");
-    expect(rd(root, "n-恢复.md")).toBe("旧");
-    const t2 = await svc.trash("n-恢复.md");
-    await svc.deletePermanent(t2.trashId);
-    expect(svc.list("trash")).toEqual([]);
-  });
+
 });
 
 describe("日记与筛选", () => {
@@ -494,8 +416,7 @@ describe("审计回归", () => {
     expect(existsSync(path.join(root, "v1.2 方案.md"))).toBe(true);
     await rebuild();
     expect(svc.list("all").map((n) => n.path)).toEqual(["v1.2 方案.md"]);
-    const { trashId } = await svc.trash("v1.2 方案.md");
-    expect(await svc.restore(trashId, "Q1.5 计划")).toBe("Q1.5 计划.md");
+
   });
   test("仅大小写改名：内容不丢，双链改写，id 不变", async () => {
     const { svc, root } = await setup({ "readme.md": "正文", "ref.md": "[[readme]] [[readme.md]]" });

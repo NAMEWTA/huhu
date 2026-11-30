@@ -19,7 +19,7 @@ export interface ResourceTreeProps {
   holdOpenPaths<T>(from: string, move: () => Promise<T>): Promise<T>;
   /** 内部改名 / 移动完成后的重定位（标签、选中项、展开状态）。 */
   onMoved(moved: Record<string, string>): void;
-  onTrashed?: ((path: string, trashId: string) => void) | undefined;
+  onDelete(paths: string[]): void;
   /** 右键菜单里 Huhu 既有能力（移动到… / 星标 / 保存版本…）：交给宿主打开既有对话框或调用既有能力。 */
   onMenuAction(action: "move" | "favorite" | "version", path: string, kind: "file" | "folder"): void;
   isFavorite(path: string): boolean;
@@ -80,7 +80,6 @@ export function ResourceTree(p: ResourceTreeProps) {
         beforeMutate: (paths) => cb.current.beforeMutate(paths),
         holdOpenPaths: (from, move) => cb.current.holdOpenPaths(from, move),
         onMoved: (m) => cb.current.onMoved(m),
-        onTrashed: (path, id) => cb.current.onTrashed?.(path, id),
         onListed: (dir, state) => {
           loaded.current.set(dir, state);
           bump((n) => n + 1);
@@ -156,7 +155,7 @@ export function ResourceTree(p: ResourceTreeProps) {
       ) : null}
       <div className="notes-resource-body" data-testid="notes-resource-body">
         <Suspense fallback={<div className="notes-resource-loading">{r.loading}</div>}>
-          <OkExplorer deps={deps} onOpen={onOpen} onHide={onHide} menuItems={menuItems} locale={locale} refreshToken={token} mode={mode} activePath={p.selected} />
+          <OkExplorer onDelete={p.onDelete} deps={deps} onOpen={onOpen} onHide={onHide} menuItems={menuItems} locale={locale} refreshToken={token} mode={mode} activePath={p.selected} />
         </Suspense>
       </div>
     </div>

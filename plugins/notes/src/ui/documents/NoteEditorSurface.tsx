@@ -37,7 +37,7 @@ export interface NoteEditorSurfaceProps {
   readOnly: boolean;
   retainSession(): () => void;
   mode: EditorViewMode;
-  propertiesTarget: HTMLElement | null;
+  persistedPropertySource: string;
   onRevealSource(): void;
   notes: readonly SurfaceNoteRef[];
   /** 编辑器内点击 wiki-link / 内部链接：交给笔记模块打开 */
@@ -145,10 +145,9 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
       ...uploadRoutes(async ({ file, name, notePath: parent }) => attachFile(engine, { file, name, notePath: parent ?? notePath.current })),
       ...coreRoutes({
         listPages: () =>
-          notes.current.map((x) => ({ docName: docNameOf(x.path), title: x.title, ...(x.tags ? { tags: x.tags } : {}), size: 0, modified: new Date(0).toISOString(), docExt: (/\.(\w+)$/.exec(x.path)?.[1] ?? "md").toLowerCase() })),
+          notes.current.map((x) => ({ docName: docNameOf(x.path), title: x.title, size: 0, modified: new Date(0).toISOString(), docExt: (/\.(\w+)$/.exec(x.path)?.[1] ?? "md").toLowerCase() })),
         listDocuments: () => notes.current.map((x) => ({ kind: "document" as const, path: x.path, docName: docNameOf(x.path) })),
         suggestions: {
-          listTags: () => engine.call<{ tag: string; count: number }[]>("notes.tags", {}),
           readDocument: async (docName) => {
             if (docName === docNameOf(notePath.current)) return currentText.current;
             const path = pathForDocName(docName);
@@ -280,8 +279,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         readOnly={props.readOnly}
         retainSession={props.retainSession}
         mode={props.mode}
-        properties={false}
-        propertiesTarget={props.propertiesTarget}
+        persistedPropertySource={props.persistedPropertySource}
         assetActions={assetActions}
         onPort={props.onPort}
         onRevealSource={props.onRevealSource}

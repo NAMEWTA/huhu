@@ -1,6 +1,6 @@
-import { ArchiveDetailDtoSchema, ArchiveDtoSchema, ArchiveFieldDefSchema, ArchiveTypeDtoSchema, errors, isWorkbenchCaller } from "@huhu/contracts";
+import { ArchiveDetailDtoSchema, ArchiveDtoSchema, ArchiveFieldDefSchema, ArchiveTypeDtoSchema, errors, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
-import { type bindCapability, defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
+import { type bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions } from "@huhu/kernel";
 import { z } from "zod";
 import type { ArchivesService } from "./service.js";
 
@@ -13,7 +13,6 @@ const TypeView = ArchiveTypeDtoSchema.extend({
 });
 const TypeRef = TypeView.pick({ path: true, noteId: true, version: true });
 const ArchiveRef = ArchiveDtoSchema.pick({ path: true, noteId: true, type: true });
-const Trashed = z.object({ trashed: z.number().int() });
 const Fields = z.record(z.string(), z.unknown());
 
 export const archiveCapabilityDescriptors = {
@@ -51,8 +50,8 @@ export const archiveCapabilityDescriptors = {
     scope: "write",
     risk: "high",
     ...durableExternal,
-    input: Path.extend({ expectedVersion: z.string().optional(), confirmed: z.boolean().optional() }),
-    output: Trashed,
+    input: Path.extend({ expectedVersion: z.string().optional(), confirmed: z.boolean().optional(), confirmation: PermanentDeletionConfirmation.optional() }),
+    output: SystemDeletionResult,
   }),
   list: descriptor({
     name: "archives.list",
@@ -116,8 +115,8 @@ export const archiveCapabilityDescriptors = {
     ...publicTool,
     scope: "write",
     risk: "high",
-    input: Path,
-    output: Trashed,
+    input: Path.extend({ confirmation: PermanentDeletionConfirmation.optional() }),
+    output: SystemDeletionResult,
   }),
 };
 
@@ -142,7 +141,11 @@ export function registerArchiveCapabilities(api: HuhuApi, svc: ArchivesService, 
         if (!i.confirmed) throw errors.invalidInput("必须确认删除该类型及其档案");
         requireVersion(i.expectedVersion, svc.typeImpact(i.path).version);
       }
-      return svc.deleteType(i.path);
+      const options = systemDeletionOptions(c, archiveCapabilityDescriptors.typesDelete.name, { confirmation: i.confirmation });
+      return svc.deleteType(i.path, { ...options, beforeCommit() {
+        options.beforeCommit();
+        if (!workbench(c)) requireVersion(i.expectedVersion, svc.typeImpact(i.path).version);
+      } });
     }),
   );
 
@@ -176,5 +179,5 @@ export function registerArchiveCapabilities(api: HuhuApi, svc: ArchivesService, 
       return svc.addFile(i);
     }),
   );
-  api.defineCapability(bind(archiveCapabilityDescriptors.delete, (_c, i) => svc.delete(i.path)));
+  api.defineCapability(bind(archiveCapabilityDescriptors.delete, (c, i) => svc.delete(i.path, systemDeletionOptions(c, archiveCapabilityDescriptors.delete.name, i))));
 }

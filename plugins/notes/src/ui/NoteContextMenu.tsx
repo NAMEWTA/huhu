@@ -15,17 +15,15 @@ export interface NoteMenuAction {
 
 export interface NoteContextMenuProps {
   menu: { note: NoteRef; x: number; y: number; actions?: readonly NoteMenuAction[] };
-  trash: boolean;
   onOpen(path: string): void;
   onDialog(d: Exclude<DialogState, null>): void;
   onClose(): void;
-  onRestore(trashId: string): void;
   onDuplicate(path: string): void;
   onFavorite(note: NoteRef): void;
 }
 
 /** 文件右键 / “…”菜单（从 NotesModule 拆出，行为不变；S5 起由 OK 的文件树菜单取代）。 */
-export function NoteContextMenu({ menu, trash, onOpen, onDialog, onClose, onRestore, onDuplicate, onFavorite }: NoteContextMenuProps) {
+export function NoteContextMenu({ menu, onOpen, onDialog, onClose, onDuplicate, onFavorite }: NoteContextMenuProps) {
   const note = menu.note;
   const act = (fn: () => void) => () => (fn(), onClose());
   return (
@@ -56,17 +54,8 @@ export function NoteContextMenu({ menu, trash, onOpen, onDialog, onClose, onRest
             {n.menu.move}
           </button>
           <hr />
-          <button type="button" role="menuitem" className="danger" onClick={act(() => onDialog({ kind: "trash", note }))}>
+          <button type="button" role="menuitem" className="danger" onClick={act(() => onDialog({ kind: "delete", paths: [note.path] }))}>
             {n.menu.trash}
-          </button>
-        </>
-      ) : trash ? (
-        <>
-          <button type="button" role="menuitem" onClick={act(() => note.trashId && onRestore(note.trashId))}>
-            {n.menu.restore}
-          </button>
-          <button type="button" role="menuitem" className="danger" onClick={act(() => onDialog({ kind: "purge", note }))}>
-            {n.menu.purge}
           </button>
         </>
       ) : (
@@ -90,7 +79,7 @@ export function NoteContextMenu({ menu, trash, onOpen, onDialog, onClose, onRest
             {note.favorite ? n.menu.unstar : n.menu.star}
           </button>
           <hr />
-          <button type="button" role="menuitem" className="danger" onClick={act(() => onDialog({ kind: "trash", note }))}>
+          <button type="button" role="menuitem" className="danger" onClick={act(() => onDialog({ kind: "delete", paths: [note.path] }))}>
             {n.menu.trash}
           </button>
         </>

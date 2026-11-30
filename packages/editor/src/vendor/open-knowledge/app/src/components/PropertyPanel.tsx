@@ -44,6 +44,7 @@ import {
   type RenameDraft,
 } from '@/components/FrontmatterRow';
 import { useProperties } from '@/components/PropertyContext';
+import { ReadonlyRow } from '@/components/ReadonlyPropertyPanel';
 import { PropertyDisclosure } from '@/components/PropertyDisclosure';
 import {
   coerceValue,
@@ -70,6 +71,10 @@ interface StagedDraft extends AddDraft {
 interface PropertyPanelProps {
   provider: HocuspocusProvider;
   reservedKeys?: readonly string[];
+  readOnlyKeys?: readonly string[];
+  readOnlyHint?: string;
+  heading?: ReactNode;
+  addLabel?: string;
   identitySlot?: ReactNode;
 }
 
@@ -80,9 +85,10 @@ function readInitialSnapshot(provider: PropertyPanelProps['provider']): Frontmat
   return { map, keys, parseError };
 }
 
-export function PropertyPanel({ provider, reservedKeys, identitySlot }: PropertyPanelProps) {
+export function PropertyPanel({ provider, reservedKeys, readOnlyKeys, readOnlyHint, heading, addLabel, identitySlot }: PropertyPanelProps) {
   const { t } = useLingui();
   const reserved = new Set(reservedKeys ?? []);
+  const readOnly = new Set(readOnlyKeys ?? []);
   const [binding, setBinding] = useState<FrontmatterBinding | null>(null);
   const [snapshot, setSnapshot] = useState<FrontmatterSnapshot>(() =>
     readInitialSnapshot(provider),
@@ -133,6 +139,9 @@ export function PropertyPanel({ provider, reservedKeys, identitySlot }: Property
   function commitPatch(patch: FrontmatterPatch): PatchResult {
     if (!binding) {
       return { ok: false, error: t`Connecting` };
+    }
+    if (Object.keys(patch).some((key) => readOnly.has(key))) {
+      return { ok: false, error: readOnlyHint ?? t`This property is read-only` };
     }
     const result = binding.patch(patch);
     if (result.ok) return { ok: true };
@@ -193,6 +202,7 @@ export function PropertyPanel({ provider, reservedKeys, identitySlot }: Property
   function renameProperty(oldKey: string, newKey: string): PatchResult {
     if (!binding) return { ok: false, error: t`Connecting` };
     if (oldKey === newKey) return { ok: true };
+    if (readOnly.has(oldKey) || readOnly.has(newKey)) return { ok: false, error: readOnlyHint ?? t`This property is read-only` };
     const result = binding.rename(oldKey, newKey);
     if (result.ok) return { ok: true };
     if (result.error.code === 'WRITE_ERROR') {
@@ -220,7 +230,7 @@ export function PropertyPanel({ provider, reservedKeys, identitySlot }: Property
     const ids = orderedKeys.map((k, i) => rowId(k, i));
     const oldIndex = ids.indexOf(activeId);
     const newIndex = ids.indexOf(overId);
-    if (oldIndex < 0 || newIndex < 0) return;
+    if (oldIndex < 0 || newIndex < 0 || readOnly.has(orderedKeys[oldIndex] ?? "")) return;
 
     const next = orderedKeys.slice();
     const [moved] = next.splice(oldIndex, 1);
@@ -266,7 +276,7 @@ export function PropertyPanel({ provider, reservedKeys, identitySlot }: Property
       const name = diagnostic.frontmatterProperty;
       if (name === undefined || name === '') continue;
       if (Object.hasOwn(map, name)) continue;
-      if (reserved.has(name)) continue;
+      if (reserved.has(name) || readOnly.has(name)) continue;
       const id = `staged-${name}`;
       const existing = adding.find((draft) => draft.id === id);
       if (existing) {
@@ -443,7 +453,7 @@ export function PropertyPanel({ provider, reservedKeys, identitySlot }: Property
   }
 
   const offerableFields: AddPropertyFieldSuggestion[] = [...schemaFields]
-    .filter(([name]) => !Object.hasOwn(map, name) && !reserved.has(name))
+    .filter(([name]) => !Object.hasOwn(map, name) && !reserved.has(name) && !readOnly.has(name))
     .map(([name, field]) => ({ name, ...field }));
 
   function suggestionsFor(rowId: string): AddPropertyFieldSuggestion[] {
@@ -461,12 +471,29 @@ export function PropertyPanel({ provider, reservedKeys, identitySlot }: Property
   const PROP_CONTENT_SHIFT = '[--prop-drag-gutter:1.375rem] -ml-(--prop-drag-gutter)';
   const PROP_GUTTER_COMPENSATE = 'ml-(--prop-drag-gutter)';
 
+  const addButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      data-testid="add-property-trigger"
+      onClick={beginAddBlank}
+      aria-label={addLabel ?? t`Add property`}
+      className="flex items-center gap-1.5 rounded px-2 py-1 font-medium text-sm hover:bg-muted/50 hover:text-foreground"
+    >
+      <Plus className="size-3.5" aria-hidden />
+      {addLabel ?? <Trans>Add property</Trans>}
+    </Button>
+  );
+  if (heading && !renderKeys.length && !adding.length && !parseError && !identitySlot) {
+    return <div className="editor-content-aligned p-1" data-testid="property-panel">{addButton}</div>;
+  }
   return (
     <FrontmatterBindingProvider binding={binding}>
       <CommentedDocProvider docName={docName === '' ? null : docName}>
         <PropertyDisclosure
           ref={panelRef}
-          title={<Trans>Properties</Trans>}
+          title={heading ?? <Trans>Properties</Trans>}
           count={renderKeys.length}
           problemCount={invalidProperties.length}
           problemMessages={invalidProperties.map((d) => d.message)}
@@ -505,6 +532,7 @@ export function PropertyPanel({ provider, reservedKeys, identitySlot }: Property
               {renderKeys.map((key, idx) => {
                 const value = map[key];
                 if (value === undefined) return null;
+                if (readOnly.has(key)) return <ReadonlyRow key={`${key}-${idx}`} keyName={key} value={value} hint={readOnlyHint} />;
                 const declared = overrides[key] ?? inferType(value);
                 const renameState = renaming?.key === key ? renaming : null;
                 const isDuplicate = (dupCount.get(key) ?? 0) > 1;
@@ -536,20 +564,6 @@ export function PropertyPanel({ provider, reservedKeys, identitySlot }: Property
               })}
             </SortableContext>
           </DndContext>
-          {!reserved.has('tags') && !Object.hasOwn(map, 'tags') ? (
-            <FrontmatterRow
-              key="virtual-tags"
-              keyName="tags"
-              value={[]}
-              declared="list"
-              enumConstraint={enumConstraints.get('tags')}
-              error={errors.tags ?? null}
-              resetCounter={resetCounters.tags ?? 0}
-              isPlaceholder
-              onCommit={(v) => commitProperty('tags', v)}
-              onChangeType={() => {}}
-            />
-          ) : null}
           {adding.length > 0 ? (
             <div className={PROP_GUTTER_COMPENSATE}>
               {adding.map((draft) => (
@@ -572,20 +586,7 @@ export function PropertyPanel({ provider, reservedKeys, identitySlot }: Property
           ) : (
             <div className="mt-1 flex items-center gap-1">
               <span aria-hidden className="h-7 w-4 shrink-0" />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-testid="add-property-trigger"
-                onClick={beginAddBlank}
-                aria-label={t`Add property`}
-                className="flex items-center gap-1.5 rounded px-2 py-1 font-medium text-sm hover:bg-muted/50 hover:text-foreground"
-              >
-                <Plus className="size-3.5" />
-                <span>
-                  <Trans>Add</Trans>
-                </span>
-              </Button>
+              {addButton}
             </div>
           )}
         </PropertyDisclosure>

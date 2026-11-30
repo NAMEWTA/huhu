@@ -1,22 +1,24 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
 import hostPath from "node:path";
 import path from "node:path/posix";
-import { errors, isId, KINDS, newId, type NoteIndexDelta } from "@huhu/contracts";
+import { errors, KINDS, managedKnowledgePropertyKeys, newId, type NoteIndexDelta, type SystemDeletionResult } from "@huhu/contracts";
 import { z } from "zod";
 import { dailyNotePath } from "../shared/daily.js";
 import {
   folderNoteDir,
   inboxDocumentReceiptPath,
   normalizeRelPath,
+  parseFrontmatter,
   readAsset,
   resolveReadableAsset,
   splitDocument,
   versionOf,
   type OperationLog,
   type OpStep,
-  type Trash,
-  type TrashMeta,
+  type SystemDeletion,
+  type DeletionOptions,
   type VaultFiles,
   type VaultIndex,
 } from "@huhu/vault";
@@ -32,7 +34,7 @@ export interface NotesDeps {
   stateDir: string;
   ops: OperationLog;
   index: VaultIndex;
-  trash: Trash;
+  deletion: SystemDeletion;
   now(): Date;
   zone(): string;
   draftMoveSteps?(from: string, to: string): OpStep[];
@@ -40,8 +42,6 @@ export interface NotesDeps {
 
 const IDENTITIES = ".huhu/notes/identities.json";
 const FOLDERS = ".huhu/notes/folders.json";
-/** 进回收站的笔记带走的稳定 id：trashId → { 相对于被删条目的路径 → id }。 */
-const TRASHED_IDS = ".huhu/notes/trashed-identities.json";
 const FAVORITES = ".huhu/notes/favorites.json";
 /** 仅文件树视图隐藏的路径规则（目录规则作用于整棵子树）；搜索、`@`、双链、已打开标签不使用（OP-D11）。 */
 const LEGACY_HIDDEN_PATHS = ".huhu/notes/hidden-paths.json";
@@ -75,8 +75,6 @@ export interface MoveResult {
   rewrittenFiles: string[];
   ambiguous: string[];
 }
-
-type TrashProjection = (documents: ReadonlyMap<string, string>) => { steps: OpStep[]; publish(): void };
 
 /** 笔记与文件夹管理（modules/knowledge.md §3）。所有多文件改动走操作日志，可恢复。 */
 export class NotesService {
@@ -114,7 +112,7 @@ export class NotesService {
       if (!this.d.files.exists(rel)) throw errors.notFound(rel);
       const id = newId("note");
       ids[rel] = id;
-      const step = this.trashStateStep(IDENTITIES, ids);
+      const step = this.versionedStateStep(IDENTITIES, ids);
       await write(step.path, step.bytes, { expectedVersion: step.expectedVersion });
       return id;
     });
@@ -552,104 +550,28 @@ export class NotesService {
     return { moved: Object.fromEntries(moved.length ? moved : [[from, to]]), rewrittenFiles: rewritten, ambiguous: [...ambiguous] };
   }
 
-  // ---- 回收站 ----
-  async trash(rel: string, expectedVersion?: string): Promise<{ trashId: string }> {
+  async delete(rel: string, options: DeletionOptions): Promise<SystemDeletionResult> {
     const norm = normalizeRelPath(rel);
-    resolveReadableAsset(this.d.files.root, norm);
-    const ids = this.identities();
-    const under = this.d.index.entries(norm).map((e) => e.path); // 文件夹整体进回收站：连同后代一并从索引移除
-    const noteId = ids[norm] ?? null;
-    const carried: Record<string, string> = {};
-    for (const [p, id] of Object.entries(ids)) {
-      if (p === norm || p.startsWith(`${norm}/`)) {
-        carried[p === norm ? "" : p.slice(norm.length + 1)] = id;
-        delete ids[p];
-      }
+    const under = this.d.index.entries(norm).map((entry) => entry.path);
+    const result = await this.d.deletion.remove(norm, options);
+    if (result.status === "removed") {
+      this.d.index.refreshPaths([...new Set([norm, ...under])]);
+      await this.d.files.withCommit([IDENTITIES, FOLDERS], async (write) => {
+        const subtree = (p: string) => p === norm || p.startsWith(`${norm}/`);
+        const ids = this.identities();
+        const removed = Object.keys(ids).filter((p) => subtree(p) && !this.d.files.exists(p));
+        for (const path of removed) delete ids[path];
+        if (removed.length) await write(IDENTITIES, Buffer.from(JSON.stringify(ids, null, 2)), { expectedVersion: this.d.files.currentVersion(IDENTITIES) });
+        const folders = this.folders();
+        const kept = folders.filter((p) => !subtree(p) || this.d.files.exists(p));
+        if (kept.length !== folders.length) await write(FOLDERS, Buffer.from(JSON.stringify(kept, null, 2)), { expectedVersion: this.d.files.currentVersion(FOLDERS) });
+      });
     }
-    const folders = this.folders();
-    const retainedFolders = folders.filter((f) => f === norm || f.startsWith(`${norm}/`));
-    const retained = new Set(retainedFolders);
-    const { trashId } = await this.d.trash.moveIn(norm, noteId, {
-      documents: carried,
-      folders: retainedFolders.map((f) => (f === norm ? "" : f.slice(norm.length + 1))),
-      ...(expectedVersion !== undefined && { expectedVersion }),
-      steps: [
-        this.trashStateStep(IDENTITIES, ids),
-        ...(retained.size
-          ? [
-              this.trashStateStep(
-                FOLDERS,
-                folders.filter((f) => !retained.has(f)),
-              ),
-            ]
-          : []),
-      ],
-    });
-    this.d.index.refreshPaths([...new Set([norm, ...under])]);
-    return { trashId };
+    return result;
   }
 
-  private trashStateStep(rel: string, value: unknown): Extract<OpStep, { action: "write" }> & { expectedVersion: string | null } {
+  private versionedStateStep(rel: string, value: unknown): Extract<OpStep, { action: "write" }> & { expectedVersion: string | null } {
     return { ...this.jsonStep(rel, value), expectedVersion: this.d.files.currentVersion(rel) };
-  }
-
-  private trashDocuments(meta: TrashMeta, root: string): { documents: Map<string, string>; legacyStep?: OpStep } {
-    const legacy = this.readJson<Record<string, Record<string, string>>>(TRASHED_IDS, {});
-    const carried = meta.documents ?? legacy[meta.trashId] ?? (meta.noteId && isId(meta.noteId, "note") ? { "": meta.noteId } : {});
-    const documents = new Map<string, string>();
-    for (const [relative, id] of Object.entries(carried)) {
-      if (!isId(id, "note") || documents.has(id)) throw errors.invalidInput("回收站笔记身份清单无效");
-      documents.set(id, relative ? `${root}/${normalizeRelPath(relative)}` : root);
-    }
-    if (!Object.hasOwn(legacy, meta.trashId)) return { documents };
-    delete legacy[meta.trashId];
-    return { documents, legacyStep: this.trashStateStep(TRASHED_IDS, legacy) };
-  }
-
-  /** 恢复；原路径已有同名文件时必须提供 newName，不覆盖。 */
-  async restore(trashId: string, newName?: string, assertDestination?: (path: string) => void, project?: TrashProjection): Promise<string> {
-    const { meta, directory } = this.d.trash.get(trashId);
-    const dir = path.dirname(meta.originalPath) === "." ? "" : `${path.dirname(meta.originalPath)}/`;
-    const target = newName ? `${dir}${withExtension(newName, path.extname(meta.originalPath))}` : meta.originalPath;
-    if (newName) {
-      const err = validateName(newName.replace(/\.md$/i, ""));
-      if (err) throw errors.invalidInput(err);
-    }
-    assertDestination?.(target);
-    this.assertUnprotectedDestination(target);
-    if (this.findCaseInsensitive(target)) throw errors.nameConflict(target);
-    const { documents, legacyStep } = this.trashDocuments(meta, target);
-    const steps: OpStep[] = legacyStep ? [legacyStep] : [];
-    const ids = this.identities();
-    const active = new Map(Object.entries(ids).map(([rel, id]) => [id, rel]));
-    for (const [id, rel] of documents) {
-      if ((active.has(id) && active.get(id) !== rel) || (ids[rel] && ids[rel] !== id)) throw errors.nameConflict(rel);
-      ids[rel] = id;
-    }
-    if (documents.size) steps.push(this.trashStateStep(IDENTITIES, ids));
-    if (directory) {
-      const folders = (meta.folders ?? []).map((rel) => (rel ? `${target}/${normalizeRelPath(rel)}` : target));
-      steps.push(this.trashStateStep(FOLDERS, [...new Set([...this.folders(), target, ...folders])].sort()));
-    }
-    const projection = project?.(documents);
-    if (projection) steps.push(...projection.steps);
-    const restored = await this.d.trash.restore(trashId, target, steps);
-    this.d.index.refreshPaths([restored, ...this.filesUnder(restored)]);
-    projection?.publish();
-    return restored;
-  }
-  async deletePermanent(trashId: string, project?: TrashProjection): Promise<void> {
-    const meta = this.d.trash.list().find((item) => item.trashId === trashId);
-    if (!meta) return this.d.trash.deletePermanent(trashId);
-    const { documents, legacyStep } = this.trashDocuments(meta, meta.originalPath);
-    const steps: OpStep[] = legacyStep ? [legacyStep] : [];
-    const favorites = this.favorites();
-    const remaining = favorites.filter((id) => !documents.has(id));
-    if (remaining.length !== favorites.length) steps.push(this.trashStateStep(FAVORITES, remaining));
-    const projection = project?.(documents);
-    if (projection) steps.push(...projection.steps);
-    await this.d.trash.deletePermanent(trashId, steps);
-    projection?.publish();
   }
 
   // ---- 日记 ----
@@ -678,6 +600,14 @@ export class NotesService {
     const file = this.d.files.read(norm);
     if (!file) throw errors.notFound(`文件不存在：${rel}`);
     const previous = { text: requireUtf8(file.bytes), version: file.version };
+    const properties = parseFrontmatter(previous.text).data;
+    const locked = managedKnowledgePropertyKeys(properties);
+    if (locked.length) {
+      const next = parseFrontmatter(text);
+      if (next.errors.length || locked.some((key) => !isDeepStrictEqual(properties[key], next.data[key]))) {
+        throw errors.permissionDenied("由知识库记忆服务维护的属性为只读");
+      }
+    }
     if (file.bytes.includes(0)) throw errors.invalidInput("不能把二进制文件当作文本覆盖");
     if (textViewerLimit(norm) === HTML_LIMIT && Buffer.byteLength(text, "utf8") > HTML_LIMIT) throw errors.invalidInput("HTML 正文超过 8 MiB，请缩小内容后重试保存");
     const r = await this.d.files.write(norm, Buffer.from(text), { expectedVersion });
@@ -694,8 +624,7 @@ export class NotesService {
     return { ...r, previous, ...(noteIndex && { noteIndex }) };
   }
 
-  list(filter: "all" | "favorites" | "daily" | "trash" | { tag: string }): { path: string; id: string | null; title: string; trashId?: string; deletedAt?: string; favorite?: boolean; tags?: string[] }[] {
-    if (filter === "trash") return this.d.trash.list().map((m) => ({ path: m.originalPath, id: m.noteId, title: path.basename(m.originalPath, ".md"), trashId: m.trashId, deletedAt: m.deletedAt }));
+  list(filter: "all" | "favorites" | "daily" | { tag: string | null }): { path: string; id: string | null; title: string; favorite?: boolean; tags?: string[] }[] {
     const ids = this.identities();
     const fav = new Set(this.favorites());
     return this.allFiles()
@@ -704,7 +633,8 @@ export class NotesService {
         if (filter === "all") return true;
         if (filter === "favorites") return fav.has(ids[p] ?? "");
         if (filter === "daily") return p.startsWith("日记/");
-        return this.d.index.tagsOf(p).includes(filter.tag);
+        const tags = this.d.index.tagsOf(p);
+        return filter.tag === null ? tags.length > 0 : tags.includes(filter.tag);
       })
       .map((p) => ({ path: p, id: ids[p] ?? null, title: folderNoteDir(p) !== null ? path.basename(folderNoteDir(p) as string) : path.basename(p, ".md"), favorite: fav.has(ids[p] ?? ""), tags: this.d.index.tagsOf(p) }));
   }

@@ -1,3 +1,73 @@
 # U03 知识库：侧栏、系统回收站、顶部属性与 YAML 标签验收
 
 **未验证。** 本轮只交付文档。实施后按票中的验收项记录候选版本、环境、操作、实测结果与未覆盖范围。[实施票](../tasks/U03-knowledge.md)
+
+## 实施记录
+
+**实施完成，待 Lead 验收。** 候选提交 `ba00b91244f352a0746e088bf1948703bffee959`。环境为 Linux，Node 24.22.1。验证串行持有共享锁，执行前检查物理内存、cgroup 和磁盘余量。
+
+### 行为与接口
+
+- K1：知识库侧栏从“文件资源管理器”开始，Vault 切换由工作台顶栏提供。
+- K2：文件树、笔记菜单、任务、收件箱与档案共用系统删除。桌面与获邀 Web 通过运行 Engine 的桌面宿主调用 Electron `shell.trashItem`，独立 Engine 使用锁定的 `trash@10.1.1`。拒收后第二次确认绑定规范化路径、文件或目录树的修订、发起入口身份和当前权限。只有确认成功并实际移除后才回报 `trash` 或 `deleted`。清除了 Huhu 回收站、旧恢复和永久删除能力、项目数据包排除项、客户端入口及正文标签旧能力。静态搜索未发现旧回收站路径或旧能力调用。
+- K3：富文本和阅读模式在正文顶部复用 Open Knowledge 属性面板，源码模式显示 YAML。普通属性、正文和撤销共用一个 `Y.Text`。检查器中的属性页已移除。当前候选以已保存的 `huhu.kind` 识别受管文档，`huhu` 和 `memory` 字段在面板只读，Engine 拒绝通过笔记保存改写它们。受管模块可经 `readOnlyPropertyKeys` 传入其判定结果。
+- K4：Vault 只索引 YAML `tags` 的字符串和数组内的字符串。正文井号经解析和序列化均保留为普通文本。“全部标签”只列有标签的文件，支持按标签筛选并显示各文件的标签，空态提示添加 `tags`。两个示例笔记已改用 YAML。
+- #18 接口：普通笔记从系统回收站还原后，由 Vault 文件监听当作外部新增接纳。同路径还原文件分配新身份，原批注仍按原文档 ID 保存。#18 M8/M9a/M11 接续接纳、授权和墓碑链路，使用现有观察入口和顶部面板。
+- 来源与落点见台账。根锁文件新增 `trash@10.1.1` 及其传递依赖。 [复用台账](../../../../../docs/upstream/ledger.md#u03-知识库属性标签与系统回收站)
+
+### 已运行
+
+- 以下各行均使用共享锁和 Node 24.22.1。普通单测命令为 `pnpm exec vitest run <文件>`。编辑器上游用例以 `pnpm --dir packages/editor exec vitest run --config vitest.vendor.config.ts <相对编辑器包的文件>` 逐文件运行。
+- 包级类型检查命令为 `pnpm --filter @huhu/<包> run typecheck`。`contracts`、`vault`、`kernel`、`ui`、`editor`、`workbench`、`plugin-notes`、`plugin-tasks`、`plugin-inbox`、`plugin-ledger`、`engine`、`desktop` 均通过。
+- `git diff --check` 通过。14 个改动的 E2E spec 与辅助文件通过 TypeScript 语法解析。
+- 原始输出、检查脚本和完整日志在 `/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U03-knowledge/`。
+
+22 个定向单测文件共 380 个用例通过。
+
+| 定向单测文件 | 通过 |
+| --- | ---: |
+| `packages/vault/test/system-deletion.test.ts` | 3 |
+| `plugins/notes/test/service.test.ts` | 48 |
+| `plugins/tasks/test/service.test.ts` | 14 |
+| `plugins/inbox/test/service.test.ts` | 13 |
+| `plugins/notes/test/archives.test.ts` | 20 |
+| `plugins/ledger/test/references-engine.test.ts` | 2 |
+| `packages/editor/test/host-files.test.ts` | 19 |
+| `apps/desktop/test/engine-supervisor.test.ts` | 7 |
+| `plugins/notes/test/domain-exposure.engine.test.ts` | 13 |
+| `plugins/notes/test/comments.test.ts` | 29 |
+| `packages/editor/test/file-tree-feedback.test.ts` | 7 |
+| `packages/vault/test/search.test.ts` | 7 |
+| `plugins/notes/test/explorer-deps.test.ts` | 11 |
+| `packages/editor/test/core-routes.test.ts` | 9 |
+| `packages/editor/test/host-feedback.test.tsx` | 27 |
+| `packages/editor/test/file-tree-feedback.test.tsx` | 7 |
+| `packages/editor/src/vendor/open-knowledge/core/src/extensions/marked-inline-leaf-schema.test.ts` | 24 |
+| `packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.dom.test.tsx` | 28 |
+| `packages/editor/test/markdown-parity.test.ts` | 35 |
+| `packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/suggestion-atomicity.dom.test.tsx` | 2 |
+| `packages/vault/test/operations.test.ts` | 46 |
+| `plugins/notes/test/attach.test.ts` | 9 |
+
+### 待 Lead 运行的 Linux E2E
+
+| Spec | 用例 |
+| --- | --- |
+| `tests/e2e/knowledge/system-deletion.spec.ts` | U03 Linux 笔记和文件夹进入系统回收站，系统外部还原后重新出现在文件树 |
+| `tests/e2e/workflows/vault-commit.spec.ts` | F04 获邀 Web 在系统拒收后可取消，按同一修订确认才永久删除 |
+| `tests/e2e/knowledge/editor-s3-properties.spec.ts` | S3：属性显示、只改属性不丢正文与其它键、改正文保留 frontmatter、未保存正文时改属性落同一文件<br>S3：坏 YAML 不被清空——面板给出诊断，源码里的原文保留<br>C01–C03：BOM / CRLF / BOM + CRLF 属性同步、只读及磁盘字节保真<br>U03 标签仅来自 YAML，受管属性在富文本中只读 |
+| `tests/e2e/workflows/acceptance.spec.ts` | U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换 Vault<br>AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可用 |
+| `tests/e2e/knowledge/editor-parity-closeout.spec.ts` | 井号保持为正文，维基链接候选来自当前 Vault 并可保存重开<br>Backspace 按字符编辑行尾井号正文，维基链接仍可整体删除 |
+| `tests/e2e/knowledge/explorer-keyboard.spec.ts` | A07：非 Markdown 副本送入系统回收站，外部还原保留字节 |
+| `tests/e2e/knowledge/attachments.spec.ts` | 笔记改名后附件引用仍有效；附件被删除后笔记原文不变且不崩溃 |
+| `tests/e2e/knowledge/comments-persistence.spec.ts` | D01 / D06 属性评论取消不落盘，创建后重开与移动均保留 |
+| `tests/e2e/workflows/archives-tabs.spec.ts` | E01 分区顺序为 文件/星标/日记/标签/档案；点“档案”打开唯一的档案首页标签，再点只聚焦；类型页 / 记录页同样是标签<br>E01/E04 档案标签随 Vault 记录：重载后恢复；档案删除后记录标签消失 |
+| `tests/e2e/workflows/ledger.spec.ts` | L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账和预览复盘 |
+| `tests/e2e/workflows/workbench-knowledge.spec.ts` | UX03：右栏收起时正文铺满，锚定批注可提交、编辑、定位和删除 |
+| `tests/e2e/shell.spec.ts` | 知识库：文件夹重命名、移动、删除（整体进回收站）<br>知识库：关闭自动保存后，未保存的编辑在“重命名”和“移到回收站”之前先落盘，不丢内容<br>任务界面：分类计数、搜索、新建对话框（截止日 / 项目 / Agent 执行）、列表 / 看板 / 月历、详情面板、编辑与删除 |
+| `packages/editor/test/e2e/tree.spec.ts` | A07：复制与删除交给宿主 |
+
+### 未验证
+
+- Linux 桌面真实回收站与系统还原、获邀 Web 实际交互、三模式与撤销交互、示例 Vault 界面均留给 Lead 运行上列 E2E。桌面监督器、CLI/MCP 撤权及旧修订确认已有定向验证，回收站使用夹具。
+- Windows、macOS、真实 SSH 主机与密钥、真实远程 HC machine、release 打包均未验证（用户自测）。

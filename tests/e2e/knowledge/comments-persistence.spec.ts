@@ -14,7 +14,7 @@ async function openComments(page: Page): Promise<void> {
   await page.getByTestId("note-inspector").getByRole("tab", { name: "批注" }).click();
 }
 
-test("D01 / D06 属性评论取消不落盘，创建后重开、移动、回收站恢复均保留", async () => {
+test("D01 / D06 属性评论取消不落盘，创建后重开与移动均保留", async () => {
   const { page, vault, close } = await openApp();
   try {
     mkdirSync(path.join(vault, "目标"));
@@ -72,20 +72,6 @@ test("D01 / D06 属性评论取消不落盘，创建后重开、移动、回收�
     await openComments(page);
     await expect(page.getByTestId("comment-thread")).toContainText("保留属性批注");
 
-    await treeMenu(page, movedRow, /^删除/);
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: /移到|删除/ })
-      .first()
-      .click();
-    await expect.poll(() => existsSync(movedPath)).toBe(false);
-    await page.getByTestId("notes-section-trash").click();
-    await page.getByTestId("trash-list").getByRole("listitem").filter({ hasText: "目标/带批注.md" }).getByRole("button", { name: "恢复笔记", exact: true }).click();
-    await expect.poll(() => existsSync(movedPath)).toBe(true);
-    await page.getByTestId("notes-section-all").click();
-    await showMoved();
-    await openComments(page);
-    await expect(page.getByTestId("comment-thread")).toContainText("保留属性批注");
     expect(files()).toEqual([id]);
     expect(stored()).toContain("documentPath: 目标/带批注.md");
   } finally {

@@ -3,7 +3,7 @@ import { hostname } from "node:os";
 import { ENGINE_PORT_CONFLICT_EXIT } from "@huhu/contracts";
 import type { PrivateMailAttachmentRequest, SelectDraftAttachmentResult } from "@huhu/plugin-mail/desktop-attachments";
 import { createMailOAuth } from "@huhu/plugin-mail/engine";
-import { EngineModeSchema } from "@huhu/vault";
+import { EngineModeSchema, type SystemTrashPort } from "@huhu/vault";
 import { boot } from "./boot.js";
 
 const mailGoogleClientSecret = process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"];
@@ -59,6 +59,34 @@ function mailOAuthWithBrowser(port: ParentPort) {
   };
 }
 
+function systemTrashWithDesktop(port: ParentPort): SystemTrashPort {
+  const pending = new Map<string, (accepted: boolean) => void>();
+  port.on("message", ({ data }) => {
+    if (data?.type !== "system-trash:result") return;
+    const { id, accepted } = data as { id?: unknown; accepted?: unknown };
+    if (typeof id === "string" && typeof accepted === "boolean") pending.get(id)?.(accepted);
+  });
+  return (request) => new Promise<boolean>((resolve, reject) => {
+    const id = randomUUID();
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error("无法确定系统回收站的处理结果，请重新读取文件状态"));
+    }, 45_000);
+    pending.set(id, (accepted) => {
+      clearTimeout(timer);
+      pending.delete(id);
+      resolve(accepted);
+    });
+    try {
+      port.postMessage({ type: "system-trash:move", id, ...request });
+    } catch (error) {
+      clearTimeout(timer);
+      pending.delete(id);
+      reject(error);
+    }
+  });
+}
+
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1] : undefined;
@@ -98,7 +126,7 @@ async function main(): Promise<void> {
     lifecycle: { mode, requestStop },
     ...(webAssetsDir ? { webAssetsDir } : {}),
     ...(desktopUserData ? { desktopUserData } : {}),
-    ...(earlyPort ? mailOAuthWithBrowser(earlyPort) : {}),
+    ...(earlyPort ? { ...mailOAuthWithBrowser(earlyPort), moveToSystemTrash: systemTrashWithDesktop(earlyPort) } : {}),
   });
   // Renderer 令牌只经 IPC 通道交给 Main；独立运行（无 IPC）时不输出任何令牌
   const ready = { type: "ready", port: engine.port, rendererToken: engine.rendererToken, vaultId: engine.vault.id };

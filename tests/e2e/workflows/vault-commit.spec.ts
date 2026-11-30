@@ -1,16 +1,18 @@
-import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { CapabilityResult, TaskDto } from "../../../packages/contracts/src/index.js";
+import type { CapabilityResult, SystemDeletionResult, TaskDto } from "../../../packages/contracts/src/index.js";
 import { openApp } from "../helpers/launch.js";
+import { treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
-async function withWorkbench(run: (desktop: Page, web: Page, vault: string) => Promise<void>) {
+async function withWorkbench(run: (desktop: Page, web: Page, vault: string) => Promise<void>, prepare?: (app: ElectronApplication) => Promise<void>) {
   const desktop = await openApp();
   let browser: Browser | undefined;
   try {
     await engineReady(desktop.page);
+    await prepare?.(desktop.app);
     const { addresses } = await call<{ addresses: { url: string }[] }>(desktop.page, "web.share.start", { mode: "local", port: 0 });
     const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
     const invitation = new URL(links[0]!);
@@ -98,25 +100,38 @@ test("F03 桌面与独立 Web 改名均保留异常目标，清除冲突后保�
   });
 });
 
-test("F04 独立 Web 回收和桌面恢复 meta.json 文件与目录", async () => {
-  await withWorkbench(async (desktop, web, vault) => {
-    const file = "meta.json";
-    const directory = "container/meta.json";
-    const source = Buffer.from('{"fixture":"原字节"}\r\n');
-    writeFileSync(path.join(vault, file), source);
-    mkdirSync(path.join(vault, directory, "empty"), { recursive: true });
-    writeFileSync(path.join(vault, directory, "note.md"), "后代原文");
-    for (const rel of [file, directory]) {
-      const result = await invoke<{ trashId: string }>(web, "notes.trash", { path: rel });
-      if (!result.ok) throw new Error(result.error.message);
-      expect(existsSync(path.join(vault, rel))).toBe(false);
-      const { trashId } = result.data;
-      expect(await call(desktop, "notes.list", { filter: "trash" })).toEqual(expect.arrayContaining([expect.objectContaining({ path: rel, trashId })]));
-      expect(await call(desktop, "notes.restore", { trashId })).toEqual({ path: rel });
-      expect(await invoke(web, "notes.list", { filter: "trash" })).toMatchObject({ ok: true, data: [] });
-    }
-    expect(readFileSync(path.join(vault, file))).toEqual(source);
-    expect(readFileSync(path.join(vault, directory, "note.md"), "utf8")).toBe("后代原文");
-    expect(readdirSync(path.join(vault, directory, "empty"))).toEqual([]);
+test("F04 获邀 Web 在系统拒收后可取消，按同一修订确认才永久删除", async () => {
+  await withWorkbench(async (_desktop, web, vault) => {
+    const name = "确认后才删除.md";
+    const file = path.join(vault, name);
+    writeFileSync(file, "原件\n");
+    await web.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeSettled(web);
+    const row = treeItem(web, name);
+    await treeMenu(web, row, /删除|移到/);
+    const dialog = web.getByTestId("notes-delete-dialog");
+    await dialog.getByTestId("notes-delete-confirm").click();
+    await expect(dialog).toContainText("无法放入回收站");
+    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await expect(dialog).toBeHidden();
+    expect(readFileSync(file, "utf8")).toBe("原件\n");
+
+    const first = await invoke<SystemDeletionResult>(web, "notes.delete", { path: name });
+    if (!first.ok || first.data.status !== "confirm-permanent") throw new Error("系统拒收确认缺失");
+    const confirmation = { token: first.data.token, revision: first.data.revision };
+    writeFileSync(file, "外部改动\n");
+    expect(await invoke(web, "notes.delete", { path: name, confirmation })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(readFileSync(file, "utf8")).toBe("外部改动\n");
+
+    await treeMenu(web, row, /删除|移到/);
+    await dialog.getByTestId("notes-delete-confirm").click();
+    await expect(dialog).toContainText("无法放入回收站");
+    await dialog.getByRole("button", { name: "永久删除", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row).toHaveCount(0);
+    expect(existsSync(file)).toBe(false);
+  }, async (app) => {
+    await app.evaluate(({ shell }) => { shell.trashItem = async () => { throw new Error("fixture refuses trash"); }; });
   });
 });

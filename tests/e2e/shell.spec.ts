@@ -162,8 +162,8 @@ async function renameCurrentNote(page: import("@playwright/test").Page, newName:
 /** 知识库：把当前笔记移到回收站（带确认）。 */
 async function trashCurrentNote(page: import("@playwright/test").Page): Promise<void> {
   await page.getByRole("button", { name: "笔记操作" }).click();
-  await page.getByRole("menuitem", { name: "移到回收站" }).click();
-  await page.getByRole("button", { name: "移到回收站", exact: true }).last().click();
+  await page.getByRole("menuitem", { name: "移到系统回收站" }).click();
+  await page.getByTestId("notes-delete-confirm").click();
 }
 
 test("知识库：新建笔记、编辑自动保存到文件、预览双链、改名改写链接", async () => {
@@ -225,11 +225,7 @@ test("知识库：文件夹重命名、移动、删除（整体进回收站）",
     await expect.poll(() => existsSync(path.join(vault, "归档/资料库"))).toBe(true);
 
     await treeMenu(page, treeFolder(page, "归档"), /^删除/);
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: /Move to|Delete|移到|删除/i })
-      .first()
-      .click();
+    await page.getByTestId("notes-delete-confirm").click();
     await expect.poll(() => existsSync(path.join(vault, "归档"))).toBe(false);
   } finally {
     await app.close();
@@ -1959,19 +1955,20 @@ test("知识库：关闭自动保存后，未保存的编辑在“重命名”�
   const EDIT = "未保存的编辑XYZ";
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
-  const trashed = (name: string): string => {
-    const dir = path.join(vault, ".huhu", "trash");
-    if (!existsSync(dir)) return "";
-    for (const id of readdirSync(dir)) {
-      const entry = path.join(dir, id);
-      const metadata = path.join(entry, "meta.json");
-      if (!existsSync(metadata) || JSON.parse(readFileSync(metadata, "utf8")).originalPath !== name) continue;
-      const f = path.join(entry, "payload", "entry");
-      if (existsSync(f)) return readFileSync(f, "utf8");
-    }
-    return "";
+  const systemTrash = path.join(vault, ".huhu", "system-trash-fixture");
+  const trashed = (name: string) => {
+    const file = path.join(systemTrash, name);
+    return existsSync(file) ? readFileSync(file, "utf8") : "";
   };
   try {
+    await app.evaluate(({ shell }, directory) => {
+      shell.trashItem = async (file) => {
+        const { mkdirSync, renameSync } = require("node:fs") as typeof import("node:fs");
+        const { basename, join } = require("node:path") as typeof import("node:path");
+        mkdirSync(directory, { recursive: true });
+        renameSync(file, join(directory, basename(file)));
+      };
+    }, systemTrash);
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "设置" }).first().click();

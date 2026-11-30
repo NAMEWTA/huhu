@@ -15,3 +15,5 @@ export * from "./resources.js";
 export * from "./automation-plan.js";
 export * from "./ledger.js";
 export * from "./mcp-routing.js";
+export * from "./system-deletion.js";
+export * from "./knowledge-properties.js";

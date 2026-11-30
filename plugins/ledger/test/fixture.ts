@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { mkdirSync, renameSync } from "node:fs";
 import { PERIODIC_PLANS_SERVICE, periodicPlanSourceService, PluginManifestSchema, type PeriodicPlanSource } from "@huhu/contracts";
 import { CapabilityRegistry, createHuhuContext, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, PluginManager } from "@huhu/kernel";
-import { OperationLog, SemanticRepository, Trash, Vault, VaultFiles, VaultIndex } from "@huhu/vault";
+import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultFiles, VaultIndex } from "@huhu/vault";
 import { PeriodicPlans } from "../../automations/src/engine/periodic-plans.js";
 import manifest from "../huhu-plugin.json";
 import { apply, ledgerCapabilityDescriptors } from "../src/engine/index.js";
@@ -14,11 +15,16 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
   const index = new VaultIndex(vault.root);
   const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
   const repo = new SemanticRepository(vault.files, operations);
-  const trash = new Trash(vault.files, undefined, operations);
+  const deletion = new SystemDeletion(vault.files, async ({ path: relative }) => {
+    const target = path.join(vault.stateDir, "system-trash-fixture", randomUUID());
+    mkdirSync(path.dirname(target), { recursive: true });
+    renameSync(vault.files.abs(relative), target);
+    return true;
+  });
   const lifecycle = createHuhuContext({
     registry,
     events,
-    vault: { files: vault.files, stateDir: vault.stateDir, vaultId: vault.id, repo, index, trash },
+    vault: { files: vault.files, stateDir: vault.stateDir, vaultId: vault.id, repo, index, deletion },
     call: async () => {
       throw new Error("unexpected plugin call");
     },

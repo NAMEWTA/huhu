@@ -31,8 +31,6 @@ export interface FilesDepsOptions {
   holdOpenPaths?<T>(from: string, move: () => Promise<T>): Promise<T>;
   /** 内部改名 / 移动完成：标签、选中项、展开状态据此重定位。 */
   onMoved(moved: Record<string, string>): void;
-  /** 移到回收站完成（用于“撤销”横幅）。 */
-  onTrashed?(path: string, trashId: string): void;
   /** 一层列举完成（计数用）。 */
   onListed?(dir: string, state: ListedDirState): void;
   getRoot(): string;
@@ -120,12 +118,6 @@ export function createFilesDeps(o: FilesDepsOptions) {
       await ensureFlushed([i.path]);
       const r = await o.engine.call<{ path: string; paths?: string[] }>("notes.duplicate", { path: i.path }, { write: true });
       return { path: r.path, paths: r.paths ?? [r.path] };
-    },
-    async trash(i: { kind: "file" | "folder" | "asset"; path: string }) {
-      await ensureFlushed([i.path]);
-      const r = await o.engine.call<{ trashId: string }>("notes.trash", { path: i.path }, { write: true });
-      o.onTrashed?.(i.path, r.trashId);
-      return { paths: [i.path] };
     },
     listTemplates: () => o.engine.call<string[]>("notes.templates.list"),
     importTemplate: (sourcePath: string) => o.engine.call<{ path: string }>("notes.templates.import", { path: sourcePath }, { write: true }),

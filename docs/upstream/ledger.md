@@ -250,3 +250,11 @@ SOFTWARE.
 
 - 页面骨架、卡片和标签栏采用 Huhu 已确认的原型。React 版本扩展现有包内原语，两个工作区共用关闭菜单、风险确认和溢出计算。 [原型脚本](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/kit/primitives.js) · [原型样式](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/kit/primitives.css)
 - 表格延用 TanStack 列宽与虚拟化，对话框沿用原生模态和焦点归还，标签方向键使用现有 Radix Roving Focus。检查了 React Spectrum 的标签与菜单入口，采用项目现有依赖。 [Huhu DataTable](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/packages/ui/src/components/DataTable.tsx) · [Huhu Dialog](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/packages/ui/src/components/Dialog.tsx) · [React Spectrum Tabs](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/react-aria-components/src/Tabs.tsx)
+
+### U03 知识库属性、标签与系统回收站
+
+| 固定来源 | Huhu 落点 |
+| --- | --- |
+| [Open Knowledge 属性面板](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/components/PropertyPanel.tsx) · [阅读属性面板](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/components/ReadonlyPropertyPanel.tsx) · [正文标签](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/editor/extensions/tag-view.ts) | 复用已引入的属性面板和 YAML 编辑会话，在 [RichMarkdownEditor](../../packages/editor/src/rich/RichMarkdownEditor.tsx) 接入正文顶部和受管属性只读状态。Huhu 编辑器取消正文标签提升、渲染与建议，[Vault 索引](../../packages/vault/src/index/vault-index.ts) 读取 YAML。 |
+| [Electron 44.9.1 shell.trashItem](https://github.com/electron/electron/blob/v44.9.1/docs/api/shell.md#shelltrashitempath) | [桌面主进程](../../apps/desktop/src/main/engine-supervisor.ts) 在校验 Vault 路径及文件修订后调系统回收站，供桌面和获邀 Web 共用。 |
+| [trash 10.1.1 固定提交](https://github.com/sindresorhus/trash/tree/fb87a87ac4648ee6a4b5b70f0591676b3a3cc3a5) · [npm 发布包](https://registry.npmjs.org/trash/-/trash-10.1.1.tgz) | MIT。独立 Engine 调用发布包的单路径接口，关闭 glob。运行时依赖与完整性固定在根锁文件。 |

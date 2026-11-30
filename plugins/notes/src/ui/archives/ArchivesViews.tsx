@@ -1,3 +1,4 @@
+import { SystemDeleteDialog } from "@huhu/workbench";
 import { replaceBody, splitDocument } from "@huhu/vault/markdown";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import type { ArchiveDetailDto, ArchiveDto, ArchiveFieldDef, ArchiveTypeDto } from "@huhu/contracts";
@@ -260,32 +261,13 @@ export function ArchiveTypeView({ path, onOpenArchive, onOpenHome }: { path: str
         </Dialog>
       ) : null}
       {dialog === "delete" ? (
-        <Dialog
-          open
-          title={a.deleteType}
-          description={a.deleteTypeConfirm(type?.name ?? "", (type?.count ?? 0) + 1)}
-          error={error}
+        <SystemDeleteDialog
+          capability="archives.types.delete"
+          entries={[{ path: path, input: { path: path } }]}
           onClose={close}
-          actions={
-            <>
-              <Button onClick={close}>{a.cancel}</Button>
-              <Button
-                variant="danger"
-                data-testid="archive-delete-confirm"
-                onClick={() =>
-                  void run(async () => {
-                    await call("archives.types.delete", { path });
-                    onOpenHome();
-                  })
-                }
-              >
-                {a.deleteType}
-              </Button>
-            </>
-          }
-        >
-          <span />
-        </Dialog>
+          onRemoved={onOpenHome}
+          confirmTestId="archive-delete-confirm"
+        />
       ) : null}
     </section>
   );
@@ -608,32 +590,13 @@ export function ArchiveView({
         </Dialog>
       ) : null}
       {dialog === "delete" ? (
-        <Dialog
-          open
-          title={a.deleteArchive}
-          description={a.deleteArchiveConfirm(d.name, d.files.length + 1)}
-          error={error}
+        <SystemDeleteDialog
+          capability="archives.delete"
+          entries={[{ path: d.path, input: { path: d.path } }]}
           onClose={close}
-          actions={
-            <>
-              <Button onClick={close}>{a.cancel}</Button>
-              <Button
-                variant="danger"
-                data-testid="archive-delete-confirm"
-                onClick={() =>
-                  void run(async () => {
-                    await call("archives.delete", { path: d.path });
-                    onGone();
-                  })
-                }
-              >
-                {a.deleteArchive}
-              </Button>
-            </>
-          }
-        >
-          <span />
-        </Dialog>
+          onRemoved={onGone}
+          confirmTestId="archive-delete-confirm"
+        />
       ) : null}
       {dialog === "note" ? (
         <Dialog

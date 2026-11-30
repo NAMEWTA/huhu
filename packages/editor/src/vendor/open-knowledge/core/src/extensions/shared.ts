@@ -28,7 +28,6 @@ import { RawMdxFallback } from './raw-mdx-fallback.ts';
 import { SourceLiteralMark } from './source-literal-mark.ts';
 import { StrikeFidelity } from './strike-fidelity.ts';
 import { TableCellFidelity, TableFidelity, TableHeaderFidelity } from './table-fidelity.ts';
-import { Tag } from './tag.ts';
 import { ThematicBreakFidelity } from './thematic-break-fidelity.ts';
 import { UnderlineFidelity } from './underline-fidelity.ts';
 import { WikiLink } from './wiki-link.ts';
@@ -41,7 +40,6 @@ export const sharedExtensions = [
   MathInline,
   WikiLink,
   WikiLinkEmbed,
-  Tag,
   List,
   ListItem,
   EmphasisFidelity,

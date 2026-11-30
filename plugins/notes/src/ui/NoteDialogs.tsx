@@ -5,26 +5,7 @@ import { useState } from "react";
 import { n } from "./i18n.js";
 import type { NoteRef } from "./NoteExplorer.js";
 
-// 从 NotesModule 拆出的叶子组件（对话框 / 回收站列表 / 批注输入）；NotesModule 只做组合（S1 任务 1.5）。
-
-export function TrashList({ notes, onRestore, onPurge }: { notes: NoteRef[]; onRestore(n: NoteRef): void; onPurge(n: NoteRef): void }) {
-  if (notes.length === 0) return null;
-  return (
-    <div className="hu-knowledge-trash-banner" role="list" aria-label="已删除的笔记" data-testid="trash-list">
-      {notes.map((x) => (
-        <div key={x.trashId ?? x.path} role="listitem" className="row">
-          <span className="hu-flex-fill">
-            {x.path} · {n.trashBanner(x.deletedAt ? new Date(x.deletedAt).toLocaleString("zh-CN") : "")}
-          </span>
-          <Button onClick={() => onRestore(x)}>{n.menu.restore}</Button>
-          <Button variant="danger" onClick={() => onPurge(x)}>
-            {n.menu.purge}
-          </Button>
-        </div>
-      ))}
-    </div>
-  );
-}
+// 从 NotesModule 拆出的叶子组件（对话框 / 批注输入）；NotesModule 只做组合（S1 任务 1.5）。
 
 export function NameDialog({
   title,

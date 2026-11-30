@@ -1,3 +1,4 @@
+import { SystemDeleteDialog } from "@huhu/workbench";
 import type { TaskAttention } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
@@ -13,6 +14,7 @@ const CompactView = lazy(() => import("@huhu/editor/rich").then((m) => ({ defaul
 const CompactInput = lazy(() => import("@huhu/editor/rich").then((m) => ({ default: m.CompactMarkdownInput })));
 
 export interface Capture {
+  path: string;
   id: string;
   title: string;
   body: string;
@@ -444,33 +446,14 @@ export function InboxModule({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
         />
       ) : null}
       {dialog?.kind === "delete" ? (
-        <Dialog
-          open
-          error={error}
-          title="永久删除收集记录？"
-          description="只删除原始收集记录；此前转化生成的笔记、任务或档案会保留。"
+        <SystemDeleteDialog
+          capability="inbox.delete"
+          entries={[{ path: dialog.item.path, input: { id: dialog.item.id, expectedVersion: dialog.item.version } }]}
+          description="此前转换生成的笔记、任务或档案会保留。"
           onClose={() => setDialog(null)}
-          actions={
-            <>
-              <Button onClick={() => setDialog(null)}>取消</Button>
-              <Button
-                variant="danger"
-                onClick={() =>
-                  void act("inbox.delete", { id: dialog.item.id }).then((ok) => {
-                    if (ok) {
-                      setSelected(null);
-                      setDialog(null);
-                    }
-                  })
-                }
-              >
-                删除记录
-              </Button>
-            </>
-          }
-        >
-          <p className="hu-confirm-description">记录会移到回收站。</p>
-        </Dialog>
+          onRemoved={() => setSelected(null)}
+          testId="inbox-delete-dialog"
+        />
       ) : null}
       {dialog?.kind === "undo" ? (
         <Dialog

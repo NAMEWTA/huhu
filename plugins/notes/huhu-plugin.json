@@ -34,7 +34,7 @@
       "notes.backlinks",
       "notes.convertEncoding",
       "notes.create",
-      "notes.deletePermanent",
+      "notes.delete",
       "notes.draft.discard",
       "notes.draft.get",
       "notes.draft.save",
@@ -48,14 +48,12 @@
       "notes.previewEncoding",
       "notes.read",
       "notes.rename",
-      "notes.restore",
       "notes.save",
       "notes.setFavorite",
       "notes.tags",
       "notes.templates.import",
       "notes.templates.list",
-      "notes.textEncoding",
-      "notes.trash"
+      "notes.textEncoding"
     ],
     "fileKinds": []
   }

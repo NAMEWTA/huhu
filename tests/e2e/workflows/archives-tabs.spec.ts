@@ -36,12 +36,12 @@ async function seed(page: Page): Promise<Call> {
   return call;
 }
 
-test("E01 分区顺序为 文件/星标/日记/标签/回收站/档案；点“档案”打开唯一的档案首页标签，再点只聚焦；类型页 / 记录页同样是标签", async () => {
+test("E01 分区顺序为 文件/星标/日记/标签/档案；点“档案”打开唯一的档案首页标签，再点只聚焦；类型页 / 记录页同样是标签", async () => {
   const { page, close } = await openApp();
   try {
     await seed(page);
     const sections = page.locator(".notes-explorer-filters > button");
-    await expect(sections).toHaveText(["文件", "星标", "日记", "标签", "回收站", "档案"]);
+    await expect(sections).toHaveText(["文件", "星标", "日记", "标签", "档案"]);
 
     await page.getByTestId("notes-open-archives").click();
     await expect(page.getByTestId("archives-home")).toBeVisible();
@@ -301,7 +301,7 @@ test("E01/E04 档案标签随 Vault 记录：重载后恢复；档案删除后�
     await page.getByRole("button", { name: "更多" }).click();
     await page.getByRole("menuitem", { name: /删除/ }).click();
     await page
-      .getByRole("button", { name: /删除|移到回收站/ })
+      .getByRole("button", { name: /删除|移到系统回收站/ })
       .last()
       .click();
     await expect(page.getByTestId("archive-category-view")).toBeVisible();

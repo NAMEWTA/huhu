@@ -45,7 +45,8 @@ export interface RichMarkdownEditorProps {
   readOnly?: boolean;
   placeholder?: string;
   properties?: boolean;
-  propertiesTarget?: HTMLElement | null;
+  persistedPropertySource?: string;
+  readOnlyPropertyKeys?: readonly string[];
   ariaLabel?: string;
   fontSize?: number;
   contentWidth?: number | null;
@@ -66,7 +67,6 @@ export interface HostPageSummary {
   modified: string;
   docExt: string;
   icon?: string;
-  tags?: readonly string[];
 }
 export interface HostDocumentEntry {
   kind: "document" | "asset" | "folder" | "file";
@@ -77,7 +77,6 @@ export interface CoreRouteDeps {
   listPages(): Promise<HostPageSummary[]> | HostPageSummary[];
   listDocuments(): Promise<HostDocumentEntry[]> | HostDocumentEntry[];
   suggestions?: {
-    listTags(): Promise<{ tag: string; count: number }[]>;
     readDocument(docName: string): Promise<string | null>;
     listBacklinks(docName: string): Promise<{ source: string; title: string }[]>;
   };

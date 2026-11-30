@@ -857,11 +857,6 @@ function buildMdastToPmHandlers(
       });
   }
 
-  if (n.tag) {
-    handlers.tag = (node: { type: 'tag'; value: string }) =>
-      n.tag.createAndFill({ value: node.value });
-  }
-
   if (n.wikiLinkEmbed) {
     handlers.wikiLinkEmbed = (node: WikiLinkEmbedMdast, parent?: MdastParent) => {
       const target = node.data?.target ?? '';
@@ -1515,14 +1510,6 @@ function buildPmToMdastHandlers(
         children: [{ type: 'text' as const, value: label }],
       } as unknown as MdastNodes;
     };
-  }
-
-  if (n.tag) {
-    nodeHandlers.tag = (pmNode: PmNode) =>
-      ({
-        type: 'tag' as const,
-        value: String(pmNode.attrs.value ?? ''),
-      }) as unknown as MdastNodes;
   }
 
   if (n.wikiLinkEmbed) {

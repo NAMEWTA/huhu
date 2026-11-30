@@ -60,11 +60,11 @@ export async function treeRename(page: Page, row: Locator, newBaseName: string):
   await page.keyboard.press("Enter");
 }
 
-/** 知识库文档的属性从详情栏打开。 */
+/** 展开文档顶部的属性面板。 */
 export async function openNoteProperties(page: Page): Promise<Locator> {
-  const button = page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情", exact: true });
-  await expect(button).toBeVisible();
-  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
-  await page.getByTestId("note-inspector").getByRole("tab", { name: "属性", exact: true }).click();
-  return page.getByTestId("inspector-properties");
+  const panel = page.getByTestId("editor-properties");
+  await expect(panel).toBeVisible();
+  const toggle = panel.getByRole("button", { name: /^(笔记属性|Note properties)/ }).first();
+  if ((await toggle.count()) && (await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  return panel;
 }

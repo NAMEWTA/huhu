@@ -71,12 +71,6 @@ const deps: FilesRouteDeps = {
     files.set(to, files.get(i.path) ?? { dir: false, size: 5 });
     return { path: to, paths: [to] };
   },
-  trash: async (i) => {
-    log.push(["trash", i]);
-    const gone = [...files.keys()].filter((p) => p === i.path || p.startsWith(`${i.path}/`));
-    gone.forEach((p) => files.delete(p));
-    return { paths: gone };
-  },
   createPage: async (i) => (seed(i.path), log.push(["createPage", i]), { path: i.path }),
   createFolder: async (i) => (seed(i.path, true, 0), log.push(["createFolder", i]), { path: i.path }),
   workspace: () => ({ root: "/vault", separator: "/" }),
@@ -109,7 +103,13 @@ void dynamicActivate("en").then(() => {
                     <ExternalHandoffGateProvider>
                       <SidebarProvider>
                         <div className="ok-root" style={{ height: "100vh", width: 320, display: "flex", flexDirection: "column" }} data-testid="tree-root">
-                          <FileTree />
+                          <FileTree requestSystemDelete={(paths) => {
+                            for (const target of paths) {
+                              log.push(["delete", target]);
+                              for (const key of files.keys()) if (key === target || key.startsWith(`${target}/`)) files.delete(key);
+                            }
+                            emitDocumentsChanged(["files"]);
+                          }} />
                         </div>
                       </SidebarProvider>
                     </ExternalHandoffGateProvider>

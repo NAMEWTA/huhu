@@ -62,7 +62,7 @@ async function fixture(directory: string, readOnly = false, options: { localRoot
   const lifecycle = createHuhuContext({
     registry,
     events,
-    vault: { files: vault.files, vaultId: vault.id, stateDir: vault.stateDir, index: {} as never, trash: {} as never, repo: {} as never },
+    vault: { files: vault.files, vaultId: vault.id, stateDir: vault.stateDir, index: {} as never, deletion: {} as never, repo: {} as never },
     call: async () => {
       throw new Error("unexpected plugin call");
     },

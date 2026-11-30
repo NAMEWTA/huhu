@@ -839,15 +839,6 @@ pre {
   font-size: 12px;
   justify-content: center;
 }
-.hu-knowledge-undo-banner > .hu-icon-btn {
-  height: 24px;
-  width: 22px;
-  min-height: 24px;
-}
-.hu-knowledge-undo-banner > .hu-icon-btn svg {
-  width: 13px;
-  height: 13px;
-}
 .hu-knowledge-document-toolbar .hu-segmented-alt button {
   font-size: 12px;
   min-height: 28px;

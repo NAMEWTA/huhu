@@ -31,6 +31,13 @@ describe("Markdown 保真", () => {
     expect(markdown.serialize(document)).toBe(source);
   });
 
+  test("井号段落按普通文本解析和保存", () => {
+    const parsed = markdown.parse("正文 #标签\n");
+    expect(parsed.content?.[0]?.content).toEqual([{ type: "text", text: "正文 #标签" }]);
+    const edited = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "改过的正文 #标签" }] }] };
+    expect(markdown.serialize(edited)).toBe("改过的正文 #标签\n");
+  });
+
   test("HTML 块节点序列化保留原始标记", () => {
     const content = "<!DOCTYPE html>";
     expect(markdown.serialize({ type: "doc", content: [{ type: "htmlBlock", attrs: { content } }] })).toBe(`${content}\n`);
