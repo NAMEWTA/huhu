@@ -419,19 +419,28 @@
   .tasks-editor .hu-modal-body {
     padding-block: var(--space-3);
   }
-  @media (max-height: 700px) {
-    .tasks-editor {
-      max-height: calc(100dvh - 32px);
-    }
-    .tasks-editor .hu-form-grid .hu-field-label {
-      margin-block-end: 0;
-    }
-  }
   .tasks-editor :is(.hu-form-grid, .hu-form-columns) {
     row-gap: var(--space-3);
   }
   .tasks-editor :is(.hu-form-primary, .hu-form-aside, .hu-field-row) {
     gap: var(--space-2);
+  }
+  @media (max-height: 700px) {
+    .tasks-editor {
+      max-height: calc(100dvh - 2 * var(--space-2));
+    }
+    .tasks-editor .hu-modal-body {
+      padding-block: var(--space-2);
+    }
+    .tasks-editor .hu-form-columns {
+      row-gap: var(--space-2);
+    }
+    .tasks-editor :is(.hu-form-aside, .tasks-execution-fields) {
+      row-gap: var(--space-1);
+    }
+    .tasks-editor .hu-form-grid .hu-field-label {
+      margin-block-end: 0;
+    }
   }
   .tasks-editor .hu-tw-tag-input input {
     min-width: 0;

@@ -145,17 +145,20 @@ for (const zoom of [1, 1.25]) {
       await expect(taskType).toHaveValue("agent");
       const space = editor.getByRole("combobox", { name: "工作目录（Space）" });
       const cli = editor.getByRole("combobox", { name: "任务 CLI", exact: true });
-      await expect(editor.getByTestId("task-available-at")).toBeInViewport();
+      const dispatchTime = editor.getByTestId("task-available-at");
+      await expect(dispatchTime).toBeInViewport();
       await expect(space.locator('option[value]:not([value=""])').first()).toBeAttached();
       await chooseLastOption(space);
       await expect(space).not.toHaveValue("");
       await expect(cli.locator('option[value="codex"]')).toBeAttached();
       await chooseLastOption(cli);
       await expect(cli).toHaveValue("codex");
-      await expect(space).toBeInViewport();
-      await expect(cli).toBeInViewport();
-      await expect(save).toBeInViewport();
       await expect.poll(fits).toEqual({ twoColumns: true, verticalOverflow: 0 });
+      await expect(space).toBeInViewport({ ratio: 1 });
+      await expect(editor.getByRole("combobox", { name: "会话目标", exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(cli).toBeInViewport({ ratio: 1 });
+      await expect(dispatchTime).toBeInViewport({ ratio: 1 });
+      await expect(save).toBeInViewport({ ratio: 1 });
       await save.press("Enter");
       await expect(editor).toBeHidden();
       await expect
