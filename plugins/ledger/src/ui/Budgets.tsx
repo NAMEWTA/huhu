@@ -1,11 +1,12 @@
 import { ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu/contracts";
-import { Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
+import { Button, CalendarDateField, Card, DataTable, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
 import { SaveBudgets, type Budget, type BudgetDetail, type BudgetOverview, type CopyBudgetResult } from "../shared/budgets.js";
 import type { AccountsView } from "../shared/entries.js";
+import { LedgerLayout } from "./LedgerLayout.js";
 import { FinancialNotesButton } from "./FinancialNotes.js";
 import { CategoryTrend, DistributionChart } from "./ReportCharts.js";
 import { currencies, displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
@@ -57,8 +58,7 @@ function BudgetProgress({ budget }: { budget: Progress }) {
 
 export function LedgerBudgets({ book, readOnly, openResource }: { book: Book; readOnly: boolean; openResource(path: string): void }) {
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
-  if (accounts.isError) return <p role="alert">{accounts.error.message}</p>;
-  if (!accounts.data) return <p role="status">正在读取预算设置…</p>;
+  if (!accounts.data) return <LedgerLayout title="预算">{accounts.error ? <p role="alert">{accounts.error.message}</p> : <p role="status">正在读取预算设置…</p>}</LedgerLayout>;
   return <BudgetPage book={book} readOnly={readOnly} view={accounts.data} openResource={openResource} />;
 }
 
@@ -66,7 +66,7 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
   const current = view.businessDate.slice(0, 7);
   const [filter, setFilter] = useState<Filter>({ year: current.slice(0, 4), month: current.slice(5), currency: "" });
   const [year, setYear] = useState(filter.year);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [dialog, setDialog] = useState<BudgetDialog>();
   const [notice, setNotice] = useState("");
   const base = { bookId: book.id, year: filter.year, ...(filter.month && { month: filter.month }) };
@@ -76,12 +76,12 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
   const { data, isError, error } = filter.currency ? filtered : all;
   const locked = readOnly || book.status !== "active";
   const period = `${filter.year}-${filter.month || current.slice(5)}`;
-  const chosen = data?.budgets.filter(({ id }) => selected.includes(id)) ?? [];
+  const chosen = data?.budgets.filter(({ id }) => selected.has(id)) ?? [];
   const options = [...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency), ...(all.data?.totals.map(({ currency }) => currency) ?? []), ...[filter.currency].filter(Boolean)])];
 
   function change(next: Partial<Filter>) {
     setFilter((previous) => ({ ...previous, ...next }));
-    setSelected([]);
+    setSelected(new Set());
     setNotice("");
   }
 
@@ -93,12 +93,14 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
   }
 
   return (
-    <section className="hu-stack" aria-label="预算">
-      <div className="hu-toolbar">
-        <h2>预算</h2>
+    <LedgerLayout
+      title="预算"
+      actions={
         <Button icon={Plus} variant="primary" disabled={locked || !data} onClick={() => edit([])}>
           新增预算
         </Button>
+      }
+      toolbarEnd={
         <Button
           disabled={locked || !data}
           onClick={() => {
@@ -107,48 +109,51 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
         >
           跨月复制
         </Button>
-      </div>
-      <form
-        className="hu-toolbar"
-        aria-label="筛选预算"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (/^\d{4}$/.test(year)) change({ year });
-        }}
-      >
-        <LedgerField label="预算年份">
-          <input
-            inputMode="numeric"
-            required
-            pattern="[0-9]{4}"
-            maxLength={4}
-            value={year}
-            onChange={(event) => setYear(event.currentTarget.value)}
-            onBlur={() => {
-              if (year !== filter.year && /^\d{4}$/.test(year)) change({ year });
-              else setYear(filter.year);
-            }}
-          />
-        </LedgerField>
-        <LedgerField label="预算月份">
-          <Select value={filter.month} onChange={(event) => change({ month: event.currentTarget.value })}>
-            <option value="">全年</option>
-            {months.map((month, index) => (
-              <option key={month} value={month}>
-                {index + 1} 月
-              </option>
-            ))}
-          </Select>
-        </LedgerField>
-        <LedgerField label="预算币种">
-          <Select value={filter.currency} onChange={(event) => change({ currency: event.currentTarget.value })}>
-            <option value="">全部币种</option>
-            {options.map((currency) => (
-              <option key={currency}>{currency}</option>
-            ))}
-          </Select>
-        </LedgerField>
-      </form>
+      }
+      toolbarStart={
+        <form
+          className="hu-toolbar"
+          aria-label="筛选预算"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (/^\d{4}$/.test(year)) change({ year });
+          }}
+        >
+          <LedgerField label="预算年份">
+            <input
+              inputMode="numeric"
+              required
+              pattern="[0-9]{4}"
+              maxLength={4}
+              value={year}
+              onChange={(event) => setYear(event.currentTarget.value)}
+              onBlur={() => {
+                if (year !== filter.year && /^\d{4}$/.test(year)) change({ year });
+                else setYear(filter.year);
+              }}
+            />
+          </LedgerField>
+          <LedgerField label="预算月份">
+            <Select value={filter.month} onChange={(event) => change({ month: event.currentTarget.value })}>
+              <option value="">全年</option>
+              {months.map((month, index) => (
+                <option key={month} value={month}>
+                  {index + 1} 月
+                </option>
+              ))}
+            </Select>
+          </LedgerField>
+          <LedgerField label="预算币种">
+            <Select value={filter.currency} onChange={(event) => change({ currency: event.currentTarget.value })}>
+              <option value="">全部币种</option>
+              {options.map((currency) => (
+                <option key={currency}>{currency}</option>
+              ))}
+            </Select>
+          </LedgerField>
+        </form>
+      }
+    >
       {notice && <p role="status">{notice}</p>}
       {isError ? (
         <p role="alert">{error.message}</p>
@@ -157,57 +162,50 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
       ) : (
         <>
           {data.totals.length > 0 && (
-            <section className="hu-card ledger-budget-card">
-              <h3>{filter.month ? "月度汇总" : "年度汇总"}</h3>
+            <Card title={filter.month ? "月度汇总" : "年度汇总"}>
               <BudgetTotals totals={data.totals} />
-            </section>
+            </Card>
           )}
-          <section className="hu-card ledger-budget-card">
-            <div className="ledger-budget-heading">
-              <h3>预算列表</h3>
-              <Button disabled={locked || !chosen.length} onClick={() => edit(chosen)}>
-                {chosen.length ? `批量编辑（${chosen.length}）` : "批量编辑"}
-              </Button>
-            </div>
-            {data.budgets.length ? (
-              <ul className="ledger-budget-list">
-                {data.budgets.map((budget) => {
-                  const { id, definition: def } = budget;
-                  const fixed = def.type === "fixed";
-                  return (
-                    <li key={id} className="ledger-budget-row" data-testid={`ledger-budget-${id}`}>
-                      <div className="ledger-budget-progress">
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={selected.includes(id)}
-                            disabled={locked}
-                            onChange={(event) => {
-                              const checked = event.currentTarget.checked;
-                              setSelected((previous) => (checked ? [...previous, id] : previous.filter((key) => key !== id)));
-                            }}
-                          />{" "}
-                          <strong>{def.name}</strong>
-                        </label>
-                        <span className="muted small">
-                          {budgetKind(def.type, fixed ? def.direction : undefined)} · {fixed ? def.month : def.from && def.to ? `${def.from} 至 ${def.to}` : def.from ? `自 ${def.from}` : def.to ? `至 ${def.to}` : "不限期间"}
-                        </span>
-                      </div>
-                      <BudgetProgress budget={budget} />
-                      <div className="ledger-budget-options">
-                        <Button aria-label={`查看 ${def.name} 明细`} onClick={() => setDialog({ kind: "detail", budget })}>
-                          明细
-                        </Button>
-                        <FinancialNotesButton book={book} owner={{ kind: "budget", id }} title={def.name} readOnly={readOnly} openResource={openResource} />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p>所选期间和币种没有预算。</p>
+          <h2>预算列表</h2>
+          <DataTable
+            label="预算列表"
+            rows={data.budgets}
+            rowKey={({ id }) => id}
+            rowAttrs={({ id }) => ({ "data-testid": `ledger-budget-${id}` })}
+            empty={<p>所选期间和币种没有预算。</p>}
+            {...(!locked && {
+              selection: {
+                keys: selected,
+                onChange: setSelected,
+                actions: (
+                  <>
+                    <Button onClick={() => edit(chosen)}>批量编辑（{chosen.length}）</Button>
+                    <Button onClick={() => setSelected(new Set())}>取消选择</Button>
+                  </>
+                ),
+              },
+            })}
+            toolbar={<Button disabled>批量编辑</Button>}
+            columns={[
+              { id: "name", header: "预算名称", cell: ({ definition }) => definition.name },
+              { id: "kind", header: "类型", cell: ({ definition }) => budgetKind(definition.type, definition.type === "fixed" ? definition.direction : undefined) },
+              {
+                id: "period",
+                header: "期间",
+                cell: ({ definition }) =>
+                  definition.type === "fixed" ? definition.month : definition.from && definition.to ? `${definition.from} 至 ${definition.to}` : definition.from ? `自 ${definition.from}` : definition.to ? `至 ${definition.to}` : "不限期间",
+              },
+              { id: "progress", header: "进度", cell: (budget) => <BudgetProgress budget={budget} /> },
+            ]}
+            rowActions={(budget) => (
+              <div className="hu-toolbar">
+                <Button aria-label={`查看 ${budget.definition.name} 明细`} onClick={() => setDialog({ kind: "detail", budget })}>
+                  明细
+                </Button>
+                <FinancialNotesButton book={book} owner={{ kind: "budget", id: budget.id }} title={budget.definition.name} readOnly={readOnly} openResource={openResource} />
+              </div>
             )}
-          </section>
+          />
         </>
       )}
       {dialog?.kind === "detail" && <BudgetDetails query={{ ...query, budgetId: dialog.budget.id }} budget={dialog.budget} view={view} readOnly={readOnly} openResource={openResource} close={() => setDialog(undefined)} />}
@@ -222,13 +220,13 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
           close={() => setDialog(undefined)}
           saved={(count) => {
             setDialog(undefined);
-            setSelected([]);
+            setSelected(new Set());
             setNotice(`已保存 ${count} 项预算。`);
           }}
         />
       )}
       {dialog?.kind === "copy" && <BudgetCopy bookId={book.id} revision={dialog.revision} period={period} locked={locked} close={() => setDialog(undefined)} />}
-    </section>
+    </LedgerLayout>
   );
 }
 

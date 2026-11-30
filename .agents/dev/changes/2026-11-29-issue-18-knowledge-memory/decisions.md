@@ -55,7 +55,7 @@
 
 | 变化 | 对 #18 的影响 | 处理 |
 | --- | --- | --- |
-| #19 把 `agent-cli` 一次切换为 `homecli`，远程机器改为 HC machine，与 SSH 插件无关 | 规格 §10、§20 和 M5 写的 “agent-cli 公开端口” 指 homecli 的原生历史服务。来源身份里的 host 指 HC machine 名称与 Core，不是 SSH 插件的 hostId。 | M5 按 #19 05 票的分页合同实现。若 M5 早于 #19-10 落地，先接当前 agent-cli 端口，在 #19-10 的同一提交切名，不留别名。[#19 决策](../2026-11-30-issue-19-homecli/decisions.md) |
+| #19 10 统一采用 `homecli` 和 HC machine | 规格 §10、§20 和 M5 使用 `NATIVE_HISTORY_SERVICE`。来源身份里的 host 由 HC machine 名称与 Core 确定。 | M5 使用 #19 05 的分页合同及 #19 10 的 `homecliNativeHistory` 服务值。[#19 决策](../2026-11-30-issue-19-homecli/decisions.md) |
 | [界面修复 Change](../2026-11-30-workbench-ux-repair/decisions.md) 删除 Huhu 自己的回收站：删除文件交给操作系统回收站（系统拒收须另行明确确认永久删除） | 规格 §12.2 第 7 条、§13 的“历史/回收站”和 A34、A37 中的“回收站”，在现行规格中按操作系统回收站判定。删除后，从系统回收站还原的文件等同于外部写回 Vault 的文件。 | 墓碑检查改由文件监听在还原时触发，规则不变：已遗忘内容外部还原后仍被阻断，“恢复文件”不等于重新授权。M8 用“系统回收站还原”替换“回收站恢复”场景。受管目录的删除不再经 `.huhu/trash`，M3 的资源 gate 少一个入口。 |
 | 知识库只从 YAML `tags` 取标签（字符串或数组中有效的字符串），正文里的 `#` 是普通字符；YAML 在文档顶部按 Obsidian 式“笔记属性”显示和编辑 | 记忆、Wiki 文件的 frontmatter（`huhu:`、`memory:`）会出现在属性面板。规格已规定 frontmatter 不是权限凭据，在面板里修改等同外部编辑。 | 受管文件的 `huhu:` 与 `memory:` 键在属性面板里只读，并附“由记忆服务维护”说明。用户改普通键走 U04 的接纳或冲突流程。M11 的界面原型沿用界面修复 Change 的属性面板与标签视图，不另做一套。 |
 

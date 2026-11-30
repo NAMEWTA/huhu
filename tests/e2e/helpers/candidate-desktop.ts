@@ -6,9 +6,9 @@ import path from "node:path";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
 import { endpointRootBinding } from "../../../packages/vault/src/identity.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
-import { AGENT_CATALOG } from "../../../plugins/agent-cli/src/shared/catalog.js";
-import { emptyAgentSettings } from "../../../plugins/agent-cli/src/shared/settings.js";
-import { fixtureProcessRunning } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { AGENT_CATALOG } from "../../../plugins/homecli/src/shared/catalog.js";
+import { emptyAgentSettings } from "../../../plugins/homecli/src/shared/settings.js";
+import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate } from "./candidate-package.js";
 
@@ -285,7 +285,7 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     options.prepareVault?.(vault);
     const disabledProviders = options.disableProviderDetection ? AGENT_CATALOG.map(({ id }) => id) : [];
     if (disabledProviders.length > 0) {
-      const agentsDir = path.join(vault, ".huhu", "agent-cli");
+      const agentsDir = path.join(vault, ".huhu", "homecli");
       mkdirSync(agentsDir, { recursive: true, mode: 0o700 });
       const settings = emptyAgentSettings();
       for (const id of disabledProviders) settings.agents[id] = { enabled: false };
@@ -309,7 +309,7 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     await engineReady(page);
     engine = await readEngine();
     if (disabledProviders.length > 0) {
-      const catalog = await withFixtureDeadline(5_000, () => call<{ id: string; installed: boolean; skipped?: boolean }[]>(page, "agent.catalog.detect", {}));
+      const catalog = await withFixtureDeadline(5_000, () => call<{ id: string; installed: boolean; skipped?: boolean }[]>(page, "homecli.runtime.catalog.detect", {}));
       expect(catalog.map(({ id, installed, skipped }) => ({ id, installed, skipped }))).toEqual(disabledProviders.map((id) => ({ id, installed: false, skipped: true })));
     }
     const confirmEngine = async () => {

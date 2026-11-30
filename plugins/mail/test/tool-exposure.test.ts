@@ -8,7 +8,7 @@ import { exportPackage, importPackage } from "@huhu/vault";
 import { assert, expect, test, vi } from "vitest";
 import { run } from "../../../apps/cli/src/main.js";
 import { mcpRequest, mcpRpc, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { HerdrCore } from "../../agent-cli/src/engine/index.js";
+import { HerdrCore } from "../../homecli/src/engine/index.js";
 import { createMailOAuth, mailCapabilityDescriptors, openMailAccounts, type MailDraftAttachments } from "../src/engine/index.js";
 import type { MailAiReview } from "../src/engine/ai-settings.js";
 import type { MailLocationTarget } from "../src/engine/conversations.js";

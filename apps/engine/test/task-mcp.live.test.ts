@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, McpCatalogView, McpSource, TaskDto, TaskMcpTool } from "@huhu/contracts";
 import { TaskMcpCredentials } from "@huhu/kernel";
-import { AgentDetector, HerdrCore } from "@huhu/plugin-agent-cli/engine";
+import { AgentDetector, HerdrCore } from "@huhu/plugin-homecli/engine";
 import { machineId } from "@huhu/vault";
 import { assert, expect, test, vi } from "vitest";
-import { huhuMcpStep, huhuMcpTools, startCodexResponsesFixture } from "../../../plugins/agent-cli/test/fixtures/codex-responses.js";
+import { huhuMcpStep, huhuMcpTools, startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
@@ -76,11 +76,11 @@ test.skipIf(process.platform !== "linux" || process.arch !== "x64" || !coreBin |
   vi.spyOn(AgentDetector.prototype, "detect").mockResolvedValue([]);
   try {
     writeFileSync(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
-    vi.stubEnv("HUHU_HERDR_BIN", coreBin);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBin);
     vi.stubEnv("HUHU_NODE_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", codexBin);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", home);
-    vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", path.resolve(import.meta.dirname, "../../../plugins/agent-cli/src/engine/codex-dispatch-helper.cjs"));
+    vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", path.resolve(import.meta.dirname, "../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs"));
     vi.stubEnv("XDG_CONFIG_HOME", config);
     engine = await boot({ vaultPath, desktopUserData, create: true, moduleCredentialProtection: new TestProtection(desktopUserData) });
     const endpoint = `http://127.0.0.1:${engine.port}`;
@@ -113,7 +113,7 @@ test.skipIf(process.platform !== "linux" || process.arch !== "x64" || !coreBin |
     await call("gateway.update", { capability: "vault.info", exposed: true });
     await call("gateway.update", { capability: "notes.list", exposed: true });
     await call("gateway.mcp.update", { enabled: true });
-    const [space] = await call<{ id: string }[]>("agent.spaces.list");
+    const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
     const create = (title: string) => call<TaskDto>("tasks.create", { title, body: "Run the local fixture.", type: "agent", execution: { spaceId: space!.id, provider: "codex" } });
     const authorize = (task: TaskDto, tools: TaskMcpTool[]) => call<TaskDto>("tasks.mcp.authorize", { id: task.id, expectedVersion: task.version, tools });
     const dispatch = (task: TaskDto) => call("tasks.dispatch", { taskId: task.id, dispatchId: randomUUID(), expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash });

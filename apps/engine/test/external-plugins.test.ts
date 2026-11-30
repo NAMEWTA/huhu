@@ -106,7 +106,7 @@ describe("外部扩展（W16.2）", () => {
       `export function activate(api) {
          api.registerCommand("probe", async (_args, context) => {
            const out = {};
-           for (const [key, cap, input] of [["note", "notes.save", { path: "x.md", text: "x", expectedVersion: "v" }], ["task", "tasks.create", { title: "不该存在" }], ["safe", "safe.accounts.reveal", { id: "x" }], ["agent", "agent.sessions.kill", { id: "x" }]]) {
+           for (const [key, cap, input] of [["note", "notes.save", { path: "x.md", text: "x", expectedVersion: "v" }], ["task", "tasks.create", { title: "不该存在" }], ["safe", "safe.accounts.reveal", { id: "x" }], ["agent", "homecli.sessions.kill", { id: "x" }]]) {
              try { await context.call(cap, input); out[key] = "ok"; } catch (e) { out[key] = e.code; }
            }
            return out;

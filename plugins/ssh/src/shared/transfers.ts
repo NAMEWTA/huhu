@@ -36,7 +36,7 @@ export const TransferJob = TransferId.extend({
   batchId: z.uuid().optional(),
 });
 export type TransferJob = z.infer<typeof TransferJob>;
-export const TransferChoice = z.enum(["replace", "resume", "reject", "skip", "merge"]);
+export const TransferChoice = z.enum(["replace", "resume", "reject", "skip", "merge", "keep-both"]);
 export const TransferBatch = z.object({
   batchId: z.uuid(),
   source: Origin,

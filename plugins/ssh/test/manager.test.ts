@@ -5,7 +5,6 @@ import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { HuhuError } from "@huhu/contracts";
 import { randomUUID } from "node:crypto";
-import { findJumpCycle } from "../src/engine/hosts.js";
 import type { SshHostProfile } from "../src/engine/auth-profile.js";
 import { FileSessions } from "../src/engine/file-sessions.js";
 import { SshManager } from "../src/engine/manager.js";
@@ -81,15 +80,15 @@ describe("主机配置", () => {
     const a = add(2201);
     const b = add(2202, { jumpHostIds: [a.id] });
     expect(() => hosts.save({ ...a, jumpHostIds: [b.id] })).toThrowError(/循环/);
-    expect(
-      findJumpCycle(
-        [
-          { id: "a", jumpHostIds: ["b"] },
-          { id: "b", jumpHostIds: ["a"] },
-        ],
+    expect(() =>
+      routeForHost(
+        new Map([
+          ["a", { id: "a", jumpHostIds: ["b"] }],
+          ["b", { id: "b", jumpHostIds: ["a"] }],
+        ]),
         "a",
       ),
-    ).toEqual(["a", "b", "a"]);
+    ).toThrow("a → b → a");
   });
 });
 
@@ -203,7 +202,14 @@ describe("连接与主机密钥", () => {
     const secondOrigin = mgr.fileOrigin(host.id, secondShell.id)!;
     expect(firstOrigin.connectionId).not.toBe(secondOrigin.connectionId);
     expect(mgr.monitorPane(host.id, secondShell.id).id).toBe(secondOrigin.connectionId);
-    mgr.closeOwnedConnection(firstSlot);
+    const files = new FileSessions(mgr);
+    closers.push(() => files.dispose());
+    const retained = files.open({ hostId: host.id, shellId: firstShell.id, attached: false });
+    mgr.closeShell(firstShell.id);
+    mgr.releaseOwnedConnection(firstSlot);
+    expect(files.get(retained.fileSessionId)).toMatchObject({ connectionId: firstOrigin.connectionId, state: "ready" });
+    expect(server.closed()).toBe(0);
+    files.close(retained.fileSessionId);
     await expect.poll(() => server.closed()).toBe(1);
     expect(mgr.hasFileConnection(host.id, firstOrigin.connectionId)).toBe(false);
     expect(mgr.hasFileConnection(host.id, secondOrigin.connectionId)).toBe(true);
@@ -800,6 +806,7 @@ function recordingFixture() {
         },
         write: () => undefined,
         resize: () => undefined,
+        setOutputPaused: () => undefined,
       };
     },
   };

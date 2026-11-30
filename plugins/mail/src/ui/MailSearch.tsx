@@ -2,6 +2,7 @@ import { Button, Dialog } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailLocationTarget, MailSearchPage } from "../engine/conversations.js";
+import { MailAvatar, MailTime } from "./MailPresentation.js";
 import type { MailAccount } from "./mail-types.js";
 
 const searchLimit = 8;
@@ -170,16 +171,19 @@ export function MailSearch({
           {hits.map((hit, index) => {
             const owner = accounts.find(({ accountId }) => accountId === hit.target.accountId);
             const identity = hit.target.source === "sent" ? hit.target.operationId : hit.target.localMessageId;
+            const sender = hit.senderNames.join("、") || hit.participants.join("、");
             return (
               <li id={`${id}-hit-${index}`} key={identity} role="option" aria-selected={index === selection} onClick={() => void choose(hit.target)}>
-                <strong>{highlight(hit.subject || "无主题", match)}</strong>
-                <span>
-                  {owner?.definition.settings.label || owner?.definition.settings.email || hit.target.accountId}
-                  {hit.date ? ` · ${new Date(hit.date).toLocaleDateString(undefined, { timeZone: zone })}` : ""}
-                </span>
-                {hit.participants.length > 0 && <span>{highlight(hit.participants.join("、"), match)}</span>}
-                {hit.senderNames.length > 0 && <span>{highlight(hit.senderNames.join("、"), match)}</span>}
-                {hit.excerpt && <span>{highlight(hit.excerpt, match)}</span>}
+                <MailAvatar name={sender || owner?.definition.settings.email || ""} group={hit.participants.length > 1} />
+                <div className="hu-mail-search-result-label">
+                  <div className="hu-mail-contact-heading">
+                    <strong>{highlight(hit.subject || "无主题", match)}</strong>
+                    <MailTime date={hit.date} zone={zone} />
+                  </div>
+                  <span>{owner?.definition.settings.label || owner?.definition.settings.email || hit.target.accountId}</span>
+                  {sender && <span>{highlight(sender, match)}</span>}
+                  {hit.excerpt && <span>{highlight(hit.excerpt, match)}</span>}
+                </div>
               </li>
             );
           })}

@@ -1,7 +1,7 @@
 import { defineCapabilityDescriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { ConnectionStatus, KnownHostKey } from "../shared/trust.js";
-import { ConfigureHost, CopyHost, HostAuthSummary, HostMutationBinding, HostRevision, LegacyHostView, ManagedHostView, PublicHostMutation } from "./auth-profile.js";
+import { ConfigureHost, CopyHost, HostAuthSummary, HostMutationBinding, HostRevision, ManagedHostView, PublicHostMutation } from "./auth-profile.js";
 import { DirectoryMutationRequest, DirectoryQuery, DirectoryView, PublicDirectoryMutation } from "./directory-schema.js";
 import { hostImportConfirmDescriptor, hostImportPreviewDescriptor } from "./import/capability.js";
 import { sshAuthenticationDescriptor } from "./authentication-capability.js";
@@ -15,7 +15,7 @@ import { sshKeyDescriptors } from "./key-library-capabilities.js";
 import { sshOutboundProxyDescriptors } from "./outbound-proxy-capabilities.js";
 import { sshDeviceProxyDescriptors } from "./device-proxy-capabilities.js";
 import { sshProxyShareDescriptors } from "./proxy-share.js";
-import { EditHostRoutes, EditOwnedRoutes, HostRouteEditResult } from "./route-edits.js";
+import { EditHostRoutes, EditOwnedRoutes, HostRouteEditResult, HostRouteImpact } from "./route-edits.js";
 import { sshShortcutDescriptors } from "./shortcuts.js";
 import { sshRecordingDescriptors } from "./terminal-recordings.js";
 import { sshCancelPaneReconnectDescriptor, sshWorkspacePaneDescriptor } from "./workspace-pane-capability.js";
@@ -39,12 +39,14 @@ import { TransferBatch, TransferBatchRequest, TransferChoice, TransferId, Transf
 import { ArchiveRequest, ArchiveResult, ArchiveSupport } from "../shared/archives.js";
 import { UpdateVaultPreferences, VaultPreferencesSnapshot } from "../shared/preferences.js";
 import { PublicHostView, ResourceHost, ResourceHostId, RouteIntentFields } from "./public-resources.js";
-import { DecidePublicProbe, PublicProbeId, PublicProbeStatus, RespondPublicKeyboard, StartPublicProbeIntent } from "./public-probes.js";
+import { DecidePublicProbe, PublicProbeId, PublicProbeStatus, RespondPublicKeyboard, RespondPublicPassword, StartPublicProbeIntent } from "./public-probes.js";
 import { ExecOutputPage, WorkbenchExecResult } from "../shared/exec.js";
 import { execDispatchTimeoutMs, execStopGraceMs } from "./exec-interrupt.js";
 import { ExecJobId, ExecJobStatus, PrepareExecJob, ReadExecOutput, StartExecJob } from "./public-jobs.js";
 import { ChangeOwnedShell, OpenOwnedShell, ReadOwnedShell, ResizeOwnedShell, Shell, ShellCloseReceipt, ShellOutputPage, ShellResizeReceipt, ShellSize, ShellWriteReceipt, WriteOwnedShell } from "./public-shells.js";
 import { DownloadBytes, DownloadPage, FileIntentFields, OpenOwnedFiles, TargetRevision, TransferHandle, UploadBytes } from "./public-files.js";
+import { sshClientUploadDescriptors } from "./client-uploads.js";
+import { forwardPlanDescriptor } from "./forward-plans.js";
 import { RemoteArchiveRequest, RemoteArchiveSupport } from "./public-archives.js";
 import { ResumeOwnedForward, RunId as ForwardRunId, StartOwnedForward, StopOwnedForward } from "./public-forwarding.js";
 import { MonitorPanelRuntime, OpenOwnedMonitor, OwnedMonitorTool, PanelRuntimeFields } from "./public-monitors.js";
@@ -80,11 +82,11 @@ export const WorkspaceTemplateReceipt = z.strictObject({ id: WorkspaceTemplate.s
 export const MonitorPanelReceipt = MonitorPanel.pick({ id: true, revision: true });
 const desktopHost = { ...ssh, desktopOnly: true, scope: "admin", risk: "high" } as const;
 const hostBinding = HostMutationBinding.partial().shape;
-const LegacySftpHost = z.object({ hostId: z.string(), fileSessionId: z.never().optional() });
-const fileTarget = <T extends z.ZodRawShape>(shape: T) => z.union([FileSessionId.extend(shape), LegacySftpHost.extend(shape)]);
 const Size = z.object({ size: z.number() });
 
 export const sshCapabilityDescriptors = {
+  ...sshClientUploadDescriptors,
+  forwardPlanConfigure: forwardPlanDescriptor,
   ...sshKeyDescriptors,
   ...sshConfigSyncDescriptors,
   ...sshOutboundProxyDescriptors,
@@ -100,11 +102,21 @@ export const sshCapabilityDescriptors = {
   hostsTestDraft: sshDraftDescriptor,
   workspaceRunChangeLayout: sshWorkspacePaneDescriptor,
   workspaceRunCancelPaneReconnect: sshCancelPaneReconnectDescriptor,
+  routesPreview: defineCapabilityDescriptor({
+    ...ssh,
+    name: "ssh.routes.preview",
+    title: "预览 SSH 路由变更",
+    description: "列出受影响的主机、工作区模板和转发规则，并返回提交用修订。",
+    scope: "read",
+    risk: "normal",
+    input: EditHostRoutes.omit({ previewRevision: true }),
+    output: HostRouteImpact,
+  }),
   routesEdit: defineCapabilityDescriptor({
     ...resource,
     name: "ssh.routes.edit",
     title: "批量编辑 SSH 跳板路由",
-    description: "按版本批量关联直接跳板或启停路由。CLI／HTTP MCP 需要目标及新跳板的路由绑定和意图键。",
+    description: "按版本批量关联直接跳板或启停路由。CLI／HTTP MCP 需要目标及新跳板的路由绑定和意图键。直接改配跳板需要 Vault SSH 配置管理授权。",
     scope: "write",
     risk: "high",
     idempotency: "handler",
@@ -234,6 +246,17 @@ export const sshCapabilityDescriptors = {
     risk: "high",
     idempotency: "handler",
     input: RespondPublicKeyboard,
+    output: z.strictObject({ applied: z.literal(true) }),
+  }),
+  passwordRespond: defineCapabilityDescriptor({
+    ...resource,
+    name: "ssh.auth.password.respond",
+    title: "回答 SSH 一次性密码请求",
+    description: "向本主体原连接的指定跳点提交一次性密码或拒绝回答。",
+    scope: "execute",
+    risk: "high",
+    idempotency: "handler",
+    input: RespondPublicPassword,
     output: z.strictObject({ applied: z.literal(true) }),
   }),
   settingsGet: defineCapabilityDescriptor({
@@ -428,7 +451,6 @@ export const sshCapabilityDescriptors = {
   }),
   forwardRulesList: defineCapabilityDescriptor({
     ...resource,
-    desktopOnly: true,
     name: "ssh.forwarding.rules.list",
     title: "查看 SSH 转发规则",
     description: "查看已配置的回环监听和出口。",
@@ -439,10 +461,9 @@ export const sshCapabilityDescriptors = {
   }),
   forwardRulesSave: defineCapabilityDescriptor({
     ...resource,
-    desktopOnly: true,
     name: "ssh.forwarding.rules.save",
     title: "保存 SSH 转发规则",
-    description: "按版本保存转发规则。外部调用可为闲置规则修改显示名称。",
+    description: "按版本保存转发规则。外部工具需要路由绑定和意图键，新建或修改监听与出口还需 SSH 配置管理授权。",
     scope: "write",
     risk: "normal",
     idempotency: "handler",
@@ -451,7 +472,6 @@ export const sshCapabilityDescriptors = {
   }),
   forwardRulesDelete: defineCapabilityDescriptor({
     ...resource,
-    desktopOnly: true,
     name: "ssh.forwarding.rules.delete",
     title: "删除 SSH 转发规则",
     description: "按版本删除转发规则。外部调用可删除闲置规则。",
@@ -764,15 +784,16 @@ export const sshCapabilityDescriptors = {
     scope: "read",
     risk: "normal",
     input: z.object({}),
-    output: z.array(z.union([ManagedHostView, LegacyHostView, PublicHostView])),
+    output: z.array(z.union([ManagedHostView, PublicHostView])),
   }),
   hostsConfigure: defineCapabilityDescriptor({
     ...desktopHost,
     ...resource,
+    desktopOnly: false,
     name: "ssh.hosts.configure",
     title: "配置 SSH 主机认证",
-    description: "按版本保存主机与本机认证补丁。外部编辑需要原路由版本及意图键，限于原目标与认证类型。",
-    input: ConfigureHost.extend(hostBinding),
+    description: "外部新建需要 Vault SSH 配置管理授权及意图键，预期版本填 null。编辑需要原主机和路由版本。改端点、认证类型或直接跳板需要管理授权，新增跳板还需提供其路由版本。",
+    input: ConfigureHost.extend({ ...hostBinding, routePreviewRevision: EditHostRoutes.shape.previewRevision, jumpRouteRevision: hostBinding.routeRevision }),
     output: z.union([HostAuthSummary, PublicHostMutation]),
   }),
   hostsCopy: defineCapabilityDescriptor({
@@ -1087,7 +1108,7 @@ export const sshCapabilityDescriptors = {
     description: "列出已连接主机上的指定目录，省略路径时列出登录目录。",
     scope: "read",
     risk: "normal",
-    input: fileTarget({ path: z.string().default("") }),
+    input: FileSessionId.extend({ path: z.string().default("") }),
     output: FileDirectory,
   }),
   sftpRead: defineCapabilityDescriptor({
@@ -1097,7 +1118,7 @@ export const sshCapabilityDescriptors = {
     description: "读取已连接主机上的文本文件，返回正文和大小。",
     scope: "read",
     risk: "high",
-    input: fileTarget({ path: z.string() }),
+    input: FileSessionId.extend({ path: z.string() }),
     output: z.object({ text: z.string(), size: z.number() }),
   }),
   sftpWrite: defineCapabilityDescriptor({
@@ -1108,7 +1129,7 @@ export const sshCapabilityDescriptors = {
     scope: "write",
     risk: "high",
     idempotency: "handler",
-    input: fileTarget({ path: z.string(), text: z.string().max(2 * 1024 * 1024), overwrite: z.boolean().default(false), expectedRevision: TargetRevision.optional(), ...FileIntentFields }),
+    input: FileSessionId.extend({ path: z.string(), text: z.string().max(2 * 1024 * 1024), overwrite: z.boolean().default(false), expectedRevision: TargetRevision.optional(), ...FileIntentFields }),
     output: Size,
   }),
   sftpUpload: defineCapabilityDescriptor({
@@ -1120,29 +1141,29 @@ export const sshCapabilityDescriptors = {
     risk: "high",
     timeoutMs: 30 * 60_000,
     idempotency: "handler",
-    input: z.union([UploadBytes, fileTarget({ localPath: z.string(), remotePath: z.string(), overwrite: z.boolean().default(false) })]),
+    input: z.union([UploadBytes, FileSessionId.extend({ localPath: z.string(), remotePath: z.string(), overwrite: z.boolean().default(false) })]),
     output: Size,
   }),
   sftpDownload: defineCapabilityDescriptor({
     ...resource,
     name: "ssh.sftp.download",
     title: "下载文件",
-    description: "外部工具按字节偏移读取最多 256 KiB 的 base64 内容。设备本地路径限工作台。",
+    description: "外部工具按字节偏移读取最多 256 KiB 的 base64 内容。发布前须以 EOF 页的 fileSha256 核对整文件。设备本地路径限桌面宿主。",
     scope: "execute",
     risk: "high",
     timeoutMs: 30 * 60_000,
-    input: z.union([DownloadBytes, fileTarget({ remotePath: z.string(), localPath: z.string(), overwrite: z.boolean().default(false) })]),
+    input: z.union([DownloadBytes, FileSessionId.extend({ remotePath: z.string(), localPath: z.string(), overwrite: z.boolean().default(false) })]),
     output: z.union([DownloadPage, Size]),
   }),
   sftpCancel: defineCapabilityDescriptor({
     ...resource,
     name: "ssh.sftp.cancel",
     title: "取消文件传输",
-    description: "取消指定主机当前的上传或下载。",
+    description: "取消原文件会话的上传或下载。",
     scope: "execute",
     risk: "high",
     idempotency: "handler",
-    input: z.union([TransferHandle.extend(FileIntentFields), fileTarget({})]),
+    input: z.union([TransferHandle.extend(FileIntentFields), FileSessionId]),
     output: z.object({ cancelled: z.boolean() }),
   }),
   sftpMkdir: defineCapabilityDescriptor({
@@ -1153,7 +1174,7 @@ export const sshCapabilityDescriptors = {
     scope: "write",
     risk: "normal",
     idempotency: "handler",
-    input: fileTarget({ path: z.string(), ...FileIntentFields }),
+    input: FileSessionId.extend({ path: z.string(), ...FileIntentFields }),
     output: Ok,
   }),
   sftpRename: defineCapabilityDescriptor({
@@ -1164,7 +1185,7 @@ export const sshCapabilityDescriptors = {
     scope: "write",
     risk: "high",
     idempotency: "handler",
-    input: fileTarget({ from: z.string(), to: z.string(), overwrite: z.boolean().default(false), expectedRevision: TargetRevision.optional(), expectedDestinationRevision: TargetRevision.optional(), ...FileIntentFields }),
+    input: FileSessionId.extend({ from: z.string(), to: z.string(), overwrite: z.boolean().default(false), expectedRevision: TargetRevision.optional(), expectedDestinationRevision: TargetRevision.optional(), ...FileIntentFields }),
     output: Ok,
   }),
   sftpDelete: defineCapabilityDescriptor({
@@ -1175,7 +1196,7 @@ export const sshCapabilityDescriptors = {
     scope: "write",
     risk: "high",
     idempotency: "handler",
-    input: fileTarget({ path: z.string(), expectedRevision: TargetRevision.optional(), ...FileIntentFields }),
+    input: FileSessionId.extend({ path: z.string(), expectedRevision: TargetRevision.optional(), ...FileIntentFields }),
     output: Ok,
   }),
   shellsOpen: defineCapabilityDescriptor({

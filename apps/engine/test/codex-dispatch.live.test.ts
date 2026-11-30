@@ -3,21 +3,21 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, TaskDto, TaskExecution, TaskHistorySelection } from "@huhu/contracts";
-import { AgentDetector, HerdrCore } from "@huhu/plugin-agent-cli/engine";
+import { AgentDetector, HerdrCore } from "@huhu/plugin-homecli/engine";
 import { machineId } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
-import { CodexDispatch } from "../../../plugins/agent-cli/src/engine/codex-dispatch.js";
-import { createFixtureGate } from "../../../plugins/agent-cli/test/fixtures/dispatch-provider.js";
+import { CodexDispatch } from "../../../plugins/homecli/src/engine/codex-dispatch.js";
+import { createFixtureGate } from "../../../plugins/homecli/test/fixtures/dispatch-provider.js";
 import type { DispatchReceipt, DispatchRecord } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { fixtureCoreCli, fixtureProcessRunning } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureCoreCli, fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 
 const bin = process.env["HUHU_AGENT_LAUNCH_TEST_BIN"];
 const fixture = vi.hoisted(() => ({ directory: "" }));
-vi.mock("@huhu/plugin-agent-cli/engine", async (original) => {
-  const agent = await original<typeof import("@huhu/plugin-agent-cli/engine")>();
+vi.mock("@huhu/plugin-homecli/engine", async (original) => {
+  const agent = await original<typeof import("@huhu/plugin-homecli/engine")>();
   return {
     ...agent,
     apply: ((ctx, api, opts) =>
@@ -59,11 +59,11 @@ test.skipIf(!bin)(
     const home = path.join(sandbox, "codex-home");
     for (const dir of [vaultPath, desktopUserData, home]) mkdirSync(dir);
     const protection = new TestProtection(desktopUserData);
-    vi.stubEnv("HUHU_HERDR_BIN", bin!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", bin!);
     vi.stubEnv("HUHU_NODE_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", home);
-    vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", path.resolve(import.meta.dirname, "../../../plugins/agent-cli/src/engine/codex-dispatch-helper.cjs"));
+    vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", path.resolve(import.meta.dirname, "../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs"));
     const detect = vi.spyOn(AgentDetector.prototype, "detect").mockResolvedValue([]);
     const mid = machineId();
     let engine!: RunningEngine;
@@ -111,10 +111,10 @@ test.skipIf(!bin)(
       };
       const enable = (id: string, enabled: boolean) => call(engine, "plugins.setEnabled", { id, enabled });
       await enable("automations", false);
-      const [space] = await call<{ id: string; root: string }[]>(engine, "agent.spaces.list", {});
+      const [space] = await call<{ id: string; root: string }[]>(engine, "homecli.workspaces.local.list", {});
       const scope = { vaultId: engine.vault.id, machineId: mid };
       const internal = (capability: string, input: unknown) => engine.dispatcher.call("plugin:tasks", request(capability, input));
-      expect(await internal("agent.targets.list", { ...scope, spaceId: space!.id })).toMatchObject({
+      expect(await internal("homecli.workspaces.targets", { ...scope, spaceId: space!.id })).toMatchObject({
         ok: true,
         data: expect.arrayContaining([
           expect.objectContaining({
@@ -136,7 +136,7 @@ test.skipIf(!bin)(
       const intent = (task: TaskDto, dispatchId: string) => ({ taskId: task.id, dispatchId, expectedVersion: task.version, inputHash: task.inputHash, inputRevision: task.inputRevision });
       const begin = (task: TaskDto, id: string) => call<DispatchReceipt>(engine, "tasks.dispatch", intent(task, id));
       const key = ({ taskId, dispatchId }: DispatchReceipt) => ({ taskId, dispatchId });
-      const inspect = (receipt: DispatchReceipt) => internal("agent.runs.inspect", { ...scope, ...key(receipt), runId: receipt.runId, attempt: receipt.attempt });
+      const inspect = (receipt: DispatchReceipt) => internal("homecli.runs.inspect", { ...scope, ...key(receipt), runId: receipt.runId, attempt: receipt.attempt });
       const poll = (receipt: DispatchReceipt, state: string) =>
         expect.poll(() => call<DispatchReceipt>(engine, "tasks.dispatch.read", key(receipt)), { timeout: 20_000 }).toMatchObject({ runId: receipt.runId, attempt: receipt.attempt, state });
       const taskStatus = (task: TaskDto) => call<TaskDto>(engine, "tasks.read", { id: task.id });
@@ -153,7 +153,7 @@ test.skipIf(!bin)(
       expect(pending).toMatchObject({ ok: true, data: { status: "unknown", coreWrite: "not_sent", nativeWrite: "unknown", providerAcceptance: null, execution: { sessionBinding: { nativeSessionId: turn!.threadId } } } });
       if (!pending.ok) throw new Error("Missing original execution");
       const { execution } = pending.data as { execution: { sessionBinding: { sessionId: string; coreAddress: string } } };
-      const [session] = await call<{ id: string; terminalId: string; spaceId: string }[]>(engine, "agent.sessions.list", { spaceId: space!.id });
+      const [session] = await call<{ id: string; terminalId: string; spaceId: string }[]>(engine, "homecli.sessions.list", { spaceId: space!.id });
       expect(session).toMatchObject({ id: execution.sessionBinding.sessionId, terminalId: execution.sessionBinding.coreAddress, spaceId: space!.id });
       expect(events()).toContainEqual(
         expect.objectContaining({
@@ -170,7 +170,7 @@ test.skipIf(!bin)(
         }),
       );
       expect(await taskStatus(late)).toMatchObject({ status: "not_started", comments: [] });
-      expect(await internal("agent.targets.list", { ...scope, spaceId: space!.id })).toMatchObject({
+      expect(await internal("homecli.workspaces.targets", { ...scope, spaceId: space!.id })).toMatchObject({
         ok: true,
         data: expect.arrayContaining([expect.objectContaining({ provider: "codex", mode: "existing", sessionId: session!.id, available: false, reason: "input_owned" })]),
       });
@@ -180,12 +180,12 @@ test.skipIf(!bin)(
       expect(await call(engine, "tasks.dispatch.cancel", key(waiting))).toMatchObject({ state: "cancelled" });
       await expect(create("resume", { mode: "resume", nativeSessionId: turn!.threadId! })).rejects.toThrow("INVALID_INPUT");
       expect(events().filter((e) => e.event === "thread")).toHaveLength(1);
-      await enable("agent-cli", false);
+      await enable("homecli", false);
       await engine.shutdown();
       writeFileSync(path.join(sandbox, "release"), "");
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection });
       expect(await taskStatus(late)).toMatchObject({ status: "not_started", comments: [] });
-      await enable("agent-cli", true);
+      await enable("homecli", true);
       await poll(initial, "running");
       await expect.poll(() => taskStatus(late)).toMatchObject({ status: "in_progress", comments: [expect.objectContaining({ source: "system", run: initial.runId })] });
       expect(await inspect(initial)).toMatchObject({
@@ -252,8 +252,8 @@ test.skipIf(!bin)(
       const e = makeSource("E", { writerGate: "release-writer-e" });
       writeFileSync(path.join(sandbox, "resume-sources.json"), JSON.stringify(Object.fromEntries([a, b, c, d, e].map((source) => [source.id, source]))));
       const setCodexEnabled = async (enabled: boolean) => {
-        const { settings } = await call<{ settings: { revision: number; defaultAgent: string | null; agents: Record<string, Record<string, unknown>> } }>(engine!, "agent.settings.get", {});
-        await call(engine!, "agent.settings.update", { expectedRevision: settings.revision, defaultAgent: settings.defaultAgent, agents: { ...settings.agents, codex: { ...settings.agents["codex"], enabled } } });
+        const { settings } = await call<{ settings: { revision: number; defaultAgent: string | null; agents: Record<string, Record<string, unknown>> } }>(engine!, "homecli.runtime.settings.get", {});
+        await call(engine!, "homecli.runtime.settings.update", { expectedRevision: settings.revision, defaultAgent: settings.defaultAgent, agents: { ...settings.agents, codex: { ...settings.agents["codex"], enabled } } });
       };
       const listing = () => call<{ mode: string; nativeSessionId?: string; history?: TaskHistorySelection; available: boolean }[]>(engine, "tasks.dispatch.targets", { spaceId: space!.id });
       const makeTask = async (source: { id: string }, scenario = source.id) => {
@@ -284,8 +284,8 @@ test.skipIf(!bin)(
         input: bTask.body,
         target: frozen.agentTarget,
       };
-      expect(await internal("agent.runs.dispatch", { ...input, input: "different payload" })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
-      expect(await internal("agent.runs.dispatch", input)).toMatchObject({ ok: true, data: { status: "unknown" } });
+      expect(await internal("homecli.runs.dispatch", { ...input, input: "different payload" })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
+      expect(await internal("homecli.runs.dispatch", input)).toMatchObject({ ok: true, data: { status: "unknown" } });
       await setCodexEnabled(false);
       writeFileSync(path.join(sandbox, "release-resume-b"), "");
       await poll(bRun, "running");
@@ -303,12 +303,12 @@ test.skipIf(!bin)(
       const aRun = await begin(aTask, "resume-a-cancelled");
       await expect.poll(() => events().filter(({ event, threadId }) => event === "thread/resume" && threadId === a.id)).toHaveLength(1);
       const originalSession = async (nativeId: string) =>
-        (await call<{ id: string; state: string; nativeSessionId?: string }[]>(engine!, "agent.sessions.list", { spaceId: space!.id })).find(({ nativeSessionId }) => nativeSessionId === nativeId);
+        (await call<{ id: string; state: string; nativeSessionId?: string }[]>(engine!, "homecli.sessions.list", { spaceId: space!.id })).find(({ nativeSessionId }) => nativeSessionId === nativeId);
       const aSession = await originalSession(a.id);
       expect(aSession).toBeDefined();
-      await expect(call(engine, "agent.sessions.kill", { id: aSession!.id })).rejects.toThrow("INVALID_INPUT");
+      await expect(call(engine, "homecli.sessions.kill", { id: aSession!.id })).rejects.toThrow("INVALID_INPUT");
       await expect(call(engine, "tasks.dispatch.cancel", key(aRun))).resolves.toMatchObject({ state: "cancelled" });
-      await call(engine, "agent.sessions.kill", { id: aSession!.id });
+      await call(engine, "homecli.sessions.kill", { id: aSession!.id });
       await expect.poll(() => originalSession(a.id), { timeout: 8_000 }).toMatchObject({ state: "exited" });
       const aWriter = events().find(({ event, threadId }) => event === "thread/resume" && threadId === a.id)?.pid;
       expect(aWriter).toEqual(expect.any(Number));

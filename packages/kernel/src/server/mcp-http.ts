@@ -264,7 +264,7 @@ export class McpSessions {
     const allowsBuiltin = (capability: string) => !task || task.tools.some((tool) => tool.sourceId === "builtin" && tool.upstreamIdentity === capability);
     const call = async (capability: string, input: unknown, intentKey?: string) => {
       if (!this.current(session) || (task && (!task.submitted() || !allowsBuiltin(capability)))) return closed();
-      const result = await dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey && { intentKey }) }, requestSignal.getStore(), session);
+      const result = await dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey && { intentKey }) }, requestSignal.getStore(), externalPrincipal());
       return this.current(session) ? result : closed();
     };
     const mcp = createMcpServer(

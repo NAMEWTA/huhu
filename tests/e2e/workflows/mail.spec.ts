@@ -292,7 +292,21 @@ test("工作台手动同步触发 Graph 降权后继续读取并停用该邮箱�
     const sender = composer.getByLabel("发件人");
     await compose.click();
     await expect(sender.locator("option").filter({ hasText: workbench.email })).toBeEnabled();
+    await sender.selectOption(workbench.accountId);
+    await expect(composer.getByRole("button", { name: "发送邮件", exact: true })).toBeEnabled();
+    const body = composer.getByRole("textbox", { name: "正文" });
+    await body.fill("待验证的邮件");
+    await body.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+    const to = composer.getByLabel("收件人", { exact: true });
+    await expect(to).toHaveAccessibleDescription(/请填写收件人/);
+    await expect(to).toBeFocused();
+    await page.keyboard.press("Escape");
+    const discard = page.getByRole("dialog", { name: "丢弃草稿？" });
+    await discard.getByRole("button", { name: "继续编辑" }).click();
+    await expect(body).toContainText("待验证的邮件");
     await composer.getByRole("button", { name: "关闭写信" }).click();
+    await discard.getByRole("button", { name: "丢弃草稿", exact: true }).click();
+    await expect(compose).toBeFocused();
 
     const delta = workbench.holdDelta();
     workbench.expireSoon();
@@ -587,6 +601,77 @@ test("桌面邮箱授权的浏览器回执迟到仍保留原监听，明确拒�
   }
 });
 
+test("邮件空态保留三栏，认证失败保留输入，首个 IMAP 邮箱可同步并从搜索定位原件", async () => {
+  const subject = "首个邮箱夹具邮件";
+  const imap = await openImapFixture({
+    message: {
+      uid: 1,
+      uidValidity: 42,
+      subject,
+      source: `From: Sender <sender@example.test>\r\nTo: first@example.test\r\nSubject: ${subject}\r\nDate: ${new Date().toUTCString()}\r\n\r\n首封正文\r\n`,
+    },
+  });
+  const { page, close } = await openApp();
+  try {
+    const call = await desktopMailCalls(page);
+    await call("mail.sync.setInterval", { minutes: 0 });
+    await page.setViewportSize({ width: 1500, height: 950 });
+    await page.getByRole("button", { name: "邮件", exact: true }).first().click();
+    const sidebar = page.getByRole("complementary", { name: "邮箱账号" });
+    const empty = page.getByTestId("mail-no-accounts");
+    await expect(sidebar).toContainText("还没有邮箱");
+    await expect(empty).toBeVisible();
+    await expect(page.getByRole("heading", { name: "选择一段对话" })).toBeVisible();
+    const first = empty.getByRole("button", { name: "添加第一个邮箱" });
+    await first.click();
+    const add = page.getByRole("dialog", { name: "添加邮箱" });
+    const email = add.getByLabel("邮箱地址（必填）");
+    const credential = add.locator('input[name="password"]');
+    await email.fill("first@example.test");
+    await credential.fill("synthetic-loopback-password");
+    await add.getByLabel("IMAP 主机").fill("127.0.0.1");
+    await add.getByLabel("IMAP 端口").fill(String(imap.port));
+    await add.getByLabel("IMAP 安全模式").selectOption("none");
+    await add.getByLabel("启用 SMTP 发送").uncheck();
+
+    let rejected = false;
+    await page.route("**/api/v1/call", (route) => {
+      if (rejected || route.request().postDataJSON()?.capability !== "mail.accounts.testConnection") return route.continue();
+      rejected = true;
+      return route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "夹具认证失败", details: { reason: "authentication" } } } });
+    });
+    const testConnection = add.getByRole("button", { name: "测试连接并发现文件夹" });
+    await testConnection.click();
+    await expect(credential).toHaveAccessibleDescription("夹具认证失败");
+    await expect(credential).toBeFocused();
+    await expect(credential).toHaveValue("synthetic-loopback-password");
+    await expect(email).toHaveValue("first@example.test");
+    await testConnection.click();
+    await expect(add.getByText(/IMAP 连接成功/)).toBeVisible();
+    await add.getByRole("button", { name: "保存邮箱" }).click();
+    await expect(add).toBeHidden();
+    await expect(sidebar.getByRole("button", { name: "first@example.test", exact: true })).toBeVisible();
+    await expect(sidebar.getByRole("navigation", { name: "邮箱文件夹" }).getByRole("button", { name: "INBOX" })).toBeVisible();
+    await page.getByRole("button", { name: "同步目录" }).click();
+    const conversations = page.getByRole("complementary", { name: "联系人对话" });
+    await expect(conversations).toContainText(subject);
+    const search = page.getByRole("button", { name: "搜索邮件", exact: true });
+    await search.focus();
+    await search.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
+    const searchDialog = page.getByRole("dialog", { name: "搜索已缓存邮件" });
+    const query = searchDialog.getByRole("combobox", { name: "主题、联系人或正文" });
+    await query.fill(subject);
+    await expect(searchDialog.getByRole("option")).toContainText(subject);
+    await query.press("Enter");
+    const located = page.getByRole("group", { name: "已定位邮件" });
+    await expect(located).toBeFocused();
+    await expect(located).toContainText("首封正文");
+  } finally {
+    await close();
+    await imap.close();
+  }
+});
+
 test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄屏返回保留焦点", async () => {
   const source = (name: string): FixtureImapMessage => ({
     uid: 1,
@@ -694,7 +779,7 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
       await expect(backMessages).toBeFocused();
       await backMessages.click();
       await expect(latest).toBeFocused();
-      await page.getByRole("button", { name: "返回账号" }).click();
+      await page.getByRole("button", { name: "切换邮箱" }).click();
       await expect(firstButton).toBeFocused();
       await expect(firstButton).toHaveAttribute("aria-pressed", "true");
     } finally {
@@ -1029,7 +1114,7 @@ test("邮件草稿保存失败时保留工作区，重试后可切换并继续�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const mail = page.getByRole("button", { name: "邮件", exact: true }).first();
-    const tasks = page.getByRole("button", { name: "任务", exact: true }).first();
+    const tasks = page.getByRole("button", { name: "任务", exact: true, includeHidden: true }).first();
     await mail.click();
     await page.getByRole("button", { name: "写信", exact: true }).click();
     const editor = page.getByRole("form", { name: "写信" });
@@ -1043,12 +1128,12 @@ test("邮件草稿保存失败时保留工作区，重试后可切换并继续�
       rejected++;
       await route.fulfill({ status: 200, json: { ok: false, error: { code: "INTERNAL", message: "测试草稿写入失败", retryable: false } } });
     });
-    await tasks.click();
+    await tasks.evaluate((button) => (button as HTMLButtonElement).click());
     await expect(editor).toContainText("测试草稿写入失败");
     await expect(subject).toHaveValue("切换模块保留这份草稿");
     await expect(page.getByTestId("tasks-module")).toHaveCount(0);
 
-    await tasks.click();
+    await tasks.evaluate((button) => (button as HTMLButtonElement).click());
     await expect(page.getByTestId("tasks-module")).toBeVisible();
     await mail.click();
     await page.getByRole("button", { name: "草稿", exact: true }).click();
@@ -1142,11 +1227,14 @@ test("窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证�
     const [chooser] = await Promise.all([web.waitForEvent("filechooser"), composer.getByRole("button", { name: "添加附件" }).click()]);
     await chooser.setFiles({ name: "web-fixture.bin", mimeType: "application/octet-stream", buffer: bytes });
     await expect(composer.getByRole("list", { name: "已有附件" })).toContainText("web-fixture.bin");
+    await expect(composer.getByText("附件已保存。", { exact: true })).toBeVisible();
     await composer.getByRole("button", { name: "关闭写信" }).click();
+    await expect(composer).toBeHidden();
     await web.getByRole("button", { name: "草稿", exact: true }).click();
     await web.getByRole("button", { name: subject, exact: true }).click();
     await web.getByRole("button", { name: "继续编辑", exact: true }).click();
     await expect(composer.getByRole("list", { name: "已有附件" })).toContainText("web-fixture.bin");
+    await expect(composer.getByLabel("主题")).toHaveValue(subject);
     const stored = readFileSync(path.join(vault, ".huhu", "mail", "attachments", digest));
     expect(stored.length).toBe(bytes.length);
     expect(createHash("sha256").update(stored).digest("hex")).toBe(digest);

@@ -1,6 +1,6 @@
 import { matchesTags, type TaskDto, type TaskStatus } from "@huhu/contracts";
-import { Button, EmptyState, IconButton, Segmented } from "@huhu/ui";
-import { onOpenTaskRequest, queryKey, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import { Banner, Button, EmptyState, IconButton, PageLayout, Segmented, Select, WorkbenchToaster } from "@huhu/ui";
+import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, List, Plus, Search, Tag, Workflow } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { categoryCount, inCategory, weekRange, type TaskCategory } from "../shared/categories.js";
@@ -10,6 +10,7 @@ import { t } from "./i18n.js";
 import { TaskDetail } from "./TaskDetail.js";
 import { TaskEditor } from "./TaskEditor.js";
 import { TaskBoard, TaskCalendar, TaskTable } from "./TaskViews.js";
+import { TASK_STATUS_FEEDBACK, useTaskStatusChanges } from "./useTaskStatusChanges.js";
 
 const CATEGORIES: TaskCategory[] = ["all", "today", "tomorrow", "week", "ended"];
 type View = "list" | "board" | "calendar";
@@ -35,7 +36,8 @@ export function TasksModule({ onNavigate }: ModuleProps) {
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorState>(null);
-  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [deleting, setDeleting] = useState<TaskDto | null>(null);
+  const { changes, changeStatus } = useTaskStatusChanges();
   const [failure, setFailure] = useState<string | null>(null);
   const [taskDestination, setTaskDestination] = useState<{ taskId: string; destination: TaskDestination } | null>(null);
   useEffect(
@@ -47,11 +49,23 @@ export function TasksModule({ onNavigate }: ModuleProps) {
     [],
   );
   const today = useTaskToday(settings.data?.dateTime.zone);
-  const tasks = data ?? [];
-  const visible = useMemo(
-    () => tasks.filter((x) => inCategory(x, category, today) && matchesQuery(x, query) && matchesTags(x.tags, tagFilter) && (statusFilter === "all" || x.status === statusFilter)),
-    [tasks, category, today, query, tagFilter, statusFilter],
+  const tasks = useMemo(
+    () =>
+      (data ?? []).map((task) => {
+        const change = changes.get(task.id);
+        return change ? { ...task, status: change.next } : task;
+      }),
+    [data, changes],
   );
+  const pending = new Set([...changes.values()].filter((change) => change.write).map((change) => change.task.id));
+  function groupStatus(task: TaskDto) {
+    const change = changes.get(task.id);
+    return change?.holdGroup && view === "list" ? change.task.status : task.status;
+  }
+  const visible = tasks.filter((task) => {
+    const status = groupStatus(task);
+    return inCategory({ due: task.due, status }, category, today) && matchesQuery(task, query) && matchesTags(task.tags, tagFilter) && (statusFilter === "all" || status === statusFilter);
+  });
   const allTags = useMemo(() => {
     const count = new Map<string, number>();
     for (const x of tasks) for (const tag of x.tags) count.set(tag, (count.get(tag) ?? 0) + 1);
@@ -72,27 +86,6 @@ export function TasksModule({ onNavigate }: ModuleProps) {
   const fail = (e: unknown) => setFailure(e instanceof Error ? e.message : String(e));
   const refresh = () => qc.invalidateQueries({ queryKey: key });
 
-  /** 修改状态：乐观更新；被引擎拒绝时只还原这一个任务并提示原因。agent 任务不能手动开始（由自动化派发进入进行中）。 */
-  async function changeStatus(task: TaskDto, next: TaskStatus) {
-    if (pending[task.id]) return; // 回执前不重复提交（同一个 expectedVersion 会冲突）
-    if (task.type === "agent" && task.status === "not_started" && next === "in_progress") {
-      setFailure(t.agentStartRejected);
-      return;
-    }
-    setFailure(null);
-    setPending((p) => ({ ...p, [task.id]: true }));
-    qc.setQueryData<TaskDto[]>(key, (old) => (old ?? []).map((x) => (x.id === task.id ? { ...x, status: next } : x)));
-    try {
-      await engine.call("tasks.setStatus", { id: task.id, status: next, expectedVersion: task.version }, { write: true });
-    } catch (e) {
-      qc.setQueryData<TaskDto[]>(key, (old) => (old ?? []).map((x) => (x.id === task.id ? { ...x, status: task.status } : x)));
-      fail(e);
-    } finally {
-      setPending((p) => ({ ...p, [task.id]: false }));
-      await refresh();
-    }
-  }
-
   async function run(cap: string, input: unknown): Promise<TaskDto | null> {
     setFailure(null);
     try {
@@ -110,7 +103,10 @@ export function TasksModule({ onNavigate }: ModuleProps) {
     setTaskDestination(null);
     setSelectedId(task.id);
   };
-  const viewProps = { tasks: visible, pending, selectedId, onStatus: (task: TaskDto, next: TaskStatus) => void changeStatus(task, next), onOpen: open };
+  const viewProps = { tasks: visible, pending, selectedId, onStatus: changeStatus, onOpen: open };
+  const newTask = () => setEditor({ mode: "new" });
+  const editTask = (task: TaskDto) => setEditor({ mode: "edit", task });
+  const blank = view !== "calendar" && !isLoading && !error && !failure && !tasks.length;
   return (
     <div className={`hu-module-layout hu-tw-workbench${selected ? " detail-open" : ""}`} data-testid="tasks-module">
       <aside className="hu-tw-navigation">
@@ -178,70 +174,92 @@ export function TasksModule({ onNavigate }: ModuleProps) {
         </div>
       </aside>
       <main className="tasks-task-main">
-        <header className="hu-tw-heading">
-          <div>
-            <h1>{t.categories[category]}</h1>
-            <p data-testid="task-count">
+        <PageLayout
+          title={t.categories[category]}
+          metadata={
+            <div className="tasks-page-count" data-testid="task-count">
               {t.count(visible.length)}
               {category === "week" ? ` · ${t.weekRange(range.from, range.to)}` : ""}
-            </p>
-          </div>
-          <Button icon={Plus} onClick={() => setEditor({ mode: "new" })} data-testid="task-new">
-            {t.create}
-          </Button>
-        </header>
-        <div className="tasks-list-toolbar">
-          <div className="hu-tw-search">
-            <Search size={14} aria-hidden />
-            <input aria-label={t.search} placeholder={t.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} data-testid="task-search" />
-          </div>
-          <select aria-label={t.statusFilter} className="tasks-status-filter" data-testid="task-status-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as TaskStatus | "all")}>
-            <option value="all">{t.statusAll}</option>
-            <option value="not_started">{t.status.not_started}</option>
-            <option value="in_progress">{t.status.in_progress}</option>
-            <option value="completed">{t.status.completed}</option>
-          </select>
-          <Segmented
-            label={t.views.label}
-            testId="task-views"
-            value={view}
-            onChange={chooseView}
-            options={[
-              { value: "list", label: t.views.list, icon: List },
-              { value: "board", label: t.views.board, icon: Columns2 },
-              { value: "calendar", label: t.views.calendar, icon: CalendarDays },
-            ]}
-          />
-        </div>
-        <div className="automations-task-content">
-          {failure ? (
-            <div role="alert" className="hu-field-error">
-              {failure}
             </div>
-          ) : null}
-          {error ? <div role="alert">{String(error)}</div> : null}
-          {isLoading ? <p>{t.loading}</p> : null}
-          {!isLoading && visible.length === 0 && view !== "calendar" ? <EmptyState title={t.empty} /> : null}
-          {view === "list" && visible.length > 0 ? <TaskTable {...viewProps} /> : null}
-          {view === "board" && visible.length > 0 ? <TaskBoard {...viewProps} /> : null}
+          }
+          actions={
+            <Button variant="primary" icon={Plus} onClick={newTask} data-testid="task-new">
+              {t.create}
+            </Button>
+          }
+          toolbarStart={
+            <>
+              <div className="hu-tw-search">
+                <Search size={14} aria-hidden />
+                <input aria-label={t.search} placeholder={t.searchPlaceholder} value={query} onChange={(event) => setQuery(event.target.value)} data-testid="task-search" />
+              </div>
+              <Select aria-label={t.statusFilter} data-testid="task-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as TaskStatus | "all")}>
+                <option value="all">{t.statusAll}</option>
+                <option value="not_started">{t.status.not_started}</option>
+                <option value="in_progress">{t.status.in_progress}</option>
+                <option value="completed">{t.status.completed}</option>
+              </Select>
+            </>
+          }
+          toolbarEnd={
+            <Segmented
+              label={t.views.label}
+              testId="task-views"
+              value={view}
+              onChange={chooseView}
+              options={[
+                { value: "list", label: t.views.list, icon: List },
+                { value: "board", label: t.views.board, icon: Columns2 },
+                { value: "calendar", label: t.views.calendar, icon: CalendarDays },
+              ]}
+            />
+          }
+          empty={
+            blank ? (
+              <EmptyState
+                title={t.empty}
+                hint={t.emptyHint}
+                action={
+                  <Button variant="primary" icon={Plus} onClick={newTask}>
+                    {t.create}
+                  </Button>
+                }
+              />
+            ) : undefined
+          }
+        >
+          {failure ? <Banner tone="danger">{failure}</Banner> : null}
+          {error ? <Banner tone="danger">{String(error)}</Banner> : null}
+          {view === "list" ? <TaskTable {...viewProps} groupStatus={groupStatus} loading={isLoading} today={today} onStatus={(task, status) => changeStatus(task, status, true)} onEdit={editTask} onDelete={setDeleting} /> : null}
+          {view === "board" && (isLoading ? <p role="status">{t.loading}</p> : visible.length ? <TaskBoard {...viewProps} /> : <EmptyState title={t.noMatches} />)}
           {view === "calendar" ? <TaskCalendar tasks={visible} today={today} onOpen={open} /> : null}
-        </div>
-        <footer className="tasks-main-footer">
-          <span>{t.footer}</span>
-        </footer>
+        </PageLayout>
       </main>
+      <WorkbenchToaster scope={TASK_STATUS_FEEDBACK} />
+      {deleting ? (
+        <SystemDeleteDialog
+          capability="tasks.delete"
+          entries={[{ path: deleting.path, input: { id: deleting.id, expectedVersion: deleting.version } }]}
+          onClose={() => setDeleting(null)}
+          onRemoved={() => {
+            if (selectedId === deleting.id) setSelectedId(null);
+            void refresh();
+          }}
+          testId="task-row-delete-dialog"
+        />
+      ) : null}
       {selected ? (
         <TaskDetail
           key={selected.id}
           task={selected}
           destination={taskDestination?.taskId === selected.id ? taskDestination.destination : undefined}
-          pending={pending[selected.id] === true}
-          onStatus={(x, next) => void changeStatus(x, next)}
+          pending={pending.has(selected.id)}
+          onStatus={changeStatus}
           onChanged={() => void refresh()}
           onOpenNotes={() => onNavigate?.("notes")}
-          onOpenAgent={() => onNavigate?.("agent-cli")}
+          onOpenAgent={() => onNavigate?.("homecli")}
           onNavigate={onNavigate}
-          onEdit={() => setEditor({ mode: "edit", task: selected })}
+          onEdit={() => editTask(selected)}
           onDuplicate={() => void run("tasks.duplicate", { id: selected.id }).then((r) => r && setSelectedId(r.id))}
           onDelete={() => setSelectedId(null)}
           onClose={() => {

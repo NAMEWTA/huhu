@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CapabilityResultSchema, DashboardBoardSchema, DashboardRecoveryPreviewSchema, PluginManifestSchema, type CapabilityResult } from "@huhu/contracts";
+import { CapabilityResultSchema, DashboardBoardSchema, DashboardRecoveryPreviewSchema, PluginManifestSchema, sshManagementGrantActive, type CapabilityResult } from "@huhu/contracts";
 import { Vault, VaultIndex } from "@huhu/vault";
 import { afterEach, assert, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
@@ -417,8 +417,10 @@ describe.each(["http", "mcp"] as const)("Kernel 外部能力 %s", (entry) => {
 });
 
 test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和更新共用全策略 CAS (%s)", async (order) => {
-  const { desktop } = await setup("http");
-  const ssh = { "ssh.hosts": ["host-example1"] };
+  const { desktop, external, select, vault } = await setup("http");
+  const { id } = z.object({ id: z.string() }).parse(data(await desktop("gateway.tokens.create", { name: "SSH manager" })));
+  const grant = { subject: `mcp:${id}`, expiresOn: "2030-01-05" };
+  const ssh = { "ssh.hosts": ["host-example1"], "ssh.management": [grant, { subject: "cli", expiresOn: null }] };
   const knowledge = { "knowledge.scopes": ["scope-example1"] };
   const [first, second] = order === "ssh-first" ? [ssh, knowledge] : [knowledge, ssh];
   const previewSchema = z.object({ revision: z.number(), catalogRevision: z.string() });
@@ -431,9 +433,29 @@ test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和�
   expect(await update(second, stale)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   const current = await preview(second);
   expect(await update(second, current)).toMatchObject({ ok: true, data: { revision: current.revision + 1, changed: true } });
-  expect(data(await desktop("gateway.get"))).toMatchObject({ toolAccess: { resources: { ...ssh, ...knowledge } } });
+  const reopened = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  expect(reopened.snapshot()).toMatchObject({ resources: { ...ssh, ...knowledge } });
+  const reverse = { "ssh.management": [...ssh["ssh.management"]].reverse() };
+  const unchanged = await preview(reverse);
+  expect(await update(reverse, unchanged)).toMatchObject({ ok: true, data: { revision: unchanged.revision, changed: false } });
+  await select("gateway.policy.preview", true);
+  expect(await external("gateway.policy.preview", { resources: reverse })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+  expect(await desktop("gateway.policy.preview", { resources: { "ssh.management": [{ ...grant, subject: "mcp:tok-unknown" }] } }))
+    .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await desktop("gateway.policy.preview", { resources: { "ssh.management": [grant, grant] } }))
+    .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  const cleared = { "ssh.management": [] };
+  const toClear = await preview(cleared);
+  expect(await update(cleared, toClear)).toMatchObject({ ok: true, data: { revision: toClear.revision + 1, changed: true } });
+  expect(reopened.snapshot()).toMatchObject({ resources: { "ssh.hosts": ssh["ssh.hosts"], ...cleared, ...knowledge } });
   expect(await desktop("gateway.policy.preview", { resources: { "knowledge.scopes": ["scope-unknown1"] } }))
     .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+});
+
+test("SSH 管理授权在所选 UTC 日期结束时到期", () => {
+  const grant = { subject: "cli", expiresOn: "2030-01-05" } as const;
+  expect(sshManagementGrantActive(grant, new Date("2030-01-05T23:59:59.999Z"))).toBe(true);
+  expect(sshManagementGrantActive(grant, new Date("2030-01-06T00:00:00Z"))).toBe(false);
 });
 
 test("冷态健康检查和诊断仅取快照，查询不会从诊断原文推断私有内容", async () => {

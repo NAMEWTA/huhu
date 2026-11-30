@@ -1,11 +1,12 @@
-import { Button, Dialog, type PrepareTerminalHandoff, type TerminalInput } from "@huhu/ui";
+import { Button, Dialog, type PrepareTerminalHandoff, type TabMenuAction, type TerminalInput } from "@huhu/ui";
 import { queryKey, useEngine, useQueryClient } from "@huhu/workbench";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MAX_WORKSPACE_PANES, splitTree, type ChangeWorkbenchWorkspaceRun, type WorkspaceLayout, type WorkspaceRun, type WorkspaceRunPane } from "../shared/workspace.js";
 import { LAYOUT_LABELS } from "./WorkspaceLayout.js";
-import { WorkspaceCanvas, type WorkspaceTabAction } from "./WorkspaceCanvas.js";
+import { WorkspaceCanvas } from "./WorkspaceCanvas.js";
 import { WorkspacePaneTools } from "./WorkspacePaneTools.js";
 import { AttachedFiles } from "./FileWorkspace.js";
+import { FileColumnResize } from "./FileColumnResize.js";
 import type { FileSession } from "../shared/files.js";
 import type { ConnectionStatus } from "../shared/trust.js";
 import { MonitorSidebar } from "./MonitorSidebar.js";
@@ -34,6 +35,7 @@ export function WorkspaceRunView({
   hosts,
   onTrust,
   onOpenFiles,
+  onCloseRun,
   onMove,
 }: {
   run: WorkspaceRun;
@@ -42,6 +44,7 @@ export function WorkspaceRunView({
   hosts: readonly { hostId: string; name: string }[];
   onTrust: (prompt: NonNullable<WorkspaceRunPane["prompt"]>, accept: boolean) => Promise<void>;
   onOpenFiles: (session: FileSession) => void | Promise<void>;
+  onCloseRun(): Promise<boolean>;
   onMove(moving: boolean): void;
 }) {
   const engine = useEngine();
@@ -69,6 +72,8 @@ export function WorkspaceRunView({
   const [broadcast, setBroadcast] = useState<TerminalTarget[]>([]);
   const [inputCallbacks] = useState(() => new Map<string, (input: TerminalInput | undefined) => void>());
   const [showFiles, setShowFiles] = useState(showPaneFiles && paneTools !== "hidden");
+  const [fileWidth, setFileWidth] = useState(380);
+  const [fileWidthPreview, setFileWidthPreview] = useState<number>();
   const [showMonitor, setShowMonitor] = useState(false);
   const [dock, setDock] = useState<"left" | "right">("right");
   const activePane = run.panes.find(({ paneId }) => paneId === active) ?? run.panes[0];
@@ -125,7 +130,7 @@ export function WorkspaceRunView({
     }
   }
   async function apply(change: ChangeWorkbenchWorkspaceRun["change"], revision = run.layoutRevision ?? run.id) {
-    if (saving || moving) return;
+    if (saving || moving) return false;
     setSaving(true);
     setLayoutError("");
     try {
@@ -135,8 +140,10 @@ export function WorkspaceRunView({
         if (added) setActive(added.paneId);
       }
       qc.setQueryData<WorkspaceRun[]>(query, (value) => value?.map((item) => (item.id === next.id ? next : item)));
+      return true;
     } catch (error) {
       setLayoutError(error instanceof Error ? error.message : "无法保存分栏布局。");
+      return false;
     } finally {
       await qc.invalidateQueries({ queryKey: query });
       setSaving(false);
@@ -166,16 +173,11 @@ export function WorkspaceRunView({
     setMaximized(false);
     void apply({ action: "split", hostId: splitHost, paneId: activePane.paneId, axis });
   }
-  function tabActions(pane: WorkspaceRunPane, order: readonly string[]): WorkspaceTabAction[] {
+  function tabActions(pane: WorkspaceRunPane, order: readonly string[]): TabMenuAction[] {
     const { paneId, label } = pane;
     const index = order.indexOf(paneId);
     const next = order[index + 1];
     const previous = order[index - 1];
-    const others = order.filter((id) => id !== paneId);
-    const closeOthers = (ids: string[]) => {
-      setActive(paneId);
-      void apply({ action: "closeMany", paneIds: ids });
-    };
     return [
       { label: "重命名标签", disabled: saving, run: () => setRenaming({ id: paneId, label }) },
       { label: locked[paneId] ? "解除输入锁定" : "锁定输入", disabled: pane.phase !== "ready", run: () => setLocked((current) => ({ ...current, [paneId]: !current[paneId] })) },
@@ -193,9 +195,6 @@ export function WorkspaceRunView({
           if (next) swap(paneId, next);
         },
       },
-      { label: "关闭其他标签", disabled: saving || !others.length, run: () => closeOthers(others) },
-      { label: tabs === "left" ? "关闭下方标签" : "关闭右侧标签", disabled: saving || !next, run: () => closeOthers(order.slice(index + 1)) },
-      { label: "关闭当前标签", disabled: saving || !others.length, run: () => void apply({ action: "close", paneId }) },
     ];
   }
   const tree = run.layout.kind === "custom" ? run.layout.tree : undefined;
@@ -231,7 +230,7 @@ export function WorkspaceRunView({
     </div>
   );
   return (
-    <section ref={root} data-testid="ssh-workspace-run" data-run-id={run.id} data-generation={run.generation} data-layout-revision={run.layoutRevision ?? run.id} aria-label="工作区分栏" inert={!shown}>
+    <section ref={root} className="ssh-workspace-run" data-testid="ssh-workspace-run" data-run-id={run.id} data-generation={run.generation} data-layout-revision={run.layoutRevision ?? run.id} aria-label="工作区分栏" inert={!shown}>
       {detached ? (
         <p role="status">工作区已移至新窗口。关闭该窗口可移回。</p>
       ) : (
@@ -372,8 +371,18 @@ export function WorkspaceRunView({
             </Button>
           </div>
         )}
-        <div className="ssh-workspace-file-layout" data-file-position={shown && showFiles ? paneFilePosition : "below"}>
-          {paneFilePosition === "left" && attachedFiles}
+        {showFiles && (
+          <Button type="button" onClick={() => setShowFiles(false)}>
+            收起文件面板
+          </Button>
+        )}
+        <div className="ssh-workspace-file-layout" data-file-position={attachedFiles ? paneFilePosition : "below"} style={{ "--ssh-file-panel-width": `${fileWidthPreview ?? fileWidth}px` } as CSSProperties}>
+          {paneFilePosition === "left" && attachedFiles && (
+            <>
+              {attachedFiles}
+              <FileColumnResize label="文件面板" width={fileWidthPreview ?? fileWidth} preview={setFileWidthPreview} save={setFileWidth} panelSide="left" />
+            </>
+          )}
           <div key="terminal" className={showMonitor ? "ssh-monitor-grid" : undefined} data-dock={dock}>
             <div className={showMonitor ? "ssh-monitor-terminal" : undefined}>
               <WorkspaceCanvas
@@ -389,8 +398,11 @@ export function WorkspaceRunView({
                 resizingDisabled={saving || moving}
                 onActive={setActive}
                 onSwap={swap}
-                onResize={(tree, revision) => apply({ action: "layout", layout: { kind: "custom", tree }, paneIds: run.panes.map(({ paneId }) => paneId) }, revision)}
+                onResize={async (tree, revision) => {
+                  await apply({ action: "layout", layout: { kind: "custom", tree }, paneIds: run.panes.map(({ paneId }) => paneId) }, revision);
+                }}
                 tabActions={tabActions}
+                onCloseTabs={(ids) => (ids.length === run.panes.length ? onCloseRun() : apply({ action: "closeMany", paneIds: [...ids] }))}
                 render={(pane, visible) => {
                   const prompt = pane.prompt;
                   const decidingKey = prompt ? `${prompt.attemptId}:${prompt.hop}` : "";
@@ -503,6 +515,7 @@ export function WorkspaceRunView({
                 </aside>
               ))}
           </div>
+          {paneFilePosition === "right" && attachedFiles && <FileColumnResize label="文件面板" width={fileWidthPreview ?? fileWidth} preview={setFileWidthPreview} save={setFileWidth} panelSide="right" />}
           {paneFilePosition !== "left" && attachedFiles}
         </div>
         {renaming && shown && (

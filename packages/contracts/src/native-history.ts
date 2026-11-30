@@ -31,7 +31,7 @@ export const NativeHistoryWindow = z.strictObject({
   omissions: z.array(z.enum(["incomplete-line", "oversized-line", "unreadable-line", "tool-result-too-large", "tool-result-unsupported"])),
 });
 
-export const NATIVE_HISTORY_SERVICE = "agentNativeHistory";
+export const NATIVE_HISTORY_SERVICE = "homecliNativeHistory";
 export type NativeHistoryProvider = z.infer<typeof NativeHistoryProvider>;
 export type NativeHistoryTarget = z.infer<typeof NativeHistoryTarget>;
 export type NativeHistorySource = z.infer<typeof NativeHistorySource>;

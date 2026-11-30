@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { CapabilityResultSchema, type CapabilityDiscoveryEntry, type CapabilityOperationLookup, type CapabilityResult } from "@huhu/contracts";
 import { MAX_BODY_BYTES } from "@huhu/kernel";
-import { ConnectError, type Connection } from "../connect.js";
+import { ConnectError, type CapabilityConnection } from "../connect.js";
 
 type CallInput = { text: string } | { error: string };
 const tooLarge = { error: `--input-file 超过 ${MAX_BODY_BYTES / (1024 * 1024)} MiB 输入上限` };
@@ -41,12 +41,13 @@ export async function readCallFile(path: string): Promise<CallInput> {
   }
 }
 
-async function request(conn: Connection, route: string, init?: RequestInit): Promise<Response> {
+async function request(conn: CapabilityConnection, route: string, init?: RequestInit): Promise<Response> {
   try {
     const headers = new Headers(init?.headers);
     headers.set("authorization", `Bearer ${conn.token}`);
-    return await fetch(`${conn.baseUrl}${route}`, { ...init, headers });
+    return await fetch(`${conn.baseUrl}${route}`, { ...init, headers, redirect: "error" });
   } catch {
+    init?.signal?.throwIfAborted();
     throw new ConnectError("无法连接 Engine（端点已失效）");
   }
 }
@@ -58,24 +59,25 @@ async function requestError(res: Response): Promise<CapabilityResult<never>> {
   return { ok: false, error: { code: "INTERNAL", message: typeof body?.error === "string" ? body.error : `HTTP ${res.status}`, retryable: false } };
 }
 
-export async function callCapability(conn: Connection, capability: string, input: unknown, intentKey?: string): Promise<CapabilityResult<unknown>> {
+export async function callCapability(conn: CapabilityConnection, capability: string, input: unknown, intentKey?: string, signal?: AbortSignal): Promise<CapabilityResult<unknown>> {
   const res = await request(conn, "/api/v1/call", {
     method: "POST",
     headers: { "content-type": "application/json" },
+    ...(signal && { signal }),
     body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey !== undefined && { intentKey }) }),
   });
   if (!res.ok) return requestError(res);
   return (await res.json()) as CapabilityResult<unknown>;
 }
 
-export async function readCapabilityOperation(conn: Connection, lookup: CapabilityOperationLookup): Promise<CapabilityResult<unknown>> {
+export async function readCapabilityOperation(conn: CapabilityConnection, lookup: CapabilityOperationLookup): Promise<CapabilityResult<unknown>> {
   const query = new URLSearchParams(lookup);
   const res = await request(conn, "/api/v1/operations?" + query);
   if (!res.ok) return requestError(res);
   return (await res.json()) as CapabilityResult<unknown>;
 }
 
-export async function discoverCapabilities(conn: Connection): Promise<CapabilityResult<CapabilityDiscoveryEntry[]>> {
+export async function discoverCapabilities(conn: CapabilityConnection): Promise<CapabilityResult<CapabilityDiscoveryEntry[]>> {
   const res = await request(conn, "/api/v1/capabilities");
   if (!res.ok) return requestError(res);
   return { ok: true, data: (await res.json()) as CapabilityDiscoveryEntry[] };

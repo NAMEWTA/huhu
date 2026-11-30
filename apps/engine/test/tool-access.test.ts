@@ -200,7 +200,7 @@ test("两份工具预览只有同一版本的首个提交能整批生效，发�
 
     const before = readFileSync(policyFile, "utf8");
     const current = await preview(otherChanges);
-    const invalid = [...otherChanges, { capability: "agent.runs.dispatch", exposed: true }];
+    const invalid = [...otherChanges, { capability: "homecli.runs.dispatch", exposed: true }];
     const conflicting = [...otherChanges, { capability: "vault.info", exposed: false }];
     for (const target of [invalid, conflicting]) expect(await update(current, target)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     const write = vi.spyOn(engine.vault.files, "write").mockRejectedValueOnce(new HuhuError("WRITE_PARTIAL", "合成落盘失败"));

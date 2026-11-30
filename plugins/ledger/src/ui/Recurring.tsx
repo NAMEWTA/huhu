@@ -1,10 +1,12 @@
 import { ledgerBusinessDate, ledgerDecimalToMinor, type PlanSummary, type PlanWrite, type PlanWriteResult } from "@huhu/contracts";
-import { Badge, Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
+import { Badge, Button, CalendarDateField, DataTable, Dialog, Segmented, Select } from "@huhu/ui";
 import { useCapability, useEngine, useTaskAutomationViews, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
-import { RecurringInput, recurringLabels, type RecurringList, type RecurringPeriod, type RecurringPreview, type RecurringRow } from "../shared/recurring.js";
+import { RecurringInput, recurringLabels, type RecurringList, type RecurringPeriod, type RecurringPreview } from "../shared/recurring.js";
+import { LedgerLayout } from "./LedgerLayout.js";
+import type { CycleTarget } from "./OverviewActivity.js";
 import { displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
 
 export function LedgerRecurringPage({
@@ -14,6 +16,8 @@ export function LedgerRecurringPage({
   linkedPlanId,
   headingRef,
   registerLeaveGuard,
+  loans,
+  target,
 }: {
   book: Book;
   readOnly: boolean;
@@ -21,12 +25,16 @@ export function LedgerRecurringPage({
   linkedPlanId: string | undefined;
   headingRef: RefObject<HTMLHeadingElement | null> | undefined;
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
+  loans: ReactNode;
+  target: CycleTarget | undefined;
 }) {
   const engine = useEngine();
   const result = useCapability<RecurringList>("ledger.recurring.list", { bookId: book.id });
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
   const PlanScheduleControls = useTaskAutomationViews()?.PlanScheduleControls;
   const [draft, setDraft] = useState<{ id: string; revision: string } | null>(null);
+  const [cycleTab, setCycleTab] = useState<CycleTarget>("fixed");
+  const tab = target ?? cycleTab;
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [pending, setPending] = useState<PlanWrite | null>(null);
   const [deleting, setDeleting] = useState<PlanSummary>();
@@ -37,10 +45,16 @@ export function LedgerRecurringPage({
   const keepPlan = useRef<HTMLButtonElement>(null);
   const linkedRow = result.data?.rows.find(({ rule }) => rule.planId === linkedPlanId)?.rule.id;
   useEffect(() => {
-    if (!linkedRow) return;
+    if (target) setCycleTab(target);
+  }, [target]);
+  useEffect(() => {
+    if (linkedPlanId) setCycleTab("fixed");
+  }, [linkedPlanId]);
+  useEffect(() => {
+    if (!linkedRow || tab !== "fixed") return;
     linkedHeading.current?.focus({ preventScroll: true });
     linkedHeading.current?.scrollIntoView({ block: "nearest" });
-  }, [linkedRow]);
+  }, [linkedRow, tab]);
   const writable = !readOnly && book.status === "active";
   const formAccounts = accounts.data?.accounts.filter(({ status }) => status === "active") ?? [];
   const day = accounts.data?.businessDate;
@@ -97,13 +111,12 @@ export function LedgerRecurringPage({
   }
 
   return (
-    <section className="hu-stack" aria-label="固定收支">
-      <div className="hu-toolbar">
-        <h2 ref={headingRef} tabIndex={-1}>
-          固定收支
-        </h2>
-        {result.data && writable ? (
+    <LedgerLayout
+      title="固定收支与贷款"
+      actions={
+        tab === "fixed" && result.data && writable ? (
           <Button
+            variant="primary"
             disabled={!formAccounts.length}
             onClick={() => {
               action.clearError();
@@ -112,85 +125,131 @@ export function LedgerRecurringPage({
           >
             新建固定收支
           </Button>
-        ) : null}
-      </div>
-      <p>业务时区 {book.timeZone}</p>
-      {feedback ? <p role="status">{feedback}</p> : null}
-      {result.isPending ? <p role="status">正在读取固定收支…</p> : null}
-      {result.error || (!draft && !deleting && action.error) ? <p role="alert">{result.error?.message ?? action.error}</p> : null}
-      {pending && !deleting ? (
-        <Button disabled={action.working} onClick={() => void writePlan(pending)}>
-          核对原计划操作
-        </Button>
-      ) : null}
-      {result.data?.rows.length === 0 ? <p>还没有固定收支。</p> : null}
-      {result.data?.rows.map(({ rule, plan, periods }: RecurringRow) => (
-        <article key={rule.id} className="hu-stack" data-testid="ledger-recurring-row" data-plan-id={rule.planId}>
-          <h3 ref={rule.id === linkedRow ? linkedHeading : undefined} tabIndex={rule.id === linkedRow ? -1 : undefined}>
-            {rule.title}
-          </h3>
-          <p>
-            {recurringLabels[rule.frequency]} · {rule.startOn} 起 · {displayMoney(rule.amountMinor, rule.currency)}
-          </p>
-          <p>
-            <Badge>{plan?.intent === "enabled" ? "已启用" : plan?.intent === "deleted" ? "已删除" : plan ? "已暂停" : "计划待核对"}</Badge> {plan?.nextAt ? `下次或待补 ${ledgerBusinessDate(plan.nextAt, book.timeZone)}` : "暂无下次"}
-          </p>
-          <div className="hu-toolbar">
-            <Button onClick={() => setPreviewId(rule.id)}>预览固定收支补期</Button>
-            {writable && plan?.actions.includes("reschedule") && PlanScheduleControls ? <PlanScheduleControls plan={plan} scheduleOnly changed={result.refetch} registerLeaveGuard={registerLeaveGuard} /> : null}
-            {plan && onNavigate && plan.intent !== "deleted" ? <Button onClick={() => center(plan)}>在自动化中心管理计划</Button> : null}
-            {writable && !plan ? (
-              <Button disabled={action.working} onClick={() => void action.run("ledger.recurring.ensurePlan", { bookId: book.id, ruleId: rule.id })}>
-                核对并补全原计划
-              </Button>
-            ) : null}
-            {writable && plan?.actions.includes("delete") ? (
-              <Button
-                disabled={action.working || !!pending}
-                onClick={() => {
-                  action.clearError();
-                  setDeleting(plan);
-                }}
-              >
-                删除计划
-              </Button>
-            ) : null}
-            {writable && plan && (plan.actions.includes("pause") || plan.actions.includes("resume")) ? (
-              <Button
-                disabled={action.working || !!pending}
-                onClick={() =>
-                  void writePlan({
-                    change: "set-intent",
-                    planId: plan.planId,
-                    expectedRevision: plan.revision,
-                    intent: plan.intent === "enabled" ? "paused" : "enabled",
-                    intentId: crypto.randomUUID(),
-                  })
-                }
-              >
-                {plan.intent === "enabled" ? "暂停计划" : "启用计划"}
-              </Button>
-            ) : null}
-          </div>
-          {periods.length ? (
-            <details>
-              <summary>期次与回执（{periods.length}）</summary>
-              <ul>
-                {periods.map((period) => (
-                  <li key={period.periodId}>
-                    <time dateTime={period.date}>{period.date}</time> · {period.state === "generated" ? "已生成" : "待处理"} {period.recordId ? <code>{period.recordId}</code> : period.error}
-                    {period.state === "failed" && writable && plan?.intent === "enabled" ? (
-                      <Button disabled={action.working} onClick={() => void retry(rule.id, period.periodId)}>
-                        重试原期次
+        ) : null
+      }
+      toolbarStart={
+        <Segmented<CycleTarget>
+          label="固定收支与贷款类别"
+          value={tab}
+          options={[
+            { value: "fixed", label: "固定收支" },
+            { value: "loan", label: "贷款" },
+          ]}
+          onChange={setCycleTab}
+        />
+      }
+      toolbarEnd={<span className="muted">{book.timeZone}</span>}
+    >
+      {tab === "loan" ? (
+        loans
+      ) : (
+        <section aria-label="固定收支" className="hu-stack">
+          <h2 ref={headingRef} tabIndex={-1}>
+            固定收支
+          </h2>
+          {feedback ? <p role="status">{feedback}</p> : null}
+          {result.isPending ? <p role="status">正在读取固定收支…</p> : null}
+          {result.error || (!draft && !deleting && action.error) ? <p role="alert">{result.error?.message ?? action.error}</p> : null}
+          {pending && !deleting ? (
+            <Button disabled={action.working} onClick={() => void writePlan(pending)}>
+              核对原计划操作
+            </Button>
+          ) : null}
+          {result.data && (
+            <DataTable
+              label="固定收支"
+              rows={result.data.rows}
+              rowKey={({ rule }) => rule.id}
+              rowTestId="ledger-recurring-row"
+              rowAttrs={({ rule }) => ({ "data-plan-id": rule.planId })}
+              virtualizeAfter={Number.POSITIVE_INFINITY}
+              empty={<p>还没有固定收支。</p>}
+              columns={[
+                {
+                  id: "title",
+                  header: "名称",
+                  cell: ({ rule }) => (
+                    <h3 ref={rule.id === linkedRow ? linkedHeading : undefined} tabIndex={rule.id === linkedRow ? -1 : undefined}>
+                      {rule.title}
+                    </h3>
+                  ),
+                },
+                { id: "amount", header: "金额", compact: true, className: "ledger-amount", cell: ({ rule }) => displayMoney(rule.amountMinor, rule.currency) },
+                {
+                  id: "frequency",
+                  header: "频率",
+                  cell: ({ rule }) => (
+                    <>
+                      {recurringLabels[rule.frequency]} · {rule.startOn} 起
+                    </>
+                  ),
+                },
+                { id: "next", header: "下次日期", cell: ({ plan }) => (plan?.nextAt ? `下次或待补 ${ledgerBusinessDate(plan.nextAt, book.timeZone)}` : "暂无下次") },
+                { id: "state", header: "状态", cell: ({ plan }) => <Badge>{plan?.intent === "enabled" ? "已启用" : plan?.intent === "deleted" ? "已删除" : plan ? "已暂停" : "计划待核对"}</Badge> },
+              ]}
+              rowActions={({ rule, plan, periods }) => (
+                <div className="ledger-recurring-actions">
+                  <div className="hu-toolbar">
+                    <Button onClick={() => setPreviewId(rule.id)}>预览固定收支补期</Button>
+                    {writable && plan?.actions.includes("reschedule") && PlanScheduleControls ? <PlanScheduleControls plan={plan} scheduleOnly changed={result.refetch} registerLeaveGuard={registerLeaveGuard} /> : null}
+                    {plan && onNavigate && plan.intent !== "deleted" ? <Button onClick={() => center(plan)}>在自动化中心管理计划</Button> : null}
+                    {writable && !plan ? (
+                      <Button disabled={action.working} onClick={() => void action.run("ledger.recurring.ensurePlan", { bookId: book.id, ruleId: rule.id })}>
+                        核对并补全原计划
                       </Button>
                     ) : null}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </article>
-      ))}
+                    {writable && plan?.actions.includes("delete") ? (
+                      <Button
+                        disabled={action.working || !!pending}
+                        onClick={() => {
+                          action.clearError();
+                          setDeleting(plan);
+                        }}
+                      >
+                        删除计划
+                      </Button>
+                    ) : null}
+                    {writable && plan && (plan.actions.includes("pause") || plan.actions.includes("resume")) ? (
+                      <Button
+                        disabled={action.working || !!pending}
+                        onClick={() =>
+                          void writePlan({
+                            change: "set-intent",
+                            planId: plan.planId,
+                            expectedRevision: plan.revision,
+                            intent: plan.intent === "enabled" ? "paused" : "enabled",
+                            intentId: crypto.randomUUID(),
+                          })
+                        }
+                      >
+                        {plan.intent === "enabled" ? "暂停计划" : "启用计划"}
+                      </Button>
+                    ) : null}
+                  </div>
+                  {periods.length ? (
+                    <details>
+                      <summary>期次与回执（{periods.length}）</summary>
+                      <ul>
+                        {periods.map((period) => (
+                          <li key={period.periodId}>
+                            <time dateTime={period.date}>{period.date}</time> · {period.state === "generated" ? "已生成" : "待处理"} {period.recordId ? <code>{period.recordId}</code> : period.error}
+                            {period.state === "failed" && writable && plan?.intent === "enabled" ? (
+                              <Button disabled={action.working} onClick={() => void retry(rule.id, period.periodId)}>
+                                重试原期次
+                              </Button>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                </div>
+              )}
+            />
+          )}
+        </section>
+      )}
+
       {previewId ? <Preview bookId={book.id} ruleId={previewId} close={() => setPreviewId(null)} /> : null}
       {deleting ? (
         <Dialog
@@ -280,7 +339,7 @@ export function LedgerRecurringPage({
           </form>
         </Dialog>
       ) : null}
-    </section>
+    </LedgerLayout>
   );
 }
 

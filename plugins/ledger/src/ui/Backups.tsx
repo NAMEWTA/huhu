@@ -1,9 +1,10 @@
-import { Button, Dialog, Select } from "@huhu/ui";
+import { Card, Button, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { backupModuleLabels, backupModules, maxLedgerArchiveBytes, missingBackupModules, type BackupDecision, type BackupModule, type BackupPreview, type ExportedBackup } from "../shared/backups.js";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
+import { LedgerLayout } from "./LedgerLayout.js";
 import { ImportWizard } from "./ImportWizard.js";
 import { downloadFile, fileBase64, LedgerField, useLedgerAction } from "./primitives.js";
 
@@ -21,20 +22,35 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book?.id }, { enabled: readyToImport });
   const close = () => setDialog(undefined);
   return (
-    <section className="hu-stack" aria-label="导入与恢复">
-      <h2>导入与恢复</h2>
-      <div className="hu-toolbar">
-        {readyToImport && (
-          <Button disabled={!accounts.data} onClick={() => setDialog("import")}>
-            打开导入向导
-          </Button>
-        )}
-        <Button disabled={!book} onClick={() => setDialog("export")}>
-          准备当前快照
-        </Button>
-        <Button disabled={readOnly} onClick={() => setDialog("restore")}>
-          预览恢复
-        </Button>
+    <LedgerLayout title="导入与恢复">
+      <div className="ledger-chart-grid">
+        <Card
+          title="导入账单"
+          actions={
+            readyToImport ? (
+              <Button disabled={!accounts.data} onClick={() => setDialog("import")}>
+                打开导入向导
+              </Button>
+            ) : null
+          }
+        >
+          <p>{book ? "选择 CSV 或微信账单，核对后导入当前账本。" : "创建账本后即可导入账单。"}</p>
+        </Card>
+        <Card
+          title="备份与恢复"
+          actions={
+            <div className="hu-toolbar">
+              <Button disabled={!book} onClick={() => setDialog("export")}>
+                准备当前快照
+              </Button>
+              <Button disabled={readOnly} onClick={() => setDialog("restore")}>
+                预览恢复
+              </Button>
+            </div>
+          }
+        >
+          <p>选择要备份的模块，或从快照预览并恢复到新账本。</p>
+        </Card>
       </div>
       {dialog === "import" && accounts.data && <ImportWizard view={accounts.data} onClose={close} />}
       {dialog === "export" && book && <ExportDialog book={book} close={close} />}
@@ -48,7 +64,7 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
           }}
         />
       )}
-    </section>
+    </LedgerLayout>
   );
 }
 

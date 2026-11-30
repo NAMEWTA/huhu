@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { ConnectionStatus, HostKeyPrompt, KnownHostKey } from "../../../plugins/ssh/src/shared/trust.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
+import { startWorkbenchTopology } from "../../../plugins/ssh/test/workbench-topology.js";
 import { relayToLoopback } from "../../../plugins/ssh/test/shell-relay-fixture.js";
 import { makeEncryptedOpenSshKey, makePuttyKey, startFixtureAgent, supportsFixtureAgent } from "../../../plugins/ssh/test/key-auth-fixture.js";
 import { openApp } from "../helpers/launch.js";
@@ -327,7 +328,7 @@ test("A03 route editor selects ViaShell and authenticates the target over the de
   }
 });
 
-test("A01 quick connection opens and reclaims a terminal without saving the target", async () => {
+test("A03 快连空密码在核对指纹后询问，结束时回收临时终端及连接", async () => {
   const password = randomUUID();
   const server = await startFakeSsh({ password });
   const { page, close } = await openApp();
@@ -340,10 +341,32 @@ test("A01 quick connection opens and reclaims a terminal without saving the targ
     await directory.getByRole("button", { name: "快速连接", exact: true }).click();
     const quick = page.getByRole("dialog", { name: "快速连接", exact: true });
     await expect(quick.getByLabel("SSH 目标")).toHaveValue(address);
-    await quick.getByLabel("密码（可选）").fill(password);
+    await expect(quick.getByLabel("认证方式")).toHaveValue("password");
+    await quick.getByLabel("认证方式").selectOption("agent");
+    await expect(quick.getByLabel("密码（可选）")).toHaveCount(0);
+    await quick.getByLabel("认证方式").selectOption("password");
+    await expect(quick.getByLabel("密码（可选）")).toHaveValue("");
+    let firstStatus = true;
+    await page.route("**/api/v1/call", async (route) => {
+      if (!firstStatus || route.request().postDataJSON()?.capability !== "ssh.quickConnections.status") return route.continue();
+      firstStatus = false;
+      let current: { status: { state: string; hostId: string; attemptId: string } } | undefined;
+      await expect.poll(async () => {
+        const result = await route.fetch();
+        current = (await result.json()).data;
+        return current?.status.state;
+      }).toBe("waiting");
+      const { hostId, attemptId } = current!.status;
+      // Complete the first status request with the older snapshot after the prompt exists.
+      await route.fulfill({ json: { ok: true, data: { status: { state: "connecting", hostId, attemptId } } } });
+    });
     await quick.getByRole("button", { name: "连接", exact: true }).click();
     await expect(dialog(page)).toContainText(server.fingerprint);
+    expect(firstStatus).toBe(false);
     await dialog(page).getByRole("button", { name: "仅本次信任", exact: true }).click();
+    const pending = page.getByRole("dialog", { name: "输入密码", exact: true });
+    await pending.getByLabel("本次连接密码").fill(password);
+    await pending.getByRole("button", { name: "提交回答", exact: true }).click();
     await expect(quick.getByRole("application", { name: "临时 SSH 终端" })).toBeVisible();
     expect(await desktopCall(page, "ssh.hosts.list", {})).toEqual([]);
     expect(await desktopCall(page, "ssh.shells.list", {})).toEqual([]);
@@ -354,6 +377,62 @@ test("A01 quick connection opens and reclaims a terminal without saving the targ
   } finally {
     await close();
     await server.close();
+  }
+});
+
+test("B01 B03 B04 四跳连接分别核对指纹及 C 的两轮回答，断开清理所有跳点", async () => {
+  const topology = await startWorkbenchTopology({
+    C: {
+      keyboardRounds: [
+        [
+          { text: "Account", echo: true, answer: "fixture-c" },
+          { text: "Recovery PIN", echo: false, answer: "543210" },
+        ],
+        [{ text: "OTP", echo: false, answer: "246810" }],
+      ],
+    },
+  });
+  const { page, close } = await openApp();
+  try {
+    await openSsh(page);
+    let jumpHostId: string | undefined;
+    for (const { name, host, port, user, password } of topology.nodes) {
+      const saved: { hostId: string } = await desktopCall(page, "ssh.hosts.configure", {
+        name,
+        host,
+        port,
+        user,
+        authKind: "password",
+        expectedRevision: null,
+        jumpHostIds: jumpHostId ? [jumpHostId] : [],
+        credentials: [{ purpose: "password", action: "replace", value: password }],
+      });
+      jumpHostId = saved.hostId;
+    }
+    await selectHost(page, "D");
+    await connect(page);
+    for (const [hop, { name, server }] of topology.nodes.entries()) {
+      await expect(dialog(page)).toContainText(server.fingerprint);
+      await expect(dialog(page)).toContainText(`第 ${hop + 1} 跳`);
+      await dialog(page).getByRole("button", { name: "信任并连接", exact: true }).click();
+      if (name !== "C") continue;
+      const pending = page.getByRole("dialog", { name: "SSH 交互认证", exact: true });
+      await expect(pending).toContainText("第 3 跳");
+      await pending.getByLabel("Account").fill("fixture-c");
+      await expect(pending.getByLabel("Recovery PIN")).toHaveAttribute("type", "password");
+      await pending.getByLabel("Recovery PIN").fill("543210");
+      await pending.getByRole("button", { name: "提交回答", exact: true }).click();
+      await pending.getByLabel("OTP").fill("246810");
+      await pending.getByRole("button", { name: "提交回答", exact: true }).click();
+    }
+    await expect.poll(async () => (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find(({ hostId }) => hostId === jumpHostId)?.state).toBe("connected");
+    expect(topology.nodes.map(({ server }) => server.port > 0)).toEqual([true, false, false, false]);
+    expect(topology.forwards).toEqual(topology.nodes.slice(1).map(({ host }, index) => ({ from: topology.nodes[index]!.name, host, port: 22, allowed: true })));
+    await disconnect(page);
+    await expect.poll(() => topology.nodes.map(({ server }) => server.closed())).toEqual([1, 1, 1, 1]);
+  } finally {
+    await close();
+    await topology.close();
   }
 });
 

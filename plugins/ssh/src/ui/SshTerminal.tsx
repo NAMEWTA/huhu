@@ -82,6 +82,7 @@ export function SshTerminal(props: TerminalViewProps) {
         <div className="ssh-terminal-scale" style={style} data-font={font}>
           <TerminalView
             {...props}
+            acknowledgeOutput
             displayOptions={displayOptions}
             scrollbackSearch
             onOpenLink={openTerminalLink}

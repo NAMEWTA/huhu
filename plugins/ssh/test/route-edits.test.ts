@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
@@ -9,7 +9,6 @@ import { TestProtection, definition, owner } from "../../../packages/kernel/test
 import { Vault } from "../../../packages/vault/src/index.js";
 import { ConfigureHost } from "../src/engine/auth-profile.js";
 import { HostConfigurations, type ManagedHost } from "../src/engine/host-configurations.js";
-import { HostStore } from "../src/engine/hosts.js";
 import { type EditHostRoutes, maxRouteEditTargets } from "../src/engine/route-edits.js";
 import { routeForHost } from "../src/shared/route.js";
 
@@ -37,8 +36,7 @@ async function setup() {
   const protection = new TestProtection(backend);
   const vault = await Vault.open(volume, { create: true });
   cleanups.push(() => vault.close());
-  const legacyDir = path.join(vault.stateDir, "ssh", "hosts");
-  const configurations = (instance = "fixture", opened = vault) => new HostConfigurations(new HostStore(legacyDir), { vault: opened, localRoot, localVaultInstanceId: instance, protection });
+  const configurations = (instance = "fixture", opened = vault) => new HostConfigurations({ vault: opened, localRoot, localVaultInstanceId: instance, protection });
   const hosts = configurations();
   function add(name: string, jumpHostId?: string, password?: string, disabled?: boolean) {
     return hosts
@@ -68,7 +66,7 @@ async function setup() {
     readdirSync(localRoot, { recursive: true, encoding: "utf8" })
       .filter((name) => name.endsWith(ext))
       .sort();
-  return { add, hosts, read, portable, localFiles, localRoot, protection, root, vault, configurations, legacyDir };
+  return { add, hosts, read, portable, localFiles, localRoot, protection, root, vault, configurations };
 }
 
 test("批量跳过和覆盖只编辑显式目标，并一次发布整批且保留锁定认证", async () => {
@@ -113,13 +111,11 @@ test("批量跳过和覆盖只编辑显式目标，并一次发布整批且保�
 });
 
 test("校验所有版本、边界、自指及停止的路由中的循环，失败保持原文件", async () => {
-  const { add, hosts, portable, legacyDir, vault } = await setup();
+  const { add, hosts, portable, vault } = await setup();
   const a = await add("甲");
   const b = await add("乙", a.hostId);
   const c = await add("丙", b.hostId, undefined, true);
   const independent = await add("独立主机");
-  mkdirSync(legacyDir, { recursive: true });
-  writeFileSync(path.join(legacyDir, "legacy.json"), JSON.stringify({ id: "legacy", name: "旧式", host: "127.0.0.1", user: "fixture", auth: { kind: "agent" } }));
   const before = portable();
   const write = vi.spyOn(vault.files, "write");
   const stale = { ...b, expectedRevision: randomUUID() };
@@ -128,7 +124,6 @@ test("校验所有版本、边界、自指及停止的路由中的循环，失�
   await expect(hosts.editRoutes({ targets: [independent, stale], change: associate(c.hostId) }, signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   await expect(hosts.editRoutes({ targets: [independent, unknown], change: associate(c.hostId) }, signal)).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(hosts.editRoutes({ targets: [independent], change: associate(id()) }, signal)).rejects.toMatchObject({ code: "NOT_FOUND" });
-  await expect(hosts.editRoutes({ targets: [independent], change: associate("legacy") }, signal)).rejects.toMatchObject({ code: "INVALID_INPUT" });
   await expect(hosts.editRoutes({ targets: [independent, c], change: associate(c.hostId, "replace") }, signal)).rejects.toThrow("自身");
   await expect(hosts.editRoutes({ targets: [independent, a], change: associate(c.hostId, "replace") }, signal)).rejects.toThrow("循环");
   await expect(hosts.editRoutes({ targets: [b, independent], change: setEnabled(false) }, signal)).rejects.toThrow("尚未设置跳板");
@@ -142,17 +137,17 @@ test("校验所有版本、边界、自指及停止的路由中的循环，失�
   expect(portable()).toEqual(before);
 });
 
-test("完整配置图拒绝旧式跳板，整批替换坏边后可保存", async () => {
-  const { add, hosts, read, legacyDir } = await setup();
-  mkdirSync(legacyDir, { recursive: true });
-  writeFileSync(path.join(legacyDir, "legacy.json"), JSON.stringify({ id: "legacy", name: "旧式", host: "127.0.0.1", user: "fixture", auth: { kind: "agent" } }));
-  // The preexisting single-host API can store a reference to an old directory row.
-  const legacy = await add("旧式引用", "legacy");
-  const a = await add("甲");
-  const jump = await add("新跳板");
-  await expect(hosts.editRoutes({ targets: [a], change: associate(jump.hostId) }, signal)).rejects.toThrow("旧式引用");
-  await expect(hosts.editRoutes({ targets: [a, legacy], change: associate(jump.hostId, "replace") }, signal)).resolves.toEqual({ updated: [a.hostId, legacy.hostId], skipped: [] });
-  expect((await read()).get(legacy.hostId)?.jumpHostIds).toEqual([jump.hostId]);
+test("停用路由也不能保存超过四跳的边", async () => {
+  const { add, hosts, portable } = await setup();
+  const a = await add("A");
+  const b = await add("B", a.hostId);
+  const c = await add("C", b.hostId);
+  const d = await add("D", c.hostId);
+  const extra = await add("额外节点");
+  const before = portable();
+  await expect(add("E", d.hostId, undefined, true)).rejects.toThrow("最多 4 个节点");
+  await expect(hosts.editRoutes({ targets: [a], change: associate(extra.hostId) }, signal)).rejects.toThrow("最多 4 个节点");
+  expect(portable()).toEqual(before);
 });
 
 test("启停保留实际连接的旧路径和配置边，重复状态不写入", async () => {
@@ -311,4 +306,28 @@ test("Engine 工作台批量编辑同一主机配置目录，外部入口默认�
     ok: true,
     data: expect.arrayContaining([left, right].map(({ hostId }) => expect.objectContaining({ id: hostId, jumpHostIds: [jump.hostId] }))),
   });
+
+  const alternative = await add("备用跳板");
+  const listing = await call("ssh.hosts.list");
+  if (!listing.ok) throw new Error(listing.error.code);
+  const leftRevision = (listing.data as Array<{ id: string; revision: string }>).find(({ id }) => id === left.hostId)!.revision;
+  const descendant = await call("ssh.hosts.configure", { name: "丙", host: "internal.invalid", user: "fixture", authKind: "agent", expectedRevision: null, jumpHostIds: [left.hostId] });
+  if (!descendant.ok) throw new Error(descendant.error.code);
+  const { hostId: childId } = descendant.data as { hostId: string };
+  const templateInput = { name: "丙的模板", layout: { kind: "one" }, panes: [{ hostId: childId }] };
+  const template = await call("ssh.workspace.templates.save", templateInput);
+  const rule = await call("ssh.forwarding.rules.save", { name: "丙的规则", hostId: childId, mode: "local", listenPort: 43190, target: { host: "127.0.0.1", port: 2222 }, resume: false });
+  if (!template.ok || !rule.ok) throw new Error("Could not configure route references");
+  const change = { targets: [{ hostId: left.hostId, expectedRevision: leftRevision }], change: { action: "setJump", jumpHostId: alternative.hostId } };
+  expect(await call(capability, change)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  const preview = await call("ssh.routes.preview", change);
+  expect(preview).toMatchObject({ ok: true, data: { hosts: expect.arrayContaining([{ id: childId, name: "丙", before: ["跳板", "甲", "丙"], after: ["备用跳板", "甲", "丙"] }]), templates: ["丙的模板"], rules: ["丙的规则"] } });
+  if (!preview.ok) throw new Error(preview.error.code);
+  const { id: templateId, revision } = template.data as { id: string; revision: string };
+  expect(await call("ssh.workspace.templates.save", { ...templateInput, name: "已并发更新的模板", previous: { id: templateId, expectedRevision: revision } })).toMatchObject({ ok: true });
+  expect(await call(capability, { ...change, previewRevision: (preview.data as { revision: string }).revision })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await call("ssh.hosts.list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ id: left.hostId, revision: leftRevision, jumpHostIds: [jump.hostId] })]) });
+  const updatedPreview = await call("ssh.routes.preview", change);
+  if (!updatedPreview.ok) throw new Error(updatedPreview.error.code);
+  expect(await call(capability, { ...change, previewRevision: (updatedPreview.data as { revision: string }).revision })).toEqual({ ok: true, data: { skipped: [], updated: [left.hostId] } });
 });

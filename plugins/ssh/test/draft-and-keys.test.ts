@@ -10,8 +10,7 @@ import { TestProtection } from "../../../packages/kernel/test/fixtures/credentia
 import { ConfigureHost } from "../src/engine/auth-profile.js";
 import { testSshDraft } from "../src/engine/draft-connection.js";
 import { HostConfigurations } from "../src/engine/host-configurations.js";
-import { HostStore } from "../src/engine/hosts.js";
-import { KnownHosts } from "../src/engine/known-hosts.js";
+import { KnownHosts, knownHostRouteScope } from "../src/engine/known-hosts.js";
 import { SshManager } from "../src/engine/manager.js";
 import { appendPane, MAX_WORKSPACE_PANES, paneCount, removePaneAt, WorkspaceLayout, type SplitTree } from "../src/shared/workspace.js";
 import { genHostKey, startFakeSsh } from "./fake-server.js";
@@ -82,15 +81,15 @@ async function setup() {
   mkdirSync(localRoot);
   const vault = await Vault.open(volume, { create: true });
   cleanups.push(() => vault.close());
-  const hosts = new HostConfigurations(new HostStore(path.join(vault.stateDir, "ssh", "hosts")), { vault, localRoot, localVaultInstanceId: "fixture", protection: new TestProtection(localRoot) });
+  const hosts = new HostConfigurations({ vault, localRoot, localVaultInstanceId: "fixture", protection: new TestProtection(localRoot) });
   const knownHostsFile = path.join(root, "known_hosts");
   const manager = new SshManager({ hosts, knownHostsFile, auditDir: path.join(root, "audit"), now: () => new Date(), withManagedAuth: (host, connect) => hosts.withAuthentication(host, connect), publish: () => undefined });
   cleanups.push(() => manager.disposeAll());
   const run = (input: ConfigureHost, signal = new AbortController().signal) => testSshDraft(hosts, manager, input, signal);
-  const remember = async (port: number, hostKey: string) => {
+  const remember = async (port: number, hostKey: string, routeScope?: string) => {
     const key = ssh2.utils.parseKey(hostKey);
     if (key instanceof Error) throw key;
-    await new KnownHosts(knownHostsFile).approve("127.0.0.1", port, key.type, key.getPublicSSH(), true, new AbortController().signal);
+    await new KnownHosts(knownHostsFile).approve("127.0.0.1", port, key.type, key.getPublicSSH(), true, new AbortController().signal, routeScope);
   };
   return { root, vault, hosts, manager, run, remember };
 }
@@ -193,6 +192,7 @@ test("停用路由只影响下次拨号，现有连接保留实际跳点", async
   await remember(target.port, targetKey);
   const credentials = [{ action: "replace" as const, purpose: "password" as const, value: "pw" }];
   const jumpHost = await hosts.configure({ ...configuration(jump.port), credentials }, signal);
+  await remember(target.port, targetKey, knownHostRouteScope([{ id: jumpHost.hostId, host: "127.0.0.1", port: jump.port }], 1));
   const profile = { ...configuration(target.port), jumpHostIds: [jumpHost.hostId] };
   const host = await hosts.configure({ ...profile, credentials }, signal);
   await manager.connect(host.hostId, signal);
@@ -258,7 +258,7 @@ test("同步可用 OpenSSH 路径重新配置本机身份文件，同时保留�
   );
   const device = path.join(root, "replacement-device");
   mkdirSync(device);
-  const restoredHosts = new HostConfigurations(new HostStore(path.join(vault.stateDir, "ssh", "hosts")), {
+  const restoredHosts = new HostConfigurations({
     vault,
     localRoot: device,
     localVaultInstanceId: "fixture-restored",

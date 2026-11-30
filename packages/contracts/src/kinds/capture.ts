@@ -13,7 +13,7 @@ export type CaptureConversion = z.infer<typeof CaptureConversion>;
 export const CaptureFrontmatterSchema = z.object({
   huhu: HuhuHeaderSchema("capture"),
   title: z.string().min(1),
-  source: z.string().regex(/^(quick|note-excerpt|agent-cli|import|cli|mcp|http|plugin:[a-z][a-z0-9-]*)$/),
+  source: z.string().regex(/^(quick|note-excerpt|homecli|import|cli|mcp|http|plugin:[a-z][a-z0-9-]*)$/),
   status: z.enum(["pending", "processed", "dismissed"]),
   createdAt: dateLike(IsoTime),
   processedAt: dateLike(IsoTime).nullable().default(null),

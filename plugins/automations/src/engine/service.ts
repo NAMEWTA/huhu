@@ -687,7 +687,7 @@ export class AutomationsService {
   }
 
   private async terminalInput(action: TerminalRuleAction, runId: string): Promise<TerminalRuleLaunch> {
-    const spaces = (await this.d.call("agent.spaces.list", {})) as { id: string; revision: number; root: string }[];
+    const spaces = (await this.d.call("homecli.workspaces.local.list", {})) as { id: string; revision: number; root: string }[];
     const space = action.spaceId ? spaces.find((x) => x.id === action.spaceId) : spaces.find((x) => sameDir(x.root, this.d.vaultRoot));
     if (!space) throw errors.invalidInput(action.spaceId ? "Space 不存在或目录不可访问" : "没有以 Vault 根为目录的 Space，请在规则里选择一个 Space");
     return { spaceId: space.id, spaceRevision: space.revision, provider: "shell", command: action.command, shell: action.shell, requestId: terminalRequestId(runId) };
@@ -715,8 +715,8 @@ export class AutomationsService {
   }
 
   /**
-   * terminal 动作：在 Space 里以可见的 Herdr 终端会话运行命令（agent-cli 的 `agent.sessions.launch`，由 agent-cli 按平台 shell 构造命令行，见 plugins/agent-cli/src/shared/shell.ts）。
-   * 规则环境只在 Engine 交给 Agent CLI 的启动服务。运行记录持有同一终端会话 ID。
+   * terminal 动作：在 Space 里以可见的 Herdr 终端会话运行命令（homecli 的 `homecli.sessions.launch`，由 homecli 按平台 shell 构造命令行，见 plugins/homecli/src/shared/shell.ts）。
+   * 规则环境只在 Engine 交给 homecli 的启动服务。运行记录持有同一终端会话 ID。
    */
   private async runTerminalAction(run: Entity, ruleTitle: string, action: TerminalRuleAction, preparedInput?: TerminalRuleLaunch, expectedEnvironmentRevision: string | null = null): Promise<{ state: string }> {
     const { ruleId, activationId, startedAt, terminalLaunch, scheduledFor } = run.data as unknown as AutomationRunFrontmatter;
@@ -757,7 +757,7 @@ export class AutomationsService {
         }
       }
       attempted = true;
-      const sess = this.d.launchTerminal ? await this.d.launchTerminal(ruleId, action, input, launchSignal, expectedEnvironmentRevision) : ((await this.d.call("agent.sessions.launch", input, input.requestId)) as { id: string });
+      const sess = this.d.launchTerminal ? await this.d.launchTerminal(ruleId, action, input, launchSignal, expectedEnvironmentRevision) : ((await this.d.call("homecli.sessions.launch", input, input.requestId)) as { id: string });
       accepted = true;
       const cur = this.d.repo.read("automation-run", run.id);
       await this.d.repo.patch("automation-run", run.id, { sessionId: sess.id }, cur.version);
@@ -797,9 +797,9 @@ export class AutomationsService {
     if (sessionId && cleanupRequired) this.track(this.releaseTerminal(runId, sessionId));
   }
 
-  /** 等终端会话结束（轮询 agent.sessions.list；取消或超时就结束会话），读取脱敏后的输出，写回运行记录。引擎重启后的对账也走这里。 */
+  /** 等终端会话结束（轮询 homecli.sessions.list；取消或超时就结束会话），读取脱敏后的输出，写回运行记录。引擎重启后的对账也走这里。 */
   private async terminalSessions(): Promise<TerminalSession[] | null> {
-    return (await this.d.call("agent.sessions.list", {}).catch(() => null)) as TerminalSession[] | null;
+    return (await this.d.call("homecli.sessions.list", {}).catch(() => null)) as TerminalSession[] | null;
   }
 
   private async terminalPending(runId: string, message: string, expectedVersion?: string): Promise<{ state: string }> {
@@ -826,12 +826,12 @@ export class AutomationsService {
       if (sess.state !== "running") break;
       if (!killedFor && signal.aborted) killedFor = "cancel";
       else if (!killedFor && this.d.now().getTime() > deadline) killedFor = "timeout";
-      if (killedFor) await this.d.call("agent.sessions.kill", { id: sessionId }, `autokill-${runId}`).catch(() => undefined);
+      if (killedFor) await this.d.call("homecli.sessions.kill", { id: sessionId }, `autokill-${runId}`).catch(() => undefined);
       await new Promise((r) => setTimeout(r, this.d.terminalPollMs ?? 500));
     }
     let output = "";
     try {
-      output = ((await this.d.call("agent.sessions.output", { id: sessionId, lines: 200 })) as { text: string }).text;
+      output = ((await this.d.call("homecli.sessions.output", { id: sessionId, lines: 200 })) as { text: string }).text;
     } catch {
       output = "（终端输出已不可读）";
     }
@@ -855,7 +855,7 @@ export class AutomationsService {
   private async releaseTerminal(runId: string, sessionId: string): Promise<void> {
     if (this.abort.signal.aborted) return;
     try {
-      await this.d.call("agent.sessions.release", { id: sessionId, requestId: terminalRequestId(runId) }, `autorelease-${runId}`);
+      await this.d.call("homecli.sessions.release", { id: sessionId, requestId: terminalRequestId(runId) }, `autorelease-${runId}`);
     } catch {
       return;
     }

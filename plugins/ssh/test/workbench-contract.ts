@@ -35,6 +35,7 @@ export const keyboardQuestion = {
   promptId: "fixture-authenticator-c",
   hop: 2,
   serverHostId: baselineHostIds.C,
+  expiresAt: "2026-11-30T00:02:00.000Z",
   instructions: "Enter a one-time response",
   prompts: [{ label: "Verification code", echo: false }],
 };

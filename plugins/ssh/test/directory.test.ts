@@ -48,35 +48,19 @@ test("通过 Engine HTTP 按真实主机 ID 搜索、整理和重开同一个 Va
   try {
     const live = await boot({ vaultPath: root, desktopUserData, create: true });
     engine = live;
-    const alice = "legacy-mirror";
-    const oldDirectory = path.join(root, ".huhu", "ssh", "hosts");
-    mkdirSync(oldDirectory, { recursive: true });
-    const oldProfile = path.join(oldDirectory, `${alice}.json`);
-    writeFileSync(
-      oldProfile,
-      JSON.stringify({
-        id: alice,
-        name: "Mirror",
-        user: "alice",
-        host: "mirror.invalid",
-        tags: ["Blue"],
-        auth: { kind: "key", secretRef: "safe://synthetic-key-ref", passphraseRef: "safe://synthetic-passphrase-ref" },
-      }),
-    );
+    const alice = await saveHost(live, { name: "Mirror", user: "alice", host: "mirror.invalid", tags: ["Blue"] });
     const bob = await saveHost(live, { name: "Mirror", user: "bob", host: "mirror.invalid", tags: ["Green"] });
     const alpha = await saveHost(live, { name: "Alpha", user: "preview", host: "2001:db8::10" });
     const zulu = await saveHost(live, { name: "Zulu", user: "relay", host: "relay.invalid", port: 2222 });
-    const legacy = await data(live, "ssh.hosts.list");
-    const savedProfile = readFileSync(oldProfile);
-    const owners = z.array(z.object({ id: z.string(), revision: z.string().optional() })).parse(legacy);
+    const savedHosts = await data(live, "ssh.hosts.list");
+    const owners = z.array(z.object({ id: z.string(), revision: z.string().optional() })).parse(savedHosts);
 
     const importSource = { format: "openssh", filename: "config", contentBase64: Buffer.from("Host Mirror candidate\n User alice\n HostName mirror.invalid").toString("base64") };
     const preview = await data(live, "ssh.hosts.import.preview", importSource);
     expect(preview).toMatchObject({ rows: [{ state: "conflict", conflicts: expect.arrayContaining([{ kind: "existing", hostId: alice, field: "endpoint" }]) }, { state: "conflict" }] });
     expect(JSON.stringify(preview)).not.toMatch(/synthetic-key-ref|safe:\/\//);
     expect(await call(live, "ssh.hosts.import.preview", importSource, live.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
-    expect(await data(live, "ssh.hosts.list")).toEqual(legacy);
-    expect(readFileSync(oldProfile)).toEqual(savedProfile);
+    expect(await data(live, "ssh.hosts.list")).toEqual(savedHosts);
 
     let current = await directory(live);
     expect(current).toMatchObject({ version: "0", sort: "name-asc", groups: [] });
@@ -164,8 +148,7 @@ test("通过 Engine HTTP 按真实主机 ID 搜索、整理和重开同一个 Va
       { groupId: net, parentId: null, name: "Network" },
       { groupId: build, parentId: net, name: "Release" },
     ]);
-    expect(await data(live, "ssh.hosts.list")).toEqual(legacy);
-    expect(readFileSync(oldProfile)).toEqual(savedProfile);
+    expect(await data(live, "ssh.hosts.list")).toEqual(savedHosts);
     const directoryFile = path.join(root, ".huhu", "ssh", "host-directory.json");
     expect(readFileSync(directoryFile, "utf8")).not.toMatch(/auth|safe:\/\/|secretRef|passphraseRef/);
     expect(existsSync(path.join(root, ".huhu", "ssh", "known_hosts"))).toBe(false);
@@ -175,7 +158,7 @@ test("通过 Engine HTTP 按真实主机 ID 搜索、整理和重开同一个 Va
     expect(engine.vault.id).toBe(vaultId);
     expect(await directory(engine)).toEqual(current);
     expect(hostIds(await directory(engine, { groupId: build }))).toEqual([alice, bob, alpha]);
-    expect(await data(engine, "ssh.hosts.list")).toEqual(legacy);
+    expect(await data(engine, "ssh.hosts.list")).toEqual(savedHosts);
     expect(await data(engine, "ssh.hosts.remove", { hostId: zulu, expectedRevision: owners.find(({ id }) => id === zulu)!.revision })).toEqual({ ok: true });
     expect(hostIds(await directory(engine))).toEqual([alice, bob, alpha]);
   } finally {

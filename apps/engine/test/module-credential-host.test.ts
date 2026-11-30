@@ -6,7 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { LocalProtectionError, ModuleCredentials } from "@huhu/kernel";
 import { exportPackage, importPackage, machineId, VaultFiles } from "@huhu/vault";
-import { HerdrCore } from "@huhu/plugin-agent-cli/engine";
+import { HerdrCore } from "@huhu/plugin-homecli/engine";
 import { AutomationsService } from "@huhu/plugin-automations/engine";
 import { unzipSync } from "fflate";
 import { assert, expect, test, vi } from "vitest";
@@ -170,7 +170,7 @@ test("Agent 启动环境的受保护变量随本机保存，ZIP 只保留配置"
   const protectedValue = `synthetic-agent-value-${randomUUID()}`;
   const variable = "FIXTURE_PROTECTED";
   const publicFields = { name: "测试环境", provider: "codex", ordinary: [{ name: "FIXTURE_ORDINARY", value: "portable-fixture" }], protectedNames: [variable] };
-  const prefix = "agent.launch.environments";
+  const prefix = "homecli.sessions.environments";
   const identity = z.object({ id: z.uuidv4(), revision: z.uuidv4() });
   let source: RunningEngine | undefined;
   let restored: RunningEngine | undefined;
@@ -348,7 +348,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64" || !coreBinar
       return (await actualUse.call(this, entityId, purposes, operation)) as R;
     });
     try {
-      vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+      vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
       mkdirSync(vaultPath);
       mkdirSync(desktopUserData);
       engine = await boot({ vaultPath, desktopUserData, create: true });
@@ -436,7 +436,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64" || !coreBinar
       return reply.data as T;
     };
     try {
-      vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+      vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
       mkdirSync(vaultPath);
       mkdirSync(desktopUserData);
       source = await boot({ vaultPath, desktopUserData, create: true });
@@ -479,8 +479,8 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64" || !coreBinar
       expect(detail.body).toContain("env-received:***");
       expect(JSON.stringify(detail)).not.toContain(privateValue);
       expect(detail.data).toMatchObject({ state: "succeeded", exitCode: 0, terminalReleasePending: true });
-      expect(await action(source, "agent.sessions.release", { id: detail.data.sessionId, requestId: randomUUID() })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-      expect(JSON.stringify(await data(source, "agent.sessions.list", {}))).not.toContain(privateValue);
+      expect(await action(source, "homecli.sessions.release", { id: detail.data.sessionId, requestId: randomUUID() })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+      expect(JSON.stringify(await data(source, "homecli.sessions.list", {}))).not.toContain(privateValue);
       await source.shutdown();
       releaseAvailable = true;
       source = await boot({ vaultPath, desktopUserData });

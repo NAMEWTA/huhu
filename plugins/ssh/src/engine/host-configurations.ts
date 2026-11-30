@@ -1,5 +1,5 @@
 import { purposes, type Purpose } from "../shared/host-auth.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
@@ -8,20 +8,20 @@ import ssh2, { type ConnectConfig } from "ssh2";
 import { prepareSshPrivateKey } from "./putty-key.js";
 import type { z } from "zod";
 import { HostDefinition, OwnedHostId, type ConfigureHost, type CopyHost, type HostRevision, type ManagedHostView, type SshHostProfile } from "./auth-profile.js";
-import { validateHost, type HostStore, type LegacyHost } from "./hosts.js";
+import { validateHost } from "./hosts.js";
 import { readIdentityCertificate } from "./identity-certificate.js";
 import { KeyLibrary } from "./key-library.js";
 import { requireOutboundProfile } from "./outbound-proxies.js";
-import { EditHostRoutes, type HostRouteEditResult } from "./route-edits.js";
+import { EditHostRoutes, planRouteEdits, type HostRouteEditResult, type HostRouteImpact } from "./route-edits.js";
 import type { AddSshKey, SshKeySummary } from "../shared/key-library.js";
 import { routeForHost } from "../shared/route.js";
 
 export type SshCredentialHost = Pick<CredentialOwner<HostDefinition>, "vault" | "localRoot" | "localVaultInstanceId" | "protection">;
 export type ManagedHost = z.infer<typeof ManagedHostView> & { configId: string };
-export type HostRecord = LegacyHost | ManagedHost;
 export type ConnectionAuth = Pick<ConnectConfig, "password" | "privateKey" | "passphrase" | "agent"> & { publicKeyCertificate?: string };
 
 type StoredHost = CredentialSummary & { definition: HostDefinition };
+type RouteReference = { id: string; name: string; revision: string };
 type ImportRow = { index: number; hostId: string; profile: SshHostProfile; group: string[] };
 const hostModule = "ssh";
 
@@ -44,7 +44,14 @@ function routeCommitGuard(assertCurrent: (() => void) | undefined) {
 }
 
 function authError(reason: string): HuhuError {
-  const message = reason === "identity-file-unavailable" ? "本机身份文件不可用，请检查路径和文件权限" : reason === "invalid-private-key-or-passphrase" ? "无法解锁私钥，请检查文件格式和口令" : "SSH 本机认证不可用，请在主机配置中检查凭据";
+  const message =
+    reason === "identity-file-unavailable"
+      ? "本机身份文件不可用，请检查路径和文件权限"
+      : reason === "invalid-private-key-or-passphrase"
+        ? "无法解锁私钥，请检查文件格式和口令"
+        : reason === "protected-storage-unavailable" || reason === "local-protection-unavailable"
+          ? "本机受保护的凭据存储不可用"
+          : "SSH 本机认证不可用，请在主机配置中检查凭据";
   return new HuhuError("SSH_AUTH_FAILED", message, { details: { reason } });
 }
 
@@ -60,7 +67,11 @@ function translate(error: unknown): never {
     case "cancelled":
       throw new HuhuError("SSH_DISCONNECTED", "SSH 操作已取消");
     case "storage-failed":
-      throw new HuhuError("INTERNAL", "SSH 认证配置写入或读取失败");
+      throw new HuhuError("INTERNAL", "SSH 认证配置写入或读取失败", { details: { reason: "credential-storage-failed" } });
+    case "locked":
+    case "denied":
+    case "unavailable":
+      throw authError("protected-storage-unavailable");
     default:
       throw authError(error.code);
   }
@@ -73,7 +84,10 @@ export function agentAuth(): ConnectionAuth {
 
 async function buildAuth(kind: HostDefinition["authKind"], values: ReadonlyMap<string, string>): Promise<ConnectionAuth> {
   if (kind === "agent") return agentAuth();
-  if (kind === "password") return { password: values.get("password")! };
+  if (kind === "password") {
+    const password = values.get("password");
+    return password ? { password } : {};
+  }
   let key = values.get("privateKey");
   const identity = kind === "identity-file" ? values.get("identityFile") : undefined;
   if (kind === "identity-file") {
@@ -115,10 +129,7 @@ export class HostConfigurations {
   private readonly vaultFiles: SshCredentialHost["vault"]["files"] | undefined;
   private tail: Promise<unknown> = Promise.resolve();
 
-  constructor(
-    private readonly legacy: HostStore,
-    host?: SshCredentialHost,
-  ) {
+  constructor(host?: SshCredentialHost) {
     this.keys = new KeyLibrary(host);
     this.vaultFiles = host?.vault.files;
     if (host) {
@@ -146,11 +157,10 @@ export class HostConfigurations {
     return this.owner;
   }
 
-  async list(): Promise<HostRecord[]> {
+  async list(): Promise<ManagedHost[]> {
     const managed = (await this.owner?.list().catch(translate)) ?? [];
-    const legacy = this.legacy.list().filter((host) => !OwnedHostId.safeParse(host.id).success);
     const keys = managed.some(({ definition }) => definition.keyId) ? new Map((await this.keys.list()).map(({ id, available }) => [id, available])) : undefined;
-    return [...legacy, ...managed.map((host) => asHost(host, keys))].sort((left, right) => left.name.localeCompare(right.name));
+    return managed.map((host) => asHost(host, keys)).sort((left, right) => left.name.localeCompare(right.name));
   }
 
   async listKeys(): Promise<SshKeySummary[]> {
@@ -185,7 +195,7 @@ export class HostConfigurations {
     return host;
   }
 
-  configure(input: ConfigureHost, signal: AbortSignal, assertCurrent?: () => void) {
+  configure(input: ConfigureHost, signal: AbortSignal, assertCurrent?: () => void, verifyPreview?: () => void) {
     return this.mutate(async () => {
       const { hostId, expectedRevision, authKind, keyId: selectedKey, credentials, routeDisabled, outboundProxy, viaShell, ...profile } = input;
       if ((hostId === undefined) !== (expectedRevision === null)) throw errors.invalidInput("SSH 主机 ID 和预期版本必须一起提供");
@@ -194,7 +204,6 @@ export class HostConfigurations {
       const id = hostId ?? `host-owned-${randomUUID().replaceAll("-", "")}`;
       const old = this.checkRevision(id, expectedRevision, existing);
       if (assertCurrent && (selectedKey !== undefined || (old?.definition.keyId && credentials.some(({ action }) => action !== "keep")))) throw errors.permissionDenied("SSH 密钥库关联");
-      if (assertCurrent && routeDisabled !== undefined && routeDisabled !== Boolean(old?.definition.routeDisabled)) throw errors.permissionDenied("SSH 跳板路由状态");
       if (assertCurrent && outboundProxy !== undefined) throw errors.permissionDenied("SSH 出站代理选择");
       if (assertCurrent && viaShell !== undefined) throw errors.permissionDenied("SSH ViaShell 设置");
       if (selectedKey && authKind !== "key") throw errors.invalidInput("只可为私钥认证选择密钥库");
@@ -208,10 +217,7 @@ export class HostConfigurations {
         if (!this.vaultFiles) throw errors.invalidInput("此 Vault 无法读取 SSH 出站代理");
         requireOutboundProfile(this.vaultFiles, proxy.profileId);
       }
-      const settings = validateHost({ ...profile, ...(disabled && { routeDisabled: true as const }), ...(shell && { viaShell: true as const }), ...(proxy && { outboundProxy: proxy }) }, id, [
-        ...this.legacy.list(),
-        ...existing.map((host) => asHost(host)),
-      ]);
+      const settings = validateHost({ ...profile, ...(disabled && { routeDisabled: true as const }), ...(shell && { viaShell: true as const }), ...(proxy && { outboundProxy: proxy }) }, id, [...existing.map((host) => asHost(host))]);
       const definition: HostDefinition = { ...settings, authKind, ...(keyId && { keyId }), configId: randomUUID(), format: 1 };
       const applicable = new Set<Purpose>(keyId ? [] : purposes[authKind]);
       const actions = new Map<string, CredentialAction>();
@@ -227,70 +233,62 @@ export class HostConfigurations {
           if (!applicable.has(purpose) && old.authState[purpose] && old.authState[purpose] !== "unconfigured") actions.set(purpose, { purpose, action: "clear" });
         }
       }
-      assertCurrent?.();
-      const saved = summary(await owner.save({ entityId: id, expectedRevision, definition, actions: [...actions.values()], signal, ...routeCommitGuard(assertCurrent) }), authKind);
+      const validate = () => {
+        assertCurrent?.();
+        verifyPreview?.();
+      };
+      validate();
+      const saved = summary(await owner.save({ entityId: id, expectedRevision, definition, actions: [...actions.values()], signal, ...routeCommitGuard(validate) }), authKind);
       return selected ? { ...saved, configured: selected.available, authState: { privateKey: selected.available ? "configured" : "temporarily-unavailable" } } : saved;
     });
+  }
+
+  previewRoutes(input: EditHostRoutes, references: (ids: ReadonlySet<string>) => { templates: RouteReference[]; rules: RouteReference[] }): HostRouteImpact {
+    const files = this.vaultFiles;
+    if (!files) throw authError("local-protection-unavailable");
+    const entries = ModuleCredentials.readPortableDefinitions(files, hostModule, HostDefinition);
+    const graph = new Map(entries.map(({ entityId, definition }) => [entityId, { ...definition, id: entityId }]));
+    for (const { hostId, expectedRevision } of input.targets) {
+      const current = entries.find(({ entityId }) => entityId === hostId);
+      if (!current) throw errors.notFound("SSH 主机不存在");
+      if (expectedRevision !== current.revision) throw errors.versionConflict(current.revision);
+    }
+    const { proposed, next } = planRouteEdits(graph, input);
+    const resolved = new Map([...proposed].map(([id, host]) => [id, { ...host, id }]));
+    const hosts = [...graph.keys()].flatMap((id) => {
+      const before = routeForHost(graph, id);
+      const after = routeForHost(resolved, id);
+      if (!before.some((hop) => next.has(hop.id)) && !after.some((hop) => next.has(hop.id))) return [];
+      return [{ id, name: resolved.get(id)!.name, before: before.map(({ name }) => name), after: after.map(({ name }) => name) }];
+    });
+    const { templates, rules } = references(new Set(hosts.map(({ id }) => id)));
+    const revision = createHash("sha256")
+      .update(JSON.stringify([hostPackageFile(files).sha256, input.targets, input.change, templates, rules]))
+      .digest("hex");
+    return { revision, hosts, templates: templates.map(({ name }) => name), rules: rules.map(({ name }) => name) };
   }
 
   editRoutes(input: EditHostRoutes, signal: AbortSignal, assertCurrent?: () => void): Promise<HostRouteEditResult> {
     return this.mutate(async () => {
       const parsed = EditHostRoutes.safeParse(input);
-      if (!parsed.success) throw errors.invalidInput("批量路由需要 1–100 个不同的有效主机、预期版本和有效操作", parsed.error.issues);
-      const { targets, change } = parsed.data;
+      if (!parsed.success) throw errors.invalidInput("批量路由需要不同的有效主机、预期版本和有效操作", parsed.error.issues);
+      const edit = parsed.data;
       const updated = await this.credentials().editDefinitions(
-        targets.map(({ hostId, expectedRevision }) => ({ entityId: hostId, expectedRevision })),
+        edit.targets.map(({ hostId, expectedRevision }) => ({ entityId: hostId, expectedRevision })),
         (entries) => {
           assertCurrent?.();
           const graph = new Map(entries.filter(({ entityId }) => OwnedHostId.safeParse(entityId).success).map(({ entityId, definition }) => [entityId, definition]));
-          const next = new Map<string, HostDefinition>();
-          if (change.action === "associate" && !graph.has(change.jumpHostId)) throw errors.notFound("所选 SSH 跳板不存在或需要修复");
-          for (const { hostId } of targets) {
-            const host = graph.get(hostId)!;
-            const directJump = host.jumpHostIds[0];
-            if (change.action === "associate") {
-              if ((directJump && change.ifExists === "skip") || directJump === change.jumpHostId) continue;
-              if (hostId === change.jumpHostId) throw errors.invalidInput(`「${host.name}」不能用自身作为跳板`);
-              const { viaShell: _oldTransport, ...definition } = host;
-              next.set(hostId, { ...definition, jumpHostIds: [change.jumpHostId] });
-            } else {
-              if (!directJump) throw errors.invalidInput(`「${host.name}」尚未设置跳板，无法启停路由`);
-              if (change.enabled === !host.routeDisabled) continue;
-              const { routeDisabled: _disabled, ...definition } = host;
-              next.set(hostId, change.enabled ? definition : { ...definition, routeDisabled: true });
-            }
-          }
-          if (next.size) {
-            for (const [id, definition] of next) graph.set(id, definition);
-            // Validate configured edges, including stopped routes, against the whole proposed graph.
-            const configured = new Map([...graph].map(([id, definition]) => [id, { id, jumpHostIds: definition.jumpHostIds }]));
-            const checked = new Set<string>();
-            const unchecked = {
-              get(id: string) {
-                return checked.has(id) ? { id, jumpHostIds: [] } : configured.get(id);
-              },
-            };
-            for (const [id, definition] of graph) {
-              if (checked.has(id)) continue;
-              try {
-                for (const node of routeForHost(unchecked, id)) checked.add(node.id);
-              } catch (error) {
-                if (!(error instanceof HuhuError)) throw error;
-                throw errors.invalidInput(`「${definition.name}」的路由无效。 ${error.message}`);
-              }
-            }
-          }
-          return next;
+          return planRouteEdits(graph, edit).next;
         },
         signal,
         routeCommitGuard(assertCurrent).isCurrent,
       );
       const changed = new Set(updated);
-      return { updated, skipped: targets.map(({ hostId }) => hostId).filter((id) => !changed.has(id)) };
+      return { updated, skipped: edit.targets.map(({ hostId }) => hostId).filter((id) => !changed.has(id)) };
     });
   }
 
-  importProfiles(prepare: (hosts: HostRecord[]) => ImportRow[], signal: AbortSignal, assertCurrent?: () => void): Promise<ImportRow[]> {
+  importProfiles(prepare: (hosts: ManagedHost[]) => ImportRow[], signal: AbortSignal, assertCurrent?: () => void): Promise<ImportRow[]> {
     return this.mutate(async () => {
       const owner = this.credentials();
       const current = await this.list();
@@ -322,7 +320,11 @@ export class HostConfigurations {
       const from = this.checkRevision(input.hostId, input.expectedRevision, existing)!;
       const entityId = `host-owned-${randomUUID().replaceAll("-", "")}`;
       const { keyId: _keyId, ...source } = from.definition;
-      const definition = validateHost({ ...source, name: input.name, configId: randomUUID() }, entityId, [...this.legacy.list(), ...existing.map((host) => asHost(host))]);
+      const definition = validateHost(
+        { ...source, name: input.name, configId: randomUUID() },
+        entityId,
+        existing.map((host) => asHost(host)),
+      );
       const actions = purposes[definition.authKind].map((purpose) => ({ purpose, action: "keep" as const }));
       assertCurrent?.();
       return summary(await owner.save({ entityId, expectedRevision: null, definition, actions, signal, ...routeCommitGuard(assertCurrent) }), definition.authKind);
@@ -390,7 +392,7 @@ export class HostConfigurations {
   }
 
   async withAuthentication(host: ManagedHost, connect: (auth: ConnectionAuth) => Promise<void>): Promise<void> {
-    const required = host.keyId ? [] : purposes[host.auth.kind].filter((purpose) => purpose !== "passphrase" || host.authState[purpose] !== "unconfigured");
+    const required = host.keyId ? [] : purposes[host.auth.kind].filter((purpose) => !((purpose === "password" || purpose === "passphrase") && host.authState[purpose] === "unconfigured"));
     const result = await this.credentials()
       .use(host.id, required, async (definition, values, revision) => {
         try {

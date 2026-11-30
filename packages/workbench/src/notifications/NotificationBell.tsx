@@ -27,7 +27,7 @@ const SOURCE: Record<string, string> = {
   archives: "档案",
   safe: "保险箱",
   automations: "自动化",
-  "agent-cli": "Agent CLI",
+  "homecli": "homecli",
   ssh: "远程连接",
   versioning: "版本历史",
   home: "工作台",

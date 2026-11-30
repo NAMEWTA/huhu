@@ -9,8 +9,8 @@ import { exportPackage, filesystemIdentity, importPackage, machineId, VaultFiles
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { run as runCli } from "../../../apps/cli/src/main.js";
-import { AgentDispatch } from "../../agent-cli/src/engine/dispatch.js";
-import { AgentDetector } from "../../agent-cli/src/engine/detect.js";
+import { AgentDispatch } from "../../homecli/src/engine/dispatch.js";
+import { AgentDetector } from "../../homecli/src/engine/detect.js";
 import { createAgentDispatchExecutor } from "../../tasks/src/engine/agent-dispatch-executor.js";
 import type { TaskDispatchExecutor } from "../../tasks/src/engine/dispatch.js";
 import type { DispatchReceipt, DispatchRecord } from "../../tasks/src/engine/dispatch-store.js";
@@ -175,7 +175,7 @@ async function invoke<T = unknown>(engine: RunningEngine, capability: string, in
 }
 
 async function createTask(engine: RunningEngine, title: string, tags = ["match"], availableAt?: string) {
-  const [space] = await invoke<{ id: string }[]>(engine, "agent.spaces.list", {});
+  const [space] = await invoke<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   return invoke<TaskDto>(engine, "tasks.create", { title, body: `${title}的原正文`, type: "agent", tags, availableAt, execution: { spaceId: space!.id, provider: "codex" } });
 }
 
@@ -401,7 +401,7 @@ test("两枚 HTTP bearer 隔离手动意图，等待后的撤权在落盘前生�
   expect(await run(a.token, { ...input, intentId: randomUUID(), expectedVersion: "stale" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   expect(await run(a.token, { ...input, intentId: randomUUID(), dispatchId: "forged" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   expect(await run(b.token, { ...input, intentId: randomUUID(), allowEarly: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  expect(await call(engine, "agent.sessions.launch", {}, a.token)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+  expect(await call(engine, "homecli.sessions.launch", {}, a.token)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
   const waits = fixture.refresh.mock.calls.length;
   let release = () => {};
   fixture.refresh.mockImplementationOnce(
@@ -976,7 +976,7 @@ test("写入发送边界时停用计划，原派遣从未调用 Agent", async ()
 test("扫描预览与发生共同使用 Tasks 的原生历史资格", async () => {
   const { engine, scans } = await start();
   const rule = await createRule(engine, "扫描绑定目标");
-  const [space] = await invoke<{ id: string; revision: number }[]>(engine, "agent.spaces.list", {});
+  const [space] = await invoke<{ id: string; revision: number }[]>(engine, "homecli.workspaces.local.list", {});
   const existingTarget = { mode: "existing", sessionId: "synthetic-session" } as const;
   const history = { machineId: machineId(), spaceId: space!.id, spaceRevision: space!.revision, historyId: "b".repeat(64), historyRevision: "c".repeat(64) };
   const resumeTarget = { mode: "resume", nativeSessionId: randomUUID(), history } as const;
@@ -1077,7 +1077,7 @@ test("工作台立即运行绑定规则版本，编辑及重开后重传仍投�
 
 test("工作台模板规则以原意图重查一次真实任务和一次派遣", async () => {
   const { engine, scans } = await start();
-  const [space] = await invoke<{ id: string }[]>(engine, "agent.spaces.list", {});
+  const [space] = await invoke<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   const rule = await invoke<Rule>(engine, "automations.create", {
     title: "模板旅程",
     body: "模板的原始要求",
@@ -1116,7 +1116,7 @@ test("刷新未完成时保留扫描资格，冻结完成后重交不再刷新",
 
 test("模板任务落盘后改期，恢复保留原任务并由新时点派遣新模板", async () => {
   const first = await start();
-  const [space] = await invoke<{ id: string }[]>(first.engine, "agent.spaces.list", {});
+  const [space] = await invoke<{ id: string }[]>(first.engine, "homecli.workspaces.local.list", {});
   const created = await invoke<Rule>(first.engine, "automations.create", {
     title: "独立模板任务",
     body: "第一版模板正文",

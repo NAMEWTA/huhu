@@ -4,6 +4,7 @@ const TTL_MS = 10_000;
 export class ReceiptLog {
   private readonly temporaryFiles = new Set<string>();
   private readonly map = new Map<string, { version: string; at: number }[]>();
+  private readonly removalListeners = new Set<(path: string) => void>();
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -14,6 +15,18 @@ export class ReceiptLog {
 
   isTemporaryFile(path: string): boolean {
     return this.temporaryFiles.has(path);
+  }
+
+  onRemoval(listener: (path: string) => void): () => void {
+    this.removalListeners.add(listener);
+    return () => this.removalListeners.delete(listener);
+  }
+
+  recordRemoval(path: string): void {
+    for (const entry of this.map.keys()) {
+      if (entry === path || entry.startsWith(path + "/")) this.map.delete(entry);
+    }
+    for (const listener of this.removalListeners) listener(path);
   }
 
   record(path: string, version: string): void {

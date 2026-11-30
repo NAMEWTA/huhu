@@ -2,17 +2,20 @@ import { Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useState } from "react";
 import type { ConfigureHost } from "../engine/auth-profile.js";
-import type { EditHostRoutes, HostRouteEditResult } from "../engine/route-edits.js";
+import type { EditHostRoutes, HostRouteEditResult, HostRouteImpact } from "../engine/route-edits.js";
 import { maxRouteEditTargets } from "../shared/route.js";
 import { routeForHost } from "../shared/route.js";
-import { isManagedHost, type Host, type ManagedHost } from "./host-record.js";
+import { type Host } from "./host-record.js";
 import { ConfigSyncPanel } from "./ConfigSyncPanel.js";
 import { OutboundProxyPanel } from "./OutboundProxyPanel.js";
 import { DeviceProxyCommand } from "./DeviceProxyCommand.js";
 import { ProxySharePanel } from "./ProxySharePanel.js";
 import type { ConnectionStatus } from "../shared/trust.js";
+import { hasSharedRouteImpact, RouteImpactDialog } from "./RouteImpactDialog.js";
 
-function routeDescription(hosts: Map<string, ManagedHost>, host: ManagedHost): string {
+type BatchRouteChange = Exclude<EditHostRoutes["change"], { action: "setJump" }>;
+
+function routeDescription(hosts: Map<string, Host>, host: Host): string {
   try {
     return routeForHost(hosts, host.id)
       .map(({ name }) => name)
@@ -26,8 +29,7 @@ function matchesHost(host: Host, query: string) {
   return `${host.name} ${host.user}@${host.host}`.toLowerCase().includes(query.trim().toLowerCase());
 }
 
-function jumpIssue(graph: ReadonlyMap<string, ManagedHost>, candidate: Host, targets: ReadonlySet<string>) {
-  if (!isManagedHost(candidate)) return "旧式主机需要修复";
+function jumpIssue(graph: ReadonlyMap<string, Host>, candidate: Host, targets: ReadonlySet<string>) {
   if (targets.has(candidate.id)) return "目标不能用自身作为跳板";
   try {
     if (routeForHost(graph, candidate.id).some(({ id }) => targets.has(id))) return "会形成循环";
@@ -60,23 +62,17 @@ export function RoutePanel({
   const [draftRelays, setDraftRelays] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState(() => {
     const targets = new Set(defaultTargets);
-    return new Map(
-      hosts
-        .filter(isManagedHost)
-        .filter(({ id }) => targets.has(id))
-        .map(({ id, name, revision }) => [id, { name, revision }]),
-    );
+    return new Map(hosts.filter(({ id }) => targets.has(id)).map(({ id, name, revision }) => [id, { name, revision }]));
   });
   const [jumpQuery, setJumpQuery] = useState("");
   const [batchJump, setBatchJump] = useState("");
   const [ifExists, setIfExists] = useState<"skip" | "replace">("skip");
   const [feedback, setFeedback] = useState<{ error: boolean; text: string; items?: { id: string; text: string }[] }>();
-  const managed = hosts.filter(isManagedHost);
-  const knownIds = new Set(hosts.map(({ id }) => id));
-  const byId = new Map(managed.map((host) => [host.id, host]));
-  const configuredEdges = new Map(managed.map((host) => [host.id, { ...host, routeDisabled: undefined }]));
-  const visible = managed.filter((host) => matchesHost(host, query));
-  const groups = new Map<string, ManagedHost[]>();
+  const [confirmation, setConfirmation] = useState<{ impact: HostRouteImpact; confirm(): void }>();
+  const byId = new Map(hosts.map((host) => [host.id, host]));
+  const configuredEdges = new Map(hosts.map((host) => [host.id, { ...host, routeDisabled: undefined }]));
+  const visible = hosts.filter((host) => matchesHost(host, query));
+  const groups = new Map<string, Host[]>();
   for (const host of visible) {
     const group = groupByJump ? (host.jumpHostIds[0] ?? "") : "";
     const members = groups.get(group) ?? [];
@@ -91,14 +87,23 @@ export function RoutePanel({
   const chosenJump = jumpOptions.find(({ host }) => host.id === batchJump);
   const canBatch = selected.size > 0 && !stale.length && !saving;
 
-  async function save(host: ManagedHost, jump: string, disabled: boolean, viaShell: boolean) {
+  async function save(host: Host, jump: string, disabled: boolean, viaShell: boolean, previewRevision?: string) {
     if (saving) return;
     const { id, revision, auth, authState: _authState, configured: _configured, keyId: _keyId, routeDisabled: _disabled, ...profile } = host;
     const input: ConfigureHost = { ...profile, jumpHostIds: jump ? [jump] : [], routeDisabled: disabled, viaShell, hostId: id, expectedRevision: revision, authKind: auth.kind, credentials: [] };
     setSaving(id);
     setFeedback(undefined);
     try {
-      await engine.call("ssh.hosts.configure", input, { write: true });
+      if (previewRevision === undefined && (host.jumpHostIds[0] !== input.jumpHostIds[0] || Boolean(host.routeDisabled) !== disabled)) {
+        const edit: EditHostRoutes = { targets: [{ hostId: id, expectedRevision: revision }], change: { action: "setJump", jumpHostId: jump || null, enabled: !disabled } };
+        const impact = await engine.call<HostRouteImpact>("ssh.routes.preview", edit);
+        if (hasSharedRouteImpact(impact, edit.targets)) {
+          setConfirmation({ impact, confirm: () => void save(host, jump, disabled, viaShell, impact.revision) });
+          return;
+        }
+        previewRevision = impact.revision;
+      }
+      await engine.call("ssh.hosts.configure", { ...input, ...(previewRevision && { routePreviewRevision: previewRevision }) }, { write: true });
       await onChanged();
       setDraftJumps((current) => {
         const next = { ...current };
@@ -119,7 +124,7 @@ export function RoutePanel({
     }
   }
 
-  function selectTarget(host: ManagedHost, checked: boolean) {
+  function selectTarget(host: Host, checked: boolean) {
     setSelected((current) => {
       const next = new Map(current);
       if (!checked) next.delete(host.id);
@@ -128,13 +133,21 @@ export function RoutePanel({
     });
   }
 
-  async function editBatch(change: EditHostRoutes["change"]) {
+  async function editBatch(change: BatchRouteChange, previewRevision?: string) {
     if (!canBatch) return;
     const targets = [...selected].map(([hostId, item]) => ({ hostId, expectedRevision: item.revision }));
     setSaving("batch");
     setFeedback(undefined);
     try {
-      const result = await engine.call<HostRouteEditResult>("ssh.routes.edit", { targets, change }, { write: true });
+      if (previewRevision === undefined) {
+        const impact = await engine.call<HostRouteImpact>("ssh.routes.preview", { targets, change });
+        if (hasSharedRouteImpact(impact, targets)) {
+          setConfirmation({ impact, confirm: () => void editBatch(change, impact.revision) });
+          return;
+        }
+        previewRevision = impact.revision;
+      }
+      const result = await engine.call<HostRouteEditResult>("ssh.routes.edit", { targets, change, previewRevision }, { write: true });
       const updated = new Set(result.updated);
       setFeedback({
         error: false,
@@ -168,10 +181,20 @@ export function RoutePanel({
     }
   }
 
-  if (sync) return <ConfigSyncPanel hosts={managed} onBack={() => setSync(false)} onChanged={onChanged} />;
-  if (sharing) return <ProxySharePanel hosts={managed} connections={connections} onBack={() => setSharing(false)} />;
+  if (sync) return <ConfigSyncPanel hosts={hosts} onBack={() => setSync(false)} onChanged={onChanged} />;
+  if (sharing) return <ProxySharePanel hosts={hosts} connections={connections} onBack={() => setSharing(false)} />;
   return (
     <section className="hu-view-content">
+      {confirmation && (
+        <RouteImpactDialog
+          impact={confirmation.impact}
+          onClose={() => setConfirmation(undefined)}
+          onConfirm={() => {
+            setConfirmation(undefined);
+            confirmation.confirm();
+          }}
+        />
+      )}
       <PageHead title="跳板路由" description="查看目标的完整跳板链，设置直接跳板。" actions={<Button onClick={onBack}>返回主机</Button>} />
       <div className="ssh-workspace-controls">
         <Button onClick={() => setSync(true)}>OpenSSH 配置同步</Button>
@@ -288,7 +311,7 @@ export function RoutePanel({
                       }}
                     >
                       <option value="">直连</option>
-                      {currentJump && !knownIds.has(currentJump) && (
+                      {currentJump && !byId.has(currentJump) && (
                         <option value={currentJump} disabled>
                           所选跳板不可用
                         </option>

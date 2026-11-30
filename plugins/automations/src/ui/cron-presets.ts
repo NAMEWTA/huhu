@@ -1,57 +1,71 @@
-// 触发预设 ↔ cron：纯函数，界面和测试共用。
-export type PresetId = "every5" | "every15" | "hourly" | "daily" | "weekdays" | "monday" | "weekly" | "custom";
-export const PRESETS: { id: PresetId; time: boolean }[] = [
-  { id: "every5", time: false },
-  { id: "every15", time: false },
-  { id: "hourly", time: false },
-  { id: "daily", time: true },
-  { id: "weekdays", time: true },
-  { id: "monday", time: true },
-  { id: "weekly", time: true },
-  { id: "custom", time: false },
-];
+import { intervalMinutes, isIntervalMinutes } from "../shared/cron.js";
 
-/** 预设 + 时刻 → cron。 */
-export function cronFor(preset: PresetId, time: string, custom: string, days: readonly number[] = []): string {
-  const ok = /^(\d{1,2}):(\d{2})$/.exec(time);
-  const h = ok && Number(ok[1]) < 24 ? Number(ok[1]) : 9;
-  const m = ok && Number(ok[2]) < 60 ? Number(ok[2]) : 0;
-  const hm = `${m} ${h}`;
+/** Familiar schedules that can be represented by a single five-field cron expression. */
+export const minuteIntervals = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720] as const;
+export type PresetId = "minutes" | "daily" | "weekly" | "custom";
+export const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] as const;
+
+export interface CronScheduleDraft {
+  preset: PresetId;
+  minutes: number;
+  time: string;
+  days: readonly number[];
+  custom: string;
+  zone: string;
+}
+
+const workdays = [1, 2, 3, 4, 5] as const;
+const isCronInterval = (value: number) => minuteIntervals.some((minutes) => minutes === value);
+
+export function scheduleDraft(cron: string, zone: string): CronScheduleDraft {
+  const custom = cron.trim();
+  const initial: CronScheduleDraft = { preset: "custom", minutes: 5, time: "09:00", days: [1], custom, zone };
+  const interval = intervalMinutes(custom);
+  if (interval !== null) return { ...initial, preset: "minutes", minutes: interval, custom: "" };
+  const minuteStep = /^\*\/(\d+) \* \* \* \*$/.exec(custom);
+  const hourStep = /^0 \*\/(\d+) \* \* \*$/.exec(custom);
+  const minutes = minuteStep ? Number(minuteStep[1]) : hourStep ? 60 * Number(hourStep[1]) : custom === "0 * * * *" ? 60 : 0;
+  if (isCronInterval(minutes) && (!minuteStep || minutes < 60)) return { ...initial, preset: "minutes", minutes };
+
+  const at = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-6](?:,[0-6])*)$/.exec(custom);
+  if (!at || Number(at[1]) >= 60 || Number(at[2]) >= 24) return initial;
+  const time = `${at[2]!.padStart(2, "0")}:${at[1]!.padStart(2, "0")}`;
+  if (at[3] === "*") return { ...initial, preset: "daily", time };
+  const days = at[3] === "1-5" ? workdays : at[3]!.split(",").map(Number);
+  return new Set(days).size === days.length ? { ...initial, preset: "weekly", time, days } : initial;
+}
+
+export function cronFor({ preset, time, custom, days, minutes }: CronScheduleDraft): string {
   switch (preset) {
-    case "every5":
-      return "*/5 * * * *";
-    case "every15":
-      return "*/15 * * * *";
-    case "hourly":
-      return "0 * * * *";
+    case "minutes":
+      if (!isIntervalMinutes(minutes)) return "";
+      if (!isCronInterval(minutes)) return `@every ${minutes}m`;
+      if (minutes < 60) return `*/${minutes} * * * *`;
+      return minutes === 60 ? "0 * * * *" : `0 */${minutes / 60} * * *`;
     case "daily":
-      return `${hm} * * *`;
-    case "weekdays":
-      return `${hm} * * 1-5`;
-    case "monday":
-      return `${hm} * * 1`;
-    case "weekly":
-      return days.length ? `${hm} * * ${[...days].sort().join(",")}` : "";
-    default:
+    case "weekly": {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return "";
+      const [hour, minute] = time.split(":").map(Number);
+      const dayList = [...days].sort().join(",");
+      if (preset === "weekly" && !dayList) return "";
+      const dayField = preset === "daily" ? "*" : dayList === workdays.join(",") ? "1-5" : dayList;
+      return `${minute} ${hour} * * ${dayField}`;
+    }
+    case "custom":
       return custom.trim();
   }
 }
 
-/** 从已有 cron 还原预设与时刻；认不出来的当作自定义。 */
-export function presetOf(cron: string): { preset: PresetId; time: string; days?: number[] } {
-  const c = cron.trim();
-  if (c === "*/5 * * * *") return { preset: "every5", time: "09:00" };
-  if (c === "*/15 * * * *") return { preset: "every15", time: "09:00" };
-  if (c === "0 * * * *") return { preset: "hourly", time: "09:00" };
-  const m = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-6](?:,[0-6])*)$/.exec(c);
-  if (m && Number(m[1]) < 60 && Number(m[2]) < 24) {
-    const time = `${String(m[2]).padStart(2, "0")}:${String(m[1]).padStart(2, "0")}`;
-    const weekday = m[3];
-    if (weekday === "*" || weekday === "1-5" || weekday === "1") {
-      return { preset: weekday === "*" ? "daily" : weekday === "1-5" ? "weekdays" : "monday", time };
-    }
-    const days = weekday!.split(",").map(Number);
-    if (new Set(days).size === days.length) return { preset: "weekly", time, days };
-  }
-  return { preset: "custom", time: "09:00" };
+export function describeCron(expression: string, zone: string): string {
+  const { preset, time, minutes, days } = scheduleDraft(expression, zone);
+  const dayList = [...days].sort();
+  const schedule =
+    preset === "minutes"
+      ? `每 ${minutes} 分钟`
+      : preset === "daily"
+        ? `每天 ${time}`
+        : preset === "weekly"
+          ? `${dayList.join(",") === workdays.join(",") ? "每个工作日" : `每周${dayList.map((day) => weekdays[day]?.slice(1)).join("、")}`} ${time}`
+          : "按自定义日程";
+  return `${schedule}（${zone}）`;
 }

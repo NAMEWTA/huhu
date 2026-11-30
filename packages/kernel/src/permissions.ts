@@ -17,11 +17,11 @@ export const PERMISSION_TABLE: Readonly<Record<string, readonly string[]>> = {
   "tasks.comment.system": ["tasks.comments.add"],
   "tasks.receipt-consume": ["tasks.receipts.consume"],
   /** 合成并启动 Agent CLI 的命令行。 */
-  "agent.run": ["agent.launch.resolve"],
-  "agent.task-input": ["agent.targets.list", "agent.runs.dispatch", "agent.runs.inspect", "agent.runs.answer", "agent.runs.answer.inspect", "agent.runs.stop", "agent.runs.stop.inspect"],
+  "homecli.sessions.run": ["homecli.sessions.resolveLaunch"],
+  "homecli.runs.taskInput": ["homecli.workspaces.targets", "homecli.runs.dispatch", "homecli.runs.inspect", "homecli.runs.answer", "homecli.runs.answer.inspect", "homecli.runs.stop", "homecli.runs.stop.inspect"],
   /** 查询任务是否有活动运行。 */
   /** 终端命令：启动命令会话、读取输出、结束会话（automations 的 terminal 动作）。 */
-  "agent.terminal": ["agent.sessions.launch", "agent.sessions.list", "agent.sessions.output", "agent.sessions.release", "agent.sessions.kill", "agent.spaces.list"],
+  "homecli.sessions.terminal": ["homecli.sessions.launch", "homecli.sessions.list", "homecli.sessions.output", "homecli.sessions.release", "homecli.sessions.kill", "homecli.workspaces.local.list"],
   "archives.read": ["archives.list", "archives.read"],
   "archives.write": ["archives.create", "archives.update", "archives.move", "archives.delete"],
   "inbox.write": ["inbox.capture"],
@@ -31,7 +31,7 @@ export const PERMISSION_TABLE: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** 只有内置插件可以声明和使用的权限组。 */
-export const BUILTIN_ONLY_PERMISSIONS: ReadonlySet<string> = new Set(["tasks.comment.system", "tasks.receipt-consume", "agent.run", "agent.task-input", "agent.terminal"]);
+export const BUILTIN_ONLY_PERMISSIONS: ReadonlySet<string> = new Set(["tasks.comment.system", "tasks.receipt-consume", "homecli.sessions.run", "homecli.runs.taskInput", "homecli.sessions.terminal"]);
 
 export function isGrantable(scope: CapabilityScope): boolean {
   return scope === "read" || scope === "write";

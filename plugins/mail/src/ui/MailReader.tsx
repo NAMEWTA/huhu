@@ -72,6 +72,7 @@ export function MailReader({
   const [marking, setMarking] = useState(false);
   const [markError, setMarkError] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState("");
+  const [copyFeedback, setCopyFeedback] = useState("");
   const [images, setImages] = useState<{ digest: string; sources: ReadonlyMap<string, string>; failed: number }>();
   const [imageFeedback, setImageFeedback] = useState("");
   const [loadingImages, setLoadingImages] = useState(false);
@@ -263,6 +264,17 @@ export function MailReader({
   const currentText = body?.text ?? prepared?.text ?? "";
   const canCompose = !!body && !changed && !readOnly;
 
+  async function copyBody() {
+    try {
+      const desktop = host();
+      if (desktop?.copyText) await desktop.copyText(currentText);
+      else await navigator.clipboard.writeText(currentText);
+      setCopyFeedback("已复制邮件内容。");
+    } catch {
+      setCopyFeedback("无法复制邮件内容。");
+    }
+  }
+
   async function showRemoteImages() {
     if (!currentDigest || changed || imageRequest.current) return;
     const controller = new AbortController();
@@ -366,7 +378,7 @@ export function MailReader({
         </Banner>
       )}
       {!body && !bodyError && !changed && <p>正在读取邮件正文…</p>}
-      <div className="hu-mail-row">
+      <div className="hu-mail-row hu-mail-reader-actions">
         <Button
           aria-pressed={showSource}
           loading={loadingSource}
@@ -377,12 +389,18 @@ export function MailReader({
         >
           {showSource ? "收起原文" : "查看原文"}
         </Button>
+        {currentText && (host()?.copyText || navigator.clipboard) && (
+          <Button type="button" onClick={() => void copyBody()}>
+            复制邮件内容
+          </Button>
+        )}
         {prepared && (
           <Button aria-pressed={plain} onClick={() => setPlain(!plain)}>
             {plain ? "HTML 显示" : "纯文本显示"}
           </Button>
         )}
       </div>
+      {copyFeedback && <p role="status">{copyFeedback}</p>}
       {showSource && sourceError && (
         <Banner tone="danger" action={<Button onClick={() => void viewSource()}>重试读取原文</Button>}>
           无法读取邮件原文。
@@ -426,7 +444,7 @@ export function MailReader({
       )}
       {composeError && <Banner tone="danger">{composeError}</Banner>}
       {canCompose && (
-        <div className="hu-mail-row" ref={composeButtons}>
+        <div className="hu-mail-row hu-mail-reader-actions" ref={composeButtons}>
           {composeActions.map(({ id, title }) => (
             <Button key={id} type="button" data-mail-compose-action={id} loading={preparing === id} disabled={preparing !== null} onClick={(event) => void startCompose(id, event.currentTarget)}>
               {title}

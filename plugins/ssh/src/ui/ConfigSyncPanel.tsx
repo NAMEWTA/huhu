@@ -2,11 +2,11 @@ import { Button, PageHead } from "@huhu/ui";
 import { host as desktopHost, useEngine } from "@huhu/workbench";
 import { useState, type FormEvent } from "react";
 import type { ConfigField, ConfigSyncPreview } from "../shared/config-sync.js";
-import type { ManagedHost } from "./host-record.js";
+import type { Host } from "./host-record.js";
 
 const states = { same: "一致", file: "配置文件有修改", huhu: "Huhu 有修改", conflict: "两侧均有修改", unbound: "待确定基准" };
 
-export function ConfigSyncPanel({ hosts, onBack, onChanged }: { hosts: ManagedHost[]; onBack(): void; onChanged(): Promise<unknown> }) {
+export function ConfigSyncPanel({ hosts, onBack, onChanged }: { hosts: readonly Host[]; onBack(): void; onChanged(): Promise<unknown> }) {
   const engine = useEngine();
   const [source, setSource] = useState({ path: "", alias: "", hostId: "" });
   const [preview, setPreview] = useState<ConfigSyncPreview>();

@@ -45,7 +45,7 @@ const DEFAULT_ACTION: Record<string, { label: string; target: string; section?: 
   files: { label: "数据与存储", target: "settings", section: "data" },
   index: { label: "数据与存储", target: "settings", section: "data" },
   watcher: { label: "数据与存储", target: "settings", section: "data" },
-  herdr: { label: "Agent CLI", target: "agent-cli" },
+  herdr: { label: "homecli", target: "homecli" },
   safe: { label: "保险箱", target: "safe" },
 };
 const UNCHECKED = ["插件", "文件", "索引", "文件监听", "Herdr Core", "保险箱"];

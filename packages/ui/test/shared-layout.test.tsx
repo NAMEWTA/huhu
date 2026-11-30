@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
+import axe from "axe-core";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button, Card, DataTable, Field, FormDialog, PageLayout, PageSection, TabStrip } from "../src/index.js";
@@ -153,6 +154,12 @@ test("终端标签关闭前列出后果，取消保持标签、确认后调用�
   const onClose = vi.fn();
   await act(async () => root.render(<TabStrip label="终端" tabs={[{ id: "build", label: "构建", running: true }]} activeId="build" onActivate={() => undefined} onClose={onClose} />));
   const tab = host.querySelector<HTMLButtonElement>('[role="tab"]')!;
+  const tablist = host.querySelector('[role="tablist"]')!;
+  expect(tablist.getAttribute("aria-owns")).toBe(tab.id);
+  expect(tablist.contains(button("关闭 构建"))).toBe(false);
+  const ownership = await axe.run(host, { runOnly: ["aria-required-children", "aria-required-parent"] });
+  expect(ownership.violations).toEqual([]);
+  expect(ownership.passes.map(({ id }) => id)).toEqual(["aria-required-children", "aria-required-parent"]);
   const request = async () =>
     act(async () => {
       tab.focus();
@@ -168,4 +175,36 @@ test("终端标签关闭前列出后果，取消保持标签、确认后调用�
   const close = host.querySelector<HTMLButtonElement>("dialog .hu-btn-danger")!;
   await act(async () => close.click());
   expect(onClose).toHaveBeenCalledExactlyOnceWith(["build"]);
+});
+
+test("折叠的纵向标签仍参加全部关闭和后果确认", async () => {
+  const onClose = vi.fn();
+  await act(async () =>
+    root.render(
+      <TabStrip
+        label="SSH 分栏"
+        orientation="vertical"
+        tabs={[
+          { id: "first", label: "活动终端", running: true },
+          { id: "second", label: "折叠终端", running: true, collapsed: true },
+        ]}
+        activeId="first"
+        onActivate={() => undefined}
+        onClose={onClose}
+      />,
+    ),
+  );
+  const tabs = host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+  expect(tabs).toHaveLength(1);
+  expect(host.querySelector('[role="tablist"]')?.getAttribute("aria-orientation")).toBe("vertical");
+  await act(async () => {
+    tabs[0]!.focus();
+    tabs[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }));
+  });
+  await act(async () => button("全部关闭").click());
+  expect(host.querySelector("dialog")?.textContent).toContain("活动终端 · 关闭会结束运行");
+  expect(host.querySelector("dialog")?.textContent).toContain("折叠终端 · 关闭会结束运行");
+  expect(document.activeElement).toBe(button("取消"));
+  await act(async () => host.querySelector<HTMLButtonElement>("dialog .hu-btn-danger")!.click());
+  expect(onClose).toHaveBeenCalledExactlyOnceWith(["first", "second"]);
 });

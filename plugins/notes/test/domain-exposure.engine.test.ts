@@ -8,7 +8,7 @@ import { z } from "zod";
 import { run } from "../../../apps/cli/src/main.js";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { HerdrCore } from "../../agent-cli/src/engine/herdr-core.js";
+import { HerdrCore } from "../../homecli/src/engine/herdr-core.js";
 import { DocumentSession } from "../src/ui/documents/DocumentSession.js";
 
 const work = new Map<string, RunningEngine>();

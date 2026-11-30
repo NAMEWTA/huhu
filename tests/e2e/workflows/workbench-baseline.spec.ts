@@ -8,13 +8,13 @@ import { pathToFileURL } from "node:url";
 import { openApp, rmTree, root } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
-import { fixtureCoreCli } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { fragmentHerdrEvents } from "../helpers/herdr-fragment-proxy.js";
 import type { DashboardView } from "../../../packages/contracts/src/home.js";
 
 const artifacts = process.env["HUHU_U0_DESKTOP_APP"] ?? root;
 const size = { width: 1000, height: 720 };
-const core = path.join(root, "resources/herdr/linux-x64/herdr-core");
+const core = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 const noteName = "中文现场.md";
 const diskText = "# 现场\n\n初始正文\n";
 
@@ -815,15 +815,15 @@ test("F22 命令面板隔离键盘焦点并在关闭或执行后恢复导航", a
 });
 
 async function showAgent(page: Page) {
-  await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
-  await expect(page.getByTestId("agent-cli-module")).toBeVisible();
+  await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+  await expect(page.getByTestId("homecli-module")).toBeVisible();
 }
 
 async function launchWorkspacePane(page: Page, launch: Locator) {
   const [response] = await Promise.all([
     page.waitForResponse((response) => {
       const request = response.request();
-      return request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/call" && request.postDataJSON()?.capability === "agent.workspace.launch";
+      return request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/call" && request.postDataJSON()?.capability === "homecli.sessions.launchInWorkspace";
     }),
     launch.click(),
   ]);
@@ -860,7 +860,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
   test.setTimeout(90_000);
   const bytes = Buffer.from([0xe4, 0xb8, 0xad, 0xf0, 0x9f, 0xa6, 0x8a]); // 中🦊
   const directory = mkdtempSync(path.join(tmpdir(), "huhu-rpc-"));
-  const relay = await fragmentHerdrEvents(directory, process.env.HUHU_HERDR_BIN ?? core, bytes);
+  const relay = await fragmentHerdrEvents(directory, process.env.HUHU_HOMECLI_HC_BIN ?? core, bytes);
   try {
     await runOnHosts(
       info,
@@ -870,8 +870,8 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
         const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
         const id = (await pane.getAttribute("data-session-id"))!;
         const label = `工作区 ${bytes.toString("utf8")} ${host}`;
-        await call(page, "agent.sessions.rename", { id, name: label });
-        const tab = page.getByTestId("session-tab").and(page.locator(`[data-session-id="${id}"]`));
+        await call(page, "homecli.sessions.rename", { id, name: label });
+        const tab = page.getByRole("tab", { name: label, exact: true });
         await expect.poll(() => relay.subscriptions).toBeGreaterThan(0);
         const count = relay.boundaries.length;
         const terminal = pane.getByTestId("terminal-view");
@@ -879,7 +879,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
         await page.keyboard.type("sh .split-herdr.sh");
         await page.keyboard.press("Enter");
         await expect(tab.getByTestId("session-waiting")).toBeVisible();
-        const sessions = () => call<{ id: string; name: string; waiting?: { msg: string } }[]>(page, "agent.sessions.list", {});
+        const sessions = () => call<{ id: string; name: string; waiting?: { msg: string } }[]>(page, "homecli.sessions.list", {});
         await expect.poll(async () => (await sessions()).find((entry) => entry.id === id)?.waiting?.msg).toBe(bytes.toString("utf8"));
         const rendered = terminal.locator(".xterm-rows > div").filter({ hasText: /^中🦊$/u });
         await expect(rendered).toHaveCount(1);
@@ -897,7 +897,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
         );
       },
       size,
-      { HUHU_HERDR_BIN: relay.launcher },
+      { HUHU_HOMECLI_HC_BIN: relay.launcher },
     );
   } finally {
     await relay.close();
@@ -989,8 +989,8 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
         });
       });
       await showAgent(page);
-      const history = page.getByTestId("agent-history-toggle");
-      if ((await history.getAttribute("aria-expanded")) === "true") await history.click();
+      const history = page.getByRole("complementary", { name: "会话历史", exact: true });
+      if (await history.isVisible()) await history.getByRole("button", { name: "关闭 会话历史" }).click();
       await page.getByRole("button", { name: "新终端", exact: true }).click();
       const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
       const terminal = pane.getByTestId("terminal-view");
@@ -1168,7 +1168,7 @@ printf '\\033[?1049l'
   );
 });
 
-test("UX09 全局会话行与 Space 树定位同一终端，切换及刷新保留布局", async ({ browserName }, info) => {
+test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留布局", async ({ browserName }, info) => {
   void browserName;
   test.setTimeout(120_000);
   const otherName = "UX09 第二工作区";
@@ -1178,8 +1178,8 @@ test("UX09 全局会话行与 Space 树定位同一终端，切换及刷新保�
       if (name === "web") await page.reload();
       await showAgent(page);
       const panes = page.getByTestId("workspace-pane");
-      const top = page.getByRole("navigation", { name: "全局会话" });
-      const items = top.getByTestId("session-tab");
+      const top = page.getByTestId("homecli-workspace-tabstrip");
+      const items = top.getByRole("tab");
       if (name === "electron") {
         const start = async (count: number) => {
           await page
@@ -1195,41 +1195,41 @@ test("UX09 全局会话行与 Space 树定位同一终端，切换及刷新保�
         await page.getByLabel("Space 名称").fill(otherName);
         await page.getByLabel("工作目录", { exact: true }).fill(path.join(vault, "ux09-other"));
         await page.getByTestId("space-save").click();
-        await expect(page.getByTestId("agent-space-item").filter({ hasText: otherName })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByTestId("homecli-space-item").filter({ hasText: otherName })).toHaveAttribute("aria-pressed", "true");
         await start(1);
         await start(2);
       }
       type Entry = { id: string; spaceId: string; terminalId: string | null };
-      const list = () => call<Entry[]>(page, "agent.sessions.list", {});
+      const list = () => call<Entry[]>(page, "homecli.sessions.list", {});
       await expect(top).toHaveCount(1);
-      await expect(items).toHaveCount(4);
+      await expect(items).toHaveCount(1);
       const before = await list();
       expect(new Set(before.map(({ spaceId }) => spaceId)).size).toBe(2);
       const left = before[0]!;
       const right = before.find(({ spaceId }) => spaceId !== left.spaceId)!;
       const bySession = (id: string) => page.locator(`[data-session-id="${id}"]`);
-      const verify = async (entry: Entry, source: "session-tab" | "space-session") => {
-        await page.getByTestId(source).and(bySession(entry.id)).click();
-        await expect(items.and(bySession(entry.id))).toHaveAttribute("aria-current", "true");
+      const verify = async (entry: Entry) => {
         const treeItem = page.getByTestId("space-session").and(bySession(entry.id));
+        await treeItem.click();
         await expect(treeItem).toHaveAttribute("aria-current", "true");
-        await expect(treeItem.locator("img")).toHaveAttribute("src", (await items.and(bySession(entry.id)).locator("img").getAttribute("src"))!);
+        const currentTab = items.and(page.locator('[aria-selected="true"]'));
+        await expect(currentTab.locator("img")).toHaveAttribute("src", (await treeItem.locator("img").getAttribute("src"))!);
         await expect(panes.and(bySession(entry.id))).toHaveAttribute("data-active", "true");
         await expect(panes.and(bySession(entry.id)).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
         await expect(panes).toHaveCount(2);
       };
-      await verify(left, "session-tab");
-      await verify(right, "space-session");
-      await verify(left, "space-session");
-      await verify(right, "session-tab");
+      await verify(left);
+      await verify(right);
+      await verify(left);
+      await verify(right);
       const toggle = page.getByRole("button", { name: `收起 ${otherName}`, exact: true });
       await toggle.click();
       await expect(page.getByRole("button", { name: `展开 ${otherName}`, exact: true })).toHaveAttribute("aria-expanded", "false");
-      await expect(items).toHaveCount(4);
+      await expect(items).toHaveCount(1);
       await page.reload();
       await showAgent(page);
-      await verify(left, "session-tab");
-      await verify(right, "space-session");
+      await verify(left);
+      await verify(right);
       expect((await list()).map(({ id, spaceId, terminalId }) => ({ id, spaceId, terminalId }))).toEqual(before.map(({ id, spaceId, terminalId }) => ({ id, spaceId, terminalId })));
       await info.attach(`${name}-session-navigation`, { body: JSON.stringify(before), contentType: "application/json" });
     },
@@ -1259,8 +1259,8 @@ while IFS= read -r line; do :; done
       info,
       async (page, name) => {
         await showAgent(page);
-        const history = page.getByTestId("agent-history-toggle");
-        if ((await history.getAttribute("aria-expanded")) === "true") await history.click();
+        const history = page.getByRole("complementary", { name: "会话历史", exact: true });
+        if (await history.isVisible()) await history.getByRole("button", { name: "关闭 会话历史" }).click();
         await page.setViewportSize({ width: 690, height: 525 });
         const trigger = page.getByRole("button", { name: "新终端", exact: true }).first();
         await trigger.focus();

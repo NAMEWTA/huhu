@@ -2,8 +2,8 @@ import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
 import { appearanceController, EmptyState } from "@huhu/ui";
 import { contributions as agentGuideUi } from "@huhu/plugin-agent-guide/ui";
-import { contributions as automationsUi, PlanScheduleControls } from "@huhu/plugin-automations/ui";
-import { contributions as agentCliUi } from "@huhu/plugin-agent-cli/ui";
+import { contributions as automationsUi, InboxScheduleDialog, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
+import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
 import { contributions as inboxUi, requestOpenCapture } from "@huhu/plugin-inbox/ui";
 import { createLedgerContributions } from "@huhu/plugin-ledger/ui";
 import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
@@ -50,7 +50,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { browserLocation } from "./web-host.js";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
-const taskAutomationViews = { PlanScheduleControls, TaskRunDetails, taskRunLabel };
+const taskAutomationViews = { InboxScheduleDialog, PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
 
 /** 按插件启用状态过滤 rail / 标签 / 命令（启停无需刷新页面）。 */
 function PluginFilter({ registry }: { registry: ContributionRegistry }) {
@@ -173,7 +173,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
     );
     r.register(createMailContributions(() => ui.getState().openModule("mail")));
     r.register(safeUi);
-    r.register(agentCliUi);
+    r.register(createHomecliContributions(() => ui.getState().openModule("homecli")));
     r.register(automationsUi);
     r.register(sshUi);
     r.register(versioningUi);

@@ -27,15 +27,25 @@ jobs:
       - if: runner.os == 'Linux'
         run: node scripts/check-development-evidence.mjs
       - run: pnpm install --frozen-lockfile
-      - name: Herdr Core（下载并校验；失败即中止，不能让真实 Herdr 用例被静默跳过）
-        run: node scripts/fetch-herdr.mjs
-      - name: 记录 HUHU_HERDR_BIN
+      - name: 安装官方 HC 测试宿主（Unix）
+        if: runner.os != 'Windows'
         shell: bash
         run: |
-          bin="$(node scripts/fetch-herdr.mjs --print-path)"
-          test -n "$bin"
-          test -f "$bin"
-          echo "HUHU_HERDR_BIN=$bin" >> "$GITHUB_ENV"
+          set -euo pipefail
+          export HC_INSTALL_DIR="$RUNNER_TEMP/hc-fixture"
+          curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+          "$HC_INSTALL_DIR/hc" --version
+          echo "HUHU_HOMECLI_HC_BIN=$HC_INSTALL_DIR/hc" >> "$GITHUB_ENV"
+      - name: 安装官方 HC 测试宿主（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:HC_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'hc-fixture'
+          Invoke-RestMethod https://releases.herdr.dev/core/install.ps1 | Invoke-Expression
+          $bin = Join-Path $env:HC_INSTALL_DIR 'herdr-core.exe'
+          & $bin --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "HUHU_HOMECLI_HC_BIN=$bin" >> $env:GITHUB_ENV
       - run: pnpm lint
       - if: runner.os == 'Linux'
         run: pnpm knip # 未使用的文件/依赖/导出；与平台无关，只在 Linux 跑一次
@@ -76,7 +86,7 @@ jobs:
           echo "::notice title=Codex 沙箱前置::unprivileged userns ${probe}; apparmor_restrict_unprivileged_userns=${userns}"
           {
             echo "HUHU_AGENT_PTY_HOST=$PWD/native/agent-pty/bin/huhu-agent-pty"
-            echo "HUHU_AGENT_LAUNCH_TEST_BIN=$HUHU_HERDR_BIN"
+            echo "HUHU_AGENT_LAUNCH_TEST_BIN=$HUHU_HOMECLI_HC_BIN"
             echo "HUHU_CODEX_DISPATCH_BIN=$codex"
             echo "HUHU_CODEX_NATIVE_TEST_BIN=$codex"
             echo "HUHU_P6_CODEX_BIN=$codex"

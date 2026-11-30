@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
-  createNativeHistoryConsumerFixture,
   NATIVE_HISTORY_SERVICE,
+  createNativeHistoryConsumerFixture,
   decodeKnowledgeRef,
   type CapabilityResult,
   type KnowledgeCapabilityName,

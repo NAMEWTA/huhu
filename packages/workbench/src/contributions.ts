@@ -62,7 +62,7 @@ export function defineHomeWidgetContribution(definition: HomeWidgetDefinition, o
  * 插件页随插件启停出现 / 消失；导航分“系统”“插件”两组，每项显示图标与标题。
  */
 export interface SettingsPageContribution {
-  /** 全局唯一，如 "appearance"、"agent-cli"。 */
+  /** 全局唯一，如 "appearance"、"homecli"。 */
   id: string;
   /** 贡献者插件 id；系统页为 "kernel"。 */
   plugin: string;

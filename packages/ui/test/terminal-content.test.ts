@@ -84,3 +84,13 @@ test("search and URL ranges span wrapped rows in the same live terminal", async 
     terminal.dispose();
   }
 });
+
+test("workspace reference links include the source machine address and file lines when enabled", async () => {
+  const terminal = new Terminal({ cols: 88, rows: 4 });
+  try {
+    await write(terminal, "box/t3 src/终端.ts:27:4 ./a.txt t12 javascript:alert(1)");
+    const buffer = terminal.buffer.active;
+    expect(terminalLinks(buffer, terminal.cols, 0)).toEqual([]);
+    expect(terminalLinks(buffer, terminal.cols, 0, true).map(({ text }) => text)).toEqual(["box/t3", "src/终端.ts:27:4", "./a.txt", "t12"]);
+  } finally { terminal.dispose(); }
+});

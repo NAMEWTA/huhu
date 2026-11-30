@@ -28,12 +28,13 @@ export const PackageKnowledgeRestore = z.strictObject({
   state: z.enum(["merged", "isolated"]), deletionEpoch: z.int().nonnegative(), warning: z.string().optional(),
 });
 export type PreparePackageStaging = (files: VaultFiles, vaultId: string) => z.infer<typeof PackageKnowledgeRestore> | undefined;
-const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "gateways.json"]);
+// Retired plugin data may contain device paths and credentials.
+const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "gateways.json", "agent-cli"]);
 const IGNORED_ROOT = new Set([".git", "node_modules", ".agents"]);
 
 function localState(relative: string): boolean {
   const [root, directory, detail] = relative.toLowerCase().split("/");
-  return root === HUHU_DIR && (EXCLUDED_HUHU.has(directory ?? "") || (directory === "history" && detail !== undefined && detail !== "managed-versions") || (directory === "agent-cli" && (detail === "sessions" || detail === "launch-requests")));
+  return root === HUHU_DIR && (EXCLUDED_HUHU.has(directory ?? "") || (directory === "history" && detail !== undefined && detail !== "managed-versions") || (directory === "homecli" && (detail === "sessions" || detail === "launch-requests")));
 }
 
 function collect(root: string, includeAttachments: boolean, includeFile?: (relative: string) => boolean): string[] {

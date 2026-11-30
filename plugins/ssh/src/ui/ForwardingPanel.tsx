@@ -25,13 +25,13 @@ function RunningState({ run }: { run?: ForwardRun | undefined }) {
       <p role="status">{run?.state === "running" && run.listener?.device === "remote" ? "服务端已确认" : run ? phases[run.state] : "已配置"}</p>
       {run?.listener?.device === "local" && (
         <p>
-          实际绑定 <code>{hostEndpoint(run.listener)}</code>
+          Engine 实际绑定 <code>{hostEndpoint(run.listener)}</code>
         </p>
       )}
       {run?.listener?.device === "remote" && (
         <>
           <p>
-            已确认的远端请求 <code>{hostEndpoint({ host: run.listener.requestedHost, port: run.listener.requestedPort })}</code>
+            远端请求 <code>{hostEndpoint({ host: run.listener.requestedHost, port: run.listener.requestedPort })}</code> · 服务端确认端口 <strong>{run.listener.port}</strong>
           </p>
           <p>实际绑定地址由服务端策略（如 GatewayPorts）决定，客户端无法核验。</p>
         </>
@@ -46,6 +46,7 @@ function RunningState({ run }: { run?: ForwardRun | undefined }) {
           活动 {run.active} · 累计 {run.accepted} · 上传 {run.uploaded} B · 下载 {run.downloaded} B
         </p>
       )}
+      {run?.state === "running" && <p>{run.accepted > 0 ? "已有连接到达目的地" : "监听已建立，尚未确认目的地可达"}</p>}
       {run?.message && <p role="alert">{run.message}</p>}
       {run?.lastError && run.state === "running" && <p>{run.lastError}</p>}
     </>
@@ -54,6 +55,7 @@ function RunningState({ run }: { run?: ForwardRun | undefined }) {
 
 function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { previous?: ForwardRule; hosts: Host[]; active: boolean; busy: boolean; error: string; cancel(): void; save(draft: SaveForward): void }) {
   const [mode, setMode] = useState<ForwardMode>(previous?.mode ?? "local");
+  const [automatic, setAutomatic] = useState(previous?.listenPort === 0);
   const [validation, setValidation] = useState("");
   const id = useId();
   const fixed = mode === "local" || mode === "remote";
@@ -65,7 +67,7 @@ function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { pr
       name: data.get("name"),
       hostId: data.get("hostId"),
       mode,
-      listenPort: Number(data.get("listenPort")),
+      listenPort: automatic ? 0 : Number(data.get("listenPort")),
       resume: data.has("resume"),
       ...(data.get("relay") === "shell" && mode !== "remote" && { relay: "shell" }),
       ...(fixed && { target: { host: String(data.get("targetHost")).trim(), port: Number(data.get("targetPort")) } }),
@@ -90,7 +92,7 @@ function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { pr
             取消
           </Button>
           <Button variant="primary" loading={busy} type="submit" form={id}>
-            保存规则
+            {active ? "停止并保存" : "保存规则"}
           </Button>
         </>
       }
@@ -127,10 +129,21 @@ function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { pr
             ))}
           </select>
         </label>
-        <label className="hu-stack">
-          {mode === "remote" ? "远端" : "本机"} {FORWARD_BIND} 监听端口
-          <input className="hu-input" name="listenPort" type="number" min={1024} max={65535} defaultValue={previous?.listenPort ?? 43190} required />
-        </label>
+        <fieldset className="hu-stack">
+          <legend>
+            {mode === "remote" ? "远端主机" : "Engine"} · {FORWARD_BIND}
+          </legend>
+          <label className="row">
+            <input type="checkbox" checked={automatic} onChange={(event) => setAutomatic(event.currentTarget.checked)} />
+            自动分配监听端口
+          </label>
+          {!automatic && (
+            <label className="hu-stack">
+              固定监听端口
+              <input className="hu-input" name="listenPort" type="number" min={1024} max={65535} defaultValue={previous?.listenPort || 43190} required />
+            </label>
+          )}
+        </fieldset>
         {fixed ? (
           <fieldset className="hu-stack">
             <legend>{mode === "remote" ? "本机目的地" : "远端目的地"}</legend>
@@ -173,7 +186,7 @@ function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { pr
   );
 }
 
-export function ForwardingPanel({ hosts, onBack, onReview }: { hosts: Host[]; onBack(): void; onReview(prompt: HostKeyPrompt): void }) {
+export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: Host[]; onBack(): void; onReview(prompt: HostKeyPrompt): void; onPlan?: ((planId: string) => void) | undefined }) {
   const engine = useEngine();
   const rules = useCapability<ForwardRule[]>(RULES, {});
   const runs = useCapability<ForwardRun[]>(RUNS, {});
@@ -215,6 +228,20 @@ export function ForwardingPanel({ hosts, onBack, onReview }: { hosts: Host[]; on
     }
   }
 
+  async function plan(rule: ForwardRule) {
+    if (busy || !onPlan) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await engine.call<{ planId: string }>("ssh.forwarding.plan.configure", { id: rule.id, expectedRevision: rule.revision }, { write: true });
+      onPlan(result.planId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="hu-stack" aria-label="端口转发" data-testid="ssh-forwarding">
       <PageHead title="端口转发" />
@@ -249,9 +276,10 @@ export function ForwardingPanel({ hosts, onBack, onReview }: { hosts: Host[]; on
                 {rule.relay === "shell" ? " · ViaShell" : ""}
               </p>
               <p>
-                {rule.mode === "remote" ? "远端申请监听" : "本机监听"}{" "}
+                {rule.mode === "remote" ? "远端申请监听" : "Engine 监听"}{" "}
                 <code>
-                  {FORWARD_BIND}:{rule.listenPort}
+                  {FORWARD_BIND}
+                  {rule.listenPort ? `:${rule.listenPort}` : "（自动分配）"}
                 </code>{" "}
                 → {"target" in rule ? `${rule.mode === "remote" ? "本机" : "远端"} ${hostEndpoint(rule.target)}` : "SSH 出口 · 动态目的地"}
               </p>
@@ -260,6 +288,11 @@ export function ForwardingPanel({ hosts, onBack, onReview }: { hosts: Host[]; on
                 <Button disabled={busy || run?.state === "stopping"} onClick={() => void change(`ssh.forwarding.runs.${action}`, { id: rule.id, expectedRevision: rule.revision })}>
                   {label}
                 </Button>
+                {onPlan && rule.resume && (
+                  <Button disabled={busy} onClick={() => void plan(rule)}>
+                    断线恢复计划
+                  </Button>
+                )}
                 {run?.prompt && <Button onClick={() => setReviewId(run.id)}>核对主机指纹</Button>}
                 <Button
                   onClick={() => {

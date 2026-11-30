@@ -64,10 +64,10 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
   const tags = ["准备阶段", "跨团队复核", "必须保留同一个任务"];
   try {
     await engineReady(page);
-    const existing = (await call<{ id: string; root: string }[]>(page, "agent.spaces.list", {})).find((item) => item.root === vault);
-    const space = existing ?? (await call<{ id: string }>(page, "agent.spaces.save", { name: "窄栏任务工作区", root: vault }));
+    const existing = (await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {})).find((item) => item.root === vault);
+    const space = existing ?? (await call<{ id: string }>(page, "homecli.workspaces.local.save", { name: "窄栏任务工作区", root: vault }));
     await page.route("**/api/v1/call", async (route) => {
-      if (route.request().postDataJSON()?.capability !== "agent.catalog.detect") return route.continue();
+      if (route.request().postDataJSON()?.capability !== "homecli.runtime.catalog.detect") return route.continue();
       return route.fulfill({ json: { ok: true, data: [{ id: "codex", displayName: "Codex", headless: true, installed: true }] } });
     });
     await app.evaluate(({ BrowserWindow }) => {
@@ -109,7 +109,7 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
     await fillDate(due, "2026-12-18");
     await type.selectOption("agent");
     await dialog.getByRole("combobox", { name: "工作目录（Space）" }).selectOption(space.id);
-    await dialog.getByRole("combobox", { name: "任务Agent CLI" }).selectOption("codex");
+    await dialog.getByRole("combobox", { name: "任务 CLI" }).selectOption("codex");
     await expect
       .poll(() =>
         dialog.locator(".hu-form-grid").evaluate((grid) => {
@@ -241,7 +241,7 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
     expect(task).toMatchObject({ title: capture.title, origin: { kind: "inbox", captureId: capture.id }, status: "not_started", due: "2026-12-18" });
     await page.getByRole("button", { name: "打开原任务", exact: true }).click();
     await expect(page.getByTestId("detail-title")).toHaveText(task.title);
-    const [space] = await call<{ id: string }[]>(page, "agent.spaces.list", {});
+    const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     const agentTask = await call<TaskDto>(page, "tasks.create", {
       title: "验收等待问题",
       type: "agent",
@@ -361,7 +361,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await page.setViewportSize({ width: 480, height: 850 });
       await navigate(page, "邮件");
       await expect(page.getByTestId("mail-no-accounts")).toBeVisible();
-      const add = page.getByRole("button", { name: "添加邮箱", exact: true });
+      const add = page.getByRole("button", { name: "添加第一个邮箱", exact: true });
       await add.click();
       const accountDialog = page.getByRole("dialog", { name: "添加邮箱", exact: true });
       await expect(accountDialog).toBeVisible();
@@ -400,8 +400,10 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
 
       await page.setViewportSize({ width: 480, height: 850 });
       await expect(panes).toBeHidden();
+      const conversation = contacts.getByRole("button", { name: /sender@example\.test/ });
       await page.getByRole("button", { name: "返回邮件列表" }).click();
-      await page.getByRole("button", { name: "返回账号" }).click();
+      await expect(conversation).toBeFocused();
+      await page.getByRole("button", { name: "切换邮箱" }).click();
       await expect(account).toBeFocused();
       await account.click();
       await contacts.getByRole("button", { name: /sender@example\.test/ }).click();
@@ -412,8 +414,14 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await composer.getByRole("button", { name: "保存草稿", exact: true }).click();
       await expect(composer.getByRole("button", { name: "保存草稿", exact: true })).toBeDisabled();
       await composer.getByRole("button", { name: "关闭写信" }).click();
-      await page.getByRole("button", { name: "草稿", exact: true }).click();
+      await expect(page.getByRole("button", { name: "引用回复", exact: true })).toBeFocused();
+      const drafts = page.getByRole("button", { name: "草稿", exact: true });
+      await drafts.click();
       await expect(page.getByRole("complementary", { name: "草稿列表" })).toContainText(subject);
+      await page.getByRole("button", { name: "继续编辑" }).click();
+      await expect(composer.getByRole("textbox", { name: "正文", exact: true })).toContainText("保留到原回复草稿");
+      await composer.getByRole("button", { name: "关闭写信" }).click();
+      await expect(drafts).toBeFocused();
 
       const draftId = randomUUID();
       const revision = randomUUID();
@@ -450,7 +458,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await engineReady(page);
       await navigate(page, "邮件");
       await page.getByRole("button", { name: "发件箱", exact: true }).click();
-      await page.getByRole("button", { name: /部分送达的邮件/ }).click();
+      await page.getByRole("complementary", { name: "投递记录列表" }).getByRole("button", { name: "部分送达的邮件 · 部分接受", exact: true }).click();
       await expect(page.getByText(messageId, { exact: true })).toBeVisible();
       const results = page.getByRole("list", { name: "收件人投递结果" });
       await expect(results.getByRole("listitem")).toHaveText(["accepted@example.test · 服务端已接受", "failed@example.test · 明确未投递"]);

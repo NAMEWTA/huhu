@@ -743,6 +743,24 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await page.getByRole("button", { name: "返回 SSH" }).click();
     await expect(run).toBeVisible();
     await expect(firstPane).toHaveAttribute("data-session-id", originalPanes[0]!.sessionId!);
+
+    await tabs.getByRole("tab", { name: "目标甲", exact: true }).click();
+    await page.evaluate(() => {
+      const key = "huhu.ssh.device-preferences.v1";
+      const preferences = JSON.parse(localStorage.getItem(key) ?? "{}");
+      localStorage.setItem(key, JSON.stringify({ ...preferences, collapseVerticalGroups: true }));
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    });
+    await expect(tabs.getByRole("tab")).toHaveCount(2);
+    await tabs.getByRole("tab", { selected: true }).press("Shift+F10");
+    await page.getByRole("button", { name: "全部关闭", exact: true }).click();
+    const closing = page.getByRole("dialog", { name: "关闭 3 个标签？" });
+    await expect(closing.getByRole("listitem")).toHaveCount(3);
+    await expect(closing.getByRole("listitem").filter({ hasText: "目标甲别名" })).toBeVisible();
+    await expect(closing.getByRole("button", { name: "取消" })).toBeFocused();
+    await closing.getByRole("button", { name: "全部关闭" }).click();
+    await expect(run).toBeHidden();
+    await expect.poll(async () => (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).some(({ id }) => id === start.id)).toBe(false);
   } finally {
     await page.evaluate(() => localStorage.removeItem("huhu.ssh.device-preferences.v1")).catch(() => undefined);
     await fixture.close();

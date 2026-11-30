@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { CapabilityResult, TaskComment, TaskDto } from "../../../packages/contracts/src/index.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { startCodexResponsesFixture } from "../../../plugins/agent-cli/test/fixtures/codex-responses.js";
+import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import type { DispatchInput, DispatchReceipt, TaskDispatchView, TaskRunSummary } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import type { TaskReplyView } from "../../../plugins/tasks/src/engine/native-replies.js";
 import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt-inbox.js";
@@ -102,7 +102,7 @@ for (const [entry, caller] of [
     const marker = `EXTERNAL-${caller.toUpperCase()}-${randomUUID()}`;
     const { desktop, responses } = await openFixture(`${marker} You chose Circle.`);
     const { page } = desktop;
-    const [space] = await call<{ id: string }[]>(page, "agent.spaces.list", {});
+    const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     if (!space) throw new Error("候选 Vault 缺少默认 Agent Space");
     const capabilities = ["tasks.create", "tasks.agent.create", "tasks.update", "tasks.read", "tasks.comments.add", "tasks.dispatch", "tasks.dispatch.list", "tasks.questions.list", "tasks.reply", "tasks.reply.read", "tasks.runs"];
     for (const capability of capabilities) await call(page, "gateway.update", { capability, exposed: true });

@@ -107,7 +107,7 @@ function ManagedRun({ row, onNavigate }: { row: RecentTaskRun; onNavigate: Navig
         </p>
       ) : null}
       {task.isPending ? <p role="status">正在读取原任务…</p> : null}
-      {task.data && !task.error && TaskRunDetails ? <TaskRunDetails task={task.data} taskRefreshing={task.isFetching} row={dispatch} run={run} showQueue onOpenAgent={onNavigate ? () => onNavigate("agent-cli") : undefined} /> : null}
+      {task.data && !task.error && TaskRunDetails ? <TaskRunDetails task={task.data} taskRefreshing={task.isFetching} row={dispatch} run={run} showQueue onOpenAgent={onNavigate ? () => onNavigate("homecli") : undefined} /> : null}
     </section>
   );
 }
@@ -161,7 +161,7 @@ export function TerminalRun({ id, onNavigate }: { id: string; onNavigate: Naviga
             <dd>
               <code>{data.sessionId}</code>{" "}
               {onNavigate ? (
-                <Button data-testid="run-open-terminal" onClick={() => onNavigate("agent-cli")}>
+                <Button data-testid="run-open-terminal" onClick={() => onNavigate("homecli")}>
                   {t.runs.openTerminal}
                 </Button>
               ) : null}

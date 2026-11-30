@@ -17,16 +17,17 @@ import type { ConnectionStatus } from "../src/shared/trust.js";
 import { prepareSshPrivateKey } from "../src/engine/putty-key.js";
 
 type Summary = { hostId: string; revision: string; authKind: string; configured: boolean; authState: Record<string, string> };
-type HostRow = { id: string; revision?: string; authState?: Record<string, string> };
+type HostRow = { id: string; revision: string; authState: Record<string, string> };
 const roots: string[] = [];
 const engines: Array<{ engine: RunningEngine; client: EngineClient }> = [];
 const servers: Awaited<ReturnType<typeof startFakeSsh>>[] = [];
 
 async function start(vaultPath: string, desktopUserData: string, create = false) {
-  const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create });
+  const protection = new TestProtection(desktopUserData);
+  const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create });
   const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
   engines.push({ engine, client });
-  return { engine, client };
+  return { engine, client, protection };
 }
 
 async function fixture() {
@@ -83,7 +84,7 @@ afterEach(async () => {
       try {
         const rows = await client.call<HostRow[]>("ssh.hosts.list").catch(() => []);
         for (const host of rows) {
-          if (host.revision) await client.call("ssh.hosts.remove", { hostId: host.id, expectedRevision: host.revision });
+          await client.call("ssh.hosts.remove", { hostId: host.id, expectedRevision: host.revision });
         }
       } finally {
         await engine.shutdown();
@@ -132,6 +133,65 @@ engineTest("PPK v3 RSA validates the matching public key and rejects a modified 
     const corrupt = key.privateKey.replace(/(Private-MAC: )([a-f0-9])/, (_field, label: string, first: string) => label + (first === "0" ? "1" : "0"));
     await expect(prepareSshPrivateKey(corrupt)).rejects.toMatchObject({ code: "INVALID_INPUT" });
   });
+});
+
+engineTest("a blank password stays in password mode and requires a trusted, attempt-bound answer", async () => {
+  const { client, root } = await fixture();
+  const password = randomUUID();
+  const methods: string[] = [];
+  const remote = await server({ password, onAuth: (_user, method) => methods.push(method) });
+  const write = { write: true };
+  const saved = await client.call<Summary>("ssh.hosts.configure", { name: "blank password", host: "127.0.0.1", port: remote.port, user: "fixture", authKind: "password", expectedRevision: null }, write);
+  expect(saved).toMatchObject({ authKind: "password", authState: { password: "unconfigured" } });
+  const { attemptId } = await client.call<{ attemptId: string }>("ssh.connect", { hostId: saved.hostId, background: true }, write);
+  const current = async () => (await client.call<ConnectionStatus[]>("ssh.connections.status")).find((status) => status.attemptId === attemptId);
+  await expect.poll(async () => (await current())?.state).toBe("waiting");
+  expect(methods).toEqual([]);
+  const waiting = await current();
+  if (waiting?.state !== "waiting") throw new Error("Missing trust prompt");
+  await client.call("ssh.hostKey.decide", { attemptId, hop: 0, promptId: waiting.prompt.promptId, accept: true }, write);
+  await expect.poll(async () => (await current())?.state).toBe("auth-waiting");
+  const pending = await current();
+  if (pending?.state !== "auth-waiting") throw new Error("Missing password prompt");
+  const { promptId, hop, method } = pending.authPrompt;
+  expect(method).toBe("password");
+  expect(methods).not.toContain("password");
+  const answer = { attemptId, hop, promptId, answers: [password] };
+  expect(await client.call("ssh.authentication.answer", { ...answer, hop: 1 }, write)).toEqual({ applied: false });
+  expect(await client.call("ssh.authentication.answer", answer, write)).toEqual({ applied: true });
+  await expect.poll(async () => (await current())?.state).toBe("connected");
+  expect(await client.call("ssh.authentication.answer", answer, write)).toEqual({ applied: false });
+  expect(await client.call("ssh.hosts.list")).toMatchObject([{ id: saved.hostId, revision: saved.revision, authState: { password: "unconfigured" } }]);
+  expect(hasMarker(root, [password])).toBe(false);
+});
+
+engineTest("protected credential failure leaves no saved host and allows an explicit temporary connection", async () => {
+  const { client, protection } = await fixture();
+  const password = randomUUID();
+  const remote = await server({ password });
+  const write = { write: true };
+  const input = { name: "protected storage fixture", host: "127.0.0.1", port: remote.port, user: "fixture", authKind: "password", expectedRevision: null, credentials: [{ purpose: "password", action: "replace", value: password }] };
+  protection.unavailable = "unavailable";
+  await expect(client.call("ssh.hosts.configure", input, write)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED", details: { reason: "protected-storage-unavailable" } });
+  expect(await client.call("ssh.hosts.list")).toEqual([]);
+  const id = randomUUID();
+  await client.call("ssh.quickConnections.start", { id, endpoint: `fixture@127.0.0.1:${remote.port}`, authKind: "password" }, write);
+  const current = () => client.call<{ status: ConnectionStatus; shellId?: string } | null>("ssh.quickConnections.status", { id });
+  await expect.poll(async () => (await current())?.status.state).toBe("waiting");
+  const waiting = (await current())?.status;
+  if (waiting?.state !== "waiting") throw new Error("Missing temporary connection trust prompt");
+  await client.call("ssh.hostKey.decide", { attemptId: waiting.attemptId, hop: 0, promptId: waiting.prompt.promptId, accept: true, remember: false }, write);
+  await expect.poll(async () => (await current())?.status.state).toBe("auth-waiting");
+  const authentication = (await current())?.status;
+  if (authentication?.state !== "auth-waiting") throw new Error("Missing temporary connection password prompt");
+  expect(authentication.authPrompt.method).toBe("password");
+  const { attemptId, hop, promptId } = authentication.authPrompt;
+  expect(await client.call("ssh.authentication.answer", { attemptId, hop, promptId, answers: [password] }, write)).toEqual({ applied: true });
+  await expect.poll(current).toMatchObject({ status: { state: "connected" }, shellId: expect.any(String) });
+  await client.call("ssh.quickConnections.close", { id }, write);
+  expect(await current()).toBeNull();
+  await expect.poll(() => remote.closed()).toBe(1);
+  expect(await client.call("ssh.hosts.list")).toEqual([]);
 });
 
 engineTest("separate keyboard-interactive rounds accept their own prompts and reject a stale reply", { timeout: 12000 }, async () => {
@@ -217,7 +277,7 @@ engineTest.skipIf(!supportsFixtureAgent())("system ssh-agent signs a desktop loo
   }
 });
 
-engineTest("旧主机仅显示修复标记，跳板及转发均不拨号，旧条目与文件保留", async () => {
+engineTest("旧主机文件不读取、不拨号并保留原件", async () => {
   const live = await fixture();
   const remote = await server({});
   const password = randomUUID();
@@ -232,46 +292,62 @@ engineTest("旧主机仅显示修复标记，跳板及转发均不拨号，旧�
   const original = JSON.stringify(legacy);
   writeFileSync(profile, original);
   const records = await live.client.call("ssh.hosts.list");
-  expect(records).toEqual([expect.objectContaining({ id: legacy.id, repairRequired: true, auth: { kind: "password", source: "legacy" } })]);
-  expect(JSON.stringify(records)).not.toContain(item.id);
+  expect(records).toEqual([]);
   const catalog = await live.client.call<Array<{ name: string }>>("capabilities.list", { includeInactive: true });
   expect(catalog.map(({ name }) => name)).not.toContain("ssh.hosts.save");
   expect(catalog.map(({ name }) => name)).not.toContain("ssh.hosts.delete");
-  await expect(live.client.call("ssh.connect", { hostId: legacy.id }, { write: true })).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
-  const attached = await live.client.call<Summary>(
-    "ssh.hosts.configure",
-    {
-      name: "owner behind legacy jump",
-      host: "127.0.0.1",
-      port: remote.port,
-      user: "fixture",
-      authKind: "agent",
-      jumpHostIds: [legacy.id],
-      expectedRevision: null,
-    },
-    { write: true },
-  );
-  await expect(live.client.call("ssh.connect", { hostId: attached.hostId }, { write: true })).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
-  const rule = await live.client.call<{ id: string; revision: string }>(
-    "ssh.forwarding.rules.save",
-    {
-      name: "legacy rule",
-      hostId: legacy.id,
-      mode: "local",
-      listenPort: 43190,
-      target: { host: "127.0.0.1", port: remote.port },
-      resume: false,
-    },
-    { write: true },
-  );
-  await live.client.call("ssh.forwarding.runs.start", { id: rule.id, expectedRevision: rule.revision }, { write: true });
-  await vi.waitFor(async () => {
-    expect(await live.client.call("ssh.forwarding.runs.list")).toMatchObject([{ ruleId: rule.id, state: "failed", message: expect.stringContaining("重新配置凭据") }]);
-  });
+  await expect(live.client.call("ssh.connect", { hostId: legacy.id }, { write: true })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(
+    live.client.call<Summary>(
+      "ssh.hosts.configure",
+      {
+        name: "owner behind legacy jump",
+        host: "127.0.0.1",
+        port: remote.port,
+        user: "fixture",
+        authKind: "agent",
+        jumpHostIds: [legacy.id],
+        expectedRevision: null,
+      },
+      { write: true },
+    ),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(
+    live.client.call<{ id: string; revision: string }>(
+      "ssh.forwarding.rules.save",
+      {
+        name: "legacy rule",
+        hostId: legacy.id,
+        mode: "local",
+        listenPort: 43190,
+        target: { host: "127.0.0.1", port: remote.port },
+        resume: false,
+      },
+      { write: true },
+    ),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect(remote.conns).toHaveLength(0);
+  const current = await live.client.call<Summary>("ssh.hosts.configure", { name: "现行配置", host: "127.0.0.1", port: remote.port, user: "fixture", authKind: "agent", expectedRevision: null }, { write: true });
+  expect(await live.client.call("ssh.hosts.list")).toEqual([expect.objectContaining({ id: current.hostId, revision: current.revision })]);
   expect(readFileSync(profile, "utf8")).toBe(original);
   await expect(live.client.call("safe.items.reveal", { id: item.id })).rejects.toMatchObject({ code: "CAPABILITY_NOT_FOUND" });
   expect([readFileSync(item.metadataPath), readFileSync(item.sealedPath)]).toEqual(oldBytes);
+});
+
+engineTest("SFTP 拒绝仅绑定主机的旧请求，绑定原文件会话后可读取", async () => {
+  const { client, engine } = await fixture();
+  const remote = await server({});
+  const { hostId } = await client.call<Summary>(
+    "ssh.hosts.configure",
+    { name: "SFTP fixture", host: "127.0.0.1", port: remote.port, user: "fixture", authKind: "password", expectedRevision: null, credentials: [{ purpose: "password", action: "replace", value: "pw" }] },
+    { write: true },
+  );
+  expect(await connect(client, engine, hostId)).toBe("OK");
+  await expect(client.call("ssh.sftp.list", { hostId })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(remote.sftpChannels()).toEqual({ opened: 0, closed: 0 });
+  const { fileSessionId } = await client.call<{ fileSessionId: string }>("ssh.fileSessions.open", { hostId }, { write: true });
+  await expect(client.call("ssh.sftp.list", { fileSessionId })).resolves.toMatchObject({ path: "/home/test" });
+  await vi.waitFor(() => expect(remote.sftpChannels()).toEqual({ opened: 1, closed: 1 }));
 });
 
 engineTest(
@@ -376,7 +452,14 @@ engineTest(
     expect(await connect(live.client, live.engine, saved.hostId)).toBe("OK");
     const cleared = await live.client.call<Summary>("ssh.hosts.configure", { ...profile, hostId: saved.hostId, expectedRevision: current?.revision, credentials: [{ purpose: "password", action: "clear" }] });
     expect(cleared.configured).toBe(false);
-    expect(await connect(live.client, live.engine, saved.hostId)).toBe("SSH_AUTH_FAILED");
+    const { attemptId } = await live.client.call<{ attemptId: string }>("ssh.connect", { hostId: saved.hostId, background: true }, { write: true });
+    const clearedStatus = async () => (await live.client.call<ConnectionStatus[]>("ssh.connections.status")).find((status) => status.attemptId === attemptId);
+    await expect.poll(async () => (await clearedStatus())?.state).toBe("auth-waiting");
+    const pending = await clearedStatus();
+    if (pending?.state !== "auth-waiting") throw new Error("Missing password prompt after clearing saved credentials");
+    const { hop, promptId } = pending.authPrompt;
+    expect(await live.client.call("ssh.authentication.answer", { attemptId, hop, promptId, answers: null }, { write: true })).toEqual({ applied: true });
+    await expect.poll(async () => (await clearedStatus())?.state).toBe("failed");
     const replaced = await save(cleared.revision, original, saved.hostId);
     expect(replaced.configured).toBe(true);
     expect(await connect(live.client, live.engine, saved.hostId)).toBe("OK");

@@ -1,6 +1,7 @@
 import { Command, CommanderError, Option } from "commander";
 import { callCapability, discoverCapabilities, readCallFile, readCapabilityOperation, render } from "./commands/call.js";
-import { ConnectError, connect, engineLifecycle, type Connection } from "./connect.js";
+import { downloadSshFile, uploadSshFile } from "./commands/ssh-files.js";
+import { ConnectError, connect, connectCapabilityEndpoint, engineLifecycle, type CapabilityConnection } from "./connect.js";
 import { CapabilityIntentKeySchema, CapabilityOperationLookupSchema, errors, type CapabilityResult } from "@huhu/contracts";
 import { buildGuideFiles, guideManual } from "@huhu/plugin-agent-guide/shared";
 import type { EngineMode } from "@huhu/vault";
@@ -22,6 +23,8 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
     .exitOverride()
     .configureOutput({ writeOut: (s) => io.out(s.trimEnd()), writeErr: (s) => io.err(s.trimEnd()) });
   let code = 0;
+  let downloadInterrupted = false;
+  const explicitEngine = () => new Option("--engine <url>", "通过已配置的回环隧道使用另一台机器的 Engine（从环境读取 HUHU_CLI_TOKEN）").conflicts("vault");
 
   const engine = program.command("engine").description("管理所选 Vault 的本机 Engine。计划只在机器和 Engine 在线时运行");
   for (const [action, description] of [
@@ -55,9 +58,10 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
     .option("--input-json <json>", "输入 JSON", "{}")
     .addOption(new Option("--input-file <path>", "从 UTF-8 文件读取 JSON，- 表示标准输入（与 --input-json 互斥）").conflicts("inputJson"))
     .option("--vault <path>", "Vault 路径")
+    .addOption(explicitEngine())
     .option("--intent-key <key>", "在支持的能力中用原意图键提交或重试")
     .option("--json", "输出 CapabilityResult JSON")
-    .action(async (capability: string, o: { inputJson: string; inputFile?: string; vault?: string; json?: boolean; intentKey?: string }) => {
+    .action(async (capability: string, o: { inputJson: string; inputFile?: string; vault?: string; engine?: string; json?: boolean; intentKey?: string }) => {
       let text = o.inputJson;
       if (o.inputFile !== undefined) {
         const file = await readCallFile(o.inputFile);
@@ -84,7 +88,7 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
         return;
       }
       try {
-        const conn = await connect(o.vault);
+        const conn = await connectCapabilityEndpoint(o.vault, o.engine);
         const r = render(await callCapability(conn, capability, input, intent.data), o.json === true);
         io.out(r.out);
         code = r.code;
@@ -102,11 +106,14 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
     .option("--capability <name>", "原能力名")
     .option("--intent-key <key>", "原意图键")
     .option("--vault <path>", "Vault 路径")
+    .addOption(explicitEngine())
     .option("--json", "输出 CapabilityResult JSON")
-    .action(async (operationId: string | undefined, o: { capability?: string; intentKey?: string; vault?: string; json?: boolean }) => {
+    .action(async (operationId: string | undefined, o: { capability?: string; intentKey?: string; vault?: string; engine?: string; json?: boolean }) => {
       const lookup = CapabilityOperationLookupSchema.safeParse({ ...(operationId && { operationId }), ...(o.capability && { capability: o.capability }), ...(o.intentKey && { intentKey: o.intentKey }) });
       try {
-        const result = lookup.success ? await readCapabilityOperation(await connect(o.vault), lookup.data) : { ok: false as const, error: errors.invalidInput("传入操作标识，或一起传入能力名和原意图键").toJSON() };
+        const result = lookup.success
+          ? await readCapabilityOperation(await connectCapabilityEndpoint(o.vault, o.engine), lookup.data)
+          : { ok: false as const, error: errors.invalidInput("传入操作标识，或一起传入能力名和原意图键").toJSON() };
         const shown = render(result, o.json === true);
         io.out(shown.out);
         code = shown.code;
@@ -137,7 +144,8 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
       }
     });
 
-  const shortcut = (cmd: Command, capability: string | ((conn: Connection) => Promise<CapabilityResult<unknown>>), build: (opts: Record<string, unknown>, args: string[]) => unknown = () => ({})) => {
+  type Shortcut = (conn: CapabilityConnection, options: Record<string, unknown>, args: string[]) => Promise<CapabilityResult<unknown>>;
+  const shortcut = (cmd: Command, capability: string | Shortcut, build: (opts: Record<string, unknown>, args: string[]) => unknown = () => ({})) => {
     cmd
       .option("--vault <path>", "Vault 路径")
       .option("--json", "输出 CapabilityResult JSON")
@@ -146,8 +154,8 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
         const opts = command.opts() as Record<string, unknown>;
         const args = a.slice(0, -2) as string[];
         try {
-          const conn = await connect(opts["vault"] as string | undefined);
-          const result = typeof capability === "string" ? await callCapability(conn, capability, build(opts, args)) : await capability(conn);
+          const conn = await connectCapabilityEndpoint(opts["vault"] as string | undefined, opts["engine"] as string | undefined);
+          const result = typeof capability === "string" ? await callCapability(conn, capability, build(opts, args)) : await capability(conn, opts, args);
           const r = render(result, opts["json"] === true);
           io.out(r.out);
           code = r.code;
@@ -159,9 +167,44 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
         }
       });
   };
+
+  const ssh = program.command("ssh").description("在客户端机器分块读写 SSH 文件");
+  shortcut(
+    ssh
+      .command("upload <local-path> <remote-path>")
+      .description("上传客户端文件，重用原意图键可核对续传")
+      .requiredOption("--session <id>", "当前主体的 SSH 文件会话")
+      .requiredOption("--intent-key <key>", "保留并重用上传意图键")
+      .addOption(explicitEngine())
+      .option("--expected-revision <revision>", "核对原目标修订后覆盖"),
+    (conn, opts, [localPath, remotePath]) =>
+      uploadSshFile(conn, {
+        localPath: localPath!,
+        remotePath: remotePath!,
+        fileSessionId: opts["session"] as string,
+        intentKey: opts["intentKey"] as string,
+        ...(opts["expectedRevision"] !== undefined && { expectedRevision: opts["expectedRevision"] as string }),
+      }),
+  );
+  shortcut(
+    ssh.command("download <remote-path> <local-path>").description("验证有界块后发布客户端文件").requiredOption("--session <id>", "当前主体的 SSH 文件会话").addOption(explicitEngine()).option("--overwrite", "确认替换客户端文件"),
+    async (conn, opts, [remotePath, localPath]) => {
+      const controller = new AbortController();
+      const interrupt = () => controller.abort();
+      process.on("SIGINT", interrupt);
+      try {
+        const result = await downloadSshFile(conn, { localPath: localPath!, remotePath: remotePath!, fileSessionId: opts["session"] as string, overwrite: opts["overwrite"] === true, signal: controller.signal });
+        downloadInterrupted = controller.signal.aborted && !result.ok;
+        return result;
+      } finally {
+        process.removeListener("SIGINT", interrupt);
+      }
+    },
+  );
+  shortcut(ssh.command("cancel-upload <transfer-id>").description("取消并收回尚未发布的上传").addOption(explicitEngine()), "ssh.transfers.upload.cancel", (_opts, [transferId]) => ({ transferId }));
   shortcut(program.command("guide").description("Agent 指南").command("status"), "guide.status", () => ({}));
   shortcut(program.command("plugins").description("插件").command("list"), "plugins.list", () => ({}));
-  shortcut(program.command("capabilities").description("能力发现").command("list"), discoverCapabilities);
+  shortcut(program.command("capabilities").description("能力发现").command("list").addOption(explicitEngine()), discoverCapabilities);
   shortcut(program.command("notes").description("笔记").command("list"), "notes.list", () => ({}));
   const tasks = program.command("tasks").description("任务");
   shortcut(
@@ -222,5 +265,5 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
     if (e instanceof CommanderError) return e.exitCode === 0 ? 0 : 2;
     throw e;
   }
-  return code;
+  return downloadInterrupted ? 130 : code;
 }

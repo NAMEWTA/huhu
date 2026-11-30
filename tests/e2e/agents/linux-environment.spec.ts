@@ -65,7 +65,7 @@ async function startDesktop(protection: boolean) {
     HUHU_VAULT: path.join(directory, "vault"),
     ...(!protection && { DBUS_SESSION_BUS_ADDRESS: "unix:path=" + path.join(directory, "unavailable-bus") }),
     ...(!packaged && { HUHU_AGENT_PTY_HOST: protection ? nativePath : path.join(directory, "unavailable-helper") }),
-    ...(!packaged && process.env["HUHU_HERDR_BIN"] && { HUHU_HERDR_BIN: process.env["HUHU_HERDR_BIN"] }),
+    ...(!packaged && process.env["HUHU_HOMECLI_HC_BIN"] && { HUHU_HOMECLI_HC_BIN: process.env["HUHU_HOMECLI_HC_BIN"] }),
   };
   const args = ["--no-sandbox", "--user-data-dir=" + path.join(directory, "desktop")];
   try {
@@ -74,8 +74,8 @@ async function startDesktop(protection: boolean) {
       const page = await app.firstWindow();
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
       if (packaged) await confirmCandidate(app, page);
-      const settings = await call<{ settings: { revision: number } }>(page, "agent.settings.get", {});
-      await call(page, "agent.settings.update", { expectedRevision: settings.settings.revision, defaultAgent: "codex", agents: { codex: { command: program, args: [] } } });
+      const settings = await call<{ settings: { revision: number } }>(page, "homecli.runtime.settings.get", {});
+      await call(page, "homecli.runtime.settings.update", { expectedRevision: settings.settings.revision, defaultAgent: "codex", agents: { codex: { command: program, args: [] } } });
       return {
         app,
         page,
@@ -136,7 +136,7 @@ async function preview(page: Page, profile: Profile) {
 }
 
 async function currentSession(page: Page): Promise<Session> {
-  const sessions = () => call<Session[]>(page, "agent.sessions.list", {});
+  const sessions = () => call<Session[]>(page, "homecli.sessions.list", {});
   await expect.poll(async () => (await sessions()).filter(({ state }) => state === "running")).toHaveLength(1);
   return (await sessions()).find(({ state }) => state === "running")!;
 }
@@ -147,10 +147,10 @@ async function finishFromTerminal(page: Page, session: Session, proof: string, r
   await pane.locator(".xterm").click();
   await page.keyboard.type("q");
   await expect.poll(() => observe(proof).some(({ event }) => event === "input")).toBe(true);
-  const current = async () => (await call<Session[]>(page, "agent.sessions.list", {})).find(({ id }) => id === session.id);
+  const current = async () => (await call<Session[]>(page, "homecli.sessions.list", {})).find(({ id }) => id === session.id);
   let exitCode = 17;
   if (returnsToShell) {
-    const output = async () => (await call<{ text: string }>(page, "agent.sessions.output", { id: session.id })).text;
+    const output = async () => (await call<{ text: string }>(page, "homecli.sessions.output", { id: session.id })).text;
     await expect.poll(output).toContain("HUHU_PTY AGENT_EXIT 17");
     await expect.poll(current).toMatchObject({ state: "running", terminalId: session.terminalId });
     await page.keyboard.type('printf "return-shell:%s:%s\\n" "$HUHU_AGENT_FIXTURE_PLAIN" "${HUHU_AGENT_FIXTURE_SECRET+present}"');
@@ -167,7 +167,7 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
   const desk = await startDesktop(false);
   try {
     const { page, proof } = desk;
-    const profile = await call<Profile>(page, "agent.launch.environments.save", {
+    const profile = await call<Profile>(page, "homecli.sessions.environments.save", {
       expectedRevision: null,
       name: "Linux 普通实测",
       provider: "codex",
@@ -179,8 +179,8 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
       changes: [],
     });
     await page.getByRole("button", { name: "设置", exact: true }).first().click();
-    await page.getByTestId("settings-nav-agent-cli").click();
-    const settings = page.getByTestId("agent-environment-settings");
+    await page.getByTestId("settings-nav-homecli").click();
+    const settings = page.getByTestId("homecli-environment-settings");
     await settings.getByRole("button", { name: "编辑启动环境 " + profile.name }).click();
     const edit = page.getByRole("dialog", { name: "编辑启动环境" });
     await expect(edit.getByLabel("变量值", { exact: true }).nth(1)).toHaveValue("original");
@@ -188,7 +188,7 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await edit.getByRole("button", { name: "保存启动环境" }).click();
     await expect(edit).toBeHidden();
 
-    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "homecli" }).first().click();
     const dialog = await preview(page, profile);
     await expect(dialog).toContainText(plainName);
     await expect(dialog).not.toContainText("fixture-ordinary");
@@ -209,7 +209,7 @@ test("Linux 受保护 Agent 在 Safe 三态使用真实 PTY、键盘和 resize�
   const synthetic = "fixture-agent-private-" + randomUUID();
   let profile: Profile | undefined;
   try {
-    profile = await call<Profile>(page, "agent.launch.environments.save", {
+    profile = await call<Profile>(page, "homecli.sessions.environments.save", {
       expectedRevision: null,
       name: "Linux 保护实测",
       provider: "codex",
@@ -223,7 +223,7 @@ test("Linux 受保护 Agent 在 Safe 三态使用真实 PTY、键盘和 resize�
       changes: [{ name: protectedName, action: "replace", value: synthetic }],
     });
     expect(await call(page, "safe.status", {})).toMatchObject({ initialized: false });
-    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "homecli" }).first().click();
 
     for (const stage of ["uninitialized", "locked", "disabled"]) {
       if (stage === "locked") {
@@ -247,14 +247,14 @@ test("Linux 受保护 Agent 在 Safe 三态使用真实 PTY、键盘和 resize�
       expect(started.rows).toBeGreaterThan(0);
       expect(started.detached).toBeGreaterThan(0);
       const session = await currentSession(page);
-      const terminalOutput = () => call<{ text: string }>(page, "agent.sessions.output", { id: session.id });
+      const terminalOutput = () => call<{ text: string }>(page, "homecli.sessions.output", { id: session.id });
       await expect.poll(async () => (await terminalOutput()).text).toContain("fixture:redact [REDACTED]");
       expect((await terminalOutput()).text).not.toContain(synthetic);
       if (stage === "uninitialized") {
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(920, 680));
         await expect.poll(() => observe(proof).some(({ event, columns, rows }) => event === "resized" && (columns !== started.columns || rows !== started.rows))).toBe(true);
         await page.getByRole("button", { name: "知识库" }).first().click();
-        await page.getByRole("button", { name: "Agent CLI" }).first().click();
+        await page.getByRole("button", { name: "homecli" }).first().click();
       }
       await finishFromTerminal(page, session, proof, true);
       await expect.poll(() => existsSync(`/proc/${started.detached}`)).toBe(false);
@@ -267,14 +267,14 @@ test("Linux 受保护 Agent 在 Safe 三态使用真实 PTY、键盘和 resize�
     copyFileSync(fixture!, program);
     chmodSync(program, 0o700);
     const response = page.waitForResponse(
-      (candidate) => candidate.url().endsWith("/api/v1/call") && candidate.request().method() === "POST" && (candidate.request().postDataJSON() as { capability?: string }).capability === "agent.workspace.launchProtected",
+      (candidate) => candidate.url().endsWith("/api/v1/call") && candidate.request().method() === "POST" && (candidate.request().postDataJSON() as { capability?: string }).capability === "homecli.sessions.launchProtected",
     );
     await dialog.getByRole("button", { name: "确认启动" }).click();
     expect(await (await response).json()).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     expect(existsSync(proof)).toBe(false);
   } finally {
     try {
-      if (profile) await call(page, "agent.launch.environments.remove", { id: profile.id, expectedRevision: profile.revision });
+      if (profile) await call(page, "homecli.sessions.environments.remove", { id: profile.id, expectedRevision: profile.revision });
     } finally {
       await desk.close();
     }

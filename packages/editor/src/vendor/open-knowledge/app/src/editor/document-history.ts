@@ -1,5 +1,6 @@
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
+import { FORM_WRITE_ORIGIN } from '../../../core/src/bridge/form-write-origin';
 import { OBSERVER_SYNC_ORIGIN } from '../../../server-bridge/observer-origin';
 
 const historyByDocument = new WeakMap<Y.Doc, Y.UndoManager>();
@@ -14,7 +15,7 @@ export function documentHistory(doc: Y.Doc): Y.UndoManager {
   let projectingUserEdit = false;
   let priorGroup: number | undefined;
   const history = new Y.UndoManager([source, rich], {
-    trackedOrigins: new Set([ySyncPluginKey, OBSERVER_SYNC_ORIGIN]),
+    trackedOrigins: new Set([ySyncPluginKey, OBSERVER_SYNC_ORIGIN, FORM_WRITE_ORIGIN]),
     captureTransaction(transaction) {
       const changedTypes: ReadonlyMap<unknown, unknown> = transaction.changedParentTypes;
       if (!changedTypes.has(source) && !changedTypes.has(rich)) {

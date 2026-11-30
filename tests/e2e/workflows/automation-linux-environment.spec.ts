@@ -184,7 +184,7 @@ test("Linux 桌面批准 sh，CLI 和 MCP 配置及运行沿用原请求", async
     expect(denied.content?.[0]?.text).toContain("终端规则未获本机批准");
     expect((await readFile(starts, "utf8")).trim().split("\n")).toEqual(["launched", "launched"]);
     if (candidate) {
-      expect(await desktop("agent.core.status")).toMatchObject({ state: "connected" });
+      expect(await desktop("homecli.runtime.coreStatus")).toMatchObject({ state: "connected" });
       const core = await candidate.confirmCore();
       const engine = await candidate.confirmEngine();
       expect(url).toBe(`${engine.endpoint}/mcp`);

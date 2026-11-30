@@ -1,6 +1,5 @@
 import type { PlanSummary, PlanTrigger } from "@huhu/contracts";
-import { presetOf } from "./cron-presets.js";
-import { t } from "./i18n.js";
+import { describeCron } from "./cron-presets.js";
 
 export const occurrenceLabel = {
   scheduled: "已安排",
@@ -54,10 +53,7 @@ export function describeTrigger(trigger: PlanTrigger): string {
       return `事件 · ${trigger.event}`;
     case "calendar":
       return `${calendarFrequencyLabel[trigger.frequency]} · ${trigger.startOn} 起`;
-    case "cron": {
-      const preset = presetOf(trigger.expression);
-      const summary = preset.preset === "custom" ? trigger.expression : `${t.presets[preset.preset]}${["daily", "weekdays", "monday", "weekly"].includes(preset.preset) ? ` ${preset.time}` : ""}`;
-      return `${summary} · ${trigger.zone}`;
-    }
+    case "cron":
+      return describeCron(trigger.expression, trigger.zone);
   }
 }

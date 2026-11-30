@@ -1,8 +1,12 @@
 import { chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
+import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
+import { createRequire } from "node:module";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { openCandidateDesktop, withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { disposeCandidate } from "../helpers/candidate-package.js";
 import { openApp } from "../helpers/launch.js";
@@ -78,6 +82,66 @@ async function saveFromAppMenu(app: ElectronApplication, page: Page) {
   await expect.poll(() => activate(false)).toBe(true);
   expect(await activate(true)).toBe(true);
 }
+
+test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作区并按入口撤权", async () => {
+  test.skip(!browserBinary, "当前环境未安装 Playwright Chromium 或 Microsoft Edge");
+  test.setTimeout(75_000);
+  const desktop = await openSharedApp({ identityAttachment: "homecli-cutover-identity" });
+  let browser: Browser | undefined;
+  let sdk: { close(): Promise<void> } | undefined;
+  await withFixtureCleanup(async () => {
+    await engineReady(desktop.page);
+    const { id } = await call<{ id: string }>(desktop.page, "homecli.workspaces.local.save", { name: "共用工作区", root: desktop.vault });
+    const { addresses } = await call<{ addresses: { url: string }[] }>(desktop.page, "web.share.start", { mode: "local", port: 0 });
+    const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
+    browser = await chromium.launch({ executablePath: browserBinary!, headless: true });
+    const web = await browser.newPage();
+    await visitInvite(web, links[0]!, new URL(addresses[0]!.url).origin);
+    for (const page of [desktop.page, web]) {
+      await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+      await expect(page.getByTestId("homecli-space-item").filter({ hasText: "共用工作区" })).toHaveAttribute("data-space-id", id);
+      await expect(page.getByRole("button", { name: "Agent CLI", exact: true })).toHaveCount(0);
+    }
+    const capability = "homecli.workspaces.local.list";
+    const mcpName = capability.replaceAll(".", "_");
+    await call(desktop.page, "gateway.update", { capability, exposed: true });
+    const { token } = await call<{ token: string }>(desktop.page, "gateway.tokens.create", { name: "homecli cutover" });
+    await call(desktop.page, "gateway.mcp.update", { enabled: true });
+    const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
+    const invokeCli = async (...args: string[]) => {
+      const { stdout } = await promisify(execFile)(process.execPath, [cli, ...args, "--vault", desktop.vault, "--json"]);
+      return JSON.parse(stdout);
+    };
+    expect(await invokeCli("capabilities", "list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ name: capability })]) });
+    const spaces = expect.arrayContaining([expect.objectContaining({ id, name: "共用工作区" })]);
+    expect(await invokeCli("call", capability, "--input-json", "{}")).toMatchObject({ ok: true, data: spaces });
+    const resolve = createRequire(cli).resolve;
+    const { Client } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/index.js")).href);
+    const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/streamableHttp.js")).href);
+    const client = new Client({ name: "homecli-cutover", version: "1" });
+    sdk = client;
+    const endpoint = await desktop.page.evaluate(async () => (await window.huhuHost!.engine()).baseUrl);
+    await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", endpoint), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+    const tools = (await client.listTools()).tools;
+    expect(tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: mcpName, inputSchema: expect.objectContaining({ type: "object" }) })]));
+    expect(tools).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: "agent_spaces_list" })]));
+    expect(await client.callTool({ name: mcpName, arguments: {} })).toMatchObject({ structuredContent: { data: spaces } });
+    await call(desktop.page, "gateway.update", { capability, exposed: false });
+    expect((await client.listTools()).tools).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: mcpName })]));
+    await call(desktop.page, "plugins.setEnabled", { id: "homecli", enabled: false });
+    for (const page of [desktop.page, web]) await expect(page.getByRole("button", { name: "homecli", exact: true })).toHaveCount(0);
+  }, async () => {
+    try {
+      await sdk?.close();
+    } finally {
+      try {
+        await browser?.close();
+      } finally {
+        await desktop.close();
+      }
+    }
+  });
+});
 
 test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板保存重开", async () => {
   const testInfo = test.info();

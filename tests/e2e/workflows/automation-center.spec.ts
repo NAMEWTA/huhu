@@ -291,7 +291,7 @@ test("AW2：模板只填草稿，目录组合筛选并保留原计划身份", as
     await templates.click();
     await page.getByRole("button", { name: "使用模板 · 周期提醒" }).click();
     await expect(page.getByLabel("规则名称")).toHaveValue("周期提醒");
-    await page.getByTestId("rule-editor").getByRole("button", { name: "取消", exact: true }).click();
+    await page.getByTestId("rule-dialog").getByRole("button", { name: "取消", exact: true }).click();
     const list = () => call<{ plans: PlanSummary[] }>(page, "automations.plans.list", {});
     expect((await list()).plans).toHaveLength(0);
     await center.getByRole("button", { name: "从模板新建" }).click();
@@ -332,7 +332,8 @@ test("AW3：扫描草稿预览无写入，关闭保护草稿并保留并发冲�
     await center.getByRole("button", { name: "从模板新建" }).click();
     await page.getByRole("button", { name: "使用模板 · 扫描 Agent 任务" }).click();
     const dialog = page.getByTestId("rule-dialog");
-    const editor = dialog.getByTestId("rule-editor");
+    const editor = dialog;
+    await editor.getByText("高级", { exact: true }).click();
     await editor.getByLabel("派遣窗口").selectOption("week");
     await editor.getByLabel("包括逾期").check();
     await editor.getByLabel("每次并发上限").fill("3");
@@ -348,6 +349,7 @@ test("AW3：扫描草稿预览无写入，关闭保护草稿并保留并发冲�
     await expect(dialog).toBeHidden();
 
     await center.getByTestId("rule-edit").click();
+    await editor.getByText("高级", { exact: true }).click();
     await expect(editor.getByLabel("派遣窗口")).toHaveValue("week");
     await expect(editor.getByLabel("每次并发上限")).toHaveValue("3");
     await expect(editor.getByLabel("包括逾期")).toBeChecked();
@@ -430,7 +432,7 @@ test("AW3：独立 Web 窄容器保留编辑内容和返回焦点", async () => 
     const row = web.getByTestId("rule-row").first();
     await row.click();
     await web.getByTestId("rule-edit").click();
-    const editor = web.getByTestId("rule-editor");
+    const editor = web.getByTestId("rule-dialog");
     await expect(editor.getByLabel("cron 表达式")).toHaveValue("0 9 1 * *");
     await editor.getByLabel("通知内容").fill("窄工作台输入");
     const dialog = web.getByTestId("rule-dialog");
@@ -580,7 +582,7 @@ test("AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时�
 test("同一 Vault 的双端目录列出每个来源并同步修订", async () => {
   test.setTimeout(90_000);
   await openDomainPlans(async ({ page, mail, git, gitPull, ssh }) => {
-    const [space] = await call<{ id: string }[]>(page, "agent.spaces.list", {});
+    const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     const task = await call<TaskDto>(page, "tasks.create", {
       title: "双端原任务",
       type: "agent",
@@ -590,8 +592,8 @@ test("同一 Vault 的双端目录列出每个来源并同步修订", async () =
     const remind = randomUUID();
     const reminder = await call<PlanSummary>(page, "automations.plans.createTaskReminder", { taskId: task.id, scheduledFor, intentId: remind }, remind);
     const followUp = await call<{ planId: string }>(page, "automations.followUps.schedule", { taskId: task.id, scheduledFor, expectedRevision: null });
-    const [spaceVersion] = await call<{ id: string; revision: number }[]>(page, "agent.spaces.list", {});
-    const session = await call<{ id: string }>(page, "agent.sessions.launch", {
+    const [spaceVersion] = await call<{ id: string; revision: number }[]>(page, "homecli.workspaces.local.list", {});
+    const session = await call<{ id: string }>(page, "homecli.sessions.launch", {
       provider: "shell",
       spaceId: spaceVersion!.id,
       spaceRevision: spaceVersion!.revision,
@@ -601,7 +603,7 @@ test("同一 Vault 的双端目录列出每个来源并同步修订", async () =
     const observations = [];
     for (const [title, target] of [
       ["任务观察", { kind: "task", id: task.id }],
-      ["会话观察", { kind: "agent-session", id: session.id }],
+      ["会话观察", { kind: "homecli-session", id: session.id }],
     ] as const) {
       const intentId = randomUUID();
       observations.push(
@@ -847,7 +849,7 @@ test("AW3：保存请求在途时退出不被取消，响应返回后桌面进�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-editor");
+    const editor = page.getByTestId("rule-dialog");
     await editor.getByLabel("规则名称").fill("整理周报");
     await editor.getByTestId("rule-kind").selectOption("agent_prompt");
     await expect(editor.getByTestId("rule-provider")).toContainText("Claude Code", { timeout: 15_000 });

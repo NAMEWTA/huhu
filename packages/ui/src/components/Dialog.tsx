@@ -34,7 +34,10 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
     const invoker = returnFocusRef?.current ?? previousFocus;
     if (open && !d.open) {
       d.showModal();
-      const initial = initialFocusRef?.current ?? d.querySelector<HTMLElement>(".hu-modal-body input:not([type=hidden]), .hu-modal-body textarea, .hu-modal-body select");
+      const body = d.querySelector(".hu-modal-body");
+      const initial = initialFocusRef?.current ?? body?.querySelector<HTMLElement>(
+        'input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])',
+      );
       initial?.focus();
     }
     if (!open && d.open) d.close();
@@ -102,15 +105,16 @@ export interface FormDialogProps extends Omit<DialogProps, "children" | "actions
   aside?: ReactNode;
   advanced?: ReactNode;
   actions(formId: string): ReactNode;
+  onChange?: FormEventHandler<HTMLFormElement>;
   onSubmit: FormEventHandler<HTMLFormElement>;
 }
 
 /** The body is the only scrollable area. Submit buttons in the fixed footer target the form by ID. */
-export function FormDialog({ main, aside, advanced, actions, onSubmit, wide = Boolean(aside), ...dialog }: FormDialogProps) {
+export function FormDialog({ main, aside, advanced, actions, onChange, onSubmit, wide = Boolean(aside), ...dialog }: FormDialogProps) {
   const formId = useId();
   return (
     <Dialog {...dialog} wide={wide} actions={actions(formId)}>
-      <form id={formId} className="hu-form-columns" onSubmit={onSubmit}>
+      <form id={formId} className="hu-form-columns" onChange={onChange} onSubmit={onSubmit}>
         <div className="hu-form-grid">
           <div className="hu-form-primary">{main}</div>
           {aside ? <div className="hu-form-aside">{aside}</div> : null}

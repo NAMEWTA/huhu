@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, root, USER_DATA_ARG } from "./helpers/launch.js";
 
-const MODULES = ["工作台", "任务", "知识库", "收件箱", "保险箱", "自动化", "版本历史", "远程连接", "Agent CLI", "健康中心", "能力网关", "插件中心", "设置"];
+const MODULES = ["工作台", "任务", "知识库", "收件箱", "保险箱", "自动化", "版本历史", "远程连接", "homecli", "健康中心", "能力网关", "插件中心", "设置"];
 
 for (const size of [
   { width: 1024, height: 768 },

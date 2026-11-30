@@ -17,7 +17,7 @@ import {
   TaskMcpAuthorizationSchema,
   RecentTaskRunSchema,
 } from "@huhu/contracts";
-import { AgentDispatchTargetSchema } from "@huhu/plugin-agent-cli/engine";
+import { AgentDispatchTargetSchema } from "@huhu/plugin-homecli/engine";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { canonicalJson } from "../shared/input.js";
@@ -315,6 +315,7 @@ export class DispatchStore {
       if (fingerprint(snapshot) !== snapshotHash || fingerprint(retryOf?.intent ?? { input, source }) !== requestHash) throw new Error("请求或快照校验失败");
       if ((receipt.state === "pending" && claim) || (["claimed", "sending", "running", "unknown"].includes(receipt.state) && !claim)) throw new Error("领取状态与记录不符");
       const execution = record.boundExecution;
+      const selectedHost = record.agentTarget?.mode !== "resume" ? record.agentTarget?.host : undefined;
       if (record.stop && (!execution || receipt.state !== "running")) throw new Error("停止意图的原执行绑定无效");
       if (
         execution &&
@@ -324,7 +325,8 @@ export class DispatchStore {
           execution.dispatchId !== receipt.dispatchId ||
           execution.runId !== receipt.runId ||
           execution.attempt !== receipt.attempt ||
-          execution.sessionBinding.machineId !== claim?.machineId)
+          execution.sessionBinding.machineId !== (selectedHost?.machineId ?? claim?.machineId) ||
+          (selectedHost !== undefined && (execution.sessionBinding.coreId !== selectedHost.coreId || !execution.sessionBinding.coreAddress.includes("/"))))
       ) {
         throw new Error("执行绑定与派遣记录不符");
       }

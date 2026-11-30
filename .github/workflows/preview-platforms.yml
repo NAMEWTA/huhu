@@ -86,14 +86,6 @@ jobs:
         if: runner.os == 'Windows'
         working-directory: native/agent-pty
       - run: pnpm install --frozen-lockfile
-      - name: Fetch locked Herdr Core (Windows)
-        if: runner.os == 'Windows'
-        # Git Bash can put GNU tar ahead of Windows tar for Node subprocesses.
-        shell: pwsh
-        run: node scripts/fetch-herdr.mjs --target $env:TARGET
-      - name: Fetch locked Herdr Core (macOS)
-        if: runner.os == 'macOS'
-        run: node scripts/fetch-herdr.mjs --target "$TARGET"
       # The original CI workflow owns the full lint, typecheck and test checks.
       - run: pnpm notices
       - name: Build from the preview tag

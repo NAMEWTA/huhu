@@ -2,16 +2,15 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { HerdrCore, workspacePackageSnapshot } from "@huhu/plugin-agent-cli/engine";
+import { HerdrCore, workspacePackageSnapshot } from "@huhu/plugin-homecli/engine";
 import * as kernel from "@huhu/kernel";
-import { HuhuError } from "@huhu/contracts";
 import { machineId, Vault } from "@huhu/vault";
 import { unzipSync, zipSync } from "fflate";
 import { assert, expect, test, vi } from "vitest";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
 import { importPackageTo } from "../../desktop/src/main/vault-session.js";
 import { boot, type RunningEngine } from "../src/boot.js";
-import { WORKSPACE_DOCUMENT, emptyLayout, leaves, placeSession, splitPane, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceView } from "../../../plugins/agent-cli/src/shared/workspace-layout.js";
+import { WORKSPACE_DOCUMENT, emptyLayout, leaves, placeSession, splitPane, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 
 const coreBinary = process.env["HUHU_AGENT_LAUNCH_TEST_BIN"];
 
@@ -39,9 +38,9 @@ test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目�
   const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue("absent");
   try {
     engine = await boot({ vaultPath: source, create: true });
-    const [space] = await data<{ id: string }[]>("agent.spaces.list", {});
+    const [space] = await data<{ id: string }[]>("homecli.workspaces.local.list", {});
     assert(space);
-    const outside = await data<{ id: string }>("agent.spaces.save", { name: "外部", root: external });
+    const outside = await data<{ id: string }>("homecli.workspaces.local.save", { name: "外部", root: external });
     const layout: SpaceLayout = {
       tabs: [
         {
@@ -61,13 +60,13 @@ test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目�
     await data("vault.exportPackage", { dest: archive });
     await data("vault.importPackage", { zipPath: archive, targetDir: destination });
     const contents = unzipSync(readFileSync(archive));
-    const snapshot = contents[".huhu/agent-cli/workspace-layout.snapshot.json"];
+    const snapshot = contents[".huhu/homecli/workspace-layout.snapshot.json"];
     expect(snapshot, "package should contain the layout projection").toBeDefined();
     expect(Buffer.from(snapshot!).toString()).not.toContain("source-session-secret");
     expect(Object.keys(contents).some((name) => name.startsWith(".huhu/runtime/"))).toBe(false);
     expect(rpc).toHaveBeenCalledTimes(1);
 
-    const snapshotPath = ".huhu/agent-cli/workspace-layout.snapshot.json";
+    const snapshotPath = ".huhu/homecli/workspace-layout.snapshot.json";
     const badZip = path.join(fixture, "invalid.zip");
     const invalid = Buffer.from(JSON.stringify({ format: 1, spaces: { [space.id]: layout } }));
     const manifest = JSON.parse(Buffer.from(contents["huhu-package.json"]!).toString()) as { files: { path: string; sha256: string; size: number }[] };
@@ -80,7 +79,7 @@ test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目�
     expect(importPackageTo(badZip, badTarget)).toMatchObject({ ok: false, code: "INVALID_INPUT" });
     expect(existsSync(badTarget)).toBe(false);
 
-    await data("plugins.setEnabled", { id: "agent-cli", enabled: false });
+    await data("plugins.setEnabled", { id: "homecli", enabled: false });
     const disabledZip = path.join(fixture, "disabled.zip");
     await data("vault.exportPackage", { dest: disabledZip });
     expect(unzipSync(readFileSync(disabledZip))[snapshotPath]).toEqual(snapshot);
@@ -90,18 +89,18 @@ test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目�
     assert(exported.ok, JSON.stringify(exported));
     const filtered = unzipSync(readFileSync((exported.data as { path: string }).path));
     expect(filtered[snapshotPath]).toBeUndefined();
-    expect(Object.keys(filtered).some((name) => name.startsWith(".huhu/agent-cli/spaces/"))).toBe(false);
+    expect(Object.keys(filtered).some((name) => name.startsWith(".huhu/homecli/spaces/"))).toBe(false);
     expect(rpc).toHaveBeenCalledTimes(callsAfterDisabledExport);
     expect(stopped).not.toContain(sourceEndpoint);
 
     await engine.shutdown();
     engine = await boot({ vaultPath: destination });
-    const restored = await data<WorkspaceView>("agent.workspace.get", { spaceId: space.id });
+    const restored = await data<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id });
     expect(restored.version).toBe(0);
     expect(restored.layout.tabs[0]?.pane).toMatchObject({ kind: "split", axis: "columns", ratio: 0.35 });
     expect(leaves(restored.layout.tabs[0]!.pane)).toMatchObject([{ sessionId: null, unbound: true }, { sessionId: null }]);
-    expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: outside.id })).toMatchObject({ version: 0, layout: { tabs: [] } });
-    expect(await data("agent.spaces.list", {})).toEqual(expect.arrayContaining([expect.objectContaining({ id: outside.id, binding: { status: "needs-binding", reason: "external" } })]));
+    expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: outside.id })).toMatchObject({ version: 0, layout: { tabs: [] } });
+    expect(await data("homecli.workspaces.local.list", {})).toEqual(expect.arrayContaining([expect.objectContaining({ id: outside.id, binding: { status: "needs-binding", reason: "external" } })]));
     expect(existsSync(path.join(engine.vault.runtimeDir, "herdr"))).toBe(false);
     expect(ensure).not.toHaveBeenCalled();
     const restoredEndpoint = new HerdrCore({ bin: "unused", vaultId: engine.vault.id, machineId: machineId(), runtimeDir: path.join(engine.vault.runtimeDir, "herdr") }).endpoint;
@@ -123,12 +122,12 @@ test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目�
       return this.endpoint === restoredEndpoint ? restoredClient : "absent";
     });
     const injection = { tabs: [{ id: "foreign-tab", pane: { kind: "leaf", id: "foreign-leaf", sessionId: "other-space-session" } }] };
-    expect(await call("agent.workspace.save", { spaceId: space.id, baseVersion: 0, layout: injection })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call("homecli.layout.local.save", { spaceId: space.id, baseVersion: 0, layout: injection })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     const edit = { spaceId: space.id, baseVersion: 0, layout: { tabs: [] } };
-    expect(await call("agent.workspace.save", edit)).toMatchObject({ ok: false, error: { code: "HERDR_UNAVAILABLE" } });
-    expect(await data("agent.workspace.get", { spaceId: space.id })).toEqual(restored);
+    expect(await call("homecli.layout.local.save", edit)).toMatchObject({ ok: false, error: { code: "HERDR_UNAVAILABLE" } });
+    expect(await data("homecli.layout.local.get", { spaceId: space.id })).toEqual(restored);
     failCas = false;
-    expect(await data("agent.workspace.save", edit)).toMatchObject({ version: 1, layout: { tabs: [] } });
+    expect(await data("homecli.layout.local.save", edit)).toMatchObject({ version: 1, layout: { tabs: [] } });
     expect(accepted.value).toMatchObject({ revisions: { [space.id]: 1, [outside.id]: 0 }, spaces: { [space.id]: { tabs: [] }, [outside.id]: { tabs: [] } } });
   } finally {
     await engine?.shutdown();
@@ -137,67 +136,37 @@ test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目�
   }
 });
 
-test("冷导出只停止私有 Core，取消和连接无法核对后仍可重试", async () => {
+test("冷导出核对落盘修订，取消和连接无法核对后仍可重试且不启动 Core", async () => {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-cold-")));
   const vault = await Vault.open(root, { create: true });
   const spaceId = "space-fixture";
-  const catalog = path.join(vault.stateDir, "agent-cli", "spaces");
+  const catalog = path.join(vault.stateDir, "homecli", "spaces");
   const docs = path.join(vault.runtimeDir, "herdr", "state", "herdr-core", "huhu");
   const accepted = { version: 3, value: { format: 1, spaces: { [spaceId]: emptyLayout(spaceId) } } };
   const sourceState = JSON.stringify({ [WORKSPACE_DOCUMENT]: accepted, "other-doc": { version: 1, value: "private-fixture" } });
   const sourceFile = path.join(docs, "docs.json");
-  const sourceEndpoint = new HerdrCore({ bin: "unused", vaultId: vault.id, machineId: machineId(), runtimeDir: path.join(vault.runtimeDir, "herdr") }).endpoint;
   const controller = new AbortController();
-  const spawned: string[] = [];
-  const stopped: string[] = [];
-  const mockRpc = vi.fn(async () => accepted);
   const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue(null);
-  const ensure = vi.spyOn(HerdrCore.prototype, "ensure").mockImplementation(async function (this: HerdrCore) {
-    spawned.push(this.endpoint);
-    if (spawned.length === 1) controller.abort();
-    return { call: mockRpc } as unknown as HerdrClient;
-  });
-  const stop = vi.spyOn(HerdrCore.prototype, "stop").mockImplementation(async function (this: HerdrCore) {
-    stopped.push(this.endpoint);
-  });
+  const ensure = vi.spyOn(HerdrCore.prototype, "ensure").mockRejectedValue(new Error("cold export started Core"));
+  const stop = vi.spyOn(HerdrCore.prototype, "stop").mockRejectedValue(new Error("cold export stopped Core"));
   try {
     mkdirSync(catalog, { recursive: true });
     mkdirSync(docs, { recursive: true });
     writeFileSync(path.join(catalog, `${spaceId}.json`), JSON.stringify({ format: 2, id: spaceId, name: "Fixture", createdAt: "2026-11-21", revision: 1, directory: { kind: "vault" } }));
     writeFileSync(sourceFile, sourceState);
     await expect(workspacePackageSnapshot(vault, new AbortController().signal)).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE", retryable: true });
-    expect(ensure).not.toHaveBeenCalled();
     peek.mockResolvedValue("absent");
+    controller.abort();
     await expect(workspacePackageSnapshot(vault, controller.signal)).rejects.toMatchObject({ name: "AbortError" });
-    expect(mockRpc).not.toHaveBeenCalled();
+    writeFileSync(sourceFile, "{truncated");
+    await expect(workspacePackageSnapshot(vault, new AbortController().signal)).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE", retryable: true });
+    writeFileSync(sourceFile, sourceState);
     const retried = await workspacePackageSnapshot(vault, new AbortController().signal);
     expect(retried?.bytes.toString()).toContain(spaceId);
     expect(retried?.bytes.toString()).not.toContain("private-fixture");
-    expect(mockRpc).toHaveBeenCalledExactlyOnceWith("doc.get", { name: WORKSPACE_DOCUMENT }, expect.any(AbortSignal));
-    expect(spawned).toHaveLength(2);
-    expect(new Set(spawned).size).toBe(2);
-    expect(stopped).toEqual(spawned);
-    expect(stopped).not.toContain(sourceEndpoint);
+    expect(ensure).not.toHaveBeenCalled();
+    expect(stop).not.toHaveBeenCalled();
     expect(readFileSync(sourceFile, "utf8")).toBe(sourceState);
-    const unknown = new HuhuError("HERDR_UNAVAILABLE", "fixture stop unknown", { retryable: false, details: { outcome: "unknown" } });
-    stop.mockRejectedValue(unknown);
-    for (const cancel of [false, true]) {
-      const signal = new AbortController();
-      let ownedRuntime = "";
-      ensure.mockImplementation(async function (this: HerdrCore) {
-        ownedRuntime = (this as unknown as { o: { runtimeDir: string } }).o.runtimeDir;
-        if (cancel) signal.abort();
-        return { call: mockRpc } as unknown as HerdrClient;
-      });
-      try {
-        const result = await workspacePackageSnapshot(vault, signal.signal).catch((error: unknown) => error);
-        expect(result).toMatchObject({ code: "HERDR_UNAVAILABLE", retryable: false, details: { outcome: "unknown", cleanup: { runtimeDir: ownedRuntime } } });
-        expect(existsSync(ownedRuntime)).toBe(true);
-      } finally {
-        // ensure is mocked: this fixture never spawned a process in its captured directory.
-        if (ownedRuntime) rmSync(ownedRuntime, { recursive: true, force: true });
-      }
-    }
   } finally {
     [peek, ensure, stop].forEach((mock) => mock.mockRestore());
     await vault.close();
@@ -232,7 +201,7 @@ test.skipIf(!coreBinary)(
     mkdirSync(vaultPath);
     mkdirSync(external);
     mkdirSync(socketDirectory, { mode: 0o700 });
-    vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
     vi.stubEnv("XDG_RUNTIME_DIR", socketDirectory);
     let engine: RunningEngine | undefined;
     let core: HerdrCore | undefined;
@@ -245,12 +214,12 @@ test.skipIf(!coreBinary)(
     try {
       engine = await boot({ vaultPath, create: true });
       core = new HerdrCore({ bin: coreBinary!, vaultId: engine.vault.id, machineId: machineId(), runtimeDir: path.join(engine.vault.runtimeDir, "herdr") });
-      const spaces = () => data<{ id: string; root: string; revision: number; binding: unknown }[]>("agent.spaces.list", {});
+      const spaces = () => data<{ id: string; root: string; revision: number; binding: unknown }[]>("homecli.workspaces.local.list", {});
       const [source] = await spaces();
       assert(source);
-      const outside = await data<{ id: string }>("agent.spaces.save", { name: "外部工作目录", root: external });
-      expect(await data<WorkspaceView>("agent.workspace.save", { spaceId: source.id, baseVersion: 0, layout: { tabs: [] } })).toMatchObject({ version: 1 });
-      const receipts = path.join(engine.vault.stateDir, "agent-cli", "launch-requests");
+      const outside = await data<{ id: string }>("homecli.workspaces.local.save", { name: "外部工作目录", root: external });
+      expect(await data<WorkspaceView>("homecli.layout.local.save", { spaceId: source.id, baseVersion: 0, layout: { tabs: [] } })).toMatchObject({ version: 1 });
+      const receipts = path.join(engine.vault.stateDir, "homecli", "launch-requests");
       mkdirSync(receipts, { recursive: true });
       writeFileSync(path.join(receipts, "fixture.json"), "{}");
       const sourceClient = await core.ensure();
@@ -278,10 +247,10 @@ test.skipIf(!coreBinary)(
           copyCore = new HerdrCore({ bin: coreBinary!, vaultId: copy.vault.id, machineId: machineId(), runtimeDir: path.join(copy.vault.runtimeDir, "herdr") });
           expect.soft(copyCore.endpoint, `${via}副本不能连接源 Core`).not.toBe(sourceEndpoint);
           const request = (capability: string, input: unknown) => copy!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
-          expect(await request("agent.workspace.get", { spaceId: source.id }), `${via}副本应从自己的版本 0 开始`).toMatchObject({ ok: true, data: { version: 0, layout: { tabs: [] } } });
-          expect(await request("agent.core.status", {})).toMatchObject({ ok: true, data: { state: "idle" } });
+          expect(await request("homecli.layout.local.get", { spaceId: source.id }), `${via}副本应从自己的版本 0 开始`).toMatchObject({ ok: true, data: { version: 0, layout: { tabs: [] } } });
+          expect(await request("homecli.runtime.coreStatus", {})).toMatchObject({ ok: true, data: { state: "idle" } });
           expect(existsSync(path.join(copy.vault.runtimeDir, "herdr"))).toBe(false);
-          expect(await request("agent.spaces.list", {})).toMatchObject({
+          expect(await request("homecli.workspaces.local.list", {})).toMatchObject({
             ok: true,
             data: expect.arrayContaining([
               expect.objectContaining({ id: source.id, root: target, binding: { status: "bound" } }),
@@ -291,7 +260,7 @@ test.skipIf(!coreBinary)(
           expect(copyCore.endpoint).not.toBe(sourceEndpoint);
           const updatedLayout = emptyLayout(source.id);
           copySaveAttempted = true;
-          expect(await request("agent.workspace.save", { spaceId: source.id, baseVersion: 0, layout: updatedLayout })).toMatchObject({ ok: true, data: { version: 1, layout: updatedLayout } });
+          expect(await request("homecli.layout.local.save", { spaceId: source.id, baseVersion: 0, layout: updatedLayout })).toMatchObject({ ok: true, data: { version: 1, layout: updatedLayout } });
           expect(await sourceClient.call("doc.get", { name: WORKSPACE_DOCUMENT })).toEqual(sourceDocument);
           expect(await sourceClient.call("terminal.get", { terminal: sourceTerminal.address })).toMatchObject({ address: sourceTerminal.address, state: "live" });
         } finally {
@@ -321,7 +290,7 @@ test.skipIf(!coreBinary)(
       engine = await boot({ vaultPath });
       await data("vault.exportPackage", { dest: coldArchive });
       await expect.poll(() => core!.peek()).toBe("absent");
-      const snapshot = ".huhu/agent-cli/workspace-layout.snapshot.json";
+      const snapshot = ".huhu/homecli/workspace-layout.snapshot.json";
       expect(unzipSync(readFileSync(coldArchive))[snapshot]).toEqual(unzipSync(readFileSync(archive))[snapshot]);
       await data("vault.importPackage", { zipPath: coldArchive, targetDir: destination });
       await engine.shutdown();
@@ -331,20 +300,20 @@ test.skipIf(!coreBinary)(
         expect.arrayContaining([expect.objectContaining({ id: source.id, root: destination, binding: { status: "bound" } }), expect.objectContaining({ id: outside.id, root: "", binding: { status: "needs-binding", reason: "external" } })]),
       );
       const newCoreDir = path.join(engine.vault.runtimeDir, "herdr");
-      expect(await data("agent.core.status", {})).toMatchObject({ state: "idle" });
-      expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: source.id })).toMatchObject({ version: 0, layout: { tabs: [] } });
-      expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: outside.id })).toMatchObject({ version: 0, layout: emptyLayout(outside.id) });
+      expect(await data("homecli.runtime.coreStatus", {})).toMatchObject({ state: "idle" });
+      expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: source.id })).toMatchObject({ version: 0, layout: { tabs: [] } });
+      expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: outside.id })).toMatchObject({ version: 0, layout: emptyLayout(outside.id) });
       const pendingSpace = (await spaces()).find((space) => space.id === outside.id)!;
-      expect(await call("agent.workspace.launch", { spaceId: outside.id, spaceRevision: pendingSpace.revision, provider: "shell", requestId: randomUUID(), baseVersion: 0, target: { kind: "tab" } })).toMatchObject({
+      expect(await call("homecli.sessions.launchInWorkspace", { spaceId: outside.id, spaceRevision: pendingSpace.revision, provider: "shell", requestId: randomUUID(), baseVersion: 0, target: { kind: "tab" } })).toMatchObject({
         ok: false,
         error: { code: "SPACE_INVALID" },
       });
       expect(existsSync(newCoreDir)).toBe(false);
-      expect(existsSync(path.join(engine.vault.stateDir, "agent-cli", "launch-requests"))).toBe(false);
+      expect(existsSync(path.join(engine.vault.stateDir, "homecli", "launch-requests"))).toBe(false);
 
       await engine.shutdown();
       engine = await boot({ vaultPath });
-      expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: source.id })).toMatchObject({ version: 1, layout: { tabs: [] } });
+      expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: source.id })).toMatchObject({ version: 1, layout: { tabs: [] } });
       expect((await spaces()).find((space) => space.id === outside.id)?.root).toBe(external);
     } finally {
       await engine?.shutdown();
@@ -364,7 +333,7 @@ test.skipIf(!coreBinary)(
     const other = path.join(fixture, "other");
     mkdirSync(vaultPath);
     mkdirSync(other);
-    vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
     let engine: RunningEngine | undefined;
     let core: HerdrCore | undefined;
     const call = (capability: string, input: unknown, caller: "desktop" | "cli" = "desktop") => engine!.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
@@ -377,20 +346,20 @@ test.skipIf(!coreBinary)(
       engine = await boot({ vaultPath, create: true });
       const mid = machineId();
       core = new HerdrCore({ bin: coreBinary!, vaultId: engine.vault.id, machineId: mid, runtimeDir: path.join(engine.vault.runtimeDir, "herdr") });
-      const [a] = await data<{ id: string }[]>("agent.spaces.list", {});
-      const b = await data<{ id: string }>("agent.spaces.save", { name: "隔离目录", root: other });
-      const openedA = await data<WorkspaceView>("agent.workspace.get", { spaceId: a!.id });
-      const openedB = await data<WorkspaceView>("agent.workspace.get", { spaceId: b.id });
+      const [a] = await data<{ id: string }[]>("homecli.workspaces.local.list", {});
+      const b = await data<{ id: string }>("homecli.workspaces.local.save", { name: "隔离目录", root: other });
+      const openedA = await data<WorkspaceView>("homecli.layout.local.get", { spaceId: a!.id });
+      const openedB = await data<WorkspaceView>("homecli.layout.local.get", { spaceId: b.id });
       expect(openedA).toMatchObject({ version: 0, layout: emptyLayout(a!.id), writable: true });
       expect(openedB).toMatchObject({ version: 0, layout: emptyLayout(b.id), writable: true });
-      expect(await call("agent.workspace.get", { spaceId: a!.id }, "cli")).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+      expect(await call("homecli.layout.local.get", { spaceId: a!.id }, "cli")).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
 
       const initial = openedA.layout.tabs[0]!;
       const aLayout = { tabs: [{ ...initial, pane: splitPane(initial.pane, initial.pane.id, "left", "edge-a", { kind: "leaf", id: "left-a", sessionId: null }) }] };
-      const confirmed = await data<WorkspaceView>("agent.workspace.save", { spaceId: a!.id, baseVersion: 0, layout: aLayout });
+      const confirmed = await data<WorkspaceView>("homecli.layout.local.save", { spaceId: a!.id, baseVersion: 0, layout: aLayout });
       expect(confirmed).toMatchObject({ version: 1, layout: aLayout });
-      expect(await call("agent.workspace.save", { spaceId: a!.id, baseVersion: 0, layout: { tabs: [] } })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-      expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: b.id })).toMatchObject({ version: 0, layout: openedB.layout });
+      expect(await call("homecli.layout.local.save", { spaceId: a!.id, baseVersion: 0, layout: { tabs: [] } })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: b.id })).toMatchObject({ version: 0, layout: openedB.layout });
 
       const realCall = HerdrClient.prototype.call;
       let sets = 0;
@@ -400,12 +369,12 @@ test.skipIf(!coreBinary)(
         return result as T;
       });
       try {
-        expect(await data<WorkspaceView>("agent.workspace.save", { spaceId: b.id, baseVersion: 0, layout: { tabs: [] } })).toMatchObject({ version: 1, layout: { tabs: [] } });
+        expect(await data<WorkspaceView>("homecli.layout.local.save", { spaceId: b.id, baseVersion: 0, layout: { tabs: [] } })).toMatchObject({ version: 1, layout: { tabs: [] } });
         expect(sets).toBe(1);
       } finally {
         dropped.mockRestore();
       }
-      expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: a!.id })).toMatchObject({ version: 1, layout: aLayout });
+      expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: a!.id })).toMatchObject({ version: 1, layout: aLayout });
 
       await engine.shutdown();
       await core.stop();
@@ -417,19 +386,19 @@ test.skipIf(!coreBinary)(
       });
       try {
         engine = await boot({ vaultPath });
-        await data<WorkspaceView>("agent.workspace.get", { spaceId: a!.id });
+        await data<WorkspaceView>("homecli.layout.local.get", { spaceId: a!.id });
         await expect.poll(() => subscribed, { timeout: 5000 }).toBe(true);
       } finally {
         observed.mockRestore();
       }
-      expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: a!.id })).toMatchObject({ version: 1, layout: aLayout });
-      expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: b.id })).toMatchObject({ version: 1, layout: { tabs: [] } });
+      expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: a!.id })).toMatchObject({ version: 1, layout: aLayout });
+      expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: b.id })).toMatchObject({ version: 1, layout: { tabs: [] } });
       const client = await core.ensure();
       const document = await client.call<{ version: number; value: unknown }>("doc.get", { name: WORKSPACE_DOCUMENT });
       expect(document).toMatchObject({ version: 2, value: { format: 1, revisions: { [a!.id]: 1, [b.id]: 1 }, spaces: { [a!.id]: aLayout, [b.id]: { tabs: [] } } } });
       let changes = 0;
       const unsubscribe = engine.events.subscribe((event) => {
-        if (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "agent-workspace") changes++;
+        if (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "homecli-workspace") changes++;
       });
       try {
         await client.call("doc.set", { name: WORKSPACE_DOCUMENT, version: 2, value: { format: 2, spaces: {} } });
@@ -437,8 +406,8 @@ test.skipIf(!coreBinary)(
       } finally {
         unsubscribe();
       }
-      expect(await call("agent.workspace.get", { spaceId: a!.id })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-      expect(await call("agent.workspace.save", { spaceId: a!.id, baseVersion: 3, layout: { tabs: [] } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await call("homecli.layout.local.get", { spaceId: a!.id })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await call("homecli.layout.local.save", { spaceId: a!.id, baseVersion: 3, layout: { tabs: [] } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
       expect(await client.call("doc.get", { name: WORKSPACE_DOCUMENT })).toEqual({ version: 3, value: { format: 2, spaces: {} } });
     } finally {
       await engine?.shutdown();
@@ -454,7 +423,7 @@ test.skipIf(!coreBinary)(
   "真实 Core 在旧分栏版本下既不会启动，也不会终止已收起的会话",
   async () => {
     const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-guard-")));
-    vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
     let engine: RunningEngine | undefined;
     let core: HerdrCore | undefined;
     const call = (capability: string, input: unknown) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
@@ -466,9 +435,9 @@ test.skipIf(!coreBinary)(
     try {
       engine = await boot({ vaultPath: fixture, create: true });
       core = new HerdrCore({ bin: coreBinary!, vaultId: engine.vault.id, machineId: machineId(), runtimeDir: path.join(engine.vault.runtimeDir, "herdr") });
-      const [space] = await data<{ id: string; revision: number }[]>("agent.spaces.list", {});
+      const [space] = await data<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
       assert(space);
-      const opened = await data<WorkspaceView>("agent.workspace.get", { spaceId: space.id });
+      const opened = await data<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id });
       const [tab] = opened.layout.tabs;
       assert(tab);
       const originalLaunch = {
@@ -479,32 +448,32 @@ test.skipIf(!coreBinary)(
         target: { kind: "leaf", tab: tab.id, leaf: tab.pane.id },
         provider: "shell",
       };
-      const otherWindow = await data<WorkspaceView>("agent.workspace.close", { spaceId: space.id, baseVersion: 0, tab: tab.id, leaf: tab.pane.id, sessionId: null, terminate: false });
+      const otherWindow = await data<WorkspaceView>("homecli.layout.local.close", { spaceId: space.id, baseVersion: 0, selection: { kind: "pane", tab: tab.id, leaf: tab.pane.id }, terminate: false });
       expect(otherWindow.layout.tabs).toEqual([]);
-      expect(await call("agent.workspace.launch", originalLaunch)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-      expect(await data<unknown[]>("agent.sessions.list", { spaceId: space.id })).toEqual([]);
+      expect(await call("homecli.sessions.launchInWorkspace", originalLaunch)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      expect(await data<unknown[]>("homecli.sessions.list", { spaceId: space.id })).toEqual([]);
 
       const intended = { ...originalLaunch, baseVersion: 1, target: { kind: "tab" } };
-      const start = await data<WorkspaceLaunchView>("agent.workspace.launch", intended);
+      const start = await data<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", intended);
       assert(start.placement);
       expect(start.workspace.version).toBe(2);
-      const replay = await data<WorkspaceLaunchView>("agent.workspace.launch", intended);
+      const replay = await data<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", intended);
       expect(replay).toEqual(start);
-      expect(await call("agent.workspace.launch", { ...intended, baseVersion: 2 })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
-      const close = { spaceId: space.id, baseVersion: 2, ...start.placement, sessionId: start.sessionId };
-      const parked = await data<WorkspaceView>("agent.workspace.close", { ...close, terminate: false });
+      expect(await call("homecli.sessions.launchInWorkspace", { ...intended, baseVersion: 2 })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
+      const close = { spaceId: space.id, baseVersion: 2, selection: { kind: "pane", ...start.placement } };
+      const parked = await data<WorkspaceView>("homecli.layout.local.close", { ...close, terminate: false });
       expect(parked).toMatchObject({ version: 3, layout: { tabs: [] } });
-      expect(await call("agent.workspace.close", { ...close, terminate: true })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-      expect(await data<WorkspaceLaunchView>("agent.workspace.launch", intended)).toEqual({ sessionId: start.sessionId, workspace: parked, placement: null });
-      expect(await data<unknown[]>("agent.sessions.list", { spaceId: space.id })).toMatchObject([{ id: start.sessionId, state: "running" }]);
-      const priorTerminal = await data<{ terminalId: string }>("agent.sessions.recover", { id: start.sessionId });
+      expect(await call("homecli.layout.local.close", { ...close, terminate: true })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      expect(await data<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", intended)).toEqual({ sessionId: start.sessionId, workspace: parked, placement: null });
+      expect(await data<unknown[]>("homecli.sessions.list", { spaceId: space.id })).toMatchObject([{ id: start.sessionId, state: "running" }]);
+      const priorTerminal = await data<{ terminalId: string }>("homecli.sessions.recover", { id: start.sessionId });
       expect(priorTerminal).toMatchObject({ id: start.sessionId, requestId: intended.requestId, state: "running" });
       expect(priorTerminal.terminalId).toBeTruthy();
-      expect(await data<unknown[]>("agent.sessions.list", { spaceId: space.id })).toHaveLength(1);
+      expect(await data<unknown[]>("homecli.sessions.list", { spaceId: space.id })).toHaveLength(1);
       const otherDir = path.join(fixture, "second-space");
       mkdirSync(otherDir);
-      const other = await data<{ id: string }>("agent.spaces.save", { name: "第二工作区", root: otherDir });
-      const second = await data<WorkspaceLaunchView>("agent.workspace.launch", { ...intended, baseVersion: 3, requestId: randomUUID() });
+      const other = await data<{ id: string }>("homecli.workspaces.local.save", { name: "第二工作区", root: otherDir });
+      const second = await data<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", { ...intended, baseVersion: 3, requestId: randomUUID() });
       assert(second.placement);
       const client = await core.ensure();
       const actual = HerdrClient.prototype.call;
@@ -526,20 +495,17 @@ test.skipIf(!coreBinary)(
         return (await actual.call(this, method, params)) as T;
       });
       try {
-        const closed = await data<WorkspaceView>("agent.workspace.close", {
-          spaceId: space.id,
-          baseVersion: 4,
-          ...second.placement,
-          sessionId: second.sessionId,
-          terminate: true,
-        });
+        const target = { spaceId: space.id, baseVersion: 4, selection: { kind: "pane", ...second.placement } };
+        const preview = await data<{ confirmation: string; terminals: { action: string }[] }>("homecli.layout.local.closePreview", target);
+        expect(preview.terminals).toMatchObject([{ action: "terminate" }]);
+        const closed = await data<WorkspaceView>("homecli.layout.local.close", { ...target, confirmation: preview.confirmation, terminate: true });
         expect(changed).toBe(true);
         expect(closed).toMatchObject({ version: 5, layout: { tabs: [] } });
-        expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: other.id })).toMatchObject({ version: 1, layout: { tabs: [] } });
+        expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: other.id })).toMatchObject({ version: 1, layout: { tabs: [] } });
       } finally {
         injected.mockRestore();
       }
-      await data("agent.sessions.kill", { id: start.sessionId });
+      await data("homecli.sessions.kill", { id: start.sessionId });
     } finally {
       await engine?.shutdown();
       await core?.stop();
@@ -549,3 +515,47 @@ test.skipIf(!coreBinary)(
   },
   60_000,
 );
+
+test("停用 Agent 后冷导出剔除不合法的 Space 数据，保留有效目录绑定及源文件", async () => {
+  const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-filter-")));
+  const source = path.join(fixture, "source");
+  const archive = path.join(fixture, "snapshot.zip");
+  mkdirSync(source);
+  const listen = vi.spyOn(kernel, "startEngineServer").mockResolvedValue({ port: 0, close: async () => {} } as kernel.RunningServer);
+  const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue("absent");
+  const ensure = vi.spyOn(HerdrCore.prototype, "ensure").mockRejectedValue(new Error("cold export started Core"));
+  let engine: RunningEngine | undefined;
+  try {
+    engine = await boot({ vaultPath: source, create: true });
+    const call = (capability: string, input: unknown) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const row = ".huhu/homecli/spaces/space-unrecognized.json";
+    const original = JSON.stringify({ id: "space-unrecognized", name: "Unsupported", createdAt: "2026-11-30", revision: 1, root: "/private/absolute", machineId: "private-machine" });
+    const retired = ".huhu/agent-cli/spaces/space-retired.json";
+    const retiredPortable = ".huhu/agent-cli/spaces/space-retiredportable.json";
+    mkdirSync(path.dirname(path.join(source, retired)), { recursive: true });
+    writeFileSync(path.join(source, retired), original);
+    writeFileSync(path.join(source, retiredPortable), JSON.stringify({
+      format: 2, id: "space-retiredportable", name: "Retired", createdAt: "2026-11-30", revision: 1, directory: { kind: "vault" },
+    }));
+    writeFileSync(path.join(source, row), original);
+    const listing = await call("homecli.workspaces.local.list", {});
+    assert(listing.ok && Array.isArray(listing.data));
+    expect(listing.data.map((entry) => entry.id)).not.toContain("space-unrecognized");
+    expect(listing.data.map((entry) => entry.id)).not.toContain("space-retiredportable");
+    expect((await call("plugins.setEnabled", { id: "homecli", enabled: false })).ok).toBe(true);
+    const result = await call("vault.exportPackage", { dest: archive });
+    assert(result.ok, JSON.stringify(result));
+    const contents = unzipSync(readFileSync(archive));
+    expect(contents[row]).toBeUndefined();
+    expect(contents[retired]).toBeUndefined();
+    expect(contents[retiredPortable]).toBeUndefined();
+    expect(Object.keys(contents).filter((file) => file.startsWith(".huhu/homecli/spaces/") && file.endsWith(".json"))).toHaveLength(1);
+    expect(readFileSync(path.join(source, row), "utf8")).toBe(original);
+    expect(readFileSync(path.join(source, retired), "utf8")).toBe(original);
+    expect(ensure).not.toHaveBeenCalled();
+  } finally {
+    await engine?.shutdown();
+    [listen, peek, ensure].forEach((mock) => mock.mockRestore());
+    rmSync(fixture, { recursive: true, force: true });
+  }
+});

@@ -7,7 +7,7 @@ import { root } from "../e2e/helpers/launch.js";
 /** 固定路径的 Vault（界面会显示 Vault 名称，随机目录名会让截图每次不同）。每次运行先清空重建。 */
 export const FIXED_VAULT = path.join(tmpdir(), "huhu-visual", "固定库");
 
-const HERDR = process.env["HUHU_HERDR_BIN"] ?? path.resolve(root, "resources/herdr", `${process.platform}-${process.arch}`, process.platform === "win32" ? "herdr-core.exe" : "herdr-core");
+const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 
 export async function openFixedApp(seed: (vault: string) => void): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
   rmSync(path.dirname(FIXED_VAULT), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
@@ -15,7 +15,7 @@ export async function openFixedApp(seed: (vault: string) => void): Promise<{ app
   seed(FIXED_VAULT);
   const app = await electron.launch({
     args: [root, "--no-sandbox", "--disable-gpu", "--disable-lcd-text", "--font-render-hinting=none", "--force-color-profile=srgb", "--disable-gpu-rasterization"],
-    env: { ...process.env, HUHU_VAULT: FIXED_VAULT, ...(existsSync(HERDR) ? { HUHU_HERDR_BIN: HERDR } : {}) },
+    env: { ...process.env, HUHU_VAULT: FIXED_VAULT, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}) },
   });
   const page = await app.firstWindow();
   return {

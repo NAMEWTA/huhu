@@ -1,4 +1,4 @@
-import { HuhuError, type CapabilityRisk, type CapabilityScope, type McpSessionIdentity, type ToolAccessResources, type PermanentDeletionConfirmation } from "@huhu/contracts";
+import { HuhuError, type CapabilityRisk, type CapabilityScope, type McpSessionIdentity, type SshManagementGrant, type ToolAccessIdGroup, type PermanentDeletionConfirmation } from "@huhu/contracts";
 import type { z } from "zod";
 import type { KnowledgeAccessGate } from "../knowledge-access.js";
 
@@ -10,7 +10,8 @@ export interface CapabilityContext {
   subject?: string;
   session?: McpSessionIdentity;
   /** Re-read the current Vault policy, including after asynchronous work. */
-  toolResourceIds?(group: keyof ToolAccessResources): readonly string[];
+  toolResourceIds?(group: ToolAccessIdGroup): readonly string[];
+  sshManagementGrant?(): SshManagementGrant | undefined;
   /** Recheck this invocation against the live tool and plugin policy before committing work. */
   assertCapabilityCurrent?(): void;
   knowledge?: ReturnType<KnowledgeAccessGate["guard"]>;
@@ -58,7 +59,7 @@ interface CapabilityContract<I, O> {
    */
   externalIntentRequired?: true;
   /** The domain reauthorizes the original object before releasing data or replaying its receipt. */
-  resourceGuarded?: keyof ToolAccessResources;
+  resourceGuarded?: ToolAccessIdGroup;
   /** Reserved for the external command adapter and its forwarding entry. */
   commandInvocation?: { revision: string; dependencies: readonly string[] } | "forward";
 }

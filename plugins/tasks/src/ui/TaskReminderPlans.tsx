@@ -1,20 +1,25 @@
-import type { PlanSummary, TaskDto } from "@huhu/contracts";
-import { Button, DateTimeField, Dialog } from "@huhu/ui";
+import type { PlanSummary, Settings, TaskDto } from "@huhu/contracts";
+import { Button, FormDialog, ScheduledInstantField, isScheduleTimeZone } from "@huhu/ui";
 import { AutomationPlanLink, createPlanIntentId, useCapability, useEngine, useTaskAutomationViews, type ModuleProps } from "@huhu/workbench";
 import { useState } from "react";
 
 export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavigate: ModuleProps["onNavigate"] }) {
   const engine = useEngine();
-  const PlanScheduleControls = useTaskAutomationViews()?.PlanScheduleControls;
+  const automationViews = useTaskAutomationViews();
+  const PlanScheduleControls = automationViews?.PlanScheduleControls;
   const plans = useCapability<{ plans: PlanSummary[] }>("automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: task.id } } });
+  const workbenchZone = useCapability<Settings>("settings.get", {}).data?.dateTime.zone;
+  const [pickedZone, setPickedZone] = useState<string | null>(null);
+  const zone = pickedZone ?? workbenchZone ?? null;
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState<{ intentId: string; scheduledFor: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const canSave = scheduledFor !== null && isScheduleTimeZone(zone ?? "");
 
   async function save() {
-    if (!scheduledFor) return;
+    if (busy || !scheduledFor || (!pending && !canSave)) return;
     const input = pending ?? { intentId: createPlanIntentId(), scheduledFor };
     setBusy(true);
     setPending(input);
@@ -43,9 +48,7 @@ export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavig
             {plan.trigger.kind === "once" ? (
               <time dateTime={plan.trigger.scheduledFor}>{new Date(plan.trigger.scheduledFor).toLocaleString()}</time>
             ) : plan.trigger.kind === "cron" ? (
-              <span>
-                {plan.trigger.expression} · {plan.trigger.zone}
-              </span>
+              <span>{automationViews?.describePlanTrigger(plan.trigger) ?? plan.trigger.zone}</span>
             ) : null}
             <small>{plan.lastOccurrence?.state === "unknown" ? "待核实" : plan.lastOccurrence?.state === "completed" ? "已递送" : plan.intent === "paused" ? "已暂停" : plan.availability.state === "blocked" ? "暂不可用" : "待触发"}</small>
             {PlanScheduleControls ? <PlanScheduleControls plan={plan} changed={() => plans.refetch()} /> : null}
@@ -56,6 +59,7 @@ export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavig
         <Button
           onClick={() => {
             setScheduledFor(null);
+            setPickedZone(null);
             setError("");
             setCreating(true);
           }}
@@ -64,7 +68,7 @@ export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavig
         </Button>
       ) : null}
       {creating ? (
-        <Dialog
+        <FormDialog
           open
           title="添加任务提醒"
           onClose={() => {
@@ -74,21 +78,28 @@ export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavig
             }
           }}
           error={error}
-          actions={
-            <Button variant="primary" disabled={!scheduledFor || busy} onClick={() => void save()}>
+          main={
+            <>
+              <h3>做什么</h3>
+              <p>提醒任务「{task.title}」。</p>
+            </>
+          }
+          aside={
+            <>
+              <h3>何时</h3>
+              <ScheduledInstantField label="提醒时间" value={scheduledFor} timeZone={zone} onChange={setScheduledFor} onTimeZoneChange={setPickedZone} disabled={busy || pending !== null} />
+            </>
+          }
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+          actions={(formId) => (
+            <Button type="submit" form={formId} variant="primary" disabled={(!pending && !canSave) || busy}>
               {pending ? "核对原提醒" : "保存提醒"}
             </Button>
-          }
-        >
-          <DateTimeField
-            label="提醒时间"
-            field={{ kind: "instant", value: scheduledFor }}
-            clearable={false}
-            onChange={(value) => {
-              if (value.kind === "instant" && !pending) setScheduledFor(value.value);
-            }}
-          />
-        </Dialog>
+          )}
+        />
       ) : null}
     </section>
   );

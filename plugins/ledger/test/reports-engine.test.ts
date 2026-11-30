@@ -66,7 +66,7 @@ test("L5 midnight and currency filters agree across daily data, drill-down selec
   for (const row of result.series) {
     expect(row.accounts.map(({ balanceMinor }) => balanceMinor)).toEqual(live.filter(({ currency }) => currency === row.currency).map(({ balanceMinor }) => balanceMinor));
     expect(row.balance).toEqual([{ date: day, amountMinor: row.currency === "CNY" ? "600" : "1800" }]);
-    expect(await engine.call<RecordsPage>("ledger.records.list", { bookId: book.id, filters: { ...period, currency: row.currency, type: "income", uncategorized: true, offset: false } })).toMatchObject({
+    expect(await engine.call<RecordsPage>("ledger.records.list", { bookId: book.id, filters: { ...period, currency: row.currency, types: ["income"], uncategorized: true, offset: false } })).toMatchObject({
       total: 1,
       rows: [{ businessDate: day, title: row.currency === "CNY" ? "午夜收入" : "美元收入" }],
     });
@@ -171,7 +171,7 @@ test("chart months fill empty periods, isolate currencies and reconcile loan and
   ]);
   expect(chart?.health.every(({ score }) => score === null)).toBe(true);
   expect(chart?.periodHealth.every(({ score }) => score === null)).toBe(true);
-  const listed = await engine.call<RecordsPage>("ledger.records.list", { bookId: book.id, filters: { ...days, type: "expense", uncategorized: true, offset: false } });
+  const listed = await engine.call<RecordsPage>("ledger.records.list", { bookId: book.id, filters: { ...days, types: ["expense"], uncategorized: true, offset: false } });
   expect(listed.rows.map(({ title }) => title)).toEqual(["五月支出"]);
   const includingOffset = (await engine.call<ReportView>("ledger.reports.query", { bookId: book.id, ...days, includeOffset: true, chartDetail: true })).series[0]?.charts;
   expect(includingOffset?.periods[1]?.categories.map(({ amountMinor }) => amountMinor)).toEqual(["200", "200"]);

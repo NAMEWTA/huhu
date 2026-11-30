@@ -11,8 +11,8 @@ if (!before || !after || !outputDirectory || !Number.isSafeInteger(repeat) || re
   throw new Error("Usage on Linux: node scripts/compare-inventory-resources.mjs BEFORE_CHECKOUT AFTER_CHECKOUT OUTPUT_DIRECTORY [REPETITIONS>=2]");
 }
 const output = path.resolve(outputDirectory);
-const coreBinary = process.env.HUHU_HERDR_BIN && realpathSync(process.env.HUHU_HERDR_BIN);
-if (!coreBinary) throw new Error("Set HUHU_HERDR_BIN to the same fixed Core binary for both revisions.");
+const coreBinary = process.env.HUHU_HOMECLI_HC_BIN && realpathSync(process.env.HUHU_HOMECLI_HC_BIN);
+if (!coreBinary) throw new Error("Set HUHU_HOMECLI_HC_BIN to the same fixed Core binary for both revisions.");
 
 function readCommand(cwd, command, args) {
   const result = spawnSync(command, args, { cwd, encoding: "utf8" });
@@ -25,7 +25,7 @@ function measure(cwd, name, args, environment, logDir) {
   try {
     const result = spawnSync("volta", ["run", "--node", "24.22.1", "pnpm", ...args], {
       cwd,
-      env: { ...process.env, HUHU_HERDR_BIN: coreBinary, ...environment },
+      env: { ...process.env, HUHU_HOMECLI_HC_BIN: coreBinary, ...environment },
       stdio: ["ignore", log, log],
     });
     if (result.error || result.status !== 0) throw result.error ?? new Error(`${name} exited ${result.status}; see ${logDir}`);
@@ -58,7 +58,7 @@ function attachments(report, directory) {
       for (const test of spec.tests) {
         if (test.status !== "expected" || test.results.at(-1)?.status !== "passed") throw new Error(`Missing passing result: ${spec.title}`);
         for (const attachment of (test.results.at(-1)?.attachments ?? []).filter(({ contentType }) => contentType === "application/json")) {
-          if (!["f09-agent-history", "f12-mime-journey", "f23-save-journey"].includes(attachment.name)) continue;
+          if (!["f09-homecli-history", "f12-mime-journey", "f23-save-journey"].includes(attachment.name)) continue;
           const content = attachment.body === undefined ? readFileSync(path.resolve(directory, attachment.path), "utf8") : Buffer.from(attachment.body, "base64").toString("utf8");
           observations.push({ name: attachment.name, result: JSON.parse(content) });
         }
@@ -66,7 +66,7 @@ function attachments(report, directory) {
     for (const child of suite.suites ?? []) add(child);
   }
   for (const suite of report.suites) add(suite);
-  exact(observations.map(({ name }) => name).sort(), ["f09-agent-history", "f12-mime-journey", "f23-save-journey"], "Playwright measurements");
+  exact(observations.map(({ name }) => name).sort(), ["f09-homecli-history", "f12-mime-journey", "f23-save-journey"], "Playwright measurements");
   return observations;
 }
 

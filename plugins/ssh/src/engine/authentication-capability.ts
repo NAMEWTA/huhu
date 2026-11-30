@@ -4,6 +4,19 @@ import { z } from "zod";
 import { SshAuthenticationPrompt } from "../shared/trust.js";
 import type { SshManager } from "./manager.js";
 
+export const SshAuthenticationAnswerFields = {
+  answers: z
+    .array(
+      z
+        .string()
+        .max(4096)
+        .refine((value) => !value.includes("\0")),
+    )
+    .max(32)
+    .nullable(),
+  cancel: z.literal(true).optional(),
+};
+
 export const sshAuthenticationDescriptor = defineCapabilityDescriptor({
   plugin: "ssh",
   name: "ssh.authentication.answer",
@@ -14,17 +27,17 @@ export const sshAuthenticationDescriptor = defineCapabilityDescriptor({
   idempotency: "handler",
   exposable: false,
   defaultExposed: false,
-  input: SshAuthenticationPrompt.pick({ attemptId: true, hop: true, promptId: true }).extend({ answers: z.array(z.string().max(4096)).max(32).nullable() }),
+  input: SshAuthenticationPrompt.pick({ attemptId: true, hop: true, promptId: true }).extend(SshAuthenticationAnswerFields),
   output: z.strictObject({ applied: z.boolean() }),
 });
 
 export function registerSshAuthentication(api: HuhuApi, manager: SshManager): void {
   api.defineCapability(
-    bindCapability(sshAuthenticationDescriptor, ({ caller, signal }, { attemptId, hop, promptId, answers }) => {
+    bindCapability(sshAuthenticationDescriptor, ({ caller, signal }, { attemptId, hop, promptId, answers, cancel }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied(sshAuthenticationDescriptor.name);
       if (caller !== "desktop" && manager.isQuickAttempt(attemptId)) throw errors.permissionDenied("临时 SSH 连接");
       signal.throwIfAborted();
-      return { applied: manager.decideAuthentication(attemptId, hop, promptId, answers) };
+      return { applied: manager.decideAuthentication(attemptId, hop, promptId, answers, cancel) };
     }),
   );
 }

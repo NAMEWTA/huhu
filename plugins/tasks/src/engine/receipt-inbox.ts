@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { errors, ExecutionReceiptSchema, HuhuError, isHuhuError, TasksReceiptConsumptionSchema, type ExecutionBinding, type ExecutionReceipt, type ExecutionReceiptAck } from "@huhu/contracts";
 import { createExecutionReceiptAck, validateExecutionReceipt } from "@huhu/contracts/execution-receipt/engine";
-import { nativeTerminalCodes } from "@huhu/plugin-agent-cli/engine";
+import { nativeTerminalCodes } from "@huhu/plugin-homecli/engine";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { fingerprint, type TaskRunSummary } from "./dispatch-store.js";

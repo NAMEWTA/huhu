@@ -122,7 +122,7 @@
     "packages/workbench/src/shell/shell.css|@media (max-width: 780px)|.shell-home-scroll": 2,
     "packages/workbench/src/shell/shell.css|@media (max-width: 780px)|.rail": 2,
     "packages/workbench/src/shell/shell.css|@media (max-width: 780px)|.shell-status-bar": 2,
-    "plugins/agent-cli/src/ui/agent-cli.css|@layer modules|.agent-space-item strong": 2,
+    "plugins/homecli/src/ui/homecli.css|@layer modules|.homecli-space-item strong": 2,
     "plugins/automations/src/ui/automations.css|@layer modules|.automations-modal-actions": 2,
     "plugins/inbox/src/ui/inbox.css|@layer modules|.hu-knowledge-root": 2,
     "plugins/inbox/src/ui/inbox.css|@layer modules|.hu-knowledge-root .hu-resource-pane": 3,

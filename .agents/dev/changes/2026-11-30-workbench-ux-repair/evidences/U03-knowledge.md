@@ -71,3 +71,37 @@
 
 - Linux 桌面真实回收站与系统还原、获邀 Web 实际交互、三模式与撤销交互、示例 Vault 界面均留给 Lead 运行上列 E2E。桌面监督器、CLI/MCP 撤权及旧修订确认已有定向验证，回收站使用夹具。
 - Windows、macOS、真实 SSH 主机与密钥、真实远程 HC machine、release 打包均未验证（用户自测）。
+
+### Lead 首轮 Linux E2E 回归修复
+
+Lead 在 `main@261f75b9` 捕获这些失败。修复提交 `44750f7197da67c6518912b5b6acbd5fbe36bd0a`。原日志在 `/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/`。
+
+| 回归入口 | 定位与修复 |
+| --- | --- |
+| `acceptance.spec.ts` 的 U03 顶栏 Vault（`e2e-2-2.log`） | 测试点击“打开其他 Vault…”后直接寻找确认框。该确认框在系统目录选择返回有效路径后打开。测试为系统选择器提供临时 Vault 路径，核对标题、取消和原侧栏。 |
+| `acceptance.spec.ts` 的 AR-16 示例 Vault（同上） | 文件名按钮与 YAML 徽标是同一行的并列元素。测试现在检查整行的徽标，并保留标签筛选、通讯录、双链和被链接检查。 |
+| `editor-s3-properties.spec.ts` 的 S3 顶部属性（`e2e-2-5.log`） | 产品缺陷。属性表单写入共享 `Y.Text` 时带 `FORM_WRITE_ORIGIN`，共享撤销管理器漏收这个事务来源。让绑定和撤销管理器共用同一来源对象。原 E2E 继续核对磁盘上的撤销与重做。 |
+| `explorer-keyboard.spec.ts` 的 A07 非 Markdown 副本（`e2e-2-7.log`）与 `shell.spec.ts` 的关闭自动保存后移动到回收站（`e2e-2-12.log`） | 两处都用在运行时才调用裸 `require` 的回收站桩。改为在 Electron 主进程安装桩时从 `process.getBuiltinModule` 取文件模块，再沿生产 IPC 到达该桩。两项保留回收成功、原件字节、外部还原或未保存编辑落盘的断言。 |
+
+`pnpm exec vitest run packages/editor/test/document-history.test.ts` 先复现 YAML 已变更但撤销不可用，修复后 2 项通过。使用上游配置逐文件运行 `src/vendor/open-knowledge/app/src/editor/source-undo-mode-flip.test.ts`，16 项通过。`pnpm --filter @huhu/editor run typecheck` 通过。所有命令持共享锁并使用 Node 24.22.1，日志在 `/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/`。
+
+修改过的 4 个 Playwright spec 与辅助文件通过语法解析。以上 5 个 E2E 等待 Lead 重跑。Lead 同一基线的真实 Linux 回收与外部还原（`e2e-2-3.log`）和获邀 Web 二次确认（`e2e-2-4.log`）均已通过。
+
+### 第三批 Linux E2E 回归修复
+
+- 状态 — 实施完成，待 Lead 验收。
+- 提交 — `d798d548f09dd07f49de233f35c2ce085827f152`（`fix(vault): report immediate system trash restoration (U03)`）。
+- `SystemDeletion` 确认成功后，`ReceiptLog` 清除该路径及子项较早的写入回执，并通知 `VaultWatcher` 重新检查。路径在批处理前以原 inode 和原字节返回时，监听器会发出创建事件。分批观察到删除与还原时，同一路径也不会被配对成自身改名。夹具用 rename 模拟系统回收站并在原生监听和轮询两种模式核对事件及字节。
+- Lead 基线为 `main@ae25366e`（Linux、xvfb）。[原始日志与 trace](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead)
+
+以下命令在同一个共享锁的保护下串行执行，每次只运行一个测试文件或一个包的类型检查。
+
+- `volta run --node 24.22.1 pnpm exec vitest run packages/vault/test/watcher.test.ts` · 12 项通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/vitest-vault-watcher.log)
+- `volta run --node 24.22.1 pnpm exec vitest run packages/vault/test/system-deletion.test.ts` · 3 项通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/vitest-vault-system-deletion.log)
+- `volta run --node 24.22.1 pnpm --filter @huhu/vault run typecheck` · 退出码 0。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/typecheck-vault.log)
+
+Lead 复跑以下用例。
+
+- `tests/e2e/knowledge/explorer-keyboard.spec.ts` · A07：非 Markdown 副本送入系统回收站，外部还原保留字节。
+
+Windows/macOS 和发布包未验证（用户自测）。

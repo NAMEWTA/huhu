@@ -1,5 +1,5 @@
 import { HuhuError, errors, isHuhuError, isTaskAvailable, newId, type ExecutionBinding, type ExecutionReceipt, type TaskActivity, type TaskDto, type TaskExecution, type TaskRunReference, type TaskScheduleAdmission } from "@huhu/contracts";
-import { AgentDispatchInputSchema, type AgentNativeStopInputSchema, type AgentNativeStopStatusSchema } from "@huhu/plugin-agent-cli/engine";
+import { AgentDispatchInputSchema, type AgentNativeStopInputSchema, type AgentNativeStopStatusSchema } from "@huhu/plugin-homecli/engine";
 import type { DeviceDispatchBudget } from "@huhu/vault";
 import {
   DispatchInput,

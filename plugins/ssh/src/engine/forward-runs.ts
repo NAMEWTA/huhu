@@ -16,6 +16,7 @@ type Run = {
   listener?: ForwardListener;
   offTransport?: () => void;
   lost?: boolean;
+  routeIdentity?: string;
 };
 
 const live = new Set<ForwardRun["state"]>(["starting", "waiting", "running", "stopping", "stop-failed"]);
@@ -36,9 +37,9 @@ export class ForwardRuns {
     return [...this.runs.values()].map((run) => this.snapshot(run));
   }
 
-  save(input: SaveForward, signal: AbortSignal, scope?: ForwardRuleScope) {
+  save(input: SaveForward, signal: AbortSignal, scope?: ForwardRuleScope, assertCurrent?: () => void) {
     return this.serial(async () => {
-      const saved = await this.rules.save(input, signal, (old) => this.stopRule(old), scope && this.inactiveScope(scope));
+      const saved = await this.rules.save(input, signal, (old) => this.stopRule(old), scope && this.inactiveScope(scope), assertCurrent);
       this.runs.delete(saved.id);
       return saved;
     });
@@ -61,6 +62,10 @@ export class ForwardRuns {
   }
 
   start(input: ForwardRevision, signal: AbortSignal, resume = false) {
+    return this.begin(input, signal, resume ? "manual-resume" : "start");
+  }
+
+  private begin(input: ForwardRevision, signal: AbortSignal, mode: "start" | "manual-resume" | "scheduled-resume") {
     return this.serial(async () => {
       signal.throwIfAborted();
       if (this.disposed) throw errors.notFound("转发规则所属 Vault 已关闭");
@@ -70,13 +75,14 @@ export class ForwardRuns {
         if (previous.view.state === "stop-failed") throw errors.invalidInput("请先确认旧实例已释放监听");
         return this.snapshot(previous);
       }
+      const resume = mode !== "start";
       if (resume ? !rule.resume || previous?.view.state !== "interrupted" : previous?.view.state === "interrupted") throw errors.invalidInput("请使用当前规则允许的启动或恢复操作");
       if ([...this.runs.values()].filter((run) => live.has(run.view.state)).length >= 32) throw errors.invalidInput("最多允许运行 32 条转发规则");
       const view: ForwardRun = { id: randomUUID(), ruleId: rule.id, revision: rule.revision, state: "starting", ...empty };
-      const run: Run = { view, rule, abort: new AbortController() };
+      const run: Run = { view, rule, abort: new AbortController(), ...(resume && previous?.routeIdentity && { routeIdentity: previous.routeIdentity }) };
       this.runs.set(rule.id, run);
       this.changed(rule.id);
-      run.task = this.launch(run);
+      run.task = this.launch(run, mode === "scheduled-resume" ? signal : undefined);
       return this.snapshot(run);
     });
   }
@@ -87,6 +93,15 @@ export class ForwardRuns {
       const rule = this.rules.require(input);
       return this.stopRule(rule);
     });
+  }
+
+  async resumeScheduled(input: ForwardRevision, signal: AbortSignal) {
+    const opening = await this.begin(input, signal, "scheduled-resume");
+    const run = this.runs.get(input.id);
+    if (!run || run.view.id !== opening.id) return false;
+    await run.task;
+    signal.throwIfAborted();
+    return this.runs.get(input.id) === run && run.view.state === "running";
   }
 
   dispose() {
@@ -120,8 +135,12 @@ export class ForwardRuns {
     if (!this.disposed) this.changed(run.rule.id);
   }
 
-  private async launch(run: Run): Promise<void> {
+  private async launch(run: Run, occurrence?: AbortSignal): Promise<void> {
     const { rule, abort } = run;
+    const cancelOpening = () => abort.abort(occurrence?.reason);
+    const transferLifetime = () => occurrence?.removeEventListener("abort", cancelOpening);
+    occurrence?.addEventListener("abort", cancelOpening, { once: true });
+    if (occurrence?.aborted) cancelOpening();
     const report = (status: ConnectionStatus) => {
       if (abort.signal.aborted) return;
       if (status.state === "waiting") this.update(run, { state: "waiting", prompt: status.prompt });
@@ -129,12 +148,11 @@ export class ForwardRuns {
       else this.update(run, { state: "starting", prompt: undefined });
     };
     try {
-      const lease = await this.manager.acquireForward(rule.hostId, rule.boundTarget, abort.signal, report);
-      if (abort.signal.aborted) {
-        lease.release();
-        return;
-      }
+      abort.signal.throwIfAborted();
+      const lease = await this.manager.acquireForward(rule.hostId, rule.boundTarget, abort.signal, report, run.routeIdentity);
       run.lease = lease;
+      abort.signal.throwIfAborted();
+      run.routeIdentity = lease.routeIdentity;
       const disconnected = () => {
         run.lost = true;
         void this.serial(async () => {
@@ -152,16 +170,23 @@ export class ForwardRuns {
       await lease.validate();
       abort.signal.throwIfAborted();
       if (run.lost) throw new HuhuError("SSH_DISCONNECTED", "原转发连接已关闭");
+      // A published listener is managed by the forwarding rule from here on.
+      transferLifetime();
       listener.enable();
       this.update(run, { state: "running", prompt: undefined, message: undefined, listener: listenerView });
     } catch (error) {
-      if (abort.signal.aborted) return;
+      const cancelled = () => occurrence?.aborted === true;
+      const stopping = () => this.disposed || run.view.state === "stopping";
+      if (abort.signal.aborted && (!cancelled() || stopping())) return;
       try {
         await this.close(run);
-        this.update(run, { state: "failed", message: reason(error) });
+        if (stopping()) return;
+        this.update(run, cancelled() ? { state: "interrupted", prompt: undefined, listener: undefined, message: "自动恢复已取消" } : { state: "failed", message: reason(error) });
       } catch (cleanup) {
-        this.update(run, { state: "stop-failed", message: `${reason(error)}。${reason(cleanup)}` });
+        if (!stopping()) this.update(run, { state: "stop-failed", prompt: undefined, message: `${cancelled() ? "自动恢复已取消" : reason(error)}。${reason(cleanup)}` });
       }
+    } finally {
+      transferLifetime();
     }
   }
 

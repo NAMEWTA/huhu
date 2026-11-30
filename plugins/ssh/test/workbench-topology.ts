@@ -10,7 +10,7 @@ export const workbenchNodes = [
   { name: "D", host: "d.ssh-workbench.invalid", user: "fixture-d", password: "fixture-password-d" },
 ] as const;
 
-type NodeOptions = Pick<FakeSshOptions, "keyboardRounds" | "onAuth" | "onExec" | "onInteractiveExec" | "onInteractiveShell">;
+type NodeOptions = Pick<FakeSshOptions, "keyboardRounds" | "onAuth" | "onExec" | "onInteractiveExec" | "onInteractiveShell" | "onShellClose" | "waitWriteFile" | "directTcpSocket" | "remoteForwarding" | "waitRemoteBind">;
 
 /** Only A has a TCP listener. B/C/D are reached by the preceding server's exact destination mapping. */
 export async function startWorkbenchTopology(options: Partial<Record<(typeof workbenchNodes)[number]["name"], NodeOptions>> = {}) {
@@ -32,9 +32,9 @@ export async function startWorkbenchTopology(options: Partial<Record<(typeof wor
         password: node.password,
         ...(index > 0 && { socketPath: socketPath(node.name) }),
         directTcpSocket: (host, port) => {
-          const allowed = next !== undefined && host === next.host && port === 22;
-          forwards.push({ from: node.name, host, port, allowed });
-          return allowed ? socketPath(next.name) : undefined;
+          const socket = next !== undefined && host === next.host && port === 22 ? socketPath(next.name) : options[node.name]?.directTcpSocket?.(host, port);
+          forwards.push({ from: node.name, host, port, allowed: socket !== undefined });
+          return socket;
         },
       });
       nodes.push({ ...node, port: index === 0 ? server.port : 22, server });

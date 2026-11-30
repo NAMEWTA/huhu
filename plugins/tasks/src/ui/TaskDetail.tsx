@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
-import { StatusSelect } from "./TaskViews.js";
+import { TaskStatusMenu } from "./TaskViews.js";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
 import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
 import { TaskFollowUp } from "./TaskFollowUp.js";
@@ -57,7 +57,7 @@ export function TaskDetail({
   const [source, setSource] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const agent = task.type === "agent" ? task.execution : null;
-  const spaces = useCapability<Space[]>("agent.spaces.list", {});
+  const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {});
   const space = agent ? (spaces.data ?? []).find((s) => s.id === agent.spaceId) : undefined;
   const file = useCapability<{ text: string }>("vault.readFile", { path: task.path });
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
@@ -80,7 +80,7 @@ export function TaskDetail({
       </div>
       <div className="tasks-detail-scroll">
         <div className="hu-tw-detail-title">
-          <StatusSelect task={task} pending={pending} onStatus={(x, s) => onStatus(x, s)} />
+          <TaskStatusMenu task={task} pending={pending} onStatus={(x, s) => onStatus(x, s)} />
           <h2 data-testid="detail-title">{task.title}</h2>
           <Badge>{task.type === "agent" ? t.agent : t.manual}</Badge>
         </div>
