@@ -185,7 +185,7 @@ export function TargetWorkspacePanel({ machine, onTerminal }: {
           <p>{machine.name} · {active?.root} · {changes.branch || "分离 HEAD"}</p>
           <ul>{changes.files.map(({ path, state }) => <li key={path}>
             <label><input type="checkbox" checked={selected.includes(path)} onChange={({ target }) => setSelected((items) => target.checked ? [...items, path] : items.filter((value) => value !== path))} /> {state} {path}</label>
-            <Button disabled={busy} onClick={() => void action(async () => setPreview({ title: path, text: await engine.call<string>("homecli.workspaces.diff", { ...scope, path }) }))}>查看差异</Button>
+            <Button disabled={busy} onClick={() => void action(async () => setPreview({ title: path, text: await engine.call<string>("homecli.workspaces.diff", { ...scope, path, revision: changes.revision }) }))}>查看差异</Button>
           </li>)}</ul>
           <label className="hu-field">提交说明<input className="hu-input" name="message" required /></label>
           <Button disabled={busy || selected.length === 0} type="submit">提交所选 {selected.length} 个文件</Button>

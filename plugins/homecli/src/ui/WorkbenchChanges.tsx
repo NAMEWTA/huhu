@@ -13,7 +13,7 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
   const changes = useCapability<Status>(keys[0], scope);
   const [selected, select] = useState<string>();
   const file = changes.data?.files.find(({ path }) => path === selected);
-  const diff = useCapability<string>(keys[1], { ...scope, path: selected }, { enabled: !!file });
+  const diff = useCapability<string>(keys[1], { ...scope, path: selected, revision: changes.data?.revision }, { enabled: !!file });
   const [message, setMessage] = useState("");
   const [confirm, setConfirm] = useState<Confirmation>();
   const [error, setError] = useState<string>();

@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { openApp } from "../helpers/launch.js";
 
@@ -41,4 +44,40 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
   } finally {
     await close();
   }
+});
+
+
+test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", async () => {
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  const { page, vault, close } = await openApp({}, (root) => {
+    git(root, "init", "-b", "main");
+    git(root, "config", "user.name", "Fixture");
+    git(root, "config", "user.email", "workbench@example.invalid");
+    git(root, "config", "core.hooksPath", process.platform === "win32" ? "NUL" : "/dev/null");
+    git(root, "config", "commit.gpgsign", "false");
+    const file = path.join(root, "reviewed.txt");
+    writeFileSync(file, "base contents\n");
+    git(root, "add", "--", "reviewed.txt");
+    git(root, "commit", "-m", "initial");
+    writeFileSync(file, "reviewed edit\n");
+  });
+  try {
+    const initial = git(vault, "rev-parse", "HEAD");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
+    await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
+    const changes = page.getByRole("complementary", { name: "工作区变更" });
+    await changes.getByRole("button", { name: /reviewed\.txt/ }).click();
+    await expect(changes.getByRole("region", { name: "差异 reviewed.txt" })).toContainText("+reviewed edit");
+    await changes.getByLabel("提交说明").fill("reviewed");
+    await changes.getByRole("button", { name: "提交…", exact: true }).click();
+    const confirmation = page.getByRole("dialog", { name: "确认提交文件" });
+    await expect(confirmation.getByRole("checkbox", { name: /reviewed\.txt/ })).toBeChecked();
+    writeFileSync(path.join(vault, "reviewed.txt"), "changed again\n");
+    await confirmation.getByRole("button", { name: /提交所选/ }).click();
+    await expect(confirmation).toContainText("文件已被修改");
+    expect(git(vault, "rev-parse", "HEAD")).toBe(initial);
+    expect(git(vault, "status", "--porcelain", "--", "reviewed.txt")).toBe("M reviewed.txt");
+  } finally { await close(); }
 });

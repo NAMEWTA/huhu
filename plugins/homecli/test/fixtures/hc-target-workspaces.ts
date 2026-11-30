@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -15,7 +15,9 @@ function execResult(code: number | null, stdout: string, stderr = "") {
 export async function startHcTargetWorkspaces() {
   const base = realpathSync(await mkdtemp(path.join(tmpdir(), "huhu-target-machine-")));
   const hostname = (id: string) => path.join(base, id);
-  const git = (cwd: string, args: string[]) => spawnSync("git", args, {
+  const temp = (id: string) => path.join(hostname(id), "temp");
+  const git = (cwd: string, args: string[], input?: Buffer) => spawnSync("git", args, {
+    ...(input && { input }),
     cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
   });
   const write = (id: string, relative: string, contents: string) => writeFileSync(path.join(hostname(id), relative), contents);
@@ -27,6 +29,7 @@ export async function startHcTargetWorkspaces() {
   try {
     for (const id of hostIds) {
       mkdirSync(path.join(hostname(id), "app"), { recursive: true });
+      mkdirSync(temp(id));
       write(id, "app/readme.txt", `${id} content\n`);
       write(id, "app/staged.txt", "original\n");
       runGit(id, ["init", "-b", "main"]);
@@ -41,7 +44,7 @@ export async function startHcTargetWorkspaces() {
         const address = String(params.terminal);
         return { result: { text: `原终端屏幕 ${address}`, complete: true, how: "screen" } };
       }
-      if (method !== "machine.exec" && method !== "file.read") return undefined;
+      if (method !== "machine.exec" && method !== "file.read" && method !== "file.write") return undefined;
       const id = String(params.on);
       if (!hostIds.some((candidate) => candidate === id)) return { error: { kind: "unavailable", message: "fixture requires an explicit target machine" } };
       const machine = hostname(id);
@@ -50,16 +53,33 @@ export async function startHcTargetWorkspaces() {
       const cwd = translate(String(params.cwd ?? shared));
       try {
         if (method === "file.read") return { result: { text: readFileSync(path.join(cwd, String(params.path)), "utf8") } };
+        if (method === "file.write") {
+          const file = String(params.path);
+          if (!file.startsWith(temp(id) + path.sep)) throw new Error("unexpected transfer path");
+          const bytes = Buffer.from(String(params.data), "base64");
+          writeFileSync(file, bytes);
+          return { result: { path: file, bytes: bytes.length } };
+        }
         const argv = params.argv as string[];
         if (argv[0] === "uname") return execResult(0, id === "host-box" ? "Linux x86_64\n" : "Linux aarch64\n");
         if (argv[0] === "git") {
-          const result = git(cwd, argv.slice(1).map(translate));
+          const result = git(cwd, argv.slice(1).map(translate), typeof params.input === "string" ? Buffer.from(params.input, "base64") : undefined);
           return execResult(result.status, back(result.stdout), back(result.stderr));
         }
         const script = argv[2] ?? "";
         if (argv[0] === "/bin/sh" && script.startsWith("CDPATH=")) {
           const root = realpathSync(path.resolve(cwd, translate(argv[4]!)));
           return lstatSync(root).isDirectory() ? execResult(0, `${back(root)}\n`) : execResult(1, "", "not a directory");
+        }
+        if (argv[0] === "/bin/sh" && script.includes("huhu-terminal.XXXXXXXXXX")) {
+          return execResult(0, mkdtempSync(path.join(temp(id), "huhu-terminal-")));
+        }
+        if (argv[0] === "/bin/sh" && (script.includes("TMPDIR") || argv.slice(4).some((arg) => arg.startsWith(temp(id) + path.sep)))) {
+          const result = spawnSync(argv[0], argv.slice(1), {
+            cwd, encoding: "utf8", env: { ...process.env, TMPDIR: temp(id) },
+            ...(typeof params.input === "string" && { input: Buffer.from(params.input, "base64") }),
+          });
+          return execResult(result.status, result.stdout, result.stderr);
         }
         if (script.includes("command -v")) return execResult(0, id === "host-box" ? "/opt/box/codex\n\n\n" : "\n/opt/lab/claude\n\n");
         if (argv[0] === "/bin/sh" && script.startsWith("total=0\nfor file do")) {
@@ -73,7 +93,7 @@ export async function startHcTargetWorkspaces() {
         return { error: { kind: "io", message: String(error) } };
       }
     });
-    return { ...fake, write, runGit, close: async () => { try { await fake.close(); } finally { await rm(base, { recursive: true, force: true }); } } };
+    return { ...fake, write, runGit, temp, close: async () => { try { await fake.close(); } finally { await rm(base, { recursive: true, force: true }); } } };
   } catch (error) {
     await rm(base, { recursive: true, force: true });
     throw error;

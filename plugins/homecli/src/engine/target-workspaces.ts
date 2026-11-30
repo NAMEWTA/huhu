@@ -13,13 +13,15 @@ import { affectedChildren, closeSelection, scopedParent, type CloseEffect, type 
 import type { SpaceStore } from "./spaces.js";
 import { assertInside, selectTargetMachine, TargetMachine, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
 
+import { workbenchGit, workbenchGitStatus } from "./workbench-git.js";
+
 const providers = ["codex", "claude", "pi"] as const;
 export const TargetProvider = z.enum(["shell", ...providers]);
 export const targetLayoutDocument = z.strictObject({ version: z.int().nonnegative(), value: SpaceLayoutSchema.nullable() });
 const accepted = z.strictObject({ document: z.string(), revision: z.int().nonnegative(), layout: SpaceLayoutSchema });
 const cachedPath = (device: string, document: string) => `.huhu/runtime/${device}/homecli-layout/${document}.json`;
 // HC uses its 32-character terminal name limit for documents as well.
-export const targetDocument = (vault: string, host: string, core: string, space: string, root: string) => `homecli-${launchHash([vault, host, core, space, root]).slice(0, 30)}`;
+export const targetDocument = (vault: string, host: string, core: string, space: string, root: string) => `h-${launchHash(["homecli", vault, host, core, space, root]).slice(0, 30)}`;
 export type TargetSelection = { spaceId: string; spaceRevision: number };
 type TerminalFacts = Awaited<ReturnType<HcMachines["terminal"]>>;
 type LayoutBasis = TargetSelection & { baseVersion: number };
@@ -356,14 +358,18 @@ export class TargetWorkspaces {
     const next = position.kind === "keep" ? !existing && placeSession(current.layout, position.target, input.sessionId, position.placementId)?.layout
       : existing?.tab === position.tab && existing.leaf === position.leaf ? closeSelection(current.layout, { kind: "pane", tab: position.tab, leaf: position.leaf })?.layout : null;
     if (!next || !SpaceLayoutSchema.safeParse(next).success) throw errors.versionConflict(String(current.version));
+    if (!keep) {
+      await client.call("terminal.label", { terminal: actual.address, labels: { [parkedLabel]: document } }, signal);
+      const marked = await verify();
+      if (marked.labels?.[parkedLabel] !== document) throw errors.versionConflict("终端恢复入口尚未写入");
+    }
+    // Keep the association across subsequent transitions. An attached pane is excluded from parked().
     const workspace = await this.publishLayout(input, current.version, next, signal, keep ? input.sessionId : undefined);
     try {
       const verified = await verify();
-      await client.call("terminal.label", { terminal: verified.address, labels: { [parkedLabel]: keep ? "" : document } }, signal);
-      await verify();
       await client.call("terminal.keep", { terminal: verified.address, keep }, signal);
     } catch {
-      throw new HuhuError("RUN_UNKNOWN", "布局已保存，远端终端的保留状态尚未核实。");
+      throw new HuhuError("RUN_UNKNOWN", "布局已保存，可从工作区或 Agents 核对原终端的保留状态。");
     }
     return workspace;
   }
@@ -401,46 +407,24 @@ export class TargetWorkspaces {
     return { space, target, git };
   }
 
-  private async gitStatus(git: (argv: string[], cwd?: string) => Promise<string>, cwd?: string) {
-    const raw = await git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"], cwd);
-    const entries = raw.split("\0").filter(Boolean).map((line) => ({ state: line.slice(0, 2), path: line.slice(3) }));
-    if (entries.length > 500) throw errors.invalidInput("目标仓库变更过多，无法核对完整提交范围");
-    return entries;
+  private async reviewedGit(input: TargetSelection, signal?: AbortSignal) {
+    const { target, space } = await this.gitContext(input, signal);
+    const git = (argv: string[], stdin?: string) => target.run(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false",
+      "-c", "core.quotepath=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], space.root, 30, stdin);
+    return workbenchGit(git, [space.machineId, space.coreId, space.root]);
   }
 
   async changes(input: TargetSelection, signal?: AbortSignal) {
-    const { git, space, target } = await this.gitContext(input, signal);
-    const files = await this.gitStatus(git);
-    const branch = (await git(["branch", "--show-current"])).trim();
-    const head = await target.run(["git", "rev-parse", "--verify", "HEAD"], space.root);
-    return { files, branch, revision: launchHash([space.machineId, space.root, branch, head.stdout, files]) };
+    return (await this.reviewedGit(input, signal)).status();
   }
 
-  async diff(input: TargetSelection, path: string, signal?: AbortSignal) {
-    const { git, target, space } = await this.gitContext(input, signal);
-    const relative = targetRelative(path);
-    const files = await this.gitStatus(git);
-    if (files.some((file) => file.path === relative && file.state === "??")) {
-      const result = await target.run(["git", "--no-pager", "diff", "--no-index", "--no-ext-diff", "--no-textconv", "--", space.os === "win32" ? "NUL" : "/dev/null", relative], space.root);
-      if (result.code !== 0 && result.code !== 1) throw errors.invalidInput(result.stderr.trim() || "无法读取目标文件差异");
-      return result.stdout.slice(0, 256 * 1024);
-    }
-    const head = await target.run(["git", "rev-parse", "--verify", "HEAD"], space.root);
-    const patch = await git(["--no-pager", "diff", "--no-ext-diff", "--no-textconv", ...(head.code === 0 ? ["HEAD"] : ["--cached"]), "--", relative]);
-    return patch.slice(0, 256 * 1024);
+  async diff(input: TargetSelection, path: string, revision: string, signal?: AbortSignal) {
+    return (await this.reviewedGit(input, signal)).diff(targetRelative(path), revision);
   }
 
   async commit(input: TargetSelection, paths: string[], message: string, revision: string, signal?: AbortSignal) {
     this.files.assertWritable();
-    const { git } = await this.gitContext(input, signal);
-    const status = await this.changes(input, signal);
-    if (status.revision !== revision) throw errors.versionConflict(status.revision);
-    const selected = [...new Set(paths.map(targetRelative))];
-    if (!selected.length || selected.some((path) => !status.files.some((file) => file.path === path))) throw errors.invalidInput("请选择当前仓库中已核对的变更文件");
-    const untracked = selected.filter((path) => status.files.some((file) => file.path === path && file.state === "??"));
-    if (untracked.length) await git(["add", "--intent-to-add", "--", ...untracked]);
-    await git(["commit", "--only", "-m", message, "--", ...selected]);
-    return { commit: (await git(["rev-parse", "HEAD"])).trim() };
+    return (await this.reviewedGit(input, signal)).commit(paths.map(targetRelative), message, revision, signal);
   }
 
   async worktrees(input: TargetSelection, signal?: AbortSignal) {
@@ -476,7 +460,7 @@ export class TargetWorkspaces {
     const { git, target, space } = await this.gitContext(input, signal);
     const tree = (await this.worktrees(input, signal)).find((entry) => entry.root === root && !entry.primary);
     if (!tree || await target.directory(space.os, root) !== root) throw errors.invalidInput("请选择目标机的有效关联 worktree");
-    const status = await this.gitStatus(git, root);
+    const status = await workbenchGitStatus(async (argv) => ({ code: 0, stdout: await git(argv, root) }));
     const ignored = (await git(["ls-files", "--others", "--ignored", "--exclude-standard", "-z"], root)).split("\0").filter(Boolean);
     const dirty = [...new Set([...status.map(({ path }) => path), ...ignored])].sort();
     const indexed = await git(["diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "-z"], root);

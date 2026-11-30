@@ -37,7 +37,7 @@ export const targetWorkspaceDescriptors = {
   files: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.files", title: "读取目标文件目录", description: "从选定机器列出工作目录。", input: selection.extend({ directory: path.or(z.literal("")) }), output: z.object({ directory: z.string(), entries: z.array(z.object({ path: z.string(), name: z.string(), directory: z.boolean() })), truncated: z.boolean() }) }),
   file: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.file", title: "预览目标文件", description: "用 HC 的 file.read 预览有界文本。", input: selection.extend({ path }), output: file }),
   changes: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.changes", title: "读取目标 Git 变更", description: "读取选定仓库的变更、分支和当前修订。", input: selection, output: z.object({ files: z.array(gitChange), branch: z.string(), revision: z.string() }) }),
-  diff: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.diff", title: "读取目标 Git 差异", description: "读取选定仓库中单个文件的差异。", input: selection.extend({ path }), output: z.string() }),
+  diff: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.diff", title: "读取目标 Git 差异", description: "读取选定仓库中单个文件的差异。", input: selection.extend({ path, revision: identifier }), output: z.string() }),
   commit: defineCapabilityDescriptor({ ...write, name: "homecli.workspaces.commit", title: "提交所选文件", description: "在原目标仓库仅提交已选择的文件。", input: selection.extend({ paths: z.array(path).min(1).max(500), message: z.string().trim().min(1).max(2048), revision: z.string() }), output: z.object({ commit: z.string() }) }),
   worktrees: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.worktrees", title: "列出目标 worktree", description: "从选定仓库读取 worktree。", input: selection, output: z.array(worktree) }),
   openTree: defineCapabilityDescriptor({ ...write, name: "homecli.workspaces.worktree.open", title: "打开目标 worktree", description: "读取并绑定所选目标目录。", input: selection.extend({ root: path }), output: SpaceSchema }),
@@ -62,7 +62,7 @@ export function registerTargetWorkspaces(api: HuhuApi, workspaces: TargetWorkspa
   api.defineCapability(bindCapability(d.files, ({ signal }, input) => workspaces.filesList(input, input.directory, signal)));
   api.defineCapability(bindCapability(d.file, ({ signal }, input) => workspaces.file(input, input.path, signal)));
   api.defineCapability(bindCapability(d.changes, ({ signal }, input) => workspaces.changes(input, signal)));
-  api.defineCapability(bindCapability(d.diff, ({ signal }, input) => workspaces.diff(input, input.path, signal)));
+  api.defineCapability(bindCapability(d.diff, ({ signal }, input) => workspaces.diff(input, input.path, input.revision, signal)));
   api.defineCapability(bindCapability(d.commit, ({ signal }, input) => workspaces.commit(input, input.paths, input.message, input.revision, signal)));
   api.defineCapability(bindCapability(d.worktrees, ({ signal }, input) => workspaces.worktrees(input, signal)));
   api.defineCapability(bindCapability(d.openTree, ({ signal }, input) => workspaces.openWorktree(input, input.root, signal)));
