@@ -98,3 +98,17 @@ Windows/macOS 和发布包未验证（用户自测）。
 - 同样执行 `plugins/tasks/node_modules/.bin/tsx /home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-watcher-probe.mts`。两个隔离 Vault 均在首次任务查询读到 1,001 行。实时写入场景在首次查询完成后 1.5 秒内收到 1,001 个任务文件事件。启动前写入场景在同一窗口收到 0 个。生产查询在任务文件事件上触发失效。探针未测量帧耗时，不能把既有 133.3ms 归因到某帧的具体工作。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-watcher.log) · [原候选性能日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c2-e2e-root-1.log)
 - 10 份改动的 TS 文件语法诊断为 0，`pnpm exec oxlint -c oxlint.json` 定向检查和 `git diff --check` 通过。[语法日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-syntax.log) · [定向 lint 日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-oxlint.log)
 - Playwright 及最终候选的严格性能门禁待 Lead。若严格测量仍失败，可在另一次诊断运行开启 `HUHU_PERF_DIAGNOSTICS=1 HUHU_PERF_PROFILE=1`，分开采集 CPU profile 和正式帧耗时。本轮改动均在测试目录。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、release 打包未验证（用户自测）。
+
+### task16 C3 窄窗 F07 复跑补充
+
+- 状态 — 实施完成，待 Lead 在 Electron 复验。`wave/ux` 已快进至 `main@70102ff1`。Lead 的 C3 复跑确认 13 例通过。千行任务滚动帧间隔最大 17ms，超过原判定阈值的次数为 0。残余 F07 800px、1024px 的 trace 各通过前 12 格，在首个 200% 组合中均点中「添加批注」并选中批注页，面板 DOM 已存在但无可见尺寸。[C3 日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c3-e2e-ux.log) · [两条 trace 摘录](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c3-trace-review.log)
+- 判定 — 产品布局缺陷。详情区较矮时，固定高度的页头、页签和正文内边距可耗尽内容空间。批注宿主按剩余内容高度的 100% 排布，因此面板高度会降为 0。
+- `657ed0d12259acc69ffbd8e597671ff5ac28baaf` · 用详情栏尺寸查询处理可用高度不足的情况。栏体较矮时让正文按内容撑开，由整栏统一滚动。较高时沿用原有详情正文及批注列表的滚动行为。F07 在原 96 格内增加输入框滚入视口与真实指针命中断言，保留工具栏尺寸、溢出、遮挡、菜单和切换检查。[规格 §1](../spec.md#1-验收的公共条件)
+
+#### Linux 已运行
+
+- 共享锁下使用 Node 24.22.1 运行 `node /home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c3-inspector-probe.cjs`。独立的 Chromium 153 夹具复用候选的真实样式。在 190×125 与 250×125 CSS 像素的详情栏内，批注区高度从 0px 增至约 147px，整栏滚动后输入框中心命中自身。420px 高的并排场景中，批注区均为 277px，原有内部滚动和输入框命中保留。[探针输出](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c3-inspector-probe.log)
+- `pnpm exec vitest run plugins/notes/test/comment-adapter.test.ts` · 2 项通过。`pnpm --filter @huhu/plugin-notes run typecheck` · 退出 0。[单测](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c3-comments-vitest.log) · [类型检查](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c3-notes-typecheck.log)
+- `pnpm exec oxlint -c oxlint.json tests/e2e/knowledge/editor-s3-toolbar.spec.ts`、`pnpm exec stylelint plugins/notes/src/ui/notes.css` 和 `git diff --check` 均通过。[oxlint](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c3-oxlint.log) · [stylelint](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c3-stylelint.log)
+
+Lead 在 `tests/e2e/knowledge/editor-s3-toolbar.spec.ts` 复跑「F07：800px × 4 个缩放 × 4 个详情/批注状态」和「F07：1024px × 4 个缩放 × 4 个详情/批注状态」。静态 Chromium 夹具覆盖几何和命中，实际 Electron 布局待复跑。
