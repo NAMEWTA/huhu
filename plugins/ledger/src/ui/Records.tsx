@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
-import type { AccountsView, BatchPreview, InputBatch, RecordFilters, RecordsPage, RecordView } from "../shared/entries.js";
+import { RecordKind, type AccountsView, type BatchPreview, type InputBatch, type RecordFilters, type RecordsPage, type RecordView } from "../shared/entries.js";
 import type { CsvResult } from "../shared/imports.js";
 import { defaultCards, type ReportCards } from "../shared/reports.js";
 import { LedgerLayout } from "./LedgerLayout.js";
@@ -14,12 +14,14 @@ import { FinancialNotesButton } from "./FinancialNotes.js";
 import { ImportWizard } from "./ImportWizard.js";
 import { OverviewActivityCards, OverviewReportCharts, type CycleTarget } from "./OverviewActivity.js";
 import { ReconciliationDialog, type ReconciliationTarget } from "./ReconciliationDialog.js";
+import { RecordFilterPicker } from "./RecordFilterPicker.js";
 import { AttachmentsDialog, RecordEditor, recordKinds } from "./RecordEditor.js";
 import { bookVersion, currencies, displayMoney, downloadFile, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
 
 type Editor = { book: Book; row?: RecordView };
 type Batch = { input: z.infer<typeof InputBatch>; preview: BatchPreview };
 const pageSize = 25;
+const typeOptions = RecordKind.options.map((id) => ({ id, label: recordKinds[id] }));
 
 function amount(record: LedgerRecord) {
   return record.type === "transfer" ? `${displayMoney(record.fromAmountMinor, record.fromCurrency)} → ${displayMoney(record.toAmountMinor, record.toCurrency)}` : displayMoney(record.amountMinor, record.currency);
@@ -73,12 +75,24 @@ export function RecordsSection({
     }
   }, [consumeQuickEntry, locked, quickEntry, view]);
 
+  function replaceFilters(next: RecordFilters) {
+    setFilters(next);
+    setSelection([]);
+    setPage(1);
+  }
+
+  function changePicked<K extends "types" | "accountIds">(key: K, value: NonNullable<RecordFilters[K]>) {
+    const next = { ...filters };
+    if (value.length) next[key] = value;
+    else delete next[key];
+    replaceFilters(next);
+  }
+
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLocalError(undefined);
     const form = new FormData(event.currentTarget);
     const value = (name: string) => fieldValue(form, name);
-    const type = value("type") as RecordFilters["type"];
     const currency = value("currency") as RecordFilters["currency"];
     const min = value("min");
     const max = value("max");
@@ -87,17 +101,16 @@ export function RecordsSection({
       const minMinor = min ? ledgerDecimalToMinor(min, currency!) : undefined;
       const maxMinor = max ? ledgerDecimalToMinor(max, currency!) : undefined;
       if (minMinor && maxMinor && BigInt(minMinor) > BigInt(maxMinor)) throw new Error("最小金额须小于或等于最大金额");
-      setFilters({
+      replaceFilters({
         ...dates,
-        ...(type && { type }),
+        ...(filters.types && { types: filters.types }),
+        ...(filters.accountIds && { accountIds: filters.accountIds }),
         ...(currency && { currency }),
         ...(minMinor && { minMinor }),
         ...(maxMinor && { maxMinor }),
         ...(!includeOffset ? { offset: false } : onlyOffset ? { offset: true } : {}),
-        ...Object.fromEntries(["query", "accountId", "toAccountId", "categoryId", "tagId", "payee", "memo"].flatMap((name) => (value(name) ? [[name, value(name)]] : []))),
+        ...Object.fromEntries(["query", "toAccountId", "categoryId", "tagId", "payee", "memo"].flatMap((name) => (value(name) ? [[name, value(name)]] : []))),
       });
-      setSelection([]);
-      setPage(1);
     } catch (error) {
       setLocalError(error instanceof Error ? error.message : "请检查筛选条件");
     }
@@ -213,9 +226,8 @@ export function RecordsSection({
             checked={includeOffset}
             onChange={(checked) => {
               if (!checked) setOnlyOffset(false);
-              setFilters(({ offset: _offset, ...remaining }) => (checked ? remaining : { ...remaining, offset: false }));
-              setPage(1);
-              setSelection([]);
+              const { offset: _offset, ...remaining } = filters;
+              replaceFilters(checked ? remaining : { ...remaining, offset: false });
             }}
           />
           <span aria-hidden>包含已平账流水</span>
@@ -228,22 +240,8 @@ export function RecordsSection({
             <input type="search" name="query" maxLength={500} />
           </LedgerField>
           <CalendarDateRangeField label="流水期间" showLabel timeZone={book.timeZone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />
-          <LedgerField label="类型">
-            <Select name="type">
-              <option value="">全部类型</option>
-              {Object.entries(recordKinds).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </LedgerField>
-          <LedgerField label="账户">
-            <Select name="accountId">
-              <option value="">全部</option>
-              {optionAccounts}
-            </Select>
-          </LedgerField>
+          <RecordFilterPicker label="类型" options={typeOptions} value={filters.types ?? []} onChange={(types) => changePicked("types", types)} />
+          <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={filters.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
         </div>
         <details>
           <summary>更多筛选</summary>
@@ -296,13 +294,11 @@ export function RecordsSection({
           <Button type="submit">应用筛选</Button>
           <Button
             onClick={() => {
-              setFilters({});
+              replaceFilters({});
               setFormVersion(formVersion + 1);
               setDates(null);
               setOnlyOffset(false);
-              setPage(1);
               setLocalError(undefined);
-              setSelection([]);
             }}
           >
             清除筛选

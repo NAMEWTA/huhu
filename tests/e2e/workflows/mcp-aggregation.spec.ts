@@ -490,7 +490,8 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
       timeZone: "Asia/Taipei",
       firstAccount: { name: "银行" },
     });
-    const input = { bookId };
+    const { accounts } = await call<{ accounts: { id: string }[] }>(page, "ledger.accounts.list", { bookId });
+    const input = { bookId, filters: { types: ["income", "transfer"], accountIds: [accounts[0]!.id] } };
     const desktop = await call(page, "ledger.records.list", input);
 
     upstream = await localUpstream("streamable-http");
@@ -516,6 +517,13 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
 
     await selectLedger(true);
     expect(await listed()).toEqual(expect.arrayContaining([tool, echo]));
+    const { tools } = (await rpc("tools/list")).result;
+    const descriptor = tools.find(({ name }: { name: string }) => name === tool);
+    const filters = descriptor.inputSchema.properties.filters.properties;
+    expect(filters.types).toMatchObject({ type: "array", items: { enum: ["income", "expense", "transfer"] } });
+    expect(filters.accountIds).toMatchObject({ type: "array", items: { type: "string" } });
+    expect(filters).not.toHaveProperty("type");
+    expect(filters).not.toHaveProperty("accountId");
     expect((await view()).result.structuredContent.data).toEqual(desktop);
     const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
     const { stdout } = await promisify(execFile)(process.execPath, [cli, "call", "ledger.records.list", "--vault", vault, "--input-json", JSON.stringify(input), "--json"]);

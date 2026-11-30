@@ -68,6 +68,81 @@
   .ledger-content .hu-toolbar > :is(.hu-field, .hu-date-control) {
     align-self: end;
   }
+  .ledger-filter-picker,
+  .ledger-filter-chip,
+  .ledger-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .ledger-content .hu-toolbar > .ledger-filter-picker {
+    align-self: end;
+  }
+  .ledger-filter-chip,
+  .ledger-filter-count {
+    border-radius: var(--radius-pill, 999px);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    padding-inline: var(--space-2);
+    font-size: var(--fs-meta);
+  }
+  .ledger-filter-chip {
+    overflow-wrap: anywhere;
+  }
+  .ledger-filter-chip .hu-icon-btn {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    min-block-size: 1.5rem;
+  }
+  .ledger-filter-popover {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: min(11rem, var(--radix-popover-content-available-width));
+    max-inline-size: var(--radix-popover-content-available-width);
+    max-block-size: var(--radix-popover-content-available-height);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2);
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-popover);
+    z-index: var(--z-popover);
+  }
+  .ledger-filter-popover fieldset {
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+  }
+  .ledger-filter-popover legend {
+    margin-block-end: var(--space-1);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .ledger-filter-choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-h);
+    padding-inline: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+  .ledger-filter-actions {
+    justify-content: end;
+  }
+  @media (pointer: coarse) {
+    .ledger-filter-choice,
+    .ledger-filter-chip .hu-icon-btn {
+      min-block-size: 44px;
+    }
+    .ledger-filter-chip .hu-icon-btn {
+      min-inline-size: 44px;
+    }
+  }
   .ledger-recurring-actions {
     display: grid;
     gap: var(--space-2);

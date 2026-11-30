@@ -146,9 +146,9 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
           {row.count ? (
             <>
               <div className="hu-toolbar">
-                <Button onClick={() => open("收入明细", { type: "income" })}>查看收入明细</Button>
-                <Button onClick={() => open("支出明细", { type: "expense" })}>查看支出明细</Button>
-                <Button onClick={() => open("转账明细", { type: "transfer" })}>查看转账明细</Button>
+                <Button onClick={() => open("收入明细", { types: ["income"] })}>查看收入明细</Button>
+                <Button onClick={() => open("支出明细", { types: ["expense"] })}>查看支出明细</Button>
+                <Button onClick={() => open("转账明细", { types: ["transfer"] })}>查看转账明细</Button>
               </div>
               <div className="ledger-chart-grid">
                 {charts && (
@@ -161,7 +161,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
                       currency={row.currency}
                       categories={row.categories.filter(({ kind }) => kind === "expense")}
                       periods={charts.periods.map((period) => ({ ...period, categories: period.categories.filter(({ kind }) => kind === "expense") }))}
-                      open={(category, { from, to }) => open(category.label, { from, to, type: "expense", ...categoryFilter(category.id) })}
+                      open={(category, { from, to }) => open(category.label, { from, to, types: ["expense"], ...categoryFilter(category.id) })}
                     />
                   </>
                 )}
@@ -221,7 +221,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
                     title={kind === "income" ? "收入分类分布" : "支出分类分布"}
                     currency={row.currency}
                     entries={row.categories.filter((category) => category.kind === kind)}
-                    open={(category) => open(category.label, { type: kind, ...categoryFilter(category.id) })}
+                    open={(category) => open(category.label, { types: [kind], ...categoryFilter(category.id) })}
                   />
                 ))}
               </div>
@@ -246,7 +246,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
                 title={kind === "income" ? "收入账户分布" : "支出账户分布"}
                 currency={row.currency}
                 entries={row.accounts.map((account) => ({ ...account, amountMinor: kind === "income" ? account.incomeMinor : account.expenseMinor })).filter(({ amountMinor }) => amountMinor !== "0")}
-                open={(account) => open(account.label, { type: kind, accountId: account.id })}
+                open={(account) => open(account.label, { types: [kind], accountIds: [account.id] })}
               />
             ))}
           </div>
@@ -264,7 +264,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
                 {row.accounts.map((account) => (
                   <tr key={account.id}>
                     <th scope="row">
-                      <Button variant="ghost" onClick={() => open(account.label, { accountId: account.id })}>
+                      <Button variant="ghost" onClick={() => open(account.label, { accountIds: [account.id] })}>
                         {account.label}
                       </Button>
                     </th>

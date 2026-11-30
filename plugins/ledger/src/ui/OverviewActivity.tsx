@@ -46,7 +46,7 @@ export function OverviewReportCharts({ book, today, openReports }: { book: Book;
               title={`本月支出分类 · ${currency}`}
               currency={currency}
               entries={latest?.categories.filter(({ kind }) => kind === "expense") ?? []}
-              open={(category) => open(category.label, { from: month + "-01", to: today, type: "expense", ...categoryFilter(category.id) })}
+              open={(category) => open(category.label, { from: month + "-01", to: today, types: ["expense"], ...categoryFilter(category.id) })}
             />
           </Fragment>
         );

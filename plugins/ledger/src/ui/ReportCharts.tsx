@@ -128,7 +128,7 @@ export function MonthlyTrend({ id, currency, months, open, compact = false }: { 
   const drill = (index: number, column: number) => {
     const period = months[index];
     const item = columns[column];
-    if (period && item) open(`${labels[index]} ${item.name}明细`, { ...periodRange(period), ...(item.kind && { type: item.kind }) });
+    if (period && item) open(`${labels[index]} ${item.name}明细`, { ...periodRange(period), ...(item.kind && { types: [item.kind] }) });
   };
   const build = (theme: ChartTheme) =>
     cartesianOption(
@@ -185,7 +185,7 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
   const drill = (index: number, accountIndex?: number) => {
     const period = charts.periods[index];
     const account = accountIndex === undefined ? undefined : accounts[accountIndex];
-    if (period) open(`${periodLabel(period)} ${account?.label ?? "净资产"}期间流水`, { ...periodRange(period), ...(account && { accountId: account.id }) });
+    if (period) open(`${periodLabel(period)} ${account?.label ?? "净资产"}期间流水`, { ...periodRange(period), ...(account && { accountIds: [account.id] }) });
   };
   return (
     <div className="ledger-chart-grid">

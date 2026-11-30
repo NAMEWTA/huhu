@@ -4,7 +4,7 @@ import { ledgerBusinessDayRange, type LedgerRecord } from "../../../packages/con
 import type { BookList } from "../../../plugins/ledger/src/shared/books.js";
 import type { RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import type { Loan, LoanHistory } from "../../../plugins/ledger/src/shared/loans.js";
-import { _electron as electron, chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { _electron as electron, chromium, expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -477,7 +477,7 @@ for (const host of ["桌面", "独立 Web"] as const) {
       await expect(page.locator("html")).toHaveAttribute("data-mode", mode === "dark" ? "light" : "dark");
       await expect.poll(draw).not.toBe(image);
 
-      const listed = await call<RecordsPage>(desktop, "ledger.records.list", { bookId, filters: { from: start, to: day, currency: "TWD", type: "expense", categoryId, offset: false } });
+      const listed = await call<RecordsPage>(desktop, "ledger.records.list", { bookId, filters: { from: start, to: day, currency: "TWD", types: ["expense"], categoryId, offset: false } });
       const expected = listed.rows.map(({ title }) => title);
       expect(expected).toHaveLength(2);
 
@@ -1499,6 +1499,99 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
     await expect(ledger.getByRole("article").filter({ has: page.getByRole("heading", { name: "收支趋势", exact: true }) })).toContainText("所选期间没有流水。");
     await expect(ledger.getByTestId("ledger-chart-daily-flow")).toHaveCount(0);
   } finally {
+    await close();
+  }
+});
+
+test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", async () => {
+  const { page: desktop, close } = await openApp();
+  let browser: Browser | undefined;
+  try {
+    await engineReady(desktop);
+    const railLedger = await enterLedger(desktop);
+    await railLedger.getByRole("button", { name: "创建第一个账本" }).click();
+    await createBook(desktop, "多选筛选账本", "银行");
+    const { activeBookId: bookId } = await call<{ activeBookId: string }>(desktop, "ledger.books.list", {});
+    const read = () => call<{ book: { revision: string; timeZone: string }; businessDate: string; accounts: { id: string }[] }>(desktop, "ledger.accounts.list", { bookId });
+    const first = (await read()).accounts[0]!.id;
+    const createAccount = async (name: string, type: "wallet" | "cash") => {
+      const { book, businessDate } = await read();
+      return (
+        await call<{ id: string }>(desktop, "ledger.accounts.create", {
+          bookId,
+          expectedRevision: book.revision,
+          account: { name, type, currency: "TWD", labels: { accountTypeId: null, bankId: null } },
+          openingMinor: "0",
+          effectiveBusinessDate: businessDate,
+        })
+      ).id;
+    };
+    const wallet = await createAccount("钱包", "wallet");
+    const cash = await createAccount("现金", "cash");
+    const { businessDate, book } = await read();
+    const common = { occurredAt: ledgerBusinessDayRange(businessDate, book.timeZone).from, payee: null, memo: null, categoryId: null, tagIds: [], attachmentIds: [] };
+    const add = async (title: string, record: Partial<LedgerRecord>) => {
+      await call(desktop, "ledger.records.create", {
+        bookId,
+        expectedRevision: (await read()).book.revision,
+        intentKey: randomUUID(),
+        title,
+        record: { ...common, ...record },
+      });
+    };
+    await add("钱包收入", { type: "income", accountId: wallet, currency: "TWD", amountMinor: "1200" });
+    await add("现金收入", { type: "income", accountId: cash, currency: "TWD", amountMinor: "3000" });
+    await add("银行支出", { type: "expense", accountId: first, currency: "TWD", amountMinor: "400" });
+    await add("账户间转账", { type: "transfer", fromAccountId: first, fromCurrency: "TWD", fromAmountMinor: "500", toAccountId: wallet, toCurrency: "TWD", toAmountMinor: "500" });
+
+    async function pick(page: Page, ledger: Locator, label: string, choices: string[]) {
+      const trigger = ledger.getByRole("button", { name: `按${label}筛选`, exact: true });
+      await trigger.click();
+      const dialog = page.getByRole("dialog", { name: `按${label}筛选`, exact: true });
+      await expect(dialog.getByRole("checkbox").first()).toBeFocused();
+      for (const choice of choices) await dialog.getByRole("checkbox", { name: choice, exact: true }).check();
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+    }
+
+    async function filter(page: Page, ledger: Locator) {
+      await page.getByTestId("ledger-nav-records").click();
+      await pick(page, ledger, "类型", ["收入", "转账"]);
+      await pick(page, ledger, "账户", ["银行", "钱包"]);
+      await ledger.getByRole("button", { name: "应用筛选", exact: true }).click();
+      const table = ledger.getByRole("table", { name: "流水明细", exact: true });
+      await expect(table.getByRole("cell", { name: "钱包收入", exact: true })).toBeVisible();
+      await expect(table.getByRole("cell", { name: "账户间转账", exact: true })).toHaveCount(1);
+      await expect(table.getByRole("cell", { name: "现金收入", exact: true })).toHaveCount(0);
+      await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toHaveCount(0);
+      await expect(ledger.getByRole("list", { name: "筛选汇总", exact: true })).toContainText("收入 TWD 12.00");
+      return table;
+    }
+
+    await filter(desktop, railLedger);
+    const link = await inviteWorkbench(desktop);
+    browser = await chromium.launch();
+    const web = await browser.newPage();
+    await web.goto(link);
+    const webLedger = await enterLedger(web);
+    const table = await filter(web, webLedger);
+    const [download] = await Promise.all([web.waitForEvent("download"), webLedger.getByRole("button", { name: "导出筛选 CSV", exact: true }).click()]);
+    const csv = readFileSync(await download.path(), "utf8");
+    expect(csv).toContain("钱包收入");
+    expect(csv.match(/账户间转账/gu)).toHaveLength(1);
+    expect(csv).not.toContain("现金收入");
+    expect(csv).not.toContain("银行支出");
+
+    await webLedger.getByRole("button", { name: "移除账户 钱包", exact: true }).click();
+    await expect(webLedger.getByRole("button", { name: "按账户筛选", exact: true })).toBeFocused();
+    await expect(table.getByRole("cell", { name: "账户间转账", exact: true })).toBeVisible();
+    await expect(ledger.getByRole("list", { name: "筛选汇总", exact: true })).toContainText("收入 TWD 0.00");
+    await expect(table.getByRole("cell", { name: "钱包收入", exact: true })).toHaveCount(0);
+    await webLedger.getByRole("button", { name: "清除筛选", exact: true }).click();
+    await expect(table.getByRole("cell", { name: "现金收入", exact: true })).toBeVisible();
+    await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toBeVisible();
+  } finally {
+    await browser?.close().catch(() => undefined);
     await close();
   }
 });
