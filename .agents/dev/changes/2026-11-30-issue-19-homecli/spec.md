@@ -34,7 +34,7 @@ Issue 冻结的首个验证目标为 HC 0.1.22 / generation 1。实施时核验�
 
 ## 4. herdr-app 交互对照与验收
 
-2026-11-30 用户在 Windows 上对比了当前工作区和 herdr-app，要求“全面的重构调整优化，特别是这些组件，交互，布局等，按herdr-app等相关的复刻复制照抄就行，不要有太多想法”。[当前工作区截图](../2026-11-30-workbench-ux-repair/source/screenshots/12-homecli-workspace.png) · [herdr-app 截图](../2026-11-30-workbench-ux-repair/source/screenshots/13-herdr-app-reference.png)
+2026-11-30 用户在 Windows 上对比了当前工作区和 herdr-app，要求“全面的重构调整优化，特别是这些组件，交互，布局等，按herdr-app等相关的复刻复制照抄就行，不要有太多想法”。[当前工作区截图](../../../../temp/dev/2026-11-30-workbench-ux-repair/source-screenshots/12-homecli-workspace.png) · [herdr-app 截图](../../../../temp/dev/2026-11-30-workbench-ux-repair/source-screenshots/13-herdr-app-reference.png)
 
 | 区域 | herdr-app（目标） | 当前 Huhu（要去掉的差异） |
 | --- | --- | --- |

@@ -28,7 +28,7 @@
 
 ## 2026-11-30 用户截图反馈：信息架构
 
-[截图 14](../2026-11-30-workbench-ux-repair/source/screenshots/14-ssh-module.png) 的批注原文：“这里的就更加差劲了，请你认真查看，随后进行跟我所对应ISSUE SSH提出的重构调整要求进行重新整理设计”。对照 [SshModule.tsx](../../../../plugins/ssh/src/ui/SshModule.tsx) 可确认的问题：
+[截图 14](../../../../temp/dev/2026-11-30-workbench-ux-repair/source-screenshots/14-ssh-module.png) 的批注原文：“这里的就更加差劲了，请你认真查看，随后进行跟我所对应ISSUE SSH提出的重构调整要求进行重新整理设计”。对照 [SshModule.tsx](../../../../plugins/ssh/src/ui/SshModule.tsx) 可确认的问题：
 
 | 现象 | 代码位置 | 处理 |
 | --- | --- | --- |

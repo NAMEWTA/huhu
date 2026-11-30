@@ -3,7 +3,7 @@
 ## 入口与依据
 
 - 原型入口：`prototype/index.html`，双击（file://）即可运行，无 CDN、无构建。右下角状态栏中间的“演示”胶囊展开后是演示区（重置、场景、平台、主题、安装结果、窄窗、走查步骤），与业务界面分开。
-- 需求与依据：[规格 §1、§3–4](spec.md) · [决策记录：远程机器与 SSH 插件分开](decisions.md) · [07 票](tasks/07-workbench-prototype.md) · 用户截图 [12（要去掉）](../2026-11-30-workbench-ux-repair/source/screenshots/12-homecli-workspace.png)、[13（目标）](../2026-11-30-workbench-ux-repair/source/screenshots/13-herdr-app-reference.png) 与[批注原文](../2026-11-30-workbench-ux-repair/source/feedback-2026-11-30.md)。
+- 需求与依据：[规格 §1、§3–4](spec.md) · [决策记录：远程机器与 SSH 插件分开](decisions.md) · [07 票](tasks/07-workbench-prototype.md) · 用户截图 [12（要去掉）](../../../../temp/dev/2026-11-30-workbench-ux-repair/source-screenshots/12-homecli-workspace.png)、[13（目标）](../../../../temp/dev/2026-11-30-workbench-ux-repair/source-screenshots/13-herdr-app-reference.png) 与[批注原文](../2026-11-30-workbench-ux-repair/source/feedback-2026-11-30.md)。
 - 上游复刻来源（固定提交）：herdr-app `7cefd73be2560d98ebe758cd2e9019ca22e611b1` 的 `defaults/mods/{spaces,agents,tabs,new-menu,machine-add,menu,pane,peek,confirm,files,changes,worktree,workspace-status,workspace-chrome}/main.js`、`defaults/frame/palette`、`docs/commands.md`；herdr-core `c0a21b938794657b4a1a02325d220c349630ef8d` 的 `docs/machines.md`。
 - 继承的项目事实：`kit/{themes.generated,tokens,base}.css`（取自 `packages/ui`，未改）、共享原语 `kit/primitives.{css,js}`（界面修复原型交付，已按 kit 修复版重新复制，未改，对话框/确认/菜单/提示/表单字段/开关全部使用它）、`.agents/dev/notes/context/design-system.md`、已归档桌面外壳原型的 token 用法。
 - 资源版本为 Huhu `9779354c`，可从该提交恢复完整 `prototype/` 目录。

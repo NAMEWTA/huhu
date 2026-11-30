@@ -3,7 +3,7 @@
 ## 入口与依据
 
 - 原型入口：`prototype/index.html`，双击以 `file://` 打开，无构建、无 CDN。演示控制在页面顶栏右侧的“◇ 演示”折叠面板里，与业务界面分开。
-- 本次需求：[简报](brief.md) · [决策记录](decisions.md)（含“2026-11-30 用户截图反馈：信息架构”与“不做兼容”）· [规格 §1–5](spec.md) · [03 票](tasks/03-experience-prototype.md) · [用户截图 14](../2026-11-30-workbench-ux-repair/source/screenshots/14-ssh-module.png)。
+- 本次需求：[简报](brief.md) · [决策记录](decisions.md)（含“2026-11-30 用户截图反馈：信息架构”与“不做兼容”）· [规格 §1–5](spec.md) · [03 票](tasks/03-experience-prototype.md) · [用户截图 14](../../../../temp/dev/2026-11-30-workbench-ux-repair/source-screenshots/14-ssh-module.png)。
 - 资源版本为 Huhu `9779354c`，原型目录共 20 个文件。SHA-256 为 `a7800215388f39a066267b9b4eb296635472b4635786f0e1c493bc1e4a3de5f1`。
 - 继承来源：主题与 token 来自 `kit/themes.generated.css`、`kit/tokens.css`、`kit/base.css`（取自 `packages/ui`，未改）。对话框、数据表、开关、多选筛选、日期、菜单、toast 全部使用界面修复原型的 `kit/primitives.{css,js}`（已按 Lead 通知重新复制两次，目前是第三次修复后的版本）。外壳（顶栏、功能栏、状态栏）只作上下文，取自已归档的[桌面外壳原型](../../archive/changes/implemented/feature_2026-11-19-issue-3-desktop-shell/prototype/workbench.css)。
 - Termix（Apache-2.0，固定提交 `c43f799d`、Plugin-File-Manager `5ce2d165`、Plugin-Tunnels `9e5bad65`，已浅克隆到 `temp/sources/`）：读了主机树构建（`src/ui/sidebar/build-host-tree.ts`：文件夹分组、最近、状态点）、分栏预设（`src/ui/shell/split/split-presets.ts`）、同名冲突对话框（`NameConflictDialog.tsx`：取消/覆盖/跳过/保留两者 + 对剩余项应用）、隧道表单（`TunnelForm.tsx`：类型选择、绑定地址、端口、自动启动）。结构和交互按这些复刻，视觉用 Huhu token。**没有**运行 Termix 取同状态截图，见“未覆盖”。
@@ -66,7 +66,7 @@
 ### 未执行的检查与工具限制
 
 - **没有产出 Termix 同状态渲染与 Huhu 的并排对照**（03 票验收之一）。Termix 需要完整应用与账户，本机资源门槛下没有启动；复刻依据是读源码的结构与交互，不是像素对照。由 Lead 在 [03 同状态对照](tasks/03-experience-prototype.md) 留证。
-- 没有与[用户截图 14](../2026-11-30-workbench-ux-repair/source/screenshots/14-ssh-module.png) 并排截图；对照点见“导航”一行与[决策记录](decisions.md)的信息架构表，逐项已落实。
+- 没有与[用户截图 14](../../../../temp/dev/2026-11-30-workbench-ux-repair/source-screenshots/14-ssh-module.png) 并排截图；对照点见“导航”一行与[决策记录](decisions.md)的信息架构表，逐项已落实。
 - 没有在获邀 Web、高缩放、触摸设备上检查；没有测真实 IME、PTY、性能。
 - 没有覆盖：数据库/MCP 客户端的外部入口旅程（09 票）、监控增强、会话录制、工作区模板编辑、Automations 里的长期隧道计划。授权页只演示两类授权的查看、授予、撤销，不演示“策略资源组合并”。
 - 一些旧入口（Exec 作业、独立“端口转发/监控”视图）没有单独入口：Exec 属终端能力，转发在会话面板和主机页，监控留给后续增强。用户已确认该导航版本。现有监控能力在 [10 候选验收](tasks/10-candidate.md) 回归。
