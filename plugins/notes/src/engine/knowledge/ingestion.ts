@@ -16,11 +16,10 @@ import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { inspectEvidence } from "./evidence-filter.js";
-import { IngestionConfig, configAt, configPath, fragmentAt, fragmentId, fragmentPaths, fragmentRef, publishFragment, sourceRecordPath, suppressedFragment, type IngestedFragment } from "./ingestion-store.js";
+import { IngestionConfig, configAt, configPath, fragmentAt, fragmentId, fragmentPaths, fragmentRef, publishFragment, sourceRecordPath, type IngestedFragment } from "./ingestion-store.js";
 import type { ExtractionMaterial } from "./admission.js";
 import { scopeMatches } from "./memory.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
-import { knowledgeIsolated } from "./tombstones.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 import type { KnowledgeScope } from "@huhu/contracts";
 
@@ -207,7 +206,6 @@ export class KnowledgeIngestion {
 
   async ingest(ctx: CapabilityContext, input: Ingest): Promise<IngestResult> {
     const view = this.catalog.writer.snapshot();
-    if (knowledgeIsolated(view)) throw denied();
     const source = this.catalog.source(input.sourceId, view);
     const config = configAt(view, input.sourceId);
     if (!source || !config) throw denied();
@@ -289,9 +287,7 @@ export class KnowledgeIngestion {
       const receiptPath = `${configPath(source.sourceId).slice(0, -5)}/seen/${key}.json`;
       if (seen.has(key) || (!config.data.target && view.read(receiptPath))) continue;
       seen.add(key);
-      const forbidden = fragment && suppressedFragment(view, fragment);
-      if (forbidden) reasons.add("forgotten-fragment");
-      if (fragment && !forbidden) {
+      if (fragment) {
         accepted++;
         if (config.data.retain) writes.push(publishFragment(source, fragment, event.byteOffset ?? Math.max(0, Date.parse(event.at))));
       } else rejected++;
@@ -413,7 +409,7 @@ export class KnowledgeIngestion {
         .slice(-40)
         .flatMap((path) => {
           const fragment = fragmentAt(view, path);
-          if (!fragment || fragment.sourceGeneration !== source.sourceGeneration || hashKnowledgeBytes(fragment.text) !== fragment.quoteHash || suppressedFragment(view, fragment)) return [];
+          if (!fragment || fragment.sourceGeneration !== source.sourceGeneration || hashKnowledgeBytes(fragment.text) !== fragment.quoteHash) return [];
           return [{ ref: fragmentRef(fragment), text: fragment.text, rootEvidenceIds: fragment.rootEvidenceIds }];
         });
     if (!config.target) return [];
@@ -422,7 +418,7 @@ export class KnowledgeIngestion {
     const owner = nativeIdentity(config.target).slice(0, -1).map(String);
     return page.fragments.flatMap((raw) => {
       const fragment = fragmentFrom(source, nativeEvent(raw, source.sourceRevision), owner, true).fragment;
-      return fragment && !suppressedFragment(view, fragment) ? [{ ref: fragmentRef(fragment), text: fragment.text, rootEvidenceIds: fragment.rootEvidenceIds }] : [];
+      return fragment ? [{ ref: fragmentRef(fragment), text: fragment.text, rootEvidenceIds: fragment.rootEvidenceIds }] : [];
     });
   }
 

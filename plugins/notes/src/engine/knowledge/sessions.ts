@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { KNOWLEDGE_LIMITS, errors, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import { z } from "zod";
-import { configAt, fragmentAt, fragmentPaths, fragmentRef, suppressedFragment, type IngestedFragment } from "./ingestion-store.js";
+import { configAt, fragmentAt, fragmentPaths, fragmentRef, type IngestedFragment } from "./ingestion-store.js";
 import { fragmentFrom, nativeEvent, nativeIdentity, type KnowledgeIngestion } from "./ingestion.js";
 import { scopeMatches } from "./memory.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -115,8 +115,7 @@ export class KnowledgeSessions {
       messages.push(row);
       return true;
     };
-    const matches = (row: IngestedFragment) => !suppressedFragment(view, row)
-      && (!options.query || row.text.normalize("NFKC").toLowerCase().includes(options.query));
+    const matches = (row: IngestedFragment) => !options.query || row.text.normalize("NFKC").toLowerCase().includes(options.query);
     if (retained.length && (!config?.target || config.complete)) {
       let start = position.index;
       if (options.anchor && !position.index) {
