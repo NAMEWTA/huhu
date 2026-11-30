@@ -1,8 +1,9 @@
 import { type McpCatalogView, type McpEntryKind, type McpSource, type McpSourceDeletePreview, type McpSourcesView, type McpSourceView } from "@huhu/contracts";
 import { Badge, Button, DataTable, Dialog } from "@huhu/ui";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { host } from "../settings/host.js";
+import { ToolPolicyCatalog, type BuiltinToolCatalog } from "./ToolPolicyCatalog.js";
 import { McpField, McpImportDialog, McpSourceEditor } from "./McpSourceDialogs.js";
 
 const states: Record<McpSourceView["state"], string> = {
@@ -32,13 +33,14 @@ type LoginStatus = { state: "waiting" | "exchanging" | "complete" | "cancelled" 
 const ref = (source: McpSource): Subject => ({ sourceId: source.sourceId, expectedRevision: source.revision });
 const address = (source: McpSource) => (source.configuration.transport === "stdio" ? source.configuration.command : source.configuration.url);
 
-export function McpSourcesPanel({ kind, filter, published }: { kind: McpEntryKind; filter: string; published: boolean }) {
+export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { kind: McpEntryKind; published: boolean; builtin: BuiltinToolCatalog; resourcePanels?: ReactNode }) {
   const engine = useEngine();
   const queries = useQueryClient();
   const sources = useCapability<McpSourcesView>("mcp.sources.list");
   const catalog = useCapability<McpCatalogView>("mcp.catalog.list");
   const [selected, setSelected] = useState<Subject["sourceId"] | null>(null);
   const [sourceFilter, setSourceFilter] = useState("all");
+  const [toolSources, setToolSources] = useState<string[]>([]);
   const [dialog, setDialog] = useState<"add" | "edit" | "import" | "confirm" | "delete" | "policy" | "auth" | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; text: string; action: string; input: unknown } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<McpSource | null>(null);
@@ -54,7 +56,7 @@ export function McpSourcesPanel({ kind, filter, published }: { kind: McpEntryKin
   const active = directory.find((entry) => entry.source.sourceId === selected);
   const activeFilter = sourceFilter === "all" || sourceFilter === "builtin" || directory.some(({ source }) => source.sourceId === sourceFilter) ? sourceFilter : "all";
   const locked = !sources.data || sources.data.readOnly || busy;
-  const visible = (catalog.data?.entries ?? []).filter((entry) => entry.kind === kind && (activeFilter === "all" || entry.sourceId === activeFilter) && entry.publicKey.toLowerCase().includes(filter.trim().toLowerCase()));
+  const visible = (catalog.data?.entries ?? []).filter((entry) => entry.kind === kind && (activeFilter === "all" || entry.sourceId === activeFilter));
   const pending = useCapability<LoginStatus>("mcp.oauth.status", { attemptId: login?.attemptId ?? "" }, { enabled: login !== null });
   const deletePreview = useCapability<McpSourceDeletePreview>("mcp.sources.deletePreview", deleteTarget ? ref(deleteTarget) : {}, { enabled: deleteTarget !== null });
   const refetchLogin = pending.refetch;
@@ -305,76 +307,98 @@ export function McpSourcesPanel({ kind, filter, published }: { kind: McpEntryKin
               </div>
             </>
           )}
-          <Button onClick={() => setSourceFilter(active.source.sourceId)}>查看此来源的目录</Button>
+          <Button
+            onClick={() => {
+              if (kind === "tool") setToolSources([`external:${active.source.sourceId}`]);
+              else setSourceFilter(active.source.sourceId);
+            }}
+          >
+            查看此来源的目录
+          </Button>
         </section>
       ) : null}
       {notice ? <p role="status">{notice}</p> : null}
       {error && !dialog ? <p role="alert">{error}</p> : null}
 
-      <section className="hu-panel-frame" data-testid={directoryId[kind]}>
-        <div className="shell-card-head">
-          <h2>能力目录</h2>
-          <div className="row">
-            <McpField label="按来源筛选">
-              <select value={activeFilter} onChange={(event) => setSourceFilter(event.currentTarget.value)}>
-                <option value="all">全部来源</option>
-                <option value="builtin">Huhu 内置</option>
-                {directory.map(({ source }) => (
-                  <option value={source.sourceId} key={source.sourceId}>
-                    {source.displayName}
-                  </option>
-                ))}
-              </select>
-            </McpField>
-            {scopeRows.length ? (
-              <>
-                <Button disabled={locked} onClick={() => void previewPolicy(scopeRows, true)}>
-                  批量开放
-                </Button>
-                <Button disabled={locked} onClick={() => void previewPolicy(scopeRows, false)}>
-                  批量撤销
-                </Button>
-              </>
-            ) : null}
+      <div hidden={kind !== "tool"} className="hu-tool-directory-section">
+        <ToolPolicyCatalog
+          {...builtin}
+          external={catalog.data}
+          externalFailed={catalog.isError || sources.isError}
+          externalWritable={!locked}
+          sources={directory}
+          sourceFilter={toolSources}
+          onSourceFilter={setToolSources}
+          published={published}
+        />
+        {resourcePanels}
+      </div>
+      {kind !== "tool" ? (
+        <section className="hu-panel-frame" data-testid={directoryId[kind]}>
+          <div className="shell-card-head">
+            <h2>能力目录</h2>
+            <div className="row">
+              <McpField label="按来源筛选">
+                <select value={activeFilter} onChange={(event) => setSourceFilter(event.currentTarget.value)}>
+                  <option value="all">全部来源</option>
+                  <option value="builtin">Huhu 内置</option>
+                  {directory.map(({ source }) => (
+                    <option value={source.sourceId} key={source.sourceId}>
+                      {source.displayName}
+                    </option>
+                  ))}
+                </select>
+              </McpField>
+              {scopeRows.length ? (
+                <>
+                  <Button disabled={locked} onClick={() => void previewPolicy(scopeRows, true)}>
+                    批量开放
+                  </Button>
+                  <Button disabled={locked} onClick={() => void previewPolicy(scopeRows, false)}>
+                    批量撤销
+                  </Button>
+                </>
+              ) : null}
+            </div>
           </div>
-        </div>
-        {catalog.isPending ? (
-          <p role="status">正在读取能力目录…</p>
-        ) : catalog.isError ? (
-          <p role="alert">{catalog.error.message}</p>
-        ) : (
-          <DataTable
-            label="MCP 能力目录"
-            rows={visible}
-            rowKey={(entry) => JSON.stringify([entry.sourceId, entry.kind, entry.upstreamIdentity])}
-            empty={<p>此来源尚无已发现的条目。可以检查或刷新来源目录。</p>}
-            columns={[
-              { id: "name", header: "公开标识", width: 270, cell: (entry) => <code>{entry.publicKey}</code> },
-              { id: "source", header: "来源", width: 165, cell: (entry) => (entry.sourceId === "builtin" ? "Huhu 内置" : (directory.find(({ source }) => source.sourceId === entry.sourceId)?.source.displayName ?? "外部 MCP")) },
-              {
-                id: "policy",
-                header: "开放状态",
-                width: 165,
-                cell: (entry) => {
-                  const origin = directory.find(({ source }) => source.sourceId === entry.sourceId);
-                  return entry.sourceId === "builtin" ? "由现有能力权限管理" : !entry.selected ? "未开放" : !published ? "服务已关闭" : origin?.state === "ready" ? "已开放" : origin ? states[origin.state] : "已选择";
+          {catalog.isPending ? (
+            <p role="status">正在读取能力目录…</p>
+          ) : catalog.isError ? (
+            <p role="alert">{catalog.error.message}</p>
+          ) : (
+            <DataTable
+              label="MCP 能力目录"
+              rows={visible}
+              rowKey={(entry) => JSON.stringify([entry.sourceId, entry.kind, entry.upstreamIdentity])}
+              empty={<p>此来源尚无已发现的条目。可以检查或刷新来源目录。</p>}
+              columns={[
+                { id: "name", header: "公开标识", width: 270, cell: (entry) => <code>{entry.publicKey}</code> },
+                { id: "source", header: "来源", width: 165, cell: (entry) => (entry.sourceId === "builtin" ? "Huhu 内置" : (directory.find(({ source }) => source.sourceId === entry.sourceId)?.source.displayName ?? "外部 MCP")) },
+                {
+                  id: "policy",
+                  header: "开放状态",
+                  width: 165,
+                  cell: (entry) => {
+                    const origin = directory.find(({ source }) => source.sourceId === entry.sourceId);
+                    return entry.sourceId === "builtin" ? "由现有能力权限管理" : !entry.selected ? "未开放" : !published ? "服务已关闭" : origin?.state === "ready" ? "已开放" : origin ? states[origin.state] : "已选择";
+                  },
                 },
-              },
-              {
-                id: "actions",
-                header: "操作",
-                width: 155,
-                cell: (entry) =>
-                  entry.sourceId !== "builtin" ? (
-                    <Button disabled={locked} aria-label={`${entry.selected ? "撤销开放" : "选择开放"} ${entry.publicKey}`} onClick={() => void previewPolicy([entry], !entry.selected)}>
-                      {entry.selected ? "撤销开放" : "选择开放"}
-                    </Button>
-                  ) : null,
-              },
-            ]}
-          />
-        )}
-      </section>
+                {
+                  id: "actions",
+                  header: "操作",
+                  width: 155,
+                  cell: (entry) =>
+                    entry.sourceId !== "builtin" ? (
+                      <Button disabled={locked} aria-label={`${entry.selected ? "撤销开放" : "选择开放"} ${entry.publicKey}`} onClick={() => void previewPolicy([entry], !entry.selected)}>
+                        {entry.selected ? "撤销开放" : "选择开放"}
+                      </Button>
+                    ) : null,
+                },
+              ]}
+            />
+          )}
+        </section>
+      ) : null}
 
       {dialog === "add" || (dialog === "edit" && active) ? (
         <McpSourceEditor key={dialog === "add" ? "new" : active?.source.sourceId} {...(dialog === "edit" && active && { source: active.source })} busy={busy} error={error} save={run} onClose={close} />

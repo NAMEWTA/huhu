@@ -1,8 +1,9 @@
-import { Badge, Button, Dialog, EmptyState } from "@huhu/ui";
+import { Badge, Banner, Button, Card, Dialog, EmptyState, SearchBox } from "@huhu/ui";
 import { FolderOpen, PackageOpen, ShieldCheck, FileArchive } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { host } from "../settings/host.js";
+import "./discover.css";
 
 interface Example {
   id: string;
@@ -23,23 +24,35 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
   const engine = useEngine();
   const qc = useQueryClient();
   const examples = useCapability<Example[]>("plugins.examples", {});
+  const [query, setQuery] = useState("");
   const [pending, setPending] = useState<{ source: string; info: Inspected } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
+  const operation = useRef(false);
+  const invoker = useRef<HTMLButtonElement>(null);
+  const filter = query.trim().toLocaleLowerCase();
+  const visible = (examples.data ?? []).filter(({ manifest, publisher, tags }) => [manifest.title, manifest.description, publisher, ...tags].some((text) => text.toLocaleLowerCase().includes(filter)));
   const h = host();
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
 
   async function inspect(source: string | null): Promise<void> {
-    if (!source) return;
+    if (!source || operation.current) return;
+    operation.current = true;
+    setInspecting(true);
     setError(null);
     try {
       setPending({ source, info: await engine.call<Inspected>("plugins.inspect", { source }) });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      operation.current = false;
+      setInspecting(false);
     }
   }
   async function install(): Promise<void> {
-    if (!pending) return;
+    if (!pending || operation.current) return;
+    operation.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -50,64 +63,116 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
+      operation.current = false;
       setBusy(false);
     }
   }
 
+  function close() {
+    if (operation.current) return;
+    setPending(null);
+    setError(null);
+  }
+
   return (
-    <div data-testid="plugin-discover">
-      {error && !pending ? (
-        <div role="alert" className="hu-callout danger">
-          <p>{error}</p>
-        </div>
-      ) : null}
+    <div className="hu-discover" data-testid="plugin-discover">
+      {error && !pending ? <Banner tone="danger">{error}</Banner> : null}
       <div className="row">
         <div className="hu-flex-fill">
           <h2>外部扩展</h2>
-          <p className="hu-hint-text">扩展在独立进程里运行，只能通过你授权的权限调用 HUHU 的能力；卸载默认保留它的数据。</p>
+          <p className="hu-hint-text">扩展在独立进程里运行，只能通过你授权的权限调用 Huhu 的能力。卸载默认保留扩展数据。</p>
         </div>
         {h ? (
           <>
-            <Button icon={FolderOpen} data-testid="plugin-install-folder" onClick={() => void h.pickOpenPath("directory").then(inspect)}>
+            <Button
+              icon={FolderOpen}
+              data-testid="plugin-install-folder"
+              disabled={inspecting}
+              onClick={(event) => {
+                invoker.current = event.currentTarget;
+                void h
+                  .pickOpenPath("directory")
+                  .then(inspect)
+                  .catch((failure) => setError(String(failure)));
+              }}
+            >
               从文件夹安装…
             </Button>
-            <Button icon={FileArchive} data-testid="plugin-install-zip" onClick={() => void h.pickOpenPath("file").then(inspect)}>
+            <Button
+              icon={FileArchive}
+              data-testid="plugin-install-zip"
+              disabled={inspecting}
+              onClick={(event) => {
+                invoker.current = event.currentTarget;
+                void h
+                  .pickOpenPath("file")
+                  .then(inspect)
+                  .catch((failure) => setError(String(failure)));
+              }}
+            >
               从 zip 安装…
             </Button>
           </>
         ) : null}
       </div>
-      <div className="hu-card-grid">
-        {(examples.data ?? []).map((e) => (
-          <article key={e.id} className="hu-card" data-testid="plugin-example" data-plugin={e.id}>
-            <header className="hu-card-head">
-              <h3>{e.manifest.title}</h3>
-              <Badge>v{e.manifest.version}</Badge>
-            </header>
-            <div className="hu-card-body hu-stack">
-              <p className="small muted">{e.publisher}</p>
-              <p>{e.manifest.description}</p>
-              <div className="shell-permission-tags">
-                {e.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
-              </div>
-              <div className="shell-permission-tags">
-                <span className="muted">权限</span>
-                {e.manifest.permissions.length ? e.manifest.permissions.map((permission) => <code key={permission}>{permission}</code>) : <span className="muted">无</span>}
-              </div>
-            </div>
-            <footer className="hu-card-foot">
-              {e.installed ? (
-                <Badge tone="success">已安装</Badge>
-              ) : (
-                <Button variant="primary" data-testid="plugin-example-install" onClick={() => void inspect(e.source)}>
-                  安装
-                </Button>
-              )}
-            </footer>
-          </article>
-        ))}
-      </div>
-      {(examples.data ?? []).length === 0 ? <EmptyState icon={PackageOpen} title="没有可用的示例扩展" hint="可以从本地文件夹或 zip 安装自己的扩展。" /> : null}
+      <search className="hu-discover-search">
+        <SearchBox value={query} onChange={setQuery} placeholder="搜索扩展" />
+      </search>
+      {examples.isPending && <Banner>正在读取示例扩展…</Banner>}
+      {examples.isError && (
+        <Banner tone="danger" action={<Button onClick={() => void examples.refetch()}>重试</Button>}>
+          无法读取示例扩展。
+        </Banner>
+      )}
+      {visible.length ? (
+        <ul className="hu-card-grid hu-discover-grid" role="list">
+          {visible.map((entry) => (
+            <li key={entry.id} data-testid="plugin-example" data-plugin={entry.id}>
+              <Card
+                title={entry.manifest.title}
+                metadata={<Badge>v{entry.manifest.version}</Badge>}
+                actions={
+                  entry.installed ? (
+                    <Badge tone="success">已安装</Badge>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      data-testid="plugin-example-install"
+                      disabled={inspecting}
+                      onClick={(event) => {
+                        invoker.current = event.currentTarget;
+                        void inspect(entry.source);
+                      }}
+                    >
+                      安装
+                    </Button>
+                  )
+                }
+              >
+                <div className="hu-discover-card-content">
+                  <p className="small muted">{entry.publisher}</p>
+                  <p className="hu-discover-description">{entry.manifest.description}</p>
+                  {entry.tags.length > 0 && (
+                    <div className="hu-discover-tags" role="group" aria-label="分类">
+                      {entry.tags.map((tag) => (
+                        <Badge key={tag} tone="blue">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                  <div className="hu-discover-tags hu-discover-permissions" role="group" aria-label="权限">
+                    <span className="small muted">权限</span>
+                    {entry.manifest.permissions.length ? entry.manifest.permissions.map((permission) => <code key={permission}>{permission}</code>) : <span className="small muted">无</span>}
+                  </div>
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      ) : examples.isSuccess ? (
+        <EmptyState icon={PackageOpen} title={filter ? "没有符合条件的扩展" : "没有可用的示例扩展"} action={filter && <Button onClick={() => setQuery("")}>清除搜索</Button>} />
+      ) : null}
       {pending ? (
         <Dialog
           open
@@ -115,11 +180,14 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
           description={`${pending.info.publisher ?? "未知发布者"} · v${pending.info.manifest.version}`}
           error={error}
           testId="plugin-permission-dialog"
-          onClose={() => (setPending(null), setError(null))}
+          onClose={close}
+          returnFocusRef={invoker}
           actions={
             <>
-              <Button onClick={() => (setPending(null), setError(null))}>取消</Button>
-              <Button variant="primary" disabled={busy} data-testid="plugin-install-confirm" onClick={() => void install()}>
+              <Button onClick={close} disabled={busy}>
+                取消
+              </Button>
+              <Button variant="primary" loading={busy} data-testid="plugin-install-confirm" onClick={() => void install()}>
                 安装并启用
               </Button>
             </>

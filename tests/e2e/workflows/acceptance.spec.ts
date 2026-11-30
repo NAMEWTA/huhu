@@ -1334,7 +1334,7 @@ test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置�
   }
 });
 
-test("能力网关：逐项和批量选择先预览，旧版本保留草稿并在刷新后整批保存", async () => {
+test("能力网关：逐项即时保存，批量预览遇版本冲突可刷新后保存", async () => {
   const { page, vault, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -1347,37 +1347,39 @@ test("能力网关：逐项和批量选择先预览，旧版本保留草稿并�
     const single = page.getByRole("switch", { name: "暴露 notes.read" });
     await expect(single).not.toBeChecked();
     await single.click();
-    const draft = page.getByRole("dialog", { name: "开放工具" });
-    await expect(draft).toContainText("notes.read");
-    await page.keyboard.press("Escape");
-    await expect(draft).toBeHidden();
-    await expect(single).toBeFocused();
-    expect(readPolicy().revision).toBe(0);
+    await expect.poll(() => readPolicy().choices["notes.read"]).toBe(true);
+    await expect(single).toBeChecked();
+    await expect(single).toBeEnabled();
+    await single.click();
+    await expect.poll(() => readPolicy().choices["notes.read"]).toBe(false);
+    await expect(single).not.toBeChecked();
+    await expect(single).toBeEnabled();
+    const currentRevision = readPolicy().revision;
 
     await page.getByRole("checkbox", { name: "选择 notes.read", exact: true }).check();
     await filter.fill("notes.list");
     await page.getByRole("checkbox", { name: "选择 notes.list", exact: true }).check();
-    const openSelected = page.getByRole("button", { name: "开启所选" });
+    const openSelected = page.getByRole("button", { name: "开放所选" });
     await openSelected.click();
-    const bulk = page.getByRole("dialog", { name: "开启所选" });
+    const bulk = page.getByRole("dialog", { name: "开放所选" });
     await expect(bulk.getByRole("listitem")).toHaveCount(2);
     await page.keyboard.press("Escape");
     await expect(bulk).toBeHidden();
     await expect(openSelected).toBeFocused();
-    expect(readPolicy().revision).toBe(0);
+    expect(readPolicy().revision).toBe(currentRevision);
 
     await openSelected.click();
-    await expect(bulk).toContainText("策略版本 0");
+    await expect(bulk).toContainText(`策略版本 ${currentRevision}`);
     expect((await call("gateway.update", { capability: "vault.info", exposed: true })).ok).toBe(true);
     await bulk.getByRole("button", { name: "保存选择" }).click();
     await expect(bulk.getByRole("alert")).toContainText("策略或工具目录已变化");
     expect(readPolicy().choices).toMatchObject({ "vault.info": true, "notes.read": false, "notes.list": false });
     await bulk.getByRole("button", { name: "刷新预览" }).click();
-    await expect(bulk).toContainText("策略版本 1");
+    await expect(bulk).toContainText(`策略版本 ${currentRevision + 1}`);
     await expect(bulk.getByRole("listitem")).toHaveCount(2);
     await bulk.getByRole("button", { name: "保存选择" }).click();
     await expect(page.getByRole("status").filter({ hasText: "已保存 2 项工具选择" })).toBeVisible();
-    expect(readPolicy()).toMatchObject({ revision: 2, choices: { "vault.info": true, "notes.read": true, "notes.list": true } });
+    expect(readPolicy()).toMatchObject({ revision: currentRevision + 2, choices: { "vault.info": true, "notes.read": true, "notes.list": true } });
   } finally {
     await close();
   }
