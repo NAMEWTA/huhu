@@ -38,3 +38,20 @@
 
 - Linux Playwright、真实 UI 键盘焦点和跨日自动刷新由 Lead 验收。
 - Windows/macOS、真实 SSH 主机和密钥、真实远程 HC、发布打包未验证（用户自测）。
+
+### task08 第四批集成复验修复
+
+实施完成，待 Lead 验收。变更提交 `aeea764c86e8fad1aa12f4ad3bd1d7fd67e84034`。原失败使用 `main@283f71b9`，修复基线为 `7eff73d3`。
+
+通过现行 DataTable 行操作与 SSH 专用面板执行。 [管理授权面板](../../../../../packages/workbench/src/gateway/SshHostGrants.tsx)
+
+以下为诊断结果和 Lead 复跑的用例。
+
+- `tests/e2e/ssh/management-grants.spec.ts` 原 L5 · **SSH 网关按 MCP 凭据授予到期管理权、拒绝过期草稿并支持撤销恢复**。用例。撤销在悬停或聚焦才显示的行操作中，原定位直接点击时命中表格单元格。显露操作后用鼠标撤销，保留过期草稿阻止、凭据到期、撤销和恢复断言。 [原失败 e2e-4-7](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-7.log)
+
+逐项使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1` 前缀执行下列命令。
+
+- `pnpm exec vitest run packages/ui/test/shared-layout.test.tsx` · 4 项通过 · [task08-ui.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-ui.log)
+- `pnpm exec vitest run packages/kernel/test/kernel-exposure.test.ts -t '管理能力|管理授权'` · 3 项通过 · [task08-exposure.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-exposure.log)
+
+Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 SSH 主机和密钥、真实远程机器及 release 打包未验证（用户自测）。
