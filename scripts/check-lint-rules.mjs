@@ -11,7 +11,12 @@ const forbiddenImport = "eslint(no-restricted-imports)";
 const periodicTimer = "huhu-scheduling(no-private-periodic-timer)";
 const directNotification = "huhu-scheduling(no-direct-notification-fallback)";
 const nativeDate = "huhu-date-inputs(no-native-date-input)";
+const sharedLayout = "huhu-shared-layout(use-shared-layout)";
 const cases = [
+  { file: "plugins/check/src/ui/raw-page.tsx", source: 'export const Page = () => <div className="hu-page"><main /></div>;', code: sharedLayout },
+  { file: "packages/workbench/src/sample/legacy-card.tsx", source: 'export const Card = ({ inset }) => <section className={inset ? "hu-card-alt sample" : "hu-panel-frame"} />;', code: sharedLayout },
+  { file: "plugins/check/src/ui/allowed-layout.tsx", source: 'import { PageLayout } from "@huhu/ui"; export const Page = () => <PageLayout title="示例"><section className="hu-card" /><section className="hu-panel-frame" /></PageLayout>;' },
+
   { file: "plugins/check/src/ui/native-date.tsx", source: 'export const Field = () => <input type="date" />;', code: nativeDate },
   { file: "plugins/check/src/ui/native-time.tsx", source: 'export const Field = () => <input type={"time"} />;', code: nativeDate },
   { file: "apps/check/src/native-datetime.tsx", source: 'export const Field = () => <input type={`datetime-local`} />;', code: nativeDate },
@@ -62,6 +67,7 @@ try {
   copyFileSync(config, sandboxConfig);
   mkdirSync(path.join(sandbox, "scripts"));
   copyFileSync(new URL("./lint-scheduling.mjs", import.meta.url), path.join(sandbox, "scripts/lint-scheduling.mjs"));
+  copyFileSync(new URL("./lint-shared-layout.mjs", import.meta.url), path.join(sandbox, "scripts/lint-shared-layout.mjs"));
   copyFileSync(new URL("./lint-date-inputs.mjs", import.meta.url), path.join(sandbox, "scripts/lint-date-inputs.mjs"));
   for (const { file, source } of cases) {
     const destination = path.join(sandbox, file);

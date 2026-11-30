@@ -77,23 +77,25 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
           </>
         ) : null}
       </div>
-      <div className="plugin-cards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12, marginTop: 12 }}>
+      <div className="hu-card-grid">
         {(examples.data ?? []).map((e) => (
-          <article key={e.id} className="hu-card-alt" data-testid="plugin-example" data-plugin={e.id}>
-            <div className="row">
-              <strong className="hu-flex-fill">{e.manifest.title}</strong>
+          <article key={e.id} className="hu-card" data-testid="plugin-example" data-plugin={e.id}>
+            <header className="hu-card-head">
+              <h3>{e.manifest.title}</h3>
               <Badge>v{e.manifest.version}</Badge>
+            </header>
+            <div className="hu-card-body hu-stack">
+              <p className="small muted">{e.publisher}</p>
+              <p>{e.manifest.description}</p>
+              <div className="shell-permission-tags">
+                {e.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
+              </div>
+              <div className="shell-permission-tags">
+                <span className="muted">权限</span>
+                {e.manifest.permissions.length ? e.manifest.permissions.map((permission) => <code key={permission}>{permission}</code>) : <span className="muted">无</span>}
+              </div>
             </div>
-            <p className="small muted">{e.publisher}</p>
-            <p>{e.manifest.description}</p>
-            <div className="shell-permission-tags">
-              {e.tags.map((t) => (
-                <Badge key={t}>{t}</Badge>
-              ))}
-            </div>
-            <div className="shell-permission-tags">{e.manifest.permissions.length ? e.manifest.permissions.map((p) => <code key={p}>{p}</code>) : <span className="muted">无权限</span>}</div>
-            <div className="row">
-              <span className="hu-flex-fill" />
+            <footer className="hu-card-foot">
               {e.installed ? (
                 <Badge tone="success">已安装</Badge>
               ) : (
@@ -101,7 +103,7 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
                   安装
                 </Button>
               )}
-            </div>
+            </footer>
           </article>
         ))}
       </div>

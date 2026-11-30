@@ -215,7 +215,7 @@ export function MotionDialog({
             <Dialog.Content
               {...(description ? {} : { "aria-describedby": undefined })}
               ref={contentRef}
-              className={`hu-modal hu-dialog-content hu-dialog-${variant} ${wide ? "shell-modal-wide" : ""} ${contentClassName}`}
+              className={`hu-modal hu-dialog-content hu-dialog-${variant} ${wide ? "hu-modal-wide" : ""} ${contentClassName}`}
               aria-busy={busy || undefined}
               data-ui-busy={busy ? "true" : undefined}
               inert={!open}

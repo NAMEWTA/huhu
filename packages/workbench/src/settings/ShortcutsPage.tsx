@@ -18,7 +18,7 @@ export function ShortcutsPage() {
   const c = t.settings.shortcuts;
   return (
     <div data-testid="settings-shortcuts">
-      <section className="hu-card-alt">
+      <section className="hu-panel-frame">
         <div className="shell-card-head">
           <h2>{c.title}</h2>
         </div>

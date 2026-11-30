@@ -222,37 +222,53 @@
 }
 .hu-form-columns {
   container: hu-form / inline-size;
-  display: flex;
-  flex-direction: column;
-  inline-size: 100%;
-  min-block-size: 0;
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
 }
 .hu-form-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-block-size: 0;
-  overflow: auto;
+  gap: var(--space-4);
+  min-inline-size: 0;
 }
 .hu-form-primary,
 .hu-form-aside {
-  display: flex;
-  flex-direction: column;
-  gap: 19px;
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
   min-inline-size: 0;
-  padding: clamp(10px, 4cqi, 24px);
   overflow-wrap: anywhere;
 }
 .hu-form-aside {
   border-block-start: 1px solid var(--line);
-  background: var(--bg);
+  padding-block-start: var(--space-4);
 }
-@container hu-form (min-width: 660px) {
-  .hu-form-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 38%);
+.hu-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.hu-form-advanced {
+  border-top: 1px solid var(--line);
+  padding-block-start: var(--space-2);
+}
+.hu-form-advanced > summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.hu-form-advanced[open] > summary {
+  margin-block-end: var(--space-3);
+}
+@container hu-form (min-width: 560px) {
+  .hu-form-grid:has(> .hu-form-aside) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   }
   .hu-form-aside {
+    padding-block-start: 0;
     border-block-start: 0;
     border-inline-start: 1px solid var(--line);
+    padding-inline-start: var(--space-4);
   }
 }
 .hu-form-actions {

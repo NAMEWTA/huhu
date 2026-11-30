@@ -42,7 +42,7 @@ export function CliSection() {
   }
   return (
     <section data-testid="cli-section" aria-label={c.title}>
-      <div className="hu-card-alt hu-gateway-overview">
+      <div className="hu-card hu-gateway-overview">
         <div className="row">
           <span className="shell-plugin-large-icon">
             <SquareTerminal size={24} aria-hidden />

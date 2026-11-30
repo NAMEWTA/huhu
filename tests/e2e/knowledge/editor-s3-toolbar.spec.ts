@@ -129,7 +129,7 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
       for (const title of [other, name]) {
         await treeFileRows(page).filter({ hasText: title }).press("Enter");
       }
-      await expect(page.locator(".notes-document-tab")).toHaveCount(2);
+      await expect(page.getByTestId("document-tab")).toHaveCount(2);
       await expect(page.locator(".notes-note-list")).toBeVisible();
       await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("用于验收的笔记正文");
 

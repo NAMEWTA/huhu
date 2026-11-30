@@ -47,7 +47,7 @@ function VaultForm({ section, initial, reload }: { section: Section; initial: Va
   }
 
   return (
-    <form className="hu-settings-section hu-card-alt" aria-labelledby={headingId} onSubmit={(event) => void submit(event)}>
+    <form className="hu-settings-section hu-card" aria-labelledby={headingId} onSubmit={(event) => void submit(event)}>
       <h2 id={headingId}>{section === "connection" ? "当前库的连接默认值" : section === "recording" ? "当前库的录制与历史" : "当前库的传输默认值"}</h2>
       {section === "connection" ? (
         <>

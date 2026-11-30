@@ -137,7 +137,7 @@ function RecordingDetail({ content, refetch }: { content: RecordingContent; refe
   }, [text, visibleEnd]);
 
   return (
-    <article className="hu-card-alt hu-stack">
+    <article className="hu-card hu-stack">
       <h3>录制回放</h3>
       <p>
         {new Date(summary.startedAt).toLocaleString()} – {summary.endedAt ? new Date(summary.endedAt).toLocaleString() : "正在录制"}

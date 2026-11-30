@@ -632,7 +632,7 @@ test("F06：树、标签、引用、搜索与详情使用同一组本地图形",
       const row = tree.locator(`[data-item-path="${name}"]`);
       await expect(row.locator('[data-item-section="icon"] use')).toHaveAttribute("href", `#huhu-tree-${kind}`);
       await row.click();
-      await expect(page.locator('[aria-current="true"][data-testid="document-tab"] [data-file-icon]')).toHaveAttribute("data-file-icon", kind);
+      await expect(page.locator('[aria-selected="true"][data-testid="document-tab"] [data-file-icon]')).toHaveAttribute("data-file-icon", kind);
       if (kind === "markdown") {
         await page.getByRole("button", { name: "文档详情", exact: true }).click();
         const inspector = page.getByTestId("note-inspector");
@@ -641,7 +641,7 @@ test("F06：树、标签、引用、搜索与详情使用同一组本地图形",
       } else {
         await expect(page.getByTestId("file-card").locator(`[data-file-icon="${kind}"]`).first()).toBeVisible();
       }
-      const activeTab = page.locator('[aria-current="true"][data-testid="document-tab"]');
+      const activeTab = page.locator('[aria-selected="true"][data-testid="document-tab"]');
       await activeTab.focus();
       await page.keyboard.press("ControlOrMeta+k");
       const palette = page.getByTestId("command-palette");
@@ -687,7 +687,7 @@ test("F10（查看器部分）：反复打开 / 关闭 PDF 与 HTML，DOM 里的
     // F06：标签条里按扩展名固定的图标类别（文件树的图标由 S5 的新树消费同一个 FileIcon，这里只验标签）
     const tabKind = async (name: string) => {
       await openFile(page, name);
-      return page.locator('[data-testid="document-tab"][aria-current="true"] [data-file-icon]').first().getAttribute("data-file-icon");
+      return page.locator('[data-testid="document-tab"][aria-selected="true"] [data-file-icon]').first().getAttribute("data-file-icon");
     };
     expect(await tabKind("甲")).toBe("pdf");
     expect(await tabKind("乙")).toBe("html");

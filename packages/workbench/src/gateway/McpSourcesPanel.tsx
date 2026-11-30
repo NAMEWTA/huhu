@@ -154,7 +154,7 @@ export function McpSourcesPanel({ kind, filter, published }: { kind: McpEntryKin
 
   return (
     <div className="hu-stack hu-mcp-sources" data-testid="gateway-mcp-sources">
-      <section className="hu-card-alt">
+      <section className="hu-panel-frame">
         <div className="shell-card-head">
           <h2>外部 MCP 服务</h2>
           <div className="row">
@@ -238,7 +238,7 @@ export function McpSourcesPanel({ kind, filter, published }: { kind: McpEntryKin
         )}
       </section>
       {active ? (
-        <section className="hu-card-alt hu-stack" data-testid="mcp-source-detail">
+        <section className="hu-card hu-stack" data-testid="mcp-source-detail">
           <div className="shell-card-head">
             <h2>{active.source.displayName}</h2>
             <div className="row">
@@ -311,7 +311,7 @@ export function McpSourcesPanel({ kind, filter, published }: { kind: McpEntryKin
       {notice ? <p role="status">{notice}</p> : null}
       {error && !dialog ? <p role="alert">{error}</p> : null}
 
-      <section className="hu-card-alt" data-testid={directoryId[kind]}>
+      <section className="hu-panel-frame" data-testid={directoryId[kind]}>
         <div className="shell-card-head">
           <h2>能力目录</h2>
           <div className="row">

@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState } from "@huhu/ui";
+import { Button, Dialog, EmptyState, stripTabId } from "@huhu/ui";
 import type { EventPayload, Settings, VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { host, onOpenRequest, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
@@ -63,6 +63,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [menu, setMenu] = useState<NoteContextMenuProps["menu"] | null>(null);
   const [treeReveal, setTreeReveal] = useState<{ path: string; tab: typeof tab } | null>(null);
+  const documentTabId = useId();
   const notesRoot = useRef<HTMLDivElement>(null);
   const reveal = treeReveal?.tab === tab ? treeReveal : null;
   const [error, setError] = useState<string | null>(null);
@@ -577,12 +578,12 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
         calendarAvailableDates={dailyDates}
       />
       <div className="notes-main" ref={notesMain}>
-        {section !== "trash" && shell.tabs.tabs.length > 0 ? (
+        {section !== "trash" ? (
           <TabStrip
+            idBase={documentTabId}
             tabs={shell.tabs.tabs}
             activeKey={shell.tabs.activeKey}
             onFocus={focusTab}
-            onClose={closeTab}
             onCloseMany={(keys) => keys.forEach(closeTab)}
             onCopyPath={(path) => void copyTabPath(path)}
             onRevealPath={(path) => {
@@ -598,116 +599,118 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             {error}
           </div>
         ) : null}
-        {section !== "trash" && archiveTab ? (
-          archiveTab.kind === "archives-home" ? (
-            <ArchivesHome onOpenType={openArchiveType} />
-          ) : archiveTab.kind === "archive-type" ? (
-            <ArchiveTypeView key={tabKey(archiveTab)} path={`Archives/${archiveTab.type}/`} onOpenArchive={openArchive} onOpenHome={openArchivesHome} />
-          ) : (
-            <>
-              <div className="notes-archive-crumb-bar">
-                <Folder size={13} aria-hidden />
-                <button type="button" data-testid="archive-open-markdown" onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}>
-                  {a.openAsMarkdown}
-                </button>
-              </div>
-              <ArchiveRecordView
-                key={tabKey(archiveTab)}
-                indexPath={tabFilePath(archiveTab) ?? ""}
-                path={`Archives/${archiveTab.type}/${archiveTab.name}/`}
-                onOpenType={openArchiveType}
-                onOpenFile={openTarget}
-                onOpenFolder={(p) => {
-                  // 改名 / 移动：记录标签随之替换（旧名字的标签不留）；档案里的子文件夹仍按文件夹打开
-                  const next = archiveRecordTab(vaultRef.current, p);
-                  if (next && tabKey(next) !== tabKey(archiveTab)) {
+        <div className="hu-tabstrip-panel" role={tab && section !== "trash" ? "tabpanel" : undefined} aria-labelledby={tab && section !== "trash" ? stripTabId(documentTabId, tabKey(tab)) : undefined}>
+          {section !== "trash" && archiveTab ? (
+            archiveTab.kind === "archives-home" ? (
+              <ArchivesHome onOpenType={openArchiveType} />
+            ) : archiveTab.kind === "archive-type" ? (
+              <ArchiveTypeView key={tabKey(archiveTab)} path={`Archives/${archiveTab.type}/`} onOpenArchive={openArchive} onOpenHome={openArchivesHome} />
+            ) : (
+              <>
+                <div className="notes-archive-crumb-bar">
+                  <Folder size={13} aria-hidden />
+                  <button type="button" data-testid="archive-open-markdown" onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}>
+                    {a.openAsMarkdown}
+                  </button>
+                </div>
+                <ArchiveRecordView
+                  key={tabKey(archiveTab)}
+                  indexPath={tabFilePath(archiveTab) ?? ""}
+                  path={`Archives/${archiveTab.type}/${archiveTab.name}/`}
+                  onOpenType={openArchiveType}
+                  onOpenFile={openTarget}
+                  onOpenFolder={(p) => {
+                    // 改名 / 移动：记录标签随之替换（旧名字的标签不留）；档案里的子文件夹仍按文件夹打开
+                    const next = archiveRecordTab(vaultRef.current, p);
+                    if (next && tabKey(next) !== tabKey(archiveTab)) {
+                      dispatch({ type: "close", key: tabKey(archiveTab) });
+                      openArchive(p);
+                    } else openTarget(p);
+                  }}
+                  onGone={() => {
                     dispatch({ type: "close", key: tabKey(archiveTab) });
-                    openArchive(p);
-                  } else openTarget(p);
+                    openArchiveType(`Archives/${archiveTab.type}/`);
+                  }}
+                />
+              </>
+            )
+          ) : selectedFile?.file && section !== "trash" ? (
+            <>
+              <Suspense fallback={<p role="status">{t.loading}</p>}>
+                <FileViewer ownsCommands={active} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} />
+              </Suspense>
+              {detail}
+            </>
+          ) : tab?.kind === "file" && section !== "trash" && (restrictedFile || !/\.md$/i.test(tab.path)) ? (
+            <>
+              <Suspense fallback={<p role="status">{t.loading}</p>}>
+                <UnindexedFileViewer ownsCommands={active} key={tab.path} path={tab.path} />
+              </Suspense>
+              {detail}
+            </>
+          ) : tab?.kind === "file" && section !== "trash" ? (
+            <>
+              {archiveIndexOfTab ? (
+                <div className="notes-archive-crumb-bar">
+                  <Folder size={13} aria-hidden />
+                  <button type="button" data-testid="archive-open-record-view" onClick={() => openArchive(archiveIndexOfTab)}>
+                    {a.openAsArchive}
+                  </button>
+                </div>
+              ) : null}
+              {owningArchive ? (
+                <div className="notes-archive-crumb-bar">
+                  <Folder size={13} aria-hidden />
+                  <button type="button" data-testid="archive-breadcrumb" onClick={() => openArchive(owningArchive)}>
+                    {a.breadcrumbBack(folderName(owningArchive))}
+                  </button>
+                </div>
+              ) : null}
+              <NoteDocument
+                key={tab.path}
+                path={tab.path}
+                favorite={current?.favorite === true}
+                inspectorOpen={detail !== null}
+                inspectorId={inspectorId}
+                detail={detail}
+                propertiesTarget={propertiesTarget}
+                onToggleInspector={(trigger) => {
+                  inspectorTrigger.current = trigger;
+                  if (inspector) {
+                    closeInspector();
+                  } else {
+                    setInspector(true);
+                    requestAnimationFrame(() => document.getElementById(inspectorId)?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')?.focus());
+                  }
                 }}
-                onGone={() => {
-                  dispatch({ type: "close", key: tabKey(archiveTab) });
-                  openArchiveType(`Archives/${archiveTab.type}/`);
+                onToggleFavorite={() => void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })}
+                onOpen={openLinked}
+                onClose={() => closeTab(tabKey(tab))}
+                onMenu={(el, actions) => {
+                  const r = el.getBoundingClientRect();
+                  if (current) setMenu({ note: current, x: r.right, y: r.bottom, actions });
                 }}
+                onText={setDocText}
+                registerFlush={registerFlush}
+                registerEditor={setEditorPort}
+                onAddComment={vault.data?.readOnly === false ? addComment : undefined}
               />
             </>
-          )
-        ) : selectedFile?.file && section !== "trash" ? (
-          <>
-            <Suspense fallback={<p role="status">{t.loading}</p>}>
-              <FileViewer ownsCommands={active} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} />
-            </Suspense>
-            {detail}
-          </>
-        ) : tab?.kind === "file" && section !== "trash" && (restrictedFile || !/\.md$/i.test(tab.path)) ? (
-          <>
-            <Suspense fallback={<p role="status">{t.loading}</p>}>
-              <UnindexedFileViewer ownsCommands={active} key={tab.path} path={tab.path} />
-            </Suspense>
-            {detail}
-          </>
-        ) : tab?.kind === "file" && section !== "trash" ? (
-          <>
-            {archiveIndexOfTab ? (
-              <div className="notes-archive-crumb-bar">
-                <Folder size={13} aria-hidden />
-                <button type="button" data-testid="archive-open-record-view" onClick={() => openArchive(archiveIndexOfTab)}>
-                  {a.openAsArchive}
-                </button>
-              </div>
-            ) : null}
-            {owningArchive ? (
-              <div className="notes-archive-crumb-bar">
-                <Folder size={13} aria-hidden />
-                <button type="button" data-testid="archive-breadcrumb" onClick={() => openArchive(owningArchive)}>
-                  {a.breadcrumbBack(folderName(owningArchive))}
-                </button>
-              </div>
-            ) : null}
-            <NoteDocument
-              key={tab.path}
-              path={tab.path}
-              favorite={current?.favorite === true}
-              inspectorOpen={detail !== null}
-              inspectorId={inspectorId}
-              detail={detail}
-              propertiesTarget={propertiesTarget}
-              onToggleInspector={(trigger) => {
-                inspectorTrigger.current = trigger;
-                if (inspector) {
-                  closeInspector();
-                } else {
-                  setInspector(true);
-                  requestAnimationFrame(() => document.getElementById(inspectorId)?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')?.focus());
+          ) : section === "trash" && selected && current === null ? null : (
+            <section className="notes-document-area">
+              <EmptyState
+                icon={FileText}
+                title={section === "trash" ? n.noTrashDoc : n.noDoc}
+                hint={n.noDocHint}
+                action={
+                  <Button variant="primary" icon={Plus} onClick={() => setDialog({ kind: "new", folder: "" })}>
+                    {n.newNote}
+                  </Button>
                 }
-              }}
-              onToggleFavorite={() => void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })}
-              onOpen={openLinked}
-              onClose={() => closeTab(tabKey(tab))}
-              onMenu={(el, actions) => {
-                const r = el.getBoundingClientRect();
-                if (current) setMenu({ note: current, x: r.right, y: r.bottom, actions });
-              }}
-              onText={setDocText}
-              registerFlush={registerFlush}
-              registerEditor={setEditorPort}
-              onAddComment={vault.data?.readOnly === false ? addComment : undefined}
-            />
-          </>
-        ) : section === "trash" && selected && current === null ? null : (
-          <section className="notes-document-area">
-            <EmptyState
-              icon={FileText}
-              title={section === "trash" ? n.noTrashDoc : n.noDoc}
-              hint={n.noDocHint}
-              action={
-                <Button variant="primary" icon={Plus} onClick={() => setDialog({ kind: "new", folder: "" })}>
-                  {n.newNote}
-                </Button>
-              }
-            />
-          </section>
-        )}
+              />
+            </section>
+          )}
+        </div>
         {section === "trash" ? <TrashList notes={list.data ?? []} onRestore={(x) => x.trashId && void run("notes.restore", { trashId: x.trashId })} onPurge={(x) => setDialog({ kind: "purge", note: x })} /> : null}
         {undo ? (
           <div className="hu-knowledge-undo-banner">

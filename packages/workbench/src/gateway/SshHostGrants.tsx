@@ -61,7 +61,7 @@ export function SshHostGrants({ policy, writable }: { policy: ToolAccessSnapshot
 
   return (
     <form
-      className="hu-card-alt"
+      className="hu-card"
       aria-labelledby={title}
       method="post"
       onSubmit={(event) => {

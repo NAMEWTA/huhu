@@ -91,7 +91,7 @@ function ShortcutEditor({ edit, busy, update, cancel, save, remove }: { edit: Ed
   const { entry, existing } = edit;
   return (
     <form
-      className="hu-card-alt hu-stack"
+      className="hu-card hu-stack"
       aria-labelledby={id}
       method="post"
       onSubmit={(event) => {
@@ -206,7 +206,7 @@ export function ShortcutPanel() {
   }
 
   return (
-    <section className="hu-card-alt hu-stack" aria-label="快捷命令库">
+    <section className="hu-card hu-stack" aria-label="快捷命令库">
       <h2 ref={heading} tabIndex={-1}>
         快捷命令库
       </h2>

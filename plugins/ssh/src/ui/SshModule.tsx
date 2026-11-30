@@ -752,7 +752,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               ) : null}
             </div>
             {externalConnections.length ? (
-              <section className="hu-card-alt">
+              <section className="hu-card">
                 <div className="ssh-section-heading">
                   <h3>外部工具连接</h3>
                 </div>
@@ -788,7 +788,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                   </div>
                 ))}
             </div>
-            <section className="hu-card-alt hu-execution-connection-route" data-testid="ssh-route">
+            <section className="hu-card hu-execution-connection-route" data-testid="ssh-route">
               <div className="ssh-section-heading">
                 <h3>下次连接路径</h3>
               </div>
@@ -832,7 +832,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               {outbound.isError && <p role="status">无法读取此主机的首段出站配置。</p>}
             </section>
             {Boolean(connection?.route?.length) && (
-              <section className="hu-card-alt ssh-connection-config" aria-label="实际连接路径">
+              <section className="hu-card ssh-connection-config" aria-label="实际连接路径">
                 <h3>实际连接路径</h3>
                 {connection?.connectionId && (
                   <p>
@@ -857,7 +857,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 </ol>
               </section>
             )}
-            <section className="hu-card-alt ssh-connection-config">
+            <section className="hu-card ssh-connection-config">
               <h3>连接与安全</h3>
               <div className="ssh-definition">
                 <span>认证状态</span>
@@ -914,7 +914,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               </form>
             </div>
             {Boolean(jobs.data?.length) && (
-              <section className="hu-card-alt">
+              <section className="hu-card">
                 <div className="ssh-section-heading">
                   <h3>外部工具作业</h3>
                 </div>
@@ -968,7 +968,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               <IconButton icon={Plus} label={t.newShell} disabled={!isConn || Boolean(openingShell)} onClick={() => void newShell()} />
             </div>
             {externalShells.length ? (
-              <section className="hu-card-alt">
+              <section className="hu-card">
                 <div className="ssh-section-heading">
                   <h3>外部工具终端</h3>
                 </div>

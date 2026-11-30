@@ -48,7 +48,7 @@ function ScpDownload({ fileSessionId, desktop }: ScpProps) {
   }
 
   return (
-    <section aria-label="SCP 单文件下载" className="hu-card-alt hu-stack">
+    <section aria-label="SCP 单文件下载" className="hu-card hu-stack">
       <h3>SCP 单文件下载</h3>
       <p role="status">{support.isPending ? "正在探测原连接的 SCP…" : support.data?.available ? "原连接支持 SCP 下载" : "无法通过原连接运行 SCP"}</p>
       {support.data?.available && (
@@ -124,7 +124,7 @@ function ScpUpload({ fileSessionId, desktop }: ScpProps) {
   }
 
   return (
-    <section aria-label="SCP 单文件上传" className="hu-card-alt hu-stack">
+    <section aria-label="SCP 单文件上传" className="hu-card hu-stack">
       <h3>SCP 单文件上传</h3>
       <p role="status">{support.isPending ? "正在探测原连接的 SCP…" : support.data?.available ? "原连接支持 SCP 上传" : "远端缺少 SCP 接收程序或无覆盖提交工具"}</p>
       {support.data?.available && (

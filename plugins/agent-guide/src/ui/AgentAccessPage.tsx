@@ -76,7 +76,7 @@ export function AgentAccessPage() {
   const info = s.files.find((f) => f.path === file);
   return (
     <div data-testid="settings-agent-access">
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <div className="row">
           <div className="hu-flex-fill">
             <h2>让 Agent 使用这个 Vault</h2>
@@ -102,7 +102,7 @@ export function AgentAccessPage() {
         ) : null}
       </section>
 
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>
           <FileText size={16} aria-hidden /> 指南文件
         </h2>
@@ -174,7 +174,7 @@ export function AgentAccessPage() {
         ) : null}
       </section>
 
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>
           <History size={16} aria-hidden /> 备份
         </h2>

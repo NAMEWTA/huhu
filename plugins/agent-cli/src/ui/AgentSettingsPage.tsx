@@ -81,7 +81,7 @@ export function AgentSettingsPage() {
           {loaded.data.warning}
         </div>
       ) : null}
-      <section className="hu-settings-section hu-card-alt" data-testid="agent-core-row">
+      <section className="hu-settings-section hu-card" data-testid="agent-core-row">
         <div className="row">
           <div className="hu-flex-fill">
             <strong>Herdr Core</strong>
@@ -103,7 +103,7 @@ export function AgentSettingsPage() {
           )}
         </div>
       </section>
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <div className="row">
           <div className="hu-flex-fill">
             <h2>已安装</h2>

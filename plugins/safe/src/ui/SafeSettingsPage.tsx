@@ -53,7 +53,7 @@ function LockSettings({ st, act, error }: { st: Status; act<T>(c: string, i: Rec
   const [note, setNote] = useState<string | null>(null);
   return (
     <div data-testid="safe-settings">
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>锁定策略</h2>
         <div className="hu-setting-row">
           <div>
@@ -76,7 +76,7 @@ function LockSettings({ st, act, error }: { st: Status; act<T>(c: string, i: Rec
           <ChoiceSwitch checked={st.lockOnLeave} onChange={(v) => void act("safe.settings.update", { lockOnLeave: v })} label="离开页面时锁定" />
         </div>
       </section>
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>修改主密码</h2>
         <p>需要先解锁；新主密码至少 10 个字符。忘记主密码无法恢复已保存的秘密。</p>
         <form

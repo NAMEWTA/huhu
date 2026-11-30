@@ -30,7 +30,7 @@ async function reopenSavedNote(page: Page, file: string, expected: string | RegE
   await closeTab.click();
   await expect(closeTab).toHaveCount(0);
   await openNote(page, filename);
-  await expect(tabs.getByRole("button", { name: title, exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(tabs.getByRole("tab", { name: title, exact: true })).toHaveAttribute("aria-selected", "true");
   expect(readFileSync(file, "utf8")).toBe(saved);
   return saved;
 }
@@ -253,11 +253,11 @@ test("Huhu 笔记工具栏显示路径并切换编辑模式，DocTab 可聚焦�
     const tabs = page.getByTestId("document-tabs");
     await openNote(page, "第二份.md");
     await expect(editor(page).getByRole("heading", { name: "第二份" })).toBeVisible();
-    await tabs.getByRole("button", { name: "第一份", exact: true }).click();
+    await tabs.getByRole("tab", { name: "第一份", exact: true }).click();
     await expect(editor(page).getByRole("heading", { name: "第一份" })).toBeVisible();
-    await expect(tabs.getByRole("button", { name: "第一份", exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(tabs.getByRole("tab", { name: "第一份", exact: true })).toHaveAttribute("aria-selected", "true");
     await tabs.getByRole("button", { name: "关闭 第二份", exact: true }).click();
-    await expect(tabs.getByRole("button", { name: "第二份", exact: true })).toHaveCount(0);
+    await expect(tabs.getByRole("tab", { name: "第二份", exact: true })).toHaveCount(0);
     await expect(editor(page).getByRole("heading", { name: "第一份" })).toBeVisible();
 
     const resource = treeItem(page, "资源.txt");
@@ -266,7 +266,7 @@ test("Huhu 笔记工具栏显示路径并切换编辑模式，DocTab 可聚焦�
     await page.getByRole("menuitem", { name: "相对路径", exact: true }).click();
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe("资料/子目录/资源.txt");
     await resource.click();
-    await expect(page.getByRole("button", { name: "资源.txt", exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(page.getByTestId("document-tabs").getByRole("tab", { name: "资源.txt", exact: true })).toHaveAttribute("aria-selected", "true");
     expect(readFileSync(path.join(folder, "资源.txt"), "utf8")).toBe("资源字节");
     expect(readFileSync(path.join(folder, "第一份.md"), "utf8")).toBe(local);
   } finally {
@@ -289,8 +289,8 @@ test("从文件树拖到正文打开 DocTab，外部图片拖入仍保存为附�
     await treeItem(page, "拖放目标.md").dragTo(rich.getByText("拖放起点", { exact: true }));
     await expect(rich.getByRole("heading", { name: "拖放目标" })).toBeVisible();
     const tabs = page.getByTestId("document-tabs");
-    await expect(tabs.getByRole("button", { name: "拖放目标", exact: true })).toHaveAttribute("aria-current", "true");
-    await expect(tabs.getByRole("button", { name: "拖放起点", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: "拖放目标", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.getByRole("tab", { name: "拖放起点", exact: true })).toBeVisible();
     expect(readFileSync(first, "utf8")).toBe(before);
 
     const body = rich.getByText("正文", { exact: true });

@@ -131,7 +131,7 @@ function DeviceForm({ category, filter }: { category: DeviceCategory; filter: st
     }
   }
   return (
-    <form className="hu-settings-section hu-card-alt" aria-labelledby={headingId} onSubmit={submit}>
+    <form className="hu-settings-section hu-card" aria-labelledby={headingId} onSubmit={submit}>
       <h2 id={headingId}>{category === "files" ? "本机文件视图" : category === "connection" ? "本机新建主机设置" : labels[category]}</h2>
       <p>保存后应用到本机。</p>
       {shown("tabs") && (
@@ -502,7 +502,7 @@ export function SshSettingsPage() {
       {selected === "terminal" && (matchesCategory("terminal") || matchesVault("terminal")) && <SshVaultSettings section="recording" />}
       {selected === "sharedTools" && <SshSharedTools />}
       {(!filter || matchesKnownHosts) && selected === "layout" && (
-        <details className="hu-card-alt" open={matchesKnownHosts ? true : undefined}>
+        <details className="hu-card" open={matchesKnownHosts ? true : undefined}>
           <summary>凭据、已知主机与日志</summary>
           <p>在远程连接中使用主机编辑器管理凭据，并打开「全部连接审计」或「快捷命令」。</p>
           <KnownHostsPanel desktop={Boolean(host())} review={null} />

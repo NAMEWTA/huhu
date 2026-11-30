@@ -18,7 +18,7 @@ export function SshStartupSettings() {
   const choices = [...connected, ...draft.hostIds.filter((id) => !connected.some((item) => item.id === id)).map((id) => ({ id, name: "已移除或不可用的主机" }))];
   return (
     <form
-      className="hu-settings-section hu-card-alt"
+      className="hu-settings-section hu-card"
       aria-labelledby={title}
       onSubmit={(event) => {
         event.preventDefault();

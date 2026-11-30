@@ -158,7 +158,7 @@ export function ToolPolicyCatalog({
           {policy.message}，外部调用已暂停。
         </p>
       ) : null}
-      <section className="hu-card-alt" aria-label="工具开放策略">
+      <section className="hu-card" aria-label="工具开放策略">
         <h3>内置工具授权</h3>
         {restriction ? <p role="status">{restriction}</p> : null}
         {catalogFailed ? <p role="alert">无法读取工具目录。</p> : !entries ? <p>正在读取工具目录…</p> : null}

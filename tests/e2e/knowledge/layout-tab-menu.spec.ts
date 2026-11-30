@@ -24,6 +24,9 @@ test("B01：标签页就地右键、键盘菜单、复制和定位", async () =>
     const tab = (label: string) => page.getByTestId("document-tab").filter({ hasText: label });
     const menu = page.getByRole("menu", { name: "标签页操作" });
 
+    await tab("左边").click({ button: "right" });
+    await expect(menu.getByRole("menuitem", { name: "关闭左侧" })).toBeDisabled();
+    await page.keyboard.press("Escape");
     await tab("右边").click({ button: "right" });
     await expect(menu.getByRole("menuitem", { name: "关闭右侧" })).toBeDisabled();
     const bounds = await menu.boundingBox();
@@ -44,13 +47,15 @@ test("B01：标签页就地右键、键盘菜单、复制和定位", async () =>
     await tab("右边").press("ContextMenu");
     await menu.getByRole("menuitem", { name: "在文件树中显示" }).click();
     await expect(treeItem(page, "目录/右边.md")).toBeFocused();
+    await tab("右边").click({ button: "middle" });
+    await expect(tab("右边")).toHaveCount(0);
   } finally {
     await close();
   }
 });
 
 for (const autosave of [false, true]) {
-  for (const action of ["关闭", "关闭其他", "关闭右侧"]) {
+  for (const action of ["关闭", "关闭其他", "关闭右侧", "关闭左侧", "全部关闭"]) {
     test(`B01 标签菜单 ${action}（${autosave ? "自动保存落盘" : "手动保存留草稿"}）`, async () => {
       const { page, vault, close } = await openApp();
       const file = path.join(vault, "编辑中.md");
@@ -71,21 +76,44 @@ for (const autosave of [false, true]) {
         }
         await rail.getByRole("button", { name: "知识库", exact: true }).click();
         await treeSettled(page);
+        if (action === "关闭左侧") await treeItem(page, "编辑中.md").click();
         await treeItem(page, "左边.md").click();
         await treeItem(page, "编辑中.md").click();
-        const dirtyTab = page.getByTestId("document-tab").and(page.getByRole("button", { name: "编辑中", exact: true }));
-        const otherTab = page.getByTestId("document-tab").and(page.getByRole("button", { name: "左边", exact: true }));
+        const dirtyTab = page.getByTestId("document-tab").and(page.getByRole("tab", { name: "编辑中", exact: true }));
+        const otherTab = page.getByTestId("document-tab").and(page.getByRole("tab", { name: "左边", exact: true }));
         const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
         await expect(editor).toContainText("保留这行");
         await expect(otherTab).toBeVisible();
-        await expect(dirtyTab).toHaveAttribute("aria-current", "true");
+        await expect(dirtyTab).toHaveAttribute("aria-selected", "true");
         await editor.getByText("保留这行", { exact: true }).click();
         await page.keyboard.press("End");
         await page.keyboard.insertText(addition);
         await expect(editor.getByText(`保留这行${addition}`, { exact: true })).toBeVisible();
-        await (action === "关闭" ? dirtyTab : otherTab).click({ button: "right" });
-        await page.getByRole("menuitem", { name: action, exact: true }).click();
+        const anchor = action === "关闭" ? dirtyTab : otherTab;
+        async function invokeClose() {
+          await anchor.click({ button: "right" });
+          await page.getByRole("menuitem", { name: action, exact: true }).click();
+        }
+        const confirm = page.getByRole("dialog", { name: action === "全部关闭" ? "关闭 2 个标签？" : "关闭「编辑中」？" });
+        if (!autosave) {
+          await invokeClose();
+          await expect(confirm.getByRole("listitem")).toHaveCount(1);
+          await expect(confirm.getByRole("listitem")).toContainText("编辑中 · 有未保存的更改");
+          await confirm.getByRole("button", { name: "取消" }).click();
+          await expect(dirtyTab).toBeVisible();
+          await expect(otherTab).toBeVisible();
+          await expect(anchor).toBeFocused();
+        }
+        await invokeClose();
+        // Autosave may have finished while the context menu was open.
+        await expect.poll(async () => (await confirm.isVisible()) || (await dirtyTab.count()) === 0).toBe(true);
+        if (await confirm.isVisible())
+          await confirm
+            .getByRole("button", { name: action === "全部关闭" ? "全部关闭" : "关闭", exact: true })
+            .last()
+            .click();
         await expect(dirtyTab).toHaveCount(0);
+        await expect(otherTab).toHaveCount(action === "全部关闭" ? 0 : 1);
         if (autosave) {
           await expect.poll(() => readFileSync(file, "utf8")).toBe(expected);
         } else {
@@ -102,3 +130,145 @@ for (const autosave of [false, true]) {
     });
   }
 }
+
+test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", async () => {
+  const titles = ["工作台", "任务", "知识库", "收件箱", "保险箱", "自动化", "版本历史", "远程连接", "Agent CLI", "健康中心", "能力网关", "设置"];
+  const first = await openApp();
+  try {
+    const { app, page } = first;
+    await engineReady(page);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));
+    const strip = page.getByTestId("workbench-tabs");
+    const layout = strip.getByRole("button", { name: "标签排列" });
+    const rail = page.getByRole("navigation", { name: "功能图标栏" });
+    await layout.click();
+    await page.getByRole("menuitemradio", { name: /^单行/ }).click();
+    for (const title of titles.slice(1)) {
+      await rail.getByRole("button", { name: title, exact: true }).click();
+      await expect(strip.getByRole("tab", { name: title, exact: true })).toHaveAttribute("aria-selected", "true");
+    }
+    const tabs = strip.getByRole("tab");
+    const more = strip.getByRole("button", { name: /另有 \d+ 个标签被收起/ });
+    await expect(tabs).toHaveCount(12);
+    await expect(more).toBeVisible();
+    await more.click();
+    const filter = page.getByRole("combobox", { name: "过滤被收起的标签" });
+    await expect(filter).toBeFocused();
+    await filter.press("Escape");
+    await expect(more).toBeFocused();
+    await more.click();
+    await filter.fill("工作台");
+    await expect(page.getByRole("option", { name: "工作台", exact: true })).toBeVisible();
+    await filter.press("Enter");
+    const home = strip.getByRole("tab", { name: "工作台", exact: true });
+    await expect(home).toBeFocused();
+    await expect(home).toHaveAttribute("aria-selected", "true");
+    await expect
+      .poll(() =>
+        home.evaluate((tab) => {
+          const list = tab.closest('[role="tablist"]')!.getBoundingClientRect();
+          const bounds = tab.getBoundingClientRect();
+          return bounds.left >= list.left - 1 && bounds.right <= list.right + 1;
+        }),
+      )
+      .toBe(true);
+    await layout.click();
+    await page.getByRole("menuitemradio", { name: /^多行/ }).click();
+    await expect(strip).toHaveAttribute("data-layout", "multi");
+    await expect(more).toHaveCount(0);
+    const rowPositions = () => tabs.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));
+    const before = await rowPositions();
+    expect(new Set(before).size).toBeGreaterThan(1);
+    await strip.getByRole("tab", { name: "设置", exact: true }).click();
+    expect(await rowPositions()).toEqual(before);
+    await strip.getByRole("tab", { name: "设置", exact: true }).press("Shift+F10");
+    await page.getByRole("menuitem", { name: "全部关闭" }).click();
+    await expect(tabs).toHaveCount(0);
+    await expect(page.getByText("没有打开的功能", { exact: true })).toBeVisible();
+  } finally {
+    await first.close();
+  }
+
+  const second = await openApp();
+  try {
+    await engineReady(second.page);
+    const strip = second.page.getByTestId("workbench-tabs");
+    await expect(strip).toHaveAttribute("data-layout", "multi");
+    await second.page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "知识库", exact: true }).click();
+    await expect(second.page.getByTestId("document-tabs")).toHaveAttribute("data-layout", "multi");
+    await strip.getByRole("button", { name: "标签排列" }).click();
+    await second.page.getByRole("menuitemradio", { name: /^单行/ }).click();
+  } finally {
+    await second.close();
+  }
+});
+
+test("U01 窄容器数据表保留表头语义和可键盘滚动的命名区域", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.setMinimumSize(440, 560);
+      win.setContentSize(500, 640);
+    });
+    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByTestId("settings-nav-shortcuts").click();
+    const panel = page.getByTestId("settings-shortcuts");
+    const table = panel.getByRole("table");
+    const label = await table.getAttribute("aria-label");
+    const region = panel.getByRole("region", { name: `滚动查看${label}` });
+    await expect(table.getByRole("columnheader")).toHaveCount(3);
+    await expect(table.getByRole("columnheader").first()).toHaveAttribute("scope", "col");
+    await expect(table.getByRole("cell").first()).toBeVisible();
+    await page.keyboard.press("Tab");
+    await region.focus();
+    await expect(region).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await page.keyboard.press("Tab");
+    await expect(table.getByTestId("shortcut-row").first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(table.getByTestId("shortcut-row").nth(1)).toBeFocused();
+  } finally {
+    await close();
+  }
+});
+
+test("U01 1280×800 的 125% 缩放宽表单双栏、必填项与底栏可达", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.setContentSize(1280, 800);
+      win.webContents.setZoomFactor(1.25);
+    });
+    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor())).toBe(1.25);
+    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+    const trigger = page.getByTestId("task-new");
+    await trigger.click();
+    const dialog = page.getByTestId("task-editor");
+    await expect(dialog).toBeVisible();
+    const field = dialog.getByRole("textbox", { name: "任务名称" });
+    const save = dialog.getByTestId("task-save");
+    await expect(field).toBeInViewport();
+    await expect(save).toBeInViewport();
+    await expect
+      .poll(() =>
+        dialog.locator(".hu-form-grid").evaluate((grid) => {
+          const main = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
+          const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
+          const body = grid.closest(".hu-modal-body")!;
+          return aside.left >= main.right && Math.abs(aside.top - main.top) < 2 && body.scrollHeight <= body.clientHeight + 1;
+        }),
+      )
+      .toBe(true);
+    await save.click();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  } finally {
+    await close();
+  }
+});

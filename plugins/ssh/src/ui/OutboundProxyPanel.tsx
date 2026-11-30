@@ -74,7 +74,7 @@ export function OutboundProxyPanel() {
   const staleSelection = selected && selected.revision !== currentRevision;
   const selectedAvailable = !selectedDefault || profiles.some(({ id }) => id === selectedDefault);
   return (
-    <section className="hu-card-alt hu-stack" aria-labelledby={heading}>
+    <section className="hu-card hu-stack" aria-labelledby={heading}>
       <div className="ssh-workspace-controls">
         <h3 id={heading}>SSH 出站代理</h3>
         <Button type="button" disabled={saving || !state.data} onClick={() => edit(null)}>

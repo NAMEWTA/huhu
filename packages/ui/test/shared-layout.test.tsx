@@ -1,0 +1,171 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Button, Card, DataTable, Field, FormDialog, PageLayout, PageSection, TabStrip } from "../src/index.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  if (!globalThis.CSS?.escape) vi.stubGlobal("CSS", { escape: (id: string) => id });
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function () {
+    this.open = false;
+  };
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
+
+const button = (label: string) => [...document.querySelectorAll("button")].find((element) => element.textContent === label)!;
+
+test("表格分组、两档密度、空组、加载、操作槽与表头多选", async () => {
+  const rows = [
+    { id: "a", label: "甲" },
+    { id: "b", label: "乙" },
+  ];
+  function Sample({ density, loading }: { density: "compact" | "standard"; loading?: boolean }) {
+    const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
+    return (
+      <DataTable
+        label="作业清单"
+        density={density}
+        loading={loading ?? false}
+        groups={[
+          { id: "one", label: "进行中", rows },
+          { id: "two", label: "已结束", rows: [], empty: "暂无完成项" },
+        ]}
+        columns={[
+          { id: "title", header: "标题", cell: (row) => row.label },
+          { id: "state", header: "状态", compact: true, cell: () => "进行中" },
+        ]}
+        rowKey={(row) => row.id}
+        selection={{ keys, onChange: setKeys, actions: <Button>删除所选</Button> }}
+        rowActions={(row) => <Button>{`编辑 ${row.label}`}</Button>}
+        toolbar={<Button>筛选</Button>}
+      />
+    );
+  }
+  await act(async () => root.render(<Sample density="standard" />));
+  const region = host.querySelector<HTMLElement>('[role=region][aria-label="滚动查看作业清单"]')!;
+  expect(region.tabIndex).toBe(0);
+  expect(region.querySelector("table")?.dataset.density).toBe("standard");
+  expect(region.querySelector(".hu-data-table-group th")?.getAttribute("colspan")).toBe("4");
+  expect(region.querySelector(".hu-data-table-state td")?.textContent).toBe("暂无完成项");
+  expect(region.querySelectorAll(".hu-data-table-actions")).toHaveLength(2);
+  expect(region.querySelector("th[data-compact]")?.textContent).toBe("状态");
+  const all = region.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!;
+  const first = region.querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!;
+  await act(async () => first.click());
+  expect(all.indeterminate).toBe(true);
+  expect(host.querySelector(".hu-data-table-bulk")?.textContent).toContain("已选择 1 项");
+  expect(button("筛选")).toBeUndefined();
+  await act(async () => all.click());
+  expect(all.checked).toBe(true);
+  expect(host.querySelector(".hu-data-table-bulk")?.textContent).toContain("已选择 2 项");
+  await act(async () => all.click());
+  expect(button("筛选")).toBeDefined();
+  await act(async () => root.render(<Sample density="compact" loading />));
+  expect(region.querySelector("table")?.dataset.density).toBe("compact");
+  expect(region.querySelector("table")?.getAttribute("aria-busy")).toBe("true");
+  expect(region.querySelectorAll(".hu-data-table-skeleton")).toHaveLength(3);
+});
+
+test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
+  const onSubmit = vi.fn((event: { preventDefault(): void }) => event.preventDefault());
+  await act(async () =>
+    root.render(
+      <PageLayout title="任务" subtitle="待处理" toolbarStart={<Button>筛选</Button>} toolbarEnd={<Button>视图</Button>}>
+        <PageSection title="常用">
+          <Card title="记录" metadata="一条" actions={<Button>编辑</Button>}>
+            正文
+          </Card>
+        </PageSection>
+        <FormDialog
+          open
+          title="共享示例表单"
+          onClose={() => undefined}
+          onSubmit={onSubmit}
+          main={
+            <Field label="名称" htmlFor="entry-name">
+              <input id="entry-name" required />
+            </Field>
+          }
+          aside={
+            <div className="hu-field-row">
+              <label>
+                项目
+                <input required defaultValue="实验" />
+              </label>
+              <label>
+                数量
+                <input type="number" defaultValue="2" />
+              </label>
+            </div>
+          }
+          advanced={
+            <label>
+              说明
+              <textarea />
+            </label>
+          }
+          actions={(form) => (
+            <Button type="submit" form={form}>
+              保存
+            </Button>
+          )}
+        />
+      </PageLayout>,
+    ),
+  );
+  expect(host.querySelector(".hu-page")?.children[1]?.className).toBe("hu-toolbar");
+  expect(host.querySelector(".hu-card > header")?.textContent).toBe("记录一条");
+  expect(host.querySelector(".hu-card > footer")?.textContent).toBe("编辑");
+  const dialog = host.querySelector("dialog")!;
+  expect(dialog.open).toBe(true);
+  expect(dialog.classList.contains("hu-modal-wide")).toBe(true);
+  expect(dialog.querySelector("details")?.open).toBe(false);
+  expect(dialog.querySelector("label[for=entry-name]")?.textContent).toBe("名称");
+  expect(dialog.querySelector(".hu-form-aside input:required")).not.toBeNull();
+  const save = button("保存");
+  expect(save.closest(".hu-modal-footer")).not.toBeNull();
+  expect(save.form).toBe(dialog.querySelector("form"));
+  await act(async () => save.click());
+  expect(onSubmit).not.toHaveBeenCalled();
+  dialog.querySelector<HTMLInputElement>("#entry-name")!.value = "已填";
+  await act(async () => save.click());
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+});
+
+test("终端标签关闭前列出后果，取消保持标签、确认后调用关闭一次", async () => {
+  const onClose = vi.fn();
+  await act(async () => root.render(<TabStrip label="终端" tabs={[{ id: "build", label: "构建", running: true }]} activeId="build" onActivate={() => undefined} onClose={onClose} />));
+  const tab = host.querySelector<HTMLButtonElement>('[role="tab"]')!;
+  const request = async () =>
+    act(async () => {
+      tab.focus();
+      tab.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    });
+  await request();
+  expect(host.querySelector("dialog")?.textContent).toContain("构建 · 关闭会结束运行");
+  expect(document.activeElement).toBe(button("取消"));
+  await act(async () => button("取消").click());
+  expect(host.querySelector("dialog")).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+  await request();
+  const close = host.querySelector<HTMLButtonElement>("dialog .hu-btn-danger")!;
+  await act(async () => close.click());
+  expect(onClose).toHaveBeenCalledExactlyOnceWith(["build"]);
+});

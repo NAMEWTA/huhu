@@ -314,7 +314,7 @@ export function WorkspaceRunView({
           </div>
         )}
         {layoutError && <p role="alert">{layoutError}</p>}
-        <details className="hu-card-alt hu-stack">
+        <details className="hu-card hu-stack">
           <summary>本机布局偏好</summary>
           <div className="ssh-workspace-controls">
             <label className="hu-field">

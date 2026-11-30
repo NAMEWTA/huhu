@@ -89,7 +89,7 @@ export function SshSharedTools() {
   }
 
   return (
-    <section className="hu-settings-section hu-card-alt" aria-label="SSH 公共工具" data-testid="ssh-shared-tools">
+    <section className="hu-settings-section hu-card" aria-label="SSH 公共工具" data-testid="ssh-shared-tools">
       <h2>MCP 与共享工具权限</h2>
       <p>工具选择和服务配置由能力网关管理。CLI 使用同一份工具策略。</p>
       {toolAccess.state === "ready" ? (

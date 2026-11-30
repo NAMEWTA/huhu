@@ -1,3 +1,4 @@
+import type { TabLayout } from "@huhu/ui";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { localExitRequest, type ExitParticipant } from "./exit-participants.js";
 
@@ -19,7 +20,9 @@ export interface UiState {
   sections: Record<string, string>;
   setSection(module: string, id: string): void;
   openModule(id: string, request?: ModuleOpen): boolean | Promise<boolean>;
-  closeTab(id: string): void;
+  closeTabs(ids: readonly string[]): boolean | Promise<boolean>;
+  tabLayout: TabLayout;
+  setTabLayout(layout: TabLayout): void;
   toggleSidebar(): void;
   setSidebarWidth(w: number): void;
   setDetailOpen(open: boolean): void;
@@ -31,7 +34,17 @@ export const SIDEBAR_MIN = 176; // 原型 navWidth：默认 220，范围 176–3
 export const SIDEBAR_MAX = 300;
 export const SIDEBAR_DEFAULT = 220;
 
-export type UiPersisted = Pick<UiState, "activeModule" | "openTabs" | "sidebarCollapsed" | "sidebarWidth">;
+export type UiPersisted = Pick<UiState, "activeModule" | "openTabs" | "sidebarCollapsed" | "sidebarWidth" | "tabLayout">;
+
+const TAB_LAYOUT_KEY = "huhu.workbench.tab-layout";
+
+function readTabLayout(): TabLayout {
+  try {
+    return globalThis.window?.localStorage.getItem(TAB_LAYOUT_KEY) === "multi" ? "multi" : "single";
+  } catch {
+    return "single";
+  }
+}
 
 const leaveGuards = new WeakMap<StoreApi<UiState>, Map<string, ExitParticipant>>();
 
@@ -63,6 +76,15 @@ export function createUiStore(initial: Partial<UiPersisted> = {}, onPersist?: (s
     openTabs: initial.openTabs ?? [],
     sidebarCollapsed: initial.sidebarCollapsed ?? false,
     sidebarWidth: clampWidth(initial.sidebarWidth ?? SIDEBAR_DEFAULT),
+    tabLayout: initial.tabLayout ?? readTabLayout(),
+    setTabLayout: (tabLayout) => {
+      set({ tabLayout });
+      try {
+        globalThis.window?.localStorage.setItem(TAB_LAYOUT_KEY, tabLayout);
+      } catch {
+        // The current session still keeps the preference if storage is unavailable.
+      }
+    },
     detailOpen: false,
     focusMode: false,
     paletteOpen: false,
@@ -87,14 +109,20 @@ export function createUiStore(initial: Partial<UiPersisted> = {}, onPersist?: (s
         request?.isCurrent,
       );
     },
-    closeTab: (id) => {
-      const s = get();
-      leave(s.activeModule === id ? id : null, () => {
+    closeTabs: (ids) => {
+      const requested = new Set(ids);
+      const { activeModule, openTabs } = get();
+      if (!openTabs.some((id) => requested.has(id))) return false;
+      const closesActive = activeModule !== null && requested.has(activeModule);
+      const close = () => {
         const current = get();
-        const tabs = current.openTabs.filter((t) => t !== id);
-        const active = current.activeModule === id ? (tabs[tabs.length - 1] ?? null) : current.activeModule;
-        set({ openTabs: tabs, activeModule: active });
-      });
+        const tabs = current.openTabs.filter((id) => !requested.has(id));
+        const active = closesActive ? (tabs.at(-1) ?? null) : current.activeModule;
+        set({ openTabs: tabs, activeModule: active, detailOpen: closesActive ? false : current.detailOpen });
+      };
+      if (closesActive) return leave(activeModule, close);
+      close();
+      return true;
     },
     toggleSidebar: () => set({ sidebarCollapsed: !get().sidebarCollapsed }),
     setSidebarWidth: (w) => set({ sidebarWidth: clampWidth(w) }),
@@ -103,7 +131,7 @@ export function createUiStore(initial: Partial<UiPersisted> = {}, onPersist?: (s
     setPaletteOpen: (open) => set({ paletteOpen: open }),
   }));
   if (onPersist) {
-    store.subscribe((s) => onPersist({ activeModule: s.activeModule, openTabs: s.openTabs, sidebarCollapsed: s.sidebarCollapsed, sidebarWidth: s.sidebarWidth }));
+    store.subscribe((s) => onPersist({ activeModule: s.activeModule, openTabs: s.openTabs, sidebarCollapsed: s.sidebarCollapsed, sidebarWidth: s.sidebarWidth, tabLayout: s.tabLayout }));
   }
   return store;
 }

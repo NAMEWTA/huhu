@@ -47,21 +47,36 @@
 .hu-table td {
   padding: 12px 16px;
 }
+.hu-data-table-root {
+  min-width: 0;
+}
 .hu-data-table-scroll {
   overflow: auto;
   position: relative;
 }
+.hu-data-table-scroll:focus-visible {
+  outline-offset: -2px;
+}
 .hu-data-table {
-  table-layout: fixed;
+  --hu-row-height: 36px;
 }
-.hu-data-table th {
-  background: var(--panel);
+.hu-data-table[data-density="compact"] {
+  --hu-row-height: 32px;
+}
+.hu-data-table :is(th, td) {
+  height: var(--hu-row-height);
+  padding: 0 var(--space-3);
+}
+.hu-data-table thead th {
+  position: sticky;
   z-index: 1;
-  position: relative;
+  top: 0;
+  background: var(--panel);
 }
-.hu-data-table td {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.hu-data-table [data-compact] {
+  width: 1%;
+  white-space: nowrap;
+  text-align: end;
 }
 .hu-data-table tbody tr:focus-visible {
   outline: 2px solid var(--accent);
@@ -69,6 +84,65 @@
 }
 .hu-data-table tbody tr[data-selected] {
   background: var(--accent-soft);
+}
+.hu-data-table .hu-data-table-group th {
+  width: auto;
+  text-align: start;
+}
+.hu-data-table-state {
+  color: var(--muted);
+  text-align: center;
+}
+.hu-data-table-state > td {
+  padding-block: var(--space-1);
+}
+.hu-data-table .hu-data-table-spacer {
+  height: 0;
+  padding: 0;
+  border: 0;
+}
+.hu-data-table .hu-data-table-check {
+  width: 36px;
+  text-align: center;
+}
+.hu-data-table .hu-data-table-action-cell {
+  width: 96px;
+}
+.hu-data-table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: var(--space-1);
+  opacity: 0;
+  pointer-events: none;
+}
+.hu-data-table tr:hover .hu-data-table-actions,
+.hu-data-table tr:focus-within .hu-data-table-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .hu-data-table-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.hu-data-table-bulk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--line);
+  background: var(--accent-soft);
+}
+.hu-data-table-skeleton {
+  display: block;
+  width: 66%;
+  height: var(--space-2);
+  margin-inline: auto;
+  border-radius: var(--radius-control);
+  background: var(--muted-bg);
 }
 .hu-col-resizer {
   position: absolute;

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { ContributionRegistry, SIDEBAR_MAX, SIDEBAR_MIN, createUiStore, openSettings, registerModuleLeaveGuard, type ModuleContribution } from "../src/index.js";
 
 describe("openSettings", () => {
@@ -24,9 +24,9 @@ describe("ui-store", () => {
   });
   test("关闭标签只关闭视图并切到相邻标签", () => {
     const s = createUiStore({ activeModule: "b", openTabs: ["a", "b"] });
-    s.getState().closeTab("b");
+    s.getState().closeTabs(["b"]);
     expect(s.getState()).toMatchObject({ activeModule: "a", openTabs: ["a"] });
-    s.getState().closeTab("a");
+    s.getState().closeTabs(["a"]);
     expect(s.getState().activeModule).toBeNull();
   });
   test("离场许可控制真实模块导航和首页标签的关闭", async () => {
@@ -36,7 +36,7 @@ describe("ui-store", () => {
       resolve = done;
     });
     const unregister = registerModuleLeaveGuard(store, "home", () => decision);
-    store.getState().closeTab("home");
+    store.getState().closeTabs(["home"]);
     expect(store.getState().activeModule).toBe("home");
     resolve(false);
     await decision;
@@ -50,6 +50,33 @@ describe("ui-store", () => {
     await decision;
     expect(store.getState().activeModule).toBe("notes");
     unregister();
+  });
+  test("批量关闭只请求一次离场许可，取消保持原集合", async () => {
+    const store = createUiStore({ activeModule: "b", openTabs: ["a", "b", "c"] });
+    const guard = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    registerModuleLeaveGuard(store, "b", guard);
+    await expect(store.getState().closeTabs(["a", "b"])).resolves.toBe(false);
+    expect(store.getState()).toMatchObject({ activeModule: "b", openTabs: ["a", "b", "c"] });
+    expect(guard).toHaveBeenCalledTimes(1);
+    await expect(store.getState().closeTabs(["a", "b"])).resolves.toBe(true);
+    expect(store.getState()).toMatchObject({ activeModule: "c", openTabs: ["c"] });
+    expect(guard).toHaveBeenCalledTimes(2);
+    expect(store.getState().closeTabs(["c"])).toBe(true);
+    expect(store.getState()).toMatchObject({ activeModule: null, openTabs: [] });
+  });
+  test("标签排列在新 store 中读取浏览器保存的偏好", () => {
+    const values = new Map<string, string>();
+    vi.stubGlobal("window", { localStorage: { getItem: (key: string) => values.get(key), setItem: (key: string, value: string) => values.set(key, value) } });
+    try {
+      const store = createUiStore();
+      expect(store.getState().tabLayout).toBe("single");
+      store.getState().setTabLayout("multi");
+      expect(createUiStore().getState().tabLayout).toBe("multi");
+      store.getState().setTabLayout("single");
+      expect(createUiStore().getState().tabLayout).toBe("single");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   test("侧栏宽度钳制到 200–360 并持久化", () => {
     const saved: unknown[] = [];

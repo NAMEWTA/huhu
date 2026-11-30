@@ -51,14 +51,20 @@ export function IconButton({ icon: Icon, label, size = 16, className = "", ...re
   );
 }
 
-export function Field({ label, description, error, children }: { label: string; description?: string | undefined; error?: string | null | undefined; children: ReactNode }) {
+export function Field({ label, htmlFor, description, error, children }: { label: string; htmlFor?: string; description?: string | undefined; error?: string | null | undefined; children: ReactNode }) {
   return (
     <div className="hu-field">
-      <span className="hu-field-label">{label}</span>
+      {htmlFor ? (
+        <label className="hu-field-label" htmlFor={htmlFor}>
+          {label}
+        </label>
+      ) : (
+        <span className="hu-field-label">{label}</span>
+      )}
       {children}
       {description ? <span className="hu-field-description">{description}</span> : null}
       {error ? (
-        <span role="alert" className="hu-field-error">
+        <span id={htmlFor ? `${htmlFor}-error` : undefined} role="alert" className="hu-field-error">
           {error}
         </span>
       ) : null}

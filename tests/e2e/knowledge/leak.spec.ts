@@ -236,7 +236,7 @@ test("F10：已关闭的笔记读取迟到时保留当前标签、编辑内容�
     await delivered.promise;
     const tabs = page.getByTestId("document-tab");
     await expect(tabs).toHaveCount(1);
-    await expect(tabs).toHaveAttribute("aria-current", "true");
+    await expect(tabs).toHaveAttribute("aria-selected", "true");
     await expect(tabs).toHaveText("当前");
     await expect(prose).toHaveText("当前正文");
     await heading.click();

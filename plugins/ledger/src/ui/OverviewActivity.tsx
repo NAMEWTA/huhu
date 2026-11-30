@@ -63,14 +63,14 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
 
   return (
     <div className="ledger-activity-cards">
-      <article className="hu-card-alt ledger-activity-card">
+      <article className="hu-card ledger-activity-card">
         <h3>当月预算</h3>
         {budgetTotals.length ? <BudgetTotals totals={budgetTotals} /> : <p>本月暂无预算。</p>}
         <div>
           <Button onClick={openBudgets}>查看本月预算</Button>
         </div>
       </article>
-      <article className="hu-card-alt ledger-activity-card">
+      <article className="hu-card ledger-activity-card">
         <h3>固定收支下一期</h3>
         {next ? (
           <p>
@@ -88,7 +88,7 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
           <Button onClick={() => openCycles("fixed")}>查看固定收支</Button>
         </div>
       </article>
-      <article className="hu-card-alt ledger-activity-card">
+      <article className="hu-card ledger-activity-card">
         <h3>贷款补记</h3>
         {loans.count ? (
           <p>
