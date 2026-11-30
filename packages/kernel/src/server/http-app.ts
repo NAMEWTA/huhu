@@ -8,7 +8,7 @@ import type { EventBus } from "../context.js";
 import { resolveMcpToolName, type ExternalMcpTools } from "../mcp.js";
 import { registerCapabilityHttp, type CapabilityHttpEnv } from "./capability-http.js";
 import { RENDERER_ORIGIN, bearerFrom, checkIngress } from "./ingress.js";
-import { listenHttp } from "./listen-http.js";
+import { closeHttp, listenHttp } from "./listen-http.js";
 import { McpSessions, type McpRecoveryOptions } from "./mcp-http.js";
 import type { TaskMcpCredentials } from "./task-mcp.js";
 import type { TokenTable } from "./tokens.js";
@@ -146,6 +146,7 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
     throw error;
   }
 
+  let closing: Promise<void> | undefined;
   return {
     port,
     server,
@@ -153,11 +154,12 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
     activeConnections: streams.activeConnections,
     hasMcpPrincipal: (caller, subject) => sessions.hasPrincipal(caller, subject),
     lastActivity: () => lastActivity,
-    close: async () => {
-      d.taskMcp?.close();
-      sessions.close();
-      streams.close();
-      await new Promise<void>((r) => server.close(() => r()));
-    },
+    close: () =>
+      (closing ??= (async () => {
+        d.taskMcp?.close();
+        sessions.close();
+        streams.close();
+        await closeHttp(server);
+      })()),
   };
 }
