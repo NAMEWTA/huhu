@@ -94,6 +94,9 @@ test("同名仓库只提交选定文件，worktree 删除前核对目标脏文�
     fake.write("host-box", "linked/dirty.txt", "keep until confirm\n");
     const preview = await workspaces.removePreview(scope(box), "/srv/linked");
     expect(preview).toMatchObject({ dirty: ["dirty.txt"], unpushed: [expect.stringContaining("only add")] });
+    fake.write("host-box", "linked/dirty.txt", "changed same path\n");
+    await expect(workspaces.removeWorktree(scope(box), preview.root, preview.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect((await workspaces.removePreview(scope(box), preview.root)).dirty).toEqual(preview.dirty);
     fake.write("host-box", "linked/later.txt", "new impact\n");
     await expect(workspaces.removeWorktree(scope(box), preview.root, preview.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     const current = await workspaces.removePreview(scope(box), preview.root);

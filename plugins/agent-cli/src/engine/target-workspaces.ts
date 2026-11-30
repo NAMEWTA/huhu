@@ -1,3 +1,4 @@
+import { worktreeContent } from "./worktree-content.js";
 import { isDeepStrictEqual } from "node:util";
 import { HuhuError, errors } from "@huhu/contracts";
 import { HerdrError, type HerdrClient, type HerdrCore } from "@huhu/herdr-client";
@@ -475,12 +476,16 @@ export class TargetWorkspaces {
     const { git, target, space } = await this.gitContext(input, signal);
     const tree = (await this.worktrees(input, signal)).find((entry) => entry.root === root && !entry.primary);
     if (!tree || await target.directory(space.os, root) !== root) throw errors.invalidInput("请选择目标机的有效关联 worktree");
-    const dirty = (await this.gitStatus(git, root)).map(({ path }) => path);
+    const status = await this.gitStatus(git, root);
+    const ignored = (await git(["ls-files", "--others", "--ignored", "--exclude-standard", "-z"], root)).split("\0").filter(Boolean);
+    const dirty = [...new Set([...status.map(({ path }) => path), ...ignored])].sort();
+    const indexed = await git(["diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "-z"], root);
     const upstream = await target.run(["git", "rev-parse", "--verify", "@{upstream}"], root);
     const refs = upstream.code === 0 ? ["@{upstream}..HEAD"] : ["HEAD", "--not", "--remotes"];
     const unpushed = (await git(["log", "--format=%h %s", "--max-count=101", ...refs], root)).split(/\r?\n/u).filter(Boolean);
     const head = (await git(["rev-parse", "HEAD"], root)).trim();
-    return { root, dirty, unpushed, revision: launchHash([space.machineId, space.root, root, head, dirty, unpushed]) };
+    const content = await worktreeContent(target, space.os, root, dirty);
+    return { root, dirty, unpushed, revision: launchHash([space.coreId, space.machineId, space.root, root, head, status, dirty, indexed, content, unpushed]) };
   }
 
   async removeWorktree(input: TargetSelection, root: string, revision: string, signal?: AbortSignal) {
@@ -488,6 +493,7 @@ export class TargetWorkspaces {
     const { git, space: source } = await this.gitContext(input, signal);
     const preview = await this.removePreview(input, root, signal);
     if (preview.revision !== revision) throw errors.versionConflict(preview.revision);
+    signal?.throwIfAborted();
     await git(["worktree", "remove", ...(preview.dirty.length ? ["--force"] : []), "--", root]);
     const owned = this.spaces.listRemote(source.machineId).filter((space) => space.root === root);
     for (const space of owned) if (this.spaces.remote(space.id, space.revision).coreId === source.coreId) this.spaces.deleteRemote(space.id, space.revision);
