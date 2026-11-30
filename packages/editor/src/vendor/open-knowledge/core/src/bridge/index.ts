@@ -1,7 +1,7 @@
 export { applyFastDiff, applyIncrementalDiff } from './apply-diff.ts';
+export { FORM_WRITE_ORIGIN } from './form-write-origin.ts';
 export {
   bindFrontmatterDoc,
-  FORM_WRITE_ORIGIN,
   type FrontmatterBinding,
   type FrontmatterBindingPatchResult,
   type FrontmatterBindingPatchSuccess,

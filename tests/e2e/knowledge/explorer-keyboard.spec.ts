@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp } from "../helpers/launch.js";
+import { openApp, stubSystemTrash } from "../helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 
 async function openTree(page: Page): Promise<void> {
@@ -177,15 +177,11 @@ test("A07：非 Markdown 副本送入系统回收站，外部还原保留字节"
   const { app, page, vault, close } = await openApp();
   const original = path.join(vault, "原始 数据.json");
   const copy = path.join(vault, "原始 数据 · 副本.json");
-  const payload = path.join(vault, ".huhu", "os-trash-fixture");
+  const trash = path.join(vault, ".huhu", "os-trash-fixture");
+  const payload = path.join(trash, path.basename(copy));
   const bytes = Buffer.from('﻿{ "值": 42 }\r\n');
   try {
-    await app.evaluate(({ shell }, payload) => {
-      shell.trashItem = async (file) => {
-        const { renameSync } = require("node:fs") as typeof import("node:fs");
-        renameSync(file, payload);
-      };
-    }, payload);
+    await stubSystemTrash(app, trash);
     writeFileSync(original, bytes);
     await openTree(page);
     await treeMenu(page, treeItem(page, "原始 数据.json"), "创建副本");
@@ -194,6 +190,7 @@ test("A07：非 Markdown 副本送入系统回收站，外部还原保留字节"
     const list = page.getByTestId("notes-resource-tree");
     await treeMenu(page, list.locator('[data-item-path="原始 数据 · 副本.json"]'), /删除|移到/);
     await page.getByTestId("notes-delete-confirm").click();
+    await expect(page.getByTestId("notes-delete-dialog")).toBeHidden();
     await expect.poll(() => existsSync(copy)).toBe(false);
     expect(readFileSync(payload)).toEqual(bytes);
     renameSync(payload, copy);

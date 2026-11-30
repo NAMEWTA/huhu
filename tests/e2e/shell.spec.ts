@@ -13,7 +13,7 @@ import { machineId } from "../../packages/vault/src/vault.js";
 import { startCodexResponsesFixture } from "../../plugins/agent-cli/test/fixtures/codex-responses.js";
 import type { RecentTaskRun } from "../../plugins/tasks/src/engine/dispatch-store.js";
 import { candidateEnvironment } from "./helpers/candidate-package.js";
-import { clearProfileZoom, rmTree, testEnv, USER_DATA_ARG } from "./helpers/launch.js";
+import { clearProfileZoom, rmTree, stubSystemTrash, testEnv, USER_DATA_ARG } from "./helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeRename } from "./helpers/tree.js";
 import { call, engineReady } from "./knowledge/session-slow-bridge.js";
 
@@ -1961,14 +1961,7 @@ test("知识库：关闭自动保存后，未保存的编辑在“重命名”�
     return existsSync(file) ? readFileSync(file, "utf8") : "";
   };
   try {
-    await app.evaluate(({ shell }, directory) => {
-      shell.trashItem = async (file) => {
-        const { mkdirSync, renameSync } = require("node:fs") as typeof import("node:fs");
-        const { basename, join } = require("node:path") as typeof import("node:path");
-        mkdirSync(directory, { recursive: true });
-        renameSync(file, join(directory, basename(file)));
-      };
-    }, systemTrash);
+    await stubSystemTrash(app, systemTrash);
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "设置" }).first().click();
@@ -1994,6 +1987,7 @@ test("知识库：关闭自动保存后，未保存的编辑在“重命名”�
 
     await edit("回收站前");
     await trashCurrentNote(page);
+    await expect(page.getByTestId("notes-delete-dialog")).toBeHidden();
     await expect.poll(() => trashed("回收站前.md")).toContain(EDIT);
     expect(existsSync(path.join(vault, "回收站前.md"))).toBe(false);
   } finally {

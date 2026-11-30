@@ -1,5 +1,5 @@
 import type { EditorView } from '@codemirror/view';
-import { FORM_WRITE_ORIGIN } from '../../../core/src/bridge/bind-frontmatter-doc.ts';
+import { FORM_WRITE_ORIGIN } from '../../../core/src/bridge/form-write-origin.ts';
 import { beforeEach, describe, expect, test } from 'vitest';
 import * as Y from 'yjs';
 import { createSourceUndoFlipTracker, setSourceViewUndoFlipActive } from './source-undo-mode-flip';
