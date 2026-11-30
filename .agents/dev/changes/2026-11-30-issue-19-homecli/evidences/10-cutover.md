@@ -65,3 +65,9 @@
 
 - Playwright、真实部署前排空和 Linux 候选安装包交由 Lead 验收。
 - Windows/macOS、真实 SSH 主机与密钥、真实远端 HC machine、发布打包未验证（用户自测）。
+
+### 第六批 E2E 后续修复（2026-12-01）
+
+实现提交 `b1868c5f`。四入口用例原先在 Vault 根重复创建 Space，触发 `NAME_CONFLICT`。现在在该用例的独立 Vault 下创建专用项目目录，桌面、获邀 Web、普通 CLI 与 MCP SDK 继续核对同一个新建 Space。
+
+Linux、Node 24.22.1 持共享锁运行 `pnpm exec vitest run plugins/homecli/test/tool-exposure.test.ts -t '四种入口共享 homecli'`，1 项通过。Lead 复跑 [web-share.spec.ts](../../../../../tests/e2e/workflows/web-share.spec.ts) 的「#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作区并按入口撤权」。整批指针见 [11 候选](11-candidate.md#第六批-e2e-后续修复2026-12-01)。

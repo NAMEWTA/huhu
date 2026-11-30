@@ -44,3 +44,9 @@ Linux x64，使用共享锁 `/home/wta/projects/huhu/temp/dev/verify.lock` 和 N
 - 目标文件写入前记录仅含路径与机器身份的清理凭据。写入必须使用已创建的目录。取消、错误回执或失去控制权时，用独立的限时请求清理原目录。目标离线时保留清理记录，重连后继续核对并清理。成功返回的文件仍可供终端使用。
 - Linux、Node 24.22.1，持共享验证锁运行 `pnpm exec vitest run plugins/homecli/test/workbench-tools.test.ts` 和 `pnpm exec vitest run plugins/homecli/test/target-workspaces.test.ts`，分别 3、6 项通过。复验覆盖同一文件、同状态的两次保存，最后一次 Git 提交进程启动前改写，目标写入取消、掉线重连、迟到写入及控制权撤销。三条失败基线及通过日志见 `/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/08-terminal-canvas/review03/` 下的 `local-red.log`、`target-red.log`、`transfer-red.log`、`local-final.log`、`target-verified.log`。 `pnpm --filter @huhu/plugin-homecli run typecheck` 通过，见 `types-verified.log`。
 - Lead 在 [homecli-workbench-tools.spec.ts](../../../../../tests/e2e/agents/homecli-workbench-tools.spec.ts) 运行「#19 09 同一文件再次保存后，旧的提交确认会被拒绝」及「#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路径且不回车」，并复跑 [homecli-machines.spec.ts](../../../../../tests/e2e/agents/homecli-machines.spec.ts) 的「homecli 同路径双机各自预览、探测 CLI、启动和提交，移除 worktree 前确认影响」。真实远程 HC、SSH 主机及密钥、Windows/macOS 和 release 打包 **未验证（用户自测）**。
+
+### 第六批 E2E 后续修复（2026-12-01）
+
+实现提交 `b1868c5f`。Lead 的 `e2e-6-21` 两例和 `e2e-6-22` 五例在进入工作台后被裁剪区挡住了真实点击。homecli 的外层是 `inline-size` 查询容器，也是 shell 内容区的 flex 子项。外层因缺少伸展规则而按零内在宽度计算。修复让它取得 shell 的可用宽度，并以这段实际宽度触发原有容器断点。
+
+同一 Chromium 几何夹具在 1280×800 和 800×600、125% 缩放两档复现旧外层宽度为 0。修复后外层分别填满 1280 px 和 800 px，添加机器、新终端、工作台命令三处中心命中均成立。此处只加载项目 CSS 和最小 DOM。现有用例保留真实点击。Linux、Node 24.22.1 持共享锁运行 `workbench-tools.test.ts` 3 项通过。Lead 复跑 [homecli-workbench-tools.spec.ts](../../../../../tests/e2e/agents/homecli-workbench-tools.spec.ts) 两例与机器入口。日志和用例见 [11 候选](11-candidate.md#第六批-e2e-后续修复2026-12-01)。

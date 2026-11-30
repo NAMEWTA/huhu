@@ -105,3 +105,36 @@ flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm
 | 独立语法与引用检查 | `node --check`、`bash -n`、E2E TS 语法及新夹具路径检查、`git diff --check` 通过。 |
 
 原始输出在 `/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/`。正式 1/4/8 pane Electron 采样、Playwright、同版上游截图、候选安装包和物理机器仍待相应验收。Lead 另跑 `tests/e2e/workflows/ux-matrix.spec.ts -g 'U09 W1 homecli 工作台'` 和 `tests/e2e/workflows/web-share.spec.ts -g '#19 10 桌面、获邀 Web、CLI 和 MCP SDK'`。
+
+### 第六批 E2E 后续修复（2026-12-01）
+
+`git merge --no-edit main` 确认本分支已含 Lead 的 `main@ba5104c0`。实现提交 `b1868c5f6d533f9b1fe6f2e8154133d38ed1c5f2`。Lead 的日志位于批次 `lead/e2e-6-21.log` 至 `e2e-6-24.log`。
+
+| 批次 | 观察与修复 |
+| --- | --- |
+| 6-21，6-22 的机器入口 | 两例工具用例和五例机器用例被宽度为 0 的 homecli 查询容器裁剪。外层取 shell 的可用宽度后控件回到命中区域。自动化观察用例在原 6-22 批次已通过。 |
+| 6-22 的同路径双机与 Agents | 直接调用的启动请求缺少布局 `baseVersion` 和 `target`。先按当前 Space 读取布局，再明确放入新 Tab。产品和双机候选调用的布局字段已逐处核对。 |
+| 6-23，双机候选实机夹具 | 实机进程身份查询创建了 `HerdrClient`，随后直接发 RPC。夹具先连接目标 Core 的私有 socket，再用同一超时读进程代次。终端断流、重挂及输入断言按目标工作区定位。 |
+| 6-24，四入口切换 | Vault 初始化已给根目录建立默认 Space。夹具使用新建子目录作为四入口共用 Space，保留生产目录唯一性。 |
+
+Linux 使用 `volta run --node 24.22.1 pnpm` 和共享验证锁逐项执行。定向单测共 20 项，homecli 类型检查通过。
+
+| 命令参数 | 结果 |
+| --- | --- |
+| `--filter @huhu/plugin-homecli run typecheck` | 通过。 |
+| `exec vitest run plugins/homecli/test/target-workspaces.test.ts` | 6 项通过。 |
+| 设置 `HUHU_TEST_HOMECLI_HC=/home/wta/.local/bin/hc` 后执行 `exec vitest run plugins/homecli/test/hc-machines.test.ts` | 6 项通过，含两套本机真实 HC 的转发与重挂。 |
+| `exec vitest run plugins/homecli/test/workbench-tools.test.ts` | 3 项通过。 |
+| `exec vitest run plugins/homecli/test/workspace-canvas.test.tsx` | 4 项通过。 |
+| `exec vitest run plugins/homecli/test/tool-exposure.test.ts -t '四种入口共享 homecli'` | 1 项通过。 |
+
+持锁运行的 Chromium 几何夹具加载 shell 与 homecli 样式。旧版本在两个尺寸下宽度均为 0，三个入口的点击中心都被裁剪。修复后分别填满 1280 px 和 800 px，两档均命中全部三个控件。四份 spec 的 TS 语法与 `git diff --check` 通过。附件在 `/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/`，文件名以 `06-e2e-` 开头。
+
+**Lead 复跑范围**
+
+- `tests/e2e/agents/homecli-workbench-tools.spec.ts`，狭窄终端拖入文件和粘贴图片、旧提交确认拒绝，共两例。
+- `tests/e2e/agents/homecli-machines.spec.ts`，全文件七例，包含同路径双机及 Agents、搜索定位。
+- `tests/e2e/agents/homecli-candidate.spec.ts`，「#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区分同名历史」。
+- `tests/e2e/workflows/web-share.spec.ts`，筛选「#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作区并按入口撤权」。
+
+实现者未运行 Playwright、构建和打包。真实远程 HC、真实 SSH/密钥、Windows/macOS、发布包未验证（用户自测）。

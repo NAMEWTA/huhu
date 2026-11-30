@@ -44,3 +44,9 @@ Linux、Node 24.22.1。以下每行独立持有 `/home/wta/projects/huhu/temp/de
 - Linux、Node 24.22.1，持共享验证锁运行 `pnpm exec vitest run plugins/homecli/test/target-workspaces.test.ts`，6 项通过。失败基线在 `doc.set` 已接受后取消，原收起列表为空。修复后同一注入点保留原进程，Agents 返回同一地址、状态和会话。放回再次核对原 PID、进程代次及 HC keep。
 - `pnpm --filter @huhu/plugin-homecli run typecheck` 通过。日志目录为 `/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/08-terminal-canvas/review03/`，失败基线 `target-red.log`，复验 `target-verified.log` 和 `types-verified.log`。
 - Lead 复跑 [homecli-terminal-canvas.spec.ts](../../../../../tests/e2e/agents/homecli-terminal-canvas.spec.ts) 的「#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次」及「#19 08 批量关闭只弹一次，安全焦点和取消返回后可收起视图」。真实远程 HC、SSH 主机及密钥、Windows/macOS 和 release 打包 **未验证（用户自测）**。
+
+### 第六批 E2E 后续修复（2026-12-01）
+
+实现提交 `b1868c5f`。修正 `e2e-6-22` 中机器夹具的远端启动调用。夹具先读取所选工作区的 `homecli.layout.get`，再提交当时的 `baseVersion` 与 `target: { kind: "tab" }`。已核对产品的 `TargetWorkspaceCanvas` 及双机候选调用也提供当前版本与明确落点。
+
+Linux、Node 24.22.1 持共享锁运行 `target-workspaces.test.ts` 6 项、`workspace-canvas.test.tsx` 4 项通过，homecli 包级类型检查通过。Lead 复跑 [homecli-machines.spec.ts](../../../../../tests/e2e/agents/homecli-machines.spec.ts) 的同路径双机、Agents 与搜索定位用例。整批指针见 [11 候选](11-candidate.md#第六批-e2e-后续修复2026-12-01)。
