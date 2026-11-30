@@ -307,7 +307,10 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
       for (const entry of mail) {
         detail = await openAttention(host);
         await detail.getByRole("button", { name: new RegExp(entry.subject) }).click();
-        await expect(host.getByText(entry.messageId, { exact: true })).toBeVisible();
+        const outbox = host.getByRole("dialog", { name: "发件箱", exact: true });
+        await expect(outbox.getByText(entry.messageId, { exact: true })).toBeVisible();
+        await host.keyboard.press("Escape");
+        await expect(outbox).toBeHidden();
       }
       expect(await captureList(host)).toEqual([processed]);
     }

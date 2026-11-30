@@ -250,7 +250,7 @@ export function TasksModule({ onNavigate }: ModuleProps) {
       ) : null}
       {selected ? (
         <TaskDetail
-          key={selected.id}
+          key={`detail:${selected.id}`}
           task={selected}
           destination={taskDestination?.taskId === selected.id ? taskDestination.destination : undefined}
           pending={pending.has(selected.id)}
@@ -271,7 +271,7 @@ export function TasksModule({ onNavigate }: ModuleProps) {
       ) : null}
       {editor ? (
         <TaskEditor
-          key={editor.mode === "edit" ? editor.task.id : "new"}
+          key={editor.mode === "edit" ? `edit:${editor.task.id}` : "new"}
           task={editor.mode === "edit" ? editor.task : null}
           initial={editor.mode === "new" && editor.due ? { due: editor.due } : {}}
           projects={projects}

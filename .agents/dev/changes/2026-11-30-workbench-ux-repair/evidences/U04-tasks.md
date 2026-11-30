@@ -53,3 +53,32 @@ Lead 复跑以下用例。
 - `tests/e2e/workflows/workbench-pages.spec.ts` · UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，保存后可重新打开。
 
 Windows/macOS 和发布包未验证（用户自测）。
+
+
+### 第五批整合 E2E 回归
+
+- 状态 — 实施完成，待 Lead 验收。第五批 Linux 基线为 `main@7eff73d3`。派发后在 `wave/ux` 执行 `git merge --no-edit main`，Git 返回已是最新。
+- `1308698b101e8bc6d40eb3af92b1f34ae2e16bef` · 任务详情与同一任务的编辑弹窗原来共享兄弟节点 key。U04 插入的条件式列表删除确认关闭时留下空子节点，保存触发 React 的按 key 更新路径。旧详情遗留并与新详情同时存在，两份评论输入又尝试为同一个编辑器注册 `huhuAtReference$`。分别为详情和编辑设稳定 key，保留同一任务详情实例。DST 用例同时检查「较晚」已选中和字段说明、`tasks.update` 保存回执以及 `tasks.read` 读回，并保留原 UTC、缺口、清除、规则启用和预览断言。Shell 用例保留严格的单一详情断言。[三批分析与夹具](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-dst-analysis.md) · [第五批 DST](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-0.log) · [第五批 Shell](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-3.log)
+- `4ba299c92adfde1a573bfd39f14d59626dc04cb0` · Agent 表单完成 Space 与 CLI 选择后，既有一屏断言在 125% 返回 false。短视口允许任务弹窗使用更多高度，并移除字段标签叠加的下边距。双栏仍由表单容器决定，底栏沿用共享表单。复跑用例分别输出双栏状态和内部纵向溢出值，保留主操作与键盘选择断言。[第五批任务布局](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-4.log)
+- `803498cf6098e88101d9afa07b8a24764a253663` · UX06 在核对第一笔投递的原 message ID 后仍有原生「发件箱」模态框，背景收件箱按钮被拦截。用例在模态框内核对原 ID 后按 Escape 关闭并等待消失，再发起下一条跳转。桌面、Web、通知与原始记录断言继续执行。[第五批工作台](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-5.log)
+- 复用现有任务模块、共享表单和原生 Dialog，参照 U04 确认原型及原复用台账。[原型](../prototype-review.md) · [复用台账](../../../../../docs/upstream/ledger.md#u04-紧凑任务列表)
+
+#### Linux 已运行
+
+- `volta run --node 24.22.1 node /home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-reconcile.cjs` · React 19 / jsdom 夹具按任务模块真实 key 与同级顺序重放编辑保存。修复前保存后出现两份详情，修复后只剩已更新的详情，退出 0。[修复前](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-reconcile-before.log) · [修复后](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-reconcile-after.log)
+- `volta run --node 24.22.1 pnpm exec vitest run plugins/tasks/test/task-status-changes.test.tsx` · 5 项通过。[任务单测](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-vitest-task-status.log)
+- `volta run --node 24.22.1 pnpm exec vitest run packages/ui/test/date-fields.test.tsx` · 9 项通过，输出含 React `act` 提示。[日期组件单测](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-vitest-date-fields.log)
+- `volta run --node 24.22.1 pnpm --filter @huhu/plugin-tasks run typecheck` · 0 错误。上述命令持共享锁串行运行。[包级类型检查](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-typecheck-tasks.log)
+- `git diff --check` 与改过的 4 份 Playwright spec 的 TypeScript 语法解析通过。[语法检查](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-spec-syntax.log)
+
+#### Lead 复跑
+
+| Playwright spec | 用例 |
+| --- | --- |
+| `tests/e2e/workflows/task-journey.spec.ts` | T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态并预览三次新触发 |
+| `tests/e2e/shell.spec.ts` | 任务界面：分类计数、搜索、新建对话框（截止日 / 项目 / Agent 执行）、列表 / 看板 / 月历、详情面板、编辑与删除 |
+| `tests/e2e/workflows/tasks-layout.spec.ts` | U04 1280×800 125% 个人待办和 Agent 双栏键盘创建 |
+| `tests/e2e/workflows/tasks-layout.spec.ts` | U04 1280×800 100% 个人待办和 Agent 双栏键盘创建 |
+| `tests/e2e/workflows/workbench-pages.spec.ts` | UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原任务和投递 |
+
+本轮未运行 Playwright 或视觉取证，125% 的实际一屏布局、DST 在整合候选上的保存和详情 DOM、以及两条投递跳转待 Lead 实测。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、发布打包未验证（用户自测）。
