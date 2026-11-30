@@ -1,6 +1,6 @@
 import { Button, EmptyState } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { DirectoryFollowState, FileDirectory, FileDocument, FileEntry, FileSearch, FileSession, PreparedFileDirectory } from "../shared/files.js";
 import type { TransferRequest } from "../shared/transfers.js";
 import { FileTable } from "./FileTable.js";
@@ -13,7 +13,7 @@ import { ArchiveTools } from "./ArchiveTools.js";
 import { ScpDownloadPanel } from "./ScpDownloadPanel.js";
 import { SudoFiles } from "./SudoFiles.js";
 import { ClientFileUpload } from "./ClientFileUpload.js";
-import { downloadClientFile } from "./client-file-download.js";
+import { browserDownloads } from "./client-file-download.js";
 import { t } from "./i18n.js";
 import { saveDevicePreferences, useDevicePreferences } from "./device-preferences.js";
 import { shownFileEntries } from "./file-preferences.js";
@@ -50,6 +50,8 @@ export function FilesPanel({
 }) {
   const engine = useEngine();
   const desktop = Boolean(bridge().pickOpenPath);
+  const downloads = browserDownloads(engine);
+  const currentDownloads = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
   const preferences = useDevicePreferences();
   const [cwd, setCwd] = useState("");
   const [entries, setEntries] = useState<FileEntry[] | null>(null);
@@ -421,6 +423,32 @@ export function FilesPanel({
           筛选远端目录 <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} />
         </label>
       )}
+      {!desktop && currentDownloads.length > 0 && (
+        <ul className="ssh-transfer-list" aria-label="浏览器文件下载">
+          {currentDownloads.map(({ id, name, bytes, size, state, error }) => (
+            <li key={id} className="hu-stack">
+              <strong>{name}</strong>
+              {(state === "downloading" || state === "saving" || state === "cancelling") && <progress aria-label={`${name} 下载进度`} max={Math.max(1, size)} value={size === 0 && state === "saving" ? 1 : bytes} />}
+              {state === "downloading" && (
+                <span>
+                  {bytes.toLocaleString()} / {size.toLocaleString()} B
+                </span>
+              )}
+              {state === "selecting" && <span role="status">等待选择保存位置</span>}
+              {state === "saving" && <span role="status">正在保存到浏览器客户端</span>}
+              {state === "cancelling" && <span role="status">正在取消下载</span>}
+              {state === "done" && <span role="status">已提交浏览器保存</span>}
+              {state === "cancelled" && <span role="status">已取消下载</span>}
+              {state === "failed" && <span role="alert">{error}</span>}
+              {(state === "selecting" || state === "downloading") && (
+                <Button onClick={() => downloads.cancel(id)} aria-label={`取消下载 ${name}`}>
+                  取消下载
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {busy ? (
         <div className="hu-row" role="status">
           <span>{t.files.working}</span>
@@ -563,8 +591,7 @@ export function FilesPanel({
                   disabled={!ready}
                   onClick={() => {
                     if (!desktop) {
-                      void downloadClientFile(engine, session, join(cwd, e.name), e.name, e.size).catch((failure: unknown) => {
-                        if (failure instanceof DOMException && failure.name === "AbortError") return;
+                      void downloads.start(session, join(cwd, e.name), e.name, e.size).catch((failure: unknown) => {
                         setError(failure instanceof Error ? failure.message : "浏览器下载失败。");
                       });
                       return;

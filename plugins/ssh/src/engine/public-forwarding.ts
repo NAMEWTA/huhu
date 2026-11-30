@@ -53,9 +53,13 @@ export class PublicForwarding {
       if (rule.hostId !== hostId || rule.boundTarget !== connection.targetIdentity) throw errors.notFound("当前授权内的原 SSH 转发规则");
       return { connection, rule };
     };
-    const { hostIds } = authorize().connection;
+    const initial = authorize();
+    const { hostIds } = initial.connection;
+    const fixed = initial.rule.mode !== "remote" && initial.rule.listenPort !== 0 && Boolean(context.sshManagementGrant?.());
+    const authorized = () => hasSshHosts(context, hostIds) && (!fixed || Boolean(context.sshManagementGrant?.()));
     const receipt = await this.intentStore().run(context, resume ? "ssh.forwarding.runs.resume" : "ssh.forwarding.runs.start", {
       hosts: hostIds,
+      requiresManagement: fixed,
       intentKey,
       input: { id, expectedRevision, ...binding, runId },
       output: Receipt,
@@ -78,18 +82,18 @@ export class PublicForwarding {
           if (this.runs.size >= 64) throw errors.invalidInput("SSH 转发历史已满");
         }
         const { connection, rule } = authorize();
-        const listener = new ForwardListener(rule.mode === "remote" ? rule : { ...rule, listenPort: 0 }, connection.client);
+        const listener = new ForwardListener(rule.mode === "remote" || fixed ? rule : { ...rule, listenPort: 0 }, connection.client);
         const view: ForwardRun = { id: randomUUID(), ruleId: id, revision: expectedRevision, source: "external", state: "starting", active: 0, accepted: 0, uploaded: 0, downloaded: 0 };
         const opening = listener.open(AbortSignal.any([connection.signal, context.signal]));
         const lost = () => {
-          if (!hasSshHosts(context, hostIds)) run.revoked = true;
+          if (!authorized()) run.revoked = true;
           void this.close(run, run.revoked || !run.resume ? "stopped" : "interrupted").catch(() => undefined);
         };
         const run: Owned = {
           owner,
           binding,
           hostIds,
-          authorized: () => hasSshHosts(context, hostIds),
+          authorized,
           view,
           resume: rule.resume,
           listener,

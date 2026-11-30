@@ -32,7 +32,7 @@ export function QuickConnectionDialog({ initial, initialSession, onClose, onRevi
   const opening = status?.state === "connecting" || (status?.state === "connected" && !shellId);
 
   useEngineEvents((event) => {
-    if (session && event.type === "ssh.connectionChanged" && "hostId" in event.payload && event.payload.hostId === session.hostId) void refetch({ cancelRefetch: false });
+    if (session && event.type === "ssh.connectionChanged" && "hostId" in event.payload && event.payload.hostId === session.hostId) void refetch();
   });
   useEffect(() => {
     if (!session || !opening) return;

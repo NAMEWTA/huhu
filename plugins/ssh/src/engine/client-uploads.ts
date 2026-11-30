@@ -23,6 +23,7 @@ const Start = FileSessionId.extend({
   remotePath: RemoteFilePath,
   size: z.int().min(0).max(maxBytes),
   intentKey: CapabilityIntentKeySchema,
+  sourceSha256: sha256.optional(),
   overwrite: z.boolean().default(false),
   expectedRevision: sha256.optional(),
 });
@@ -148,6 +149,7 @@ class ClientUploads {
         return upload.result;
       }
       if (upload.uncertain) throw new HuhuError("INTERNAL", "上次发布结果待核实，请检查远端目标", { retryable: false, details: { outcome: "unknown" } });
+      if (upload.input.sourceSha256 !== undefined && sha256 !== upload.input.sourceSha256) throw new HuhuError("VERSION_CONFLICT", "整文件摘要与上传开始时的源文件不符");
       if (size !== upload.input.size || size !== upload.offset || upload.hash.copy().digest("hex") !== sha256) throw errors.invalidInput("上传内容未收齐或整文件摘要不符");
       const lifetime = AbortSignal.any([signal, upload.lifetime.signal, target.signal]);
       const remotePath = upload.input.remotePath;

@@ -11,6 +11,18 @@ const MAX_RULES = 100;
 const State = z.strictObject({ version: z.literal(1), rules: z.array(ForwardRule).max(MAX_RULES) });
 export type ForwardRuleScope = (rule: ForwardRule) => void;
 
+export function changesForwardEndpoint(current: ForwardRule, draft: SaveForward): boolean {
+  return (
+    Boolean(draft.rebind) ||
+    current.hostId !== draft.hostId ||
+    current.mode !== draft.mode ||
+    current.listenPort !== draft.listenPort ||
+    current.resume !== draft.resume ||
+    current.relay !== draft.relay ||
+    ("target" in current && (!("target" in draft) || current.target.host !== draft.target.host || current.target.port !== draft.target.port))
+  );
+}
+
 export class ForwardRules {
   constructor(
     private readonly files: HuhuApi["vault"]["files"],
@@ -47,33 +59,12 @@ export class ForwardRules {
     return this.match(this.list(), input);
   }
 
-  save(input: SaveForward, signal: AbortSignal, beforeChange: (rule: ForwardRule) => Promise<unknown>, scope?: ForwardRuleScope) {
+  save(input: SaveForward, signal: AbortSignal, beforeChange: (rule: ForwardRule) => Promise<unknown>, scope?: ForwardRuleScope, assertCurrent?: () => void) {
     return this.hosts.withStableDirectory(async () => {
       this.files.assertWritable();
       const { rules, fileVersion } = this.read();
       const { previous, rebind, ...draft } = input;
       const existing = previous && this.match(rules, previous, scope);
-      if (scope) {
-        if (!existing) throw errors.permissionDenied("转发规则的新监听与出口");
-        if (
-          rebind ||
-          existing.hostId !== draft.hostId ||
-          existing.mode !== draft.mode ||
-          existing.listenPort !== draft.listenPort ||
-          existing.resume !== draft.resume ||
-          existing.relay !== draft.relay ||
-          ("target" in existing && (!("target" in draft) || existing.target.host !== draft.target.host || existing.target.port !== draft.target.port))
-        ) {
-          throw errors.permissionDenied("转发规则的监听与出口配置");
-        }
-        const saved = { ...existing, name: draft.name, revision: randomUUID() };
-        signal.throwIfAborted();
-        await this.write(
-          rules.map((rule) => (rule.id === saved.id ? saved : rule)),
-          fileVersion,
-        );
-        return saved;
-      }
       if (!existing && rules.length >= MAX_RULES) throw errors.invalidInput("转发规则已达 100 条上限");
       const hosts = new Map((await this.hosts.list()).map((host) => [host.id, host]));
       const chain = routeForHost(hosts, draft.hostId);
@@ -82,6 +73,7 @@ export class ForwardRules {
       signal.throwIfAborted();
       if (existing) await beforeChange(existing);
       signal.throwIfAborted();
+      assertCurrent?.();
       await this.write(existing ? rules.map((rule) => (rule.id === existing.id ? saved : rule)) : [...rules, saved], fileVersion);
       return saved;
     });

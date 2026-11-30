@@ -37,9 +37,9 @@ export class ForwardRuns {
     return [...this.runs.values()].map((run) => this.snapshot(run));
   }
 
-  save(input: SaveForward, signal: AbortSignal, scope?: ForwardRuleScope) {
+  save(input: SaveForward, signal: AbortSignal, scope?: ForwardRuleScope, assertCurrent?: () => void) {
     return this.serial(async () => {
-      const saved = await this.rules.save(input, signal, (old) => this.stopRule(old), scope && this.inactiveScope(scope));
+      const saved = await this.rules.save(input, signal, (old) => this.stopRule(old), scope && this.inactiveScope(scope), assertCurrent);
       this.runs.delete(saved.id);
       return saved;
     });

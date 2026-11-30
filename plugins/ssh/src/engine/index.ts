@@ -33,7 +33,7 @@ import { Transfers } from "./transfers.js";
 import { TransferRecovery } from "./transfer-recovery.js";
 import { Archives } from "./archives.js";
 import { PublicArchives } from "./public-archives.js";
-import { ForwardRules, type ForwardRuleScope } from "./forward-rules.js";
+import { changesForwardEndpoint, ForwardRules, type ForwardRuleScope } from "./forward-rules.js";
 import { ForwardRuns } from "./forward-runs.js";
 import { MonitorPanels, type MonitorPanelScope } from "./monitor-panels.js";
 import { MonitorPlans, monitorForPlan } from "./monitor-plans.js";
@@ -59,6 +59,7 @@ import { registerScp } from "./scp-capabilities.js";
 import { registerPrivilegedFiles } from "./privileged-file-capabilities.js";
 import { registerSshWorkspacePanes } from "./workspace-pane-capability.js";
 import { registerClientUploads } from "./client-uploads.js";
+import { WorkbenchDownloads } from "./workbench-downloads.js";
 import { ForwardPlans, forwardPlanObject } from "./forward-plans.js";
 import * as sftp from "./sftp.js";
 
@@ -171,6 +172,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   const publicTransfers = new PublicTransfers(publicFiles, manager, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-transfer", id, op: "updated" }));
   const files = new FileSessions(manager);
   const clientUploads = registerClientUploads(api, manager, files, publicFiles);
+  const workbenchDownloads = new WorkbenchDownloads(manager, files);
   registerScp(api, files, manager);
   registerPrivilegedFiles(api, files, manager);
   const archives = new Archives(files, manager);
@@ -206,7 +208,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   registerShortcuts(api);
   registerSshDraft(api, hosts, manager);
   registerSshAuthentication(api, manager);
-  registerQuickConnections(api, manager);
+  const disposeQuickConnections = registerQuickConnections(api, manager);
   registerSshConfigSync(api, hosts);
   const proxyShare = registerSshProxyShare(api, manager);
   registerSshWorkspacePanes(api, runs, publicWorkspaces);
@@ -230,7 +232,9 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   });
   ctx.effect(() => () => {
     samplerLifetime.abort();
+    disposeQuickConnections();
     clientUploads.dispose();
+    workbenchDownloads.dispose();
     publicJobs?.dispose();
     publicProbes.dispose();
     publicWorkspaces.dispose();
@@ -428,23 +432,32 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
       const parsed = SaveForward.safeParse(request);
       if (!parsed.success) throw errors.invalidInput("SSH 转发规则配置无效");
       const input = parsed.data;
-      const save = async (scope?: ForwardRuleScope) => {
-        const result = await forwarding.save(input, context.signal, scope);
+      const save = async (scope?: ForwardRuleScope, assertCurrent?: () => void) => {
+        const result = await forwarding.save(input, context.signal, scope, assertCurrent);
         api.events.publish("entity.changed", { kind: "ssh-forward", id: result.id, op: input.previous ? "updated" : "created" });
         return result;
       };
       if (isWorkbenchCaller(context.caller)) return save();
-      if (!hostIntents || !bindings || !intentKey || !input.previous) throw errors.invalidInput("外部编辑需要原转发规则、主机路由版本和意图键");
-      const { scope, authorize } = forwardRuleScope(context, bindings);
-      authorize();
+      if (!hostIntents || !bindings || !intentKey) throw errors.invalidInput("外部保存需要主机路由版本和意图键");
+      const routes = configurationRoutes(context, bindings);
+      const authorize = () => {
+        const current = input.previous && forwardRules.require(input.previous);
+        if (!current || changesForwardEndpoint(current, input)) assertSshManagement(context);
+        const bound = routes.require(current ? [current.hostId, input.hostId] : [input.hostId]);
+        if (current && bound.get(current.hostId)?.targetIdentity !== current.boundTarget && !input.rebind) throw errors.notFound("当前授权内的原 SSH 转发规则");
+        if (current) publicForwarding.assertInactive(current.id);
+        return [...bound.values()].flatMap(({ route }) => route.map(({ hostId }) => hostId));
+      };
+      const current = input.previous && forwardRules.list().find(({ id }) => id === input.previous?.id);
       return hostIntents.run(context, sshCapabilityDescriptors.forwardRulesSave.name, {
         hosts: bindings.map(({ hostId }) => hostId),
+        requiresManagement: !current || changesForwardEndpoint(current, input),
         intentKey,
         input: { ...input, bindings },
         output: ForwardRuleReceipt,
         authorize,
-        run: async () => {
-          const { id, revision } = await save(scope);
+        run: async (assertCurrent) => {
+          const { id, revision } = await save(() => authorize(), assertCurrent);
           return { id, revision };
         },
       });
@@ -1086,17 +1099,14 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
         return manager.sftpDownload(files.source(input), input.remotePath, input.localPath, input.overwrite, context.signal);
       }
       if (isWorkbenchCaller(context.caller)) {
-        return manager.withSftp(files.source(input), "client-download", input.remotePath, (channel, signal) => sftp.downloadChunk(channel, input.remotePath, input.offset, input.limit, signal, input.expectedRevision), {
-          signal: context.signal,
-          timeoutMs: 30_000,
-        });
+        return workbenchDownloads.read(context.caller, input, context.signal);
       }
       return publicFiles.download(context, input);
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpCancel, (context, input) => {
-      if ("transferId" in input) return publicFiles.cancelTransfer(context, input);
+      if ("transferId" in input) return isWorkbenchCaller(context.caller) ? workbenchDownloads.cancel(context.caller, input) : publicFiles.cancelTransfer(context, input);
       if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部 SFTP 取消需要原传输 ID");
       return { cancelled: manager.sftpCancel(files.source(input)) };
     }),

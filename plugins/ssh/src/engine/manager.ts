@@ -467,6 +467,15 @@ export class SshManager {
     return session && status ? { status, ...(session.shellId && { shellId: session.shellId }) } : null;
   }
 
+  writeQuick(id: string, bytes: Buffer) {
+    const shellId = this.quick.get(quickHostId(id))?.shellId;
+    const shell = shellId && this.shells.get(shellId);
+    if (!shell || shell.state !== "running") throw new HuhuError("SSH_DISCONNECTED", "当前临时终端已关闭");
+    if (shell.channel.writableLength + bytes.length > 64 * 1024) throw errors.invalidInput("SSH 终端输入缓冲区已满");
+    shell.directory?.input(bytes);
+    shell.channel.write(bytes);
+  }
+
   isQuickAttempt(attemptId: string): boolean {
     return Boolean(this.attempts.get(attemptId)?.quick);
   }

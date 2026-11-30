@@ -13,6 +13,7 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
   const server = await startFakeSsh({ password });
   const { page, close } = await openApp();
   let browser: Browser | undefined;
+  let releaseSecondPage: (() => void) | undefined;
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const { hostId } = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
@@ -77,7 +78,37 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
     const actual = await downloaded.path();
     expect(actual).toBeTruthy();
     expect(await readFile(actual!)).toEqual(bytes);
+
+    type ReadPage = { fileSessionId: string; transferId: string; offset: number };
+    const reads: ReadPage[] = [];
+    const cancellations: Omit<ReadPage, "offset">[] = [];
+    const hold = new Promise<void>((resolve) => {
+      releaseSecondPage = resolve;
+    });
+    let publications = 0;
+    web.on("download", () => publications++);
+    await web.route("**/api/v1/call", async (route) => {
+      const request = route.request().postDataJSON();
+      if (request?.capability === "ssh.sftp.cancel") cancellations.push(request.input);
+      if (request?.capability !== "ssh.sftp.download") return route.continue();
+      reads.push(request.input as ReadPage);
+      if (request.input.offset === 0) return route.continue();
+      await hold;
+      await route.abort().catch(() => undefined);
+    });
+    await files.getByRole("button", { name: "下载 " + label, exact: true }).click();
+    await expect.poll(() => reads.length).toBe(2);
+    const [first, second] = reads;
+    expect(second).toMatchObject({ fileSessionId: first!.fileSessionId, transferId: first!.transferId, offset: 256 * 1024 });
+    await expect(files.getByRole("progressbar", { name: `${label} 下载进度` })).toHaveAttribute("value", String(256 * 1024));
+    await ssh.getByRole("tab", { name: "连接概览", exact: true }).click();
+    await ssh.getByRole("tab", { name: "文件", exact: true }).click();
+    await files.getByRole("button", { name: `取消下载 ${label}` }).click();
+    await expect(files.getByText("已取消下载", { exact: true })).toBeVisible();
+    expect(cancellations).toMatchObject([{ fileSessionId: first!.fileSessionId, transferId: first!.transferId }]);
+    expect(publications).toBe(0);
   } finally {
+    releaseSecondPage?.();
     await browser?.close();
     await close();
     await server.close();

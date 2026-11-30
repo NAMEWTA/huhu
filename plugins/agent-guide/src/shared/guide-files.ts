@@ -77,6 +77,18 @@ metadata:
 
 示例中的路径与 ID 必须先通过查询得到，不能当作真实对象。
 
+## SSH 与客户端文件
+
+先通过能力网关授予当前主体相应工具和 SSH 范围。配置新主机需要 Vault SSH 配置管理权。用 \`ssh.resources.host.get\` 取得路由修订，拨号后按原 attempt 和跳点核对指纹，再打开文件会话。主机认证输入使用 \`huhu call ssh.hosts.configure --input-file -\`，由受保护输入通道传入 JSON。
+
+未保存的目标可用 \`ssh.quickConnections.start\` 创建临时密码终端。查询原 ID 的 \`status\`，按原跳点和提示分别调用 \`trust\` 与 \`answer\`。读取、输入及关闭沿用同一 ID。临时连接最长保留五分钟。
+
+- \`huhu ssh upload <客户端文件> <远端路径> --session <ID> --intent-key <键> --json\` 从 CLI 所在机器按块读取。沿用原键和同一文件可续传，摘要变化会拒绝。覆盖需要 \`--expected-revision\`。
+- \`huhu ssh download <远端路径> <客户端文件> --session <ID> --json\` 校验块偏移、摘要和远端修订，再发布客户端文件。替换已有客户端文件需要 \`--overwrite\`。
+- \`huhu ssh cancel-upload <传输 ID>\` 回收尚未发布的暂存数据。改用其他主体或 FileSession 时，原上传位置不能复用。
+
+在另一台机器上，先以已授权隧道连接 Engine 回环监听，保持转发两端的端口编号相同。为 \`call\`、\`operation\` 和 \`ssh\` 提供 \`--engine http://127.0.0.1:<端口>\`，由受保护环境提供目标 Engine 当前的 \`HUHU_CLI_TOKEN\`。
+
 ## 任务、派遣与投递
 
 通过 \`tasks.read\` 读取原任务的 \`id\`、\`version\` 和输入修订。收件项已转换时，\`inbox.list\` 中的 \`result.id\` 指向原任务。使用工作台的「打开原任务」直接定位转换结果。
@@ -122,6 +134,10 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 ## 权限
 
 写能力要同时满足：模块可用、MCP 已启用、该能力已开放、调用者已授权。本指南不是授权凭据，不会替客户端放行任何工具。
+
+### SSH 客户端文件
+
+在同一 MCP 会话打开 SSH 文件会话后，用 \`ssh_transfers_upload_start\`、\`ssh_transfers_upload_chunk\`、\`ssh_transfers_upload_complete\` 提交客户端字节。每块至多 256 KiB，以原偏移和 SHA-256 重放。用 \`ssh_sftp_download\` 下载时，每页沿用第一页的远端修订并核对内容摘要。\`ssh_transfers_upload_cancel\` 只取消本主体的未发布上传。
 
 ## 错误恢复
 
