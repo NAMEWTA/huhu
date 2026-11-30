@@ -329,3 +329,9 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [Knowledge Wiki notebook，cell 12/16/18/30][r16-notebook] · [Analyzer](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/analyzer_system.md) · [Organizer](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/organizer_system.md) | M0 保留原文，M9a 的 [适配提示](../../plugins/notes/src/engine/wiki/prompts/huhu.ts) 和 [pipeline.ts](../../plugins/notes/src/engine/wiki/pipeline.ts) 将角色限制为结构化分析与提取。Huhu 核对逐字来源、范围与修订，Organizer 整理后经 [compiler.ts](../../plugins/notes/src/engine/wiki/compiler.ts) 统一发布。Resolver 沿用最多 10 个问题与外网关闭的默认值。 |
 | [Knowledge Wiki utilities.py][r16-utils] | [store.ts](../../plugins/notes/src/engine/wiki/store.ts) 和 [read.ts](../../plugins/notes/src/engine/wiki/read.ts) 保留 schema、分类索引、覆盖检查和紧凑使用指南的组织方法，使用 Huhu 的版本、授权和原子发布。 |
 | [Wiki 已确认原型](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype/wiki.js) · [U03 阅读属性面板](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/components/ReadonlyPropertyPanel.tsx) | [KnowledgeWiki.tsx](../../plugins/notes/src/ui/KnowledgeWiki.tsx) 复用 U01 表格、现有 Markdown 阅读器和 Notes 文档会话。在来源侧栏通过 U03 只读属性面板显示准确修订的属性。 |
+
+## #18 M10 技能审核与客户端
+
+- 技能目录和文件名、描述及可选元数据按上游规范校验。Notes 复用现有 Markdown 前置元数据处理。[Agent Skills 规范](https://github.com/agentskills/agentskills/blob/83021e2be457a9b6679148719c1f6074f0ad975e/docs/specification.mdx)
+
+- 审核与来源边界参照 Hermes Agent。Huhu 以固定内容 hash 和来源许可决定受审版本是否可用。[Hermes Agent provenance](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/tools/skill_provenance.py)

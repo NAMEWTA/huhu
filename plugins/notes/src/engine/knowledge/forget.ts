@@ -234,11 +234,13 @@ export class KnowledgeForget {
           ...(sanitized && authority.wiki && { ...sanitized, wiki: { ...authority.wiki, deletionEpoch, sources: [] } }),
           state: "withdrawn", purposes: [],
         }, view));
-        if (!writes.some(({ path }) => path === authority.path) && authority.path.startsWith("SkillDrafts/")) removes.add(authority.path);
       }
     }
-    const memoryRoots = [this.catalog.managedRoots(view).memory ?? "Memories"];
-    for (const rel of affectedPaths) if (rel !== target.path && memoryRoots.some((root) => rel.startsWith(root + "/"))) removes.add(rel);
+    const roots = this.catalog.managedRoots(view);
+    const derivedRoots = [roots.memory ?? "Memories", roots.skill ?? "SkillDrafts"];
+    for (const rel of affectedPaths) {
+      if (derivedRoots.some((root) => rel.startsWith(root + "/")) && !writes.some(({ path }) => path === rel)) removes.add(rel);
+    }
     for (const rel of view.entries("Memory/Core/")) {
       const file = view.read(rel);
       if (file && affected(file.bytes.toString("utf8"))) {

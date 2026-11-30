@@ -20,6 +20,7 @@ export * from "./knowledge-properties.js";
 export * from "./knowledge.js";
 export * from "./knowledge-read.js";
 export * from "./knowledge-capabilities.js";
+export type { KnowledgeSkillInput, KnowledgeSkillOutput } from "./knowledge-skills.js";
 export * from "./knowledge-access.js";
 export * from "./native-history.js";
 export * from "./native-history-fixture.js";

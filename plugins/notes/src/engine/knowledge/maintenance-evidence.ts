@@ -22,7 +22,7 @@ export function maintenanceSourceId(view: KnowledgeSnapshot, ref: KnowledgeRef) 
   return readKnowledgeRecord(view, KNOWLEDGE_DIR + "/records/evidence/" + target.id + ".json", KnowledgeEvidence)?.data.sourceId ?? target.id;
 }
 
-export async function readMaintenanceEvidence(catalog: KnowledgeCatalog, files: VaultFiles, view: KnowledgeSnapshot, row: MemoryRecord, ref: KnowledgeRef): Promise<MaintenanceEvidence | undefined> {
+export async function readMaintenanceEvidence(catalog: KnowledgeCatalog, files: VaultFiles, view: KnowledgeSnapshot, row: Pick<MemoryRecord, "scope">, ref: KnowledgeRef): Promise<MaintenanceEvidence | undefined> {
   const target = decodeKnowledgeRef(ref);
   if (target.kind !== "source" && target.kind !== "evidence") return;
   const record = target.kind === "evidence" && target.id.startsWith("evd-") ? readKnowledgeRecord(view, KNOWLEDGE_DIR + "/records/evidence/" + target.id + ".json", KnowledgeEvidence)?.data : undefined;

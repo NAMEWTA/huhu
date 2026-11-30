@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  KNOWLEDGE_LIMITS, KnowledgeAdmission, KnowledgeAnchor, KnowledgeEpochs, KnowledgeHash, KnowledgeId,
+  KNOWLEDGE_LIMITS, KnowledgeAdmission, KnowledgeAnchor, KnowledgeEpochs, KnowledgeId,
   KnowledgeInstant, KnowledgeMemoryType, KnowledgePurpose, KnowledgeReason, KnowledgeRef,
   KnowledgeRevisionId, KnowledgeScope, KnowledgeSequence, KnowledgeSessionIdentity,
   KnowledgeSource, KnowledgeSourcePermissions, KnowledgeValidTimeFields, KnowledgeVaultPath,
@@ -11,6 +11,7 @@ import {
   KnowledgeFreshness, KnowledgeIndexRun, KnowledgeIndexStatus, KnowledgeQueryLimit, KnowledgeReadInput,
   KnowledgeReadOutput, KnowledgeSearchInput, KnowledgeSearchOutput,
 } from "./knowledge-read.js";
+import { knowledgeSkillContracts } from "./knowledge-skills.js";
 import { NativeHistorySource } from "./native-history.js";
 
 const cursor = z.string().min(1).optional();
@@ -139,14 +140,6 @@ const job = z.strictObject({
     })),
     reason: z.string().optional(),
   }).optional(),
-});
-const skill = z.strictObject({
-  skillId: KnowledgeId,
-  revision: KnowledgeRevisionId,
-  title: z.string(),
-  contentHash: KnowledgeHash,
-  state: z.enum(["draft", "approved", "rejected", "suspended"]),
-  sourceRefs: z.array(KnowledgeRef),
 });
 const policyGrant = z.strictObject({
   subject: z.string().min(1),
@@ -292,22 +285,7 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     ]),
     output: KnowledgeIndexRun,
   },
-  "memory.skills.propose": {
-    input: z.strictObject({ experienceRef: KnowledgeRef, title: z.string().min(1), draft: z.string().min(1) }),
-    output: operationReceipt,
-  },
-  "memory.skills.review": {
-    input: z.strictObject({ skillId: KnowledgeId, expectedRevision, contentHash: KnowledgeHash, action: z.enum(["approve", "reject", "revoke"]) }),
-    output: operationReceipt,
-  },
-  "memory.skills.list": {
-    input: z.strictObject({ scope, cursor, limit: KnowledgeQueryLimit }),
-    output: z.strictObject({ skills: z.array(skill), nextCursor: cursor }),
-  },
-  "memory.skills.read": {
-    input: z.strictObject({ skillId: KnowledgeId, revision: KnowledgeRevisionId.optional(), budget }),
-    output: skill.extend({ content: z.string().optional(), truncated: z.boolean() }),
-  },
+  ...knowledgeSkillContracts,
   "knowledge.policy.read": { input: z.strictObject({ subject: z.string().min(1).optional(), scope }), output: policy },
   "knowledge.policy.update": { input: z.strictObject({ expectedRevision, grants: z.array(policyGrant) }), output: policy },
 } as const satisfies Record<`knowledge.${string}` | `memory.${string}` | `wiki.${string}`, { input: z.ZodType; output: z.ZodType }>;

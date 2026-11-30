@@ -21,6 +21,9 @@ import { KnowledgeIngestion } from "./knowledge/ingestion.js";
 import { knowledgeIngestionDescriptors, registerKnowledgeIngestion } from "./knowledge/ingestion-capabilities.js";
 import { knowledgePolicyDescriptors, registerKnowledgePolicy } from "./knowledge/access.js";
 import { knowledgeReadDescriptors, registerKnowledgeRead } from "./knowledge/capabilities.js";
+import { knowledgeSkillDescriptors, registerKnowledgeSkills } from "./knowledge/skill-capabilities.js";
+import { KnowledgeSkills } from "./knowledge/skills.js";
+import { deniesAdmission, knowledgeIsolated } from "./knowledge/tombstones.js";
 import { KnowledgeRecall } from "./knowledge/recall.js";
 import { KnowledgeSearchIndex } from "./knowledge/search-index.js";
 import { knowledgeJobDescriptors, registerKnowledgeJobs } from "./knowledge/jobs.js";
@@ -388,7 +391,7 @@ const noteTools = {
   }),
 };
 
-export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors, ...knowledgeIngestionDescriptors, ...knowledgeJobDescriptors, ...knowledgeModelDescriptors, ...wikiDescriptors];
+export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors, ...knowledgeSkillDescriptors, ...knowledgeIngestionDescriptors, ...knowledgeJobDescriptors, ...knowledgeModelDescriptors, ...wikiDescriptors];
 
 export interface NotesOptions {
   zone?: () => string;
@@ -511,6 +514,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid, wiki, forgetter);
   api.provide("knowledgeSearchIndex", hybrid);
   registerKnowledgeRead(api, recall, forgetter);
+  registerKnowledgeSkills(api, new KnowledgeSkills(api, knowledge, recall.memory,
+    (view, content, refs) => knowledgeIsolated(view) || deniesAdmission(view, content, refs), now));
+
   const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).then(() => {
     forgetter.resume();
     jobs.wakeDirty();
