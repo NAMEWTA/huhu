@@ -294,3 +294,11 @@ Linux 本机在 Node 24.22.1 下逐文件持锁验证。命令前缀为 `flock /
 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm --filter @huhu/plugin-ssh run typecheck` 通过。三份变更的 spec 通过定向 Oxlint 和 Oxfmt，提交通过 `git diff --check`。[类型检查日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t247-task01-ssh-typecheck.log)
 
 上述四个 Playwright 用例与最终候选整体验收由 Lead 复跑。本轮未测 Windows、macOS、真实 SSH 主机与密钥、真实远程机器及 release 安装包，按批次约定登记为未验证（用户自测）。
+
+#### Lead 复跑 `70102ff1` 后的认证表单调整
+
+Lead 复跑的四个 SSH 用例中，Exec/SFTP、Web 导入入口和跳板环路三例通过。认证用例在默认密码已选中、输入框为空时，等不到提示文字可见。[复跑日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c3-e2e-rest.log)
+
+共享样式将 `.hu-field-description` 设为 `display: none`。主机编辑器仍渲染提示，密码输入框以 `aria-describedby` 引用。规格 §1 要求连接时补输口令，确认原型允许保存时选择「暂不设置」。本轮断言密码输入框可留空、可访问描述与保存入口可用，并保留空私钥拦截与 agent 保存读回。[共享样式](../../../../../packages/ui/src/styles/components/core.css) · [主机编辑器](../../../../../plugins/ssh/src/ui/HostEditorDialog.tsx) · [W3C 可访问描述计算规则](https://www.w3.org/TR/accname-1.2/#computation-steps)
+
+Linux 定向执行 `plugins/ssh/test/host-auth.engine.test.ts` 内空密码及隔离 ssh-agent 两例，2 通过、9 项按名称跳过。该 spec 的 Oxlint、Oxfmt 及 `git diff --check` 通过。认证表单 Playwright 用例待 Lead 在新候选上复跑。[定向单测日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t247-task01-c3-host-auth.log)
