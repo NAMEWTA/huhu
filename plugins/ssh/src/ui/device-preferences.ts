@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
-import { LocalEnvironment } from "../shared/local-shell.js";
 import { AuthKind } from "../shared/host-auth.js";
 import { validTerminalPattern } from "@huhu/ui";
 
@@ -60,7 +59,6 @@ const schema = z.object({
   terminalCompletion: z.boolean(),
   terminalBellNotice: z.boolean(),
   defaultAuthKind: AuthKind,
-  localShellEnvironment: z.union([z.literal(""), LocalEnvironment.shape.id]),
   showDotFiles: z.boolean(),
   fileSort: z.enum(["name", "modified", "size"]),
   remoteOnLeft: z.boolean(),
@@ -108,7 +106,6 @@ export const deviceDefaults: DevicePreferences = {
   terminalCompletion: false,
   terminalBellNotice: false,
   defaultAuthKind: "password",
-  localShellEnvironment: "",
   showDotFiles: true,
   fileSort: "name",
   remoteOnLeft: false,

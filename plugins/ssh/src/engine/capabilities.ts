@@ -12,7 +12,6 @@ import { sshConfigSyncDescriptors } from "./config-sync.js";
 import { sshDraftDescriptor } from "./draft-connection.js";
 import { sshHostAuthorityDescriptors } from "./host-authorities.js";
 import { sshKeyDescriptors } from "./key-library-capabilities.js";
-import { sshLocalShellDescriptors } from "./local-shell.js";
 import { sshOutboundProxyDescriptors } from "./outbound-proxy-capabilities.js";
 import { sshDeviceProxyDescriptors } from "./device-proxy-capabilities.js";
 import { sshProxyShareDescriptors } from "./proxy-share.js";
@@ -41,7 +40,9 @@ import { ArchiveRequest, ArchiveResult, ArchiveSupport } from "../shared/archive
 import { UpdateVaultPreferences, VaultPreferencesSnapshot } from "../shared/preferences.js";
 import { PublicHostView, ResourceHost, ResourceHostId, RouteIntentFields } from "./public-resources.js";
 import { DecidePublicProbe, PublicProbeId, PublicProbeStatus, RespondPublicKeyboard, StartPublicProbeIntent } from "./public-probes.js";
-import { ExecJobId, ExecJobStatus, ExecOutputPage, PrepareExecJob, ReadExecOutput, StartExecJob } from "./public-jobs.js";
+import { ExecOutputPage, WorkbenchExecResult } from "../shared/exec.js";
+import { execDispatchTimeoutMs, execStopGraceMs } from "./exec-interrupt.js";
+import { ExecJobId, ExecJobStatus, PrepareExecJob, ReadExecOutput, StartExecJob } from "./public-jobs.js";
 import { ChangeOwnedShell, OpenOwnedShell, ReadOwnedShell, ResizeOwnedShell, Shell, ShellCloseReceipt, ShellOutputPage, ShellResizeReceipt, ShellSize, ShellWriteReceipt, WriteOwnedShell } from "./public-shells.js";
 import { DownloadBytes, DownloadPage, FileIntentFields, OpenOwnedFiles, TargetRevision, TransferHandle, UploadBytes } from "./public-files.js";
 import { RemoteArchiveRequest, RemoteArchiveSupport } from "./public-archives.js";
@@ -86,7 +87,6 @@ const Size = z.object({ size: z.number() });
 export const sshCapabilityDescriptors = {
   ...sshKeyDescriptors,
   ...sshConfigSyncDescriptors,
-  ...sshLocalShellDescriptors,
   ...sshOutboundProxyDescriptors,
   ...sshDeviceProxyDescriptors,
   ...sshHostAuthorityDescriptors,
@@ -874,19 +874,19 @@ export const sshCapabilityDescriptors = {
     ...resource,
     name: "ssh.exec.run",
     title: "运行 SSH 命令",
-    description: "在已连接主机上运行命令。外部工具只能提交本主体已准备的作业，结果通过作业状态和输出游标获取。",
+    description: "在已连接主机上运行命令，返回终态和两路有界输出。外部工具只能提交本主体已准备的作业，通过作业状态和输出游标获取结果。",
     scope: "execute",
     risk: "high",
-    timeoutMs: 60 * 60_000,
+    timeoutMs: 60 * 60_000 + execDispatchTimeoutMs + execStopGraceMs,
     idempotency: "handler",
-    input: z.union([StartExecJob, z.strictObject({ hostId: z.string(), command: z.string(), timeoutSec: z.number().int().min(1).max(3600).optional(), execId: z.string().optional() })]),
-    output: z.union([ExecJobId, z.object({ execId: z.string(), stdout: z.string(), stderr: z.string(), exitCode: z.number().nullable(), ms: z.number(), interrupted: z.boolean() })]),
+    input: z.union([StartExecJob, z.strictObject({ hostId: z.string(), command: PrepareExecJob.shape.command, timeoutSec: z.int().min(1).max(3600).optional(), execId: z.string().min(1).max(128).optional() })]),
+    output: z.union([ExecJobId, WorkbenchExecResult]),
   }),
   execCancel: defineCapabilityDescriptor({
     ...resource,
     name: "ssh.exec.cancel",
     title: "取消 SSH 命令",
-    description: "中断活动命令。外部调用仅能取消本主体的作业，须提供原 jobId、hostId 和 routeRevision。",
+    description: "请求取消活动命令，等待该命令的终态确认。外部调用仅能取消本主体的作业，须提供原 jobId、hostId 和 routeRevision。",
     scope: "execute",
     risk: "high",
     idempotency: "handler",
@@ -896,7 +896,7 @@ export const sshCapabilityDescriptors = {
       hostId: ResourceHostId.shape.hostId.optional(),
       routeRevision: ResourceHost.shape.routeRevision.optional(),
     }),
-    output: z.object({ cancelled: z.boolean() }),
+    output: z.strictObject({ requested: z.boolean() }),
   }),
   auditList: defineCapabilityDescriptor({
     ...resource,

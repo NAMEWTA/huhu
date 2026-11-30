@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import MailComposer from "nodemailer/lib/mail-composer";
@@ -58,7 +58,7 @@ import automationsManifest from "@huhu/plugin-automations/manifest" with { type:
 import versioningManifest from "@huhu/plugin-versioning/manifest" with { type: "json" };
 import sshManifest from "@huhu/plugin-ssh/manifest" with { type: "json" };
 import { errors, HuhuError, PluginManifestSchema } from "@huhu/contracts";
-import { attachTerminal, HerdrCore } from "@huhu/herdr-client";
+import type { HerdrCore } from "@huhu/herdr-client";
 import type { PrivateMailAttachmentRequest, SelectDraftAttachmentResult } from "@huhu/plugin-mail/desktop-attachments";
 import {
   directoryInstance,
@@ -577,26 +577,14 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
       }),
   });
-  const sshLocalCore = vault.readOnly
-    ? undefined
-    : new HerdrCore({
-        bin: process.env["HUHU_HERDR_BIN"] ?? "herdr-core",
-        vaultId: vault.id,
-        machineId: machineId(),
-        runtimeDir: path.join(runtime, "ssh-local-herdr"),
-        session: "huhu-ssh-local",
-        socketName: `huhu-ssh-${createHash("sha256").update(endpointRootBinding(vault.root)).digest("hex").slice(0, 20)}`,
-      });
   plugins.register({
     manifest: PluginManifestSchema.parse(sshManifest),
-    ...(sshLocalCore && { confirmStopped: () => sshLocalCore.stop({ requireConfirmation: true }) }),
     apply: (ctx, api) => {
       ssh.apply(
         ctx,
         api,
         moduleCredentialHost ? { ...moduleCredentialHost, vault } : undefined,
         !vault.files.readOnly && rootIdentity ? { runtimeDir: runtime, vaultInstance: JSON.stringify([vault.id, ...rootIdentity]), retainActivity: retainLongOperation } : undefined,
-        sshLocalCore && ssh.createHerdrLocalPty(sshLocalCore, attachTerminal),
       );
     },
   });
@@ -666,7 +654,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     const bridge = getService<(i: string, w: typeof ws, x: typeof options) => Promise<boolean>>(id.startsWith("ssh-") ? "terminalBridge:ssh" : "terminalBridge:agent");
     return bridge ? bridge(id, ws, options) : false;
   };
-  const webTerminal: typeof terminal = (id, ws, options) => !id.startsWith("ssh-local-") && terminal(id, ws, options);
+  const webTerminal: typeof terminal = (id, ws, options) => !id.startsWith("ssh-quick-") && terminal(id, ws, options);
   const webShare = new WebShareService(vault.id, opts.webAssetsDir, real, events, webTerminal, async (...input) => {
     const upload = plugins.isEnabled("mail") && getService<mail.MailWebAttachmentUpload>(mail.MAIL_WEB_ATTACHMENTS_SERVICE);
     if (!upload || vault.readOnly) throw errors.permissionDenied("上传邮件附件");

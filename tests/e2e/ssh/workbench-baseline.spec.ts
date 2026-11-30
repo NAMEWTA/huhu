@@ -34,7 +34,7 @@ test("SSH Engine 从空配置逐跳连接四个隔离夹具并回收连接", asy
       expect(await desktopCall(page, "ssh.hostKey.decide", { attemptId, hop, promptId: prompt?.promptId, accept: true, remember: false })).toEqual({ applied: true });
     }
     await expect.poll(async () => (await current())?.state).toBe("connected");
-    expect(await desktopCall(page, "ssh.exec.run", { hostId, command: "echo fixture-d" })).toMatchObject({ stdout: "fixture-d\n", exitCode: 0 });
+    expect(await desktopCall(page, "ssh.exec.run", { hostId, command: "echo fixture-d" })).toMatchObject({ stdout: { text: "fixture-d\n" }, exitCode: 0 });
     expect(topology.forwards).toEqual(topology.nodes.slice(1).map(({ host }, index) => ({ from: topology.nodes[index]!.name, host, port: 22, allowed: true })));
     await desktopCall(page, "ssh.disconnect", { hostId });
     await expect.poll(() => topology.nodes.map(({ server }) => server.closed())).toEqual([1, 1, 1, 1]);

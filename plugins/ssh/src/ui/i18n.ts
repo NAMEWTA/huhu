@@ -20,7 +20,6 @@ export const t = {
   cancel: "取消",
   exec: "命令",
   run: "运行",
-  output: "输出",
   exitCode: "退出码",
   newShell: "新建终端",
   shells: "终端",

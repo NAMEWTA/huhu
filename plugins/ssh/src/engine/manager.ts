@@ -16,7 +16,9 @@ import { openIntegratedShell, type ShellDirectory } from "./shell-directory.js";
 import { defaultVaultPreferences, type ConnectionPreferences, type ReconnectProgress } from "../shared/preferences.js";
 import { openPrivilegedSftp } from "./privileged-sftp.js";
 import type { z } from "zod";
-import { interruptExecChannel } from "./exec-interrupt.js";
+import { execDispatchTimeoutMs, execStopGraceMs, interruptExecChannel, readExecExit } from "./exec-interrupt.js";
+import { ExecOutput } from "./job-output.js";
+import type { WorkbenchExecResult } from "../shared/exec.js";
 import type { DraftConnectionResult } from "../shared/draft-connection.js";
 import { outboundProxyVersion, summarizeOutboundProxy, type EffectiveProxy } from "./outbound-proxies.js";
 import type { DeviceProxies } from "./device-proxies.js";
@@ -134,11 +136,6 @@ export type ForwardLease = {
 };
 export type MonitorConnection = Pick<ForwardLease, "id" | "client" | "release" | "routeIdentity"> & { onClose(notify: () => void): () => void };
 
-interface ExecRun {
-  channel: ClientChannel;
-  interrupted: boolean;
-}
-
 export interface ShellInfo {
   id: string;
   hostId: string;
@@ -180,7 +177,7 @@ export class SshManager {
   private forwardDials = new Map<string, ForwardDial>();
   private borrowedForwards = new WeakMap<Conn, Set<ForwardOwner>>();
   private statuses = new Map<string, ConnectionStatus>();
-  private execs = new Map<string, ExecRun>();
+  private execs = new Map<string, () => boolean>();
   /** 每台 SSH 传输连接同一时间仅运行一个旧入口文件传输。 */
   private transferring = new Map<string, { controller: AbortController; fileSessionId?: string }>();
   private known: KnownHosts;
@@ -1229,7 +1226,7 @@ export class SshManager {
       channel.close();
       throw new HuhuError("SSH_DISCONNECTED", "该主机的原连接已结束");
     }
-    const id = `${isQuickHost(hostId) ? "ssh-local-quick-" : "ssh-"}${newId("cap").replace("cap-", "")}`;
+    const id = `${isQuickHost(hostId) ? "ssh-quick-" : "ssh-"}${newId("cap").replace("cap-", "")}`;
     const rec: ShellRec = { id, hostId, name: `Shell ${this.listShells(hostId).length + 1}`, state: "running", createdAt: this.d.now().toISOString(), channel, buffer: [], bufferSize: 0, viewers: new Set(), closers: new Set() };
     this.shells.set(id, rec);
     if (integrated) rec.directory = integrated.directory;
@@ -1480,39 +1477,97 @@ export class SshManager {
     this.quick.clear();
   }
 
-  /** Exec：超时/取消时发送 INT 并关闭 channel；返回输出末 2000 行。 */
-  async exec(hostId: string, command: string, opts: { timeoutSec?: number; execId?: string } = {}): Promise<{ execId: string; stdout: string; stderr: string; exitCode: number | null; ms: number; interrupted: boolean }> {
+  /** Run on the current workbench connection and retain one bounded page per stream. */
+  async exec(hostId: string, command: string, opts: { timeoutSec?: number; execId?: string; signal?: AbortSignal } = {}): Promise<WorkbenchExecResult> {
     const conn = this.conns.get(hostId);
     if (!conn) throw new HuhuError("SSH_DISCONNECTED", "尚未连接该主机");
     if (!command.trim()) throw errors.invalidInput("命令不能为空");
+    opts.signal?.throwIfAborted();
     const execId = opts.execId ?? newId("cap").replace("cap", "exec");
+    if (this.execs.has(execId)) throw errors.invalidInput("SSH 命令正在执行");
+    if (this.execs.size >= 8) throw errors.invalidInput("SSH 工作台命令并发数量已达上限");
     const started = Date.now();
     return new Promise((resolve, reject) => {
-      conn.target.exec(command, (err, channel) => {
-        if (err) return reject(new HuhuError("SSH_DISCONNECTED", `执行失败：${err.message}`));
-        const run: ExecRun = { channel, interrupted: false };
-        this.execs.set(execId, run);
-        let out = "";
-        let errOut = "";
-        let code: number | null = null;
-        const timer = opts.timeoutSec ? setTimeout(() => this.cancel(execId), opts.timeoutSec * 1000) : null;
-        channel.on("data", (b: Buffer) => {
-          out += b;
+      const stdout = new ExecOutput();
+      const stderr = new ExecOutput();
+      const appendStdout = (data: Buffer) => stdout.append(data);
+      const appendStderr = (data: Buffer) => stderr.append(data);
+      let stream: ClientChannel | undefined;
+      let timer: NodeJS.Timeout | undefined;
+      let exit: ReturnType<typeof readExecExit>;
+      let stopRequested: WorkbenchExecResult["stopRequested"] = null;
+      let finished = false;
+
+      const schedule = (delay: number, callback: () => void) => {
+        clearTimeout(timer);
+        timer = setTimeout(callback, delay);
+        timer.unref();
+      };
+      const cleanup = () => {
+        finished = true;
+        clearTimeout(timer);
+        conn.target.off("close", lost);
+        opts.signal?.removeEventListener("abort", cancel);
+        this.execs.delete(execId);
+        stream?.off("data", appendStdout);
+        stream?.stderr.off("data", appendStderr);
+      };
+      const finish = (fallback: "dispatch-timeout" | "disconnected" | "exit-unreported") => {
+        if (finished) return;
+        cleanup();
+        stream?.close();
+        stdout.finish();
+        stderr.finish();
+        const reason = exit?.reason ?? (stopRequested === "cancel" ? "cancel-unconfirmed" : stopRequested === "timeout" ? "timeout-unconfirmed" : fallback);
+        const exitCode = exit && "exitCode" in exit ? exit.exitCode : null;
+        const exitSignal = exit && "exitSignal" in exit ? (exit.exitSignal ?? null) : null;
+        const state = exit?.state ?? "unknown";
+        this.audit({ hostId, action: "exec", result: state === "unknown" ? "unknown" : exitCode === 0 ? "ok" : "failed", detail: `命令长度 ${command.length}` });
+        resolve({ execId, state, reason, exitCode, exitSignal, stopRequested, ms: Date.now() - started, stdout: stdout.tail(), stderr: stderr.tail() });
+      };
+      const lost = () => finish("disconnected");
+      const requestStop = (why: "cancel" | "timeout") => {
+        if (finished || stopRequested || exit) return false;
+        stopRequested = why;
+        if (stream) interruptExecChannel(stream);
+        schedule(execStopGraceMs, () => finish("exit-unreported"));
+        return true;
+      };
+      const cancel = () => requestStop("cancel");
+      const refused = () => {
+        cleanup();
+        reject(new HuhuError("SSH_DISCONNECTED", "服务器拒绝打开 SSH 命令通道"));
+      };
+
+      this.execs.set(execId, cancel);
+      conn.target.once("close", lost);
+      opts.signal?.addEventListener("abort", cancel, { once: true });
+      schedule(execDispatchTimeoutMs, () => finish("dispatch-timeout"));
+      try {
+        conn.target.exec(command, (error, channel) => {
+          if (finished) {
+            if (channel) {
+              interruptExecChannel(channel);
+              channel.close();
+            }
+            return;
+          }
+          if (error) return error.message === "Unable to exec" ? refused() : lost();
+          stream = channel;
+          channel.on("data", appendStdout);
+          channel.stderr.on("data", appendStderr);
+          channel.once("exit", (code: number | null, signal?: string) => {
+            exit = readExecExit(code, signal);
+          });
+          channel.once("close", () => finish("exit-unreported"));
+          channel.on("error", lost);
+          if (stopRequested) interruptExecChannel(channel);
+          else schedule((opts.timeoutSec ?? 60) * 1000, () => requestStop("timeout"));
         });
-        channel.stderr.on("data", (b: Buffer) => {
-          errOut += b;
-        });
-        channel.on("exit", (c: number | null) => {
-          code = c;
-        });
-        channel.on("close", () => {
-          if (timer) clearTimeout(timer);
-          this.execs.delete(execId);
-          const tail = (s: string) => s.split("\n").slice(-2000).join("\n");
-          this.audit({ hostId, action: "exec", result: run.interrupted ? "cancelled" : code === 0 ? "ok" : "failed", detail: `命令长度 ${command.length}` }); // 命令里可能含口令，审计不记原文
-          resolve({ execId, stdout: tail(out), stderr: tail(errOut), exitCode: code, ms: Date.now() - started, interrupted: run.interrupted });
-        });
-      });
+      } catch (error) {
+        if (error instanceof Error && error.message === "Not connected") refused();
+        else lost();
+      }
     });
   }
 
@@ -1688,11 +1743,6 @@ export class SshManager {
   }
 
   cancel(execId: string): boolean {
-    const run = this.execs.get(execId);
-    if (!run) return false;
-    run.interrupted = true;
-    interruptExecChannel(run.channel);
-    run.channel.close();
-    return true;
+    return this.execs.get(execId)?.() ?? false;
   }
 }

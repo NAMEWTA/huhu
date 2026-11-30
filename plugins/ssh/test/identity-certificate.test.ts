@@ -359,7 +359,7 @@ test.skipIf(process.platform !== "linux" || !sshd)("OpenSSH 服务端接受配�
   writeFileSync(companion, valid.line + "\n");
   await expect(testSshDraft(hosts, manager, draft, new AbortController().signal)).resolves.toEqual({ state: "authenticated" });
   await manager.connect(host.id);
-  await expect(manager.exec(host.id, "ignored by fixture")).resolves.toMatchObject({ stdout: "huhu-certificate-fixture\n", exitCode: 0 });
+  await expect(manager.exec(host.id, "ignored by fixture")).resolves.toMatchObject({ stdout: { text: "huhu-certificate-fixture\n" }, exitCode: 0 });
   manager.disconnect(host.id);
 
   rmSync(companion);
@@ -420,7 +420,8 @@ test.skipIf(process.platform !== "linux" || !sshd)("同一 OpenSSH 传输用批�
   const { attemptId } = await manager.connect(host.id);
   const result = await manager.exec(host.id, "fixture byte count");
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toHaveLength(131072);
+  expect(result.stdout).toMatchObject({ endCursor: 131072, skippedBytes: 65536, truncated: true });
+  expect(result.stdout.text).toHaveLength(65536);
   await expect.poll(() => log().match(/SSH2_MSG_NEWKEYS sent/gu)?.length ?? 0).toBeGreaterThan(1);
   expect(manager.connectionStatuses()).toMatchObject([{ attemptId, state: "connected", route: [{ verifiedHost: { kind: "certificate", fingerprint: fingerprintSha256(serverLeaf.getPublicSSH()), authority: authority!.fingerprint } }] }]);
   manager.disconnect(host.id);

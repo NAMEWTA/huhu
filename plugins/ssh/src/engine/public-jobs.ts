@@ -3,7 +3,8 @@ import { CapabilityIntentKeySchema, HuhuError, errors } from "@huhu/contracts";
 import type { OperationReceipts, CapabilityContext, HuhuApi } from "@huhu/kernel";
 import type { Client, ClientChannel } from "ssh2";
 import { z } from "zod";
-import { interruptExecChannel } from "./exec-interrupt.js";
+import { ExecOutputPage } from "../shared/exec.js";
+import { execDispatchTimeoutMs, execStopGraceMs, interruptExecChannel, readExecExit } from "./exec-interrupt.js";
 import { ExecOutput, unavailableOutput } from "./job-output.js";
 import type { SshManager } from "./manager.js";
 import { StartPublicProbe, type PublicSshProbes } from "./public-probes.js";
@@ -24,7 +25,6 @@ const Cursor = z.int().nonnegative();
 const StreamName = z.enum(["stdout", "stderr"]);
 export const ReadOutputFields = { cursor: Cursor.default(0), limit: z.int().min(4).max(16384).default(4096), waitMs: z.int().min(0).max(5000).default(0) };
 export const ReadExecOutput = ExecJobId.extend({ stream: StreamName, ...ReadOutputFields });
-export const ExecOutputPage = z.strictObject({ fromCursor: Cursor, nextCursor: Cursor, endCursor: Cursor, skippedBytes: Cursor, truncated: z.boolean(), text: z.string() });
 
 const Reason = z.enum([
   "exit-code",
@@ -89,8 +89,6 @@ export type RetainActivity = () => () => void;
 const capability = "ssh.jobs.prepare";
 const recentLimit = 32;
 const outputLifetime = 10 * 60_000;
-const dispatchTimeout = 5000;
-const stopGrace = 1500;
 
 function connectionFailure(error: unknown): End {
   const code = error instanceof HuhuError ? error.code : undefined;
@@ -217,7 +215,7 @@ export class PublicExecJobs {
     job.command = undefined;
     job.status.state = "dispatching";
     this.changed?.(input.jobId);
-    this.timer(job, dispatchTimeout, () => this.finish(job, this.uncertain(job, "dispatch-timeout")));
+    this.timer(job, execDispatchTimeoutMs, () => this.finish(job, this.uncertain(job, "dispatch-timeout")));
     try {
       client.exec(command, (error, channel) => {
         if (job.endedAt !== undefined) {
@@ -244,11 +242,8 @@ export class PublicExecJobs {
     channel.on("data", stdout);
     channel.stderr.on("data", stderr);
     channel.once("exit", (code: number | null, signal?: string) => {
-      if (typeof code === "number" && Number.isInteger(code) && code >= 0) job.remoteExit = { state: "exited", reason: "exit-code", exitCode: code };
-      else if (code === null) {
-        const safeSignal = typeof signal === "string" && /^(?:SIG)?[A-Z0-9]{1,16}$/.test(signal);
-        job.remoteExit = { state: "exited", reason: "remote-signal", ...(safeSignal && { exitSignal: signal }) };
-      }
+      const exit = readExecExit(code, signal);
+      if (exit) job.remoteExit = exit;
     });
     channel.once("close", () => this.finish(job, this.uncertain(job, "exit-unreported")));
     channel.on("error", () => this.finish(job, this.uncertain(job, "disconnected")));
@@ -323,7 +318,7 @@ export class PublicExecJobs {
 
   private interrupt(job: Job) {
     if (job.channel && !job.remoteExit) interruptExecChannel(job.channel);
-    this.timer(job, stopGrace, () => this.finish(job, this.uncertain(job, "exit-unreported")));
+    this.timer(job, execStopGraceMs, () => this.finish(job, this.uncertain(job, "exit-unreported")));
   }
 
   private uncertain(job: Job, reason: End["reason"]): End {

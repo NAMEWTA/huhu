@@ -24,6 +24,10 @@ export class ExecOutput {
     return this.position;
   }
 
+  tail() {
+    return this.read(0, retentionBytes);
+  }
+
   append(data: Buffer): void {
     this.appendText(this.decoder.write(data));
   }

@@ -673,8 +673,8 @@ describe("Engine 启动与关闭", () => {
       for (let i = 0; i < 100 && prompts.length === 0; i++) await new Promise((r) => setTimeout(r, 30));
       expect((await call("ssh.hostKey.decide", { attemptId: prompts[0]?.attemptId, hop: 0, accept: true })).data).toEqual({ applied: true });
       expect((await connecting).ok).toBe(true);
-      const out = (await call("ssh.exec.run", { hostId, command: "echo 远程你好" })).data as { stdout: string; exitCode: number };
-      expect(out).toMatchObject({ stdout: "远程你好\n", exitCode: 0 });
+      const out = (await call("ssh.exec.run", { hostId, command: "echo 远程你好" })).data as { stdout: { text: string }; exitCode: number };
+      expect(out).toMatchObject({ stdout: { text: "远程你好\n" }, exitCode: 0 });
       expect((await call("ssh.disconnect", { hostId })).ok).toBe(true);
       const audit = JSON.stringify((await call("ssh.audit.list", {})).data);
       expect(audit).toContain("connect");

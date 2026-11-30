@@ -223,7 +223,7 @@ describe("连接与主机密钥", () => {
     const waiting = mgr.quickStatus(id)?.status;
     if (waiting?.state !== "waiting") throw new Error("Expected quick host-key prompt");
     expect(mgr.decide(waiting.attemptId, 0, true, waiting.prompt.promptId, false)).toBe(true);
-    await expect.poll(() => mgr.quickStatus(id)?.shellId).toMatch(/^ssh-local-quick-/u);
+    await expect.poll(() => mgr.quickStatus(id)?.shellId).toMatch(/^ssh-quick-/u);
     const shell = mgr.quickStatus(id)!.shellId!;
     expect(mgr.connectionStatuses()).toEqual([]);
     expect(mgr.listShells()).toEqual([]);
@@ -279,7 +279,7 @@ describe("连接与主机密钥", () => {
     await pending;
     expect(direct).not.toHaveBeenCalled();
     expect(mgr.connectionStatuses()[0]?.route?.[1]?.viaShell).toBe(true);
-    await expect(mgr.exec(last.id, "echo relay-ok")).resolves.toMatchObject({ stdout: "relay-ok\n" });
+    await expect(mgr.exec(last.id, "echo relay-ok")).resolves.toMatchObject({ stdout: { text: "relay-ok\n" } });
     mgr.disconnect(last.id);
     await expect.poll(() => closed.mock.calls.length).toBe(1);
     await expect.poll(() => target.closed()).toBe(1);
@@ -337,7 +337,7 @@ describe("连接与主机密钥", () => {
     }
     await pending;
     expect(mgr.connectionStatuses()[0]?.route?.[0]?.outboundProxy).toEqual({ source: "command" });
-    await expect(mgr.exec(last.id, "echo proxy-ok")).resolves.toMatchObject({ stdout: "proxy-ok\n" });
+    await expect(mgr.exec(last.id, "echo proxy-ok")).resolves.toMatchObject({ stdout: { text: "proxy-ok\n" } });
     const { id, name, host, port, user, jumpHostIds, tags } = first;
     hosts.save({ id, name: name + " updated", host, port, user, jumpHostIds, tags });
     mgr.disconnect(last.id);
@@ -480,7 +480,7 @@ describe("连接与主机密钥", () => {
       mgr.decide(prompts[hop]!.attemptId, hop, true);
     }
     await p;
-    expect((await mgr.exec(t.id, "echo 你好")).stdout.trim()).toBe("你好");
+    expect((await mgr.exec(t.id, "echo 你好")).stdout.text.trim()).toBe("你好");
   });
 
   test("本机所有者认证不可用时不拨号，审计中没有密码", async () => {
@@ -508,8 +508,8 @@ describe("连接与主机密钥", () => {
 });
 
 describe("Exec", () => {
-  async function connected() {
-    const srv = await startFakeSsh();
+  async function connected(options?: Parameters<typeof startFakeSsh>[0]) {
+    const srv = await startFakeSsh(options);
     closers.push(srv.close);
     const ctx = setup();
     const h = ctx.add(srv.port);
@@ -522,29 +522,78 @@ describe("Exec", () => {
   test("stdout/stderr 分离、退出码、耗时；未连接 → SSH_DISCONNECTED；空命令拒绝", async () => {
     const { mgr, h } = await connected();
     const ok = await mgr.exec(h.id, "echo hi");
-    expect(ok).toMatchObject({ stdout: "hi\n", exitCode: 0, interrupted: false });
+    expect(ok).toMatchObject({ stdout: { text: "hi\n", endCursor: 3 }, state: "exited", exitCode: 0, stopRequested: null });
     const bad = await mgr.exec(h.id, "fail now");
-    expect(bad).toMatchObject({ stderr: "boom\n", exitCode: 3 });
+    expect(bad).toMatchObject({ stderr: { text: "boom\n", endCursor: 5 }, state: "exited", exitCode: 3 });
     await expect(mgr.exec("host-none", "echo")).rejects.toMatchObject({ code: "SSH_DISCONNECTED" });
     await expect(mgr.exec(h.id, "  ")).rejects.toMatchObject({ code: "INVALID_INPUT" });
   });
-  test("ACC-SH-06 sleep 30 被中断：标记 interrupted，连接仍可用", async () => {
+  test("ACC-SH-06 取消请求与远端确认的退出码分开，连接仍可用", async () => {
     const { mgr, h } = await connected();
     const run = mgr.exec(h.id, "sleep 30", { execId: "exec-fixed1" });
     await new Promise((r) => setTimeout(r, 200));
     expect(mgr.cancel("exec-fixed1")).toBe(true);
     const r = await run;
-    expect(r.interrupted).toBe(true);
+    expect(r).toMatchObject({ stopRequested: "cancel", state: "exited", exitCode: 130 });
     expect(r.ms).toBeLessThan(5000);
-    expect((await mgr.exec(h.id, "echo still")).stdout.trim()).toBe("still");
+    expect((await mgr.exec(h.id, "echo still")).stdout.text.trim()).toBe("still");
     expect(mgr.cancel("exec-fixed1")).toBe(false);
   });
   test("超时自动中断；审计记录动作且不含输出", async () => {
     const { mgr, h } = await connected();
     const r = await mgr.exec(h.id, "sleep 30", { timeoutSec: 1 });
-    expect(r.interrupted).toBe(true);
+    expect(r).toMatchObject({ stopRequested: "timeout", state: "exited", exitCode: 130 });
     const log = mgr.auditList(h.id);
     expect(log.map((a) => a.action)).toEqual(expect.arrayContaining(["connect", "exec"]));
+  });
+  test("工作台 Exec 保留单行大输出的有界尾部，并独立解码跨块标准错误", async () => {
+    const piece = "界".repeat(16_384);
+    const count = 96;
+    const error = Buffer.from("错误🙂");
+    const { mgr, h } = await connected({
+      onInteractiveExec: (_command, channel) => {
+        async function write() {
+          for (let index = 0; index < count; index++) {
+            await new Promise<void>((resolve, reject) => channel.write(piece, (error) => (error ? reject(error) : resolve())));
+          }
+          channel.write("!");
+          channel.stderr.write(error.subarray(0, 2));
+          channel.stderr.write(error.subarray(2));
+          channel.exit(7);
+          channel.end();
+        }
+        void write().catch(() => channel.destroy());
+        return true;
+      },
+    });
+    const result = await mgr.exec(h.id, "fixture long line");
+    const endCursor = Buffer.byteLength(piece) * count + 1;
+    expect(result).toMatchObject({
+      state: "exited",
+      reason: "exit-code",
+      exitCode: 7,
+      stdout: { fromCursor: endCursor - 65_536, nextCursor: endCursor, endCursor, skippedBytes: endCursor - 65_536, truncated: true, text: "界".repeat(21_845) + "!" },
+      stderr: { fromCursor: 0, nextCursor: error.length, endCursor: error.length, skippedBytes: 0, truncated: false, text: "错误🙂" },
+    });
+  });
+  test("无可信退出回执保持未知，取消请求也不能代替退出", async () => {
+    let received = false;
+    const { mgr, h } = await connected({
+      onInteractiveExec: (command, channel) => {
+        received = true;
+        channel.write("started");
+        if (command === "fixture-close") channel.close();
+        return true;
+      },
+    });
+    expect(await mgr.exec(h.id, "fixture-close")).toMatchObject({ state: "unknown", reason: "exit-unreported", exitCode: null, stopRequested: null });
+    expect(mgr.auditList(h.id)[0]).toMatchObject({ action: "exec", result: "unknown" });
+    received = false;
+    const run = mgr.exec(h.id, "fixture-hold", { execId: "request-cancel" });
+    await expect.poll(() => received).toBe(true);
+    expect(mgr.cancel("request-cancel")).toBe(true);
+    expect(mgr.cancel("request-cancel")).toBe(false);
+    expect(await run).toMatchObject({ state: "unknown", reason: "cancel-unconfirmed", exitCode: null, stopRequested: "cancel" });
   });
 });
 

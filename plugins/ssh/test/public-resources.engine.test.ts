@@ -15,7 +15,8 @@ import { run } from "../../../apps/cli/src/main.js";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { HerdrCore } from "../../agent-cli/src/engine/herdr-core.js";
-import type { ExecJobStatus, ExecOutputPage } from "../src/engine/public-jobs.js";
+import type { ExecOutputPage } from "../src/shared/exec.js";
+import type { ExecJobStatus } from "../src/engine/public-jobs.js";
 import { LINUX_SAMPLE, PLATFORM_COMMAND } from "../src/engine/monitor-sample.js";
 import { PROCESS_LIST } from "../src/engine/monitor-tools.js";
 import { PublicProbeStatus } from "../src/engine/public-probes.js";
@@ -2642,7 +2643,7 @@ test("CLI owns a separate SSH job, reads split UTF-8 with byte cursors and retai
     expect(await f.cli(execCancel, { jobId, hostId, routeRevision })).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
     await f.allow(execCancel);
     expect(await f.cli(execCancel, { execId: randomUUID() })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    expect(await f.cli(execCancel, { jobId, hostId, routeRevision })).toEqual({ ok: true, data: { cancelled: false } });
+    expect(await f.cli(execCancel, { jobId, hostId, routeRevision })).toEqual({ ok: true, data: { requested: false } });
     await f.restart();
     expect(data(await f.cli(audit, { limit: 1 }))).toEqual([auditEntry]);
     expect(await f.cli(jobPrepare, prepare)).toEqual(created);
