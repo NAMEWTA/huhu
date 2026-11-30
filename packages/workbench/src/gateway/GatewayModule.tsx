@@ -497,7 +497,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                 kind={MCP_KIND[mcpTab]}
                 published={mcp?.enabled ?? false}
                 builtin={{ entries: caps.data, catalogFailed: caps.isError, policy: gw.data?.toolAccess, restriction: toolPolicyRestriction }}
-                resourcePanels={<SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault} />}
+                resourcePanels={<SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault} desktop={!!engine.endpoint.token} tokens={tokens.data} />}
               />
               <div className="hu-callout shell-system-note">
                 <ShieldCheck size={17} aria-hidden />

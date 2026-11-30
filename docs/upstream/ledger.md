@@ -253,6 +253,10 @@ SOFTWARE.
 | R11 | [ssh2 client.js](https://github.com/mscdex/ssh2/blob/6b10d5e721304a5ff1403c8533d641cb0ecd4607/lib/client.js) · [README.md](https://github.com/mscdex/ssh2/blob/6b10d5e721304a5ff1403c8533d641cb0ecd4607/README.md) · [SFTP.md](https://github.com/mscdex/ssh2/blob/6b10d5e721304a5ff1403c8533d641cb0ecd4607/SFTP.md) · [node-ssh index.ts](https://github.com/steelbrain/node-ssh/blob/4ebbb2752f6570df7a714dfac3e8c4d2698530b4/src/index.ts) | 02/04/06/07 选 password/KBI、shell/exec、forwardOut/forwardIn、SFTP 流和取消边界。04 在 `manager.ts` 以 `authHandler` 选择协议提供的密码或交互认证，主机指纹核对后才请求缺失口令，每轮挑战单独绑定尝试、跳点和有效期。依赖按锁定的 ssh2 v1.17.0 与本地补丁运行。 |
 | R12 | [xterm 6.0.0 typings/xterm.d.ts](https://github.com/xtermjs/xterm.js/blob/f447274f430fd22513f6adbf9862d19524471c04/typings/xterm.d.ts) · [流控指南](https://xtermjs.org/docs/guides/flowcontrol/) · [安全集成指南](https://xtermjs.org/docs/guides/security/) · [ssh2-sftp-client index.js](https://github.com/theophilusx/ssh2-sftp-client/blob/5b3df8d58d340cf765cfe901ff7dccf9584387ee/src/index.js) · [README.md](https://github.com/theophilusx/ssh2-sftp-client/blob/5b3df8d58d340cf765cfe901ff7dccf9584387ee/README.md) | 05 从 xterm write 消费回调接 ACK、水位和有界队列，SSH 拥有 stream epoch 与 channel，#19 08 维护公共 TerminalView。06 采用 fastGet/fastPut 的服务器能力核对，归 SSH SFTP 与传输发布/恢复。 |
 
+### #20 08 SSH 配置管理授权
+
+网关 `SshHostGrants` 沿用 Huhu 授权原型的两类权限、主体总览、到期日和撤销确认。主机使用范围沿用既有策略组，管理范围单独绑定已认证主体，两组共用 M3 的策略 CAS。表格和到期日分别复用 U01 的 `DataTable` 与 U02 的 `CalendarDateField`。[授权原型固定提交](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype/settings.js)
+
 ### U02 共享日期组件
 
 [React Spectrum 固定提交 740c6c5c](https://github.com/adobe/react-spectrum/tree/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc)，Apache-2.0。锁定 React Aria Components 1.22.1 和 `@internationalized/date` 3.12.4。
