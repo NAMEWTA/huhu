@@ -21,6 +21,7 @@ export interface FakeSshOptions {
   /** SFTP 写入第 N 个 WRITE 请求后断开连接（测试中途断线清理临时文件）。 */
   dropAfterWrites?: number;
   password?: string;
+  username?: string;
   publicKey?: string;
   /** 记录收到的认证尝试（用于断言"主机密钥不符时没有发送凭据"）。 */
   onAuth?: (user: string, method: string) => void;
@@ -41,6 +42,8 @@ export interface FakeSshOptions {
   waitRemoteBind?: (port: number) => Promise<void> | undefined;
   denyRemoteStop?: () => boolean;
   denyDirectTcp?: () => boolean;
+  /** Map a permitted logical destination to an isolated Unix socket. All other targets are refused. */
+  directTcpSocket?: (host: string, port: number) => string | undefined;
   onExec?: (command: string) => { stdout?: string; stderr?: string; code?: number } | undefined;
   onInteractiveExec?: (command: string, channel: ServerChannel, session: Session) => boolean;
   onStat?: (path: string) => import("ssh2").Attributes | undefined;
@@ -48,6 +51,8 @@ export interface FakeSshOptions {
   hostKey?: string;
   /** 关闭旧服务后，在同一回环端口启动新指纹的服务。 */
   port?: number;
+  /** When set, the server has no TCP listener and reports port 0. */
+  socketPath?: string;
 }
 
 /** ssh2 生成的 ed25519 私钥约 0.3% 概率无法被自身解析（会让测试偶发失败）：生成后自检，不合格就重试。 */
@@ -75,12 +80,13 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
   const fingerprint = `SHA256:${createHash("sha256").update(firstKey.getPublicSSH()).digest("base64").replace(/=+$/, "")}`;
   const server = new Server({ hostKeys: [hostKey] }, (client) => {
     conns.push(client);
-    (client as unknown as { setNoDelay(b: boolean): void }).setNoDelay(true); // 与真实 sshd 一致（OpenSSH 默认 TCP_NODELAY）
+    if (!o.socketPath) (client as unknown as { setNoDelay(b: boolean): void }).setNoDelay(true); // 与真实 sshd 一致（OpenSSH 默认 TCP_NODELAY）
     client.on("close", () => {
       closed++;
     });
     client.on("authentication", (ctx) => {
       o.onAuth?.(ctx.username, ctx.method);
+      if (o.username !== undefined && ctx.username !== o.username) return ctx.reject();
       const rounds = o.keyboardRounds ?? (o.keyboardResponse === undefined ? undefined : [[{ text: "Fixture response", echo: false, answer: o.keyboardResponse }]]);
       if (rounds) {
         if (ctx.method !== "keyboard-interactive") return ctx.reject(["keyboard-interactive"]);
@@ -109,10 +115,14 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
     client.on("ready", () => {
       client.on("tcpip", (accept, reject, info) => {
         if (o.denyDirectTcp?.()) return reject();
-        const upstream = net.connect(info.destPort, info.destIP, () => {
+        const socketPath = o.directTcpSocket?.(info.destIP, info.destPort);
+        if (o.directTcpSocket && !socketPath) return reject();
+        const address = socketPath ? { path: socketPath } : { host: info.destIP, port: info.destPort };
+        const upstream = net.connect(address, () => {
           const ch = accept();
           ch.pipe(upstream).pipe(ch);
           ch.on("close", () => upstream.destroy());
+          upstream.once("close", () => ch.destroy());
         });
         upstream.on("error", () => reject());
       });
@@ -258,12 +268,16 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
-    server.listen(o.port ?? 0, "127.0.0.1", () => {
+    const listening = () => {
       server.removeListener("error", reject);
       resolve();
-    });
+    };
+    if (o.socketPath) server.listen(o.socketPath, listening);
+    else server.listen(o.port ?? 0, "127.0.0.1", listening);
   });
-  const port = (server.address() as net.AddressInfo).port;
+  const address = server.address();
+  if (address === null) throw new Error("测试 SSH 服务器未监听");
+  const port = typeof address === "string" ? 0 : address.port;
   return {
     port,
     fingerprint,
