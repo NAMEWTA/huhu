@@ -10,7 +10,7 @@ export const workbenchNodes = [
   { name: "D", host: "d.ssh-workbench.invalid", user: "fixture-d", password: "fixture-password-d" },
 ] as const;
 
-type NodeOptions = Pick<FakeSshOptions, "keyboardRounds" | "onAuth" | "onExec" | "onInteractiveExec" | "onInteractiveShell" | "directTcpSocket" | "remoteForwarding" | "waitRemoteBind">;
+type NodeOptions = Pick<FakeSshOptions, "keyboardRounds" | "onAuth" | "onExec" | "onInteractiveExec" | "onInteractiveShell" | "onShellClose" | "waitWriteFile" | "directTcpSocket" | "remoteForwarding" | "waitRemoteBind">;
 
 /** Only A has a TCP listener. B/C/D are reached by the preceding server's exact destination mapping. */
 export async function startWorkbenchTopology(options: Partial<Record<(typeof workbenchNodes)[number]["name"], NodeOptions>> = {}) {
