@@ -2,7 +2,7 @@ import { KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeFreshness, KnowledgeId, Knowle
 import { z } from "zod";
 
 export const wikiPages = {
-  input: KNOWLEDGE_CAPABILITY_CONTRACTS["wiki.status"].input,
+  input: KNOWLEDGE_CAPABILITY_CONTRACTS["wiki.status"].input.extend({ sourceId: KnowledgeId.optional() }),
   output: z.strictObject({
     pages: z.array(z.strictObject({
       id: KnowledgeId, ref: KnowledgeRef, title: z.string(), path: KnowledgeVaultPath,

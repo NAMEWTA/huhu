@@ -2,7 +2,7 @@ import { decodeKnowledgeRef, type KnowledgeCapabilityOutput, type KnowledgeReadI
 import { Button, CalendarDateField, DataTable, Dialog, EmptyState, Field, Segmented, Select, buildDiffRows, type DataTableColumn } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Brain, Plus } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ForgetMemory, ForgottenMemory, MemoryTimeline, TimeQueryField } from "./KnowledgeLifecycle.js";
 import { KnowledgeSkillsPanel, ProposeSkill } from "./KnowledgeSkills.js";
 import { KnowledgeCore, KnowledgeSearch } from "./KnowledgeSearch.js";
@@ -109,11 +109,18 @@ const columns: DataTableColumn<KnowledgeReadItem>[] = [
   { id: "date", header: "有效起", width: 104, cell: (row) => date(row.time.validFrom) },
 ];
 
-export function KnowledgeMemoryPanel({ writable, selection, select, remember, open, openGateway }: {
-  writable: boolean; selection: KnowledgeRef | undefined; select(ref: KnowledgeRef | undefined): void; remember(): void; open(path: string): void; openGateway?(): void;
+export function KnowledgeMemoryPanel({ writable, selection, searchRequest, select, remember, open, openGateway }: {
+  writable: boolean; selection: KnowledgeRef | undefined; searchRequest?: { query: string; sequence: number } | undefined;
+  select(ref: KnowledgeRef | undefined): void; remember(): void; open(path: string): void; openGateway?(): void;
 }) {
   const id = useId();
-  const [page, setPage] = useState<"list" | "review" | "search" | "sources" | "agent" | "core" | "skills" | "forgotten">("list");
+  const [page, setPage] = useState<"list" | "review" | "search" | "sources" | "agent" | "core" | "skills" | "forgotten">(searchRequest ? "search" : "list");
+  useEffect(() => {
+    if (searchRequest) setPage("search");
+  }, [searchRequest]);
+  useEffect(() => {
+    if (selection) setPage((current) => current === "review" ? current : "list");
+  }, [selection]);
   const [kind, setKind] = useState("");
   const [query, setQuery] = useState("");
   const [project, setProject] = useState("");
@@ -121,6 +128,8 @@ export function KnowledgeMemoryPanel({ writable, selection, select, remember, op
   const [agent, setAgent] = useState("");
   const [team, setTeam] = useState("");
   const [notice, setNotice] = useState("");
+  const [reviewSelection, setReviewSelection] = useState<ReadonlySet<string>>(new Set());
+  const [batch, setBatch] = useState<{ action: "accept" | "reject"; rows: KnowledgeReadItem[] }>();
   const [skillId, setSkillId] = useState<string>();
   const [cleanupId, setCleanupId] = useState<string>();
   const [validAt, setValidAt] = useState<string | null>(null);
@@ -132,6 +141,7 @@ export function KnowledgeMemoryPanel({ writable, selection, select, remember, op
   const rows = results.data?.hits ?? [];
   const pending = rows.filter((row) => row.trust.status === "candidate");
   const shown = (page === "review" ? pending : rows.filter((row) => (row.trust.status === "active" || (validAt || knownAt) && row.trust.status === "superseded"))).filter((row) => !kind || row.memoryType === kind);
+  const checked = shown.filter(({ ref }) => reviewSelection.has(ref));
   return <section className="knowledge-memory" aria-label="记忆" data-testid="knowledge-memory">
     <div className="knowledge-memory-bar">
       <Segmented<"list" | "review" | "search" | "sources" | "agent" | "core" | "skills" | "forgotten"> label="记忆功能" value={page} options={[
@@ -139,11 +149,12 @@ export function KnowledgeMemoryPanel({ writable, selection, select, remember, op
         { value: "search", label: "知识检索" }, { value: "sources", label: "来源" }, { value: "core", label: "核心 L0" },
         { value: "skills", label: "技能" }, { value: "agent", label: "Agent 接入" },
         ...(writable ? [{ value: "forgotten" as const, label: "遗忘记录" }] : []),
-      ]} onChange={(value) => { setPage(value); select(undefined); }} />
+      ]} onChange={(value) => { setPage(value); select(undefined); setReviewSelection(new Set()); }} />
       {writable && <Button icon={Plus} onClick={remember}>记住</Button>}
     </div>
     {page === "sources" ? <KnowledgeSources writable={writable} />
-      : page === "search" || page === "agent" ? <KnowledgeSearch key={page} agent={page === "agent"} {...(openGateway && { openGateway })} />
+      : page === "search" || page === "agent" ? <KnowledgeSearch key={page === "search" ? searchRequest?.sequence ?? "search" : "agent"} agent={page === "agent"}
+        initialQuery={page === "search" ? searchRequest?.query : undefined} {...(openGateway && { openGateway })} />
       : page === "core" ? <KnowledgeCore writable={writable} />
       : page === "skills" ? <KnowledgeSkillsPanel writable={writable} selected={skillId} select={setSkillId} /> : page === "forgotten" ? <ForgottenMemory selected={cleanupId} select={setCleanupId} /> : <div className="knowledge-memory-grid">
       <div>
@@ -165,15 +176,77 @@ export function KnowledgeMemoryPanel({ writable, selection, select, remember, op
           <TimeQueryField label="获知时点" value={knownAt} set={setKnownAt} />
         </div></details>}
         {results.error && <p role="alert" className="hu-field-error">{message(results.error)}</p>}
-        <DataTable label={page === "review" ? "待审核记忆" : "记忆列表"} rows={shown} columns={columns} rowKey={(row) => row.id}
-          selectedKey={selection ? decodeKnowledgeRef(selection).id : null} onOpen={(row) => select(row.ref)} onSelect={(row) => select(row.ref)}
+        <DataTable label={page === "review" ? "待审核记忆" : "记忆列表"} rows={shown} columns={columns} rowKey={(row) => row.ref}
+          selectedKey={selection ?? null} onOpen={(row) => select(row.ref)} onSelect={(row) => select(row.ref)}
+          {...(page === "review" && writable && !results.error && { selection: {
+            keys: new Set(checked.map(({ ref }) => ref)),
+            onChange: setReviewSelection,
+            actions: <div className="knowledge-memory-actions">
+              <Button onClick={() => setBatch({ action: "accept", rows: checked })}>批量接纳…</Button>
+              <Button onClick={() => setBatch({ action: "reject", rows: checked })}>批量拒绝…</Button>
+            </div>,
+          } })}
           loading={results.isLoading} empty={<EmptyState icon={Brain} title={page === "review" ? "没有待审核记忆" : "没有匹配的记忆"} />} />
         {results.data?.budget.budgetExceeded && <p role="status">已达到当前读取预算，请缩小搜索范围。</p>}
       </div>
       {selection && <MemoryDetails key={selection} reference={selection} writable={writable} select={select} open={open} notice={setNotice} skill={(id) => { setSkillId(id); select(undefined); setPage("skills"); }} forgotten={(id) => { setCleanupId(id); select(undefined); setPage("forgotten"); }} />}
     </div>}
     {notice && <p className="knowledge-memory-notice" role="status">{notice}</p>}
+    {batch && writable && <BatchReview action={batch.action} rows={batch.rows} close={() => setBatch(undefined)}
+      completed={(count) => {
+        setReviewSelection(new Set());
+        select(undefined);
+        setNotice(count + (batch.action === "accept" ? " 条候选已接纳。" : " 条候选已拒绝。"));
+      }} />}
   </section>;
+}
+
+function needsIndividualReview(row: KnowledgeReadItem) {
+  return row.trust.epistemic === "disputed" || row.evidenceStatus !== "verified";
+}
+
+function BatchReview({ action, rows, close, completed }: {
+  action: "accept" | "reject"; rows: KnowledgeReadItem[]; close(): void; completed(count: number): void;
+}) {
+  const api = useEngine();
+  const cache = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<string[]>();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const eligible = rows.filter((row) => !needsIndividualReview(row));
+  const excluded = rows.filter(needsIndividualReview);
+  const label = action === "accept" ? "接纳" : "拒绝";
+
+  async function apply() {
+    if (busy || errors || eligible.length === 0) return;
+    setBusy(true);
+    const failures: string[] = [];
+    for (const row of eligible) {
+      try {
+        const current = await api.call<Details>("knowledge.read", { ref: row.ref });
+        if (current.trust.status !== "candidate" || needsIndividualReview(current)) throw new Error("当前修订需要逐条审核");
+        await api.call("memory.review", {
+          ref: row.ref, expectedRevision: row.revision, action, ...(action === "accept" && { resolution: "keep" }),
+        }, { write: true });
+      } catch (failure) {
+        failures.push(row.title + " · " + message(failure));
+      }
+    }
+    await cache.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] });
+    completed(eligible.length - failures.length);
+    setBusy(false);
+    if (failures.length) setErrors(failures);
+    else close();
+  }
+
+  return <Dialog open title={"批量" + label + "候选"} initialFocusRef={cancel} onClose={() => { if (!busy) close(); }} actions={<>
+    <Button ref={cancel} disabled={busy} onClick={close}>{errors ? "关闭" : "取消"}</Button>
+    {!errors && <Button variant="primary" disabled={!eligible.length} loading={busy} onClick={() => void apply()}>确认{label}</Button>}
+  </>}>
+    {!errors && <p>本次将{label} {eligible.length} 条候选。</p>}
+    {excluded.length > 0 && <><p>有争议或证据待核对的候选需要逐条审核。</p><ul>{excluded.map((row) => <li key={row.ref}>{row.title}</li>)}</ul></>}
+    {errors && <div role="alert"><p>{errors.length} 条候选未处理。</p><ul>{errors.map((error, index) => <li key={index}>{error}</li>)}</ul></div>}
+  </Dialog>;
 }
 
 function MemoryDetails({ reference, writable, select, open, notice, skill, forgotten }: {

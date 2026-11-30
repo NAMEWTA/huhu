@@ -2,6 +2,7 @@ import { KnowledgePurpose, type KnowledgeCapabilityOutput, type KnowledgeSource 
 import { Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useId, useState } from "react";
+import type { WikiPages } from "../shared/wiki.js";
 import { KnowledgeReference } from "./KnowledgeSearch.js";
 
 type SourceList = KnowledgeCapabilityOutput<"knowledge.sources.list">;
@@ -44,11 +45,17 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
   const list = useCapability<SourceList>("knowledge.sources.list", { ...(path && { path }), ...(cursor && { cursor }), limit: path ? 1 : 20 });
   const source = !list.error ? (path ? list.data?.sources[0] : list.data?.sources.find((row) => row.sourceId === selected)) : undefined;
 
+  const wiki = useCapability<WikiPages>("wiki.pages", { scope: source?.scope, sourceId: source?.sourceId }, {
+    enabled: source?.locator.kind === "vault",
+  });
+  const wikiLinks = source?.locator.kind === "vault" && !wiki.error ? wiki.data?.pages ?? [] : [];
+
   function refresh() {
     setCursor(undefined);
     void cache.invalidateQueries({ queryKey: [api.vaultId, "knowledge.sources.list"] });
     void cache.invalidateQueries({ queryKey: [api.vaultId, "knowledge.read"] });
     void cache.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] });
+    void cache.invalidateQueries({ queryKey: [api.vaultId, "wiki.pages"] });
   }
 
   useEngineEvents((event) => {
@@ -127,6 +134,14 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
           {source.coverage.missing.map((gap, index) => (
             <p key={index}>{gap.reason}</p>
           ))}
+          {wikiLinks.length > 0 && <div>
+            <h4>引用此来源的 Wiki 页面</h4>
+            <div className="knowledge-memory-actions">
+              {wikiLinks.map((page) => (
+                <Button key={page.ref} onClick={() => setReference(page.ref)}>{page.title}</Button>
+              ))}
+            </div>
+          </div>}
           <div className="knowledge-memory-actions">
             {canWrite && <Button onClick={() => edit(true)}>{source.admittedHash !== source.contentHash ? "重新接纳…" : "调整用途…"}</Button>}
             {source.locator.kind === "vault" && (
