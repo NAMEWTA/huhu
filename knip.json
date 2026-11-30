@@ -31,7 +31,8 @@
       "ignoreDependencies": ["tsx"]
     },
     "plugins/homecli": {
-      "entry": ["src/engine/codex-dispatch-helper.cjs", "src/engine/protected-launch-helper.cjs"]
+      "entry": ["src/engine/codex-dispatch-helper.cjs", "src/engine/protected-launch-helper.cjs"],
+      "ignoreBinaries": ["taskkill.exe"]
     },
     "plugins/ssh": {
       "ignoreBinaries": ["ssh-keygen"]

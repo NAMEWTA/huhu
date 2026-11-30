@@ -1,6 +1,6 @@
 import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
-import { HerdrError, verifyCoreHello, type HerdrClient, type HerdrCore } from "@huhu/herdr-client";
+import { HerdrError, verifyCoreHello, type HerdrCore } from "@huhu/herdr-client";
 import { z } from "zod";
 
 export const targetPlatform = z.enum(["linux", "darwin", "win32"]);

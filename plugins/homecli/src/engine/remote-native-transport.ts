@@ -5,7 +5,6 @@ import { LinuxNativeChoiceSha256, LinuxVersion } from "./codex-dispatch.js";
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/u);
 const version = z.object({ home: z.string(), command: z.string(), binaryStamp: digest, configStamp: digest.nullable() });
-export type RemoteCodexProfile = z.infer<typeof version>;
 
 // Run a fixed helper with RPC stdin. User text is data and is never an argv or shell fragment.
 const helper = String.raw`

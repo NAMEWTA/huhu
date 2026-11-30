@@ -108,7 +108,7 @@ test("homecli 区分机器协议重连和可见的官方登录终端", async () 
     await expect(dialog.getByText(/^登录 box · t/)).toBeVisible();
     await expect.poll(() => core.attached).toEqual(["t1"]);
     const program = core.calls.find(({ method }) => method === "terminal.run")?.params;
-    expect((program?.argv as string[]).slice(1)).toEqual(["machine", "login", "--", "box"]);
+    expect(program?.argv).toEqual([expect.any(String), "machine", "login", "--", "box"]);
     expect(program?.env).toMatchObject({ HC_SOCKET: core.endpoint, HC_SESSION: "e2e-borrowed" });
   } finally {
     try {

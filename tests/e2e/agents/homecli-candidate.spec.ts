@@ -49,7 +49,7 @@ async function processIdentity(core: Core, address: string) {
   }
 }
 
-test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区分同名历史", async ({}, info) => {
+test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区分同名历史", async () => {
   test.skip(process.platform !== "linux", "Loopback HC fixture uses Unix sockets");
   test.setTimeout(120_000);
   const binary = await candidateHostHc();
@@ -156,7 +156,7 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
       evidence.push({ machine: row.machine.id, core: row.machine.name, nativeId, address: row.terminal.address, process: row.identity, sourceId: source.sourceId, title, updatedAt, pinned });
     }
     expect(evidence[0].sourceId).not.toBe(evidence[1].sourceId);
-    await info.attach("homecli-loopback-endpoints.json", { body: JSON.stringify(evidence), contentType: "application/json" });
+    await test.info().attach("homecli-loopback-endpoints.json", { body: JSON.stringify(evidence), contentType: "application/json" });
   }, [
     ["关闭桌面", () => local?.close() ?? packaged?.close()],
     ["停止隔离 Core", async () => { for (const core of cores) await core.stop(); }],
