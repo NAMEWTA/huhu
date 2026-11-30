@@ -79,6 +79,7 @@ export function MailComposer({
   const engine = useEngine();
   const titleId = useId();
   const recipientsId = useId();
+  const form = useRef<HTMLFormElement>(null);
   const attachmentsId = useId();
   const senderControl = useRef<HTMLSelectElement>(null);
   const recipientControl = useRef<HTMLInputElement>(null);
@@ -92,7 +93,6 @@ export function MailComposer({
   const [forward, setForward] = useState(initial?.forward);
   const forwarding = !!forward;
   const newTopic = !!seed && !reply && !forwarding;
-  const explicitSend = !!reply || forwarding || newTopic;
   const [draftId] = useState(() => draft?.draftId ?? newDraftId());
   const [revision, setRevision] = useState(draft?.revision ?? null);
   const revisionRef = useRef(revision);
@@ -105,17 +105,18 @@ export function MailComposer({
   const originalBody = useRef(initial?.body ?? emptyBody);
   const body = useRef(originalBody.current);
   const [editorError, setEditorError] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState("");
   const [busy, setBusy] = useState<"save" | "send" | "discard" | "prepare-attachment" | "attach" | "remove" | null>(null);
   const busyRef = useRef(false);
-  const [discard, setDiscard] = useState(false);
+  const [discard, setDiscard] = useState<"discard" | "close" | null>(null);
+  const [fieldError, setFieldError] = useState<{ name: "to" | "cc" | "bcc" | "subject"; message: string } | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const setEdited = () => {
     dirtyRef.current = true;
     setDirty(true);
     setError(null);
+    setFieldError(null);
   };
   const editor = useEditor({
     immediatelyRender: false,
@@ -137,10 +138,11 @@ export function MailComposer({
     editor?.setEditable(!readOnly && !busy && !editorError, false);
   }, [editor, readOnly, busy, editorError]);
   useLayoutEffect(() => {
+    if (!inline) return;
     if (readOnly) title.current?.focus();
     else if (forwarding || newTopic) recipientControl.current?.focus();
     else if (!reply) senderControl.current?.focus();
-  }, [readOnly, reply, forwarding, newTopic]);
+  }, [inline, readOnly, reply, forwarding, newTopic]);
   useEffect(() => {
     if (reply && !readOnly) editor?.commands.focus("start");
   }, [editor, readOnly, reply]);
@@ -356,7 +358,36 @@ export function MailComposer({
   });
   const senderOptions = accounts.filter((account) => (reply ? account.accountId === accountId : account.definition.settings.smtpEnabled));
   const senderInList = senderOptions.some((account) => account.accountId === accountId);
-  const blocked = !canSend || previousDelivery || attachmentIssue || missingSource.length > 0 || !subject.trim() || ![addresses.to, addresses.cc, addresses.bcc].some((value) => value.trim());
+  const blocked = !canSend || previousDelivery || attachmentIssue || missingSource.length > 0;
+
+  function send() {
+    if (blocked || busyRef.current || readOnly) return;
+    const invalidAddress = addressFields.find(({ key }) => addresses[key].split(/[,，;；\s]+/).some((address) => address && !emailAddress.safeParse(address).success));
+    const problem = invalidAddress
+      ? ({ name: invalidAddress.key, message: `请检查${invalidAddress.label}的邮箱地址。` } as const)
+      : !Object.values(addresses).some((value) => value.trim())
+        ? ({ name: "to", message: "请填写收件人。" } as const)
+        : !subject.trim()
+          ? ({ name: "subject", message: "请填写主题。" } as const)
+          : null;
+    if (problem) {
+      setFieldError(problem);
+      const field = form.current?.elements.namedItem(problem.name);
+      if (field instanceof HTMLInputElement) {
+        const disclosure = field.closest("details");
+        if (disclosure) disclosure.open = true;
+        field.focus();
+      }
+      return;
+    }
+    void run("send");
+  }
+
+  function requestClose() {
+    if (busy === "attach") close();
+    else if (!busyRef.current && dirtyRef.current && !readOnly) setDiscard("close");
+    else if (!busyRef.current) onClose();
+  }
 
   function omitSourceAttachment(index: number) {
     if (!forward || readOnly || busyRef.current) return;
@@ -376,61 +407,59 @@ export function MailComposer({
     }
   }
 
-  return (
-    <section
-      className="hu-mail-compose"
-      data-inline={inline}
-      data-expanded={expanded}
+  const composerTitle = reply ? (reply.mode === "reply-all" ? "回复全部" : "回复邮件") : forward ? "转发邮件" : newTopic ? "新话题" : "写信";
+  const formContent = (
+    <form
+      ref={form}
+      className="hu-mail-form"
       aria-labelledby={titleId}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && !e.defaultPrevented && !e.nativeEvent.isComposing && !discard) {
-          e.preventDefault();
-          close();
+      method="post"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && event.target instanceof Element && event.target.closest("[contenteditable]")) {
+          event.preventDefault();
+          send();
+        } else if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "text") {
+          event.preventDefault();
+        } else if (inline && event.key === "Escape" && !discard) {
+          event.preventDefault();
+          requestClose();
         }
       }}
     >
-      <form
-        className="hu-mail-form"
-        aria-labelledby={titleId}
-        method="post"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!explicitSend && !blocked) void run("send");
-        }}
-      >
-        <header className="hu-mail-row hu-mail-spread">
-          <h2 id={titleId} ref={title} tabIndex={-1}>
-            {reply ? (reply.mode === "reply-all" ? "回复全部" : "回复邮件") : forward ? "转发邮件" : newTopic ? "新话题" : "写信"}
-          </h2>
-          <div className="hu-mail-row">
-            {!inline && (
-              <Button variant="ghost" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
-                {expanded ? "还原" : "扩大"}
-              </Button>
-            )}
-            <Button variant="ghost" disabled={busy !== null && busy !== "attach"} onClick={close}>
-              关闭写信
-            </Button>
-          </div>
-        </header>
-        {reply && <p className="hu-mail-help">回复原邮件「{reply.subject || "无主题"}」，发件人沿用来源邮箱。</p>}
-        {forward && <p className="hu-mail-help">转发原邮件「{forward.subject || "无主题"}」</p>}
-        {readOnly && <Banner>当前 Vault 为只读，草稿可查看。</Banner>}
-        {previousDelivery && <Banner>这份草稿已有投递记录。请在发件箱核对或重试明确未投递的收件人。</Banner>}
-        {sender && !canSend && (
-          <Banner>
-            {sender.definition.settings.smtpEnabled
-              ? "发件邮箱需要重新配置凭据。"
-              : sender.definition.oauth?.route === "graph" && sender.definition.oauth.graphSend === false
-                ? "Microsoft Graph 未授予当前凭据 Mail.Send 权限。"
-                : reply
-                  ? "原邮箱只接收邮件，回复可以保存为草稿。"
-                  : "该账号只接收邮件。请选择可发送的发件人。"}
-          </Banner>
-        )}
-        {reply && !sender && <Banner>此回复的来源邮箱当前不可用。</Banner>}
-        {error && <Banner tone="danger">{error}</Banner>}
-        <fieldset className="hu-mail-fields" disabled={readOnly || busy !== null}>
+      <header className="hu-mail-row hu-mail-spread">
+        <h2 id={titleId} ref={title} tabIndex={-1} className={inline ? undefined : "hu-mail-visually-hidden"}>
+          {composerTitle}
+        </h2>
+        <Button variant="ghost" disabled={busy !== null && busy !== "attach"} onClick={requestClose}>
+          关闭写信
+        </Button>
+      </header>
+      {reply && <p className="hu-mail-help">回复原邮件「{reply.subject || "无主题"}」，发件人沿用来源邮箱。</p>}
+      {forward && <p className="hu-mail-help">转发原邮件「{forward.subject || "无主题"}」</p>}
+      {readOnly && <Banner>当前 Vault 为只读，草稿可查看。</Banner>}
+      {previousDelivery && <Banner>这份草稿已有投递记录。请在发件箱核对或重试明确未投递的收件人。</Banner>}
+      {sender && !canSend && (
+        <Banner>
+          {sender.definition.settings.smtpEnabled
+            ? "发件邮箱需要重新配置凭据。"
+            : sender.definition.oauth?.route === "graph" && sender.definition.oauth.graphSend === false
+              ? "Microsoft Graph 未授予当前凭据 Mail.Send 权限。"
+              : reply
+                ? "原邮箱只接收邮件，回复可以保存为草稿。"
+                : "该账号只接收邮件。请选择可发送的发件人。"}
+        </Banner>
+      )}
+      {reply && !sender && <Banner>此回复的来源邮箱当前不可用。</Banner>}
+      {error && <Banner tone="danger">{error}</Banner>}
+      <fieldset className="hu-mail-fields" disabled={readOnly || busy !== null}>
+        <legend className="hu-mail-visually-hidden">邮件内容</legend>
+        <details className="hu-mail-compose-addresses" open={inline ? undefined : true}>
+          <summary>发件人、收件人和主题</summary>
           <MailField
             label="发件人"
             control={(id) => (
@@ -469,13 +498,15 @@ export function MailComposer({
               <MailField
                 key={key}
                 label={label}
+                {...(fieldError?.name === key && { error: fieldError.message, errorId: `${recipientsId}-error` })}
                 control={(id) => (
                   <input
                     id={id}
                     ref={key === "to" ? recipientControl : undefined}
                     name={key}
                     inputMode="email"
-                    aria-describedby={recipientsId}
+                    aria-invalid={fieldError?.name === key || undefined}
+                    aria-describedby={fieldError?.name === key ? `${recipientsId} ${recipientsId}-error` : recipientsId}
                     autoCapitalize="none"
                     spellCheck={false}
                     value={addresses[key]}
@@ -490,10 +521,13 @@ export function MailComposer({
           </div>
           <MailField
             label="主题"
+            {...(fieldError?.name === "subject" && { error: fieldError.message, errorId: `${recipientsId}-error` })}
             control={(id) => (
               <input
                 id={id}
                 name="subject"
+                aria-invalid={fieldError?.name === "subject" || undefined}
+                aria-describedby={fieldError?.name === "subject" ? `${recipientsId}-error` : undefined}
                 value={subject}
                 maxLength={8192}
                 onChange={(e) => {
@@ -503,116 +537,139 @@ export function MailComposer({
               />
             )}
           />
-          <div className="hu-mail-row" aria-label="正文格式" role="group">
-            <Button disabled={editorError || !editor} onClick={() => editor?.chain().focus().toggleBold().run()}>
-              粗体
-            </Button>
-            <Button disabled={editorError || !editor} onClick={() => setLink(link === null ? "" : null)} aria-expanded={link !== null}>
-              添加链接
-            </Button>
+        </details>
+        <div className="hu-mail-row" aria-label="正文格式" role="group">
+          <Button disabled={editorError || !editor} onClick={() => editor?.chain().focus().toggleBold().run()}>
+            粗体
+          </Button>
+          <Button disabled={editorError || !editor} onClick={() => setLink(link === null ? "" : null)} aria-expanded={link !== null}>
+            添加链接
+          </Button>
+        </div>
+        {link !== null && (
+          <div className="hu-mail-row">
+            <MailField label="链接地址" control={(id) => <input id={id} name="link" value={link} onChange={(e) => setLink(e.target.value)} />} />
+            <Button onClick={applyLink}>插入链接</Button>
           </div>
-          {link !== null && (
-            <div className="hu-mail-row">
-              <MailField label="链接地址" control={(id) => <input id={id} name="link" value={link} onChange={(e) => setLink(e.target.value)} />} />
-              <Button onClick={applyLink}>插入链接</Button>
-            </div>
-          )}
-          {editorError && <Banner>此草稿的正文格式无法在当前编辑器中修改，原正文仍保留。</Banner>}
-          <EditorContent className="hu-mail-editor" editor={editor} />
-          {(attachments.length > 0 || originalAttachments.length > 0 || !readOnly) && (
-            <section className="hu-mail-attachments" aria-labelledby={attachmentsId} tabIndex={-1} ref={attachmentsGroup}>
-              <div className="hu-mail-row">
-                <h3 id={attachmentsId}>附件</h3>
-                {attachmentEnabled && (
-                  <Button type="button" loading={busy === "prepare-attachment" || busy === "attach"} onClick={() => (picker ? void addAttachment() : attachmentInput.current?.click())}>
-                    添加附件
-                  </Button>
-                )}
-                {attachmentEnabled && !desktop && (
-                  <input
-                    ref={attachmentInput}
-                    type="file"
-                    hidden
-                    onChange={(event) => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = "";
-                      if (file) void addAttachment(file);
-                    }}
-                  />
-                )}
-                <span className="hu-mail-help" role="status">
-                  {attachmentNotice}
-                </span>
-              </div>
-              {desktop && !readOnly && !picker && <p className="hu-mail-help">当前桌面宿主暂不支持选择附件。</p>}
-              {attachments.length > 0 && (
-                <ul aria-label="已有附件" role="list">
-                  {attachments.map(({ digest, name, size, state }) => (
-                    <li className="hu-mail-row" key={digest}>
-                      <span>
-                        {name} · {size.toLocaleString()} 字节 · {attachmentStatus[state]}
-                      </span>
-                      {!readOnly && (
-                        <Button type="button" variant="ghost" aria-label={`移除附件 ${name}`} onClick={() => void removeAttachment(digest)}>
-                          移除
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {originalAttachments.length > 0 && (
-                <ul aria-label="原邮件附件" role="list">
-                  {originalAttachments.map(({ name, available, index }) => (
-                    <li className="hu-mail-row" key={index}>
-                      <span>
-                        {name} · {available ? "保存后携带" : "仅有名称 · 未携带字节"}
-                      </span>
-                      {!readOnly && (
-                        <Button type="button" variant="ghost" aria-label={`不转发 ${name}`} onClick={() => omitSourceAttachment(index)}>
-                          不转发
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-        </fieldset>
-        {/* Outside the busy fieldset, which would otherwise disable it during the upload it cancels. */}
-        {!desktop && busy === "attach" && (
-          <Button type="button" onClick={() => selection.current?.abort()}>
-            取消上传
-          </Button>
         )}
-        {attachmentIssue && <Banner>请先处理无法读取的附件。</Banner>}
-        {missingSource.length > 0 && <Banner>请补选同名文件，或选择不转发缺少字节的附件。</Banner>}
-        <footer className="hu-mail-row">
-          <Button disabled={readOnly || busy !== null || (!dirty && revision !== null)} loading={busy === "save"} onClick={() => void run("save")}>
-            保存草稿
-          </Button>
-          <Button variant="danger" disabled={readOnly || busy !== null} onClick={() => setDiscard(true)}>
-            丢弃
-          </Button>
-          <Button type={explicitSend ? "button" : "submit"} onClick={explicitSend ? () => void run("send") : undefined} variant="primary" disabled={readOnly || busy !== null || !!blocked} loading={busy === "send"}>
-            发送邮件
-          </Button>
-        </footer>
-      </form>
+        {editorError && <Banner>此草稿的正文格式无法在当前编辑器中修改，原正文仍保留。</Banner>}
+        <EditorContent className="hu-mail-editor" editor={editor} />
+        {(attachments.length > 0 || originalAttachments.length > 0 || !readOnly) && (
+          <section className="hu-mail-attachments" aria-labelledby={attachmentsId} tabIndex={-1} ref={attachmentsGroup}>
+            <div className="hu-mail-row">
+              <h3 id={attachmentsId}>附件</h3>
+              {attachmentEnabled && (
+                <Button type="button" loading={busy === "prepare-attachment" || busy === "attach"} onClick={() => (picker ? void addAttachment() : attachmentInput.current?.click())}>
+                  添加附件
+                </Button>
+              )}
+              {attachmentEnabled && !desktop && (
+                <input
+                  ref={attachmentInput}
+                  type="file"
+                  hidden
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) void addAttachment(file);
+                  }}
+                />
+              )}
+              <span className="hu-mail-help" role="status">
+                {attachmentNotice}
+              </span>
+            </div>
+            {desktop && !readOnly && !picker && <p className="hu-mail-help">当前桌面宿主暂不支持选择附件。</p>}
+            {attachments.length > 0 && (
+              <ul aria-label="已有附件" role="list">
+                {attachments.map(({ digest, name, size, state }) => (
+                  <li className="hu-mail-row" key={digest}>
+                    <span>
+                      {name} · {size.toLocaleString()} 字节 · {attachmentStatus[state]}
+                    </span>
+                    {!readOnly && (
+                      <Button type="button" variant="ghost" aria-label={`移除附件 ${name}`} onClick={() => void removeAttachment(digest)}>
+                        移除
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {originalAttachments.length > 0 && (
+              <ul aria-label="原邮件附件" role="list">
+                {originalAttachments.map(({ name, available, index }) => (
+                  <li className="hu-mail-row" key={index}>
+                    <span>
+                      {name} · {available ? "保存后携带" : "仅有名称 · 未携带字节"}
+                    </span>
+                    {!readOnly && (
+                      <Button type="button" variant="ghost" aria-label={`不转发 ${name}`} onClick={() => omitSourceAttachment(index)}>
+                        不转发
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+      </fieldset>
+      {/* Outside the busy fieldset, which would otherwise disable it during the upload it cancels. */}
+      {!desktop && busy === "attach" && (
+        <Button type="button" onClick={() => selection.current?.abort()}>
+          取消上传
+        </Button>
+      )}
+      {attachmentIssue && <Banner>请先处理无法读取的附件。</Banner>}
+      {missingSource.length > 0 && <Banner>请补选同名文件，或选择不转发缺少字节的附件。</Banner>}
+      <footer className="hu-mail-row hu-mail-compose-actions">
+        <Button disabled={readOnly || busy !== null || (!dirty && revision !== null)} loading={busy === "save"} onClick={() => void run("save")}>
+          保存草稿
+        </Button>
+        <Button variant="danger" disabled={readOnly || busy !== null} onClick={() => setDiscard("discard")}>
+          丢弃
+        </Button>
+        <Button type="submit" variant="primary" disabled={readOnly || busy !== null || !!blocked} loading={busy === "send"}>
+          发送邮件
+        </Button>
+      </footer>
+    </form>
+  );
+  return (
+    <>
+      {inline ? (
+        <section className="hu-mail-compose" aria-labelledby={titleId}>
+          {formContent}
+        </section>
+      ) : (
+        <Dialog open title={composerTitle} wide className="hu-mail-compose-modal" onClose={requestClose} {...(readOnly ? { initialFocusRef: title } : forwarding || newTopic ? { initialFocusRef: recipientControl } : {})}>
+          {formContent}
+        </Dialog>
+      )}
       {discard && (
         <Dialog
           open
           title="丢弃草稿？"
           description="本机的草稿将被丢弃。"
-          onClose={() => setDiscard(false)}
+          onClose={() => setDiscard(null)}
           actions={
             <>
-              <Button onClick={() => setDiscard(false)}>取消</Button>
+              <Button onClick={() => setDiscard(null)}>继续编辑</Button>
+              {discard === "close" && (
+                <Button
+                  onClick={() => {
+                    setDiscard(null);
+                    close();
+                  }}
+                >
+                  保存草稿并关闭
+                </Button>
+              )}
               <Button
                 variant="danger"
                 onClick={() => {
-                  setDiscard(false);
+                  setDiscard(null);
                   void run("discard");
                 }}
               >
@@ -624,6 +681,6 @@ export function MailComposer({
           已提交的投递记录仍可在发件箱查看。
         </Dialog>
       )}
-    </section>
+    </>
   );
 }

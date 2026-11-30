@@ -13,7 +13,7 @@ import { machineId } from "../../packages/vault/src/vault.js";
 import { startCodexResponsesFixture } from "../../plugins/agent-cli/test/fixtures/codex-responses.js";
 import type { RecentTaskRun } from "../../plugins/tasks/src/engine/dispatch-store.js";
 import { candidateEnvironment } from "./helpers/candidate-package.js";
-import { clearProfileZoom, rmTree, testEnv, USER_DATA_ARG } from "./helpers/launch.js";
+import { clearProfileZoom, rmTree, stubSystemTrash, testEnv, USER_DATA_ARG } from "./helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeRename } from "./helpers/tree.js";
 import { call, engineReady } from "./knowledge/session-slow-bridge.js";
 
@@ -125,9 +125,9 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
 
     await page
       .getByTestId("task-row")
-      .getByRole("combobox", { name: /任务状态 写发布说明/ })
-      .selectOption("completed");
-    await expect(page.locator('section[data-group="completed"] [data-testid=task-row]')).toHaveCount(1);
+      .getByRole("checkbox", { name: "完成任务 写发布说明" })
+      .click();
+    await expect(page.locator('section[data-group="completed"] [data-testid=task-row]')).toHaveCount(1, { timeout: 10_000 });
     await expect.poll(file).toContain("status: completed");
 
     // 杀死 Engine 进程 → 界面提示 → 重启恢复
@@ -501,15 +501,15 @@ test("文档标签条：打开多篇笔记各有一个标签，点标签切换�
     await page.getByRole("button", { name: "知识库" }).first().click();
     await treeItem(page, "甲").click();
     await treeItem(page, "乙").click();
-    const tabs = page.getByTestId("document-tab");
+    const tabs = page.getByRole("tab").and(page.getByTestId("document-tab"));
     await expect(tabs).toHaveCount(2);
-    await expect(tabs.filter({ hasText: "乙" })).toHaveAttribute("aria-current", "true");
+    await expect(tabs.filter({ hasText: "乙" })).toHaveAttribute("aria-selected", "true");
     await tabs.filter({ hasText: "甲" }).click();
-    await expect(tabs.filter({ hasText: "甲" })).toHaveAttribute("aria-current", "true");
+    await expect(tabs.filter({ hasText: "甲" })).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: "关闭 甲" }).click();
     await expect(tabs).toHaveCount(1);
     await expect(tabs.first()).toContainText("乙");
-    await expect(tabs.first()).toHaveAttribute("aria-current", "true");
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
   } finally {
     await app.close();
     rmTree(vault);
@@ -1961,14 +1961,7 @@ test("知识库：关闭自动保存后，未保存的编辑在“重命名”�
     return existsSync(file) ? readFileSync(file, "utf8") : "";
   };
   try {
-    await app.evaluate(({ shell }, directory) => {
-      shell.trashItem = async (file) => {
-        const { mkdirSync, renameSync } = require("node:fs") as typeof import("node:fs");
-        const { basename, join } = require("node:path") as typeof import("node:path");
-        mkdirSync(directory, { recursive: true });
-        renameSync(file, join(directory, basename(file)));
-      };
-    }, systemTrash);
+    await stubSystemTrash(app, systemTrash);
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "设置" }).first().click();
@@ -1994,6 +1987,7 @@ test("知识库：关闭自动保存后，未保存的编辑在“重命名”�
 
     await edit("回收站前");
     await trashCurrentNote(page);
+    await expect(page.getByTestId("notes-delete-dialog")).toBeHidden();
     await expect.poll(() => trashed("回收站前.md")).toContain(EDIT);
     expect(existsSync(path.join(vault, "回收站前.md"))).toBe(false);
   } finally {
@@ -3264,7 +3258,8 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 项�
     // 看板：改状态后卡片移到“已完成”列
     await page.getByTestId("task-views").getByRole("tab", { name: "看板" }).click();
     await expect(page.getByTestId("board-not_started").getByTestId("board-card")).toHaveCount(2);
-    await page.getByTestId("board-not_started").getByTestId("board-card").filter({ hasText: "买咖啡豆" }).getByTestId("task-status").selectOption("completed");
+    await page.getByTestId("board-not_started").getByTestId("board-card").filter({ hasText: "买咖啡豆" }).getByTestId("task-status").click();
+    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
     await expect(page.getByTestId("board-completed").getByTestId("board-card")).toHaveCount(1, { timeout: 10_000 });
 
     // 月历：今天的任务出现在当月

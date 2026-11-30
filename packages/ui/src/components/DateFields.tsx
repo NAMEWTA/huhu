@@ -276,7 +276,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
               {timeZone === null ? (language.startsWith("en") ? "Workbench time zone is unavailable." : "工作台时区不可用。") : zone}
               {overlap && occurrence ? ` · ${labels.overlap} · ${labels[occurrence]} (${formatOffset(overlap[occurrence].offset)})` : ""}
             </Text>
-            <FieldError className="hu-field-error">{error}</FieldError>
+            <FieldError className="hu-field-error">{error ? <span role="alert">{error}</span> : undefined}</FieldError>
             <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
               <Calendar className="hu-date-calendar">
                 <CalendarNavigation monthPicker />

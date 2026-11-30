@@ -5,6 +5,7 @@ import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CalendarDateField, CalendarDateRangeField, DateTimeField, type DateRange } from "../src/components/DateFields.js";
+import { Dialog } from "../src/components/Dialog.js";
 import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime } from "../src/components/date-values.js";
 import { HostDateField } from "../src/components/host-ui.js";
 
@@ -111,20 +112,52 @@ test("中文日期按年、月、日排列，键入与方向键更新 FormData",
 test("提交时本地时刻缺口不会把上一次有效值当成当前输入", async () => {
   const initial: HostDateTime = { kind: "instant", value: "2026-03-08T06:30:00.000Z" };
   const updated = vi.fn();
+  const submitted = vi.fn((event: { preventDefault(): void }) => event.preventDefault());
   await act(() =>
     root.render(
-      <form>
+      <form onSubmit={submitted}>
         <DateTimeField label="排程" field={initial} timeZone={newYork} onChange={updated} />
+        <button type="submit">保存</button>
       </form>,
     ),
   );
   const form = container.querySelector("form")!;
   expect(form.checkValidity()).toBe(true);
   await press(segment("hour"), "ArrowUp");
-  expect(container.textContent).toContain("此时区没有这个时间");
+  await act(() => form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+  expect(form.querySelector('[role="alert"]')?.textContent).toContain("此时区没有这个时间");
+  expect(submitted).not.toHaveBeenCalled();
   const nativeField = form.querySelector<HTMLInputElement>("input[hidden]")!;
   expect(nativeField.validity.valid).toBe(false);
   expect(updated).not.toHaveBeenCalled();
+});
+
+test("先聚焦对话框的日期编辑段，取消时回到打开按钮", async () => {
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function () { this.open = false; };
+  function FollowUp() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>安排跟进</button>
+        <Dialog title="一次性跟进" open={open} onClose={() => setOpen(false)}>
+          <form>
+            <DateTimeField label="跟进时间" field={{ kind: "instant", value: null }} timeZone={newYork} onChange={() => undefined} />
+            <input aria-label="备注" />
+          </form>
+        </Dialog>
+      </>
+    );
+  }
+  await act(() => root.render(<FollowUp />));
+  const trigger = container.querySelector("button")!;
+  await act(() => {
+    trigger.focus();
+    trigger.click();
+  });
+  expect(document.activeElement).toBe(segment("year"));
+  await act(() => container.querySelector("dialog")!.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true })));
+  expect(document.activeElement).toBe(trigger);
 });
 
 test("区间组件保留两个日期，方向键编辑结束日期", async () => {

@@ -1,4 +1,4 @@
-import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
+import { calendarTrigger, dateSegment, fillDate } from "../helpers/date-fields.js";
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
@@ -1447,7 +1447,7 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await schedule.click();
     const editor = page.getByRole("dialog", { name: "一次性跟进", exact: true });
     const timestamp = editor.getByRole("group", { name: "跟进时间", exact: true });
-    await expect(timestamp).toBeFocused();
+    await expect(dateSegment(timestamp, "year")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(schedule).toBeFocused();
     await schedule.click();
@@ -1540,8 +1540,12 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
 });
 
 test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换 Vault", async () => {
-  const { page, close } = await openApp();
+  const { app, page, close } = await openApp();
+  const other = mkdtempSync(path.join(tmpdir(), "huhu-switch-vault-"));
   try {
+    await app.evaluate(({ dialog }, selected) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selected] });
+    }, other);
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
@@ -1549,11 +1553,14 @@ test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换 Vau
     await expect(explorer.getByRole("button", { name: "切换 Vault" })).toHaveCount(0);
     await page.getByTestId("vault-name").click();
     await page.getByTestId("vault-open-other").click();
-    await expect(page.getByTestId("svault-switch-dialog")).toBeVisible();
-    await page.getByRole("button", { name: "取消" }).click();
-    await expect(page.getByTestId("svault-switch-dialog")).toHaveCount(0);
+    const switcher = page.getByTestId("svault-switch-dialog");
+    await expect(switcher.getByRole("heading")).toHaveText(`切换到 ${path.basename(other)}`);
+    await switcher.getByRole("button", { name: "取消" }).click();
+    await expect(switcher).toHaveCount(0);
+    await expect(explorer.getByText("文件资源管理器")).toBeVisible();
   } finally {
     await close();
+    rmTree(other);
   }
 });
 
@@ -2601,7 +2608,7 @@ test("AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await page.getByTestId("notes-section-tags").click();
-    const tagged = page.getByTestId("notes-explorer-tree").getByTestId("note-item");
+    const tagged = page.getByTestId("notes-explorer-tree").locator(".hu-knowledge-tree-line").filter({ has: page.getByTestId("note-item") });
     await expect(tagged.filter({ hasText: "欢迎使用 HUHU" })).toContainText("入门");
     await expect(tagged.filter({ hasText: "双链示例" })).toContainText("示例");
     await page.getByRole("button", { name: "入门", exact: true }).click();

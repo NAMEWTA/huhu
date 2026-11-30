@@ -66,7 +66,7 @@ async function waitFor(assert: () => void) {
   });
 }
 
-async function mount(options: { access?: Promise<Response>; read?: Promise<Response>; firstWrite?: Promise<Response> } = {}) {
+async function mount(options: { access?: Promise<Response>; read?: Promise<Response>; firstWrite?: Promise<Response>; accounts?: MailAccount[] } = {}) {
   const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
   const writes: Partial<Settings["mail"]>[] = [];
   let stored = defaults;
@@ -85,7 +85,7 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
         stored = mergeSettings(stored, input.patch);
         return ok(stored);
       case "mail.accounts.list":
-        return ok({ available: true, accounts: [account] });
+        return ok({ available: true, accounts: options.accounts ?? [account] });
       default:
         return ok(null);
     }
@@ -106,7 +106,7 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
     );
   await render(true);
   const separator = () => container.querySelector<HTMLElement>('[role="separator"][aria-label="调整账号栏宽度"]');
-  await waitFor(() => expect(separator()).not.toBeNull());
+  await waitFor(() => expect(container.querySelector(options.accounts?.length === 0 ? "[data-testid=mail-no-accounts]" : "[data-mail-account]")).not.toBeNull());
   if (!options.access) {
     const compose = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "写信");
     await waitFor(() => expect(compose?.disabled).toBe(false));
@@ -118,6 +118,14 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
   const width = () => separator()?.getAttribute("aria-valuenow");
   return { ui, writes, width, resize, render, cache: () => cache! };
 }
+
+it("keeps the account, conversation and reading columns when the Vault has no mailboxes", async () => {
+  await mount({ accounts: [] });
+  expect(container.querySelector(".hu-mail-account-sidebar")?.textContent).toContain("还没有邮箱");
+  expect(container.querySelector(".hu-mail-conversation-list [data-testid=mail-no-accounts]")?.textContent).toContain("添加第一个邮箱");
+  expect(container.querySelector(".hu-mail-reading-empty")?.textContent).toContain("选择一段对话");
+  expect(container.querySelector('[aria-label="邮件工作区"]')).toBeNull();
+});
 
 it("persists the first resize once the Vault is confirmed writable", async () => {
   const access = Promise.withResolvers<Response>();

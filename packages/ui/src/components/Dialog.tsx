@@ -34,7 +34,10 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
     const invoker = returnFocusRef?.current ?? previousFocus;
     if (open && !d.open) {
       d.showModal();
-      const initial = initialFocusRef?.current ?? d.querySelector<HTMLElement>(".hu-modal-body input:not([type=hidden]), .hu-modal-body textarea, .hu-modal-body select");
+      const body = d.querySelector(".hu-modal-body");
+      const initial = initialFocusRef?.current ?? body?.querySelector<HTMLElement>(
+        'input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])',
+      );
       initial?.focus();
     }
     if (!open && d.open) d.close();

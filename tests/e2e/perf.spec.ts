@@ -292,7 +292,7 @@ test("任务列表 1,000 行滚动：没有超过 50 ms 的长任务", async () 
     const pendingRows = page.locator('[data-group="not_started"]').getByTestId("task-row");
     await pendingRows.nth(39).getByRole("button").last().focus();
     await page.keyboard.press("Tab");
-    await expect(pendingRows.nth(40).getByTestId("task-status")).toBeFocused();
+    await expect(pendingRows.nth(40).getByRole("checkbox")).toBeFocused();
   } finally {
     await diagnostics?.finishProfile();
     await diagnostics?.attach("before-close");

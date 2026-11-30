@@ -10,6 +10,7 @@ import {
   RESERVED_FRONTMATTER_KEY,
 } from '../frontmatter/schema.ts';
 import { composeWithDerivedFrontmatter } from './compose.ts';
+import { FORM_WRITE_ORIGIN } from './form-write-origin.ts';
 import {
   applyPatchToFm,
   applyPathDeleteToFm,
@@ -26,12 +27,6 @@ import {
   readFmKeys,
   readFmRegionWithError,
 } from './frontmatter-region.ts';
-
-export const FORM_WRITE_ORIGIN = Object.freeze({
-  source: 'local' as const,
-  skipStoreHooks: false,
-  context: Object.freeze({ origin: 'form-write' as const }),
-});
 
 export interface FrontmatterDocProvider {
   document: Y.Doc;
