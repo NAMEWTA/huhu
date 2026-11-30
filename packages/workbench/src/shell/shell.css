@@ -892,6 +892,19 @@
   .shell-column-resizer:hover {
     background: var(--tag-4);
   }
+  .shell-module-area,
+  .shell-module-row {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .shell-module-area {
+    flex-direction: column;
+  }
+  .shell-module-row {
+    position: relative;
+  }
   .shell-tab-strip {
     --hu-tab-height: 38px;
   }
@@ -1737,7 +1750,7 @@
     /* stylelint-disable declaration-no-important -- 覆盖元素上的内联 width（AppShell 的 style 属性按侧栏宽度设置） */
     .hu-primary-nav {
       position: absolute;
-      left: 52px;
+      left: 0;
       top: 0;
       bottom: 0;
       width: 210px !important;

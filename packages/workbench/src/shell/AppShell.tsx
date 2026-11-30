@@ -222,43 +222,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                     <div className="hu-rail-bottom">{system.map(railItem)}</div>
                   </nav>
                 ) : null}
-                {!s.focusMode && shellNav && active && !s.sidebarCollapsed ? (
-                  <>
-                    <aside className="hu-primary-nav" aria-label="模块侧栏" data-region="sidebar" style={{ width: s.sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : s.sidebarWidth }}>
-                      <div className="hu-nav-heading">
-                        <strong>{active.title}</strong>
-                      </div>
-                      <div className="shell-section-nav">
-                        {sections.map((x, i) => (
-                          <Fragment key={x.id}>
-                            {x.group && x.group !== sections[i - 1]?.group ? <div className="shell-section-nav-group">{x.group}</div> : null}
-                            <button type="button" title={x.label} data-testid={`${active.id}-nav-${x.id}`} className={x.id === section ? "active" : ""} aria-current={x.id === section ? "page" : undefined} onClick={() => setSection(x.id)}>
-                              {x.icon}
-                              <span>{x.label}</span>
-                            </button>
-                          </Fragment>
-                        ))}
-                      </div>
-                      <div className="shell-nav-bottom">{active.description ? <div className="shell-nav-module-description">{active.description}</div> : null}</div>
-                    </aside>
-                    <div
-                      className="shell-column-resizer"
-                      role="separator"
-                      aria-label="调整导航栏宽度"
-                      aria-orientation="vertical"
-                      aria-valuenow={s.sidebarWidth}
-                      aria-valuemin={SIDEBAR_MIN}
-                      aria-valuemax={SIDEBAR_MAX}
-                      tabIndex={0}
-                      onPointerDown={startResize}
-                      onKeyDown={(e) => {
-                        if (e.key === "ArrowRight") s.setSidebarWidth(s.sidebarWidth + 12);
-                        if (e.key === "ArrowLeft") s.setSidebarWidth(s.sidebarWidth - 12);
-                      }}
-                    />
-                  </>
-                ) : null}
-                <main className="hu-main-shell" data-region="content">
+                <div className="shell-module-area">
                   <TabStrip
                     idBase={moduleTabId}
                     className="shell-tab-strip"
@@ -282,77 +246,124 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       </>
                     }
                   />
-                  <div className="hu-breadcrumb-bar">
-                    <div className="hu-breadcrumb">
-                      <Folder size={13} aria-hidden />
-                      <span>{vaultName}</span>
-                      <ChevronRight size={12} aria-hidden />
-                      <span className="current">{active?.title ?? "—"}</span>
-                    </div>
-                    <div className="row">
-                      <span className="shell-quiet-button" data-testid="engine-state">
-                        {engineState === "ready" ? <CheckCircle2 size={13} aria-hidden /> : <AlertCircle size={13} aria-hidden />}
-                        <span>{ENGINE_TEXT[engineState]}</span>
-                      </span>
-                      {engineState === "ready" ? statusSlot : null}
-                    </div>
-                  </div>
-                  {engineState !== "ready" ? (
-                    <Banner
-                      tone={engineState === "starting" ? "blue" : "danger"}
-                      action={
-                        engineState === "crashed" || engineState === "stopped" ? (
-                          <button type="button" className="hu-btn" onClick={onRestartEngine}>
-                            重启引擎
-                          </button>
-                        ) : null
-                      }
-                    >
-                      {engineState === "starting" ? "工作台引擎正在启动…" : "工作台引擎未连接"}
-                    </Banner>
-                  ) : null}
-                  {notice ? (
-                    <Banner tone="warning" data-testid="shell-notice">
-                      {notice}
-                    </Banner>
-                  ) : null}
-                  {active?.nav === "tabs" && sections.length > 0 ? (
-                    <Segmented
-                      className="hu-module-local-tabs"
-                      label={`${active.title}页面`}
-                      value={section}
-                      options={sections.map((x) => ({ value: x.id, label: x.label, ...(x.tabIcon ? { icon: x.tabIcon } : {}) }))}
-                      onChange={setSection}
-                    />
-                  ) : null}
-                  <div className={`shell-main-body hu-module-${active?.id ?? "none"} hu-module-section-${section}`}>
-                    <div className="shell-page-surface" role={active ? "tabpanel" : undefined} aria-labelledby={active ? stripTabId(moduleTabId, active.id) : undefined}>
-                      {Notes && engineState === "ready" ? (
-                        <div style={{ display: showNotes ? "contents" : "none" }}>
-                          <ModuleBoundary moduleId="notes">
-                            <Notes active={showNotes || active?.id === "home"} section={s.sections.notes ?? ""} onSection={(id) => s.setSection("notes", id)} onNavigate={navigate} />
-                          </ModuleBoundary>
+                  <div className="shell-module-row">
+                    {!s.focusMode && shellNav && active && !s.sidebarCollapsed ? (
+                      <>
+                        <aside className="hu-primary-nav" aria-label="模块侧栏" data-region="sidebar" style={{ width: s.sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : s.sidebarWidth }}>
+                          <div className="hu-nav-heading">
+                            <strong>{active.title}</strong>
+                          </div>
+                          <div className="shell-section-nav">
+                            {sections.map((x, i) => (
+                              <Fragment key={x.id}>
+                                {x.group && x.group !== sections[i - 1]?.group ? <div className="shell-section-nav-group">{x.group}</div> : null}
+                                <button
+                                  type="button"
+                                  title={x.label}
+                                  data-testid={`${active.id}-nav-${x.id}`}
+                                  className={x.id === section ? "active" : ""}
+                                  aria-current={x.id === section ? "page" : undefined}
+                                  onClick={() => setSection(x.id)}
+                                >
+                                  {x.icon}
+                                  <span>{x.label}</span>
+                                </button>
+                              </Fragment>
+                            ))}
+                          </div>
+                          <div className="shell-nav-bottom">{active.description ? <div className="shell-nav-module-description">{active.description}</div> : null}</div>
+                        </aside>
+                        <div
+                          className="shell-column-resizer"
+                          role="separator"
+                          aria-label="调整导航栏宽度"
+                          aria-orientation="vertical"
+                          aria-valuenow={s.sidebarWidth}
+                          aria-valuemin={SIDEBAR_MIN}
+                          aria-valuemax={SIDEBAR_MAX}
+                          tabIndex={0}
+                          onPointerDown={startResize}
+                          onKeyDown={(e) => {
+                            if (e.key === "ArrowRight") s.setSidebarWidth(s.sidebarWidth + 12);
+                            if (e.key === "ArrowLeft") s.setSidebarWidth(s.sidebarWidth - 12);
+                          }}
+                        />
+                      </>
+                    ) : null}
+                    <main className="hu-main-shell" data-region="content">
+                      <div className="hu-breadcrumb-bar">
+                        <div className="hu-breadcrumb">
+                          <Folder size={13} aria-hidden />
+                          <span>{vaultName}</span>
+                          <ChevronRight size={12} aria-hidden />
+                          <span className="current">{active?.title ?? "—"}</span>
                         </div>
-                      ) : null}
-                      {!showNotes &&
-                        (Active && active && engineState === "ready" ? (
-                          <ModuleBoundary moduleId={active.id}>
-                            <Active section={section} onSection={setSection} onNavigate={navigate} registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, active.id, guard)} />
-                          </ModuleBoundary>
-                        ) : !active ? (
-                          <EmptyState
-                            title="没有打开的功能"
-                            hint="选择左侧的模块开始。"
-                            action={
-                              <button type="button" className="hu-btn" onClick={() => s.setPaletteOpen(true)}>
-                                打开功能标签
+                        <div className="row">
+                          <span className="shell-quiet-button" data-testid="engine-state">
+                            {engineState === "ready" ? <CheckCircle2 size={13} aria-hidden /> : <AlertCircle size={13} aria-hidden />}
+                            <span>{ENGINE_TEXT[engineState]}</span>
+                          </span>
+                          {engineState === "ready" ? statusSlot : null}
+                        </div>
+                      </div>
+                      {engineState !== "ready" ? (
+                        <Banner
+                          tone={engineState === "starting" ? "blue" : "danger"}
+                          action={
+                            engineState === "crashed" || engineState === "stopped" ? (
+                              <button type="button" className="hu-btn" onClick={onRestartEngine}>
+                                重启引擎
                               </button>
-                            }
-                          />
-                        ) : null)}
-                    </div>
+                            ) : null
+                          }
+                        >
+                          {engineState === "starting" ? "工作台引擎正在启动…" : "工作台引擎未连接"}
+                        </Banner>
+                      ) : null}
+                      {notice ? (
+                        <Banner tone="warning" data-testid="shell-notice">
+                          {notice}
+                        </Banner>
+                      ) : null}
+                      {active?.nav === "tabs" && sections.length > 0 ? (
+                        <Segmented
+                          className="hu-module-local-tabs"
+                          label={`${active.title}页面`}
+                          value={section}
+                          options={sections.map((x) => ({ value: x.id, label: x.label, ...(x.tabIcon ? { icon: x.tabIcon } : {}) }))}
+                          onChange={setSection}
+                        />
+                      ) : null}
+                      <div className={`shell-main-body hu-module-${active?.id ?? "none"} hu-module-section-${section}`}>
+                        <div className="shell-page-surface" role={active ? "tabpanel" : undefined} aria-labelledby={active ? stripTabId(moduleTabId, active.id) : undefined}>
+                          {Notes && engineState === "ready" ? (
+                            <div style={{ display: showNotes ? "contents" : "none" }}>
+                              <ModuleBoundary moduleId="notes">
+                                <Notes active={showNotes || active?.id === "home"} section={s.sections.notes ?? ""} onSection={(id) => s.setSection("notes", id)} onNavigate={navigate} />
+                              </ModuleBoundary>
+                            </div>
+                          ) : null}
+                          {!showNotes &&
+                            (Active && active && engineState === "ready" ? (
+                              <ModuleBoundary moduleId={active.id}>
+                                <Active section={section} onSection={setSection} onNavigate={navigate} registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, active.id, guard)} />
+                              </ModuleBoundary>
+                            ) : !active ? (
+                              <EmptyState
+                                title="没有打开的功能"
+                                hint="选择左侧的模块开始。"
+                                action={
+                                  <button type="button" className="hu-btn" onClick={() => s.setPaletteOpen(true)}>
+                                    打开功能标签
+                                  </button>
+                                }
+                              />
+                            ) : null)}
+                        </div>
+                      </div>
+                    </main>
                   </div>
-                </main>
+                </div>
               </div>
               <footer className="shell-status-bar">{engineState === "ready" ? statusBar : null}</footer>
             </div>
