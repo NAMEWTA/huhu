@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { validateWorkspacePackage } from "@huhu/plugin-homecli/engine";
 import { validateMailPackage } from "@huhu/plugin-mail/engine";
+import { prepareKnowledgeRestore } from "@huhu/plugin-notes/engine";
 import { validateSafePackage } from "@huhu/plugin-safe/engine";
 import { importPackage } from "@huhu/vault";
 
@@ -58,6 +59,7 @@ export function importPackageTo(zipPath: string, target: string): OpenFailure | 
   try {
     importPackage(zipPath, target, {
       regenerateId: true,
+      prepareStaging: (files) => prepareKnowledgeRestore(files, undefined, false),
       validateStaging(files, restored) {
         validateSafePackage(files);
         validateMailPackage(files, restored);

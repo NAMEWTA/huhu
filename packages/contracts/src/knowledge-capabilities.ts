@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  KNOWLEDGE_LIMITS, KnowledgeAnchor, KnowledgeEpochs, KnowledgeHash, KnowledgeId,
+  KNOWLEDGE_LIMITS, KnowledgeAdmission, KnowledgeAnchor, KnowledgeEpochs, KnowledgeId,
   KnowledgeInstant, KnowledgeMemoryType, KnowledgePurpose, KnowledgeReason, KnowledgeRef,
   KnowledgeRevisionId, KnowledgeScope, KnowledgeSequence, KnowledgeSessionIdentity,
   KnowledgeSource, KnowledgeSourcePermissions, KnowledgeValidTimeFields, KnowledgeVaultPath,
@@ -11,6 +11,7 @@ import {
   KnowledgeFreshness, KnowledgeIndexRun, KnowledgeIndexStatus, KnowledgeQueryLimit, KnowledgeReadInput,
   KnowledgeReadOutput, KnowledgeSearchInput, KnowledgeSearchOutput,
 } from "./knowledge-read.js";
+import { knowledgeSkillContracts } from "./knowledge-skills.js";
 import { NativeHistorySource } from "./native-history.js";
 
 const cursor = z.string().min(1).optional();
@@ -84,6 +85,11 @@ const cleanup = z.strictObject({
   reason: z.string().min(1).optional(),
 });
 
+const cleanupStatus = z.strictObject({ cleanupId: KnowledgeId, deletionEpoch: KnowledgeSequence, cleanup: z.array(cleanup) });
+const memoryTimeline = z.strictObject({
+  ref: KnowledgeRef, status: KnowledgeAdmission, recordedAt: KnowledgeInstant, supersededAt: KnowledgeInstant.nullable(),
+  validFrom: KnowledgeInstant.nullable(), validTo: KnowledgeInstant.nullable(),
+});
 const wikiSelector = z.strictObject({ scope, collectionId: z.string().min(1).optional(), pageId: KnowledgeId.optional(), budget });
 const wikiBuild = z.strictObject({
   buildId: KnowledgeId,
@@ -97,6 +103,9 @@ const wikiBuild = z.strictObject({
     failed: KnowledgeSequence,
     skipped: KnowledgeSequence,
   }),
+  work: z.strictObject({
+    extracted: KnowledgeSequence, reused: KnowledgeSequence, backlog: KnowledgeSequence, pendingTopics: KnowledgeSequence, reviewedTopics: KnowledgeSequence,
+  }).optional(),
   reason: KnowledgeReason.optional(),
 });
 const wikiDiagnostic = z.strictObject({
@@ -134,14 +143,6 @@ const job = z.strictObject({
     })),
     reason: z.string().optional(),
   }).optional(),
-});
-const skill = z.strictObject({
-  skillId: KnowledgeId,
-  revision: KnowledgeRevisionId,
-  title: z.string(),
-  contentHash: KnowledgeHash,
-  state: z.enum(["draft", "approved", "rejected", "suspended"]),
-  sourceRefs: z.array(KnowledgeRef),
 });
 const policyGrant = z.strictObject({
   subject: z.string().min(1),
@@ -186,7 +187,7 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     }),
   },
   "knowledge.sources.list": {
-    input: z.strictObject({ scope, cursor, limit: KnowledgeQueryLimit }),
+    input: z.strictObject({ scope, path: KnowledgeVaultPath.optional(), cursor, limit: KnowledgeQueryLimit }),
     output: z.strictObject({ sources: z.array(KnowledgeSource.extend({
       configurationRevision: expectedRevision,
       retain: z.boolean(),
@@ -207,6 +208,13 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     }),
     output: operationReceipt.extend({ accepted: KnowledgeSequence, rejected: KnowledgeSequence, checkpoint: sourceCheckpoint.optional(),
       status: sessionStatus, reasons: z.array(z.string()), more: z.boolean() }),
+  },
+  "knowledge.restore.status": {
+    input: z.strictObject({}), output: z.strictObject({ isolated: z.boolean(), deletionEpoch: KnowledgeSequence }),
+  },
+  "knowledge.restore.approve": {
+    input: z.strictObject({ expectedDeletionEpoch: KnowledgeSequence }),
+    output: operationReceipt,
   },
   "knowledge.cite": {
     input: z.union([
@@ -238,9 +246,14 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     input: forgetInput,
     output: z.discriminatedUnion("mode", [
       z.strictObject({ mode: z.literal("preview"), ref: KnowledgeRef, cleanup: z.array(cleanup) }),
-      operationReceipt.extend({ mode: z.literal("apply"), ...KnowledgeEpochs.shape, cleanup: z.array(cleanup) }),
+      operationReceipt.extend({ mode: z.literal("apply"), ...KnowledgeEpochs.shape, cleanupId: KnowledgeId, cleanup: z.array(cleanup) }),
     ]),
   },
+  "memory.core.remove": { input: target, output: operationReceipt },
+  "memory.timeline": { input: z.strictObject({ ref: KnowledgeRef }), output: z.array(memoryTimeline) },
+  "memory.cleanup.list": { input: z.strictObject({}), output: z.array(cleanupStatus) },
+  "memory.cleanup.read": { input: z.strictObject({ cleanupId: KnowledgeId }), output: cleanupStatus },
+  "memory.cleanup.retry": { input: z.strictObject({ cleanupId: KnowledgeId }), output: cleanupStatus },
   "wiki.compile": {
     input: wikiSelector.extend({ sourceIds: z.array(sourceId).optional(), mode: z.enum(["incremental", "rebuild"]).default("incremental") }),
     output: occurrenceReceipt,
@@ -256,6 +269,10 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
   "wiki.diff": {
     input: z.strictObject({ pageId: KnowledgeId, fromRevision: KnowledgeRevisionId, toRevision: KnowledgeRevisionId, budget }),
     output: z.strictObject({ from: KnowledgeRef, to: KnowledgeRef, diff: z.string(), truncated: z.boolean() }),
+  },
+  "wiki.history": {
+    input: z.strictObject({ pageId: KnowledgeId }),
+    output: z.array(z.strictObject({ ref: KnowledgeRef, revision: KnowledgeRevisionId, at: KnowledgeInstant, reason: z.string(), current: z.boolean() })),
   },
   "wiki.restore": { input: target, output: operationReceipt },
   "knowledge.jobs.list": {
@@ -276,22 +293,7 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     ]),
     output: KnowledgeIndexRun,
   },
-  "memory.skills.propose": {
-    input: z.strictObject({ experienceRef: KnowledgeRef, title: z.string().min(1), draft: z.string().min(1) }),
-    output: operationReceipt,
-  },
-  "memory.skills.review": {
-    input: z.strictObject({ skillId: KnowledgeId, expectedRevision, contentHash: KnowledgeHash, action: z.enum(["approve", "reject", "revoke"]) }),
-    output: operationReceipt,
-  },
-  "memory.skills.list": {
-    input: z.strictObject({ scope, cursor, limit: KnowledgeQueryLimit }),
-    output: z.strictObject({ skills: z.array(skill), nextCursor: cursor }),
-  },
-  "memory.skills.read": {
-    input: z.strictObject({ skillId: KnowledgeId, revision: KnowledgeRevisionId.optional(), budget }),
-    output: skill.extend({ content: z.string().optional(), truncated: z.boolean() }),
-  },
+  ...knowledgeSkillContracts,
   "knowledge.policy.read": { input: z.strictObject({ subject: z.string().min(1).optional(), scope }), output: policy },
   "knowledge.policy.update": { input: z.strictObject({ expectedRevision, grants: z.array(policyGrant) }), output: policy },
 } as const satisfies Record<`knowledge.${string}` | `memory.${string}` | `wiki.${string}`, { input: z.ZodType; output: z.ZodType }>;

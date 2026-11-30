@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
 import { normalizeRelPath, type VaultFiles } from "@huhu/vault";
+import { ManagedHistory, type ResolveManagedHistory } from "./managed-history.js";
+import { purgeShadowHistory } from "./shadow-cleanup.js";
 import { GitRunner } from "./git.js";
 
 export type HistorySource = "edit" | "restore" | "checkpoint" | "sync" | "external";
@@ -25,13 +27,19 @@ export const historyPathSupported = (rel: string) => TEXT.test(rel) && !SKIP_PRE
 /** 文件历史：`.huhu/history/git` shadow 仓库，与用户自己的 Git 互不影响。 */
 export class FileHistory {
   private git: GitRunner;
+  private readonly managed: ManagedHistory;
+  private readonly forgottenPaths = new Set<string>();
+  private readonly redactions = new Set<{ sources: ReadonlySet<string>; sensitive(text: string): boolean }>();
   private ready: Promise<void> | null = null;
   private tail: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly files: VaultFiles,
     private readonly now: () => Date = () => new Date(),
+    private readonly resolveManaged: ResolveManagedHistory = () => undefined,
+    private readonly permitsContent: (path: string, bytes: Uint8Array) => boolean = () => true,
   ) {
+    this.managed = new ManagedHistory(files, now);
     const dir = path.join(files.root, ".huhu", "history", "git");
     this.git = new GitRunner({ gitDir: dir, workTree: files.root, env: { GIT_AUTHOR_NAME: "HUHU", GIT_AUTHOR_EMAIL: "huhu@localhost", GIT_COMMITTER_NAME: "HUHU", GIT_COMMITTER_EMAIL: "huhu@localhost", GIT_CONFIG_NOSYSTEM: "1" } });
   }
@@ -83,32 +91,29 @@ export class FileHistory {
   recordRevision(rel: string, bytes: Buffer, executable: boolean, source: "edit" | "external", intent: string, recovering: boolean): Promise<HistoryEntry | null> {
     this.files.assertWritable();
     const p = normalizeRelPath(rel);
-    return this.exclusive(() => this.recordSnapshot(p, bytes, source, null, undefined, executable ? "100755" : "100644", { id: intent, recovering }));
+    return this.exclusive(() => {
+      const governed = this.resolveManaged(p);
+      if (!this.canRecord(p, bytes) || governed && (governed.blocked || !governed.id)) return Promise.resolve(null);
+      return governed?.id ? this.managed.record(governed.id, p, bytes, source, null, intent)
+        : this.recordSnapshot(p, bytes, source, null, undefined, executable ? "100755" : "100644", { id: intent, recovering });
+    });
   }
 
   private async recordLocked(rel: string, source: HistorySource, title: string | null = null, expectedVersion?: string, check?: () => void): Promise<HistoryEntry | null> {
     this.files.assertWritable();
     const p = normalizeRelPath(rel);
     check?.();
-    if (expectedVersion !== undefined) {
-      const current = this.files.read(p);
-      if (!current) throw errors.notFound(p);
-      if (current.version !== expectedVersion) throw errors.versionConflict(current.version);
-      if (!this.recordable(p)) return null;
-      return this.recordSnapshot(p, current.bytes, source, title, check);
+    const governed = this.resolveManaged(p);
+    const file = this.files.read(p);
+    if (!file || !this.canRecord(p, file.bytes) || governed?.blocked) return null;
+    if (governed) {
+      if (!governed.id || !this.recordable(p)) return null;
+      if (expectedVersion !== undefined && expectedVersion !== file.version) throw errors.versionConflict(file.version);
+      return this.managed.record(governed.id, p, file.bytes, source, title);
     }
+    if (expectedVersion !== undefined && expectedVersion !== file.version) throw errors.versionConflict(file.version);
     if (!this.recordable(p)) return null;
-    await this.init();
-    await this.git.run(["add", "--force", "--", p]);
-    const diff = await this.git.run(["diff", "--cached", "--quiet", "--", p]).then(
-      () => false,
-      () => true,
-    );
-    if (!diff && !title) return null;
-    const subject = `${source}|${title ?? ""}|${p}`;
-    await this.git.run(["commit", "--quiet", "--allow-empty", "-m", subject, "--date", this.now().toISOString(), "--only", "--", p], { env: { GIT_COMMITTER_DATE: this.now().toISOString() } }); // 命名版本允许内容未变
-    const head = (await this.git.run(["rev-parse", "HEAD"])).stdout.trim();
-    return { id: head, at: this.now().toISOString(), source, title, path: p, size: statSync(this.files.abs(p)).size };
+    return this.recordSnapshot(p, file.bytes, source, title, check);
   }
 
   /** Publish the checked bytes, even if the editor saves a new version during the Git calls. */
@@ -132,6 +137,7 @@ export class FileHistory {
       if (head && !title && (await this.git.run(["rev-parse", `${head}^{tree}`])).stdout.trim() === tree) return null;
       const id = (await this.git.run(["commit-tree", tree, ...(head ? ["-p", head] : []), "-m", `${source}|${title ?? ""}|${p}`, ...(marker ? ["-m", marker] : [])], { env })).stdout.trim();
       check?.();
+      if (!this.canRecord(p, bytes) || this.resolveManaged(p)) return null;
       await this.git.run(["update-ref", "HEAD", id, head || "0".repeat(id.length)]);
       return { id, at, source, title, path: p, size: bytes.length };
     } finally {
@@ -149,6 +155,13 @@ export class FileHistory {
     const f = normalizeRelPath(from);
     const t = normalizeRelPath(to);
     if (!this.recordable(t)) return;
+    const file = this.files.read(t);
+    if (!file || !this.canRecord(t, file.bytes)) return;
+    const governed = this.resolveManaged(t) ?? this.resolveManaged(f);
+    if (governed) {
+      if (governed.id && !governed.blocked) await this.managed.record(governed.id, t, file.bytes, "edit", null);
+      return;
+    }
     await this.init();
     const head = (await this.git.run(["rev-parse", "--verify", "--quiet", "HEAD"], { okCodes: [1] })).stdout.trim();
     if (head) await this.git.run(["read-tree", head]);
@@ -163,6 +176,13 @@ export class FileHistory {
   /** 时间线（含改名前的版本：--follow）。最新在前。 */
   async timeline(rel: string): Promise<HistoryEntry[]> {
     const p = normalizeRelPath(rel);
+    const governed = this.resolveManaged(p);
+    if (governed) return governed.id && !governed.blocked ? this.managed.timeline(governed.id) : [];
+    if (this.forgottenPaths.has(p)) return [];
+    return this.shadowTimeline(p);
+  }
+
+  private async shadowTimeline(p: string): Promise<HistoryEntry[]> {
     if (!existsSync(path.join(this.dir(), "HEAD"))) return [];
     const head = await this.git.run(["rev-parse", "--verify", "HEAD"]).then(
       () => true,
@@ -170,7 +190,7 @@ export class FileHistory {
     );
     if (!head) return [];
     // 内容变化的版本：按 --follow 追踪（含改名前）；内容未变的命名版本是空提交，按主题里的路径找回
-    const follow = (await this.git.run(["log", "--follow", "--name-only", "--format=%x1e%H%x1f%cI%x1f%s", "--", p])).stdout;
+    const follow = (await this.git.run(["log", "--follow", "--diff-filter=AMR", "--name-only", "--format=%x1e%H%x1f%cI%x1f%s", "--", p])).stdout;
     const named = (await this.git.run(["log", "--fixed-strings", `--grep=|${p}`, "--format=%x1e%H%x1f%cI%x1f%s"])).stdout;
     const byId = new Map<string, HistoryEntry>();
     for (const block of [...follow.split("\u001e"), ...named.split("\u001e").filter((value) => value.split("\n")[0]?.endsWith(`|${p}`))].filter((b) => b.trim())) {
@@ -191,14 +211,43 @@ export class FileHistory {
   }
 
   async read(entry: { id: string; path: string }): Promise<string> {
+    const governed = this.resolveManaged(entry.path);
+    if (governed) {
+      if (!governed.id || governed.blocked) throw errors.notFound("该版本不存在");
+      return this.managed.read(governed.id, entry.id);
+    }
+    if (this.forgottenPaths.has(entry.path)) throw errors.notFound("该版本不存在");
     // id 必须是完整提交哈希：以 -- 开头的值会被 git 当成选项（可写任意文件）
     if (!/^[0-9a-f]{40,64}$/.test(entry.id)) throw errors.invalidInput("版本 id 无效");
     if (!existsSync(path.join(this.dir(), "HEAD"))) throw errors.notFound("该版本不存在");
     try {
-      return (await this.git.run(["show", `${entry.id}:${entry.path}`])).stdout;
+      const text = (await this.git.run(["show", `${entry.id}:${entry.path}`])).stdout;
+      if (!this.canRecord(entry.path, Buffer.from(text))) throw errors.notFound("该版本不存在");
+      return text;
     } catch {
       throw errors.notFound("该版本不存在");
     }
+  }
+
+  canRecord(path: string, bytes: Uint8Array) {
+    const governed = this.resolveManaged(path);
+    if ((governed ? governed.blocked : this.forgottenPaths.has(path)) || !this.permitsContent(path, bytes)) return false;
+    return ![...this.redactions].some(({ sources, sensitive }) => sources.has(path) && sensitive(Buffer.from(bytes).toString("utf8")));
+  }
+
+  purge(selection: { ids: ReadonlySet<string>; paths: ReadonlySet<string>; sources: ReadonlySet<string>; sensitive(text: string): boolean }) {
+    for (const rel of selection.paths) this.forgottenPaths.add(rel);
+    this.redactions.add(selection);
+    return this.exclusive(async () => {
+      const aliases = this.managed.purge(selection.ids);
+      const sources = new Set(selection.sources);
+      const paths = new Set([...selection.paths, ...aliases]);
+      for (const original of [...sources]) for (const entry of await this.shadowTimeline(original)) sources.add(entry.path);
+      for (const original of [...paths]) for (const entry of await this.shadowTimeline(original)) paths.add(entry.path);
+      for (const rel of paths) this.forgottenPaths.add(rel);
+      const count = await purgeShadowHistory(this.git, this.dir(), paths, sources, selection.sensitive);
+      return { paths, sources, count };
+    });
   }
 
   /**

@@ -4,9 +4,10 @@ import { useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { ChoiceSegmented } from "@huhu/ui";
 import { CommentsHost } from "./comments/CommentsHost.js";
+import { KnowledgeSources } from "./KnowledgeSources.js";
 import { n } from "./i18n.js";
 
-export type InspectorTab = "outline" | "links" | "comments" | "history";
+export type InspectorTab = "outline" | "links" | "comments" | "history" | "sources";
 type Tab = InspectorTab;
 
 /** 文档详情抽屉（原型 knowledge-inspector）：大纲 / 关联（反向链接）/ 历史（由版本历史模块提供）。 */
@@ -44,7 +45,8 @@ export function NoteInspector({
 }) {
   const setTab = onTab;
   const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path });
-  const title = n.props.tabs[tab];
+  const labels = { ...n.props.tabs, sources: "来源" };
+  const title = labels[tab];
   return (
     <aside
       id={id}
@@ -60,11 +62,11 @@ export function NoteInspector({
       }}
     >
       <header>
-        <h3>{tab === "outline" ? n.props.outline : tab === "links" ? n.props.links : tab === "comments" ? n.props.comments : n.props.history}</h3>
+        <h3>{tab === "outline" ? n.props.outline : tab === "links" ? n.props.links : tab === "comments" ? n.props.comments : tab === "sources" ? title : n.props.history}</h3>
         <IconButton icon={X} label="关闭文档详情" data-testid="note-inspector-close" onClick={onClose} />
       </header>
       <div className="hu-knowledge-inspector-nav">
-        <ChoiceSegmented label="详情分区" value={tab} onChange={(id) => setTab(id as Tab)} items={(Object.keys(n.props.tabs) as Tab[]).map((id) => ({ id, label: n.props.tabs[id] }))} />
+        <ChoiceSegmented label="详情分区" value={tab} onChange={(id) => setTab(id as Tab)} items={(Object.keys(labels) as Tab[]).map((id) => ({ id, label: labels[id] }))} />
       </div>
       <div className="notes-inspector-scroll" aria-label={title}>
         {tab === "outline" ? (
@@ -92,6 +94,8 @@ export function NoteInspector({
             {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
             <RelatedSections path={path} onNavigate={onNavigate} />
           </section>
+        ) : tab === "sources" ? (
+          <KnowledgeSources key={path} path={path} writable={!readOnly} />
         ) : tab === "comments" ? (
           <CommentsHost path={path} paths={notePaths} flush={flush} readOnly={readOnly} />
         ) : (

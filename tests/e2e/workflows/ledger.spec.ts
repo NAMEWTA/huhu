@@ -753,6 +753,7 @@ test("AW4 AU16 账本与中心双向改期同一计划且删除后插件重开�
     await row.hover();
     await row.getByRole("button", { name: "改期" }).click();
     await calendar.getByRole("combobox", { name: /^周期/ }).selectOption("daily");
+    await page.mouse.move(0, 0);
     await calendar.getByRole("button", { name: "保存" }).click();
     await expect(calendar).toBeHidden();
     await row.hover();
@@ -1167,6 +1168,8 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
     await budgetRow.hover();
     await budgetRow.getByRole("button", { name: "纸笔预算的财务笔记" }).click();
     const budgetNote = page.getByRole("dialog", { name: "预算财务笔记" });
+    await expect(budgetNote).toBeVisible();
+    await page.mouse.move(0, 0);
     await budgetNote.getByRole("button", { name: "关联已有资源" }).click();
     await budgetNote.getByLabel("资源类型").selectOption("archive");
     await budgetNote.getByRole("radio", { name: /工作室报销档案/ }).check();
@@ -1440,7 +1443,7 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
     await account.getByLabel("账户名称").fill("美元账户");
     await account.getByLabel("账户币种").selectOption("USD");
     await account.getByRole("button", { name: "保存账户", exact: true }).click();
-    await expect(ledger.getByRole("table", { name: "资金账户" }).getByRole("cell", { name: "美元账户" })).toBeVisible();
+    await expect(ledger.getByRole("table", { name: "资金账户" }).getByRole("cell", { name: "美元账户", exact: true })).toBeVisible();
 
     await page.getByTestId("ledger-nav-overview").click();
     await ledger.getByRole("button", { name: "记一笔" }).click();
@@ -1585,7 +1588,7 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
     await webLedger.getByRole("button", { name: "移除账户 钱包", exact: true }).click();
     await expect(webLedger.getByRole("button", { name: "按账户筛选", exact: true })).toBeFocused();
     await expect(table.getByRole("cell", { name: "账户间转账", exact: true })).toBeVisible();
-    await expect(ledger.getByRole("list", { name: "筛选汇总", exact: true })).toContainText("收入 TWD 0.00");
+    await expect(webLedger.getByRole("list", { name: "筛选汇总", exact: true })).toContainText("收入 TWD 0.00");
     await expect(table.getByRole("cell", { name: "钱包收入", exact: true })).toHaveCount(0);
     await webLedger.getByRole("button", { name: "清除筛选", exact: true }).click();
     await expect(table.getByRole("cell", { name: "现金收入", exact: true })).toBeVisible();

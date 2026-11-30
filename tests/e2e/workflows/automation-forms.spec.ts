@@ -6,19 +6,21 @@ import { fillDate, fillTime } from "../helpers/date-fields.js";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
-async function expectOneScreen(dialog: Locator) {
+async function expectOneScreen(dialog: Locator, kind: string) {
   await expect(dialog.getByTestId("rule-save")).toBeInViewport();
   await expect(dialog.locator("details.hu-form-advanced")).not.toHaveAttribute("open", "");
   await expect
-    .poll(() =>
-      dialog.locator(".hu-form-grid").evaluate((grid) => {
-        const main = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
-        const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
-        const body = grid.closest(".hu-modal-body")!;
-        return aside.left >= main.right && Math.abs(aside.top - main.top) < 2 && body.scrollHeight <= body.clientHeight + 1;
-      }),
+    .poll(
+      () =>
+        dialog.locator(".hu-form-grid").evaluate((grid) => {
+          const main = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
+          const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
+          const body = grid.closest(".hu-modal-body")!;
+          return { twoColumns: aside.left >= main.right && Math.abs(aside.top - main.top) < 2, overflow: Math.max(0, body.scrollHeight - body.clientHeight - 1) };
+        }),
+      { message: `${kind} 表单应在同一屏显示双栏，正文无垂直滚动` },
     )
-    .toBe(true);
+    .toEqual({ twoColumns: true, overflow: 0 });
 }
 
 test("U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘要与保存计划一致", async () => {
@@ -59,7 +61,7 @@ test("U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘�
           await editor.getByTestId("rule-prompt").fill("列出本周完成的事项。");
         }
         if (kind === "terminal") await editor.getByTestId("rule-command").fill("echo U07");
-        await expectOneScreen(editor);
+        await expectOneScreen(editor, kind);
         if (kind === "reminder") {
           const preset = editor.getByTestId("rule-preset");
           const summary = editor.getByTestId("schedule-summary");

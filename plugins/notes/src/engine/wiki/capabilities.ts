@@ -6,6 +6,7 @@ import { bindCapability, defineCapabilityDescriptor as descriptor, durableExtern
 import { wikiPages } from "../../shared/wiki.js";
 import type { WikiCompiler } from "./compiler.js";
 import type { WikiReader } from "./read.js";
+import { restoreWiki } from "./restore.js";
 
 export const wikiPlanId = "knowledge-compile";
 const tool = { plugin: "notes", exposable: true, defaultExposed: false, scope: "read", risk: "normal" } as const;
@@ -31,7 +32,16 @@ const diff = descriptor({
   description: "比较两个获准的页面修订；所有者可查看人工覆盖的三方差异。",
 });
 
-export const wikiDescriptors = [compile, status, pages, lint, diff];
+const history = descriptor({
+  ...tool, ...contracts["wiki.history"], name: "wiki.history", title: "查看 Wiki 版本",
+  description: "列出当前有权读取的页面版本与发布原因。",
+});
+const restore = descriptor({
+  ...tool, ...contracts["wiki.restore"], ...durableExternal, name: "wiki.restore",
+  desktopOnly: true, exposable: false, scope: "write", risk: "high", title: "恢复 Wiki 版本",
+  description: "重新核对历史生成区的来源与授权，并保留现有人工区，发布新修订。",
+});
+export const wikiDescriptors = [compile, status, pages, lint, diff, history, restore];
 
 export function registerWiki(api: HuhuApi, compiler: WikiCompiler, reader: WikiReader) {
   api.defineCapability(bindCapability(compile, async (ctx, input) => {
@@ -52,4 +62,6 @@ export function registerWiki(api: HuhuApi, compiler: WikiCompiler, reader: WikiR
   api.defineCapability(bindCapability(pages, (ctx, input) => reader.pages(ctx, input)));
   api.defineCapability(bindCapability(lint, (ctx, input) => reader.lint(ctx, input)));
   api.defineCapability(bindCapability(diff, (ctx, input) => reader.diff(ctx, input)));
+  api.defineCapability(bindCapability(history, (ctx, input) => reader.history(ctx, input)));
+  api.defineCapability(bindCapability(restore, (ctx, input) => restoreWiki(reader.store, ctx, input)));
 }

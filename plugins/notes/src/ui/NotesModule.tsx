@@ -29,6 +29,7 @@ import { dailyNoteDate, dailyNotePath, todayInZone } from "../shared/daily.js";
 import { noteTemplateInput } from "./explorer/filesDeps.js";
 import { KnowledgeMemoryPanel, RememberMemory, type RememberDraft } from "./KnowledgeMemory.js";
 import { KnowledgeWiki } from "./KnowledgeWiki.js";
+import { KnowledgeRestoreNotice } from "./KnowledgeLifecycle.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
@@ -589,12 +590,14 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             setRememberDraft({ text, ...(text && selected && { sourcePath: selected }) });
           }}>记住…</Button>}
         </div>
+        {!engine.endpoint.browserSessionId && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />}
         {knowledgeView === "wiki" && <KnowledgeWiki writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false}
           selectedFile={selected} pageId={wikiPage} select={setWikiPage} project={wikiProject} setProject={setWikiProject} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }}
           {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         {knowledgeView === "memory" && !engine.endpoint.browserSessionId && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         {knowledgeView === "memory" && <KnowledgeMemoryPanel writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false} selection={memoryRef}
-          select={setMemoryRef} remember={() => setRememberDraft({ text: "" })} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }} />}
+          select={setMemoryRef} remember={() => setRememberDraft({ text: "" })} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }}
+          {...(onNavigate && { openGateway: () => onNavigate("gateway") })} />}
         <div className="knowledge-files-panel" hidden={knowledgeView !== "files"}>
         <TabStrip
             idBase={documentTabId}

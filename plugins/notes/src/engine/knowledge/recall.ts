@@ -20,6 +20,8 @@ import { hashKnowledgeBytes, knowledgeSourceTags, vaultEvidenceRoot } from "./no
 import type { KnowledgeSnapshot } from "./publication.js";
 import { rankKnowledge, vectorKeys, type SearchDocument } from "./search.js";
 import { KnowledgeSearchIndex } from "./search-index.js";
+import { type KnowledgeForget } from "./forget.js";
+import { deniesFragment, deniesRef, redactSource, tombstones, vaultSourceFragment } from "./tombstones.js";
 import { readMarkdownSection } from "./read-section.js";
 import type { WikiReader } from "../wiki/read.js";
 
@@ -53,14 +55,25 @@ export class KnowledgeRecall {
   private readonly cursorKey = randomUUID();
   private readonly volatile = new Map<string, { start: number; used: Charge }>();
 
-  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date, private readonly modelConfigured: () => boolean, readonly hybrid: KnowledgeSearchIndex, private readonly wiki: WikiReader) {
+  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date, private readonly modelConfigured: () => boolean, readonly hybrid: KnowledgeSearchIndex, private readonly wiki: WikiReader, forgetter: KnowledgeForget) {
     this.memory = new KnowledgeMemory(api, catalog, now, (ctx, refs, view = this.catalog.writer.snapshot()) => {
       for (const ref of refs) {
         const target = refParts(ref);
         if (target.kind !== "source" && target.kind !== "evidence") throw errors.invalidInput("记忆来源必须指向原文或证据");
-        this.raw(ctx, view, target);
+        if (tombstones(view).some((item) => deniesRef(item, ref))) throw known();
+        // Wiki evidence has an immutable, authorized record behind its typed URI.
+        if (target.kind === "evidence" && target.id.startsWith("evd-")) {
+          this.wiki.assertEvidence(ctx, view, target);
+        } else {
+          this.raw(ctx, view, target);
+        }
       }
-    });
+    }, forgetter);
+  }
+
+  invalidateForgotten(entities: ReadonlySet<string>) {
+    this.recent.clear();
+    this.hybrid.purgeEntities(entities);
   }
 
   private owner(ctx: CapabilityContext) { return ctx.subject ?? ctx.caller; }
@@ -196,8 +209,10 @@ export class KnowledgeRecall {
     const hash = hashKnowledgeBytes(file.bytes);
     if (source && source.contentHash !== hash) return;
     const id = source?.sourceId ?? this.fileId(rel);
+    const projection = redactSource(view, id, text, rel);
+    if (!projection.trim()) return;
     const revision = source?.sourceRevision ?? `r-${hash}`;
-    const fragmentId = `frag-${hashKnowledgeBytes(JSON.stringify([id, revision]))}`;
+    const fragmentId = vaultSourceFragment(view, id, revision, rel, projection !== text);
     const ref = encodeKnowledgeRef({ kind: "source", id, revision, fragmentId });
     const root = vaultEvidenceRoot(hash);
     const item: KnowledgeReadItem = {
@@ -207,10 +222,11 @@ export class KnowledgeRecall {
       time: { recordedAt: source?.observedAt ?? "1970-01-01T00:00:00Z", validFrom: null, validTo: null },
       applicability: { scope: source?.scope ?? {} }, ...this.itemMeta(view),
     };
-    return { item, content: text };
+    return { item, content: projection };
   }
 
   private raw(ctx: CapabilityContext, view: KnowledgeSnapshot, ref: ReturnType<typeof refParts>) {
+    if (ref.revision && tombstones(view).some((item) => deniesRef(item, encodeKnowledgeRef({ ...ref, revision: ref.revision! })))) throw known();
     if (ref.kind === "evidence" && ref.fragmentId) {
       const source = this.catalog.source(ref.id, view);
       if (source && (source.locator.kind !== "vault" || configAt(view, source.sourceId))) {
@@ -219,6 +235,7 @@ export class KnowledgeRecall {
         const fragment = retainedFragment(view, source, ref.fragmentId);
         if (!fragment && source.locator.kind === "vault") return this.rawVault(ctx, view, ref);
         if (!fragment || (ref.revision && source.sourceRevision !== ref.revision)) throw unavailable();
+        if (tombstones(view).some((item) => deniesFragment(item, source.sourceId, fragment.fragmentId, fragment.quoteHash))) throw known();
         const evidenceRef = fragmentRef(fragment);
         const item: KnowledgeReadItem = {
           id: source.sourceId, revision: source.sourceRevision, corpus: "raw", contentKind: "evidence", title: "来源原句",
@@ -254,7 +271,9 @@ export class KnowledgeRecall {
   private memoryItem(ctx: CapabilityContext, view: KnowledgeSnapshot, row: MemoryRecord): KnowledgeReadItem {
     const sources = row.sourceRefs.flatMap((ref) => {
       try {
-        return [this.raw(ctx, view, refParts(ref)).item];
+        const target = refParts(ref);
+        const evidence = target.kind === "evidence" ? this.wiki.evidenceItem(ctx, view, target) : undefined;
+        return [evidence ?? this.raw(ctx, view, target).item];
       } catch (error) {
         if (error instanceof HuhuError) return [];
         throw error;
@@ -272,13 +291,13 @@ export class KnowledgeRecall {
       evidence: [...sources.map((source) => ({ ref: source.ref, relation: "supports" as const })), ...(replacement ? [replacement] : [])],
       evidenceStatus: !row.sourceRefs.length ? "none" : sources.length === row.sourceRefs.length ? "verified" : "partial",
       trust: { origin: row.origin, status: row.status, epistemic: row.disputed || replacement ? "disputed" : row.confirmed ? "explicit" : row.status === "candidate" ? "inferred" : "observed", confirmed: row.confirmed, independentRoots: roots.length },
-      time: { recordedAt: row.recordedAt, validFrom: row.validFrom, validTo: row.validTo },
+      time: { recordedAt: row.recordedAt, validFrom: row.validFrom, validTo: row.validTo, ...(row.supersededAt !== undefined && { supersededAt: row.supersededAt }) },
       applicability: { scope: row.scope, ...(row.condition && { condition: row.condition }) }, ...this.itemMeta(view),
     };
   }
 
   private visibleMemory(ctx: CapabilityContext, row: MemoryRecord, purpose: Purpose = "recall") {
-    return (row.status === "active" || (row.status === "candidate" && ctx.caller === "desktop"))
+    return (row.status === "active" || row.status === "superseded" || (row.status === "candidate" && ctx.caller === "desktop"))
       && this.permitted(ctx, row.scope, purpose) && ctx.currentKnowledge?.().allowPath(row.path, purpose) !== false;
   }
 
@@ -307,7 +326,7 @@ export class KnowledgeRecall {
     const allow = this.rawFilter(ctx, view, paths, scope);
     const gate = ctx.currentKnowledge?.();
     const queryModel = (scope: KnowledgeScope) => this.permitted(ctx, scope, "model");
-    const at = validAt ?? this.now().toISOString();
+    const at = validAt ?? knownAt ?? this.now().toISOString();
     let bytes = 0;
     let checked = 0;
     const yieldBatch = async () => {
@@ -320,11 +339,11 @@ export class KnowledgeRecall {
     };
     const complete = () => performance.now() < deadline && bytes < 32 * 1024 * 1024;
     if (requested !== "raw") {
-      for (const row of this.memory.rows(view)) {
+      for (const current of this.memory.iterate(view)) {
         if (++checked % 24 === 0) await yieldBatch();
         if (!complete()) return { documents, partial: true };
-        if (!this.visibleMemory(ctx, row) || !scopeMatches(row.scope, scope) || (knownAt && row.recordedAt > knownAt)
-          || (row.validFrom && row.validFrom > at) || (row.validTo && row.validTo <= at)
+        const row = this.memory.select(view, current, at, knownAt);
+        if (!row || !this.memory.historicalAllowed(ctx, view, current, row) || !this.visibleMemory(ctx, row) || !scopeMatches(row.scope, scope)
           || (row.status === "candidate" && requested !== "memory") || !safeKnowledgeText(row.statement)) continue;
         const canEmbed = row.status === "active" && row.sourceRefs.length > 0 && row.sourceRefs.every((ref) => {
           const target = decodeKnowledgeRef(ref);
@@ -350,7 +369,7 @@ export class KnowledgeRecall {
         if (!complete()) return { documents, partial: true };
         if (!allow(rel)) continue;
         const source = paths.get(rel);
-        if (knownAt && (!source || source.observedAt > knownAt)) continue;
+        if (knownAt && (!source || Date.parse(source.observedAt) > Date.parse(knownAt))) continue;
         const raw = this.rawFile(view, rel, source);
         if (!raw) continue;
         const { doc, data } = parseFrontmatter(raw.content);
@@ -436,7 +455,10 @@ export class KnowledgeRecall {
       ...meta,
       index: { ...meta.index, ...index, indexedSeq, indexing: meta.index.indexing || state.indexing, partial: meta.index.partial || scanPartial || needsVectors },
       indexLag: Math.max(0, view.commitSeq - indexedSeq),
-      ...(scanPartial && { coverage: { state: "partial" as const, reason: "check_budget" as const, gaps: [] } }),
+      ...(scanPartial && {
+        freshness: { ...meta.freshness, state: "unknown" as const, reason: "check_budget" as const, processedThrough: null },
+        coverage: { state: "partial" as const, reason: "check_budget" as const, gaps: [] },
+      }),
     };
   }
 
@@ -467,7 +489,7 @@ export class KnowledgeRecall {
     const deadline = performance.now() + Math.min(3000, input.budget?.maxMs ?? 3000);
     const allMemories = requested === "memory" && query === "*";
     const exactSource = /\.(?:md|txt)$/i.test(query);
-    const routeWiki = requested === "wiki" || requested === "auto" && !exactSource && input.collectionId !== "vault";
+    const routeWiki = requested === "wiki" || requested === "auto" && !exactSource && !input.validAt && !input.knownAt && input.collectionId !== "vault";
     const select = async () => {
       if (routeWiki) {
         const wiki = this.wiki.search(ctx, view, input, deadline);
@@ -534,7 +556,8 @@ export class KnowledgeRecall {
     let considered = 0;
     let more = false;
     for (const { item: original, snippet, lanes } of found) {
-      const item = this.catalog.reconcileFailed ? { ...original, ...this.itemMeta(view) } : original;
+      const item = this.catalog.reconcileFailed || selection.partial || ranked.partial
+        ? { ...original, freshness: meta.freshness, coverage: meta.coverage } : original;
       const key = item.rootEvidenceIds.length ? [...item.rootEvidenceIds].sort().join(",") : item.ref;
       if (requested === "auto" && groups.has(key)) continue;
       groups.add(key);
@@ -556,8 +579,8 @@ export class KnowledgeRecall {
         ...(wikiMeta?.freshness.processedThrough != null && { wikiProcessedThrough: wikiMeta.freshness.processedThrough }),
       },
       ...(more && { nextCursor: this.cursor(ctx, view, cursorKey, nextOffset) }),
-      ...(selectedWiki && wikiMeta && { freshness: wikiMeta.freshness, coverage: wikiMeta.coverage }),
-      ...(requested === "auto" && !selectedWiki && wikiStale && { coverage: { state: "partial" as const, reason: "pending_sources" as const, gaps: [] } }),
+      ...(selectedWiki && wikiMeta && !ranked.partial && !selection.partial && { freshness: wikiMeta.freshness, coverage: wikiMeta.coverage }),
+      ...(requested === "auto" && !selectedWiki && wikiStale && !ranked.partial && !selection.partial && { coverage: { state: "partial" as const, reason: "pending_sources" as const, gaps: [] } }),
     };
   }
 
@@ -565,9 +588,11 @@ export class KnowledgeRecall {
     const view = this.catalog.writer.snapshot();
     const ref = refParts(input.ref);
     const value = ref.kind === "memory" ? (() => {
-      const row = this.memory.get(view, ref.id);
-      if (!row || !this.visibleMemory(ctx, row)) throw known();
-      if (ref.revision && ref.revision !== row.revision) throw unavailable();
+      const current = this.memory.get(view, ref.id);
+      if (!current || !this.visibleMemory(ctx, current)) throw known();
+      const row = ref.revision ? this.memory.versions(view, ref.id).find(({ revision }) => ref.revision === revision) : current;
+      if (!row) throw unavailable();
+      if (!this.memory.historicalAllowed(ctx, view, current, row)) throw known();
       const item = this.memoryItem(ctx, view, row);
       if (ctx.caller !== "desktop" && item.evidenceStatus === "partial") throw known();
       return { item, content: row.statement };

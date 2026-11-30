@@ -17,10 +17,10 @@ const projection = z.strictObject({
 const workShape = z.strictObject({
   key: z.string(),
   token: z.string(),
-  attempt: z.int().positive(),
+  attempt: z.int().nonnegative(),
   policyEpoch: z.int().nonnegative(),
   deletionEpoch: z.int().nonnegative(),
-  state: z.enum(["leased", "done", "retry", "dead-letter"]),
+  state: z.enum(["leased", "done", "retry", "waiting-budget", "dead-letter"]),
   until: z.int().nonnegative(),
 });
 const charge = z.strictObject({ tokens: z.int().nonnegative() });
@@ -104,9 +104,10 @@ export class MaintenanceWork {
     const view = success ? lease.view : this.writer.snapshot();
     const stored = readKnowledgeRecord(view, workPath(lease.work.key), workShape);
     if (!stored || stored.data.token !== lease.work.token || stored.data.state !== "leased" || this.now() >= stored.data.until) return;
-    const attempt = stored.data.attempt;
+    const waiting = state === "blocked" && reason === "daily-budget" && usage.calls === 0 && usage.chargedTokens === 0;
+    const attempt = stored.data.attempt - Number(waiting);
     const failed = state === "dead-letter" || (state === "retry" && attempt >= 3);
-    const retryAt = state === "blocked" ? (Math.floor(this.now() / 86_400_000) + 1) * 86_400_000 : !success && !failed ? this.now() + 15_000 * 2 ** (attempt - 1) : 0;
+    const retryAt = waiting ? (Math.floor(this.now() / 86_400_000) + 1) * 86_400_000 : !success && !failed ? this.now() + 15_000 * 2 ** (attempt - 1) : 0;
     const result: MaintenanceResult = {
       state: failed ? "dead-letter" : state,
       updatedAt: date(this.now()),
@@ -123,7 +124,7 @@ export class MaintenanceWork {
       lease.occurrence,
       result,
       [
-        knowledgeRecordStep(workPath(lease.work.key), { ...stored.data, state: success ? "done" : failed ? "dead-letter" : "retry", until: retryAt }, stored.version),
+        knowledgeRecordStep(workPath(lease.work.key), { ...stored.data, attempt, state: success ? "done" : failed ? "dead-letter" : waiting ? "waiting-budget" : "retry", until: retryAt }, stored.version),
         knowledgeRecordStep(lease.costPath, { tokens: usage.chargedTokens }, view.read(lease.costPath)!.version),
         ...writes,
       ],

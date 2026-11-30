@@ -163,6 +163,7 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
         </div>
         <section className="hu-settings-section hu-card hu-sync-fields">
           <h2>排除规则</h2>
+          <p className="hu-hint-text">默认排除记忆、证据、核心索引和技能草案。去掉这些规则后，遗忘只能清理本机，无法撤回已经推送的远端副本。</p>
           <label>
             {t.sync.exclude}
             <textarea className="hu-input" data-testid="sync-exclude" rows={5} disabled={busy || readOnly} value={exclude} onChange={(e) => setExclude(e.target.value)} />

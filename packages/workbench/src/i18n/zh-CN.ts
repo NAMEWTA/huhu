@@ -57,7 +57,7 @@ export const t = {
       reindexDone: "索引已重建",
       reindexCancelled: "已取消重建，原来的索引继续使用",
       exportTitle: "导出受管数据包",
-      exportNote: "把笔记、任务、档案、收件箱、设置和保险箱密文打成一个 zip（不含运行时缓存和历史快照），并带上每个文件的 SHA-256 清单。保险箱仍需原主密码才能解锁。",
+      exportNote: "将所选资料打包为 ZIP，并附每个文件的 SHA-256 校验清单。保险箱仍需原主密码才能解锁。",
       attachments: "包含附件",
       exportPath: "保存到",
       choose: "选择…",

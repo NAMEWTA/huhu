@@ -213,6 +213,7 @@ export function RuleEditor({
       dismissOnBackdrop
       error={error}
       testId="rule-dialog"
+      className="automations-rule-dialog"
       onChange={onDirty}
       onSubmit={(event) => {
         event.preventDefault();

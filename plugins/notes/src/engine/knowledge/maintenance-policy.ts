@@ -1,4 +1,5 @@
 import { KNOWLEDGE_LIMITS, type KnowledgeRef } from "@huhu/contracts";
+import { coreIndexText } from "./core-navigation.js";
 import type { VaultFiles } from "@huhu/vault";
 import { memoryFingerprint, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
 import type { MaintenanceChange } from "./maintenance-work.js";
@@ -148,7 +149,7 @@ export function coreWrites(
     }
     const refs: KnowledgeRef[] = [...core.values()].filter((row) => row.status === "active").map((row) => memoryRef(edits.has(row.id) ? { ...row, revision: `r${view.commitSeq + 1}` } : row));
     // The core index is a navigation manifest. Current permissions still govern loading each ref.
-    writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from("# 核心记忆\n\n" + refs.map((ref) => "- <" + ref + ">").join("\n") + "\n") });
+    writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(coreIndexText(refs)) });
   }
   return { changes, writes };
 }

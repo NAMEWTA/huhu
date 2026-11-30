@@ -44,3 +44,29 @@
 - Lead 串行运行「U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选」及 L5 下钻、L3 导入导出回归。[ledger.spec.ts](../../../../../tests/e2e/workflows/ledger.spec.ts)
 - Lead 串行运行「L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权与停用」，检查工具发现返回数组 schema 并对照 Desktop、CLI 与 MCP 查询结果。[mcp-aggregation.spec.ts](../../../../../tests/e2e/workflows/mcp-aggregation.spec.ts)
 - Linux E2E 与原型同状态截图待 Lead 验证。Windows/macOS、真实 SSH、密钥、真实远程 HC machine、release 打包未验证（用户自测）。
+
+### task08 第四批集成复验修复
+
+实施完成，待 Lead 验收。变更提交 `208584ef19474b72dc8531c6e11f292465c3c185`。原失败使用 `main@283f71b9`，修复基线为 `7eff73d3`。
+
+继续使用 PageLayout、现行日期区间组件和 HomiBook 账本结构复用记录。 [上游台账](../../../../../docs/upstream/ledger.md)
+
+以下为诊断结果和 Lead 复跑的用例。
+
+- `tests/e2e/workflows/ledger.spec.ts` 原 L411 · **L5 独立 Web图表随主题重绘，画布与键盘下钻得到同一组流水**。产品。报表筛选的嵌套工具栏增加内边距，窄宽下日期范围与币种仍受内在宽度约束。按共享工具栏的可换行、可收缩布局调整，保留页面与账本区域两级无溢出检查。 [原失败 e2e-4-6](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-6.log)
+- `tests/e2e/workflows/ledger.spec.ts` 原 L705 · **AW4 AU16 账本与中心双向改期同一计划且删除后插件重开不复活**。产品。Trace 中账本行内改期的保存按钮已经渲染，但点击命中根页面。共享表格在行操作含打开的模态对话框期间保持指针可达。用例将鼠标移出原行后保存，再验证计划身份、周期、删除及重开。 [原失败 e2e-4-6](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-6.log)
+- `tests/e2e/workflows/ledger.spec.ts` 原 L1105 · **L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账和预览复盘**。产品。已打开的预算财务笔记弹窗位于共用表格行操作中，点击关联按钮超时。使用同一共享修复，在原行以外点击关联，保留修复、删除关联、停用 Notes 后记账和期间复盘断言。 [原失败 e2e-4-6](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-6.log)
+- `tests/e2e/workflows/ledger.spec.ts` 原 L1344 · **U05 账本九页共用页头，建立空账后按页面显示空态**。产品。建账后的页头几何断言失败。账本切换和新建按钮使用同一个控件高度，网格第一列可缩，右侧主操作留在页头末端。沿用同高、同线及九页空态断言。 [原失败 e2e-4-6](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-6.log)
+- `tests/e2e/workflows/ledger.spec.ts` 原 L1422 · **U05 记账后总览、流水、日历和报表对应业务日，筛选无结果保留卡片与表头**。用例。账户表的操作单元格也含账户名，改用精确名称定位数据单元格，保留同一屏记账和业务日各视图核对。 [原失败 e2e-4-6](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-6.log)
+- `tests/e2e/workflows/ledger.spec.ts` 原 L1506 · **U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选**。用例。Web 步骤使用未定义的变量，改用当前 Web 账本检查筛选汇总，CSV 和桌面/Web 对照断言保留。 [原失败 e2e-4-6](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-6.log)
+
+逐项使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1` 前缀执行下列命令。
+
+- `pnpm exec vitest run packages/ui/test/shared-layout.test.tsx` · 4 项通过 · [task08-ui.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-ui.log)
+- `pnpm exec vitest run plugins/ledger/test/report-charts.test.ts` · 3 项通过 · [task08-ledger-charts.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-ledger-charts.log)
+- `pnpm exec vitest run plugins/ledger/test/recurring-engine.test.ts` · 2 项通过 · [task08-ledger-recurring.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-ledger-recurring.log)
+- `pnpm exec vitest run plugins/ledger/test/references-engine.test.ts` · 2 项通过 · [task08-ledger-notes.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-ledger-notes.log)
+- `pnpm --filter @huhu/ui run typecheck` · 0 错误 · [task08-type-ui.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-type-ui.log)
+- `pnpm --filter @huhu/plugin-ledger run typecheck` · 0 错误 · [task08-type-ledger.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-type-ledger.log)
+
+Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 SSH 主机和密钥、真实远程机器及 release 打包未验证（用户自测）。

@@ -41,10 +41,10 @@
 |[MCP][h21]已有 tools/resources/templates/prompts；[CLI][h23]通过 [call][h24]调同一静态能力；[MCP文档][h22]还说明动态上游聚合|知识库能力直接注册 Notes。保留现有网关；补实际工具说明、知识资源和引导提示的发现与取值；不用另建 server 或 CLI|
 |[周期计划][h25]与[来源登记][h26]已有 mail/versioning/ssh/ledger；[合同][h27]有 manual 发生类型|Notes 尚未接入；wake 是内存提示，不能代替持久 dirty；补暂停计划的手动发生和恢复追补|
 |[原生历史扫描][h28]与[预览][h29]区分 Codex/Claude/Pi，但预览截尾 4 MiB/200 条/单条 8,000 字符|通过 #19 的 [homecli 历史端口][history19]增加有界流式证据；来源身份含 Core/HC machine/profile/session，不借用 SSH hostId|
-|[派遣能力][mcpdispatch] `agent.runs.dispatch` 当前限 `plugin:tasks`；[邮件传输][h40]已有一次模型调用和凭据约束|Notes 不直接绕过派遣权限；首版复用有界结构化模型调用，HC 适配经 Tasks 受控路径，不自建 agent loop|
+|[派遣能力][mcpdispatch] `homecli.runs.dispatch` 当前限 `plugin:tasks`；[邮件传输][h40]已有一次模型调用和凭据约束|Notes 不直接绕过派遣权限；首版复用有界结构化模型调用，HC 适配经 Tasks 受控路径，不自建 agent loop|
 |[影子历史][h41]、[pending history][h51]、[Git同步][h48]、[备份钩子][h44]|纳入遗忘、导出和恢复；已有整树历史不自动支持逐条清理|
 
-**当前状态与目标状态分开：** 主线目录仍叫 `agent-cli`，仍有 Huhu 自有回收站与正文 hashtag 解析；[11/30 已定方案][decisions]要求改为 homecli、系统回收站、仅 YAML `tags`。本 Issue 按目标接手，不宣称这些已发布。`hiddenPaths` 只控制文件树显示，不是 ACL。
+[11/30 已定方案][decisions]采用 homecli、系统回收站以及 YAML `tags`。#19 10 切换 homecli 的目录、能力和公开历史服务。`hiddenPaths` 只控制文件树显示，不是 ACL。
 
 ## 2. 目标、范围与用户旅程
 
@@ -167,7 +167,7 @@ flowchart TD
 
 模型只产生候选。确定性代码决定权限、输入覆盖、证据存在、版本冲突、最后发布与删除。模型推理在文件锁外；worker 不持有任意原件/治理目录写权限。最终合并在同 Vault 单写边界完成。
 
-**消费者与构建执行器分开。** 外部 Codex/Claude/Pi/自写 Agent 只需 MCP/CLI 即可使用知识；不要求它负责维护 Wiki，也不要求安装某品牌模型。自动构建首版走已配置的有界结构化 completion 适配器，复用现有传输/凭据/取消；可接收外部 Harness 的合法候选。以后调用 homecli 进行复杂任务时经现有 Tasks 受控派遣，不能让 Notes 越过当前 `agent.runs.dispatch` 的 tasks-only 边界。
+**消费者与构建执行器分开。** 外部 Codex/Claude/Pi/自写 Agent 只需 MCP/CLI 即可使用知识；不要求它负责维护 Wiki，也不要求安装某品牌模型。自动构建首版走已配置的有界结构化 completion 适配器，复用现有传输/凭据/取消；可接收外部 Harness 的合法候选。以后调用 homecli 进行复杂任务时经现有 Tasks 受控派遣，不能让 Notes 越过当前 `homecli.runs.dispatch` 的 tasks-only 边界。
 
 ## 5. 来源与存储：原件原地，治理持久，视图可重建
 
@@ -426,7 +426,7 @@ QMD可移植：searchFTS过滤后才LIMIT；knnVecScanner把collection partition
 
 ## 10. 历史会话与来源适配
 
-现有UI preview有截断，不满足证据需求。新增EvidenceSourceAdapter复用[scanner][h28]的身份核验，经当前 agent-cli、#19 切换后的 homecli 公共服务连接，不另扫整个home。
+现有UI preview有截断，不满足证据需求。新增EvidenceSourceAdapter复用[scanner][h28]的身份核验，通过 homecli 的公共历史服务 `NATIVE_HISTORY_SERVICE` 读取已核验的会话。
 
 |来源|接入方式|必须保留/排除|
 |-|-|-|
@@ -785,7 +785,7 @@ Harness主动接入，不安装Hook或修改配置（§0第10点）。Agent Guid
 |Vault `index/semantic/watch/write/operations/commit-queue`|身份/监听/嵌套typed遍历、分块/索引、条件写与最小提交钩子|
 |Kernel `dispatcher/exposure/capabilities/mcp`|统一gate、回执/事件/资源、真实工具描述；与#20共建资源组更新|
 |Mail公共传输、Automations来源/计划/UI、Versioning/包恢复|有界模型调用、唯一调度、遗忘/同步/备份接入|
-|当前`agent-cli/history` → #19 `homecli`|公开历史端口/HC来源身份；全部调用方同批切名|
+|#19 `homecli` 原生历史|共享公开历史端口及 HC 来源身份|
 |Agent Guide、`docs/mcp.md`、CLI/SDK示例、[台账][h33]|读取契约、真实样例、源→目标/差异/验证记录|
 |现有 #18 Change|2026-11-30 已同步 spec/plan/tasks；M0 冻结合同时按新 main 复核|
 
@@ -994,8 +994,8 @@ M0冻结公开/合成语料、来源修订、授权、问答模型/预算与期�
 [h25]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/plugins/automations/src/engine/periodic-plans.ts
 [h26]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/plugins/automations/src/engine/index.ts
 [h27]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/packages/contracts/src/automation-plan.ts
-[h28]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/plugins/agent-cli/src/engine/history/scanner.ts
-[h29]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/plugins/agent-cli/src/engine/history/transcript.ts
+[h28]: https://github.com/NAMEWTA/huhu/blob/fa029f8096fac7011688af95c25b28048bbdbd8c/plugins/homecli/src/engine/history/scanner.ts
+[h29]: https://github.com/NAMEWTA/huhu/blob/fa029f8096fac7011688af95c25b28048bbdbd8c/plugins/homecli/src/engine/history/transcript.ts
 [h33]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/docs/upstream/ledger.md
 [o8]: https://github.com/openclaw/openclaw/blob/e26ccfebf07ccf00406cb675273f364febb7ef2a/extensions/memory-wiki/src/compile.ts
 [w3]: https://github.com/Tencent/WeKnora/blob/c3786353b79b0541ebd5c37b40b6fbd905053ef6/internal/application/repository/memory_extraction.go
@@ -1019,7 +1019,7 @@ M0冻结公开/合成语料、来源修订、授权、问答模型/预算与期�
 [history19]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/.agents/dev/changes/2026-11-30-issue-19-homecli/tasks/05-native-history.md
 [ux30]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/.agents/dev/changes/2026-11-30-workbench-ux-repair/decisions.md
 [watcher]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/packages/vault/src/watch/watcher.ts
-[mcpdispatch]: https://github.com/NAMEWTA/huhu/blob/aa5c2c19ecfdb589c56081a8924c726469851cda/plugins/agent-cli/src/engine/dispatch-capabilities.ts
+[mcpdispatch]: https://github.com/NAMEWTA/huhu/blob/fa029f8096fac7011688af95c25b28048bbdbd8c/plugins/homecli/src/engine/dispatch-capabilities.ts
 [kw]: https://github.com/anthropics/claude-quickstarts/tree/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki
 [kwreadme]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/README.md
 [kwnb]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/distill_documents_into_knowledge_wiki.ipynb

@@ -41,6 +41,7 @@ interface Imported {
   vaultId: string;
   files: number;
   targetDir: string;
+  knowledge?: { warning?: string };
 }
 
 const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
@@ -60,6 +61,7 @@ export function StoragePage() {
   const [exported, setExported] = useState<Exported | null>(null);
   const [imported, setImported] = useState<Imported | null>(null);
   const [attachments, setAttachments] = useState(true);
+  const [purpose, setPurpose] = useState<"backup" | "share">("backup");
   const [dest, setDest] = useState("");
   const [zipPath, setZipPath] = useState("");
   const [targetDir, setTargetDir] = useState("");
@@ -109,7 +111,7 @@ export function StoragePage() {
     setMsg(null);
     setExported(null);
     try {
-      setExported(await engine.call<Exported>("vault.exportPackage", { dest: dest.trim(), includeAttachments: attachments }, { write: true }));
+      setExported(await engine.call<Exported>("vault.exportPackage", { dest: dest.trim(), includeAttachments: attachments, purpose }, { write: true }));
     } catch (e) {
       fail(e, "storage-export-msg");
     } finally {
@@ -261,7 +263,7 @@ export function StoragePage() {
               <div>
                 <Folder size={19} aria-hidden />
                 <strong>请自行保留</strong>
-                <p>文件历史与运行状态不在数据包里；完整备份请复制整个 Vault 文件夹。</p>
+                <p>本机备份保留知识治理、墓碑与受管版本。普通文件的本机影子历史与运行状态保留在原 Vault。</p>
                 <p>数据包保留 Space 配置。Agent 分栏布局保存在当前设备的 Vault 运行目录，恢复后可重新选择外部工作目录。</p>
               </div>
               <div>
@@ -270,6 +272,9 @@ export function StoragePage() {
                 <p>只导出密文，解锁仍需原主密码；HUHU 不保存明文凭据。</p>
               </div>
             </div>
+            <Segmented<"backup" | "share"> label="导出用途" value={purpose} onChange={setPurpose}
+              options={[{ value: "backup", label: "本机备份" }, { value: "share", label: "对外分享" }]} />
+            {purpose === "share" && <p>仅导出允许分享的当前知识内容，去掉知识治理、受管版本和受遗忘限制的原文。</p>}
             <div className="hu-setting-row">
               <div>
                 <strong>{c.attachments}</strong>
@@ -361,9 +366,10 @@ export function StoragePage() {
               </div>
             </Field>
             {imported ? (
-              <p role="status" data-testid="storage-import-result" className="hu-hint-text">
-                {c.imported(imported.targetDir, imported.files)}
-              </p>
+              <div role="status" data-testid="storage-import-result" className="hu-hint-text">
+                <p>{c.imported(imported.targetDir, imported.files)}</p>
+                {imported.knowledge?.warning && <p>{imported.knowledge.warning}</p>}
+              </div>
             ) : null}
           </section>
 

@@ -8,7 +8,7 @@ export const wikiPages = {
       id: KnowledgeId, ref: KnowledgeRef, title: z.string(), path: KnowledgeVaultPath,
       category: z.enum(["entity", "topic", "relation", "metric", "open-question", "index", "schema", "usage"]),
       freshness: KnowledgeFreshness, revision: KnowledgeRevisionId, sourceRefs: z.array(KnowledgeRef),
-      generatedAt: KnowledgeInstant, previousRevision: KnowledgeRevisionId.optional(), override: z.literal(true).optional(),
+      generatedAt: KnowledgeInstant, checkedReason: z.string().optional(), previousRevision: KnowledgeRevisionId.optional(), override: z.literal(true).optional(),
     })),
   }),
 };

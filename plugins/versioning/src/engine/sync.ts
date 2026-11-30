@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
@@ -64,7 +64,10 @@ case "$1" in
 esac
 `;
 
-export const DEFAULT_SYNC: SyncConfig = { remote: "", branch: "main", mode: "off", pullIntervalSec: 30, pushIntervalSec: 60, exclude: [] };
+export const DEFAULT_SYNC: SyncConfig = {
+  remote: "", branch: "main", mode: "off", pullIntervalSec: 30, pushIntervalSec: 60,
+  exclude: ["/Memories/", "/Evidence/", "/Memory/Core/", "/SkillDrafts/"],
+};
 
 /** `.huhu/` 下默认纳入同步的路径（其余一律跳过：runtime/cache/ui/history/drafts/operations/claims 等）。 */
 const HUHU_INCLUDE = ["vault.json", "settings.json", "plugins.json", "notes/", "home/", "homecli/spaces/", "ssh/hosts/", "ssh/known_hosts", "automations/scripts.json"]; // sync/config.json 含本机的远端与分支设置，不随同步传播（两台设备各自配置）
@@ -118,6 +121,13 @@ function withMigrationStatus(summary: GitAuthSummary, needsReplacement: boolean)
   return needsReplacement && (summary.revision === null || summary.state === "unconfigured") ? { ...summary, state: "needs-reconfiguration" } : summary;
 }
 
+export interface KnowledgeSyncPolicy {
+  known(path: string): boolean;
+  inspect(path: string): boolean;
+  check(path: string, bytes: Uint8Array, direction: "outbound" | "inbound"): string | undefined;
+  assertCurrent(): void;
+}
+
 /** 远端同步：纳入范围只含指定文件；冲突时回退合并并报告，不留下半合并状态。 */
 export class VaultSync {
   private git: GitRunner;
@@ -135,6 +145,7 @@ export class VaultSync {
     private readonly readOnly = false,
     snapshots?: SafeGitSnapshots,
     private readonly planConfig?: () => AutoSyncConfig,
+    private readonly knowledgeSync?: () => KnowledgeSyncPolicy,
   ) {
     // 文件名里的 * ? [ 不是通配符：否则排除的 xsecret.md 会被纳入文件 `x*` 的 pathspec 一并加入
     this.git = new GitRunner({ workTree: root, env: { GIT_LITERAL_PATHSPECS: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
@@ -148,6 +159,7 @@ export class VaultSync {
         if (!expected) throw errors.invalidInput("保险箱整代发生分歧，已保留本地和远端版本");
         if (differentSafePaths(ours, theirs).length) await this.safeGit.validate(expected);
         await this.verifyMergedSafe(tree, expected, ours);
+        await this.verifyIncomingKnowledge(tree, localParent, this.knowledgeSync?.());
       },
     });
   }
@@ -437,7 +449,7 @@ export class VaultSync {
   }
 
   private async network(config: SyncConfig, auth: NetworkAuth | null, signal: AbortSignal, source?: string, tool = false): Promise<void> {
-    if (existsSync(path.join(this.root, ".huhu", "knowledge"))) throw errors.permissionDenied("知识授权已启用，当前 Git 同步需要受控导出");
+    if (!this.knowledgeSync && existsSync(path.join(this.root, ".huhu", "knowledge"))) throw errors.permissionDenied("知识授权已启用，当前 Git 同步需要受控导出");
     const args = (remote: string) =>
       source ? ["push", "--quiet", "--no-follow-tags", "--recurse-submodules=no", remote, `${source}:refs/heads/${config.branch}`] : ["fetch", "--quiet", "--prune", remote, "+refs/heads/*:refs/remotes/origin/*"];
     if (!auth) {
@@ -538,7 +550,7 @@ export class VaultSync {
     return result.stdout.trim() || null;
   }
 
-  private async planIncluded(head: string | null, exclude: readonly string[]) {
+  private async planIncluded(head: string | null, exclude: readonly string[], policy = this.knowledgeSync?.()) {
     const snapshot = this.safeGit.capture();
     const tree = await gitTree(this.git, head);
     const previousSafe = safeTree(tree);
@@ -551,8 +563,16 @@ export class VaultSync {
     for (const file of await this.changedPaths()) {
       if (snapshot.has(file)) continue;
       const verdict = classify(file, exclude);
-      if (verdict.include) files.push(file);
-      else skipped.set(file, verdict.reason);
+      if (!verdict.include) {
+        skipped.set(file, verdict.reason);
+        continue;
+      }
+      const location = policy?.inspect(file) ? resolveInVault(this.root, file) : undefined;
+      const stat = location ? lstatSync(location, { throwIfNoEntry: false }) : undefined;
+      const denied = location && stat?.isFile() && (stat.size > 10 * 1024 * 1024
+        ? "文本超过同步治理核查上限" : policy!.check(file, readFileSync(location), "outbound"));
+      if (denied) skipped.set(file, denied);
+      else files.push(file);
     }
     if (!keepSafe || blocked) {
       for (const file of new Set([...snapshot.keys(), ...previousSafe.keys()])) skipped.set(file, blocked ?? `排除规则 ${safeRule} 命中保险箱成员，跳过整个保险箱`);
@@ -560,8 +580,20 @@ export class VaultSync {
     for (const file of previousSafe.keys()) {
       if (safeChanged && !snapshot.has(file)) skipped.set(file, "已脱离保险箱当前代，将移出同步树并保留本地文件");
     }
-    const pruned = [...tree.keys()].filter((file) => !isSafePath(file) && !classify(file, []).include);
-    for (const file of pruned) skipped.set(file, "不在同步范围，将移出同步树并保留本地文件");
+    const pruned: string[] = [];
+    const included = new Set(files);
+    for (const [file, entry] of tree) {
+      if (isSafePath(file)) continue;
+      const base = classify(file, []);
+      const configured = classify(file, exclude);
+      const reason = !base.include ? base.reason
+        : policy?.known(file) && !configured.include ? configured.reason
+          : policy && !included.has(file) ? await this.checkKnowledgeBlob(policy, file, entry, "outbound") : undefined;
+      if (!reason) continue;
+      pruned.push(file);
+      skipped.set(file, reason + "，将移出同步树并保留本地文件");
+    }
+    policy?.assertCurrent();
     return {
       files,
       push: [...files, ...(safeChanged ? snapshot.keys() : [])],
@@ -575,9 +607,9 @@ export class VaultSync {
   }
 
   /** 从固定 HEAD 构造候选，只把没有手工暂存的路径与新 HEAD 对齐。 */
-  private async commitIncluded(message: string, exclude: readonly string[]): Promise<{ head: string | null; committed: boolean }> {
+  private async commitIncluded(message: string, exclude: readonly string[], policy: KnowledgeSyncPolicy | undefined): Promise<{ head: string | null; committed: boolean }> {
     const oldHead = await this.head();
-    const { files, previousSafe, selectedSafe, safeChanged, pruned, blocked } = await this.planIncluded(oldHead, exclude);
+    const { files, previousSafe, selectedSafe, safeChanged, pruned, blocked } = await this.planIncluded(oldHead, exclude, policy);
     if (blocked) throw errors.invalidInput(blocked);
     if (!files.length && !safeChanged && !pruned.length) return { head: oldHead, committed: false };
     if (await this.head("MERGE_HEAD")) throw errors.invalidInput("请先完成当前 Git 合并，再运行同步");
@@ -593,11 +625,13 @@ export class VaultSync {
       if (oldHead && tree === (await this.git.run(["rev-parse", `${oldHead}^{tree}`])).stdout.trim()) return { head: oldHead, committed: false };
       const candidate = await gitTree(this.git, tree);
       this.verifyAllowed(candidate);
+      await this.verifyKnowledgeTree(candidate, policy, exclude);
       if (!(await this.safeGit.matches(safeTree(candidate), selectedSafe))) throw errors.invalidInput("Git 候选中的保险箱路径或字节与当前整代快照不一致");
       await this.safeGit.validate(safeTree(candidate));
       const parent = oldHead ? ["-p", oldHead] : [];
       const commit = (await this.git.run(["commit-tree", tree, ...parent, "-m", message], { env })).stdout.trim();
       // 带旧值校验：同步期间用户自己做了提交时不会被覆盖
+      policy?.assertCurrent();
       await this.git.run(["update-ref", "-m", "huhu sync", "HEAD", commit, oldHead ?? "0".repeat(commit.length)]);
       // 用户自己的 index 与新的 HEAD 对齐：只重置用户没有手动暂存过的路径，用户暂存的内容保留
       const safePaths = safeChanged ? [...previousSafe.keys(), ...selectedSafe.keys()] : [];
@@ -614,12 +648,49 @@ export class VaultSync {
     if (forbidden) throw errors.invalidInput("待推送的 Git 树含同步白名单外的资料，请检查本地提交和暂存区");
   }
 
-  private async verifyOutbound(head: string, upstream: string | null, exclude: readonly string[], signal: AbortSignal): Promise<void> {
+  private async checkKnowledgeBlob(policy: KnowledgeSyncPolicy, file: string, entry: { mode: string; oid: string }, direction: "outbound" | "inbound") {
+    if (!policy.inspect(file)) return;
+    if (!["100644", "100755"].includes(entry.mode)) return policy.known(file) ? "受管文件不再是普通文件" : undefined;
+    const size = Number((await this.git.run(["cat-file", "-s", entry.oid])).stdout);
+    if (size > 10 * 1024 * 1024) return "文本超过同步治理核查上限";
+    const bytes = await this.git.runBuffer(["cat-file", "blob", entry.oid]);
+    return policy.check(file, bytes, direction);
+  }
+
+  private async verifyKnowledgeTree(tree: Awaited<ReturnType<typeof gitTree>>, policy: KnowledgeSyncPolicy | undefined, exclude: readonly string[], checked = new Set<string>()) {
+    if (!policy) return;
+    for (const [file, entry] of tree) {
+      const key = JSON.stringify([file, entry.mode, entry.oid]);
+      if (checked.has(key)) continue;
+      const rule = policy.known(file) && matchingExclude(file, exclude);
+      const reason = rule ? `匹配排除规则 ${rule}` : await this.checkKnowledgeBlob(policy, file, entry, "outbound");
+      if (reason) throw errors.permissionDenied(`待推送的 Git 提交包含受限路径 ${file}（${reason}）`);
+      checked.add(key);
+    }
+    policy.assertCurrent();
+  }
+
+  private async verifyIncomingKnowledge(tree: string, base: string | null, policy: KnowledgeSyncPolicy | undefined) {
+    if (!policy) return;
+    const before = await gitTree(this.git, base);
+    const after = await gitTree(this.git, tree);
+    for (const file of new Set([...before.keys(), ...after.keys()])) {
+      const prior = before.get(file), next = after.get(file);
+      if (prior?.oid === next?.oid && prior?.mode === next?.mode) continue;
+      const denied = next ? await this.checkKnowledgeBlob(policy, file, next, "inbound") : policy.known(file) && "远端删除需要保全本机受管内容";
+      if (denied) throw errors.permissionDenied(`无法接纳远端路径 ${file}（${denied}）`);
+    }
+    policy.assertCurrent();
+  }
+
+  private async verifyOutbound(head: string, upstream: string | null, exclude: readonly string[], signal: AbortSignal, policy: KnowledgeSyncPolicy | undefined): Promise<void> {
     const { stdout } = await this.git.run(["rev-list", head, ...(upstream ? [`^${upstream}`] : [])], { signal });
+    const checked = new Set<string>();
     for (const oid of new Set([head, ...stdout.trim().split("\n").filter(Boolean)])) {
       if (signal.aborted) throw gitCancelled();
       const tree = await gitTree(this.git, oid);
       this.verifyAllowed(tree);
+      await this.verifyKnowledgeTree(tree, policy, exclude, checked);
       const safe = safeTree(tree);
       if ([...safe.keys()].some((file) => matchingExclude(file, exclude))) throw errors.invalidInput("待推送的 Git 提交含已排除的保险箱成员，无法推送整代资料");
       await this.safeGit.validate(safe);
@@ -634,13 +705,16 @@ export class VaultSync {
     }
   }
 
-  private async mergeRemote(remoteRef: string, remoteHead: string): Promise<boolean> {
+  private async mergeRemote(remoteRef: string, remoteHead: string, policy: KnowledgeSyncPolicy | undefined): Promise<boolean> {
     const localHead = await this.head();
     if (localHead && (await this.git.run(["merge-base", "--is-ancestor", remoteHead, localHead], { okCodes: [1] })).code === 0) return false;
+    const base = localHead ? (await this.git.run(["merge-base", localHead, remoteHead], { okCodes: [1] })).stdout.trim() || null : null;
+    await this.verifyIncomingKnowledge(remoteHead, base, policy);
     const ours = safeTree(await gitTree(this.git, localHead));
     const theirs = safeTree(await gitTree(this.git, remoteHead));
     const changed = differentSafePaths(ours, theirs);
-    const safeFastForward = changed.length > 0 && (!localHead || (await this.git.run(["merge-base", "--is-ancestor", localHead, remoteHead], { okCodes: [1] })).code === 0);
+    const fastForward = !localHead || (await this.git.run(["merge-base", "--is-ancestor", localHead, remoteHead], { okCodes: [1] })).code === 0;
+    const safeFastForward = changed.length > 0 && fastForward;
     let verifiedTree: string | undefined;
     if (safeFastForward) {
       await this.safeGit.validate(theirs);
@@ -666,10 +740,12 @@ export class VaultSync {
       }
       if (merge) {
         await this.verifyMergedSafe(merge.tree, expected, ours);
-        if (changed.length) verifiedTree = merge.tree;
-      } else if (ours.size || theirs.size) throw errors.invalidInput("无法核对含保险箱资料的 Git 合并结果");
+        await this.verifyIncomingKnowledge(merge.tree, localHead, policy);
+        if (changed.length || policy && !fastForward) verifiedTree = merge.tree;
+      } else if (ours.size || theirs.size || policy && !fastForward) throw errors.invalidInput("无法核对受管内容的 Git 合并结果");
     }
     if ((await this.head()) !== localHead || (await this.head("MERGE_HEAD"))) throw errors.invalidInput("本地 Git 状态已变化，请处理当前操作后重试");
+    policy?.assertCurrent();
     if (localHead && verifiedTree) {
       await this.cf.mergeVerifiedTree(localHead, remoteHead, verifiedTree);
       return true;
@@ -731,14 +807,15 @@ export class VaultSync {
         if (mode !== "pull") await this.assertEffectiveRemote(c, signal, true);
       }
       const auth = fixedAuth === undefined ? (preparedAuth ?? (await this.networkAuth(stored))) : fixedAuth;
-      const candidate = mode === "pull" ? null : await this.safeGit.withLock(() => this.commitIncluded("HUHU 同步", c.exclude));
+      const policy = this.knowledgeSync?.();
+      const candidate = mode === "pull" ? null : await this.safeGit.withLock(() => this.commitIncluded("HUHU 同步", c.exclude, policy));
       await this.network(c, auth, signal, undefined, Boolean(expected));
       const remoteRef = `refs/remotes/origin/${c.branch}`;
       const upstream = await this.head(remoteRef);
       if (signal.aborted) throw gitCancelled();
       if (candidate && (await this.head()) !== candidate.head) throw errors.invalidInput("本地 Git 提交已变化，请重新同步");
       if (!candidate && expected && (await this.head()) !== expected.head) throw errors.versionConflict("Git HEAD");
-      const pulled = mode !== "push" && upstream !== null && (await this.safeGit.withLock(() => this.mergeRemote(remoteRef, upstream)));
+      const pulled = mode !== "push" && upstream !== null && (await this.safeGit.withLock(() => this.mergeRemote(remoteRef, upstream, policy)));
       let pushed = false;
       if (candidate) {
         const source = pulled ? await this.head() : candidate.head;
@@ -746,7 +823,8 @@ export class VaultSync {
         // Only subtract history known to be at the destination of the push.
         const fetchUrl = (await this.git.run(["remote", "get-url", "origin"])).stdout;
         const pushUrl = (await this.git.run(["remote", "get-url", "--push", "--all", "origin"])).stdout;
-        await this.verifyOutbound(source, fetchUrl === pushUrl ? upstream : null, c.exclude, signal);
+        await this.verifyOutbound(source, fetchUrl === pushUrl ? upstream : null, c.exclude, signal, policy);
+        policy?.assertCurrent();
         await this.network(c, auth, signal, source, Boolean(expected));
         pushed = true;
       }

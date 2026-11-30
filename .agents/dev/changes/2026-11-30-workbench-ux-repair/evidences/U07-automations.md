@@ -65,3 +65,24 @@ Lead 复跑以下 Playwright 用例。
 - `tests/e2e/workflows/automation-forms.spec.ts` · U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘要与保存计划一致
 
 未运行 Linux Playwright、截图、构建、打包和全量套件。Windows、macOS、真实 SSH 主机和密钥、真实远程 HC machine 及 release 打包未验证（用户自测）。
+
+### task08 第四批集成复验修复
+
+实施完成，待 Lead 验收。变更提交 `4b4e4c7826f34cecac9b6bc2124d756350030912`。原失败使用 `main@283f71b9`，修复基线为 `7eff73d3`。
+
+继续使用 FormDialog 的双栏布局、独立正文和固定底栏。 [表单实现](../../../../../packages/ui/src/components/Dialog.tsx)
+
+以下为诊断结果和 Lead 复跑的用例。
+
+- `tests/e2e/workflows/automation-forms.spec.ts` 原 L24 · **U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘要与保存计划一致**。产品。Trace 在任务扫描的双栏及正文高度断言处循环。缩减规则编辑器的纵向内边距及组间距，通过结构、正文溢出像素和逐动作名称报告结果。保留高级默认折叠、四动作保存、预设摘要与 Engine 写入值等要求。 [原失败 e2e-4-0](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-0.log)
+- `tests/e2e/shell.spec.ts` 原 L3048 · **自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成和结果并可定位原会话**。验收环境。缺少固定 Codex 变量，桌面启动前即失败。已重算现有隔离夹具的 SHA-256，复跑时注入下文路径。原用例继续要求真实的锁定二进制和受控派遣验证。 [原失败 e2e-4-3](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-3.log)
+
+Lead 复跑派遣用例时传入 `HUHU_CODEX_DISPATCH_BIN=/home/wta/projects/huhu/temp/dev/codex-0.170.0/codex-x86_64-unknown-linux-musl`。SHA-256 为 `880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971`，匹配本仓库候选脚本锁定值。
+
+逐项使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1` 前缀执行下列命令。
+
+- `pnpm exec vitest run plugins/automations/test/use-draft-dismissal.test.tsx` · 7 项通过 · [task08-automation-draft.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-automation-draft.log)
+- `pnpm exec vitest run plugins/automations/test/cron-presets.test.ts` · 13 项通过 · [task08-automation-cron.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-automation-cron.log)
+- `pnpm --filter @huhu/plugin-automations run typecheck` · 0 错误 · [task08-type-automations.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-type-automations.log)
+
+Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 SSH 主机和密钥、真实远程机器及 release 打包未验证（用户自测）。

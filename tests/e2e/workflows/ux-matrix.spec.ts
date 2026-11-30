@@ -1,0 +1,569 @@
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { accessSync, constants, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fixtureCoreCli } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
+import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
+import { calendarTrigger, dateSegment, fillTime } from "../helpers/date-fields.js";
+import { openApp, rmTree, stubSystemTrash } from "../helpers/launch.js";
+import { openNoteProperties, treeItem, treeMenu } from "../helpers/tree.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+const candidate = process.env["HUHU_U09_DESKTOP_APP"];
+test.skip(process.platform !== "linux" || !candidate, "U09 由 Lead 在同一 Linux 桌面开发构建上运行");
+test.setTimeout(120_000);
+
+const modes = ["light", "dark"] as const;
+const windows = [
+  { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+] as const;
+const scales = [1, 1.25, 1.5] as const;
+const matrix = modes.flatMap((mode) => [
+  ...windows.flatMap(({ width, height }) => scales.map((dpr) => ({ mode, width, height, dpr, textScale: 1 }))),
+  { mode, width: 800, height: 600, dpr: 1, textScale: 1 },
+  { mode, width: 1280, height: 800, dpr: 1, textScale: 2 },
+  { mode, width: 800, height: 600, dpr: 1, textScale: 2 },
+]);
+
+type MatrixCell = (typeof matrix)[number];
+type Desktop = Awaited<ReturnType<typeof openApp>>;
+type Checkpoint = (id: string, surface: Locator, ...actions: Locator[]) => Promise<void>;
+
+const note = "候选属性.md";
+const plain = "候选普通正文.md";
+const disposable = "候选删除.md";
+const recordTitle = "核对候选清单";
+const shell = (page: Page) => page.locator('[data-region="content"]');
+const area = (page: Page) => page.getByRole("navigation", { name: "功能图标栏" });
+
+function seedNotes(vault: string) {
+  writeFileSync(path.join(vault, note), "---\ntags: [矩阵标签]\nstatus: 待核对\n---\n\n属性样本 #正文标签\n");
+  writeFileSync(path.join(vault, plain), "未标记的内容 #正文标签\n");
+  writeFileSync(path.join(vault, disposable), "系统删除夹具\n");
+}
+
+async function enter(page: Page, name: string) {
+  await area(page).getByRole("button", { name, exact: true }).click();
+}
+
+async function applyRendererMetrics(page: Page, cell: MatrixCell) {
+  const { width, height, dpr, mode, textScale } = cell;
+
+  // The native Linux window has a 960px minimum width. Apply the matrix to the actual Electron renderer.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false });
+  if (textScale === 2) {
+    // Use Huhu's typography scale while holding the viewport and DPR fixed.
+    await page.addStyleTag({ content: ":root { --font-size: 28px !important; }" });
+  }
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "claude");
+  await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
+  const metrics = () =>
+    page.evaluate(() => ({
+      width: innerWidth,
+      height: innerHeight,
+      dpr: devicePixelRatio,
+      fontSize: getComputedStyle(document.body).fontSize,
+    }));
+  await expect.poll(metrics).toEqual({ width, height, dpr, fontSize: `${14 * textScale}px` });
+  return metrics();
+}
+
+async function configureMatrix({ app, page }: Desktop, info: TestInfo, cell: MatrixCell) {
+  await engineReady(page);
+  await call(page, "settings.update", {
+    patch: { appearance: { theme: "claude", mode: cell.mode, fontSize: 14, motion: "reduced", density: "comfortable" } },
+  });
+  await page.reload();
+  await engineReady(page);
+  const observed = await applyRendererMetrics(page, cell);
+  const runtime = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
+  const buildInfo = path.join(candidate!, "out", "build-info.json");
+  await info.attach("matrix", {
+    body: JSON.stringify({ ...cell, ...runtime, observed, candidate, build: existsSync(buildInfo) ? JSON.parse(readFileSync(buildInfo, "utf8")) : null }, null, 2),
+    contentType: "application/json",
+  });
+}
+
+async function horizontalOverflow(surface: Locator) {
+  return surface.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+    return {
+      scroll: Math.max(0, element.scrollWidth - element.clientWidth),
+      left: Math.max(0, Math.floor(-left)),
+      right: Math.max(0, Math.floor(right - innerWidth)),
+    };
+  });
+}
+
+function keyboardAppearance(action: Locator) {
+  return action.evaluate((element) => {
+    const paint = [element, element.parentElement, element.parentElement?.parentElement].flatMap((node) => {
+      if (!node) return [];
+      const css = getComputedStyle(node);
+      return [[css.outlineStyle, css.outlineWidth, css.outlineColor, css.boxShadow, css.borderColor, css.backgroundColor, css.textDecorationLine]];
+    });
+    return { keyboard: element.matches(":focus-visible"), paint };
+  });
+}
+
+async function reachWithTab(page: Page, action: Locator) {
+  await expect(action).toBeVisible();
+  await expect(action).toBeEnabled();
+  if (await action.evaluate((element) => element.matches(":focus"))) await page.keyboard.press("Shift+Tab");
+  const before = await keyboardAppearance(action);
+  for (let index = 0; index < 80 && !(await action.evaluate((element) => element.matches(":focus"))); index++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(action).toBeFocused();
+  await expect(action).toBeInViewport({ ratio: 0.95 });
+  await expect.poll(async () => (await keyboardAppearance(action)).keyboard).toBe(true);
+  await expect.poll(async () => (await keyboardAppearance(action)).paint).not.toEqual(before.paint);
+  await expect
+    .poll(() =>
+      action.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const root = element.getRootNode() as Document | ShadowRoot;
+        const hit = root.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit !== null && element.contains(hit);
+      }),
+    )
+    .toBe(true);
+}
+
+function checkpoint(page: Page, info: TestInfo): Checkpoint {
+  return async (id, surface, ...actions) => {
+    await test.step(id, async () => {
+      await expect(surface).toBeVisible();
+      const surfaces = [page.locator("html"), page.locator("body"), page.locator("#root"), shell(page), surface];
+      for (const region of surfaces) {
+        await expect.poll(() => horizontalOverflow(region), { message: `${id} 横向边界 ${region}` }).toEqual({ scroll: 0, left: 0, right: 0 });
+      }
+      for (const action of actions) await reachWithTab(page, action);
+      await page.screenshot({ path: info.outputPath(`${id}.png`), animations: "disabled", caret: "hide" });
+    });
+  };
+}
+
+async function escapeTo(page: Page, overlay: Locator, trigger: Locator) {
+  await page.keyboard.press("Escape");
+  await expect(overlay).toBeHidden();
+  await expect(trigger).toBeFocused();
+}
+
+const noNativeDates = (surface: Locator) => expect(surface.locator('input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"])')).toHaveCount(0);
+
+async function tabMenu(page: Page, strip: Locator, save: Checkpoint, id: string) {
+  const selected = strip.getByRole("tab", { selected: true });
+  await save(`${id}-tabs`, strip, selected);
+  await selected.press("Shift+F10");
+  const menu = page.getByRole("menu", { name: "标签页操作", exact: true });
+  for (const name of ["关闭", "关闭其他", "关闭左侧", "关闭右侧", "全部关闭"]) {
+    await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
+  }
+  await save(`${id}-menu`, menu);
+  await escapeTo(page, menu, selected);
+  const layout = strip.getByRole("button", { name: "标签排列" });
+  await reachWithTab(page, layout);
+  await layout.press("Enter");
+  const modes = page.getByRole("menu", { name: "标签排列", exact: true });
+  await expect(modes).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(modes.getByRole("menuitemradio", { name: /多行/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(strip).toHaveAttribute("data-layout", "multi");
+  await save(`${id}-multiline`, strip, selected);
+  await layout.press("Enter");
+  await expect(modes).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(modes.getByRole("menuitemradio", { name: /单行/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(strip).toHaveAttribute("data-layout", "single");
+}
+
+async function knowledge({ app, page, vault }: Desktop, save: Checkpoint) {
+  const trash = path.join(vault, ".huhu", "os-trash-fixture");
+  await stubSystemTrash(app, trash);
+  await enter(page, "知识库");
+  const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
+  const tags = page.getByTestId("notes-section-tags");
+  await expect(explorer).toContainText("文件资源管理器");
+  await expect(explorer.getByRole("tab", { name: "回收站", exact: true })).toHaveCount(0);
+  await save("K1-explorer", explorer, tags);
+  await tags.press("Enter");
+  const list = page.getByTestId("notes-explorer-tree");
+  const row = list.getByTestId("note-item").filter({ hasText: "候选属性" });
+  await expect(list.getByTestId("note-item")).toHaveCount(1);
+  await expect(list).toContainText("矩阵标签");
+  await expect(page.getByRole("button", { name: "正文标签", exact: true })).toHaveCount(0);
+  await save("K4-tags", explorer, row);
+  await row.press("Enter");
+  const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+  await expect(editor).toContainText("#正文标签");
+  await expect(editor.locator("[data-tag]")).toHaveCount(0);
+  const properties = await openNoteProperties(page);
+  await expect(properties).toContainText("待核对");
+  await save("K3-properties", properties, properties.getByRole("button", { name: "添加笔记属性" }));
+
+  await page.getByTestId("notes-section-all").click();
+  await treeItem(page, plain).click();
+  await tabMenu(page, page.getByTestId("document-tabs"), save, "W1-notes");
+
+  await treeMenu(page, treeItem(page, disposable), /删除|移到/);
+  const deletion = page.getByTestId("notes-delete-dialog");
+  const confirm = deletion.getByTestId("notes-delete-confirm");
+  await expect(deletion).toContainText("系统回收站");
+  await expect(deletion.getByRole("button", { name: "取消", exact: true })).toBeFocused();
+  await save("K2-system-trash", deletion, confirm);
+  await confirm.press("Enter");
+  await expect(deletion).toBeHidden();
+  await expect(treeItem(page, disposable)).toHaveCount(0);
+  await expect.poll(() => existsSync(path.join(trash, disposable))).toBe(true);
+}
+
+async function tasks({ page }: Desktop, save: Checkpoint) {
+  const { id } = await call<{ id: string }>(page, "tasks.create", { title: recordTitle, due: "2026-12-02", project: "Huhu", tags: ["发布", "核对"] });
+  await enter(page, "任务");
+  const list = page.getByTestId("task-list");
+  const row = list.getByTestId("task-row").filter({ hasText: recordTitle });
+  const check = row.getByRole("checkbox");
+  const status = row.getByTestId("task-status");
+  await expect(row).toHaveAttribute("data-task-id", id);
+  await save("T1-T2-S1-task-list", list, check, status);
+  await status.press("ArrowDown");
+  const menu = page.getByRole("menu", { name: `任务状态 ${recordTitle}` });
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(3);
+  await save("T1-task-status", menu);
+  await escapeTo(page, menu, status);
+  await check.press("Space");
+  await expect(check).toBeChecked();
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await expect(check).not.toBeChecked();
+
+  const trigger = page.getByTestId("task-new");
+  await reachWithTab(page, trigger);
+  await trigger.press("Enter");
+  const dialog = page.getByTestId("task-editor");
+  const name = dialog.getByRole("textbox", { name: "任务名称" });
+  await expect(name).toBeFocused();
+  const date = calendarTrigger(dialog.getByTestId("task-due"));
+  await reachWithTab(page, date);
+  await date.press("Enter");
+  const calendar = page.getByRole("dialog", { name: "选择截止日期", exact: true });
+  await expect(calendar.getByRole("grid")).toHaveCount(1);
+  await save("D1-task-calendar", calendar);
+  await escapeTo(page, calendar, date);
+
+  await name.fill("矩阵新增个人待办");
+  const submit = dialog.getByTestId("task-save");
+  await save("F1-S1-personal-task", dialog, submit);
+  await submit.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(list.getByTestId("task-row").filter({ hasText: "矩阵新增个人待办" })).toBeVisible();
+
+  await reachWithTab(page, trigger);
+  await trigger.press("Enter");
+  const type = dialog.getByTestId("task-type");
+  await reachWithTab(page, type);
+  await type.selectOption("agent");
+  const earliest = dialog.getByTestId("task-available-at");
+  const hour = dateSegment(earliest, "hour");
+  await expect(hour).toBeVisible();
+  await noNativeDates(dialog);
+  await save("F1-D2-D3-S1-task-dialog", dialog, name, hour);
+  await escapeTo(page, dialog, trigger);
+}
+
+async function ledger({ page }: Desktop, save: Checkpoint) {
+  await enter(page, "账本");
+  const module = page.getByTestId("ledger-module");
+  const empty = module.getByRole("button", { name: "创建第一个账本", exact: true });
+  await save("L1-ledger-empty", module, empty);
+  await empty.press("Enter");
+  const book = page.getByRole("dialog", { name: "创建账本", exact: true });
+  await book.getByLabel("账本名称").fill("矩阵账本");
+  await book.getByLabel("默认币种").selectOption("TWD");
+  await book.getByLabel("业务时区").selectOption("Asia/Taipei");
+  await book.getByLabel("首个资金账户").fill("矩阵账户");
+  await book.getByRole("button", { name: "创建账本", exact: true }).press("Enter");
+  await expect(book).toBeHidden();
+  await expect(module.getByRole("region", { name: "账本总览", exact: true })).toBeVisible();
+  const entry = module.getByRole("button", { name: "记一笔", exact: true });
+  await save("L1-ledger-overview", module, entry);
+  await entry.press("Enter");
+  const form = page.getByRole("dialog", { name: "记一笔", exact: true });
+  await noNativeDates(form);
+  await save("D1-D3-S1-ledger-record", form, calendarTrigger(form.getByRole("group", { name: "业务日期", exact: true })));
+  await escapeTo(page, form, entry);
+
+  await page.getByTestId("ledger-nav-accounts").click();
+  const accounts = module.getByRole("table", { name: "资金账户", exact: true });
+  await expect(accounts).toContainText("矩阵账户");
+  await save("S1-ledger-data-table", accounts, module.getByRole("button", { name: "新增账户", exact: true }));
+  await page.getByTestId("ledger-nav-reports").click();
+  const period = calendarTrigger(module.getByRole("group", { name: "报表期间", exact: true }));
+  await noNativeDates(module);
+  await save("L2-ledger-reports", module, period);
+  await period.press("Enter");
+  const range = page.getByRole("dialog", { name: "选择报表期间", exact: true });
+  await expect(range.getByRole("grid")).toHaveCount(2);
+  const month = range.getByRole("button", { name: "本月", exact: true });
+  await save("L2-D3-ledger-range", range, month);
+  await month.press("Enter");
+  await expect(range).toBeHidden();
+  await expect(period).toBeFocused();
+}
+
+async function mail({ page }: Desktop, save: Checkpoint, cell: MatrixCell) {
+  await enter(page, "邮件");
+  await expect(page.getByTestId("mail-no-accounts")).toBeVisible();
+  const add = page.getByRole("button", { name: "添加第一个邮箱", exact: true });
+  await save("M1-mail-empty", shell(page), add);
+  await add.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "添加邮箱", exact: true });
+  await save("M1-mail-add", dialog);
+  await escapeTo(page, dialog, add);
+
+  const subject = "矩阵邮件";
+  const imap = await openImapFixture({
+    message: {
+      uid: 1,
+      uidValidity: 42,
+      subject,
+      source: `From: Sender <sender@example.test>\r\nTo: reader@example.test\r\nSubject: ${subject}\r\nDate: ${new Date().toUTCString()}\r\n\r\n矩阵邮件正文\r\n`,
+    },
+  });
+  try {
+    const address = { host: "127.0.0.1", port: imap.port, security: "none" } as const;
+    const { setupId } = await call<{ setupId: string }>(page, "mail.accounts.testConnection", {
+      settings: { provider: "custom_imap", email: "reader@example.test", label: "矩阵邮箱", auth: "password", imap: address, smtpEnabled: false, smtp: address },
+      password: "synthetic-loopback-password",
+    });
+    const { accountId } = await call<{ accountId: string }>(page, "mail.accounts.save", { setupId, folders: ["INBOX"] });
+    await call(page, "mail.sync.refresh", { accountId, folder: "INBOX" });
+    await page.reload();
+    await engineReady(page);
+    await applyRendererMetrics(page, cell);
+    await enter(page, "邮件");
+    const account = page.getByRole("button", { name: "矩阵邮箱", exact: true });
+    await account.click();
+    await page
+      .getByRole("complementary", { name: "联系人对话" })
+      .getByRole("button", { name: /sender@example\.test/ })
+      .click();
+    await page.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: subject, exact: true }).click();
+    await expect(page.getByText("矩阵邮件正文", { exact: true })).toBeVisible();
+    const reply = page.getByRole("button", { name: "引用回复", exact: true });
+    await save("M1-mail-reading", shell(page), reply);
+    await reply.press("Enter");
+    const composer = page.getByRole("form", { name: "回复邮件", exact: true });
+    const close = composer.getByRole("button", { name: "关闭写信", exact: true });
+    await save("M1-S1-mail-compose", composer, close);
+    await close.press("Enter");
+    await expect(composer).toBeHidden();
+    await expect(reply).toBeFocused();
+  } finally {
+    await imap.close();
+  }
+}
+
+async function automation({ page }: Desktop, save: Checkpoint) {
+  await enter(page, "自动化");
+  const trigger = page.getByTestId("rule-new");
+  await reachWithTab(page, trigger);
+  await trigger.press("Enter");
+  const dialog = page.getByTestId("rule-dialog");
+  const name = dialog.getByLabel("规则名称");
+  await expect(name).toBeFocused();
+  await name.fill("矩阵提醒");
+  await dialog.getByTestId("rule-kind").selectOption("reminder");
+  await dialog.getByLabel("通知内容").fill("核对候选布局");
+  await dialog.getByTestId("rule-preset").selectOption("daily");
+  const time = dialog.getByRole("group", { name: "时刻", exact: true });
+  await fillTime(time, "09:30");
+  await expect(dialog.getByTestId("schedule-summary")).toContainText("每天 09:30");
+  const advanced = dialog.locator("details.hu-form-advanced");
+  await expect(advanced).toBeVisible();
+  await expect(advanced).not.toHaveAttribute("open", "");
+  await noNativeDates(dialog);
+  const submit = dialog.getByTestId("rule-save");
+  await save("F2-D3-S1-automation", dialog, dateSegment(time, "hour"), submit);
+  await submit.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("rule-row").filter({ hasText: "矩阵提醒" })).toBeVisible();
+}
+
+async function extensionsAndGateway({ page }: Desktop, save: Checkpoint, cell: MatrixCell) {
+  await enter(page, "插件中心");
+  await page.getByRole("tab", { name: "发现插件", exact: true }).click();
+  const card = page.locator('[data-testid="plugin-example"][data-plugin="quick-clip"]');
+  await expect(card.getByRole("group", { name: "权限" }).locator("code")).toContainText("inbox.write");
+  await expect(card.getByRole("group", { name: "分类" })).toBeVisible();
+  const install = card.getByTestId("plugin-example-install");
+  await save("X1-extension", card, install);
+  await install.press("Enter");
+  const permission = page.getByTestId("plugin-permission-dialog");
+  await save("X1-extension-permissions", permission);
+  await escapeTo(page, permission, install);
+
+  await enter(page, "能力网关");
+  const tools = page.getByTestId("gateway-module");
+  const search = tools.getByRole("textbox", { name: "筛选能力", exact: true });
+  await search.fill("tasks.create");
+  const catalog = tools.getByRole("table", { name: "MCP 能力目录", exact: true });
+  const row = catalog.getByTestId("cap-row").filter({ hasText: "tasks.create" });
+  const toggle = row.getByRole("switch");
+  await save("G1-S1-gateway", catalog, search, toggle);
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  await expect(toggle).toBeEnabled();
+  await row.getByRole("checkbox").check();
+  const close = tools.getByRole("button", { name: "关闭所选", exact: true });
+  await reachWithTab(page, close);
+  await close.press("Enter");
+  const preview = page.getByRole("dialog", { name: "关闭所选", exact: true });
+  await expect(preview).toContainText("tasks.create");
+  await save("G1-gateway-preview", preview);
+  await escapeTo(page, preview, close);
+
+  for (const name of ["知识库", "任务", "账本", "邮件", "自动化", "远程连接", "设置"]) await enter(page, name);
+  const strip = page.getByTestId("workbench-tabs");
+  await tabMenu(page, strip, save, "W1-workbench");
+  if (cell.width === 800) {
+    const more = strip.getByRole("button", { name: /另有 \d+ 个标签被收起/ });
+    await reachWithTab(page, more);
+    await more.press("Enter");
+    const popup = page.getByRole("dialog", { name: "被收起的标签", exact: true });
+    const filter = popup.getByRole("combobox", { name: "过滤被收起的标签" });
+    await expect(filter).toBeFocused();
+    await filter.press("ArrowDown");
+    const option = popup.getByRole("option", { selected: true });
+    await expect(option).toBeVisible();
+    const label = (await option.innerText()).trim();
+    await filter.fill(label);
+    await expect(option).toContainText(label);
+    await save("W1-workbench-overflow", popup);
+    await filter.press("Enter");
+    await expect(popup).toBeHidden();
+    await expect(strip.getByRole("tab", { name: label, exact: true, selected: true })).toBeInViewport({ ratio: 0.95 });
+  }
+}
+
+async function homecli({ page }: Desktop, save: Checkpoint) {
+  await enter(page, "Agent CLI");
+  const strip = page.getByTestId("agent-workspace-tabstrip");
+  for (let count = 1; count <= 2; count++) {
+    const launch = strip.getByRole("button", { name: "新终端", exact: true });
+    await reachWithTab(page, launch);
+    await launch.press("Enter");
+    const shellAction = page.getByTestId("launch-shell");
+    await save("W1-homecli-launcher-" + count, page.getByRole("dialog", { name: "启动 Agent" }), shellAction);
+    await shellAction.press("Enter");
+    await expect(strip.getByRole("tab")).toHaveCount(count);
+    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+  }
+  await tabMenu(page, strip, save, "W1-homecli");
+}
+
+async function ssh({ page }: Desktop, save: Checkpoint) {
+  const password = "synthetic-loopback-password";
+  const server = await startFakeSsh({ password });
+  let runId: string | undefined;
+  try {
+    await enter(page, "远程连接");
+    const ssh = page.getByTestId("ssh-module");
+    const add = ssh.getByRole("button", { name: "新增 SSH 主机", exact: true });
+    await reachWithTab(page, add);
+    await add.press("Enter");
+    const host = page.getByTestId("ssh-host-dialog");
+    await save("S1-ssh-host", host, host.getByLabel("显示名称"));
+    await escapeTo(page, host, add);
+
+    const label = "矩阵 SSH 主机";
+    const { hostId } = await call<{ hostId: string }>(page, "ssh.hosts.configure", {
+      name: label,
+      host: "127.0.0.1",
+      port: server.port,
+      user: "workspace-fixture",
+      authKind: "password",
+      expectedRevision: null,
+      connectTimeoutSec: 5,
+      credentials: [{ purpose: "password", action: "replace", value: password }],
+    });
+    await ssh.getByRole("button", { name: "工作区", exact: true }).click();
+    const started = await call<{ id: string }>(page, "ssh.workspace.runs.start", { name: "矩阵 SSH 工作区", layout: { kind: "tabs" }, panes: [{ hostId }] });
+    runId = started.id;
+    await ssh.getByRole("button", { name: /矩阵 SSH 工作区.*代次 1/ }).click();
+    const run = page.getByTestId("ssh-workspace-run");
+    const pane = run.getByRole("article", { name: label, exact: true });
+    const trust = pane.getByRole("button", { name: "信任并连接", exact: true });
+    await save("W1-ssh-trust", run, trust);
+    await trust.press("Enter");
+    await expect(pane).toHaveAttribute("data-phase", "ready");
+    await tabMenu(page, run.locator(".hu-tabstrip"), save, "W1-ssh");
+  } finally {
+    try {
+      if (runId) await call(page, "ssh.workspace.runs.close", { id: runId });
+    } finally {
+      await server.close();
+    }
+  }
+}
+
+type Scene = { title: string; run: (desktop: Desktop, save: Checkpoint, cell: MatrixCell) => Promise<void>; seed?: (vault: string) => void; needsCore?: true };
+
+const scenes: Scene[] = [
+  { title: "K1–K4 W1 知识库", run: knowledge, seed: seedNotes },
+  { title: "T1–T2 F1 D1–D3 S1 任务与共享日期", run: tasks },
+  { title: "L1–L2 D1 D3 S1 账本总览与报表", run: ledger },
+  { title: "M1 S1 邮件", run: mail },
+  { title: "F2 D3 S1 自动化表单", run: automation },
+  { title: "X1 G1 W1 S1 扩展、网关与模块标签栏", run: extensionsAndGateway },
+  { title: "W1 homecli 工作台", run: homecli, needsCore: true },
+  { title: "W1 S1 SSH 工作台", run: ssh },
+];
+
+function coreFixture() {
+  const bin = path.resolve(process.env["HUHU_HOMECLI_HC_BIN"] || path.join(candidate!, "resources", "herdr", `linux-${process.arch}`, "herdr-core"));
+  accessSync(bin, constants.X_OK);
+  const runtime = mkdtempSync(path.join(tmpdir(), "huhu-u09-core-"));
+  return {
+    env: { XDG_RUNTIME_DIR: runtime, HUHU_HOMECLI_HC_BIN: bin },
+    close() {
+      for (const file of readdirSync(runtime).filter((name) => /^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(name))) {
+        const cli = fixtureCoreCli(bin, { ...process.env, HC_SESSION: "huhu", HC_SOCKET: path.join(runtime, file) });
+        const stopped = cli("server", "stop");
+        expect(stopped.status, stopped.stderr).toBe(0);
+      }
+      rmTree(runtime);
+    },
+  };
+}
+
+for (const scene of scenes) {
+  test.describe(`U09 ${scene.title}`, () => {
+    for (const cell of matrix) {
+      const { width, height, dpr, mode, textScale } = cell;
+      test(`${width}×${height} DPR ${dpr} ${mode} text ${textScale * 100}%`, async ({}, info) => {
+        const core = scene.needsCore ? coreFixture() : undefined;
+        let desktop: Desktop | undefined;
+        try {
+          desktop = await openApp({ ...core?.env, HUHU_HOMECLI_CORE_ENDPOINT: "" }, scene.seed, candidate);
+          await configureMatrix(desktop, info, cell);
+          await scene.run(desktop, checkpoint(desktop.page, info), cell);
+        } catch (error) {
+          await desktop?.page.screenshot({ path: info.outputPath("failure.png"), animations: "disabled", caret: "hide", timeout: 5_000 }).catch(() => undefined);
+          throw error;
+        } finally {
+          try {
+            await desktop?.close();
+          } finally {
+            core?.close();
+          }
+        }
+      });
+    }
+  });
+}

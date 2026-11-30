@@ -6,11 +6,12 @@ import { bindCapability, ExposureStore, OperationReceipts, toolSelection, type C
 import { AutoSync } from "./auto-sync.js";
 import { versioningTools as caps } from "./descriptors.js";
 import { FileHistory } from "./history.js";
+import type { ResolveManagedHistory } from "./managed-history.js";
 import { PendingHistory } from "./pending-history.js";
 import { allowToolPath, assertToolPath, VaultGit, type RepositoryBaseline } from "./repo.js";
 import { GitRemoteCredentials, httpTarget, type GitAuthSummary, type GitCredentialHost } from "./remote-auth.js";
 import type { SafeGitSnapshots } from "./safe-git.js";
-import { VaultSync } from "./sync.js";
+import { VaultSync, type KnowledgeSyncPolicy } from "./sync.js";
 import { GitSyncPlans, gitPlanMode } from "./sync-plans.js";
 
 export { versioningCapabilityDescriptors } from "./descriptors.js";
@@ -22,8 +23,10 @@ const DEBOUNCE_MS = 2000;
 
 export interface VersioningOptions {
   debounceMs?: number;
+  managedHistory?: { resolve: ResolveManagedHistory; permits(path: string, content: Uint8Array): boolean };
   credentialHost?: GitCredentialHost;
   safeSnapshots?: SafeGitSnapshots;
+  knowledgeSync?: () => KnowledgeSyncPolicy;
   notifyHistoryFailure?: (id: string, title: string) => void;
   /** 恢复任务文件后通知 automations：该输入不应被重复处理（缺省时从 `automations` 服务取）。 */
   holdRestoredInput?: (taskId: string, inputHash: string) => void;
@@ -59,7 +62,7 @@ export function guardRestoredContent(relInput: string, restored: string, current
 
 export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}): { history: FileHistory } {
   const files = api.vault.files;
-  const history = new FileHistory(files);
+  const history = new FileHistory(files, undefined, opts.managedHistory?.resolve, opts.managedHistory?.permits);
   const exposure = new ExposureStore(files, path.join(api.vault.stateDir, "plugins.json"));
   const external = (context: CapabilityContext) => !isWorkbenchCaller(context.caller);
   const check = (context: CapabilityContext, id: string) => {
@@ -75,7 +78,13 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     // oxlint-disable-next-line huhu-scheduling/no-direct-notification-fallback -- 将历史收尾错误交给宿主报告。
     opts.notifyHistoryFailure?.(id, title);
   });
-  api.provide("versioningHistory", { saved: (rel: string, bytes: Uint8Array) => pending.observe(rel, "edit", bytes) });
+  api.provide("versioningHistory", {
+    saved: (rel: string, bytes: Uint8Array) => pending.observe(rel, "edit", bytes),
+    async purge(selection: Parameters<FileHistory["purge"]>[0]) {
+      const { paths, sources } = await history.purge(selection);
+      await pending.prune(paths, sources, selection.sensitive);
+    },
+  });
   api.events.subscribe((e) => {
     if (e.type === "vault.fileChanged") {
       const p = e.payload as { path: string; change: string; version?: string };
@@ -231,6 +240,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     files.readOnly,
     opts.safeSnapshots,
     () => plans.config(),
+    opts.knowledgeSync,
   );
   let publishStatus = () => {};
   const auto = new AutoSync({

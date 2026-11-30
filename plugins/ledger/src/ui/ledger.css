@@ -6,7 +6,6 @@
     min-block-size: 0;
   }
   .ledger-content .hu-page-head > .hu-flex-fill,
-  .ledger-book-controls,
   .ledger-option {
     display: flex;
     flex-wrap: wrap;
@@ -16,13 +15,28 @@
   .ledger-content .hu-page-head > .hu-flex-fill {
     gap: var(--space-4);
   }
+  .ledger-content .hu-page-actions {
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
+  }
   .ledger-book-controls {
+    display: grid;
+    grid-template-columns: minmax(0, clamp(8rem, 19vw, 15rem)) max-content;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
     order: -1;
   }
+  .ledger-book-controls > :is(select, button) {
+    block-size: var(--control-h);
+  }
   .ledger-book-controls > select {
-    inline-size: clamp(8rem, 19vw, 15rem);
+    inline-size: 100%;
+  }
+  .ledger-content :is(.hu-toolbar-start, .hu-toolbar-end) {
     max-inline-size: 100%;
-    min-block-size: var(--control-h);
   }
   .ledger-summary-grid {
     display: grid;
