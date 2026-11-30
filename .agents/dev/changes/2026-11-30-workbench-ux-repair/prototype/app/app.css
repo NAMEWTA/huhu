@@ -1,0 +1,61 @@
+/* 工作台外壳（顶部标题栏 + 页签 + 左侧模块栏）与演示面板。尺寸与层次沿用 packages/workbench/src/shell/shell.css 与归档 issue-3 外壳原型。 */
+html, body { height: 100%; }
+body { overflow: hidden; }
+.ws { display: grid; grid-template-rows: 40px 36px minmax(0, 1fr) 26px; height: 100dvh; min-width: 0; }
+.ws-title, .ws-tabs, .ws-status { display: flex; align-items: center; gap: var(--space-2); padding-inline: var(--space-3); background: var(--chrome); min-width: 0; }
+.ws-title { border-bottom: 1px solid var(--line); }
+.ws-grow { flex: 1; min-width: 0; }
+.ws-brand { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 0 6px; font: 600 15px var(--font-display); color: var(--text); height: 30px; border-radius: var(--radius-control); }
+.ws-vault { max-width: 40%; }
+.ws-tabs { background: var(--sidebar); border-bottom: 1px solid var(--line); padding-inline: 0; gap: 0; overflow-x: auto; }
+.ws-tab { display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 6px 0 12px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--muted); font-size: var(--fs-list); position: relative; flex: none; }
+.ws-tab[aria-selected="true"] { background: var(--bg); color: var(--text); }
+.ws-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent-strong); }
+.ws-tab:hover:not([aria-selected="true"]) { background: var(--hu-hover); }
+.ws-tab-x { border: 0; background: transparent; padding: 0; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; color: var(--faint); }
+.ws-tab-x:hover { background: var(--muted-bg); color: var(--text); }
+.ws-body { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 0; }
+.ws-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.ws-rail button { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); }
+.ws-rail button:hover { background: var(--muted-bg); color: var(--text); }
+.ws-rail button[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
+.ws-rail button[aria-current="page"]::before { content: ""; position: absolute; left: -8px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent-strong); }
+.ws-main { min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); outline: none; }
+.ws-status { border-top: 1px solid var(--line); font-size: var(--fs-meta); color: var(--muted); padding-right: 96px; overflow: hidden; white-space: nowrap; }
+
+.demo { position: fixed; right: 12px; bottom: 30px; z-index: var(--z-popover); width: min(340px, calc(100vw - 24px)); max-height: min(70dvh, 620px); display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--radius-card); background: var(--elevated); box-shadow: var(--shadow-dialog); font-size: var(--fs-meta); }
+.demo-toggle { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; background: var(--muted-bg); color: var(--text); font-weight: 600; font-size: var(--fs-meta); border-radius: var(--radius-card) var(--radius-card) 0 0; text-align: left; }
+.demo[data-collapsed] { width: auto; bottom: 0; right: 8px; border: 0; background: transparent; box-shadow: none; }
+.demo[data-collapsed] .demo-toggle { border-radius: 0; height: 26px; background: transparent; color: var(--muted); }
+.demo[data-collapsed] .demo-toggle:hover { color: var(--text); background: var(--muted-bg); }
+.demo[data-collapsed] .demo-body { display: none; }
+.demo-body { overflow: auto; padding: 10px; display: grid; gap: 10px; }
+.demo-body h3 { margin: 0 0 4px; font: 600 var(--fs-meta) var(--font-ui); letter-spacing: 0; color: var(--muted); }
+.demo-body .hu-select { height: 26px; font-size: var(--fs-meta); }
+.demo-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.demo-body ol { margin: 0; padding-left: 18px; display: grid; gap: 3px; color: var(--muted); }
+.demo-body ol li button { border: 0; background: transparent; padding: 0; color: var(--accent-text); text-decoration: underline; font-size: inherit; }
+.demo-flag { display: flex; align-items: center; gap: 6px; }
+@media (max-height: 700px) { .demo-body { max-height: 40dvh; } }
+
+/* ---------- 各模块共用的少量版式（均只用 token） ---------- */
+.mod-split { display: grid; grid-template-columns: var(--side-w, 240px) minmax(0, 1fr); height: 100%; min-height: 0; }
+.mod-side { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.mod-side-head { display: flex; align-items: center; gap: 4px; padding: 10px 10px 6px 14px; color: var(--muted); font-size: var(--fs-meta); }
+.mod-side-head > span:first-child { flex: 1; }
+.mod-side-scroll { overflow: auto; min-height: 0; flex: 1; padding: 4px 6px 12px; }
+.mod-nav { display: grid; gap: 1px; }
+.mod-nav button { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); text-align: left; font-size: var(--fs-list); }
+.mod-nav button:hover { background: var(--hu-hover); }
+.mod-nav button[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
+.mod-nav button .hu-count { margin-left: auto; color: var(--faint); font-size: var(--fs-meta); }
+.mod-pane { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; }
+.hu-count { color: var(--muted); }
+.mod-note { color: var(--faint); font-size: var(--fs-meta); }
+.mod-row { display: flex; align-items: center; gap: var(--space-2); }
+.mod-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--faint); font-size: var(--fs-meta); }
+.mod-grid-2 { display: grid; gap: var(--space-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mod-grid-3 { display: grid; gap: var(--space-4); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .mod-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .mod-grid-2, .mod-grid-3 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { :root { --sidebar-w: 180px; } .mod-split { --side-w: 190px !important; } }

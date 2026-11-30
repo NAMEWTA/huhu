@@ -21,8 +21,8 @@
 
 | Change | 原型入口 | 覆盖 | 状态 |
 | --- | --- | --- | --- |
-| 界面修复 | `../2026-11-30-workbench-ux-repair/prototype/index.html` | 共享原语（页面骨架、卡片、表单对话框、数据表、日期组件、开关、多选筛选）与 U03–U08 的全部页面 | 制作中 |
-| #19 | `../2026-11-30-issue-19-homecli/prototype/index.html` | herdr-app 式侧栏、主区、Agents、Files/Changes、添加机器与终端内登录、分栏与关闭后果 | 制作中 |
+| 界面修复 | `../2026-11-30-workbench-ux-repair/prototype/index.html` | 共享原语（页面骨架、卡片、表单对话框、数据表、日期组件、开关、多选筛选）与 U03–U08 的全部页面 | 已交付，Lead 走查通过（修了日历弹层定位），指纹 `a24e1b32…`，待用户确认 |
+| #19 | `../2026-11-30-issue-19-homecli/prototype/index.html` | herdr-app 式侧栏、主区、Agents、Files/Changes、添加机器与终端内登录、分栏与关闭后果 | 已交付，Lead 走查通过，指纹 `d19dc4a3…`，待用户确认 |
 | #20 | `../2026-11-30-issue-20-ssh-workbench/prototype/index.html` | 重排后的导航、密码主机与草稿测试、四跳链与逐跳认证、终端加文件分栏、传输、四类隧道、管理授权 | 制作中 |
 | #18 | `../2026-11-29-issue-18-knowledge-memory/prototype/index.html` | 知识库“全部资料 / Wiki / 记忆”、来源侧栏与格式覆盖、Wiki 首页与页面（Current picture、人工/生成块、三方 diff、过期与立即更新）、构建 manifest 与四阶段进度、分类搜索与 freshness、记住与审核、来源用途设置、遗忘与系统回收站还原、Agent 接入诊断 | 制作中 |
 
