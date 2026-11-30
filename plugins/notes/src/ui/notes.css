@@ -380,6 +380,7 @@
   }
   .notes-inspector {
     position: absolute;
+    container: notes-inspector / size;
     max-width: 100%;
     right: 0;
     top: 0;
@@ -390,6 +391,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
+    overflow-y: auto;
     animation: knowledge-slide 0.14s ease-out;
     background: var(--panel);
     box-shadow: -12px 0 32px color-mix(in srgb, var(--shadow-ink) 3%, transparent);
@@ -418,6 +420,13 @@
     min-height: 0;
     overflow: auto;
     padding: 17px;
+  }
+  @container notes-inspector (max-height: 18rem) {
+    .notes-inspector-scroll {
+      /* 高度不足时整栏滚动，让批注列表和输入框跟随内容撑开。 */
+      flex: none;
+      overflow: visible;
+    }
   }
   .notes-property-grid {
     display: grid;

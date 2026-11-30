@@ -182,7 +182,12 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
 
             await clickCenter(page, add);
             await expect(comments).toHaveAttribute("aria-selected", "true");
-            await expect(page.getByTestId("comments-panel")).toBeVisible();
+            const panel = inspector.getByTestId("comments-panel");
+            await expect(panel, context).toBeVisible();
+            const composer = panel.getByRole("textbox", { name: "整篇笔记批注" });
+            await composer.scrollIntoViewIfNeeded();
+            await expect(composer, context).toBeInViewport();
+            await composer.click({ trial: true });
             await clickCenter(page, toggle);
             await expect(inspector).toHaveCount(0);
           }
