@@ -51,3 +51,20 @@ test("拒绝跨 Tab 复用同一会话、重复节点及过深的持久化树", 
   }
   expect(SpaceLayoutSchema.safeParse(layout(nested)).success).toBe(false);
 });
+
+
+test("中心落点交换原叶子，跨 Tab 和同 Tab 都保留树形与会话", () => {
+  const a = leaf("a");
+  const b = leaf("b");
+  const c = leaf("c");
+  const layout = { tabs: [
+    { id: "left", pane: splitPane(a, a.id, "down", "split", b) },
+    { id: "right", pane: c },
+  ] };
+  const swapped = movePane(layout, { tab: "left", leaf: "a" }, { tab: "right", leaf: "c" }, "center", "unused");
+  expect(leaves(swapped.tabs[0]!.pane)).toEqual([c, b]);
+  expect(swapped.tabs[1]?.pane).toBe(a);
+  const reordered = movePane(swapped, { tab: "left", leaf: "c" }, { tab: "left", leaf: "b" }, "center", "unused");
+  expect(leaves(reordered.tabs[0]!.pane)).toEqual([b, c]);
+  expect(SpaceLayoutSchema.safeParse(reordered).success).toBe(true);
+});

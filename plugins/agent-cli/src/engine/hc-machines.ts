@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSy
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { errors, HuhuError } from "@huhu/contracts";
+import { errors, HuhuError, type HcObservationOption, type HcObservationTarget } from "@huhu/contracts";
 import { findOnPath, HerdrError, verifyCoreHello, type CoreHello, type HerdrClient, type HerdrCore } from "@huhu/herdr-client";
 import { z } from "zod";
 import { machineTerminalId, type MachineAddInput, type MachineSelection, type MachineStatus, type MachineTerminalView } from "../shared/machines.js";
@@ -34,10 +34,11 @@ const recordSchema = z.strictObject({
   label: z.string(),
   intent: z.string(),
   binding: bindingSchema.optional(),
+  controlled: z.literal(true).optional(),
 });
 type MachineRecord = z.infer<typeof recordSchema>;
 
-const interactiveKinds = new Set(["hc_missing", "incompatible", "login_needed", "auth_failed", "host_key"]);
+const interactiveKinds = new Set(["hc_missing", "incompatible", "needs_login", "auth_failed", "host_key"]);
 const unavailable = (message: string) => new HuhuError("HERDR_UNAVAILABLE", message);
 const stale = () => new HuhuError("VERSION_CONFLICT", "原机器或终端已变化，请重新核对");
 const unknown = () => new HuhuError("RUN_UNKNOWN", "正在核对原终端，尚无法确认启动结果", { details: { outcome: "unknown" } });
@@ -146,7 +147,10 @@ export class HcMachines {
         }, current.signal);
         return { kind: "added" as const };
       } catch (error) {
-        if (!(error instanceof HerdrError) || !error.kind || !interactiveKinds.has(error.kind)) throw error;
+        if (!(error instanceof HerdrError) || !error.kind) throw error;
+        const firstHostKey = input.kind === "ssh" && error.kind === "unreachable"
+          && /host key verification failed|authenticity of host[^\n]*can.t be established/iu.test(error.message);
+        if (!interactiveKinds.has(error.kind) && !firstHostKey) throw error;
         return { kind: "requires-terminal" as const, reason: error.message };
       }
     }
@@ -184,13 +188,14 @@ export class HcMachines {
     return this.launchProgram(selection, cwd, id, executable ? { argv: [executable] } : undefined, signal);
   }
 
-  async launchProgram(selection: MachineSelection, cwd: string | undefined, id: string, program: { argv: string[]; env?: Record<string, string> } | undefined, signal?: AbortSignal) {
+  async launchProgram(selection: MachineSelection, cwd: string | undefined, id: string, program: { argv: string[]; env?: Record<string, string>; controlled?: true } | undefined, signal?: AbortSignal) {
     const current = await this.ready(signal);
     const row = await this.selected(current.client, selection, current.signal);
     if (row.state !== "connected") throw unavailable(`${row.name}：${row.why ?? row.state}`);
     if (row.id === current.hello.core.id || row.id === current.hello.core.name) throw unavailable("目标机标识与 Engine Core 冲突");
+    const { controlled, ...params } = program ?? {};
     return this.run(current, id, `${program ? "Agent" : "Shell"} · ${row.name}`, row.id,
-      { on: row.id, ...(cwd && { cwd }), ...program }, { cwd, program, kind: "workspace" });
+      { on: row.id, ...(cwd && { cwd }), ...params }, { cwd, program, kind: "workspace" }, controlled);
   }
 
   private async maintenance(current: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, args: string[], target?: string) {
@@ -230,20 +235,60 @@ export class HcMachines {
       });
   }
 
+  allowsInput(id: string) {
+    return this.canControl && this.read(id)?.controlled !== true;
+  }
+
+  private generation(record: MachineRecord) {
+    return record.binding && launchHash([record.coreId, record.machineId, record.binding.address.split("/").at(-1), record.binding.pid, record.binding.createdMs]);
+  }
+
+  async observationTargets(signal?: AbortSignal): Promise<HcObservationOption[]> {
+    const listing = await this.list(false, signal);
+    const coreId = listing.core?.id;
+    if (!coreId) return [];
+    const machines: HcObservationOption[] = listing.machines.map(({ id, name }) => ({ target: { kind: "hc-machine", id, machineId: id, coreId }, title: name }));
+    return machines.concat(listing.recent.flatMap(({ id, machineId, label }) => {
+      const record = this.read(id);
+      const processGeneration = record && this.generation(record);
+      if (!record || !machineId || !processGeneration) return [];
+      const name = listing.machines.find((item) => item.id === machineId)?.name;
+      return [{ target: { kind: "hc-session" as const, id, machineId, coreId, processGeneration }, title: `${name ?? machineId} · ${label}` }];
+    }));
+  }
+
+  async observe(target: HcObservationTarget, signal?: AbortSignal): Promise<"running" | "not_started" | "waiting_input" | "completed" | "failed" | "unknown"> {
+    if (target.kind === "hc-machine") {
+      const current = await this.list(false, signal, false);
+      if (current.core?.id !== target.coreId || target.id !== target.machineId) return "unknown";
+      const state = current.machines.find(({ id }) => id === target.machineId)?.state;
+      if (state === "connected") return "running";
+      if (state === "connecting") return "not_started";
+      return state === "needs_login" || state === "needs_update" ? "waiting_input" : "unknown";
+    }
+    if (!machineTerminalId.safeParse(target.id).success) return "unknown";
+    const record = this.read(target.id);
+    if (!record || record.coreId !== target.coreId || record.machineId !== target.machineId || this.generation(record) !== target.processGeneration) return "unknown";
+    const current = await this.terminal(target.id, signal);
+    if (current.view.exitCode === undefined) return current.state === "live" ? "running" : "unknown";
+    if (current.view.exitCode === null) return "unknown";
+    return current.view.exitCode === 0 ? "completed" : "failed";
+  }
+
   private labels(id: string) {
     return { "huhu.vault": this.scope.vaultId, "huhu.device": this.scope.deviceId, "huhu.hc-terminal": id };
   }
 
   private async run(
     { client, hello, signal }: Awaited<ReturnType<HcMachines["ready"]>>,
-    id: string, label: string, machineId: string | null, params: object, request: unknown,
+    id: string, label: string, machineId: string | null, params: object, request: unknown, controlled?: true,
   ): Promise<MachineTerminalView> {
     const file = this.file(id);
     const intent = launchHash({ machineId, request });
     const labels = this.labels(id);
     mkdirSync(this.scope.stateDir, { recursive: true, mode: 0o700 });
     signal.throwIfAborted();
-    let record: MachineRecord = { id, intent, label, coreId: hello.core.id, machineId };
+    let record: MachineRecord = { id, intent, label, coreId: hello.core.id, machineId, ...(controlled && { controlled }) };
     let start = false;
     try {
       writeFileSync(file, JSON.stringify(record), { flag: "wx", mode: 0o600, flush: true });
@@ -328,9 +373,13 @@ export class HcMachines {
     }
     if (!record?.binding) throw unknown();
     const saved = record;
-    const view = await this.readTerminal(current.client, saved, current.signal);
+    const address = await this.address(current.client, saved, current.signal);
+    const { binding, terminal } = this.assertBinding(saved, await current.client.call("terminal.get", { terminal: address }, current.signal), address);
+    const view = this.view(saved, binding, terminal);
     return {
       view,
+      state: terminal.state,
+      identity: { coreId: saved.coreId, machineId: saved.machineId, processGeneration: this.generation(saved)!, pid: binding.pid, controlled: saved.controlled === true },
       verify: async (client: HerdrClient, hello: CoreHello) => {
         if (hello.core.id !== saved.coreId || view.address !== await this.address(client, saved, current.signal)) throw stale();
         await this.readTerminal(client, saved, current.signal);

@@ -150,7 +150,7 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
       await workspace.getByRole("button", { name: "readme.txt", exact: true }).click();
       await expect(workspace.getByText(`host-${name} content`, { exact: true })).toBeVisible();
       await workspace.getByRole("button", { name: "启动 Shell", exact: true }).click();
-      await expect(dialog.getByText(`Shell · ${name} · ${name}/t3`, { exact: true })).toBeVisible();
+      await expect(workspace.getByRole("tabpanel").getByText(`${name}/t3`, { exact: true })).toBeVisible();
     }
     await machines.getByRole("listitem").filter({ has: page.getByText("box", { exact: true }) }).getByRole("button", { name: "工作区", exact: true }).click();
     const workspace = dialog.getByRole("region", { name: "box 工作区", exact: true });
@@ -212,6 +212,70 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
     await dialog.getByRole("button", { name: "在原目录恢复" }).click();
     await expect(dialog.getByText(/Agent · lab · lab\/t/)).toBeVisible();
     expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params).toMatchObject({ on: "host-lab", cwd: "/srv/app", argv: ["/opt/fixture/codex", "resume", expect.stringMatching(/^019a7c31/)] });
+  } finally {
+    try { await app?.close(); } finally { await core.close(); }
+  }
+});
+
+test("自动化中心可切换 HC 观察目标并暂停、删除计划", async () => {
+  const core = await startHcHistoryCore();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    for (const name of ["box", "lab"]) {
+      await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+    }
+    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+    await page.getByRole("button", { name: "计划", exact: true }).click();
+    const plans = page.getByTestId("plan-directory");
+    await plans.getByRole("button", { name: "新建状态观察" }).click();
+    const editor = page.getByRole("dialog", { name: "新建状态观察" });
+    await editor.getByLabel("计划名称").fill("目标机连接观察");
+    await editor.getByLabel("观察类型").selectOption("hc-machine");
+    await editor.getByLabel("观察对象").selectOption({ label: "box" });
+    await editor.getByRole("button", { name: "保存观察" }).click();
+    const row = plans.locator("[data-plan-id]").filter({ hasText: "目标机连接观察" });
+    const planId = await row.getAttribute("data-plan-id");
+    await row.getByTestId("rule-row").click();
+    const detail = page.getByTestId("rule-detail");
+    await detail.getByRole("button", { name: "编辑观察" }).click();
+    const change = page.getByRole("dialog", { name: "编辑状态观察" });
+    await change.getByLabel("观察对象").selectOption({ label: "lab" });
+    await change.getByRole("button", { name: "保存观察" }).click();
+    await expect(change).toBeHidden();
+    expect(await desktopCall(page, "automations.plans.readObservation", { planId })).toMatchObject({ target: { kind: "hc-machine", machineId: "host-lab", coreId: "fixture-engine-core" } });
+    await detail.getByRole("button", { name: "启用", exact: true }).click();
+    await detail.getByRole("button", { name: "暂停", exact: true }).click();
+    await expect(detail).toContainText("已暂停");
+    await detail.getByRole("button", { name: "更多操作" }).click();
+    await page.getByRole("dialog", { name: "计划操作" }).getByRole("button", { name: "删除计划" }).click();
+    await page.getByRole("dialog", { name: "删除计划" }).getByRole("button", { name: "删除计划" }).click();
+    await expect(row).toHaveCount(0);
+  } finally {
+    try { await app?.close(); } finally { await core.close(); }
+  }
+});
+
+test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端继续", async () => {
+  const core = await startHcMachineCore();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "HC 机器" }).click();
+    const dialog = page.getByRole("dialog", { name: "HC 机器" });
+    await dialog.getByText("添加机器", { exact: true }).click();
+    for (const [index, target] of ["login-needed", "first-key"].entries()) {
+      const name = `interactive-${index}`;
+      await dialog.getByLabel("OpenSSH 目标或 Host 别名").fill(target);
+      await dialog.getByLabel("机器名称").fill(name);
+      await dialog.getByRole("button", { name: "添加", exact: true }).click();
+      await dialog.getByRole("button", { name: "在终端中继续" }).click();
+      await expect(dialog.getByText(new RegExp(`添加机器 · t${index + 1}`, "u"))).toBeVisible();
+      expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params.argv).toEqual([expect.any(String), "machine", "add", "--name", name, "--", target]);
+    }
   } finally {
     try { await app?.close(); } finally { await core.close(); }
   }

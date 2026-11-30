@@ -1,7 +1,7 @@
 import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapability as def, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { isAgentTool, vaultWorkspaceDirectory, workspaceStamp } from "./tool-access.js";
-import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
+import { errors, HuhuError, isWorkbenchCaller, type HcObservationTarget } from "@huhu/contracts";
 import { filesystemIdentity, machineId, protectedKindOf } from "@huhu/vault";
 import { lstatSync, statSync } from "node:fs";
 import path from "node:path";
@@ -38,6 +38,7 @@ import { SpaceStore } from "./spaces.js";
 import { AgentDispatch, type DispatchProvider, type ResumeTarget } from "./dispatch.js";
 import { AgentDispatchStore, type DispatchLookup } from "./dispatch-store.js";
 import { registerDispatch } from "./dispatch-capabilities.js";
+import { RemoteTaskDispatch } from "./remote-task-dispatch.js";
 import { InputOwnership } from "./input-ownership.js";
 import { agentById, type AgentId } from "../shared/catalog.js";
 import { CodexDispatch, type CodexDispatchOptions } from "./codex-dispatch.js";
@@ -67,7 +68,7 @@ export { AgentDetector } from "./detect.js";
 export { resolveAgentLaunch } from "./launch.js";
 export { AgentSettingsStore } from "./settings.js";
 export { SpaceStore } from "./spaces.js";
-export { validateWorkspacePackage, workspacePackagePath, workspacePackageSnapshot } from "./workspace-package.js";
+export { validateWorkspacePackage, workspacePackageCatalog, workspacePackagePath, workspacePackageSnapshot, workspaceSpaceDirectory } from "./workspace-package.js";
 export { AgentDispatchTargetInfoSchema, AgentDispatchResponseSchema } from "./dispatch-capabilities.js";
 export { DispatchInput as AgentDispatchInputSchema, DispatchTarget as AgentDispatchTargetSchema } from "./dispatch-store.js";
 export { NativeStop as AgentNativeStopInputSchema, NativeStopStatus as AgentNativeStopStatusSchema } from "./native-stop.js";
@@ -208,7 +209,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
     taskMcpAvailable: () => codex?.taskMcpAvailable ?? false,
     signal: lifetime.signal,
   });
-  registerDispatch(api, dispatch);
+  const remoteDispatch = new RemoteTaskDispatch({ files: api.vault.files, core, spaces, machines, vaultId, signal: lifetime.signal, ...(opts.codexDispatch?.helper && { helper: opts.codexDispatch.helper }) });
+  registerDispatch(api, dispatch, remoteDispatch);
   if (opts.codexDispatch && !api.vault.files.readOnly) {
     const receipts = new ExecutionReceipts(path.join(opts.codexDispatch.root, "agent-receipts"), { vaultId, machineId: mid });
     ctx.effect(() =>
@@ -223,6 +225,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
         async () => {
           await sessions.releaseAbandonedResumes(resumeAbandoned);
           await sessions.reconcileDispatchResources();
+          await remoteDispatch.drain(api, lifetime.signal);
         },
       ),
     );
@@ -254,7 +257,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
       sessions.setWaitingTaskRun(sess.id, w.n, { taskId: execution.taskId, runId: execution.runId });
     },
   });
-  api.provide("agentObservation", { status: (id: string) => sessions.observeStatus(id) });
+  api.provide("agentObservation", {
+    status: (id: string) => sessions.observeStatus(id),
+    hcStatus: (target: HcObservationTarget, signal: AbortSignal) => machines.observe(target, signal).catch(() => "unknown" as const),
+  });
   waiting.start();
   ctx.effect(() => () => waiting.stop()); // 停用时关闭订阅连接；重新启用后 apply 再次运行，重连并用快照补齐期间的 blocked
   const workspaceLayout = registerWorkspaceLayout(api, {

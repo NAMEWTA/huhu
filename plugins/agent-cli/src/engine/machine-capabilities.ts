@@ -1,3 +1,4 @@
+import { HcObservationOption } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { machineAddInput, machineSelection, machineStatus, machineTerminalId, machineTerminalView } from "../shared/machines.js";
@@ -21,6 +22,10 @@ export const machineDescriptors = {
       machines: z.array(machineStatus),
       recent: z.array(machineTerminalView),
     }),
+  }),
+  observeTargets: defineCapabilityDescriptor({
+    ...read, name: "homecli.observations.targets", title: "列出可观察的 HC 对象", description: "按原机器和进程代次选择机器或会话。",
+    input: empty, output: z.array(HcObservationOption),
   }),
   open: defineCapabilityDescriptor({
     ...mutate, name: "homecli.machines.open", title: "打开 HC 机器工作台", description: "连接所选 Core，受管实例可按需启动。",
@@ -72,6 +77,7 @@ export const machineDescriptors = {
 export function registerHcMachines(api: HuhuApi, machines: HcMachines) {
   const d = machineDescriptors;
   api.defineCapability(bindCapability(d.list, ({ signal, caller }) => machines.list(false, signal, caller === "desktop")));
+  api.defineCapability(bindCapability(d.observeTargets, ({ signal }) => machines.observationTargets(signal)));
   api.defineCapability(bindCapability(d.open, async ({ signal }) => { await machines.list(true, signal); return {}; }));
   api.defineCapability(bindCapability(d.options, () => machines.connectionOptions()));
   api.defineCapability(bindCapability(d.inspect, ({ signal }, input) => machines.inspect(input, signal)));

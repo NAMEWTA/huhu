@@ -58,6 +58,10 @@ export async function startHcTargetWorkspaces() {
           return lstatSync(root).isDirectory() ? execResult(0, `${back(root)}\n`) : execResult(1, "", "not a directory");
         }
         if (script.includes("command -v")) return execResult(0, id === "host-box" ? "/opt/box/codex\n\n\n" : "\n/opt/lab/claude\n\n");
+        if (argv[0] === "/bin/sh" && script.startsWith("total=0\nfor file do")) {
+          const result = spawnSync(argv[0], argv.slice(1), { cwd, encoding: "utf8" });
+          return execResult(result.status, result.stdout, result.stderr);
+        }
         if (script.includes("wc -c")) return execResult(0, `${lstatSync(path.join(cwd, argv[4]!)).size}\n`);
         if (script.includes("for f in")) return execResult(0, readdirSync(cwd, { withFileTypes: true }).map((entry) => `${entry.isDirectory() ? "d" : "f"}\0${entry.name}\0`).join(""));
         return execResult(1, "", "unexpected fixture command");

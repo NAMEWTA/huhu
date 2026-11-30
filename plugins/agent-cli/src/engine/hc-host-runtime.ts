@@ -125,7 +125,7 @@ export class HcHostRuntime {
   phase: HcPreparation = "idle";
   reason: string | undefined;
   private attempt: AbortController | undefined;
-  private pending: Promise<HcExecutable> | undefined;
+  private pending: { kind: "prepare" | "update"; result: Promise<HcExecutable> } | undefined;
 
   constructor(private readonly configured: string | undefined, private readonly lifetime: AbortSignal, private readonly host = { home: os.homedir(), env: process.env, platform: process.platform }, private readonly download: typeof fetch = fetch, private readonly execute = child) {}
 
@@ -138,12 +138,14 @@ export class HcHostRuntime {
     return discoverHc({ ...this.host, ...(this.configured !== undefined && { configured: this.configured }), signal });
   }
 
-  private within(action: (signal: AbortSignal) => Promise<HcExecutable>) {
-    if (this.pending) return this.pending;
+  private within(kind: "prepare" | "update", action: (signal: AbortSignal) => Promise<HcExecutable>): Promise<HcExecutable> {
+    const pending = this.pending;
+    if (pending?.kind === kind) return pending.result;
+    if (pending) return pending.result.catch(() => undefined).then(() => this.within(kind, action));
     const attempt = new AbortController();
     this.attempt = attempt;
     this.reason = undefined;
-    this.pending = action(AbortSignal.any([attempt.signal, this.lifetime, AbortSignal.timeout(180_000)])).catch((error: unknown) => {
+    const result = action(AbortSignal.any([attempt.signal, this.lifetime, AbortSignal.timeout(180_000)])).catch((error: unknown) => {
       this.phase = attempt.signal.aborted ? "cancelled" : "failed";
       this.reason = error instanceof Error ? error.message : String(error);
       throw unavailable(this.reason);
@@ -151,11 +153,12 @@ export class HcHostRuntime {
       this.attempt = undefined;
       this.pending = undefined;
     });
-    return this.pending;
+    this.pending = { kind, result };
+    return result;
   }
 
   prepare() {
-    return this.within(async (signal) => {
+    return this.within("prepare", async (signal) => {
       const found = await this.discover(signal);
       if (found) return this.selected(found);
       this.phase = "waiting";
@@ -222,7 +225,7 @@ export class HcHostRuntime {
   }
 
   update(core: HerdrCore) {
-    return this.within(async (signal) => withHostMaintenance(path.join(this.host.home, ".huhu", "hc-maintenance"), signal, async (lease) => {
+    return this.within("update", async (signal) => withHostMaintenance(path.join(this.host.home, ".huhu", "hc-maintenance"), signal, async (lease) => {
       const found = await this.discover(lease);
       if (!found) throw unavailable("请先准备 HC");
       if (found.manager) throw unavailable(`此安装由 ${found.manager} 管理，请使用对应包管理器更新后重新检测`);

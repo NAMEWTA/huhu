@@ -49,8 +49,10 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
     if (!confirmed) return "unknown";
     const { sessionBinding, ...identity } = execution;
     const { machineId, ...expectedIdentity } = keyOf(work);
-    if (sessionBinding.machineId !== machineId || fingerprint(identity) !== fingerprint(expectedIdentity)) return "unknown";
     const target = work.agentTarget;
+    const remote = target.mode !== "resume" ? target.host : undefined;
+    if (sessionBinding.machineId !== (remote?.machineId ?? machineId) || fingerprint(identity) !== fingerprint(expectedIdentity)) return "unknown";
+    if (remote && (sessionBinding.coreId !== remote.coreId || !sessionBinding.coreAddress.includes("/") || receipt.nativeWrite !== "provider_accepted")) return "unknown";
     if (target.mode === "existing" ? fingerprint(sessionBinding) !== fingerprint(target.binding) : sessionBinding.provider !== target.provider) return "unknown";
     if (target.mode === "resume" && sessionBinding.nativeSessionId !== target.nativeSessionId) return "unknown";
     const sha256 = createHash("sha256").update(textOf(work)).digest("hex");
@@ -139,8 +141,8 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
       if (target.reason && Unsupported.has(target.reason)) return work.agentTarget ? "busy" : "unsupported";
       const selected = AgentDispatchTargetSchema.safeParse(
         preference.mode === "existing"
-          ? { mode: "existing", spaceId, spaceRevision: target.spaceRevision, binding: target.binding }
-          : { mode: "new", spaceId, provider, spaceRevision: target.spaceRevision, configurationId: target.configurationId, ...options },
+          ? { mode: "existing", spaceId, spaceRevision: target.spaceRevision, binding: target.binding, ...(target.host && { host: target.host }) }
+          : { mode: "new", spaceId, provider, spaceRevision: target.spaceRevision, configurationId: target.configurationId, ...options, ...(target.host && { host: target.host }) },
       );
       if (!selected.success) return work.agentTarget || target.reason === "binding_unverified" ? "busy" : "unavailable";
       if (work.agentTarget && fingerprint(work.agentTarget) !== fingerprint(selected.data)) return "busy";

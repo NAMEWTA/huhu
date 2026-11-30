@@ -8,9 +8,12 @@ import { findVaultRoot, probeEngine, readEngineEndpoint, type EngineEndpointReco
 import { setTimeout as delay } from "node:timers/promises";
 import desktopPackage from "../../desktop/package.json" with { type: "json" };
 
-export interface Connection {
+export interface CapabilityConnection {
   baseUrl: string;
   token: string;
+}
+
+export interface Connection extends CapabilityConnection {
   vaultId: string;
 }
 
@@ -109,6 +112,18 @@ export async function connect(vaultOpt: string | undefined, opts: StartOptions =
   const d = await findOrStart(locateVault(vaultOpt), opts);
   if (d.instance) await control(d);
   return { baseUrl: `http://127.0.0.1:${d.port}`, token: d.cliToken, vaultId: d.vaultId };
+}
+
+/** An explicit loopback tunnel reaches a remote Engine without opening a local Vault. */
+export async function connectCapabilityEndpoint(vault: string | undefined, endpoint: string | undefined): Promise<CapabilityConnection> {
+  if (endpoint === undefined) return connect(vault);
+  const origin = URL.parse(endpoint);
+  if (!origin || origin.protocol !== "http:" || origin.hostname !== "127.0.0.1" || !origin.port || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) {
+    throw new ConnectError("--engine 需要带端口的 http://127.0.0.1 回环地址");
+  }
+  const token = process.env["HUHU_CLI_TOKEN"];
+  if (!token || /\s/u.test(token)) throw new ConnectError("请从受保护环境提供 HUHU_CLI_TOKEN");
+  return { baseUrl: origin.origin, token };
 }
 
 type LifecycleStatus = { state: "stopped" } | { state: "running"; mode: EngineMode; pid: number; port: number; vaultId: string; startedAt: string };

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { errors, PlanRefSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
+import { errors, HcObservationTarget, PlanRefSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { planReminderOccurrenceId, type ReminderDeliveries } from "./reminder-deliveries.js";
 import type { AutomationsService } from "./service.js";
 
 const file = "automations/observation-plans.json";
-const Target = z.strictObject({ kind: z.enum(["task", "agent-session"]), id: z.string().min(1).max(256) });
+const Target = z.union([z.strictObject({ kind: z.enum(["task", "agent-session"]), id: z.string().min(1).max(256) }), HcObservationTarget]);
 const Status = z.enum(["not_started", "running", "waiting_input", "completed", "failed", "unknown"]);
 const Cadence = z.int().positive().max(86_400);
 const Condition = z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("change") }), z.strictObject({ kind: z.literal("threshold"), status: Status.exclude(["unknown"]), seconds: Cadence })]);
@@ -103,6 +103,7 @@ export class ObservationPlans {
     const actions: PlanSummary["actions"] = this.files.readOnly || foreign || intent === "deleted" ? [] : ["delete", "reschedule"];
     if (actions.length && intent === "enabled" && !plan.stopped) actions.push("pause");
     else if (actions.length && availability.state === "ready") actions.push("resume");
+    const object = { kind: target.kind, id: target.id };
     const recent = plan.lastOccurrenceId ? this.deliveries()?.readPlanOccurrence(plan.lastOccurrenceId) : null;
     return {
       planId,
@@ -114,9 +115,9 @@ export class ObservationPlans {
       availability,
       actions,
       owner: machineId ? { scope: "device", vaultId: this.owner.vaultId, machineId } : { scope: "vault", vaultId: this.owner.vaultId },
-      source: { plugin: target.kind === "task" ? "tasks" : "agent-cli", object: target },
-      action: { capability: "automations.plans.createObservation", object: target, summary: effectLabel[plan.effect] },
-      trigger: { kind: "observe", query: target.kind === "task" ? "task.status" : "agent.sessionState", object: target, everySeconds: plan.everySeconds },
+      source: { plugin: target.kind === "task" ? "tasks" : "agent-cli", object },
+      action: { capability: "automations.plans.createObservation", object, summary: effectLabel[plan.effect] },
+      trigger: { kind: "observe", query: target.kind === "task" ? "task.status" : target.kind === "agent-session" ? "agent.sessionState" : "homecli.hcState", object, everySeconds: plan.everySeconds },
       nextAt: availability.state === "ready" && this.eligible(plan) ? plan.nextAt : null,
       lastOccurrence: recent ? { occurrenceId: recent.occurrenceId, at: recent.acceptedAt ?? plan.updatedAt, state: recent.state } : null,
     };
@@ -158,7 +159,7 @@ export class ObservationPlans {
         nextAt: stamp,
         intent: startPaused ? "paused" : "enabled",
         stopped: false,
-        machineId: input.target.kind === "agent-session" ? this.owner.machineId : null,
+        machineId: input.target.kind === "task" ? null : this.owner.machineId,
         status: null,
         since: null,
         alerted: false,
@@ -186,7 +187,7 @@ export class ObservationPlans {
         revision: randomUUID(),
         updatedAt: stamp,
         nextAt: stamp,
-        machineId: input.target.kind === "agent-session" ? this.owner.machineId : null,
+        machineId: input.target.kind === "task" ? null : this.owner.machineId,
         lastEditIntent: intentId,
         status: null,
         since: null,

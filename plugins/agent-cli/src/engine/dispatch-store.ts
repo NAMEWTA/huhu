@@ -25,9 +25,10 @@ export const LaunchOptions = z.strictObject({
   fast: z.boolean().optional(),
   profile: TaskExecutionProfileSchema.optional(),
 });
+export const DispatchHost = z.strictObject({ machineId: Id, coreId: Id });
 export const DispatchTarget = z.discriminatedUnion("mode", [
-  LaunchOptions.extend({ mode: z.literal("new"), spaceId: Id, spaceRevision: z.number().int().positive(), provider, configurationId: Fingerprint }),
-  z.strictObject({ mode: z.literal("existing"), spaceId: Id, spaceRevision: z.number().int().positive().optional(), binding: ExecutionSessionBindingSchema }),
+  LaunchOptions.extend({ mode: z.literal("new"), spaceId: Id, spaceRevision: z.number().int().positive(), provider, configurationId: Fingerprint, host: DispatchHost.optional() }),
+  z.strictObject({ mode: z.literal("existing"), spaceId: Id, spaceRevision: z.number().int().positive().optional(), binding: ExecutionSessionBindingSchema, host: DispatchHost.optional() }),
   z.strictObject({ mode: z.literal("resume"), spaceId: Id, provider, nativeSessionId: Id, history: TaskHistorySelectionSchema.optional(), spaceRevision: z.number().int().positive().optional(), configurationId: Fingerprint.optional() }),
 ]);
 

@@ -6,6 +6,7 @@ export const MAX_PANES = 32;
 const maxDepth = 16;
 
 export type SplitDirection = "up" | "down" | "left" | "right";
+export type PaneDrop = SplitDirection | "center";
 export type PaneLocation = { tab: string; leaf: string };
 export type PaneLeaf = { kind: "leaf"; id: string; sessionId: string | null; unbound?: true | undefined };
 export type PaneBranch = { kind: "split"; id: string; axis: "columns" | "rows"; ratio: number; first: Pane; second: Pane };
@@ -104,13 +105,24 @@ export function removePane(pane: Pane, id: string): Pane | null {
   return first === pane.first && second === pane.second ? pane : { ...pane, first, second };
 }
 
-export function movePane(layout: SpaceLayout, source: PaneLocation, target: PaneLocation, direction: SplitDirection, dividerId: string): SpaceLayout {
+export function movePane(layout: SpaceLayout, source: PaneLocation, target: PaneLocation, direction: PaneDrop, dividerId: string): SpaceLayout {
   if (source.tab === target.tab && source.leaf === target.leaf) return layout;
   const from = layout.tabs.find(({ id }) => id === source.tab);
   const into = layout.tabs.find(({ id }) => id === target.tab);
   if (!from || !into) return layout;
   const moved = leaves(from.pane).find(({ id }) => id === source.leaf);
-  if (!moved || !leaves(into.pane).some(({ id }) => id === target.leaf)) return layout;
+  const destination = leaves(into.pane).find(({ id }) => id === target.leaf);
+  if (!moved || !destination) return layout;
+  if (direction === "center") {
+    return {
+      tabs: layout.tabs.map((tab) => {
+        if (tab.id !== source.tab && tab.id !== target.tab) return tab;
+        const swap = (node: Pane): Pane => node.kind === "split" ? { ...node, first: swap(node.first), second: swap(node.second) }
+          : node.id === moved.id ? destination : node.id === destination.id ? moved : node;
+        return { ...tab, pane: swap(tab.pane) };
+      }),
+    };
+  }
   return {
     tabs: layout.tabs.flatMap((tab) => {
       if (tab.id !== source.tab && tab.id !== target.tab) return [tab];

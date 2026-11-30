@@ -9,7 +9,8 @@ import { SpaceStore } from "./spaces.js";
 import { readAcceptedTargetLayout, targetDocument, targetLayoutDocument } from "./target-workspaces.js";
 
 export const workspacePackagePath = ".huhu/agent-cli/workspace-layout.snapshot.json";
-const catalog = ".huhu/agent-cli/spaces";
+export const workspaceSpaceDirectory = ".huhu/agent-cli/spaces";
+const catalog = workspaceSpaceDirectory;
 const maxDocumentBytes = 1024 * 1024;
 const envelope = z.strictObject({ version: z.int().nonnegative(), value: z.unknown() });
 const portable = z
@@ -49,9 +50,16 @@ function catalogSpaces(files: VaultFiles) {
   return new SpaceStore(files.abs(catalog), machineId(), undefined, { vaultRoot: files.root, readOnly: true });
 }
 
+export function workspacePackageCatalog(files: VaultFiles) {
+  return new Map([...catalogSpaces(files).packageFiles()].map(([name, data]) => [`${catalog}/${name}`, data]));
+}
+
 export function validateWorkspacePackage(files: VaultFiles, restored: ReadonlyMap<string, string>) {
+  const catalogue = workspacePackageCatalog(files);
   for (const name of restored.keys()) {
-    if (name.toLowerCase() === workspacePackagePath && name !== workspacePackagePath) throw errors.invalidInput("工作区布局快照路径无效");
+    const normalized = name.toLowerCase();
+    if (normalized.startsWith(`${catalog}/`) && !catalogue.has(name)) throw errors.invalidInput("数据包中的 Space 记录无效");
+    if (normalized === workspacePackagePath && name !== workspacePackagePath) throw errors.invalidInput("工作区布局快照路径无效");
   }
   if (!restored.has(workspacePackagePath)) return;
   const snapshot = readWorkspacePackage(files);
@@ -108,7 +116,8 @@ export async function workspacePackageSnapshot(vault: Pick<Vault, "id" | "files"
       if (current && current.version >= (known?.revision ?? 0) && current.value) layouts[space.id] = current.value;
       else if (known) layouts[space.id] = known.layout;
     }
-    const spaces = Object.fromEntries(store.list(true).flatMap(({ id }) => (layouts[id] ? [[id, projectLayout(layouts[id])]] : [])));
+    const packaged = workspacePackageCatalog(vault.files);
+    const spaces = Object.fromEntries(store.list(true).flatMap(({ id }) => (layouts[id] && packaged.has(`${catalog}/${id}.json`) ? [[id, projectLayout(layouts[id])]] : [])));
     const spaceIds = Object.keys(spaces);
     if (!spaceIds.length) return undefined;
     const bytes = Buffer.from(JSON.stringify(portable.parse({ format: 1, spaces })) + "\n");
@@ -116,9 +125,9 @@ export async function workspacePackageSnapshot(vault: Pick<Vault, "id" | "files"
     const spaceFiles = new Map<string, string>();
     for (const id of spaceIds) {
       const relative = `${catalog}/${id}.json`;
-      const source = vault.files.read(relative);
+      const source = packaged.get(relative);
       if (!source) throw new HuhuError("VERSION_CONFLICT", "备份期间工作区已变化，请重新导出", { retryable: true });
-      spaceFiles.set(relative, createHash("sha256").update(source.bytes).digest("hex"));
+      spaceFiles.set(relative, createHash("sha256").update(source).digest("hex"));
     }
     return { bytes, spaceFiles };
   } catch (error) {

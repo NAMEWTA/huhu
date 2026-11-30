@@ -128,3 +128,48 @@ export function historyMessage(provider: HistoryEntry["provider"], r: Record<str
   if (!role || !meaningful(body)) return undefined;
   return { role, text: body, at: str(r["timestamp"]) };
 }
+
+type EvidenceMessage = TranscriptMessage | { role: "tool"; text: string; at: string | null; unsupported: boolean };
+const recallEcho = /^\s*(?:\[CONTEXT (?:COMPACTION|SUMMARY)\]|<!--\s*knowledge:)/iu;
+const outputTextTypes = ["text", "input_text", "output_text"];
+
+export function historyEvidenceMessage(provider: HistoryEntry["provider"], record: Record<string, unknown>): EvidenceMessage | undefined {
+  const message = obj(record["message"]);
+  const payload = obj(record["payload"]);
+  const type = record["type"];
+
+  let outputs: unknown[] = [];
+  if (provider === "codex" && type === "response_item" && payload &&
+    ["function_call_output", "custom_tool_call_output", "mcp_tool_call_output"].includes(String(payload["type"]))) {
+    outputs = [payload["output"] ?? obj(payload["result"])?.["content"]];
+  } else if (provider === "claude" && type === "user" && record["isMeta"] !== true && record["isSidechain"] !== true && Array.isArray(message?.["content"])) {
+    outputs = message["content"].flatMap((item: unknown) => {
+      const block = obj(item);
+      return block?.["type"] === "tool_result" ? [block["content"]] : [];
+    });
+  } else if (provider === "pi" && type === "message" && message?.["role"] === "toolResult") {
+    outputs = [message["content"]];
+  }
+  if (!outputs.length) {
+    const visible = historyMessage(provider, record);
+    return visible && !recallEcho.test(visible.text) ? visible : undefined;
+  }
+  let unsupported = false;
+  const pieces = outputs.flatMap((output) => {
+    if (typeof output === "string") return [output];
+    if (Array.isArray(output)) {
+      return output.flatMap((item: unknown) => {
+        const block = obj(item);
+        if (block && outputTextTypes.includes(String(block["type"])) && typeof block["text"] === "string") return [block["text"]];
+        unsupported = true;
+        return [];
+      });
+    }
+    unsupported = true;
+    return [];
+  });
+  const text = pieces.filter((piece) => meaningful(piece) && !recallEcho.test(piece)).join("\n");
+  if (!text && !unsupported) return undefined;
+  const at = str(record["timestamp"]) ?? str(message?.["timestamp"]);
+  return { role: "tool", text, at, unsupported };
+}

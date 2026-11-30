@@ -53,6 +53,13 @@
 - 未验证（用户自测）真实 SSH 主机、真实密钥、真实远程机器、Windows、macOS 和 release 打包。四节点证据使用 1 个回环 TCP 服务和 3 个仅由上一跳映射访问的 Unix socket，未在独立网络命名空间运行 OpenSSH。
 - 完整 CLI/MCP 端到端流程及终端、Exec、SFTP 与各转发方式的目标对照由 #20 09 验收。
 
+### task05 回归修订
+
+- `61a1439e8731543b79499a358470d2e31db323d5` 让主机编辑用例先展开「高级」再填写标签。Lead 原始轨迹显示该输入已匹配且处于隐藏状态。[主机编辑日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-3-11.log)
+- Lead 原快连轨迹已进入「正在连接」且指纹对话框未出现。状态响应与指纹事件可能交错，本次通过连接阶段定向补读处理迟到的旧快照。Playwright 用例模拟 Engine 已产生指纹但首个状态响应迟到，继续核对指纹、空密码补答、终端打开和回收。[快连日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-3-12.log)
+- `pnpm exec vitest run plugins/ssh/test/host-auth.engine.test.ts -t 'protected credential failure|blank password'`，2 通过。通过 HTTP 实测首次信任、空密码挑战、终端 ID 与关闭后查无会话。命令使用共享锁与 Node 24.22.1。[回归日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/regression-quick-auth.log)
+- 待 Lead 重跑 `tests/e2e/ssh/host-records.spec.ts` 的「SSH 保存版本、保持编辑失败草稿、复制与显式修改认证补丁」和 `tests/e2e/ssh/trust.spec.ts` 的「A03 快连空密码在核对指纹后询问，结束时回收临时终端及连接」。
+
 ### Modern Web Guidance
 
 - 我按 forms 指南的 “use the `autocomplete` attribute to specify expected data” 为新密码、登录密码及已标明的 OTP 提供相应自动填充属性。

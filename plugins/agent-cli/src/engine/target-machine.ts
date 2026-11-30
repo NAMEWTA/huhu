@@ -27,9 +27,9 @@ export class TargetMachine {
 
   get machineId() { return this.binding.machine.id; }
 
-  async run(argv: string[], cwd?: string, timeout = 8) {
+  async run(argv: string[], cwd?: string, timeout = 8, input?: string) {
     const { client, machine } = this.binding;
-    const result = execResult.parse(await client.call("machine.exec", { on: machine.id, argv, ...(cwd && { cwd }), timeout }, this.signal));
+    const result = execResult.parse(await client.call("machine.exec", { on: machine.id, argv, ...(cwd && { cwd }), ...(input !== undefined && { input: Buffer.from(input).toString("base64") }), timeout }, this.signal));
     if (result.timed_out) throw new HuhuError("HERDR_UNAVAILABLE", `目标机 ${machine.name} 执行超时`);
     if (result.truncated) throw new HuhuError("INVALID_INPUT", "目标机返回的数据超出工作区读取上限");
     return { code: result.code, stdout: Buffer.from(result.stdout, "base64").toString("utf8"), stderr: Buffer.from(result.stderr, "base64").toString("utf8") };

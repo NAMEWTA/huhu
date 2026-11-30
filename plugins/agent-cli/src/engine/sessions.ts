@@ -1299,7 +1299,7 @@ export class SessionsService {
     return next;
   }
 
-  private async snapshot(observer?: HerdrClient): Promise<TerminalSnapshot> {
+  private async snapshot(observer?: HerdrClient, ownOnly = true): Promise<TerminalSnapshot> {
     if (this.d.signal?.aborted) return { kind: "unavailable" };
     try {
       const client = observer ?? (this.d.peekCore ? await this.d.peekCore() : await this.d.core());
@@ -1307,7 +1307,7 @@ export class SessionsService {
       if (!client) return { kind: "unavailable" };
       this.d.signal?.throwIfAborted();
       const core = await identifyCore(client);
-      const { terminals } = await client.call<{ terminals: Terminal[] }>("terminal.list", { all: true, labels: { "huhu.vault": this.d.vaultId } });
+      const { terminals } = await client.call<{ terminals: Terminal[] }>("terminal.list", { all: true, ...(ownOnly && { labels: { "huhu.vault": this.d.vaultId } }) });
       return Array.isArray(terminals) ? { kind: "available", client, core, terminals } : { kind: "unavailable" };
     } catch {
       return { kind: "unavailable" };
@@ -1357,6 +1357,36 @@ export class SessionsService {
       if (!binding || !sameProcess(attempt.binding, binding)) throw this.unknown(session, "binding_lost");
     }
     return { client: snapshot.client, terminal };
+  }
+
+  /** Read a single live Core snapshot for a workspace close or placement preview. */
+  async workspaceTerminalFacts(spaceId: string) {
+    const records = this.list(spaceId);
+    const snapshot = records.some((record) => record.terminalId && record.state !== "exited") ? await this.snapshot(undefined, false) : null;
+    const available = snapshot?.kind === "available" && snapshot.terminals.length <= 4096 ? snapshot : null;
+    const terminals = new Map(available?.terminals.map((terminal) => [terminal.address, terminal]));
+    const roots = new Map(records.map((record) => {
+      const attempt = record.launchReceipt?.attempt;
+      const terminal = record.terminalId ? terminals.get(record.terminalId) : undefined;
+      const process = available && terminal && attempt?.binding && sameCore(attempt.core, available.core) && this.verifyTerminal(record, terminal);
+      return [record.id, {
+        record, terminal: process && attempt?.binding && sameProcess(attempt.binding, process) ? terminal : undefined,
+        generation: sessionGeneration(record),
+      }] as const;
+    }));
+    return { client: available?.client, terminals, roots };
+  }
+
+  workspaceControl(id: string, controlId?: string): "manual" | "task" | "observer" {
+    const record = this.list().find((session) => session.id === id);
+    const ownership = this.d.inputOwnership;
+    if (!record) return "observer";
+    if (record.controlled || record.dispatchOwned || ownership?.hasTask(id)) return "task";
+    return ownership?.allowsWorkspaceControl(id, controlId) !== false ? "manual" : "observer";
+  }
+
+  workspaceChildControlled(address: string, controls?: Record<string, string>) {
+    return this.list().some((record) => record.terminalId === address && this.workspaceControl(record.id, controls?.[record.id]) !== "manual");
   }
 
   private async terminalClient(session: SessionRecord, observer?: HerdrClient): Promise<HerdrClient> {

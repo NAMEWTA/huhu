@@ -138,7 +138,8 @@ export function createMcpServer(backend: McpBackend, version: string): Server {
           name: mcpToolName(c.name),
           ...(c.title && { title: c.title }),
           description: c.description ?? `${c.name}（${c.plugin} · ${c.scope}）`,
-          inputSchema: (c.input && typeof c.input === "object" ? c.input : { type: "object" }) as { type: "object" },
+          // Zod object unions describe the alternatives with anyOf and omit the MCP root type.
+          inputSchema: { ...(c.input && typeof c.input === "object" ? c.input : {}), type: "object" as const },
           outputSchema: structuredOutput(c.output),
           ...(c.durableIntent && { _meta: { [intentField]: c.intentRequired ? "required" : "optional" } }),
         })),

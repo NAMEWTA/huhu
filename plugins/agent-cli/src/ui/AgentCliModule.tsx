@@ -1,7 +1,7 @@
 import { LaunchMenu, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
-import { Badge, Button, Dialog, EmptyState, Field, IconButton, TerminalView, type TerminalControl } from "@huhu/ui";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Folder, FolderOpen, History, Pencil, Plus, Trash2 } from "lucide-react";
+import { Badge, Button, Dialog, EmptyState, Field, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
+import { Archive, ChevronDown, ChevronRight, Folder, FolderOpen, History, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   AutomationPlanLink,
   CapabilityError,
@@ -28,16 +28,16 @@ import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
 import { WorkspaceFilesDialog } from "./WorkspaceFilesDialog.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
+import { WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
 import {
   leaves,
   movePane,
   moveTab,
-  placeSession,
   replacePane,
   sessionPlacement,
+  type PaneDrop,
   type PaneLeaf,
   type SpaceLayout,
-  type SplitDirection,
   type WorkspaceLaunchView,
   type WorkspaceTarget,
   type WorkspaceView,
@@ -70,7 +70,16 @@ type LaunchRecovery = {
   outcome: "unknown" | "not-created";
 };
 
-export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) {
+type CloseRequest = { spaceId: string; baseVersion: number; selection: CloseSelection; controls: Record<string, string>; observers: string[] };
+type CloseDialog = { request: CloseRequest; preview: ClosePreview; navigation: number; settle(result: boolean): void };
+
+function openTerminalLink(url: string) {
+  const external = host()?.openExternal;
+  if (external) void external(url).catch(() => undefined);
+  else window.open(url, "_blank", "noopener,noreferrer");
+}
+
+export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspaceActive = true }: ModuleProps) {
   const engine = useEngine();
   const modules = useModuleIcons();
   const qc = useQueryClient();
@@ -79,14 +88,22 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
   const [active, setActive] = useState<string | null>(null);
   const [collapsedSpaces, setCollapsedSpaces] = useState<ReadonlySet<string>>(() => new Set());
   const treeId = useId();
-  const tabsRef = useRef<HTMLElement>(null);
+  const tabsId = useId();
+  const closeTrigger = useRef<HTMLElement | null>(null);
+  const closeWaiting = useRef(false);
+  const closeResolution = useRef<((result: boolean) => void) | null>(null);
+  const focusByTab = useRef(new Map<string, ViewSelection>());
+  const [recentTabs, setRecentTabs] = useState<string[]>([]);
+  const [settledTabs, setSettledTabs] = useState<ReadonlySet<string>>(() => new Set());
+  const settledSignals = useRef(new Map<string, Map<string, number>>());
+  const [hiddenSpaces, setHiddenSpaces] = useState<ReadonlySet<string>>(() => new Set());
   const [requestedSession, setRequestedSession] = useState<{ spaceId: string; sessionId: string; exact?: HistoryLocation } | null>(null);
   const [menu, setMenu] = useState<LaunchIntent | null>(null);
   const [environmentIntent, setEnvironmentIntent] = useState<LaunchIntent | null>(null);
   const [recoveries, setRecoveries] = useState<Record<string, LaunchRecovery | null>>({});
   const [selections, setSelections] = useState<Record<string, ViewSelection | null>>({});
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
-  const [closing, setClosing] = useState<{ view: WorkspaceView; tab: string; leaf: string; session: Session; navigation: number } | null>(null);
+  const [closing, setClosing] = useState<CloseDialog | null>(null);
   const [moveSource, setMoveSource] = useState<{ spaceId: string; tab: string; leaf: PaneLeaf; version: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const writeReceipt = useRef<Promise<boolean> | null>(null);
@@ -100,8 +117,10 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
   const [showReview, setShowReview] = useState(false);
   const [terminalControls, setTerminalControls] = useState(() => new Map<string, TerminalControl>());
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const availableSpaces = spaces.data ?? [];
-  const space = availableSpaces.find((s) => s.id === spaceId) ?? availableSpaces[0] ?? null;
+  const visibleSpaces = availableSpaces.filter(({ id }) => !hiddenSpaces.has(id));
+  const space = visibleSpaces.find((s) => s.id === spaceId) ?? visibleSpaces[0] ?? null;
   const boundSpace = spaceCanLaunch(space);
   const sessions = useCapability<Session[]>("agent.sessions.list", {}, { enabled: Boolean(space) });
   const workspace = useCapability<WorkspaceView>("agent.workspace.get", { spaceId: space?.id }, { enabled: Boolean(space) });
@@ -121,15 +140,23 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
   const view = workspace.data;
   const recovery = space ? recoveries[space.id] : null;
   const inSpace = space ? selections[space.id] : null;
-  const tab = view?.layout.tabs.find(({ id }) => id === inSpace?.tab) ?? view?.layout.tabs.find(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId !== null)) ?? view?.layout.tabs[0];
+  const tabOrder = view?.layout.tabs ?? [];
+  const visibleTabs = tabOrder.filter(({ id }) => !settledTabs.has(id));
+  const tab = visibleTabs.find(({ id }) => id === inSpace?.tab) ?? visibleTabs.find(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId !== null)) ?? visibleTabs[0];
   const openLeaves = tab ? leaves(tab.pane) : [];
-  const currentLeaf = openLeaves.find(({ id }) => id === inSpace?.leaf) ?? openLeaves[0];
+  const remembered = tab?.id === inSpace?.tab ? inSpace : tab && focusByTab.current.get(tab.id);
+  const currentLeaf = openLeaves.find(({ id }) => id === remembered?.leaf) ?? openLeaves[0];
   const currentPaneTarget: WorkspaceTarget | null = tab && currentLeaf ? { kind: "leaf", tab: tab.id, leaf: currentLeaf.id, ...(currentLeaf.sessionId && { direction: "right" }) } : null;
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
-  const zoom = openLeaves.find(({ id }) => id === inSpace?.zoom)?.id ?? null;
+  const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
   const editable = Boolean(view?.writable && !busy && !workspace.isFetching && !workspace.isError);
-  const tabOrder = view?.layout.tabs ?? [];
-  const currentTabIndex = tabOrder.findIndex(({ id }) => id === tab?.id);
+  useEffect(() => {
+    if (tab) setRecentTabs((prior) => [tab.id, ...prior.filter((id) => id !== tab.id)].slice(0, 3));
+  }, [tab?.id]);
+  const cached = recentTabs.filter((id) => id !== tab?.id).flatMap((id) => {
+    const previous = tabOrder.find((entry) => entry.id === id);
+    return previous ? leaves(previous.pane) : [];
+  }).slice(0, 8);
 
   useEffect(() => {
     const check = (request: ExitRequest) => {
@@ -155,18 +182,23 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
       setActive(moving.leaf.sessionId);
       setFocusTarget(moving.leaf.id);
     };
+    const onBlur = () => cancelMove();
     window.addEventListener("keydown", onKey, { capture: true });
-    return () => window.removeEventListener("keydown", onKey, { capture: true });
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKey, { capture: true });
+      window.removeEventListener("blur", onBlur);
+    };
   }, [moving]);
 
   useLayoutEffect(() => {
-    if (!focusTarget) return;
+    if (!focusTarget || !workspaceActive) return;
     const pane = document.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(focusTarget)}"]`);
     if (pane && !pane.hidden) {
       (pane.querySelector<HTMLElement>(".xterm-helper-textarea") ?? pane).focus();
       setFocusTarget(null);
     }
-  }, [focusTarget, tab]);
+  }, [focusTarget, tab, workspaceActive]);
 
   const dismissMenu = (restore = true) => {
     setMenu(null);
@@ -351,10 +383,13 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
     return () => clearInterval(id);
   }, [anyRunning, engine.vaultId, qc]);
   const currentSession = active ?? currentLeaf?.sessionId;
-  useLayoutEffect(() => {
-    const current = tabsRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
-    current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [currentSession, tab?.id]);
+  useEffect(() => {
+    if (!view || !settledTabs.size) return;
+    const wake = view.layout.tabs.filter(({ id, pane }) => settledTabs.has(id) && leaves(pane).some(({ sessionId }) => list.some((session) =>
+      session.id === sessionId && session.waiting?.active && settledSignals.current.get(id)?.get(session.id) !== (session.waiting.n ?? 0),
+    )));
+    if (wake.length) setSettledTabs((prior) => new Set([...prior].filter((id) => !wake.some((entry) => entry.id === id))));
+  }, [list, settledTabs, view]);
   const cur = list.find((s) => s.id === currentSession) ?? null;
   const preview = cur && (!view || !sessionPlacement(view.layout, cur.id)) ? cur : null;
   const reviewControl = preview ? terminalControls.get(`preview:${preview.id}`) : currentLeaf?.sessionId === currentSession && currentLeaf ? terminalControls.get(currentLeaf.id) : undefined;
@@ -376,6 +411,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
 
   function tabFocus(tabId: string, leafId: string, sessionId: string | null, zoomId: string | null = null) {
     if (!space) return;
+    focusByTab.current.set(tabId, { tab: tabId, leaf: leafId, zoom: zoomId });
     setSelections((previous) => {
       const remembered = previous[space.id];
       if (remembered?.tab === tabId && remembered.leaf === leafId && remembered.zoom === zoomId) return previous;
@@ -408,7 +444,6 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
       return false;
     } finally {
       finish(confirmed);
-      setClosing(null);
       void refresh();
     }
   }
@@ -421,25 +456,121 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
   }
 
   function placePreview(target: WorkspaceTarget) {
-    if (!view || !space || view.spaceId !== space.id || !preview || preview.spaceId !== space.id || !editable) return;
-    const next = placeSession(view.layout, target, preview.id, createRequestId());
-    if (!next) return;
-    const assigned = next.layout.tabs.find(({ id }) => id === next.tab);
-    const leaf = assigned && leaves(assigned.pane).find(({ id }) => id === next.leaf);
-    if (leaf) void edit(view, next.layout, { tab: next.tab, leaf }, target.kind === "leaf" ? space.revision : undefined);
-  }
-
-  function closePane(basis: WorkspaceView, tab: string, leaf: string, terminate = false) {
-    const owner = basis.layout.tabs.find(({ id }) => id === tab);
-    const target = owner && leaves(owner.pane).find(({ id }) => id === leaf);
-    if (!target) return;
-    return commitWorkspace(
-      () => engine.call<WorkspaceView>("agent.workspace.close", { spaceId: basis.spaceId, baseVersion: basis.version, tab, leaf, sessionId: target.sessionId, terminate }, { write: true }),
+    if (!view || !space || !preview || preview.spaceId !== space.id || !editable) return;
+    const id = preview.id;
+    const control = terminalControls.get(`preview:${id}`);
+    void commitWorkspace(
+      () => engine.call<WorkspaceView>("agent.workspace.place", {
+        spaceId: view.spaceId, baseVersion: view.version, sessionId: id,
+        ...(control?.canInput && { controlId: control.id }), position: { kind: "keep", target, placementId: createRequestId() },
+      }, { write: true }),
       (saved) => {
-        const next = saved.layout.tabs.find(({ id }) => id === tab) ?? saved.layout.tabs[0];
-        return next ? { tab: next.id, leaf: leaves(next.pane)[0]! } : null;
+        const placement = sessionPlacement(saved.layout, id);
+        const entry = saved.layout.tabs.find(({ id }) => id === placement?.tab);
+        const leaf = entry && leaves(entry.pane).find(({ id }) => id === placement?.leaf);
+        return leaf && placement ? { tab: placement.tab, leaf } : null;
       },
     );
+  }
+
+  function parkPane(leafId: string) {
+    if (!view || !tab || !editable) return;
+    const leaf = openLeaves.find(({ id }) => id === leafId);
+    const control = terminalControls.get(leafId);
+    if (!leaf?.sessionId || !control?.canInput) return;
+    void commitWorkspace(() => engine.call<WorkspaceView>("agent.workspace.place", {
+      spaceId: view.spaceId, baseVersion: view.version, sessionId: leaf.sessionId, controlId: control.id,
+      position: { kind: "park", tab: tab.id, leaf: leafId },
+    }, { write: true }), nextCloseFocus);
+  }
+
+  function nextCloseFocus(saved: WorkspaceView): Destination | null {
+    const keep = saved.layout.tabs.find(({ id }) => id === tab?.id && !settledTabs.has(id))
+      ?? saved.layout.tabs.find(({ id }) => !settledTabs.has(id));
+    if (!keep) return null;
+    const leavesInTab = leaves(keep.pane);
+    const preferred = keep.id === tab?.id ? currentLeaf?.id : focusByTab.current.get(keep.id)?.leaf;
+    return { tab: keep.id, leaf: leavesInTab.find(({ id }) => id === preferred) ?? leavesInTab[0]! };
+  }
+
+  function hideSpace(id: string) {
+    ++navigation.current;
+    setHiddenSpaces((prior) => new Set([...prior, id]));
+    setActive(null);
+    setSpaceId(null);
+    setMoveSource(null);
+    dismissMenu(false);
+  }
+
+  async function applyClose(request: CloseRequest, terminate: boolean, confirmation?: string) {
+    const saved = await commitWorkspace(
+      () => engine.call<WorkspaceView>("agent.workspace.close", { ...request, terminate, ...(confirmation && { confirmation }) }, { write: true }),
+      nextCloseFocus,
+    );
+    if (saved && request.selection.kind === "space") hideSpace(request.spaceId);
+    return saved;
+  }
+
+  function cancelClose() {
+    closeResolution.current?.(false);
+    closeResolution.current = null;
+    setClosing(null);
+  }
+
+  useEffect(() => () => closeResolution.current?.(false), []);
+  useEffect(() => {
+    if (!workspaceActive) {
+      ++navigation.current;
+      cancelClose();
+      setMoveSource(null);
+    }
+  }, [workspaceActive]);
+  useEffect(() => {
+    if (closing && closing.navigation !== navigation.current) cancelClose();
+  }, [closing, active, space?.id]);
+
+  async function requestClose(selection: CloseSelection, trigger?: HTMLElement | null) {
+    if (!view || !editable || closeWaiting.current) return false;
+    closeWaiting.current = true;
+    const begun = navigation.current;
+    closeTrigger.current = trigger ?? document.activeElement as HTMLElement | null;
+    const controls: Record<string, string> = {};
+    const observers: string[] = [];
+    for (const { pane } of view.layout.tabs) for (const leaf of leaves(pane)) {
+      if (!leaf.sessionId) continue;
+      const control = terminalControls.get(leaf.id);
+      if (control?.canInput) controls[leaf.sessionId] = control.id;
+      else if (openLeaves.includes(leaf) && list.some((session) => session.id === leaf.sessionId && session.state === "running")) observers.push(leaf.sessionId);
+    }
+    const request: CloseRequest = { spaceId: view.spaceId, baseVersion: view.version, selection, controls, observers };
+    try {
+      const preview = await engine.call<ClosePreview>("agent.workspace.closePreview", request);
+      if (begun !== navigation.current) return false;
+      if (!preview.terminals.some(({ action, ownership, state }) => action === "terminate" || ownership === "task" || state === "unknown")) {
+        const saved = await applyClose(request, false);
+        if (saved && preview.terminals.some(({ action }) => action === "hide")) setNotice("已收起观察视图，原终端继续运行。");
+        return saved;
+      }
+      return await new Promise<boolean>((settle) => {
+        closeResolution.current = settle;
+        setClosing({ request, preview, navigation: begun, settle });
+      });
+    } catch (error) {
+      if (begun === navigation.current) setError(error instanceof Error ? error.message : String(error));
+      return false;
+    } finally {
+      closeWaiting.current = false;
+    }
+  }
+
+  async function confirmClose(terminate: boolean) {
+    if (!closing || closeResolution.current !== closing.settle || writeReceipt.current) return;
+    const { request, preview, settle } = closing;
+    const result = await applyClose(request, terminate, preview.confirmation);
+    if (result && (!terminate || preview.terminals.some(({ action }) => action === "hide"))) setNotice("保留的终端可从 Agents 继续查看。");
+    closeResolution.current = null;
+    setClosing(null);
+    settle(result);
   }
 
   function expandSpace(id: string, expanded: boolean) {
@@ -454,10 +585,11 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
 
   function selectSpace(id: string) {
     ++navigation.current;
+    setHiddenSpaces((prior) => new Set([...prior].filter((space) => space !== id)));
     setSpaceId(id);
     setActive(null);
     setRequestedSession(null);
-    setClosing(null);
+    cancelClose();
     setMoveSource(null);
     setShowReview(false);
     dismissMenu(false);
@@ -474,16 +606,19 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
     ++navigation.current;
     setRequestedSession(null);
     setShowReview(false);
-    setClosing(null);
+    cancelClose();
     dismissMenu(false);
     setError(null);
     expandSpace(session.spaceId, true);
     setActive(session.id);
     const placement = sessionPlacement(view.layout, session.id);
-    if (placement) tabFocus(placement.tab, placement.leaf, session.id, zoom === placement.leaf ? zoom : null);
+    if (placement) {
+      setSettledTabs((prior) => new Set([...prior].filter((id) => id !== placement.tab)));
+      tabFocus(placement.tab, placement.leaf, session.id, zoom === placement.leaf ? zoom : null);
+    }
   }
 
-  function moveTo(leaf: string, direction: SplitDirection) {
+  function moveTo(leaf: string, direction: PaneDrop) {
     if (!view || !tab || !moving || writeReceipt.current) return;
     const restoreSource = () => {
       const source = view.layout.tabs.find(({ id }) => id === moving.tab);
@@ -506,10 +641,56 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
     });
   }
 
-  function reorderTab(by: -1 | 1) {
-    const neighbor = tabOrder[currentTabIndex + by];
-    if (!view || !tab || !neighbor || moving) return;
-    void edit(view, moveTab(view.layout, tab.id, neighbor.id));
+  function cancelMove() {
+    if (!moving || writeReceipt.current) return;
+    setMoveSource(null);
+    tabFocus(moving.tab, moving.leaf.id, moving.leaf.sessionId);
+    setFocusTarget(moving.leaf.id);
+  }
+
+  function settleTab(id: string) {
+    const entry = tabOrder.find((tab) => tab.id === id);
+    const members = new Set(entry ? leaves(entry.pane).map(({ sessionId }) => sessionId) : []);
+    settledSignals.current.set(id, new Map(list.flatMap((session) => session.waiting?.active && members.has(session.id) ? [[session.id, session.waiting.n ?? 0] as const] : [])));
+    setSettledTabs((prior) => new Set([...prior, id]));
+    if (id === tab?.id) setActive(null);
+    setNotice("标签已收起，原终端继续运行。");
+  }
+
+  function selectTab(id: string) {
+    settledSignals.current.delete(id);
+    const destination = tabOrder.find((entry) => entry.id === id);
+    if (!destination) return false;
+    setSettledTabs((prior) => prior.has(id) ? new Set([...prior].filter((entry) => entry !== id)) : prior);
+    setShowReview(false);
+    setRequestedSession(null);
+    dismissMenu(false);
+    const previous = focusByTab.current.get(id);
+    const leavesInTab = leaves(destination.pane);
+    const target = leavesInTab.find(({ id }) => id === previous?.leaf) ?? leavesInTab[0]!;
+    tabFocus(id, target.id, target.sessionId, previous?.zoom ?? null);
+    return true;
+  }
+
+  function reorderTab(id: string, direction: -1 | 1) {
+    const index = tabOrder.findIndex((entry) => entry.id === id);
+    const neighbor = tabOrder[index + direction];
+    if (!view || !neighbor || moving) return;
+    void edit(view, moveTab(view.layout, id, neighbor.id));
+  }
+
+  function tabDisplay(entry: SpaceLayout["tabs"][number]): StripTab {
+    const leavesInTab = leaves(entry.pane);
+    const selected = entry.id === tab?.id ? currentLeaf : leavesInTab.find(({ id }) => id === focusByTab.current.get(entry.id)?.leaf) ?? leavesInTab[0];
+    const session = list.find(({ id }) => id === selected?.sessionId);
+    const label = session?.name ?? (selected?.sessionId ? "原会话" : "空分栏");
+    return { id: entry.id, label, ...(session && {
+      icon: <span className="agent-tab-icon">
+        <AgentIcon id={session.provider} name={session.name} />
+        {session.waiting?.active ? <Badge tone="warning" data-testid="session-waiting">{t.needsYou}</Badge> : stateBadge(session)}
+      </span>,
+      title: `${label} · ${session.terminalId ?? "待核对"}`,
+    }) };
   }
 
   return (
@@ -519,12 +700,13 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
           <span>Spaces</span>
           <span className="row">
             {space ? <IconButton icon={Pencil} label="编辑 Space" data-testid="space-edit" onClick={() => setSpaceForm({ id: space.id, revision: space.revision, name: space.name, folder: space.root })} /> : null}
-            {space ? <IconButton icon={Trash2} label="删除 Space" data-testid="space-delete" onClick={() => setSpaceDelete(space)} /> : null}
+            {space ? <IconButton icon={Archive} label="隐藏 Space" onClick={() => hideSpace(space.id)} /> : null}
+            {space ? <IconButton icon={X} label="关闭 Space" disabled={!editable} onClick={(event) => void requestClose({ kind: "space" }, event.currentTarget)} /> : null}
             <IconButton icon={Plus} label="新建 Space" onClick={() => setSpaceForm({ name: "", folder: "" })} />
           </span>
         </div>
         <div className="agent-space-list">
-          {availableSpaces.map((owner) => {
+          {visibleSpaces.map((owner) => {
             const expanded = !collapsedSpaces.has(owner.id);
             const groupId = `${treeId}-${owner.id}`;
             const group = sessionsBySpace.get(owner.id) ?? [];
@@ -558,6 +740,10 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
             );
           })}
         </div>
+        {hiddenSpaces.size > 0 && <details className="agent-hidden-spaces">
+          <summary>已隐藏 {hiddenSpaces.size}</summary>
+          {availableSpaces.filter(({ id }) => hiddenSpaces.has(id)).map((entry) => <Button key={entry.id} onClick={() => selectSpace(entry.id)}>{entry.name}</Button>)}
+        </details>}
         <button type="button" className="agent-create-space" data-testid="space-new" onClick={() => setSpaceForm({ name: "", folder: "" })}>
           <Plus size={14} aria-hidden />
           新建 Space
@@ -623,87 +809,46 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
                 </div>
               ))
           : null}
-        <div className="agent-tabs">
-          <nav className="agent-open-tabs" ref={tabsRef} aria-label="全局会话">
-            {availableSpaces.flatMap((owner) => {
-              const group = new Map(sessionsBySpace.get(owner.id)?.map((session) => [session.id, session]));
-              const layout = owner.id === view?.spaceId ? view.layout : qc.getQueryData<WorkspaceView>(queryKey(engine.vaultId, "agent.workspace.get", { spaceId: owner.id }))?.layout;
-              const renderSession = (session: Session, layoutTab?: string) => (
-                <button
-                  key={session.id}
-                  type="button"
-                  className="agent-session-tab"
-                  aria-current={session.id === currentSession ? "true" : undefined}
-                  data-testid="session-tab"
-                  data-session-id={session.id}
-                  data-space-id={owner.id}
-                  data-tab-id={layoutTab}
-                  title={`${session.name} · ${owner.name}`}
-                  onClick={() => openExisting(session)}
-                >
-                  <AgentIcon id={session.provider} name={session.name} />
-                  <span className="agent-session-name">
-                    {session.name} · {owner.name}
-                  </span>
-                  {stateBadge(session)}
-                  {session.waiting?.active ? (
-                    <Badge tone="warning" data-testid="session-waiting">
-                      {t.needsYou}
-                    </Badge>
-                  ) : null}
-                </button>
-              );
-              const placed = (layout?.tabs ?? []).flatMap((entry) => {
-                const items = leaves(entry.pane);
-                const entries = items.flatMap(({ sessionId }) => {
-                  const session = sessionId ? group.get(sessionId) : undefined;
-                  if (!session) return [];
-                  group.delete(session.id);
-                  return [session];
-                });
-                if (entries.length) return entries.map((session, index) => renderSession(session, index === 0 ? entry.id : undefined));
-                if (owner.id !== space?.id || items.some(({ sessionId }) => sessionId)) return [];
-                return [
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className="agent-session-tab"
-                    aria-current={entry.id === tab?.id && !preview ? "true" : undefined}
-                    data-tab-id={entry.id}
-                    onClick={() => {
-                      ++navigation.current;
-                      setRequestedSession(null);
-                      dismissMenu(false);
-                      setShowReview(false);
-                      tabFocus(entry.id, items[0]!.id, null);
-                    }}
-                  >
-                    空分栏
-                  </button>,
-                ];
-              });
-              return [...placed, ...Array.from(group.values(), (session) => renderSession(session))];
-            })}
-          </nav>
-          <div className="agent-tab-actions">
-            {tabOrder.length > 1 ? (
+        <div className="agent-tabs"
+          onContextMenuCapture={(event) => { closeTrigger.current = (event.target as HTMLElement).closest("[data-strip-tab]"); }}
+          onPointerDownCapture={(event) => {
+            const close = (event.target as HTMLElement).closest(".hu-tabstrip-close");
+            if (close) closeTrigger.current = close.parentElement?.querySelector("[data-strip-tab]") ?? null;
+          }}
+          onKeyDownCapture={(event) => {
+            if (event.key === "Delete" || event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) closeTrigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
+          }}>
+          <TabStrip
+            idBase={tabsId}
+            label="工作区标签"
+            tabs={visibleTabs.map(tabDisplay)}
+            activeId={preview ? null : tab?.id ?? null}
+            tabTestId="workspace-tab"
+            onActivate={selectTab}
+            {...(editable && !moving && { onClose: (ids: readonly string[]) => requestClose({ kind: "tabs", ids: [...ids] }, closeTrigger.current ?? document.activeElement as HTMLElement | null) })}
+            extraActions={(entry) => {
+              const index = tabOrder.findIndex(({ id }) => id === entry.id);
+              return [
+                { label: "收起标签", run: () => settleTab(entry.id) },
+                { label: "左移标签", disabled: !editable || index <= 0, run: () => reorderTab(entry.id, -1) },
+                { label: "右移标签", disabled: !editable || index >= tabOrder.length - 1, run: () => reorderTab(entry.id, 1) },
+              ];
+            }}
+            testId="agent-workspace-tabstrip"
+            actions={
               <>
-                <IconButton icon={ArrowLeft} label="左移当前标签" disabled={!editable || !!moving || currentTabIndex <= 0} onClick={() => reorderTab(-1)} />
-                <IconButton icon={ArrowRight} label="右移当前标签" disabled={!editable || !!moving || currentTabIndex < 0 || currentTabIndex >= tabOrder.length - 1} onClick={() => reorderTab(1)} />
+                {tabOrder.some(({ id }) => settledTabs.has(id)) && <details className="agent-settled-tabs">
+                  <summary>已收起 {tabOrder.filter(({ id }) => settledTabs.has(id)).length}</summary>
+                  <div>{tabOrder.filter(({ id }) => settledTabs.has(id)).map((entry) => <Button key={entry.id} onClick={() => selectTab(entry.id)}>{tabDisplay(entry).label}</Button>)}</div>
+                </details>}
+                <IconButton icon={Plus} label={t.newTerminal} disabled={!editable || !boundSpace} aria-expanded={menu?.trigger?.getAttribute("aria-label") === t.newTerminal}
+                  onClick={(event) => {
+                    if (menu?.trigger === event.currentTarget) dismissMenu();
+                    else setMenu(startTarget(currentLeaf && !currentLeaf.sessionId && currentPaneTarget ? currentPaneTarget : { kind: "tab" }, event));
+                  }} />
               </>
-            ) : null}
-            <button
-              type="button"
-              className="agent-add-cli"
-              aria-label={t.newTerminal}
-              disabled={!editable || !boundSpace}
-              aria-expanded={menu?.target.kind === "tab"}
-              onClick={(event) => (menu?.target.kind === "tab" ? dismissMenu() : setMenu(startTarget({ kind: "tab" }, event)))}
-            >
-              <Plus size={17} aria-hidden />
-              <ChevronDown size={12} aria-hidden />
-            </button>
-          </div>
+            }
+          />
         </div>
         {currentSession && modules.automations && onNavigate && <SessionPlanLinks sessionId={currentSession} onNavigate={onNavigate} />}
         {menu?.trigger ? (
@@ -741,7 +886,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
         ) : null}
         {moving ? (
           <div className="agent-workspace-move" role="status">
-            <span>选择移入方向，或拖到目标分栏的边缘。</span>
+            <span>拖到目标分栏的边缘或中心，也可以选择移动方向。</span>
             <Button
               disabled={busy}
               onClick={() => {
@@ -771,15 +916,16 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
             <div className="agent-workspace-pane-header">
               <strong>{preview.name}</strong>
               {stateBadge(preview)}
+              <IconButton icon={X} label="关闭预览" onClick={() => setActive(currentLeaf?.sessionId ?? null)} />
               <Button
-                disabled={!editable || !boundSpace || !currentPaneTarget}
+                disabled={!editable || !boundSpace || !currentPaneTarget || preview.state !== "running" || !terminalControls.get(`preview:${preview.id}`)?.canInput}
                 onClick={() => {
                   if (currentPaneTarget) placePreview(currentPaneTarget);
                 }}
               >
                 放入当前标签
               </Button>
-              <Button disabled={!editable} onClick={() => placePreview({ kind: "tab" })}>
+              <Button disabled={!editable || preview.state !== "running" || !terminalControls.get(`preview:${preview.id}`)?.canInput} onClick={() => placePreview({ kind: "tab" })}>
                 放入新标签
               </Button>
               {preview.state === "running" ? (
@@ -795,6 +941,9 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
                   baseUrl={engine.endpoint.baseUrl}
                   token={engine.endpoint.token}
                   sessionId={preview.id}
+                  visible={workspaceActive}
+                  scrollbackSearch
+                  onOpenLink={openTerminalLink}
                   ariaLabel={t.terminalLabel}
                   onTerminalControl={(control) => updateTerminalControl(`preview:${preview.id}`, control)}
                 />
@@ -804,12 +953,15 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
             )}
           </div>
         ) : tab ? (
+          <div className="agent-workspace-panel" role="tabpanel" aria-labelledby={stripTabId(tabsId, tab.id)}>
           <WorkspaceCanvas
             key={space?.id}
             pane={tab.pane}
+            visible={workspaceActive}
             active={currentLeaf?.id ?? null}
             zoom={zoom}
             retained={moving?.leaf ?? null}
+            cached={cached}
             sessions={list}
             endpoint={engine.endpoint}
             editable={editable}
@@ -831,17 +983,19 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
               setMoveSource({ spaceId: view.spaceId, tab: tab.id, leaf, version: view.version });
             }}
             onMoveDrop={moveTo}
-            onMoveCancel={() => {
-              if (!writeReceipt.current) setMoveSource(null);
-            }}
-            onClose={(leafId) => {
+            onHoverTab={(id) => { if (moving && id !== tab.id) selectTab(id); }}
+            onMoveCancel={cancelMove}
+            onSwap={(source, target) => {
               if (!view) return;
-              const leaf = openLeaves.find(({ id }) => id === leafId);
-              const session = list.find(({ id }) => id === leaf?.sessionId);
-              if (session?.state === "running") setClosing({ view, tab: tab.id, leaf: leafId, session, navigation: navigation.current });
-              else if (leaf?.sessionId && !session && !sessions.isSuccess) setError("载入原会话后才能关闭这个分栏。");
-              else void closePane(view, tab.id, leafId);
+              const leaf = openLeaves.find(({ id }) => id === source);
+              if (!leaf) return;
+              const next = movePane(view.layout, { tab: tab.id, leaf: source }, { tab: tab.id, leaf: target }, "center", createRequestId());
+              if (next !== view.layout) void edit(view, next, { tab: tab.id, leaf });
             }}
+            onClose={(leafId, trigger) => void requestClose({ kind: "pane", tab: tab.id, leaf: leafId }, trigger)}
+            onPark={parkPane}
+            canControl={(leafId) => terminalControls.get(leafId)?.canInput === true}
+            onOpenLink={openTerminalLink}
             onZoom={(leaf) => {
               const current = openLeaves.find(({ id }) => id === leaf);
               if (!current) return;
@@ -864,6 +1018,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
             onTerminalControl={updateTerminalControl}
             onInterrupt={(id) => void act("agent.sessions.interrupt", id)}
           />
+          </div>
         ) : !space || view ? (
           <EmptyState icon={FolderOpen} title={space ? "这个 Space 没有打开的标签" : "创建你的第一个 Space"} hint={space ? "使用新终端打开标签，或从 Agents 打开现有会话。" : "Space 绑定工作目录，隔离会话和历史。"} />
         ) : !workspace.isError ? (
@@ -874,33 +1029,19 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
         {showReview && cur && space ? <ReviewPanel key={cur.id} spaceId={space.id} sessionId={cur.id} running={cur.state === "running"} provider={cur.provider} control={reviewControl} /> : null}
         <footer className="agent-main-footer">
           <span>{space ? `${list.length} 个会话 · 当前 Space` : "尚无 Space"}</span>
-          <span>关闭标签只分离视图 · 会话记录保留</span>
+          {notice && <span role="status">{notice}</span>}
+
         </footer>
       </section>
       {closing && closing.navigation === navigation.current ? (
-        <Dialog
-          open
-          title={`关闭“${closing.session.name}”的分栏？`}
-          testId="workspace-pane-close-dialog"
-          onClose={() => {
-            if (!writeReceipt.current) setClosing(null);
-          }}
-          actions={
-            <>
-              <Button disabled={busy} onClick={() => setClosing(null)}>
-                取消
-              </Button>
-              <Button disabled={busy} onClick={() => void closePane(closing.view, closing.tab, closing.leaf)}>
-                收起分栏
-              </Button>
-              <Button disabled={busy} variant="danger" onClick={() => void closePane(closing.view, closing.tab, closing.leaf, true)}>
-                终止并关闭
-              </Button>
-            </>
-          }
-        >
-          <p>收起后仍可从 Agents 回到该会话。终止会结束该终端以及它的子进程。</p>
-        </Dialog>
+        <WorkspaceCloseDialog
+          kind={closing.request.selection.kind}
+          preview={closing.preview}
+          trigger={closeTrigger}
+          busy={busy}
+          onCancel={cancelClose}
+          onConfirm={(terminate) => void confirmClose(terminate)}
+        />
       ) : null}
       {spaceDelete ? (
         <Dialog
@@ -953,6 +1094,10 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
           onClose={() => (setSpaceForm(null), setSpaceError(null))}
           actions={
             <>
+              {spaceForm.id && space?.id === spaceForm.id && <Button icon={Trash2} data-testid="space-delete" onClick={() => {
+                setSpaceDelete(space);
+                setSpaceForm(null);
+              }}>删除 Space 配置</Button>}
               <Button onClick={() => (setSpaceForm(null), setSpaceError(null))}>取消</Button>
               <Button
                 variant="primary"

@@ -465,7 +465,7 @@ export const sshCapabilityDescriptors = {
     ...resource,
     name: "ssh.forwarding.rules.save",
     title: "保存 SSH 转发规则",
-    description: "按版本保存转发规则。外部调用可为闲置规则修改显示名称。",
+    description: "按版本保存转发规则。外部工具需要路由绑定和意图键，新建或修改监听与出口还需 SSH 配置管理授权。",
     scope: "write",
     risk: "normal",
     idempotency: "handler",
@@ -791,6 +791,7 @@ export const sshCapabilityDescriptors = {
   hostsConfigure: defineCapabilityDescriptor({
     ...desktopHost,
     ...resource,
+    desktopOnly: false,
     name: "ssh.hosts.configure",
     title: "配置 SSH 主机认证",
     description: "外部新建需要 Vault SSH 配置管理授权及意图键，预期版本填 null。编辑需要原主机和路由版本。改端点、认证类型或直接跳板需要管理授权，新增跳板还需提供其路由版本。",

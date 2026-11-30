@@ -108,6 +108,7 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
   const engine = useEngine();
   const qc = useQueryClient();
   const spaces = useCapability<Space[]>("agent.spaces.list", {});
+  const remoteSpaces = useCapability<(Space & { machineId: string; binding?: { status: string } })[]>("homecli.workspaces.list", {}, { enabled: Boolean(host()) });
   const refs = useReferenceIndex();
   const [tagInput, setTagInput] = useState("");
   const composingTag = useRef(false);
@@ -140,7 +141,13 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
     setDraft((d) => ({ ...d, [k]: v }));
     if (k === "title" || k === "type") setProblems((previous) => previous.filter((problem) => (k === "title" ? problem !== "title" : problem === "title")));
   };
-  const usable = useMemo(() => (providers.data ?? []).filter((p) => p.headless && p.installed), [providers.data]);
+  const remoteSpace = remoteSpaces.data?.find(({ id }) => id === draft.spaceId);
+  const remoteProviders = useCapability<DispatchTarget[]>("tasks.dispatch.targets", { spaceId: draft.spaceId }, { enabled: Boolean(remoteSpace && draft.type === "agent") });
+  const usable = useMemo(() => {
+    if (!remoteSpace) return (providers.data ?? []).filter((provider) => provider.headless && provider.installed);
+    return (remoteProviders.data ?? []).filter(({ mode, available }) => mode === "new" && available)
+      .map(({ provider }) => ({ id: provider, displayName: agentById(provider)?.displayName ?? provider, installed: true, headless: true }));
+  }, [providers.data, remoteSpace, remoteProviders.data]);
   const models = agentById(draft.provider ?? "")?.options.models ?? [];
   const model = models.find((m) => m.id === draft.model);
   const canFast = model?.fast === true;
@@ -355,11 +362,14 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
                     value={draft.spaceId ?? ""}
                     onChange={(event) => chooseSpace(event.target.value || null)}
                   >
-                    <option value="">{spaces.data?.length === 0 ? t.editor.spaceEmpty : t.editor.spaceNone}</option>
+                    <option value="">{spaces.data?.length === 0 && !remoteSpaces.data?.length ? t.editor.spaceEmpty : t.editor.spaceNone}</option>
                     {(spaces.data ?? []).map((space) => (
                       <option key={space.id} value={space.id}>
                         {space.name} · {space.root}
                       </option>
+                    ))}
+                    {remoteSpaces.data?.filter((space) => space.binding?.status !== "needs-binding").map((space) => (
+                      <option key={space.id} value={space.id}>{space.name} · {space.machineId} · {space.root}</option>
                     ))}
                   </Select>
                 </Field>

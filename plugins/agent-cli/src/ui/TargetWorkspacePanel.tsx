@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Dialog } from "@huhu/ui";
-import { createRequestId, useEngine } from "@huhu/workbench";
+import { useEngine } from "@huhu/workbench";
 import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
 import type { Space } from "../shared/space.js";
-import { leaves, type WorkspaceView } from "../shared/workspace-layout.js";
+import type { WorkspaceView } from "../shared/workspace-layout.js";
+import { TargetWorkspaceCanvas } from "./TargetWorkspaceCanvas.js";
 import { TargetHistory } from "./TargetHistory.js";
 
 type Files = { directory: string; entries: { name: string; path: string; directory: boolean }[]; truncated: boolean };
@@ -11,10 +12,9 @@ type Changes = { files: { path: string; state: string }[]; branch: string; revis
 type Tree = { root: string; branch: string | null; primary: boolean };
 type Removal = { root: string; dirty: string[]; unpushed: string[]; revision: string };
 
-export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
+export function TargetWorkspacePanel({ machine, onTerminal }: {
   machine: MachineStatus;
   onTerminal(view: MachineTerminalView): void;
-  onReopen(id: string): void;
 }) {
   const engine = useEngine();
   const [spaces, setSpaces] = useState<Space[]>([]);
@@ -33,7 +33,10 @@ export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
-  const intents = useRef(new Map<string, string>());
+  const selectedScope = useRef<{ id: string; revision: number } | null>(null);
+  const lastConnection = useRef(machine.state);
+  const activeId = active?.id;
+  const activeRevision = active?.revision;
   const scope = active ? { spaceId: active.id, spaceRevision: active.revision } : undefined;
 
   useEffect(() => {
@@ -43,6 +46,18 @@ export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
     });
     return () => signal.abort();
   }, [engine, machine.id]);
+
+  useEffect(() => {
+    const reconnect = lastConnection.current !== "connected" && machine.state === "connected";
+    lastConnection.current = machine.state;
+    if (!reconnect || !activeId || !activeRevision) return;
+    const controller = new AbortController();
+    const input = { spaceId: activeId, spaceRevision: activeRevision };
+    void engine.call<WorkspaceView>("homecli.layout.get", input, { signal: controller.signal }).then((latest) => {
+      if (!controller.signal.aborted) setView((previous) => previous?.spaceId === latest.spaceId && previous.version > latest.version ? previous : latest);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [activeId, activeRevision, engine, machine.state]);
 
   async function action(work: () => Promise<void>) {
     if (inflight.current) return;
@@ -54,6 +69,7 @@ export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
   }
 
   async function selectSpace(space: Space) {
+    selectedScope.current = space;
     setActive(space);
     setView(undefined);
     setCli([]);
@@ -80,17 +96,16 @@ export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
     void action(async () => acceptSpace(await engine.call<Space>("homecli.workspaces.save", { machineId: machine.id, ...(rebind && { id: rebind.id, revision: rebind.revision }), name: data.get("name"), directory: data.get("directory") }, { write: true })));
   }
 
-  function launch(provider: string) {
-    if (!scope) return;
-    const key = `${scope.spaceId}:${provider}`;
-    const id = intents.current.get(key) ?? `hc-terminal-${createRequestId()}`;
-    intents.current.set(key, id);
-    void action(async () => {
-      const result = await engine.call<{ terminal: MachineTerminalView; workspace: WorkspaceView }>("homecli.workspaces.launch", { ...scope, provider, id }, { write: true });
-      intents.current.delete(key);
-      setView(result.workspace);
-      onTerminal(result.terminal);
-    });
+  function acceptView(next: WorkspaceView) {
+    if (!scope || selectedScope.current?.id !== scope.spaceId || selectedScope.current.revision !== scope.spaceRevision) return;
+    setView(next);
+  }
+
+  function hideView() {
+    if (!scope || selectedScope.current?.id !== scope.spaceId || selectedScope.current.revision !== scope.spaceRevision) return;
+    selectedScope.current = null;
+    setActive(undefined);
+    setView(undefined);
   }
 
   function openFiles(directory: string) {
@@ -149,16 +164,12 @@ export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
       {scope ? (
         <>
           <div className="row">
-            <Button disabled={busy || machine.state !== "connected"} onClick={() => launch("shell")}>启动 Shell</Button>
-            {cli.map(({ provider, path }) => <Button key={provider} disabled={busy || !path || machine.state !== "connected"} onClick={() => launch(provider)}>{provider}</Button>)}
             <Button disabled={busy} onClick={() => openFiles("")}>文件</Button>
             <Button disabled={busy} onClick={() => void action(loadChanges)}>更改</Button>
             <Button disabled={busy} onClick={() => void action(loadTrees)}>Worktree</Button>
             <Button aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>会话历史</Button>
           </div>
-          {view ? <ul aria-label="工作区终端">{view.layout.tabs.flatMap(({ pane }) => leaves(pane)).filter((leaf) => leaf.sessionId).map((leaf) => (
-            <li key={leaf.id}><Button disabled={busy} onClick={() => onReopen(leaf.sessionId!)}>恢复终端 {leaf.sessionId!.slice(-8)}</Button></li>
-          ))}</ul> : null}
+          {view && <TargetWorkspaceCanvas key={`${scope.spaceId}:${scope.spaceRevision}`} scope={scope} view={view} onView={acceptView} onHide={hideView} cli={cli} connected={machine.state === "connected"} />}
         </>
       ) : null}
       {scope && showHistory ? <TargetHistory key={scope.spaceId} target={{ machineId: machine.id, ...scope }} onTerminal={onTerminal} /> : null}
@@ -213,7 +224,7 @@ export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
               setRemoval(undefined);
               setSpaces(await engine.call<Space[]>("homecli.workspaces.list", { machineId: machine.id }));
               if (active?.root === removal.root) {
-                setActive(undefined);
+                hideView();
                 setTrees(undefined);
                 setFiles(undefined);
                 setPreview(undefined);

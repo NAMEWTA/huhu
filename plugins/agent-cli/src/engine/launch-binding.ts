@@ -12,6 +12,9 @@ export interface Terminal {
   argv?: string[];
   cwd?: string;
   labels?: Record<string, string>;
+  name?: string | null;
+  parent?: string | null;
+  die_with_parent?: boolean;
   created_ms?: number;
   pid?: number | null;
   state?: string;

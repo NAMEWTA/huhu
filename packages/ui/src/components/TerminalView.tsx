@@ -1,6 +1,6 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ILinkHandler, type ITerminalOptions } from "@xterm/xterm";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPEARANCE_CHANGED } from "../theme.js";
 import { shortcutPasteError, type ShortcutPasteError } from "./terminal-paste.js";
 import { searchTerminal, terminalHttpUrl, terminalLinks } from "./terminal-content.js";
@@ -21,6 +21,8 @@ export interface TerminalViewProps {
   /** 会话 id（Agent 会话；SSH shell 用 `ssh-` 前缀）。 */
   sessionId: string;
   observe?: boolean;
+  /** Hidden retained views keep receiving output and relinquish keyboard focus. */
+  visible?: boolean;
   ariaLabel: string;
   /** View preferences can change without replacing the terminal connection. */
   displayOptions?: DisplayOptions;
@@ -64,6 +66,7 @@ export function TerminalView({
   token,
   sessionId,
   observe = false,
+  visible = true,
   ariaLabel,
   displayOptions,
   scrollbackSearch = false,
@@ -97,6 +100,15 @@ export function TerminalView({
   openLink.current = onOpenLink;
   const linksEnabled = useRef(linkActivation);
   linksEnabled.current = linkActivation;
+  const visibleView = useRef(visible);
+  const fitVisibleView = useRef<() => void>(undefined);
+  visibleView.current = visible;
+  useLayoutEffect(() => {
+    const element = host.current;
+    const focused = element?.ownerDocument.activeElement;
+    if (!visible && focused instanceof HTMLElement && element?.contains(focused)) focused.blur();
+    if (visible) fitVisibleView.current?.();
+  }, [visible]);
   const hasLinkHandler = onOpenLink !== undefined;
   const exit = useRef(onExit);
   exit.current = onExit;
@@ -246,7 +258,7 @@ export function TerminalView({
       });
     };
     const sendInput: TerminalInput = (text, enter) => {
-      if (!inputGranted || !canSend()) return "unavailable";
+      if (!visibleView.current || !inputGranted || !canSend()) return "unavailable";
       const error = shortcutPasteError(text, enter, term.modes.bracketedPasteMode);
       if (error) return error;
       term.paste(text);
@@ -254,11 +266,11 @@ export function TerminalView({
       return "sent";
     };
     sendInput.sendKeys = (keys) => {
-      if (inputGranted && canSend()) ws?.send(enc.encode(keys));
+      if (visibleView.current && inputGranted && canSend()) ws?.send(enc.encode(keys));
     };
     const syncSize = () => {
       const { cols, rows } = term;
-      if (!canSend() || !el.clientWidth || !el.clientHeight || (sentSize?.cols === cols && sentSize.rows === rows)) return;
+      if (!visibleView.current || !canSend() || !el.clientWidth || !el.clientHeight || (sentSize?.cols === cols && sentSize.rows === rows)) return;
       ws?.send(JSON.stringify({ type: "resize", cols, rows }));
       sentSize = { cols, rows };
     };
@@ -312,7 +324,7 @@ export function TerminalView({
               setDemoted(false);
               setControl(msg.controlId ? { id: msg.controlId, canInput: true } : undefined);
               if (handoffId) {
-                if (focusTransferred.current) term.focus();
+                if (visibleView.current && focusTransferred.current) term.focus();
                 handoffControl.current?.();
               } else {
                 handoffChanged.current?.(prepareHandoff);
@@ -354,17 +366,17 @@ export function TerminalView({
       };
     };
     const inputSub = term.onData((d) => {
-      if (canSend()) ws?.send(enc.encode(d));
+      if (visibleView.current && canSend()) ws?.send(enc.encode(d));
     });
     // xterm's keyboard event excludes device reports, mouse events, and programmatic paste.
     const keySub = term.onKey(({ key }) => {
-      if (inputGranted && canSend()) terminalKey.current?.(key);
+      if (visibleView.current && inputGranted && canSend()) terminalKey.current?.(key);
     });
     let frame: number | undefined;
     const measure = () => {
       frame = undefined;
       // A hidden pane keeps its last grid and socket. FitAddon otherwise clamps a zero-sized host to 2×1.
-      if (!el.clientWidth || !el.clientHeight) {
+      if (!visibleView.current || !el.clientWidth || !el.clientHeight) {
         if (attachWhenHidden && !ws) connect();
         return;
       }
@@ -377,6 +389,7 @@ export function TerminalView({
     const scheduleFit = () => {
       if (!disposed && frame === undefined) frame = window.requestAnimationFrame(measure);
     };
+    fitVisibleView.current = scheduleFit;
     applyDisplay.current = (options) => {
       term.options = { ...defaultDisplayOptions, ...options };
       scheduleFit();
@@ -406,6 +419,7 @@ export function TerminalView({
     return () => {
       disposed = true;
       applyDisplay.current = undefined;
+      fitVisibleView.current = undefined;
       search.current = undefined;
       refreshHighlights.current = undefined;
       highlights?.dispose();
@@ -430,7 +444,7 @@ export function TerminalView({
   useEffect(() => applyDisplay.current?.(displayOptions), [displayOptions]);
   useEffect(() => refreshHighlights.current?.(), [highlightRules]);
   useEffect(() => {
-    if (searching) searchInput.current?.focus();
+    if (searching && visibleView.current) searchInput.current?.focus();
   }, [searching]);
 
   function find(direction: "next" | "previous") {
@@ -443,7 +457,7 @@ export function TerminalView({
   }
 
   return (
-    <div className="hu-terminal-wrap" data-testid="terminal-view" data-state={state}>
+    <div className="hu-terminal-wrap" data-testid="terminal-view" data-state={state} inert={!visible}>
       <div ref={host} className="hu-terminal" role="application" aria-label={ariaLabel} />
       {scrollbackSearch && (
         <div className="hu-terminal-search">

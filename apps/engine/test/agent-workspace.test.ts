@@ -448,7 +448,7 @@ test.skipIf(!coreBinary)(
         target: { kind: "leaf", tab: tab.id, leaf: tab.pane.id },
         provider: "shell",
       };
-      const otherWindow = await data<WorkspaceView>("agent.workspace.close", { spaceId: space.id, baseVersion: 0, tab: tab.id, leaf: tab.pane.id, sessionId: null, terminate: false });
+      const otherWindow = await data<WorkspaceView>("agent.workspace.close", { spaceId: space.id, baseVersion: 0, selection: { kind: "pane", tab: tab.id, leaf: tab.pane.id }, terminate: false });
       expect(otherWindow.layout.tabs).toEqual([]);
       expect(await call("agent.workspace.launch", originalLaunch)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
       expect(await data<unknown[]>("agent.sessions.list", { spaceId: space.id })).toEqual([]);
@@ -460,7 +460,7 @@ test.skipIf(!coreBinary)(
       const replay = await data<WorkspaceLaunchView>("agent.workspace.launch", intended);
       expect(replay).toEqual(start);
       expect(await call("agent.workspace.launch", { ...intended, baseVersion: 2 })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
-      const close = { spaceId: space.id, baseVersion: 2, ...start.placement, sessionId: start.sessionId };
+      const close = { spaceId: space.id, baseVersion: 2, selection: { kind: "pane", ...start.placement } };
       const parked = await data<WorkspaceView>("agent.workspace.close", { ...close, terminate: false });
       expect(parked).toMatchObject({ version: 3, layout: { tabs: [] } });
       expect(await call("agent.workspace.close", { ...close, terminate: true })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
@@ -495,13 +495,10 @@ test.skipIf(!coreBinary)(
         return (await actual.call(this, method, params)) as T;
       });
       try {
-        const closed = await data<WorkspaceView>("agent.workspace.close", {
-          spaceId: space.id,
-          baseVersion: 4,
-          ...second.placement,
-          sessionId: second.sessionId,
-          terminate: true,
-        });
+        const target = { spaceId: space.id, baseVersion: 4, selection: { kind: "pane", ...second.placement } };
+        const preview = await data<{ confirmation: string; terminals: { action: string }[] }>("agent.workspace.closePreview", target);
+        expect(preview.terminals).toMatchObject([{ action: "terminate" }]);
+        const closed = await data<WorkspaceView>("agent.workspace.close", { ...target, confirmation: preview.confirmation, terminate: true });
         expect(changed).toBe(true);
         expect(closed).toMatchObject({ version: 5, layout: { tabs: [] } });
         expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: other.id })).toMatchObject({ version: 1, layout: { tabs: [] } });
@@ -518,3 +515,36 @@ test.skipIf(!coreBinary)(
   },
   60_000,
 );
+
+test("停用 Agent 后冷导出剔除不合法的 Space 数据，保留有效目录绑定及源文件", async () => {
+  const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-filter-")));
+  const source = path.join(fixture, "source");
+  const archive = path.join(fixture, "snapshot.zip");
+  mkdirSync(source);
+  const listen = vi.spyOn(kernel, "startEngineServer").mockResolvedValue({ port: 0, close: async () => {} } as kernel.RunningServer);
+  const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue("absent");
+  const ensure = vi.spyOn(HerdrCore.prototype, "ensure").mockRejectedValue(new Error("cold export started Core"));
+  let engine: RunningEngine | undefined;
+  try {
+    engine = await boot({ vaultPath: source, create: true });
+    const call = (capability: string, input: unknown) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const row = ".huhu/agent-cli/spaces/space-unrecognized.json";
+    const original = JSON.stringify({ id: "space-unrecognized", name: "Unsupported", createdAt: "2026-11-30", revision: 1, root: "/private/absolute", machineId: "private-machine" });
+    writeFileSync(path.join(source, row), original);
+    const listing = await call("agent.spaces.list", {});
+    assert(listing.ok && Array.isArray(listing.data));
+    expect(listing.data.map((entry) => entry.id)).not.toContain("space-unrecognized");
+    expect((await call("plugins.setEnabled", { id: "agent-cli", enabled: false })).ok).toBe(true);
+    const result = await call("vault.exportPackage", { dest: archive });
+    assert(result.ok, JSON.stringify(result));
+    const contents = unzipSync(readFileSync(archive));
+    expect(contents[row]).toBeUndefined();
+    expect(Object.keys(contents).filter((file) => file.startsWith(".huhu/agent-cli/spaces/") && file.endsWith(".json"))).toHaveLength(1);
+    expect(readFileSync(path.join(source, row), "utf8")).toBe(original);
+    expect(ensure).not.toHaveBeenCalled();
+  } finally {
+    await engine?.shutdown();
+    [listen, peek, ensure].forEach((mock) => mock.mockRestore());
+    rmSync(fixture, { recursive: true, force: true });
+  }
+});

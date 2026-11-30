@@ -514,14 +514,10 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               }
             : undefined
         }
-        onCreate={
-          desktop
-            ? () => {
-                setShowDirectory(false);
-                setHostAction({ kind: "create" });
-              }
-            : undefined
-        }
+        onCreate={() => {
+          setShowDirectory(false);
+          setHostAction({ kind: "create" });
+        }}
         onImport={
           desktop
             ? () => {
@@ -570,7 +566,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           <div className="row">
             <span className="hu-flex-fill ssh-resource-title">{t.hosts}</span>
             <span className="ssh-count">{(hosts.data ?? []).length}</span>
-            {desktop ? <IconButton icon={Plus} label="新增 SSH 主机" onClick={() => setHostAction({ kind: "create" })} /> : null}
+            <IconButton icon={Plus} label="新增 SSH 主机" onClick={() => setHostAction({ kind: "create" })} />
           </div>
           <SearchBox value={query} onChange={setQuery} placeholder="搜索主机…" />
           {desktop ? (
@@ -935,16 +931,20 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 <span>会话策略</span>
                 <code>独立 PTY / Exec · 用户断开后撤销租约</code>
               </div>
-              {desktop ? (
+              {host ? (
                 <div className="row">
                   <span className="hu-flex-fill" />
                   <Button data-testid="ssh-host-edit" onClick={() => setHostAction({ kind: "edit", host })}>
                     编辑主机
                   </Button>
-                  <Button onClick={() => setHostAction({ kind: "copy", host })}>复制主机</Button>
-                  <Button variant="danger" onClick={() => setHostAction({ kind: "remove", host })}>
-                    删除主机
-                  </Button>
+                  {desktop ? (
+                    <>
+                      <Button onClick={() => setHostAction({ kind: "copy", host })}>复制主机</Button>
+                      <Button variant="danger" onClick={() => setHostAction({ kind: "remove", host })}>
+                        删除主机
+                      </Button>
+                    </>
+                  ) : null}
                 </div>
               ) : null}
             </section>
@@ -1156,7 +1156,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       {authPrompt && tab === "overview" && dismissed !== authPrompt.promptId && !hostAction && importVault !== engine.vaultId && (
         <AuthenticationDialog key={authPrompt.promptId} prompt={authPrompt} onClose={() => setDismissed(authPrompt.promptId)} onAnswered={refetchConnections} />
       )}
-      {desktop && (hostAction?.kind === "create" || hostAction?.kind === "edit") ? (
+      {hostAction?.kind === "create" || hostAction?.kind === "edit" ? (
         <HostEditorDialog
           editing={hostAction.kind === "edit" ? hostAction.host : null}
           hosts={hosts.data ?? []}

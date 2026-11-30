@@ -871,7 +871,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
         const id = (await pane.getAttribute("data-session-id"))!;
         const label = `工作区 ${bytes.toString("utf8")} ${host}`;
         await call(page, "agent.sessions.rename", { id, name: label });
-        const tab = page.getByTestId("session-tab").and(page.locator(`[data-session-id="${id}"]`));
+        const tab = page.getByRole("tab", { name: label, exact: true });
         await expect.poll(() => relay.subscriptions).toBeGreaterThan(0);
         const count = relay.boundaries.length;
         const terminal = pane.getByTestId("terminal-view");
@@ -1168,7 +1168,7 @@ printf '\\033[?1049l'
   );
 });
 
-test("UX09 全局会话行与 Space 树定位同一终端，切换及刷新保留布局", async ({ browserName }, info) => {
+test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留布局", async ({ browserName }, info) => {
   void browserName;
   test.setTimeout(120_000);
   const otherName = "UX09 第二工作区";
@@ -1178,8 +1178,8 @@ test("UX09 全局会话行与 Space 树定位同一终端，切换及刷新保�
       if (name === "web") await page.reload();
       await showAgent(page);
       const panes = page.getByTestId("workspace-pane");
-      const top = page.getByRole("navigation", { name: "全局会话" });
-      const items = top.getByTestId("session-tab");
+      const top = page.getByTestId("agent-workspace-tabstrip");
+      const items = top.getByRole("tab");
       if (name === "electron") {
         const start = async (count: number) => {
           await page
@@ -1202,34 +1202,34 @@ test("UX09 全局会话行与 Space 树定位同一终端，切换及刷新保�
       type Entry = { id: string; spaceId: string; terminalId: string | null };
       const list = () => call<Entry[]>(page, "agent.sessions.list", {});
       await expect(top).toHaveCount(1);
-      await expect(items).toHaveCount(4);
+      await expect(items).toHaveCount(1);
       const before = await list();
       expect(new Set(before.map(({ spaceId }) => spaceId)).size).toBe(2);
       const left = before[0]!;
       const right = before.find(({ spaceId }) => spaceId !== left.spaceId)!;
       const bySession = (id: string) => page.locator(`[data-session-id="${id}"]`);
-      const verify = async (entry: Entry, source: "session-tab" | "space-session") => {
-        await page.getByTestId(source).and(bySession(entry.id)).click();
-        await expect(items.and(bySession(entry.id))).toHaveAttribute("aria-current", "true");
+      const verify = async (entry: Entry) => {
         const treeItem = page.getByTestId("space-session").and(bySession(entry.id));
+        await treeItem.click();
         await expect(treeItem).toHaveAttribute("aria-current", "true");
-        await expect(treeItem.locator("img")).toHaveAttribute("src", (await items.and(bySession(entry.id)).locator("img").getAttribute("src"))!);
+        const currentTab = items.and(page.locator('[aria-selected="true"]'));
+        await expect(currentTab.locator("img")).toHaveAttribute("src", (await treeItem.locator("img").getAttribute("src"))!);
         await expect(panes.and(bySession(entry.id))).toHaveAttribute("data-active", "true");
         await expect(panes.and(bySession(entry.id)).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
         await expect(panes).toHaveCount(2);
       };
-      await verify(left, "session-tab");
-      await verify(right, "space-session");
-      await verify(left, "space-session");
-      await verify(right, "session-tab");
+      await verify(left);
+      await verify(right);
+      await verify(left);
+      await verify(right);
       const toggle = page.getByRole("button", { name: `收起 ${otherName}`, exact: true });
       await toggle.click();
       await expect(page.getByRole("button", { name: `展开 ${otherName}`, exact: true })).toHaveAttribute("aria-expanded", "false");
-      await expect(items).toHaveCount(4);
+      await expect(items).toHaveCount(1);
       await page.reload();
       await showAgent(page);
-      await verify(left, "session-tab");
-      await verify(right, "space-session");
+      await verify(left);
+      await verify(right);
       expect((await list()).map(({ id, spaceId, terminalId }) => ({ id, spaceId, terminalId }))).toEqual(before.map(({ id, spaceId, terminalId }) => ({ id, spaceId, terminalId })));
       await info.attach(`${name}-session-navigation`, { body: JSON.stringify(before), contentType: "application/json" });
     },

@@ -149,3 +149,27 @@ test("native resume freezes only the exact selected source and reuses it after t
   expect(call.mock.calls[0]?.[1]).not.toHaveProperty("input");
   expect(await executor.ready({ ...work, snapshot: { ...snapshot, execution: { ...snapshot.execution, target: { mode: "resume", nativeSessionId: preference.nativeSessionId } } } }, signal)).toBe("unsupported");
 });
+
+test("remote acceptance requires the frozen machine, Core, attempt and native turn, never terminal output", async () => {
+  const call = vi.fn<HuhuApi["call"]>();
+  const executor = createAgentDispatchExecutor({ vault: { vaultId: "vault" }, call }, "engine");
+  const snapshot: TaskDispatchWork["snapshot"] = { taskId: "task", expectedVersion: "v", taskVersion: "v", inputRevision: 1, inputHash: "a".repeat(16), body: "selected input", references: [], source: { kind: "desktop" }, execution: { spaceId: "remote-space", provider: "codex", model: null, effort: null, fast: false } };
+  const host = { machineId: "lab", coreId: "hub" };
+  const work: TaskDispatchWork = { eventId: "event", dispatchId: "dispatch", runId: "run", attempt: 1, snapshot, snapshotHash: fingerprint(snapshot), agentTarget: { mode: "new", spaceId: "remote-space", spaceRevision: 1, provider: "codex", configurationId: "b".repeat(64), fast: false, host } };
+  const execution = { vaultId: "vault", taskId: "task", dispatchId: "dispatch", runId: "run", attempt: 1, sessionBinding: { ...host, sessionId: "assigned", coreAddress: "lab/t3", processGeneration: "p1", provider: "codex", nativeSessionId: "same-id" } };
+  const acceptance = { status: "accepted", reason: null, acceptedAt: null, ownerActive: true, coreWrite: "not_sent", nativeWrite: "provider_accepted" };
+  const response = (actual: typeof execution) => ({ ...acceptance, execution: actual, providerAcceptance: { id: "proof", execution: actual, inputSha256: createHash("sha256").update(snapshot.body).digest("hex"), nativeTurnId: "turn" } });
+  const signal = new AbortController().signal;
+  call.mockResolvedValueOnce([{ ...work.agentTarget, binding: null, available: true, reason: null }]);
+  expect(await executor.ready(work, signal)).toEqual({ state: "ready", target: work.agentTarget });
+  call.mockResolvedValueOnce({ ...response(execution), nativeWrite: "unknown", coreWrite: "core_written" });
+  expect(await executor.inspect(work, signal)).toBe("unknown");
+  call.mockResolvedValueOnce(response({ ...execution, sessionBinding: { ...execution.sessionBinding, machineId: "box", coreAddress: "box/t3" } }));
+  expect(await executor.inspect(work, signal)).toBe("unknown");
+  call.mockResolvedValueOnce(response({ ...execution, sessionBinding: { ...execution.sessionBinding, coreId: "other" } }));
+  expect(await executor.inspect(work, signal)).toBe("unknown");
+  call.mockResolvedValueOnce(response({ ...execution, attempt: 2 }));
+  expect(await executor.inspect(work, signal)).toBe("unknown");
+  call.mockResolvedValueOnce(response(execution));
+  expect(await executor.inspect(work, signal)).toEqual({ state: "accepted", execution });
+});

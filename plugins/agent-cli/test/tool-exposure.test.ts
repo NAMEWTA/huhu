@@ -383,7 +383,7 @@ test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同
     return unwrap(one);
   });
   expect(calls("terminal.run")).toBe(2);
-  const close = { ...selection, ...attached.placement, baseVersion: attached.workspace.version, sessionId: attached.sessionId, terminate: false };
+  const close = { ...selection, selection: { kind: "pane", ...attached.placement }, baseVersion: attached.workspace.version, terminate: false };
   await withTool(
     "agent.workspace.close",
     close,

@@ -169,9 +169,13 @@
       "ssh.proxyCommand.approve",
       "ssh.proxyCommand.read",
       "ssh.proxyCommand.revoke",
+      "ssh.quickConnections.answer",
       "ssh.quickConnections.close",
+      "ssh.quickConnections.read",
       "ssh.quickConnections.start",
       "ssh.quickConnections.status",
+      "ssh.quickConnections.trust",
+      "ssh.quickConnections.write",
       "ssh.workspace.runs.cancelPaneReconnect"
     ],
     "fileKinds": []

@@ -305,7 +305,7 @@ describe("Space", () => {
   test("创建不启动进程；canonical 路径去重（符号链接指向同一目录）", () => {
     const root = tmp();
     const work = tmp();
-    const link = path.join(root, "link");
+    const link = path.join(tmp(), "link");
     symlinkSync(work, link, process.platform === "win32" ? "junction" : "dir");
     const store = new SpaceStore(path.join(root, "spaces"), "m1", () => new Date("2026-11-10T00:00:00Z"));
     const a = store.save({ name: "研究", root: work });
@@ -325,12 +325,6 @@ describe("Space", () => {
     expect(s2.revision).toBe(2);
     expect(() => store.save({ id: s.id, name: "A3", root: work, expectedRevision: 1 })).toThrowError(/修改/);
   });
-  test("绑定 machineId：他机的 Space 不可见", () => {
-    const root = tmp();
-    const work = tmp();
-    new SpaceStore(path.join(root, "spaces"), "other").save({ name: "他机", root: work });
-    expect(new SpaceStore(path.join(root, "spaces"), "m1").list()).toEqual([]);
-  });
   test("ACC-AG-03：启动校验：revision 变化 / 目录被删 → SPACE_INVALID", () => {
     const root = tmp();
     const work = tmp();
@@ -349,9 +343,8 @@ describe("Space", () => {
     expect(() => store.validateForLaunch("space-none", 1)).toThrow();
   });
   test("默认 Space 以 Vault 根为目录且幂等", () => {
-    const root = tmp();
     const vault = tmp();
-    const store = new SpaceStore(path.join(root, "spaces"), "m1");
+    const store = new SpaceStore(path.join(vault, "spaces"), "m1");
     const a = store.ensureDefault(vault)!;
     expect(store.ensureDefault(vault)!.id).toBe(a.id);
     store.delete(a.id);

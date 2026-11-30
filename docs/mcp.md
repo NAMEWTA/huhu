@@ -86,6 +86,18 @@ try {
 
 本机回环测试覆盖两种来源、Engine 重启、令牌撤销和上游计数。异机 CI 仍需用实际部署的通道独立取证。 [SDK 接入测试](../apps/cli/test/mcp-aggregate.test.ts)
 
+## SSH 文件分块
+
+用当前 MCP 会话打开 `ssh_fileSessions_open` 返回的文件会话。客户端文件由具备本机许可的客户端读取。配置 SSH 主机或隧道时，先在「能力网关」给同一主体授予所需工具和配置管理权，并按原尝试和跳点核对指纹。
+
+未保存的目标可通过 `ssh_quickConnections_start` 建立临时密码连接。留空密码时，从 `ssh_quickConnections_status` 读取指纹和认证提示，使用原连接 ID、跳点及提示 ID 分别调用 `ssh_quickConnections_trust` 和 `ssh_quickConnections_answer`。临时终端由同一会话读取、输入和关闭，最长保留五分钟。
+
+1. 用 `ssh_transfers_upload_start` 提交文件会话、远端目的地、大小及稳定意图键。已知本地整文件摘要时传 `sourceSha256`，续传将使用原摘要。
+2. 用 `ssh_transfers_upload_chunk` 按返回的 `chunkBytes`、`offset` 提交 base64 和本块 SHA-256。重放同一块会返回当前偏移。完成时以 `ssh_transfers_upload_complete` 核对完整文件和发布回执。要清理未发布内容，调用 `ssh_transfers_upload_cancel`。
+3. 用 `ssh_sftp_download` 分块下载。第一页返回远端修订，后一页原样带回 `expectedRevision`，按 `sha256` 校验各块并跟随 `nextOffset`，到 `eof` 后发布到客户端文件系统。
+
+每块至多 256 KiB。同一操作沿用原主体、文件会话、位置和意图键。重新建立一个独立 MCP 会话会得到新的主体。工具输入使用远端路径，Engine 本机文件路径需经桌面宿主。
+
 ## 管理外部来源
 
 1. 在「外部 MCP 服务」添加单个服务，或导入 `mcpServers` JSON。导入先预览，确认后新增来源仍为停用状态。保存 URL、命令、参数与非秘密引用，使用认证管理绑定秘密。

@@ -1,4 +1,3 @@
-import { setTimeout as wait } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
 import { HerdrError, type HerdrClient } from "@huhu/herdr-client";
@@ -16,27 +15,104 @@ import {
   SpaceLayoutSchema,
   WorkspaceEditSchema,
   WorkspaceViewSchema,
+  WorkspaceTargetSchema,
   type SpaceLayout,
   type WorkspaceLaunchView,
   type WorkspaceTarget,
   type WorkspaceView,
 } from "../shared/workspace-layout.js";
-import { sessionGeneration, type LaunchInput, type SessionsService } from "./sessions.js";
-import { launchHash } from "./launch-binding.js";
+import { type LaunchInput, type SessionsService } from "./sessions.js";
+import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
 import type { SpaceStore } from "./spaces.js";
 import { readWorkspaceDocument } from "./workspace-package.js";
 
 const saved = z.strictObject({ version: z.int().positive() });
-const closeInput = WorkspaceEditSchema.pick({ spaceId: true, baseVersion: true })
-  .extend({
-    tab: z.string().min(1).max(128),
-    leaf: z.string().min(1).max(128),
-    sessionId: z.string().min(1).max(128).nullable(),
-    terminate: z.boolean(),
-    spaceRevision: z.int().positive().optional(),
-    generation: z.string().optional(),
-  })
-  .strict();
+const selection = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("pane"), tab: z.string().min(1).max(128), leaf: z.string().min(1).max(128) }),
+  z.strictObject({ kind: z.literal("tabs"), ids: z.array(z.string().min(1).max(128)).min(1).max(64) }),
+  z.strictObject({ kind: z.literal("space") }),
+]);
+const basis = WorkspaceEditSchema.pick({ spaceId: true, baseVersion: true });
+export const closePreview = basis.extend({
+  selection,
+  controls: z.record(z.string(), z.string().uuid()).optional(),
+  observers: z.array(z.string().min(1).max(128)).max(64).optional(),
+  spaceRevision: z.int().positive().optional(),
+});
+export const closeInput = closePreview.extend({ confirmation: z.string().min(1).optional(), terminate: z.boolean() });
+const closeEffect = z.strictObject({
+  address: z.string(),
+  name: z.string(),
+  state: z.enum(["running", "ended", "unknown"]),
+  action: z.enum(["terminate", "hide", "closed"]),
+  ownership: z.enum(["manual", "task", "observer"]),
+  parent: z.string().optional(),
+  generation: z.string().optional(),
+});
+export const closePreviewOutput = z.strictObject({
+  confirmation: z.string(),
+  terminals: z.array(closeEffect),
+  closesTab: z.boolean(),
+  closesSpace: z.boolean(),
+});
+export const placementInput = basis.extend({
+  sessionId: z.string().min(1).max(128),
+  controlId: z.string().uuid().optional(),
+  position: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("park"), tab: z.string(), leaf: z.string() }),
+    z.strictObject({ kind: z.literal("keep"), target: WorkspaceTargetSchema, placementId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }),
+  ]),
+});
+export type CloseEffect = z.infer<typeof closeEffect>;
+
+export function closeSelection(layout: SpaceLayout, target: z.infer<typeof selection>) {
+  if (target.kind === "space") return { layout: { tabs: [] }, leaves: layout.tabs.flatMap(({ pane }) => leaves(pane)) };
+  if (target.kind === "tabs") {
+    const ids = new Set(target.ids);
+    const removed = layout.tabs.filter(({ id }) => ids.has(id));
+    if (removed.length !== ids.size) return null;
+    return { layout: { tabs: layout.tabs.filter(({ id }) => !ids.has(id)) }, leaves: removed.flatMap(({ pane }) => leaves(pane)) };
+  }
+  const owner = layout.tabs.find(({ id }) => id === target.tab);
+  const leaf = owner && leaves(owner.pane).find(({ id }) => id === target.leaf);
+  if (!leaf) return null;
+  return {
+    leaves: [leaf],
+    layout: { tabs: layout.tabs.flatMap((tab) => {
+      if (tab.id !== target.tab) return [tab];
+      const pane = removePane(tab.pane, target.leaf);
+      return pane ? [{ ...tab, pane }] : [];
+    }) },
+  };
+}
+
+/** Parent addresses returned by a remote Core can be local to that Core. */
+export function scopedParent(terminal: Terminal) {
+  if (!terminal.parent) return undefined;
+  const machine = terminal.address.split("/").slice(0, -1).join("/");
+  return machine && !terminal.parent.includes("/") ? `${machine}/${terminal.parent}` : terminal.parent;
+}
+
+export function affectedChildren(root: string, terminals: ReadonlyMap<string, Terminal>) {
+  const seen = new Set([root]);
+  const parents = new Map<string, Terminal[]>();
+  for (const terminal of terminals.values()) {
+    const parent = scopedParent(terminal);
+    if (!parent || terminal.state !== "live" || terminal.die_with_parent !== true) continue;
+    const children = parents.get(parent) ?? [];
+    children.push(terminal);
+    parents.set(parent, children);
+  }
+  const result: Terminal[] = [];
+  for (const address of seen) {
+    for (const child of parents.get(address) ?? []) {
+      if (seen.has(child.address)) continue;
+      seen.add(child.address);
+      result.push(child);
+    }
+  }
+  return result.sort((a, b) => a.address.localeCompare(b.address));
+}
 
 interface WorkspaceDeps {
   core(): Promise<HerdrClient>;
@@ -49,7 +125,7 @@ interface WorkspaceDeps {
   signal: AbortSignal;
 }
 
-class WorkspaceLayoutService {
+export class WorkspaceLayoutService {
   private tail = Promise.resolve();
 
   constructor(private readonly deps: WorkspaceDeps) {}
@@ -162,45 +238,131 @@ class WorkspaceLayoutService {
     });
   }
 
+  private async resolveClose(input: z.infer<typeof closePreview>, current: Awaited<ReturnType<WorkspaceLayoutService["current"]>>) {
+    this.checkVersion(current.view, input.baseVersion);
+    const selected = closeSelection(current.view.layout, input.selection);
+    if (!selected) throw errors.versionConflict(String(current.view.version));
+    const live = await this.deps.sessions.workspaceTerminalFacts(input.spaceId);
+    const ids = new Set(selected.leaves.flatMap(({ sessionId }) => sessionId ? [sessionId] : []));
+    if (input.selection.kind === "space") for (const id of live.roots.keys()) ids.add(id);
+    const protectedAddresses = new Set(selected.layout.tabs.flatMap(({ pane }) => leaves(pane)).flatMap(({ sessionId }) => {
+      const address = sessionId && live.roots.get(sessionId)?.record.terminalId;
+      return address ? [address] : [];
+    }));
+    const effects = new Map<string, CloseEffect>();
+    const targets = new Map<string, { sessionId: string; children: Terminal[] }>();
+    for (const sessionId of ids) {
+      const root = live.roots.get(sessionId);
+      const address = root?.record.terminalId ?? sessionId;
+      const state = root?.terminal?.state === "live" ? "running"
+        : root?.terminal?.state === "finished" || root?.record.state === "exited" || root?.record.state === "failed" ? "ended" : "unknown";
+      const owner = this.deps.sessions.workspaceControl(sessionId, input.controls?.[sessionId]);
+      const ownership = owner === "manual" && input.observers?.includes(sessionId) ? "observer" : owner;
+      const children = state === "running" ? affectedChildren(address, live.terminals) : [];
+      const blocked = children.some((child) => !processBinding(child) || protectedAddresses.has(child.address)
+        || this.deps.sessions.workspaceChildControlled(child.address, input.controls)
+        || (child.labels?.["huhu.vault"] && child.labels["huhu.vault"] !== root?.terminal?.labels?.["huhu.vault"]));
+      const action = state === "ended" ? "closed" : state === "running" && ownership === "manual" && !blocked && root?.generation ? "terminate" : "hide";
+      if (action === "terminate") targets.set(address, { sessionId, children });
+      effects.set(address, { address, name: root?.record.name ?? address, state, action, ownership, ...(root?.generation && { generation: root.generation }) });
+    }
+    const cascaded = new Set<string>();
+    for (const [parent, { children }] of targets) {
+      for (const terminal of children) {
+        cascaded.add(terminal.address);
+        if (!effects.has(terminal.address)) effects.set(terminal.address, {
+          address: terminal.address, name: terminal.name || terminal.address, state: "running", action: "terminate", ownership: "manual",
+          parent: scopedParent(terminal) ?? parent,
+          generation: launchHash(processBinding(terminal)),
+        });
+      }
+    }
+    const terminals = [...effects.values()].sort((a, b) => a.address.localeCompare(b.address));
+    const preview = {
+      confirmation: launchHash({ spaceId: input.spaceId, version: current.view.version, selection: input.selection, terminals }),
+      terminals,
+      closesTab: selected.layout.tabs.length !== current.view.layout.tabs.length,
+      closesSpace: selected.layout.tabs.length === 0,
+    };
+    return { preview, layout: selected.layout, targets: [...targets].filter(([address]) => !cascaded.has(address)), client: live.client };
+  }
+
+  async previewClose(input: z.infer<typeof closePreview>, start: boolean) {
+    if (input.spaceRevision !== undefined) this.deps.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
+    const connected = start ? undefined : await this.deps.readCore?.(false);
+    if (!start && !connected) throw errors.notFound("工作区尚未连接");
+    return (await this.resolveClose(input, await this.current(input.spaceId, connected ?? undefined))).preview;
+  }
+
   close(input: z.infer<typeof closeInput>, signal: AbortSignal, authorizeTermination?: () => void): Promise<WorkspaceView> {
     return this.operate(signal, async (active) => {
-      const { spaceId, baseVersion, tab, leaf, sessionId, terminate, spaceRevision, generation } = input;
-      if (spaceRevision !== undefined) this.deps.spaces.validateForLaunch(spaceId, spaceRevision);
-      let current = await this.current(spaceId);
-      this.checkVersion(current.view, baseVersion);
-      const owner = current.view.layout.tabs.find(({ id }) => id === tab);
-      const target = owner && leaves(owner.pane).find(({ id }) => id === leaf);
-      if (!target || target.sessionId !== sessionId) throw errors.versionConflict(String(current.view.version));
-      if (terminate && sessionId) {
-        const session = this.deps.sessions.get(sessionId);
-        if (session.spaceId !== spaceId) throw errors.invalidInput("只能关闭当前工作区的会话");
-        authorizeTermination?.();
-        if (authorizeTermination && (!generation || sessionGeneration(session) !== generation)) throw new HuhuError("VERSION_CONFLICT", "分栏绑定的会话进程代次已变化");
-        active.throwIfAborted();
-        if (session.state !== "exited") await this.deps.sessions.kill(sessionId, authorizeTermination && generation);
-        for (let count = 0; this.deps.sessions.get(sessionId).state !== "exited"; count++) {
-          if (count >= 16) throw new HuhuError("RUN_UNKNOWN", "尚未核实终端已退出，原分栏仍可查看");
-          await this.deps.sessions.reconcile();
-          await wait(250, undefined, { signal: active });
-        }
-        const latest = await this.current(spaceId);
-        this.checkVersion(latest.view, baseVersion);
-        const bound = latest.view.layout.tabs.find(({ id }) => id === tab);
-        const leafNow = bound && leaves(bound.pane).find(({ id }) => id === leaf);
-        if (leafNow?.sessionId !== sessionId) throw errors.versionConflict(String(latest.view.version));
-        current = latest;
+      if (input.spaceRevision !== undefined) this.deps.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
+      const current = await this.current(input.spaceId);
+      this.checkVersion(current.view, input.baseVersion);
+      if (!input.terminate) {
+        const selected = closeSelection(current.view.layout, input.selection);
+        if (!selected) throw errors.versionConflict(String(current.view.version));
+        return this.save(current, selected.layout, active);
       }
-      const next: SpaceLayout = {
-        tabs: current.view.layout.tabs.flatMap((entry) => {
-          if (entry.id !== tab) return [entry];
-          const pane = removePane(entry.pane, leaf);
-          return pane ? [{ ...entry, pane }] : [];
-        }),
-      };
-      if (spaceRevision !== undefined) this.deps.spaces.validateForLaunch(spaceId, spaceRevision);
-      return this.save(current, next, active);
+      const plan = await this.resolveClose(input, current);
+      authorizeTermination?.();
+      if (!input.confirmation || input.confirmation !== plan.preview.confirmation) throw errors.versionConflict(String(current.view.version));
+      const view = await this.save(current, plan.layout, active);
+      for (const [address, { sessionId, children }] of plan.targets) {
+        active.throwIfAborted();
+        authorizeTermination?.();
+        if (this.deps.sessions.workspaceControl(sessionId, input.controls?.[sessionId]) !== "manual") {
+          throw new HuhuError("RUN_UNKNOWN", "分栏已关闭，原终端的控制权已变化，可从 Agents 核对运行。");
+        }
+        try {
+          const terminal = await plan.client!.call<Terminal>("terminal.get", { terminal: address }, active);
+          const live = await this.deps.sessions.workspaceTerminalFacts(input.spaceId);
+          const bound = live.roots.get(sessionId);
+          const expected = plan.preview.terminals.find((entry) => entry.address === address);
+          const currentChildren = affectedChildren(address, live.terminals);
+          if (!bound?.terminal || bound.generation !== expected?.generation || terminal.state !== "live"
+            || !isDeepStrictEqual(processBinding(terminal), processBinding(bound.terminal))
+            || !isDeepStrictEqual(currentChildren.map(processBinding), children.map(processBinding))
+            || currentChildren.some((child) => this.deps.sessions.workspaceChildControlled(child.address, input.controls))
+            || this.deps.sessions.workspaceControl(sessionId, input.controls?.[sessionId]) !== "manual") throw new Error("terminal changed");
+          const result = await plan.client!.call<Terminal>("terminal.kill", { terminal: address }, active);
+          if (result.state === "live") throw new Error("terminal still live");
+        } catch {
+          throw new HuhuError("RUN_UNKNOWN", `分栏已关闭，终端 ${address} 的退出尚未核实，可从 Agents 查看。`);
+        }
+      }
+      return view;
     });
   }
+
+  place(input: z.infer<typeof placementInput>, signal: AbortSignal): Promise<WorkspaceView> {
+    return this.operate(signal, async (active) => {
+      const current = await this.current(input.spaceId);
+      this.checkVersion(current.view, input.baseVersion);
+      const live = await this.deps.sessions.workspaceTerminalFacts(input.spaceId);
+      const root = live.roots.get(input.sessionId);
+      const position = input.position;
+      if (!root?.terminal || root.terminal.state !== "live" || !live.client || this.deps.sessions.workspaceControl(input.sessionId, input.controlId) !== "manual") {
+        throw errors.permissionDenied("原终端的控制权或进程无法核实");
+      }
+      const existing = sessionPlacement(current.view.layout, input.sessionId);
+      const keep = position.kind === "keep";
+      const layout = position.kind === "keep" ? !existing && placeSession(current.view.layout, position.target, input.sessionId, position.placementId)?.layout
+        : existing?.tab === position.tab && existing.leaf === position.leaf ? closeSelection(current.view.layout, { kind: "pane", tab: position.tab, leaf: position.leaf })?.layout : null;
+      if (!layout || !SpaceLayoutSchema.safeParse(layout).success) throw errors.versionConflict(String(current.view.version));
+      const saved = await this.save(current, layout, active);
+      try {
+        const terminal = await live.client.call<Terminal>("terminal.get", { terminal: root.terminal.address }, active);
+        if (!isDeepStrictEqual(processBinding(terminal), processBinding(root.terminal))
+          || this.deps.sessions.workspaceControl(input.sessionId, input.controlId) !== "manual") throw new Error("terminal changed");
+        await live.client.call("terminal.keep", { terminal: root.terminal.address, keep }, active);
+      } catch {
+        throw new HuhuError("RUN_UNKNOWN", "布局已保存，终端保留状态尚未核实，请从 Agents 查看。");
+      }
+      return saved;
+    });
+  }
+
 }
 
 export const agentWorkspaceLayoutDescriptors = {
@@ -225,13 +387,22 @@ export const agentWorkspaceLayoutDescriptors = {
     input: WorkspaceEditSchema.extend({ spaceRevision: z.int().positive().optional() }),
     output: WorkspaceViewSchema,
   }),
+  workspaceClosePreview: defineCapabilityDescriptor({
+    ...publicAgentTool, name: "agent.workspace.closePreview", scope: "read", risk: "normal",
+    title: "预览关闭终端影响", description: "根据布局版本和实时终端控制权列出受影响的终端。",
+    input: closePreview, output: closePreviewOutput,
+  }),
+  workspacePlace: defineCapabilityDescriptor({
+    plugin: "agent-cli", name: "agent.workspace.place", scope: "write", risk: "normal", exposable: false, defaultExposed: false,
+    title: "收起或放回终端", description: "调整原终端的分栏放置和保留状态。", input: placementInput, output: WorkspaceViewSchema,
+  }),
   workspaceClose: defineCapabilityDescriptor({
     ...publicAgentTool,
     name: "agent.workspace.close",
     scope: "execute",
     risk: "high",
     title: "关闭工作区分栏",
-    description: "关闭选定分栏，可结束绑定的原进程。",
+    description: "按版本关闭分栏、标签或工作区，可确认结束受影响的原进程。",
     ...durableExternal,
     input: closeInput,
     output: WorkspaceViewSchema,
@@ -248,6 +419,14 @@ export function registerWorkspaceLayout(api: HuhuApi, deps: WorkspaceDeps) {
       return service.update(spaceId, baseVersion, layout, signal, spaceRevision);
     }),
   );
+  api.defineCapability(bindCapability(agentWorkspaceLayoutDescriptors.workspaceClosePreview, ({ caller }, input) => {
+    if (!isWorkbenchCaller(caller) && input.spaceRevision === undefined) throw errors.invalidInput("请选择原 Space 版本");
+    return service.previewClose(input, isWorkbenchCaller(caller));
+  }));
+  api.defineCapability(bindCapability(agentWorkspaceLayoutDescriptors.workspacePlace, ({ caller, signal }, input) => {
+    if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("收起或放回终端");
+    return service.place(input, signal);
+  }));
   api.defineCapability(
     bindCapability(agentWorkspaceLayoutDescriptors.workspaceClose, ({ caller, delegatedBy, signal }, input) => {
       if (isWorkbenchCaller(caller) && !delegatedBy) return service.close(input, signal);
@@ -256,7 +435,7 @@ export function registerWorkspaceLayout(api: HuhuApi, deps: WorkspaceDeps) {
         if (delegatedBy) throw errors.permissionDenied("扩展命令终止工作区进程");
         if (toolSelection(exposure.snapshot(), "agent.sessions.kill") !== true) throw errors.capabilityNotExposed("agent.sessions.kill");
       };
-      if (input.terminate && input.sessionId) authorizeTermination();
+      if (input.terminate) authorizeTermination();
       return service.close(input, signal, authorizeTermination);
     }),
   );

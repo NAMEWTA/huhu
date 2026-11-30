@@ -553,11 +553,11 @@ export function HostEditorDialog({
             </Button>
             {testing ? (
               <Button onClick={clearTest}>取消测试</Button>
-            ) : (
+            ) : desktop ? (
               <Button type="button" form={formId} disabled={busy || choosingFile || Boolean(routeError)} onClick={(event) => void testDraft(event.currentTarget.form)}>
                 测试连接
               </Button>
-            )}
+            ) : null}
             {canTemporary && (
               <Button type="button" form={formId} disabled={busy || choosingFile || Boolean(routeError)} onClick={(event) => void connectTemporarily(event.currentTarget.form)}>
                 仅内存临时连接

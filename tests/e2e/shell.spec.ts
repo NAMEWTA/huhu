@@ -473,8 +473,8 @@ test("ACC-AG-08：有运行中的会话，退出 HUHU 再打开同一 Vault，�
     page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "Agent CLI" }).first().click();
-    await expect(page.getByTestId("session-tab")).toHaveCount(1, { timeout: 20_000 });
-    await page.getByTestId("session-tab").click();
+    await expect(page.getByTestId("workspace-tab")).toHaveCount(1, { timeout: 20_000 });
+    await page.getByTestId("workspace-tab").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await page.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("echo AFTER-RESTART-$((7*6))");
@@ -1180,8 +1180,8 @@ test("ACC-AG-04 Agent CLI：在 Space 里启动 shell，经 xterm 输入并看�
     // 切换到别的模块（视图卸载 = detach），再回来：同一个会话仍在运行
     await page.getByRole("button", { name: "工作台", exact: true }).first().click();
     await page.getByRole("button", { name: "Agent CLI" }).first().click();
-    await expect(page.getByTestId("session-tab")).toHaveCount(1);
-    await page.getByTestId("session-tab").click();
+    await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
+    await page.getByTestId("workspace-tab").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await page.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("echo STILL-HERE");
@@ -2530,7 +2530,7 @@ test("Agent CLI 递归分栏在两个 Space 隔离，终端身份、比例和收
     await expect(page.getByTestId("workspace-pane-close-dialog")).toBeVisible();
     await page.getByRole("button", { name: "收起分栏" }).click();
     await expect(panes).toHaveCount(5);
-    await expect(page.getByTestId("session-tab")).toHaveCount(7);
+    await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
 
     await app.close();
     app = await launch(vault);
@@ -2565,7 +2565,7 @@ test("Agent CLI 跨标签移动分栏与重排标签保留实际终端", async (
     await page.setViewportSize({ width: 1560, height: 900 });
     await page.getByRole("button", { name: "Agent CLI" }).first().click();
     const panes = page.getByTestId("workspace-pane");
-    const workspaceTabs = (target: Page) => target.getByRole("navigation", { name: "全局会话" }).locator("[data-tab-id]");
+    const workspaceTabs = (target: Page) => target.getByTestId("agent-workspace-tabstrip").getByRole("tab");
     const tabs = workspaceTabs(page);
     const shell = async (trigger: ReturnType<Page["getByTestId"]>) => {
       await trigger.click();
@@ -2579,8 +2579,8 @@ test("Agent CLI 跨标签移动分栏与重排标签保留实际终端", async (
     await expect(panes).toHaveCount(2);
     await shell(page.getByRole("button", { name: "新终端", exact: true }));
     await expect(tabs).toHaveCount(2);
-    const order = await tabs.evaluateAll((items) => items.map((item) => item.getAttribute("data-tab-id")));
-    const other = page.locator(`[data-tab-id="${order[1]}"]`);
+    const order = await tabs.evaluateAll((items) => items.map((item) => item.getAttribute("data-strip-tab")));
+    const other = page.locator(`[data-strip-tab="${order[1]}"]`);
     await tabs.first().click();
     await expect(source.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     const terminal = await source.getByTestId("terminal-view").elementHandle();
@@ -2595,16 +2595,17 @@ test("Agent CLI 跨标签移动分栏与重排标签保留实际终端", async (
     expect(await terminal?.evaluate((element) => element.isConnected)).toBe(true);
     await expect(source).toHaveAttribute("data-session-id", sessionId!);
     expect(await panes.evaluateAll((items) => items.map((item) => item.getAttribute("data-pane-id")))).toEqual([sourceId, targetId]);
-    await expect(page.getByTestId("session-tab")).toHaveCount(3);
-    await page.getByRole("button", { name: "左移当前标签" }).click();
-    await expect(tabs.first()).toHaveAttribute("data-tab-id", order[1]!);
+    await expect(page.getByTestId("workspace-tab")).toHaveCount(2);
+    await other.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "左移标签" }).click();
+    await expect(tabs.first()).toHaveAttribute("data-strip-tab", order[1]!);
     await app.close();
 
     app = await launch(vault);
     const reopened = await app.firstWindow();
     await expect(reopened.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await reopened.getByRole("button", { name: "Agent CLI" }).first().click();
-    await expect(workspaceTabs(reopened).first()).toHaveAttribute("data-tab-id", order[1]!);
+    await expect(workspaceTabs(reopened).first()).toHaveAttribute("data-strip-tab", order[1]!);
     await expect(reopened.locator(`[data-pane-id="${sourceId}"]`)).toHaveAttribute("data-session-id", sessionId!);
   } finally {
     await app.close();
@@ -2678,11 +2679,11 @@ test("Agent CLI 的启动响应丢失后，用原请求找回原终端及目标�
     await pane.getByTestId("workspace-pane-launch").click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("workspace-launch-recovery")).toContainText("待核实", { timeout: 20_000 });
-    await expect(page.getByTestId("session-tab")).toHaveCount(1);
+    await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
     await page.getByRole("button", { name: "核对原启动" }).click();
     await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     await expect(pane).toHaveAttribute("data-pane-id", original!);
-    await expect(page.getByTestId("session-tab")).toHaveCount(1);
+    await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
     await expect(page.getByTestId("workspace-launch-recovery")).toHaveCount(0);
     expect(requests).toHaveLength(2);
     expect(new Set(requests).size).toBe(1);
@@ -2704,23 +2705,23 @@ test("Agent CLI：shell 里 exit 之后，会话标记为已结束（带退出�
     for (let i = 0; i < 2; i++) {
       await page.getByRole("button", { name: "新终端", exact: true }).click();
       await page.getByTestId("launch-shell").click();
-      await expect(page.getByTestId("session-tab")).toHaveCount(i + 1, { timeout: 15_000 });
+      await expect(page.getByTestId("workspace-tab")).toHaveCount(i + 1, { timeout: 15_000 });
       await expect(page.getByTestId("core-status")).toContainText("已连接", { timeout: 20_000 });
     }
-    await page.getByTestId("session-tab").first().click();
-    await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
-    await page.locator(".xterm-helper-textarea").focus();
+    await page.getByTestId("workspace-tab").first().click();
+    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
+    await page.getByTestId("workspace-pane").locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("exit 7");
     await page.keyboard.press("Enter");
     // 切走再回来触发会话列表刷新（对账）
     await expect(async () => {
       await page.getByRole("button", { name: "工作台", exact: true }).first().click();
       await page.getByRole("button", { name: "Agent CLI" }).first().click();
-      await expect(page.getByTestId("session-tab").filter({ hasText: "已结束" })).toHaveCount(1, { timeout: 2000 });
+      await expect(page.getByTestId("workspace-tab").filter({ hasText: "已结束" })).toHaveCount(1, { timeout: 2000 });
     }).toPass({ timeout: 20_000, intervals: [2500] });
-    await page.getByTestId("session-tab").filter({ hasText: "已结束" }).click();
+    await page.getByTestId("workspace-tab").filter({ hasText: "已结束" }).click();
     await expect(page.getByText("这个会话已经结束（退出码 7）")).toBeVisible();
-    await expect(page.getByTestId("session-tab").filter({ hasText: "运行中" })).toHaveCount(1);
+    await expect(page.getByTestId("workspace-tab").filter({ hasText: "运行中" })).toHaveCount(1);
   } finally {
     await app.close();
     rmTree(vault);

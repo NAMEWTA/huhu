@@ -12,7 +12,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 vi.mock("@huhu/ui", async (original) => ({
   ...(await original<typeof import("@huhu/ui")>()),
-  TerminalView: ({ ariaLabel }: { ariaLabel: string }) => <textarea aria-label={ariaLabel} />,
+  TerminalView: ({ ariaLabel, visible }: { ariaLabel: string; visible: boolean }) => <textarea className="xterm-helper-textarea" aria-label={ariaLabel} data-interactive={visible} />,
 }));
 
 const original: PaneLeaf = { kind: "leaf", id: "original", sessionId: "original-session" };
@@ -63,6 +63,7 @@ beforeEach(() => {
   canvasHeight = 340;
   props.onFocus.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("CSS", { escape: (value: string) => value });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -122,4 +123,30 @@ test("reordering and shrinking keep the focused terminal visible without remount
   expect(leaf().getBoundingClientRect().bottom).toBe(canvas().getBoundingClientRect().bottom);
   expect(input()).toBe(originalInput);
   expect(document.activeElement).toBe(originalInput);
+});
+
+test("retained panes preserve their terminal instance and cannot accept focus while hidden", async () => {
+  await render("columns");
+  const terminal = input();
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={sibling} cached={[original]} active={sibling.id} />));
+  expect(leaf().hidden).toBe(true);
+  expect(input()).toBe(terminal);
+  expect(terminal.dataset.interactive).toBe("false");
+  await render("columns");
+  expect(input()).toBe(terminal);
+  expect(input().dataset.interactive).toBe("true");
+});
+
+test("Alt arrows focus a spatial neighbor and Shift Alt arrows request a center swap", async () => {
+  const swap = vi.fn();
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={split("columns")} active={original.id} onSwap={swap} />));
+  await act(() => {
+    input().focus();
+    input().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true }));
+  });
+  expect(document.activeElement).toBe(outer.querySelector('[data-pane-id="sibling"] textarea'));
+  await act(() => {
+    input().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  });
+  expect(swap).toHaveBeenCalledWith(original.id, sibling.id);
 });

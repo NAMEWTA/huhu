@@ -2,7 +2,8 @@ import { errors, ExecutionBindingSchema, ExecutionSessionBindingSchema, TaskExec
 import { defineCapability as def, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import type { AgentDispatch } from "./dispatch.js";
-import { DispatchInput, DispatchLookup, LaunchOptions, ProviderAcceptance, ResumePrepareInput } from "./dispatch-store.js";
+import type { RemoteTaskDispatch } from "./remote-task-dispatch.js";
+import { DispatchHost, DispatchInput, DispatchLookup, LaunchOptions, ProviderAcceptance, ResumePrepareInput } from "./dispatch-store.js";
 import { NativeAnswer, NativeAnswerStatus } from "./native-answer.js";
 import { NativeStop, NativeStopStatus } from "./native-stop.js";
 
@@ -18,6 +19,7 @@ export const AgentDispatchTargetInfoSchema = z.object({
   history: TaskHistorySelectionSchema.optional(),
   historyTitle: z.string().optional(),
   binding: ExecutionSessionBindingSchema.nullable(),
+  host: DispatchHost.optional(),
   available: z.boolean(),
   reason: z.string().nullable(),
   profile: TaskExecutionProfileSchema.optional(),
@@ -48,7 +50,7 @@ export const AgentDispatchResponseSchema = z.object({
   providerAcceptance: ProviderAcceptance.nullable(),
 });
 
-export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch): void {
+export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch, remote?: RemoteTaskDispatch): void {
   const trust = (caller: string) => {
     if (caller !== "plugin:tasks") throw errors.permissionDenied("Agent 任务派遣");
   };
@@ -68,7 +70,7 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch): void {
       output: z.array(AgentDispatchTargetInfoSchema),
       handler: ({ caller, signal }, input) => {
         trust(caller);
-        return dispatch.targets(input, signal);
+        return remote?.handles(input.spaceId) ? remote.targets(input, signal) : dispatch.targets(input, signal);
       },
     }),
   );
@@ -82,7 +84,9 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch): void {
       output: AgentDispatchResponseSchema,
       handler: ({ caller, signal }, input) => {
         trust(caller);
-        return "inputSha256" in input ? dispatch.prepareResume(input, signal) : dispatch.dispatch(input, signal);
+        if ("inputSha256" in input) return dispatch.prepareResume(input, signal);
+        if (remote?.has(input.dispatchId)) return remote.dispatch(input, signal);
+        return remote?.handles(input.target.spaceId) && !dispatch.has(input.dispatchId) ? remote.dispatch(input, signal) : dispatch.dispatch(input, signal);
       },
     }),
   );
@@ -95,7 +99,7 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch): void {
       output: AgentDispatchResponseSchema,
       handler: ({ caller, signal }, input) => {
         trust(caller);
-        return dispatch.inspect(input, signal);
+        return remote?.has(input.dispatchId) ? remote.inspect(input, signal) : dispatch.inspect(input, signal);
       },
     }),
   );
@@ -110,7 +114,7 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch): void {
       output: answerOutput,
       handler: async ({ caller, signal }, input) => {
         trust(caller);
-        return { status: await dispatch.answer(input, true, signal) };
+        return { status: remote?.has(input.execution.dispatchId) ? NativeAnswerStatus.parse(await remote.control(input, "answer", true, signal)) : await dispatch.answer(input, true, signal) };
       },
     }),
   );
@@ -123,7 +127,7 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch): void {
       output: answerOutput,
       handler: async ({ caller, signal }, input) => {
         trust(caller);
-        return { status: await dispatch.answer(input, false, signal) };
+        return { status: remote?.has(input.execution.dispatchId) ? NativeAnswerStatus.parse(await remote.control(input, "answer", false, signal)) : await dispatch.answer(input, false, signal) };
       },
     }),
   );
@@ -138,7 +142,7 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch): void {
       output: stopOutput,
       handler: async ({ caller, signal }, input) => {
         trust(caller);
-        return { status: await dispatch.stop(input, true, signal) };
+        return { status: remote?.has(input.execution.dispatchId) ? NativeStopStatus.parse(await remote.control(input, "stop", true, signal)) : await dispatch.stop(input, true, signal) };
       },
     }),
   );
@@ -151,7 +155,7 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch): void {
       output: stopOutput,
       handler: async ({ caller, signal }, input) => {
         trust(caller);
-        return { status: await dispatch.stop(input, false, signal) };
+        return { status: remote?.has(input.execution.dispatchId) ? NativeStopStatus.parse(await remote.control(input, "stop", false, signal)) : await dispatch.stop(input, false, signal) };
       },
     }),
   );

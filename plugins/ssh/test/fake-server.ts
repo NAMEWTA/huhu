@@ -66,7 +66,9 @@ export function genHostKey(): string {
 }
 
 /** 假 SSH 服务器：密码认证、exec（echo/sleep/exit/出错）、tcpip 转发（供跳板测试）。 */
-export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: number; fingerprint: string; close(): Promise<void>; conns: Connection[]; closed(): number; fs: FakeFs }> {
+export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: number; fingerprint: string; close(): Promise<void>; conns: Connection[]; closed(): number; sftpChannels(): { opened: number; closed: number }; fs: FakeFs }> {
+  let sftpOpened = 0;
+  let sftpClosed = 0;
   const publicKey = o.publicKey === undefined ? undefined : utils.parseKey(o.publicKey);
   if (publicKey instanceof Error) throw new Error("测试公钥无法解析");
   const fs: FakeFs = { files: new Map(), dirs: new Set(["/", "/home", "/home/test"]), links: new Map(), permissions: new Map(), timestamps: new Map(), owners: new Map() };
@@ -215,8 +217,11 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
         });
         session.on("sftp", (acceptSftp, rejectSftp) => {
           if (o.noSftp) return rejectSftp();
+          const channel = acceptSftp();
+          sftpOpened++;
+          channel.once("close", () => sftpClosed++);
           serveSftp(
-            acceptSftp(),
+            channel,
             fs,
             (file) => {
               o.onWriteFile?.(file);
@@ -291,6 +296,7 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
     conns,
     fs,
     closed: () => closed,
+    sftpChannels: () => ({ opened: sftpOpened, closed: sftpClosed }),
     close: () =>
       new Promise<void>((r) => {
         for (const c of conns) c.end();

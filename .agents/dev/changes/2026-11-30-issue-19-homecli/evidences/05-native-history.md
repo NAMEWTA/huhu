@@ -17,3 +17,9 @@
 - 持锁包级类型检查 `@huhu/contracts`、`@huhu/plugin-agent-cli`、`@huhu/engine` 依次退出 0。
 - Lead 运行「homecli 同名远端历史分别预览和固定，恢复时在所选主机启动」。 [homecli-machines.spec.ts](../../../../../tests/e2e/agents/homecli-machines.spec.ts)
 - Windows/macOS、真实 SSH/密钥、物理远程 HC machine 与发布打包 **未验证（用户自测）**。原始日志在 `/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/05-native-history/`。
+
+### 第二轮独立审查补充
+
+合同提交 `839c37295439d98757c0d70f3507a8295cdb39de`，提供方提交 `c17ced56cdada9c59a85acd107d229e0a94bd732`。Codex、Claude 和 Pi 的工具结果以 `role: tool` 返回原始可读文本。每条工具回执保留至多 2,000 字符，附带不可投影的块或超长内容时返回 `partial` 和相应遗漏标识。带已知注入包装和知识召回标记的内容不纳入证据。Notes 继续执行授权、脱敏与收录规则。
+
+Linux 持锁运行 `volta run --node 24.22.1 pnpm exec vitest run` 后分别传入 `plugins/agent-cli/test/history-evidence-window.test.ts` 与 `plugins/agent-cli/test/transcript.test.ts`，分别 8 和 4 项通过。`@huhu/contracts` 与 `@huhu/plugin-agent-cli` 包级类型检查退出 0。t240 回报 #18 M5 消费端提交 `5052f119` 使用同一合同内容，10 项摄取测试及 Contracts 和 Notes 类型检查通过。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/09-workbench-tools/review-history-evidence-window-final.log)
