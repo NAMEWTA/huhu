@@ -30,15 +30,19 @@ export function cycleRegion(root: ParentNode, active: Element | null, backwards:
 }
 
 export function handleRegionCycle(document: Document, event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.key !== "F6" || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (document.querySelector("dialog[open]") || cycleRegion(document, document.activeElement, event.shiftKey)) event.preventDefault();
+  if (event.defaultPrevented || event.isComposing || event.key !== "F6" || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (document.querySelector("dialog[open]") || cycleRegion(document, document.activeElement, event.shiftKey)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
 }
 
 /** F6 / Shift+F6 在外壳区域间循环（design-system.md：侧栏 → 内容 → 详情）。 */
 export function useRegionCycle(): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => handleRegionCycle(document, event);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // The terminal consumes function keys at the target. Handle the workbench shortcut first.
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, []);
 }

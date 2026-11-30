@@ -32,4 +32,33 @@ describe("F6 区域循环", () => {
       dialog.remove();
     }
   });
+
+  test("从会消耗键盘事件的终端用 F6 回到工作台导航，Tab 仍交给终端", () => {
+    const regions = document.body.appendChild(document.createElement("div"));
+    regions.innerHTML = '<nav data-region="rail"><button aria-current="page">homecli</button></nav><main data-region="content"><textarea></textarea></main>';
+    for (const region of regions.querySelectorAll<HTMLElement>("[data-region]")) {
+      Object.defineProperty(region, "getClientRects", { value: () => [new DOMRect(0, 0, 10, 10)] });
+    }
+    const terminal = regions.querySelector("textarea")!;
+    const received: string[] = [];
+    terminal.addEventListener("keydown", (event) => {
+      received.push(event.key);
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    const route = (event: KeyboardEvent) => handleRegionCycle(document, event);
+    window.addEventListener("keydown", route, { capture: true });
+    try {
+      terminal.focus();
+      const press = (key: string) => terminal.dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true, bubbles: true }));
+      press("Tab");
+      expect(document.activeElement).toBe(terminal);
+      press("F6");
+      expect(document.activeElement).toBe(regions.querySelector("button"));
+      expect(received).toEqual(["Tab"]);
+    } finally {
+      window.removeEventListener("keydown", route, { capture: true });
+      regions.remove();
+    }
+  });
 });

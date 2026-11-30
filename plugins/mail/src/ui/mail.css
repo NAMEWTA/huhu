@@ -166,11 +166,17 @@
   .hu-mail-reading-empty {
     flex: 1;
     display: grid;
-    place-items: center;
+    place-items: safe center;
     min-inline-size: 0;
+    min-block-size: 0;
     padding: var(--space-3);
     overflow: auto;
     text-align: center;
+  }
+
+  .hu-mail-column-empty .hu-btn {
+    max-inline-size: 100%;
+    white-space: normal;
   }
 
   .hu-mail-account-empty {
