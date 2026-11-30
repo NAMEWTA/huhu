@@ -84,7 +84,10 @@ test("D02：两条边缘按钮定位对应正文，可鼠标和键盘打开，�
     await expect(second).toHaveAccessibleName("关闭评论");
     await expect(first).toHaveAccessibleName("打开评论");
     await expect(inspector.getByTestId("comment-thread").filter({ hasText: "Second comment" })).toBeVisible();
-    await inspector.getByRole("tab", { name: "属性" }).click();
+    const outline = inspector.getByRole("tab", { name: "大纲", exact: true });
+    await outline.click();
+    await expect(outline).toHaveAttribute("aria-selected", "true");
+    await expect(inspector.getByRole("button", { name: "评论边缘按钮", exact: true })).toBeVisible();
     await expect(second).toHaveAccessibleName("打开评论");
     await second.click();
     await expect(second).toHaveAccessibleName("关闭评论");

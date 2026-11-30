@@ -135,7 +135,7 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
 
       const bar = page.getByTestId("note-toolbar");
       const inspector = page.getByTestId("note-inspector");
-      const properties = inspector.getByRole("tab", { name: "属性" });
+      const outline = inspector.getByRole("tab", { name: "大纲", exact: true });
       const comments = inspector.getByRole("tab", { name: "批注" });
       const add = bar.getByRole("button", { name: "添加批注" });
       const actions = bar.getByRole("button", { name: "笔记操作" });
@@ -152,7 +152,7 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
         for (const commentTab of [false, true]) {
           for (const detailOpen of [false, true]) {
             // 批注是详情栏内的标签。关闭详情栏后仍保留最后选择的标签。
-            const selected = commentTab ? comments : properties;
+            const selected = commentTab ? comments : outline;
             await clickCenter(page, toggle);
             await expect(inspector).toBeVisible();
             await selected.click();

@@ -26,7 +26,7 @@ const SAMPLES = {
   围栏代码块: "```ts\nconst a: number = 1;\n```\n\n~~~\n波浪线围栏\n~~~\n",
   表格: "| 列甲 | 列乙 |\n| --- | :-: |\n| 1 | 2 |\n| 3 | 4 |\n",
   链接与图片: "[文字](https://example.com/a?b=1) ![图](./img.png) <https://example.com>\n",
-  双链与标签: "见 [[另一篇]] 与 [[目录/笔记|别名]] #标签 #嵌套/标签\n",
+  双链与正文井号: "见 [[另一篇]] 与 [[目录/笔记|别名]] #标签 #嵌套/标签\n",
   数学: "行内 $a^2+b^2$ 与块：\n\n$$\n\\int_0^1 x\\,dx\n$$\n",
   脚注: "正文[^1]\n\n[^1]: 脚注内容\n",
   前置属性: "---\ntitle: 标题\ntags:\n  - a\n  - b\ncount: 007\nflag: false\n---\n\n正文\n",
@@ -66,9 +66,10 @@ const SAMPLE_RESULTS: Record<keyof typeof SAMPLES, { selector: string; text?: st
     { selector: "tr:last-child td:last-child", text: "4" },
   ],
   链接与图片: [{ selector: "img[alt='图']", count: 1 }],
-  双链与标签: [
+  双链与正文井号: [
     { selector: "[data-wiki-link]", count: 2 },
-    { selector: "[data-tag]", count: 2 },
+    { selector: "[data-tag]", count: 0 },
+    { selector: "p", text: "#标签 #嵌套/标签" },
   ],
   数学: [{ selector: ".katex", count: 2 }],
   脚注: [
@@ -136,7 +137,7 @@ test("矩阵·Markdown 构造：按类型与内容逐项断言，无编辑打开
 });
 
 const STARTING_TEXT = "斜杠起始段落";
-const SLASH_ITEM_COUNT = 36;
+const SLASH_ITEM_COUNT = 35;
 
 function slashFixtureName(index: number): string {
   return `斜杠-${String(index).padStart(2, "0")}`;
@@ -186,7 +187,6 @@ const slashEffects: Record<string, object> = {
   footnote: { type: "footnoteReference", attrs: expect.objectContaining({ identifier: "1" }) },
   inlineMath: { type: "mathInline" },
   link: { type: "text", marks: [expect.objectContaining({ type: "link", attrs: expect.objectContaining({ href: "" }) })] },
-  "component-Tag": { type: "tag" },
 };
 
 const htmlStarters: Record<string, RegExp> = {
@@ -244,7 +244,7 @@ async function openSlashFixture(page: Page, index: number) {
   return { editor, listbox };
 }
 
-test("矩阵·`/` 菜单逐项：36 个选项各从独立文档触发并验证命令效果", async () => {
+test("矩阵·`/` 菜单逐项：35 个选项各从独立文档触发并验证命令效果", async () => {
   test.setTimeout(600_000);
   const { page, vault, close } = await openApp();
   const errors: string[] = [];
@@ -260,6 +260,7 @@ test("矩阵·`/` 菜单逐项：36 个选项各从独立文档触发并验证�
       await expect(catalog.listbox.getByRole("group", { name: category, exact: true }).getByRole("option").first()).toBeVisible();
     }
     await expect(catalog.listbox.getByRole("group", { name: /^(Skills|技能)$/ })).toHaveCount(0);
+    await expect(catalog.listbox.locator('[data-slash-command="component-Tag"]')).toHaveCount(0);
     const labels = (await catalog.listbox.getByRole("option").allTextContents()).map((label) => label.trim());
     expect(labels).toHaveLength(SLASH_ITEM_COUNT);
     expect(new Set(labels).size).toBe(SLASH_ITEM_COUNT);

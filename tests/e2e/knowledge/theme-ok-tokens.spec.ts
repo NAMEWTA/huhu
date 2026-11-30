@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
-import { treeItem, treeSettled } from "../helpers/tree.js";
+import { openNoteProperties, treeItem, treeSettled } from "../helpers/tree.js";
 
 async function auditColors(page: Page) {
   return page.evaluate(async () => {
@@ -89,7 +89,7 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
   const { app, page, vault, close } = await openApp();
   const result: Record<string, Record<string, Awaited<ReturnType<typeof auditColors>>>> = {};
   try {
-    writeFileSync(path.join(vault, "主题样本.md"), "# 主题样本\n\n这是一段**文字**，带有 `代码` 和 [链接](https://example.com)。\n\n> 引用\n\n- [ ] 待办\n");
+    writeFileSync(path.join(vault, "主题样本.md"), "---\nstatus: 配色样本\n---\n\n# 主题样本\n\n这是一段**文字**，带有 `代码` 和 [链接](https://example.com)。\n\n> 引用\n\n- [ ] 待办\n");
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1520, 900));
     const versions = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
     console.log(JSON.stringify(versions));
@@ -117,14 +117,15 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
         await file.click();
         await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("主题样本");
         const detail = page.getByTestId("note-inspector");
-        if (!(await detail.isVisible())) await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).click();
-        await detail.getByRole("tab", { name: "属性", exact: true }).click();
-        await expect(detail.getByText("基本属性")).toBeVisible();
-        await expect(detail).toHaveCSS("animation-name", "none");
+        if (await detail.isVisible()) await detail.getByTestId("note-inspector-close").click();
+        const panel = await openNoteProperties(page);
+        await expect(panel.locator('textarea[data-key="status"]')).toHaveValue("配色样本");
         await page.screenshot({ path: testInfo.outputPath(`${id}.png`), animations: "disabled" });
         const properties = await auditColors(page);
+        await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).click();
         await detail.getByRole("tab", { name: "批注" }).click();
         await expect(page.getByTestId("comments-panel")).toBeVisible();
+        await expect(detail).toHaveCSS("animation-name", "none");
         const comments = await auditColors(page);
         await file.click({ button: "right" });
         await expect(page.getByRole("menu").last()).toBeVisible();

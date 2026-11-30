@@ -1100,7 +1100,7 @@ test("工作台命令从首页打开邮件缓存搜索并交接焦点", async ()
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByLabel("搜索模块、命令和内容").fill("搜索已缓存邮件");
-    await page.getByTestId("palette-item").filter({ hasText: "搜索已缓存邮件" }).click();
+    await page.getByRole("option", { name: "搜索已缓存邮件 命令", exact: true }).click();
     const search = page.getByRole("dialog", { name: "搜索已缓存邮件" });
     await expect(search).toBeVisible();
     await expect(search.getByRole("combobox", { name: "主题、联系人或正文" })).toBeFocused();

@@ -624,6 +624,7 @@ test("F06：树、标签、引用、搜索与详情使用同一组本地图形",
       { name: "图标未知.other", kind: "file", data: "unknown" },
     ];
     for (const { name, data } of fixtures) writeFileSync(path.join(vault, name), data);
+    writeFileSync(path.join(vault, "来源笔记.md"), "# 来源笔记\n\n参考 [[图标记录]]。\n");
     mkdirSync(path.join(vault, "图标目录"));
     writeFileSync(path.join(vault, "图标目录", "成员.txt"), "让目录进入引用索引");
     await openKnowledge(page);
@@ -636,7 +637,10 @@ test("F06：树、标签、引用、搜索与详情使用同一组本地图形",
       if (kind === "markdown") {
         await page.getByRole("button", { name: "文档详情", exact: true }).click();
         const inspector = page.getByTestId("note-inspector");
-        await expect(inspector.locator('[data-file-icon="markdown"]').first()).toBeVisible();
+        const links = inspector.getByRole("tab", { name: "关联", exact: true });
+        await links.click();
+        await expect(links).toHaveAttribute("aria-selected", "true");
+        await expect(inspector.getByRole("button", { name: "来源笔记", exact: true }).locator('[data-file-icon="markdown"]')).toBeVisible();
         await inspector.getByRole("button", { name: "关闭文档详情" }).click();
       } else {
         await expect(page.getByTestId("file-card").locator(`[data-file-icon="${kind}"]`).first()).toBeVisible();

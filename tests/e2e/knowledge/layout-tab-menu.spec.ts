@@ -163,10 +163,12 @@ test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", asy
     const home = strip.getByRole("tab", { name: "工作台", exact: true });
     await expect(home).toBeFocused();
     await expect(home).toHaveAttribute("aria-selected", "true");
+    const homeId = await home.getAttribute("id");
+    await expect.poll(async () => (await strip.getByRole("tablist").getAttribute("aria-owns"))?.split(/\s+/)).toContain(homeId);
     await expect
       .poll(() =>
         home.evaluate((tab) => {
-          const list = tab.closest('[role="tablist"]')!.getBoundingClientRect();
+          const list = tab.closest(".hu-tabstrip-list")!.getBoundingClientRect();
           const bounds = tab.getBoundingClientRect();
           return bounds.left >= list.left - 1 && bounds.right <= list.right + 1;
         }),

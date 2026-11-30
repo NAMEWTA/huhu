@@ -92,29 +92,29 @@ test("表情选择器离线可用，键盘与鼠标插入后保存重开，Escap
   }
 });
 
-test("正文标签弹窗列出匹配笔记并能跳转", async () => {
+test("YAML 标签筛选列出匹配笔记并能跳转", async () => {
   const { page, vault, close } = await openApp();
   try {
-    writeFileSync(path.join(vault, "标签入口.md"), "跳转 #project\n");
-    writeFileSync(path.join(vault, "标签目标.md"), "标签层级命中 #project/child\n");
-    writeFileSync(path.join(vault, "其他笔记.md"), "不相关 #projectx\n");
+    writeFileSync(path.join(vault, "标签入口.md"), "正文井号 #project\n");
+    writeFileSync(path.join(vault, "标签目标.md"), "---\ntags: [project/child]\n---\n\nYAML 标签命中\n");
+    writeFileSync(path.join(vault, "其他笔记.md"), "---\ntags: [projectx]\n---\n\n不相关笔记\n");
     await goToNotes(page);
     await treeItem(page, "标签入口.md").click();
-    const tag = editor(page).locator("a[data-tag='project']");
-    await tag.click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    const row = dialog.getByTestId("tag-dialog-row");
-    await expect(row).toHaveCount(1);
-    await expect(row).toContainText("标签目标");
-    await expect(row).toContainText("#project/child");
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
+    await expect(editor(page)).toContainText("正文井号 #project");
+    await expect(editor(page).locator("[data-tag]")).toHaveCount(0);
+    await page.getByTestId("notes-section-tags").press("Enter");
+    const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
+    const rows = explorer.getByTestId("notes-explorer-tree");
+    await expect(rows.getByTestId("note-item")).toHaveCount(2);
+    await expect(explorer.getByRole("button", { name: "project", exact: true })).toHaveCount(0);
+    const tag = explorer.getByRole("button", { name: "project/child", exact: true });
+    await tag.press("Enter");
     await expect(tag).toBeFocused();
-    await tag.click();
-    await row.click();
-    await expect(dialog).toBeHidden();
-    await expect(editor(page)).toContainText("标签层级命中");
+    await expect(rows.getByTestId("note-item")).toHaveCount(1);
+    await expect(rows).toContainText("project/child");
+    const target = rows.getByTestId("note-item").filter({ hasText: "标签目标" });
+    await target.press("Enter");
+    await expect(editor(page)).toContainText("YAML 标签命中");
   } finally {
     await close();
   }
@@ -180,7 +180,7 @@ test("上传被拒绝时可见编辑器提示且不插入附件", async () => {
   }
 });
 
-test("源码模式的属性图标仍能使用离线表情并保存", async () => {
+test("从源码返回富文本后，顶部属性图标仍能使用离线表情并保存", async () => {
   const { page, vault, close } = await openApp();
   const file = path.join(vault, "属性图标.md");
   try {
@@ -189,7 +189,10 @@ test("源码模式的属性图标仍能使用离线表情并保存", async () =>
     await treeItem(page, "属性图标.md").click();
     await editor(page).waitFor();
     await page.getByRole("tab", { name: "源码", exact: true }).click();
-    await expect(page.getByTestId("markdown-editor").locator(".cm-content")).toBeVisible();
+    const source = page.getByTestId("markdown-editor").locator(".cm-content");
+    await expect(source).toContainText("icon: 📝");
+    await expect(page.getByTestId("editor-properties")).toHaveCount(0);
+    await page.getByRole("tab", { name: "实时预览", exact: true }).click();
     const properties = await openNoteProperties(page);
     await properties.getByTestId("page-icon-preview").click();
     const picker = page.getByRole("dialog");
@@ -198,6 +201,9 @@ test("源码模式的属性图标仍能使用离线表情并保存", async () =>
     await expect(picker).toBeHidden();
     await expect(properties.getByTestId("page-icon-widget")).toHaveValue("🚀");
     await expect.poll(() => readFileSync(file, "utf8")).toMatch(/icon: .*🚀.*\n---\n\n保留正文\n$/);
+    await page.getByRole("tab", { name: "源码", exact: true }).click();
+    await expect(source).toContainText(/icon: .*🚀/);
+    await expect(source).toContainText("保留正文");
   } finally {
     await close();
   }
