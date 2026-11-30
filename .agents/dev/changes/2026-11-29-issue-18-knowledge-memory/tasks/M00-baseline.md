@@ -14,9 +14,9 @@
 
 ## 验收
 
-- [ ] 合同列出每个拟增能力的名称、输入/输出 schema、`ref@revision` 编码及往返样例、错误 reason、freshness/coverage 字段。旧稿的 `memory.search/read/context`、`wiki.search/read` 不再出现。
-- [ ] 台账逐项记录 R16-a 至 R16-i 的源文件或 cell、固定 SHA、目标 TS 文件和删改原因。三份 prompt 与 cell12 常量先按原文复制进 `prompts/`，再在后续提交中适配，差异可查。
-- [ ] 冻结语料覆盖 §22.2 列出的情形，保留原始 BM25 对照。在实际 utilityProcess 载入候选向量扩展并查回已知向量，记录打包路径与后端。
-- [ ] 在含同一路径多个修订、改名、无关文件与 pending 写入的临时影子库中，比较 §12.2 第 11 条的两种清除方式及中断恢复，定案并留测试。
+- [x] 合同列出每个拟增能力的名称、输入/输出 schema、`ref@revision` 编码及往返样例、错误 reason、freshness/coverage 字段。旧稿的 `memory.search/read/context`、`wiki.search/read` 不再出现。
+- [x] 台账逐项记录 R16-a 至 R16-i 的源文件或 cell、固定 SHA、目标 TS 文件和删改原因。三份 prompt 与 cell12 常量先按原文复制进 `prompts/`，再在后续提交中适配，差异可查。
+- [x] 冻结语料覆盖 §22.2 列出的情形，保留原始 BM25 对照。在实际 utilityProcess 载入候选向量扩展并查回已知向量，记录打包路径与后端。
+- [x] 在含同一路径多个修订、改名、无关文件与 pending 写入的临时影子库中，比较 §12.2 第 11 条的两种清除方式及中断恢复，定案并留测试。
 
 [本票验收报告](../evidences/M00-baseline.md)

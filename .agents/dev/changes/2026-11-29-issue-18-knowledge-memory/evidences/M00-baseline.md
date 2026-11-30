@@ -64,3 +64,7 @@ M6 首选 sqlite-vec，在许可子集内取 Top-K，并测过滤和规模上限
 - 本票聚焦合同与隔离探针。真实入口及 A58 三平台离线词法和向量包内验收归 M11。没有需单独交 Lead 运行的 M0 E2E spec。
 - Windows/macOS、release 打包、真实 SSH/密钥及真实远程 HC machine 未验证（用户自测）。
 - Wiki、auto 和混合召回的真实模型/构建/回答质量待相应实施票运行。历史清理探针模拟持久化边界中断，生产写入争用、系统回收站和跨备份恢复留待 M8。
+
+## Lead 验收
+
+**通过**（2026-11-30，Lead t23z）核对了合同导出（33 个能力、ref@revision 往返）、R16-a–i 台账与原文 prompt、BM25 冻结对照、utilityProcess 载入 sqlite-vec 的 Linux 实测与影子历史两方案中断恢复（bb6b5831、9d00b06b、7ccc2c7a、953043c4）。A58 包内路径与 Windows/macOS 由后续票与用户自测补齐。
