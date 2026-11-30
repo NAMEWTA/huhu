@@ -105,7 +105,8 @@ test("launch and workbench share one native caption at minimum size with a long 
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getTitle())).toBe("HUHU");
     await app.evaluate(({ BrowserWindow, dialog }, selected) => {
       const win = BrowserWindow.getAllWindows()[0]!;
-      win.setContentSize(960, 600);
+      const [width, height] = win.getMinimumSize();
+      win.setContentSize(width!, height!);
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [selected] })) as typeof dialog.showOpenDialog;
     }, target);
     await expectOverlay(page);

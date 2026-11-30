@@ -30,7 +30,8 @@ const matrix = modes.flatMap((mode) => [
 
 type MatrixCell = (typeof matrix)[number];
 type Desktop = Awaited<ReturnType<typeof openApp>>;
-type Checkpoint = (id: string, surface: Locator, ...actions: Locator[]) => Promise<void>;
+type TabStop = Locator | { backwards: Locator };
+type Checkpoint = (id: string, surface: Locator, ...actions: TabStop[]) => Promise<void>;
 
 const note = "候选属性.md";
 const plain = "候选普通正文.md";
@@ -52,7 +53,7 @@ async function enter(page: Page, name: string) {
 async function applyRendererMetrics(page: Page, cell: MatrixCell) {
   const { width, height, dpr, mode, textScale } = cell;
 
-  // The native Linux window has a 960px minimum width. Apply the matrix to the actual Electron renderer.
+  // The native window supplies the title-bar geometry. CDP adds the requested renderer DPR.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false });
   if (textScale === 2) {
@@ -79,6 +80,9 @@ async function configureMatrix({ app, page }: Desktop, info: TestInfo, cell: Mat
   });
   await page.reload();
   await engineReady(page);
+  const window = await app.browserWindow(page);
+  await window.evaluate((native, { width, height }) => native.setContentSize(width, height), cell);
+  await expect.poll(() => window.evaluate((native) => native.getContentSize())).toEqual([cell.width, cell.height]);
   const observed = await applyRendererMetrics(page, cell);
   const runtime = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
   const buildInfo = path.join(candidate!, "out", "build-info.json");
@@ -110,15 +114,25 @@ function keyboardAppearance(action: Locator) {
   });
 }
 
-async function reachWithTab(page: Page, action: Locator) {
+async function reachWithTab(page: Page, stop: TabStop) {
+  const backwards = "backwards" in stop;
+  const action = backwards ? stop.backwards : stop;
   await expect(action).toBeVisible();
   await expect(action).toBeEnabled();
-  if (await action.evaluate((element) => element.matches(":focus"))) await page.keyboard.press("Shift+Tab");
+  if (await action.evaluate((element) => element.matches(":focus"))) await page.keyboard.press(backwards ? "Tab" : "Shift+Tab");
   const before = await keyboardAppearance(action);
-  for (let index = 0; index < 80 && !(await action.evaluate((element) => element.matches(":focus"))); index++) {
-    await page.keyboard.press("Tab");
+  const visited = new Set<string>();
+  for (let index = 0; index < 80; index++) {
+    await page.keyboard.press(backwards ? "Shift+Tab" : "Tab");
+    const focus = await action.evaluate((element) => {
+      if (element.matches(":focus")) return null;
+      const active = element.ownerDocument.activeElement;
+      return [active?.tagName, active?.getAttribute("data-testid") ?? active?.getAttribute("aria-label") ?? active?.classList[0]].filter(Boolean).join(".");
+    });
+    if (focus === null) break;
+    visited.add(focus);
   }
-  await expect(action).toBeFocused();
+  await expect(action, `键盘走查经过 ${[...visited].join(" → ")}`).toBeFocused();
   await expect(action).toBeInViewport({ ratio: 0.95 });
   await expect.poll(async () => (await keyboardAppearance(action)).keyboard).toBe(true);
   await expect.poll(async () => (await keyboardAppearance(action)).paint).not.toEqual(before.paint);
@@ -154,7 +168,10 @@ async function escapeTo(page: Page, overlay: Locator, trigger: Locator) {
   await expect(trigger).toBeFocused();
 }
 
-const noNativeDates = (surface: Locator) => expect(surface.locator('input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"])')).toHaveCount(0);
+function noNativeDates(surface: Locator) {
+  // React Aria adds a visually hidden, non-tabbable autofill input outside form submission.
+  return expect(surface.locator('input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):not([data-testid="hidden-dateinput-container"][aria-hidden="true"] > input[tabindex="-1"][form=""])')).toHaveCount(0);
+}
 
 async function tabMenu(page: Page, strip: Locator, save: Checkpoint, id: string) {
   const selected = strip.getByRole("tab", { selected: true });
@@ -175,7 +192,8 @@ async function tabMenu(page: Page, strip: Locator, save: Checkpoint, id: string)
   await expect(modes.getByRole("menuitemradio", { name: /多行/ })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(strip).toHaveAttribute("data-layout", "multi");
-  await save(`${id}-multiline`, strip, selected);
+  await expect(layout).toBeFocused();
+  await save(`${id}-multiline`, strip, { backwards: selected });
   await layout.press("Enter");
   await expect(modes).toBeVisible();
   await page.keyboard.press("Home");
@@ -249,6 +267,7 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   const dialog = page.getByTestId("task-editor");
   const name = dialog.getByRole("textbox", { name: "任务名称" });
   await expect(name).toBeFocused();
+  await page.keyboard.insertText("矩阵新增个人待办");
   const date = calendarTrigger(dialog.getByTestId("task-due"));
   await reachWithTab(page, date);
   await date.press("Enter");
@@ -257,7 +276,6 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   await save("D1-task-calendar", calendar);
   await escapeTo(page, calendar, date);
 
-  await name.fill("矩阵新增个人待办");
   const submit = dialog.getByTestId("task-save");
   await save("F1-S1-personal-task", dialog, submit);
   await submit.press("Enter");
@@ -273,8 +291,14 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   const hour = dateSegment(earliest, "hour");
   await expect(hour).toBeVisible();
   await noNativeDates(dialog);
-  await save("F1-D2-D3-S1-task-dialog", dialog, name, hour);
-  await escapeTo(page, dialog, trigger);
+  await save("F1-D2-D3-S1-task-dialog", dialog, hour);
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByRole("alert")).toHaveText("放弃未保存的修改？");
+  const discard = dialog.getByRole("button", { name: "放弃修改", exact: true });
+  await reachWithTab(page, discard);
+  await discard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 }
 
 async function ledger({ page }: Desktop, save: Checkpoint) {
@@ -349,6 +373,12 @@ async function mail({ page }: Desktop, save: Checkpoint, cell: MatrixCell) {
     await applyRendererMetrics(page, cell);
     await enter(page, "邮件");
     const account = page.getByRole("button", { name: "矩阵邮箱", exact: true });
+    const switchAccounts = page.getByRole("button", { name: "切换邮箱", exact: true });
+    await expect(switchAccounts.or(account).first()).toBeVisible();
+    if (await switchAccounts.isVisible()) {
+      await reachWithTab(page, switchAccounts);
+      await switchAccounts.press("Enter");
+    }
     await account.click();
     await page
       .getByRole("complementary", { name: "联系人对话" })
@@ -363,6 +393,10 @@ async function mail({ page }: Desktop, save: Checkpoint, cell: MatrixCell) {
     const close = composer.getByRole("button", { name: "关闭写信", exact: true });
     await save("M1-S1-mail-compose", composer, close);
     await close.press("Enter");
+    const discard = page.getByRole("dialog", { name: "丢弃草稿？", exact: true });
+    const discardAction = discard.getByRole("button", { name: "丢弃草稿", exact: true });
+    await save("M1-mail-close", discard, discardAction);
+    await discardAction.press("Enter");
     await expect(composer).toBeHidden();
     await expect(reply).toBeFocused();
   } finally {
@@ -463,7 +497,12 @@ async function homecli({ page }: Desktop, save: Checkpoint) {
     await save("W1-homecli-launcher-" + count, page.getByRole("dialog", { name: "启动 Agent" }), shellAction);
     await shellAction.press("Enter");
     await expect(strip.getByRole("tab")).toHaveCount(count);
-    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    const pane = page.getByTestId("workspace-pane").filter({ visible: true });
+    const terminal = pane.getByTestId("terminal-view");
+    await expect(terminal).toHaveAttribute("data-state", "open");
+    await expect.poll(() => pane.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("F6");
+    await expect(area(page).getByRole("button", { name: "homecli", exact: true })).toBeFocused();
   }
   await tabMenu(page, strip, save, "W1-homecli");
 }
@@ -493,11 +532,15 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
       connectTimeoutSec: 5,
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
-    await ssh.getByRole("button", { name: "工作区", exact: true }).click();
     const started = await call<{ id: string }>(page, "ssh.workspace.runs.start", { name: "矩阵 SSH 工作区", layout: { kind: "tabs" }, panes: [{ hostId }] });
     runId = started.id;
-    await ssh.getByRole("button", { name: /矩阵 SSH 工作区.*代次 1/ }).click();
+    await ssh.getByRole("button", { name: "工作区", exact: true }).click();
+    await page
+      .getByRole("complementary", { name: "工作区", exact: true })
+      .getByRole("button", { name: /矩阵 SSH 工作区.*代次 1/ })
+      .click();
     const run = page.getByTestId("ssh-workspace-run");
+    await expect(run).toHaveAttribute("data-run-id", runId);
     const pane = run.getByRole("article", { name: label, exact: true });
     const trust = pane.getByRole("button", { name: "信任并连接", exact: true });
     await save("W1-ssh-trust", run, trust);
