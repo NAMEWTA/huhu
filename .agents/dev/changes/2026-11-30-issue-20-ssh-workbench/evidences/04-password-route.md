@@ -1,3 +1,59 @@
 # 04 从密码主机经 A、B、C 登录 D验收
 
 **未验证。** 本轮交付为文档。后续按票中列出的动作记录候选版本、输入、实测结果和未覆盖环境。[实施票](../tasks/04-password-route.md)
+
+## 实施记录
+
+**实施完成，待 Lead 验收。**
+
+- 实施提交 `de3db07f55c5ecaed558b608bd58ba372ffcda34`。
+- 体验基线为已批准的原型 `a7800215`，U01 提交 `c0c0d1e4` 已进入此分支。
+- 主机表单复用 U01 的 `FormDialog` 和 `Field`。草稿测试、保存及保存并连接各有独立入口。空密码保持密码模式，改名保留密码，替换和清空通过凭据补丁提交。显式选择「仅本次输入」时通过「仅内存临时连接」启动。受保护存储故障显示保存失败，临时连接可继续使用同一跳板链。
+- 沿 A → B → C → D 分别核对主机指纹，按跳点处理密码和多轮 KBI。外部密码和 KBI 回复绑定获准主体、attempt、路由修订、hop、prompt 和有效期。夹具验证 B 密码错误只拨到 B，C 拒绝、超时和取消都回收已打开的传输，迟到回答与迟到转发流无法建立新连接。
+- 修改共享路由前列出受影响主机的原链和新链及关联模板、转发规则。预览绑定主机文件和引用版本，任一变化会拒绝整笔提交。配置中的单父链最多四节点，停用状态也检查环、缺失跳板及深度。已连接实例保留原实际链，后续连接按最新配置拨号。不同跳板路径到同一私网地址分别确认指纹。
+- 四节点夹具打开了目标 D 的 Exec、Shell、文件会话和同一连接上的转发租约。主动断开 B 后，A/B/C/D 对端各关闭一次，Shell 结束，文件会话断开，转发租约收到关闭事件。四个 SSH 服务各用独立账号和指纹，只有 A 开放 TCP 监听。上游映射只允许 A → B、B → C、C → D，A → D 的尝试被拒绝并标记目标跳点。
+
+### 复用来源
+
+- R01 采用逐跳 `forwardOut` 到下一跳 `sock` 和逆序回收。[Termix 跳板链](https://github.com/Termix-SSH/Termix/blob/c43f799d72db2253b24568cc581cf95b8a7a18c3/src/backend/hosts/jump-host-chain.ts)
+- R02 采用首次及变更指纹的节点、算法和原记录对照。[Termix 指纹对话框](https://github.com/Termix-SSH/Termix/blob/c43f799d72db2253b24568cc581cf95b8a7a18c3/src/ui/ssh/dialogs/HostKeyVerificationDialog.tsx)
+- R11 沿用现有 ssh2 的 `authHandler`、`keyboard-interactive` 和转发回调，固定来源已更新到仓库台账。[ssh2 客户端实现](https://github.com/mscdex/ssh2/blob/6b10d5e721304a5ff1403c8533d641cb0ecd4607/lib/client.js) · [复用台账](../../../../../docs/upstream/ledger.md)
+
+### Linux 定向验证
+
+以下命令逐文件串行执行，统一使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1` 前缀。业务包类型检查退出码为 0，定向测试合计 67 项通过。
+
+| 命令 | 结果 | 原始日志 |
+| --- | --- | --- |
+| `pnpm exec vitest run plugins/ssh/test/host-auth.engine.test.ts -t 'blank password\|protected credential failure\|keyboard-interactive rounds\|旧主机仅显示\|自有密码在 Safe\|替换失败'` | 6 通过，4 未选中 | [host-auth.engine.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/host-auth.engine.log) |
+| `pnpm exec vitest run plugins/ssh/test/workbench-baseline.test.ts` | 6 通过 | [workbench-baseline.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/workbench-baseline.log) |
+| `pnpm exec vitest run plugins/ssh/test/route-edits.test.ts` | 9 通过 | [route-edits.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/route-edits.log) |
+| `pnpm exec vitest run plugins/ssh/test/draft-and-keys.test.ts -t '草稿\|停用路由'` | 3 通过，10 未选中 | [draft-and-keys.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/draft-and-keys.log) |
+| `pnpm exec vitest run plugins/ssh/test/public-resources.engine.test.ts -t 'external one-time password\|a changed jump revision\|answers only its original SSH'` | 4 通过，60 未选中 | [public-resources.engine.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/public-resources.engine.log) |
+| `pnpm exec vitest run plugins/ssh/test/manager.test.ts` | 37 通过 | [manager.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/manager.log) |
+| `pnpm exec vitest run plugins/ssh/test/domain-exposure.engine.test.ts` | 2 通过 | [domain-exposure.engine.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/domain-exposure.engine.log) |
+| `pnpm --filter @huhu/plugin-ssh run typecheck` | 通过，0 错误 | [typecheck.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/typecheck.log) |
+
+`git diff --check` 通过。
+
+### Lead 运行的 Playwright 用例
+
+- `tests/e2e/ssh/host-records.spec.ts`
+  - A02 SSH 草稿测试独立于保存和连接，空密码在首次信任后本次输入
+  - B04 B05 更换共享跳板先列出目标、工作区模板和规则
+  - SSH 保存版本、保持编辑失败草稿、复制与显式修改认证补丁
+- `tests/e2e/ssh/trust.spec.ts`
+  - A03 快连空密码在核对指纹后询问，结束时回收临时终端及连接
+  - B01 B03 B04 四跳连接分别核对指纹及 C 的两轮回答，断开清理所有跳点
+  - SSH 指纹变化阻断准确跳点，经已知主机核对和移除后重新确认
+
+### 未运行的验证
+
+- Linux Playwright 与原型同状态截图由 Lead 验收。请附四个节点的可达性和断开后的资源回收证据。
+- 未验证（用户自测）真实 SSH 主机、真实密钥、真实远程机器、Windows、macOS 和 release 打包。四节点证据使用 1 个回环 TCP 服务和 3 个仅由上一跳映射访问的 Unix socket，未在独立网络命名空间运行 OpenSSH。
+- 完整 CLI/MCP 端到端流程及终端、Exec、SFTP 与各转发方式的目标对照由 #20 09 验收。
+
+### Modern Web Guidance
+
+- 我按 forms 指南的 “use the `autocomplete` attribute to specify expected data” 为新密码、登录密码及已标明的 OTP 提供相应自动填充属性。
+- 我按 dialog 指南的 “put `autofocus` on the safe action” 将共享路由确认框的初始焦点放在「返回编辑」。
