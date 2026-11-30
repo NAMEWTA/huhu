@@ -126,3 +126,23 @@ flock /home/wta/projects/huhu/temp/dev/verify.lock \
 - 几何夹具 — 在共享锁下，用 Chromium 153 加载候选 CSS 和隔离 DOM。800px 下模拟旧标题栏 1167px、实际 800px 窗对应标题栏 687px，`#root` 溢出由 367px 变为 0。邮件 208px 空态栏在双倍字号下按钮可见比例由 79.5% 变为 100%，`scrollWidth` 由 287px 降至 `clientWidth` 206px，仍能用 Tab 聚焦。此处测 DOM 几何和焦点，原生 Electron 窗口复跑由 Lead 进行。[探针日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task17-layout-probe.log)
 - 源码走查 — 相关模块未命中直接写入的原生日期输入类型，知识库和 Vault 生产源码未命中旧回收站与正文标签解析标识。制品内容与安装包入口待 Lead 核查。[源码检查](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task17-source-audit.log)
 - Lead 验收 — 用含本提交的同一 Linux 桌面开发构建，按上面的 8 组用例名前缀串行复跑 `tests/e2e/workflows/ux-matrix.spec.ts`。窄窗先抽跑 `800×600 DPR 1 dark text 200%` 检查公共边界和各组后续交互，再完成矩阵与截图对照。本轮未执行 Electron E2E、截图对照、Linux 安装包与生产制品检查。Windows/macOS、真实 SSH 主机与密钥、真实远程 HC machine、发布打包及原生系统缩放未验证（用户自测）。Windows 标题栏回归入口为 `tests/e2e/window-chrome.spec.ts` 的 `launch and workbench share one native caption at minimum size with a long Vault name`。
+
+### Linux 矩阵第二轮残余失败（task18）
+
+- 状态 — 实施完成，待 Lead 验收。`wave/ux` 同步到 `main@950b1374` 后实施，代码提交 `5a5d539d06ab28a3fb3607a1babe30413a62249e`。
+- 基线 — `950b137486393e29946b35b3dd725e9c2ac0d28c` 的 Electron 44.9.1 / Chromium 152.0.7977.167 桌面构建。Lead 第二轮 144 格中 96 格通过，48 格首错分布如下。[失败清单](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/u09b-fails.txt) · [轨迹与截图](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/results)
+
+| 组与首错数 | 判定 | 处理 |
+| --- | --- | --- |
+| 2 任务与共享日期（18） | 产品键盘缺陷 | 紧凑编辑器从文档模式继承 `TabFocusTrap`，Tab 和 Shift+Tab 到达富文本后被吞掉。按现有 `compact` 作用域跳过该兜底扩展。矩阵显式从任务名称 Tab 到正文，再从正文走到执行方式。 |
+| 3 账本（2） | 矩阵表格边界假设 | `DataTable` 的资金账户表在 800×600 双倍字号下进入有名称的局部滚动区。验证模块无横向溢出、滚动区位于窗口内、账户表头保留和 ArrowRight 确实移动表格。 |
+| 4 邮件（4） | 产品布局缺陷 | 联系人筛选区在窄窗占用滚动区之外的高度，联系人行落到筛选区和底部状态栏之后。筛选内容和联系人列表共用原有滚动区，顶行工具留在滚动区上方。原矩阵继续实际点击联系人。 |
+| 5 自动化（4） | 矩阵保存结果假设 | 保存会选中已建计划，窄窗按原设计切换到详情。先验证详情标题，通过键盘返回计划目录后验证新行。 |
+| 7 homecli（2） | 产品布局缺陷 | 窄栏双倍字号下，Files、Changes 文案占用了活动标签需要的宽度。按标签栏容器宽度和字号切换图标工具，保留名称及悬浮提示。 |
+| 8 SSH（18） | 矩阵键盘路径假设 | 信任动作之后还在终端工作区内容，顺向 Tab 进入终端输入。改用已存在的工作台 F6 返回功能栏，再按 Tab 到活动标签并复验共享标签操作。 |
+
+- 复用 — 沿用已有 `compact` 扩展作用域、`DataTable` 命名滚动区、邮件联系人滚动器、homecli 现有工具与工作台 F6。Open Knowledge 固定来源沿用 `44a2e0a6acce5952da0764746e3693fded5025b4`，更新现有 `PATCHES.md` 和重放登记。[Open Knowledge 固定源码](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/editor/extensions/shared.ts) · [前端指南原文](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task18-mwg-retrieve.log)
+- 定向验证 — `pnpm --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts --project ok-app src/vendor/open-knowledge/app/src/editor/extensions/shared.dom.test.tsx` 9 项通过，1 项原有跳过。`pnpm --filter @huhu/editor run typecheck`、`pnpm --filter @huhu/plugin-mail run typecheck`、`pnpm --filter @huhu/plugin-homecli run typecheck`、矩阵 spec 定向 `tsc --noEmit` 均退出 0。改动文件的 Oxfmt、Oxlint、Stylelint 和 `git diff --check` 通过。[验证日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate)
+- 几何验证 — Chromium 153 隔离夹具以候选 CSS 验证两种字号的邮件联系人滚动区由 0px 增至 126px，滚动后能实际点击联系人。homecli 502px 标签栏夹具在双倍字号下活动标签可见比例由 39.1% 提高到 100%，工具按钮可按名称定位。标准字号仍显示工具文案。[夹具与日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task18-layout-probe.log)
+- Vendor 门禁 — `node scripts/ok-patches.mjs --check-vendor-directories`、`--check`、`--check-catalog`、`--replay` 通过，1544 个文件集合与字节一致。[重放日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task18-ok-patches.log)
+- Lead 复验 — 在同一整合后的 Linux 开发构建上串行复跑 `tests/e2e/workflows/ux-matrix.spec.ts` 第 2、3、4、5、7、8 组。第 2、8 组覆盖全部矩阵格。第 4、5 组先跑 800×600 的两种字号和主题，第 3、7 组先跑 800×600 和双倍字号。第 1、6 组在基线各通过 18 格，整合后供 Lead 一起验收。Electron E2E、候选截图、Linux 安装包与制品检查待 Lead。Windows/macOS、真实 SSH 主机与密钥、真实远程 HC machine 和发布打包未验证（用户自测）。
