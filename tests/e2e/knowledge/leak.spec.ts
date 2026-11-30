@@ -159,12 +159,35 @@ test(`H06 / F10：逐轮打开、切换并关闭笔记和预览（${rounds} 轮�
     await test.info().attach("leak-f10.json", { path: report, contentType: "application/json" });
     const last = samples.at(-1)!;
     const warm = samples.find((sample) => sample.round === 100) ?? samples.find((sample) => sample.round === noteCount)!;
+    const listenerBudget = Math.max(50, warm.listeners * 0.05);
+    const nodeBudget = Math.max(200, warm.nodes * 0.05);
+    if (last.listeners - warm.listeners > listenerBudget || last.nodes - warm.nodes > nodeBudget) {
+      const dom = await cdp.send("Memory.getDOMCounters").catch((error: unknown) => ({ error: String(error) }));
+      const retained = await cdp.send("DOM.getDetachedDomNodes").then(
+        ({ detachedNodes }) => {
+          const roots = new Map<string, { trees: number; nodes: number }>();
+          for (const { treeNode, retainedNodeIds } of detachedNodes) {
+            const attributes = treeNode.attributes ?? [];
+            const classIndex = attributes.findIndex((attribute, index) => index % 2 === 0 && attribute === "class");
+            const className = classIndex === -1 ? "" : (attributes[classIndex + 1] ?? "");
+            const key = `${treeNode.nodeName} ${className}`.trimEnd();
+            const count = roots.get(key) ?? { trees: 0, nodes: 0 };
+            count.trees++;
+            count.nodes += retainedNodeIds.length;
+            roots.set(key, count);
+          }
+          return [...roots].sort(([, left], [, right]) => right.trees - left.trees).slice(0, 24);
+        },
+        (error: unknown) => ({ error: String(error) }),
+      );
+      await test.info().attach("leak-dom-counters.json", { body: JSON.stringify({ dom, retained }, null, 2), contentType: "application/json" });
+    }
     expect(last.urlsCreated).toBeGreaterThan(baseline.urlsCreated);
     expect(last.urlsRevoked - baseline.urlsRevoked).toBe(last.urlsCreated - baseline.urlsCreated);
     expect(last.urlsLive).toBe(baseline.urlsLive);
     expect(last.workersCreated).toBeGreaterThan(baseline.workersCreated);
-    expect(last.listeners - warm.listeners).toBeLessThanOrEqual(Math.max(50, warm.listeners * 0.05));
-    expect(last.nodes - warm.nodes).toBeLessThanOrEqual(Math.max(200, warm.nodes * 0.05));
+    expect(last.listeners - warm.listeners).toBeLessThanOrEqual(listenerBudget);
+    expect(last.nodes - warm.nodes).toBeLessThanOrEqual(nodeBudget);
     expect(last.heapBytes - warm.heapBytes).toBeLessThanOrEqual(Math.max(15 * 1024 ** 2, warm.heapBytes * 0.25));
     expect(last.storageCalls).toEqual([]);
     expect(last.networkChannels).toEqual([]);
