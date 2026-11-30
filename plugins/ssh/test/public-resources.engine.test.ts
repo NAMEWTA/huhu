@@ -288,8 +288,19 @@ test.each(["cli", "mcp"] as const)("%s edits SSH routes with versioned grants an
     const route = await f.desktop<ResourceHost>(hostGet, { hostId: target.hostId });
     expect(route.route.map(({ hostId }) => hostId)).toEqual([jump.hostId, target.hostId]);
     expect(route.routeRevision).not.toBe(connection.routeRevision);
-    await vi.waitFor(() => expect(target.server.closed()).toBe(1));
+    expect(await invoke(probeGet, { hostId: target.hostId, attemptId: connection.attemptId })).toMatchObject({
+      ok: true,
+      data: { state: "connected", routeRevision: connection.routeRevision },
+    });
+    expect(target.server.closed()).toBe(0);
+    expect(jump.server.conns).toHaveLength(0);
     expect(await invoke("ssh.connect", { hostId: target.hostId, routeRevision: connection.routeRevision, intentKey: randomUUID() })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    const next = await connectOwned(f, invoke, target.hostId);
+    expect(next.routeRevision).toBe(route.routeRevision);
+    expect(next.attemptId).not.toBe(connection.attemptId);
+    expect(jump.server.conns).toHaveLength(1);
+    expect(target.server.conns).toHaveLength(2);
+    expect(target.server.closed()).toBe(0);
     const disable = {
       targets: [{ hostId: target.hostId, expectedRevision: route.revision }],
       change: { action: "setEnabled", enabled: false },
@@ -567,15 +578,17 @@ async function externalTool(f: Awaited<ReturnType<typeof fixture>>, entry: "cli"
 
 async function connectOwned(f: Awaited<ReturnType<typeof fixture>>, invoke: Awaited<ReturnType<typeof externalTool>>, hostId: string) {
   for (const tool of ["ssh.connect", probeGet, trustDecide]) await f.allow(tool);
-  const { routeRevision } = await f.desktop<ResourceHost>(hostGet, { hostId });
+  const { routeRevision, route } = await f.desktop<ResourceHost>(hostGet, { hostId });
   const { attemptId } = z.object({ attemptId: z.string() }).parse(data(await invoke("ssh.connect", { hostId, routeRevision, intentKey: randomUUID() })));
   const status = async () => PublicProbeStatus.parse(data(await invoke(probeGet, { hostId, attemptId })));
-  const pending = await vi.waitFor(async () => {
-    const current = await status();
-    if (current.state !== "waiting") throw new Error("Waiting for loopback trust");
-    return current;
-  });
-  expect(await invoke(trustDecide, decision(pending))).toMatchObject({ ok: true });
+  for (const [hop, { hostId: serverHostId }] of route.entries()) {
+    const pending = await vi.waitFor(async () => {
+      const current = await status();
+      if (current.state !== "waiting" || current.prompt.hop !== hop || current.prompt.serverHostId !== serverHostId) throw new Error("Waiting for trust at the next route hop");
+      return current;
+    });
+    expect(await invoke(trustDecide, decision(pending))).toMatchObject({ ok: true });
+  }
   await vi.waitFor(async () => expect(await status()).toMatchObject({ state: "connected" }));
   return { hostId, routeRevision, attemptId };
 }
