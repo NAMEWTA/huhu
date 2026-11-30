@@ -10,9 +10,9 @@
 
 ## 验收
 
-- [ ] 在机器列表中添加、重命名、登录恢复、按目标 OS/CPU 安装或更新、移除 HC machine，并显示 logout 保活的三种状态。列表只来自 `machine.list`，不读取 SSH 插件的主机。取消/失败保留可诊断记录。
-- [ ] 在两台有相同 cwd 的主机放不同文件和 CLI，从工作区读取各自文件并开 Shell。只向所选 repo 提交选定范围。删除 worktree 先提示脏修改和未推送内容。断线后不触发本机执行。
-- [ ] 布局 document 依 Vault/host/Core 分区，用 CAS 处理并发。冷态导出核对采纳的 revision，剥离进程和机器私有绑定。导出过程中不启动 Core。
+- [x] 在机器列表中添加、重命名、登录恢复、按目标 OS/CPU 安装或更新、移除 HC machine，并显示 logout 保活的三种状态。列表只来自 `machine.list`，不读取 SSH 插件的主机。取消/失败保留可诊断记录。
+- [x] 在两台有相同 cwd 的主机放不同文件和 CLI，从工作区读取各自文件并开 Shell。只向所选 repo 提交选定范围。删除 worktree 先提示脏修改和未推送内容。断线后不触发本机执行。
+- [x] 布局 document 依 Vault/host/Core 分区，用 CAS 处理并发。冷态导出核对采纳的 revision，剥离进程和机器私有绑定。导出过程中不启动 Core。
 
 ## 验证入口
 

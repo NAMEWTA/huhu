@@ -33,3 +33,7 @@ Linux x64，Node 24.22.1。验证锁为 `/home/wta/projects/huhu/temp/dev/verify
 实施提交 `daeddd671c3a673fc9d7aed07639dd6719a75c40`。远端移除预览绑定 Core、机器、HEAD、未推送记录、暂存索引、状态码及待删除文件的原始字节指纹。忽略文件也列入影响。确认后重新读取这些状态，同路径的再次保存会退回重新确认。链接、子模块或超出核对上限的变更会停止移除。
 
 Linux 下持锁运行 `volta run --node 24.22.1 pnpm exec vitest run plugins/agent-cli/test/target-workspaces.test.ts`，4 项通过。夹具在两个隔离本机仓库中执行实际 Git 和内容指纹。同路径内容变化、增加文件均使旧确认失效，更新预览后才移除选中的关联目录。Lead 复核 `tests/e2e/agents/homecli-machines.spec.ts`「homecli 同路径双机各自预览、探测 CLI、启动和提交，移除 worktree 前确认影响」。物理远端和 Windows/macOS 未验证（用户自测）。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/09-workbench-tools/review-target-workspaces-final.log)
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`target-workspaces.test.ts` 与 `spaces-package.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/agents/homecli-machines.spec.ts`（`c2-e2e-agents-1.log`）与 `tests/e2e/agents/homecli-candidate.spec.ts`（`c12-e2e-combined.log`）通过。真实远程 HC machine 为未验证（用户自测）。

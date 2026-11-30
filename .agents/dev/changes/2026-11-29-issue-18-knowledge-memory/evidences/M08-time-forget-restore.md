@@ -59,3 +59,7 @@ Wiki 旧回归曾在来源重授权与对账交错时触发发布冲突。编译
 - Dispatcher 复用精确路径回执条件。本机桌面所有者已通过提交前校验、完成同一路径删除时，保留系统回收站回执。受管文件从回收站还原后，原路径、旧引用和检索仍受墓碑限制。无关文件可还原并读回原正文。
 - 在共享锁内以 `volta run --node 24.22.1 pnpm exec vitest run <文件>` 逐文件运行遗忘 Engine 与 Kernel 授权回归，各 3 例通过。用相同锁以 `pnpm --filter <包名> run typecheck` 核对 Kernel 和 Notes，均退出 0。原始记录在 M08 附件目录的 `e2e-6-19-*.log`。
 - 待 Lead 复跑 `tests/e2e/knowledge/memory-lifecycle.spec.ts`「M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔记仍可还原」。Worker 使用 Linux Engine 和可控系统删除端口，真实 XDG Trash、Electron E2E、Windows/macOS 及打包留给整合验证。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：双时态、遗忘与恢复单测在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/knowledge/memory-lifecycle.spec.ts`（`c2-e2e-knowledge-3.log`）与系统回收站还原后墓碑校验 `tests/e2e/knowledge/knowledge-combined.spec.ts`（`c12-e2e-combined.log`）均通过。Windows/macOS 系统回收站与三平台安装包为未验证（用户自测）。

@@ -105,3 +105,7 @@ Lead 复跑以下用例。
 - `tests/e2e/knowledge/explorer-keyboard.spec.ts` · A07：非 Markdown 副本送入系统回收站，外部还原保留字节。
 
 Windows/macOS 和发布包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`packages/vault/test/system-deletion.test.ts`、`watcher.test.ts`、`vault-index.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/knowledge/system-deletion.spec.ts`（`c2-e2e-knowledge-4.log`）、`tests/e2e/knowledge/editor-s3-properties.spec.ts`、`tests/e2e/knowledge/explorer-keyboard.spec.ts`（`c2-e2e-knowledge-2.log`）、`tests/e2e/knowledge/knowledge-combined.spec.ts`（`c12-e2e-combined.log`）与 `c12-e2e-u09-1.log`（18/18）通过。Windows/macOS 系统回收站为未验证（用户自测）。

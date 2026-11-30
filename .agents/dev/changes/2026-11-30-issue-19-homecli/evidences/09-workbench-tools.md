@@ -58,3 +58,7 @@ Linux x64，使用共享锁 `/home/wta/projects/huhu/temp/dev/verify.lock` 和 N
 Linux、Node 24.22.1 持共享锁运行 `pnpm exec vitest run plugins/homecli/test/workbench-tools.test.ts`，3 项通过，包含同一文件、同一状态再次保存后拒绝提交。`pnpm --filter @huhu/plugin-homecli run typecheck` 及 spec 的 TS 语法检查通过。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
 
 Lead 复跑 [homecli-workbench-tools.spec.ts](../../../../../tests/e2e/agents/homecli-workbench-tools.spec.ts) 的「#19 09 同一文件再次保存后，旧的提交确认会被拒绝」。实施者未运行 E2E。真实远程 HC、真实 SSH 和密钥、Windows/macOS 及发布打包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`workbench-tools.test.ts`、`review.test.ts`、`terminal-content.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/agents/homecli-workbench-tools.spec.ts`（`c2-e2e-agents-1.log`）、`tests/e2e/shell.spec.ts`（`c3-e2e-rest.log`、`c6-e2e-hc.log`）与 `tests/e2e/workflows/acceptance.spec.ts`（`c3-e2e-rest.log`、`c6-e2e-hc.log`）通过。真实远程机器与平台剪贴板为未验证（用户自测）。

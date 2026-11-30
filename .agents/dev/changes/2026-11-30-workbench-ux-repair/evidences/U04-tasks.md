@@ -108,3 +108,7 @@ Windows/macOS 和发布包未验证（用户自测）。
 | `tests/e2e/workflows/mcp-aggregation.spec.ts` | U08 网关工具写入与独立 SSH 授权保留知识资源组 |
 
 实际 Linux Electron E2E 和视觉对照尚未运行。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、release 打包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`plugins/tasks/test/ui-shared.test.ts`、`task-status-changes.test.tsx` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/workflows/tasks-layout.spec.ts`、`tests/e2e/workflows/workbench-pages.spec.ts`（`c2-e2e-workflows-2.log`）、`tests/e2e/perf.spec.ts`（`c3-e2e-ux.log`）与 `u09c-2.log`（18/18）通过。Windows/macOS 为未验证（用户自测）。

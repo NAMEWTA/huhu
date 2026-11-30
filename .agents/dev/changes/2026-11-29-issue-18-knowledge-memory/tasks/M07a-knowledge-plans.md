@@ -12,9 +12,9 @@ Notes 通过 `periodicPlanSourceService("notes")` 注册提取、整理、Wiki�
 
 ## 验收
 
-- [ ] 知识计划在自动化中心可查看、改期、暂停、删除，与 Notes 使用同一 planId/revision。暂停后“立即整理”只产生一条 manual 发生，同 intent key 返回同一回执，计划保持暂停。
-- [ ] 删除计划后重启不自建；丢失 wake 后只追补已启用的计划。Automations 停用时显式读写照常，`knowledge.jobs.run` 返回 `blocked:scheduler-unavailable`；模型未配置显示 `blocked:model-unconfigured`。
-- [ ] 适配器对截断、finish_reason 异常、超 token、schema 不符、重定向、超大响应分别拒绝，不把“JSON 能解析”当成功。取消沿发生传到正在进行的请求。
-- [ ] 运行中暂停、删除计划或切换 Vault 都释放资源。Notes 没有私有 timer，也没有第二个任务中心。
+- [x] 知识计划在自动化中心可查看、改期、暂停、删除，与 Notes 使用同一 planId/revision。暂停后“立即整理”只产生一条 manual 发生，同 intent key 返回同一回执，计划保持暂停。
+- [x] 删除计划后重启不自建；丢失 wake 后只追补已启用的计划。Automations 停用时显式读写照常，`knowledge.jobs.run` 返回 `blocked:scheduler-unavailable`；模型未配置显示 `blocked:model-unconfigured`。
+- [x] 适配器对截断、finish_reason 异常、超 token、schema 不符、重定向、超大响应分别拒绝，不把“JSON 能解析”当成功。取消沿发生传到正在进行的请求。
+- [x] 运行中暂停、删除计划或切换 Vault 都释放资源。Notes 没有私有 timer，也没有第二个任务中心。
 
 [本票验收报告](../evidences/M07a-knowledge-plans.md)

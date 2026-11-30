@@ -40,3 +40,7 @@
 - Worker 未运行 Electron E2E、构建、全量套件和安装包。Windows/macOS、真实远端 Git、真实账号与模型质量未验证（用户自测）。
 - 同步在页级阻断缺许可的混合页。受管本机草案和 L0 导航文件需有 Git 导出凭据。与受管页同目录的普通文件按配置同步。已经发送的远端旧提交和克隆仍在本机控制之外。
 - Modern Web Guidance 核对了已有 Dialog、原生披露和状态语义。恢复与完整重建将初始焦点给取消，动态错误经 live region 通知。原文见 `web-retrieve.log` 中 “put `autofocus` on the safe action” 与 “Announce dynamic errors via live regions”。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：增量重审、版本恢复与 Git 排除单测在全量 Vitest（`c12-vitest.log`）通过，`tests/e2e/knowledge/wiki-maintenance.spec.ts`（`c2-e2e-knowledge-4.log`）通过。真实外部模型成本与 Windows/macOS 为未验证（用户自测）。

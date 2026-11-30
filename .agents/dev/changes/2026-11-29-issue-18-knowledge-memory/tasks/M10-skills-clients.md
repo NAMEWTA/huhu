@@ -12,8 +12,8 @@
 
 ## 验收
 
-- [ ] 批准前外部 Harness 无法自动发现草案；修改 Git 工作副本后生效 hash 不变。撤销来源后已批准版本暂停，导出不含私人原文。
-- [ ] 用真实 SDK 和 CLI 验证 check 后重取、重连、过期、切换主体、断线；在途调用的边界如实说明。受控 Task 只用被委派的工具，列明实测 provider，不安装 Hook。
-- [ ] Notes 不直接调用 `homecli.runs.dispatch`；可选构建执行器只经 Tasks 派遣，未验证的 provider 与远端单列。
+- [x] 批准前外部 Harness 无法自动发现草案；修改 Git 工作副本后生效 hash 不变。撤销来源后已批准版本暂停，导出不含私人原文。
+- [x] 用真实 SDK 和 CLI 验证 check 后重取、重连、过期、切换主体、断线；在途调用的边界如实说明。受控 Task 只用被委派的工具，列明实测 provider，不安装 Hook。
+- [x] Notes 不直接调用 `homecli.runs.dispatch`；可选构建执行器只经 Tasks 派遣，未验证的 provider 与远端单列。
 
 [本票验收报告](../evidences/M10-skills-clients.md)

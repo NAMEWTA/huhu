@@ -43,3 +43,7 @@
 
 - 我为浏览器文件选择器关联可见标签和控件 ID。依据 forms 指南的 “Connect Labels Programmatically”。
 - 我用带可访问名称的原生进度控件呈现逐块上传。依据 progress 指南的 “Use a native <progress> element”。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`sftp.test.ts`、`transfer-publication.test.ts`、`file-properties.engine.test.ts`、`scp-download.test.ts`、`apps/cli/test/ssh-client-files.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/ssh/client-files.spec.ts`、`tests/e2e/ssh/file-properties.spec.ts`（`c2-e2e-ssh-1.log`）与 `tests/e2e/workflows/ssh-workspaces.spec.ts`（`c2-e2e-workflows-2.log`）通过。真实远端 SFTP/SCP/sudo 与 GiB 大文件实测为未验证（用户自测）。

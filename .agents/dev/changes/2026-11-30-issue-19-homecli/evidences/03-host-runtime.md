@@ -40,3 +40,7 @@ Lead 的安装与制品入口为「打包后：无随包 HC 的 Space 首次准�
 - `pnpm exec vitest run plugins/agent-cli/test/spaces-package.test.ts` 2 项，`plugins/agent-cli/test/agent.test.ts -t Space` 4 项，`plugins/agent-cli/test/launch-reconcile.test.ts` 17 项，`plugins/agent-cli/test/sessions.test.ts` 59 项（1 项跳过），`plugins/agent-cli/test/target-workspaces.test.ts` 3 项通过。
 
 候选的 `@huhu/plugin-agent-cli`、`@huhu/engine` 包级类型检查均退出 0，TypeScript 读取冻结的 Git 候选源码以隔离同检出的后续票未提交内容。打包和 Playwright 仍由 Lead 验收。Windows/macOS、真实 SSH/密钥及物理远程机器 **未验证（用户自测）**。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/05-native-history/)
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：随包 HC 下载器、锁、资源与 `apps/desktop/resources/herdr/` 已彻底移除，打包配置与 `THIRD_PARTY_NOTICES.md` 已同步；`hc-host-runtime.test.ts` 在全量 Vitest（`c12-vitest.log`）通过，`tests/e2e/agents/linux-environment.spec.ts`（`c2-e2e-agents-1.log`）与 `tests/e2e/ssh/independent-runtime.spec.ts`（`c12-e2e-combined.log`）通过。Windows/macOS 宿主发现与三平台 release 安装包为未验证（用户自测）。

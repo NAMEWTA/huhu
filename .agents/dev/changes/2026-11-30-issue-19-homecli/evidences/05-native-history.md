@@ -23,3 +23,7 @@
 合同提交 `839c37295439d98757c0d70f3507a8295cdb39de`，提供方提交 `c17ced56cdada9c59a85acd107d229e0a94bd732`。Codex、Claude 和 Pi 的工具结果以 `role: tool` 返回原始可读文本。每条工具回执保留至多 2,000 字符，附带不可投影的块或超长内容时返回 `partial` 和相应遗漏标识。带已知注入包装和知识召回标记的内容不纳入证据。Notes 继续执行授权、脱敏与收录规则。
 
 Linux 持锁运行 `volta run --node 24.22.1 pnpm exec vitest run` 后分别传入 `plugins/agent-cli/test/history-evidence-window.test.ts` 与 `plugins/agent-cli/test/transcript.test.ts`，分别 8 和 4 项通过。`@huhu/contracts` 与 `@huhu/plugin-agent-cli` 包级类型检查退出 0。t240 回报 #18 M5 消费端提交 `5052f119` 使用同一合同内容，10 项摄取测试及 Contracts 和 Notes 类型检查通过。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/09-workbench-tools/review-history-evidence-window-final.log)
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`history-evidence-window.test.ts` 与 `history.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/agents/homecli-candidate.spec.ts` 与 `tests/e2e/knowledge/knowledge-combined.spec.ts`（`c12-e2e-combined.log`）双机同名会话隔离与撤权通过。真实远程 HC machine 为未验证（用户自测）。

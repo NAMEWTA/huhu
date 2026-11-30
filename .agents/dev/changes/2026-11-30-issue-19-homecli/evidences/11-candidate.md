@@ -236,3 +236,7 @@ Engine 的回环监听器复用已有的 `closeHttp`。关闭 MCP 和 WebSocket 
 | 三个改动文件的定向 oxlint、oxfmt 和 `git diff --check` | 通过，`12-oxlint-final.log`、`12-oxfmt-final.log`。 |
 
 Lead 在包含该提交的候选上复跑 `tests/e2e/perf.spec.ts`「终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 100 ms」，同时核对 p95、`engineDescriptorRemoved` 和夹具目录删除。实施者未运行 Playwright、构建、打包或截图取证。Windows/macOS、真实远程 HC、真实 SSH 和密钥及发布打包未验证（用户自测）。
+
+## Lead 验收
+
+**Linux 整合候选通过；三平台安装包、真实远端与正式 1/4/8 pane 性能对比待用户自测**（2026-12-01，Lead）`main@544b6629` 统一候选：静态/类型/构建/全量 Vitest（2783/2783）与 Vendor（9148/9148）全通过；E2E `tests/e2e/agents/homecli-candidate.spec.ts` 与 `tests/e2e/ssh/independent-runtime.spec.ts`（`c12-e2e-combined.log`）、`tests/e2e/perf.spec.ts` 10 MiB 吞吐与 Engine 停机回收（`c9-e2e-flood.log`，p95 31.9 ms ≤ 100 ms）、`tests/e2e/workflows/ux-matrix.spec.ts` W1 18/18（`u09c-7.log`）、`c2-e2e-agents-1.log`、`c6-e2e-hc.log` 均通过。性能驱动已完成 smoke 验证（`perf-smoke.json`）。未验证（用户自测）：Windows x64 / macOS arm64 / Linux x64 release 安装包、真实远程 HC machine、真实 SSH/密钥、1/4/8 pane 正式多轮 Electron 性能基线对比与上游实机截图对照。

@@ -302,3 +302,7 @@ Lead 复跑的四个 SSH 用例中，Exec/SFTP、Web 导入入口和跳板环路
 共享样式将 `.hu-field-description` 设为 `display: none`。主机编辑器仍渲染提示，密码输入框以 `aria-describedby` 引用。规格 §1 要求连接时补输口令，确认原型允许保存时选择「暂不设置」。本轮断言密码输入框可留空、可访问描述与保存入口可用，并保留空私钥拦截与 agent 保存读回。[共享样式](../../../../../packages/ui/src/styles/components/core.css) · [主机编辑器](../../../../../plugins/ssh/src/ui/HostEditorDialog.tsx) · [W3C 可访问描述计算规则](https://www.w3.org/TR/accname-1.2/#computation-steps)
 
 Linux 定向执行 `plugins/ssh/test/host-auth.engine.test.ts` 内空密码及隔离 ssh-agent 两例，2 通过、9 项按名称跳过。该 spec 的 Oxlint、Oxfmt 及 `git diff --check` 通过。认证表单 Playwright 用例待 Lead 在新候选上复跑。[定向单测日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t247-task01-c3-host-auth.log)
+
+## Lead 验收
+
+**Linux 整合候选通过；真实 OpenSSH 四节点性能对比与三平台安装包待用户自测**（2026-12-01，Lead）`main@544b6629` 统一候选：静态/类型/构建/全量 Vitest（2783/2783）与 Vendor（9148/9148）全通过；E2E 覆盖全部 SSH spec（`c2-e2e-ssh-1.log` 59 passed + `import.spec.ts` 于 `c3-e2e-rest.log` 通过、`c2-e2e-ssh-2.log` 12/12 passed、`c12-e2e-combined.log` 无 HC 独立运行通过、`c12-e2e-grants.log` 授权通过、`u09c-8.log` SSH 矩阵 18/18 通过），四跳 fake 性能驱动与 SOCKS 探针通过（`candidate-perf.engine.test.ts`）。未验证（用户自测）：真实 OpenSSH 四节点网络与基线/候选正式性能对照、真实主机与密钥/证书、Windows x64 / macOS arm64 / Linux x64 release 安装包及真实用户旧资料外部保全。

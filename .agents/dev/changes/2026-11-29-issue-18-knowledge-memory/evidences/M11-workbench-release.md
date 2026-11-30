@@ -249,3 +249,7 @@
 | U13 | [M09a](M09a-first-wiki.md) 原文献；[M09b](M09b-wiki-maintenance.md) 新材料主题路由；Lead 运行 wiki-maintenance。 |
 | U14 | [M09a](M09a-first-wiki.md) stale fallback；[M09b](M09b-wiki-maintenance.md) 影响范围增量；M11 路由与降级解释。 |
 | U15 | [M09a](M09a-first-wiki.md) wiki-first-build 草稿与准确来源；[M09b](M09b-wiki-maintenance.md) override 和受控版本恢复。 |
+
+## Lead 验收
+
+**Linux 整合候选通过；三平台安装包与真实模型对照待用户自测**（2026-12-01，Lead）`main@544b6629` 统一候选：`c12-static.log`（lint/knip/format/devevidence/ok-patches/sync-version/notices 全 0）、`c12-typecheck.log`（25 包串行 0 错误）、`c12-build.log`（含 `check:ok-css` 0 错误）、全量 Vitest（`c12-vitest.log` + `544b6629` 2783/2783 通过）、Vendor Vitest（`c12-testvendor.log` 526 文件 9148/9148 通过）。E2E：`c12-e2e-combined.log`（组合 2、组合 3 通过）、`c12-e2e-grants.log`（M03 授权通过）、`c12-e2e-u09-1.log`（U09 知识库 18/18 通过）、`c8-e2e-leak200.log`（F10 200 轮 2/2 通过）、`c7-e2e-journey.log`（A02/A03/OP-D11 2/2 通过）、`c4-e2e-f07.log`（F07 15/15 通过）、`c2-e2e-knowledge-{1..4}.log` 与 `c3-e2e-{rest,ux}.log` 全知识库用例通过。未验证（用户自测）：Windows x64 / macOS arm64 / Linux x64 release 安装包、§22.2 真实模型 raw/Wiki/auto 正式对照、真实远程 HC machine。

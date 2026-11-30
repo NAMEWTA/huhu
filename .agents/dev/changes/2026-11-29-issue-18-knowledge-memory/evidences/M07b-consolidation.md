@@ -34,3 +34,7 @@
 - 跨日夹具先记录一次真正失败，连续三天耗尽共享额度，恢复预算后以第二次处理继续并提交。永久失败用例仍在第三次进入死信。
 - 持锁 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-maintenance.test.ts` 通过 7 例。同入口运行 `plugins/notes/test/knowledge-maintenance.engine.test.ts` 通过 1 例。引擎夹具等待 Automations 外层发生进入终态后再触发同计划。
 - 日志位于 `/home/wta/projects/huhu/temp/dev/2026-11-29-issue-18-knowledge-memory/M11-workbench-release/` 下 `maintenance-budget-{red,green,engine-rerun}.log`。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：含额度等待补丁 `cf959fa3` 的整理与维护单测在全量 Vitest（`c12-vitest.log`）通过，`tests/e2e/knowledge/memory-maintenance.spec.ts`（`c2-e2e-knowledge-3.log`）通过。真实模型整理质量为未验证（用户自测）。

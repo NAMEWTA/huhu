@@ -84,3 +84,7 @@ Lead 复跑以下 Playwright 用例。
 - `node --check tests/e2e/ssh/remaining.spec.ts` 与 `git diff --check` 均通过。
 
 Lead 定向复跑 `tests/e2e/ssh/remaining.spec.ts` 的「H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分组」。Linux Playwright 待 Lead 验收。Windows、macOS、真实 SSH 主机和密钥、真实远程机器与 release 打包为未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`workspace-pane-edits.test.ts`、`terminal-runtime.test.ts`、`workspace-device-layout.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/workflows/ssh-workspaces.spec.ts`（`c2-e2e-workflows-2.log`）、`tests/e2e/ssh/remaining.spec.ts`（`c2-e2e-ssh-1.log`）与 `u09c-8.log`（18/18）通过。真实远端交互终端与 Windows/macOS IME 为未验证（用户自测）。

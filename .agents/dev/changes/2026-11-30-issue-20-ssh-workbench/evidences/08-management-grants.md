@@ -55,3 +55,5 @@
 - `pnpm exec vitest run packages/kernel/test/kernel-exposure.test.ts -t '管理能力|管理授权'` · 3 项通过 · [task08-exposure.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-exposure.log)
 
 Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 SSH 主机和密钥、真实远程机器及 release 打包未验证（用户自测）。
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`public-resources.engine.test.ts`、`domain-exposure.engine.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/ssh/management-grants.spec.ts`（`c12-e2e-grants.log`、`c2-e2e-ssh-1.log`）、`tests/e2e/ssh/settings.spec.ts` 与 `tests/e2e/ssh/owned.spec.ts`（`c2-e2e-ssh-1.log`）通过。真实远程服务与多平台安装包为未验证（用户自测）。

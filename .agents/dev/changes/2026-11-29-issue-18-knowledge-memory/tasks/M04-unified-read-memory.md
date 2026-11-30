@@ -12,10 +12,10 @@
 
 ## 验收
 
-- [ ] 用 CLI 和普通 MCP 保存“项目 A 采用 Qt6”，得到同一 ID、修订和真实 Markdown；新会话按项目 A 检索到。候选被拒、版本错误、草稿冲突都可见。
-- [ ] 没有模型、没有 HC、MCP listener 关闭时，获授权的本机 CLI 与 UI 仍能读写原文并全文搜索。
-- [ ] 用实际 MCP SDK 完成 describe → auto search → read → 打开准确证据；同一输入经 CLI 得到相同内容版本、状态与范围，不需要第二个 server。`tools/list` 的说明含用途、视图、预算和副作用；资源和 bootstrap 的发现与取值受同样授权。
-- [ ] 同一事实从 raw 和 memory 读取，来源修订与根证据一致；auto 去重但保留视图类型，不把多次显示算成多个独立支持。
-- [ ] 并发的工具与资源读取共用字符、字节和 token 预算。更正后快照失效，索引重建后旧快照被拒；受控 Task 只见被委派的工具。
+- [x] 用 CLI 和普通 MCP 保存“项目 A 采用 Qt6”，得到同一 ID、修订和真实 Markdown；新会话按项目 A 检索到。候选被拒、版本错误、草稿冲突都可见。
+- [x] 没有模型、没有 HC、MCP listener 关闭时，获授权的本机 CLI 与 UI 仍能读写原文并全文搜索。
+- [x] 用实际 MCP SDK 完成 describe → auto search → read → 打开准确证据；同一输入经 CLI 得到相同内容版本、状态与范围，不需要第二个 server。`tools/list` 的说明含用途、视图、预算和副作用；资源和 bootstrap 的发现与取值受同样授权。
+- [x] 同一事实从 raw 和 memory 读取，来源修订与根证据一致；auto 去重但保留视图类型，不把多次显示算成多个独立支持。
+- [x] 并发的工具与资源读取共用字符、字节和 token 预算。更正后快照失效，索引重建后旧快照被拒；受控 Task 只见被委派的工具。
 
 [本票验收报告](../evidences/M04-unified-read-memory.md)

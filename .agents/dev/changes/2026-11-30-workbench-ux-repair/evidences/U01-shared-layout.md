@@ -112,3 +112,7 @@ Windows/macOS 和发布包未验证（用户自测）。
 - `pnpm exec oxlint -c oxlint.json tests/e2e/knowledge/editor-s3-toolbar.spec.ts`、`pnpm exec stylelint plugins/notes/src/ui/notes.css` 和 `git diff --check` 均通过。[oxlint](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c3-oxlint.log) · [stylelint](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c3-stylelint.log)
 
 Lead 在 `tests/e2e/knowledge/editor-s3-toolbar.spec.ts` 复跑「F07：800px × 4 个缩放 × 4 个详情/批注状态」和「F07：1024px × 4 个缩放 × 4 个详情/批注状态」。静态 Chromium 夹具覆盖几何和命中，实际 Electron 布局待复跑。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`packages/ui/test/shared-layout.test.tsx` 在全量 Vitest（`c12-vitest.log`）通过，`pnpm lint`（含 `lint-shared-layout` 规则与 CSS 门禁，`c12-static.log`）0 错误，`tests/e2e/a11y.spec.ts`（`c2-e2e-root-1.log`）、`tests/e2e/knowledge/layout-tab-menu.spec.ts`（`c3-e2e-ux.log`）与 U09 全 8 组 144/144 矩阵均通过。Windows/macOS 渲染为未验证（用户自测）。

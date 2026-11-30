@@ -48,3 +48,7 @@
 - `ce15bd31` 通过「知识库视图」的「记忆」页签进入列表。保留经验选择、草案提交、证据展示、固定 hash 批准、工作副本比较、导出和撤权全部断言。
 - 持共享锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-skills.engine.test.ts`，1 例通过。验证批准版本保持固定、工作副本变化、来源撤销及遗忘。日志 `/home/wta/projects/huhu/temp/dev/2026-11-29-issue-18-knowledge-memory/M10-skills-clients/task09-review-e2e-6-20-skills.log`。
 - 交 Lead 复跑 `tests/e2e/knowledge/skill-review.spec.ts` 的「M10 工作台审核固定技能 hash，修改工作副本与撤证有可见状态」。本次为 Playwright 导航夹具修复，包源码未改动。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：技能审批与 CLI/MCP 客户端单测在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/knowledge/skill-review.spec.ts`（`c2-e2e-knowledge-4.log`）、`tests/e2e/knowledge/unified-recall.spec.ts`（`c2-e2e-knowledge-4.log`）、`tests/e2e/workflows/task-journey.spec.ts`（`c2-e2e-workflows-2.log`）与 `tests/e2e/knowledge/knowledge-combined.spec.ts`（`c12-e2e-combined.log`）均通过。真实外部 Harness 与多平台安装包为未验证（用户自测）。

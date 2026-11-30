@@ -154,3 +154,7 @@ flock /home/wta/projects/huhu/temp/dev/verify.lock \
 - 修复 — 仅更新矩阵 spec，以 `columnheader` 角色和精确可见文字“账户”定位，并检查 `scope="col"` 及至少 95% 的视口交集。继续检查资金账户记录、命名滚动区边界、键盘 ArrowRight 和整个账本模块的横向边界。复用现有 `DataTable` 的可见文字与表头结构。
 - 自证 — Chromium 153 DOM 夹具复现旧 locator 在两种视口均命中 0 个，新 locator 均命中唯一列头，列头与滚动区的交集比例均为 100%。窄窗夹具产生 120px 的局部溢出，ArrowRight 移动局部滚动条，`#root` 横向溢出仍为 0。矩阵 spec 与桌面 `env.d.ts` 的定向 `tsc --noEmit`，以及单文件 Oxfmt、Oxlint、`git diff --check` 均退出 0。[夹具日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task19-ledger-header-probe.log) · [验证目录](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate)
 - Lead 复验 — 在同一 Linux 整合候选上执行 `tests/e2e/workflows/ux-matrix.spec.ts -g 'U09 L1–L2 D1 D3 S1 账本总览与报表'`，覆盖 18 格，重点看 `S1-ledger-data-table`、其后两项报表检查点及 800×600 双倍字号。未运行仓库单测、包级类型检查、Electron E2E、构建、候选截图及安装包与制品检查。本票改动仅在用例。Windows/macOS、真实 SSH 主机与密钥、真实远程 HC machine 和发布打包未验证（用户自测）。
+
+## Lead 验收
+
+**Linux 144/144 矩阵与静态检查通过；Windows/macOS 与三平台安装包待用户自测**（2026-12-01，Lead）`main@544b6629` 统一候选：U09 全部 8 组共 144 格 Linux Electron 矩阵全通过（知识库 `c12-e2e-u09-1.log` 18/18、任务 `u09c-2.log` 18/18、账本 `u09d-3.log` 18/18、邮件 `u09c-4.log` 18/18、自动化 `u09c-5.log` 18/18、扩展与网关 `u09b-6.log` 18/18、homecli `u09c-7.log` 18/18、SSH `u09c-8.log` 18/18）；静态与源码门禁（`c12-static.log`、`task17-source-audit.log`）确认无模块内原生日期输入、无 Huhu 自建回收站、无正文 `#tag` 解析。未验证（用户自测）：Windows x64 / macOS arm64 / Linux x64 release 安装包、原生系统 100/125/150% 缩放及 Windows 实机截图对照。

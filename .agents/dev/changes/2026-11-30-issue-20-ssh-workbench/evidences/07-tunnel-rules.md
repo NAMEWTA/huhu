@@ -61,3 +61,7 @@ Lead 复跑以下 Playwright 用例。
 - `tests/e2e/ssh/forwarding.spec.ts` · A10 Workbench forwards bytes in all four modes and releases each loopback listener
 
 未运行 Linux Playwright、截图、构建、打包和全量套件。Windows、macOS、真实 SSH 主机和密钥、真实远程 HC machine 及 release 打包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`forwarding.engine.test.ts`、`forward-runs.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/ssh/forwarding.spec.ts`、`tests/e2e/ssh/settings.spec.ts`、`tests/e2e/ssh/lifecycle.spec.ts`（`c2-e2e-ssh-1.log`）通过。真实 OpenSSH GatewayPorts 与物理网络转发为未验证（用户自测）。

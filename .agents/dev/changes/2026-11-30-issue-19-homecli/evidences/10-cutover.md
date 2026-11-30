@@ -77,3 +77,7 @@ Linux、Node 24.22.1 持共享锁运行 `pnpm exec vitest run plugins/homecli/te
 看板恢复夹具使用现行 `widget:homecli:entry` 卡片，继续核对恢复与落盘后的实例 ID、布局、配置及隐藏状态，也继续覆盖 Tasks、Notes 和 Inbox 已有的 v1 业务卡恢复行为。Linux、Node 24.22.1 持共享锁单跑 `pnpm exec vitest run apps/engine/test/dashboard-recovery.test.ts`，修复前 1 项失败，修复后 6 项全部通过。
 
 CSS 检查器的插件前缀登记由 `agent-` 切换为 `homecli-`。定向探针确认两份 homecli 样式中的 91 个现行类名全部通过。Knip 在 homecli 工作区登记宿主 Windows 自带的 `taskkill.exe`，并清掉没有消费者的类型导出。全仓检查由 Lead 执行。 [提交与验证记录](11-candidate.md#全量-vitest-与静态检查后续修复2026-12-01)
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：全仓切换为 `homecli` 命名与 104 项能力描述符，`tool-exposure.test.ts`、`packages/vault/test/package.test.ts`、`apps/engine/test/dashboard-recovery.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/workflows/web-share.spec.ts`（`c2-e2e-workflows-2.log`）、`c12-static.log`（lint/knip/notices 0 错误）与 `c12-typecheck.log`（0 错误）通过。Windows/macOS 安装包与真实外部历史迁移验证为未验证（用户自测）。

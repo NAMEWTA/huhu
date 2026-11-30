@@ -56,3 +56,7 @@ CPU 为 Intel i7-12700，8 个逻辑 CPU，约 30 GiB 内存。每问热测 12 �
 ### 第二轮审查补充
 
 `b2e932d6` 修复扫描／排名核查超预算时的新鲜度。返回 `unknown`、`partial / check_budget`，清空 `processedThrough`，命中与顶层保持一致。正常预算仍返回 `current`。在 Linux 持锁运行 `pnpm exec vitest run plugins/notes/test/knowledge-recall.engine.test.ts`，5 例通过。新增 1 ms 预算用例覆盖 `freshness: required`。 [审查记录](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/review/t245-review02.md#L60) · [M8 运行记录](M08-time-forget-restore.md)
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：混合检索与撤权 fence 单测在全量 Vitest（`c12-vitest.log`）通过，`tests/e2e/knowledge/hybrid-search.spec.ts`（`c2-e2e-knowledge-3.log`）通过。Windows/macOS 安装包内原生向量扩展与真实模型为未验证（用户自测）。

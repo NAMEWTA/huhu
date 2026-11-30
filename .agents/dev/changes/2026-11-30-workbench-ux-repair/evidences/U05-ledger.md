@@ -119,3 +119,7 @@ Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 S
 - P4 桌面来源页面完成回环 OAuth 登录并注销
 
 **未运行。** 本轮未执行 Playwright 用例或截图对照，U07 的实测一屏高度与原会话预览由 Lead 在整合候选复跑。自动化派遣的真实 Codex 仍使用既定 `HUHU_CODEX_DISPATCH_BIN`。Windows/macOS、真实 SSH 与密钥、真实远程 HC machine 和发布打包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）；HomiBook 实机同态并排截图留作未验证**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`plugins/ledger/test/` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/workflows/ledger.spec.ts`（`c2-e2e-workflows-2.log`）与 U09 第 3 组「账本总览与报表」18/18（`u09d-3.log`）全通过。HomiBook 实机截图并排与 Windows/macOS 为未验证（用户自测）。

@@ -24,3 +24,7 @@
 - 修复随 `03dcd98c837e4e7bfba6b597b5f200fd8bbfe30f` 提交。对账失败时，检索、命中与上下文将新鲜度标为 `unknown`，覆盖标为 `partial`，并清空确定的处理上限。Wiki 严格读取与自动检索也检查这一状态。游标随对账状态改变而失效。
 - `knowledge.read.section` 在分页和预算计算前定位 Markdown 标题小节，包含其子节，并跳过围栏和缩进代码。有效的小节游标只能继续同一小节。找不到标题时返回 `NOT_FOUND`。
 - 持锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-recall.engine.test.ts`，4 例通过。新增用例模拟对账失败状态，并通过真实 Engine 读取跨页小节，检查代码围栏、相邻小节、缺失小节及跨小节游标。Notes 包级类型检查通过。日志见主检出 `temp/dev/2026-11-29-issue-18-knowledge-memory/M09a-first-wiki/` 的 `review-m4.log` 与 `notes.typecheck.log`。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：全量 Vitest（`c12-vitest.log` + `safe.engine.test.ts` 修复后 2783/2783 通过）、`tests/e2e/knowledge/unified-recall.spec.ts`（`c2-e2e-knowledge-4.log`）、`tests/e2e/workflows/acceptance.spec.ts`（`c3-e2e-rest.log`）与 `tests/e2e/knowledge/knowledge-combined.spec.ts`（`c12-e2e-combined.log`）均通过。真实外部模型与 Windows/macOS 为未验证（用户自测）。

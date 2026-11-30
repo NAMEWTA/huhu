@@ -24,3 +24,7 @@
 ### 第二轮审查补充
 
 `b2e932d6` 将唯一合规材料超出默认预算的发生记录为 `blocked / MATERIAL_BUDGET`。记忆面板显示预算原因，超预算时不调用模型，也不推进来源断点。在 Linux 持锁运行 `pnpm exec vitest run plugins/notes/test/knowledge-jobs.engine.test.ts`，3 例通过。9 KiB 量级的来源默认受阻，显式提高预算后模型收到材料并正常提交无候选结果。 [审查记录](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/review/t245-review02.md#L66) · [M8 运行记录](M08-time-forget-restore.md)
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：计划与适配器单测在全量 Vitest（`c12-vitest.log`）通过，`tests/e2e/knowledge/knowledge-plans.spec.ts`（`c2-e2e-knowledge-3.log`）与 `tests/e2e/workflows/automation-center.spec.ts`（`c2-e2e-workflows-1.log`）通过，Notes 无私有定时器（`pnpm lint` 调度规则门禁 0 错误，`c12-static.log`）。真实外部模型服务为未验证（用户自测）。

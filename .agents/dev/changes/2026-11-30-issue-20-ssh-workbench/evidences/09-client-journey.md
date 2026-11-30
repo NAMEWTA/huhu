@@ -81,3 +81,7 @@ Linux 验证逐项持共享锁，使用 Node 24.22.1。
 Lead 运行 `tests/e2e/ssh/client-files.spec.ts` 的「D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原件」。用例追加同大小、同修改时间的切页改写，检查摘要冲突和浏览器无文件发布。`tests/e2e/ssh/entry-parity.spec.ts` 与 `tests/e2e/ssh/owned.spec.ts` 的 CLI/HTTP MCP 用例继续用于同一候选复验。
 
 真实 SSH、真实密钥、异机文件系统、Windows/macOS 和发布包为未验证（用户自测）。Linux 浏览器和系统保存选择器待 Lead 复验。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`apps/cli/test/ssh-client-journey.test.ts`、`web-journey.engine.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/ssh/entry-parity.spec.ts`、`tests/e2e/ssh/invited-journey.spec.ts`、`tests/e2e/ssh/owned.spec.ts`、`tests/e2e/ssh/import.spec.ts`（`c2-e2e-ssh-1.log`、`c3-e2e-rest.log`）均通过。真实 SSH 主机、真实密钥与异机文件系统为未验证（用户自测）。

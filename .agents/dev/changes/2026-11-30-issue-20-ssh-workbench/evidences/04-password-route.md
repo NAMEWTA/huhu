@@ -98,3 +98,7 @@ Lead 复跑以下 Playwright 用例。
 - `tests/e2e/ssh/trust.spec.ts` · B01 B03 B04 四跳连接分别核对指纹及 C 的两轮回答，断开清理所有跳点
 
 未运行 Linux Playwright、截图、构建、打包和全量套件。Windows、macOS、真实 SSH 主机和密钥、真实远程 HC machine 及 release 打包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`host-auth.engine.test.ts`、`route-edits.test.ts`、`draft-and-keys.test.ts`、`workbench-baseline.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/ssh/host-records.spec.ts`（`c2-e2e-ssh-1.log`）、`tests/e2e/ssh/trust.spec.ts`（`c2-e2e-ssh-2.log`）、`tests/e2e/workflows/acceptance.spec.ts` 跳板与认证方式用例（`c3-e2e-rest.log`、`c5-e2e-auth.log`）均通过。真实 OpenSSH 四节点网络、真实密码/密钥与 OTP 为未验证（用户自测）。

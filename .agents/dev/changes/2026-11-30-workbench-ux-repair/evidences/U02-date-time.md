@@ -66,3 +66,7 @@ Lead 复跑以下用例。
 - `tests/e2e/workflows/acceptance.spec.ts` · 任务详情的一次性跟进可辨别时钟回拨、改期和取消。
 
 Windows/macOS 和发布包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`packages/ui/test/date-fields.test.tsx`（含 React Aria 3.53.1 F10 补丁回归共 11 例）在全量 Vitest（`c12-vitest.log`）通过，`lint-date-inputs` 门禁 0 错误（`c12-static.log`），`tests/e2e/workflows/task-journey.spec.ts`、`tests/e2e/workflows/ledger.spec.ts`、`tests/e2e/workflows/automation-center.spec.ts`、`tests/e2e/workflows/acceptance.spec.ts` 与 U09 任务/账本/自动化矩阵（`u09c-2.log`、`u09d-3.log`、`u09c-5.log` 各 18/18）全通过。Windows/macOS 为未验证（用户自测）。

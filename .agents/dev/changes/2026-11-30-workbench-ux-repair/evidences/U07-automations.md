@@ -86,3 +86,7 @@ Lead 复跑派遣用例时传入 `HUHU_CODEX_DISPATCH_BIN=/home/wta/projects/huh
 - `pnpm --filter @huhu/plugin-automations run typecheck` · 0 错误 · [task08-type-automations.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-type-automations.log)
 
 Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 SSH 主机和密钥、真实远程机器及 release 打包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`plugins/automations/test/` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/workflows/automation-forms.spec.ts`、`tests/e2e/workflows/automation-center.spec.ts`（`c2-e2e-workflows-1.log`）与 `u09c-5.log`（18/18）全通过。Windows/macOS 为未验证（用户自测）。

@@ -34,3 +34,7 @@
 - `5052f1194ae18368c5f32e730d3019b7920d7cd9` 逐字同步 #19 供方提交 `839c37295439d98757c0d70f3507a8295cdb39de` 的 `packages/contracts/src/native-history.ts`。双方 Git blob 均为 `16890f0d24e18993f877d7f7f2b4bbfc9f58a13e`，共享夹具无需修改。
 - Notes 将原生 `tool` 消息按工具回执处理，保留获准的有界原句及父事件定位。在线查询与留存均应用同一脱敏和注入隔离。过长或不可投影的回执保留供方的遗漏原因，读取与摄取显示 `partial`。
 - 持同一验证锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-ingestion.test.ts`，10 项通过。Contracts、Notes 包的 `run typecheck` 均为 0 错误。原始日志为 `native-tool-consumer-verified.log`、`native-tool-contracts-typecheck.log` 与 `native-tool-plugin-notes-typecheck.log`，目录同上。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`plugins/notes/test/knowledge-ingestion.test.ts` 与 `plugins/homecli/test/history-evidence-window.test.ts` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/knowledge/evidence-ingestion.spec.ts`（`c2-e2e-knowledge-2.log`）与 `tests/e2e/knowledge/knowledge-combined.spec.ts`（`c12-e2e-combined.log`）通过，并随 #19 10 统一切换至 `homecli` 与 `NATIVE_HISTORY_SERVICE`。真实远程 HC machine 与真实 provider 历史为未验证（用户自测）。

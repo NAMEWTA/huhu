@@ -90,3 +90,7 @@ Lead 复跑 `tests/e2e/workflows/mcp-aggregation.spec.ts` 的「U08 网关工具
 - `tests/e2e/workflows/vault-commit.spec.ts` · 「F04 获邀 Web 在系统拒收后可取消，按同一修订确认才永久删除」。
 
 本轮未运行 Playwright、整库套件、全仓 lint 或 Knip。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、release 打包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：网关与扩展单测在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/workflows/gateway-package-boundaries.spec.ts`（`c2-e2e-workflows-1.log`）、`tests/e2e/workflows/mcp-aggregation.spec.ts`（`c2-e2e-workflows-2.log`）、`tests/e2e/ssh/management-grants.spec.ts`（`c12-e2e-grants.log`）与 `u09b-6.log`（18/18）全通过。Windows/macOS 为未验证（用户自测）。

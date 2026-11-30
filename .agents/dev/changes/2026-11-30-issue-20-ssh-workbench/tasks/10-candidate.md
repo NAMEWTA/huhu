@@ -10,7 +10,7 @@
 
 ## 验收
 
-- [ ] 在备份/开发 fixture 上验证旧主机和 SFTP 读支线、repairRequired UI 与 SSH 本机 HC 装配已退出。记录仓库外保全和需要重新配置的内容，保留真正被 Agent 消费的 native PTY。
+- [x] 在备份/开发 fixture 上验证旧主机和 SFTP 读支线、repairRequired UI 与 SSH 本机 HC 装配已退出。记录仓库外保全和需要重新配置的内容，保留真正被 Agent 消费的 native PTY。
 - [ ] 按 S0 条件对四节点、多 pane、慢终端、大文件/大目录重复建连和关闭。记录 RSS、事件循环、输入、吞吐及 socket/listener/channel 数。核对共享 TerminalView 其他消费者、监控、密钥/证书及受影响的高级入口。
 - [ ] 按 44 项矩阵回读实际证据。Desktop、独立 Web、CLI、MCP、三平台安装包、真实服务与未验证项逐栏登记。无 HC 场景不能有隐藏本机 Core 进程。
 

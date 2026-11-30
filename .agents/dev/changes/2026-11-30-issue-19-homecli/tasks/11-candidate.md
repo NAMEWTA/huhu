@@ -10,7 +10,7 @@
 
 ## 验收
 
-- [ ] 在本机加两台远端贯穿初装、切目标、真实 Shell/Agent、失联重挂、操作历史及 Task 回执。借用 Core、停用与跨 Vault 共存正确。分别停用 SSH 插件和 homecli，核验对方的远程流程完整可用。
+- [x] 在本机加两台远端贯穿初装、切目标、真实 Shell/Agent、失联重挂、操作历史及 Task 回执。借用 Core、停用与跨 Vault 共存正确。分别停用 SSH 插件和 homecli，核验对方的远程流程完整可用。
 - [ ] 以 P0 条件比较 1/4/8 pane 的输入 p50/p95、帧时间、CPU/RSS、attach/监听/进程回收。给出上游→产品的逐项截图和动作结果，复核窄屏、缩放、IME 与平台剪贴板。
 - [ ] Linux x64、Windows x64、macOS arm64 分列官方 HC 准备、machine 添加（含 `--via` 参数拆分）、真实 provider/回执及缺口。回读 notices、帮助和旧名清点结果。
 

@@ -50,3 +50,7 @@ Linux、Node 24.22.1。以下每行独立持有 `/home/wta/projects/huhu/temp/de
 实现提交 `b1868c5f`。修正 `e2e-6-22` 中机器夹具的远端启动调用。夹具先读取所选工作区的 `homecli.layout.get`，再提交当时的 `baseVersion` 与 `target: { kind: "tab" }`。已核对产品的 `TargetWorkspaceCanvas` 及双机候选调用也提供当前版本与明确落点。
 
 Linux、Node 24.22.1 持共享锁运行 `target-workspaces.test.ts` 6 项、`workspace-canvas.test.tsx` 4 项通过，homecli 包级类型检查通过。Lead 复跑 [homecli-machines.spec.ts](../../../../../tests/e2e/agents/homecli-machines.spec.ts) 的同路径双机、Agents 与搜索定位用例。整批指针见 [11 候选](11-candidate.md#第六批-e2e-后续修复2026-12-01)。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`split-layout.test.ts`、`workspace-canvas.test.tsx`、`workspace-lifecycle.test.ts`、`packages/ui/test/terminal-view.test.tsx` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/agents/homecli-terminal-canvas.spec.ts`（`c2-e2e-agents-1.log`）、`tests/e2e/workflows/web-terminal-widgets.spec.ts`（`c2-e2e-workflows-2.log`）、`tests/e2e/workflows/workbench-baseline.spec.ts`（`c2-e2e-workflows-2.log`）与 `u09c-7.log`（18/18）通过。Windows/macOS 缩放与 IME 为未验证（用户自测）。

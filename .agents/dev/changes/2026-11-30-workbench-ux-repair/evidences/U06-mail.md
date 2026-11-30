@@ -45,3 +45,7 @@ Lead 复跑以下用例。
 - `tests/e2e/workflows/mail.spec.ts` · 窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消。
 
 Windows/macOS 和发布包未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）；one-mail 实机同态并排截图留作未验证**（2026-12-01，Lead）`main@544b6629` 整合候选核验：`plugins/mail/test/` 在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/workflows/mail.spec.ts`（`c3-e2e-ux.log`）、`tests/e2e/workflows/workbench-pages.spec.ts`（`c2-e2e-workflows-2.log`）与 `u09c-4.log`（18/18）全通过。one-mail 实机截图并排、真实邮箱服务与 Windows/macOS 为未验证（用户自测）。

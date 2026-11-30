@@ -59,7 +59,7 @@
 | Node / pnpm | Node `26.11.1`（另装 `24.22.1` 对齐 CI），pnpm `12.10.1` | `>=24`；pnpm 版本固定于 [package.json](../../../package.json) | 满足 |
 | Go | `1.27.1` | 原生 PTY 最低 `1.26.0`（[go.mod](../../../native/agent-pty/go.mod)），发布 CI 固定 `1.26.7` | 满足 |
 | Agent CLI | Codex `0.172.0`、Claude Code `2.1.332`、Pi `1.7.0` | 团队文件所列 CLI | 可执行 |
-| Herdr Core | `hc 0.1.22`；仓库随包锁定 `0.1.19`（[herdr.lock.json](../../../scripts/herdr.lock.json)） | #19 计划改为宿主官方 HC | 现状满足；#19 落地后此行更新 |
+| Herdr Core | 宿主官方 `hc 0.1.22`（`/home/wta/.local/bin/hc`）；仓库内随包 HC 与 `scripts/herdr.lock.json` 已随 #19 03 移除 | #19 统一使用宿主官方 HC | 满足（2026-12-01 核验） |
 | 桌面与测试 | `xvfb-run`、`xauth` 可用；Electron 44.9.1、Playwright、Vitest 已安装 | [package.json](../../../package.json) | 满足（2026-11-24 核验，依赖未变） |
 | 新 worktree | 需要 `pnpm install`（计入重负载名额）后才能跑测试或构建 | 项目指令 | 只检出不安装时不占重负载名额 |
 
@@ -67,7 +67,7 @@
 
 | 任务/所有者 | 位置 | 实例 | 预算 | 状态与释放条件 |
 | --- | --- | --- | --- | --- |
-| 本次 Huhu Lead | 主检出 | Claude Code PID `369086`，Herdr Core 终端 `t22h` | 1 个会话名额 | 运行中，会话结束后释放 |
+| 当前无活跃 wave worker 或额外 worktree | 主检出 `/home/wta/projects/huhu`（`main`） | 仅当前主会话（Lead） | 1 个会话名额、1 个主检出 | 2026-12-01 已回收工作台第二波全部临时 worker（`t240`–`t247`）及三个额外 worktree（`wave-knowledge`、`wave-remote`、`wave-ux`），`MemAvailable` 22 GiB、磁盘可用 140 GiB（51%）、inode 16%。 |
 
 2026-11-24 记录中的两套旧验收 Electron/Codex 进程树已不存在（本次进程列表中没有对应 PID），预留已释放。没有额外 worktree。
 

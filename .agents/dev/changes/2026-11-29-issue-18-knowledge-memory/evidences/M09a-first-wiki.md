@@ -40,3 +40,7 @@
 - 复用现有 Wiki 单文件编辑、来源规则与 Notes CAS 保存。此次无新增上游移植。
 - 在共享验证锁内以 `volta run --node 24.22.1 pnpm exec vitest run <文件>` 逐一验证 `plugins/notes/test/knowledge-wiki.engine.test.ts`、`packages/kernel/test/knowledge-access.test.ts` 和 `plugins/notes/test/knowledge-authorization.engine.test.ts`。依次通过 6、3、2 例。`volta run --node 24.22.1 pnpm --filter <包名> run typecheck` 核对 `@huhu/kernel`、`@huhu/plugin-notes`，均退出 0。原始日志在本票既有目录下的 `task07-*.log`。
 - 待 Lead 复跑 `tests/e2e/knowledge/wiki-first-build.spec.ts`「M09a Wiki 构建可查看准确来源并保留并发编辑草稿」。原有三份来源覆盖、侧栏引用和草稿断言均保留。本轮 worker 未运行 Electron E2E、全量验证、构建或发布打包。Windows/macOS、真实 SSH/密钥和远程 HC 未验证（用户自测）。
+
+## Lead 验收
+
+**通过（Linux 整合候选）**（2026-12-01，Lead）`main@544b6629` 整合候选核验：Wiki 首次构建单测在全量 Vitest（`c12-vitest.log`）通过；`tests/e2e/knowledge/wiki-first-build.spec.ts`（`c2-e2e-knowledge-4.log`）、`tests/e2e/knowledge/editor-s3-properties.spec.ts`（`c2-e2e-knowledge-2.log`）与 `ux-matrix` 知识库 18/18（`c12-e2e-u09-1.log`）通过。真实外部模型编译质量与 Windows/macOS 为未验证（用户自测）。
