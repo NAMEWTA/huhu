@@ -74,7 +74,9 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
 
     const downloading = web.waitForEvent("download");
     await files.getByRole("button", { name: "下载 " + label, exact: true }).click();
+    await expect(files.getByText("已提交浏览器保存", { exact: true })).toBeVisible();
     const downloaded = await downloading;
+    expect(downloaded.suggestedFilename()).toBe(label);
     const actual = await downloaded.path();
     expect(actual).toBeTruthy();
     expect(await readFile(actual!)).toEqual(bytes);

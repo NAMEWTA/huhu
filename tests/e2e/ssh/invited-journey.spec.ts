@@ -65,8 +65,9 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
     await web.getByRole("button", { name: "新建规则" }).click();
     const rule = web.getByRole("dialog", { name: "新建转发规则" });
     await rule.getByLabel("规则名称").fill("获邀 Web 监听");
-    await rule.getByLabel("SSH 主机").selectOption(id);
-    await rule.getByLabel("转发模式").selectOption("socks5");
+    await rule.getByRole("combobox", { name: "SSH 主机", exact: true }).selectOption(id);
+    await rule.getByRole("combobox", { name: "转发模式", exact: true }).selectOption("socks5");
+    await expect(rule.getByRole("combobox", { name: "出口中继", exact: true })).toHaveValue("ssh");
     await rule.getByLabel("自动分配监听端口").check();
     await rule.getByRole("button", { name: "保存规则" }).click();
     const row = web.getByTestId("ssh-forward-rule").filter({ hasText: "获邀 Web 监听" });

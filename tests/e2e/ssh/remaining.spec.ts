@@ -197,7 +197,7 @@ test("SSH 密钥库生成公开摘要，草稿测试可达后由字段修改清�
     await dialog.getByRole("button", { name: "测试连接", exact: true }).click();
     await expect(dialog.getByRole("status")).toContainText("第 1 跳可达");
     await dialog.getByLabel("用户名").fill("edited");
-    await expect(dialog.getByRole("status")).toBeEmpty();
+    await expect(dialog.getByRole("status")).toHaveText("测试结果已过期，请重新测试。");
     expect(await desktopCall(page, "ssh.hosts.list")).toEqual([]);
     expect(await desktopCall(page, "ssh.shells.list")).toEqual([]);
     expect(await desktopCall(page, "ssh.connections.status")).toEqual([]);
@@ -570,6 +570,11 @@ test("H3.2 路由页批量关联、覆盖与启停，旧 Shell 保留原连接�
     expect(await desktopCall(page, "ssh.shells.list", { hostId: a.hostId })).toEqual(expect.arrayContaining([expect.objectContaining({ id: shell.id, state: "running" })]));
     await desktopCall(page, "ssh.disconnect", { hostId: a.hostId });
     await connect();
+    await expect.poll(async () => {
+      const direct = await status();
+      return direct?.state === "waiting" ? direct.prompt : undefined;
+    }).toMatchObject({ hop: 0, fingerprint: target.fingerprint });
+    await approve(page, a.hostId);
     await expect.poll(connectedPath).toEqual([a.hostId]);
 
     await selectBatch();
@@ -680,10 +685,12 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await expect(firstToolbar.getByRole("button", { name: "移至分栏下方" })).toBeFocused();
     expect(attached()).toEqual(initialAttachments);
 
-    const tabs = run.getByRole("tablist", { name: "内部标签" });
-    const aliasTab = tabs.getByRole("tab", { name: "目标甲别名", exact: true });
-    await expect(tabs).toHaveAttribute("aria-orientation", "horizontal");
-    await tabs.getByRole("tab", { name: "目标甲", exact: true }).press("End");
+    const tablist = run.getByRole("tablist", { name: "内部标签" });
+    const tabs = run.getByRole("tab");
+    const firstTab = run.getByRole("tab", { name: "目标甲", exact: true });
+    const aliasTab = run.getByRole("tab", { name: "目标甲别名", exact: true });
+    await expect(tablist).toHaveAttribute("aria-orientation", "horizontal");
+    await firstTab.press("End");
     await expect(aliasTab).toBeFocused();
     await expect(aliasTab).toHaveAttribute("aria-selected", "true");
     await expect(panes.last().getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
@@ -691,11 +698,11 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await run.getByText("本机布局偏好", { exact: true }).click();
     await run.getByLabel("工作区标签方向").selectOption("left");
     await run.getByRole("checkbox", { name: "纵向标签按同目标分组" }).check();
-    await expect(tabs.getByTestId("ssh-workspace-tab-group")).toHaveText(`fixture@127.0.0.1:${target.port}`);
-    await expect(tabs).toHaveAttribute("aria-orientation", "vertical");
-    await expect(tabs.getByRole("tab")).toHaveText(["目标甲", "目标甲别名", "另一目标"]);
+    await expect(run.getByTestId("ssh-workspace-tab-group")).toHaveText(`fixture@127.0.0.1:${target.port}`);
+    await expect(tablist).toHaveAttribute("aria-orientation", "vertical");
+    await expect(tabs).toHaveText(["目标甲", "目标甲别名", "另一目标"]);
     await aliasTab.press("ArrowDown");
-    const otherTab = tabs.getByRole("tab", { name: "另一目标", exact: true });
+    const otherTab = run.getByRole("tab", { name: "另一目标", exact: true });
     await expect(otherTab).toBeFocused();
     await expect(run.getByRole("tabpanel", { name: "另一目标", exact: true })).toBeVisible();
     await expect(panes.nth(1).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
@@ -744,15 +751,15 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await expect(run).toBeVisible();
     await expect(firstPane).toHaveAttribute("data-session-id", originalPanes[0]!.sessionId!);
 
-    await tabs.getByRole("tab", { name: "目标甲", exact: true }).click();
+    await firstTab.click();
     await page.evaluate(() => {
       const key = "huhu.ssh.device-preferences.v1";
       const preferences = JSON.parse(localStorage.getItem(key) ?? "{}");
       localStorage.setItem(key, JSON.stringify({ ...preferences, collapseVerticalGroups: true }));
       window.dispatchEvent(new StorageEvent("storage", { key }));
     });
-    await expect(tabs.getByRole("tab")).toHaveCount(2);
-    await tabs.getByRole("tab", { selected: true }).press("Shift+F10");
+    await expect(tabs).toHaveCount(2);
+    await run.getByRole("tab", { selected: true }).press("Shift+F10");
     await page.getByRole("button", { name: "全部关闭", exact: true }).click();
     const closing = page.getByRole("dialog", { name: "关闭 3 个标签？" });
     await expect(closing.getByRole("listitem")).toHaveCount(3);

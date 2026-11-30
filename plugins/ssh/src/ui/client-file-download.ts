@@ -99,7 +99,7 @@ async function downloadClientFile(engine: EngineClient, session: FileSession, re
           offset,
           ...(expectedRevision && { expectedRevision }),
         },
-        { signal },
+        { write: true, signal },
       );
       signal.throwIfAborted();
       const bytes = Uint8Array.from(atob(page.dataBase64), (character) => character.charCodeAt(0));

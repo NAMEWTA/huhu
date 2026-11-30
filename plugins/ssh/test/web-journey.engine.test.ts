@@ -5,12 +5,15 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult } from "@huhu/contracts";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
+import { EngineClient } from "../../../packages/workbench/src/engine-client/client.js";
+import type { FileSession } from "../src/shared/files.js";
 import type { ConnectionStatus } from "../src/shared/trust.js";
 import type { ForwardRule, ForwardRun } from "../src/shared/forwarding.js";
+import { browserDownloads } from "../src/ui/client-file-download.js";
 import { startWorkbenchTopology } from "./workbench-topology.js";
 
 test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH route and uses its existing terminal, file and tunnel services", { timeout: 30_000 }, async () => {
@@ -104,7 +107,8 @@ test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH ro
     terminal.send(Buffer.from("workbench-D\n"));
     await expect.poll(() => Buffer.concat(chunks).toString()).toContain("ECHO:workbench-D");
 
-    const { fileSessionId } = data(await web<{ fileSessionId: string }>("ssh.fileSessions.open", { hostId, shellId: shell.id, attached: true }));
+    const session = data(await web<FileSession>("ssh.fileSessions.open", { hostId, shellId: shell.id, attached: true }));
+    const { fileSessionId } = session;
     const remotePath = "/home/test/浏览器 D.bin";
     const payload = Buffer.from([0, 1, 255, 10]);
     const sha256 = createHash("sha256").update(payload).digest("hex");
@@ -118,6 +122,32 @@ test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH ro
     const large = Buffer.alloc(300 * 1024, 91);
     const largePath = "/home/test/多块.bin";
     remote.fs.files.set(largePath, large);
+    const client = new EngineClient({ baseUrl: origin, vaultId: engine.vault.id }, (url, init) => {
+      const sessionHeaders = new Headers(init?.headers);
+      for (const [name, value] of Object.entries(headers)) sessionHeaders.set(name, value);
+      return fetch(url, { ...init, headers: sessionHeaders });
+    });
+    const chunksWritten: Uint8Array[] = [];
+    const writer = {
+      async write(bytes: Uint8Array) {
+        chunksWritten.push(bytes);
+      },
+      close: vi.fn(async () => undefined),
+      abort: vi.fn(async () => undefined),
+    };
+    vi.stubGlobal("window", { showSaveFilePicker: async () => ({ createWritable: async () => writer }) });
+    try {
+      const downloads = browserDownloads(client);
+      await downloads.start(session, largePath, "多块.bin", large.length);
+      const results = downloads.snapshot();
+      expect(results, results[0]?.error).toMatchObject([{ state: "done", bytes: large.length }]);
+      expect(chunksWritten.map(({ length }) => length)).toEqual([256 * 1024, 44 * 1024]);
+      expect(Buffer.concat(chunksWritten)).toEqual(large);
+      expect(writer.close).toHaveBeenCalledOnce();
+      expect(writer.abort).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
     const { fileSessionId: copyId } = data(await web<{ fileSessionId: string }>("ssh.fileSessions.open", { fromFileSessionId: fileSessionId }));
     const copy = { fileSessionId: copyId };
     await expect

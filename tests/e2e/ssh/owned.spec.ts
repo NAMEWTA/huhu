@@ -256,7 +256,7 @@ for (const entry of ["CLI", "HTTP MCP"]) {
         const run = accepted<{ id: string; listener: unknown }>(await invoke(forward, { ...requested, id: more.id, expectedRevision: more.revision, intentKey: randomUUID() }));
         allForwards.push(run.id);
         if (mode === "remote") {
-          expect(run.listener).toEqual({ device: "remote", requestedHost: "127.0.0.1", requestedPort: remotePort, binding: "server-policy-unknown" });
+          expect(run.listener).toEqual({ device: "remote", requestedHost: "127.0.0.1", requestedPort: remotePort, port: remotePort, binding: "server-policy-unknown" });
           const socket = createConnection(remotePort, "127.0.0.1");
           try {
             const [greeting] = await once(socket, "data", { signal: AbortSignal.timeout(3000) });
