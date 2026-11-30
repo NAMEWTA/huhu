@@ -251,15 +251,16 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
           mail.withMailSnapshot(vault.files, () => {
             signal.throwIfAborted();
             const mailSelection = mail.mailPackageSelection(vault.files);
-            const knowledgeSelection = notes.knowledgePackageSelection(vault.files, knowledgeWriter, desktop);
+            const definitions = [mail.mailAccountPackageFile(vault.files), ...ssh.sshPortablePackageFiles(vault.files)];
+            const portableDefinitions = new Set(definitions.map(({ path }) => path));
+            const knowledgeSelection = notes.knowledgePackageSelection(vault.files, knowledgeWriter, desktop, portableDefinitions);
             const ledgerSelection = desktop ? ledger.ledgerPackageSelection(vault.files, includeAttachments) : undefined;
             const computedFiles = new Map(ledgerSelection?.computedFiles);
             if (workspace) computedFiles.set(homecli.workspacePackagePath, workspace.bytes);
             for (const [file, bytes] of spaceCatalog) computedFiles.set(file, bytes);
-            const definitions = [mail.mailAccountPackageFile(vault.files), ...ssh.sshPortablePackageFiles(vault.files)];
             return read(signal, {
               computedFiles,
-              externalFiles: new Set(definitions.map(({ path }) => path)),
+              externalFiles: portableDefinitions,
               includeFile(relative) {
                 const normalized = relative.toLowerCase();
                 if (normalized === homecli.workspacePackagePath) return relative === normalized && workspace !== undefined;

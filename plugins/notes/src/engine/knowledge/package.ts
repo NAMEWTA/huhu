@@ -37,7 +37,7 @@ function affected(value: unknown, selectors: readonly MemoryTombstone[]): boolea
   return value !== null && typeof value === "object" && Object.values(value).some((row) => affected(row, selectors));
 }
 
-export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWriter, backup: boolean) {
+export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWriter, backup: boolean, portableDefinitions?: ReadonlySet<string>) {
   const view = writer.snapshot();
   const deleted = tombstones(view);
   const authorities = view.entries(resources).map((rel) => readKnowledgeRecord(view, rel, KnowledgeAccessResource)!.data);
@@ -62,7 +62,7 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
   const includeFile = (path: string) => {
     const key = folded(path);
     if (key === credentials || activityDirectories.some((part) => key.startsWith(part))) return false;
-    if (!backup && [".huhu/drafts/", ".huhu/module-credentials/"].some((part) => key.startsWith(part))) return false;
+    if (!backup && (key.startsWith(".huhu/drafts/") || (key.startsWith(".huhu/module-credentials/") && !portableDefinitions?.has(path)))) return false;
     if (matchPath(key, KNOWLEDGE_DIR)) return backup && captured.has(path);
     if (key.startsWith(versions)) {
       const id = key.slice(versions.length).split("/")[0]!;
