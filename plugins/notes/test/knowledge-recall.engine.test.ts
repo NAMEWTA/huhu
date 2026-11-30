@@ -3,9 +3,10 @@ import { mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type CapabilityResult, type KnowledgeCapabilityName, type KnowledgeCapabilityOutput } from "@huhu/contracts";
+import { KnowledgeCatalog } from "../src/engine/knowledge/catalog.js";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 function success<T>(result: CapabilityResult<T>) {
   if (!result.ok) throw new Error(JSON.stringify(result.error));
@@ -108,6 +109,61 @@ test("a single MCP session charges tools, resources and bootstrap, with bounds a
     expect(partial.content).toContain("budget-canary");
     success(await desktop("gateway.update", { capability: "knowledge.context.get", exposed: false }));
     expect((await rpc("resources/read", { uri: "huhu://knowledge/core" })).error).toBeDefined();
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);
+
+test("required freshness remains unknown when source reconciliation fails", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-reconcile-"));
+  writeFileSync(path.join(directory.path, "Scope.md"), "# Reconciliation canary\nThis corpus has one exact original.\n");
+  let catalog: KnowledgeCatalog | undefined;
+  const original = KnowledgeCatalog.prototype.reconcile;
+  const spy = vi.spyOn(KnowledgeCatalog.prototype, "reconcile").mockImplementation(function (this: KnowledgeCatalog, ...args) {
+    catalog = this;
+    return original.apply(this, args);
+  });
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  try {
+    const call = () => engine.dispatcher.call("desktop", {
+      capability: "knowledge.search", requestId: randomUUID(), input: { view: "raw", query: "canary", freshness: "required" },
+    }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<"knowledge.search">>>;
+    expect(success(await call()).freshness.state).toBe("current");
+    expect(catalog).toBeDefined();
+    catalog!.reconcileFailed = true;
+    const result = success(await call());
+    expect(result.freshness).toMatchObject({ state: "unknown", processedThrough: null });
+    expect(result.coverage.state).toBe("partial");
+    expect(result.index.partial).toBe(true);
+    expect(result.hits).toMatchObject([{ contentKind: "source", freshness: { state: "unknown" } }]);
+  } finally {
+    spy.mockRestore();
+    await engine.shutdown();
+  }
+}, 20_000);
+
+test("knowledge.read applies budget and continuation to the requested Markdown section", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-read-section-"));
+  const text = "---\ntitle: Section fixture\n---\n# Long prelude\n" + "x".repeat(4500) +
+    "\n\n```md\n## Later Section\nthis is fenced\n```\n\n## Later Section ##\nActual bounded answer.\n" +
+    "\n### Nested\n" + "y".repeat(4200) + "\n\n## Adjacent\nShould stay out.\n";
+  writeFileSync(path.join(directory.path, "Sections.md"), text);
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  try {
+    const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) => engine.dispatcher.call("desktop", {
+      capability, input, requestId: randomUUID(),
+    }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
+    const ref = success(await call("knowledge.search", { view: "raw", query: "Sections.md" })).hits[0]!.ref;
+    const input = { ref, section: "#later-section", budget: { maxBytes: 2500 } };
+    const first = success(await call("knowledge.read", input));
+    expect(first.content).toContain("Actual bounded answer.");
+    expect(first.content).not.toContain("this is fenced");
+    expect(first).toMatchObject({ truncated: true, nextCursor: expect.any(String) });
+    const continued = success(await call("knowledge.read", { ...input, cursor: first.nextCursor }));
+    expect(continued.content).toMatch(/^y+/);
+    expect(continued.content).not.toContain("Adjacent");
+    expect(await call("knowledge.read", { ...input, section: "Nested", cursor: first.nextCursor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call("knowledge.read", { ...input, section: "Absent" })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
   } finally {
     await engine.shutdown();
   }

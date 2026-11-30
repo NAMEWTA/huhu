@@ -24,8 +24,10 @@ import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type K
 import { safeKnowledgeText, scopeMatches, type KnowledgeMemory } from "./memory.js";
 import { KnowledgeModelError, type KnowledgeModelBudget } from "./model.js";
 import { registerKnowledgeModel, type KnowledgeModelHost } from "./model-settings.js";
-import { hashKnowledgeBytes } from "./normalize-source.js";
+import { hashKnowledgeBytes, vaultEvidenceRoot } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
+
+import { WikiCompiler } from "../wiki/compiler.js";
 
 const stage = z.enum(["extract", "consolidate", "compile", "index"]);
 type Stage = z.infer<typeof stage>;
@@ -34,7 +36,7 @@ type JobRequest = KnowledgeCapabilityInput<"knowledge.jobs.run">;
 const stages: Record<Stage, { title: string; summary: string }> = {
   extract: { title: "知识提取", summary: "从已许可来源提取带原句的候选。" },
   consolidate: { title: "知识整理", summary: "整理有来源的长期知识候选。" },
-  compile: { title: "Wiki 更新", summary: "为 Wiki 编译检查已许可资料并暂存候选。" },
+  compile: { title: "Wiki 更新", summary: "用已许可资料更新 Wiki，核对覆盖和来源修订后发布。" },
   index: { title: "知识索引", summary: "从 Vault 文件重建词法索引。" },
 };
 const planKey = (name: Stage) => "knowledge-" + name;
@@ -119,6 +121,7 @@ export function registerKnowledgeJobs(
     for (const name of stage.options) api.events.publish("entity.changed", { kind: "periodic-plan", id: planKey(name), sourcePlugin: "notes", op: "updated" });
   });
 
+  const wiki = new WikiCompiler(api, catalog, model);
   const needsInitialIndex = (name: Stage) => name === "index" && !!model.embeddingConfig() && needsVectorIndex();
 
   function publishRun(
@@ -164,6 +167,13 @@ export function registerKnowledgeJobs(
     const name = stageOf(spec.planId);
     if (!name || !ctx.isCurrent()) return "skipped";
     const manual = ctx.manualInput !== undefined;
+    if (name === "compile") {
+      if (!manual) return wiki.run({ mode: "incremental" }, ctx);
+      const fromWiki = contracts["wiki.compile"].input.safeParse(ctx.manualInput);
+      if (fromWiki.success) return wiki.run(fromWiki.data, ctx);
+      const { scope, sourceIds, budget } = run.input.parse(ctx.manualInput);
+      return wiki.run({ scope, sourceIds, budget, mode: "incremental" }, ctx);
+    }
     const input = ctx.manualInput ? run.input.parse(ctx.manualInput) : ({ stage: name } satisfies JobRequest);
     if (name === "extract" && !manual && model.configured()) await ingestion.prepareSources(input.scope, ctx.signal, ctx.occurrenceId);
     if (!ctx.isCurrent()) return "skipped";
@@ -208,7 +218,7 @@ export function registerKnowledgeJobs(
       .filter(
         (source) =>
           source.permissions.model === true &&
-          source.permissions[name === "compile" ? "wiki" : "extract"] === true &&
+          source.permissions.extract === true &&
           source.admittedHash === source.contentHash &&
           scopeMatches(source.scope, input.scope) &&
           (!input.sourceIds || input.sourceIds.includes(source.sourceId)) &&
@@ -238,7 +248,7 @@ export function registerKnowledgeJobs(
       textBytes += Buffer.byteLength(text);
       const fragmentId = `frag-${hashKnowledgeBytes(JSON.stringify([source.sourceId, source.sourceRevision]))}`;
       const ref = encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision, fragmentId });
-      material.push({ ref, text, rootEvidenceIds: [`evd-${hashKnowledgeBytes(ref)}`], sourcePath: sourcePath!, ...(version && { path: sourcePath!, version }) });
+      material.push({ ref, text, rootEvidenceIds: [vaultEvidenceRoot(source.contentHash)], sourcePath: sourcePath!, ...(version && { path: sourcePath!, version }) });
     }
     if (!material.length) {
       if (manual) await publishRun(name, view, ctx, [], undefined, false, config);
@@ -393,7 +403,7 @@ export function registerKnowledgeJobs(
       return { ...receiptId(ctx), state: "committed" as const };
     }),
   );
-  return { wakeDirty, configured: model.configured, model };
+  return { wakeDirty, configured: model.configured, model, wiki };
 }
 
 function receiptId(ctx: CapabilityContext) {

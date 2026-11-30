@@ -15,10 +15,12 @@ import { knowledgeAccessState } from "./access.js";
 import type { KnowledgeCatalog } from "./catalog.js";
 import { KnowledgeMemory, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
 import { configAt, fragmentRef, retainedFragment } from "./ingestion-store.js";
-import { hashKnowledgeBytes, knowledgeSourceTags } from "./normalize-source.js";
+import { hashKnowledgeBytes, knowledgeSourceTags, vaultEvidenceRoot } from "./normalize-source.js";
 import type { KnowledgeSnapshot } from "./publication.js";
 import { rankKnowledge, vectorKeys, type SearchDocument } from "./search.js";
 import { KnowledgeSearchIndex } from "./search-index.js";
+import { readMarkdownSection } from "./read-section.js";
+import type { WikiReader } from "../wiki/read.js";
 
 type Purpose = KnowledgeCapabilityInput<"knowledge.context.get">["purpose"];
 type Budget = KnowledgeCapabilityInput<"knowledge.search">["budget"];
@@ -50,7 +52,7 @@ export class KnowledgeRecall {
   private readonly cursorKey = randomUUID();
   private readonly volatile = new Map<string, { start: number; used: Charge }>();
 
-  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date, private readonly modelConfigured: () => boolean, readonly hybrid: KnowledgeSearchIndex) {
+  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date, private readonly modelConfigured: () => boolean, readonly hybrid: KnowledgeSearchIndex, private readonly wiki: WikiReader) {
     this.memory = new KnowledgeMemory(api, catalog, now, (ctx, refs, view = this.catalog.writer.snapshot()) => {
       for (const ref of refs) {
         const target = refParts(ref);
@@ -63,7 +65,7 @@ export class KnowledgeRecall {
   private owner(ctx: CapabilityContext) { return ctx.subject ?? ctx.caller; }
   private version(view: KnowledgeSnapshot, ctx: CapabilityContext) { return `${this.authorityVersion(view, ctx)}:${this.hybrid.status().generation}:${this.hybrid.space()?.id ?? ""}`; }
   private authorityVersion(view: KnowledgeSnapshot, ctx: CapabilityContext) {
-    return `${view.commitSeq}:${this.api.vault.index.treeRevision}:${ctx.currentKnowledge?.().stamp ?? ""}`;
+    return `${view.commitSeq}:${this.api.vault.index.treeRevision}:${Number(this.catalog.reconcileFailed)}:${ctx.currentKnowledge?.().stamp ?? ""}`;
   }
   private epochs(view: KnowledgeSnapshot) { return { policyEpoch: view.publication?.policyEpoch ?? 0, deletionEpoch: view.publication?.deletionEpoch ?? 0 }; }
   private permitted(ctx: CapabilityContext, scope: KnowledgeScope, purpose: Purpose = "recall") {
@@ -135,13 +137,18 @@ export class KnowledgeRecall {
 
   private metadata(view: KnowledgeSnapshot) {
     const indexing = this.api.vault.index.indexing;
+    const uncertain = this.catalog.reconcileFailed;
     return {
-      index: { commitSeq: view.commitSeq, indexedSeq: indexing ? 0 : view.commitSeq, indexing, partial: indexing || this.catalog.reconcileFailed, vector: "off" as const, relaxed: false },
-      indexLag: indexing ? view.commitSeq : 0,
-      coverage: indexing || this.catalog.reconcileFailed
+      index: { commitSeq: view.commitSeq, indexedSeq: indexing || uncertain ? 0 : view.commitSeq, indexing, partial: indexing || uncertain, vector: "off" as const, relaxed: false },
+      indexLag: indexing || uncertain ? view.commitSeq : 0,
+      coverage: indexing || uncertain
         ? { state: "partial" as const, reason: "index_lag" as const, gaps: [] }
         : { state: "complete" as const },
-      freshness: { state: indexing ? "pending" as const : "current" as const, checkedAt: this.now().toISOString(), manifestRevision: `r${view.commitSeq}`, processedThrough: view.commitSeq },
+      freshness: {
+        state: uncertain ? "unknown" as const : indexing ? "pending" as const : "current" as const,
+        checkedAt: this.now().toISOString(), manifestRevision: `r${view.commitSeq}`, processedThrough: uncertain ? null : view.commitSeq,
+        ...(uncertain && { reason: "source_unreachable" as const }),
+      },
       ...this.epochs(view),
     };
   }
@@ -191,7 +198,7 @@ export class KnowledgeRecall {
     const revision = source?.sourceRevision ?? `r-${hash}`;
     const fragmentId = `frag-${hashKnowledgeBytes(JSON.stringify([id, revision]))}`;
     const ref = encodeKnowledgeRef({ kind: "source", id, revision, fragmentId });
-    const root = `evd-${hashKnowledgeBytes(ref)}`;
+    const root = vaultEvidenceRoot(hash);
     const item: KnowledgeReadItem = {
       id, revision, corpus: "raw", contentKind: "source", title: title ?? (Buffer.byteLength(rel) < 1024 ? rel : path.basename(rel)), path: rel, ref,
       sourceRefs: [ref], claimIds: [], rootEvidenceIds: [root], evidence: [{ relation: "supports", ref }], evidenceStatus: "verified",
@@ -435,12 +442,15 @@ export class KnowledgeRecall {
     const budget = this.budget(ctx, input.budget);
     const title = "Vault";
     const active = !input.scope || this.permitted(ctx, scope);
-    const collections = active && budget.accept(title) ? [{
+    const collections: KnowledgeCapabilityOutput<"knowledge.describe">["collections"] = active && budget.accept(title) ? [{
       collectionId: "vault", membershipRulesRevision: 0, corpusEpoch: view.commitSeq, scope, title,
-      views: ["raw", "memory", "auto"] as const, coverage,
+      views: ["raw", "memory", "auto"], coverage,
     }] : [];
+    for (const collection of this.wiki.collections(ctx, view, input.scope)) {
+      if (budget.accept(JSON.stringify(collection))) collections.push({ ...collection, views: [...collection.views] });
+    }
     budget.finish();
-    return { contractVersion: 1, collections: collections.map(({ views, ...row }) => ({ ...row, views: [...views] })), textFormats: [...KNOWLEDGE_INITIAL_TEXT_FORMATS], index,
+    return { contractVersion: 1, collections, textFormats: [...KNOWLEDGE_INITIAL_TEXT_FORMATS], index,
       model: this.modelConfigured() ? "configured" : "unconfigured", readOrder: ["describe", "context", "search", "read", "evidence"], policyEpoch, deletionEpoch };
   }
 
@@ -450,18 +460,33 @@ export class KnowledgeRecall {
     const { cursor, budget: _requestedBudget, ...cursorKey } = input;
     const offset = this.offset(ctx, view, cursorKey, cursor);
     const deadline = performance.now() + Math.min(3000, input.budget?.maxMs ?? 3000);
+    const allMemories = requested === "memory" && query === "*";
+    const exactSource = /\.(?:md|txt)$/i.test(query);
+    const routeWiki = requested === "wiki" || requested === "auto" && !exactSource && input.collectionId !== "vault";
+    const select = async () => {
+      if (routeWiki) {
+        const wiki = this.wiki.search(ctx, view, input, deadline);
+        const preRanked = rankKnowledge(wiki.documents, query, query === "*", [], deadline);
+        if (requested === "wiki" || preRanked.hits.length) {
+          return { ...wiki, wiki, preRanked };
+        }
+        const fallback = wiki.scope && input.collectionId && input.collectionId !== "vault"
+          ? { ...input, scope: wiki.scope, collectionId: undefined } : input;
+        return { ...await this.searchDocuments(ctx, view, fallback, deadline), wiki };
+      }
+      return this.searchDocuments(ctx, view, input, deadline);
+    };
     let authority = this.authorityVersion(view, ctx);
-    let selection = await this.searchDocuments(ctx, view, input, deadline);
+    let selection = await select();
     if (this.authorityVersion(this.catalog.writer.snapshot(), ctx) !== authority) {
       if (cursor) throw errors.invalidInput("分页游标已失效，请重新查询");
       view = this.catalog.writer.snapshot();
       authority = this.authorityVersion(view, ctx);
-      selection = await this.searchDocuments(ctx, view, input, deadline);
+      selection = await select();
       if (this.authorityVersion(this.catalog.writer.snapshot(), ctx) !== authority) throw known();
     }
     const keys = vectorKeys(selection.documents);
     const modelBudget = Math.floor(deadline - performance.now());
-    const allMemories = requested === "memory" && query === "*";
     const mayEmbed = !allMemories && keys.size && safeKnowledgeText(query) && modelBudget > 0
       && Buffer.byteLength(query) + 1 <= Math.min(input.budget?.maxBytes ?? Infinity, input.budget?.maxTokens ?? Infinity);
     const vector = mayEmbed ? await this.hybrid.search(query, keys, ctx.signal,
@@ -472,11 +497,11 @@ export class KnowledgeRecall {
       if (cursor) throw errors.invalidInput("分页游标已失效，请重新查询");
       view = this.catalog.writer.snapshot();
       authority = this.authorityVersion(view, ctx);
-      selection = await this.searchDocuments(ctx, view, input, deadline);
+      selection = await select();
       if (this.authorityVersion(this.catalog.writer.snapshot(), ctx) !== authority) throw known();
     } else if (vector?.hits.length) {
       // The watcher can lag disk writes. Confirm each vector revision against the live original.
-      const current = await this.searchDocuments(ctx, view, input, deadline);
+      const current = await select();
       const keysNow = vectorKeys(current.documents);
       if (keysNow.size !== keys.size || [...keys].some((key) => !keysNow.has(key))) {
         if (cursor) throw errors.invalidInput("分页游标已失效，请重新查询");
@@ -485,7 +510,10 @@ export class KnowledgeRecall {
       if (this.authorityVersion(this.catalog.writer.snapshot(), ctx) !== authority) throw known();
       selection = current;
     }
-    const ranked = rankKnowledge(selection.documents, query, allMemories, changed ? [] : vector?.hits ?? [], deadline);
+    const selectedWiki = "preRanked" in selection && !!selection.preRanked;
+    const ranked = ("preRanked" in selection && selection.preRanked) || rankKnowledge(selection.documents, query, allMemories, changed ? [] : vector?.hits ?? [], deadline);
+    const wikiMeta = "wiki" in selection ? selection.wiki : undefined;
+    const wikiStale = wikiMeta && wikiMeta.freshness.state !== "current" && wikiMeta.freshness.state !== "missing";
     const meta = this.searchMetadata(view, selection.documents, ctx.caller === "desktop", selection.partial || ranked.partial);
     meta.index.relaxed = ranked.relaxed;
     const modelDenied = !keys.size && selection.documents.some((doc) => doc.canEmbed && !doc.canQueryModel);
@@ -500,7 +528,8 @@ export class KnowledgeRecall {
     let nextOffset = offset;
     let considered = 0;
     let more = false;
-    for (const { item, snippet, lanes } of found) {
+    for (const { item: original, snippet, lanes } of found) {
+      const item = this.catalog.reconcileFailed ? { ...original, ...this.itemMeta(view) } : original;
       const key = item.rootEvidenceIds.length ? [...item.rootEvidenceIds].sort().join(",") : item.ref;
       if (requested === "auto" && groups.has(key)) continue;
       groups.add(key);
@@ -516,16 +545,18 @@ export class KnowledgeRecall {
     return {
       ...meta, index, queryId, hits, budget: budget.finish(), dropped: found.length - hits.length,
       evidenceStatus: hits.some((hit) => hit.evidenceStatus === "partial") ? "partial" : hits.length ? "verified" : "none",
-      route: { requested, used, reason: requested === "auto" ? "no_wiki" : "explicit_view" },
+      route: { requested, used, reason: requested !== "auto" ? "explicit_view" : selectedWiki ? "wiki_match"
+        : wikiStale ? "wiki_stale"
+          : exactSource && used.includes("raw") ? "exact_source" : "no_wiki",
+        ...(wikiMeta?.freshness.processedThrough != null && { wikiProcessedThrough: wikiMeta.freshness.processedThrough }),
+      },
       ...(more && { nextCursor: this.cursor(ctx, view, cursorKey, nextOffset) }),
-      ...(requested === "wiki" && {
-        freshness: { ...meta.freshness, state: "missing", reason: "never_built" },
-        coverage: { state: "unknown", reason: "no_manifest", gaps: [] },
-      }),
+      ...(selectedWiki && wikiMeta && { freshness: wikiMeta.freshness, coverage: wikiMeta.coverage }),
+      ...(requested === "auto" && !selectedWiki && wikiStale && { coverage: { state: "partial" as const, reason: "pending_sources" as const, gaps: [] } }),
     };
   }
 
-  read(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.read">): KnowledgeCapabilityOutput<"knowledge.read"> {
+  async read(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.read">): Promise<KnowledgeCapabilityOutput<"knowledge.read">> {
     const view = this.catalog.writer.snapshot();
     const ref = refParts(input.ref);
     const value = ref.kind === "memory" ? (() => {
@@ -535,9 +566,13 @@ export class KnowledgeRecall {
       const item = this.memoryItem(ctx, view, row);
       if (ctx.caller !== "desktop" && item.evidenceStatus === "partial") throw known();
       return { item, content: row.statement };
-    })() : ref.kind === "wiki" ? (() => { throw known(); })() : this.raw(ctx, view, ref);
+    })() : ref.kind === "wiki" ? this.wiki.read(ctx, view, ref, input.freshness)
+      : ref.kind === "evidence" ? await this.wiki.evidence(ctx, view, ref) ?? this.raw(ctx, view, ref)
+      : this.raw(ctx, view, ref);
+    ctx.assertCapabilityCurrent?.();
     const budget = this.budget(ctx, input.budget);
-    const { item, content } = value;
+    const { item } = value;
+    const content = input.section ? readMarkdownSection(value.content, input.section) : value.content;
     const key = [item.ref, input.section ?? null];
     const offset = this.offset(ctx, view, key, input.cursor);
     const eligible = safeKnowledgeText(content);

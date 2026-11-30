@@ -24,6 +24,8 @@ import { KnowledgeRecall } from "./knowledge/recall.js";
 import { KnowledgeSearchIndex } from "./knowledge/search-index.js";
 import { knowledgeJobDescriptors, registerKnowledgeJobs } from "./knowledge/jobs.js";
 import { knowledgeModelDescriptors, type KnowledgeModelHost } from "./knowledge/model-settings.js";
+import { registerWiki, wikiDescriptors } from "./wiki/capabilities.js";
+import { WikiReader } from "./wiki/read.js";
 
 export { NotesService } from "./service.js";
 export { ArchivesService } from "./archives/service.js";
@@ -383,7 +385,7 @@ const noteTools = {
   }),
 };
 
-export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors, ...knowledgeIngestionDescriptors, ...knowledgeJobDescriptors, ...knowledgeModelDescriptors];
+export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors, ...knowledgeIngestionDescriptors, ...knowledgeJobDescriptors, ...knowledgeModelDescriptors, ...wikiDescriptors];
 
 export interface NotesOptions {
   zone?: () => string;
@@ -496,7 +498,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   );
   wakeKnowledgePlans = jobs.wakeDirty;
   const hybrid = new KnowledgeSearchIndex(jobs.model, lifetime.signal);
-  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid);
+  const wiki = new WikiReader(jobs.wiki.store);
+  registerWiki(api, jobs.wiki, wiki);
+  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid, wiki);
   api.provide("knowledgeSearchIndex", hybrid);
   registerKnowledgeRead(api, recall);
   const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).then(jobs.wakeDirty).catch(() => { knowledge.reconcileFailed = true; });

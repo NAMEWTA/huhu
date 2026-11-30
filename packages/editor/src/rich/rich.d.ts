@@ -57,6 +57,7 @@ export interface RichMarkdownEditorProps {
 }
 export function RichMarkdownEditor(props: RichMarkdownEditorProps): ReactElement;
 export function markdownSemanticallyUnchanged(baseline: string, current: string): boolean;
+export function ReadonlyPropertyPanel(props: { text: string; heading?: ReactNode; managedKeys?: readonly string[]; managedHint?: string }): ReactElement;
 export function ReadonlyMarkdown(props: Omit<RichMarkdownEditorProps, "mode" | "readOnly" | "onChange">): ReactElement;
 export function SourceMarkdownEditor(props: Omit<RichMarkdownEditorProps, "mode">): ReactElement;
 

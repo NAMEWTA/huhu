@@ -151,7 +151,7 @@ export class KnowledgeIngestion {
       sourceRevision,
       sourceGeneration,
       parserVersion: previous?.parserVersion ?? "normalized-events-1",
-      scope: previous?.scope ?? input.scope ?? {},
+      scope: input.scope ?? previous?.scope ?? {},
       admittedHash: contentHash,
       permissions: input.permissions,
       observedAt: previous?.observedAt ?? this.now().toISOString(),

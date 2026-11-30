@@ -42,6 +42,7 @@ export function knowledgeAccessState(
   const policy = readKnowledgeRecord(view, POLICY_PATH, Policy)?.data ?? initial;
   const authorities = view.entries(RESOURCE_PREFIX).map((rel) => readKnowledgeRecord(view, rel, KnowledgeAccessResource)!.data);
   const sources = view.entries(`${KNOWLEDGE_DIR}/records/sources/`).map((rel) => readKnowledgeRecord(view, rel, KnowledgeSource)!.data);
+  const sourceById = new Map(sources.map((source) => [source.sourceId, source]));
   const identities = z.record(z.string(), z.string()).parse(JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}"));
   const pathsById = new Map(Object.entries(identities).map(([rel, id]) => [id, rel]));
   const verified = (relative: string, contentHash: string) => () => {
@@ -50,10 +51,23 @@ export function knowledgeAccessState(
     const bytes = files.read(relative)?.bytes;
     return !!bytes && hashKnowledgeBytes(bytes) === contentHash;
   };
-  const asRule = (r: AccessResource, relative = r.path): KnowledgePathRule => ({
-    path: relative, id: r.id, scope: r.scope, purposes: r.purposes,
-    state: notesEnabled ? r.state : "withdrawn", current: verified(relative, r.contentHash),
-  });
+  const asRule = (r: AccessResource, relative = r.path): KnowledgePathRule => {
+    const dependencies = r.wiki?.sources.map(({ id, scope }) => {
+      const source = sourceById.get(id);
+      if (source?.locator.kind !== "vault" || JSON.stringify(source.scope) !== JSON.stringify(scope)) return;
+      const path = pathsById.get(id) ?? source.locator.path;
+      const stat = lstatSync(files.abs(path), { throwIfNoEntry: false });
+      if (stat?.isFile() && stat.nlink === 1) return source;
+    }) ?? [];
+    const live = !r.wiki || (r.wiki.deletionEpoch === view.publication!.deletionEpoch
+      && dependencies.every((source) => source?.admittedHash && source.permissions.wiki && source.permissions.model));
+    return {
+      path: relative, id: r.id, scope: r.scope,
+      purposes: r.purposes.filter((purpose) => dependencies.every((source) => source?.permissions[purpose] === true)),
+      state: notesEnabled && live ? r.state : "withdrawn", current: verified(relative, r.contentHash),
+      ...(r.wiki?.editable && { ownerEditable: true }),
+    };
+  };
   const paths = [...pending, ...authorities.flatMap((r) => {
     const current = pathsById.get(r.id);
     return [asRule(r), ...(current && current !== r.path ? [asRule(r, current)] : [])];

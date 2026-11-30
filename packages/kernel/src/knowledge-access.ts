@@ -14,6 +14,8 @@ export type KnowledgePathRule = {
   state: "admitted" | "pending" | "withdrawn";
   /** Bind generic file reads to a specific accepted set of bytes. */
   current?: () => boolean;
+  /** Authored edits on a governed Wiki file remain visible to its local owner. */
+  ownerEditable?: boolean;
 };
 
 export interface KnowledgeAccessState {
@@ -28,10 +30,11 @@ export interface KnowledgeAccessState {
   grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
 }
 export type KnowledgeActor = { caller: string; subject: string; session?: McpSessionIdentity | undefined };
-export type KnowledgeBinding = { paths: string[]; ids: string[]; purpose: Purpose; subtree: boolean; whole: boolean; stamp?: string | undefined };
+export type KnowledgeBinding = { paths: string[]; ids: string[]; purpose: Purpose; subtree: boolean; whole: boolean; wikiEdit?: true | undefined; stamp?: string | undefined };
 export const KnowledgeBindingSchema = z.strictObject({
   paths: z.array(z.string()), ids: z.array(z.string()), purpose: KnowledgePurpose,
   subtree: z.boolean(), whole: z.boolean(),
+  wikiEdit: z.literal(true).optional(),
   stamp: z.string().optional(),
 });
 
@@ -69,9 +72,12 @@ export function bindKnowledgeResources(capability: string, input: unknown, write
   const history = capability.startsWith("history.");
   const whole = /^(?:git|sync|conflicts)\./.test(capability)
     || /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$|vault\.importPackage$)/.test(capability);
-  const evidenceRead = capability === "knowledge.sessions.read" || (capability === "knowledge.read" && KnowledgeRef.safeParse(data.ref).success && decodeKnowledgeRef(data.ref as string).kind === "evidence");
+  const ref = KnowledgeRef.safeParse(data.ref).data;
+  const evidenceRead = capability === "knowledge.sessions.read" || (capability === "knowledge.read"
+    && (ref ? decodeKnowledgeRef(ref).kind === "evidence" : object(data.ref)?.kind === "evidence"));
   const purpose = capability === "vault.exportPackage" ? "export" : history || evidenceRead ? "evidence" : "recall";
-  return { paths, ids, purpose, subtree: (write && !capability.startsWith("notes.draft.")) || history, whole };
+  return { paths, ids, purpose, subtree: (write && !capability.startsWith("notes.draft.")) || history, whole,
+    ...(capability === "notes.save" && { wikiEdit: true as const }) };
 }
 
 /** Kernel consumes authority through this port even when the producing plugin is disabled. */
@@ -105,7 +111,7 @@ export class KnowledgeAccessGate {
     const rules = state.paths.map((rule) => ({ rule, key: KEY(rule.path) }));
     const scopedSources = new Map(state.scopedSources?.map((source) => [source.id, source]));
     const visibleRule = (rule: KnowledgePathRule, purpose: Purpose) => {
-      if (!state.available || rule.state !== "admitted" || rule.current?.() === false) return false;
+      if (!state.available || rule.state !== "admitted" || (!(owner && rule.ownerEditable) && rule.current?.() === false)) return false;
       if (owner) return true;
       return rule.purposes.includes(purpose) && allowScope(rule.scope, purpose);
     };
@@ -165,7 +171,10 @@ export class KnowledgeAccessGate {
       assert: (binding: KnowledgeBinding | undefined) => {
         if (!binding || !state.active) return;
         if ((binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) || (binding.whole && (!state.available || roots.length > 0 || rules.length > 0))
-          || binding.paths.some((rel) => !allowPath(rel, binding.purpose, binding.subtree))
+          || binding.paths.some((rel) => {
+            const editableWiki = binding.wikiEdit && owner && aliases(rel).some((key) => rules.some((entry) => entry.key === key && entry.rule.ownerEditable));
+            return !allowPath(rel, binding.purpose, binding.subtree && !editableWiki);
+          })
           || binding.ids.some((id) => !allowId(id, binding.purpose))) throw denied();
       },
       deniesBulk: !state.available || roots.length > 0 || rules.length > 0,
@@ -192,9 +201,21 @@ export class KnowledgeAccessGate {
     const visible = (item: unknown) => {
       const data = object(item);
       if (!data) return typeof item !== "string" || guard.allowPath(item);
+      const evidence = capability === "knowledge.read" && data.contentKind === "evidence"
+        && Array.isArray(data.sourceRefs) && data.sourceRefs.length === 1 && KnowledgeRef.safeParse(data.sourceRefs[0]).data;
+      const origin = evidence ? decodeKnowledgeRef(evidence) : undefined;
+      const evidenceVisible = origin?.kind === "source" && typeof data.id === "string" && data.id.startsWith("evd-")
+        && guard.allowId(origin.id, "evidence");
       const purpose = binding?.purpose ?? "recall";
-      return PATH_KEYS.every((key) => typeof data[key] !== "string" || !data[key] || guard.allowPath(data[key], purpose))
-        && ID_KEYS.every((key) => typeof data[key] !== "string" || !VISIBLE_IDS.test(data[key])
+      return PATH_KEYS.every((key) => {
+        const value = data[key];
+        if (typeof value !== "string" || !value) return true;
+        if (capability === "wiki.diff" && (key === "from" || key === "to")) {
+          const ref = KnowledgeRef.safeParse(value).data;
+          return !!ref && guard.allowId(decodeKnowledgeRef(ref).id, purpose);
+        }
+        return guard.allowPath(value, purpose);
+      }) && ID_KEYS.every((key) => typeof data[key] !== "string" || !VISIBLE_IDS.test(data[key]) || (key === "id" && evidenceVisible)
           || guard.allowId(data[key], purpose) || (capability === "knowledge.sources.list" && guard.allowId(data[key], "evidence")));
     };
     if (Array.isArray(value)) return value.filter(visible);
@@ -204,7 +225,7 @@ export class KnowledgeAccessGate {
       && !guard.allowReceiptId(decodeKnowledgeRef(data.ref as string).id)) throw denied();
     if (!visible(data)) throw denied();
     const projected = { ...data };
-    for (const key of ["sources", "sessions", "entries", "hits", "backlinks", "paths", "files", "targets", "hiddenPaths", "recentNotes"]) {
+    for (const key of ["sources", "sessions", "entries", "hits", "pages", "backlinks", "paths", "files", "targets", "hiddenPaths", "recentNotes"]) {
       const rows = projected[key];
       if (Array.isArray(rows)) projected[key] = rows.filter(visible);
     }

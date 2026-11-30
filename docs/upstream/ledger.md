@@ -306,3 +306,11 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [QMD store.ts](https://github.com/tobi/qmd/blob/8be0c42395c02ff73bce6d6c2e67d7905b0a771c/src/store.ts#L5440) · [RRF](https://github.com/tobi/qmd/blob/8be0c42395c02ff73bce6d6c2e67d7905b0a771c/src/store.ts#L6048) | 采用候选行 ID 进入 KNN 和按名次融合。Huhu 先核验当前治理、作用域与原文修订，再将许可行绑定到 FTS 和 KNN。 |
 | [sqlite-vec](https://github.com/asg017/sqlite-vec/tree/04d28bd21773981e2d266bbf6aa4efbd011eb4f6) · [发布构件](https://github.com/asg017/sqlite-vec/releases/tag/v0.1.10-alpha.4) | 固定三平台构件和 SHA-256，打包复制到 ASAR 外。向量按模型配置代次隔离。扩展不可用时在许可子集内用有界精确余弦。 |
 | [WeKnora 的 OpenCC 字典副本](https://github.com/Tencent/WeKnora/tree/a33076802b6932168a515c6e3ee0332d7b55e7e4/internal/textconv/data) | 使用 `TSPhrases` 与 `TSCharacters` 的首选值，长词优先。字典沿用 [Apache-2.0 声明](https://github.com/Tencent/WeKnora/blob/a33076802b6932168a515c6e3ee0332d7b55e7e4/licenses/OpenCC-Apache-2.0.txt)。仅在词法比较中归一化，原文片段与引用保留原字形。 |
+
+### #18 首条 Wiki 闭环（M9a）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [Knowledge Wiki notebook，cell 12/16/18/30][r16-notebook] · [Analyzer](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/analyzer_system.md) · [Organizer](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/organizer_system.md) | M0 保留原文，M9a 的 [适配提示](../../plugins/notes/src/engine/wiki/prompts/huhu.ts) 和 [pipeline.ts](../../plugins/notes/src/engine/wiki/pipeline.ts) 将角色限制为结构化分析与提取。Huhu 核对逐字来源、范围与修订，Organizer 整理后经 [compiler.ts](../../plugins/notes/src/engine/wiki/compiler.ts) 统一发布。Resolver 沿用最多 10 个问题与外网关闭的默认值。 |
+| [Knowledge Wiki utilities.py][r16-utils] | [store.ts](../../plugins/notes/src/engine/wiki/store.ts) 和 [read.ts](../../plugins/notes/src/engine/wiki/read.ts) 保留 schema、分类索引、覆盖检查和紧凑使用指南的组织方法，使用 Huhu 的版本、授权和原子发布。 |
+| [Wiki 已确认原型](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype/wiki.js) · [U03 阅读属性面板](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/components/ReadonlyPropertyPanel.tsx) | [KnowledgeWiki.tsx](../../plugins/notes/src/ui/KnowledgeWiki.tsx) 复用 U01 表格、现有 Markdown 阅读器和 Notes 文档会话。在来源侧栏通过 U03 只读属性面板显示准确修订的属性。 |
