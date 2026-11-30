@@ -1,3 +1,184 @@
 # 10 验收 P0、清理旧路径与复核现有监控验收
 
 **未验证。** 本轮交付为文档。后续按票中列出的动作记录候选版本、输入、实测结果和未覆盖环境。[实施票](../tasks/10-candidate.md)
+
+## 实施记录
+
+**实施完成，待 Lead 在同一候选验收。**
+
+- `b547aa96455473c7417bf74798f2b491ba930f22` 移除旧主机读取、修复标记和未绑定的 SFTP 路径。
+- `f062d8c9ccc56c2bf10000116faec64ac497b556` 加入同条件性能驱动、Engine 延迟探针和假拓扑试跑。
+- `898777f3a5f0f3a3ffdf972f1fb0aea162e5069e` 把 main@7eff73d3 合入 wave/remote。解决 12 个 SSH 路径冲突，保留现行主机投影、获邀 Web 编辑、原 FileSession 绑定、折叠标签全部关闭及隧道恢复取消。Agent CLI 路径与合并前相同。
+- `7362c711e64d962d5d72ebe38df742cd65b6db57` 补 Agent CLI 停用、监控与共享 TerminalView 的回归。
+- 沿用 SSH HTTP 能力、TerminalView WebSocket、传输队列、Automations 计划源和 01 的四节点 fake fixture。采样器沿用仓库的 Node 脚本收集原样本。 [四节点夹具](../../../../../plugins/ssh/test/workbench-topology.ts) · [来源台账](../../../../../docs/upstream/ledger.md) · [第三方声明](../../../../../THIRD_PARTY_NOTICES.md)
+
+### G04–G06 清理、保全与回归
+
+- 主机目录使用现行 ModuleCredentials。删除旧 `stateDir/ssh/hosts/*.json` 的读取、旧主机投影、修复徽标和链路特判。旧跳板、连接和规则引用报告主机缺失。合成资料试验逐字节核对旧主机、Safe 元数据和密封文件，三份原件保持原样。
+- 普通 SFTP 读写、列目录和传输取消要求绑定原 `fileSessionId`。清理按 `hostId` 选择当前连接的请求和管理器支线。浏览器下载、CLI/MCP 分块、桌面文件会话、SCP 和 sudo 沿用已有服务。
+- 依照本 Change 的数据处置决定，旧 SSH 资料由原所有者保存在仓库外受保护位置。需要重录旧地址、端口、账号、直接跳板、密码或身份文件以及受影响的规则、布局和授权时，先保全并核对指纹，再在现行 SSH 主机编辑器重新配置。实际用户资料外部保全与重配为未验证（用户自测）。[不做兼容决定](../decisions.md#2026-11-30-用户补充不做兼容)
+- SSH 本机 HC 装配和专用能力已退出。真实 CLI/MCP 夹具在 Agent CLI 停用时测试四跳、Shell、Exec、文件和四种监听。共享 TerminalView 覆盖 SSH ACK 与 HomeCLI 默认协议。监控夹具核对停用后停止采样、释放原连接，并保留 Automations 计划与笔记。
+
+### G03/G07 可重复测量
+
+- [性能驱动](../../../../../scripts/measure-ssh-workbench.mjs) 和 [Engine 进程探针](../../../../../scripts/ssh-workbench-perf-probe.mjs) 沿用 [01 测量口径](../../../../../plugins/ssh/test/workbench-baseline.md#四节点夹具与性能复测)。默认档预热 5 次、测量 30 次、4 个终端、250 ms 慢观察、100 次输入、64 MiB UTF-8、1 GiB 双向各 3 次、10,000 项目录。阶段窗口依次为空闲 30 秒、覆盖完整压力且至少 60 秒、空闲 30 秒。输出原样本、中位、P95、每秒 Engine/renderer RSS、20 ms Engine 循环延迟及按字节计算的吞吐。首个文件进度按 100 ms 状态轮询观测。
+- 生命周期覆盖建连和关闭、SFTP 取消、Engine 回环监听启停、插件停用和重启，以及显式选择的测试 Engine/Vault 关闭。输出 0/1/5/30 秒的 socket FD、监听、子进程及活动 SSH 对象。真实 OpenSSH 的服务端日志、各 namespace 内的 socket 和逐段可达性由运行者保存。
+- fake 档在 Agent CLI 停用的 Engine 上完成小规模运行。四台隔离服务、四个终端、两次计入测量的重连、三次回显、96 KiB 输出、768 KiB 双向文件及 8 项目录。四台服务的连接及 D 的 SFTP/终端通道都关闭，取消目标未发布。[fake-smoke-paced.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/fake-smoke-paced.log) · [采样 JSON](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/fake-smoke-paced.json)
+
+#### Lead 运行方式
+
+在同一 Linux 主机依序启动只用于验收的基线和候选。基线为 `9cfd322c374bad1cd01dea1a8f464e2f78145c22`。保持 Node 24.22.1、OpenSSH、磁盘、renderer 版本和窗口负载一致。给 A/B/C/D 各配独立的合成账号和已核对的指纹，仅相邻两节点可达。每段 100 Mbit/s、单向 10 ms、0% 人工丢包。在隔离环境另备一条含 KBI 的四跳线路。D 的独占目录准备 10,000 个同大小普通文件，名称 `entry-00000` 至 `entry-09999`。留存实际逐段 RTT、吞吐与连通性。
+
+用生产 Engine 入口启动测试 Vault。仅给被测 Engine 设置 `HUHU_SSH_PERF_EVENT_LOOP_LOG` 为新探针文件路径、`HUHU_SSH_PERF_ENGINE_ENTRY` 为入口绝对路径，并用 `NODE_OPTIONS=--import=/绝对路径/scripts/ssh-workbench-perf-probe.mjs` 加载探针。先保存四跳合成配置，保留首次信任状态。每轮配置使用权限为 0600 的 JSON 文件。
+
+| 字段 | 输入 |
+| --- | --- |
+| `label`、`sha`、`endpoint`、`rendererToken` | 轮次名称、整提交号、测试 Engine 的 HTTP 回环入口与桌面会话令牌。令牌保留在本地配置。 |
+| `hostId`、`fingerprints`、`keyboard` | 已保存的 D、按 A/B/C/D 排列的指纹。KBI 为 `{hostId, fingerprints, rounds}`，`rounds` 按跳点编号给出 `{questions, answers}` 数组。 |
+| `enginePid`、`rendererPids`、`renderer`、`eventLoopLog` | 实际 PID、renderer 版本和测量场景，以及该 Engine 的探针文件。 |
+| `serverPids`、`network` | 可选 OpenSSH PID。`network.conditions` 含 `bandwidthMbit: 100`、`oneWayDelayMs: 10`、`lossPercent: 0` 及不变的 OpenSSH、磁盘、cgroup 和拓扑配置。`network.observations` 记录实际 RTT、吞吐与可达性。 |
+| `dir`、`dataRoot`、`forwardPort`、`stopEngineAtEnd` | D 独占目录、本机 Engine 可读写的临时文件目录、两版共同的空闲固定回环端口。仅允许独占的测试 Engine/Vault 退出时设置 `stopEngineAtEnd: true`。 |
+
+每轮依项目资源门槛检查并持锁运行，输出使用新路径。
+
+```sh
+flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 node scripts/measure-ssh-workbench.mjs "$baseline_config" "$baseline_report"
+flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 node scripts/measure-ssh-workbench.mjs "$candidate_config" "$candidate_report"
+volta run --node 24.22.1 node scripts/measure-ssh-workbench.mjs --compare "$baseline_report" "$candidate_report"
+```
+
+脚本通过 WebSocket 发起固定压力并测量回显。renderer PID 提供单独的 RSS 样本。需据此评估 renderer 负载时，两版应在实际 renderer 维持同一活跃工作区与消费负载，并记录这一条件。Lead 另用 Playwright 核对界面分栏、输入和显示。
+
+### 本机验证
+
+逐文件和逐包持 `/home/wta/projects/huhu/temp/dev/verify.lock`，使用 Node 24.22.1。
+
+- `pnpm exec vitest run plugins/ssh/test/workbench-baseline.test.ts`，6 通过。[baseline-final.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/baseline-final.log)
+- `pnpm exec vitest run plugins/ssh/test/monitor.engine.test.ts -t 'dashboards share|plugin disable'`，2 通过。[monitor-verified.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/monitor-verified.log)
+- `pnpm exec vitest run packages/ui/test/terminal-view.test.tsx`，2 通过。[terminal-final.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/terminal-final.log)
+- `pnpm exec vitest run apps/cli/test/ssh-client-journey.test.ts`，2 通过。[external-final.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/external-final.log)
+- `HUHU_SSH_PERF_TEST_LOG=<采样 JSON 路径> pnpm exec vitest run plugins/ssh/test/candidate-perf.engine.test.ts`，1 通过。[fake-smoke-paced.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/fake-smoke-paced.log)
+- `pnpm --filter @huhu/ui run typecheck`，0 错误。[typecheck-ui.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/typecheck-ui.log)
+- `pnpm --filter @huhu/cli run typecheck`，0 错误。[typecheck-cli.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/typecheck-cli.log)
+- `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[merge-typecheck-ssh.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-typecheck-ssh.log)
+- `pnpm exec vitest run plugins/ssh/test/host-auth.engine.test.ts -t '旧主机文件|SFTP 拒绝|separate keyboard|protected credential failure'`，4 通过。[merge-host-auth.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-host-auth.log)
+- `pnpm exec vitest run plugins/ssh/test/forward-runs.test.ts`，5 通过。[merge-forward-runs.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-forward-runs.log)
+- `pnpm exec vitest run packages/ui/test/shared-layout.test.tsx -t '折叠的纵向标签'`，1 通过。[merge-tab-close.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-tab-close.log)
+- `pnpm exec vitest run plugins/ssh/test/route-edits.test.ts`，9 通过。[merge-route-edits.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-route-edits.log)
+- `pnpm exec vitest run plugins/ssh/test/directory.test.ts -t '通过 Engine HTTP'`，1 通过。[merge-directory.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-directory.log)
+- `pnpm exec vitest run plugins/ssh/test/draft-and-keys.test.ts -t '草稿|OpenSSH|密钥库'`，5 通过。[merge-draft.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-draft.log)
+- `pnpm exec vitest run plugins/ssh/test/sftp.test.ts`，14 通过。[merge-sftp.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-sftp.log)
+- `pnpm exec vitest run plugins/ssh/test/web-journey.engine.test.ts`，1 通过。[merge-web.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-web.log)
+- `Node 24.22.1 用 --import 加载 Engine 延迟探针并运行 1.1 秒进程夹具`，54 个采样。[probe-smoke.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/probe-smoke.log)
+
+合并相关验证覆盖 8 个定向测试入口。保留红灯日志以核对旧路径原行为。[旧路径修改前](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/legacy-before.log) · [12 处合并冲突原日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/merge-main.log)
+
+### 44 项 P0 验收索引
+
+索引对应 [Issue §16](../source/issue-20.md#16-验收矩阵)。本票完成实施与证据定位。同一候选的 P0 签收由 Lead 填写。
+
+| ID | 验收点 | 实施证据与候选复验 |
+| --- | --- | --- |
+| A01 | SSH 独立于 Go、HC 和 Agent PTY | [02](02-independent-runtime.md) [本票 fake 试跑](../../../../../plugins/ssh/test/candidate-perf.engine.test.ts) [真实 CLI/MCP 协议四跳夹具](../../../../../apps/cli/test/ssh-client-journey.test.ts)。Agent 停用下覆盖 Shell、Exec、SFTP 和四种转发。Lead 重跑 [Agent 停用的有界 Exec](../../../../../tests/e2e/ssh/independent-runtime.spec.ts)、[A10 四模式交换字节并回收监听](../../../../../tests/e2e/ssh/forwarding.spec.ts)、[CLI、HTTP MCP manages SSH authentication, transfers and versioned route edits](../../../../../tests/e2e/ssh/entry-parity.spec.ts)。无预装二进制的安装包为未验证（用户自测）。 |
+| A02 | 密码草稿、存储不可用、Safe 状态 | [04](04-password-route.md) [Safe 三态与保护存储夹具](../../../../../plugins/ssh/test/host-auth.engine.test.ts)。Lead 重跑 [A02 草稿测试及保存/连接](../../../../../tests/e2e/ssh/host-records.spec.ts)。 |
+| A03 | 快连空密码及明确选择 Agent | [04](04-password-route.md) [09](09-client-journey.md) [空密码与一次性认证](../../../../../plugins/ssh/test/host-auth.engine.test.ts)。Lead 重跑 [A03 快连空密码并回收终端](../../../../../tests/e2e/ssh/trust.spec.ts)。真实 SSH Agent/密钥为未验证（用户自测）。 |
+| A04 | 改资料与认证补丁、秘密不出投影 | [04](04-password-route.md) [保护失败与版本冲突保持原凭据](../../../../../plugins/ssh/test/host-auth.engine.test.ts)。Lead 重跑 [SSH 保存版本、失败草稿、复制和认证补丁](../../../../../tests/e2e/ssh/host-records.spec.ts) 与 [H12.1 停用插件、切换 Vault 与异常退出](../../../../../tests/e2e/ssh/lifecycle.spec.ts) 中的新格式备份用例。 |
+| A05 | password、KBI 多问多轮、OTP 与拒绝 | [04](04-password-route.md) [09](09-client-journey.md) [独立认证轮次](../../../../../plugins/ssh/test/host-auth.engine.test.ts) [四跳隔离、失败点与迟到流夹具](../../../../../plugins/ssh/test/workbench-baseline.test.ts)。Lead 重跑 [B01 B03 B04 四跳逐节点指纹与 C 的两轮认证](../../../../../tests/e2e/ssh/trust.spec.ts) 与 [CLI、HTTP MCP manages SSH authentication, transfers and versioned route edits](../../../../../tests/e2e/ssh/entry-parity.spec.ts)。真实后端认证和 OTP 为未验证（用户自测）。 |
+| B01 | A→B→C→D 逐段账号及不可直达 | [01](01-baseline.md) [四跳隔离、失败点与迟到流夹具](../../../../../plugins/ssh/test/workbench-baseline.test.ts) [真实 CLI/MCP 协议四跳夹具](../../../../../apps/cli/test/ssh-client-journey.test.ts)。Lead 重跑 [SSH Engine 从空配置逐跳连接四个隔离夹具](../../../../../tests/e2e/ssh/workbench-baseline.spec.ts) 与 [B01 B03 B04 四跳逐节点指纹与 C 的两轮认证](../../../../../tests/e2e/ssh/trust.spec.ts)。真实 OpenSSH 四节点网络为未验证（用户自测）。 |
+| B02 | D 上的 Shell、Exec、SFTP、L/R/D/CONNECT | [07](07-tunnel-rules.md) [09](09-client-journey.md) [真实 CLI/MCP 协议四跳夹具](../../../../../apps/cli/test/ssh-client-journey.test.ts) [四跳四模式交换 TCP 数据](../../../../../plugins/ssh/test/forwarding.engine.test.ts)。Lead 重跑 [B02 F06 F08 获邀 Web 四跳主线](../../../../../tests/e2e/ssh/invited-journey.spec.ts) 和 [A10 四模式交换字节并回收监听](../../../../../tests/e2e/ssh/forwarding.spec.ts)。真实 OpenSSH 四节点为未验证（用户自测）。 |
+| B03 | 每跳指纹、错误密码和取消 | [04](04-password-route.md) [四跳隔离、失败点与迟到流夹具](../../../../../plugins/ssh/test/workbench-baseline.test.ts)。Lead 重跑 [B01 B03 B04 四跳逐节点指纹与 C 的两轮认证](../../../../../tests/e2e/ssh/trust.spec.ts)、[SSH 指纹变化阻断准确跳点](../../../../../tests/e2e/ssh/trust.spec.ts)。真实服务器指纹为未验证（用户自测）。 |
+| B04 | 环路与缺失边、依赖预览及 CAS | [04](04-password-route.md) [环路、依赖与并发写入](../../../../../plugins/ssh/test/route-edits.test.ts)。Lead 重跑 [B04 B05 修改共享跳板](../../../../../tests/e2e/ssh/host-records.spec.ts)。 |
+| B05 | 新旧路由与密码修订、显式重连 | [04](04-password-route.md) [启停保留运行路径](../../../../../plugins/ssh/test/route-edits.test.ts) [重连和认证租约](../../../../../plugins/ssh/test/manager.test.ts)。Lead 重跑 [H3.2 路由批量关联、覆盖和启停](../../../../../tests/e2e/ssh/remaining.spec.ts)、[H10.2 非预期断线并取消自动重连](../../../../../tests/e2e/ssh/settings.spec.ts)。 |
+| B06 | 取消和迟到回调、中间跳断开 | [04](04-password-route.md) [05](05-terminal-workspace.md) [四跳隔离、失败点与迟到流夹具](../../../../../plugins/ssh/test/workbench-baseline.test.ts) [中间跳失败后的自动/显式恢复](../../../../../plugins/ssh/test/forwarding.engine.test.ts)。Lead 重跑 [B01 B03 B04 四跳逐节点指纹与 C 的两轮认证](../../../../../tests/e2e/ssh/trust.spec.ts) 与 [H12.1 停用插件、切换 Vault 与异常退出](../../../../../tests/e2e/ssh/lifecycle.spec.ts)。 |
+| C01 | 新增、分栏、比例、交换、焦点和 Tab | [05](05-terminal-workspace.md) [分栏版本和 Shell 绑定](../../../../../plugins/ssh/test/workspace-pane-edits.test.ts)。Lead 重跑 [A05 新增分栏、A06 拖动及标签操作](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts) 和 [交换、最大化、关闭分栏且其他会话不换代](../../../../../tests/e2e/ssh/remaining.spec.ts)。 |
+| C02 | 终端应用、Ctrl-C、IME、宽字、复制与 resize | [05](05-terminal-workspace.md) [ACK 与 Ctrl-C](../../../../../plugins/ssh/test/terminal-runtime.test.ts) [宽字、搜索与复制范围](../../../../../packages/ui/test/terminal-content.test.ts)。Lead 重跑 [H5.1 分页器、A06 中文 IME](../../../../../tests/e2e/ssh/remaining.spec.ts) 和 [A06 scrollback search and terminal links](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts)。真实远端 vim/top、各平台 IME 为未验证（用户自测）。 |
+| C03 | 工具栏与独立 SFTP 绑定，切 Tab 保留 | [05](05-terminal-workspace.md) [06](06-file-transfers.md) [传输会话替换与来源不变](../../../../../plugins/ssh/test/transfer-publication.test.ts)。Lead 重跑 [H6.1 附属文件跟随与独立双栏、H7.1/H7.2 传输中心](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts)。 |
+| C04 | 关闭 Pane 保留其它租约，断开才回收 | [05](05-terminal-workspace.md) [07](07-tunnel-rules.md) [保留借用连接和停止监听](../../../../../plugins/ssh/test/forwarding.engine.test.ts)。Lead 重跑 [A07 外置文件窗口保留原分栏](../../../../../tests/e2e/ssh/file-properties.spec.ts) 与 [H12.1 停用插件、切换 Vault 与异常退出](../../../../../tests/e2e/ssh/lifecycle.spec.ts)。 |
+| C05 | 连接各状态和主题、键盘、窄窗口 | [03](03-experience-prototype.md) [04](04-password-route.md) [05](05-terminal-workspace.md)。Lead 重跑 [B01 B03 B04 四跳逐节点指纹与 C 的两轮认证](../../../../../tests/e2e/ssh/trust.spec.ts)、[首次指纹待答/拒绝/仅本次](../../../../../tests/e2e/ssh/trust.spec.ts) 与 [A06 键盘调宽与标签操作](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts)，并按原型同状态查 Linux 主题、焦点、窄屏和高缩放。Windows/macOS 为未验证（用户自测）。 |
+| C06 | 文件旁栏、传输中心及高级入口可发现 | [03](03-experience-prototype.md) [06](06-file-transfers.md)。Lead 重跑 [H6.1 附属文件与 H7.1/H7.2 传输中心](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts) 和 [A12 导航与录制设置](../../../../../tests/e2e/ssh/settings.spec.ts)，同状态对照 R05/R06。 |
+| D01 | 零字节、非 ASCII 路径、大文件和递归 | [06](06-file-transfers.md) [路径、二进制和上传下载](../../../../../plugins/ssh/test/sftp.test.ts) [递归目录与禁止越界链接](../../../../../plugins/ssh/test/transfer-publication.test.ts) [本票 fake 试跑](../../../../../plugins/ssh/test/candidate-perf.engine.test.ts)。Lead 重跑 [D01 D04 D05 获邀 Web 文件及取消](../../../../../tests/e2e/ssh/client-files.spec.ts)、[H7.1–2 批量目录及链接拦截](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts)。真实 OpenSSH 四节点与 GiB 正式对照为未验证（用户自测及 Lead 正式采样）。 |
+| D02 | 四种冲突决定、错误不破坏原目标 | [06](06-file-transfers.md) [覆盖、续传、取消与断开](../../../../../plugins/ssh/test/transfer-publication.test.ts)。Lead 重跑 [H7.1/H7.2 传输中心和 H7.2 前缀续传](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts)。实际远端磁盘写满为未验证（用户自测）。 |
+| D03 | 切面板仍见传输，暂停/恢复保留绑定 | [06](06-file-transfers.md) [09](09-client-journey.md) [暂停、恢复和连接代次](../../../../../plugins/ssh/test/transfer-publication.test.ts)。Lead 重跑 [H7.2 双端续传](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts) 和 [D01 D04 D05 获邀 Web 文件及取消](../../../../../tests/e2e/ssh/client-files.spec.ts)。 |
+| D04 | 编辑冲突、权限、路径和链接 | [06](06-file-transfers.md) [版本、拒绝与绑定属性](../../../../../plugins/ssh/test/file-properties.engine.test.ts)。Lead 重跑 [H6.3 版本冲突保留草稿、H7.1–2 链接逃逸](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts)。OpenSSH 服务端 rename 一致性为未验证（用户自测）。 |
+| D05 | Desktop、Web、Engine、CLI 文件来源 | [06](06-file-transfers.md) [09](09-client-journey.md) [客户端路径与 Engine 边界](../../../../../apps/cli/test/ssh-client-files.test.ts)。Lead 重跑 [D01 D04 D05 获邀 Web 文件及取消](../../../../../tests/e2e/ssh/client-files.spec.ts)、[B02 F06 F08 获邀 Web 四跳主线](../../../../../tests/e2e/ssh/invited-journey.spec.ts) 和 [CLI、HTTP MCP manages SSH authentication, transfers and versioned route edits](../../../../../tests/e2e/ssh/entry-parity.spec.ts)。Windows/macOS 原生选择器和物理异机为未验证（用户自测）。 |
+| D06 | SFTP 禁用、SCP 与 sudo 各自限制 | [06](06-file-transfers.md) [无 SFTP 的 SCP 夹具](../../../../../plugins/ssh/test/scp-download.test.ts)。Lead 重跑 [A09 SCP 回退和实际 sudo SFTP](../../../../../tests/e2e/ssh/file-properties.spec.ts)。真实服务端能力和权限为未验证（用户自测）。 |
+| E01 | 四种转发实际拨流，显示监听设备及端口 | [07](07-tunnel-rules.md) [09](09-client-journey.md) [四跳四模式实时数据](../../../../../plugins/ssh/test/forwarding.engine.test.ts) [真实 CLI/MCP 协议四跳夹具](../../../../../apps/cli/test/ssh-client-journey.test.ts)。Lead 重跑 [A10 四模式交换字节并回收监听](../../../../../tests/e2e/ssh/forwarding.spec.ts) 与 [B02 F06 F08 获邀 Web 四跳主线](../../../../../tests/e2e/ssh/invited-journey.spec.ts)。真实远端绑定策略为未验证（用户自测）。 |
+| E02 | 固定/自动端口冲突、拒绝和重复启动 | [07](07-tunnel-rules.md) [端口冲突、拒绝、分配与去重](../../../../../plugins/ssh/test/forwarding.engine.test.ts) [真实 CLI/MCP 协议四跳夹具](../../../../../apps/cli/test/ssh-client-journey.test.ts)。Lead 重跑 [A10 四模式交换字节并回收监听](../../../../../tests/e2e/ssh/forwarding.spec.ts)。 |
+| E03 | 保存不启动、改/删/停收回且保持停止 | [07](07-tunnel-rules.md) [持久化与运行生命周期](../../../../../plugins/ssh/test/forwarding.engine.test.ts)。Lead 重跑 [A10 四模式交换字节并回收监听](../../../../../tests/e2e/ssh/forwarding.spec.ts) 与 [H12.1 停用插件、切换 Vault 与异常退出](../../../../../tests/e2e/ssh/lifecycle.spec.ts)。 |
+| E04 | Remote 监听、取消和在途流处理 | [07](07-tunnel-rules.md) [Remote 延迟确认与 unforward](../../../../../plugins/ssh/test/forwarding.engine.test.ts)。Lead 重跑 [A10 四模式交换字节并回收监听](../../../../../tests/e2e/ssh/forwarding.spec.ts)。真实 OpenSSH GatewayPorts 为未验证（用户自测）。 |
+| E05 | SOCKS/CONNECT 解析、超时和背压 | [07](07-tunnel-rules.md) [四类运行、慢流和监听边界](../../../../../plugins/ssh/test/forwarding.engine.test.ts)。Lead 重跑 [A10 四模式交换字节并回收监听](../../../../../tests/e2e/ssh/forwarding.spec.ts)；协议边界见 07 的定向测试。 |
+| E06 | 断线恢复绑定原路由、计划由 Automations 管理 | [07](07-tunnel-rules.md) [Automations 管理恢复计划且不重复监听](../../../../../plugins/ssh/test/forwarding.engine.test.ts)。Lead 重跑 [A10 四模式交换字节并回收监听](../../../../../tests/e2e/ssh/forwarding.spec.ts) 和 [H10.2 重连状态](../../../../../tests/e2e/ssh/settings.spec.ts)。 |
+| F01 | 受授予 CLI 从空配置完成四跳 | [08](08-management-grants.md) [09](09-client-journey.md) [真实 CLI/MCP 协议四跳夹具](../../../../../apps/cli/test/ssh-client-journey.test.ts) 的 CLI 用例。Lead 重跑 [CLI、HTTP MCP manages SSH authentication, transfers and versioned route edits](../../../../../tests/e2e/ssh/entry-parity.spec.ts) 中 CLI。真实远程和未安装构件的环境为未验证（用户自测）。 |
+| F02 | 真实 MCP SDK 完成同一流程 | [08](08-management-grants.md) [09](09-client-journey.md) [真实 CLI/MCP 协议四跳夹具](../../../../../apps/cli/test/ssh-client-journey.test.ts) 的 MCP 用例。Lead 重跑 [CLI、HTTP MCP manages SSH authentication, transfers and versioned route edits](../../../../../tests/e2e/ssh/entry-parity.spec.ts) 中 HTTP MCP。真实远程为未验证（用户自测）。 |
+| F03 | 旧令牌、未授权端点与其它主体隔离 | [08](08-management-grants.md) [外部资源、输入绑定与所有者](../../../../../plugins/ssh/test/public-resources.engine.test.ts) [既有与新授予凭据对照](../../../../../plugins/ssh/test/domain-exposure.engine.test.ts)。Lead 重跑 [到期管理授权、拒绝过期草稿和撤销恢复](../../../../../tests/e2e/ssh/management-grants.spec.ts) 和 [CLI、HTTP MCP isolates SSH terminals, files, imports and forwarded listeners](../../../../../tests/e2e/ssh/owned.spec.ts)。 |
+| F04 | 撤权、关闭工具及插件后旧会话失效 | [08](08-management-grants.md) [09](09-client-journey.md) [外部资源、输入绑定与所有者](../../../../../plugins/ssh/test/public-resources.engine.test.ts) [真实 CLI/MCP 协议四跳夹具](../../../../../apps/cli/test/ssh-client-journey.test.ts)。Lead 重跑 [到期管理授权、拒绝过期草稿和撤销恢复](../../../../../tests/e2e/ssh/management-grants.spec.ts)、[CLI、HTTP MCP isolates SSH terminals, files, imports and forwarded listeners](../../../../../tests/e2e/ssh/owned.spec.ts) 与 [H12.1 停用插件、切换 Vault 与异常退出](../../../../../tests/e2e/ssh/lifecycle.spec.ts)。 |
+| F05 | Exec unknown、取消和输出游标 | [02](02-independent-runtime.md) [断线终态、可取消与有界输出](../../../../../plugins/ssh/test/manager.test.ts)。Lead 重跑 [Agent 停用时 Exec unknown](../../../../../tests/e2e/ssh/independent-runtime.spec.ts)、[CLI、HTTP MCP manages SSH authentication, transfers and versioned route edits](../../../../../tests/e2e/ssh/entry-parity.spec.ts)。 |
+| F06 | UI 和外部客户端共用修订及执行器 | [04](04-password-route.md) [09](09-client-journey.md) [真实 Web 会话和跨入口冲突](../../../../../plugins/ssh/test/web-journey.engine.test.ts)。Lead 重跑 [B02 F06 F08 获邀 Web 四跳主线](../../../../../tests/e2e/ssh/invited-journey.spec.ts) 与 [CLI、HTTP MCP manages SSH authentication, transfers and versioned route edits](../../../../../tests/e2e/ssh/entry-parity.spec.ts)。 |
+| F07 | 跨文件系统 CLI，MCP 分块及路径保护 | [06](06-file-transfers.md) [09](09-client-journey.md) [两个独立目录、CLI 子进程和真实 MCP 双向校验](../../../../../apps/cli/test/ssh-client-files.test.ts)。Lead 重跑 [CLI、HTTP MCP manages SSH authentication, transfers and versioned route edits](../../../../../tests/e2e/ssh/entry-parity.spec.ts) 与 [CLI、HTTP MCP isolates SSH terminals, files, imports and forwarded listeners](../../../../../tests/e2e/ssh/owned.spec.ts)。独立物理卷/异机为未验证（用户自测）。 |
+| F08 | 获邀 Web 四跳、文件与 Engine 监听、多域策略 | [08](08-management-grants.md) [09](09-client-journey.md) [Cookie、WebSocket、SFTP 及监听夹具](../../../../../plugins/ssh/test/web-journey.engine.test.ts)。Lead 重跑 [B02 F06 F08 获邀 Web 四跳主线](../../../../../tests/e2e/ssh/invited-journey.spec.ts)、[D01 D04 D05 获邀 Web 文件及取消](../../../../../tests/e2e/ssh/client-files.spec.ts) 与 [SSH host grants are editable from desktop and invited browser workbenches](../../../../../tests/e2e/ssh/settings.spec.ts)。 |
+| G01 | 大或超长 Exec 的 UTF-8 与有界保留 | [02](02-independent-runtime.md) [两条输出流和有界 UTF-8 帧](../../../../../plugins/ssh/test/manager.test.ts) [本票 fake 试跑](../../../../../plugins/ssh/test/candidate-perf.engine.test.ts)。Lead 重跑 [有界 Exec 并显示未知终态](../../../../../tests/e2e/ssh/independent-runtime.spec.ts)，正式 64 MiB 由 [同条件复测](../../../../../scripts/measure-ssh-workbench.mjs) 采样。 |
+| G02 | 背压、迟到 ACK、慢观察者不拖累控制 | [05](05-terminal-workspace.md) [控制/观察切换与慢终端](../../../../../plugins/ssh/test/terminal-runtime.test.ts) [共享终端 SSH/HomeCLI 回归](../../../../../packages/ui/test/terminal-view.test.tsx)。Lead 重跑 [A06 隐藏及恢复分栏](../../../../../tests/e2e/workflows/ssh-workspaces.spec.ts) 并按 [同条件复测](../../../../../scripts/measure-ssh-workbench.mjs) 复测。 |
+| G03 | 大文件、大目录、并发 Pane 的 RSS/响应/吞吐 | [01](01-baseline.md) [同条件复测](../../../../../scripts/measure-ssh-workbench.mjs) [本票 fake 试跑](../../../../../plugins/ssh/test/candidate-perf.engine.test.ts)。夹具证明驱动可执行。正式参数、数据与同条件对照由 Lead 采集，真实 OpenSSH 四节点为未验证（用户自测）。 |
+| G04 | 启停、插件/Vault 回收及无关资源继续可用 | [02](02-independent-runtime.md) [07](07-tunnel-rules.md) [本票 fake 试跑](../../../../../plugins/ssh/test/candidate-perf.engine.test.ts) [监控与 Automations 回归](../../../../../plugins/ssh/test/monitor.engine.test.ts)。Lead 重跑 [H12.1 停用插件、切换 Vault 与异常退出](../../../../../tests/e2e/ssh/lifecycle.spec.ts) 并在 [同条件复测](../../../../../scripts/measure-ssh-workbench.mjs) 记录实际 socket/监听/子进程。 |
+| G05 | 移除旧主机、SFTP、SSH 本机 HC 与旧入口 | [02](02-independent-runtime.md) [旧主机与 SFTP Engine 回归](../../../../../plugins/ssh/test/host-auth.engine.test.ts)。Lead 重跑 [H12.1 旧主机界面与原件用例](../../../../../tests/e2e/ssh/lifecycle.spec.ts) 及 [H12.1 新格式备份恢复及重配设备凭据](../../../../../tests/e2e/ssh/lifecycle.spec.ts)。真实用户资料外部保全与重配为未验证（用户自测）。 |
+| G06 | 监控、密钥/证书及共享终端消费者 | [04](04-password-route.md) [05](05-terminal-workspace.md) [监控与 Automations 回归](../../../../../plugins/ssh/test/monitor.engine.test.ts) [共享终端两种协议](../../../../../packages/ui/test/terminal-view.test.tsx)。Lead 重跑 [H9.3、桌面后台面板、独立 Web 与 Docker](../../../../../tests/e2e/ssh/monitoring.spec.ts)、[PuTTY/OpenSSH 及系统 Agent](../../../../../tests/e2e/ssh/trust.spec.ts) 和 [G7.2 HomeCLI Web 观察与接管](../../../../../tests/e2e/workflows/web-terminal-widgets.spec.ts)。真实密钥、主机、Docker 环境为未验证（用户自测）。 |
+| G07 | 同一候选的四入口、来源、帮助及平台覆盖 | [01](01-baseline.md) [03](03-experience-prototype.md) [09](09-client-journey.md) [台账](../../../../../docs/upstream/ledger.md) [第三方声明](../../../../../THIRD_PARTY_NOTICES.md) [MCP](../../../../../docs/mcp.md)。Lead 冻结 SHA，串行 Desktop、独立 Web、CLI、MCP 与标准验收。三平台安装包、Windows/macOS 与真实服务为未验证（用户自测）。 |
+
+### Lead 定向 Playwright
+
+- `tests/e2e/ssh/lifecycle.spec.ts`
+  - H12.1 旧主机保留原件且不会显示在 SSH 工作台
+  - H12.1 新格式备份恢复主机和跳板路由，重配设备凭据后可连接
+  - H12.1 停用插件回收活跃 SSH 对象并拒绝旧代答复
+  - H12.1 切换 Vault回收活跃 SSH 对象并拒绝旧代答复
+  - H12.1 Engine 异常退出释放转发并留下唯一传输终态，原工作区可重新连接
+- `tests/e2e/ssh/independent-runtime.spec.ts`
+  - SSH 工作台在 Agent 停用时运行有界 Exec 并显示未知终态
+- `tests/e2e/ssh/remaining.spec.ts`
+  - H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分组
+- `tests/e2e/ssh/workbench-baseline.spec.ts`
+  - SSH Engine 从空配置逐跳连接四个隔离夹具并回收连接
+- `tests/e2e/ssh/monitoring.spec.ts`
+  - H9.3 原生服务器工具复用原窗口并只取消自身查询
+  - Workbench monitors a saved panel in the background and controls the active Pane separately
+  - A11 独立 Web 查看两个主机的桌面采样，采样控制由桌面管理
+  - A11 native server tools keep the original shell and query the actual Docker socket
+- `tests/e2e/workflows/web-terminal-widgets.spec.ts`
+  - G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话
+- `tests/e2e/agents/homecli-terminal-canvas.spec.ts`
+  - #19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次
+  - #19 08 批量关闭只弹一次，安全焦点和取消返回后可收起视图
+- `tests/e2e/ssh/host-records.spec.ts`
+  - A01 SSH 主机目录在桌面和 Web 按账号标签筛选，网格保留选区并移动所选
+  - A01 SSH 目录右键保留选区，手动排序与部分删除可回读
+  - B04 B05 更换共享跳板先列出目标、工作区模板和规则
+  - SSH 保存版本、保持编辑失败草稿、复制与显式修改认证补丁
+- `tests/e2e/ssh/trust.spec.ts`
+  - A01 PuTTY v2, encrypted PuTTY v3 and OpenSSH keys connect after desktop trust
+  - A01 desktop SSH agent authenticates with its isolated system socket
+  - A03 快连空密码在核对指纹后询问，结束时回收临时终端及连接
+  - B01 B03 B04 四跳连接分别核对指纹及 C 的两轮回答，断开清理所有跳点
+- `tests/e2e/ssh/forwarding.spec.ts`
+  - A10 Workbench forwards bytes in all four modes and releases each loopback listener
+- `tests/e2e/ssh/client-files.spec.ts`
+  - D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原件
+- `tests/e2e/ssh/invited-journey.spec.ts`
+  - B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端文件边界
+- `tests/e2e/ssh/entry-parity.spec.ts`
+  - CLI manages SSH authentication, transfers and versioned route edits
+  - HTTP MCP manages SSH authentication, transfers and versioned route edits
+- `tests/e2e/ssh/owned.spec.ts`
+  - CLI isolates SSH terminals, files, imports and forwarded listeners
+  - HTTP MCP isolates SSH terminals, files, imports and forwarded listeners
+
+### 同一候选登记
+
+| 入口或环境 | 状态 |
+| --- | --- |
+| Linux Desktop | Lead 在整合 SHA 运行定向 E2E 和整体验收。 |
+| Linux 独立获邀 Web | Lead 验证实际浏览器、文件及策略结果。 |
+| Linux CLI | 本票已跑隔离夹具，Lead 在整合 SHA 重跑。 |
+| Linux HTTP MCP | 本票已跑真实 SDK 和隔离夹具，Lead 在整合 SHA 重跑。 |
+| 正式 RSS、输入、吞吐和重复回收 | Lead 采集基线和候选。fake 结果用于核对驱动。 |
+| 真实主机、真实密钥、OpenSSH 四节点网络、真实远程机器、物理异机文件系统 | 未验证（用户自测）。 |
+| Windows、macOS，以及 Linux x64、Windows x64、macOS arm64 release 安装包 | 未验证（用户自测）。 |
