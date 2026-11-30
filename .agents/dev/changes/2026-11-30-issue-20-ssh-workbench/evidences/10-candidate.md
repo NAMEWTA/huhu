@@ -197,3 +197,31 @@ Linux 四跳 fake 验证目标只由 D 映射到 Unix socket，核对目的端�
 原脚本只报告监听端口，新增断言在修复前失败。[review03-perf-red.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-perf-red.log) · [包含 32 字节载荷和 43 字节回执的采样](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-perf-final.json)
 
 同一候选的正式延迟、吞吐、RSS 和真实 OpenSSH 四节点网络仍待采集。真实 SSH、Windows/macOS 和发布包为未验证（用户自测）。
+
+### 第五批整合 E2E 失败复核（task08）
+
+**实施完成，待 Lead 在同一候选验收。** 修复提交 `5dd7e9520007a16cd42db31d82fb4abba21eaff2`。逐项核对 Lead 在 `main@7eff73d3` 记录的 9 个失败用例。下载沿用 Workbench `EngineClient` 和原传输的会话与取消接口。转发下拉框复用 Huhu 的 Field。其余场景按当前规格修正测试前提或定位，保留业务断言。
+
+| 上轮日志 | 定位与本轮处理 | Lead 复跑 |
+|---|---|---|
+| [e2e-5-8.log](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-8.log) | 测试点击已被环路校验禁用的保存按钮，尚未进入删除流程。现在检查即时环路提示、保存禁用和原路由，再执行引用编辑、解绑、取消与删除。 | `tests/e2e/ssh/host-records.spec.ts` · SSH 删除前列出引用并进入编辑，解绑后可取消或确认删除 |
+| [e2e-5-11.log](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-11.log) | 两个显式打开的 FileSession 持有各自连接。关闭第一个运行后验证其文件会话仍可读，关闭该文件会话后验证仅一条连接释放，第二个运行和文件会话仍可用。 | `tests/e2e/workflows/ssh-workspaces.spec.ts` · A12 disabling connection sharing isolates same-host workspace shells |
+| [e2e-5-12.log](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-12.log) | 保存前修改用户名会把草稿测试标为过期。断言完整的重测提示和零主机、零 Shell、零连接。 | `tests/e2e/ssh/remaining.spec.ts` · SSH 密钥库生成公开摘要，草稿测试可达后由字段修改清除 |
+| [e2e-5-12.log](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-12.log) | 停用跳板后，直连的主机指纹作用域不同。用夹具指纹确认直连的第 0 跳，验证直连路径、旧 Shell 绑定及重新启用后的跳板链。 | `tests/e2e/ssh/remaining.spec.ts` · H3.2 路由页批量关联、覆盖与启停，旧 Shell 保留原连接路径 |
+| [e2e-5-12.log](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-12.log) | 共享 TabStrip 用 `aria-owns` 将语义 Tablist 与同级按钮关联。测试在工作区内定位实际 Tab 和组标题，继续验证方向、键盘焦点、会话不重连、折叠组全部关闭。 | `tests/e2e/ssh/remaining.spec.ts` · H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分组 |
+| [e2e-5-13.log](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-13.log) | 快照中的下载警报为「写入与执行类能力必须提供 idempotencyKey」。`acb06e3b` 已补整文件校验，但分页客户端仍漏 `write: true`。本轮修复幂等键生成，保留原取消信号与单一 FileSession。浏览器用例检查中文下载文件名、精确字节、跨标签进度、取消和同长度内容变更拦截。 | `tests/e2e/ssh/client-files.spec.ts` · D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原件 |
+| [e2e-5-14.log](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-14.log) | 隐式标签中继下拉框的选项文字含「SSH 主机」。主机、转发模式和中继改用共享 Field 与显式标签，测试精确选择每个下拉框并继续验证获邀 Web 四跳、冲突、文件边界和监听。 | `tests/e2e/ssh/invited-journey.spec.ts` · B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端文件边界 |
+| [e2e-5-16.log](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-5-16.log) | 远端监听已经返回服务端确认的 `port`。固定端口场景同时精确核对 `requestedPort` 与 `port`，保留 TCP 握手、归属隔离和撤销检查。 | `tests/e2e/ssh/owned.spec.ts` · CLI isolates SSH terminals, files, imports and forwarded listeners ｜ HTTP MCP isolates SSH terminals, files, imports and forwarded listeners |
+
+修复前，新增获邀 Web 夹具使用实际 `EngineClient` 和邀请会话请求首块，停在 0 字节并进入失败状态。上轮页面快照记录引擎拒绝原因。修复后同一夹具经四跳读取 256 KiB 和 44 KiB 两页，核对全部字节并关闭浏览器写入器。原有夹具继续验证单一 SFTP 通道、取消回收及同大小同秒级修改时间的内容变更。 [修复前夹具日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/task08-web-journey-before.log) · [第五批下载快照](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/results/e2e-5-13/ssh-client-files-D01-D04-D05-Web-从客户端分块上传和下载，保留同名远端原件/error-context.md:137)
+
+Linux 验证按文件和包串行持 `/home/wta/projects/huhu/temp/dev/verify.lock`，使用 Node 24.22.1。
+
+- `pnpm exec vitest run plugins/ssh/test/web-journey.engine.test.ts`，1 通过。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/task08-web-journey.log)
+- `pnpm exec vitest run plugins/ssh/test/manager.test.ts`，37 通过。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/task08-manager.log)
+- `pnpm exec vitest run plugins/ssh/test/route-edits.test.ts`，9 通过。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/task08-route-edits.log)
+- `pnpm exec vitest run plugins/ssh/test/draft-and-keys.test.ts`，13 通过。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/task08-draft-and-keys.log)
+- `pnpm exec vitest run plugins/ssh/test/forwarding.engine.test.ts`，8 通过。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/task08-forwarding.log)
+- `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/task08-ssh-typecheck.log)
+
+本轮 Linux Playwright 和真实浏览器保存选择器待 Lead 验收。真实 SSH 主机和密钥、真实远程机器、Windows/macOS 与 release 打包为未验证（用户自测）。
