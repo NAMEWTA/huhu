@@ -1,20 +1,16 @@
 import { _electron as electron, chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { newId } from "../../../packages/contracts/src/ids.js";
+import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
 import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { loopbackOAuth } from "../../../packages/kernel/test/fixtures/mcp-oauth.js";
 import { openApp, root, rmTree, USER_DATA_ARG } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
-import { OperationLog, VaultFiles } from "../../../packages/vault/src/index.js";
-import { knowledgeAccessResourceStep } from "../../../plugins/notes/src/engine/knowledge/access.js";
-import { KnowledgeWriter } from "../../../plugins/notes/src/engine/knowledge/publication.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -277,25 +273,18 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
 });
 
 test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async () => {
-  const seed = mkdtempSync(path.join(tmpdir(), "huhu-u08-scope-"));
-  let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
+  const scope = { scopeId: "scope-u08", projectId: "u08" };
+  const { page, close } = await openApp({}, (vault) => {
+    mkdirSync(path.join(vault, "Docs"));
+    writeFileSync(path.join(vault, "Docs", "Fixture.md"), "U08 knowledge scope fixture\n");
+  });
   try {
-    mkdirSync(path.join(seed, ".huhu"), { recursive: true });
-    const content = "U08 knowledge scope fixture";
-    const scope = { scopeId: newId("scope"), projectId: "u08" };
-    writeFileSync(path.join(seed, "Fixture.md"), content);
-    const files = new VaultFiles(seed);
-    const writer = new KnowledgeWriter(files, new OperationLog(files, path.join(seed, ".huhu", "operations")));
-    const digest = createHash("sha256").update(content).digest("hex");
-    await writer.commit({
-      expectedCommitSeq: 0,
-      intentKey: "u08-seed",
-      fingerprint: digest,
-      writes: [knowledgeAccessResourceStep({ id: newId("note"), path: "Fixture.md", scope, revision: "r1", contentHash: digest, purposes: ["recall"], state: "admitted" }, writer.snapshot())],
-    });
-    desktop = await openApp({}, (root) => cpSync(seed, root, { recursive: true }));
-    const { page } = desktop;
     await gateway(page);
+    const knowledge = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
+    const grants = [{ subject: "cli", scope, purposes: ["recall"] }];
+    const vaultRule = { path: "Docs", scope, permissions: { recall: true } };
+    expect(await call(page, "knowledge.policy.update", { expectedRevision: knowledge.revision, grants, vaultRule }))
+      .toMatchObject({ grants, vaultRules: [vaultRule] });
     const host = await call<{ hostId: string }>(page, "ssh.hosts.configure", { name: "U08 主机夹具", host: "ssh-fixture.invalid", user: "fixture", authKind: "agent", expectedRevision: null });
     const resources = { "knowledge.scopes": [scope.scopeId] };
     const policy = () => call<{ toolAccess: { revision: number; choices: Record<string, boolean>; resources: Record<string, string[]> } }>(page, "gateway.get", {});
@@ -320,11 +309,7 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
     await expect(hosts.getByRole("status")).toContainText("已保存 SSH 主机授权");
     expect(await policy()).toMatchObject({ toolAccess: { revision: seedPreview.revision + 4, choices: { "notes.list": true }, resources: { ...resources, "ssh.hosts": [] } } });
   } finally {
-    try {
-      await desktop?.close();
-    } finally {
-      rmTree(seed);
-    }
+    await close();
   }
 });
 
