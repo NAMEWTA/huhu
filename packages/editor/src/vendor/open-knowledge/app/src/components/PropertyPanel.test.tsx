@@ -5,11 +5,11 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { PropertyProvider } from './PropertyContext';
 import { PropertyPanel } from './PropertyPanel';
 
-function renderPanel(provider: HocuspocusProvider): string {
+function renderPanel(provider: HocuspocusProvider, presentation?: { heading: string; addLabel: string }): string {
   return renderToString(
     <TooltipProvider>
       <PropertyProvider>
-        <PropertyPanel provider={provider} />
+        <PropertyPanel provider={provider} {...presentation} />
       </PropertyProvider>
     </TooltipProvider>,
   );
@@ -172,21 +172,17 @@ describe('PropertyPanel row chrome', () => {
   });
 });
 
-describe('PropertyPanel tags placeholder row', () => {
-  test('renders the placeholder row when `tags` key is absent from YAML', () => {
+describe('PropertyPanel YAML tags', () => {
+  test('renders only existing properties when `tags` is absent from YAML', () => {
     const provider = makeProvider('tags-absent-doc');
     seedYTextFm(provider, '---\ntitle: Hello\n---\n');
     const html = renderPanel(provider);
-    expect(html).toContain('data-testid="property-placeholder-name"');
-    expect(html).toContain('data-testid="property-placeholder-icon"');
-    expect(html).toContain('data-key="tags"');
-    const placeholderName = html.match(
-      /data-testid="property-placeholder-name"[^>]*data-key="tags"/,
-    );
-    expect(placeholderName).not.toBeNull();
+    expect(html).toContain('data-key="title"');
+    expect(html).not.toContain('data-key="tags"');
+    expect(html).not.toContain('data-testid="property-placeholder-name"');
   });
 
-  test('does NOT render the placeholder when `tags: []` is in YAML (explicit empty)', () => {
+  test('renders an explicit empty tags array as a list property', () => {
     const provider = makeProvider('tags-empty-array-doc');
     seedYTextFm(provider, '---\ntags: []\n---\n');
     const html = renderPanel(provider);
@@ -195,7 +191,7 @@ describe('PropertyPanel tags placeholder row', () => {
     expect(html).toContain('data-key="tags"');
   });
 
-  test('does NOT render the placeholder when `tags: [foo]` is in YAML (populated)', () => {
+  test('renders the YAML tags array as a list property', () => {
     const provider = makeProvider('tags-populated-doc');
     seedYTextFm(provider, '---\ntags:\n  - foo\n---\n');
     const html = renderPanel(provider);
@@ -204,11 +200,12 @@ describe('PropertyPanel tags placeholder row', () => {
     expect(html).toContain('data-key="tags"');
   });
 
-  test('placeholder identity column dims via muted-foreground/60 (visual placeholder cue)', () => {
-    const provider = makeProvider('tags-styling-doc');
-    seedYTextFm(provider, '---\ntitle: Hello\n---\n');
+  test('renders a scalar YAML tag as a text property', () => {
+    const provider = makeProvider('tags-scalar-doc');
+    seedYTextFm(provider, '---\ntags: foo\n---\n');
     const html = renderPanel(provider);
-    expect(html).toContain('text-muted-foreground/60');
+    expect(html).toContain('data-key="tags" data-widget-type="text"');
+    expect(html).toContain('>foo</textarea>');
   });
 });
 
@@ -218,8 +215,7 @@ describe('PropertyPanel add-property trigger', () => {
     seedYTextFm(provider, '---\ntitle: A\n---\n');
     const html = renderPanel(provider);
     expect(html).toContain('data-testid="add-property-trigger"');
-    expect(html).toContain('>Add<');
-    expect(html).not.toMatch(/>Add property</);
+    expect(html).toContain('>Add property<');
     const triggerTagMatch = html.match(/<[^>]*data-testid="add-property-trigger"[^>]*>/);
     expect(triggerTagMatch).not.toBeNull();
     expect(triggerTagMatch?.[0]).not.toContain('pl-7');
@@ -228,6 +224,7 @@ describe('PropertyPanel add-property trigger', () => {
     const triggerIdx = html.indexOf('data-testid="add-property-trigger"');
     expect(spacerIdx).toBeGreaterThan(-1);
     expect(spacerIdx).toBeLessThan(triggerIdx);
+    expect(html.indexOf('data-testid="property-row"')).toBeLessThan(triggerIdx);
   });
 
   test('the add-property trigger carries `aria-label="Add property"` for screen readers', () => {
@@ -243,6 +240,16 @@ describe('PropertyPanel add-property trigger', () => {
     const provider = makeProvider('add-trigger-empty-doc');
     const html = renderPanel(provider);
     expect(html).toBe('');
+  });
+
+  test('shows only the named add button in the empty workbench panel', () => {
+    const provider = makeProvider('empty-workbench-properties-doc');
+    const html = renderPanel(provider, { heading: '笔记属性', addLabel: '添加笔记属性' });
+    expect(html).toContain('data-testid="add-property-trigger"');
+    expect(html).toContain('aria-label="添加笔记属性"');
+    expect(html).toContain('>添加笔记属性<');
+    expect(html).not.toContain('data-testid="property-row"');
+    expect(html).not.toContain('data-slot="collapsible"');
   });
 });
 

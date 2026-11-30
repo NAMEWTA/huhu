@@ -228,7 +228,6 @@
 - `app/src/editor/extensions/suggestion-ime-triggers.dom.test.tsx`
 - `app/src/editor/extensions/tab-focus-trap.test.ts`
 - `app/src/editor/extensions/table-row-enter.test.ts`
-- `app/src/editor/extensions/tag-suggestion.test.ts`
 - `app/src/editor/extensions/trailing-affordance.dom.test.ts`
 - `app/src/editor/extensions/wiki-link-suggestion.test.ts`
 - `app/src/editor/extensions/wiki-link.doc-activation.test.ts`
@@ -264,8 +263,6 @@
 - `app/src/editor/components/image-target-existence.ts` 将桌面笔记索引之外的图片交给已有 Vault 媒体协议判定，避免将存在的相对路径图片标记为丢失。
 - `app/src/editor/components/EmojiInsertPopover.tsx`：允许按编辑区限制事件归属，Radix 关闭时沿用选中或取消分支各自的焦点行为。
 - `app/src/editor/components/EmojiInsertPopover.dom.test.tsx`：原样迁入上游组件测试。
-- `app/src/editor/components/TagDialog.tsx`：迁入上游标签弹窗，按当前编辑面接收事件，通过宿主本地标签索引查询与打开笔记。
-- `app/src/editor/extensions/tag-click-plugin.ts`、`app/src/components/PropertyWidgets.tsx`：随标签事件携带点击元素，隔离多个编辑面并支持关闭后焦点恢复。
 
 ### Task05 本地编辑器右键与模板导入
 
@@ -284,7 +281,7 @@
 - `app/src/components/CopyButton.dom.test.tsx`：原样迁入固定上游 DOM 用例。
 - `app/src/components/FileTreeFilteredToZeroNotice.dom.test.tsx`：原样迁入固定上游 DOM 用例。
 - `app/src/components/PropertyInlineLinks.dom.test.tsx`：原样迁入固定上游 DOM 用例。
-- `app/src/components/PropertyWidgets.dom.test.tsx`：原样迁入固定上游 DOM 用例。
+- `app/src/components/PropertyWidgets.dom.test.tsx`：验证 YAML 标签显示为普通文本标签，属性输入沿用原编辑路径。
 - `app/src/components/TrashFailureModal.dom.test.tsx`：原样迁入固定上游 DOM 用例。
 - `app/src/components/UserText.dom.test.tsx`：原样迁入固定上游 DOM 用例。
 - `app/src/components/editor/SelectionAnnouncer.dom.test.tsx`：原样迁入固定上游 DOM 用例。
@@ -295,7 +292,6 @@
 - `app/src/editor/EditorContent.dom.test.tsx`：原样迁入固定上游 DOM 用例。
 - `app/src/editor/SourceEditor.dom.test.tsx`：移除 OK 专属 Ask AI 与 Problems 组，保留源码行为。
 - `app/src/editor/anchor-target.dom.test.ts`：原样迁入固定上游 DOM 用例。
-- `app/src/editor/components/TagView.dom.test.tsx`：原样迁入固定上游 DOM 用例。
 - `app/src/editor/document-scrollports.dom.test.ts`：原样迁入固定上游 DOM 用例。
 - `app/src/editor/extensions/ImageInlineZoomView.dom.test.tsx`：原样迁入固定上游 DOM 用例。
 - `app/src/editor/extensions/ImageReferenceView.dom.test.tsx`：原样迁入固定上游 DOM 用例。
@@ -350,7 +346,6 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/file-tree-listing-transport.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/handoff/useInstalledAgents.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。
-- `app/src/editor/extensions/tag-suggestion.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/image-upload/index.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/image-upload/upload-file.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/link-preview/external-link-preview.ts`：通过 OK 的局部请求入口访问宿主路由。
@@ -468,8 +463,6 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/awareness-heartbeat.test.ts`：固定上游测试原样迁入。
 - `app/src/editor/binding-staleness-guard.test.ts`：固定上游测试原样迁入。
 - `app/src/editor/client-removal-reconciliation.test.ts`：固定上游测试原样迁入。
-- `app/src/editor/components/TagDialog.test.tsx`：固定上游测试原样迁入。
-- `app/src/editor/components/TagView.test.tsx`：固定上游测试原样迁入。
 - `app/src/editor/composer-mention/composer-mention.test.ts`：固定上游测试原样迁入。
 - `app/src/editor/composer-mention/composer-slash-command.test.ts`：固定上游测试原样迁入。
 - `app/src/editor/edit-with-ai-selection.test.ts`：固定上游测试原样迁入。
@@ -592,7 +585,20 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `core/src/frontmatter/yaml-codec.ts`、`core/src/bridge/frontmatter-region.ts`：委托 Vault 的浏览器可用 YAML codec。保留 OK 的字段校验、重复键策略与删除语义，标量改值保留邻接源码。
 - `core/src/extensions/frontmatter.ts`、`core/src/bridge/bind-frontmatter-doc.ts`：复用可识别 BOM 的围栏识别，从原围栏继承换行符，属性表单写入留住文档开头的 BOM。
-- `app/src/components/ReadonlyPropertyPanel.tsx`、`app/src/components/PropertyDisplayRow.tsx`：迁入固定上游的阅读属性视图及行组件。
+- `app/src/components/ReadonlyPropertyPanel.tsx`：阅读属性接受宿主标题、受管键与提示，受管复杂值按文本展示。
+- `app/src/components/PropertyDisplayRow.tsx`：迁入固定上游的阅读属性行组件。
+
+## U03 YAML 标签、顶部属性与属性撤销
+
+- `app/src/components/PropertyPanel.tsx`：按存在的 YAML 键渲染，包括宿主指定的只读属性。新增按钮接受宿主标签，无属性时显示独立的新增按钮。
+- `app/src/components/PropertyPanel.test.tsx`：覆盖没有 tags 行、显式数组和标量标签、默认新增按钮名称及工作台空态。
+- `app/src/components/PropertyWidgets.tsx`：属性列表的标签以文本块展示，复用只读复杂值的简要表示。
+- `core/src/frontmatter/tags.ts`：从 YAML 的标量或列表读取字符串标签。
+- `app/src/editor/extensions/shared.ts`、`app/src/editor/extensions/suggestion-atomicity.dom.test.tsx`、`app/src/editor/slash-command/component-items.tsx`、`app/src/globals.css`：删除正文标签的编辑插件注册、建议触发、命令和样式。
+- `core/src/comments/leaf-text.ts`、`core/src/extensions/shared.ts`、`core/src/extensions/marked-inline-leaf-schema.test.ts`、`core/src/schema-snapshot.json`：正文结构和批注文本投影移除旧标签节点。
+- `core/src/markdown/index.ts`、`core/src/markdown/mdast-augmentation.ts`、`core/src/markdown/mdast-to-hast-handlers.ts`、`core/src/markdown/merged-walker.ts`、`core/src/markdown/pipeline.ts`、`core/src/markdown/unknown-mdast-guard.ts`：正文 Markdown 的解析、渲染与序列化按普通文本处理井号。
+- `app/src/editor/components/TagView.tsx`、`app/src/editor/extensions/tag-view.ts`、`app/src/editor/extensions/tag-click-plugin.ts`、`app/src/editor/extensions/tag-suggestion.ts`、`app/src/editor/tag-suggestion/TagSuggestionMenu.tsx`、`core/src/extensions/tag.ts`、`core/src/markdown/tag-promotion.ts`、`core/src/markdown/tag-to-markdown.ts`：删除旧标签节点、点击、候选和正文往返转换。
+- `core/src/bridge/form-write-origin.ts`、`core/src/bridge/index.ts`、`core/src/bridge/bind-frontmatter-doc.ts`、`app/src/editor/document-history.ts`、`app/src/editor/source-undo-mode-flip.test.ts`：属性表单事务标记加入共享文档撤销管理器，属性修改与正文可各自回退。
 
 ## H06 编辑资源释放
 
@@ -613,7 +619,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 ## B01 复刻矩阵补证
 
-- `app/src/components/FileTree.tsx`：只有桌面桥提供系统回收方法时才调用系统回收。Huhu 的部分桌面桥通过宿主文件路由使用 Vault 回收站。
+- `app/src/components/FileTree.tsx`：Huhu 的工具栏、选择和键盘删除请求交给宿主的系统删除入口。独立编辑器保留原对话框。
 - `app/src/components/AddPropertyRow.add-property-focus.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/components/FrontmatterRow.enum.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/components/PropertyDisplayRow.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
@@ -636,7 +642,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/CommentSendFooter.tsx`、`app/src/comments/PropertyCommentButton.tsx`、`app/src/comments/ThreadCard.tsx`、`app/src/comments/comment-chips.tsx`、`app/src/comments/property-anchor-click.ts`、`app/src/comments/property-anchor-click.dom.test.tsx`、`app/src/comments/use-send-queue.ts`：把批注读取和写入绑定到打开该操作的上下文。
 - `app/src/lib/ok-fetch.ts`、`app/src/lib/documents-fetch.ts`、`app/src/components/PageListContext.tsx`：路由由 React 根传入，按请求函数合并读取，旧根的回执独立结算。
 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-listing-transport.ts`、`app/src/components/use-file-tree-listing.ts`、`app/src/components/NewItemDialog.tsx`、`app/src/hooks/use-folder-config.ts`、`app/src/lib/folder-config-api.ts`、`app/src/lib/create-page-request.ts`、`app/src/lib/use-workspace.ts`：树列举、写操作和对话框使用各自根传入的请求。
-- `app/src/editor/TiptapEditor.tsx`、`app/src/editor/components/TagDialog.tsx`、`app/src/editor/extensions/tag-suggestion.ts`、`app/src/editor/extensions/wiki-link-suggestion.ts`、`app/src/editor/image-upload/index.ts`、`app/src/editor/components/PropPanel.tsx`、`app/src/components/OutlinePanel.tsx`、`app/src/components/LinksPanel.tsx`：编辑器建议、上传及详情查询使用当前编辑器和根的宿主请求。
+- `app/src/editor/TiptapEditor.tsx`、`app/src/editor/extensions/wiki-link-suggestion.ts`、`app/src/editor/image-upload/index.ts`、`app/src/editor/components/PropPanel.tsx`、`app/src/components/OutlinePanel.tsx`、`app/src/components/LinksPanel.tsx`：编辑器建议、上传及详情查询使用当前编辑器和根的宿主请求。
 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。
 
 ## 2026-11-22 组合验收：G07 同文档导航
