@@ -1,5 +1,5 @@
 import { issueMcpCredential, mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession, recoveryInitialize } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -1398,6 +1398,65 @@ test("a changed jump revision invalidates the original pending target before aut
   }
 });
 
+test("client SSH upload checks offsets, digest, ownership and remote publication", { timeout: 15000 }, async () => {
+  const f = await fixture();
+  try {
+    const host = await f.host("chunk upload fixture");
+    const call = (capability: string, input: object) => f.call(f.engine.cliToken, capability, input);
+    const bind = await connectOwned(f, f.cli, host.hostId);
+    const start = "ssh.transfers.upload.start";
+    const chunk = "ssh.transfers.upload.chunk";
+    const complete = "ssh.transfers.upload.complete";
+    const cancel = "ssh.transfers.upload.cancel";
+    const open = "ssh.fileSessions.open";
+    const property = "ssh.fileSessions.properties";
+    for (const tool of [start, chunk, complete, cancel, open, property]) await f.allow(tool);
+    const { fileSessionId } = z.object({ fileSessionId: z.uuid() }).parse(data(await call(open, { ...bind, intentKey: randomUUID() })));
+    const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+    const bytes = Buffer.concat([Buffer.alloc(256 * 1024, 255), Buffer.from([0, 1, 2, 3])]);
+    const remotePath = "/home/test/分块 文件.bin";
+    const input = { fileSessionId, remotePath, size: bytes.length, intentKey: randomUUID() };
+    const started = data(await call(start, input));
+    const { transferId, chunkBytes } = z.object({ transferId: z.uuid(), chunkBytes: z.number() }).parse(started);
+    expect(started).toMatchObject({ maxBytes: 4 * 1024 ** 3, chunkBytes: 256 * 1024, offset: 0 });
+    expect(await call(start, input)).toEqual({ ok: true, data: started });
+    const request = (offset: number, payload: Buffer) => ({ transferId, offset, dataBase64: payload.toString("base64"), sha256: sha(payload) });
+    const first = request(0, bytes.subarray(0, chunkBytes));
+    const second = request(chunkBytes, bytes.subarray(chunkBytes));
+    expect(await call(chunk, second)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await f.call(f.engine.rendererToken, chunk, first)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await call(chunk, { ...first, sha256: "0".repeat(64) })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    const written = await call(chunk, first);
+    expect(written).toMatchObject({ ok: true, data: { offset: chunkBytes } });
+    expect(await call(chunk, first)).toEqual(written);
+    expect(await call(chunk, request(0, Buffer.from("changed")))).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
+    expect(await call(complete, { transferId, size: bytes.length, sha256: sha(bytes) })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call(chunk, second)).toMatchObject({ ok: true, data: { offset: bytes.length } });
+    expect(host.server.fs.files.has(remotePath)).toBe(false);
+    const published = { transferId, size: bytes.length, sha256: sha(bytes) };
+    expect(await call(complete, published)).toEqual({ ok: true, data: published });
+    expect(await call(complete, published)).toEqual({ ok: true, data: published });
+    expect(host.server.fs.files.get(remotePath)?.equals(bytes)).toBe(true);
+
+    const emptyPath = "/home/test/空.bin";
+    const empty = z.object({ transferId: z.uuid() }).parse(data(await call(start, { ...input, remotePath: emptyPath, size: 0, intentKey: randomUUID() })));
+    expect(await call(complete, { ...empty, size: 0, sha256: sha(Buffer.alloc(0)) })).toMatchObject({ ok: true });
+    expect(host.server.fs.files.get(emptyPath)?.length).toBe(0);
+
+    const { revision } = z.object({ revision: z.string() }).parse(data(await call(property, { fileSessionId, path: remotePath })));
+    const replacement = z.object({ transferId: z.uuid() }).parse(data(await call(start, { ...input, size: 3, overwrite: true, expectedRevision: revision, intentKey: randomUUID() })));
+    const changed = Buffer.from([10, 11, 12]);
+    expect(await call(chunk, { ...request(0, changed), ...replacement })).toMatchObject({ ok: true });
+    host.server.fs.files.set(remotePath, Buffer.from("outside edit"));
+    expect(await call(complete, { ...replacement, size: changed.length, sha256: sha(changed) })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(host.server.fs.files.get(remotePath)?.toString()).toBe("outside edit");
+    expect(await call(cancel, replacement)).toEqual({ ok: true, data: { cancelled: true } });
+    expect([...host.server.fs.files.keys()].some((name) => name.includes("huhu-upload"))).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+
 test("an external one-time password is bound to its challenge and the authenticated route survives a revision", async () => {
   const f = await fixture();
   try {
@@ -2283,9 +2342,15 @@ test.each(["cli", "mcp"] as const)("%s binds byte transfers to owned SFTP sessio
     expect(await invoke(upload, uploadIntent)).toEqual(sent);
     expect(await invoke(upload, { ...uploadIntent, dataBase64: "YQ==" })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
     expect(server.fs.files.get(remotePath)).toEqual(bytes);
-    const downloaded = (offset: number, limit: number) => invoke(download, { fileSessionId, remotePath, offset, limit, transferId: randomUUID() });
-    expect(await downloaded(0, 2)).toEqual({ ok: true, data: { dataBase64: "AP8=", size: 2, nextOffset: 2, eof: false } });
-    expect(await downloaded(2, bytes.length)).toEqual({ ok: true, data: { dataBase64: bytes.subarray(2).toString("base64"), size: bytes.length - 2, nextOffset: bytes.length, eof: true } });
+    const downloaded = (offset: number, limit: number, expectedRevision?: string) => invoke(download, { fileSessionId, remotePath, offset, limit, transferId: randomUUID(), expectedRevision });
+    const firstPage = await downloaded(0, 2);
+    expect(firstPage).toMatchObject({ ok: true, data: { dataBase64: "AP8=", size: 2, nextOffset: 2, eof: false, sha256: createHash("sha256").update(bytes.subarray(0, 2)).digest("hex") } });
+    const { revision: downloadRevision } = z.object({ revision: z.string() }).parse(data(firstPage));
+    expect(await downloaded(2, bytes.length, downloadRevision)).toMatchObject({
+      ok: true,
+      data: { dataBase64: bytes.subarray(2).toString("base64"), size: bytes.length - 2, nextOffset: bytes.length, eof: true, revision: downloadRevision },
+    });
+    expect(await downloaded(2, bytes.length, "0".repeat(64))).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     expect(await invoke(properties, { fileSessionId, path: remotePath })).toMatchObject({ ok: true, data: { size: bytes.length, revision: expect.any(String) } });
     const doc = { fileSessionId, path: "/home/test/document.txt" };
     expect(await invoke(createEntry, { ...doc, entry: { kind: "file" }, intentKey: randomUUID() })).toMatchObject({ ok: true });

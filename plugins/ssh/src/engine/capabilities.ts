@@ -45,6 +45,7 @@ import { execDispatchTimeoutMs, execStopGraceMs } from "./exec-interrupt.js";
 import { ExecJobId, ExecJobStatus, PrepareExecJob, ReadExecOutput, StartExecJob } from "./public-jobs.js";
 import { ChangeOwnedShell, OpenOwnedShell, ReadOwnedShell, ResizeOwnedShell, Shell, ShellCloseReceipt, ShellOutputPage, ShellResizeReceipt, ShellSize, ShellWriteReceipt, WriteOwnedShell } from "./public-shells.js";
 import { DownloadBytes, DownloadPage, FileIntentFields, OpenOwnedFiles, TargetRevision, TransferHandle, UploadBytes } from "./public-files.js";
+import { sshClientUploadDescriptors } from "./client-uploads.js";
 import { RemoteArchiveRequest, RemoteArchiveSupport } from "./public-archives.js";
 import { ResumeOwnedForward, RunId as ForwardRunId, StartOwnedForward, StopOwnedForward } from "./public-forwarding.js";
 import { MonitorPanelRuntime, OpenOwnedMonitor, OwnedMonitorTool, PanelRuntimeFields } from "./public-monitors.js";
@@ -85,6 +86,7 @@ const fileTarget = <T extends z.ZodRawShape>(shape: T) => z.union([FileSessionId
 const Size = z.object({ size: z.number() });
 
 export const sshCapabilityDescriptors = {
+  ...sshClientUploadDescriptors,
   ...sshKeyDescriptors,
   ...sshConfigSyncDescriptors,
   ...sshOutboundProxyDescriptors,

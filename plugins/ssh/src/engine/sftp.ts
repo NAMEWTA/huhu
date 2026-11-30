@@ -85,6 +85,14 @@ export async function properties(s: SFTPWrapper, input: string): Promise<FilePro
   return attributesView(abs, st, target);
 }
 
+export async function uploadTargetRevision(s: SFTPWrapper, input: string): Promise<string | null> {
+  const abs = await canonicalEntry(s, input);
+  const st = await statOrNull(s, abs);
+  if (!st) return null;
+  if (typeOf(st.mode) !== "file") throw errors.invalidInput("上传只可替换普通文件");
+  return attributesView(abs, st, null).revision;
+}
+
 export async function changeProperties(s: SFTPWrapper, input: string, revision: string, change: FileAttributes, signal: AbortSignal, beforeWrite?: () => void): Promise<FileProperties> {
   const selected = await properties(s, input);
   if (selected.revision !== revision) throw errors.versionConflict(selected.revision);
@@ -218,13 +226,17 @@ export async function readText(s: SFTPWrapper, p: string, signal?: AbortSignal):
   }
 }
 
-export async function downloadChunk(s: SFTPWrapper, input: string, offset: number, limit: number, signal: AbortSignal) {
-  const abs = normalizeRemote(input);
-  const st = await call<Stats>((cb) => s.stat(abs, cb));
-  if (typeOf(st.mode) !== "file") throw errors.invalidInput("只能下载普通文件");
-  const buffer = await readBounded(s, abs, limit + 1, "下载块超过长度上限", signal, { start: offset, end: offset + limit });
-  const bytes = buffer.subarray(0, limit);
-  return { dataBase64: bytes.toString("base64"), size: bytes.length, nextOffset: offset + bytes.length, eof: buffer.length <= limit };
+export async function downloadChunk(s: SFTPWrapper, input: string, offset: number, limit: number, signal: AbortSignal, expectedRevision?: string) {
+  if (offset > 0 && !expectedRevision) throw errors.invalidInput("续读需要第一页的远端文件修订");
+  const before = await properties(s, input);
+  if (before.type !== "file" || before.size === null) throw errors.invalidInput("只能下载普通文件");
+  if (expectedRevision && before.revision !== expectedRevision) throw errors.versionConflict(before.revision);
+  if (offset > before.size) throw errors.invalidInput("下载偏移超过文件范围");
+  const count = Math.min(limit, before.size - offset);
+  const bytes = count ? await readBounded(s, before.path, count, "下载块超过长度上限", signal, { start: offset, end: offset + count - 1 }) : Buffer.alloc(0);
+  const after = await properties(s, before.path);
+  if (after.revision !== before.revision || bytes.length !== count) throw errors.versionConflict(after.revision);
+  return { dataBase64: bytes.toString("base64"), size: bytes.length, nextOffset: offset + bytes.length, eof: offset + bytes.length === before.size, revision: before.revision, sha256: createHash("sha256").update(bytes).digest("hex") };
 }
 
 async function readBounded(s: SFTPWrapper, abs: string, max: number, tooLarge: string, signal?: AbortSignal, range?: { start: number; end: number }): Promise<Buffer> {

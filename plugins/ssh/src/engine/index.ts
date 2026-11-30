@@ -58,6 +58,7 @@ import { registerSshRecordings } from "./terminal-recordings.js";
 import { registerScp } from "./scp-capabilities.js";
 import { registerPrivilegedFiles } from "./privileged-file-capabilities.js";
 import { registerSshWorkspacePanes } from "./workspace-pane-capability.js";
+import { registerClientUploads } from "./client-uploads.js";
 import * as sftp from "./sftp.js";
 
 export { sshCapabilityDescriptors } from "./capabilities.js";
@@ -116,7 +117,10 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
     publish: (t, p) => api.events.publish(t, p),
     now: () => new Date(),
     connectionPreferences: () => preferences.runtime().connection,
-    onConnectionRemoved: () => transfers.reconcileLostConnections(),
+    onConnectionRemoved: () => {
+      transfers.reconcileLostConnections();
+      clientUploads.reconcileLostConnections();
+    },
     ...(deviceProxies && {
       deviceProxy: {
         commands: deviceProxies,
@@ -161,6 +165,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   });
   const publicTransfers = new PublicTransfers(publicFiles, manager, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-transfer", id, op: "updated" }));
   const files = new FileSessions(manager);
+  const clientUploads = registerClientUploads(api, manager, files, publicFiles);
   registerScp(api, files, manager);
   registerPrivilegedFiles(api, files, manager);
   const archives = new Archives(files, manager);
@@ -204,6 +209,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
       publicForwarding.revokeUnauthorized();
       publicWorkspaces.revokeUnauthorized();
       publicProbes.revokeUnauthorized();
+      clientUploads.reconcileLostConnections();
     }
     if (event.payload.kind === "ssh-host" || event.payload.kind === "ssh-outbound-proxy") publicProbes.revalidateRoutes();
     if (event.payload.kind === "ssh-forward") publicForwarding.revalidateRules();
@@ -215,6 +221,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   });
   ctx.effect(() => () => {
     samplerLifetime.abort();
+    clientUploads.dispose();
     publicJobs?.dispose();
     publicProbes.dispose();
     publicWorkspaces.dispose();
@@ -1053,6 +1060,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
     bindCapability(sshCapabilityDescriptors.sftpUpload, (context, input) => {
       if ("localPath" in input) {
         if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部 SFTP 上传不能访问 Engine 本机路径");
+        if (context.caller !== "desktop") throw errors.permissionDenied("Engine 本机文件路径，需要桌面宿主");
         return manager.sftpUpload(files.source(input), input.localPath, input.remotePath, input.overwrite, context.signal);
       }
       return publicFiles.write(context, "ssh.sftp.upload", input, input.remotePath, Buffer.from(input.dataBase64, "base64"));
@@ -1062,7 +1070,14 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
     bindCapability(sshCapabilityDescriptors.sftpDownload, (context, input) => {
       if ("localPath" in input) {
         if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部 SFTP 下载不能访问 Engine 本机路径");
+        if (context.caller !== "desktop") throw errors.permissionDenied("Engine 本机文件路径，需要桌面宿主");
         return manager.sftpDownload(files.source(input), input.remotePath, input.localPath, input.overwrite, context.signal);
+      }
+      if (isWorkbenchCaller(context.caller)) {
+        return manager.withSftp(files.source(input), "client-download", input.remotePath, (channel, signal) => sftp.downloadChunk(channel, input.remotePath, input.offset, input.limit, signal, input.expectedRevision), {
+          signal: context.signal,
+          timeoutMs: 30_000,
+        });
       }
       return publicFiles.download(context, input);
     }),

@@ -184,6 +184,7 @@ export function RemoteTextEditor({ session, initial, onClose, sudoSignal, sudoSe
           {session.name} · <code>{document.path}</code> · 权限 <code>{document.mode}</code>
         </p>
         {!ready && <p role="status">原连接已断开，草稿可复制</p>}
+        {conflict && <p>远端文件已变化。可以对照远端版本或先复制草稿。SFTP 在版本检查与重命名之间仍有竞争窗口，同时编辑时请保存副本。</p>}
         {external && (
           <div className="ssh-workspace-controls">
             {hasExternalCopy ? (
