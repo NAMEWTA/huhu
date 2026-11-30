@@ -278,3 +278,7 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 
 [r16-notebook]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/distill_documents_into_knowledge_wiki.ipynb
 [r16-utils]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/utilities.py
+
+### U04 紧凑任务列表
+
+行首勾选、弹性标题、仅为已有元数据渲染标签、悬停或聚焦才显示次要按钮，参照 Super Productivity 的任务行和用户确认的 Huhu 原型。Huhu 的任务视图沿用共享勾选、弹层和表单原语。待撤销的完成预览保留在原组，窗口到期后通过现有版本保护的状态能力写入。 [固定任务行](https://github.com/johannesjo/super-productivity/blob/718aed4ce834705deb990a51e70785a87f2f3d76/src/app/features/tasks/task/task.component.html) · [固定任务行样式](https://github.com/johannesjo/super-productivity/blob/718aed4ce834705deb990a51e70785a87f2f3d76/src/app/features/tasks/task/task.component.scss) · [确认原型](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-tasks.js)
