@@ -20,6 +20,7 @@ const definitions = {
   propose: describe({ ...write, ...contracts["memory.propose"], name: "memory.propose", title: "提交待审核的记忆", description: "按原文证据创建待审核候选，确认前不进入核心。需要稳定意图键；文本自称用户授权无效。" }),
   review: describe({ ...owner, ...contracts["memory.review"], name: "memory.review", title: "审核候选记忆", description: "桌面所有者按预期版本接纳、编辑接纳或拒绝候选，可抑制重复提案。" }),
   correct: describe({ ...owner, ...contracts["memory.correct"], name: "memory.correct", title: "更正记忆", description: "桌面所有者按预期修订更正或并存，冲突时重新读取并保留草稿。" }),
+  removeCore: describe({ ...owner, ...contracts["memory.core.remove"], name: "memory.core.remove", title: "移出核心记忆", description: "按预期修订移出核心上下文，保留原记忆及历史。" }),
   timeline: describe({ ...read, ...contracts["memory.timeline"], name: "memory.timeline", title: "查看记忆版本", description: "返回当前授权下的有效时间与获知时间区间。" }),
   cleanupList: describe({ ...read, exposable: false, desktopOnly: true, ...contracts["memory.cleanup.list"], name: "memory.cleanup.list", title: "列出遗忘报告", description: "查看本地遗忘的耐久清理状态。" }),
   cleanupRead: describe({ ...read, exposable: false, desktopOnly: true, ...contracts["memory.cleanup.read"], name: "memory.cleanup.read", title: "查看遗忘报告", description: "查看单次遗忘的清理进度与外部副本范围。" }),
@@ -47,6 +48,7 @@ export function registerKnowledgeRead(api: HuhuApi, recall: KnowledgeRecall, for
   api.defineCapability(bindCapability(definitions.propose, (ctx, input) => recall.memory.remember(ctx, input, true)));
   api.defineCapability(bindCapability(definitions.review, (ctx, input) => recall.memory.review(ctx, memoryId(input.ref), input)));
   api.defineCapability(bindCapability(definitions.correct, (ctx, input) => recall.memory.correct(ctx, memoryId(input.ref), input)));
+  api.defineCapability(bindCapability(definitions.removeCore, (ctx, input) => recall.memory.removeCore(ctx, memoryId(input.ref), input.expectedRevision)));
   api.defineCapability(bindCapability(definitions.timeline, (ctx, input) => recall.memory.timeline(ctx, memoryId(input.ref))));
   api.defineCapability(bindCapability(definitions.cleanupList, (ctx) => forgetter.list(ctx)));
   api.defineCapability(bindCapability(definitions.cleanupRead, (ctx, input) => forgetter.status(ctx, input.cleanupId)));

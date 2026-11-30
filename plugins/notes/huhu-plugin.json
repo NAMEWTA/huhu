@@ -51,6 +51,7 @@
       "memory.propose",
       "memory.review",
       "memory.correct",
+      "memory.core.remove",
       "memory.skills.propose",
       "memory.skills.update",
       "memory.skills.review",

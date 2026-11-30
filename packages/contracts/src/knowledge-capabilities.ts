@@ -184,7 +184,7 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     }),
   },
   "knowledge.sources.list": {
-    input: z.strictObject({ scope, cursor, limit: KnowledgeQueryLimit }),
+    input: z.strictObject({ scope, path: KnowledgeVaultPath.optional(), cursor, limit: KnowledgeQueryLimit }),
     output: z.strictObject({ sources: z.array(KnowledgeSource.extend({
       configurationRevision: expectedRevision,
       retain: z.boolean(),
@@ -246,6 +246,7 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
       operationReceipt.extend({ mode: z.literal("apply"), ...KnowledgeEpochs.shape, cleanupId: KnowledgeId, cleanup: z.array(cleanup) }),
     ]),
   },
+  "memory.core.remove": { input: target, output: operationReceipt },
   "memory.timeline": { input: z.strictObject({ ref: KnowledgeRef }), output: z.array(memoryTimeline) },
   "memory.cleanup.list": { input: z.strictObject({}), output: z.array(cleanupStatus) },
   "memory.cleanup.read": { input: z.strictObject({ cleanupId: KnowledgeId }), output: cleanupStatus },

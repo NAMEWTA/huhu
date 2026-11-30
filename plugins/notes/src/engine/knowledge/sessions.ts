@@ -74,9 +74,10 @@ export class KnowledgeSessions {
   }
 
   list(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.sources.list">): KnowledgeCapabilityOutput<"knowledge.sources.list"> {
-    const binding = this.binding(ctx, this.snapshot(), ["sources", input.scope]);
+    const binding = this.binding(ctx, this.snapshot(), ["sources", input.scope, input.path]);
     const { index } = this.decode(binding, input.cursor);
-    const sources = this.ingestion.list(ctx, input);
+    const sources = this.ingestion.list(ctx, input)
+      .filter((source) => input.path === undefined || (source.locator.kind === "vault" && source.locator.path === input.path));
     const page = sources.slice(index, index + input.limit);
     const end = index + page.length;
     return { sources: page, ...(end < sources.length && { nextCursor: this.encode(binding, { index: end }) }) };

@@ -11,6 +11,8 @@ import type { ForgetPlan, KnowledgeForget } from "./forget.js";
 import { deniesAdmission, knowledgeIsolated, tombstones } from "./tombstones.js";
 import { knowledgeAccessResourceStep } from "./access.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
+import { pruneCoreReferences } from "./core-navigation.js";
+import { scopeIdentity } from "./maintenance-policy.js";
 import { safeEvidenceText } from "./evidence-filter.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
@@ -278,6 +280,26 @@ export class KnowledgeMemory {
       next.locked = accepted && (edit?.locked === true || next.core);
       const result = await this.save(ctx, view, next, extras);
       return { operationId: result.operationId, state: result.state, commitSeq: result.commitSeq, ...(accepted && { ref: memoryRef(next) }) };
+    });
+  }
+
+  removeCore(ctx: CapabilityContext, id: string, expectedRevision: string) {
+    return this.mutate(ctx, id, expectedRevision, async (view, row) => {
+      if (row.status !== "active") throw errors.notFound("记忆不存在或不可访问");
+      const next = { ...row, core: false, locked: true, revision: `r${view.commitSeq + 1}`, recordedAt: this.now().toISOString() };
+      const extras: Write[] = [];
+      const root = this.catalog.managedRoots(view).core;
+      if (root) {
+        const path = root + "/" + hashKnowledgeBytes(scopeIdentity(row.scope)).slice(0, 24) + "/index.md";
+        const file = view.read(path);
+        if (file) {
+          const body = file.bytes.toString("utf8");
+          const current = pruneCoreReferences(body, new Set([id]));
+          if (current !== body) extras.push({ action: "write", path, expectedVersion: file.version, bytes: Buffer.from(current) });
+        }
+      }
+      const result = await this.save(ctx, view, next, extras);
+      return { operationId: result.operationId, state: result.state, commitSeq: result.commitSeq, ref: memoryRef(next) };
     });
   }
 

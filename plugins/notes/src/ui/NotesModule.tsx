@@ -596,7 +596,8 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
           {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         {knowledgeView === "memory" && !engine.endpoint.browserSessionId && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         {knowledgeView === "memory" && <KnowledgeMemoryPanel writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false} selection={memoryRef}
-          select={setMemoryRef} remember={() => setRememberDraft({ text: "" })} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }} />}
+          select={setMemoryRef} remember={() => setRememberDraft({ text: "" })} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }}
+          {...(onNavigate && { openGateway: () => onNavigate("gateway") })} />}
         <div className="knowledge-files-panel" hidden={knowledgeView !== "files"}>
         <TabStrip
             idBase={documentTabId}
