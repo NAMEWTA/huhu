@@ -16,3 +16,5 @@
 - `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-recall.engine.test.ts` — 2 通过。覆盖真实 Engine 原文检索、Markdown、精确引用、同根合并、候选拒绝、修订冲突、快照与遗忘，以及真实 MCP HTTP 下工具、资源、提示的并发预算和撤权。
 - `volta run --node 24.22.1 pnpm --filter <包名> run typecheck` — `@huhu/contracts`、`@huhu/kernel`、`@huhu/engine`、`@huhu/workbench`、`@huhu/plugin-notes` 通过。
 - Lead 运行 [unified-recall.spec.ts](../../../../../tests/e2e/knowledge/unified-recall.spec.ts) 的 `M04 CLI 与真实 MCP SDK 共用记忆修订和原文证据` 与 `M04 知识库保存记忆并在审核队列拒绝候选`。真实 CLI、SDK 及 Electron UI 签收待执行。Windows/macOS、release、真实 SSH/密钥和远程 HC 未验证（用户自测）。
+
+整合复验保留既有“笔记”搜索分组，新加 Wiki 和记忆分组。`529246e6b2ba75200cffc371d3558ea7da84bbb6` 补验重建词法索引后旧快照失效。U03 夹具验证提交 `6a47231fc29477edd2e4bed9418af8293a578c57` 与 `6eb4bd00`，`knowledge-catalog.test.ts` 4 通过，`knowledge-publication.test.ts` 7 通过，`knowledge-authorization.engine.test.ts` 1 通过。`@huhu/plugin-notes` 通过包级类型检查。

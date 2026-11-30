@@ -52,6 +52,9 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(corrected.ref).not.toBe(saved.ref);
     expect(success(await call("knowledge.context.check", { snapshotId: core.snapshotId }))).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
     const current = success(await call("knowledge.read", { ref: corrected.ref }));
+    const beforeRebuild = success(await call("knowledge.context.get", {}));
+    expect(await engine.index.reindex()).toBe(true);
+    expect(success(await call("knowledge.context.check", { snapshotId: beforeRebuild.snapshotId }))).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
     expect(success(await call("memory.forget", { mode: "apply", ref: corrected.ref, expectedRevision: current.revision }))).toMatchObject({ mode: "apply", deletionEpoch: 1 });
     expect(await call("knowledge.read", { ref: corrected.ref })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
   } finally {

@@ -344,7 +344,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(notesManifest),
-    apply: (ctx, api) => void notes.apply(ctx, api, { zone: settingsZone }),
+    apply: (ctx, api) => void notes.apply(ctx, api, { zone: settingsZone, ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }) }),
   });
   const guideRef: { current: agentGuide.GuideService | null } = { current: null };
   plugins.register({

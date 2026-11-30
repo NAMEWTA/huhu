@@ -313,3 +313,18 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | --- | --- |
 | [Hermes 有界威胁规则](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/tools/threat_patterns.py) | 采用有限宽度的注入、隐形字符和凭据检测，在 [memory.ts](../../plugins/notes/src/engine/knowledge/memory.ts) 共享保存、召回与核心读取边界。M5 接续摄入规则。 |
 | [Huhu 原型记住与审核](https://github.com/NAMEWTA/huhu/tree/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype) | 知识库在保留左侧文件树和编辑器会话的前提下接入记忆视图，复用 U01 表格/对话框与 U02 日期控件。入口见 [KnowledgeMemory.tsx](../../plugins/notes/src/ui/KnowledgeMemory.tsx)，验收见 [unified-recall.spec.ts](../../tests/e2e/knowledge/unified-recall.spec.ts)。 |
+
+### #18 知识计划与模型调用（M7a）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [Huhu 邮件模型传输](https://github.com/NAMEWTA/huhu/blob/d7ff3ea4a46e63ce12952f77db2aedd50349e2fd/plugins/mail/src/engine/ai-transport.ts) | 公共 [model-transport.ts](../../packages/kernel/src/model-transport.ts) 保留回环 HTTP、专用 HTTPS 凭据、拒绝重定向和流式响应上限。邮件与 Notes 使用同一入口。知识端的 [model.ts](../../plugins/notes/src/engine/knowledge/model.ts) 分别约束生成、嵌入、阶段预算、结束原因和结果 schema。 |
+| [Huhu 周期计划](https://github.com/NAMEWTA/huhu/blob/d7ff3ea4a46e63ce12952f77db2aedd50349e2fd/plugins/automations/src/engine/periodic-plans.ts) | 沿用来源端口、配置 CAS、发生日志和资源取消。知识阶段用同一计划添加手动发生。模型只暂存候选，M7b/M9a 接续整理接纳与 Wiki 正式发布。 |
+
+### #18 混合检索（M6）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [QMD store.ts](https://github.com/tobi/qmd/blob/8be0c42395c02ff73bce6d6c2e67d7905b0a771c/src/store.ts#L5440) · [RRF](https://github.com/tobi/qmd/blob/8be0c42395c02ff73bce6d6c2e67d7905b0a771c/src/store.ts#L6048) | 采用候选行 ID 进入 KNN 和按名次融合。Huhu 先核验当前治理、作用域与原文修订，再将许可行绑定到 FTS 和 KNN。 |
+| [sqlite-vec](https://github.com/asg017/sqlite-vec/tree/04d28bd21773981e2d266bbf6aa4efbd011eb4f6) · [发布构件](https://github.com/asg017/sqlite-vec/releases/tag/v0.1.10-alpha.4) | 固定三平台构件和 SHA-256，打包复制到 ASAR 外。向量按模型配置代次隔离。扩展不可用时在许可子集内用有界精确余弦。 |
+| [WeKnora 的 OpenCC 字典副本](https://github.com/Tencent/WeKnora/tree/a33076802b6932168a515c6e3ee0332d7b55e7e4/internal/textconv/data) | 使用 `TSPhrases` 与 `TSCharacters` 的首选值，长词优先。字典沿用 [Apache-2.0 声明](https://github.com/Tencent/WeKnora/blob/a33076802b6932168a515c6e3ee0332d7b55e7e4/licenses/OpenCC-Apache-2.0.txt)。仅在词法比较中归一化，原文片段与引用保留原字形。 |

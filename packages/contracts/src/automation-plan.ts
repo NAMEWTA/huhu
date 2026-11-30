@@ -104,7 +104,7 @@ const occurrenceBase = z.strictObject({
   timing: occurrenceTiming,
   state: occurrenceState,
   acceptedAt: instant.nullable(),
-  frozenInput: z.strictObject({ revision: inputRevision, digest: id }).nullable(),
+  frozenInput: z.strictObject({ revision: inputRevision, digest: id, input: z.json().optional() }).nullable(),
   execution: PlanExecutionRefSchema.nullable(),
   effects: z.array(PlanEffectSchema),
 });
@@ -171,6 +171,7 @@ export const PeriodicPlanSpecSchema = z.strictObject({
   bounds: intervalBounds.optional(),
   action,
   intent,
+  manual: z.literal(true).optional(),
 });
 export type PeriodicPlanSpec = z.infer<typeof PeriodicPlanSpecSchema>;
 export type PeriodicPlanChange = PeriodicPlanSpec & { expectedRevision: string | null };
@@ -181,6 +182,7 @@ export type PeriodicRunContext = PlanRef & {
   occurrenceId: string;
   scheduledFor: string;
   observedAt?: string;
+  manualInput?: z.infer<ReturnType<typeof z.json>> | undefined;
   enabledWindows?: readonly PeriodicEnabledWindow[];
   signal: AbortSignal;
   isCurrent(): boolean;
@@ -189,6 +191,7 @@ export type PeriodicRunContext = PlanRef & {
 };
 export interface PeriodicPlanSource {
   readonly signal: AbortSignal;
+  defaults?(): readonly PeriodicPlanSpec[];
   legacy?(): readonly PeriodicPlanSpec[];
   availability?(plan: PeriodicPlanSpec): PlanSummary["availability"];
   /** Calendar owners decide which unhandled business occurrence is next. */
@@ -205,6 +208,9 @@ export interface PeriodicPlanControl {
   configure(changes: readonly PeriodicPlanChange[], signal: AbortSignal): Promise<PlanSummary[]>;
   wake(plan: PlanRef, delayMs: number): void;
   importSource(plugin: string): Promise<void>;
+  runManual(plan: PlanRef, intentKey: string, input: z.infer<ReturnType<typeof z.json>>, signal: AbortSignal): Promise<PlanOccurrence>;
+  cancelOccurrence(id: string, plugin: string): boolean;
+  sourceOccurrences(plugin: string): PlanOccurrence[];
 }
 export const PERIODIC_PLANS_SERVICE = "automations.periodicPlans";
 export const periodicPlanSourceService = (plugin: string) => `automations.periodicSource:${plugin}`;

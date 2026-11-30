@@ -29,3 +29,4 @@ export { CredentialError, LocalProtectionError, type CredentialErrorCode, type L
 export { WebShareService } from "./server/web-share.js";
 export { registerWebShareCapabilities } from "./capabilities/web-share.js";
 export * from "./knowledge-access.js";
+export { modelEndpoint, postModelJson, type ModelOperation, type ModelTransportResult } from "./model-transport.js";
