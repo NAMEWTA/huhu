@@ -130,17 +130,11 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
     expect((await client.listTools()).tools).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: mcpName })]));
     await call(desktop.page, "plugins.setEnabled", { id: "homecli", enabled: false });
     for (const page of [desktop.page, web]) await expect(page.getByRole("button", { name: "homecli", exact: true })).toHaveCount(0);
-  }, async () => {
-    try {
-      await sdk?.close();
-    } finally {
-      try {
-        await browser?.close();
-      } finally {
-        await desktop.close();
-      }
-    }
-  });
+  }, [
+    ["关闭 MCP SDK", () => sdk?.close()],
+    ["关闭获邀浏览器", () => browser?.close()],
+    ["关闭桌面候选", () => desktop.close()],
+  ]);
 });
 
 test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板保存重开", async () => {
