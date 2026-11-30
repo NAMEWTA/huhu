@@ -32,6 +32,7 @@ test("SSH 网关按 MCP 凭据授予到期管理权、拒绝过期草稿并支�
     await expect(row).toContainText("有效");
     expect(await desktopCall(page, "gateway.get")).toMatchObject({ toolAccess: { resources: { "ssh.management": [{ subject: `mcp:${id}`, expiresOn: date }] } } });
 
+    await row.hover();
     await row.getByRole("button", { name: /撤销.*管理授权测试/ }).click();
     const revoke = page.getByRole("dialog", { name: "撤销 SSH 配置管理权" });
     await expect(revoke.getByRole("button", { name: "取消" })).toBeFocused();
