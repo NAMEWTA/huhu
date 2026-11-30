@@ -16,6 +16,7 @@ import type { KnowledgeCatalog } from "./catalog.js";
 import { memoryUseWrites } from "./memory-use.js";
 import { KnowledgeMemory, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
 import { configAt, fragmentRef, retainedFragment } from "./ingestion-store.js";
+import { vaultPurposeRules, withinVaultPurposePath } from "./vault-purpose.js";
 import { hashKnowledgeBytes, knowledgeSourceTags, vaultEvidenceRoot } from "./normalize-source.js";
 import type { KnowledgeSnapshot } from "./publication.js";
 import { rankKnowledge, vectorKeys, type SearchDocument } from "./search.js";
@@ -206,11 +207,14 @@ export class KnowledgeRecall {
     } catch {
       return;
     }
+    const directories = vaultPurposeRules(view);
     const hash = hashKnowledgeBytes(file.bytes);
     if (source && source.contentHash !== hash) return;
     const id = source?.sourceId ?? this.fileId(rel);
     const projection = redactSource(view, id, text, rel);
     if (!projection.trim()) return;
+      const governed = directories.some(({ path }) => withinVaultPurposePath(rel, path));
+      if (governed && (!source || source.admittedHash !== source.contentHash || source.permissions[purpose] !== true)) return false;
     const revision = source?.sourceRevision ?? `r-${hash}`;
     const fragmentId = vaultSourceFragment(view, id, revision, rel, projection !== text);
     const ref = encodeKnowledgeRef({ kind: "source", id, revision, fragmentId });

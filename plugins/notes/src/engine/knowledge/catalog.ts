@@ -5,12 +5,13 @@ import {
   HuhuError, KINDS, KnowledgeClaim, KnowledgeEvidence, KnowledgeId, KnowledgeRevision, KnowledgeRevisionId,
   KnowledgeSessionIdentity, KnowledgeSource, KnowledgeSourceLocator, KnowledgeVaultPath, errors, type KnowledgeScope,
 } from "@huhu/contracts";
-import { SemanticRepository, normalizeRelPath, parseFrontmatter, protectedKindOf, type OpStep, type OperationLog, type VaultFiles } from "@huhu/vault";
+import { SemanticRepository, normalizeRelPath, parseFrontmatter, protectedKindOf, takeSnapshot, type OpStep, type OperationLog, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import type { NotesService } from "../service.js";
 import { detectSourceFormat, hashKnowledgeBytes, normalizeVaultSource, type NormalizedSource, type SourceParser } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, KnowledgeSnapshot, KnowledgeWriter, type KnowledgeWorkIntent } from "./publication.js";
-import { redactSource } from "./tombstones.js";
+import { knowledgeIsolated, redactSource } from "./tombstones.js";
+import { regularVaultPurposeFile, vaultPurposeResolver, withinVaultPurposePath } from "./vault-purpose.js";
 export const DEFAULT_MANAGED_ROOTS = { memory: "Memories", evidence: "Evidence", wiki: "Wiki", core: "Memory/Core", skill: "SkillDrafts" } as const;
 const managedKind = z.enum(["memory", "evidence", "wiki", "core", "skill"]);
 type ManagedKind = z.infer<typeof managedKind>;
@@ -104,21 +105,56 @@ export class KnowledgeCatalog {
   }
 
   source(id: string, view = this.writer.snapshot()): KnowledgeSource | null {
+    const record = this.sourceRecord(id, view);
+    return record && vaultPurposeResolver(view, this.files).resolve(record);
+  }
+
+  sourceRecord(id: string, view: KnowledgeSnapshot) {
     return readKnowledgeRecord(view, sourcePath(id), KnowledgeSource)?.data ?? null;
   }
 
   sources(view = this.writer.snapshot()): KnowledgeSource[] {
+    const purposes = vaultPurposeResolver(view, this.files);
+    return this.sourceRecords(view).map(purposes.resolve);
+  }
+
+  private sourceRecords(view: KnowledgeSnapshot): KnowledgeSource[] {
     return view.entries(`${KNOWLEDGE_DIR}/records/sources/`).map((rel) => readKnowledgeRecord(view, rel, KnowledgeSource)!.data);
   }
 
   reconcile(paths?: readonly string[]): Promise<void> {
     if (this.files.readOnly) return Promise.resolve();
     const work = this.reconciling.then(async () => {
+      const initial = this.writer.snapshot();
+      const purposes = vaultPurposeResolver(initial, this.files);
       const identities = new Map(Object.entries(this.notes.identities()).map(([rel, id]) => [id, rel]));
-      for (const source of this.sources()) {
+      const tracked = new Set<string>();
+      const canDiscover = !knowledgeIsolated(initial) && purposes.rules.some((rule) => Object.values(rule.permissions).includes(true));
+      const managed = [...Object.values(this.managedRoots(initial)), ...Object.values(DEFAULT_MANAGED_ROOTS)];
+      const eligible = (relative: string) => canDiscover && purposes.canObserve(relative)
+        && !managed.some((root) => withinVaultPurposePath(relative.toLowerCase(), root.toLowerCase()))
+        && regularVaultPurposeFile(this.files, relative);
+      const observe = async (relative: string) => {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await this.observeFile(relative);
+            return;
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === "ENOENT" || error instanceof HuhuError && error.code === "NOT_FOUND") return;
+            if (!(error instanceof HuhuError) || error.code !== "VERSION_CONFLICT" || attempt === 3) throw error;
+          }
+        }
+      };
+      for (const source of this.sourceRecords(initial)) {
         if (source.locator.kind !== "vault") continue;
-        const rel = identities.get(source.sourceId) ?? source.locator.path;
-        if (paths && !paths.includes(rel) && !paths.includes(source.locator.path)) continue;
+        const previousPath = source.locator.path;
+        const rel = identities.get(source.sourceId) ?? previousPath;
+        tracked.add(rel);
+        if (paths && !paths.some((prefix) => withinVaultPurposePath(rel, prefix) || withinVaultPurposePath(previousPath, prefix))) continue;
+        if (source.admittedHash === null && eligible(rel)) {
+          await observe(rel);
+          continue;
+        }
         let actual: string;
         try {
           actual = (await normalizeVaultSource(this.files.root, rel, source.format)).contentHash;
@@ -141,6 +177,14 @@ export class KnowledgeCatalog {
           } catch (error) {
             if (!(error instanceof HuhuError) || error.code !== "VERSION_CONFLICT" || attempt === 3) throw error;
           }
+        }
+      }
+      if (canDiscover) {
+        const candidates = !paths || paths.some((relative) => lstatSync(this.files.abs(relative), { throwIfNoEntry: false })?.isDirectory())
+          ? [...takeSnapshot(this.files.root, false).keys()]
+          : paths;
+        for (const relative of candidates) {
+          if (!tracked.has(relative) && eligible(relative)) await observe(relative);
         }
       }
     });

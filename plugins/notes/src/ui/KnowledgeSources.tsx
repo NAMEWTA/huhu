@@ -4,11 +4,11 @@ import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu
 import { useId, useState } from "react";
 import type { WikiPages } from "../shared/wiki.js";
 import { KnowledgeReference } from "./KnowledgeSearch.js";
+import { KnowledgeVaultPurposes, knowledgePurposeLabels as purposes } from "./KnowledgeVaultPurposes.js";
 
 type SourceList = KnowledgeCapabilityOutput<"knowledge.sources.list">;
 type Source = SourceList["sources"][number];
 
-const purposes: Record<(typeof KnowledgePurpose.options)[number], string> = { recall: "召回", evidence: "证据读取", extract: "自动提取", wiki: "Wiki 编译", model: "提交给模型", export: "外部导出", "skill-derive": "生成技能草案" };
 const coverage: Record<KnowledgeSource["coverage"]["state"], string> = {
   "raw-only": "仅原始资料",
   "text-ready": "文本可读",
@@ -72,6 +72,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
         <div>
           <div className="knowledge-memory-actions">
             {canWrite && (
+          <KnowledgeVaultPurposes writable={canWrite} />
               <Button
                 onClick={() => {
                   setSelected(undefined);
@@ -129,6 +130,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
           </p>
           <p>
             范围 {source.scope.projectId ?? source.scope.scopeId ?? "当前 Vault"} · {source.admission === "auto" ? "按用途自动提取" : "仅显式保存"}
+          {source.inheritedFrom !== undefined && <p>继承自 {source.inheritedFrom ?? "整个 Vault"}</p>}
           </p>
           {source.admittedHash !== source.contentHash && <p>文件修订已变化，请复核当前内容并重新接纳。</p>}
           {source.coverage.missing.map((gap, index) => (
@@ -191,6 +193,21 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
   return (
     <Dialog
       open
+
+  function save(next: Source["permissions"] | null) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    void api.call("knowledge.sources.configure", {
+      ...(source ? { sourceId: source.sourceId, scope: source.scope } : { registration: { kind: "vault", path: file.trim() } }),
+      expectedRevision: source?.configurationRevision ?? "r0",
+      permissions: next,
+      admission,
+      retain,
+    }, { write: true })
+      .then(saved, (failure: unknown) => setError(errorMessage(failure)))
+      .finally(() => setBusy(false));
+  }
       title={source ? "复核来源用途" : "登记知识来源"}
       error={error || undefined}
       onClose={() => {
@@ -204,6 +221,9 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
           <Button variant="primary" form={id} type="submit" loading={busy}>
             确认保存用途
           </Button>
+          {source?.locator.kind === "vault" && source.inheritedFrom === undefined && (
+            <Button disabled={busy} onClick={() => save(null)}>恢复范围继承</Button>
+          )}
         </>
       }
     >
@@ -211,23 +231,7 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
         id={id}
         onSubmit={(event) => {
           event.preventDefault();
-          if (busy) return;
-          setBusy(true);
-          setError("");
-          void api
-            .call(
-              "knowledge.sources.configure",
-              {
-                ...(source ? { sourceId: source.sourceId, scope: source.scope } : { registration: { kind: "vault", path: file.trim() } }),
-                expectedRevision: source?.configurationRevision ?? "r0",
-                permissions,
-                admission,
-                retain,
-              },
-              { write: true },
-            )
-            .then(saved, (failure: unknown) => setError(errorMessage(failure)))
-            .finally(() => setBusy(false));
+          save(permissions);
         }}
       >
         {source ? (

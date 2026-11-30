@@ -496,7 +496,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   let wakeKnowledgePlans: (() => void) | undefined;
   const knowledge = new KnowledgeCatalog(files, ops, svc, now, () => wakeKnowledgePlans?.());
   api.provide("knowledgeCatalog", knowledge);
-  registerKnowledgePolicy(api, knowledge.writer);
+  registerKnowledgePolicy(api, knowledge.writer, async () => {
+    await knowledge.reconcile();
+    wakeKnowledgePlans?.();
+  });
   const ingestion = new KnowledgeIngestion(api, knowledge, now, () => wakeKnowledgePlans?.());
   registerKnowledgeIngestion(api, ingestion);
   const jobs = registerKnowledgeJobs(api, knowledge, lifetime.signal, opts.credentialHost,

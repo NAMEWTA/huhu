@@ -26,6 +26,7 @@ export interface KnowledgeAccessState {
   policyEpoch?: number;
   deletionEpoch?: number;
   roots: readonly string[];
+  sourceDirectories?: readonly (string | null)[];
   paths: readonly KnowledgePathRule[];
   scopedSources?: readonly { id: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
   grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
@@ -116,6 +117,7 @@ export class KnowledgeAccessGate {
     const policyStamp = createHash("sha256").update(JSON.stringify([state.available, state.policyEpoch ?? 0, [...selected].sort(), grants])).digest("hex");
     const stamp = createHash("sha256").update(JSON.stringify([state.available, state.revision, [...selected].sort(), grants, state.paths.map(({ path, state }) => [path, state])])).digest("hex");
     const roots = state.roots.map(KEY);
+    const sourceDirectories = state.sourceDirectories?.map((directory) => directory === null ? null : KEY(directory)) ?? [];
     const rules = state.paths.map((rule) => ({ rule, key: KEY(rule.path) }));
     const scopedSources = new Map(state.scopedSources?.map((source) => [source.id, source]));
     const visibleRule = (rule: KnowledgePathRule, purpose: Purpose) => {
@@ -149,8 +151,11 @@ export class KnowledgeAccessGate {
           if (!state.available) return false;
           const matches = rules.filter(({ key }) => AT_OR_UNDER(candidate, key) || (subtree && AT_OR_UNDER(key, candidate)));
           const managed = roots.some((root) => AT_OR_UNDER(candidate, root) || (subtree && AT_OR_UNDER(root, candidate)));
-          if (subtree && (managed || matches.length)) return false;
+          const governed = !owner && !candidate.split("/").some((segment) => segment.startsWith(".")) &&
+            sourceDirectories.some((directory) => directory === null || AT_OR_UNDER(candidate, directory) || (subtree && AT_OR_UNDER(directory, candidate)));
+          if (subtree && (managed || governed || matches.length)) return false;
           if (managed && !matches.length && !rules.some(({ key, rule }) => AT_OR_UNDER(key, candidate) && visibleRule(rule, purpose))) return false;
+          if (governed && !matches.length && !rules.some(({ key, rule }) => AT_OR_UNDER(key, candidate) && visibleRule(rule, purpose))) return false;
           return matches.every(({ rule }) => visibleRule(rule, purpose));
         });
       } catch {
@@ -178,7 +183,7 @@ export class KnowledgeAccessGate {
       canBackUp: state.available && owner,
       assert: (binding: KnowledgeBinding | undefined) => {
         if (!binding || !state.active) return;
-        if ((binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) || (binding.whole && (!state.available || !(owner && binding.governedSync) && (roots.length > 0 || rules.length > 0)))
+        if ((binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) || (binding.whole && (!state.available || !(owner && binding.governedSync) && (roots.length > 0 || rules.length > 0 || sourceDirectories.length > 0)))
           || binding.paths.some((rel) => {
             const exactOwnerAction = owner && (binding.noteEdit || binding.managedDelete || binding.managedHistory) && aliases(rel).some((key) =>
               rules.some((entry) => entry.key === key && (binding.noteEdit && entry.rule.ownerEditable || (binding.managedDelete || binding.managedHistory) && entry.rule.state === "admitted")));
@@ -186,7 +191,7 @@ export class KnowledgeAccessGate {
           })
           || binding.ids.some((id) => !allowId(id, binding.purpose))) throw denied();
       },
-      deniesBulk: !state.available || roots.length > 0 || rules.length > 0,
+      deniesBulk: !state.available || roots.length > 0 || rules.length > 0 || sourceDirectories.length > 0,
     };
   }
 

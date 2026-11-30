@@ -149,7 +149,17 @@ const policyGrant = z.strictObject({
   scope: KnowledgeScope,
   purposes: z.array(KnowledgePurpose),
 });
-const policy = KnowledgeEpochs.extend({ revision: KnowledgeRevisionId, grants: z.array(policyGrant) });
+export const KnowledgeVaultPurposeRule = z.strictObject({
+  path: KnowledgeVaultPath.nullable(),
+  scope: KnowledgeScope.optional(),
+  permissions: KnowledgeSourcePermissions,
+});
+export type KnowledgeVaultPurposeRule = z.infer<typeof KnowledgeVaultPurposeRule>;
+export const KnowledgePolicy = KnowledgeEpochs.extend({
+  revision: KnowledgeRevisionId,
+  grants: z.array(policyGrant),
+  vaultRules: z.array(KnowledgeVaultPurposeRule).max(256),
+});
 
 /** Notes binds these schemas to static descriptors as each capability ships. */
 export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
@@ -192,11 +202,12 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
       configurationRevision: expectedRevision,
       retain: z.boolean(),
       admission: admissionMode,
+      inheritedFrom: KnowledgeVaultPath.nullable().optional(),
       checkpoint: sourceCheckpoint.optional(),
     })), nextCursor: cursor }),
   },
   "knowledge.sources.configure": {
-    input: z.strictObject({ sourceId: sourceId.optional(), expectedRevision, permissions: KnowledgeSourcePermissions,
+    input: z.strictObject({ sourceId: sourceId.optional(), expectedRevision, permissions: KnowledgeSourcePermissions.nullable(),
       registration: sourceRegistration.optional(), scope, retain: retention, admission: admissionMode }),
     output: operationReceipt.extend({ sourceId, configurationRevision: expectedRevision }),
   },
@@ -294,8 +305,12 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     output: KnowledgeIndexRun,
   },
   ...knowledgeSkillContracts,
-  "knowledge.policy.read": { input: z.strictObject({ subject: z.string().min(1).optional(), scope }), output: policy },
-  "knowledge.policy.update": { input: z.strictObject({ expectedRevision, grants: z.array(policyGrant) }), output: policy },
+  "knowledge.policy.read": { input: z.strictObject({ subject: z.string().min(1).optional(), scope }), output: KnowledgePolicy },
+  "knowledge.policy.update": {
+    input: z.strictObject({ expectedRevision, grants: z.array(policyGrant).optional(), vaultRule: KnowledgeVaultPurposeRule.optional() })
+      .refine(({ grants, vaultRule }) => grants !== undefined || vaultRule !== undefined, "A knowledge policy change is required"),
+    output: KnowledgePolicy,
+  },
 } as const satisfies Record<`knowledge.${string}` | `memory.${string}` | `wiki.${string}`, { input: z.ZodType; output: z.ZodType }>;
 
 export type KnowledgeCapabilityName = keyof typeof KNOWLEDGE_CAPABILITY_CONTRACTS;
