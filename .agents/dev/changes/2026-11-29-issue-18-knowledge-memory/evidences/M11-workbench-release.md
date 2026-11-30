@@ -118,6 +118,13 @@
 - Node 24.22.1 持共享锁逐文件验证。Host Files、Host Fetch Scope、Vendor Wiki 激活和 Notes Explorer 依次通过 20、6、12、11 例。Editor 包级 typecheck 和三份变更文件的 oxlint、oxfmt 通过。原始结果位于 M11 附件 `task12-followup-*`。
 - Lead 在包含修复的候选复跑 `tests/e2e/knowledge/journey.spec.ts` 的 A02/A03/OP-D11 用例。在 F10 诊断候选执行 `LEAK_ROUNDS=20 LEAK_HEAP_SNAPSHOT=1 pnpm e2e tests/e2e/knowledge/leak.spec.ts -g 'H06 / F10'` 并回传本机堆快照路径。F10 产品根因与默认 200 轮验收待完成。
 
+### F10 过渡节点泄漏修复
+
+- Lead 的 `c5-leak-heap` 在产品基线 `ee2be0d7` 重现 20 轮增长 160 个监听器（预算 50）。堆中二者共用的保留路径为 React Aria 3.53.1 的 `transitionsByElement` Map → 模式指示器或标签关闭按钮 → 脱离 DOM 的笔记或标签子树。提取的根路径见本票附件 `task12-heap-retainers.log`。原快照留在 Lead 的 `c5-leak-heap` 结果目录。
+- `38c6612c` 将修复应用到 React Aria 现有发行包的 ESM、legacy-module 和 CJS。保持监听至同元素最后一个属性完成或取消。过渡活跃期间观察 DOM 移除，主动清理脱离节点、监听器及已无须等待的回调，过渡清空后断开观察器。锁文件仅增加既有 3.53.1 的补丁哈希及引用。 [复用台账](../../../../../docs/upstream/ledger.md#u02-共享日期组件)
+- 两个新增回归在原发行包上均失败。打补丁后，Node 24.22.1 下持共享锁运行 `pnpm exec vitest run packages/ui/test/date-fields.test.tsx`，11 例全部通过。UI 包级 typecheck、变更文件的定向 oxlint 和 oxfmt，以及冻结锁文件离线安装均通过。原始日志见本票附件 `task12-heap-*`。
+- 待 Lead 安装补丁依赖、重建统一候选后复跑 `tests/e2e/knowledge/leak.spec.ts` 的 H06 / F10 默认 200 轮。A02 仍按 Lead 安排复跑。
+
 ### 待统一候选验收与用户自测
 
 - 目录继承的实现与待跑 E2E 见上文「Vault 与目录用途验收补充」。
