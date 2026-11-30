@@ -3281,14 +3281,17 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 项�
     await page.getByTestId("task-views").getByRole("tab", { name: "月历" }).click();
     await expect(page.getByTestId("task-calendar").getByRole("button", { name: "写周报" })).toBeVisible();
     await page.getByTestId("task-calendar").getByRole("button", { name: "写周报" }).click();
-    await expect(page.getByTestId("detail-title")).toHaveText("写周报");
+    const detail = page.getByTestId("task-detail");
+    await expect(detail.getByTestId("detail-title")).toHaveText("写周报");
 
     // 编辑：改标题
     await page.getByTestId("task-views").getByRole("tab", { name: "列表" }).click();
-    await page.getByTestId("detail-edit").click();
+    await detail.getByTestId("detail-edit").click();
     await editor.getByLabel("任务名称").fill("写本周周报");
-    await page.getByTestId("task-save").click();
-    await expect(page.getByTestId("detail-title")).toHaveText("写本周周报");
+    await editor.getByTestId("task-save").click();
+    await expect(editor).toBeHidden();
+    await expect(detail).toHaveCount(1);
+    await expect(detail.getByTestId("detail-title")).toHaveText("写本周周报");
     await expect.poll(() => readdirSync(path.join(vault, "Tasks")).some((f) => f.includes("写本周周报"))).toBe(true);
 
     // 删除（二次确认）

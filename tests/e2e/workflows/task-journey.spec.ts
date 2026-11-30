@@ -615,15 +615,31 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await calendar.locator("label").filter({ hasText: /较晚.*UTC-05:00/ }).click();
     await expect(later).toBeChecked();
     await calendar.getByRole("button", { name: "完成" }).click();
-    await editor.getByTestId("task-save").click();
-    await expect(editor).toBeHidden();
-    await expect(detail.locator('time[datetime="2026-11-01T06:30:00.000Z"]')).toBeVisible();
-    expect(await call("tasks.read", { id: task.id })).toMatchObject({ due: "2099-12-01", availableAt: "2026-11-01T06:30:00.000Z" });
+    await expect(calendar).toBeHidden();
+    await expect(availableAt.getByText("America/New_York · 该时刻出现两次 · 较晚 (UTC-05:00)", { exact: true })).toBeVisible();
+    const saveAvailableAt = async (expected: string | null) => {
+      const [receipt] = await Promise.all([
+        page.waitForResponse((response) => {
+          const request = response.request();
+          if (!response.url().endsWith("/api/v1/call") || request.method() !== "POST") return false;
+          const payload = request.postDataJSON();
+          return payload?.capability === "tasks.update" && payload.input?.id === task.id;
+        }),
+        editor.getByTestId("task-save").click(),
+      ]);
+      const result: CapabilityResult<TaskDto> = await receipt.json();
+      expect(result).toMatchObject({ ok: true, data: { id: task.id, due: "2099-12-01", availableAt: expected } });
+      await expect(editor).toBeHidden();
+      await expect(detail).toHaveCount(1);
+      expect(await call("tasks.read", { id: task.id })).toMatchObject({ due: "2099-12-01", availableAt: expected });
+    };
+    const laterInstant = "2026-11-01T06:30:00.000Z";
+    await saveAvailableAt(laterInstant);
+    await expect(detail.locator(`time[datetime="${laterInstant}"]`)).toBeVisible();
     await detail.getByTestId("detail-edit").click();
     await availableAt.getByRole("button", { name: "清除最早派遣时间" }).click();
-    await editor.getByTestId("task-save").click();
-    await expect(editor).toBeHidden();
-    expect(await call("tasks.read", { id: task.id })).toMatchObject({ due: "2099-12-01", availableAt: null });
+    await saveAvailableAt(null);
+    await expect(detail.locator(`time[datetime="${laterInstant}"]`)).toHaveCount(0);
 
     const rule = await call<Rule>("automations.create", {
       title: "保持启用的规则",
