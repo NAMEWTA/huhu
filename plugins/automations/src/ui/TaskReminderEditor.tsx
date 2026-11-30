@@ -1,5 +1,5 @@
 import type { PlanSummary } from "@huhu/contracts";
-import { Button, DateTimePicker, Dialog, Field, Select } from "@huhu/ui";
+import { Button, DateTimeField, Dialog, Field, Select } from "@huhu/ui";
 import { useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 import { uncertainPlanWrite } from "./plan-write.js";
@@ -81,7 +81,7 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
               ))}
           </Select>
         </Field>
-        <DateTimePicker
+        <DateTimeField
           label="提醒时间"
           clearable={false}
           field={{ kind: "instant", value: scheduledFor }}
@@ -90,11 +90,7 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
             if (field.kind === "instant") setScheduledFor(field.value);
           }}
         />
-        {scheduledFor ? (
-          <p>
-            {Intl.DateTimeFormat().resolvedOptions().timeZone} · {scheduledFor}（UTC）
-          </p>
-        ) : null}
+        {scheduledFor ? <p>{scheduledFor}（UTC）</p> : null}
         {scheduledFor && !validTime ? <p role="alert">请选择未来时刻。</p> : null}
       </form>
       {confirmation}

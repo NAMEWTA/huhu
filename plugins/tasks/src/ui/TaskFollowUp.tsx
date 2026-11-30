@@ -1,8 +1,7 @@
 import type { TaskDto, TaskFollowUpView as FollowUp } from "@huhu/contracts";
-import { Button, Dialog } from "@huhu/ui";
+import { Button, DateTimeField, Dialog } from "@huhu/ui";
 import { AutomationPlanLink, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
-import { useId, useMemo, useState, type FormEvent } from "react";
-import { followUpInstants, followUpWallTime } from "../shared/follow-up-time.js";
+import { useId, useState, type FormEvent } from "react";
 
 const stateText: Record<FollowUp["state"], string> = {
   scheduled: "待触发",
@@ -109,21 +108,13 @@ export function TaskFollowUp({ task, zone, onNavigate }: { task: TaskDto; zone: 
 
 function FollowUpEditor({ open, zone, title, initial, busy, error, onClose, onSave }: { open: boolean; zone: string; title: string; initial: string | number; busy: boolean; error: string; onClose(): void; onSave(instant: string): void }) {
   const form = useId();
-  const field = useId();
-  const [wall, setWall] = useState(() => followUpWallTime(initial, zone));
-  const [choice, setChoice] = useState("");
+  const [instant, setInstant] = useState<string | null>(() => typeof initial === "number" ? new Date(Math.floor(initial / 60_000) * 60_000).toISOString() : initial);
   const [invalid, setInvalid] = useState("");
-  const instants = useMemo(() => followUpInstants(wall, zone), [wall, zone]);
-  const instant = instants.length === 1 ? instants[0] : choice;
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (!instants.length) {
-      setInvalid("此时区没有这个本地时间，请另选时间。");
-      return;
-    }
-    if (!instant || !instants.includes(instant) || Date.parse(instant) <= Date.now()) {
+    if (!instant || Date.parse(instant) <= Date.now()) {
       setInvalid("请选择晚于当前时间的跟进时点。");
       return;
     }
@@ -149,44 +140,19 @@ function FollowUpEditor({ open, zone, title, initial, busy, error, onClose, onSa
       }
     >
       <form id={form} className="hu-form-body" onSubmit={submit}>
-        <div className="hu-field">
-          <label className="hu-field-label" htmlFor={field}>
-            跟进时间
-          </label>
-          <input
-            id={field}
-            type="datetime-local"
-            required
-            disabled={busy}
-            value={wall}
-            onChange={(event) => {
-              setWall(event.target.value);
-              setChoice("");
-              setInvalid("");
-            }}
-          />
-        </div>
-        {instants.length > 1 ? (
-          <label className="hu-field">
-            <span className="hu-field-label">回拨时间选项</span>
-            <select
-              required
-              disabled={busy}
-              value={choice}
-              onChange={(event) => {
-                setChoice(event.target.value);
-                setInvalid("");
-              }}
-            >
-              <option value="">选择重复时间中的时点</option>
-              {instants.map((item, index) => (
-                <option value={item} key={item}>
-                  {index === 0 ? "较早一次" : "较晚一次"} · {item}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        <DateTimeField
+          label="跟进时间"
+          showLabel
+          required
+          disabled={busy}
+          field={{ kind: "instant", value: instant }}
+          timeZone={zone}
+          onChange={(next) => {
+            if (next.kind !== "instant") return;
+            setInstant(next.value);
+            setInvalid("");
+          }}
+        />
       </form>
     </Dialog>
   );

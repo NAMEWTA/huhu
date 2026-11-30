@@ -1,3 +1,4 @@
+import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
 import { randomUUID } from "node:crypto";
 import { ledgerBusinessDayRange, type LedgerRecord } from "../../../packages/contracts/src/ledger.js";
 import type { BookList } from "../../../plugins/ledger/src/shared/books.js";
@@ -378,6 +379,12 @@ test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡�
     await expect(page.getByRole("dialog")).toContainText("账本午夜流水");
     await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
     await page.getByTestId("ledger-nav-reports").click();
+    const reportPeriod = ledger.getByRole("group", { name: "报表期间", exact: true });
+    await calendarTrigger(reportPeriod).click();
+    const rangeCalendar = page.getByRole("dialog", { name: "选择报表期间" });
+    await expect(rangeCalendar.getByRole("grid")).toHaveCount(2);
+    await rangeCalendar.getByRole("button", { name: "本月" }).click();
+    await expect(calendarTrigger(reportPeriod)).toBeFocused();
     await ledger.getByRole("button", { name: "查看收入明细" }).click();
     await expect(page.getByRole("dialog")).toContainText("账本午夜流水");
     await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
@@ -530,7 +537,7 @@ test("L7 账本启用和中心暂停操作同一个固定收支计划，预览�
     const dialog = page.getByRole("dialog", { name: "新建固定收支" });
     await dialog.getByLabel("固定收支名称").fill("工作室订阅");
     await dialog.getByLabel("金额", { exact: true }).fill("75");
-    await dialog.getByLabel("起始业务日").fill(next);
+    await fillDate(dialog.getByRole("group", { name: "起始业务日", exact: true }), next);
     await dialog.getByRole("button", { name: "创建暂停计划" }).click();
     const row = ledger.getByTestId("ledger-recurring-row");
     await expect(row).toContainText("已暂停");
@@ -715,7 +722,7 @@ test("AW4 AU16 账本与中心双向改期同一计划且删除后插件重开�
     await inspector.getByRole("button", { name: "改期" }).click();
     const calendar = page.getByRole("dialog", { name: "更改计划时间" });
     await calendar.getByRole("combobox", { name: /^周期/ }).selectOption("weekly");
-    await calendar.getByLabel("起始日期").fill(changedStart);
+    await fillDate(calendar.getByRole("group", { name: "起始日期", exact: true }), changedStart);
     await calendar.getByRole("button", { name: "保存" }).click();
     await expect(calendar).toBeHidden();
     await expect.poll(read).toMatchObject({
@@ -1170,8 +1177,8 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
     await page.getByTestId("ledger-nav-reports").click();
     await webLedger.getByRole("button", { name: "期间复盘" }).click();
     const review = page.getByRole("dialog", { name: "期间复盘" });
-    await review.getByLabel("复盘开始日期").fill(businessDate);
-    await review.getByLabel("复盘结束日期").fill(businessDate);
+    await fillDate(review.getByRole("group", { name: "复盘开始日期", exact: true }), businessDate);
+    await fillDate(review.getByRole("group", { name: "复盘结束日期", exact: true }), businessDate);
     await review.getByLabel("复盘币种").selectOption("TWD");
     await review.getByLabel("纳入已平账流水").check();
     await review.getByRole("button", { name: "生成 Markdown 预览" }).click();

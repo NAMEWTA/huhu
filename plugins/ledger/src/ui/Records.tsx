@@ -1,5 +1,5 @@
 import { ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
-import { Button, DataTable, Dialog, Select } from "@huhu/ui";
+import { Button, CalendarDateField, DataTable, Dialog, Select } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -188,12 +188,8 @@ export function RecordsSection({
           <LedgerField label="搜索流水">
             <input type="search" name="query" maxLength={500} />
           </LedgerField>
-          <LedgerField label="从">
-            <input type="date" name="from" />
-          </LedgerField>
-          <LedgerField label="至">
-            <input type="date" name="to" />
-          </LedgerField>
+          <CalendarDateField label="从" showLabel timeZone={book.timeZone} name="from" />
+          <CalendarDateField label="至" showLabel timeZone={book.timeZone} name="to" />
           <LedgerField label="类型">
             <Select name="type">
               <option value="">全部类型</option>

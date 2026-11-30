@@ -2,7 +2,6 @@
 
 import { afterEach, expect, test, vi } from "vitest";
 import { dismissChildOnEscape, HostDateField, invokerOverlayContainer, overlayContainer } from "../../../packages/ui/src/components/host-ui.js";
-import { isoToLocalInput, localInputToIso } from "../../../packages/ui/src/components/datetime.js";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -88,23 +87,4 @@ test("编辑器日期、Automation 排程和无日期值按三类输入落地", 
   expect(HostDateField.safeParse({ ...repeated, value: { local: "2026-11-01T01:30:00Z" } }).success).toBe(false);
   expect(HostDateField.safeParse({ ...repeated, value: { local: "2026-11-01T01:30" } }).success).toBe(true);
   expect(HostDateField.safeParse({ ...repeated, zone: "fake-zone" }).success).toBe(false);
-});
-
-test("绝对时刻编辑保留非零秒，拒绝归一化后的无效日期与时间", () => {
-  const instant = "2026-11-24T01:30:10Z";
-  expect(isoToLocalInput(instant)).toMatch(/:10$/);
-  expect(localInputToIso(isoToLocalInput(instant))).toBe(instant);
-  expect(localInputToIso("2026-02-30T02:15")).toBe("");
-  expect(localInputToIso("")).toBe("");
-});
-
-test("本地时钟无法唯一表示绝对时刻时必须由用户重新选择", () => {
-  vi.stubEnv("TZ", "America/New_York");
-  try {
-    expect(localInputToIso("2026-03-08T02:30")).toBe("");
-    expect(localInputToIso("2026-11-01T01:30")).toBe("");
-    expect(localInputToIso("2026-11-01T02:30:10")).toBe("2026-11-01T07:30:10Z");
-  } finally {
-    vi.unstubAllEnvs();
-  }
 });

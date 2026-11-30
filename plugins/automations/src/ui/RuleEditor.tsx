@@ -1,5 +1,5 @@
 import type { AutomationRuleFrontmatter, TaskDispatchWindow } from "@huhu/contracts";
-import { Button, DateInput, DateTimePicker, Field, Select } from "@huhu/ui";
+import { Button, ClockField, DateTimeField, Field, Select } from "@huhu/ui";
 import { Clock } from "lucide-react";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
@@ -273,8 +273,9 @@ export function RuleEditor({
                 </Field>
                 {windowKind === "custom" ? (
                   <>
-                    <DateTimePicker
+                    <DateTimeField
                       label="窗口开始"
+                      disabled={busy || waiting}
                       field={{ kind: "instant", value: windowStart }}
                       onChange={(field) => {
                         if (field.kind === "instant") {
@@ -283,8 +284,9 @@ export function RuleEditor({
                         }
                       }}
                     />
-                    <DateTimePicker
+                    <DateTimeField
                       label="窗口结束"
+                      disabled={busy || waiting}
                       field={{ kind: "instant", value: windowEnd }}
                       onChange={(field) => {
                         if (field.kind === "instant") {
@@ -482,9 +484,9 @@ export function RuleEditor({
           </Field>
           {PRESETS.find((p) => p.id === preset)?.time ? (
             <Field label={t.timeOfDay}>
-              <DateInput
-                type="time"
+              <ClockField
                 label={t.timeOfDay}
+                disabled={busy || waiting}
                 value={time || null}
                 onChange={(next) => {
                   onDirty();

@@ -1,3 +1,4 @@
+import { calendarTrigger, dateSegment, expectDate, fillDate } from "../helpers/date-fields.js";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -87,7 +88,25 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
       await label.fill(tag);
       await label.press("Enter");
     }
-    await dialog.getByTestId("task-due").fill("2026-12-18");
+    const due = dialog.getByTestId("task-due");
+    await expect(due.locator('[data-segment]:not([data-segment="literal"])')).toHaveCount(3);
+    expect(await due.locator('[data-segment]:not([data-segment="literal"])').evaluateAll((parts) => parts.map((part) => part.getAttribute("data-segment")))).toEqual(["year", "month", "day"]);
+    await fillDate(due, "2026-12-17");
+    await dateSegment(due, "day").press("ArrowUp");
+    await expectDate(due, "2026-12-18");
+    const chooseDate = calendarTrigger(due);
+    await chooseDate.press("Enter");
+    const calendar = dialog.getByRole("dialog", { name: "选择截止日期" });
+    await expect(calendar.getByRole("grid")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(calendar).toBeHidden();
+    await expect(chooseDate).toBeFocused();
+    await chooseDate.press("Enter");
+    await calendar.getByRole("button", { name: "今天", exact: true }).click();
+    await expect(chooseDate).toBeFocused();
+    await due.getByRole("button", { name: "清除截止日期" }).click();
+    await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
+    await fillDate(due, "2026-12-18");
     await type.selectOption("agent");
     await dialog.getByRole("combobox", { name: "工作目录（Space）" }).selectOption(space.id);
     await dialog.getByRole("combobox", { name: "任务Agent CLI" }).selectOption("codex");
@@ -100,6 +119,8 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
         }),
       )
       .toEqual({ stacked: true, noHorizontalScroll: true });
+    await fillDate(dialog.getByTestId("task-available-at"), "2026-12-17T09:30");
+    await expectDate(dialog.getByTestId("task-available-at"), "2026-12-17T09:30");
     const save = dialog.getByTestId("task-save");
     await expect(save).toBeInViewport();
     await save.click();
@@ -124,6 +145,8 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
     await detail.getByTestId("detail-edit").click();
     await expect(dialog.getByLabel("任务名称")).toHaveValue(title);
     await expect(body).toHaveText(text);
+    await expectDate(dialog.getByTestId("task-due"), "2026-12-18");
+    await expectDate(dialog.getByTestId("task-available-at"), "2026-12-17T09:30");
   } finally {
     await close();
   }
@@ -209,12 +232,13 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
     await page.getByTestId("capture-item").filter({ hasText: capture.title }).click();
     await page.getByRole("button", { name: /^转为任务/ }).click();
     const convert = page.getByTestId("convert-dialog");
+    await fillDate(convert.getByRole("group", { name: "截止日期", exact: true }), "2026-12-18");
     await convert.getByRole("button", { name: "创建任务并完成处理" }).click();
     await expect(convert).toBeHidden();
     const [processed] = await captureList();
     expect(processed).toMatchObject({ id: capture.id, status: "processed", result: { kind: "task", id: expect.any(String) } });
     const task = await call<TaskDto>(page, "tasks.read", { id: processed!.result!.id });
-    expect(task).toMatchObject({ title: capture.title, origin: { kind: "inbox", captureId: capture.id }, status: "not_started" });
+    expect(task).toMatchObject({ title: capture.title, origin: { kind: "inbox", captureId: capture.id }, status: "not_started", due: "2026-12-18" });
     await page.getByRole("button", { name: "打开原任务", exact: true }).click();
     await expect(page.getByTestId("detail-title")).toHaveText(task.title);
     const [space] = await call<{ id: string }[]>(page, "agent.spaces.list", {});

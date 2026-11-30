@@ -1,5 +1,5 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
-import { Button, Dialog, Select } from "@huhu/ui";
+import { Button, CalendarDateRangeField, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useState } from "react";
 import type { Book } from "../shared/books.js";
@@ -130,15 +130,19 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
       <p>业务时区 {book.timeZone}</p>
       {review && <PeriodReview book={book} readOnly={readOnly} initial={{ ...dates, ...scope }} currencies={currencies} close={() => setReview(false)} openResource={openResource} />}
       <search aria-label="筛选报表" className="hu-toolbar">
-        <LedgerField label="开始日期">
-          <input type="date" value={dates.from} onChange={(event) => setDates({ ...dates, from: event.currentTarget.value })} />
-        </LedgerField>
-        <LedgerField label="结束日期">
-          <input type="date" value={dates.to} onChange={(event) => setDates({ ...dates, to: event.currentTarget.value })} />
-        </LedgerField>
+        <CalendarDateRangeField
+          label="报表期间"
+          showLabel
+          required
+          timeZone={book.timeZone}
+          value={dates}
+          onChange={(next) => { if (next) setDates(next); }}
+          presets={[
+            { label: "本月", value: { from: today.slice(0, 7) + "-01", to: today } },
+            { label: "本年", value: { from: today.slice(0, 4) + "-01-01", to: today } },
+          ]}
+        />
         <ScopeFields scope={scope} setScope={setScope} currencies={currencies} />
-        <Button onClick={() => setDates({ from: today.slice(0, 7) + "-01", to: today })}>本月</Button>
-        <Button onClick={() => setDates({ from: today.slice(0, 4) + "-01-01", to: today })}>本年</Button>
       </search>
       {!valid ? <p role="alert">请选择顺序正确且不超过 366 天的期间。</p> : null}
       {valid && result.isPending ? <p role="status">正在计算报表…</p> : null}

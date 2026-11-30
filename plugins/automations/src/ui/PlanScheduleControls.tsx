@@ -1,5 +1,5 @@
 import { LedgerBusinessDate, type CalendarPlanTrigger, type PlanSummary, type PlanTrigger, type PlanWrite, type PlanWriteResult } from "@huhu/contracts";
-import { Button, DateTimePicker, Dialog } from "@huhu/ui";
+import { Button, CalendarDateField, DateTimeField, Dialog } from "@huhu/ui";
 import { createPlanIntentId as planIntentId, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 import { calendarFrequencyLabel, describeTrigger } from "./plan-presentation.js";
@@ -180,7 +180,7 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
             {deleting ? (
               <p>{plan.title}</p>
             ) : trigger.kind === "once" ? (
-              <DateTimePicker
+              <DateTimeField
                 label="触发时间"
                 field={{ kind: "instant", value: scheduledFor }}
                 clearable={false}
@@ -245,9 +245,7 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
                     ))}
                   </select>
                 </label>
-                <label>
-                  起始日期 <input type="date" required value={startOn} disabled={!writable} onChange={(event) => setStartOn(event.currentTarget.value)} />
-                </label>
+                <CalendarDateField label="起始日期" showLabel {...(plan.businessSchedule && { timeZone: plan.businessSchedule.zone })} required value={startOn || null} disabled={!writable} onChange={(value) => setStartOn(value ?? "")} />
                 <p>业务时区 {plan.businessSchedule?.zone}</p>
               </>
             ) : trigger.kind === "cron" ? (

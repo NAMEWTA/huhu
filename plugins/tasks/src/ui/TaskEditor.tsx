@@ -1,12 +1,11 @@
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById } from "@huhu/plugin-agent-cli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
-import { Button, Combobox, DateTimePicker, Dialog, Field, Select } from "@huhu/ui";
+import { Button, CalendarDateField, Combobox, DateTimeField, Dialog, Field, Select } from "@huhu/ui";
 import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { FileText, FolderOpen, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
-import { followUpInstants, followUpWallTime } from "../shared/follow-up-time.js";
 import { t } from "./i18n.js";
 import { TaskMarkdownInput } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
@@ -123,10 +122,6 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
   const [failure, setFailure] = useState<string | null>(null);
   const [discard, setDiscard] = useState(false);
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
-  const availableField = useId();
-  const [wallOverride, setWallOverride] = useState<string | null>(null);
-  const [instantChoice, setInstantChoice] = useState("");
-  const [availableError, setAvailableError] = useState("");
   const scheduleZone = useMemo(() => {
     if (!zone) return null;
     try {
@@ -136,9 +131,6 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
       return null;
     }
   }, [zone]);
-  const wall = wallOverride ?? (draft.availableAt && scheduleZone ? followUpWallTime(draft.availableAt, scheduleZone) : "");
-  const instants = useMemo(() => (wallOverride && scheduleZone ? followUpInstants(wallOverride, scheduleZone) : []), [wallOverride, scheduleZone]);
-  const selectedInstant = instants.length === 1 ? instants[0] : instants.find((instant) => instant === instantChoice);
   const set = <K extends keyof TaskDraft>(k: K, v: TaskDraft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const usable = useMemo(() => (providers.data ?? []).filter((p) => p.headless && p.installed), [providers.data]);
   const models = agentById(draft.provider ?? "")?.options.models ?? [];
@@ -152,7 +144,7 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
   const requestClose = async () => {
     if (savingRef.current) return;
     try {
-      if (wallOverride !== null || JSON.stringify(await readDraft()) !== original) setDiscard(true);
+      if (JSON.stringify(await readDraft()) !== original) setDiscard(true);
       else onClose();
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
@@ -195,12 +187,8 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
       const current = await readDraft();
       const bad = validateDraft(current);
       setProblems(bad);
-      const missingInstant = Boolean(wallOverride && !selectedInstant);
-      if (missingInstant) {
-        setAvailableError(!scheduleZone ? "工作台时区不可用。" : instants.length ? "请选择回拨时段的 UTC 偏移。" : "此时区没有这个时间，请另选时间。");
-      }
-      if (bad.length > 0 || missingInstant) return;
-      const w = draftToWritable({ ...current, availableAt: wallOverride === null ? current.availableAt : (selectedInstant ?? null) });
+      if (bad.length > 0) return;
+      const w = draftToWritable(current);
       const saved = start
         ? await engine.call<TaskDto>("tasks.update", { id: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch: w }, { write: true })
         : await engine.call<TaskDto>("tasks.create", w, { write: true });
@@ -312,14 +300,7 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
             </Field>
             <div className="tasks-two-fields">
               <Field label={t.editor.due}>
-                <DateTimePicker
-                  label={t.editor.due}
-                  field={{ kind: "date", value: draft.due }}
-                  onChange={(next) => {
-                    if (next.kind === "date") set("due", next.value);
-                  }}
-                  data-testid="task-due"
-                />
+                <CalendarDateField label={t.editor.due} value={draft.due} onChange={(next) => set("due", next)} data-testid="task-due" />
               </Field>
               <Field label={t.editor.project}>
                 <Combobox
@@ -334,58 +315,17 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
                 />
               </Field>
             </div>
-            <div className="hu-field">
-              <label className="hu-field-label" htmlFor={availableField}>
-                最早派遣时间
-              </label>
-              <DateTimePicker
-                label="最早派遣时间"
-                id={availableField}
-                name="availableAt"
-                field={{ kind: "local-date-time", zone: scheduleZone ?? "", value: wall ? { local: wall as `${string}T${string}` } : null }}
-                step={60}
-                disabled={!scheduleZone}
-                data-testid="task-available-at"
-                aria-invalid={Boolean(availableError) || undefined}
-                aria-describedby={`${availableField}-hint${availableError ? ` ${availableField}-error` : ""}`}
-                onChange={(next) => {
-                  if (next.kind !== "local-date-time") return;
-                  setWallOverride(next.value?.local.slice(0, 16) ?? "");
-                  setInstantChoice("");
-                  setAvailableError("");
-                }}
-              />
-              <p id={`${availableField}-hint`} className="tasks-hint">
-                {scheduleZone ? `工作台时区 ${scheduleZone}` : "工作台时区不可用。"} · 可留空
-              </p>
-              {instants.length > 1 && scheduleZone ? (
-                <fieldset>
-                  <legend>回拨时间的 UTC 偏移</legend>
-                  {instants.map((instant) => {
-                    const offset = new Intl.DateTimeFormat("en", { timeZone: scheduleZone, timeZoneName: "longOffset" }).formatToParts(new Date(instant)).find(({ type }) => type === "timeZoneName")?.value;
-                    return (
-                      <label key={instant} className="row">
-                        <input
-                          type="radio"
-                          name={`${availableField}-offset`}
-                          checked={instantChoice === instant}
-                          onChange={() => {
-                            setInstantChoice(instant);
-                            setAvailableError("");
-                          }}
-                        />
-                        {offset} · <time dateTime={instant}>{instant}</time>
-                      </label>
-                    );
-                  })}
-                </fieldset>
-              ) : null}
-              {availableError ? (
-                <p id={`${availableField}-error`} className="hu-field-error" role="alert">
-                  {availableError}
-                </p>
-              ) : null}
-            </div>
+            <DateTimeField
+              label="最早派遣时间"
+              showLabel
+              field={{ kind: "instant", value: draft.availableAt }}
+              timeZone={scheduleZone}
+              disabled={!scheduleZone}
+              data-testid="task-available-at"
+              onChange={(next) => {
+                if (next.kind === "instant") set("availableAt", next.value);
+              }}
+            />
           </div>
           <aside className="hu-form-aside" aria-label={t.editor.type}>
             <div className="tasks-execution-fields">

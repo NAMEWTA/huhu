@@ -1,5 +1,5 @@
 import { ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu/contracts";
-import { Button, Dialog, Select } from "@huhu/ui";
+import { Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -157,12 +157,12 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
       ) : (
         <>
           {data.totals.length > 0 && (
-            <section className="hu-card-alt ledger-budget-card">
+            <section className="hu-card ledger-budget-card">
               <h3>{filter.month ? "月度汇总" : "年度汇总"}</h3>
               <BudgetTotals totals={data.totals} />
             </section>
           )}
-          <section className="hu-card-alt ledger-budget-card">
+          <section className="hu-card ledger-budget-card">
             <div className="ledger-budget-heading">
               <h3>预算列表</h3>
               <Button disabled={locked || !chosen.length} onClick={() => edit(chosen)}>
@@ -511,12 +511,8 @@ function BudgetFields({ definition, index, period, options, view }: { definition
       <fieldset disabled={type !== "free"} hidden={type !== "free"}>
         <legend>自由预算范围</legend>
         <div className="ledger-budget-fields-grid">
-          <LedgerField label="开始日期">
-            <input name={field("from")} type="date" defaultValue={free?.from} />
-          </LedgerField>
-          <LedgerField label="结束日期">
-            <input name={field("to")} type="date" defaultValue={free?.to} />
-          </LedgerField>
+          <CalendarDateField label="开始日期" showLabel timeZone={view.book.timeZone} name={field("from")} defaultValue={free?.from} />
+          <CalendarDateField label="结束日期" showLabel timeZone={view.book.timeZone} name={field("to")} defaultValue={free?.to} />
         </div>
         <fieldset className="ledger-budget-fields">
           <legend>至少选择一个支出标签</legend>

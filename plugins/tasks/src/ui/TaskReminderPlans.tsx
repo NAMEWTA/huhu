@@ -1,5 +1,5 @@
 import type { PlanSummary, TaskDto } from "@huhu/contracts";
-import { Button, DateTimePicker, Dialog } from "@huhu/ui";
+import { Button, DateTimeField, Dialog } from "@huhu/ui";
 import { AutomationPlanLink, createPlanIntentId, useCapability, useEngine, useTaskAutomationViews, type ModuleProps } from "@huhu/workbench";
 import { useState } from "react";
 
@@ -80,7 +80,7 @@ export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavig
             </Button>
           }
         >
-          <DateTimePicker
+          <DateTimeField
             label="提醒时间"
             field={{ kind: "instant", value: scheduledFor }}
             clearable={false}

@@ -1,4 +1,4 @@
-import { Badge, Button, Dialog, EmptyState, Select } from "@huhu/ui";
+import { Badge, Button, CalendarDateField, Dialog, EmptyState, Select } from "@huhu/ui";
 import { useCapability, type ModuleProps } from "@huhu/workbench";
 import { History } from "lucide-react";
 import { useState } from "react";
@@ -72,9 +72,7 @@ export function OccurrenceHistory({ planId, back, onNavigate }: { planId: string
             ))}
           </Select>
         </label>
-        <label>
-          发生日期 <input type="date" value={filter.day} onChange={(event) => change({ day: event.currentTarget.value })} />
-        </label>
+        <CalendarDateField label="发生日期" showLabel value={filter.day || null} onChange={(value) => change({ day: value ?? "" })} />
       </search>
       {page.error ? (
         <p role="alert">

@@ -1,5 +1,5 @@
 import type { ArchiveDto } from "@huhu/contracts";
-import { Button, Dialog, Select } from "@huhu/ui";
+import { Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
@@ -194,7 +194,7 @@ function ResourcePicker({ replacing, existing, disabled, save, cancel }: { repla
     if (selectedResource && !disabled) void save({ kind: selectedResource.kind, path: selectedResource.path });
   }
   return (
-    <form aria-labelledby={heading} className="hu-card-alt ledger-budget-card" onSubmit={submit}>
+    <form aria-labelledby={heading} className="hu-card ledger-budget-card" onSubmit={submit}>
       <h3 id={heading}>{replacing ? "选择替换资源" : "选择已有资源"}</h3>
       <div className="ledger-budget-fields-grid">
         <LedgerField label="筛选资源">
@@ -325,12 +325,8 @@ export function PeriodReview({ book, readOnly, initial, currencies, close, openR
         <form className="hu-stack" aria-label="选择复盘期间" onSubmit={preview}>
           <fieldset disabled={busy || !!result}>
             <div className="ledger-budget-fields-grid">
-              <LedgerField label="复盘开始日期">
-                <input type="date" value={fields.from} required onChange={(event) => change({ from: event.currentTarget.value })} />
-              </LedgerField>
-              <LedgerField label="复盘结束日期">
-                <input type="date" value={fields.to} required onChange={(event) => change({ to: event.currentTarget.value })} />
-              </LedgerField>
+              <CalendarDateField label="复盘开始日期" showLabel timeZone={book.timeZone} disabled={busy || !!result} value={fields.from || null} required onChange={(value) => change({ from: value ?? "" })} />
+              <CalendarDateField label="复盘结束日期" showLabel timeZone={book.timeZone} disabled={busy || !!result} value={fields.to || null} required onChange={(value) => change({ to: value ?? "" })} />
               <LedgerField label="复盘币种">
                 <Select value={fields.currency} onChange={(event) => change({ currency: event.currentTarget.value })}>
                   <option value="">分别汇总所有币种</option>

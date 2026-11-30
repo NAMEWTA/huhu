@@ -1,5 +1,5 @@
 {
-  "jsPlugins": ["./scripts/lint-scheduling.mjs"],
+  "jsPlugins": ["./scripts/lint-scheduling.mjs", "./scripts/lint-date-inputs.mjs"],
   "categories": {
     "correctness": "error"
   },
@@ -25,6 +25,10 @@
     ]
   },
   "overrides": [
+    {
+      "files": ["apps/*/src/**", "packages/*/src/**", "plugins/*/src/**"],
+      "rules": { "huhu-date-inputs/no-native-date-input": "error" }
+    },
     {
       "files": ["plugins/*/src/engine/**", "plugins/*/src/shared/**"],
       "rules": {

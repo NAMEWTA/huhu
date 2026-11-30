@@ -1,7 +1,7 @@
 import type { TaskAttention } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { Badge, Button, DateTimePicker, Dialog, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented, Select } from "@huhu/ui";
+import { Badge, Button, CalendarDateField, Dialog, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented, Select } from "@huhu/ui";
 import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useEngine, useQueryClient, useReferenceIndex, type ModuleProps } from "@huhu/workbench";
 import { Archive, ArrowRight, ArrowUpRight, Check, CircleCheck, FileText, Inbox, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
@@ -656,13 +656,7 @@ function ConvertDialog({
           </Field>
           {target === "task" ? (
             <Field label="截止日期">
-              <DateTimePicker
-                label="截止日期"
-                field={{ kind: "date", value: due || null }}
-                onChange={(next) => {
-                  if (next.kind === "date") setDue(next.value ?? "");
-                }}
-              />
+              <CalendarDateField label="截止日期" value={due || null} onChange={(next) => setDue(next ?? "")} />
             </Field>
           ) : null}
           {target === "archive" ? (
