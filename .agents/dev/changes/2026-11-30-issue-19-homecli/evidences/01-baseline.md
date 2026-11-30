@@ -96,3 +96,7 @@
 
 - 真实第二台远程机器、真实 SSH 登录与密钥、Windows/macOS、发布打包 — **未验证（用户自测）**。
 - 本票无新增 Playwright spec 或必须单独运行的 E2E。上游实机渲染和 Huhu 桌面/邀请 Web 同态对照、Linux 真实 IME/缩放、1/4/8 pane 性能数据，以及真实 Task、Automations、CLI/MCP 切换，由 02/06/07–11 的对应验收补齐。原型、单测和本机探针的结果不覆盖这些场景。
+
+## Lead 验收
+
+**通过**（2026-11-30，Lead t23z）核对了身份表、owned/borrowed 处置、§7 方法矩阵与测量口径，夹具与单测已提交（f0aefeff、49ce437f、0d74f9b0）。真实远程 HC machine 与性能数值由后续票和用户自测补齐。
