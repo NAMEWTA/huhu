@@ -75,6 +75,24 @@
 - 持共享验证锁使用 Node 24.22.1。逐文件运行 `pnpm exec vitest run <文件>`，目录用途、Wiki、遗忘 Engine 分别通过 2、6、3 例。运行 `pnpm --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts src/vendor/open-knowledge/app/src/components/file-tree-adapter.test.ts`，通过 41 例。两份 spec 的 TypeScript 语法检查通过。改动限根目录的 E2E spec，无包级类型检查适用。原始日志与轨迹摘录见 M11 附件的 `task09-t242-*`。
 - Lead 复跑 `tests/e2e/knowledge/vault-purpose.spec.ts`「M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP」以及 `tests/e2e/knowledge/knowledge-combined.spec.ts` 的组合 2 和组合 3。本轮未运行 Electron、邀请 Web E2E、构建、打包及全量套件。Windows/macOS、真实 SSH／密钥及远程 HC 未验证（用户自测）。
 
+### 全量 Vitest 与静态检查复查
+
+状态 — 实施完成，待 Lead 验收。检出同步到 `main@0babd8fe`。以 Lead 的 `main@6c19d729` 全量 Vitest 日志为线索，四份文件均在 Linux 逐文件复现，合计 13 例失败。
+
+| 定向 Vitest | 单跑结果与修复 |
+| --- | --- |
+| `packages/contracts/test/knowledge.test.ts` | 13 通过／1 失败 → 14 通过。发现层断言更新为正式的 43 项能力，继续检查 MCP 名称唯一性和每项输入、输出的 JSON Schema 转换。 |
+| `packages/vault/test/vault-index.test.ts` | 17 通过／5 失败 → 22 通过。按 U03 将夹具标签放进 YAML `tags`，覆盖字符串和数组，继续校验改名、增量刷新、搜索和反链。正文中的 `#正文词` 仍是正文。 |
+| `plugins/versioning/test/knowledge-history-probe.test.ts` | 1 通过／1 失败 → 2 通过。Git `--follow` 将新文件识别为相似笔记的复制。时间线读取 NUL 分隔的状态和路径，在复制提交记录目标路径并停止，真实改名仍可追溯。生产清理回归覆盖完全相同正文，验证只清理目标和真实别名、保留另一篇的历史。 |
+| `apps/desktop/test/engine-supervisor.test.ts` | 1 通过／6 失败 → 7 通过。Electron app mock 补齐 `getAppPath`，分别断言开发和安装环境传入的向量资源路径，原有退出、附件、OAuth 和系统删除断言保留。 |
+
+- 提交 — 三组夹具 314cd3ea、影子 Git 94353e4c、静态检查 3e12f682。
+- 定向补充回归另通过 41 例，含影子历史、Notes 召回／真实 CLI 与 MCP SDK／遗忘／Wiki、Editor 装饰与文件树、Kernel 知识授权。
+- 修复 Lead 列出的 oxlint、Knip、stylelint、CSS 层级与类名归属问题。Notes 声明固定的 `tsx@4.23.15` 测试依赖并经包入口解析，锁文件仅增加 Notes 的 importer 依赖。Vault 相对路径正则有一处带原因的行级 `no-control-regex` 例外，保留对 C0 控制字符的拒绝。
+- Editor 在现有 `@layer modules` 定义并生成 `.editor-remembered-passage`，两种编辑模式继续用 `<mark>`，同步 E2E 选择器。已查阅 Modern Web Guidance 的 `css` 和 `highlight-text-ranges`。
+- Linux 单测用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm exec vitest run <单文件>`。同锁、同 Node 对 `@huhu/contracts`、`@huhu/vault`、`@huhu/plugin-versioning`、`@huhu/desktop`、`@huhu/editor`、`@huhu/kernel`、`@huhu/plugin-notes` 逐包 `pnpm --filter <包名> run typecheck`，全部退出 0。改动文件的 `pnpm exec oxlint -c oxlint.json <文件…>` 和两份 CSS 的 stylelint 通过。原始日志见 M11 附件 `task10-t242-*`。
+- Lead 在整合候选复跑全量 Vitest、lint、Knip 和 `tests/e2e/knowledge/remembered-passages.spec.ts`「M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提示选区失效」。Worker 未运行这些检查及构建、打包。Windows/macOS、真实 SSH／密钥、远程 HC machine 与 release 打包未验证（用户自测）。
+
 ### 待统一候选验收与用户自测
 
 - 目录继承的实现与待跑 E2E 见上文「Vault 与目录用途验收补充」。

@@ -51,7 +51,7 @@ export function KnowledgeWiki({ writable, selectedFile, pageId, select, project,
   const selected = checked.filter((id) => available.some((source) => source.sourceId === id));
   const refresh = () => cache.invalidateQueries({
     predicate: ({ queryKey: [vaultId, name] }) => vaultId === engine.vaultId
-      && typeof name === "string" && (/^wiki\./.test(name) || name === "knowledge.read" || name === "knowledge.sources.list"),
+      && typeof name === "string" && (name.startsWith("wiki.") || name === "knowledge.read" || name === "knowledge.sources.list"),
   });
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged" || event.type === "vault.fileChanged" || event.type === "vault.dirChanged"

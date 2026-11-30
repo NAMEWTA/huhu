@@ -38,7 +38,7 @@ describe("knowledge reference", () => {
 describe("knowledge capabilities", () => {
   it("converts every request and response schema for discovery with distinct MCP names", () => {
     const names = Object.keys(KNOWLEDGE_CAPABILITY_CONTRACTS);
-    expect(names).toHaveLength(33);
+    expect(names).toHaveLength(43);
     expect(new Set(names.map((name) => name.replaceAll(".", "_"))).size).toBe(names.length);
     for (const { input, output } of Object.values(KNOWLEDGE_CAPABILITY_CONTRACTS)) {
       expect(z.toJSONSchema(input, { io: "input" })).toHaveProperty("$schema");

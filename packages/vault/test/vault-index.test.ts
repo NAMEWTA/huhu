@@ -49,7 +49,7 @@ describe("VaultIndex.refreshPaths", () => {
   ])("大小写不敏感查找下将 $from 改名为 $to 后只保留新路径", async ({ from, to, children, dirsRead }) => {
     const oldPaths = children.map((child) => `${from}${child}`);
     const newPaths = children.map((child) => `${to}${child}`);
-    const root = vault(Object.fromEntries(oldPaths.map((p) => [p, "改名正文词 #移转 [[去向]]"])));
+    const root = vault(Object.fromEntries(oldPaths.map((p) => [p, "---\ntags: 移转\n---\n改名正文词 [[去向]]"])));
     const ix = new VaultIndex(root);
     await ix.build();
     const watcher = new VaultWatcher({ root, receipts: new ReceiptLog(), forcePolling: true, pollMs: 100_000, onChanges: (changes) => ix.applyChanges(changes) });
@@ -101,7 +101,7 @@ describe("VaultIndex.refreshPaths", () => {
     expect(vi.mocked(readdirSync).mock.calls.map(([dir]) => dir)).toEqual(dirsRead.map((p) => path.join(root, p)));
     expect(statSync).not.toHaveBeenCalled();
     watcher.poll();
-    for (const p of newPaths) writeFileSync(path.join(root, p), "后续编辑正文词 #移转 [[去向]]");
+    for (const p of newPaths) writeFileSync(path.join(root, p), "---\ntags: 移转\n---\n后续编辑正文词 [[去向]]");
     watcher.poll();
     watcher.poll();
     expect(ix.entries(from)).toEqual([]);
@@ -187,10 +187,11 @@ describe("VaultIndex.applyChanges", () => {
 
   test("批次之间跨越 10 MiB 时刷新文件大小、正文、标签和反链", async () => {
     const rel = "Tasks/limit.md";
-    const root = vault({ [rel]: "限额前的正文 #旧标签 [[去向]]" });
+    const root = vault({ [rel]: "---\ntags: [旧标签]\n---\n限额前的正文 [[去向]]" });
     const ix = new VaultIndex(root);
     await ix.build();
     const abs = path.join(root, rel);
+    expect(ix.tagsOf(rel)).toEqual(["旧标签"]);
     truncateSync(abs, OVERSIZED);
     vi.clearAllMocks();
 
@@ -204,7 +205,7 @@ describe("VaultIndex.applyChanges", () => {
     expect(ix.backlinks("去向.md")).toEqual([]);
     expect(ix.counts()).toEqual({ files: 1, notes: 0 });
 
-    const rewritten = "缩小后的正文 #新标签 [[新去向]]";
+    const rewritten = "---\ntags: [新标签]\n---\n缩小后的正文 [[新去向]]";
     writeFileSync(abs, rewritten);
     ix.applyChanges([{ path: rel, change: "modified" }]);
     expect(ix.entries(rel)[0]?.size).toBe(Buffer.byteLength(rewritten));
@@ -291,10 +292,14 @@ describe("VaultIndex.applyChanges", () => {
   });
 
   test("混合增量更新保留树、检索、反链和忽略规则，并在下批重读文件信息", async () => {
-    const root = vault({ "Tasks/edit.md": "原来的内容 #旧标签", "Tasks/move.md": "待移动的笔记 #移动", "Tasks/delete.md": "待删除的笔记" });
+    const root = vault({
+      "Tasks/edit.md": "---\ntags: [旧标签]\n---\n原来的内容",
+      "Tasks/move.md": "---\ntags: [移动]\n---\n待移动的笔记",
+      "Tasks/delete.md": "待删除的笔记",
+    });
     const ix = new VaultIndex(root);
     await ix.build();
-    const edited = "全新的内容 [[Tasks/deep/moved]] #新标签";
+    const edited = "---\ntags: [新标签]\n---\n全新的内容 [[Tasks/deep/moved]]";
     writeFileSync(path.join(root, "Tasks/edit.md"), edited);
     mkdirSync(path.join(root, "Tasks/deep/.huhu"), { recursive: true });
     renameSync(path.join(root, "Tasks/move.md"), path.join(root, "Tasks/deep/moved.md"));
@@ -325,6 +330,7 @@ describe("VaultIndex.applyChanges", () => {
     expect(ix.query("隐藏草稿").hits.map((h) => h.path)).toEqual(["Tasks/deep/.draft.md"]);
     expect(ix.tagsOf("Tasks/edit.md")).toEqual(["新标签"]);
     expect(ix.tagsOf("Tasks/move.md")).toEqual([]);
+    expect(ix.tagsOf("Tasks/deep/moved.md")).toEqual(["移动"]);
     expect(ix.backlinks("Tasks/deep/moved.md").map((b) => b.path)).toEqual(["Tasks/edit.md"]);
     expect(ix.entries("Tasks/edit.md")[0]?.size).toBe(Buffer.byteLength(edited));
 
@@ -372,7 +378,7 @@ describe("VaultIndex", () => {
   });
   test("树、检索、反链、标签", async () => {
     const root = vault({
-      "a/研究摘要.md": "# 研究摘要\n本周进展 #工作 参见 [[读书笔记]]\n",
+      "a/研究摘要.md": "---\ntags: 工作\n---\n# 研究摘要\n本周进展 #正文词 参见 [[读书笔记]]\n",
       "读书笔记.md": "---\ntitle: 读书笔记\ntags: [阅读]\n---\n内容 [[研究摘要|摘要]]\n",
       ".huhu/vault.json": "{}",
       "img.png": "binary",

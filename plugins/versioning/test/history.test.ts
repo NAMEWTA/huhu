@@ -63,6 +63,25 @@ describe("文件历史", () => {
     expect(tl.map((e) => e.path)).toContain("N.md");
     expect(await h.read(tl[tl.length - 1]!)).toBe("第一版内容很长很长很长");
   });
+  test("改名后的时间线和遗忘清理不会追溯到正文相同的另一篇笔记", async () => {
+    const { root, h } = setup();
+    const shared = "两份笔记最初的正文完全相同。";
+    for (const [name, text] of [["保留.md", shared], ["旧名.md", shared], ["旧名.md", shared + "\n待遗忘修订"], ["保留.md", "独立笔记的新版本"]] as const) {
+      put(root, name, text);
+      await h.record(name, "edit");
+    }
+    renameSync(path.join(root, "旧名.md"), path.join(root, "新名.md"));
+    await h.recordMove("旧名.md", "新名.md");
+
+    const timeline = await h.timeline("新名.md");
+    expect(timeline.map(({ path }) => path)).toEqual(["新名.md", "旧名.md", "旧名.md"]);
+    expect(await h.read(timeline.at(-1)!)).toBe(shared);
+
+    const result = await h.purge({ ids: new Set(), paths: new Set(["新名.md"]), sources: new Set(), sensitive: () => false });
+    expect(result.paths).toEqual(new Set(["旧名.md", "新名.md"]));
+    expect(await h.timeline("新名.md")).toEqual([]);
+    expect(await Promise.all((await h.timeline("保留.md")).map((entry) => h.read(entry)))).toEqual(["独立笔记的新版本", shared]);
+  });
   test("ACC-VS-02 恢复：先留下「恢复前」版本，内容等于所选旧版本；当前版本过期被拒", async () => {
     const { root, files, h } = setup();
     put(root, "n.md", "old");

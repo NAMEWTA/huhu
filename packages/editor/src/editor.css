@@ -1,6 +1,13 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @import "katex/dist/katex.min.css" layer(vendor);
 @layer modules {
+  mark.editor-remembered-passage {
+    background: var(--accent-soft);
+    color: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+  }
+
   /* 纯文本 / JSON 编辑器：沿用同一组编辑器 token，只是等宽字体、占满容器。 */
   .editor-plain-editor {
     flex: 1;

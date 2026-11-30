@@ -32,7 +32,7 @@ test("M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提�
     await page.getByRole("tab", { name: "全部资料", exact: true }).click();
     await page.getByRole("button", { name: "关闭 发布任务", exact: true }).click();
     await treeItem(page, name).click();
-    const highlight = editor.locator("mark.huhu-remembered-passage");
+    const highlight = editor.locator("mark.editor-remembered-passage");
     await expect(highlight).toHaveText(quote);
     expect(readFileSync(path.join(vault, name), "utf8")).toBe(text);
 

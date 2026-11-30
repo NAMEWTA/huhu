@@ -186,13 +186,13 @@ export class KnowledgeForget {
       }
     }
     // Retained originals are removed only when their revision contains a forgotten fragment.
-    for (const rel of [...logical.keys()]) if (rel.startsWith(sourceRevisions) && rel.endsWith(".txt")) {
+    for (const rel of logical.keys()) if (rel.startsWith(sourceRevisions) && rel.endsWith(".txt")) {
       const metadata = rel.slice(0, -4) + ".json";
       if (view.read(metadata)) logical.set(metadata, "revision");
     }
     const writes: Write[] = [];
     const removes = new Set([...logical.keys(), target.path]);
-    for (const rel of [...removes]) if (rel.startsWith(sourceRevisions) && rel.endsWith(".json")) {
+    for (const rel of removes) if (rel.startsWith(sourceRevisions) && rel.endsWith(".json")) {
       const prior = readKnowledgeRecord(view, rel, KnowledgeRevision);
       if (prior && this.catalog.source(prior.data.sourceId, view)?.locator.kind === "vault") {
         writes.push(knowledgeRecordStep(rel, { ...prior.data, retained: false }, prior.version));

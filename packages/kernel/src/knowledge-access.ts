@@ -76,7 +76,7 @@ export function bindKnowledgeResources(capability: string, input: unknown, write
   });
   const history = capability.startsWith("history.");
   const governedSync = /^(?:sync|conflicts)\./.test(capability);
-  const whole = /^git\./.test(capability) || governedSync
+  const whole = capability.startsWith("git.") || governedSync
     || /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$)/.test(capability);
   const ref = KnowledgeRef.safeParse(data.ref).data;
   const evidenceRead = capability === "knowledge.sessions.read" || (capability === "knowledge.read"

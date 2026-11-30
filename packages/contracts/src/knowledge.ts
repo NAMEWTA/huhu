@@ -9,6 +9,7 @@ export const KnowledgeHash = z.string().regex(/^[a-f0-9]{64}$/);
 export const KnowledgeInstant = z.iso.datetime({ offset: true });
 export const KnowledgeSequence = z.int().nonnegative();
 export const KnowledgeVaultPath = z.string().min(1).max(4096).refine(
+  // eslint-disable-next-line no-control-regex -- Vault-relative paths cannot contain C0 control characters.
   (value) => !/[\\:\u0000-\u001f]/u.test(value) && value.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
   "Expected a Vault-relative path",
 );

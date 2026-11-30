@@ -135,7 +135,8 @@ test("a single MCP session charges tools, resources and bootstrap, with bounds a
     const charged = values.map(({ budget }) => budget.sessionChars).sort((a, b) => a - b);
     expect(charged).toEqual([1, 2, 3].map((count) => count * values[0]!.budget.returnedChars));
     const search = await rpc("tools/call", { name: "knowledge_search", arguments: { query: "budget-canary", view: "raw" } });
-    const { hits } = search.result?.structuredContent?.data as KnowledgeCapabilityOutput<"knowledge.search">;
+    expect(search.result?.structuredContent?.data).toBeDefined();
+    const { hits } = search.result!.structuredContent!.data as KnowledgeCapabilityOutput<"knowledge.search">;
     const small = await rpc("tools/call", { name: "knowledge_read", arguments: { ref: hits[0]!.ref, budget: { maxBytes: 1700 } } });
     const partial = small.result?.structuredContent?.data as KnowledgeCapabilityOutput<"knowledge.read">;
     expect(partial.truncated).toBe(true);
@@ -151,19 +152,15 @@ test("a single MCP session charges tools, resources and bootstrap, with bounds a
 test("required freshness remains unknown when source reconciliation fails", async () => {
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-reconcile-"));
   writeFileSync(path.join(directory.path, "Scope.md"), "# Reconciliation canary\nThis corpus has one exact original.\n");
-  let catalog: KnowledgeCatalog | undefined;
-  const original = KnowledgeCatalog.prototype.reconcile;
-  const spy = vi.spyOn(KnowledgeCatalog.prototype, "reconcile").mockImplementation(function (this: KnowledgeCatalog, ...args) {
-    catalog = this;
-    return original.apply(this, args);
-  });
+  const spy = vi.spyOn(KnowledgeCatalog.prototype, "reconcile");
   const engine = await boot({ vaultPath: directory.path, create: true });
   try {
     const call = () => engine.dispatcher.call("desktop", {
       capability: "knowledge.search", requestId: randomUUID(), input: { view: "raw", query: "canary", freshness: "required" },
     }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<"knowledge.search">>>;
     expect(success(await call()).freshness.state).toBe("current");
-    expect(catalog).toBeDefined();
+    const catalog = spy.mock.contexts[0] as KnowledgeCatalog | undefined;
+    expect(catalog).toBeInstanceOf(KnowledgeCatalog);
     catalog!.reconcileFailed = true;
     const result = success(await call());
     expect(result.freshness).toMatchObject({ state: "unknown", processedThrough: null });

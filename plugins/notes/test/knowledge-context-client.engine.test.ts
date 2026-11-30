@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mkdtempDisposableSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { CapabilityResult, KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { expect, test } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
@@ -52,8 +54,8 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
     await desktop("memory.remember", { statement: "Context owner one", type: "decision", scope, core: true });
     await desktop("memory.remember", { statement: "Context owner two", type: "decision", scope: other, core: true });
 
-    const cliPath = new URL("../../../apps/cli/src/bin.ts", import.meta.url).pathname;
-    const tsxPath = new URL("../../../apps/cli/node_modules/tsx/dist/loader.mjs", import.meta.url).href;
+    const cliPath = fileURLToPath(new URL("../../../apps/cli/src/bin.ts", import.meta.url));
+    const tsxPath = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
     const cli = cliKnowledge({ vault: tmp.path, executable: process.execPath, prefix: ["--import", tsxPath, cliPath] });
     const derived = { toolResults: [] as string[], summary: "" };
     let expireOnce: number | undefined;
