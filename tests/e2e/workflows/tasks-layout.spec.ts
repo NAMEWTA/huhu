@@ -114,14 +114,17 @@ for (const zoom of [1, 1.25]) {
           const main = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
           const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
           const body = grid.closest(".hu-modal-body")!;
-          return aside.left >= main.right && Math.abs(aside.top - main.top) < 2 && body.scrollHeight <= body.clientHeight + 1;
+          return {
+            twoColumns: aside.left >= main.right && Math.abs(aside.top - main.top) < 2,
+            verticalOverflow: Math.max(0, body.scrollHeight - body.clientHeight - 1),
+          };
         });
 
       await trigger.press("Enter");
       await expect(name).toBeFocused();
       await expect(editor.getByTestId("task-agent-fields")).toHaveCount(0);
       await expect(editor.getByTestId("task-available-at")).toHaveCount(0);
-      await expect.poll(fits).toBe(true);
+      await expect.poll(fits).toEqual({ twoColumns: true, verticalOverflow: 0 });
       await name.press("Enter");
       await expect(name).toHaveAttribute("aria-invalid", "true");
       await expect(name).toHaveAccessibleDescription("请填写任务名称");
@@ -152,7 +155,7 @@ for (const zoom of [1, 1.25]) {
       await expect(space).toBeInViewport();
       await expect(cli).toBeInViewport();
       await expect(save).toBeInViewport();
-      await expect.poll(fits).toBe(true);
+      await expect.poll(fits).toEqual({ twoColumns: true, verticalOverflow: 0 });
       await save.press("Enter");
       await expect(editor).toBeHidden();
       await expect
