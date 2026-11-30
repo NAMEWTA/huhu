@@ -69,3 +69,32 @@ Lead 复跑以下用例。
 - `tests/e2e/a11y.spec.ts` · axe：知识库打开两篇笔记后（文档标签条 + 编辑器 + 详情面板）。
 
 Windows/macOS 和发布包未验证（用户自测）。
+
+### task16 最终候选第二轮 E2E 回归
+
+- 状态 — 实施完成，待 Lead 复验。`wave/ux` 快进到 `main@cc6b4b6f`。逐例对照 16 份 error-context、Playwright trace 及现行入口。15 项属于用例过期。千行滚动有实测的 133.3ms 帧间隔，旧夹具会让后台文件事件与滚动测量重叠。按滚动负载独立准备夹具，实际帧耗时仍待 Lead 采集。[失败清单](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c2-e2e-fails-t245.txt) · [逐例 trace 摘录](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-c2-trace-review.log)
+- 提交 — `8882c72d1ec6b885fda3750db3ceb611b0306f69` 更新现行控件断言。`03d8cbb550076f75f5329e42df534c4be1232404` 在引擎启动前准备严格滚动样本。变更落在 Playwright spec 和测试夹具。
+- 规格依据 — U01 §2.6 的单行／多行标签，U03 K3 顶部属性与源码 YAML，K4 仅从 YAML 提取标签。F07 保留所有宽度、缩放和四种状态。F08 沿用相同的 8 组主题测试。F06 保留本地图形覆盖和零外网请求。[规格](../spec.md) · [现行复用台账](../../../../../docs/upstream/ledger.md)
+
+#### 判定与 Lead 复跑
+
+| Playwright spec | 当前用例 | 判定与验收 |
+| --- | --- | --- |
+| `tests/e2e/perf.spec.ts` | 任务列表 1,000 行滚动：没有超过 50 ms 的长任务 | 旧夹具混入后台导入。启动前生成相同的 1,001 条记录，保留帧阈值、正向阻塞对照、DOM 行数、滚动距离和跨行 Tab 顺序。 |
+| `tests/e2e/knowledge/comments-edge-rail.spec.ts` | D02：两条边缘按钮定位对应正文，可鼠标和键盘打开，窄窗详情开关时仍可点击 | 旧属性页签。用现行大纲页签离开批注，核对选中、正文对应标题以及同一批注能够重新打开，保留鼠标、键盘与窄窗命中。 |
+| `tests/e2e/knowledge/editor-parity-shell-mounts.spec.ts` | YAML 标签筛选列出匹配笔记并能跳转 | 旧正文标签弹窗已按 K4 删除。断言正文井号仅为文本，标签列表按 YAML 精确筛选，键盘打开匹配笔记并核对正文。 |
+| 同上 | 从源码返回富文本后，顶部属性图标仍能使用离线表情并保存 | 旧源码属性面板已按 K3 移除。确认源码显示 YAML，切回富文本选择离线表情，确认文件及源码回读值，也保留正文。 |
+| `tests/e2e/knowledge/editor-s3-matrix.spec.ts` | 矩阵·Markdown 构造：按类型与内容逐项断言，无编辑打开关闭字节不变 | 旧正文标签节点。验证两个双链及普通井号正文，明确要求零旧标签节点，并保留构造和逐字节检查。 |
+| 同上 | 矩阵·`/` 菜单逐项：35 个选项各从独立文档触发并验证命令效果 | K4 删除 1 项正文标签命令。明确断言旧命令无入口，逐项执行另外 35 个命令并验证效果。 |
+| `tests/e2e/knowledge/editor-s3-toolbar.spec.ts` | F07：800px、1024px、1280px、1439px、1440px、1920px × 4 个缩放 × 4 个详情/批注状态（六例） | 六例均卡在旧属性页签。详情的非批注状态使用大纲。保持全部 96 格、单行、无遮挡、溢出和按钮操作。 |
+| `tests/e2e/knowledge/layout-tab-menu.spec.ts` | U01 工作台 12 个标签单行溢出、多行稳定与重开保留 | 旧 DOM 祖先假设。边界比较使用真实滚动容器，另外验证 `aria-owns` 包含目标 tab ID。保留 12 项、两种排列、键盘、关闭和重开断言。 |
+| `tests/e2e/knowledge/theme-ok-tokens.spec.ts` | F08：四主题的明暗色、紧凑与减少动效 | 旧属性页签。用真实 YAML 样本打开顶部属性，并继续审计批注、文件树菜单和减少动效。 |
+| `tests/e2e/workflows/mail.spec.ts` | 工作台命令从首页打开邮件缓存搜索并交接焦点 | 命令和知识检索两个结果同含查询字样。用准确的命令角色与名称点击，保留邮件搜索框焦点和回焦断言。 |
+| `tests/e2e/workflows/viewers.spec.ts` | F06：树、标签、引用、搜索与详情使用同一组本地图形 | 旧详情区没有原当前笔记图标。用真实反链验证「关联」仍渲染本地 Markdown 图形，继续检查其它入口和无外部请求。 |
+
+#### Linux 已运行
+
+- Node 24.22.1，经共享验证锁运行 `plugins/tasks/node_modules/.bin/tsx /home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-fixture-probe.mts`。Engine 找到 1,001 条唯一、未开始的个人任务。标签清单仅含 `project/child`、`projectx`，精确筛选只返回目标，详情反向链接指向「来源笔记」。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-fixture.log)
+- 同样执行 `plugins/tasks/node_modules/.bin/tsx /home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-watcher-probe.mts`。两个隔离 Vault 均在首次任务查询读到 1,001 行。实时写入场景在首次查询完成后 1.5 秒内收到 1,001 个任务文件事件。启动前写入场景在同一窗口收到 0 个。生产查询在任务文件事件上触发失效。探针未测量帧耗时，不能把既有 133.3ms 归因到某帧的具体工作。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-watcher.log) · [原候选性能日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c2-e2e-root-1.log)
+- 10 份改动的 TS 文件语法诊断为 0，`pnpm exec oxlint -c oxlint.json` 定向检查和 `git diff --check` 通过。[语法日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-syntax.log) · [定向 lint 日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/task16-oxlint.log)
+- Playwright 及最终候选的严格性能门禁待 Lead。若严格测量仍失败，可在另一次诊断运行开启 `HUHU_PERF_DIAGNOSTICS=1 HUHU_PERF_PROFILE=1`，分开采集 CPU profile 和正式帧耗时。本轮改动均在测试目录。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、release 打包未验证（用户自测）。
