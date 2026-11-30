@@ -283,14 +283,19 @@ test("A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启
     await page.keyboard.insertText("原标签可保存");
     await expect.poll(() => readFileSync(path.join(vault, target), "utf8")).toContain("原标签可保存");
     await treeItem(page, "入口.md").click();
-    await prose(page).locator(`[data-wiki-link][data-target="${target}"]`).press("Enter");
+    const link = prose(page).getByRole("button", { name: `Wiki link: ${target}`, exact: true });
+    await expect(link).toHaveAttribute("data-resolution-state", "resolved");
+    await link.press("Enter");
     await expect(prose(page)).toContainText("原标签可保存");
     await expect(tab).toHaveAttribute("aria-selected", "true");
     await tab.focus();
     await page.keyboard.press("ControlOrMeta+k");
     const search = page.getByTestId("command-palette");
     await search.getByRole("combobox").fill("隐蔽目标");
-    await search.getByTestId("palette-item").filter({ hasText: target }).click();
+    await search
+      .getByRole("option")
+      .filter({ has: page.getByText(target, { exact: true }) })
+      .click();
     await expect(prose(page)).toContainText("原标签可保存");
     expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ hiddenPaths: ["隐藏目录"] });
 

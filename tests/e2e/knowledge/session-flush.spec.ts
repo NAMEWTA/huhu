@@ -20,8 +20,14 @@ async function openNote(page: Page): Promise<void> {
 }
 async function reopenFromSearch(page: Page): Promise<void> {
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByRole("combobox", { name: "搜索模块、命令和内容" }).fill("退出交付");
-  await page.getByTestId("palette-item").filter({ hasText: "退出交付" }).first().click();
+  const palette = page.getByTestId("command-palette");
+  await palette.getByRole("combobox", { name: "搜索模块、命令和内容" }).fill("退出交付");
+  await palette
+    .getByRole("option")
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .click();
+  const tab = page.getByTestId("document-tab").and(page.getByRole("tab", { name: name.slice(0, -3), exact: true }));
+  await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect(prose(page)).toContainText("初始正文");
 }
 async function inputWithPendingBridge(page: Page): Promise<void> {

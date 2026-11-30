@@ -102,6 +102,14 @@
 - `node scripts/check-css-classes.mjs` 已清除 Notes 告警，候选上仍报告 `plugins/ssh/src/ui/WorkspaceLayout.tsx:36` 的 `ssh-workspace-tabstrip` 缺失定义。原始日志见 M11 附件目录 `task11-t242-*`。
 - Lead 在合并后的候选复跑全仓 lint 和 Knip，以及 `tests/e2e/knowledge/wiki-first-build.spec.ts`「M09a Wiki 构建可查看准确来源并保留并发编辑草稿」。Windows/macOS、真实 SSH／密钥、真实远程 HC machine 与 release 打包未验证（用户自测）。
 
+### 最终候选全量 E2E 知识域复查
+
+- 状态 — 六例的 spec 修订已提交，待 Lead 复跑。H06/F10 的资源回归仍待实际对象保留证据。同步基线为 `main@cc6b4b6f`。
+- `25428a8b` 修订隐藏路径旅程、两种草稿重开场景、首页最近笔记、命令面板按身份打开和详情关联六例。保持原有磁盘、授权、身份、键盘导航和版本写入断言。A02 的双链从已出现 DOM 改为等待目标解析完成后按 Enter，待候选排除产品侧导航回归。
+- `f179fbb4` 在原 F10 监听器或 DOM 节点预算超限时附加 `leak-dom-counters.json`，输出文档计数与滞留的脱离 DOM 根。原候选 100→200 轮增加 2,000 个 JS 监听器及 18,800 个 DOM 节点，各编辑器的活跃实例计数已归零。原 200 轮默认值和各预算断言保留。
+- 持共享锁、Node 24.22.1 逐文件检查。Vendor Wiki 激活、Workbench 命令面板、Notes 文档会话、文件树依赖与 PDF 生命周期依次通过 12、4、119、11、3 例。四份 spec 的定向 oxlint 和 oxfmt 均通过。日志、原 trace 摘录和回告用例清单见 M11 附件 `task12-t242-*` 与 `report12.md`。
+- Lead 先以 `LEAK_ROUNDS=20 pnpm e2e tests/e2e/knowledge/leak.spec.ts -g 'H06 / F10'` 定位保留对象，修复后按默认 200 轮验收。其余六例在整合后的 Linux 候选复跑。Windows/macOS、真实 SSH／密钥、真实远程 HC machine 与 release 打包未验证（用户自测）。
+
 ### 待统一候选验收与用户自测
 
 - 目录继承的实现与待跑 E2E 见上文「Vault 与目录用途验收补充」。

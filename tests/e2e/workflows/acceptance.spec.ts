@@ -216,9 +216,9 @@ test("W05-W06 最近笔记定位文件，失效与撤权在单卡内恢复", asy
     await expect(recent.getByRole("alert")).toContainText("无法读取目标");
     errorCode = "";
     await openNote.click();
-    const documents = page.getByRole("navigation", { name: "打开的文档" });
-    await expect(documents.getByRole("button", { name: "最近修改笔记", exact: true })).toBeVisible();
-    await expect(documents.getByRole("button", { name: "先前笔记", exact: true })).toHaveCount(0);
+    const documents = page.getByTestId("document-tab");
+    await expect(documents.and(page.getByRole("tab", { name: "最近修改笔记", exact: true }))).toHaveAttribute("aria-selected", "true");
+    await expect(documents.and(page.getByRole("tab", { name: "先前笔记", exact: true }))).toHaveCount(0);
     await expect(page.getByTestId("markdown-editor")).toContainText("目标正文");
   } finally {
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -2040,11 +2040,11 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
   const { page, close } = await openApp();
   let browser: Browser | undefined;
   const titles = ["定位任务甲", "定位任务乙", "定位收件甲", "定位收件乙"];
-  async function choose(view: Page, title: string) {
+  async function choose(view: Page, title: string, query = title) {
     await view.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true }).click();
     const palette = view.getByTestId("command-palette");
-    await palette.getByRole("combobox").fill(title);
-    await palette.getByTestId("palette-item").filter({ hasText: title }).click();
+    await palette.getByRole("combobox").fill(query);
+    await palette.getByRole("option", { name: new RegExp(`^${RegExp.escape(title)}(?:\\s|$)`) }).click();
     await expect(palette).toBeHidden();
   }
   async function verify(view: Page) {
@@ -2056,7 +2056,7 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
       await choose(view, title);
       await expect(view.getByTestId("inbox-module").getByRole("heading", { name: title, exact: true })).toBeVisible();
     }
-    await choose(view, "带井号");
+    await choose(view, "带井号#笔记", "带井号");
     await expect(view.getByTestId("markdown-editor")).toContainText("带井号#笔记");
   }
   try {
@@ -2301,8 +2301,9 @@ test("知识库：详情“关联”显示关联任务；笔记菜单“保存�
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeItem(page, "关联笔记").click();
     await page.getByRole("button", { name: "文档详情" }).first().click();
-    await page.getByRole("tab", { name: "关联" }).click();
-    await expect(page.getByTestId("related-task")).toContainText("引用这篇笔记的任务");
+    const inspector = page.getByTestId("note-inspector");
+    await inspector.getByRole("tab", { name: "关联", exact: true }).click();
+    await expect(inspector.getByTestId("related-task")).toContainText("引用这篇笔记的任务");
     // 保存版本
     await treeMenu(page, treeItem(page, "关联笔记"), "保存版本…");
     await page.getByLabel("版本名称").fill("里程碑一");
