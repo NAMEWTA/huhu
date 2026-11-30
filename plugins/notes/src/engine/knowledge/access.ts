@@ -98,6 +98,7 @@ export function knowledgeAccessState(
         id: source.sourceId,
         scope: source.scope,
         state: notesEnabled ? "admitted" : "withdrawn",
+        ownerEditable: !isolated,
         externalRestricted: isolated ? () => true : externalRestricted(source.sourceId, filename),
         purposes: source.admittedHash ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose]) : [],
         current: verified(filename, source.admittedHash ?? source.contentHash),

@@ -113,10 +113,15 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
 
     f.write("copy-of-a.md", "---\ncategory: source-test\n---\n铜湾目前开放。\n待核\n");
     await f.register("copy-of-a.md");
-    f.write("B.txt", "星桥目前开放。\n记录来自 B。\n");
+    const originalB = await f.call<{ version: string }>("notes.read", { path: "B.txt" });
+    const changedB = "星桥目前开放。\n记录来自 B。\n";
+    const savedB = await f.call<{ version: string }>("notes.save", { path: "B.txt", text: changedB, expectedVersion: originalB.version });
+    expect(await f.call("notes.read", { path: "B.txt" })).toMatchObject({ text: changedB, version: savedB.version });
     expect(await f.invoke("knowledge.read", { ref: rebuilt.sourceRefs[0]!, freshness: "allow_stale" }))
       .toMatchObject({ ok: false, error: { details: { reason: "REVISION_UNAVAILABLE" } } });
-    expect(await f.call("wiki.lint")).toMatchObject({ diagnostics: expect.arrayContaining([{ code: "REVISION_UNAVAILABLE", severity: "error", message: expect.any(String), ref: rebuilt.ref }]) });
+    await expect.poll(() => f.invoke("wiki.lint")).toMatchObject({ ok: true, data: {
+      diagnostics: expect.arrayContaining([{ code: "REVISION_UNAVAILABLE", severity: "error", message: expect.any(String), ref: rebuilt.ref }]),
+    } });
     await f.call("knowledge.sources.configure", { sourceId: b.sourceId, expectedRevision: b.configurationRevision, permissions }, randomUUID());
     const changedTopic = await f.compile();
     await expect.poll(async () => {
