@@ -1,6 +1,6 @@
 import { initializeMcp, issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -354,7 +354,12 @@ describe("Engine 启动与关闭", () => {
   });
   test("AR-15 档案及类型工具默认关闭，可逐项开放", async () => {
     const dir = tmp();
-    const e = await boot({ vaultPath: dir, create: true });
+    const trash = path.join(tmp(), "张三丰");
+    const moveToSystemTrash = vi.fn(async ({ path: relative }: { path: string }) => {
+      renameSync(path.join(dir, relative), trash);
+      return true;
+    });
+    const e = await boot({ vaultPath: dir, create: true, moveToSystemTrash });
     engines.push(e);
     type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
     const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
@@ -391,8 +396,15 @@ describe("Engine 启动与关闭", () => {
     const upd = await call(e.cliToken, "archives.update", { path: "Archives/通讯录/张三/", expectedVersion: read.data.version, name: "张三丰", fields: { 电话: "999" } });
     expect(upd.data).toMatchObject({ path: "Archives/通讯录/张三丰/", fields: { 电话: "999" }, noteId: read.data.noteId });
     expect(readFileSync(plan, "utf8")).toBe("见 [[Archives/通讯录/张三丰/]]\n");
-    expect((await call(e.cliToken, "archives.delete", { path: "Archives/通讯录/张三丰/" })).data.trashed).toBeGreaterThan(0);
-    expect(existsSync(path.join(dir, "Archives/通讯录/张三丰"))).toBe(false);
+    const renamedPath = "Archives/通讯录/张三丰";
+    const archived = readFileSync(path.join(dir, renamedPath, "index.md"), "utf8");
+    expect(await call(e.cliToken, "archives.delete", { path: renamedPath + "/" })).toMatchObject({
+      ok: true,
+      data: { status: "removed", path: renamedPath, disposition: "trash" },
+    });
+    expect(moveToSystemTrash).toHaveBeenCalledExactlyOnceWith({ path: renamedPath, revision: expect.any(String) });
+    expect(existsSync(path.join(dir, renamedPath))).toBe(false);
+    expect(readFileSync(path.join(trash, "index.md"), "utf8")).toBe(archived);
   }, 30_000);
   test("safe：外部 reveal 默认关闭，Vault 不存明文，锁定清除解锁代", async () => {
     const dir = tmp();
