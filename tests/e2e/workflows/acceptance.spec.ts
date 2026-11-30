@@ -6,6 +6,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
+import { openAgentHistory } from "../helpers/homecli-tools.js";
 import { treeFileRows, treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 
@@ -548,15 +549,19 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
       await page.getByTestId("space-save").click();
       await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toBeVisible();
     }
-    const items = page.getByTestId("history-item");
-    // 当前是刚建好的“空间乙”
+    await openAgentHistory(page);
+    const history = page.getByTestId("homecli-history");
+    const items = history.getByTestId("history-item");
+    const search = history.getByRole("searchbox", { name: "搜索会话历史" });
+    await expect(history.getByText("空间乙", { exact: true })).toBeVisible();
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("乙目录里的提问");
-    await page.getByLabel("搜索会话历史").fill("乙目录");
+    await search.fill("乙目录");
     await page.getByTestId("homecli-space-item").filter({ hasText: "空间甲" }).click();
+    await expect(history.getByText("空间甲", { exact: true })).toBeVisible();
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("甲目录里的提问");
-    await expect(page.getByLabel("搜索会话历史")).toHaveValue("");
+    await expect(search).toHaveValue("");
   } finally {
     await close();
     rmSync(base, { recursive: true, force: true });
@@ -680,7 +685,9 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await page.getByLabel("Space 名称").fill("项目");
     await page.getByLabel("工作目录").fill(dir);
     await page.getByTestId("space-save").click();
-    const titles = page.getByTestId("history-title");
+    await expect(page.getByRole("button", { name: "项目", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await openAgentHistory(page);
+    const titles = page.getByTestId("homecli-history").getByTestId("history-title");
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
     const call = await caller(page);
     const spaces = (await call("homecli.workspaces.local.list")).data as { id: string; name: string }[];
@@ -697,6 +704,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
+    await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
     await page.getByRole("button", { name: "取消固定 较旧的提问" }).click();
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
@@ -708,6 +716,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
+    await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
     await page.getByRole("button", { name: "取消固定 较旧的提问" }).click();
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
@@ -2309,6 +2318,15 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
   writeFileSync(path.join(dir, "keep.txt"), "x");
   const { page, close } = await openApp();
   try {
+    async function openEditor(name: string) {
+      const space = page.getByRole("button", { name, exact: true });
+      const row = page.getByRole("listitem").filter({ has: space });
+      await expect(space).toHaveAttribute("aria-pressed", "true");
+      const edit = row.getByTestId("space-edit");
+      if (!(await edit.isVisible())) await row.locator(`summary[aria-label="${name} 的操作"]`).click();
+      await edit.click();
+    }
+
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("space-new").click();
@@ -2316,18 +2334,16 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
     await page.getByLabel("工作目录").fill(dir);
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toBeVisible();
-    await page.locator('summary[aria-label$=" 的操作"]').click();
-    await page.getByTestId("space-edit").click();
+    await openEditor("旧名字");
     await page.getByLabel("Space 名称").fill("新名字");
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "新名字" })).toBeVisible();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toHaveCount(0);
-    await page.locator('summary[aria-label$=" 的操作"]').click();
-    await page.getByTestId("space-edit").click();
+    await openEditor("新名字");
     await page.getByTestId("space-delete").click();
     await page.getByTestId("space-delete-confirm").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "新名字" })).toHaveCount(0);
-    expect(existsSync(path.join(dir, "keep.txt"))).toBe(true);
+    expect(readFileSync(path.join(dir, "keep.txt"), "utf8")).toBe("x");
   } finally {
     await close();
     rmSync(dir, { recursive: true, force: true });

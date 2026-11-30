@@ -1,4 +1,4 @@
-import { openAgentHistory } from "./helpers/homecli-tools.js";
+import { expectHomecliCoreConnected, openAgentHistory } from "./helpers/homecli-tools.js";
 import { expectTime, fillDate, fillTime } from "./helpers/date-fields.js";
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -461,9 +461,9 @@ test("ACC-AG-08：有运行中的会话，退出 HUHU 再打开同一 Vault，�
     await page.getByRole("button", { name: "新终端", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
-    await expect(page.getByTestId("core-status")).toContainText("已连接", { timeout: 20_000 });
+    await expectHomecliCoreConnected(page);
     await page.locator(".xterm-helper-textarea").focus();
-    await page.keyboard.type("echo BEFORE-QUIT-$((6*7))");
+    await page.keyboard.type("export HUHU_REATTACH_PROOF=$((6*7)); echo BEFORE-QUIT-$HUHU_REATTACH_PROOF");
     await page.keyboard.press("Enter");
     await expect(page.locator(".xterm-rows")).toContainText("BEFORE-QUIT-42", { timeout: 10_000 });
     await app.close();
@@ -475,7 +475,7 @@ test("ACC-AG-08：有运行中的会话，退出 HUHU 再打开同一 Vault，�
     await page.getByTestId("workspace-tab").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await page.locator(".xterm-helper-textarea").focus();
-    await page.keyboard.type("echo AFTER-RESTART-$((7*6))");
+    await page.keyboard.type("echo AFTER-RESTART-$HUHU_REATTACH_PROOF");
     await page.keyboard.press("Enter");
     await expect(page.locator(".xterm-rows")).toContainText("AFTER-RESTART-42", { timeout: 10_000 });
   } finally {
@@ -1170,21 +1170,21 @@ test("ACC-AG-04 homecli：在 Space 里启动 shell，经 xterm 输入并看到�
     await page.getByRole("button", { name: "新终端", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
-    await expect(page.getByTestId("core-status")).toContainText("已连接", { timeout: 20_000 });
+    await expectHomecliCoreConnected(page);
     await page.locator(".xterm-helper-textarea").focus();
-    await page.keyboard.type("echo E2E-TERM-$((6*7))");
+    await page.keyboard.type("export HUHU_REATTACH_PROOF=$((6*7)); echo E2E-TERM-$HUHU_REATTACH_PROOF");
     await page.keyboard.press("Enter");
     await expect(page.locator(".xterm-rows")).toContainText("E2E-TERM-42", { timeout: 10_000 });
-    // 切换到别的模块（视图卸载 = detach），再回来：同一个会话仍在运行
+    // 切走再回到工作区后，从原 shell 读出第一次输入写入的值。
     await page.getByRole("button", { name: "工作台", exact: true }).first().click();
     await page.getByRole("button", { name: "homecli" }).first().click();
     await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
     await page.getByTestId("workspace-tab").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await page.locator(".xterm-helper-textarea").focus();
-    await page.keyboard.type("echo STILL-HERE");
+    await page.keyboard.type("echo STILL-HERE-$HUHU_REATTACH_PROOF");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".xterm-rows")).toContainText("STILL-HERE", { timeout: 10_000 });
+    await expect(page.locator(".xterm-rows")).toContainText("STILL-HERE-42", { timeout: 10_000 });
   } finally {
     await app.close();
     // 结束这个 Vault 的 Herdr Core 实例
@@ -2407,15 +2407,17 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
       await page.getByTestId("space-save").click();
       await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toHaveAttribute("aria-pressed", "true");
     };
-    const trigger = page.getByRole("button", { name: "工作区文件", exact: true });
-    const dialog = page.getByRole("dialog", { name: "工作区文件" });
+    const trigger = page.getByRole("button", { name: "Files", exact: true });
+    const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
     const verify = async (directory: string, contents: string) => {
       await trigger.click();
-      await dialog.getByRole("button", { name: "same.txt", exact: true }).click();
-      await expect(dialog.getByRole("region", { name: "所选文件" })).toContainText(path.join(directory, "same.txt"));
-      await expect(dialog.locator("pre")).toHaveText(contents);
+      await expect(files.getByText(realpathSync(directory), { exact: true })).toBeVisible();
+      await files.getByRole("button", { name: "same.txt", exact: true }).click();
+      const selected = files.getByRole("region", { name: "所选文件" });
+      await expect(selected.getByRole("heading", { name: "same.txt", exact: true })).toBeVisible();
+      await expect(selected.locator("pre")).toHaveText(contents);
       await page.keyboard.press("Escape");
-      await expect(dialog).toBeHidden();
+      await expect(files).toBeHidden();
       await expect(trigger).toBeFocused();
     };
     await add("第一仓库", first);
@@ -2425,22 +2427,24 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
 
     await page.getByTestId("homecli-space-item").filter({ hasText: "第一仓库" }).click();
     await trigger.click();
-    await dialog.getByRole("button", { name: "Git worktree", exact: true }).click();
-    await expect(dialog.getByRole("region", { name: "Git worktree" })).toContainText(first);
+    await files.getByRole("button", { name: "Git worktree", exact: true }).click();
+    const worktrees = files.getByRole("region", { name: "Git worktree", exact: true });
+    await expect(worktrees).toContainText(realpathSync(first));
     await stubPick(app, checkout);
-    await dialog.getByRole("button", { name: "选择空目录" }).click();
-    await dialog.getByLabel("新分支").fill("review-fixture");
-    await dialog.getByRole("button", { name: "建立 worktree" }).click();
-    await expect(dialog).toBeHidden();
+    await worktrees.getByRole("button", { name: "选择空目录" }).click();
+    await worktrees.getByLabel("新分支").fill("review-fixture");
+    await worktrees.getByRole("button", { name: "建立 worktree" }).click();
+    await expect(files).toBeHidden();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveAttribute("aria-pressed", "true");
     expect(execFileSync("git", ["-C", first, "worktree", "list", "--porcelain"], { encoding: "utf8" })).toContain("branch refs/heads/review-fixture");
     await verify(checkout, "第一 Space 的实际内容");
 
     await page.getByTestId("homecli-space-item").filter({ hasText: "第一仓库" }).click();
     await trigger.click();
-    await dialog.getByRole("button", { name: "Git worktree", exact: true }).click();
-    await dialog.getByRole("button", { name: "打开工作区", exact: true }).last().click();
-    await expect(dialog).toBeHidden();
+    await files.getByRole("button", { name: "Git worktree", exact: true }).click();
+    const linked = worktrees.locator(".row").filter({ has: page.getByText(realpathSync(checkout), { exact: true }) });
+    await linked.getByRole("button", { name: "打开工作区", exact: true }).click();
+    await expect(files).toBeHidden();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveCount(1);
   } finally {
@@ -2708,7 +2712,7 @@ test("homecli：shell 里 exit 之后，会话标记为已结束（带退出码�
       await page.getByRole("button", { name: "新终端", exact: true }).click();
       await page.getByTestId("launch-shell").click();
       await expect(page.getByTestId("workspace-tab")).toHaveCount(i + 1, { timeout: 15_000 });
-      await expect(page.getByTestId("core-status")).toContainText("已连接", { timeout: 20_000 });
+      await expectHomecliCoreConnected(page);
     }
     await page.getByTestId("workspace-tab").first().click();
     await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
@@ -2723,7 +2727,11 @@ test("homecli：shell 里 exit 之后，会话标记为已结束（带退出码�
     }).toPass({ timeout: 20_000, intervals: [2500] });
     await page.getByTestId("workspace-tab").filter({ hasText: "已结束" }).click();
     await expect(page.getByText("这个会话已经结束（退出码 7）")).toBeVisible();
-    await expect(page.getByTestId("workspace-tab").filter({ hasText: "运行中" })).toHaveCount(1);
+    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveCount(0);
+    const remaining = page.getByTestId("workspace-tab").filter({ hasText: "运行中" });
+    await expect(remaining).toHaveCount(1);
+    await remaining.click();
+    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
   } finally {
     await app.close();
     rmTree(vault);
@@ -2742,7 +2750,7 @@ test("homecli 变更审查（ACC-AG-10）：显示工作树差异，在行上加
     await page.getByRole("button", { name: "新终端", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
-    await expect(page.getByTestId("core-status")).toContainText("已连接", { timeout: 20_000 });
+    await expectHomecliCoreConnected(page);
 
     await page.getByTestId("homecli-review-toggle").click();
     await expect(page.getByTestId("review-panel")).toContainText("不是 Git 仓库"); // Vault 目录还不是仓库
