@@ -1,4 +1,4 @@
-import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
+import { calendarTrigger, dateSegment, fillDate } from "../helpers/date-fields.js";
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
@@ -1447,7 +1447,7 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await schedule.click();
     const editor = page.getByRole("dialog", { name: "一次性跟进", exact: true });
     const timestamp = editor.getByRole("group", { name: "跟进时间", exact: true });
-    await expect(timestamp).toBeFocused();
+    await expect(dateSegment(timestamp, "year")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(schedule).toBeFocused();
     await schedule.click();
