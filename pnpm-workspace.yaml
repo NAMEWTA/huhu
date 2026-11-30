@@ -87,3 +87,4 @@ patchedDependencies:
   "ssh2@1.17.0": patches/ssh2@1.17.0.patch
   "y-indexeddb@9.0.12": patches/y-indexeddb@9.0.12.patch
   "prosemirror-view@1.41.8": patches/prosemirror-view@1.41.8.patch
+  react-aria@3.53.1: patches/react-aria@3.53.1.patch

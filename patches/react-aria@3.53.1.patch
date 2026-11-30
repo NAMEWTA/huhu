@@ -1,0 +1,243 @@
+diff --git a/dist/private/utils/runAfterTransition.cjs b/dist/private/utils/runAfterTransition.cjs
+index 1055c6467df5e5ca66578711d7220dec31d1d142..4ca45f532c8201acfaddbe25de38bf81e60bf392 100644
+--- a/dist/private/utils/runAfterTransition.cjs
++++ b/dist/private/utils/runAfterTransition.cjs
+@@ -27,12 +27,14 @@ $parcel$export(module.exports, "runAfterTransition", function () { return $f09fb
+ // we can ignore these duplicate events.
+ const $f09fbd1748f346a7$var$transitionsByElement = new Map();
+ const $f09fbd1748f346a7$var$transitionCallbacks = new Set();
++let $f09fbd1748f346a7$var$detachmentObserver;
+ function $f09fbd1748f346a7$var$isTransitionEvent(event) {
+     return 'propertyName' in event;
+ }
+ function $f09fbd1748f346a7$var$onTransitionStart(e) {
+     let eventTarget = (0, $da02ee888921bc9e$exports.getEventTarget)(e);
+     if (!$f09fbd1748f346a7$var$isTransitionEvent(e) || !eventTarget) return;
++    if (eventTarget.isConnected === false) return;
+     // Add the transitioning property to the list for this element.
+     let transitions = $f09fbd1748f346a7$var$transitionsByElement.get(eventTarget);
+     if (!transitions) {
+@@ -41,9 +43,16 @@ function $f09fbd1748f346a7$var$onTransitionStart(e) {
+         // The transitioncancel event must be registered on the element itself, rather than as a global
+         // event. This enables us to handle when the node is deleted from the document while it is transitioning.
+         // In that case, the cancel event would have nowhere to bubble to so we need to handle it directly.
+-        eventTarget.addEventListener('transitioncancel', $f09fbd1748f346a7$var$onTransitionEnd, {
+-            once: true
+-        });
++        eventTarget.addEventListener('transitioncancel', $f09fbd1748f346a7$var$onTransitionEnd);
++        // Removed controls may never emit a transition event.
++        if (!$f09fbd1748f346a7$var$detachmentObserver) {
++            $f09fbd1748f346a7$var$detachmentObserver = new MutationObserver((changes) => {
++                if (changes.some(({ removedNodes }) => removedNodes.length > 0)) $f09fbd1748f346a7$var$cleanupDetachedElements();
++            });
++            $f09fbd1748f346a7$var$detachmentObserver.observe(document, { childList: true, subtree: true });
++        }
++        const root = eventTarget.getRootNode?.();
++        if (root && root !== document) $f09fbd1748f346a7$var$detachmentObserver.observe(root, { childList: true, subtree: true });
+     }
+     transitions.add(e.propertyName);
+ }
+@@ -55,14 +64,20 @@ function $f09fbd1748f346a7$var$onTransitionEnd(e) {
+     if (!properties) return;
+     properties.delete(e.propertyName);
+     // If empty, remove transitioncancel event, and remove the element from the list of transitioning elements.
+-    if (properties.size === 0) {
+-        eventTarget.removeEventListener('transitioncancel', $f09fbd1748f346a7$var$onTransitionEnd);
+-        $f09fbd1748f346a7$var$transitionsByElement.delete(eventTarget);
+-    }
+-    // If no transitioning elements, call all of the queued callbacks.
+-    if ($f09fbd1748f346a7$var$transitionsByElement.size === 0) for (let callback of $f09fbd1748f346a7$var$transitionCallbacks){
+-        callback(true);
++    if (properties.size === 0) $f09fbd1748f346a7$var$clearTransition(eventTarget);
++    $f09fbd1748f346a7$var$finishTransitions();
++}
++function $f09fbd1748f346a7$var$clearTransition(eventTarget) {
++    eventTarget.removeEventListener('transitioncancel', $f09fbd1748f346a7$var$onTransitionEnd);
++    $f09fbd1748f346a7$var$transitionsByElement.delete(eventTarget);
++}
++function $f09fbd1748f346a7$var$finishTransitions() {
++    if ($f09fbd1748f346a7$var$transitionsByElement.size !== 0) return;
++    $f09fbd1748f346a7$var$detachmentObserver?.disconnect();
++    $f09fbd1748f346a7$var$detachmentObserver = undefined;
++    for (const callback of $f09fbd1748f346a7$var$transitionCallbacks) {
+         $f09fbd1748f346a7$var$transitionCallbacks.delete(callback);
++        callback(true);
+     }
+ }
+ function $f09fbd1748f346a7$var$setupGlobalEvents() {
+@@ -74,9 +89,10 @@ function $f09fbd1748f346a7$var$setupGlobalEvents() {
+  * This is necessary because we can't rely on transitionend events to fire
+  * for elements that are removed from the document while transitioning.
+  */ function $f09fbd1748f346a7$var$cleanupDetachedElements() {
+-    for (const [eventTarget] of $f09fbd1748f346a7$var$transitionsByElement)// Similar to `eventTarget instanceof Element && !eventTarget.isConnected`, but avoids
+-    // the explicit instanceof check, since it may be different in different contexts.
+-    if ('isConnected' in eventTarget && !eventTarget.isConnected) $f09fbd1748f346a7$var$transitionsByElement.delete(eventTarget);
++    for (const eventTarget of $f09fbd1748f346a7$var$transitionsByElement.keys()) {
++        if (eventTarget.isConnected === false) $f09fbd1748f346a7$var$clearTransition(eventTarget);
++    }
++    $f09fbd1748f346a7$var$finishTransitions();
+ }
+ if (typeof document !== 'undefined') {
+     if (document.readyState !== 'loading') $f09fbd1748f346a7$var$setupGlobalEvents();
+diff --git a/dist/private/utils/runAfterTransition.js b/dist/private/utils/runAfterTransition.js
+index 74e655daec734f3f16aa56359fd3246fb1a49228..40567ae2b661d89aa8f8bf1930daa335aca8a062 100644
+--- a/dist/private/utils/runAfterTransition.js
++++ b/dist/private/utils/runAfterTransition.js
+@@ -21,12 +21,14 @@ import {getEventTarget as $d8ac7ed472840322$export$e58f029f0fbfdb29} from "./sha
+ // we can ignore these duplicate events.
+ const $aa33e9569e5401d5$var$transitionsByElement = new Map();
+ const $aa33e9569e5401d5$var$transitionCallbacks = new Set();
++let $aa33e9569e5401d5$var$detachmentObserver;
+ function $aa33e9569e5401d5$var$isTransitionEvent(event) {
+     return 'propertyName' in event;
+ }
+ function $aa33e9569e5401d5$var$onTransitionStart(e) {
+     let eventTarget = (0, $d8ac7ed472840322$export$e58f029f0fbfdb29)(e);
+     if (!$aa33e9569e5401d5$var$isTransitionEvent(e) || !eventTarget) return;
++    if (eventTarget.isConnected === false) return;
+     // Add the transitioning property to the list for this element.
+     let transitions = $aa33e9569e5401d5$var$transitionsByElement.get(eventTarget);
+     if (!transitions) {
+@@ -35,9 +37,16 @@ function $aa33e9569e5401d5$var$onTransitionStart(e) {
+         // The transitioncancel event must be registered on the element itself, rather than as a global
+         // event. This enables us to handle when the node is deleted from the document while it is transitioning.
+         // In that case, the cancel event would have nowhere to bubble to so we need to handle it directly.
+-        eventTarget.addEventListener('transitioncancel', $aa33e9569e5401d5$var$onTransitionEnd, {
+-            once: true
+-        });
++        eventTarget.addEventListener('transitioncancel', $aa33e9569e5401d5$var$onTransitionEnd);
++        // Removed controls may never emit a transition event.
++        if (!$aa33e9569e5401d5$var$detachmentObserver) {
++            $aa33e9569e5401d5$var$detachmentObserver = new MutationObserver((changes) => {
++                if (changes.some(({ removedNodes }) => removedNodes.length > 0)) $aa33e9569e5401d5$var$cleanupDetachedElements();
++            });
++            $aa33e9569e5401d5$var$detachmentObserver.observe(document, { childList: true, subtree: true });
++        }
++        const root = eventTarget.getRootNode?.();
++        if (root && root !== document) $aa33e9569e5401d5$var$detachmentObserver.observe(root, { childList: true, subtree: true });
+     }
+     transitions.add(e.propertyName);
+ }
+@@ -49,14 +58,20 @@ function $aa33e9569e5401d5$var$onTransitionEnd(e) {
+     if (!properties) return;
+     properties.delete(e.propertyName);
+     // If empty, remove transitioncancel event, and remove the element from the list of transitioning elements.
+-    if (properties.size === 0) {
+-        eventTarget.removeEventListener('transitioncancel', $aa33e9569e5401d5$var$onTransitionEnd);
+-        $aa33e9569e5401d5$var$transitionsByElement.delete(eventTarget);
+-    }
+-    // If no transitioning elements, call all of the queued callbacks.
+-    if ($aa33e9569e5401d5$var$transitionsByElement.size === 0) for (let callback of $aa33e9569e5401d5$var$transitionCallbacks){
+-        callback(true);
++    if (properties.size === 0) $aa33e9569e5401d5$var$clearTransition(eventTarget);
++    $aa33e9569e5401d5$var$finishTransitions();
++}
++function $aa33e9569e5401d5$var$clearTransition(eventTarget) {
++    eventTarget.removeEventListener('transitioncancel', $aa33e9569e5401d5$var$onTransitionEnd);
++    $aa33e9569e5401d5$var$transitionsByElement.delete(eventTarget);
++}
++function $aa33e9569e5401d5$var$finishTransitions() {
++    if ($aa33e9569e5401d5$var$transitionsByElement.size !== 0) return;
++    $aa33e9569e5401d5$var$detachmentObserver?.disconnect();
++    $aa33e9569e5401d5$var$detachmentObserver = undefined;
++    for (const callback of $aa33e9569e5401d5$var$transitionCallbacks) {
+         $aa33e9569e5401d5$var$transitionCallbacks.delete(callback);
++        callback(true);
+     }
+ }
+ function $aa33e9569e5401d5$var$setupGlobalEvents() {
+@@ -68,9 +83,10 @@ function $aa33e9569e5401d5$var$setupGlobalEvents() {
+  * This is necessary because we can't rely on transitionend events to fire
+  * for elements that are removed from the document while transitioning.
+  */ function $aa33e9569e5401d5$var$cleanupDetachedElements() {
+-    for (const [eventTarget] of $aa33e9569e5401d5$var$transitionsByElement)// Similar to `eventTarget instanceof Element && !eventTarget.isConnected`, but avoids
+-    // the explicit instanceof check, since it may be different in different contexts.
+-    if ('isConnected' in eventTarget && !eventTarget.isConnected) $aa33e9569e5401d5$var$transitionsByElement.delete(eventTarget);
++    for (const eventTarget of $aa33e9569e5401d5$var$transitionsByElement.keys()) {
++        if (eventTarget.isConnected === false) $aa33e9569e5401d5$var$clearTransition(eventTarget);
++    }
++    $aa33e9569e5401d5$var$finishTransitions();
+ }
+ if (typeof document !== 'undefined') {
+     if (document.readyState !== 'loading') $aa33e9569e5401d5$var$setupGlobalEvents();
+diff --git a/dist/private/utils/runAfterTransition.mjs b/dist/private/utils/runAfterTransition.mjs
+index 8926928278cde4ee3fb092e21e13e381bf779cff..f010ec211d57ae362d0ca676ac5d17507e5e7451 100644
+--- a/dist/private/utils/runAfterTransition.mjs
++++ b/dist/private/utils/runAfterTransition.mjs
+@@ -21,12 +21,14 @@ import {getEventTarget as $23f2114a1b82827e$export$e58f029f0fbfdb29} from "./sha
+ // we can ignore these duplicate events.
+ const $081cb5757e08788e$var$transitionsByElement = new Map();
+ const $081cb5757e08788e$var$transitionCallbacks = new Set();
++let $081cb5757e08788e$var$detachmentObserver;
+ function $081cb5757e08788e$var$isTransitionEvent(event) {
+     return 'propertyName' in event;
+ }
+ function $081cb5757e08788e$var$onTransitionStart(e) {
+     let eventTarget = (0, $23f2114a1b82827e$export$e58f029f0fbfdb29)(e);
+     if (!$081cb5757e08788e$var$isTransitionEvent(e) || !eventTarget) return;
++    if (eventTarget.isConnected === false) return;
+     // Add the transitioning property to the list for this element.
+     let transitions = $081cb5757e08788e$var$transitionsByElement.get(eventTarget);
+     if (!transitions) {
+@@ -35,9 +37,16 @@ function $081cb5757e08788e$var$onTransitionStart(e) {
+         // The transitioncancel event must be registered on the element itself, rather than as a global
+         // event. This enables us to handle when the node is deleted from the document while it is transitioning.
+         // In that case, the cancel event would have nowhere to bubble to so we need to handle it directly.
+-        eventTarget.addEventListener('transitioncancel', $081cb5757e08788e$var$onTransitionEnd, {
+-            once: true
+-        });
++        eventTarget.addEventListener('transitioncancel', $081cb5757e08788e$var$onTransitionEnd);
++        // Removed controls may never emit a transition event.
++        if (!$081cb5757e08788e$var$detachmentObserver) {
++            $081cb5757e08788e$var$detachmentObserver = new MutationObserver((changes) => {
++                if (changes.some(({ removedNodes }) => removedNodes.length > 0)) $081cb5757e08788e$var$cleanupDetachedElements();
++            });
++            $081cb5757e08788e$var$detachmentObserver.observe(document, { childList: true, subtree: true });
++        }
++        const root = eventTarget.getRootNode?.();
++        if (root && root !== document) $081cb5757e08788e$var$detachmentObserver.observe(root, { childList: true, subtree: true });
+     }
+     transitions.add(e.propertyName);
+ }
+@@ -49,14 +58,20 @@ function $081cb5757e08788e$var$onTransitionEnd(e) {
+     if (!properties) return;
+     properties.delete(e.propertyName);
+     // If empty, remove transitioncancel event, and remove the element from the list of transitioning elements.
+-    if (properties.size === 0) {
+-        eventTarget.removeEventListener('transitioncancel', $081cb5757e08788e$var$onTransitionEnd);
+-        $081cb5757e08788e$var$transitionsByElement.delete(eventTarget);
+-    }
+-    // If no transitioning elements, call all of the queued callbacks.
+-    if ($081cb5757e08788e$var$transitionsByElement.size === 0) for (let callback of $081cb5757e08788e$var$transitionCallbacks){
+-        callback(true);
++    if (properties.size === 0) $081cb5757e08788e$var$clearTransition(eventTarget);
++    $081cb5757e08788e$var$finishTransitions();
++}
++function $081cb5757e08788e$var$clearTransition(eventTarget) {
++    eventTarget.removeEventListener('transitioncancel', $081cb5757e08788e$var$onTransitionEnd);
++    $081cb5757e08788e$var$transitionsByElement.delete(eventTarget);
++}
++function $081cb5757e08788e$var$finishTransitions() {
++    if ($081cb5757e08788e$var$transitionsByElement.size !== 0) return;
++    $081cb5757e08788e$var$detachmentObserver?.disconnect();
++    $081cb5757e08788e$var$detachmentObserver = undefined;
++    for (const callback of $081cb5757e08788e$var$transitionCallbacks) {
+         $081cb5757e08788e$var$transitionCallbacks.delete(callback);
++        callback(true);
+     }
+ }
+ function $081cb5757e08788e$var$setupGlobalEvents() {
+@@ -68,9 +83,10 @@ function $081cb5757e08788e$var$setupGlobalEvents() {
+  * This is necessary because we can't rely on transitionend events to fire
+  * for elements that are removed from the document while transitioning.
+  */ function $081cb5757e08788e$var$cleanupDetachedElements() {
+-    for (const [eventTarget] of $081cb5757e08788e$var$transitionsByElement)// Similar to `eventTarget instanceof Element && !eventTarget.isConnected`, but avoids
+-    // the explicit instanceof check, since it may be different in different contexts.
+-    if ('isConnected' in eventTarget && !eventTarget.isConnected) $081cb5757e08788e$var$transitionsByElement.delete(eventTarget);
++    for (const eventTarget of $081cb5757e08788e$var$transitionsByElement.keys()) {
++        if (eventTarget.isConnected === false) $081cb5757e08788e$var$clearTransition(eventTarget);
++    }
++    $081cb5757e08788e$var$finishTransitions();
+ }
+ if (typeof document !== 'undefined') {
+     if (document.readyState !== 'loading') $081cb5757e08788e$var$setupGlobalEvents();

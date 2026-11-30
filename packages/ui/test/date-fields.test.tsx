@@ -52,6 +52,50 @@ async function press(element: HTMLElement, key: string) {
   });
 }
 
+function dispatchTransition(element: HTMLElement, type: string, propertyName: string) {
+  const event = new Event(type, { bubbles: true, composed: true });
+  Object.defineProperty(event, "propertyName", { value: propertyName });
+  element.dispatchEvent(event);
+}
+
+test("F10：移除正在过渡的子树主动释放 React Aria 的监听器", async () => {
+  const wrapper = document.createElement("div");
+  const indicator = document.createElement("span");
+  wrapper.append(indicator);
+  container.append(wrapper);
+  const add = vi.spyOn(indicator, "addEventListener");
+  const remove = vi.spyOn(indicator, "removeEventListener");
+  try {
+    dispatchTransition(indicator, "transitionrun", "transform");
+    expect(add.mock.calls.some(([type]) => type === "transitioncancel")).toBe(true);
+    wrapper.remove();
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledWith("transitioncancel", expect.any(Function)));
+  } finally {
+    // Clear the synthetic transition even when testing the unpatched package.
+    container.append(wrapper);
+    dispatchTransition(indicator, "transitionend", "transform");
+    wrapper.remove();
+  }
+});
+
+test("F10：React Aria 处理同一元素的全部属性取消", () => {
+  const button = document.createElement("button");
+  container.append(button);
+  const remove = vi.spyOn(button, "removeEventListener");
+  try {
+    dispatchTransition(button, "transitionrun", "color");
+    dispatchTransition(button, "transitionrun", "background-color");
+    dispatchTransition(button, "transitioncancel", "color");
+    expect(remove).not.toHaveBeenCalled();
+    dispatchTransition(button, "transitioncancel", "background-color");
+    expect(remove).toHaveBeenCalledExactlyOnceWith("transitioncancel", expect.any(Function));
+  } finally {
+    dispatchTransition(button, "transitionend", "color");
+    dispatchTransition(button, "transitionend", "background-color");
+    button.remove();
+  }
+});
+
 test("日期、带精度的 UTC 时刻及带时区的壁钟时间往返", () => {
   expect(readHostDate("2028-02-29")?.toString()).toBe("2028-02-29");
   expect(readHostDate(null)).toBeNull();

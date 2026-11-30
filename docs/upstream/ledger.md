@@ -267,6 +267,8 @@ SOFTWARE.
 | [DatePicker](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/react-aria-components/src/DatePicker.tsx) · [DateField](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/react-aria-components/src/DateField.tsx) · [Calendar](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/react-aria-components/src/Calendar.tsx) · [区间示例](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/starters/tailwind/src/RangeCalendar.tsx) | [DateFields](../../packages/ui/src/components/DateFields.tsx) 通过锁定组件复用本地化分段、焦点恢复、键盘日历及双月区间，接入 Huhu 的样式变量、原生对话框容器和调用方快捷项。 |
 | [时区转换](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/%40internationalized/date/src/conversion.ts) | [date-values](../../packages/ui/src/components/date-values.ts) 对照较早和较晚两个转换结果，识别重叠或缺口，并把选定结果写回 `HostDateField`。 |
 
+F10 的 [React Aria 3.53.1 补丁](../../patches/react-aria@3.53.1.patch) 将逐属性取消接入已锁定的发行包。过渡期间监听 DOM 移除，主动释放已经脱离页面的节点及其取消监听器。最后一项过渡清理时释放观察器和等待中的回调。 [React Aria 固定参考源码](https://github.com/adobe/react-spectrum/blob/aadf9e27c03df966bc8caa4ae1d8f06d894b2aa2/packages/react-aria/src/utils/runAfterTransition.ts)
+
 ### U01 共享布局与标签栏
 
 - 页面骨架、卡片和标签栏采用 Huhu 已确认的原型。React 版本扩展现有包内原语，两个工作区共用关闭菜单、风险确认和溢出计算。 [原型脚本](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/kit/primitives.js) · [原型样式](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/kit/primitives.css)
