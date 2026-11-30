@@ -52,7 +52,8 @@ interface NotesPreferences {
 function withExtension(name: string, ext: string): string {
   return ext && name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
 }
-const SEMANTIC_DIRS = new Set(Object.values(KINDS).map((k) => k.dir));
+// Knowledge roots become managed after explicit adoption. An existing directory can remain ordinary.
+const SEMANTIC_DIRS = new Set(Object.entries(KINDS).filter(([kind]) => kind !== "memory" && kind !== "wiki").map(([, spec]) => spec.dir));
 /** 笔记 = 普通 Markdown。Tasks/、Automations/ 等语义目录里的文件由各自的插件管理，不是笔记。 */
 const isNoteFile = (p: string) => /\.md$/i.test(p) && !SEMANTIC_DIRS.has(p.split("/")[0] ?? "");
 const TEMPLATE_FOLDER = "模板";

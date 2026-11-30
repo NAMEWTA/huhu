@@ -1,5 +1,6 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync, type BigIntStats } from "node:fs";
 import path from "node:path";
+import { KINDS } from "@huhu/contracts";
 import { splitDocument, parseFrontmatter } from "../semantic/frontmatter.js";
 import { isIgnored, takeSnapshot } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
@@ -170,15 +171,17 @@ export class VaultIndex {
     const body = splitDocument(text).body;
     const meta = fm.data["huhu"] as { kind?: unknown; id?: unknown } | undefined;
     const huhuKind = typeof meta?.kind === "string" ? meta.kind : undefined;
+    const knowledgeKind = huhuKind === "memory" || huhuKind === "wiki" ? huhuKind : undefined;
+    const typedKnowledge = knowledgeKind && KINDS[knowledgeKind].schema.safeParse(fm.data).success;
     // 文件夹笔记（文件夹里的 index.md）没有显式标题时，以文件夹名为标题（不取 H1）
     const folder = folderNoteDir(rel);
     const title = typeof fm.data["title"] === "string" ? (fm.data["title"] as string) : folder !== null ? path.posix.basename(folder) : (/^#\s+(.+)$/m.exec(body)?.[1] ?? base);
     const fmTags = Array.isArray(fm.data["tags"]) ? (fm.data["tags"] as unknown[]).map(String) : [];
     const tags = [...new Set([...fmTags, ...parseTags(body)])];
     const links = parseWikiLinks(body);
-    if (!huhuKind) notes.set(rel, { path: rel, title, tags, links });
+    if (!huhuKind || typedKnowledge) notes.set(rel, { path: rel, title, tags, links });
     else notes.delete(rel);
-    const id = (huhuKind === "task" || huhuKind === "capture") && typeof meta?.id === "string" ? meta.id : undefined;
+    const id = (huhuKind === "task" || huhuKind === "capture" || typedKnowledge) && typeof meta?.id === "string" ? meta.id : undefined;
     search.upsert({ path: rel, kind: huhuKind ?? "note", title, body, tags: tags.join(" "), ...(id && { id }) });
   }
 
