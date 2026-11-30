@@ -2266,8 +2266,10 @@ test("远程连接：认证方式可选 密码 / SSH 私钥 / 系统 ssh-agent�
     await dialog.getByLabel("主机名或 IP").fill("agent.example.internal");
     await dialog.getByLabel("用户名").fill("ops");
     await expect(auth).toHaveValue("password");
-    await expect(dialog.getByLabel("密码", { exact: true })).toHaveValue("");
-    await expect(dialog.getByText("留空可在连接时输入。", { exact: true })).toBeVisible();
+    const password = dialog.getByLabel("密码", { exact: true });
+    await expect(password).toHaveValue("");
+    await expect(password).toHaveJSProperty("required", false);
+    await expect(password).toHaveAccessibleDescription("留空可在连接时输入。");
     await expect(save).toBeEnabled();
 
     await auth.selectOption("key");
