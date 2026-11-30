@@ -204,7 +204,18 @@ export class RemoteTaskDispatch {
       return original;
     });
     if (!reserved) return this.info(entry, "busy", "input_owned");
-    signal.throwIfAborted();
+    if (signal.aborted) {
+      // No submission was attempted. Release this exact reservation even though its caller is gone.
+      const released = await this.update((records) => {
+        const current = records.find(({ key }) => key.dispatchId === input.dispatchId);
+        if (!current || !current.sending || current.finalDelivered || !same(current.execution, execution)) return undefined;
+        current.execution = null;
+        current.sending = false;
+        return current;
+      });
+      if (!released) throw errors.versionConflict("远端输入预留已变化");
+      return this.info(released, "not_sent", "cancelled_before_submit");
+    }
     await remoteCodexCall(machine, worker.root, "submit", worker.namespace, { pid: live.pid, data: { execution: inner(execution), input: input.input, resultMode: input.resultMode } }).catch(() => undefined);
     return this.inspect(input, signal);
   }

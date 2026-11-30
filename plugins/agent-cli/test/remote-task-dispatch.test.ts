@@ -71,7 +71,7 @@ test("lost native reply reconciles on the stored host once and the verified work
   const signal = new AbortController().signal;
   const spaces = new SpaceStore(path.join(root, ".huhu", "agent-cli", "spaces"), base.machineId, undefined, { vaultRoot: root });
   const machines = new HcMachines(core, { vaultId: base.vaultId, deviceId: base.machineId, stateDir: path.join(root, "terminals"), signal, readOnly: false });
-  const open = () => new RemoteTaskDispatch({ ...base, helper, spaces, core, machines, signal, files: new VaultFiles(root) });
+  const open = (files = new VaultFiles(root)) => new RemoteTaskDispatch({ ...base, helper, spaces, core, machines, signal, files });
   try {
     await machines.add({ kind: "via", name: "box", command: "/fixture" }, terminalId(1), false);
     await machines.add({ kind: "via", name: "lab", command: "/fixture" }, terminalId(2), false);
@@ -108,6 +108,19 @@ test("lost native reply reconciles on the stored host once and the verified work
     const reusable = (await open().targets({ ...base, spaceId: box.id }, signal)).find(({ mode }) => mode === "existing");
     expect(reusable).toMatchObject({ available: true, sessionId });
     const second: DispatchInput = { ...first, taskId: "task-2", runId: "run-2", dispatchId: "dispatch-2", input: "原生输入二", target: { mode: "existing", spaceId: box.id, spaceRevision: box.revision, binding: reusable!.binding!, host: reusable!.host! } };
+    const cancelled = new AbortController();
+    const cancelledFiles = new VaultFiles(root);
+    const commit = cancelledFiles.withCommit.bind(cancelledFiles);
+    let writes = 0;
+    vi.spyOn(cancelledFiles, "withCommit").mockImplementation(async (paths, write) => {
+      const result = await commit(paths, write);
+      if (++writes === 2) cancelled.abort();
+      return result;
+    });
+    const aborted = { ...second, taskId: "task-cancelled", runId: "run-cancelled", dispatchId: "dispatch-cancelled" };
+    expect(await open(cancelledFiles).dispatch(aborted, cancelled.signal)).toMatchObject({ status: "not_sent", nativeWrite: "not_sent", ownerActive: false });
+    expect(await open().inspect(aborted, signal)).toMatchObject({ status: "not_sent", execution: null });
+    expect(submissions).toHaveLength(1);
     expect(await open().dispatch(second, signal)).toMatchObject({ status: "unknown" });
     accepted.add(second.dispatchId);
     expect(await open().inspect(second, signal)).toMatchObject({ status: "accepted", execution: { sessionBinding: { sessionId } } });
