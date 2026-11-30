@@ -20,12 +20,17 @@ function fromSettings(settings: MailAccountSettings): AccountForm {
   return { provider, email, label, auth, imap: { ...imap, port: String(imap.port) }, smtpEnabled, smtp: { ...smtp, port: String(smtp.port) } };
 }
 
-export function MailField({ label, control }: { label: string; control(id: string): ReactElement }) {
+export function MailField({ label, control, error, errorId }: { label: string; control(id: string): ReactElement; error?: string; errorId?: string }) {
   const id = useId();
   return (
     <Field label="">
       <label htmlFor={id}>{label}</label>
       {control(id)}
+      {error && (
+        <span id={errorId} className="hu-field-error" role="alert">
+          {error}
+        </span>
+      )}
     </Field>
   );
 }
@@ -61,6 +66,8 @@ function ServerFields({ label, endpoint, onChange, disabled }: { label: string; 
 export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailAccount; onClose(): void; onSaved(accountId: string): void }) {
   const engine = useEngine();
   const formId = useId();
+  const authErrorId = useId();
+  const credentialInput = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const serverDetails = useRef<HTMLDetailsElement>(null);
   const testing = useRef<AbortController | null>(null);
@@ -70,6 +77,7 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   const [connection, setConnection] = useState<Connection | null>(null);
   const [busy, setBusy] = useState<"test" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [guideFeedback, setGuideFeedback] = useState("");
 
   function cancelActivity() {
@@ -88,6 +96,7 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
     testing.current?.abort();
     testing.current = null;
     setConnection(null);
+    setAuthError(null);
     setBusy(null);
     setError(null);
     const setupId = session.current;
@@ -128,8 +137,14 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
       session.current = result.setupId;
       setConnection(result);
     } catch (err) {
-      if (testing.current === controller)
-        setError(err instanceof CapabilityError && err.code !== "INVALID_INPUT" ? err.message : err instanceof CapabilityError && err.details?.reason ? err.message : "连接测试失败，请检查邮箱地址、凭据及服务器设置。");
+      if (testing.current === controller) {
+        if (err instanceof CapabilityError && err.details?.reason === "authentication") {
+          setAuthError(err.message);
+          credentialInput.current?.focus();
+        } else {
+          setError(err instanceof CapabilityError && (err.code !== "INVALID_INPUT" || err.details?.reason) ? err.message : "连接测试失败，请检查邮箱地址、凭据及服务器设置。");
+        }
+      }
     } finally {
       if (testing.current === controller) {
         testing.current = null;
@@ -210,6 +225,7 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
         }}
       >
         <fieldset className="hu-mail-fields" disabled={busy === "save"}>
+          <legend className="hu-mail-visually-hidden">邮箱配置</legend>
           {repair ? (
             <p>
               IMAP {form.imap.host}:{form.imap.port}
@@ -225,7 +241,6 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
                     value={form.provider}
                     onChange={(e) => {
                       change(defaults(e.target.value as MailProvider, form.email, form.label));
-                      if (serverDetails.current) serverDetails.current.open = e.target.value === "custom_imap";
                     }}
                   >
                     {mailProviderSchema.options.map((provider) => (
@@ -258,11 +273,26 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
           {form.auth !== "oauth2" && (
             <MailField
               label={`${repair ? "新" : ""}${credential}（必填）`}
-              control={(id) => <input key={`${form.provider}:${form.auth}`} id={id} name="password" required type="password" autoComplete="current-password" maxLength={4096} onChange={invalidate} />}
+              {...(authError && { error: authError, errorId: authErrorId })}
+              control={(id) => (
+                <input
+                  key={`${form.provider}:${form.auth}`}
+                  ref={credentialInput}
+                  id={id}
+                  name="password"
+                  required
+                  type="password"
+                  autoComplete="current-password"
+                  maxLength={4096}
+                  aria-invalid={!!authError || undefined}
+                  aria-describedby={authError ? authErrorId : undefined}
+                  onChange={invalidate}
+                />
+              )}
             />
           )}
           {!repair && form.auth !== "oauth2" && (
-            <details ref={serverDetails} open>
+            <details ref={serverDetails} open={form.provider === "custom_imap"}>
               <summary>收发服务器</summary>
               <ServerFields label="IMAP" endpoint={form.imap} onChange={(imap) => change({ ...form, imap })} />
               <label className="hu-mail-check">

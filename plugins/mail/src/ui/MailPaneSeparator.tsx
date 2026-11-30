@@ -2,7 +2,6 @@ import { MAIL_PANE_WIDTHS } from "@huhu/contracts";
 import { useLayoutEffect, useRef, useState } from "react";
 
 const separatorWidth = 12;
-const detailPadding = 30;
 const minReader = 320;
 
 export function useMailColumn(pane: keyof typeof MAIL_PANE_WIDTHS, preferred: number) {
@@ -20,7 +19,7 @@ export function useMailColumn(pane: keyof typeof MAIL_PANE_WIDTHS, preferred: nu
   }, [grid]);
 
   const { min, max: limit } = MAIL_PANE_WIDTHS[pane];
-  const reserve = pane === "accountWidth" ? separatorWidth + detailPadding + (space >= 940 ? MAIL_PANE_WIDTHS.contactWidth.min + separatorWidth + minReader : 288) : separatorWidth + minReader;
+  const reserve = pane === "accountWidth" ? 2 * separatorWidth + MAIL_PANE_WIDTHS.contactWidth.min + minReader : separatorWidth + minReader;
   const max = space ? Math.max(min, Math.min(limit, space - reserve)) : limit;
   return { attachGrid, min, max, width: Math.max(min, Math.min(max, preview ?? preferred)), setPreview };
 }
