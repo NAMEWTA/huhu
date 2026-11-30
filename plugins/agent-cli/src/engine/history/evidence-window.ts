@@ -1,6 +1,6 @@
 import { errors, NativeHistoryWindowInput, type NativeHistoryReader, type NativeHistoryRow, type NativeHistorySource, type NativeHistoryTarget, type NativeHistoryWindow } from "@huhu/contracts";
 import { launchHash } from "../launch-binding.js";
-import { historyMessage } from "./transcript.js";
+import { historyEvidenceMessage } from "./transcript.js";
 
 export type HistoryFile = {
   row: NativeHistoryRow;
@@ -91,9 +91,16 @@ export class NativeHistory implements NativeHistoryReader {
         const row: unknown = JSON.parse(raw);
         if (!row || typeof row !== "object" || Array.isArray(row)) continue;
         const record = row as Record<string, unknown>;
-        const message = historyMessage(source.provider, record);
+        const message = historyEvidenceMessage(source.provider, record);
         if (!message) continue;
-        if (Buffer.byteLength(message.text) > maxQuoteBytes) {
+        if (message.role === "tool" && message.unsupported) omissions.add("tool-result-unsupported");
+        let quote = message.text;
+        if (!quote) continue;
+        if (message.role === "tool" && quote.length > 2_000) {
+          omissions.add("tool-result-too-large");
+          quote = quote.slice(0, 2_000).replace(/[\uD800-\uDBFF]$/u, "");
+        }
+        if (Buffer.byteLength(quote) > maxQuoteBytes) {
           omissions.add("oversized-line");
           continue;
         }
@@ -103,7 +110,7 @@ export class NativeHistory implements NativeHistoryReader {
           byteOffset: lineOffset,
           nativeEventId: eventField(record["uuid"] ?? record["id"]),
           parentEventId: eventField(record["parentUuid"] ?? record["parentId"]),
-          role: message.role, quote: message.text, at: message.at,
+          role: message.role, quote, at: message.at,
         });
       } catch {
         omissions.add("unreadable-line");
