@@ -754,8 +754,9 @@ test("ACC-SH-04 远程连接：编辑主机、从已有主机里按顺序选跳�
       .click();
     await page.getByTestId("ssh-host-edit").click();
     await dialog.getByLabel("添加跳板").selectOption({ label: "目标乙（b2.example.internal）" });
-    await dialog.getByTestId("ssh-host-save").click();
     await expect(dialog.getByRole("alert")).toContainText("跳板链不能形成循环");
+    await expect(dialog.getByTestId("ssh-host-save")).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "保存并连接", exact: true })).toBeDisabled();
     const list = (await call("ssh.hosts.list", {})).data as { name: string; jumpHostIds: string[] }[];
     expect(list.find((h) => h.name === "跳板甲")?.jumpHostIds).toEqual([]);
   } finally {
@@ -2244,21 +2245,38 @@ test("远程连接：认证方式可选 密码 / SSH 私钥 / 系统 ssh-agent�
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    const call = await caller(page);
+    const list = () => call("ssh.hosts.list", {});
+    expect(await call("safe.status")).toMatchObject({ ok: true, data: { initialized: false } });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await page.getByRole("button", { name: "新增 SSH 主机" }).first().click();
     const dialog = page.getByTestId("ssh-host-dialog");
+    const auth = dialog.getByLabel("认证方式");
+    const save = dialog.getByTestId("ssh-host-save");
     await dialog.getByLabel("显示名称").fill("代理机");
     await dialog.getByLabel("主机名或 IP").fill("agent.example.internal");
     await dialog.getByLabel("用户名").fill("ops");
-    await expect(dialog.getByTestId("ssh-host-save")).toBeDisabled(); // 默认是密码：还没填
-    await dialog.getByLabel("认证方式").selectOption("key");
-    await expect(dialog.getByLabel("私钥", { exact: true })).toBeVisible();
-    await expect(dialog.getByTestId("ssh-host-save")).toBeDisabled(); // 私钥为空
-    await dialog.getByLabel("认证方式").selectOption("agent");
-    await expect(dialog.getByText("SSH_AUTH_SOCK")).toBeVisible();
-    await dialog.getByTestId("ssh-host-save").click();
+    await expect(auth).toHaveValue("password");
+    await expect(dialog.getByLabel("密码", { exact: true })).toHaveValue("");
+    await expect(dialog.getByText("留空可在连接时输入。", { exact: true })).toBeVisible();
+    await expect(save).toBeEnabled();
+
+    await auth.selectOption("key");
+    const key = dialog.getByLabel("私钥", { exact: true });
+    await expect(key).toHaveValue("");
+    await save.click();
+    await expect(key).toBeFocused();
+    expect(await list()).toMatchObject({ ok: true, data: [] });
+
+    await auth.selectOption("agent");
+    await expect(dialog.getByText(/SSH_AUTH_SOCK/)).toBeVisible();
+    await expect(dialog.getByLabel("密码", { exact: true })).toHaveCount(0);
+    await expect(dialog.getByLabel("私钥口令", { exact: true })).toHaveCount(0);
+    await save.click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: /代理机/ }).first()).toBeVisible();
-    await expect(page.getByText("SSH Agent").first()).toBeVisible();
+    await expect(page.getByTestId("ssh-host-auth-state")).toHaveText("连接时检查本机 SSH Agent");
+    expect(await list()).toMatchObject({ ok: true, data: [{ name: "代理机", auth: { kind: "agent" } }] });
   } finally {
     await close();
   }
