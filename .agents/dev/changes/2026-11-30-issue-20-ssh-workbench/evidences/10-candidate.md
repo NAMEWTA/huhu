@@ -262,3 +262,13 @@ Lead 在整合候选上复查现有 Playwright 用例。
 - `tests/e2e/ssh/invited-journey.spec.ts` · B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端文件边界
 
 全量 Vitest、全仓 lint（含 Stylelint 和 CSS 检查）、Knip、整合候选的 Playwright 与 44 项签收由 Lead 完成。Windows、macOS、真实 SSH 主机与密钥、真实远程机器、release 打包为未验证（用户自测）。
+
+### SSH 模板预览类名检查（t246 task02）
+
+**实施完成，待 Lead 验收。** `wave/remote` 快进到候选 `90936598`。运行视图接入 Huhu 共享 TabStrip 时，`def1a3c1` 删除了原 `ssh-workspace-tabstrip` 选择器。修复提交 `50ca318001eafaee2de508c3272ce73419085564` 移除模板预览中的唯一残留引用。[模板预览组件](../../../../../plugins/ssh/src/ui/WorkspaceLayout.tsx)
+
+- `node scripts/check-css-classes.mjs` 修复前报 36 项，修复后报 35 项。逐条对照确认只有本票对应的诊断消失。[修复前](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-task02-css-before.log) · [修复后](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-task02-css-after.log)
+- `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm exec vitest run plugins/ssh/test/workspace-device-layout.test.ts`，11 通过。[单测日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-task02-workspace-test.log)
+- `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。`git diff --check` 通过。[类型检查日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-task02-ssh-typecheck.log)
+
+Lead 候选验收入口为 `tests/e2e/workflows/ssh-workspaces.spec.ts` · H4.1 工作区模板保存顺序与自定义布局，跨应用重开并删除。Windows、macOS、真实 SSH 主机与密钥、真实远程机器和 release 打包为未验证（用户自测）。
