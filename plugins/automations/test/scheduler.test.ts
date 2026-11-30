@@ -194,3 +194,38 @@ test("固定偏移时区在次日零点由在线调度触发，创建当天不�
     vi.useRealTimers();
   }
 });
+
+test("90 分钟在线触发、重启补跑和预览共用跨夏令时的计划点", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-01T04:00:00Z"));
+  const cron = "@every 90m";
+  const zone = "America/New_York";
+  const calls: string[] = [];
+  let last: Date | null = null;
+  const scheduler = new Scheduler({
+    activate: (_id, at) => {
+      last = at;
+      calls.push(at.toISOString());
+    },
+    lastActivatedFor: () => last,
+    now: () => new Date(),
+  });
+  try {
+    expect(() => validateSchedule(cron, zone)).not.toThrow();
+    const expected = nextRuns(cron, zone, 3);
+    expect(expected).toEqual(["2026-11-01T04:30:00.000Z", "2026-11-01T06:00:00.000Z", "2026-11-01T07:30:00.000Z"]);
+    const rule = { id: "interval", enabled: true, cron, zone, missedRunGraceMinutes: 30 };
+    scheduler.sync([rule]);
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(calls).toEqual(expected.slice(0, 1));
+    scheduler.stop();
+    vi.setSystemTime(new Date("2026-11-01T06:12:00Z"));
+    scheduler.sync([rule]);
+    expect(calls).toEqual(expected.slice(0, 2));
+    await vi.advanceTimersByTimeAsync(78 * 60_000);
+    expect(calls).toEqual(expected);
+  } finally {
+    scheduler.stop();
+    vi.useRealTimers();
+  }
+});

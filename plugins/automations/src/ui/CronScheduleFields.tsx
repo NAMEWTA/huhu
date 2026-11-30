@@ -1,7 +1,7 @@
 import { ClockField, Field, ScheduleSummary, Select, isScheduleTimeZone } from "@huhu/ui";
 import { useId } from "react";
-import { validateSchedule } from "../shared/cron.js";
-import { cronFor, describeCron, minuteIntervals, weekdays, type CronScheduleDraft, type PresetId } from "./cron-presets.js";
+import { intervalMinutes, maxIntervalMinutes, validateSchedule } from "../shared/cron.js";
+import { cronFor, describeCron, weekdays, type CronScheduleDraft, type PresetId } from "./cron-presets.js";
 import { t } from "./i18n.js";
 
 type ScheduleProblem = { field: "minutes" | "time" | "weekdays" | "cron" | "zone"; message: string };
@@ -9,13 +9,14 @@ type ScheduleProblem = { field: "minutes" | "time" | "weekdays" | "cron" | "zone
 export function cronScheduleProblem(value: CronScheduleDraft): ScheduleProblem | null {
   const expression = cronFor(value);
   if (!expression) {
-    if (value.preset === "minutes") return { field: "minutes", message: "请选择间隔分钟数。" };
+    if (value.preset === "minutes") return { field: "minutes", message: `请输入 1 至 ${maxIntervalMinutes} 之间的整数分钟。` };
     if (value.preset === "custom") return { field: "cron", message: t.cronRequired };
     if (!value.time || value.days.length > 0 || value.preset === "daily") return { field: "time", message: t.timeRequired };
     return { field: "weekdays", message: "请选择至少一个执行日。" };
   }
   if (!value.zone.trim()) return { field: "zone", message: "请输入规则的时区。" };
   if (!isScheduleTimeZone(value.zone)) return { field: "zone", message: t.zoneInvalid };
+  if (value.preset === "custom" && intervalMinutes(expression) !== null) return { field: "cron", message: t.cronInvalid };
   try {
     validateSchedule(expression, value.zone.trim());
   } catch {
@@ -56,7 +57,7 @@ export function CronScheduleFields({ value, onChange, problem, disabled }: { val
           disabled={disabled}
           onChange={(event) => {
             const preset = event.target.value as PresetId;
-            set({ preset, ...(preset === "custom" && expression && { custom: expression }) });
+            set({ preset, ...(preset === "custom" && expression && intervalMinutes(expression) === null && { custom: expression }) });
           }}
         >
           {Object.entries(presets).map(([preset, label]) => (
@@ -68,13 +69,17 @@ export function CronScheduleFields({ value, onChange, problem, disabled }: { val
       </Field>
       {value.preset === "minutes" ? (
         <Field label="间隔（分钟）" htmlFor={`${id}-minutes`}>
-          <Select id={`${id}-minutes`} value={value.minutes} disabled={disabled} {...issue("minutes")} onChange={(event) => set({ minutes: Number(event.target.value) })}>
-            {minuteIntervals.map((minutes) => (
-              <option key={minutes} value={minutes}>
-                {minutes}
-              </option>
-            ))}
-          </Select>
+          <input
+            type="number"
+            id={`${id}-minutes`}
+            min={1}
+            max={maxIntervalMinutes}
+            step={1}
+            value={Number.isFinite(value.minutes) ? value.minutes : ""}
+            disabled={disabled}
+            {...issue("minutes")}
+            onChange={(event) => set({ minutes: event.currentTarget.valueAsNumber })}
+          />
           {feedback("minutes")}
         </Field>
       ) : null}
