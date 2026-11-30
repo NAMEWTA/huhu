@@ -86,6 +86,8 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
   const [pending, setPending] = useState<CloseRequest | null>(null);
   const closing = useRef(false);
   const resultsId = useId();
+  const generatedTabBase = useId();
+  const tabBase = idBase ?? generatedTabBase;
 
   const tabElement = (id: string) => list.current?.querySelector<HTMLButtonElement>(`[data-strip-tab="${CSS.escape(id)}"]`);
 
@@ -251,7 +253,11 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
   return (
     <div className={`hu-tabstrip ${className}`.trimEnd()} data-layout={layout} data-testid={testId}>
       <RovingFocus.Root asChild orientation="horizontal" loop>
-        <div className="hu-tabstrip-list" ref={list} role="tablist" aria-label={label} onScroll={measure}>
+        <div className="hu-tabstrip-list" ref={list} onScroll={measure}>
+          {/* The visual rows also contain the separate close buttons. */}
+          {tabs.length > 0 ? (
+            <div className="hu-tabstrip-semantics" role="tablist" aria-label={label} aria-owns={tabs.map(({ id }) => stripTabId(tabBase, id)).join(" ")} />
+          ) : null}
           {tabs.map((tab) => {
             const selected = tab.id === activeId;
             const contextOpen = popup?.kind === "context" && popup.tabId === tab.id;
@@ -274,7 +280,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
               >
                 <RovingFocus.Item asChild active={selected}>
                   <button
-                    id={idBase ? stripTabId(idBase, tab.id) : undefined}
+                    id={stripTabId(tabBase, tab.id)}
                     type="button"
                     role="tab"
                     aria-selected={selected}

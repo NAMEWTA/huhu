@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
+import axe from "axe-core";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button, Card, DataTable, Field, FormDialog, PageLayout, PageSection, TabStrip } from "../src/index.js";
@@ -153,6 +154,12 @@ test("终端标签关闭前列出后果，取消保持标签、确认后调用�
   const onClose = vi.fn();
   await act(async () => root.render(<TabStrip label="终端" tabs={[{ id: "build", label: "构建", running: true }]} activeId="build" onActivate={() => undefined} onClose={onClose} />));
   const tab = host.querySelector<HTMLButtonElement>('[role="tab"]')!;
+  const tablist = host.querySelector('[role="tablist"]')!;
+  expect(tablist.getAttribute("aria-owns")).toBe(tab.id);
+  expect(tablist.contains(button("关闭 构建"))).toBe(false);
+  const ownership = await axe.run(host, { runOnly: ["aria-required-children", "aria-required-parent"] });
+  expect(ownership.violations).toEqual([]);
+  expect(ownership.passes.map(({ id }) => id)).toEqual(["aria-required-children", "aria-required-parent"]);
   const request = async () =>
     act(async () => {
       tab.focus();
