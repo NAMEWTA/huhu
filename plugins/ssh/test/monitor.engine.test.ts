@@ -470,3 +470,37 @@ test("dashboards share fastest sampling, allow browser reads and keep configurat
     await f.close();
   }
 });
+
+test("plugin disable reclaims the saved monitor transport and leaves its Automations plan and notes intact", { timeout: 20_000 }, async () => {
+  const f = await fixture();
+  try {
+    const { client } = f;
+    const host = await f.host("Stopped monitor", "linux");
+    const note = await client.call<{ id: string }>("notes.create", { name: "monitor fixture" }, opts);
+    const saved = await panel(client, { name: "Scheduled", note: "", hostIds: [host.id], interval: 2, retention: 15 });
+    const { plan } = await change(client, saved, "start");
+    const first = await vi.waitFor(async () => {
+      const active = (await readPanel(client, saved.id))?.hosts[0];
+      expect(active?.state).toBe("trust");
+      return active!.prompt!;
+    }, wait);
+    await approve(client, first);
+    await vi.waitFor(() => expect(host.reads()).toBeGreaterThan(0), wait);
+
+    await client.call("plugins.setEnabled", { id: "ssh", enabled: false }, opts);
+    await vi.waitFor(() => expect(host.server.closed()).toBe(host.server.conns.length), wait);
+    const stoppedReads = host.reads();
+    await expect(readPanel(client, saved.id)).rejects.toMatchObject({ code: "PLUGIN_DISABLED" });
+    expect((await monitorPlans(client)).plans).toContainEqual(expect.objectContaining({ planId: plan!.planId, source: expect.objectContaining({ plugin: "ssh" }) }));
+    expect(await client.call("notes.list", { filter: "all" })).toEqual(expect.arrayContaining([expect.objectContaining({ id: note.id })]));
+    await delay(2200);
+    expect(host.reads()).toBe(stoppedReads);
+
+    await client.call("plugins.setEnabled", { id: "ssh", enabled: true }, opts);
+    expect(await client.call("ssh.monitor.panels.list")).toMatchObject([{ id: saved.id, plan: { planId: plan!.planId } }]);
+    expect(await readPanel(client, saved.id)).toBeNull();
+    expect(host.server.conns).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
