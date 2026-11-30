@@ -760,7 +760,8 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     });
     await expect(tabs).toHaveCount(2);
     await run.getByRole("tab", { selected: true }).press("Shift+F10");
-    await page.getByRole("button", { name: "全部关闭", exact: true }).click();
+    const tabMenu = page.getByRole("menu", { name: "标签页操作", exact: true });
+    await tabMenu.getByRole("menuitem", { name: "全部关闭", exact: true }).click();
     const closing = page.getByRole("dialog", { name: "关闭 3 个标签？" });
     await expect(closing.getByRole("listitem")).toHaveCount(3);
     await expect(closing.getByRole("listitem").filter({ hasText: "目标甲别名" })).toBeVisible();
