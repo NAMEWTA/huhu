@@ -26,7 +26,8 @@ import { ForwardingPanel } from "./ForwardingPanel.js";
 import { MonitorDashboard } from "./MonitorDashboard.js";
 import { MovableSshTerminal } from "./SshTerminalWindow.js";
 import { RoutePanel } from "./RoutePanel.js";
-import { QuickConnectionDialog } from "./QuickConnectionDialog.js";
+import { QuickConnectionDialog, type QuickSession } from "./QuickConnectionDialog.js";
+import type { ConfigureHost } from "../engine/auth-profile.js";
 import { ShortcutPanel } from "./ShortcutPanel.js";
 import { RecordTerminal, TerminalRecordingsPanel } from "./TerminalRecordings.js";
 import { directJumpIds, routeForHost } from "../shared/route.js";
@@ -103,6 +104,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const [tab, setTab] = useState<Tab>("overview");
   const [query, setQuery] = useState("");
   const [quickTarget, setQuickTarget] = useState<string>();
+  const [quickSession, setQuickSession] = useState<QuickSession>();
   const [workspaces, setWorkspaces] = useState(false);
   const [keyLibrary, setKeyLibrary] = useState(false);
   const [routes, setRoutes] = useState(false);
@@ -168,7 +170,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
 
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-  async function connect(h: Host) {
+  async function connect(h: Pick<Host, "id">) {
     setConnectError(null);
     setRequestHost(h.id);
     setSel(h.id);
@@ -181,6 +183,28 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       await refetchConnections();
       setRequestHost((current) => (current === h.id ? null : current));
     }
+  }
+  async function connectTemporary(input: ConfigureHost, password: string | undefined) {
+    const id = crypto.randomUUID();
+    const endpoint = input.user + "@" + hostEndpoint(input);
+    const { hostId } = await engine
+      .call<{ hostId: string }>(
+        "ssh.quickConnections.start",
+        { id, endpoint, authKind: "password", ...(password && { password }), jumpHostIds: input.jumpHostIds, ...(input.routeDisabled !== undefined && { routeDisabled: input.routeDisabled }) },
+        { write: true },
+      )
+      .catch(async (error: unknown) => {
+        await engine.call("ssh.quickConnections.close", { id }, { write: true }).catch(() => undefined);
+        throw error;
+      });
+    setQuickSession({ id, hostId });
+    setQuickTarget(endpoint);
+    setHostAction(null);
+  }
+
+  function closeQuickDialog() {
+    setQuickTarget(undefined);
+    setQuickSession(undefined);
   }
   async function run() {
     if (!host || !cmd.trim() || runningExec) return;
@@ -340,9 +364,10 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       {quickTarget !== undefined ? (
         <QuickConnectionDialog
           initial={quickTarget}
-          onClose={() => setQuickTarget(undefined)}
+          {...(quickSession && { initialSession: quickSession })}
+          onClose={closeQuickDialog}
           onReview={(item) => {
-            setQuickTarget(undefined);
+            closeQuickDialog();
             setShowDirectory(false);
             openReview(item);
           }}
@@ -1106,7 +1131,11 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           hosts={hosts.data ?? []}
           group={hostAction.kind === "edit" ? groupPath(directory.data, hostAction.host.id) : ""}
           onClose={() => setHostAction(null)}
-          onSaved={hostApplied}
+          onSaved={async (hostId, connectAfterSave) => {
+            await hostApplied(hostId);
+            if (connectAfterSave) await connect({ id: hostId });
+          }}
+          onTemporary={connectTemporary}
         />
       ) : null}
       {desktop && (hostAction?.kind === "copy" || hostAction?.kind === "remove") ? (

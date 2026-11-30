@@ -12,14 +12,14 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered }: { prompt: 
   const [error, setError] = useState("");
   const [alternate, setAlternate] = useState<"password" | "keyboard-interactive">("password");
 
-  async function answer(answers: string[] | null) {
+  async function answer(answers: string[] | null, cancel = false) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError("");
     try {
       const { attemptId, hop, promptId } = prompt;
-      const result = await engine.call<{ applied: boolean }>("ssh.authentication.answer", { attemptId, hop, promptId, answers }, { write: true });
+      const result = await engine.call<{ applied: boolean }>("ssh.authentication.answer", { attemptId, hop, promptId, answers, ...(cancel && { cancel: true }) }, { write: true });
       if (!result.applied) setError("此认证提示已失效。");
       await onAnswered();
     } catch (reason) {
@@ -41,10 +41,10 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered }: { prompt: 
   return (
     <Dialog
       open
-      title={prompt.recovery ? "恢复本机 SSH 身份" : "SSH 交互认证"}
+      title={prompt.recovery ? "恢复本机 SSH 身份" : prompt.method === "password" ? "输入密码" : "SSH 交互认证"}
       description={`目标 ${prompt.target.name} · 第 ${prompt.hop + 1} 跳 ${hostEndpoint(prompt.server)}`}
       onClose={() => {
-        if (!inFlight.current) onClose();
+        if (!inFlight.current) void answer(null, true);
       }}
       actions={
         <>
@@ -52,6 +52,9 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered }: { prompt: 
             稍后回答
           </Button>
           <Button disabled={busy} onClick={() => void answer(null)}>
+            拒绝回答
+          </Button>
+          <Button disabled={busy} onClick={() => void answer(null, true)}>
             取消连接
           </Button>
           <Button form={formId} type="submit" loading={busy} variant="primary">
@@ -75,7 +78,7 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered }: { prompt: 
             {alternate === "password" && (
               <label className="hu-field">
                 一次性密码
-                <input name="password" type="password" autoComplete="off" maxLength={4096} required disabled={busy} />
+                <input name="password" type="password" autoComplete="current-password" maxLength={4096} required disabled={busy} />
               </label>
             )}
           </>
@@ -83,9 +86,22 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered }: { prompt: 
           prompt.questions.map(({ text, echo }, index) => (
             <label key={index} className="hu-field">
               <span>{text || `认证问题 ${index + 1}`}</span>
-              <input name={String(index)} type={echo ? "text" : "password"} autoComplete="off" maxLength={4096} disabled={busy} />
+              <input
+                name={String(index)}
+                type={echo ? "text" : "password"}
+                autoComplete={prompt.method === "password" ? "current-password" : /\bOTP\b|验证码|动态口令/iu.test(text) ? "one-time-code" : "off"}
+                required={prompt.method === "password"}
+                maxLength={4096}
+                autoFocus={index === 0}
+                disabled={busy}
+              />
             </label>
           ))
+        )}
+        {prompt.expiresAt && (
+          <p>
+            请在 <time dateTime={prompt.expiresAt}>{new Date(prompt.expiresAt).toLocaleTimeString()}</time> 前回答。
+          </p>
         )}
         {error && <p role="alert">{error}</p>}
       </form>

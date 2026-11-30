@@ -7,7 +7,7 @@ import { hostEndpoint } from "./HostKeyDialog.js";
 import { HostAuthoritiesPanel } from "./HostAuthoritiesPanel.js";
 
 const KEY_LIST = "ssh.knownHosts.list";
-const rowKey = (key: KnownHostKey) => JSON.stringify([key.host, key.port, key.keyType, key.fingerprint]);
+const rowKey = (key: KnownHostKey) => JSON.stringify([key.host, key.port, key.keyType, key.fingerprint, key.routeScope]);
 
 export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review: HostKeyPrompt | null }) {
   const engine = useEngine();
@@ -43,7 +43,7 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
     }
   }
 
-  const matchesReview = (key: KnownHostKey) => key.host === review?.server.host && key.port === review.server.port;
+  const matchesReview = (key: KnownHostKey) => key.host === review?.server.host && key.port === review.server.port && review.recorded.includes(key.fingerprint);
   const rows = [...(keys.data ?? [])].sort((a, b) => Number(matchesReview(b)) - Number(matchesReview(a)));
   return (
     <div className="hu-scroll ssh-pad" data-testid="ssh-known-hosts">
@@ -69,7 +69,19 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
           rowKey={rowKey}
           empty={<EmptyState icon={Fingerprint} title="尚无已保存的主机指纹" />}
           columns={[
-            { id: "endpoint", header: "主机地址", width: 150, cell: hostEndpoint },
+            {
+              id: "endpoint",
+              header: "主机地址",
+              width: 150,
+              cell: (key) =>
+                key.routeScope ? (
+                  <>
+                    {hostEndpoint(key)} <small>跳板路径 {key.routeScope.slice(0, 8)}</small>
+                  </>
+                ) : (
+                  hostEndpoint(key)
+                ),
+            },
             { id: "keyType", header: "密钥类型", width: 105, cell: (key) => key.keyType },
             { id: "fingerprint", header: "已保存指纹", width: 280, cell: (key) => <code className="ssh-fingerprint">{key.fingerprint}</code> },
             ...(desktop

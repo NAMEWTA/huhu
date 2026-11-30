@@ -7,6 +7,10 @@ export const KnownHostKey = z.object({
   port: z.int().min(1).max(65535),
   keyType: z.string().min(1),
   fingerprint: z.string().regex(/^SHA256:[A-Za-z0-9+/]{43}$/),
+  routeScope: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 });
 export type KnownHostKey = z.infer<typeof KnownHostKey>;
 export const KnownHostAuthority = z.strictObject({ scope: z.string().min(1), keyType: KnownHostKey.shape.keyType, fingerprint: KnownHostKey.shape.fingerprint });
@@ -36,6 +40,8 @@ export const SshAuthenticationPrompt = z.strictObject({
   hop: z.int().nonnegative(),
   name: z.string().max(2048),
   instructions: z.string().max(4096),
+  method: z.literal("password").optional(),
+  expiresAt: z.iso.datetime().optional(),
   recovery: z.literal("identity-file-unavailable").optional(),
   questions: z
     .array(z.strictObject({ text: z.string().max(2048), echo: z.boolean() }))
