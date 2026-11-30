@@ -58,7 +58,7 @@ description: 协调跨阶段开发、接续后阶段尚不明确的任务，或�
 | 需要证明实际用户路径可用 | 驱动真实应用，核对结果与副作用，维护可重复验证方法 | `dev-verify` |
 | 目标是改善延迟、吞吐、资源或其他测量指标 | 固定工作负载和口径，完成取证、优化或公平比较，复用同一份基线 | `dev-benchmark` |
 | 要创建 PR、跟进 CI 或审查、合并已验证 PR | 完成目标范围内的创建、跟进、队列推进或落地 | `dev-pr` |
-| 要向指定环境发布 | 确认环境与版本，执行授权部署，验证实际服务并记录 | `dev-deploy` |
+| 要向指定环境发布 | 确认环境与版本，执行授权部署，验证实际服务并记录 | `ops-deploy` |
 | 需要清晰的文档、提交说明或 PR 简报 | 按读者问题组织信息，给出具体行为、证据与必要取舍 | `dev-writing` |
 | 一个需求已经交付或明确停止 | 整理新知识、修复冲突、保留有价值的理由并归档过程 | `dev-archive` |
 
@@ -72,7 +72,7 @@ description: 协调跨阶段开发、接续后阶段尚不明确的任务，或�
 
 - `.agents/dev/changes/<日期-主题>/`：跟踪需求、`spec.md`、决定、计划、进度和验收。远端 Issue、报告与必要源附件按 `dev-issue-setup` 保存到 `source/`。`evidences/` 只放与 `tasks/` 完全同名的 `.md` 报告。验证原件归项目根 `temp/dev/`。确认原型及资源归 `prototype/`，确认与走查归 `prototype-review.md` 或等价记录。
 - `.agents/dev/notes/`：经过验证的术语、背景、决策、错误经验和模块理解；入口 `index.md` 只指路。
-- `.agents/dev/deploy/<环境>/`：部署手册及 `releases/` 下的历史发布记录。
+- 环境部署记录由 `ops-deploy` 保存到实际运维工作根的 ops run，Change 引用该记录。旧发布记录沿实际路径读取。
 - `.agents/dev/archive/changes/implemented/`、`rejected/`：由 `dev-archive` 在归档时按结果分流，并将目录重命名为 `<type>_<YYYY-MM-DD>-<slug>/`，保留创建日期；旧历史不自动迁移。退役知识仍放 `.agents/dev/archive/notes/`。
 
 安装器选中任意 dev 技能时补齐 `.agents/dev/AGENTS.md`、开发六类目录和两个归档结果目录的九份短导航；选中 system 技能时另补系统根说明。dev 或 system 安装也补根 `.gitignore` 的 `/temp/`，dev 另补 `/.agents/dev/worktree/`。固定模板更新，根指令和业务记录不覆盖，不预建运行目录。按任务显式读取开发根与相关目录说明，不假定宿主自动递归加载。活跃 change 保持原命名，各阶段沿用同一真实路径，分类只发生在收尾。

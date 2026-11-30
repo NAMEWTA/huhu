@@ -91,7 +91,7 @@
 | 编写或修改项目技能，包括触发、方法与场景检查 | [`$dev-skill-authoring`](capabilities.md) |
 | 将自己的工作习惯变成个人模式技能 | [`$dev-personalize`](capabilities.md) |
 | 创建 PR、跟进 CI/审查或合并已验证改动 | [`$dev-pr`](capabilities.md) |
-| 将指定版本发布到指定环境 | [`$dev-deploy`](capabilities.md) |
+| 将指定版本发布到指定环境 | [`$ops-deploy`](capabilities.md) |
 | 从完成任务中提炼经验 | `dev-reflect`（完整反思方法）；项目知识归 `$dev-archive`，个人方式归 `$dev-personalize`，结构约束归 `$dev-guardrails` |
 | 阻止代理在本仓库重复同样错误 | `dev-guardrails`（`$dev-guardrails`） |
 | 构建按钮连接已支持 webhook 的操作页面 | `$dev-build`，使用`dev-build`（操作界面方法） |
@@ -103,7 +103,7 @@
 
 - `$dev-intake` 整理需求材料，`$dev-grill` 逐轮保存产品选择和理由，`$dev-spec` 写入正式的 `spec.md`，`$dev-sharpen` 改写请求表达。按真实缺口调用，已有充分结果直接复用。
 - 按预期产物区分 Issue 相关请求：完整正文的撰写与维护、增量评论由 `$dev-issue` 负责，来源、目标与缺口整理用 `$dev-intake`，分类、查重与分流用 `$dev-issue-triage`。要求复现或修复时才交 `$dev-debug` 或满足报告流程前提的 `$dev-issue-fix`；材料来自 Issue 不决定路线。
-- 独立 PR 交付使用 `$dev-pr`，独立环境部署使用 `$dev-deploy`；通用项目技能直接使用 `$dev-skill-authoring`。
+- 独立 PR 交付使用 `$dev-pr`，独立环境部署使用 `$ops-deploy`；通用项目技能直接使用 `$dev-skill-authoring`。
 - `$dev-formal-verify` 按属性选择工具；只有 TLA+/TLC 模型与结果交 `$dev-statechart`，JS 模型采用兼容展示。应用验证生成 `dev-verify-<app>`，形式属性验证生成 `dev-formal-verify-<area>`。
 - `$dev-learn` 解释当前机制与修改入口，教学中按需要补充已有历史依据；独立追查历史决定由 `$dev-why` 负责。
 - `$dev-parallel` 给每个执行者同一简报并融合优点；`$dev-parallel` 划分切片或竞速，返回一份报告。
