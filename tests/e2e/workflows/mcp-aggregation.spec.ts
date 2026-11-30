@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { newId } from "../../../packages/contracts/src/ids.js";
 import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
 import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
@@ -273,7 +274,7 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
 });
 
 test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async () => {
-  const scope = { scopeId: "scope-u08", projectId: "u08" };
+  const scope = { scopeId: newId("scope"), projectId: "u08" };
   const { page, close } = await openApp({}, (vault) => {
     mkdirSync(path.join(vault, "Docs"));
     writeFileSync(path.join(vault, "Docs", "Fixture.md"), "U08 knowledge scope fixture\n");
