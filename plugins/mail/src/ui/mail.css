@@ -626,13 +626,20 @@
 
   .hu-mail-compose-modal .hu-mail-form {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-block-size: 0;
   }
 
-  .hu-mail-compose-modal .hu-mail-fields {
+  .hu-mail-compose-modal .hu-mail-compose-content {
+    flex: 1 1 auto;
     min-block-size: 0;
     overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .hu-mail-compose-modal .hu-mail-compose-actions {
+    flex: none;
   }
 
   .hu-mail-compose-actions {

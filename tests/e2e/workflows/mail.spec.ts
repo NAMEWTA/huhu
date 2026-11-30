@@ -292,6 +292,8 @@ test("工作台手动同步触发 Graph 降权后继续读取并停用该邮箱�
     const sender = composer.getByLabel("发件人");
     await compose.click();
     await expect(sender.locator("option").filter({ hasText: workbench.email })).toBeEnabled();
+    await sender.selectOption(workbench.accountId);
+    await expect(composer.getByRole("button", { name: "发送邮件", exact: true })).toBeEnabled();
     const body = composer.getByRole("textbox", { name: "正文" });
     await body.fill("待验证的邮件");
     await body.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
@@ -1225,12 +1227,14 @@ test("窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证�
     const [chooser] = await Promise.all([web.waitForEvent("filechooser"), composer.getByRole("button", { name: "添加附件" }).click()]);
     await chooser.setFiles({ name: "web-fixture.bin", mimeType: "application/octet-stream", buffer: bytes });
     await expect(composer.getByRole("list", { name: "已有附件" })).toContainText("web-fixture.bin");
+    await expect(composer.getByText("附件已保存。", { exact: true })).toBeVisible();
     await composer.getByRole("button", { name: "关闭写信" }).click();
-    await web.getByRole("dialog", { name: "丢弃草稿？" }).getByRole("button", { name: "保存草稿并关闭" }).click();
+    await expect(composer).toBeHidden();
     await web.getByRole("button", { name: "草稿", exact: true }).click();
     await web.getByRole("button", { name: subject, exact: true }).click();
     await web.getByRole("button", { name: "继续编辑", exact: true }).click();
     await expect(composer.getByRole("list", { name: "已有附件" })).toContainText("web-fixture.bin");
+    await expect(composer.getByLabel("主题")).toHaveValue(subject);
     const stored = readFileSync(path.join(vault, ".huhu", "mail", "attachments", digest));
     expect(stored.length).toBe(bytes.length);
     expect(createHash("sha256").update(stored).digest("hex")).toBe(digest);
