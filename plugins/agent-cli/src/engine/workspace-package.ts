@@ -1,6 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
 import { HerdrCore, type HerdrClient } from "@huhu/herdr-client";
@@ -17,7 +15,7 @@ const portable = z
   .strictObject({ format: z.literal(1), spaces: z.record(z.string().regex(/^space-[a-z0-9]+$/u), SpaceLayoutSchema) })
   .refine(({ spaces }) => Object.values(spaces).every(({ tabs }) => tabs.every(({ pane }) => leaves(pane).every(({ sessionId }) => sessionId === null))));
 
-export function agentCoreOptions(vaultId: string, stateDir: string, bin = process.env["HUHU_HERDR_BIN"] ?? "herdr-core") {
+export function agentCoreOptions(vaultId: string, stateDir: string, bin = process.env["HUHU_HOMECLI_HC_BIN"] ?? "hc") {
   const machine = machineId();
   return { bin, vaultId, machineId: machine, runtimeDir: path.join(stateDir, "runtime", machine, "herdr") };
 }
@@ -72,18 +70,8 @@ function projectLayout({ tabs }: SpaceLayout): SpaceLayout {
 
 const unavailable = () => new HuhuError("HERDR_UNAVAILABLE", "无法核对已保存的工作区布局，请重新导出", { retryable: true });
 
-async function stopExportCore(core: HerdrCore, runtimeDir: string) {
-  try {
-    await core.stop({ requireConfirmation: true });
-  } catch {
-    throw new HuhuError("HERDR_UNAVAILABLE", "无法确认本次导出使用的临时 Core 已停止", {
-      retryable: false,
-      details: { outcome: "unknown", cleanup: { endpoint: core.endpoint, runtimeDir } },
-    });
-  }
-}
-
-async function readColdWorkspace(files: VaultFiles, options: ReturnType<typeof agentCoreOptions>, signal: AbortSignal) {
+function readColdWorkspace(files: VaultFiles, options: ReturnType<typeof agentCoreOptions>, signal: AbortSignal) {
+  signal.throwIfAborted();
   const documentPath = `.huhu/runtime/${options.machineId}/herdr/state/herdr-core/huhu/docs.json`;
   const persisted = files.read(documentPath);
   if (!persisted) {
@@ -91,31 +79,8 @@ async function readColdWorkspace(files: VaultFiles, options: ReturnType<typeof a
     return undefined;
   }
   const records = z.record(z.string(), z.unknown()).parse(JSON.parse(persisted.bytes.toString("utf8")));
-  const input = records[WORKSPACE_DOCUMENT];
-  if (input === undefined) return undefined;
-  const expected = parseDocument(input);
-  signal.throwIfAborted();
-
-  // A unique socket and a state directory containing only this document give the export exclusive ownership.
-  const runtimeDir = await mkdtemp(path.join(tmpdir(), "huhu-workspace-export-"));
-  const core = new HerdrCore({ ...options, runtimeDir, socketName: `huhu-export-${randomUUID().replaceAll("-", "")}` });
-  let attempted = false;
-  try {
-    const state = path.join(runtimeDir, "state", "herdr-core", "huhu");
-    await mkdir(state, { recursive: true, mode: 0o700 });
-    await writeFile(path.join(state, "docs.json"), JSON.stringify({ [WORKSPACE_DOCUMENT]: expected }), { flag: "wx", mode: 0o600 });
-    signal.throwIfAborted();
-    attempted = true;
-    // Join startup even if the export is cancelled, so cleanup cannot race a later daemon spawn.
-    const client = await core.ensure();
-    signal.throwIfAborted();
-    const result = await readWorkspaceDocument(client, signal);
-    if (result.version !== expected.version) throw unavailable();
-    return result;
-  } finally {
-    if (attempted) await stopExportCore(core, runtimeDir);
-    await rm(runtimeDir, { recursive: true, force: true });
-  }
+  const record = records[WORKSPACE_DOCUMENT];
+  return record === undefined ? undefined : parseDocument(record);
 }
 
 export async function workspacePackageSnapshot(vault: Pick<Vault, "id" | "files">, signal: AbortSignal, existing?: HerdrCore) {

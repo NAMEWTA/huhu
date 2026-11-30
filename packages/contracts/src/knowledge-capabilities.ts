@@ -50,6 +50,7 @@ const memoryChange = z.strictObject({
   scope: KnowledgeScope,
   sourceRefs: z.array(KnowledgeRef).default([]),
   condition: z.string().min(1).optional(),
+  core: z.boolean().optional(),
   validFrom: KnowledgeValidTimeFields.validFrom.optional(),
   validTo: KnowledgeValidTimeFields.validTo.optional(),
 }).refine(({ validFrom, validTo }) => !validFrom || !validTo || Date.parse(validFrom) < Date.parse(validTo),

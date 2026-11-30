@@ -13,6 +13,8 @@
 | #20 SSH 工作台 · 10 | [规格](../2026-11-30-issue-20-ssh-workbench/spec.md) · [01–10](../2026-11-30-issue-20-ssh-workbench/plan.md) | [a7800215](../2026-11-30-issue-20-ssh-workbench/prototype-review.md) | 密码与逐跳认证、Termix 式终端和文件分栏、四类隧道、按主体授予管理权。 |
 | 工作台界面修复 · 10 | [规格](../2026-11-30-workbench-ux-repair/spec.md) · [U00–U09](../2026-11-30-workbench-ux-repair/plan.md) | [4f8bf797](../2026-11-30-workbench-ux-repair/prototype-review.md) | 标签栏、日期、表单、表格、属性与系统回收站，及任务、账本、邮件、自动化、扩展和网关页面。 |
 
+**实施进度（Lead 持续更新）。** 2026-11-30 起按全 GPT 团队经 Herdr Core 派发，协作根 `.agents/system/herdr-core/2026-11-30-workbench-wave/`（topic、rules、manifest）。分支 `wave/ux`、`wave/knowledge`、`wave/remote` 逐个合入主检出 `main` 后串行跑定向 E2E。验证范围按用户授权只做 Linux；Windows/macOS、release 打包、真实 SSH/密钥/远程机器留“未验证（用户自测）”，交付范围不变。已签收：#18 M0–M3，#19 01–02，#20 01–02。已交回待 E2E 复跑：U01–U04、U06、#18 M4。进行中：U05、U07、U08、#18 M7a、#19 03–04、#20 04。
+
 **第一批可领的工作。** 以下六项已有各自所需的输入。Lead 优先排能交出共享组件和解除跨单阻塞的票，按下节额度发放。任务的代码前置与取证前置分别列明。
 
 | 实施入口 | 第一份产物 | 后续可用者 |

@@ -49,6 +49,8 @@ import { InteractiveEnvironment } from "./interactive-environment.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
 import { registerWorkspaceWorktrees } from "./workspace-worktrees.js";
+import { HcHostRuntime } from "./hc-host-runtime.js";
+import { registerHostRuntime } from "./host-runtime-capabilities.js";
 import { HcMachines } from "./hc-machines.js";
 import { registerHcMachines } from "./machine-capabilities.js";
 
@@ -76,7 +78,7 @@ function summarizeSettings(settings: AgentSettingsFile): AgentSettingsFile {
 export interface AgentCliOptions {
   /** 历史扫描的 HOME 与环境（测试用；缺省为进程的真实值）。 */
   history?: { home?: string; env?: NodeJS.ProcessEnv };
-  /** herdr-core 可执行文件；缺省读 HUHU_HERDR_BIN，再退回应用资源目录。 */
+  /** herdr-core 可执行文件；显式配置宿主上的 HC。 */
   herdrBin?: string;
   borrowedCore?: { endpoint: string; session?: string };
   /** 站内通知（程序在会话里等人工时）。 */
@@ -141,7 +143,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
     },
     (id) => sessions.reviewInputPending(id),
   );
+  const runtime = new HcHostRuntime(opts.herdrBin, lifetime.signal);
   const core = new HerdrCore({
+    prepareExecutable: async () => (await runtime.prepare()).path,
+    verify: (client) => runtime.handshake(client, lifetime.signal),
     ...agentCoreOptions(vaultId, api.vault.stateDir, opts.herdrBin),
     ...(opts.borrowedCore && { borrowedEndpoint: opts.borrowedCore.endpoint, ...(opts.borrowedCore.session && { session: opts.borrowedCore.session }) }),
     signal: lifetime.signal,
@@ -154,6 +159,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
     readOnly: api.vault.files.readOnly,
   });
   registerHcMachines(api, machines);
+  registerHostRuntime(api, runtime, core);
   ctx.effect(() => () => {
     const { code, message, details, recovery } = errors.pluginDisabled("agent-cli");
     lifetime.abort(new HuhuError(code, message, { ...(details && { details }), ...(recovery && { recovery }), retryable: true }));

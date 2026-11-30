@@ -44,7 +44,7 @@ export interface KnowledgeCommit {
   fingerprint: string;
   writes: readonly WriteStep[];
   work?: readonly KnowledgeWorkIntent[];
-  fence?: () => void;
+  fence?: (phase: "writing" | "finalizing") => void;
 }
 
 export const publicationPending = () => new HuhuError("VERSION_CONFLICT", "知识发布待恢复", { details: { reason: "SOURCE_PENDING_RECONCILIATION" } });
@@ -226,17 +226,16 @@ export class KnowledgeWriter {
     });
     const bytes = jsonBytes(publication);
     steps.push({ action: "write", path: PUBLICATION_PATH, bytes, expectedVersion: existing?.version ?? null });
-    const fence = () => request.fence?.();
     await this.operations.run(opId, COMMIT_KIND, steps, {
       ...hooks, retainCommitProof: true,
       beforeCommit: () => {
         const current = this.readPublication();
         if ((current?.version ?? null) !== (existing?.version ?? null)) throw errors.versionConflict(String(current?.publication.commitSeq ?? 0));
-        fence();
+        request.fence?.("writing");
       },
-      beforePublish: (index) => { if (index === steps.length - 1) fence(); },
+      beforePublish: (index) => { if (index === steps.length - 1) request.fence?.("writing"); },
       beforeFinalize: () => {
-        fence();
+        request.fence?.("finalizing");
         if (versionOf(bytes) !== this.files.currentVersion(PUBLICATION_PATH)) throw publicationPending();
       },
     });

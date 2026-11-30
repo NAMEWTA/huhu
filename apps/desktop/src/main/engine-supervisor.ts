@@ -7,12 +7,6 @@ import type { PrivateMailAttachmentRequest, SelectDraftAttachmentResult } from "
 const mailGoogleClientSecret = process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"];
 delete process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"];
 
-/** 随应用打包的 Herdr Core：`resources/herdr/<platform>-<arch>/herdr-core(.exe)`；开发时用 HUHU_HERDR_BIN。 */
-export function bundledHerdrBin(resourcesPath: string = process.resourcesPath, platform: string = process.platform, arch: string = process.arch): string | null {
-  const exe = path.join(resourcesPath, "herdr", `${platform}-${arch}`, platform === "win32" ? "herdr-core.exe" : "herdr-core");
-  return existsSync(exe) ? exe : null;
-}
-
 /** 随应用提供的示例扩展：打包后在 resources/plugins，开发时在仓库 examples/plugins。 */
 function examplesDir(): string {
   const packaged = path.join(process.resourcesPath ?? "", "plugins");
@@ -205,12 +199,6 @@ export class EngineSupervisor {
         HUHU_NODE_BIN: process.execPath /* 主程序可执行文件：Engine 里启动监督进程要用它（utilityProcess 的 execPath 在 macOS 可能是 Helper） */,
         HUHU_CODEX_DISPATCH_HELPER: app.isPackaged ? path.join(process.resourcesPath, "codex-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/agent-cli/src/engine/codex-dispatch-helper.cjs"),
         HUHU_PROTECTED_LAUNCH_HELPER: app.isPackaged ? path.join(process.resourcesPath, "protected-launch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/agent-cli/src/engine/protected-launch-helper.cjs"),
-        ...(process.env["HUHU_HERDR_BIN"]
-          ? {}
-          : (() => {
-              const b = bundledHerdrBin();
-              return b ? { HUHU_HERDR_BIN: b } : {};
-            })()),
       },
     });
     this.child = child;

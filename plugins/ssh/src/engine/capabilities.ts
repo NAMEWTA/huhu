@@ -15,7 +15,7 @@ import { sshKeyDescriptors } from "./key-library-capabilities.js";
 import { sshOutboundProxyDescriptors } from "./outbound-proxy-capabilities.js";
 import { sshDeviceProxyDescriptors } from "./device-proxy-capabilities.js";
 import { sshProxyShareDescriptors } from "./proxy-share.js";
-import { EditHostRoutes, EditOwnedRoutes, HostRouteEditResult } from "./route-edits.js";
+import { EditHostRoutes, EditOwnedRoutes, HostRouteEditResult, HostRouteImpact } from "./route-edits.js";
 import { sshShortcutDescriptors } from "./shortcuts.js";
 import { sshRecordingDescriptors } from "./terminal-recordings.js";
 import { sshCancelPaneReconnectDescriptor, sshWorkspacePaneDescriptor } from "./workspace-pane-capability.js";
@@ -39,7 +39,7 @@ import { TransferBatch, TransferBatchRequest, TransferChoice, TransferId, Transf
 import { ArchiveRequest, ArchiveResult, ArchiveSupport } from "../shared/archives.js";
 import { UpdateVaultPreferences, VaultPreferencesSnapshot } from "../shared/preferences.js";
 import { PublicHostView, ResourceHost, ResourceHostId, RouteIntentFields } from "./public-resources.js";
-import { DecidePublicProbe, PublicProbeId, PublicProbeStatus, RespondPublicKeyboard, StartPublicProbeIntent } from "./public-probes.js";
+import { DecidePublicProbe, PublicProbeId, PublicProbeStatus, RespondPublicKeyboard, RespondPublicPassword, StartPublicProbeIntent } from "./public-probes.js";
 import { ExecOutputPage, WorkbenchExecResult } from "../shared/exec.js";
 import { execDispatchTimeoutMs, execStopGraceMs } from "./exec-interrupt.js";
 import { ExecJobId, ExecJobStatus, PrepareExecJob, ReadExecOutput, StartExecJob } from "./public-jobs.js";
@@ -100,6 +100,16 @@ export const sshCapabilityDescriptors = {
   hostsTestDraft: sshDraftDescriptor,
   workspaceRunChangeLayout: sshWorkspacePaneDescriptor,
   workspaceRunCancelPaneReconnect: sshCancelPaneReconnectDescriptor,
+  routesPreview: defineCapabilityDescriptor({
+    ...ssh,
+    name: "ssh.routes.preview",
+    title: "预览 SSH 路由变更",
+    description: "列出受影响的主机、工作区模板和转发规则，并返回提交用修订。",
+    scope: "read",
+    risk: "normal",
+    input: EditHostRoutes.omit({ previewRevision: true }),
+    output: HostRouteImpact,
+  }),
   routesEdit: defineCapabilityDescriptor({
     ...resource,
     name: "ssh.routes.edit",
@@ -234,6 +244,17 @@ export const sshCapabilityDescriptors = {
     risk: "high",
     idempotency: "handler",
     input: RespondPublicKeyboard,
+    output: z.strictObject({ applied: z.literal(true) }),
+  }),
+  passwordRespond: defineCapabilityDescriptor({
+    ...resource,
+    name: "ssh.auth.password.respond",
+    title: "回答 SSH 一次性密码请求",
+    description: "向本主体原连接的指定跳点提交一次性密码或拒绝回答。",
+    scope: "execute",
+    risk: "high",
+    idempotency: "handler",
+    input: RespondPublicPassword,
     output: z.strictObject({ applied: z.literal(true) }),
   }),
   settingsGet: defineCapabilityDescriptor({
@@ -772,7 +793,7 @@ export const sshCapabilityDescriptors = {
     name: "ssh.hosts.configure",
     title: "配置 SSH 主机认证",
     description: "按版本保存主机与本机认证补丁。外部编辑需要原路由版本及意图键，限于原目标与认证类型。",
-    input: ConfigureHost.extend(hostBinding),
+    input: ConfigureHost.extend({ ...hostBinding, routePreviewRevision: EditHostRoutes.shape.previewRevision }),
     output: z.union([HostAuthSummary, PublicHostMutation]),
   }),
   hostsCopy: defineCapabilityDescriptor({

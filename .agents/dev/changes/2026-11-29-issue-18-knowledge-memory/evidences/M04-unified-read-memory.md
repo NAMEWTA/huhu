@@ -1,3 +1,18 @@
 # M4 统一读与手动记忆验收
 
 未验证。2026-11-30 按 Issue 新正文重排后的票据，尚未实施。实施后在此记录候选版本、输入、实际结果与未运行项。[实施票](../tasks/M04-unified-read-memory.md)
+
+## 实施记录
+
+状态 — 实施完成，待 Lead 验收。
+
+- 实现提交 — `ecaff595bf37aed3f42caa2c962e8a42daa7a13f`。U03 整合修复提交 — `6a47231fc29477edd2e4bed9418af8293a578c57`，夹具改用 `SystemDeletion`，Wiki 正文 CAS 与受管属性只读分别验证。
+- Notes 注册统一读取、手动记忆、候选审核、更正和初步遗忘。原文使用 Vault FTS；命中携带版本、受控引用与根证据。`auto` 合并同根命中。显式写入用发布器保存真实 Markdown、准入状态和授权记录；外部保存按委派身份处理。更正使旧快照失效，遗忘同步阻断目标条目，派生传播与物理清理留 M8。
+- CLI、MCP 与工作台共用 Dispatcher。描述符标题及说明贯通 discovery；MCP 工具、资源、提示复用同一读取端口，同一主体窗口共享字符、字节和保守 token 预算。分页游标绑定主体、版本和策略；受控 Task 继续使用既有 tools-only 门径。当前 Wiki 仍返回明确缺发布状态，Wiki 内容入口留 M9a。
+- 知识库使用已确认原型中的“全部资料／记忆”布局，复用 U01 `DataTable`、`Dialog` 和 U02 `CalendarDateField`。记忆详情可回读证据，候选可接纳、修改后接纳或拒绝，更正遇到冲突可读新版本并保留草稿。全局搜索为原文、Wiki 和记忆提供类型分组。复用 Vault FTS、Notes 身份和确定性发布。威胁模式参考固定 Hermes 实现。[复用台账](../../../../../docs/upstream/ledger.md)
+
+所有命令持 `/home/wta/projects/huhu/temp/dev/verify.lock` 串行运行，原始日志在主检出 `temp/dev/2026-11-29-issue-18-knowledge-memory/M04-unified-read-memory/`。
+
+- `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-recall.engine.test.ts` — 2 通过。覆盖真实 Engine 原文检索、Markdown、精确引用、同根合并、候选拒绝、修订冲突、快照与遗忘，以及真实 MCP HTTP 下工具、资源、提示的并发预算和撤权。
+- `volta run --node 24.22.1 pnpm --filter <包名> run typecheck` — `@huhu/contracts`、`@huhu/kernel`、`@huhu/engine`、`@huhu/workbench`、`@huhu/plugin-notes` 通过。
+- Lead 运行 [unified-recall.spec.ts](../../../../../tests/e2e/knowledge/unified-recall.spec.ts) 的 `M04 CLI 与真实 MCP SDK 共用记忆修订和原文证据` 与 `M04 知识库保存记忆并在审核队列拒绝候选`。真实 CLI、SDK 及 Electron UI 签收待执行。Windows/macOS、release、真实 SSH/密钥和远程 HC 未验证（用户自测）。

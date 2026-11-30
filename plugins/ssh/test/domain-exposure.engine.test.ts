@@ -134,6 +134,7 @@ test.each(["cli", "mcp"] as const)("%s SSH Vault settings are individually autho
         "ssh.archives.support",
         "ssh.audit.list",
         "ssh.auth.keyboardInteractive.respond",
+        "ssh.auth.password.respond",
         "ssh.connect",
         "ssh.connections.status",
         "ssh.disconnect",

@@ -85,7 +85,10 @@ test("previews collisions without disk changes and traverses adopted nested Wiki
   const existing = files.read(prepared.step.path)!;
   await notes.save(prepared.step.path, existing.bytes.toString() + " edit", existing.version);
   expect(catalog.semantic.read("wiki", "wiki-alpha01")).toMatchObject({ body: "\nproject evidence edit", version: files.currentVersion(prepared.step.path) });
-  await expect(notes.save(prepared.step.path, "stale edit", existing.version)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  await expect(notes.save(prepared.step.path, existing.bytes.toString() + " stale edit", existing.version)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  const updated = files.read(prepared.step.path)!;
+  await expect(notes.save(prepared.step.path, updated.bytes.toString().replace("id: wiki-alpha01", "id: wiki-other01"), updated.version))
+    .rejects.toMatchObject({ code: "PERMISSION_DENIED" });
   put(".huhu/vault.json", JSON.stringify({ kind: "huhu-vault", id: "vault-example1", name: "Knowledge fixture", description: "", formatVersion: 1, createdAt: "2026-11-30T00:00:00Z" }));
   const exported = await exportPackage(root, path.join(root, "bundle.zip"));
   expect(exported.files).toContainEqual(expect.objectContaining({ path: prepared.step.path }));

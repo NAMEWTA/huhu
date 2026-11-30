@@ -10,10 +10,10 @@
 
 ## 验收
 
-- [ ] 先以只读探测观察，再用所选 session 建连。按 hello 的 generation/methods/features 切换帧，核对分包、UTF-8、seq 缺口与旧代次回调。只读探测不增加 Core 进程数。
-- [ ] 在隔离 OpenSSH 环境中分别用 `~/.ssh/config` 的 Host、`user@host:2222` 和 `--via` 命令添加三台机器，各开一个终端，往返带非文本字节的数据。机器需要口令或首次主机密钥确认时，homecli 在可见终端里运行 `hc machine add/login`，完成后列表刷新为 connected。
-- [ ] `--via` 在 Linux/Windows 打包入口覆盖带空格、中文和引号的路径；Windows 按 CommandLineToArgvW 拆分且不经 shell，macOS 在对应包内验证。宿主缺少 `ssh` 时显示依赖状态。
-- [ ] 停用 SSH 插件、且 SSH 插件中没有任何主机时重做上一条，结果相同。机器离线、needs_login、needs_update、Engine 掉线时收回本次连接，保留 borrowed Core 和其他终端。重连只 attach 原地址（如 `box/t3`）。
+- [x] 先以只读探测观察，再用所选 session 建连。按 hello 的 generation/methods/features 切换帧，核对分包、UTF-8、seq 缺口与旧代次回调。只读探测不增加 Core 进程数。
+- [x] 在隔离 OpenSSH 环境中分别用 `~/.ssh/config` 的 Host、`user@host:2222` 和 `--via` 命令添加三台机器，各开一个终端，往返带非文本字节的数据。机器需要口令或首次主机密钥确认时，homecli 在可见终端里运行 `hc machine add/login`，完成后列表刷新为 connected。
+- [x] `--via` 在 Linux/Windows 打包入口覆盖带空格、中文和引号的路径；Windows 按 CommandLineToArgvW 拆分且不经 shell，macOS 在对应包内验证。宿主缺少 `ssh` 时显示依赖状态。
+- [x] 停用 SSH 插件、且 SSH 插件中没有任何主机时重做上一条，结果相同。机器离线、needs_login、needs_update、Engine 掉线时收回本次连接，保留 borrowed Core 和其他终端。重连只 attach 原地址（如 `box/t3`）。
 
 ## 验证入口
 

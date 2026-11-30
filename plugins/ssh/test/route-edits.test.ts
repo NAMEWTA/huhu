@@ -142,17 +142,20 @@ test("校验所有版本、边界、自指及停止的路由中的循环，失�
   expect(portable()).toEqual(before);
 });
 
-test("完整配置图拒绝旧式跳板，整批替换坏边后可保存", async () => {
-  const { add, hosts, read, legacyDir } = await setup();
+test("主机配置拒绝旧式跳板，停用路由也不能保存超过四跳的边", async () => {
+  const { add, hosts, portable, legacyDir } = await setup();
   mkdirSync(legacyDir, { recursive: true });
   writeFileSync(path.join(legacyDir, "legacy.json"), JSON.stringify({ id: "legacy", name: "旧式", host: "127.0.0.1", user: "fixture", auth: { kind: "agent" } }));
-  // The preexisting single-host API can store a reference to an old directory row.
-  const legacy = await add("旧式引用", "legacy");
-  const a = await add("甲");
-  const jump = await add("新跳板");
-  await expect(hosts.editRoutes({ targets: [a], change: associate(jump.hostId) }, signal)).rejects.toThrow("旧式引用");
-  await expect(hosts.editRoutes({ targets: [a, legacy], change: associate(jump.hostId, "replace") }, signal)).resolves.toEqual({ updated: [a.hostId, legacy.hostId], skipped: [] });
-  expect((await read()).get(legacy.hostId)?.jumpHostIds).toEqual([jump.hostId]);
+  await expect(add("旧式引用", "legacy")).rejects.toMatchObject({ code: "NOT_FOUND" });
+  const a = await add("A");
+  const b = await add("B", a.hostId);
+  const c = await add("C", b.hostId);
+  const d = await add("D", c.hostId);
+  const extra = await add("额外节点");
+  const before = portable();
+  await expect(add("E", d.hostId, undefined, true)).rejects.toThrow("最多 4 个节点");
+  await expect(hosts.editRoutes({ targets: [a], change: associate(extra.hostId) }, signal)).rejects.toThrow("最多 4 个节点");
+  expect(portable()).toEqual(before);
 });
 
 test("启停保留实际连接的旧路径和配置边，重复状态不写入", async () => {
@@ -311,4 +314,28 @@ test("Engine 工作台批量编辑同一主机配置目录，外部入口默认�
     ok: true,
     data: expect.arrayContaining([left, right].map(({ hostId }) => expect.objectContaining({ id: hostId, jumpHostIds: [jump.hostId] }))),
   });
+
+  const alternative = await add("备用跳板");
+  const listing = await call("ssh.hosts.list");
+  if (!listing.ok) throw new Error(listing.error.code);
+  const leftRevision = (listing.data as Array<{ id: string; revision: string }>).find(({ id }) => id === left.hostId)!.revision;
+  const descendant = await call("ssh.hosts.configure", { name: "丙", host: "internal.invalid", user: "fixture", authKind: "agent", expectedRevision: null, jumpHostIds: [left.hostId] });
+  if (!descendant.ok) throw new Error(descendant.error.code);
+  const { hostId: childId } = descendant.data as { hostId: string };
+  const templateInput = { name: "丙的模板", layout: { kind: "one" }, panes: [{ hostId: childId }] };
+  const template = await call("ssh.workspace.templates.save", templateInput);
+  const rule = await call("ssh.forwarding.rules.save", { name: "丙的规则", hostId: childId, mode: "local", listenPort: 43190, target: { host: "127.0.0.1", port: 2222 }, resume: false });
+  if (!template.ok || !rule.ok) throw new Error("Could not configure route references");
+  const change = { targets: [{ hostId: left.hostId, expectedRevision: leftRevision }], change: { action: "setJump", jumpHostId: alternative.hostId } };
+  expect(await call(capability, change)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  const preview = await call("ssh.routes.preview", change);
+  expect(preview).toMatchObject({ ok: true, data: { hosts: expect.arrayContaining([{ id: childId, name: "丙", before: ["跳板", "甲", "丙"], after: ["备用跳板", "甲", "丙"] }]), templates: ["丙的模板"], rules: ["丙的规则"] } });
+  if (!preview.ok) throw new Error(preview.error.code);
+  const { id: templateId, revision } = template.data as { id: string; revision: string };
+  expect(await call("ssh.workspace.templates.save", { ...templateInput, name: "已并发更新的模板", previous: { id: templateId, expectedRevision: revision } })).toMatchObject({ ok: true });
+  expect(await call(capability, { ...change, previewRevision: (preview.data as { revision: string }).revision })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await call("ssh.hosts.list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ id: left.hostId, revision: leftRevision, jumpHostIds: [jump.hostId] })]) });
+  const updatedPreview = await call("ssh.routes.preview", change);
+  if (!updatedPreview.ok) throw new Error(updatedPreview.error.code);
+  expect(await call(capability, { ...change, previewRevision: (updatedPreview.data as { revision: string }).revision })).toEqual({ ok: true, data: { skipped: [], updated: [left.hostId] } });
 });

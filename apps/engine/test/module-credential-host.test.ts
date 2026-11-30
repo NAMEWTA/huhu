@@ -348,7 +348,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64" || !coreBinar
       return (await actualUse.call(this, entityId, purposes, operation)) as R;
     });
     try {
-      vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+      vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
       mkdirSync(vaultPath);
       mkdirSync(desktopUserData);
       engine = await boot({ vaultPath, desktopUserData, create: true });
@@ -436,7 +436,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64" || !coreBinar
       return reply.data as T;
     };
     try {
-      vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+      vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
       mkdirSync(vaultPath);
       mkdirSync(desktopUserData);
       source = await boot({ vaultPath, desktopUserData, create: true });

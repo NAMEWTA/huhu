@@ -1,6 +1,6 @@
 import { SystemDeleteDialog } from "@huhu/workbench";
-import { Button, Dialog, EmptyState, stripTabId } from "@huhu/ui";
-import type { EventPayload, Settings, VaultIndexSnapshot } from "@huhu/contracts";
+import { Button, Dialog, EmptyState, Segmented, stripTabId } from "@huhu/ui";
+import type { EventPayload, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { host, onOpenRequest, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { FileText, Folder, Plus } from "lucide-react";
@@ -27,6 +27,7 @@ import { hasProtectedSegment } from "../shared/attachments.js";
 import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { dailyNoteDate, dailyNotePath, todayInZone } from "../shared/daily.js";
 import { noteTemplateInput } from "./explorer/filesDeps.js";
+import { KnowledgeMemoryPanel, RememberMemory, type RememberDraft } from "./KnowledgeMemory.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
 const UnindexedFileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ UnindexedFileViewer }) => ({ default: UnindexedFileViewer })));
@@ -67,6 +68,9 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const notesRoot = useRef<HTMLDivElement>(null);
   const reveal = treeReveal?.tab === tab ? treeReveal : null;
   const [error, setError] = useState<string | null>(null);
+  const [knowledgeView, setKnowledgeView] = useState<"files" | "memory">("files");
+  const [rememberDraft, setRememberDraft] = useState<RememberDraft | null>(null);
+  const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged") documentSessions.revalidateBrowserAccess(vaultId);
     if (event.type !== "vault.fileChanged") return;
@@ -571,6 +575,16 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
         calendarAvailableDates={dailyDates}
       />
       <div className="notes-main" ref={notesMain}>
+        <div className="knowledge-memory-bar knowledge-views">
+          <Segmented<"files" | "memory"> label="知识库视图" value={knowledgeView} options={[{ value: "files", label: "全部资料" }, { value: "memory", label: "记忆" }]} onChange={setKnowledgeView} />
+          {knowledgeView === "files" && !engine.endpoint.browserSessionId && vault.data?.readOnly === false && <Button onClick={() => {
+            const text = editorPort?.getSelection()?.text.trim() ?? "";
+            setRememberDraft({ text, ...(text && selected && { sourcePath: selected }) });
+          }}>记住…</Button>}
+        </div>
+        {knowledgeView === "memory" && <KnowledgeMemoryPanel writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false} selection={memoryRef}
+          select={setMemoryRef} remember={() => setRememberDraft({ text: "" })} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }} />}
+        <div className="knowledge-files-panel" hidden={knowledgeView !== "files"}>
         <TabStrip
             idBase={documentTabId}
             tabs={shell.tabs.tabs}
@@ -702,7 +716,14 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
           )}
         </div>
         {deletionNotice ? <p role="status">{deletionNotice}</p> : null}
+        </div>
       </div>
+      {rememberDraft && <RememberMemory draft={rememberDraft} close={() => setRememberDraft(null)} saved={(ref) => {
+        setRememberDraft(null);
+        setMemoryRef(ref);
+        setKnowledgeView("memory");
+        void refresh();
+      }} />}
       {menu ? (
         <NoteContextMenu
           menu={menu}

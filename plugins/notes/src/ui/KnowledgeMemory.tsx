@@ -1,0 +1,221 @@
+import { decodeKnowledgeRef, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
+import { Button, CalendarDateField, DataTable, Dialog, EmptyState, Field, Segmented, Select, type DataTableColumn } from "@huhu/ui";
+import { CapabilityError, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { Brain, Plus } from "lucide-react";
+import { useId, useState } from "react";
+
+type Result = KnowledgeCapabilityOutput<"knowledge.search">;
+type Details = KnowledgeCapabilityOutput<"knowledge.read">;
+type MemoryType = NonNullable<KnowledgeReadItem["memoryType"]>;
+const types: Record<MemoryType, string> = { fact: "事实", decision: "决定", preference: "偏好", experience: "经验", reference: "参考" };
+const states = { active: "已接纳", candidate: "待审核", deleted: "已遗忘", retracted: "已撤回", superseded: "已更正" };
+const date = (value: string | null) => value?.slice(0, 10) ?? "—";
+const utcDay = (value: string | null) => value ? value + "T00:00:00Z" : null;
+const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+export type RememberDraft = { text: string; sourcePath?: string; sourceRef?: KnowledgeRef };
+
+export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; close(): void; saved(ref: KnowledgeRef): void }) {
+  const engine = useEngine();
+  const id = useId();
+  const [statement, setStatement] = useState(draft.text);
+  const [type, setType] = useState<MemoryType>("decision");
+  const [project, setProject] = useState("");
+  const [start, setStart] = useState<string | null>(null);
+  const [end, setEnd] = useState<string | null>(null);
+  const [core, setCore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const invalidDate = !!(start && end && start >= end);
+
+  async function submit() {
+    if (busy || !statement.trim() || invalidDate) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const sourceRefs = draft.sourceRef ? [draft.sourceRef] : [];
+      if (draft.sourcePath && !sourceRefs.length) {
+        const raw = await engine.call<Result>("knowledge.search", { query: draft.sourcePath, view: "raw", limit: 1 });
+        const ref = raw.hits.find((hit) => hit.path === draft.sourcePath)?.ref;
+        if (!ref) throw new Error("找不到当前来源修订，请先保存原文后再试");
+        sourceRefs.push(ref);
+      }
+      const result = await engine.call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
+        statement, type, scope: project.trim() ? { projectId: project.trim() } : {}, sourceRefs,
+        validFrom: utcDay(start), validTo: utcDay(end), core,
+      }, { write: true });
+      if (!result.ref) throw new Error("未收到已保存的记忆引用");
+      saved(result.ref);
+    } catch (failure) {
+      setError(message(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Dialog open title="记住" wide testId="knowledge-remember" error={error} onClose={() => { if (!busy) close(); }}
+    actions={<>
+      <Button onClick={close} disabled={busy}>取消</Button>
+      <Button variant="primary" form={id} type="submit" loading={busy} disabled={!statement.trim() || invalidDate}>写入记忆</Button>
+    </>}>
+    <div className="knowledge-remember-layout">
+      <form id={id} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+        <Field label="记忆内容" htmlFor={id + "-statement"}>
+          <textarea id={id + "-statement"} className="hu-input" rows={5} required maxLength={8000} value={statement} onChange={(event) => setStatement(event.target.value)} />
+        </Field>
+        <div className="knowledge-fields">
+          <Field label="类型" htmlFor={id + "-type"}>
+            <Select id={id + "-type"} value={type} onChange={(event) => setType(event.target.value as MemoryType)}>
+              {Object.entries(types).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </Select>
+          </Field>
+          <Field label="项目" htmlFor={id + "-project"}>
+            <input id={id + "-project"} className="hu-input" value={project} onChange={(event) => setProject(event.target.value)} />
+          </Field>
+        </div>
+        <div className="knowledge-fields">
+          <CalendarDateField label="有效起" showLabel value={start} onChange={setStart} />
+          <CalendarDateField label="有效至" showLabel value={end} onChange={setEnd} />
+        </div>
+        {invalidDate && <p role="alert" className="hu-field-error">结束日期须晚于起始日期。</p>}
+        <details>
+          <summary>高级</summary>
+          <label><input type="checkbox" checked={core} onChange={(event) => setCore(event.target.checked)} /> 加入核心（L0）</label>
+        </details>
+      </form>
+      <section className="knowledge-memory-preview" aria-label="记忆预览">
+        <h3>将写入的记忆</h3>
+        <dl>
+          <dt>文件</dt><dd>Memories / Markdown</dd>
+          <dt>类型</dt><dd>{types[type]}</dd>
+          <dt>范围</dt><dd>{project.trim() || "当前 Vault"}</dd>
+          <dt>来源</dt><dd>{draft.sourcePath || "手动输入"}</dd>
+          <dt>有效时间</dt><dd>{start ?? "未指定"} 至 {end ?? "未指定"}</dd>
+        </dl>
+        <p>{statement || "输入可独立阅读的事实或决定。"}</p>
+      </section>
+    </div>
+  </Dialog>;
+}
+
+const columns: DataTableColumn<KnowledgeReadItem>[] = [
+  { id: "title", header: "内容", cell: (row) => <span title={row.title}>{row.title}</span> },
+  { id: "type", header: "类型", width: 76, cell: (row) => row.memoryType ? types[row.memoryType] : "—" },
+  { id: "scope", header: "范围", width: 122, cell: (row) => row.applicability.scope.projectId ?? "Vault" },
+  { id: "state", header: "状态", width: 88, cell: (row) => states[row.trust.status] },
+  { id: "date", header: "有效起", width: 104, cell: (row) => date(row.time.validFrom) },
+];
+
+export function KnowledgeMemoryPanel({ writable, selection, select, remember, open }: {
+  writable: boolean; selection: KnowledgeRef | undefined; select(ref: KnowledgeRef | undefined): void; remember(): void; open(path: string): void;
+}) {
+  const id = useId();
+  const [page, setPage] = useState<"list" | "review">("list");
+  const [kind, setKind] = useState("");
+  const [query, setQuery] = useState("");
+  const [project, setProject] = useState("");
+  const [notice, setNotice] = useState("");
+  const input = { view: "memory", query: query.trim() || "*", ...(project.trim() && { scope: { projectId: project.trim() } }) };
+  const results = useCapability<Result>("knowledge.search", input);
+  const rows = results.data?.hits ?? [];
+  const pending = rows.filter((row) => row.trust.status === "candidate");
+  const shown = (page === "review" ? pending : rows.filter((row) => row.trust.status === "active")).filter((row) => !kind || row.memoryType === kind);
+  return <section className="knowledge-memory" aria-label="记忆" data-testid="knowledge-memory">
+    <div className="knowledge-memory-bar">
+      <Segmented label="记忆功能" value={page} options={[
+        { value: "list", label: "记忆" }, { value: "review", label: pending.length ? `审核队列 (${pending.length})` : "审核队列" },
+      ]} onChange={(value) => { setPage(value); select(undefined); }} />
+      {writable && <Button icon={Plus} onClick={remember}>记住</Button>}
+    </div>
+    <div className="knowledge-memory-grid">
+      <div>
+        <div className="knowledge-filters">
+          <Field label="搜索记忆" htmlFor={id + "-query"}><input id={id + "-query"} className="hu-input" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
+          <Field label="类型" htmlFor={id + "-kind"}><Select id={id + "-kind"} value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">全部类型</option>
+            {Object.entries(types).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </Select></Field>
+          <Field label="项目" htmlFor={id + "-scope"}><input id={id + "-scope"} className="hu-input" value={project} onChange={(e) => setProject(e.target.value)} /></Field>
+        </div>
+        {results.error && <p role="alert" className="hu-field-error">{message(results.error)}</p>}
+        <DataTable label={page === "review" ? "待审核记忆" : "记忆列表"} rows={shown} columns={columns} rowKey={(row) => row.id}
+          selectedKey={selection ? decodeKnowledgeRef(selection).id : null} onOpen={(row) => select(row.ref)} onSelect={(row) => select(row.ref)}
+          loading={results.isLoading} empty={<EmptyState icon={Brain} title={page === "review" ? "没有待审核记忆" : "没有匹配的记忆"} />} />
+        {results.data?.budget.budgetExceeded && <p role="status">已达到当前读取预算，请缩小搜索范围。</p>}
+      </div>
+      {selection && <MemoryDetails key={selection} reference={selection} writable={writable} select={select} open={open} notice={setNotice} />}
+    </div>
+    {notice && <p className="knowledge-memory-notice" role="status">{notice}</p>}
+  </section>;
+}
+
+function MemoryDetails({ reference, writable, select, open, notice }: {
+  reference: KnowledgeRef; writable: boolean; select(ref: KnowledgeRef | undefined): void; open(path: string): void; notice(text: string): void;
+}) {
+  const api = useEngine();
+  const qc = useQueryClient();
+  const details = useCapability<Details>("knowledge.read", { ref: reference });
+  const [editing, edit] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [suppress, setSuppress] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [source, setSource] = useState<Details | null>(null);
+  const [latest, setLatest] = useState<Details>();
+  const [conflict, setConflict] = useState(false);
+  const id = useId();
+  const value = latest ?? details.data;
+
+  async function write(capability: string, input: object) {
+    if (!value || busy) return;
+    setBusy(true);
+    setError(null);
+    setConflict(false);
+    try {
+      const output = await api.call<{ ref?: KnowledgeRef }>(capability, { ref: value.ref, expectedRevision: value.revision, ...input }, { write: true });
+      await qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] });
+      notice(capability === "memory.correct" ? "已保存更正。" : ("action" in input && input.action === "reject") ? "候选已拒绝。" : "候选已接纳。");
+      select(output.ref);
+    } catch (failure) {
+      setError(message(failure));
+      setConflict(failure instanceof CapabilityError && failure.code === "VERSION_CONFLICT");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!value) return <aside aria-label="记忆详情"><p role={details.error ? "alert" : "status"}>{details.error ? message(details.error) : "加载记忆…"}</p></aside>;
+  const candidate = value.trust.status === "candidate";
+  return <aside className="knowledge-memory-detail" aria-label="记忆详情">
+    <header><h3>{value.title}</h3><Button variant="ghost" onClick={() => select(undefined)}>关闭</Button></header>
+    <p>{states[value.trust.status]} · {value.revision} · {value.rootEvidenceIds.length} 条独立证据</p>
+    <h4>来源原文</h4>
+    {value.sourceRefs.length ? value.sourceRefs.map((ref, index) =>
+      <Button key={ref} onClick={() => void api.call<Details>("knowledge.read", { ref }).then(setSource, (failure) => setError(message(failure)))}>打开证据 {index + 1}</Button>
+    ) : <p>没有附加来源引用。</p>}
+    {source && <div><p className="knowledge-memory-text">{source.content ?? "原文超出当前读取预算。"}</p>
+      {source.path && <Button onClick={() => open(source.path!)}>在知识库中打开</Button>}</div>}
+    <h4>{candidate ? "候选内容" : "记忆正文"}</h4>
+    {editing ? <Field label="更正草稿" htmlFor={id + "-draft"}>
+      <textarea className="hu-input" id={id + "-draft"} rows={5} value={draft} onChange={(e) => setDraft(e.target.value)} />
+    </Field> : <p className="knowledge-memory-text">{value.content ?? "正文超出当前读取预算。"}</p>}
+    {error && <p className="hu-field-error" role="alert">{error}</p>}
+    {conflict && <Button onClick={() => {
+      const { id: memoryId, kind } = decodeKnowledgeRef(reference);
+      void api.call<Details>("knowledge.read", { ref: { id: memoryId, kind } }).then((current) => {
+        setLatest(current);
+        setConflict(false);
+        setError(null);
+      }, (failure) => setError(message(failure)));
+    }}>读取新版本并保留草稿</Button>}
+    {writable && <div className="knowledge-memory-actions">
+      {candidate ? <>
+        <Button variant="primary" loading={busy} onClick={() => void write("memory.review", { action: "accept",
+          ...(editing && value.memoryType && { edit: { statement: draft, type: value.memoryType, scope: value.applicability.scope, sourceRefs: value.sourceRefs, validFrom: value.time.validFrom, validTo: value.time.validTo } }) })}>接纳</Button>
+        {!editing && <Button onClick={() => { setDraft(value.content ?? ""); edit(true); }}>修改后接纳</Button>}
+        <Button disabled={busy} onClick={() => void write("memory.review", { action: "reject", suppressRepeat: suppress })}>拒绝</Button>
+        <label><input type="checkbox" checked={suppress} onChange={(e) => setSuppress(e.target.checked)} /> 阻止重复提案</label>
+      </> : editing ? <Button variant="primary" loading={busy} disabled={!draft.trim()} onClick={() => void write("memory.correct", { statement: draft, resolution: "correct", reason: "用户更正" })}>保存更正</Button>
+        : <Button onClick={() => { setDraft(value.content ?? ""); edit(true); }}>更正</Button>}
+    </div>}
+  </aside>;
+}

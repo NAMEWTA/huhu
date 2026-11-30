@@ -17,3 +17,7 @@
 - `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-catalog.test.ts` — 4 通过。
 - `volta run --node 24.22.1 pnpm --filter <包名> run typecheck` — `@huhu/contracts`、`@huhu/vault`、`@huhu/plugin-notes` 均通过。
 - 实际应用界面与授权入口留待对应票联验。Windows/macOS、release、真实 SSH/密钥及远程 HC 未验证（用户自测）。
+
+## Lead 验收
+
+**通过**（2026-11-30，Lead t23z）整合检出 main@261f75b9 复核了提交与定向单测记录；本票无单独 E2E，跨入口签收归 M11。

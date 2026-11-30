@@ -11,8 +11,8 @@ if (!before || !after || !outputDirectory || !Number.isSafeInteger(repeat) || re
   throw new Error("Usage on Linux: node scripts/compare-inventory-resources.mjs BEFORE_CHECKOUT AFTER_CHECKOUT OUTPUT_DIRECTORY [REPETITIONS>=2]");
 }
 const output = path.resolve(outputDirectory);
-const coreBinary = process.env.HUHU_HERDR_BIN && realpathSync(process.env.HUHU_HERDR_BIN);
-if (!coreBinary) throw new Error("Set HUHU_HERDR_BIN to the same fixed Core binary for both revisions.");
+const coreBinary = process.env.HUHU_HOMECLI_HC_BIN && realpathSync(process.env.HUHU_HOMECLI_HC_BIN);
+if (!coreBinary) throw new Error("Set HUHU_HOMECLI_HC_BIN to the same fixed Core binary for both revisions.");
 
 function readCommand(cwd, command, args) {
   const result = spawnSync(command, args, { cwd, encoding: "utf8" });
@@ -25,7 +25,7 @@ function measure(cwd, name, args, environment, logDir) {
   try {
     const result = spawnSync("volta", ["run", "--node", "24.22.1", "pnpm", ...args], {
       cwd,
-      env: { ...process.env, HUHU_HERDR_BIN: coreBinary, ...environment },
+      env: { ...process.env, HUHU_HOMECLI_HC_BIN: coreBinary, ...environment },
       stdio: ["ignore", log, log],
     });
     if (result.error || result.status !== 0) throw result.error ?? new Error(`${name} exited ${result.status}; see ${logDir}`);

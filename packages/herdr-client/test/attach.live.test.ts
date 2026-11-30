@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, describe, expect, test } from "vitest";
 import { HerdrClient, HerdrError, attachTerminal, type TerminalStream } from "../src/index.js";
 
-const BIN = process.env["HUHU_HERDR_BIN"] ?? path.resolve(import.meta.dirname, "../../..", "apps/desktop/resources/herdr", `${process.platform}-${process.arch}`, process.platform === "win32" ? "herdr-core.exe" : "herdr-core");
+const BIN = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 const dir = mkdtempSync(path.join(tmpdir(), "huhu-hl-"));
 const env = {
   ...process.env,
@@ -57,7 +57,8 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
   reportProbeFailures(async () => {
     const bin = realpathSync(BIN);
     const binSha256 = createHash("sha256").update(readFileSync(bin)).digest("hex");
-    expect(binSha256, "锁定 Core 0.1.19 Linux x64 可执行文件").toBe("d408197a6b85af97b2fe93a10e6f4bee18d3a654307db94df2b35aea277c466f");
+    const version = spawnSync(bin, ["--version"], { encoding: "utf8" }).stdout.trim();
+    expect(version).toMatch(/^hc [0-9.]+$/u);
     const root = mkdtempSync("/tmp/huhu-flood-");
     const home = path.join(root, "home");
     const runtime = path.join(root, "run");
@@ -122,7 +123,7 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
       expect(status.pid).toBe(core.pid);
       expect(readlinkSync(`/proc/${status.pid}/exe`)).toBe(bin);
       verifiedCore = true;
-      expect(status.version).toBe("0.1.19");
+      expect(status.version).toBe(version.slice(3));
       state.version = status.version;
       stage = "terminal-attach";
       const run = await c.call<{ address: string }>("terminal.run", { argv: ["/bin/sh"], cwd: root, name: "flood-attach-probe", env: probeEnv, no_parent: true, keep: false });

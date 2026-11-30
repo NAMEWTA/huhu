@@ -5,6 +5,7 @@ import path from "node:path";
 import type { ManagedHostView } from "../../../plugins/ssh/src/engine/auth-profile.js";
 import type { AuthKind } from "../../../plugins/ssh/src/shared/host-auth.js";
 import type { DirectoryView } from "../../../plugins/ssh/src/engine/directory-schema.js";
+import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink } from "./workbench.js";
 
@@ -161,6 +162,73 @@ test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", 
   }
 });
 
+test("A02 SSH 草稿测试独立于保存和连接，空密码在首次信任后本次输入", async () => {
+  const password = randomUUID();
+  const remote = await startFakeSsh({ password });
+  const { page, close } = await openApp();
+  try {
+    await openSsh(page);
+    const form = await openNew(page, "密码草稿", "127.0.0.1", "password");
+    await form.getByLabel("端口", { exact: true }).fill(String(remote.port));
+    await form.getByRole("button", { name: "测试连接", exact: true }).click();
+    await expect(form.getByRole("status")).toContainText("第 1 跳可达");
+    expect(await list(page)).toEqual([]);
+    expect(await desktopCall(page, "ssh.shells.list")).toEqual([]);
+    await form.getByLabel("密码", { exact: true }).fill(password);
+    await expect(form.getByRole("status")).toContainText("测试结果已过期");
+    await form.getByLabel("密码", { exact: true }).fill("");
+    await save(page);
+    await expect(availability(page)).toContainText("密码：未配置");
+    expect(await desktopCall(page, "ssh.shells.list")).toEqual([]);
+    await edit(page);
+    await form.getByRole("button", { name: "保存并连接", exact: true }).click();
+    const trust = page.getByTestId("hostkey-dialog");
+    await expect(trust).toContainText(remote.fingerprint);
+    await trust.getByRole("button", { name: "仅本次信任", exact: true }).click();
+    const pending = page.getByRole("dialog", { name: "输入密码", exact: true });
+    await pending.getByLabel("本次连接密码").fill(password);
+    await pending.getByRole("button", { name: "提交回答", exact: true }).click();
+    await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    expect(await list(page)).toMatchObject([{ auth: { kind: "password" }, authState: { password: "unconfigured" } }]);
+  } finally {
+    await close();
+    await remote.close();
+  }
+});
+
+test("B04 B05 更换共享跳板先列出目标、工作区模板和规则", async () => {
+  const { page, close } = await openApp();
+  try {
+    await openSsh(page);
+    const add = (name: string, jumpHostId?: string) =>
+      desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", { name, host: `${randomUUID()}.example.test`, user: "fixture", authKind: "password", expectedRevision: null, jumpHostIds: jumpHostId ? [jumpHostId] : [] });
+    const a = await add("A");
+    const b = await add("B", a.hostId);
+    const c = await add("C", b.hostId);
+    const d = await add("D", c.hostId);
+    const alternative = await add("备用跳板");
+    await desktopCall(page, "ssh.workspace.templates.save", { name: "D 的模板", layout: { kind: "one" }, panes: [{ hostId: d.hostId }] });
+    await desktopCall(page, "ssh.forwarding.rules.save", { name: "D 的规则", hostId: d.hostId, mode: "local", listenPort: 43190, target: { host: "127.0.0.1", port: 2222 }, resume: false });
+    await selectHost(page, "C");
+    await edit(page);
+    const form = dialog(page);
+    await expect(form.getByTestId("ssh-route-preview")).toHaveText("Engine → A → B → C");
+    await form.getByLabel("更换直接跳板", { exact: true }).selectOption(alternative.hostId);
+    await form.getByTestId("ssh-host-save").click();
+    const confirm = page.getByRole("dialog", { name: "确认修改 SSH 路由", exact: true });
+    await expect(confirm).toContainText("当前 · Engine → A → B → C → D");
+    await expect(confirm).toContainText("修改后 · Engine → 备用跳板 → C → D");
+    await expect(confirm).toContainText("D 的模板");
+    await expect(confirm).toContainText("D 的规则");
+    expect((await list(page)).find(({ id }) => id === c.hostId)?.jumpHostIds).toEqual([b.hostId]);
+    await confirm.getByRole("button", { name: "确认修改", exact: true }).click();
+    await expect(form).toBeHidden();
+    expect((await list(page)).find(({ id }) => id === c.hostId)?.jumpHostIds).toEqual([alternative.hostId]);
+  } finally {
+    await close();
+  }
+});
+
 test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证补丁", async () => {
   const { app, page, vault, close } = await openApp();
   try {
@@ -172,7 +240,7 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     await form.getByLabel("密码", { exact: true }).fill(password);
     await form.getByLabel("端口", { exact: true }).fill("2222");
     await form.getByLabel("标签").fill("研发，验收");
-    await form.getByText("高级连接设置", { exact: true }).click();
+    await form.getByText("高级", { exact: true }).click();
     await form.getByLabel("连接超时（秒）").fill("45");
     await form.getByLabel("协议保活间隔（秒）").fill("0");
     await expect(form.getByTestId("ssh-host-save")).toBeInViewport();

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { parseQuickEndpoint } from "../shared/quick-connection.js";
 import { ConnectionStatus } from "../shared/trust.js";
 import type { SshManager } from "./manager.js";
+import { OwnedHostId } from "./auth-profile.js";
 
 const desktop = { plugin: "ssh", desktopOnly: true, exposable: false, defaultExposed: false } as const;
 const target = z.strictObject({ id: z.uuidv4() });
@@ -19,7 +20,13 @@ export const sshQuickConnectionDescriptors = {
     scope: "execute",
     risk: "high",
     idempotency: "handler",
-    input: target.extend({ endpoint: z.string().min(1).max(400), password: z.string().max(4096).optional() }),
+    input: target.extend({
+      endpoint: z.string().min(1).max(400),
+      authKind: z.enum(["password", "agent"]).default("password"),
+      password: z.string().max(4096).optional(),
+      jumpHostIds: z.array(OwnedHostId).max(1).optional(),
+      routeDisabled: z.boolean().optional(),
+    }),
     output: z.strictObject({ hostId: z.string() }),
   }),
   quickConnectionStatus: defineCapabilityDescriptor({
@@ -50,12 +57,13 @@ export function registerQuickConnections(api: HuhuApi, manager: SshManager) {
     if (caller !== "desktop") throw errors.permissionDenied("临时 SSH 连接");
   };
   api.defineCapability(
-    bindCapability(descriptors.quickConnectionStart, ({ caller, signal }, { id, endpoint, password }) => {
+    bindCapability(descriptors.quickConnectionStart, ({ caller, signal }, { id, endpoint, password, authKind, jumpHostIds, routeDisabled }) => {
       assertDesktop(caller);
       const address = parseQuickEndpoint(endpoint);
       if (!address || (address.host.includes(":") && isIP(address.host) !== 6)) throw errors.invalidInput("请输入 user@host[:port] 格式的 SSH 目标");
+      if (authKind === "agent" && password) throw errors.invalidInput("密码仅适用于密码认证");
       signal.throwIfAborted();
-      return manager.startQuick(id, address, password);
+      return manager.startQuick(id, address, password, { authKind, ...(jumpHostIds && { jumpHostIds }), ...(routeDisabled !== undefined && { routeDisabled }) });
     }),
   );
   api.defineCapability(

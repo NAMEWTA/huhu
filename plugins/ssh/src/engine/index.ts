@@ -25,6 +25,7 @@ import { registerDeviceProxies } from "./device-proxy-capabilities.js";
 import { DeviceProxies } from "./device-proxies.js";
 import { dialOutboundProxy } from "./outbound-proxy-dial.js";
 import { SshManager } from "./manager.js";
+import { knownHostRouteScope } from "./known-hosts.js";
 import { WorkspaceTemplates } from "./workspace-templates.js";
 import { WorkspaceRuns } from "./workspace-runs.js";
 import { FileSessions } from "./file-sessions.js";
@@ -81,6 +82,23 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   const templates = new WorkspaceTemplates(api.vault.files, hosts);
   const forwardRules = new ForwardRules(api.vault.files, hosts);
   const monitorPanels = new MonitorPanels(api.vault.files, hosts);
+  const routeReferences = (ids: ReadonlySet<string>) => ({
+    templates: templates
+      .list()
+      .filter(({ panes }) => panes.some(({ hostId }) => ids.has(hostId)))
+      .map(({ id, name, revision }) => ({ id, name, revision })),
+    rules: forwardRules
+      .list()
+      .filter(({ hostId }) => ids.has(hostId))
+      .map(({ id, name, revision }) => ({ id, name, revision })),
+  });
+  const preview = (edit: EditHostRoutes) => hosts.previewRoutes(edit, routeReferences);
+  const verifyPreview = (edit: EditHostRoutes) => {
+    const current = preview(edit);
+    if (edit.previewRevision === undefined) {
+      if (current.hosts.some(({ id }) => !edit.targets.some(({ hostId }) => hostId === id)) || current.templates.length || current.rules.length) throw errors.invalidInput("请先预览受影响的 SSH 路由和资源");
+    } else if (edit.previewRevision !== current.revision) throw errors.versionConflict(current.revision);
+  };
   const preferences = new SshPreferences(api.vault.files);
   const outboundProxies = new OutboundProxies(api.vault.files, credentialHost);
   const deviceProxies = credentialHost && new DeviceProxies(credentialHost);
@@ -232,6 +250,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   api.defineCapability(bindCapability(sshCapabilityDescriptors.resourcesConnectionList, (context) => publicProbes.list(context)));
   api.defineCapability(bindCapability(sshCapabilityDescriptors.resourcesTrustDecide, (context, input) => publicProbes.decide(context, input)));
   api.defineCapability(bindCapability(sshCapabilityDescriptors.keyboardRespond, (context, input) => publicProbes.respondKeyboard(context, input)));
+  api.defineCapability(bindCapability(sshCapabilityDescriptors.passwordRespond, (context, input) => publicProbes.respondPassword(context, input)));
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.jobsList, (context, { hostId }) => {
       if (!publicJobs) return [];
@@ -596,6 +615,12 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
     }),
   );
   api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.routesPreview, ({ caller }, input) => {
+      if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("SSH 路由预览");
+      return preview(input);
+    }),
+  );
+  api.defineCapability(
     bindCapability(sshCapabilityDescriptors.routesEdit, (context, input) => {
       const { caller, signal } = context;
       const apply = async (edit: EditHostRoutes, assertCurrent?: () => void) => {
@@ -603,9 +628,10 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
         for (const id of result.updated) api.events.publish("entity.changed", { kind: "ssh-host", id, op: "updated" });
         return result;
       };
-      if (isWorkbenchCaller(caller)) return apply({ targets: input.targets, change: input.change });
+      if (isWorkbenchCaller(caller)) return apply(input, () => verifyPreview(input));
       if (!hostIntents || !("intentKey" in input)) throw errors.invalidInput("外部 SSH 路由编辑需要原路由绑定与意图键");
       const { targets, change, bindings, intentKey } = input;
+      if (change.action === "setJump") throw errors.permissionDenied("SSH 跳板配置管理");
       const ids = targets.map(({ hostId }) => hostId);
       const authorize = () => {
         const routes = boundSshRoutes(api.vault.files, context, bindings);
@@ -636,18 +662,30 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.hostsConfigure, async (context, request) => {
-      const { intentKey, routeRevision, ...input } = request;
-      const save = async (assertCurrent?: () => void) => {
-        const saved = await hosts.configure(input, context.signal, assertCurrent);
+      const { intentKey, routeRevision, routePreviewRevision, ...input } = request;
+      const save = async (assertCurrent?: () => void, verify?: () => void) => {
+        const saved = await hosts.configure(input, context.signal, assertCurrent, verify);
         api.events.publish("entity.changed", { kind: "ssh-host", id: saved.hostId, op: input.hostId ? "updated" : "created" });
         return saved;
       };
       if (input.viaShell !== undefined && context.caller !== "desktop") throw errors.permissionDenied("SSH ViaShell 设置");
-      if (context.caller === "web") {
+      if (context.caller.startsWith("web:")) {
         if (input.outboundProxy !== undefined) throw errors.permissionDenied("SSH 出站代理选择");
         if (input.credentials.some(({ purpose, action }) => purpose === "identityFile" && action === "replace")) throw errors.permissionDenied("SSH 本机身份文件");
       }
-      if (isWorkbenchCaller(context.caller)) return save();
+      if (isWorkbenchCaller(context.caller)) {
+        const hostId = input.hostId;
+        const current = hostId && readPortableHosts(api.vault.files, new Set([hostId]))[0];
+        if (current && input.expectedRevision && (current.jumpHostIds[0] !== input.jumpHostIds[0] || (input.routeDisabled !== undefined && Boolean(current.routeDisabled) !== input.routeDisabled))) {
+          const edit: EditHostRoutes = {
+            targets: [{ hostId: current.id, expectedRevision: input.expectedRevision }],
+            change: { action: "setJump", jumpHostId: input.jumpHostIds[0] ?? null, ...(input.routeDisabled !== undefined && { enabled: !input.routeDisabled }) },
+            ...(routePreviewRevision && { previewRevision: routePreviewRevision }),
+          };
+          return save(undefined, () => verifyPreview(edit));
+        }
+        return save();
+      }
       const { hostId, expectedRevision } = input;
       if (!hostIntents || !intentKey || !routeRevision || !hostId || !expectedRevision) throw errors.invalidInput("外部编辑需要已授权主机、主机版本、路由版本和意图键");
       externalSshOwner(context);
@@ -774,8 +812,19 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
     bindCapability(sshCapabilityDescriptors.knownHostsList, (context) => {
       if (isWorkbenchCaller(context.caller)) return manager.knownHosts();
       const routes = visibleSshRoutes(api.vault.files, context);
-      const addresses = new Set([...routes.values()].map(({ host, port }) => JSON.stringify([host, port])));
-      return manager.knownHosts().filter(({ host, port }) => addresses.has(JSON.stringify([host, port])));
+      const addresses = new Set(
+        [...routes.values()].map(({ host, port, route }) =>
+          JSON.stringify([
+            host,
+            port,
+            knownHostRouteScope(
+              route.map(({ hostId, ...hop }) => ({ id: hostId, ...hop })),
+              route.length - 1,
+            ),
+          ]),
+        ),
+      );
+      return manager.knownHosts().filter(({ host, port, routeScope }) => addresses.has(JSON.stringify([host, port, routeScope])));
     }),
   );
   api.defineCapability(
@@ -799,7 +848,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
         authorize: () => {
           const chain = readBoundRoute(api.vault.files, context, { hostId, routeRevision });
           const target = chain.at(-1)!;
-          if (key.host !== target.host || key.port !== target.port) throw errors.notFound("当前获准主机的原指纹");
+          if (key.host !== target.host || key.port !== target.port || key.routeScope !== knownHostRouteScope(chain, chain.length - 1)) throw errors.notFound("当前获准主机的原指纹");
           return chain.map(({ id }) => id);
         },
         run: forget,

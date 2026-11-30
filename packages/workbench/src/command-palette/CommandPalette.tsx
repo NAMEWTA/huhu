@@ -23,7 +23,9 @@ export interface CommandPaletteProps {
 
 /** 搜索结果按来源分组（规格：最近、命令、笔记、任务、档案、收件箱）。 */
 const RESULT_GROUPS: { kind: string; label: string }[] = [
-  { kind: "note", label: "笔记" },
+  { kind: "note", label: "原文" },
+  { kind: "wiki", label: "Wiki" },
+  { kind: "memory", label: "记忆" },
   { kind: "task", label: "任务" },
   { kind: "archive", label: "档案" },
   { kind: "capture", label: "收件箱" },

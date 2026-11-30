@@ -72,7 +72,11 @@
       "homecli.machines.maintenance",
       "homecli.machines.change",
       "homecli.machines.shell",
-      "homecli.machines.terminal"
+      "homecli.machines.terminal",
+      "homecli.runtime.status",
+      "homecli.runtime.prepare",
+      "homecli.runtime.cancel",
+      "homecli.runtime.update"
     ],
     "fileKinds": []
   }

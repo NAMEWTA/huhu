@@ -165,9 +165,8 @@ export class HcMachines {
     return this.run(current, id, `Shell · ${row.name}`, row.id, { on: row.id, ...(cwd && { cwd }) }, { cwd, kind: "shell" });
   }
 
-  private maintenance(current: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, args: string[], target?: string) {
-    const executable = this.core.executable();
-    if (!executable) throw unavailable("Engine 宿主找不到已安装的 hc");
+  private async maintenance(current: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, args: string[], target?: string) {
+    const executable = this.core.executable() ?? await this.core.prepareExecutable();
     return this.run(current, id, label, null, { argv: [executable, ...args], env: this.core.commandEnvironment() }, { args, target });
   }
 

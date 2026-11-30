@@ -64,7 +64,7 @@ test.skipIf(!bin)(
     const ackGate = makeDir("receipt-ack");
     writeFileSync(path.join(ackGate, "dispatch-id"), "fixture-failed-with-error");
     const protection = new TestProtection(desktopUserData);
-    vi.stubEnv("HUHU_HERDR_BIN", bin!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", bin!);
     vi.stubEnv("HUHU_NODE_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", makeDir("provider-home"));
