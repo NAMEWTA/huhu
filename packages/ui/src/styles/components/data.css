@@ -116,8 +116,10 @@
   opacity: 0;
   pointer-events: none;
 }
+/* A modal opened from a row still receives pointer events when the pointer leaves the row. */
 .hu-data-table tr:hover .hu-data-table-actions,
-.hu-data-table tr:focus-within .hu-data-table-actions {
+.hu-data-table tr:focus-within .hu-data-table-actions,
+.hu-data-table-actions:has(dialog[open]) {
   opacity: 1;
   pointer-events: auto;
 }
