@@ -51,3 +51,11 @@ Wiki 旧回归曾在来源重授权与对账交错时触发发布冲突。编译
 - P1 · `4d433a44` 将受影响技能草案 Markdown 按受管根加入删除事务，自动生成的草案无需额外授权资源记录。新增夹具直接用整理使用的 `writeSkillDraft`，核对无授权记录时 `SKILL.md` 在原 Vault 与按当前治理恢复出的 Vault 中均已移除，清理状态为 `cleared`。
 - P2 · `55e48ec9` 在墓碑事务中按受管 L0 导航的独立引用行筛掉被遗忘条目，保全同一个索引里的其他引用和人工段落。版本读取立即拒绝带已删除引用的旧内容，后台处理受影响的历史与操作副本。导入旧备份时重放同样的行过滤。
 - Linux 持锁运行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-forget.engine.test.ts`。3 例通过。原始日志 `M09b-wiki-maintenance/knowledge-forget.engine.test.ts.latest.log`。[第三轮审查](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/review/t245-review03.md)
+
+### 第六批整合复查
+
+- 状态 — 实施完成，待 Lead 复跑。修复提交 `70763e38`。
+- `main@ba5104c0` 的 `e2e-6-19.log` 在第 41 行删除无关笔记时返回 `NOT_FOUND`。Engine 定向回归暂停系统回收站适配器，在途发布另一条记忆的墓碑，再恢复删除。修复前，已完成的文件移动被通用发布戳判断改判为失败。
+- Dispatcher 复用精确路径回执条件。本机桌面所有者已通过提交前校验、完成同一路径删除时，保留系统回收站回执。受管文件从回收站还原后，原路径、旧引用和检索仍受墓碑限制。无关文件可还原并读回原正文。
+- 在共享锁内以 `volta run --node 24.22.1 pnpm exec vitest run <文件>` 逐文件运行遗忘 Engine 与 Kernel 授权回归，各 3 例通过。用相同锁以 `pnpm --filter <包名> run typecheck` 核对 Kernel 和 Notes，均退出 0。原始记录在 M08 附件目录的 `e2e-6-19-*.log`。
+- 待 Lead 复跑 `tests/e2e/knowledge/memory-lifecycle.spec.ts`「M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔记仍可还原」。Worker 使用 Linux Engine 和可控系统删除端口，真实 XDG Trash、Electron E2E、Windows/macOS 及打包留给整合验证。
