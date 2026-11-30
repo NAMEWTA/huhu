@@ -72,3 +72,29 @@
 - `pnpm exec vitest run plugins/ssh/test/public-resources.engine.test.ts -t 'edits SSH routes|changes only the owned SSH workspace layout|binds directory commits|runs archives'` — 10 项通过，54 项未选中。包含原失败的两项和八项相关回归。原命令使用共享验证锁及 Node 24.22.1。[定向日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/public-resources-route-rebind.log)
 - `pnpm --filter @huhu/plugin-ssh run typecheck` — 持锁退出 0。`git diff --check` 通过。[类型检查](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/typecheck-route-rebind.log)
 - Lead 仍按上文运行 Linux Playwright。真实 SSH 主机和密钥、真实远程 HC、Windows/macOS 和发布包未验证（用户自测）。
+
+### task07 第二轮审查修复
+
+实施完成，待 Lead 验收。修复提交 `ea329dd0ac210887cf5e9a957dc8983c260e9eae`。
+
+移除旧 `HostStore`、旧主机 schema、混合目录和修复 UI。现行主机走 `ModuleCredentials`，外部目录仍使用产品自己的授权及脱敏视图。回环 Engine 夹具核对旧 JSON 不进入目录，按旧 ID 连接返回 `NOT_FOUND`，原文件字节保留。
+
+目录、路由和配置操作继续复用现行 `ModuleCredentials`。 [凭据配置](../../../../../plugins/ssh/src/engine/host-configurations.ts)
+
+命令使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1` 前缀，逐文件和逐包串行运行。
+
+- `pnpm exec vitest run plugins/ssh/test/host-auth.engine.test.ts`，10 项通过。[task07-green-host-auth.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-host-auth.log)
+- `pnpm exec vitest run plugins/ssh/test/route-edits.test.ts`，9 项通过。[task07-green-routes.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-routes.log)
+- `pnpm exec vitest run plugins/ssh/test/draft-and-keys.test.ts`，13 项通过。[task07-green-draft.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-draft.log)
+- `pnpm exec vitest run plugins/ssh/test/identity-certificate.test.ts`，9 项通过。[task07-green-identity.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-identity.log)
+- `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[task07-type-ssh.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-type-ssh.log)
+- 身份文件套件的两个 OpenSSH 服务端用例因未设置 `HUHU_TEST_OPENSSH_SSHD` 跳过。
+- 合并基线上的新增回归复现问题。[task07-red-hosts.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-red-hosts.log)
+
+Lead 复跑以下 Playwright 用例。
+
+- `tests/e2e/ssh/host-records.spec.ts` · A01 SSH 主机目录在桌面和 Web 按账号标签筛选，网格保留选区并移动所选
+- `tests/e2e/ssh/host-records.spec.ts` · SSH 保存版本、保持编辑失败草稿、复制与显式修改认证补丁
+- `tests/e2e/ssh/trust.spec.ts` · B01 B03 B04 四跳连接分别核对指纹及 C 的两轮回答，断开清理所有跳点
+
+未运行 Linux Playwright、截图、构建、打包和全量套件。Windows、macOS、真实 SSH 主机和密钥、真实远程 HC machine 及 release 打包未验证（用户自测）。

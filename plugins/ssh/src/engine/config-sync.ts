@@ -126,7 +126,7 @@ export class SshConfigSync {
   private async snapshot(source: Source) {
     const { text, fingerprint, mode } = await readSource(source.path);
     const parsed = readSyncBlock(text, source.alias);
-    const directory = (await this.hosts.list()).filter((host): host is ManagedHost => "revision" in host);
+    const directory = await this.hosts.list();
     const host = directory.find(({ id }) => id === source.hostId);
     if (!host) throw errors.notFound("SSH 主机");
     const baseFile = `.huhu/ssh/config-sync/${digest(JSON.stringify([path.normalize(source.path), source.alias.toLowerCase(), host.id]))}.json`;

@@ -20,7 +20,7 @@ import { HostRecordActionDialog } from "./HostRecordActionDialog.js";
 import { KnownHostsPanel } from "./KnownHostsPanel.js";
 import { AuthenticationDialog } from "./AuthenticationDialog.js";
 import { KeyLibraryPanel } from "./KeyLibraryPanel.js";
-import { authAvailability, authLabels, type ManagedHost } from "./host-record.js";
+import { authAvailability, authLabels, type Host } from "./host-record.js";
 import { WorkspaceLibrary } from "./WorkspaceLibrary.js";
 import { ForwardingPanel } from "./ForwardingPanel.js";
 import { MonitorDashboard } from "./MonitorDashboard.js";
@@ -51,7 +51,7 @@ function execStatus(result: WorkbenchExecResult): string {
 }
 
 type Tab = "overview" | "terminal" | "exec" | "files" | "audit" | "known";
-type HostAction = { kind: "create" } | { kind: "edit" | "copy" | "remove"; host: ManagedHost };
+type HostAction = { kind: "create" } | { kind: "edit" | "copy" | "remove"; host: Host };
 const CONNECTIONS = "ssh.connections.status";
 const routeStages: Record<ConnectionHop["stage"], string> = {
   dialing: "拨号",
@@ -81,7 +81,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const qc = useQueryClient();
   const desktop = Boolean(desktopHost());
   const { fileOpenMode, hiddenNavigation } = useDevicePreferences();
-  const hosts = useCapability<ManagedHost[]>("ssh.hosts.list", {});
+  const hosts = useCapability<Host[]>("ssh.hosts.list", {});
   const directory = useCapability<z.output<typeof DirectoryView>>("ssh.hosts.directory", {});
   const connections = useCapability<ConnectionStatus[]>(CONNECTIONS, {});
   const refetchConnections = connections.refetch;
@@ -173,7 +173,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
 
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-  async function connect(h: Pick<ManagedHost, "id">) {
+  async function connect(h: Pick<Host, "id">) {
     setConnectError(null);
     setRequestHost(h.id);
     setSel(h.id);
@@ -319,7 +319,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const audit = useCapability<{ at: string; action: string; hostId: string; result?: string; detail?: string }[]>("ssh.audit.list", { limit: 100 });
   const searchTerms = hostSearchTerms(query);
   const shown = (hosts.data ?? []).filter((h) => matchesHostSearch(h, searchTerms));
-  let nextRoute: ManagedHost[] = [];
+  let nextRoute: Host[] = [];
   if (host) {
     try {
       nextRoute = routeForHost(new Map(hosts.data?.map((item) => [item.id, item])), host.id).slice(0, -1);
@@ -327,7 +327,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       // The route editor displays missing or invalid configuration separately from the last connection.
     }
   }
-  async function disconnect(h: ManagedHost, attemptId?: string) {
+  async function disconnect(h: Host, attemptId?: string) {
     setConnectError(null);
     try {
       await engine.call("ssh.disconnect", { hostId: h.id, ...(attemptId && { attemptId }) }, { write: true });
@@ -348,7 +348,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     }
     showFileView(true);
   }
-  async function openHostFiles(h: ManagedHost) {
+  async function openHostFiles(h: Host) {
     if (openingFiles) return;
     setSel(h.id);
     setTab("overview");
@@ -480,7 +480,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       />,
     );
   if (showDirectory) {
-    function openFromDirectory(h: ManagedHost) {
+    function openFromDirectory(h: Host) {
       setSel(h.id);
       setActiveShell(null);
       setResult(null);
@@ -931,20 +931,22 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 <span>会话策略</span>
                 <code>独立 PTY / Exec · 用户断开后撤销租约</code>
               </div>
-              <div className="row">
-                <span className="hu-flex-fill" />
-                <Button data-testid="ssh-host-edit" onClick={() => setHostAction({ kind: "edit", host })}>
-                  编辑主机
-                </Button>
-                {desktop ? (
-                  <>
-                    <Button onClick={() => setHostAction({ kind: "copy", host })}>复制主机</Button>
-                    <Button variant="danger" onClick={() => setHostAction({ kind: "remove", host })}>
-                      删除主机
-                    </Button>
-                  </>
-                ) : null}
-              </div>
+              {host ? (
+                <div className="row">
+                  <span className="hu-flex-fill" />
+                  <Button data-testid="ssh-host-edit" onClick={() => setHostAction({ kind: "edit", host })}>
+                    编辑主机
+                  </Button>
+                  {desktop ? (
+                    <>
+                      <Button onClick={() => setHostAction({ kind: "copy", host })}>复制主机</Button>
+                      <Button variant="danger" onClick={() => setHostAction({ kind: "remove", host })}>
+                        删除主机
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
             </section>
           </div>
         ) : host && tab === "exec" ? (

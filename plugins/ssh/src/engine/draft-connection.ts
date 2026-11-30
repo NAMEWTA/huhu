@@ -29,7 +29,7 @@ export async function testSshDraft(hosts: HostConfigurations, manager: SshManage
   if ((hostId === undefined) !== (expectedRevision === null)) throw errors.invalidInput("SSH 主机 ID 和预期版本必须一起提供");
   const existing = await hosts.list();
   signal.throwIfAborted();
-  const saved = existing.find((host): host is ManagedHost => host.id === hostId && "revision" in host);
+  const saved = existing.find((host) => host.id === hostId);
   if (hostId && !saved) throw errors.notFound("SSH 主机不存在");
   if (saved && saved.revision !== expectedRevision) throw errors.versionConflict(saved.revision);
   const id = hostId ?? "ssh-draft";
@@ -49,14 +49,13 @@ export async function testSshDraft(hosts: HostConfigurations, manager: SshManage
   const byId = new Map(existing.map((host) => [host.id, host]));
   byId.set(id, draft);
   const chain = routeForHost(byId, id);
-  if (chain.some((host) => !("revision" in host))) throw errors.invalidInput("请先重新配置旧式跳板主机");
   const validate =
     boundRoute &&
     (() => {
       if (workspaceTarget(boundRoute()) !== workspaceTarget(chain)) throw errors.permissionDenied("SSH 草稿必须使用已授权的主机与路由");
     });
   validate?.();
-  return manager.testDraft(chain as ManagedHost[], (connect) => hosts.withDraftAuthentication({ ...input, ...normalized }, saved, connect), signal, validate);
+  return manager.testDraft(chain, (connect) => hosts.withDraftAuthentication({ ...input, ...normalized }, saved, connect), signal, validate);
 }
 
 export function registerSshDraft(api: HuhuApi, hosts: HostConfigurations, manager: SshManager): void {

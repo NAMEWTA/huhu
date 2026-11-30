@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { ReceiptLog, VaultFiles, VaultWatcher, type FileChange } from "../src/index.js";
+import { ReceiptLog, SystemDeletion, VaultFiles, VaultWatcher, type FileChange } from "../src/index.js";
 
 const dirs: string[] = [];
 const watchers: VaultWatcher[] = [];
@@ -26,6 +26,31 @@ async function until(cond: () => boolean, ms = process.platform === "win32" ? 10
   const end = Date.now() + ms;
   while (!cond() && Date.now() < end) await new Promise((r) => setTimeout(r, 25));
 }
+
+test.each(["native", "polling"] as const)("系统回收站立即还原同一文件会在 %s 模式上报新建事件", async (mode) => {
+  const { root, receipts, seen, w } = await setup({ forcePolling: mode === "polling" });
+  expect(w.mode).toBe(mode);
+  const files = new VaultFiles(root, receipts);
+  const relative = "原始 数据 · 副本.json";
+  const contents = Buffer.from('{ "值": 42 }\r\n');
+  await files.write(relative, contents, { expectedVersion: null });
+  w.poll();
+  expect(seen).toEqual([]);
+  receipts.record(relative, files.currentVersion(relative)!);
+  const trash = path.join(root, ".huhu", "trash-fixture");
+  mkdirSync(trash, { recursive: true });
+  const saved = path.join(trash, relative);
+  const deletion = new SystemDeletion(files, async ({ path: original }) => {
+    renameSync(files.abs(original), saved);
+    return true;
+  });
+  expect(await deletion.remove(relative, { owner: "desktop" })).toMatchObject({ status: "removed", disposition: "trash" });
+  renameSync(saved, files.abs(relative));
+  if (mode === "polling") w.poll();
+  else await until(() => seen.length > 0);
+  expect(seen).toEqual([{ path: relative, change: "created" }]);
+  expect(files.read(relative)?.bytes).toEqual(contents);
+});
 
 describe("目录变化（A05）", () => {
   test("目录删除事件补报该目录内仍在快照中的文件删除", async () => {

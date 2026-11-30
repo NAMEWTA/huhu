@@ -154,6 +154,16 @@ export class KnowledgeCatalog {
     }, document);
   }
 
+  async observeRegisteredFile(source: KnowledgeSource) {
+    if (source.locator.kind !== "vault") throw errors.invalidInput("请选择 Vault 文件来源");
+    const rel = this.registeredFilePath(source.sourceId, source.locator.path);
+    return this.observeFile(rel, source.scope);
+  }
+
+  private registeredFilePath(id: string, fallback: string) {
+    return Object.entries(this.notes.identities()).find(([, noteId]) => id === noteId)?.[0] ?? fallback;
+  }
+
   async observeSession(session: z.input<typeof KnowledgeSessionIdentity>, fragment: { id: string; text: string }, scope: KnowledgeScope): Promise<KnowledgeSource> {
     const locator = KnowledgeSourceLocator.parse({ kind: "session", session });
     const sourceId = `src-${fullHash(JSON.stringify([locator, fragment.id]))}`;
@@ -219,7 +229,7 @@ export class KnowledgeCatalog {
     }
     const current = this.source(id, view);
     if (current?.locator.kind !== "vault" || current.sourceRevision !== revision) throw unavailable();
-    const rel = Object.entries(this.notes.identities()).find(([, noteId]) => id === noteId)?.[0] ?? current.locator.path;
+    const rel = this.registeredFilePath(id, current.locator.path);
     const observed = await normalizeVaultSource(this.files.root, rel, current.format).catch((error: unknown) => {
       if ((error as NodeJS.ErrnoException).code === "ENOENT" || (error instanceof HuhuError && error.code === "NOT_FOUND")) throw unavailable();
       throw error;

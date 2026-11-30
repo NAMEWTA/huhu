@@ -1,0 +1,223 @@
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { encodeKnowledgeRef, type KnowledgeSource } from "@huhu/contracts";
+import { expect, test } from "vitest";
+import { knowledgeRecordStep } from "../src/engine/knowledge/catalog.js";
+import { readMaintenanceEvidence, type MaintenanceEvidence } from "../src/engine/knowledge/maintenance-evidence.js";
+import { consolidateRows, coreWrites } from "../src/engine/knowledge/maintenance-policy.js";
+import { MaintenanceWork, maintenanceFingerprint } from "../src/engine/knowledge/maintenance-work.js";
+import { memoryRef, type MemoryRecord } from "../src/engine/knowledge/memory.js";
+import { memoryUse, memoryUseWrites } from "../src/engine/knowledge/memory-use.js";
+import { hashKnowledgeBytes, vaultEvidenceRoot } from "../src/engine/knowledge/normalize-source.js";
+import { repeatedWorkflow, writeSkillDraft } from "../src/engine/knowledge/skill-drafts.js";
+import { KNOWLEDGE_DIR } from "../src/engine/knowledge/publication.js";
+import { knowledgeFixture } from "./fixtures/knowledge.js";
+
+const now = Date.parse("2026-12-01T12:00:00Z");
+const at = new Date(now).toISOString();
+const day = 86_400_000;
+const row = (id: string, patch: Partial<MemoryRecord> = {}): MemoryRecord => ({
+  id: "mem-" + id.padEnd(5, "0"),
+  revision: "r1",
+  path: "Memories/" + id + ".md",
+  statement: "项目使用 Qt6",
+  scope: { projectId: "p" },
+  sourceRefs: [],
+  validFrom: null,
+  validTo: null,
+  recordedAt: at,
+  origin: "owner",
+  type: "decision",
+  status: "active",
+  core: false,
+  confirmed: true,
+  fact: { subject: "项目", attribute: "界面框架" },
+  ...patch,
+});
+
+test("maintenance resumes an expired durable lease, fences an old worker and commits a checkpoint once", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-work-"));
+  let clock = now;
+  const f = knowledgeFixture(dir.path);
+  const key = maintenanceFingerprint(["consolidate", "scope", "r1"]);
+  const first = new MaintenanceWork(f.catalog.writer, () => clock);
+  const stale = await first.claim(f.catalog.writer.snapshot(), key, "first", 20_000, 500, () => true);
+  expect(stale?.work.attempt).toBe(1);
+  const secondCatalog = knowledgeFixture(dir.path).catalog;
+  const second = new MaintenanceWork(secondCatalog.writer, () => clock);
+  expect(await second.claim(secondCatalog.writer.snapshot(), key, "second", 20_000, 500, () => true)).toBeUndefined();
+  clock += 45_001;
+  const next = await second.claim(secondCatalog.writer.snapshot(), key, "second", 20_000, 500, () => true);
+  expect(next?.work.attempt).toBe(2);
+  const write = knowledgeRecordStep(KNOWLEDGE_DIR + "/test-maintenance/checkpoint.json", { last: "batch-1" }, null);
+  await expect(first.settle(stale!, "retry", { calls: 0, chargedTokens: 0 }, [], [], () => true)).resolves.toBeUndefined();
+  await expect(first.settle(stale!, "committed", { calls: 1, chargedTokens: 100 }, [], [write], () => true)).resolves.toBeUndefined();
+  expect(secondCatalog.writer.snapshot().read(write.path)).toBeNull();
+  expect(second.state(secondCatalog.writer.snapshot(), key)).toMatchObject({ token: next!.work.token, state: "leased" });
+  await second.settle(next!, "committed", { calls: 1, chargedTokens: 50 }, [], [write], () => true);
+  const view = secondCatalog.writer.snapshot();
+  expect(view.read(write.path)).not.toBeNull();
+  expect(second.result(view, "second")).toMatchObject({ state: "committed", maintenance: { usage: { calls: 1, chargedTokens: 50, dayTokens: 550 } } });
+  expect(await second.claim(view, key, "repeat", 20_000, 500, () => true)).toBeUndefined();
+});
+
+test("failures leave the input pending through retry and publish dead letter without a checkpoint", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-retry-"));
+  const f = knowledgeFixture(dir.path);
+  let clock = now;
+  const work = new MaintenanceWork(f.catalog.writer, () => clock);
+  const snapshot = () => f.catalog.writer.snapshot();
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const lease = await work.claim(snapshot(), "job", "occurrence-" + attempt, 10_000, 500, () => true);
+    expect(lease?.work.attempt).toBe(attempt);
+    await work.settle(lease!, "retry", { calls: 1, chargedTokens: 30 }, [], [], () => true, "timeout");
+    clock += 90_000;
+  }
+  expect(work.state(snapshot(), "job")?.state).toBe("dead-letter");
+  expect(work.result(snapshot(), "occurrence-3")).toMatchObject({ state: "dead-letter", maintenance: { reason: "timeout", usage: { dayTokens: 90 } } });
+  expect(await work.claim(snapshot(), "job", "repeat", 10_000, 500, () => true)).toBeUndefined();
+});
+
+test("consolidation keeps an existing fact active pending a replacement decision and protects a locked note", () => {
+  const prior = row("a");
+  const candidate = row("b", { statement: "项目使用 GTK4", confirmed: false, origin: "third-party", status: "candidate" });
+  const distinctTime = row("past", { statement: "项目使用 X11", validFrom: "2020-01-01T00:00:00Z", validTo: "2021-01-01T00:00:00Z", status: "candidate" });
+  const locked = row("c", { locked: true, statement: "锁定内容", fact: { subject: "另一个项目", attribute: "依赖" } });
+  const lockedCopy = row("d", { statement: locked.statement, status: "candidate", fact: { subject: "另一个项目", attribute: "依赖" } });
+  const result = consolidateRows([prior, candidate, distinctTime, locked, lockedCopy], [{ ...prior, validFrom: "2025-01-01T00:00:00Z" }, candidate, distinctTime, locked, lockedCopy], () => true);
+  expect(result.edits.get(candidate.id)).toMatchObject({ status: "candidate", replaces: memoryRef(prior) });
+  expect(result.edits.get(prior.id)).toBeUndefined();
+  expect(result.edits.get(distinctTime.id)).toBeUndefined();
+  expect(result.edits.get(locked.id)).toBeUndefined();
+  expect(result.changes).toContainEqual({ kind: "skipped", ref: memoryRef(lockedCopy), reason: "locked-or-edited" });
+});
+
+test("core promotion needs two distinct use sessions and refuses to replace an edited index", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-core-"));
+  const f = knowledgeFixture(dir.path);
+  const a = row("core");
+  const weak = row("weak", { confirmed: false, origin: "observed", statement: "同一来源" });
+  f.put(a.path, a.statement);
+  f.put(weak.path, weak.statement);
+  const key = maintenanceFingerprint("core-fixture");
+  const memory = { get: (_view: unknown, id: string) => (id === a.id ? a : id === weak.id ? weak : undefined) };
+  for (const subject of ["left", "left", "right"]) {
+    const before = f.catalog.writer.snapshot();
+    const writes = memoryUseWrites(
+      before,
+      memory,
+      {
+        caller: "desktop",
+        subject,
+        requestId: subject,
+        signal: new AbortController().signal,
+      },
+      [memoryRef(a), memoryRef(weak)],
+      at,
+    );
+    if (writes.length) await f.catalog.writer.commit({ expectedCommitSeq: before.commitSeq, intentKey: key + subject, fingerprint: key, writes });
+  }
+  const view = f.catalog.writer.snapshot();
+  expect(memoryUse(view, a, now).recentSessions).toBe(2);
+  const evidence = new Map([[weak.id, new Set(["one-root"])]]);
+  // Persist the managed Markdown manifests as the writer normally would.
+  const seed = [a, weak].map(({ path }) => {
+    const file = f.files.read(path)!;
+    return { action: "write" as const, path, expectedVersion: file.version, bytes: file.bytes };
+  });
+  await f.catalog.writer.commit({ expectedCommitSeq: view.commitSeq, intentKey: key + "managed", fingerprint: key, writes: seed });
+  const prepared = f.catalog.writer.snapshot();
+  const edits = new Map<string, MemoryRecord>();
+  const selected = coreWrites(prepared, f.files, "Memory/Core", [a, weak], [a, weak], evidence, edits, now, "promote");
+  expect(selected.changes).toMatchObject([{ kind: "promoted", ref: memoryRef(a) }]);
+  expect(edits.has(weak.id)).toBe(false);
+  const index = selected.writes[0]!.path;
+  await f.catalog.writer.commit({ expectedCommitSeq: prepared.commitSeq, intentKey: key + "index", fingerprint: key, writes: selected.writes });
+  const written = path.join(dir.path, index);
+  const generated = readFileSync(written, "utf8");
+  expect(generated).toContain(a.id);
+  const promoted = { ...a, core: true };
+  writeFileSync(written, "人工编辑保留");
+  const declined = coreWrites(f.catalog.writer.snapshot(), f.files, "Memory/Core", [promoted], [promoted], evidence, new Map(), now + 91 * day, "demote");
+  expect(declined.writes).toEqual([]);
+  expect(declined.changes).toMatchObject([{ kind: "skipped", reason: "core-file-changed" }]);
+  expect(readFileSync(written, "utf8")).toBe("人工编辑保留");
+
+  writeFileSync(written, generated);
+  const demoted = new Map<string, MemoryRecord>();
+  const again = coreWrites(f.catalog.writer.snapshot(), f.files, "Memory/Core", [promoted], [promoted], evidence, demoted, now + 91 * day, "demote");
+  expect(again.changes).toMatchObject([{ kind: "demoted", reason: "inactive-expired-or-unused" }]);
+  expect(demoted.get(a.id)).toMatchObject({ core: false, status: "active", statement: a.statement });
+});
+
+test("a Wiki quote and the original document keep a single provenance root", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-roots-"));
+  const f = knowledgeFixture(dir.path);
+  const quote = "A durable project decision.";
+  f.put("Origin.md", quote);
+  const a = row("proof");
+  const source = await f.catalog.observeFile("Origin.md", a.scope);
+  const base = f.catalog.writer.snapshot();
+  const rel = `${KNOWLEDGE_DIR}/records/sources/${source.sourceId}.json`;
+  const fingerprint = maintenanceFingerprint("grant-root-fixture");
+  await f.catalog.writer.commit({
+    expectedCommitSeq: base.commitSeq,
+    intentKey: fingerprint,
+    fingerprint,
+    writes: [knowledgeRecordStep(rel, { ...source, admittedHash: source.contentHash, permissions: { evidence: true, model: true, extract: true } }, base.read(rel)!.version)],
+  });
+  const id = "evd-precise";
+  const fragmentId = "frag-prooffixture";
+  await f.catalog.recordEvidence({
+    evidenceId: id,
+    fragmentId,
+    sourceId: source.sourceId,
+    sourceRevision: source.sourceRevision,
+    quoteHash: hashKnowledgeBytes(quote),
+    rootEvidenceIds: [vaultEvidenceRoot(source.contentHash)],
+    observedAt: at,
+    anchor: { kind: "bytes", range: { start: 0, end: Buffer.byteLength(quote) } },
+  });
+  const exact = encodeKnowledgeRef({ kind: "evidence", id, fragmentId, revision: source.sourceRevision });
+  const original = encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision });
+  const view = f.catalog.writer.snapshot();
+  const fragments = await Promise.all([exact, original].map((ref) => readMaintenanceEvidence(f.catalog, f.files, view, a, ref)));
+  expect(fragments.map((fragment) => fragment?.text)).toEqual([quote, quote]);
+  expect(new Set(fragments.flatMap((fragment) => fragment?.rootEvidenceIds ?? [])).size).toBe(1);
+});
+
+test("skill drafts need two disjoint verified successful attempts of the same workflow", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-skill-"));
+  const f = knowledgeFixture(dir.path);
+  const scope = { projectId: "fixture" };
+  const source = { scope } as KnowledgeSource;
+  const fragment = (index: number, roots: string[], succeeded = true): MaintenanceEvidence => ({
+    text: "verified workflow result",
+    current: () => true,
+    source,
+    rootEvidenceIds: roots,
+    workflow: {
+      taskId: "task-one",
+      attempt: "attempt-" + index,
+      succeeded,
+    },
+    ref: encodeKnowledgeRef({ kind: "evidence", id: "evd-fixture" + index, revision: "r1", fragmentId: "frag-fixture" + index }),
+  });
+  const first = fragment(1, ["same-root"]);
+  expect(repeatedWorkflow([first])).toBeUndefined();
+  expect(repeatedWorkflow([first, fragment(2, ["same-root"])])).toBeUndefined();
+  expect(repeatedWorkflow([first, fragment(2, ["other-root"], false)])).toBeUndefined();
+  const second = fragment(2, ["other-root"]);
+  const proposal = repeatedWorkflow([first, second])!;
+  const writes = writeSkillDraft(f.catalog.writer.snapshot(), "SkillDrafts", proposal.scope, proposal.taskId, {
+    title: "Check workflow",
+    description: "A repeatable procedure",
+    steps: ["Run check"],
+    roots: proposal.roots,
+    refs: [first.ref, second.ref],
+  });
+  expect(writes).toHaveLength(2);
+  expect(writes[0]!.bytes.toString()).toContain("1. Run check");
+  expect(JSON.parse(writes[1]!.bytes.toString())).toMatchObject({ state: "draft", rootEvidenceIds: ["other-root", "same-root"] });
+});

@@ -3,7 +3,7 @@ import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 import type { z } from "zod";
 import type { CopyHost, HostAuthSummary, HostRevision } from "../engine/auth-profile.js";
-import { type ManagedHost } from "./host-record.js";
+import { type Host } from "./host-record.js";
 import { t } from "./i18n.js";
 
 export function HostRecordActionDialog({
@@ -16,11 +16,11 @@ export function HostRecordActionDialog({
   onRefresh,
 }: {
   action: "copy" | "remove";
-  host: ManagedHost;
-  hosts: readonly ManagedHost[];
+  host: Host;
+  hosts: readonly Host[];
   onClose(): void;
   onApplied(hostId: string | null): Promise<void>;
-  onEdit(host: ManagedHost): void;
+  onEdit(host: Host): void;
   onRefresh(): Promise<void>;
 }) {
   const engine = useEngine();

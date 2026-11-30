@@ -18,3 +18,9 @@
 - Lead 运行 [unified-recall.spec.ts](../../../../../tests/e2e/knowledge/unified-recall.spec.ts) 的 `M04 CLI 与真实 MCP SDK 共用记忆修订和原文证据` 与 `M04 知识库保存记忆并在审核队列拒绝候选`。真实 CLI、SDK 及 Electron UI 签收待执行。Windows/macOS、release、真实 SSH/密钥和远程 HC 未验证（用户自测）。
 
 整合复验保留既有“笔记”搜索分组，新加 Wiki 和记忆分组。`529246e6b2ba75200cffc371d3558ea7da84bbb6` 补验重建词法索引后旧快照失效。U03 夹具验证提交 `6a47231fc29477edd2e4bed9418af8293a578c57` 与 `6eb4bd00`，`knowledge-catalog.test.ts` 4 通过，`knowledge-publication.test.ts` 7 通过，`knowledge-authorization.engine.test.ts` 1 通过。`@huhu/plugin-notes` 通过包级类型检查。
+
+## 独立审查补充
+
+- 修复随 `03dcd98c837e4e7bfba6b597b5f200fd8bbfe30f` 提交。对账失败时，检索、命中与上下文将新鲜度标为 `unknown`，覆盖标为 `partial`，并清空确定的处理上限。Wiki 严格读取与自动检索也检查这一状态。游标随对账状态改变而失效。
+- `knowledge.read.section` 在分页和预算计算前定位 Markdown 标题小节，包含其子节，并跳过围栏和缩进代码。有效的小节游标只能继续同一小节。找不到标题时返回 `NOT_FOUND`。
+- 持锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-recall.engine.test.ts`，4 例通过。新增用例模拟对账失败状态，并通过真实 Engine 读取跨页小节，检查代码围栏、相邻小节、缺失小节及跨小节游标。Notes 包级类型检查通过。日志见主检出 `temp/dev/2026-11-29-issue-18-knowledge-memory/M09a-first-wiki/` 的 `review-m4.log` 与 `notes.typecheck.log`。

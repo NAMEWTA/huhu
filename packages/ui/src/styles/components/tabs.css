@@ -8,6 +8,7 @@
   background: var(--sidebar);
 }
 .hu-tabstrip-list {
+  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
@@ -15,6 +16,13 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+}
+.hu-tabstrip-semantics {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .hu-tabstrip[data-layout="multi"] .hu-tabstrip-list {
   flex-wrap: wrap;

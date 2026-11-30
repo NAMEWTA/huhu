@@ -1,0 +1,71 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
+import { wikiModel } from "../../../plugins/notes/test/fixtures/wiki-model.js";
+import { openApp } from "../helpers/launch.js";
+import { call, engineReady } from "./session-slow-bridge.js";
+
+test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async () => {
+  test.setTimeout(90_000);
+  const body = "---\ncategory: acceptance\n---\n铜湾目前开放。\n";
+  const provider = await wikiModel();
+  const desktop = await openApp({}, (vault) => {
+    writeFileSync(path.join(vault, "铜湾.md"), body);
+    writeFileSync(path.join(vault, "南港.txt"), "南港目前开放。\n");
+    writeFileSync(path.join(vault, "星桥.md"), "星桥目前开放。\n");
+  });
+  const { page, vault } = desktop;
+  const status = () => call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", {});
+  try {
+    await engineReady(page);
+    const sources = [];
+    for (const rel of ["铜湾.md", "南港.txt", "星桥.md"]) {
+      sources.push(await call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(page, "knowledge.sources.configure", {
+        registration: { kind: "vault", path: rel }, expectedRevision: "r0", permissions: { model: true, wiki: true, recall: true, evidence: true },
+      }, "m09a-source-" + sources.length));
+    }
+    await call(page, "knowledge.model.configure", { endpoint: provider.endpoint, model: "wiki-fixture", enabled: true, expectedRevision: null });
+    await call(page, "settings.update", { patch: { editor: { autosave: false } } });
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    const notes = page.getByTestId("notes-module");
+    await notes.getByText("Wiki", { exact: true }).first().click();
+    const wiki = page.getByRole("region", { name: "Wiki", exact: true });
+    await wiki.getByRole("button", { name: "立即更新" }).click();
+    await expect(wiki.getByRole("heading", { name: "构建状态" })).toBeVisible();
+    await expect.poll(status).toMatchObject({ lastSuccessful: { manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } } });
+    await wiki.getByText("Wiki 首页", { exact: true }).first().click();
+    await wiki.getByRole("row").filter({ hasText: "铜湾" }).click();
+    await wiki.getByRole("button", { name: /打开来源 1/ }).click();
+    const sidebar = wiki.getByRole("complementary", { name: "引用来源" });
+    await expect(sidebar.getByText("铜湾目前开放。", { exact: true })).toBeVisible();
+    await expect(sidebar.getByText(/引用修订 r-/)).toBeVisible();
+    await expect(sidebar.getByTestId("readonly-property-panel")).toBeVisible();
+    const pathText = await wiki.locator("article .wiki-path").innerText();
+    const rel = pathText.split(" · ")[0]!;
+    await wiki.getByRole("button", { name: "打开笔记编辑" }).click();
+    const editor = notes.getByTestId("markdown-editor").locator(".ProseMirror");
+    await expect(editor).toBeVisible();
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("尚未保存的人工草稿");
+    await expect(editor.getByText("尚未保存的人工草稿")).toBeVisible();
+
+    const read = await call<{ version: string }>(page, "notes.read", { path: "铜湾.md" });
+    await call(page, "notes.save", { path: "铜湾.md", expectedVersion: read.version, text: body.replace("目前开放", "已经关闭") });
+    const scope = await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", {});
+    const source = scope.sources.find((row) => row.sourceId === sources[0]!.sourceId)!;
+    await call(page, "knowledge.sources.configure", {
+      sourceId: source.sourceId, expectedRevision: source.configurationRevision, permissions: source.permissions,
+    }, "m09a-source-regrant");
+    const receipt = await call<KnowledgeCapabilityOutput<"wiki.compile">>(page, "wiki.compile", {}, "m09a-after-source-change");
+    await expect.poll(status).toMatchObject({ lastSuccessful: { occurrenceId: receipt.occurrenceId } });
+    expect(readFileSync(path.join(vault, rel), "utf8")).toContain("铜湾已经关闭。");
+    await expect(editor.getByText("尚未保存的人工草稿")).toBeVisible();
+    expect(readFileSync(path.join(vault, rel), "utf8")).not.toContain("尚未保存的人工草稿");
+  } finally {
+    await desktop.close();
+    await provider.close();
+  }
+});

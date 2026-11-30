@@ -17,7 +17,7 @@ import type { ConnectionStatus } from "../src/shared/trust.js";
 import { prepareSshPrivateKey } from "../src/engine/putty-key.js";
 
 type Summary = { hostId: string; revision: string; authKind: string; configured: boolean; authState: Record<string, string> };
-type HostRow = { id: string; revision?: string; authState?: Record<string, string> };
+type HostRow = { id: string; revision: string; authState: Record<string, string> };
 const roots: string[] = [];
 const engines: Array<{ engine: RunningEngine; client: EngineClient }> = [];
 const servers: Awaited<ReturnType<typeof startFakeSsh>>[] = [];
@@ -84,7 +84,7 @@ afterEach(async () => {
       try {
         const rows = await client.call<HostRow[]>("ssh.hosts.list").catch(() => []);
         for (const host of rows) {
-          if (host.revision) await client.call("ssh.hosts.remove", { hostId: host.id, expectedRevision: host.revision });
+          await client.call("ssh.hosts.remove", { hostId: host.id, expectedRevision: host.revision });
         }
       } finally {
         await engine.shutdown();
@@ -327,6 +327,8 @@ engineTest("旧主机文件不读取、不拨号并保留原件", async () => {
     ),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect(remote.conns).toHaveLength(0);
+  const current = await live.client.call<Summary>("ssh.hosts.configure", { name: "现行配置", host: "127.0.0.1", port: remote.port, user: "fixture", authKind: "agent", expectedRevision: null }, { write: true });
+  expect(await live.client.call("ssh.hosts.list")).toEqual([expect.objectContaining({ id: current.hostId, revision: current.revision })]);
   expect(readFileSync(profile, "utf8")).toBe(original);
   await expect(live.client.call("safe.items.reveal", { id: item.id })).rejects.toMatchObject({ code: "CAPABILITY_NOT_FOUND" });
   expect([readFileSync(item.metadataPath), readFileSync(item.sealedPath)]).toEqual(oldBytes);

@@ -91,6 +91,41 @@ test("U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘�
   }
 });
 
+test("U07 保存 90 分钟间隔，预览与重开规则一致", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+    await page.getByTestId("rule-new").click();
+    const editor = page.getByTestId("rule-dialog");
+    await editor.getByLabel("规则名称").fill("每 90 分钟提醒");
+    await editor.getByTestId("rule-kind").selectOption("reminder");
+    await editor.getByLabel("通知内容").fill("核对分钟间隔");
+    const interval = editor.getByRole("spinbutton", { name: "间隔（分钟）" });
+    await interval.fill("90");
+    const summary = editor.getByTestId("schedule-summary");
+    await expect(summary).toContainText("每 90 分钟");
+    const times = editor.getByTestId("rule-upcoming").locator("time");
+    await expect
+      .poll(async () => {
+        const [first, second, third] = await times.evaluateAll((nodes) => nodes.map((node) => Date.parse(node.getAttribute("datetime") ?? "")));
+        return first && second && third ? [(second - first) / 60_000, (third - second) / 60_000] : [];
+      })
+      .toEqual([90, 90]);
+    await editor.getByTestId("rule-save").click();
+    await expect(editor).toBeHidden();
+    const rules = await call<{ data: { title: string }; id: string }[]>(page, "automations.list", {});
+    const saved = rules.find(({ data }) => data.title === "每 90 分钟提醒")!;
+    expect(await call(page, "automations.read", { id: saved.id })).toMatchObject({ data: { trigger: { cron: "@every 90m" } } });
+    await page.getByTestId("rule-row").filter({ hasText: "每 90 分钟提醒" }).click();
+    await page.getByTestId("rule-edit").click();
+    await expect(interval).toHaveValue("90");
+    await expect(summary).toContainText("每 90 分钟");
+  } finally {
+    await close();
+  }
+});
+
 test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实际计划", async () => {
   const { page, close } = await openApp();
   try {

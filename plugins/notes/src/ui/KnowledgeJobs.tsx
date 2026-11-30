@@ -1,11 +1,12 @@
-import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
+import type { EventPayload, KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { Button, Dialog, Field } from "@huhu/ui";
-import { createPlanIntentId, useCapability, useEngine, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
+import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 
+type Jobs = KnowledgeCapabilityOutput<"knowledge.jobs.list">;
 type JobRun = KnowledgeCapabilityOutput<"knowledge.jobs.run">;
 type Plan = { plan: { planId: string; title: string; intent: "enabled" | "paused"; availability: { state: "ready" | "blocked"; detail?: string } } | null; schedulerAvailable: boolean };
-type Model = { available: boolean; configured: boolean; revision: string | null; definition: { enabled: boolean; endpoint: string; model: string; embeddingModel?: string; embeddingDimensions?: number } | null };
+type Model = { available: boolean; configured: boolean; revision: string | null; definition: { enabled: boolean; endpoint: string; model: string; embeddingModel?: string; embeddingDimensions?: number; maintenanceDailyTokens?: number; maintenanceBatchSize?: number } | null };
 const errors: Record<string, string> = {
   "scheduler-unavailable": "自动化中心已停用",
   "model-unconfigured": "尚未配置知识模型",
@@ -13,14 +14,41 @@ const errors: Record<string, string> = {
   "stage-unavailable": "该知识阶段尚未提供",
 };
 
+const jobStates: Record<Jobs["jobs"][number]["state"], string> = {
+  pending: "等待整理", running: "整理中", committed: "整理已完成", "no-op": "整理完成，记忆无需改动",
+  retry: "整理等待重试", "dead-letter": "整理停止重试", blocked: "整理受阻", cancelled: "已取消整理",
+};
+const jobReasons: Record<string, string> = {
+  budget: "可用模型预算不足",
+  "daily-budget": "今日整理预算已用完",
+  schema: "模型返回格式无效",
+  finish: "模型返回不完整",
+  "fence-changed": "处理期间来源或授权发生变化",
+  "invalid-source-or-publication": "来源或发布记录无法核验",
+  "lease-exhausted": "处理租约已多次过期",
+  "core-file-changed": "核心索引已被编辑，保留现有内容",
+  "core-budget": "核心记忆已达容量上限",
+  "locked-or-edited": "人工锁定或编辑的记忆已保留",
+};
+
 export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(): void; writable: boolean }) {
   const engine = useEngine();
   const plan = useCapability<Plan>("knowledge.jobs.plan", { stage: "consolidate" });
+  const jobs = useCapability<Jobs>("knowledge.jobs.list", { stage: "consolidate", limit: 1 });
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: [engine.vaultId, "knowledge.jobs.list"] });
+  useEngineEvents((event) => {
+    if (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "periodic-occurrence") void refresh();
+  });
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pending = useRef<string | null>(null);
   const active = plan.data?.plan;
+  const latest = jobs.data?.jobs[0];
+  const usage = latest?.maintenance?.usage;
+  const reason = latest?.maintenance?.reason;
+  const noteworthy = latest?.maintenance?.changes.find(({ reason }) => jobReasons[reason]);
 
   async function run() {
     if (busy) return;
@@ -31,6 +59,7 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
       const result = await engine.call<JobRun>("knowledge.jobs.run", { stage: "consolidate" }, { write: true, intentKey: pending.current });
       setStatus(result.state === "blocked" ? (errors[result.reason] ?? result.reason) : "已安排一次知识整理。");
       pending.current = null;
+      void refresh();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
     } finally {
@@ -59,7 +88,10 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
           模型设置
         </Button>
       </div>
-      {status && <p role="status">{status}</p>}
+      <p role="status">{latest && (latest.state !== "pending" && latest.state !== "running") ? jobStates[latest.state] : status}</p>
+      {usage && <p>本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens</p>}
+      {reason && <p>{jobReasons[reason] ?? reason}</p>}
+      {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}
       {edit && <ModelSettings close={() => setEdit(false)} />}
     </div>
   );
@@ -85,6 +117,8 @@ function ModelForm({ model, close }: { model: Model; close(): void }) {
   const [name, setName] = useState(model.definition?.model ?? "");
   const [embedding, setEmbedding] = useState(model.definition?.embeddingModel ?? "");
   const [dimensions, setDimensions] = useState(model.definition?.embeddingDimensions?.toString() ?? "");
+  const [daily, setDaily] = useState(model.definition?.maintenanceDailyTokens ?? 48_000);
+  const [batch, setBatch] = useState(model.definition?.maintenanceBatchSize ?? 6);
   const [key, setKey] = useState("");
   const [clearKey, setClearKey] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -102,6 +136,8 @@ function ModelForm({ model, close }: { model: Model; close(): void }) {
           endpoint,
           model: name,
           enabled,
+          maintenanceDailyTokens: daily,
+          maintenanceBatchSize: batch,
           ...(embedding.trim() && { embeddingModel: embedding.trim() }),
           ...(embedding.trim() && dimensions && { embeddingDimensions: Number(dimensions) }),
           key: clearKey ? { action: "clear" } : key ? { action: "replace", value: key } : { action: "keep" },
@@ -159,6 +195,12 @@ function ModelForm({ model, close }: { model: Model; close(): void }) {
         </Field>
         <Field label="嵌入维度" htmlFor={id + "-dimensions"}>
           <input className="hu-input" id={id + "-dimensions"} type="number" min={1} max={8192} value={dimensions} required={!!embedding.trim()} disabled={!embedding.trim()} onChange={(event) => setDimensions(event.target.value)} />
+        </Field>
+        <Field label="每日整理预算（tokens）" htmlFor={id + "-daily"}>
+          <input className="hu-input" id={id + "-daily"} type="number" min={100} max={1_000_000} required value={daily} onChange={(event) => setDaily(Number(event.target.value))} />
+        </Field>
+        <Field label="每批记忆条数" htmlFor={id + "-batch"}>
+          <input className="hu-input" id={id + "-batch"} type="number" min={1} max={24} required value={batch} onChange={(event) => setBatch(Number(event.target.value))} />
         </Field>
         <Field label="替换 API 密钥" htmlFor={id + "-key"}>
           <input className="hu-input" id={id + "-key"} type="password" autoComplete="new-password" disabled={clearKey} value={key} onChange={(event) => setKey(event.target.value)} />

@@ -1,3 +1,5 @@
+import { intervalMinutes, isIntervalMinutes } from "../shared/cron.js";
+
 /** Familiar schedules that can be represented by a single five-field cron expression. */
 export const minuteIntervals = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720] as const;
 export type PresetId = "minutes" | "daily" | "weekly" | "custom";
@@ -13,15 +15,17 @@ export interface CronScheduleDraft {
 }
 
 const workdays = [1, 2, 3, 4, 5] as const;
-const isMinuteInterval = (value: number) => minuteIntervals.some((minutes) => minutes === value);
+const isCronInterval = (value: number) => minuteIntervals.some((minutes) => minutes === value);
 
 export function scheduleDraft(cron: string, zone: string): CronScheduleDraft {
   const custom = cron.trim();
   const initial: CronScheduleDraft = { preset: "custom", minutes: 5, time: "09:00", days: [1], custom, zone };
+  const interval = intervalMinutes(custom);
+  if (interval !== null) return { ...initial, preset: "minutes", minutes: interval, custom: "" };
   const minuteStep = /^\*\/(\d+) \* \* \* \*$/.exec(custom);
   const hourStep = /^0 \*\/(\d+) \* \* \*$/.exec(custom);
   const minutes = minuteStep ? Number(minuteStep[1]) : hourStep ? 60 * Number(hourStep[1]) : custom === "0 * * * *" ? 60 : 0;
-  if (isMinuteInterval(minutes) && (!minuteStep || minutes < 60)) return { ...initial, preset: "minutes", minutes };
+  if (isCronInterval(minutes) && (!minuteStep || minutes < 60)) return { ...initial, preset: "minutes", minutes };
 
   const at = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-6](?:,[0-6])*)$/.exec(custom);
   if (!at || Number(at[1]) >= 60 || Number(at[2]) >= 24) return initial;
@@ -34,7 +38,8 @@ export function scheduleDraft(cron: string, zone: string): CronScheduleDraft {
 export function cronFor({ preset, time, custom, days, minutes }: CronScheduleDraft): string {
   switch (preset) {
     case "minutes":
-      if (!isMinuteInterval(minutes)) return "";
+      if (!isIntervalMinutes(minutes)) return "";
+      if (!isCronInterval(minutes)) return `@every ${minutes}m`;
       if (minutes < 60) return `*/${minutes} * * * *`;
       return minutes === 60 ? "0 * * * *" : `0 */${minutes / 60} * * *`;
     case "daily":

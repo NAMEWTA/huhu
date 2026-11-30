@@ -92,7 +92,7 @@ function projectDirectory(state: State, hosts: ManagedHost[], query: Query): Vie
 function applyOperation(state: State, hosts: ManagedHost[], operation: Update["operation"]): State {
   const liveHostIds = new Set(hosts.map((host) => host.id));
   const groups = new Map(state.groups.map((group) => [group.groupId, group]));
-  // Only saved hosts occupy a group.
+  // Only configured hosts occupy a group.
   const placements = new Map(state.placements.filter((placement) => liveHostIds.has(placement.hostId)).map((placement) => [placement.hostId, placement]));
   let manualOrder = state.manualOrder.filter((id) => liveHostIds.has(id));
   let sort = state.sort;

@@ -9,7 +9,7 @@ import { directoryGroupPath, groupsInScope, hostSearchTerms, matchesHostSearch }
 import { MAX_WORKSPACE_PANES } from "../shared/workspace.js";
 import type { ConnectionStatus } from "../shared/trust.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
-import { type ManagedHost } from "./host-record.js";
+import { type Host } from "./host-record.js";
 
 type Directory = z.output<typeof DirectoryView>;
 type Operation = z.input<typeof DirectoryUpdate>["operation"];
@@ -45,18 +45,18 @@ export function HostDirectory({
   onChanged,
 }: {
   directory: Directory | undefined;
-  hosts: ManagedHost[];
+  hosts: Host[];
   statuses: ReadonlyMap<string, ConnectionStatus>;
   onBack(): void;
-  onOpen(host: ManagedHost): void;
-  onConnect(host: ManagedHost): void;
-  onFiles(host: ManagedHost): void;
+  onOpen(host: Host): void;
+  onConnect(host: Host): void;
+  onFiles(host: Host): void;
   onWorkspace(ids: string[], temporary: boolean): void;
   onRoute?: ((ids: string[]) => void) | undefined;
   onCreate?: (() => void) | undefined;
   onImport?: (() => void) | undefined;
   onQuickConnect?: ((endpoint: string) => void) | undefined;
-  onHostAction?: ((kind: "edit" | "copy" | "remove", host: ManagedHost) => void) | undefined;
+  onHostAction?: ((kind: "edit" | "copy" | "remove", host: Host) => void) | undefined;
   onChanged(): Promise<unknown>;
 }) {
   const engine = useEngine();
@@ -66,7 +66,7 @@ export function HostDirectory({
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [dialog, setDialog] = useState<DirectoryDialog>();
   const [menuHostId, setMenuHostId] = useState<string>();
-  const [removing, setRemoving] = useState<ManagedHost[]>();
+  const [removing, setRemoving] = useState<Host[]>();
   const dragging = useRef<{ entry: DirectoryEntry; version: string }>(undefined);
   const working = useRef(false);
   const [groupName, setGroupName] = useState("");
@@ -180,7 +180,7 @@ export function HostDirectory({
 
   function confirmRemoval(ids: string[]) {
     setError("");
-    setRemoving(ids.map((id) => hostById.get(id)).filter((host): host is ManagedHost => host !== undefined));
+    setRemoving(ids.map((id) => hostById.get(id)).filter((host) => host !== undefined));
   }
 
   async function removeHosts() {

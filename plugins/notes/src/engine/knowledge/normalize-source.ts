@@ -23,6 +23,10 @@ export function hashKnowledgeBytes(bytes: Uint8Array | string): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+export function vaultEvidenceRoot(contentHash: string): string {
+  return "evd-" + hashKnowledgeBytes("source:" + contentHash);
+}
+
 export function detectSourceFormat(rel: string): Format {
   return FORMATS[path.extname(rel).toLowerCase()] ?? "other";
 }

@@ -2,6 +2,7 @@
 import "./token-map.css";
 export { OkRoot, releaseDocumentProviders, type OkRootProps } from "./OkRoot";
 export { RichMarkdownEditor, type EditorVariant, type EditorViewMode, type RichEditorPort, type RichMarkdownEditorProps } from "./RichMarkdownEditor";
+export { ReadonlyPropertyPanel } from "@/components/ReadonlyPropertyPanel";
 export { ReadonlyMarkdown } from "./ReadonlyMarkdown";
 export { SourceMarkdownEditor } from "../source/SourceMarkdownEditor";
 export { coreRoutes, type CoreRouteDeps, type HostPageSummary, type HostDocumentEntry } from "../host/routes/core";

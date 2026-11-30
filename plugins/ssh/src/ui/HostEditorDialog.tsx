@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, t
 import type { z } from "zod";
 import { purposes, type AuthKind, type Purpose } from "../shared/host-auth.js";
 import type { ConfigureHost, HostAuthSummary } from "../engine/auth-profile.js";
-import { authLabels, credentialLabels, credentialState, type ManagedHost } from "./host-record.js";
+import { authLabels, credentialLabels, credentialState, type Host } from "./host-record.js";
 import { t } from "./i18n.js";
 import type { SshKeySummary } from "../shared/key-library.js";
 import type { DraftConnectionResult } from "../shared/draft-connection.js";
@@ -24,7 +24,7 @@ function EditorField({ label, children }: { label: string; children: (id: string
   );
 }
 
-const initialTags = (host: ManagedHost | null) => host?.tags.join("，") ?? "";
+const initialTags = (host: Host | null) => host?.tags.join("，") ?? "";
 
 export function HostEditorDialog({
   editing,
@@ -34,8 +34,8 @@ export function HostEditorDialog({
   onSaved,
   onTemporary,
 }: {
-  editing: ManagedHost | null;
-  hosts: readonly ManagedHost[];
+  editing: Host | null;
+  hosts: readonly Host[];
   group: string;
   onClose(): void;
   onSaved(hostId: string, connect: boolean): Promise<void>;
@@ -54,7 +54,7 @@ export function HostEditorDialog({
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [passwordMode, setPasswordMode] = useState<"keep" | "replace" | "clear" | "temporary">(editing ? "keep" : "replace");
   const [confirmation, setConfirmation] = useState<{ impact: HostRouteImpact; input: ConfigureHost; connect: boolean }>();
-  const [editingHop, setEditingHop] = useState<ManagedHost>();
+  const [editingHop, setEditingHop] = useState<Host>();
   const [staleTest, setStaleTest] = useState(false);
   const [authKind, setAuthKind] = useState<AuthKind>(editing?.auth.kind ?? defaultAuthKind);
   const [keyId, setKeyId] = useState(editing?.keyId ?? "");
@@ -75,7 +75,7 @@ export function HostEditorDialog({
   let route: { id: string; name: string }[] = [];
   let routeError: string | undefined;
   try {
-    const candidate: Pick<ManagedHost, "id" | "name" | "jumpHostIds" | "routeDisabled"> = { id: draftId, name: editing?.name ?? "当前主机", jumpHostIds: jump ? [jump] : [], ...(routeDisabled && { routeDisabled: true }) };
+    const candidate: Pick<Host, "id" | "name" | "jumpHostIds" | "routeDisabled"> = { id: draftId, name: editing?.name ?? "当前主机", jumpHostIds: jump ? [jump] : [], ...(routeDisabled && { routeDisabled: true }) };
     const graph = new Map<string, typeof candidate>(routeMap).set(draftId, candidate);
     validateConfiguredRoutes(graph, new Set([draftId]));
     route = routeForHost(graph, draftId);

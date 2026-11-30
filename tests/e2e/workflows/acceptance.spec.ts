@@ -1462,7 +1462,9 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await fillDate(timestamp, "2099-11-01T01:30");
     await calendarTrigger(timestamp).click();
     const calendar = editor.getByRole("dialog", { name: "选择跟进时间" });
-    await calendar.getByRole("radio", { name: /较晚.*UTC-05:00/ }).check();
+    const later = calendar.getByRole("radio", { name: /较晚.*UTC-05:00/ });
+    await calendar.locator("label").filter({ hasText: /较晚.*UTC-05:00/ }).click();
+    await expect(later).toBeChecked();
     await calendar.getByRole("button", { name: "完成" }).click();
     await editor.getByRole("button", { name: "保存跟进" }).click();
     await expect(section.getByRole("status")).toHaveText("一次性跟进已保存。");

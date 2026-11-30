@@ -3,11 +3,11 @@ import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState, type FormEvent } from "react";
 import { proxyShareText, type ProxyShareStatus } from "../shared/proxy-share.js";
 import type { ConnectionStatus } from "../shared/trust.js";
-import type { ManagedHost } from "./host-record.js";
+import type { Host } from "./host-record.js";
 
 const labels: Record<ProxyShareStatus["state"], string> = { idle: "未分享", starting: "正在确认远端监听", running: "分享中", "stop-failed": "等待确认释放远端端口", failed: "启动失败", stopped: "已停止" };
 
-export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonly ManagedHost[]; connections: ConnectionStatus[]; onBack(): void }) {
+export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonly Host[]; connections: ConnectionStatus[]; onBack(): void }) {
   const engine = useEngine();
   const status = useCapability<ProxyShareStatus>("ssh.proxyShare.status", {});
   const refetchStatus = status.refetch;

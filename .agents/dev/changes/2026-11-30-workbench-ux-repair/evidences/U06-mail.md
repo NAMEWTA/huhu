@@ -23,3 +23,25 @@
 - `tests/e2e/workflows/workbench-pages.spec.ts` 的“UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草稿与逐收件人结果”。它对同一封邮件走读取、回复、保存、重开和焦点返回，并读取夹具投递结果。
 - 附件和草稿关闭的补充回归用例位于 `tests/e2e/workflows/mail.spec.ts`，包括“邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿”和“窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消”。
 - 无邮箱、一个 IMAP 邮箱、两个邮箱的上游与 Huhu 同状态、主题及视口截图对照仍待 Linux 验收。Windows/macOS、真实邮箱为未验证（用户自测）。发布打包未验证，依批次约定免测。
+
+### 第三批 Linux E2E 回归修复
+
+- 状态 — 实施完成，待 Lead 验收。
+- 提交 — `759503fdd5bec23d3dff891af99eee7660af6426`（`fix(mail): keep compose validation and attachments reachable (U06)`）。
+- 沿用现有写信表单和草稿存储。正文的 Ctrl/Meta+Enter 在编辑器处理之前进入表单校验，桌面弹窗的正文和附件区可独立滚动，操作栏保留自己的空间。测试分别固定 Graph 发件人、投递记录的定位范围，以及附件自动保存后直接关闭的交互。重开草稿后继续核对主题、附件长度、哈希及取消。
+- Lead 基线为 `main@ae25366e`（Linux、xvfb）。[原始日志与 trace](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead)
+
+以下命令在同一个共享锁的保护下串行执行，每次只运行一个测试文件或一个包的类型检查。
+
+- `volta run --node 24.22.1 pnpm exec vitest run plugins/mail/test/draft-attachments-engine.test.ts` · 8 项通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/vitest-mail-draft-attachments.log)
+- `volta run --node 24.22.1 pnpm exec vitest run plugins/mail/test/web-draft-attachments.engine.test.ts` · 1 项通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/vitest-mail-web-draft-attachments.log)
+- `volta run --node 24.22.1 pnpm --filter @huhu/plugin-mail run typecheck` · 退出码 0。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/typecheck-mail.log)
+
+Lead 复跑以下用例。
+
+- `tests/e2e/workflows/workbench-pages.spec.ts` · UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草稿与逐收件人结果。
+- `tests/e2e/workflows/mail.spec.ts` · 工作台手动同步触发 Graph 降权后继续读取并停用该邮箱的发信入口。
+- `tests/e2e/workflows/mail.spec.ts` · 桌面邮件用原生选择结果导入受管附件，重开草稿后可移除。
+- `tests/e2e/workflows/mail.spec.ts` · 窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消。
+
+Windows/macOS 和发布包未验证（用户自测）。

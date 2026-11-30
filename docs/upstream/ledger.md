@@ -315,12 +315,27 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [Hermes 有界威胁规则](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/tools/threat_patterns.py) | 采用有限宽度的注入、隐形字符和凭据检测，在 [memory.ts](../../plugins/notes/src/engine/knowledge/memory.ts) 共享保存、召回与核心读取边界。M5 接续摄入规则。 |
 | [Huhu 原型记住与审核](https://github.com/NAMEWTA/huhu/tree/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype) | 知识库在保留左侧文件树和编辑器会话的前提下接入记忆视图，复用 U01 表格/对话框与 U02 日期控件。入口见 [KnowledgeMemory.tsx](../../plugins/notes/src/ui/KnowledgeMemory.tsx)，验收见 [unified-recall.spec.ts](../../tests/e2e/knowledge/unified-recall.spec.ts)。 |
 
+### #18 历史证据与异步准入（M5）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [Hermes session_search_tool.py](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/tools/session_search_tool.py) | 采用发现、滚动、会话内搜索、锚点读取和浏览的查询形态及有界返回。Notes 使用 #19 05 的 NativeHistoryReader 和按来源绑定的游标，在 [sessions.ts](../../plugins/notes/src/engine/knowledge/sessions.ts) 直接返回获准原句。 |
+| [Hermes threat_patterns.py](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/tools/threat_patterns.py) | 在 [evidence-filter.ts](../../plugins/notes/src/engine/knowledge/evidence-filter.ts) 复用有限范围的检测方法，将凭据、注入和召回回声分开处理。来源精确授权、原句核验和候选写入复用 Notes 登记与原子发布。 |
+
 ### #18 知识计划与模型调用（M7a）
 
 | 固定来源 | Huhu 适配与验证 |
 | --- | --- |
 | [Huhu 邮件模型传输](https://github.com/NAMEWTA/huhu/blob/d7ff3ea4a46e63ce12952f77db2aedd50349e2fd/plugins/mail/src/engine/ai-transport.ts) | 公共 [model-transport.ts](../../packages/kernel/src/model-transport.ts) 保留回环 HTTP、专用 HTTPS 凭据、拒绝重定向和流式响应上限。邮件与 Notes 使用同一入口。知识端的 [model.ts](../../plugins/notes/src/engine/knowledge/model.ts) 分别约束生成、嵌入、阶段预算、结束原因和结果 schema。 |
 | [Huhu 周期计划](https://github.com/NAMEWTA/huhu/blob/d7ff3ea4a46e63ce12952f77db2aedd50349e2fd/plugins/automations/src/engine/periodic-plans.ts) | 沿用来源端口、配置 CAS、发生日志和资源取消。知识阶段用同一计划添加手动发生。模型只暂存候选，M7b/M9a 接续整理接纳与 Wiki 正式发布。 |
+
+### #18 持续整理（M7b）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [Codex phase2.rs](https://github.com/openai/codex/blob/dfd76bb740dbe54d1e8015245d9758ba5debfad5/codex-rs/memories/write/src/phase2.rs) · [WeKnora memory_extraction.go](https://github.com/Tencent/WeKnora/blob/c3786353b79b0541ebd5c37b40b6fbd905053ef6/internal/application/repository/memory_extraction.go) | 移植租约持有者校验、过期重领和失败保留断点的做法。复用 Automations 发生与 Notes writer，把预算预留、已处理状态和派生写入绑定到同一租约。 |
+| [Letta reflection-v2.md](https://github.com/letta-ai/letta-code/blob/1483609d948e1de7de0f38e56113d6452e7d20ca/src/agent/subagents/builtin/reflection-v2.md) · [OpenClaw dreaming-consolidation.ts](https://github.com/openclaw/openclaw/blob/e26ccfebf07ccf00406cb675273f364febb7ef2a/extensions/memory-core/src/dreaming-consolidation.ts) | 反思先核对错误及纠正，再考虑新事实与程序经验。以结构化模型回答核对受权的逐字证据，将替换竞争留给审核。 |
+| [OpenHanako revision-store.ts](https://github.com/liliMozi/openhanako/blob/9a6cabf8c513db5edc6cf8179a538c9075885c6e/lib/memory/dream/revision-store.ts) | 沿用应用前检查基线哈希的做法。Notes 的核心索引和记忆改动共同发布，冲突时记录原因并保留人工文件。 |
 
 ### #18 混合检索（M6）
 
@@ -330,6 +345,13 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [sqlite-vec](https://github.com/asg017/sqlite-vec/tree/04d28bd21773981e2d266bbf6aa4efbd011eb4f6) · [发布构件](https://github.com/asg017/sqlite-vec/releases/tag/v0.1.10-alpha.4) | 固定三平台构件和 SHA-256，打包复制到 ASAR 外。向量按模型配置代次隔离。扩展不可用时在许可子集内用有界精确余弦。 |
 | [WeKnora 的 OpenCC 字典副本](https://github.com/Tencent/WeKnora/tree/a33076802b6932168a515c6e3ee0332d7b55e7e4/internal/textconv/data) | 使用 `TSPhrases` 与 `TSCharacters` 的首选值，长词优先。字典沿用 [Apache-2.0 声明](https://github.com/Tencent/WeKnora/blob/a33076802b6932168a515c6e3ee0332d7b55e7e4/licenses/OpenCC-Apache-2.0.txt)。仅在词法比较中归一化，原文片段与引用保留原字形。 |
 
+### #18 首条 Wiki 闭环（M9a）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [Knowledge Wiki notebook，cell 12/16/18/30][r16-notebook] · [Analyzer](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/analyzer_system.md) · [Organizer](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/organizer_system.md) | M0 保留原文，M9a 的 [适配提示](../../plugins/notes/src/engine/wiki/prompts/huhu.ts) 和 [pipeline.ts](../../plugins/notes/src/engine/wiki/pipeline.ts) 将角色限制为结构化分析与提取。Huhu 核对逐字来源、范围与修订，Organizer 整理后经 [compiler.ts](../../plugins/notes/src/engine/wiki/compiler.ts) 统一发布。Resolver 沿用最多 10 个问题与外网关闭的默认值。 |
+| [Knowledge Wiki utilities.py][r16-utils] | [store.ts](../../plugins/notes/src/engine/wiki/store.ts) 和 [read.ts](../../plugins/notes/src/engine/wiki/read.ts) 保留 schema、分类索引、覆盖检查和紧凑使用指南的组织方法，使用 Huhu 的版本、授权和原子发布。 |
+| [Wiki 已确认原型](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype/wiki.js) · [U03 阅读属性面板](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/components/ReadonlyPropertyPanel.tsx) | [KnowledgeWiki.tsx](../../plugins/notes/src/ui/KnowledgeWiki.tsx) 复用 U01 表格、现有 Markdown 阅读器和 Notes 文档会话。在来源侧栏通过 U03 只读属性面板显示准确修订的属性。 |
 ### #19 08 终端画布与生命周期
 
 | 固定来源 | Huhu 落点 |

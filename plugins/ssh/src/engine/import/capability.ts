@@ -116,7 +116,7 @@ function plan(input: Confirm, current: ManagedHost[], external = false) {
     const intended = ourRows.get(host.id);
     if (!intended) return true;
     if (external) throw errors.invalidInput("部分选中主机与目录冲突，请重新预览并检查选项");
-    if (!("revision" in host) || host.auth.kind !== "agent" || digest(SshHostProfile.parse(host)) !== digest(SshHostProfile.parse(intended.profile))) {
+    if (host.auth.kind !== "agent" || digest(SshHostProfile.parse(host)) !== digest(SshHostProfile.parse(intended.profile))) {
       throw errors.invalidInput("先前导入的主机已修改，请重新预览");
     }
     return false;

@@ -182,7 +182,6 @@ export class WorkspaceRuns {
     if (current.panes.length >= MAX_WORKSPACE_PANES || current.panes.some(({ hostId }) => hostId === change.hostId)) throw errors.invalidInput("请选择尚未使用的 SSH 主机，每个工作区最多 12 个分栏");
     const hosts = new Map((await this.hosts.list()).map((host) => [host.id, host]));
     const route = routeForHost(hosts, change.hostId);
-    if (route.some((host) => !("revision" in host))) throw errors.invalidInput("请先修复新分栏的 SSH 主机或跳板");
     const pane = { paneId: randomUUID(), hostId: change.hostId, label: route.at(-1)!.name, target: workspaceTarget(route) };
     const panes = current.panes.toSpliced(index + 1, 0, pane);
     const layout = { kind: "custom", tree: splitPaneAt(workspaceTree(current.layout, current.panes.length), index, change.axis) } as const;

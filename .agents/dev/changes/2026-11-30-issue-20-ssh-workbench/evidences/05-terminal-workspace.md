@@ -44,3 +44,28 @@
 
 - 我沿用 `tabpanel` 与 `aria-labelledby` 的绑定，让活动工作区标签指认其面板。依据 tabs 指南的 “give the panel an accessible name”。
 - 我让文件栏按模块容器宽度切换布局。依据 responsive-design 指南的 “adapt to their parent container's size rather than the viewport”。
+
+### task07 第二轮审查修复
+
+实施完成，待 Lead 验收。修复提交 `ca1f86b61c22dd76a37ccb7c3fbc41c9f915b359`。
+
+SSH 工作区传入全部分栏。折叠分栏继续参与批量关闭和后果确认，导航和标签语义只投影展开的标签及当前活动标签。确认后整组交由原工作区关闭能力处理，取消仍为对话框初始焦点。
+
+复用 U01 的共享 TabStrip 和当前 WorkspaceCanvas。H5.2 Playwright 用例追加折叠时确认三项后果、确认后从 Engine 移除工作区。 [共享 TabStrip](../../../../../packages/ui/src/components/TabStrip.tsx)
+
+命令使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1` 前缀，逐文件和逐包串行运行。
+
+- `pnpm exec vitest run packages/ui/test/shared-layout.test.tsx`，4 项通过。[task07-green-ui.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-ui.log)
+- `pnpm --filter @huhu/ui run typecheck`，0 错误。[task07-type-ui.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-type-ui.log)
+- `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[task07-type-ssh.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-type-ssh.log)
+- 合并基线上的新增回归复现问题。[task07-red-tabs.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-red-tabs.log)
+
+Lead 复跑以下 Playwright 用例。
+
+- `tests/e2e/ssh/remaining.spec.ts` · H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分组
+- `tests/e2e/workflows/ssh-workspaces.spec.ts` · A06 workspace tab actions rename and close neighboring tabs without replacing retained shells
+- `tests/e2e/knowledge/layout-tab-menu.spec.ts` · U01 工作台 12 个标签单行溢出、多行稳定与重开保留
+- `tests/e2e/shell.spec.ts` · 文档标签条：打开多篇笔记各有一个标签，点标签切换，关闭标签后切到相邻的一篇
+- `tests/e2e/shell.spec.ts` · Agent CLI 跨标签移动分栏与重排标签保留实际终端
+
+未运行 Linux Playwright、截图、构建、打包和全量套件。Windows、macOS、真实 SSH 主机和密钥、真实远程 HC machine 及 release 打包未验证（用户自测）。

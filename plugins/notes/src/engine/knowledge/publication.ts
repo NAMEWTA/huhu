@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  HuhuError, KnowledgeEpochs, KnowledgeHash, KnowledgePublication, KnowledgePublicationManifest,
+  HuhuError, KnowledgeCollectionVersion, KnowledgeEpochs, KnowledgeHash, KnowledgePublication, KnowledgePublicationManifest,
   KnowledgeSequence, KnowledgeVaultPath, errors,
 } from "@huhu/contracts";
 import { versionOf, type OperationLog, type OpStep, type VaultFiles } from "@huhu/vault";
@@ -24,7 +24,7 @@ const Receipt = z.strictObject({
 type Receipt = z.infer<typeof Receipt>;
 export const KnowledgeWorkIntent = z.strictObject({
   key: z.string().min(1),
-  kind: z.enum(["reconcile", "index", "wiki"]),
+  kind: z.enum(["reconcile", "index", "wiki", "extract"]),
   path: KnowledgeVaultPath,
   status: z.literal("pending"),
 });
@@ -44,6 +44,7 @@ export interface KnowledgeCommit {
   fingerprint: string;
   writes: readonly WriteStep[];
   work?: readonly KnowledgeWorkIntent[];
+  collections?: readonly z.infer<typeof KnowledgeCollectionVersion>[];
   fence?: (phase: "writing" | "finalizing") => void;
 }
 
@@ -218,7 +219,15 @@ export class KnowledgeWriter {
     }
     stage({ action: "write", path: intentPath(request.intentKey), bytes: jsonBytes(receipt), expectedVersion: null });
     const manifestPath = `${generation}/manifest.json`;
-    const manifestBytes = jsonBytes(KnowledgePublicationManifest.parse({ commitSeq, files: [...manifest.values()], collections: snapshot.manifest.collections }));
+    const collections = new Map(snapshot.manifest.collections.map((collection) => [collection.collectionId, collection]));
+    for (const collection of request.collections ?? []) {
+      const previous = collections.get(collection.collectionId);
+      if (previous && (collection.corpusEpoch < previous.corpusEpoch || collection.membershipRulesRevision < previous.membershipRulesRevision)) {
+        throw errors.invalidInput("发布不能降低知识集合代次");
+      }
+      collections.set(collection.collectionId, collection);
+    }
+    const manifestBytes = jsonBytes(KnowledgePublicationManifest.parse({ commitSeq, files: [...manifest.values()], collections: [...collections.values()] }));
     steps.push({ action: "write", path: manifestPath, bytes: manifestBytes, expectedVersion: null });
     const publication = KnowledgePublication.parse({
       formatVersion: 1, commitSeq, previousCommitSeq: snapshot.publication?.commitSeq ?? null, opId, ...epochs,

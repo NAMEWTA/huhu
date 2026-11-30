@@ -239,19 +239,19 @@ export function WorkspaceCanvas({
             idBase={tabPrefix}
             orientation={tabs === "left" ? "vertical" : "horizontal"}
             activateOnFocus
-            tabs={tabGroups.flatMap((group) =>
-              group.panes
-                .filter(({ paneId }) => !groupCollapsed(group) || paneId === active)
-                .map((pane, index) => ({
-                  id: pane.paneId,
-                  label: pane.label,
-                  ...(index === 0 &&
-                    group.label &&
-                    group.panes.length > 1 && {
-                      groupHeading: <span data-testid="ssh-workspace-tab-group">{group.label}</span>,
-                    }),
-                })),
-            )}
+            tabs={tabGroups.flatMap((group) => {
+              const collapsed = groupCollapsed(group);
+              return group.panes.map((pane, index) => ({
+                id: pane.paneId,
+                label: pane.label,
+                collapsed: collapsed && pane.paneId !== active,
+                ...((collapsed ? pane.paneId === active : index === 0) &&
+                  group.label &&
+                  group.panes.length > 1 && {
+                    groupHeading: <span data-testid="ssh-workspace-tab-group">{group.label}</span>,
+                  }),
+              }));
+            })}
             activeId={active ?? null}
             onActivate={onActive}
             onClose={resizingDisabled ? undefined : onCloseTabs}

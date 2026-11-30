@@ -29,7 +29,21 @@ describe("自动化表单日程", () => {
       expect(second! - first!).toBe(minutes * 60_000);
       expect(third! - second!).toBe(minutes * 60_000);
     }
-    expect(cronFor({ ...draft, minutes: 90 })).toBe("");
+  });
+
+  test("保存 90 分钟和自填间隔，重开与预览继续使用同一实际间隔", () => {
+    const from = new Date("2026-11-01T04:00:00Z");
+    const draft = scheduleDraft("*/5 * * * *", "America/New_York");
+    for (const minutes of [7, 90, 1440]) {
+      const saved = cronFor({ ...draft, minutes });
+      expect(saved).toBe(`@every ${minutes}m`);
+      expect(scheduleDraft(saved, draft.zone)).toMatchObject({ preset: "minutes", minutes });
+      expect(describeCron(saved, draft.zone)).toBe(`每 ${minutes} 分钟（${draft.zone}）`);
+      const [first, second, third] = nextRuns(saved, draft.zone, 3, from).map(Date.parse);
+      expect(second! - first!).toBe(minutes * 60_000);
+      expect(third! - second!).toBe(minutes * 60_000);
+    }
+    for (const minutes of [0, 2.5, 1441]) expect(cronFor({ ...draft, minutes })).toBe("");
   });
 
   test("勾选周几保持业务时区，清空星期或时间时不给出预设表达式", () => {

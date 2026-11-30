@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
@@ -36,7 +36,6 @@ async function setup() {
   const protection = new TestProtection(backend);
   const vault = await Vault.open(volume, { create: true });
   cleanups.push(() => vault.close());
-  const legacyDir = path.join(vault.stateDir, "ssh", "hosts");
   const configurations = (instance = "fixture", opened = vault) => new HostConfigurations({ vault: opened, localRoot, localVaultInstanceId: instance, protection });
   const hosts = configurations();
   function add(name: string, jumpHostId?: string, password?: string, disabled?: boolean) {
@@ -67,7 +66,7 @@ async function setup() {
     readdirSync(localRoot, { recursive: true, encoding: "utf8" })
       .filter((name) => name.endsWith(ext))
       .sort();
-  return { add, hosts, read, portable, localFiles, localRoot, protection, root, vault, configurations, legacyDir };
+  return { add, hosts, read, portable, localFiles, localRoot, protection, root, vault, configurations };
 }
 
 test("批量跳过和覆盖只编辑显式目标，并一次发布整批且保留锁定认证", async () => {
@@ -112,13 +111,11 @@ test("批量跳过和覆盖只编辑显式目标，并一次发布整批且保�
 });
 
 test("校验所有版本、边界、自指及停止的路由中的循环，失败保持原文件", async () => {
-  const { add, hosts, portable, legacyDir, vault } = await setup();
+  const { add, hosts, portable, vault } = await setup();
   const a = await add("甲");
   const b = await add("乙", a.hostId);
   const c = await add("丙", b.hostId, undefined, true);
   const independent = await add("独立主机");
-  mkdirSync(legacyDir, { recursive: true });
-  writeFileSync(path.join(legacyDir, "legacy.json"), JSON.stringify({ id: "legacy", name: "旧式", host: "127.0.0.1", user: "fixture", auth: { kind: "agent" } }));
   const before = portable();
   const write = vi.spyOn(vault.files, "write");
   const stale = { ...b, expectedRevision: randomUUID() };
@@ -127,7 +124,6 @@ test("校验所有版本、边界、自指及停止的路由中的循环，失�
   await expect(hosts.editRoutes({ targets: [independent, stale], change: associate(c.hostId) }, signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   await expect(hosts.editRoutes({ targets: [independent, unknown], change: associate(c.hostId) }, signal)).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(hosts.editRoutes({ targets: [independent], change: associate(id()) }, signal)).rejects.toMatchObject({ code: "NOT_FOUND" });
-  await expect(hosts.editRoutes({ targets: [independent], change: associate("legacy") }, signal)).rejects.toMatchObject({ code: "INVALID_INPUT" });
   await expect(hosts.editRoutes({ targets: [independent, c], change: associate(c.hostId, "replace") }, signal)).rejects.toThrow("自身");
   await expect(hosts.editRoutes({ targets: [independent, a], change: associate(c.hostId, "replace") }, signal)).rejects.toThrow("循环");
   await expect(hosts.editRoutes({ targets: [b, independent], change: setEnabled(false) }, signal)).rejects.toThrow("尚未设置跳板");
@@ -141,11 +137,8 @@ test("校验所有版本、边界、自指及停止的路由中的循环，失�
   expect(portable()).toEqual(before);
 });
 
-test("主机配置拒绝旧式跳板，停用路由也不能保存超过四跳的边", async () => {
-  const { add, hosts, portable, legacyDir } = await setup();
-  mkdirSync(legacyDir, { recursive: true });
-  writeFileSync(path.join(legacyDir, "legacy.json"), JSON.stringify({ id: "legacy", name: "旧式", host: "127.0.0.1", user: "fixture", auth: { kind: "agent" } }));
-  await expect(add("旧式引用", "legacy")).rejects.toMatchObject({ code: "NOT_FOUND" });
+test("停用路由也不能保存超过四跳的边", async () => {
+  const { add, hosts, portable } = await setup();
   const a = await add("A");
   const b = await add("B", a.hostId);
   const c = await add("C", b.hostId);
