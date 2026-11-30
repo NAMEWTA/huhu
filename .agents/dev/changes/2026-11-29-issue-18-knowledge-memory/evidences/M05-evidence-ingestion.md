@@ -26,5 +26,11 @@
 ## 第二轮审查修复
 
 - P2 — `25fed76e0a0869cb1c5eeb81a3ad9b5f929f403f`。自动摄取先筛出使用原生历史窗口或 Task 回执的来源，再按稳定来源 ID 每次处理最多八项。记录每个作用域的扫描位置，已启用的提取计划在同一轮剩有来源时续跑，重启后恢复该位置。一轮结束后从头轮询，已完成来源仍可摄取后续追加历史。
-- 回归在三个自动 Vault 文档、八个已摄入的原生来源和两个待摄入来源下重开检出，验证续扫第九和第十项，再核对新一轮轮询已完成来源的追加内容。持锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-ingestion.test.ts`，9 项通过。持锁执行 `volta run --node 24.22.1 pnpm --filter @huhu/plugin-notes run typecheck`，0 错误。
+- 回归在三个自动 Vault 文档、八个已摄入的原生来源和两个待摄入来源下重开同一 Vault，验证续扫第九和第十项，再核对新一轮轮询已完成来源的追加内容。持锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-ingestion.test.ts`，9 项通过。持锁执行 `volta run --node 24.22.1 pnpm --filter @huhu/plugin-notes run typecheck`，0 错误。
 - 原始日志 — `/home/wta/projects/huhu/temp/dev/2026-11-29-issue-18-knowledge-memory/M05-evidence-ingestion/auto-sweep-verified.log`、`auto-sweep-verified-typecheck.log`。
+
+### 原生工具回执
+
+- `5052f1194ae18368c5f32e730d3019b7920d7cd9` 逐字同步 #19 供方提交 `839c37295439d98757c0d70f3507a8295cdb39de` 的 `packages/contracts/src/native-history.ts`。双方 Git blob 均为 `16890f0d24e18993f877d7f7f2b4bbfc9f58a13e`，共享夹具无需修改。
+- Notes 将原生 `tool` 消息按工具回执处理，保留获准的有界原句及父事件定位。在线查询与留存均应用同一脱敏和注入隔离。过长或不可投影的回执保留供方的遗漏原因，读取与摄取显示 `partial`。
+- 持同一验证锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-ingestion.test.ts`，10 项通过。Contracts、Notes 包的 `run typecheck` 均为 0 错误。原始日志为 `native-tool-consumer-verified.log`、`native-tool-contracts-typecheck.log` 与 `native-tool-plugin-notes-typecheck.log`，目录同上。
