@@ -1050,61 +1050,61 @@ function Mailbox({
     <div ref={contactColumn.attachGrid} className="hu-mail-contact-columns" style={{ "--mail-contact-width": `${contactColumn.width}px` } as CSSProperties} data-reading={reading}>
       <aside id={contactPaneId} className="hu-mail-conversation-list" aria-label="联系人对话">
         {listActions}
-        <div className="hu-mail-list-filters">
-          <h2 ref={contactsHeading} tabIndex={-1}>
-            {account ? accountTitle(account) : "全部账号"}
-          </h2>
-          <div className="hu-mail-row">
-            <label>
-              时间{" "}
-              <select ref={periodControl} value={period} onChange={(event) => onPeriod(event.target.value as MailPeriod)}>
-                <option value="all">全部时间</option>
-                <option value="today">今天</option>
-                <option value="yesterday">昨天</option>
-                <option value="last3">近三天</option>
-              </select>
-            </label>
-          </div>
-          {account && (
-            <>
-              <p className="hu-mail-help">
-                {account.definition.settings.email}
-                {account.definition.oauth && " · OAuth"}
-                {account.definition.settings.smtpEnabled ? "" : " · 只接收"}
-              </p>
-              <div className="hu-mail-row">
-                <span title={folder}>{folder}</span>
-                <Button loading={refreshing} disabled={readOnly || externalSyncing || account.authState["account-password"] !== "configured"} onClick={() => void refresh()}>
-                  同步目录
-                </Button>
-                <FolderLatestButton
-                  accountId={account.accountId}
-                  folder={folder}
-                  onOpen={(message, trigger) => {
-                    setOpened(null);
-                    messageTrigger.current = trigger;
-                    setOrdinary(message);
-                    requestAnimationFrame(() => {
-                      if (backMessages.current?.getClientRects().length) backMessages.current.focus();
-                    });
-                  }}
-                />
-              </div>
-              <p role="status">
-                {sync.isError ? "无法读取目录同步状态" : syncLabel(sync.data, account.definition.settings.provider === "outlook" && !!account.definition.oauth)}
-                {account.definition.oauth?.graphFallback && ` · ${graphFallbackLabels[account.definition.oauth.graphFallback]}`}
-              </p>
-              {account.authState["account-password"] !== "configured" && <p>本机邮箱凭据当前不可用，已有缓存仍可查看。</p>}
-            </>
-          )}
-          {error && <Banner tone="danger">{error}</Banner>}
-          {list.isError && (
-            <Banner tone="danger" action={<Button onClick={() => void list.refetch()}>重试读取</Button>}>
-              无法读取本机邮件缓存。
-            </Banner>
-          )}
-        </div>
         <div className="hu-mail-conversation-scroll">
+          <div className="hu-mail-list-filters">
+            <h2 ref={contactsHeading} tabIndex={-1}>
+              {account ? accountTitle(account) : "全部账号"}
+            </h2>
+            <div className="hu-mail-row">
+              <label>
+                时间{" "}
+                <select ref={periodControl} value={period} onChange={(event) => onPeriod(event.target.value as MailPeriod)}>
+                  <option value="all">全部时间</option>
+                  <option value="today">今天</option>
+                  <option value="yesterday">昨天</option>
+                  <option value="last3">近三天</option>
+                </select>
+              </label>
+            </div>
+            {account && (
+              <>
+                <p className="hu-mail-help">
+                  {account.definition.settings.email}
+                  {account.definition.oauth && " · OAuth"}
+                  {account.definition.settings.smtpEnabled ? "" : " · 只接收"}
+                </p>
+                <div className="hu-mail-row">
+                  <span title={folder}>{folder}</span>
+                  <Button loading={refreshing} disabled={readOnly || externalSyncing || account.authState["account-password"] !== "configured"} onClick={() => void refresh()}>
+                    同步目录
+                  </Button>
+                  <FolderLatestButton
+                    accountId={account.accountId}
+                    folder={folder}
+                    onOpen={(message, trigger) => {
+                      setOpened(null);
+                      messageTrigger.current = trigger;
+                      setOrdinary(message);
+                      requestAnimationFrame(() => {
+                        if (backMessages.current?.getClientRects().length) backMessages.current.focus();
+                      });
+                    }}
+                  />
+                </div>
+                <p role="status">
+                  {sync.isError ? "无法读取目录同步状态" : syncLabel(sync.data, account.definition.settings.provider === "outlook" && !!account.definition.oauth)}
+                  {account.definition.oauth?.graphFallback && ` · ${graphFallbackLabels[account.definition.oauth.graphFallback]}`}
+                </p>
+                {account.authState["account-password"] !== "configured" && <p>本机邮箱凭据当前不可用，已有缓存仍可查看。</p>}
+              </>
+            )}
+            {error && <Banner tone="danger">{error}</Banner>}
+            {list.isError && (
+              <Banner tone="danger" action={<Button onClick={() => void list.refetch()}>重试读取</Button>}>
+                无法读取本机邮件缓存。
+              </Banner>
+            )}
+          </div>
           {list.isPending && <p role="status">正在读取联系人。</p>}
           <ul className="hu-mail-conversation-rows" role="list">
             {conversations.map((row) => {

@@ -654,3 +654,8 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/components/ExcalidrawEmbed.tsx`：画板暂不可达或清空时清除快照状态。原内容恢复时复用已解析场景并重新生成快照。
 - `app/src/editor/EditorContent.tsx`、`app/src/editor/components/snapshot-url-pool.ts`：待挂载的 Blob URL 在已连接或由 TipTap 停放的画板中保留。文档和停放树中的图片移除或更换源时，最后一个消费者离场即释放旧 URL。停放树随 EditorContent 重接、换绑或 TipTap 视图销毁结束观察。
 - `app/src/editor/EditorContent.dom.test.tsx`、`app/src/editor/components/ExcalidrawEmbed.dom.test.tsx`、`app/src/editor/components/snapshot-url-pool.dom.test.ts`：覆盖 TipTap Activity 重接、换绑和关闭、停放树换源和移除、同内容恢复、池满后挂载、待挂载画板卸载、同文档移动及内联图与灯箱共享 URL。来源和许可沿用原登记。
+
+## U09 紧凑表单编辑器键盘导航
+
+- `app/src/editor/extensions/shared.ts`：紧凑编辑器退出时沿宿主表单的 Tab 顺序移动，使用现有扩展作用域跳过文档编辑器的 `TabFocusTrap`。固定上游及文档模式来源沿用原登记。
+- `app/src/editor/extensions/shared.dom.test.tsx`：验证两个方向的 Tab 在紧凑编辑器中交回表单，文档编辑器继续处理键盘操作。

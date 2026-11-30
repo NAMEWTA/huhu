@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "3623df9d025051f33374b73270a541e04cc3f6374367bf43c33ea689bc450b6d",
+      "sha256": "0419132e1eab13f76fe93731d2210d76d3ea3c483969f29a5b9d71ac6f18c9ab",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -4243,7 +4243,7 @@
       "target": "app/src/editor/extensions/shared.dom.test.tsx",
       "upstream": "packages/app/src/editor/extensions/shared.dom.test.tsx",
       "blob": "a968eb0f9b109e7ff98e9af942ce81f73bf0703e",
-      "sha256": "d807f56b587477d992494af3a6ed8cde930db7328293cac5a25d3feb8a635b8d",
+      "sha256": "b7e9297d23b82b8b956fff04796cdb1c13d68d6357a38734e50b91b6ed631404",
       "method": "patch",
       "description": "PATCHES.md:218 - `app/src/editor/extensions/shared.dom.test.tsx`"
     },
@@ -4251,7 +4251,7 @@
       "target": "app/src/editor/extensions/shared.ts",
       "upstream": "packages/app/src/editor/extensions/shared.ts",
       "blob": "71f7c68a57373c7434551067183f5c84a73d2f75",
-      "sha256": "2e16cd6838a13fcd226981b4780e9cceb0d11bfcb882ced927a391d85f631f6d",
+      "sha256": "2b06312b8a149d51dc544ee2a2a30d90bf9a080faf886baedd78193a40102f05",
       "method": "patch",
       "description": "PATCHES.md:100 - `core/src/extensions/footnote-definition.ts`、`app/src/editor/extensions/shared.ts`：由客户端注入脚注返回链接的读屏名称。"
     },

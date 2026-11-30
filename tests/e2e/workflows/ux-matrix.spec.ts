@@ -284,6 +284,11 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
 
   await reachWithTab(page, trigger);
   await trigger.press("Enter");
+  await expect(name).toBeFocused();
+  const body = dialog.getByTestId("task-body").locator(".tiptap");
+  await expect(body).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(body).toBeFocused();
   const type = dialog.getByTestId("task-type");
   await reachWithTab(page, type);
   await type.selectOption("agent");
@@ -325,8 +330,16 @@ async function ledger({ page }: Desktop, save: Checkpoint) {
 
   await page.getByTestId("ledger-nav-accounts").click();
   const accounts = module.getByRole("table", { name: "资金账户", exact: true });
+  const accountsScroll = module.getByRole("region", { name: "滚动查看资金账户", exact: true });
   await expect(accounts).toContainText("矩阵账户");
-  await save("S1-ledger-data-table", accounts, module.getByRole("button", { name: "新增账户", exact: true }));
+  await expect(accounts.getByRole("columnheader", { name: "账户", exact: true })).toBeVisible();
+  await expect.poll(() => horizontalOverflow(accountsScroll)).toMatchObject({ left: 0, right: 0 });
+  await save("S1-ledger-data-table", module, module.getByRole("button", { name: "新增账户", exact: true }), accountsScroll);
+  if ((await horizontalOverflow(accountsScroll)).scroll > 0) {
+    await accountsScroll.press("ArrowRight");
+    await expect.poll(() => accountsScroll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await expect.poll(() => horizontalOverflow(module)).toEqual({ left: 0, right: 0, scroll: 0 });
+  }
   await page.getByTestId("ledger-nav-reports").click();
   const period = calendarTrigger(module.getByRole("group", { name: "报表期间", exact: true }));
   await noNativeDates(module);
@@ -427,6 +440,11 @@ async function automation({ page }: Desktop, save: Checkpoint) {
   await save("F2-D3-S1-automation", dialog, dateSegment(time, "hour"), submit);
   await submit.press("Enter");
   await expect(dialog).toBeHidden();
+  const detail = page.getByTestId("rule-detail");
+  await expect(detail.getByRole("heading", { name: "矩阵提醒", exact: true })).toBeVisible();
+  const back = detail.getByRole("button", { name: "返回计划目录", exact: true });
+  await reachWithTab(page, back);
+  await back.press("Enter");
   await expect(page.getByTestId("rule-row").filter({ hasText: "矩阵提醒" })).toBeVisible();
 }
 
@@ -546,6 +564,8 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
     await save("W1-ssh-trust", run, trust);
     await trust.press("Enter");
     await expect(pane).toHaveAttribute("data-phase", "ready");
+    await page.keyboard.press("F6");
+    await expect(area(page).getByRole("button", { name: "远程连接", exact: true })).toBeFocused();
     await tabMenu(page, run.locator(".hu-tabstrip"), save, "W1-ssh");
   } finally {
     try {

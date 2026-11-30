@@ -932,15 +932,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         icon={Folder}
         disabled={!spaceCanLaunch(toolSpace)}
         aria-expanded={aux === "files"}
+        aria-label="Files"
+        title="Files"
         onClick={() => {
           setFileLink(undefined);
           setAux(aux === "files" ? null : "files");
         }}
       >
-        Files
+        <span>Files</span>
       </Button>
-      <Button icon={GitBranch} disabled={!spaceCanLaunch(toolSpace)} aria-expanded={aux === "changes"} onClick={() => setAux(aux === "changes" ? null : "changes")}>
-        Changes
+      <Button icon={GitBranch} disabled={!spaceCanLaunch(toolSpace)} aria-expanded={aux === "changes"} aria-label="Changes" title="Changes" onClick={() => setAux(aux === "changes" ? null : "changes")}>
+        <span>Changes</span>
       </Button>
     </div>
   );

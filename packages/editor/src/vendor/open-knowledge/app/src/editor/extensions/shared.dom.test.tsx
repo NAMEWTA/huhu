@@ -42,6 +42,22 @@ describe('sharedExtensions module graph', () => {
       }),
     );
 
+  test.each([false, true])('uses the expected Tab handling when compact is %s', (compact) => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const editor = new Editor({
+      element: container,
+      content: '<p>alpha</p>',
+      extensions: scopeExtensionsToDocument(sharedExtensions, 'fixture', compact),
+    });
+    try {
+      expect(dispatchKey(editor, 'Tab')).toBe(compact);
+      expect(dispatchKey(editor, 'Tab', { shiftKey: true })).toBe(compact);
+    } finally {
+      editor.destroy();
+      container.remove();
+    }
+  });
+
   test('Escape on a top-level NodeSelection blurs the editor (WCAG 2.1.2 keyboard exit, paired with TabFocusTrap)', async () => {
     const container = document.createElement('div');
     document.body.appendChild(container);

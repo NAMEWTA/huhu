@@ -255,9 +255,15 @@
     padding: 3px 12px;
   }
   .homecli-tabs {
+    container: homecli-tabs / inline-size;
     flex: none;
     min-inline-size: 0;
     border-bottom: 1px solid var(--line);
+  }
+  @container homecli-tabs (max-width: 22em) {
+    .homecli-main-tools > .hu-btn > span {
+      display: none;
+    }
   }
   .homecli-target-canvas {
     display: grid;

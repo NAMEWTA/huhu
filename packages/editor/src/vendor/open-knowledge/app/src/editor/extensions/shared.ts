@@ -139,7 +139,9 @@ export function scopeExtensionsToDocument(
   docName: string,
   compact = false,
 ): AnyExtension[] {
-  return extensions.map((ext) => {
+  // In a compact field, the browser must be able to move focus to the adjacent controls.
+  const enabled = compact ? extensions.filter(({ name }) => name !== TabFocusTrap.name) : extensions;
+  return enabled.map((ext) => {
     if (compact && ext.name === SlashCommand.name) {
       return ext.configure({
         itemsSources: [() => SLASH_ITEM_SOURCES.flatMap((source) => source()).filter(compactSlashItem)],
