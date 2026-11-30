@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { startHcMachineCore } from "../../../plugins/agent-cli/test/fixtures/hc-machine-core.js";
+import { startHcHistoryCore } from "../../../plugins/agent-cli/test/fixtures/hc-history-core.js";
 import { startHcTargetWorkspaces } from "../../../plugins/agent-cli/test/fixtures/hc-target-workspaces.js";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
@@ -176,6 +177,41 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     await removal.getByRole("checkbox", { name: /确认移除该目录/ }).check();
     await removal.getByRole("button", { name: "确认移除", exact: true }).click();
     await expect(worktree).toHaveCount(0);
+  } finally {
+    try { await app?.close(); } finally { await core.close(); }
+  }
+});
+
+test("homecli 同名远端历史分别预览和固定，恢复时在所选主机启动", async () => {
+  const core = await startHcHistoryCore();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    for (const name of ["box", "lab"]) {
+      await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+    }
+    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "HC 机器" }).click();
+    const dialog = page.getByRole("dialog", { name: "HC 机器" });
+    for (const name of ["box", "lab"]) {
+      const row = dialog.getByRole("list", { name: "已添加的机器" }).getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+      await row.getByRole("button", { name: "工作区", exact: true }).click();
+      const workspace = dialog.getByRole("region", { name: `${name} 工作区` });
+      await workspace.getByLabel("工作区名称").fill(name);
+      await workspace.getByLabel("目标绝对目录").fill("/srv/app");
+      await workspace.getByRole("button", { name: "新建工作区", exact: true }).click();
+      await workspace.getByRole("button", { name: "会话历史", exact: true }).click();
+      const history = workspace.getByRole("region", { name: "目标机会话历史" });
+      await history.getByRole("button", { name: "查询历史" }).click();
+      await history.getByRole("button", { name: new RegExp(`host-${name} 原句 · 019a7c31`) }).click();
+      await expect(history.getByText(`host-${name} 原句`, { exact: true })).toBeVisible();
+      await history.getByRole("button", { name: "固定会话", exact: true }).click();
+      await expect(history.getByRole("button", { name: /^已固定/ })).toBeVisible();
+    }
+    await dialog.getByRole("button", { name: "在原目录恢复" }).click();
+    await expect(dialog.getByText(/Agent · lab · lab\/t/)).toBeVisible();
+    expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params).toMatchObject({ on: "host-lab", cwd: "/srv/app", argv: ["/opt/fixture/codex", "resume", expect.stringMatching(/^019a7c31/)] });
   } finally {
     try { await app?.close(); } finally { await core.close(); }
   }

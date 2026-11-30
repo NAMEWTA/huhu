@@ -9,6 +9,7 @@ import { agentWorkspaceFileDescriptors } from "./workspace-files.js";
 import { agentWorkspaceLayoutDescriptors } from "./workspace-layout.js";
 import { agentWorkspaceWorktreeDescriptors } from "./workspace-worktrees.js";
 import { targetWorkspaceDescriptors } from "./target-workspace-capabilities.js";
+import { nativeHistoryDescriptors } from "./history/history-capabilities.js";
 import { hostPreparationTimeoutMs, runtimeDescriptors } from "./host-runtime-capabilities.js";
 import { machineDescriptors } from "./machine-capabilities.js";
 
@@ -522,4 +523,5 @@ export const agentToolDescriptors = [
   ...Object.values(machineDescriptors),
   ...Object.values(runtimeDescriptors),
   ...Object.values(targetWorkspaceDescriptors),
+  ...Object.values(nativeHistoryDescriptors),
 ];

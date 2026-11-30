@@ -181,12 +181,16 @@ export class HcMachines {
   }
 
   async launchTarget(selection: MachineSelection, cwd: string | undefined, id: string, executable: string | undefined, signal?: AbortSignal) {
+    return this.launchProgram(selection, cwd, id, executable ? { argv: [executable] } : undefined, signal);
+  }
+
+  async launchProgram(selection: MachineSelection, cwd: string | undefined, id: string, program: { argv: string[]; env?: Record<string, string> } | undefined, signal?: AbortSignal) {
     const current = await this.ready(signal);
     const row = await this.selected(current.client, selection, current.signal);
     if (row.state !== "connected") throw unavailable(`${row.name}：${row.why ?? row.state}`);
     if (row.id === current.hello.core.id || row.id === current.hello.core.name) throw unavailable("目标机标识与 Engine Core 冲突");
-    return this.run(current, id, `${executable ? "Agent" : "Shell"} · ${row.name}`, row.id,
-      { on: row.id, ...(cwd && { cwd }), ...(executable && { argv: [executable] }) }, { cwd, executable, kind: "workspace" });
+    return this.run(current, id, `${program ? "Agent" : "Shell"} · ${row.name}`, row.id,
+      { on: row.id, ...(cwd && { cwd }), ...program }, { cwd, program, kind: "workspace" });
   }
 
   private async maintenance(current: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, args: string[], target?: string) {

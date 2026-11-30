@@ -4,6 +4,7 @@ import { createRequestId, useEngine } from "@huhu/workbench";
 import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
 import type { Space } from "../shared/space.js";
 import { leaves, type WorkspaceView } from "../shared/workspace-layout.js";
+import { TargetHistory } from "./TargetHistory.js";
 
 type Files = { directory: string; entries: { name: string; path: string; directory: boolean }[]; truncated: boolean };
 type Changes = { files: { path: string; state: string }[]; branch: string; revision: string };
@@ -25,6 +26,7 @@ export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
   const [changes, setChanges] = useState<Changes>();
   const [trees, setTrees] = useState<Tree[]>();
   const [selected, setSelected] = useState<string[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [preview, setPreview] = useState<{ title: string; text: string }>();
   const [removal, setRemoval] = useState<Removal>();
   const [confirmRemoval, setConfirmRemoval] = useState(false);
@@ -60,6 +62,7 @@ export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
     setTrees(undefined);
     setSelected([]);
     setPreview(undefined);
+    setShowHistory(false);
     const input = { spaceId: space.id, spaceRevision: space.revision };
     setView(await engine.call<WorkspaceView>("homecli.layout.get", input));
     setCli(await engine.call<typeof cli>("homecli.workspaces.cli", input));
@@ -151,12 +154,14 @@ export function TargetWorkspacePanel({ machine, onTerminal, onReopen }: {
             <Button disabled={busy} onClick={() => openFiles("")}>文件</Button>
             <Button disabled={busy} onClick={() => void action(loadChanges)}>更改</Button>
             <Button disabled={busy} onClick={() => void action(loadTrees)}>Worktree</Button>
+            <Button aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>会话历史</Button>
           </div>
           {view ? <ul aria-label="工作区终端">{view.layout.tabs.flatMap(({ pane }) => leaves(pane)).filter((leaf) => leaf.sessionId).map((leaf) => (
             <li key={leaf.id}><Button disabled={busy} onClick={() => onReopen(leaf.sessionId!)}>恢复终端 {leaf.sessionId!.slice(-8)}</Button></li>
           ))}</ul> : null}
         </>
       ) : null}
+      {scope && showHistory ? <TargetHistory key={scope.spaceId} target={{ machineId: machine.id, ...scope }} onTerminal={onTerminal} /> : null}
       {files ? (
         <section aria-label="目标文件">
           {files.directory ? <Button disabled={busy} onClick={() => openFiles(files.directory.split("/").slice(0, -1).join("/"))}>上一层</Button> : null}
