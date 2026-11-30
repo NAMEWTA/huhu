@@ -117,6 +117,19 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+
+## 账本工作台九页（U05）
+
+以 HomiBook v1.2.4 的页面结构和已确认账本原型为基线。下列布局及交互接入 Huhu 的 PageLayout、Card、DataTable、FormDialog 和 DateFields。已有图表配置继续使用，业务时区、资金账户、期次、凭证与 Vault 备份由原能力提供。[HomiBook 固定提交](https://github.com/saaangxy/HomiBook/commit/5d3d71713de805c95245378408b73f101f69659a) · [U05 原型](../../.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-ledger.js)
+
+| 页面 | 固定来源 | Huhu 落点 |
+| --- | --- | --- |
+| 页头与账本设置 | [MainLayout](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/layouts/MainLayout.tsx) · [BookSwitcher](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/components/BookSwitcher.tsx) · [BooksPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/BooksPage.tsx) | [页头与账本设置](../../plugins/ledger/src/ui/index.tsx)沿用工作台九个入口，左侧同行放账本切换及新建，选择、归档和删除预览接原业务。 |
+| 总览与报表 | [HomePage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/HomePage.tsx) · [StatsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/StatsPage.tsx) | [总览](../../plugins/ledger/src/ui/Records.tsx)和[报表](../../plugins/ledger/src/ui/Reports.tsx)使用三张金额卡与图表网格。图表保留数据表和明细查询。 |
+| 流水与录入 | [RecordsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/RecordsPage.tsx) · [RecordFormDialog](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/components/records/RecordFormDialog.tsx) | [流水](../../plugins/ledger/src/ui/Records.tsx)接日期区间和表头全选。[录入](../../plugins/ledger/src/ui/RecordEditor.tsx)接双栏对话框，沿用跨币种和已平账的字段校验。 |
+| 账户、预算、固定收支与贷款 | [AccountsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/AccountsPage.tsx) · [BudgetsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/BudgetsPage.tsx) · [RecurringTransactionsPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/RecurringTransactionsPage.tsx) | [账户](../../plugins/ledger/src/ui/Accounts.tsx)、[预算](../../plugins/ledger/src/ui/Budgets.tsx)、[固定收支](../../plugins/ledger/src/ui/Recurring.tsx)和[贷款](../../plugins/ledger/src/ui/Loans.tsx)共享表头、空态及操作列。改期和贷款补记沿用原计划及分期。 |
+| 日历、导入与恢复 | [CalendarPage](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/pages/CalendarPage.tsx) · [ImportDialog](https://github.com/saaangxy/HomiBook/blob/5d3d71713de805c95245378408b73f101f69659a/frontend/src/components/ImportDialog.tsx) | [日历](../../plugins/ledger/src/ui/Reports.tsx)和[导入与恢复](../../plugins/ledger/src/ui/Backups.tsx)沿用业务日期和备份确认能力。 |
+
 ## MCP 聚合来源与合同（#12 P0）
 
 首选 Huhu 现有 Dispatcher、MCP 会话、工作台接入中心、VaultFiles 及模块凭据宿主。实施机的 `temp/sources` 未预置 Magpie，本次取回 v0.1.4676 固定提交 `700f4127e8044ac6dfbb0e0cc937e91c59a601ac`，保存在 `temp/sources/magpie` 下的 `refs/huhu-research/issue12`。根 LICENSE 为 MIT，版权 yetone（2026）。P0 适配连接和工具路由行为，未复制 Go 源码。 [固定提交][mcp-magpie] · [LICENSE][mcp-magpie-license]
