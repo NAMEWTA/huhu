@@ -31,7 +31,7 @@ async function start(
   vault = mkdtempSync(path.join(tmpdir(), "huhu-pk-")),
   options: { systemKeychain?: boolean } = {},
 ): Promise<{ app: ElectronApplication; page: Page; vault: string; env: Record<string, string>; call(cap: string, input?: unknown): Promise<any>; stop(): Promise<void> }> {
-  // 不传 HUHU_HERDR_BIN：必须用随包的 Herdr Core，而不是源码树里的那份
+  // Isolate the host installer and Core from the test runner’s user directories.
   const profile = mkdtempSync(path.join(tmpdir(), "huhu-pk-profile-"));
   const env: Record<string, string> = {
     ...candidateEnvironment(),
@@ -56,6 +56,7 @@ async function start(
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
   if (candidateAcceptance) await confirmCandidate(app, page);
   const resources = await app.evaluate(() => process.resourcesPath);
+  expect(existsSync(path.join(resources, "herdr"))).toBe(false);
   const ep = await page.evaluate(() => window.huhuHost.engine());
   const call = (capability: string, input: unknown = {}) =>
     page.evaluate(
@@ -101,7 +102,7 @@ async function start(
         expect(alive(), "Engine 进程在退出后 10 秒内仍存在").toBe(false);
       }
       if (process.platform === "linux") {
-        const core = path.join(resources, "herdr/linux-x64/herdr-core");
+        const core = path.join(env["HOME"]!, ".local/bin/hc");
         for (const file of readdirSync(env["XDG_RUNTIME_DIR"]!)) {
           if (!/^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(file)) continue;
           const cli = fixtureCoreCli(core, { ...env, HC_SESSION: "huhu", HC_SOCKET: path.join(env["XDG_RUNTIME_DIR"]!, file) });
@@ -143,7 +144,7 @@ test("打包后：创建笔记并保存；新建任务并勾选；导出数据�
   }
 });
 
-test("打包后：随包 Herdr Core 可用——Space 里启动 shell 会话，Core 状态为已连接", async () => {
+test("打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell 会话", async () => {
   const s = await start();
   try {
     const health = await s.call("health.run", {});
@@ -155,7 +156,7 @@ test("打包后：随包 Herdr Core 可用——Space 里启动 shell 会话，C
     const sess = await s.call("agent.sessions.launch", { spaceId: space.data.id, spaceRevision: space.data.revision, provider: "shell", requestId: "packaged-shell-1" });
     expect(sess.ok, JSON.stringify(sess)).toBe(true);
     await expect.poll(async () => (await s.call("agent.core.status", {})).data?.state, { timeout: 15_000 }).toBe("connected");
-    // 终端：经 WebSocket 发送 echo，读到输出（验证随包 Herdr 的 PTY 与桥接）
+    // 终端：经 WebSocket 发送 echo，读到输出（验证宿主 HC 的 PTY 与桥接）
     const ep = await s.page.evaluate(() => window.huhuHost.engine());
     const out = await s.page.evaluate(
       async ([e, id]) =>

@@ -8,6 +8,7 @@ import { publicAgentTool } from "./tool-access.js";
 import { agentWorkspaceFileDescriptors } from "./workspace-files.js";
 import { agentWorkspaceLayoutDescriptors } from "./workspace-layout.js";
 import { agentWorkspaceWorktreeDescriptors } from "./workspace-worktrees.js";
+import { runtimeDescriptors } from "./host-runtime-capabilities.js";
 import { machineDescriptors } from "./machine-capabilities.js";
 
 const DetectOut = z.object({
@@ -515,4 +516,5 @@ export const agentToolDescriptors = [
   ...Object.values(agentWorkspaceFileDescriptors),
   ...Object.values(agentWorkspaceWorktreeDescriptors),
   ...Object.values(machineDescriptors),
+  ...Object.values(runtimeDescriptors),
 ];

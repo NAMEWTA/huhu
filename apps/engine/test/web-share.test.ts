@@ -154,7 +154,7 @@ test("停用 Agent 且缺少 HC 和原生 PTY 时，SSH 仍可执行并分别释
   const fake = await startFakeSsh();
   fake.fs.files.set("/home/test/readme", Buffer.from("fixture"));
   vi.stubEnv("PATH", bin);
-  vi.stubEnv("HUHU_HERDR_BIN", undefined);
+  vi.stubEnv("HUHU_HOMECLI_HC_BIN", undefined);
   vi.stubEnv("HUHU_AGENT_PTY_HOST", undefined);
   vi.stubEnv("XDG_RUNTIME_DIR", runtime);
   let engine: Awaited<ReturnType<typeof boot>> | undefined;

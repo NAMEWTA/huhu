@@ -14,13 +14,14 @@ export function fingerprintSha256(key: Buffer): string {
   return `SHA256:${createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
 }
 
-type Entry = { host: string; type: string; key: string };
+type Entry = { host: string; type: string; key: string; routeScope?: string };
 type Snapshot = { text: string; version: string | null };
 
 function entryOf(line: string): Entry | undefined {
-  const [host, type, key] = line.trim().split(/\s+/);
+  const [host, type, key, comment] = line.trim().split(/\s+/);
   if (!host || !type || !key || /^[#@|]/.test(host) || host.includes(",")) return;
-  return { host, type, key };
+  const routeScope = /^huhu-route=([a-f0-9]{64})$/.exec(comment ?? "")?.[1];
+  return { host, type, key, ...(routeScope && { routeScope }) };
 }
 
 function identity(entry: Entry): KnownHostKey {
@@ -30,23 +31,25 @@ function identity(entry: Entry): KnownHostKey {
     port: bracketed ? Number(bracketed[2]) : 22,
     keyType: entry.type,
     fingerprint: fingerprintSha256(Buffer.from(entry.key, "base64")),
+    ...(entry.routeScope && { routeScope: entry.routeScope }),
   };
 }
 
-function fingerprintVerdict(text: string, token: string, keyType: string, key: Buffer): TrustDecision {
+function fingerprintVerdict(text: string, token: string, keyType: string, key: Buffer, routeScope?: string): TrustDecision {
   const mine = text
     .split("\n")
     .map(entryOf)
-    .filter((entry): entry is Entry => entry?.host.toLowerCase() === token.toLowerCase());
+    .filter((entry): entry is Entry => entry?.host.toLowerCase() === token.toLowerCase() && entry.routeScope === routeScope);
   if (!mine.length) return { state: "unknown" };
   const b64 = key.toString("base64");
   if (mine.some((e) => e.type === keyType && e.key === b64)) return { state: "trusted", key };
   return { state: "mismatch", key, recorded: [...new Set(mine.map((entry) => identity(entry).fingerprint))] };
 }
 
-function certificatePinConflict(text: string, token: string, leaf: Buffer): TrustDecision | undefined {
+function certificatePinConflict(text: string, token: string, leaf: Buffer, routeScope?: string): TrustDecision | undefined {
   const pins = text
     .split("\n")
+    .filter((line) => entryOf(line)?.routeScope === routeScope)
     .map((line) => matchingKnownHostPin(line, token))
     .filter((pin) => pin !== undefined);
   if (!pins.length || pins.some((pin) => pin.keyType === "ssh-ed25519" && pin.key?.equals(leaf))) return;
@@ -78,7 +81,7 @@ function authorityKey(rule: KnownHostRule): Buffer | undefined {
   }
 }
 
-function verdict(text: string, host: string, port: number, keyType: string, key: Buffer, now: Date): TrustDecision {
+function verdict(text: string, host: string, port: number, keyType: string, key: Buffer, now: Date, routeScope?: string): TrustDecision {
   const token = knownHostToken(host, port);
   const policy = rules(text, token);
   if (invalidPolicy(policy, host, port)) return { state: "blocked", reason: "invalid-host-policy" };
@@ -87,11 +90,18 @@ function verdict(text: string, host: string, port: number, keyType: string, key:
     const trusted = policy.map(authorityKey).filter((key) => key !== undefined);
     const certificate = verifyHostCertificate(key, host, now, trusted, revoked);
     if (!certificate.ok) return { state: "blocked", reason: certificate.reason };
-    return certificatePinConflict(text, token, certificate.leafKey) ?? { state: "trusted", key: certificate.leafKey, authority: certificate.authorityKey };
+    return certificatePinConflict(text, token, certificate.leafKey, routeScope) ?? { state: "trusted", key: certificate.leafKey, authority: certificate.authorityKey };
   }
   if (isHostKeyRevoked(key, revoked)) return { state: "blocked", reason: "revoked" };
   if (policy.some(({ marker }) => marker === "@cert-authority")) return { state: "blocked", reason: "certificate-required" };
-  return fingerprintVerdict(text, token, keyType, key);
+  return fingerprintVerdict(text, token, keyType, key, routeScope);
+}
+
+export function knownHostRouteScope(chain: readonly { id: string; host: string; port: number }[], hop: number): string | undefined {
+  if (hop === 0) return undefined;
+  return createHash("sha256")
+    .update(JSON.stringify(chain.slice(0, hop).map(({ id, host, port }) => [id, host.toLowerCase(), port])))
+    .digest("hex");
 }
 
 function authorityOf(line: string): KnownHostAuthority | undefined {
@@ -147,8 +157,8 @@ export class KnownHosts {
     return required;
   }
 
-  check(host: string, port: number, keyType: string, key: Buffer, now: Date) {
-    return verdict(this.read().text, host, port, keyType, key, now);
+  check(host: string, port: number, keyType: string, key: Buffer, now: Date, routeScope?: string) {
+    return verdict(this.read().text, host, port, keyType, key, now, routeScope);
   }
 
   authorities(): KnownHostAuthorities {
@@ -194,14 +204,14 @@ export class KnownHosts {
   }
 
   /** 在消费决定时复核，避免并发首次确认把另一把密钥写入相同主机和端口。 */
-  approve(host: string, port: number, keyType: string, key: Buffer, remember: boolean, signal: AbortSignal) {
+  approve(host: string, port: number, keyType: string, key: Buffer, remember: boolean, signal: AbortSignal, routeScope?: string) {
     return this.mutate(async () => {
       signal.throwIfAborted();
       const { text, version } = this.read();
-      const check = verdict(text, host, port, keyType, key, new Date());
+      const check = verdict(text, host, port, keyType, key, new Date(), routeScope);
       if (remember && check.state === "unknown") {
         const prefix = text && !text.endsWith("\n") ? `${text}\n` : text;
-        await this.write(`${prefix}${knownHostToken(host, port)} ${keyType} ${key.toString("base64")}\n`, version, () => signal.throwIfAborted());
+        await this.write(`${prefix}${knownHostToken(host, port)} ${keyType} ${key.toString("base64")}${routeScope ? " huhu-route=" + routeScope : ""}\n`, version, () => signal.throwIfAborted());
       }
       return check;
     });
@@ -226,7 +236,7 @@ export class KnownHosts {
       const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
       const retained = lines.filter((line) => {
         const entry = entryOf(line);
-        return !(entry?.host.toLowerCase() === token.toLowerCase() && entry.type === key.keyType && identity(entry).fingerprint === key.fingerprint);
+        return !(entry?.host.toLowerCase() === token.toLowerCase() && entry.routeScope === key.routeScope && entry.type === key.keyType && identity(entry).fingerprint === key.fingerprint);
       });
       if (retained.length === lines.length) throw errors.notFound("这条已知主机记录已变更，请重新核对。");
       await this.write(retained.join(""), version, assertCurrent);

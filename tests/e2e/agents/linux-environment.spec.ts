@@ -65,7 +65,7 @@ async function startDesktop(protection: boolean) {
     HUHU_VAULT: path.join(directory, "vault"),
     ...(!protection && { DBUS_SESSION_BUS_ADDRESS: "unix:path=" + path.join(directory, "unavailable-bus") }),
     ...(!packaged && { HUHU_AGENT_PTY_HOST: protection ? nativePath : path.join(directory, "unavailable-helper") }),
-    ...(!packaged && process.env["HUHU_HERDR_BIN"] && { HUHU_HERDR_BIN: process.env["HUHU_HERDR_BIN"] }),
+    ...(!packaged && process.env["HUHU_HOMECLI_HC_BIN"] && { HUHU_HOMECLI_HC_BIN: process.env["HUHU_HOMECLI_HC_BIN"] }),
   };
   const args = ["--no-sandbox", "--user-data-dir=" + path.join(directory, "desktop")];
   try {

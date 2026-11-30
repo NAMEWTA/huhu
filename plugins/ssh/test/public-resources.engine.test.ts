@@ -1398,6 +1398,47 @@ test("a changed jump revision invalidates the original pending target before aut
   }
 });
 
+test("an external one-time password is bound to its challenge and the authenticated route survives a revision", async () => {
+  const f = await fixture();
+  try {
+    const target = await f.host("one-time password fixture");
+    const configure = (expectedRevision: string, name: string, credentials: unknown[]) => f.desktop<{ revision: string }>("ssh.hosts.configure", { ...target.profile, name, hostId: target.hostId, expectedRevision, credentials });
+    const cleared = await configure(target.revision, target.profile.name, [{ purpose: "password", action: "clear" }]);
+    const connect = "ssh.connect";
+    const disconnect = "ssh.disconnect";
+    const list = "ssh.connections.status";
+    const respond = "ssh.auth.password.respond";
+    for (const capability of [connect, disconnect, list, respond, probeGet, trustDecide]) await f.allow(capability);
+    const { hostId } = target;
+    const { routeRevision } = await f.desktop<ResourceHost>(hostGet, { hostId });
+    const { cliToken } = f.engine;
+    const call = (capability: string, input?: unknown) => f.call(cliToken, capability, input);
+    const route = { hostId, routeRevision };
+    const { attemptId } = z.object({ attemptId: z.string() }).parse(data(await call(connect, { ...route, intentKey: randomUUID() })));
+    expect(await call(trustDecide, decision(await awaitPrompt(f, cliToken, { hostId, attemptId })))).toMatchObject({ ok: true });
+    const status = async () => PublicProbeStatus.parse(data(await call(probeGet, { hostId, attemptId })));
+    const prompt = await vi.waitFor(async () => {
+      const value = await status();
+      if (value.state !== "password") throw new Error("Waiting for the synthetic password challenge");
+      return value.password;
+    });
+    const { expiresAt: _expiresAt, ...identity } = prompt;
+    const reply = { ...route, attemptId, ...identity, action: "answer", password: target.password };
+    expect(await call(respond, { ...reply, hop: 1 })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await call(respond, reply)).toEqual({ ok: true, data: { applied: true } });
+    await vi.waitFor(async () => expect(await status()).toMatchObject({ state: "connected" }));
+    expect(await call(respond, reply)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    await configure(cleared.revision, "updated fixture name", []);
+    expect(await f.desktop(hostGet, { hostId })).not.toMatchObject({ routeRevision });
+    expect(await call(list)).toMatchObject({ ok: true, data: [{ ...route, attemptId, state: "connected" }] });
+    expect(target.server.closed()).toBe(0);
+    expect(await call(disconnect, { ...route, attemptId })).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(target.server.closed()).toBe(1));
+  } finally {
+    await f.close();
+  }
+});
+
 test.each(["cli", "mcp"] as const)("%s reads current SSH connection, known host and audit metadata within the authorized route", { timeout: 45_000 }, async (entry) => {
   const f = await fixture();
   const statuses = "ssh.connections.status";

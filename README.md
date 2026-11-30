@@ -52,7 +52,6 @@ HUHU 是一个本地优先的 Electron 工作台，用本机目录作为 Vault�
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm fetch:herdr
 pnpm dev
 ```
 

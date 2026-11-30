@@ -45,7 +45,6 @@ jobs:
         shell: bash
         run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
       - run: node scripts/sync-version.mjs --check
-      - run: node scripts/fetch-herdr.mjs --target ${{ matrix.target }} # 官方发布包，校验 SHA-256；不符则失败
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -66,7 +65,7 @@ jobs:
         run: |
           exe="$(find apps/desktop/release/linux-unpacked -maxdepth 1 -type f -iname 'huhu' | head -1)"
           test -n "$exe"
-          HUHU_PACKAGED_EXE="$PWD/$exe" xvfb-run -a pnpm e2e:packaged --reporter=list,json # 不设 HUHU_HERDR_BIN：必须用随包的 Herdr Core
+          HUHU_PACKAGED_EXE="$PWD/$exe" xvfb-run -a pnpm e2e:packaged --reporter=list,json
       - name: 打包后 E2E 子集（macOS）
         if: runner.os == 'macOS'
         run: HUHU_PACKAGED_EXE="$PWD/apps/desktop/release/mac-arm64/HUHU.app/Contents/MacOS/HUHU" pnpm e2e:packaged --reporter=list,json

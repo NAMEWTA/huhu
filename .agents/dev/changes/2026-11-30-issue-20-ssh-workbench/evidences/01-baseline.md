@@ -33,3 +33,5 @@
 ## Lead 验收
 
 **通过（E2E 待整合后由 Lead 运行）**（2026-11-30，Lead t23z）核对了入口/授权矩阵、合同夹具、R01–R12 台账、资料保全与 fake 四跳拓扑（a077747c、755f5bef）。定向 E2E `tests/e2e/ssh/workbench-baseline.spec.ts` 在整合候选上由 Lead 运行后补记。真实 OpenSSH 四节点与性能为未验证（用户自测）。
+
+补记：`tests/e2e/ssh/workbench-baseline.spec.ts` 在 main@6ac07fe2 与 main@261f75b9 两次运行均通过（lead/e2e-1-0、e2e-2-15）。

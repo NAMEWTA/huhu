@@ -214,7 +214,7 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
   expect(fingerprint.digest("hex")).toBe("880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971");
   const privateHome = await realpath(await mkdtemp(path.join(tmpdir(), "huhu-task-history-")));
   const runtime = await realpath(await mkdtemp(path.join(tmpdir(), "huhu-c01-")));
-  const coreBin = process.env["HUHU_HERDR_BIN"] ?? path.join(desktopRoot, "resources/herdr/linux-x64/herdr-core");
+  const coreBin = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
   const responses = await startCodexResponsesFixture({ seedReplies: ["SOURCE-A-RESULT", "SOURCE-B-RESULT"], result: "RESUME-B-RESULT" });
   const titleA = "OLDER-HISTORY-A";
   const titleB = "SELECTED-HISTORY-B";
@@ -231,7 +231,7 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     const configHome = path.join(runtime, "config");
     await mkdir(path.join(configHome, "huhu"), { recursive: true });
     await writeFile(path.join(configHome, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 1, retained: 2 }));
-    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HERDR_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome }, undefined, process.env["HUHU_C01_DESKTOP_APP"]);
+    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HOMECLI_HC_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome }, undefined, process.env["HUHU_C01_DESKTOP_APP"]);
     const { app, page } = desktop;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 600));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -704,7 +704,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
     HUHU_CODEX_DISPATCH_HOME: providerHome,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  for (const key of ["HUHU_HERDR_BIN", "HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE"]) delete env[key];
+  for (const key of ["HUHU_HOMECLI_HC_BIN", "HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE"]) delete env[key];
   let coreBin: string | undefined;
   let vaultId: string | undefined;
   try {
@@ -975,7 +975,7 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
     HUHU_CODEX_DISPATCH_HOME: providerHome,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  delete env["HUHU_HERDR_BIN"];
+  delete env["HUHU_HOMECLI_HC_BIN"];
   delete env["HC_TERMINAL_ID"];
   type Space = { id: string; name: string };
   type Session = { id: string; terminalId: string; nativeSessionId?: string; state: string };
@@ -1295,12 +1295,12 @@ async function withTaskCodex(
   await mkdir(path.join(config, "huhu"), { recursive: true });
   await writeFile(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 2, retained: 8 }));
   const provider = await realpath(binary!);
-  const coreBin = process.env["HUHU_HERDR_BIN"] ?? path.join(desktopRoot, "resources/herdr/linux-x64/herdr-core");
+  const coreBin = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
   const responses = await startCodexResponsesFixture({ step });
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     HUHU_VAULT: vault,
-    HUHU_HERDR_BIN: coreBin,
+    HUHU_HOMECLI_HC_BIN: coreBin,
     HUHU_CODEX_DISPATCH_HOME: home,
     HUHU_CODEX_DISPATCH_BIN: provider,
     XDG_CONFIG_HOME: config,

@@ -363,7 +363,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       safeRef.current = safe.apply(ctx, api, { catalogDeclared: true });
     },
   });
-  const homecliBin = process.env["HUHU_HOMECLI_HC_BIN"] ?? process.env["HUHU_HERDR_BIN"];
+  const homecliBin = process.env["HUHU_HOMECLI_HC_BIN"];
   const borrowedCoreEndpoint = process.env["HUHU_HOMECLI_CORE_ENDPOINT"];
   const borrowedCoreSession = process.env["HUHU_HOMECLI_CORE_SESSION"];
   plugins.register({

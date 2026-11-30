@@ -433,11 +433,11 @@ describe("Engine 启动与关闭", () => {
     expect((await call(e.rendererToken, "agent.catalog.detect", {})).ok).toBe(true);
     expect((await call(e.cliToken, "agent.spaces.list", {})).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
   });
-  const REAL_HERDR = process.env["HUHU_HERDR_BIN"] ?? path.resolve(import.meta.dirname, "../../..", "apps/desktop/resources/herdr", `${process.platform}-${process.arch}`, process.platform === "win32" ? "herdr-core.exe" : "herdr-core");
+  const REAL_HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
   test.skipIf(!existsSync(REAL_HERDR))(
     "agent-cli：经 HTTP 在真实 Herdr Core 里启动 shell 会话并结束",
     async () => {
-      process.env["HUHU_HERDR_BIN"] = REAL_HERDR;
+      process.env["HUHU_HOMECLI_HC_BIN"] = REAL_HERDR;
       const dir = tmp();
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
@@ -456,7 +456,7 @@ describe("Engine 启动与关闭", () => {
         const { HerdrCore } = await import("@huhu/plugin-agent-cli/engine");
         const { machineId } = await import("@huhu/vault");
         await new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") }).stop();
-        delete process.env["HUHU_HERDR_BIN"];
+        delete process.env["HUHU_HOMECLI_HC_BIN"];
       }
     },
     60_000,
@@ -464,7 +464,7 @@ describe("Engine 启动与关闭", () => {
   test.skipIf(!existsSync(REAL_HERDR))(
     "ACC-AG-10：变更审查——真实 Git 仓库的差异、审查意见经真实 Herdr Core 写进会话终端并标记已发送",
     async () => {
-      process.env["HUHU_HERDR_BIN"] = REAL_HERDR;
+      process.env["HUHU_HOMECLI_HC_BIN"] = REAL_HERDR;
       const { execFileSync } = await import("node:child_process");
       const dir = tmp();
       const e = await boot({ vaultPath: dir, create: true });
@@ -509,7 +509,7 @@ describe("Engine 启动与关闭", () => {
         expect((await call("agent.review.comments", { sessionId: s.id })).data.find((x: { text: string }) => x.text === "结束后的意见").sentAt).toBeNull(); // 保持未发送
       } finally {
         await core.stop();
-        delete process.env["HUHU_HERDR_BIN"];
+        delete process.env["HUHU_HOMECLI_HC_BIN"];
       }
     },
     90_000,
@@ -827,7 +827,7 @@ describe("Engine 启动与关闭", () => {
     mkdirSync(path.join(dir, "Tasks"), { recursive: true });
     writeFileSync(path.join(dir, "Tasks", "bad.md"), "---\nhuhu: {kind: task, id: task-bad001, schema: 1}\ntitle: 1\n---\n");
     let e: RunningEngine;
-    vi.stubEnv("HUHU_HERDR_BIN", path.join(dir, "missing-herdr-core"));
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", path.join(dir, "missing-herdr-core"));
     try {
       e = await boot({ vaultPath: dir, create: true });
     } finally {
@@ -909,7 +909,7 @@ describe("Engine 启动与关闭", () => {
   test.skipIf(!existsSync(REAL_HERDR) || process.platform === "win32")(
     "B04a/B07：同一会话的等待状态继续显示，显式观察计划在无页面时递送",
     async () => {
-      process.env["HUHU_HERDR_BIN"] = REAL_HERDR;
+      process.env["HUHU_HOMECLI_HC_BIN"] = REAL_HERDR;
       const dir = tmp();
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
@@ -962,7 +962,7 @@ describe("Engine 启动与关闭", () => {
         expect(await tasks()).toHaveLength(1);
       } finally {
         await core.stop();
-        delete process.env["HUHU_HERDR_BIN"];
+        delete process.env["HUHU_HOMECLI_HC_BIN"];
       }
     },
     60_000,
@@ -970,7 +970,7 @@ describe("Engine 启动与关闭", () => {
   test.skipIf(!existsSync(REAL_HERDR) || process.platform === "win32")(
     "终端 WebSocket：经 Engine 桥接真实 Herdr 终端——输入回显、鉴权、关闭只 detach",
     async () => {
-      process.env["HUHU_HERDR_BIN"] = REAL_HERDR;
+      process.env["HUHU_HOMECLI_HC_BIN"] = REAL_HERDR;
       const dir = tmp();
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
@@ -1014,7 +1014,7 @@ describe("Engine 启动与关闭", () => {
         const { HerdrCore } = await import("@huhu/plugin-agent-cli/engine");
         const { machineId } = await import("@huhu/vault");
         await new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") }).stop();
-        delete process.env["HUHU_HERDR_BIN"];
+        delete process.env["HUHU_HOMECLI_HC_BIN"];
       }
     },
     60_000,

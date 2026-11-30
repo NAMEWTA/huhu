@@ -9,7 +9,7 @@ type Rpc = { id: number; method: string; params: Record<string, unknown> };
 type Terminal = { address: string; pid: number; created_ms: number; state: string; labels: object; finished_ms: null; exit_code: null };
 type Machine = { id: string; name: string; host: string; version: string; state: string; session: string | null; via: boolean; temporary: boolean; keeps_running_after_logout: boolean | null };
 const data = Buffer.from([0, 255, 42, 0x0a]);
-const methods = ["machine.list", "machine.add", "machine.connect", "machine.rename", "machine.rm", "terminal.list", "terminal.get", "terminal.run", "terminal.attach"];
+const methods = ["machine.list", "machine.add", "machine.connect", "machine.rename", "machine.rm", "machine.exec", "file.read", "doc.get", "doc.set", "events.subscribe", "terminal.list", "terminal.get", "terminal.run", "terminal.attach"];
 
 export async function startHcMachineCore() {
   const dir = await mkdtemp(path.join(tmpdir(), "huhu-machine-"));
@@ -21,7 +21,7 @@ export async function startHcMachineCore() {
   const relayed = new Map<Socket, string>();
   const input: Buffer[] = [];
   const attached: string[] = [];
-  const hello = { core: { id: "fixture-engine-core", name: "fixture-host" }, version: "0.1.22", generation: 1, methods, features: ["framed", "attach"] };
+  const hello = { core: { id: "fixture-engine-core", name: "fixture-host" }, version: "0.1.22", generation: 1, methods, features: ["framed", "attach", "events"] };
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => { sockets.delete(socket); relayed.delete(socket); });

@@ -8,14 +8,16 @@ import { HostKeyDialog } from "./HostKeyDialog.js";
 import { SshTerminal } from "./SshTerminal.js";
 
 type QuickStatus = { status: ConnectionStatus; shellId?: string } | null;
+export type QuickSession = { id: string; hostId: string };
 
-export function QuickConnectionDialog({ initial, onClose, onReview }: { initial: string; onClose(): void; onReview(prompt: HostKeyPrompt): void }) {
+export function QuickConnectionDialog({ initial, initialSession, onClose, onReview }: { initial: string; initialSession?: QuickSession; onClose(): void; onReview(prompt: HostKeyPrompt): void }) {
   const engine = useEngine();
   const form = useId();
   const hint = useId();
-  const owner = useRef<string | undefined>(undefined);
+  const owner = useRef<string | undefined>(initialSession?.id);
   const [endpoint, setEndpoint] = useState(parseQuickEndpoint(initial) ? initial : "");
-  const [session, setSession] = useState<{ id: string; hostId: string }>();
+  const [session, setSession] = useState(initialSession);
+  const [authKind, setAuthKind] = useState<"password" | "agent">("password");
   const [dismissed, setDismissed] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -52,7 +54,7 @@ export function QuickConnectionDialog({ initial, onClose, onReview }: { initial:
     setBusy(true);
     setError(undefined);
     try {
-      const { hostId } = await engine.call<{ hostId: string }>("ssh.quickConnections.start", { id, endpoint, ...(password && { password }) }, { write: true });
+      const { hostId } = await engine.call<{ hostId: string }>("ssh.quickConnections.start", { id, endpoint, authKind, ...(authKind === "password" && password && { password }) }, { write: true });
       if (owner.current === id) setSession({ id, hostId });
       else await engine.call("ssh.quickConnections.close", { id }, { write: true });
     } catch (failure) {
@@ -125,9 +127,18 @@ export function QuickConnectionDialog({ initial, onClose, onReview }: { initial:
             </label>
             <p id={hint}>格式为 user@host[:port]，IPv6 地址用方括号。目标和密码仅用于本次连接。</p>
             <label className="hu-field">
-              密码（可选）
-              <input name="password" type="password" autoComplete="off" maxLength={4096} disabled={busy} />
+              认证方式
+              <select value={authKind} disabled={busy} onChange={(event) => setAuthKind(event.currentTarget.value === "agent" ? "agent" : "password")}>
+                <option value="password">密码</option>
+                <option value="agent">SSH Agent</option>
+              </select>
             </label>
+            {authKind === "password" && (
+              <label className="hu-field">
+                密码（可选）
+                <input name="password" type="password" autoComplete="current-password" maxLength={4096} disabled={busy} />
+              </label>
+            )}
           </form>
         ) : shellId ? (
           <div className="ssh-console-panel" style={{ height: "52vh" }}>

@@ -11,7 +11,7 @@ type CoreStatus = { state: "connected" | "unavailable" | "idle"; version: string
 type RunningCore = { version: string; core: { id: string }; pid: number };
 
 export interface HerdrCoreOptions {
-  /** herdr-core 可执行文件（随应用打包；开发时可用 HUHU_HERDR_BIN）。 */
+  /** herdr-core 可执行文件（随应用打包；开发时可用 HUHU_HOMECLI_HC_BIN）。 */
   bin: string;
   vaultId: string;
   machineId: string;
@@ -21,6 +21,8 @@ export interface HerdrCoreOptions {
   session?: string;
   /** Explicitly selected existing Core. Its endpoint is never started or stopped here. */
   borrowedEndpoint?: string;
+  prepareExecutable?: () => Promise<string>;
+  verify?: (client: HerdrClient) => Promise<unknown>;
   /** A distinct endpoint for an application-owned Core. Unix stores it under a private directory. */
   socketName?: string;
 }
@@ -28,6 +30,8 @@ export interface HerdrCoreOptions {
 /** 实例隔离的 Herdr Core（interfaces.md §7）：独立 session、状态与配置目录、短路径 socket。 */
 export class HerdrCore {
   private client: HerdrClient | null = null;
+  private preparedBin: string | undefined;
+  private verified: HerdrClient | undefined;
   private startedWith: string | undefined;
   private stopping: Promise<void> | undefined;
 
@@ -86,7 +90,7 @@ export class HerdrCore {
   }
 
   executable(): string | null {
-    const { bin } = this.o;
+    const bin = this.preparedBin ?? this.o.bin;
     if (!path.isAbsolute(bin) && path.basename(bin) === bin) return findOnPath(bin);
     return runnable(bin) ? path.resolve(bin) : null;
   }
@@ -96,19 +100,37 @@ export class HerdrCore {
     signal?.throwIfAborted();
     this.o.signal?.throwIfAborted();
     if (this.stopping) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 正在停止");
-    if (this.client) return this.client;
+    if (this.client && (!this.o.verify || this.verified === this.client)) return this.client;
     // 并发的 ensure（打开终端与健康诊断同时发生）共用同一次启动，不各自 spawn `server start`
-    this.starting ??= this.start().finally(() => {
+    this.starting ??= this.startVerified().finally(() => {
       this.starting = null;
     });
     return waitForStart(this.starting, signal);
   }
   private starting: Promise<HerdrClient> | null = null;
 
+  async prepareExecutable(): Promise<string> {
+    const bin = this.o.prepareExecutable ? await this.o.prepareExecutable() : this.executable();
+    if (!bin) throw new HuhuError("HERDR_UNAVAILABLE", `找不到可运行的 Herdr Core：${this.o.bin}`);
+    this.preparedBin = bin;
+    return bin;
+  }
+
+  private async startVerified(): Promise<HerdrClient> {
+    const existing = this.o.verify ? await this.peek(this.o.signal) : "absent";
+    if (existing === null) throw new HuhuError("HERDR_UNAVAILABLE", "无法核对原 Core，请检查宿主连接");
+    const client = existing === "absent" ? await this.start() : existing;
+    if (this.o.verify) {
+      await this.o.verify(client);
+      this.verified = client;
+    }
+    return client;
+  }
+
   private async start(): Promise<HerdrClient> {
     if (this.o.borrowedEndpoint) return this.connect();
-    const bin = this.executable();
-    if (!bin) throw new HuhuError("HERDR_UNAVAILABLE", `找不到可运行的 Herdr Core：${this.o.bin}`);
+    const bin = await this.prepareExecutable();
+    this.o.signal?.throwIfAborted();
     this.checkSocketDirectory(true);
     mkdirSync(this.o.runtimeDir, { recursive: true });
     this.startedWith = bin;
@@ -195,7 +217,7 @@ export class HerdrCore {
     return process.platform === "win32" || existsSync(this.endpoint);
   }
 
-  /** 诊断用：不启动 Core。未运行时只核对随包程序是否存在。 */
+  /** 诊断用：不启动 Core。未运行时检查已配置的宿主程序。 */
   async probe(): Promise<{ state: "connected" | "idle" | "unavailable"; version: string | null; error?: string }> {
     const status = await this.statusIfRunning();
     if (status.state !== "idle") return status;
@@ -239,6 +261,7 @@ export class HerdrCore {
   dispose(): void {
     this.client?.close();
     this.client = null;
+    this.verified = undefined;
   }
 
   /** 结束 Core。私有宿主可要求确认停止，供卸载和 Vault 切换时使用。 */

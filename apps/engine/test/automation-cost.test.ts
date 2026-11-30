@@ -35,7 +35,7 @@ vi.mock("@huhu/plugin-agent-cli/engine", async (original) => {
   };
 });
 
-const bin = process.env["HUHU_HERDR_BIN"] ?? path.resolve(import.meta.dirname, "../../desktop/resources/herdr/linux-x64/herdr-core");
+const bin = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 const title = "AU18 固定活动观察";
 const fixtureCore = () => fixture.core;
 
@@ -86,7 +86,7 @@ function subscribe(engine: RunningEngine) {
 test.skipIf(process.platform !== "linux" || !existsSync(bin))(
   "AU18 a shared Engine observes and delivers once across history sizes and subscriber counts",
   async () => {
-    vi.stubEnv("HUHU_HERDR_BIN", bin);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", bin);
     const realTick = ObservationPlans.prototype.tick;
     let observations: ObservationPlans | undefined;
     const tick = vi.spyOn(ObservationPlans.prototype, "tick").mockImplementation(function (this: ObservationPlans) {

@@ -59,7 +59,7 @@ test.skipIf(!bin)(
     const home = path.join(sandbox, "codex-home");
     for (const dir of [vaultPath, desktopUserData, home]) mkdirSync(dir);
     const protection = new TestProtection(desktopUserData);
-    vi.stubEnv("HUHU_HERDR_BIN", bin!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", bin!);
     vi.stubEnv("HUHU_NODE_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", home);

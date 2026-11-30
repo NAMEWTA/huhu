@@ -2,7 +2,7 @@ import { Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useState } from "react";
 import type { ConfigureHost } from "../engine/auth-profile.js";
-import type { EditHostRoutes, HostRouteEditResult } from "../engine/route-edits.js";
+import type { EditHostRoutes, HostRouteEditResult, HostRouteImpact } from "../engine/route-edits.js";
 import { maxRouteEditTargets } from "../shared/route.js";
 import { routeForHost } from "../shared/route.js";
 import { isManagedHost, type Host, type ManagedHost } from "./host-record.js";
@@ -11,6 +11,9 @@ import { OutboundProxyPanel } from "./OutboundProxyPanel.js";
 import { DeviceProxyCommand } from "./DeviceProxyCommand.js";
 import { ProxySharePanel } from "./ProxySharePanel.js";
 import type { ConnectionStatus } from "../shared/trust.js";
+import { hasSharedRouteImpact, RouteImpactDialog } from "./RouteImpactDialog.js";
+
+type BatchRouteChange = Exclude<EditHostRoutes["change"], { action: "setJump" }>;
 
 function routeDescription(hosts: Map<string, ManagedHost>, host: ManagedHost): string {
   try {
@@ -71,6 +74,7 @@ export function RoutePanel({
   const [batchJump, setBatchJump] = useState("");
   const [ifExists, setIfExists] = useState<"skip" | "replace">("skip");
   const [feedback, setFeedback] = useState<{ error: boolean; text: string; items?: { id: string; text: string }[] }>();
+  const [confirmation, setConfirmation] = useState<{ impact: HostRouteImpact; confirm(): void }>();
   const managed = hosts.filter(isManagedHost);
   const knownIds = new Set(hosts.map(({ id }) => id));
   const byId = new Map(managed.map((host) => [host.id, host]));
@@ -91,14 +95,23 @@ export function RoutePanel({
   const chosenJump = jumpOptions.find(({ host }) => host.id === batchJump);
   const canBatch = selected.size > 0 && !stale.length && !saving;
 
-  async function save(host: ManagedHost, jump: string, disabled: boolean, viaShell: boolean) {
+  async function save(host: ManagedHost, jump: string, disabled: boolean, viaShell: boolean, previewRevision?: string) {
     if (saving) return;
     const { id, revision, auth, authState: _authState, configured: _configured, keyId: _keyId, routeDisabled: _disabled, ...profile } = host;
     const input: ConfigureHost = { ...profile, jumpHostIds: jump ? [jump] : [], routeDisabled: disabled, viaShell, hostId: id, expectedRevision: revision, authKind: auth.kind, credentials: [] };
     setSaving(id);
     setFeedback(undefined);
     try {
-      await engine.call("ssh.hosts.configure", input, { write: true });
+      if (previewRevision === undefined && (host.jumpHostIds[0] !== input.jumpHostIds[0] || Boolean(host.routeDisabled) !== disabled)) {
+        const edit: EditHostRoutes = { targets: [{ hostId: id, expectedRevision: revision }], change: { action: "setJump", jumpHostId: jump || null, enabled: !disabled } };
+        const impact = await engine.call<HostRouteImpact>("ssh.routes.preview", edit);
+        if (hasSharedRouteImpact(impact, edit.targets)) {
+          setConfirmation({ impact, confirm: () => void save(host, jump, disabled, viaShell, impact.revision) });
+          return;
+        }
+        previewRevision = impact.revision;
+      }
+      await engine.call("ssh.hosts.configure", { ...input, ...(previewRevision && { routePreviewRevision: previewRevision }) }, { write: true });
       await onChanged();
       setDraftJumps((current) => {
         const next = { ...current };
@@ -128,13 +141,21 @@ export function RoutePanel({
     });
   }
 
-  async function editBatch(change: EditHostRoutes["change"]) {
+  async function editBatch(change: BatchRouteChange, previewRevision?: string) {
     if (!canBatch) return;
     const targets = [...selected].map(([hostId, item]) => ({ hostId, expectedRevision: item.revision }));
     setSaving("batch");
     setFeedback(undefined);
     try {
-      const result = await engine.call<HostRouteEditResult>("ssh.routes.edit", { targets, change }, { write: true });
+      if (previewRevision === undefined) {
+        const impact = await engine.call<HostRouteImpact>("ssh.routes.preview", { targets, change });
+        if (hasSharedRouteImpact(impact, targets)) {
+          setConfirmation({ impact, confirm: () => void editBatch(change, impact.revision) });
+          return;
+        }
+        previewRevision = impact.revision;
+      }
+      const result = await engine.call<HostRouteEditResult>("ssh.routes.edit", { targets, change, previewRevision }, { write: true });
       const updated = new Set(result.updated);
       setFeedback({
         error: false,
@@ -172,6 +193,16 @@ export function RoutePanel({
   if (sharing) return <ProxySharePanel hosts={managed} connections={connections} onBack={() => setSharing(false)} />;
   return (
     <section className="hu-view-content">
+      {confirmation && (
+        <RouteImpactDialog
+          impact={confirmation.impact}
+          onClose={() => setConfirmation(undefined)}
+          onConfirm={() => {
+            setConfirmation(undefined);
+            confirmation.confirm();
+          }}
+        />
+      )}
       <PageHead title="跳板路由" description="查看目标的完整跳板链，设置直接跳板。" actions={<Button onClick={onBack}>返回主机</Button>} />
       <div className="ssh-workspace-controls">
         <Button onClick={() => setSync(true)}>OpenSSH 配置同步</Button>

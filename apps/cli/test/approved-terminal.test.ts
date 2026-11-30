@@ -111,7 +111,7 @@ test.skipIf(!(linux || (process.platform === "win32" && process.arch === "x64"))
     const denied = (code: string) => ({ ok: false, error: { code } });
 
     try {
-      vi.stubEnv("HUHU_HERDR_BIN", coreBinary);
+      vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary);
       mkdirSync(vault);
       mkdirSync(userData);
       if (linux) mkdirSync(keys);

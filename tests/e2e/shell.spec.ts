@@ -19,11 +19,11 @@ import { call, engineReady } from "./knowledge/session-slow-bridge.js";
 
 const root = path.resolve(import.meta.dirname, "../../apps/desktop");
 
-const HERDR = process.env["HUHU_HERDR_BIN"] ?? path.resolve(import.meta.dirname, "../..", "apps/desktop/resources/herdr", `${process.platform}-${process.arch}`, process.platform === "win32" ? "herdr-core.exe" : "herdr-core");
+const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 
 async function launch(vault: string, extraEnv: Record<string, string> = {}, appRoot = root): Promise<ElectronApplication> {
   clearProfileZoom();
-  return electron.launch({ args: [appRoot, "--no-sandbox", USER_DATA_ARG], env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HERDR_BIN: HERDR } : {}), ...extraEnv } });
+  return electron.launch({ args: [appRoot, "--no-sandbox", USER_DATA_ARG], env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv } });
 }
 
 /** 不指定 HUHU_VAULT 启动：显示启动页。目录选择框用主进程里的桩替换（原生对话框无法被 Playwright 驱动）。 */
@@ -32,7 +32,7 @@ const APP_VERSION = (JSON.parse(readFileSync(path.join(root, "package.json"), "u
 
 async function launchBare(): Promise<ElectronApplication> {
   clearProfileZoom();
-  const env = { ...testEnv(), ...(existsSync(HERDR) ? { HUHU_HERDR_BIN: HERDR } : {}) } as Record<string, string>;
+  const env = { ...testEnv(), ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}) } as Record<string, string>;
   delete env["HUHU_VAULT"];
   return electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env });
 }
@@ -2443,7 +2443,7 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
 });
 
 test("Agent CLI 递归分栏在两个 Space 隔离，终端身份、比例和收起的会话在重开后保留", async () => {
-  test.skip(!existsSync(HERDR), "需要 Herdr Core：先运行 node scripts/fetch-herdr.mjs");
+  test.skip(!existsSync(HERDR), "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC");
   test.setTimeout(120_000);
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const outside = mkdtempSync(path.join(tmpdir(), "huhu-space-"));
@@ -2550,7 +2550,7 @@ test("Agent CLI 递归分栏在两个 Space 隔离，终端身份、比例和收
 });
 
 test("Agent CLI 跨标签移动分栏与重排标签保留实际终端", async () => {
-  test.skip(!existsSync(HERDR), "需要 Herdr Core：先运行 node scripts/fetch-herdr.mjs");
+  test.skip(!existsSync(HERDR), "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC");
   test.setTimeout(120_000);
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   let app = await launch(vault);
@@ -2608,7 +2608,7 @@ test("Agent CLI 跨标签移动分栏与重排标签保留实际终端", async (
 });
 
 test("Agent CLI 关窗等分栏保存回执，再打开看到已提交布局", async () => {
-  test.skip(!existsSync(HERDR), "需要 Herdr Core：先运行 node scripts/fetch-herdr.mjs");
+  test.skip(!existsSync(HERDR), "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC");
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   let app = await launch(vault);
   let page: Page | undefined;
@@ -2650,7 +2650,7 @@ test("Agent CLI 关窗等分栏保存回执，再打开看到已提交布局", a
 });
 
 test("Agent CLI 的启动响应丢失后，用原请求找回原终端及目标分栏", async () => {
-  test.skip(!existsSync(HERDR), "需要 Herdr Core：先运行 node scripts/fetch-herdr.mjs");
+  test.skip(!existsSync(HERDR), "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC");
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   let page: Page | undefined;
@@ -2689,7 +2689,7 @@ test("Agent CLI 的启动响应丢失后，用原请求找回原终端及目标�
 });
 
 test("Agent CLI：shell 里 exit 之后，会话标记为已结束（带退出码），不再提供终端；其他会话不受影响", async () => {
-  test.skip(!existsSync(HERDR), "需要 Herdr Core：先运行 node scripts/fetch-herdr.mjs");
+  test.skip(!existsSync(HERDR), "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC");
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   try {
@@ -2724,7 +2724,7 @@ test("Agent CLI：shell 里 exit 之后，会话标记为已结束（带退出�
 
 test("Agent CLI 变更审查（ACC-AG-10）：显示工作树差异，在行上加意见，发送后会话终端收到文本并标记已发送；非 Git 目录给出说明", async () => {
   test.skip(process.platform === "win32", "Windows 的终端是 PowerShell，回显与报错格式不同，E2EREVIEW 的断言不适用");
-  test.skip(!existsSync(HERDR), "需要 Herdr Core：先运行 node scripts/fetch-herdr.mjs");
+  test.skip(!existsSync(HERDR), "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC");
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   try {
@@ -3051,7 +3051,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
   const result = "周报已整理";
   const env: Record<string, string> = {
     ...candidateEnvironment(),
-    HUHU_HERDR_BIN: path.resolve(HERDR),
+    HUHU_HOMECLI_HC_BIN: path.resolve(HERDR),
     HUHU_VAULT: vault,
     HOME: home,
     USERPROFILE: home,

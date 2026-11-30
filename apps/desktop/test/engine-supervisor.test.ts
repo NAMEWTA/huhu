@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 test("邮箱授权只由在线 Engine 请求，并只打开预期的提供商及本机回调", async () => {
-  vi.stubEnv("HUHU_HERDR_BIN", "fixture-herdr");
+  vi.stubEnv("HUHU_HOMECLI_HC_BIN", "fixture-herdr");
   const child = new Child();
   fork.mockReturnValueOnce(child);
   openExternal.mockResolvedValue(undefined);
@@ -64,7 +64,7 @@ test("邮箱授权只由在线 Engine 请求，并只打开预期的提供商及
 test("Engine 只把通过路径和修订校验的文件交给系统回收站", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-host-trash-"));
   try {
-    vi.stubEnv("HUHU_HERDR_BIN", "fixture-herdr");
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", "fixture-herdr");
     const child = new Child();
     fork.mockReturnValueOnce(child);
     new EngineSupervisor(root, {}, () => undefined, "fixture-engine.js").start();
@@ -90,7 +90,7 @@ test("安装资源缺失时不向 Engine 传递开发用受保护宿主", () => 
   try {
     app.isPackaged = true;
     vi.stubEnv("huhu_agent_pty_host", path.join(fixture, "developer-host.exe"));
-    vi.stubEnv("HUHU_HERDR_BIN", "fixture-herdr");
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", "fixture-herdr");
     fork.mockReturnValueOnce(new Child());
     new EngineSupervisor("fixture-vault", {}, () => undefined, "fixture-engine.js").start();
     expect(Object.keys(fork.mock.calls[0]?.[2].env).map((name) => name.toUpperCase())).not.toContain("HUHU_AGENT_PTY_HOST");
@@ -103,7 +103,7 @@ test("安装资源缺失时不向 Engine 传递开发用受保护宿主", () => 
 
 async function stoppedAtDeadline() {
   vi.useFakeTimers();
-  vi.stubEnv("HUHU_HERDR_BIN", "fixture-herdr");
+  vi.stubEnv("HUHU_HOMECLI_HC_BIN", "fixture-herdr");
   const child = new Child();
   fork.mockReturnValueOnce(child).mockReturnValueOnce(new Child());
   const engine = new EngineSupervisor("fixture-vault", {}, () => undefined, "fixture-engine.js");
@@ -148,7 +148,7 @@ test("切 Vault 开始停止后，较早的退出不能再登记旧 Engine 恢�
 });
 
 test("切 Vault 开始停止时关闭旧 Engine 的邮件附件端口", async () => {
-  vi.stubEnv("HUHU_HERDR_BIN", "fixture-herdr");
+  vi.stubEnv("HUHU_HOMECLI_HC_BIN", "fixture-herdr");
   const child = new Child();
   const replacement = new Child();
   fork.mockReturnValueOnce(child).mockReturnValueOnce(replacement);

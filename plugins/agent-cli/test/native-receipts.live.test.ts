@@ -101,7 +101,7 @@ test.skipIf(!bin)(
     const home = makeDir("provider-home");
     const receiver = makeDir("consumer");
     const protection = new TestProtection(desktopUserData);
-    vi.stubEnv("HUHU_HERDR_BIN", bin!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", bin!);
     vi.stubEnv("HUHU_NODE_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", home);
@@ -293,7 +293,7 @@ test.skipIf(!bin)(
       return dir;
     }) as [string, string, string];
     const protection = new TestProtection(desktopUserData);
-    vi.stubEnv("HUHU_HERDR_BIN", bin!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", bin!);
     vi.stubEnv("HUHU_NODE_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", home);
@@ -491,7 +491,7 @@ test.skipIf(!bin).each(["CLI-only", "HTTP MCP-only"] as const)("%s creates, edit
     const desktopUserData = makeDir("desktop");
     const home = makeDir("provider-home");
     const protection = new TestProtection(desktopUserData);
-    vi.stubEnv("HUHU_HERDR_BIN", bin!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", bin!);
     vi.stubEnv("HUHU_NODE_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", home);
@@ -745,7 +745,7 @@ test.skipIf(!bin)(
     const vaultPath = makeDir("vault");
     const desktopUserData = makeDir("desktop");
     const protection = new TestProtection(desktopUserData);
-    vi.stubEnv("HUHU_HERDR_BIN", bin!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", bin!);
     vi.stubEnv("HUHU_NODE_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", makeDir("provider-home"));

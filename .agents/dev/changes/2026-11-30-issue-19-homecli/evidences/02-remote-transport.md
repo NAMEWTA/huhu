@@ -47,3 +47,7 @@ Linux x64，所有命令使用共享锁 `flock /home/wta/projects/huhu/temp/dev/
 | `volta run --node 24.22.1 pnpm --filter <包名> run typecheck`，按 `@huhu/herdr-client`、`@huhu/plugin-agent-cli`、`@huhu/engine` 依次执行 | 三包均退出 0。 |
 
 合计 45 项定向或本机真实 HC 验证通过。静态复核 homecli 和 herdr-client 生产代码中无 SSH 插件导入和 `ssh.*` 调用。原始日志位于 [02-remote-transport](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/02-remote-transport/)。
+
+## Lead 验收
+
+**通过**（2026-11-30，Lead t23z）在整合检出 main@261f75b9 运行 `tests/e2e/agents/homecli-machines.spec.ts` 两例通过（e2e-2-16）；本机两套隔离 HC Core 与真实 HC 0.1.22 附着单测已由实施者运行。物理远程 HC machine 与真实 SSH 为未验证（用户自测）。
