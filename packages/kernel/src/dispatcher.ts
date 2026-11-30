@@ -501,7 +501,7 @@ export class Dispatcher {
       knowledge?.assert(binding);
       const data = await Promise.race([Promise.resolve(def.handler(context, input)), timeout]);
       const domainReceipt = /^(?:memory\.(?:remember|propose|review|correct|forget)|memory\.core\.remove|memory\.skills\.(?:propose|update|review)|knowledge\.jobs\.(?:run|cancel)|knowledge\.sources\.(?:configure|ingest)|knowledge\.cite|knowledge\.restore\.approve)$/.test(def.name);
-      if (knowledge && knowledgeSurface(def.name) && !domainReceipt && this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp) {
+      if (knowledge && knowledgeSurface(def.name) && !domainReceipt && def.name !== "wiki.restore" && this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp) {
         return this.fail(errors.notFound("资料不存在或不可访问"));
       }
       return this.projectKnowledge(invocation, def.name, binding, this.projectOutput(def, { ok: true, data }, parentOperationId));

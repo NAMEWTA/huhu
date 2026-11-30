@@ -85,9 +85,14 @@ export class WikiReader {
     const view = this.view();
     const { id, build } = this.select(ctx, view, input);
     const latestAttempt = ctx.caller === "desktop" ? this.store.latest(id) : build?.build ?? null;
+    const last = build?.lastSuccessful;
     return {
       latestAttempt,
-      lastSuccessful: build?.build.state === "success" ? { ...build.build, freshness: this.freshness(view, build) } : null,
+      lastSuccessful: last && build ? {
+        ...last,
+        freshness: build.build.state === "success" ? this.freshness(view, build)
+          : { ...last.freshness, state: "stale", reason: "corpus_changed" },
+      } : null,
     };
   }
 
@@ -96,11 +101,13 @@ export class WikiReader {
     const { build } = this.select(ctx, view, input);
     if (!build) return { pages: [] };
     const freshness = this.freshness(view, build);
+    const checks = new Map(build.checks.map(({ pageId, reason }) => [pageId, reason]));
     return { pages: build.pageIds.flatMap((id) => {
       const page = this.store.page(view, id);
       if (!page || !this.visible(ctx, view, page, build)) return [];
       return [{ id, ref: pageRef(page), title: page.title, path: page.path, category: page.category,
         freshness, revision: page.revision, sourceRefs: page.sourceRefs, generatedAt: page.generatedAt,
+        ...(checks.get(id) && { checkedReason: checks.get(id) }),
         ...(page.history.at(-2) && { previousRevision: page.history.at(-2)!.revision }),
         ...(page.override && { override: true as const }),
       }];
@@ -230,6 +237,14 @@ export class WikiReader {
       if (checkFile && live === undefined) diagnostics.push({ code: "PAGE_MISSING", severity: "error", message: "已发布页面的物理文件缺失", ref });
       if (!generatedBlocks(live ?? row.retained)) diagnostics.push({ code: "MARKERS", severity: "error", message: "生成区标记缺失或重复", ref });
       if (row.links.some((id) => !build.pageIds.includes(id))) diagnostics.push({ code: "LINK", severity: "error", message: "目录引用了未发布页面", ref });
+      if (!["schema", "usage", "index"].includes(row.category) && !row.facts.length && !row.questions.length) {
+        diagnostics.push({ code: "UNSUPPORTED_PAGE", severity: "warning", message: "页面缺少可核对的结论或待答问题", ref });
+      }
+      if (Buffer.byteLength(row.retained) > 20_000) diagnostics.push({ code: "PAGE_SIZE", severity: "warning", message: "页面较长，可按小节打开准确来源", ref });
+      if (row.questions.some(({ state }) => state !== "resolved")) diagnostics.push({ code: "OPEN_QUESTION", severity: "warning", message: "仍有待答问题，需要更多获准来源", ref });
+      if (row.facts.some(({ check, evidence }) => check === "disputed" || evidence.some(({ relation }) => relation === "contradicts"))) {
+        diagnostics.push({ code: "CONFLICT", severity: "warning", message: "来源存在分歧，保留两侧证据", ref });
+      }
       if (row.override) diagnostics.push({ code: "OVERRIDE", severity: "warning", message: "人工覆盖待核对", ref });
       for (const edge of row.facts.flatMap((fact) => fact.evidence)) {
         const key = edge.sourceId + ":" + edge.sourceRevision;
@@ -244,6 +259,17 @@ export class WikiReader {
       }
     }
     return { diagnostics, coverage: build.build.coverage };
+  }
+
+  history(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.history">): KnowledgeCapabilityOutput<"wiki.history"> {
+    const view = this.view();
+    const { page, build } = this.select(ctx, view, { pageId: input.pageId });
+    if (!page || !build) throw absent();
+    return [...page.history].reverse().flatMap(({ revision, at, reason }) => {
+      const row = this.store.revision(view, page.id, revision);
+      if (!row || !this.visible(ctx, view, row, build)) return [];
+      return [{ ref: pageRef(row), revision, at, reason, current: revision === page.revision }];
+    });
   }
 
   diff(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.diff">): KnowledgeCapabilityOutput<"wiki.diff"> {

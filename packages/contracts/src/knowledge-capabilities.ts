@@ -103,6 +103,9 @@ const wikiBuild = z.strictObject({
     failed: KnowledgeSequence,
     skipped: KnowledgeSequence,
   }),
+  work: z.strictObject({
+    extracted: KnowledgeSequence, reused: KnowledgeSequence, backlog: KnowledgeSequence, pendingTopics: KnowledgeSequence, reviewedTopics: KnowledgeSequence,
+  }).optional(),
   reason: KnowledgeReason.optional(),
 });
 const wikiDiagnostic = z.strictObject({
@@ -266,6 +269,10 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
   "wiki.diff": {
     input: z.strictObject({ pageId: KnowledgeId, fromRevision: KnowledgeRevisionId, toRevision: KnowledgeRevisionId, budget }),
     output: z.strictObject({ from: KnowledgeRef, to: KnowledgeRef, diff: z.string(), truncated: z.boolean() }),
+  },
+  "wiki.history": {
+    input: z.strictObject({ pageId: KnowledgeId }),
+    output: z.array(z.strictObject({ ref: KnowledgeRef, revision: KnowledgeRevisionId, at: KnowledgeInstant, reason: z.string(), current: z.boolean() })),
   },
   "wiki.restore": { input: target, output: operationReceipt },
   "knowledge.jobs.list": {

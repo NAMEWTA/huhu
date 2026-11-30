@@ -330,6 +330,15 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [Knowledge Wiki utilities.py][r16-utils] | [store.ts](../../plugins/notes/src/engine/wiki/store.ts) 和 [read.ts](../../plugins/notes/src/engine/wiki/read.ts) 保留 schema、分类索引、覆盖检查和紧凑使用指南的组织方法，使用 Huhu 的版本、授权和原子发布。 |
 | [Wiki 已确认原型](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype/wiki.js) · [U03 阅读属性面板](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/components/ReadonlyPropertyPanel.tsx) | [KnowledgeWiki.tsx](../../plugins/notes/src/ui/KnowledgeWiki.tsx) 复用 U01 表格、现有 Markdown 阅读器和 Notes 文档会话。在来源侧栏通过 U03 只读属性面板显示准确修订的属性。 |
 
+### #18 Wiki 规模与维护（M9b）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [WeKnora Wiki 批次与 finalize](https://github.com/Tencent/WeKnora/blob/c3786353b79b0541ebd5c37b40b6fbd905053ef6/internal/application/service/wiki_ingest_batch.go#L742) | [compiler.ts](../../plugins/notes/src/engine/wiki/compiler.ts) 按来源修订暂存可重试批次。用已核页的事实、来源关系和集合条件挑选重审主题，完整后经同一个 writer 批量生成导航和切换发布。 |
+| [WeKnora 页版本与恢复](https://github.com/Tencent/WeKnora/blob/c3786353b79b0541ebd5c37b40b6fbd905053ef6/internal/application/service/wiki_page.go#L420) | [restore.ts](../../plugins/notes/src/engine/wiki/restore.ts) 保留当前人工区，重新核对来源、原句和墓碑，把历史生成区发布为新修订。 |
+| [Knowledge Wiki utilities.py][r16-utils] | 有界提取保留精确来源与失败原因。沿用 20,000 字节页面提示，把待答问题、来源分歧与链接失效接入现有检查面板。 |
+| [Huhu 现有 Git 同步](https://github.com/NAMEWTA/huhu/blob/b2e932d679817ccf7bbd3aa2fffa129268e95293/plugins/versioning/src/engine/sync.ts) | 沿用独立索引、候选树和入站合并校验。新增知识用途检查覆盖实际待推树、尚未到达目标远端的祖先、拉取和冲突合并。 |
+
 ## #18 M10 技能审核与客户端
 
 - 技能目录和文件名、描述及可选元数据按上游规范校验。Notes 复用现有 Markdown 前置元数据处理。[Agent Skills 规范](https://github.com/agentskills/agentskills/blob/83021e2be457a9b6679148719c1f6074f0ad975e/docs/specification.mdx)

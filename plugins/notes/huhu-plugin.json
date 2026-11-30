@@ -73,6 +73,8 @@
       "wiki.pages",
       "wiki.lint",
       "wiki.diff",
+      "wiki.history",
+      "wiki.restore",
       "knowledge.model.read",
       "knowledge.model.configure",
       "notes.attach",

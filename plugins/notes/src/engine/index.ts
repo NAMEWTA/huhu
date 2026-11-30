@@ -38,6 +38,7 @@ export { KnowledgeCatalog } from "./knowledge/catalog.js";
 export { knowledgeAccessState, knowledgeAccessResourceStep } from "./knowledge/access.js";
 export { KnowledgeWriter } from "./knowledge/publication.js";
 export { managedKnowledgeHistory } from "./knowledge/access.js";
+export { knowledgeSyncPolicy } from "./wiki/sync-policy.js";
 export { knowledgePackageSelection, prepareKnowledgeRestore } from "./knowledge/package.js";
 
 const publicTool = { plugin: "notes", risk: "normal", exposable: true, defaultExposed: false } as const;

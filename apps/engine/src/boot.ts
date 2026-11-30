@@ -619,6 +619,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       void versioning.apply(ctx, api, {
         safeSnapshots: safe.safeGitSnapshots(api.vault.files),
         managedHistory: notes.managedKnowledgeHistory(knowledgeWriter),
+        knowledgeSync: notes.knowledgeSyncPolicy(vault.files, knowledgeWriter, () => plugins.isEnabled("notes")),
         notifyHistoryFailure: (id, title) => {
           notifications.create({ title, module: "versioning", body: "请检查本机 Git 和存储。保留的版本会自动重试，也可重新启用「版本与同步」后重试。" }, id);
         },

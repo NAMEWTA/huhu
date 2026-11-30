@@ -15,13 +15,18 @@ import { PAGE_TYPES, WIKI_STAGE_VERSION, evidenceRef, wikiCategories, wikiExtrac
 import { wikiSchema, wikiUsage } from "./prompts/huhu.js";
 
 const root = `${KNOWLEDGE_DIR}/wiki`;
-export const PREFIX = { pages: root + "/pages/", builds: root + "/builds/", extracts: root + "/extracts/", revisions: root + "/revisions/", attempts: root + "/attempts/", roots: root + "/roots/", evidence: root + "/evidence/" };
+export const PREFIX = { pages: root + "/pages/", builds: root + "/builds/", extracts: root + "/extracts/", revisions: root + "/revisions/", attempts: root + "/attempts/", shadow: root + "/shadow/", roots: root + "/roots/", evidence: root + "/evidence/" };
 export const GeneratedStart = "<!-- huhu:wiki:generated:start -->";
 export const GeneratedEnd = "<!-- huhu:wiki:generated:end -->";
 export const wikiBuildSummary = KNOWLEDGE_CAPABILITY_CONTRACTS["wiki.status"].output.shape.latestAttempt.unwrap();
 export type WikiBuildSummary = z.infer<typeof wikiBuildSummary>;
 const category = z.union([wikiCategories, z.enum(["index", "schema", "usage"])]);
 const timeline = z.strictObject({ at: z.iso.datetime(), revision: z.string(), reason: z.string() });
+const compiledSource = wikiExtraction.extend({ topics: z.array(z.string()) });
+export const wikiShadow = z.strictObject({
+  signature: KnowledgeHash, id: KnowledgeId.nullable(), scope: KnowledgeScope, sourceIds: z.array(KnowledgeId).optional(),
+  mode: z.enum(["incremental", "rebuild"]), continueAutomatically: z.boolean(),
+});
 const rootOwner = z.strictObject({ sourceId: KnowledgeId });
 const override = z.strictObject({ base: z.string(), local: z.string(), generated: z.string() });
 export const wikiPage = z.strictObject({
@@ -39,7 +44,8 @@ export type WikiPage = z.infer<typeof wikiPage>;
 export const evidenceAuthority = z.strictObject({ scope: KnowledgeScope, deletionEpoch: z.int().nonnegative() });
 export const wikiPublication = z.strictObject({
   collection: KnowledgeCollectionVersion, scope: KnowledgeScope, signature: KnowledgeHash, rules: KnowledgeHash, inputFingerprint: KnowledgeHash, sourceIds: z.array(KnowledgeId).optional(),
-  build: wikiBuildSummary, pageIds: z.array(KnowledgeId), policyEpoch: z.int(), deletionEpoch: z.int(),
+  inputs: z.record(z.string(), z.string()), extractionGeneration: KnowledgeId.nullable(), processor: KnowledgeHash,
+  build: wikiBuildSummary, lastSuccessful: wikiBuildSummary.nullable(), pageIds: z.array(KnowledgeId), policyEpoch: z.int(), deletionEpoch: z.int(),
   checks: z.array(z.strictObject({ pageId: KnowledgeId, reason: z.string() })),
 });
 export type WikiPublication = z.infer<typeof wikiPublication>;
@@ -83,8 +89,8 @@ export class WikiStore {
   evidenceRootOwner(view: KnowledgeSnapshot, collection: string, rootId: string) {
     return readKnowledgeRecord(view, PREFIX.roots + collection + "/" + rootId + ".json", rootOwner)?.data.sourceId;
   }
-  cache(view: KnowledgeSnapshot, key: string) { return readKnowledgeRecord(view, PREFIX.extracts + key + ".json", wikiExtraction)?.data; }
-  cacheStep(key: string, result: z.infer<typeof wikiExtraction>) { return knowledgeRecordStep(PREFIX.extracts + key + ".json", result, null); }
+  cache(view: KnowledgeSnapshot, key: string) { return readKnowledgeRecord(view, PREFIX.extracts + key + ".json", compiledSource)?.data; }
+  cacheStep(key: string, result: z.infer<typeof compiledSource>) { return knowledgeRecordStep(PREFIX.extracts + key + ".json", result, null); }
 
   members(view: KnowledgeSnapshot, scope: KnowledgeScope, selected?: readonly string[]) {
     return this.catalog.sources(view).filter((source) => scopeMatches(source.scope, scope)
@@ -94,12 +100,16 @@ export class WikiStore {
   }
 
   corpus(view: KnowledgeSnapshot, scope: KnowledgeScope, selected?: readonly string[], deadline = Infinity) {
-    if (selected && selected.length > 60) throw errors.invalidInput("一次构建最多选择 60 份来源");
+    if (selected && selected.length > 2000) throw errors.invalidInput("单个 Wiki 集合最多明确选择 2000 份来源");
     const members = this.members(view, scope, selected).sort((left, right) => left.sourceId.localeCompare(right.sourceId));
     const roots = Object.values(this.catalog.managedRoots(view)).map((item) => item.toLowerCase());
     roots.push("wiki", "memories", "evidence", "memory/core", "skilldrafts");
     const currentById = this.currentPaths();
     const sources = this.catalog.sources(view);
+    const unsupported = sources.filter((source) => source.locator.kind === "vault"
+      && scopeMatches(source.scope, scope) && scopeMatches(scope, source.scope)
+      && source.permissions.wiki && source.permissions.model && source.admittedHash
+      && source.format !== "markdown" && source.format !== "text" && (!selected || selected.includes(source.sourceId)));
     const registered = new Set(sources.flatMap((source) => source.locator.kind === "vault" ? [currentById.get(source.sourceId) ?? source.locator.path, source.locator.path] : []));
     const unknown: string[] = [];
     let scanned = 0;
@@ -133,8 +143,8 @@ export class WikiStore {
       return [source.sourceId, source.sourceRevision, source.contentHash, source.admittedHash, source.scope, source.permissions, live];
     });
     const membership = [...new Set(selected ?? [])].sort();
-    return { members, pending, rules: hashKnowledgeBytes(JSON.stringify([scopeKey(scope), membership])),
-      signature: hashKnowledgeBytes(JSON.stringify([inputs, unknown.sort()])) };
+    return { members, pending, unsupported, rules: hashKnowledgeBytes(JSON.stringify([scopeKey(scope), membership])),
+      signature: hashKnowledgeBytes(JSON.stringify([inputs, unsupported.map(({ sourceId, sourceRevision }) => [sourceId, sourceRevision]).sort(), unknown.sort()])) };
   }
 
   sourceAvailable(view: KnowledgeSnapshot, sourceId: string, scope?: KnowledgeScope): KnowledgeSource | undefined {
@@ -165,26 +175,30 @@ export class WikiStore {
 
   drafts(collection: string, rootPath: string, facts: WikiFact[], questions: WikiQuestion[], order: string[], scope: KnowledgeScope): PageDraft[] {
     const result: PageDraft[] = [];
-    const relevant = [...order];
-    const used = new Set<string>();
-    const groups = new Map<string, WikiFact[]>();
+    const groups = new Map<string, Map<string, WikiFact[]>>();
+    const byTopic = new Map<string, WikiQuestion[]>();
+    for (const question of questions) {
+      const list = byTopic.get(question.key) ?? [];
+      list.push(question);
+      byTopic.set(question.key, list);
+    }
     for (const fact of facts) {
       const id = fact.key + ":" + fact.category;
-      const prior = groups.get(id) ?? [];
+      const topic = groups.get(fact.key) ?? new Map<string, WikiFact[]>();
+      const prior = topic.get(id) ?? [];
       prior.push(fact);
-      groups.set(id, prior);
+      topic.set(id, prior);
+      groups.set(fact.key, topic);
     }
-    for (const key of relevant) {
-      for (const [group, entries] of groups) {
-        if (entries[0]?.key !== key || used.has(group)) continue;
-        used.add(group);
+    for (const key of order) {
+      for (const [group, entries] of groups.get(key) ?? []) {
         const first = entries[0]!;
         const examples = entries.map((item) => {
           const times = item.validFrom || item.validTo ? `（${item.validFrom ?? "起点未知"} 至 ${item.validTo ?? "有效"}）` : "";
           const cited = item.evidence.map((edge) => `[原句](${evidenceRef(edge)})`).join(" ");
           return `- ${item.check === "disputed" || item.evidence.some((edge) => edge.relation === "contradicts") ? "【争议】" : ""}${markdownText(item.statement)}${times} ${cited}`;
         });
-        const related = questions.filter((item) => item.key === key);
+        const related = byTopic.get(key) ?? [];
         result.push({ key: group, title: first.title, category: first.category, facts: entries, questions: related, links: [],
           generated: `## Current picture\n\n${examples.slice(0, 5).join("\n")}\n\n## 关键结论\n\n${examples.join("\n")}` });
       }
@@ -209,7 +223,7 @@ export class WikiStore {
 
   prepare(draft: PageDraft, rootPath: string, collection: WikiPage["collection"], scope: KnowledgeScope,
     metadata: Pick<WikiPage, "inputManifestHash" | "coverage" | "generatedAt">, previous: WikiPage | undefined,
-    authoredProvenance: { bindings: NonNullable<WikiPage["authoredScope"]>; deletionEpoch: number }) {
+    authoredProvenance: { bindings: NonNullable<WikiPage["authoredScope"]>; deletionEpoch: number }, restoreReason?: string) {
     const id = pageId(collection.collectionId, draft.key);
     const filename = draft.category === "index" ? "_index.md" : draft.category === "schema" ? "_schema.md" : draft.category === "usage" ? "USAGE.md" : `${PAGE_TYPES[draft.category]}/${id}.md`;
     const rel = path.join(rootPath, filename);
@@ -238,12 +252,12 @@ export class WikiStore {
     const hasAuthored = !!(machine || oldBlocks && (authored !== oldBlocks.before || trailing !== oldBlocks.after));
     const authoredScope = previous?.authoredScope ?? (hasAuthored ? authoredProvenance.bindings : undefined);
     const authoredEpoch = previous?.authoredEpoch ?? (hasAuthored ? authoredProvenance.deletionEpoch : undefined);
-    const stable = previous && file && previous.renderedHash === hashKnowledgeBytes(file.bytes) && previous.generated === generated
+    const stable = !restoreReason && previous && file && previous.renderedHash === hashKnowledgeBytes(file.bytes) && previous.generated === generated
       && JSON.stringify([previous.sourceRefs, previous.facts, previous.questions, previous.override, previous.coverage]) ===
         JSON.stringify([sourceRefs, draft.facts, draft.questions, machine, metadata.coverage]);
     if (stable) return { page: { ...previous, collection }, steps: [] as Write[], version: file.version, path: rel };
     const revision = "r-" + hashKnowledgeBytes(JSON.stringify([metadata.inputManifestHash, baseText, sourceRefs, machine])).slice(0, 24);
-    const history = [...(previous?.history ?? []), { at: metadata.generatedAt, revision, reason: machine ? "人工覆盖保留" : previous ? "语料重核" : "首版发布" }].slice(-30);
+    const history = [...(previous?.history ?? []), { at: metadata.generatedAt, revision, reason: restoreReason ?? (machine ? "人工覆盖保留" : previous ? "语料重核" : "首版发布") }].slice(-30);
     const bytes = Buffer.from(patchFrontmatter(baseText, {
       huhu: { kind: "wiki", id, schema: 1 }, title: properties?.data.title ?? draft.title,
       wiki: { category: draft.category === "usage" ? "schema" : draft.category, pageId: id, pageType: draft.category, scopeId: scope.scopeId ?? collection.collectionId,

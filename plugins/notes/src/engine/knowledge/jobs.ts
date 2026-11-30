@@ -111,6 +111,10 @@ export function registerKnowledgeJobs(
         if (delay !== undefined) scheduler.wake(current, delay);
         continue;
       }
+      if (name === "compile" && wiki.nextBatch()) {
+        scheduler.wake(current, 0);
+        continue;
+      }
       const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
       if (dirty.some(({ key }) => !seen.has(key)) || needsInitialIndex(name) || (name === "extract" && ingestion.hasPendingSweep(view))) scheduler.wake(current, 0);
     }
@@ -191,7 +195,7 @@ export function registerKnowledgeJobs(
     if (!name || !ctx.isCurrent() || knowledgeIsolated(catalog.writer.snapshot())) return "skipped";
     const manual = ctx.manualInput !== undefined;
     if (name === "compile") {
-      if (!manual) return wiki.run({ mode: "incremental" }, ctx);
+      if (!manual) return wiki.run(wiki.nextBatch() ?? { mode: "incremental" }, ctx);
       const fromWiki = contracts["wiki.compile"].input.safeParse(ctx.manualInput);
       if (fromWiki.success) return wiki.run(fromWiki.data, ctx);
       const { scope, sourceIds, budget } = run.input.parse(ctx.manualInput);
