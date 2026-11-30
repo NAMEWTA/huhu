@@ -82,3 +82,29 @@ Windows/macOS 和发布包未验证（用户自测）。
 | `tests/e2e/workflows/workbench-pages.spec.ts` | UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原任务和投递 |
 
 本轮未运行 Playwright 或视觉取证，125% 的实际一屏布局、DST 在整合候选上的保存和详情 DOM、以及两条投递跳转待 Lead 实测。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、发布打包未验证（用户自测）。
+
+### 第七批整合 E2E 回归
+
+- 状态 — 实施完成，待 Lead 验收。派发后 `wave/ux` 快进至第七批 Linux 基线 `main@1e3ac2d5`。
+- `589dfc8afe53f8349beee1e68bfe66cb31968f46` · 125% 下选完 Space 和 CLI 后，旧表单已经进入双栏，正文超过可用高度 29px。复用 U04 确认原型和共享表单。在短视口增加弹窗高度上限，收紧正文内边距、属性栏和 Agent 执行字段的纵向间距。列数仍按表单容器宽度决定，窄窗口和展开高级区时可以在正文滚动。用例保留两栏、零溢出、键盘保存和读回断言，并在选好 CLI 后检查 Space、会话目标、CLI、派遣时间和保存按钮完整可见。[失败日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-7b-2.log) · [trace 目录](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/results/e2e-7b-2/) · [原型](../prototype-review.md)
+- `730d92f906242a920f31bcb7b101a1f1c6563f89` · 网关从知识主体授权提取可选择的作用域。原 U08 夹具直接写入内部资源记录，未建立对应主体授权，网关拒绝加入该作用域。现通过 `knowledge.policy.read/update` 在同一知识策略修订中为 Vault 的 `Docs` 目录配置用途，并为 CLI 保存同一作用域的召回授权。用例核对知识策略回执，然后沿用原有 SSH 授权、工具开放、SSH 撤销及知识资源组和网关修订号断言。[失败日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-7b-5.log) · [网关校验](../../../../../apps/engine/src/boot.ts#L594) · [M11 夹具](../../../../../tests/e2e/knowledge/vault-purpose.spec.ts#L48)
+
+#### Linux 已运行
+
+以下检查以 Node 24.22.1 运行。单测、包级类型检查及 Chromium 夹具由共享锁串行保护。
+
+- `pnpm --filter @huhu/plugin-tasks run typecheck` · 0 错误。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task13-types-tasks.log)
+- `pnpm exec vitest run plugins/tasks/test/task-status-changes.test.tsx` · 5 项通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task13-vitest-task-state.log)
+- `pnpm exec vitest run plugins/notes/test/knowledge-vault-purpose.engine.test.ts` · 2 项通过。覆盖知识策略 CAS、目录用途、主体授权与网关资源组保存。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task13-vitest-vault-purpose.log)
+- Chromium 静态布局夹具 · 同一 DOM 使用第七批桌面 CSS 对照，只替换任务样式。在 1024×606 CSS 像素下，正文溢出从 29px 降为 0，控件高度均为 36px，底栏可见。1024×640 下两版夹具均无溢出。560×440 下仍为单栏，展开高级区后正文可滚动、底栏可见。该数值来自静态夹具，真实 Electron 创建流程待复跑。[脚本](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task13-layout-probe.cjs) · [输出](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task13-layout-probe.log)
+- 两份 Playwright spec 的 TypeScript 语法解析与 `git diff --check` 通过。[语法检查](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task13-spec-syntax.log)
+
+#### Lead 复跑
+
+| Playwright spec | 用例 |
+| --- | --- |
+| `tests/e2e/workflows/tasks-layout.spec.ts` | U04 1280×800 125% 个人待办和 Agent 双栏键盘创建 |
+| `tests/e2e/workflows/tasks-layout.spec.ts` | U04 1280×800 100% 个人待办和 Agent 双栏键盘创建 |
+| `tests/e2e/workflows/mcp-aggregation.spec.ts` | U08 网关工具写入与独立 SSH 授权保留知识资源组 |
+
+实际 Linux Electron E2E 和视觉对照尚未运行。Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine、release 打包未验证（用户自测）。
