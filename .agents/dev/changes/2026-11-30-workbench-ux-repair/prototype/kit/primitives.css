@@ -300,3 +300,23 @@ textarea.hu-input { height: auto; padding: 6px 10px; line-height: 1.5; resize: v
 @media (prefers-reduced-motion: reduce) {
   .hu-dialog[open], .hu-pop:popover-open, .hu-toast:popover-open, .hu-bulkbar { animation: none; }
 }
+
+/* ---------- 标签栏 ---------- */
+.hu-tabstrip { display: flex; align-items: stretch; min-height: 36px; min-width: 0; background: var(--sidebar); border-bottom: 1px solid var(--line); }
+.hu-tabs-list { display: flex; flex: 1; min-width: 0; overflow: hidden; }
+.hu-tabstrip[data-layout="multi"] .hu-tabs-list { flex-wrap: wrap; overflow: visible; }
+.hu-tabs-tools { display: flex; align-items: center; gap: 2px; padding: 0 6px; border-left: 1px solid var(--line); flex: none; }
+.hu-tabs-more { gap: 2px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+.hu-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 96px; max-width: 200px; height: 36px; padding: 0 6px 0 12px; border-right: 1px solid var(--line); color: var(--muted); font-size: var(--fs-list); cursor: default; user-select: none; }
+.hu-tabstrip[data-layout="multi"] .hu-tab { border-bottom: 1px solid var(--line); margin-bottom: -1px; }
+.hu-tab:hover:not([aria-selected="true"]) { background: var(--hu-hover); }
+.hu-tab[aria-selected="true"] { background: var(--bg); color: var(--text); }
+.hu-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent-strong); }
+.hu-tab:focus-visible { outline-offset: -2px; }
+.hu-tab-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hu-tab-x { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--faint); }
+.hu-tab-x:hover { background: var(--muted-bg); color: var(--text); }
+.hu-tab-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
+.hu-tab-dot[data-k="run"] { background: var(--success); }
+.hu-tabs-pop { width: 260px; }
+.hu-tabs-hidden { display: grid; max-height: 280px; overflow: auto; }

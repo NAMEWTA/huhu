@@ -172,6 +172,7 @@
         const ta = h('textarea', { class: 'hu-input kn-src', spellcheck: 'false', 'aria-label': '源码（含 YAML）', 'data-fk': 'kn-src', value: serialize(f) });
         const err = h('div', { class: 'hu-field-error', role: 'alert', hidden: !s.srcErr }, s.srcErr);
         ta.addEventListener('input', () => {
+          if (!App.dirty.knowledge) App.setFlagState('dirty', 'knowledge', true);
           const r = parse(ta.value);
           const man = (x) => JSON.stringify(x.fm.filter((e) => MANAGED.includes(e[0])));
           if (isManaged(f) && man(r) !== man(f)) { err.hidden = false; err.textContent = 'huhu / memory 属性只读，这次修改没有生效。'; return; }

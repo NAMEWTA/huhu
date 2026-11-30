@@ -30,3 +30,13 @@
   - `zone`（仅 datetime）：字段下方显示时区；夏令时重复时刻在日历弹层给“较早 / 较晚”单选，`meta.disambiguation` 返回选择；不存在的时刻显示错误并返回 `null`（`meta.error === 'gap'`）。
 - `Kit.toast(text, {undo?, tone?, duration?})`：5 秒，带“撤销”按钮；弹层在顶层，不被对话框遮挡。
 - `Kit.popover(anchor, cls, content, {align})`：锚定弹层，在模态对话框内会挂到该对话框内部。
+
+## 标签栏（规格 §2.6）
+
+`Kit.tabStrip(el, {label?, storageKey?, onActivate(id), onClose(ids), menuExtra?(tab) → items})` → `{update({tabs, active}), focusTab(id), setLayout('single'|'multi'), layout}`。`tabs` 项为 `{id, title, icon?, dirty?, running?}`；关闭一律经 `onClose(ids)` 回调，由调用方决定新的激活标签。
+
+- 右键、`Shift+F10`、菜单键打开菜单：关闭、关闭其他、关闭左侧、关闭右侧、全部关闭（没有对象可关时禁用）；`menuExtra` 的项放在分隔线下；中键点击标签等于关闭；`Delete` 关闭当前聚焦的标签。
+- 批量（或单个）关闭时若其中有 `dirty` 或 `running` 的标签，先弹一个确认框列出它们，确认一次后全部关闭。`dirty` 表示“有未保存的更改，关闭后会丢失”；`running` 只用于**关闭标签就会结束运行**的对象，如终端会话、正在进行的上传或下载，确认文案写“关闭会结束运行”。关闭视图后仍由后台继续的东西（例如自动化规则、已排队的同步）不要标 `running`。
+- 右端“标签排列”按钮：单行（默认，放不下的标签收起，右端“∨ n”列出被收起的标签，可过滤、点击切换；当前标签总滚动到可见；滚轮横向滚动）或多行（换行显示全部标签，标签栏高度随行数变化，切换标签不跳行）。选择存 `localStorage[storageKey]`（读写带 try/catch）。
+- 键盘：标签栏是 `tablist`，左右方向键、Home/End 移动焦点，Enter/空格激活；菜单与“∨ n”列表可用方向键、Enter、Esc，菜单关闭后焦点回到该标签。
+- 宿主容器需 `min-width: 0`（网格子项默认不能收缩，会让单行排列失效）。

@@ -7,7 +7,7 @@
 - 上游复刻来源（固定提交）：herdr-app `7cefd73be2560d98ebe758cd2e9019ca22e611b1` 的 `defaults/mods/{spaces,agents,tabs,new-menu,machine-add,menu,pane,peek,confirm,files,changes,worktree,workspace-status,workspace-chrome}/main.js`、`defaults/frame/palette`、`docs/commands.md`；herdr-core `c0a21b938794657b4a1a02325d220c349630ef8d` 的 `docs/machines.md`。
 - 继承的项目事实：`kit/{themes.generated,tokens,base}.css`（取自 `packages/ui`，未改）、共享原语 `kit/primitives.{css,js}`（界面修复原型交付，已按 kit 修复版重新复制，未改，对话框/确认/菜单/提示/表单字段/开关全部使用它）、`.agents/dev/notes/context/design-system.md`、已归档桌面外壳原型的 token 用法。
 - 完整资源版本：本记录写成时工作区 HEAD 为 `aa5c2c19`，原型目录尚未提交（未跟踪）；确认前需要提交或快照才能恢复此版本。
-- 内容指纹（`prototype/` 目录，14 个文件）：`d19dc4a38b2d585bd13438edc59e3076e982ab301317bf119f71d8fd96e8bfc9`，由 `.agents/skills/dev-prototype/scripts/fingerprint.mjs` 计算。2026-11-30 Lead 复制了界面修复 kit 的弹层定位修复（kit 指纹 `a24e1b32…`），此前为 `0d279104…`；之后再改动需要重算。
+- 内容指纹（`prototype/` 目录，14 个文件）：`4a87fc9cea86dab9e33034a9a3183e76d6326e8234579dec009cb145f50fc1cd`，由 `.agents/skills/dev-prototype/scripts/fingerprint.mjs` 计算。2026-11-30 Lead 复制了界面修复 kit 的弹层定位修复（kit 指纹 `a24e1b32…`），此前为 `0d279104…`；之后再改动需要重算。（2026-11-30 Lead 复制界面修复最终 kit，kit 指纹 `4f8bf797…`：含标签栏 `Kit.tabStrip` 与弹层定位修复）
 - 模拟内容与无法由原型证明的约束：全部是内存模拟，不连接任何真实 hc、ssh、Git 或终端。真实性能、HC 协议代次与握手、进程所有权/Task 回执、`--via` 在 Windows 与 Unix 的参数拆分、真实 IME 与 xterm 渲染都不能由本原型证明，见末尾“未覆盖项”。
 
 ## 需求与场景覆盖
@@ -90,3 +90,7 @@
 - 没有实现：布局预设切换/克隆/复位与区域显示隐藏（规格 §4“Tab / Pane / 布局预设”后半）、跨 Tab 移动 pane、worktree 的排序命名、终端内搜索/选择/右键菜单/OSC8 链接、文件或图片拖入终端、字体与色彩等设置页、窄栏侧栏里的 Agents 树。
 - 没有覆盖的状态：`rebuilt · Connect`（对端被重建，上游特有）、多个机器同时安装 hc 的并发、HC document CAS 冲突、保活视图数量上限与 renderer 淘汰。
 - 以上留给 08/09 票的原型补充或实现阶段的验证，不能记为通过。
+
+## Lead 补记（2026-11-30）
+
+用户在界面修复原型里追加了共享标签栏（[界面修复规格 §2.6](../2026-11-30-workbench-ux-repair/spec.md)）：右键菜单为关闭、关闭其他、关闭左侧、关闭右侧、全部关闭，标签栏右端切换“单行收起 / 多行换行”。本原型已复制含 `Kit.tabStrip` 的最终 kit，但自身的标签栏尚未改用它；实现时本 Change 的标签栏按 §2.6 使用同一原语，确认本原型时这一部分以界面修复原型为准。

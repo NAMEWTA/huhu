@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="claude" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSH 工作台 · 确认原型</title>
+<link rel="stylesheet" href="kit/themes.generated.css">
+<link rel="stylesheet" href="kit/tokens.css">
+<link rel="stylesheet" href="kit/base.css">
+<link rel="stylesheet" href="kit/primitives.css">
+<link rel="stylesheet" href="ssh.css">
+</head>
+<body>
+<div class="app">
+  <header class="app-top">
+    <span class="app-brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg><b>huhu</b></span>
+    <span class="app-vault" title="当前 Vault">20261130</span>
+    <nav class="app-tabs" aria-label="工作台页签"><span class="app-tab">首页</span><span class="app-tab">知识库</span><span class="app-tab is-active" aria-current="page">远程连接</span></nav>
+    <span class="app-grow"></span><span class="app-engine">引擎就绪</span>
+  </header>
+  <div class="app-body">
+    <nav class="app-rail" aria-label="功能栏">
+      <span class="app-railbtn" aria-hidden="true"><svg class="ssh-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span>
+      <span class="app-railbtn" aria-hidden="true"><svg class="ssh-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/></svg></span>
+      <span class="app-railbtn is-active" aria-label="远程连接（当前）"><svg class="ssh-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg></span>
+    </nav>
+    <div class="ssh" id="ssh" data-side-open="false">
+      <aside class="ssh-side" id="side" aria-label="主机目录侧栏"></aside>
+      <section class="ssh-main" id="main" aria-label="远程连接"></section>
+    </div>
+  </div>
+  <footer class="app-status" id="status" role="status"></footer>
+</div>
+<details class="demo" id="demo"></details>
+<script src="kit/primitives.js"></script>
+<script src="data.js"></script>
+<script src="ui.js"></script>
+<script src="core.js"></script>
+<script src="hostform.js"></script>
+<script src="connect.js"></script>
+<script src="session.js"></script>
+<script src="files.js"></script>
+<script src="tunnels.js"></script>
+<script src="side.js"></script>
+<script src="settings.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

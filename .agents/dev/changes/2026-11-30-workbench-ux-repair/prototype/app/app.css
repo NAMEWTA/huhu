@@ -1,19 +1,12 @@
 /* 工作台外壳（顶部标题栏 + 页签 + 左侧模块栏）与演示面板。尺寸与层次沿用 packages/workbench/src/shell/shell.css 与归档 issue-3 外壳原型。 */
 html, body { height: 100%; }
 body { overflow: hidden; }
-.ws { display: grid; grid-template-rows: 40px 36px minmax(0, 1fr) 26px; height: 100dvh; min-width: 0; }
-.ws-title, .ws-tabs, .ws-status { display: flex; align-items: center; gap: var(--space-2); padding-inline: var(--space-3); background: var(--chrome); min-width: 0; }
+.ws { display: grid; grid-template-rows: 40px auto minmax(0, 1fr) 26px; grid-template-columns: minmax(0, 1fr); height: 100dvh; min-width: 0; }
+.ws-title, .ws-status { display: flex; align-items: center; gap: var(--space-2); padding-inline: var(--space-3); background: var(--chrome); min-width: 0; }
 .ws-title { border-bottom: 1px solid var(--line); }
 .ws-grow { flex: 1; min-width: 0; }
 .ws-brand { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 0 6px; font: 600 15px var(--font-display); color: var(--text); height: 30px; border-radius: var(--radius-control); }
 .ws-vault { max-width: 40%; }
-.ws-tabs { background: var(--sidebar); border-bottom: 1px solid var(--line); padding-inline: 0; gap: 0; overflow-x: auto; }
-.ws-tab { display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 6px 0 12px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--muted); font-size: var(--fs-list); position: relative; flex: none; }
-.ws-tab[aria-selected="true"] { background: var(--bg); color: var(--text); }
-.ws-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent-strong); }
-.ws-tab:hover:not([aria-selected="true"]) { background: var(--hu-hover); }
-.ws-tab-x { border: 0; background: transparent; padding: 0; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; color: var(--faint); }
-.ws-tab-x:hover { background: var(--muted-bg); color: var(--text); }
 .ws-body { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 0; }
 .ws-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--sidebar); border-right: 1px solid var(--line); }
 .ws-rail button { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); }

@@ -473,5 +473,93 @@
     };
   }
 
-  root.Kit = { icon, h, fill, uid, pad, dialog, confirm, field, menu, multiSelect, dateField, toast, switchBtn, popover, place, resolveZone, ICONS: I };
+
+  /* ---------- 标签栏（规格 §2.6） ---------- */
+  function tabStrip(el, o) {
+    const KEY = o.storageKey || 'hu-tab-layout';
+    let tabs = [], active = null, layout = 'single';
+    try { const v = localStorage.getItem(KEY); if (v === 'single' || v === 'multi') layout = v; } catch (e) { /* 无存储时用默认 */ }
+    const list = h('div', { class: 'hu-tabs-list', role: 'tablist', 'aria-label': o.label || '已打开的功能' });
+    const more = h('button', { type: 'button', class: 'hu-btn is-ghost is-sm hu-tabs-more', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', hidden: true });
+    const lay = h('button', { type: 'button', class: 'hu-btn is-ghost is-icon is-sm', 'aria-label': '标签排列', title: '标签排列', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('list', 15));
+    const root = h('div', { class: 'hu-tabstrip', 'data-layout': layout }, list, h('div', { class: 'hu-tabs-tools' }, more, lay));
+    el.appendChild(root);
+    const tabEl = (id) => [...list.children].find((t) => t.dataset.id === id);
+    const idx = (id) => tabs.findIndex((t) => t.id === id);
+
+    function focusTab(id) { const t = tabEl(id); if (t) { t.focus({ preventScroll: true }); } }
+    function requestClose(ids, then) {
+      ids = tabs.filter((t) => ids.includes(t.id)).map((t) => t.id); if (!ids.length) return;
+      const risky = tabs.filter((t) => ids.includes(t.id) && (t.dirty || t.running));
+      const go = () => { o.onClose(ids); setTimeout(() => focusTab(active), 60); };
+      if (!risky.length) return go();
+      Kit.confirm({ title: ids.length > 1 ? '关闭 ' + ids.length + ' 个标签？' : '关闭「' + risky[0].title + '」？', danger: true, confirmLabel: ids.length > 1 ? '全部关闭' : '关闭',
+        message: h('div', { style: { display: 'grid', gap: '8px' } }, h('p', { style: { margin: 0, color: 'var(--muted)' } }, ids.length > 1 ? '其中有 ' + risky.length + ' 个标签关闭后会受影响：' : '关闭这个标签会：'),
+          h('ul', { style: { margin: 0, paddingLeft: '18px', display: 'grid', gap: '4px' } }, risky.map((t) => h('li', null, h('strong', null, t.title), h('span', { class: 'hu-muted' }, ' · ' + (t.running ? '关闭会结束运行' : '有未保存的更改，关闭后会丢失')))))), onConfirm: go });
+    }
+    function tabMenu(t, anchor) {
+      const i = idx(t.id), n = tabs.length;
+      const items = [{ label: '关闭', icon: 'x', kbd: 'Del', onSelect: () => requestClose([t.id]) }, { label: '关闭其他', disabled: n < 2, onSelect: () => requestClose(tabs.filter((x) => x.id !== t.id).map((x) => x.id)) },
+        { label: '关闭左侧', disabled: i < 1, onSelect: () => requestClose(tabs.slice(0, i).map((x) => x.id)) }, { label: '关闭右侧', disabled: i >= n - 1, onSelect: () => requestClose(tabs.slice(i + 1).map((x) => x.id)) }, { label: '全部关闭', onSelect: () => requestClose(tabs.map((x) => x.id)) }];
+      const extra = o.menuExtra ? o.menuExtra(t) : [];
+      if (extra && extra.length) items.push({ sep: true }, ...extra);
+      Kit.menu(anchor, items);
+    }
+    function draw() {
+      const fid = document.activeElement && document.activeElement.closest && document.activeElement.closest('.hu-tab') ? document.activeElement.closest('.hu-tab').dataset.id : null;
+      fill(list, tabs.map((t) => {
+        const sel = t.id === active;
+        const el2 = h('div', { class: 'hu-tab', role: 'tab', 'data-id': t.id, 'aria-selected': String(sel), tabindex: sel ? '0' : '-1', title: t.title + (t.dirty ? '（有未保存的更改）' : t.running ? '（运行中，关闭会结束运行）' : '') },
+          t.icon ? icon(t.icon, 14) : null, h('span', { class: 'hu-tab-t' }, t.title), t.dirty || t.running ? h('span', { class: 'hu-tab-dot', 'data-k': t.running ? 'run' : 'dirty', role: 'img', 'aria-label': t.running ? '运行中' : '有未保存的更改' }) : null,
+          h('button', { type: 'button', class: 'hu-tab-x', tabindex: '-1', 'aria-label': '关闭 ' + t.title, onclick: (e) => { e.stopPropagation(); requestClose([t.id]); } }, icon('x', 12)));
+        el2.addEventListener('click', () => { if (t.id !== active) o.onActivate(t.id); setTimeout(() => focusTab(t.id), 0); });
+        el2.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); requestClose([t.id]); } });
+        el2.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+        el2.addEventListener('contextmenu', (e) => { e.preventDefault(); el2.focus(); tabMenu(t, { getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 }), closest: () => null, tagName: 'X' }); });
+        el2.addEventListener('keydown', (e) => {
+          const i = idx(t.id);
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End') { e.preventDefault(); const j = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : Math.max(0, Math.min(tabs.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1))); const tt = tabEl(tabs[j].id); if (tt) { tt.focus(); reveal(tabs[j].id); } }
+          else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); o.onActivate(t.id); setTimeout(() => focusTab(t.id), 0); }
+          else if (e.key === 'Delete') { e.preventDefault(); requestClose([t.id]); }
+          else if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { e.preventDefault(); tabMenu(t, el2); }
+        });
+        return el2;
+      }));
+      if (fid) focusTab(fid);
+      measure();
+    }
+    function reveal(id) {
+      if (layout !== 'single') return; const t = tabEl(id); if (!t) return;
+      const lr = list.getBoundingClientRect(), r = t.getBoundingClientRect();
+      if (r.right > lr.right) list.scrollLeft += r.right - lr.right + 4; else if (r.left < lr.left) list.scrollLeft -= lr.left - r.left + 4;
+      measure(true);
+    }
+    let hidden = [];
+    function measure(skipReveal) {
+      root.dataset.layout = layout;
+      if (layout !== 'single') { hidden = []; more.hidden = true; list.scrollLeft = 0; return; }
+      if (!skipReveal && active) { const t = tabEl(active); if (t) { const lr = list.getBoundingClientRect(), r = t.getBoundingClientRect(); if (r.right > lr.right + 0.5) list.scrollLeft += r.right - lr.right + 4; else if (r.left < lr.left - 0.5) list.scrollLeft -= lr.left - r.left + 4; } }
+      const lr = list.getBoundingClientRect();
+      hidden = tabs.filter((tt) => { const t = tabEl(tt.id); if (!t) return false; const r = t.getBoundingClientRect(); return r.left < lr.left - 0.5 || r.right > lr.right + 0.5; });
+      more.hidden = !hidden.length; fill(more, icon('chevron-down', 13), String(hidden.length)); more.setAttribute('aria-label', '另有 ' + hidden.length + ' 个标签被收起');
+    }
+    more.addEventListener('click', () => {
+      const q = h('input', { class: 'hu-input is-sm', placeholder: '过滤标签…', 'aria-label': '过滤被收起的标签' }), box = h('div', { role: 'listbox', class: 'hu-tabs-hidden' });
+      const pick = (id) => { pop.hidePopover(); o.onActivate(id); setTimeout(() => { reveal(id); focusTab(id); }, 0); };
+      const items = () => [...box.querySelectorAll('.hu-menu-item')];
+      const drawList = () => { const k = q.value.trim().toLowerCase(), rows = hidden.filter((t) => t.title.toLowerCase().includes(k)); fill(box, rows.length ? rows.map((t) => h('button', { type: 'button', role: 'option', class: 'hu-menu-item', onclick: () => pick(t.id) }, t.icon ? icon(t.icon, 14) : null, h('span', { class: 'hu-grow' }, t.title), t.dirty ? h('span', { class: 'hu-tab-dot', 'aria-label': '有未保存的更改' }) : null)) : h('div', { class: 'hu-state-row', style: { minHeight: '48px' } }, '没有匹配的标签')); };
+      q.addEventListener('input', drawList);
+      const pop = popover(more, 'hu-tabs-pop', [h('div', { style: { padding: '2px 2px 6px' } }, q), box], { align: 'end' });
+      pop.addEventListener('keydown', (e) => { const its = items(), i = its.indexOf(document.activeElement); if (e.key === 'ArrowDown') { e.preventDefault(); (its[i + 1] || its[0] || q).focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); if (i <= 0) q.focus(); else its[i - 1].focus(); } else if (e.key === 'Enter' && document.activeElement === q) { e.preventDefault(); if (its[0]) its[0].click(); } });
+      drawList(); q.focus();
+    });
+    lay.addEventListener('click', () => Kit.menu(lay, [{ head: '标签排列' }, { label: '单行（放不下的标签收起）', checked: layout === 'single', onSelect: () => setLayout('single') }, { label: '多行（换行显示全部标签）', checked: layout === 'multi', onSelect: () => setLayout('multi') }], { align: 'end' }));
+    function setLayout(v) { layout = v; try { localStorage.setItem(KEY, v); } catch (e) { /* 忽略 */ } measure(); setTimeout(() => measure(), 0); }
+    list.addEventListener('wheel', (e) => { if (layout !== 'single') return; const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (!d) return; e.preventDefault(); list.scrollLeft += d; measure(true); }, { passive: false });
+    list.addEventListener('scroll', () => measure(true));
+    if (window.ResizeObserver) new ResizeObserver(() => measure()).observe(list);
+    return { update(n) { tabs = n.tabs; active = n.active; draw(); }, focusTab, get layout() { return layout; }, setLayout };
+  }
+
+  root.Kit = { icon, h, fill, tabStrip, uid, pad, dialog, confirm, field, menu, multiSelect, dateField, toast, switchBtn, popover, place, resolveZone, ICONS: I };
 })(window);
