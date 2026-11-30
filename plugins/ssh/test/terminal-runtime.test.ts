@@ -37,6 +37,7 @@ test("SSH 终端按当前 socket 授予输入和 resize，仅请求控制的后�
       resize: (cols, rows) => {
         resizes.push([cols, rows]);
       },
+      setOutputPaused: vi.fn(),
       detach: () => undefined,
     };
   });
@@ -75,7 +76,7 @@ test("慢终端视图退出时释放控制，其他视图仍收到输出", async
   const attach = makeSshTerminalBridge((_id, view) => {
     const detach = vi.fn();
     views.push({ onData: view.onData, detach });
-    return { write: vi.fn(), resize: vi.fn(), detach };
+    return { write: vi.fn(), resize: vi.fn(), setOutputPaused: vi.fn(), detach };
   });
   const slow = new ViewSocket();
   const next = new ViewSocket();
@@ -93,11 +94,56 @@ test("慢终端视图退出时释放控制，其他视图仍收到输出", async
   next.close();
 });
 
+test("控制者消费 ACK 有高低水位，交接后忽略旧代次且输入仍可取消命令", async () => {
+  const viewers: { output(bytes: Buffer): void; pause: ReturnType<typeof vi.fn> }[] = [];
+  const write = vi.fn();
+  const attach = makeSshTerminalBridge((_id, view) => {
+    const pause = vi.fn();
+    viewers.push({ output: view.onData, pause });
+    return { write, resize: vi.fn(), setOutputPaused: pause, detach: vi.fn() };
+  });
+  const first = new ViewSocket();
+  const second = new ViewSocket();
+  const view = { cols: 80, rows: 24, observe: false, allowHandoff: true };
+  await attach("ssh-flow", first.asSocket(), view);
+  await attach("ssh-flow", second.asSocket(), { ...view, observe: true });
+  const send = (socket: ViewSocket, value: object) => socket.emit("message", Buffer.from(JSON.stringify(value)), false);
+  const epoch = (socket: ViewSocket) => JSON.parse(socket.sent.findLast((frame) => frame.includes('"output-window"'))!).generation as number;
+  const acknowledge = (socket: ViewSocket, generation: number, position: number) => send(socket, { type: "output-ack", generation, position });
+  const bytes = Buffer.alloc(512 * 1024, "x");
+  const firstGeneration = epoch(first);
+  const priorObserver = epoch(second);
+  for (const viewer of viewers) viewer.output(bytes);
+  await Promise.resolve();
+  expect(viewers[0]!.pause.mock.calls).toEqual([[true]]);
+  expect(viewers[1]!.pause).not.toHaveBeenCalled();
+  acknowledge(first, firstGeneration, bytes.length + 1);
+  acknowledge(first, firstGeneration, 100);
+  expect(viewers[0]!.pause.mock.calls).toEqual([[true]]);
+  first.emit("message", Buffer.from([3]), true);
+  expect(write).toHaveBeenCalledWith(Buffer.from([3]));
+  acknowledge(first, firstGeneration, bytes.length);
+  expect(viewers[0]!.pause.mock.calls).toEqual([[true], [false]]);
+  const id = randomUUID();
+  send(first, { type: "prepare-handoff", id });
+  send(second, { type: "claim-handoff", id });
+  const controlGeneration = epoch(second);
+  expect(controlGeneration).not.toBe(priorObserver);
+  expect(viewers[1]!.pause.mock.calls).toEqual([[true]]);
+  acknowledge(second, priorObserver, bytes.length);
+  expect(viewers[1]!.pause.mock.calls).toEqual([[true]]);
+  acknowledge(second, controlGeneration, bytes.length);
+  expect(viewers[1]!.pause.mock.calls).toEqual([[true], [false]]);
+  second.close();
+  expect(epoch(first)).not.toBe(firstGeneration);
+  first.close();
+});
+
 test("原生窗口交接绑定原控制者和 shell，失败保留输入，关闭目标将输入交回", async () => {
   const write = vi.fn();
   const attach = makeSshTerminalBridge((_id, view) => {
     view.onData(Buffer.from("existing history"));
-    return { write, resize: vi.fn(), detach: vi.fn() };
+    return { write, resize: vi.fn(), setOutputPaused: vi.fn(), detach: vi.fn() };
   });
   const source = new ViewSocket();
   const target = new ViewSocket();
@@ -135,6 +181,7 @@ test("工作区全部 Shell 就绪后才交接，缺少分栏保留原控制，�
   const attach = makeSshTerminalBridge((shell) => ({
     write: (bytes) => write(shell, bytes.toString()),
     resize: vi.fn(),
+    setOutputPaused: vi.fn(),
     detach: vi.fn(),
   }));
   const ids = ["ssh-left", "ssh-right"];

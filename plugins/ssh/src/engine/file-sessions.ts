@@ -43,7 +43,12 @@ export class FileSessions {
     if (!origin || ("state" in origin && origin.state !== "ready")) throw new HuhuError("SSH_DISCONNECTED", "文件会话的原连接已断开");
     const shellId = "shellId" in input ? input.shellId : from?.shellId;
     const session: FileSession = { ...origin, fileSessionId: randomUUID(), ...(shellId ? { shellId } : {}), state: "ready" };
-    this.bindings.set(session.fileSessionId, { session, detached: !("attached" in input && input.attached), controller: new AbortController() });
+    this.bindings.set(session.fileSessionId, {
+      session,
+      detached: !("attached" in input && input.attached),
+      controller: new AbortController(),
+      closeConnection: this.manager.retainFileConnection(session.hostId, session.connectionId),
+    });
     return session;
   }
 
@@ -88,7 +93,7 @@ export class FileSessions {
     if (this.disposed) throw errors.notFound("文件会话所属的 Vault 已关闭");
     const binding = this.bindings.get(session.fileSessionId);
     if (binding) binding.detached = true;
-    else this.bindings.set(session.fileSessionId, { session, detached: true, controller: new AbortController() });
+    else this.bindings.set(session.fileSessionId, { session, detached: true, controller: new AbortController(), closeConnection: this.manager.retainFileConnection(session.hostId, session.connectionId) });
     return this.get(session.fileSessionId);
   }
 

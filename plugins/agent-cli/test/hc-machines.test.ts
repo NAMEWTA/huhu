@@ -2,8 +2,11 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { attachTerminal, HerdrCore } from "@huhu/herdr-client";
+import { Vault } from "@huhu/vault";
 import { expect, test } from "vitest";
 import { HcMachines, machineAddArgs } from "../src/engine/hc-machines.js";
+import { SpaceStore } from "../src/engine/spaces.js";
+import { TargetWorkspaces, targetDocument } from "../src/engine/target-workspaces.js";
 import { machineAddInput } from "../src/shared/machines.js";
 import { startHcMachineCore } from "./fixtures/hc-machine-core.js";
 import { homecliBaseline } from "./fixtures/homecli-baseline.js";
@@ -166,6 +169,7 @@ const realHc = process.env["HUHU_TEST_HOMECLI_HC"];
 
 test.runIf(process.platform === "linux" && Boolean(realHc))("Linux HC 0.1.22 在两个隔离本机 Core 间通过 --via 转发并重新附着", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-via-live-"));
+  const vault = await Vault.open(root, { create: true });
   const scope = {
     vaultId: homecliBaseline.vaultId, deviceId: homecliBaseline.engineDeviceId,
     stateDir: path.join(root, "terminals"), readOnly: false, signal: new AbortController().signal,
@@ -205,7 +209,20 @@ test.runIf(process.platform === "linux" && Boolean(realHc))("Linux HC 0.1.22 在
       return found?.state;
     }).toBe("connected");
     expect(await origin.ensure().then((client) => client.call("server.status"))).toMatchObject({ version: "0.1.22" });
-    const launched = await machines.shell(target!, root, requestId(2));
+    const directory = path.join(root, "peer-work");
+    await mkdir(directory);
+    await writeFile(path.join(directory, "site.txt"), "read through HC\n");
+    const spaces = new SpaceStore(path.join(vault.stateDir, "agent-cli", "spaces"), scope.deviceId, undefined, { vaultRoot: root });
+    const workspaces = new TargetWorkspaces(origin, machines, spaces, vault.files, vault.id);
+    const workspace = await workspaces.save({ machineId: target!.id, name: "peer workspace", directory });
+    const selection = { spaceId: workspace.id, spaceRevision: workspace.revision };
+    expect(await workspaces.file(selection, "site.txt")).toEqual({ kind: "text", text: "read through HC\n" });
+    expect(await workspaces.filesList(selection, "")).toMatchObject({ entries: [{ name: "site.txt", path: "site.txt", directory: false }] });
+    const { terminal: launched } = await workspaces.launch({ ...selection, id: requestId(2), provider: "shell" });
+    const originClient = await origin.ensure();
+    const binding = spaces.remote(workspace.id, workspace.revision);
+    const name = targetDocument(vault.id, binding.machineId, binding.coreId, workspace.id, directory);
+    expect(await originClient.call("doc.get", { name })).toMatchObject({ version: 1 });
     expect(launched.address).toMatch(/^box\/t[0-9a-z]+$/u);
     const borrowed = new HerdrCore({
       bin: realHc!, vaultId: scope.vaultId, machineId: scope.deviceId, runtimeDir: scope.stateDir,
@@ -243,7 +260,7 @@ test.runIf(process.platform === "linux" && Boolean(realHc))("Linux HC 0.1.22 在
       try {
         await peer.stop({ requireConfirmation: true });
       } finally {
-        await rm(root, { recursive: true, force: true });
+        try { await vault.close(); } finally { await rm(root, { recursive: true, force: true }); }
       }
     }
   }

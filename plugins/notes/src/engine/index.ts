@@ -1,6 +1,6 @@
 import { dailyNotePath, todayInZone } from "../shared/daily.js";
 import { legacyTextEncodings } from "../shared/text-encoding.js";
-import { errors, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
+import { errors, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult, type EventPayload } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions } from "@huhu/kernel";
@@ -19,6 +19,9 @@ import { KnowledgeCatalog } from "./knowledge/catalog.js";
 import { knowledgePolicyDescriptors, registerKnowledgePolicy } from "./knowledge/access.js";
 import { knowledgeReadDescriptors, registerKnowledgeRead } from "./knowledge/capabilities.js";
 import { KnowledgeRecall } from "./knowledge/recall.js";
+import { KnowledgeSearchIndex } from "./knowledge/search-index.js";
+import { knowledgeJobDescriptors, registerKnowledgeJobs } from "./knowledge/jobs.js";
+import { knowledgeModelDescriptors, type KnowledgeModelHost } from "./knowledge/model-settings.js";
 
 export { NotesService } from "./service.js";
 export { ArchivesService } from "./archives/service.js";
@@ -378,15 +381,16 @@ const noteTools = {
   }),
 };
 
-export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors];
+export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors, ...knowledgeJobDescriptors, ...knowledgeModelDescriptors];
 
 export interface NotesOptions {
   zone?: () => string;
   now?: () => Date;
+  credentialHost?: KnowledgeModelHost;
 }
 
 /** notes 插件入口：注册笔记与文件管理能力。 */
-export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): NotesService {
+export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): NotesService {
   const { files } = api.vault;
   let pendingWrite: Promise<unknown> = Promise.resolve();
   const bind: typeof bindCapability = (descriptor, handler) =>
@@ -476,12 +480,30 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
     publish: (t, p) => api.events.publish(t, p),
     now: opts.now ?? (() => new Date()),
   });
-  const knowledge = new KnowledgeCatalog(files, ops, svc, now);
+  const lifetime = new AbortController();
+  ctx.effect(() => () => lifetime.abort());
+  let wakeKnowledgePlans: (() => void) | undefined;
+  const knowledge = new KnowledgeCatalog(files, ops, svc, now, () => wakeKnowledgePlans?.());
   api.provide("knowledgeCatalog", knowledge);
   registerKnowledgePolicy(api, knowledge.writer);
-  registerKnowledgeRead(api, new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now));
-  const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).catch(() => { knowledge.reconcileFailed = true; });
+  const jobs = registerKnowledgeJobs(api, knowledge, lifetime.signal, opts.credentialHost,
+    (input, occurrence) => recall.rebuildScheduledIndex(input, occurrence),
+    () => hybrid.status().generation === 0,
+  );
+  wakeKnowledgePlans = jobs.wakeDirty;
+  const hybrid = new KnowledgeSearchIndex(jobs.model, lifetime.signal);
+  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid);
+  api.provide("knowledgeSearchIndex", hybrid);
+  registerKnowledgeRead(api, recall);
+  const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).then(jobs.wakeDirty).catch(() => { knowledge.reconcileFailed = true; });
   api.events.subscribe((event) => {
+    if (event.type === "plugin.stateChanged" && event.payload && "id" in event.payload && event.payload.id === "automations") {
+      void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);
+    }
+    if (event.type === "entity.changed") {
+      const { kind, sourcePlugin } = event.payload as EventPayload<"entity.changed">;
+      if (kind === "periodic-plan" && sourcePlugin === "notes") void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);
+    }
     if (event.type !== "vault.fileChanged") return;
     const { path, from } = event.payload as { path: string; from?: string };
     void knowledgeReady.then(() => knowledge.reconcile(from ? [from, path] : [path])).catch(() => undefined);

@@ -15,6 +15,8 @@ export * from "./watch/watcher.js";
 export * from "./index/links.js";
 export * from "./markdown/index.js";
 export * from "./index/search.js";
+export * from "./index/knowledge-lexical.js";
+export * from "./index/knowledge-vector.js";
 export * from "./index/vault-index.js";
 export * from "./package/package.js";
 export * from "./package/bounded-zip.js";

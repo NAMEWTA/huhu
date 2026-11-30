@@ -2,7 +2,7 @@ import { SystemDeleteDialog } from "@huhu/workbench";
 import { Button, Dialog, EmptyState, Segmented, stripTabId } from "@huhu/ui";
 import type { EventPayload, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { host, onOpenRequest, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
+import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { FileText, Folder, Plus } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { n, t } from "./i18n.js";
@@ -28,6 +28,7 @@ import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { dailyNoteDate, dailyNotePath, todayInZone } from "../shared/daily.js";
 import { noteTemplateInput } from "./explorer/filesDeps.js";
 import { KnowledgeMemoryPanel, RememberMemory, type RememberDraft } from "./KnowledgeMemory.js";
+import { KnowledgeJobs } from "./KnowledgeJobs.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
 const UnindexedFileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ UnindexedFileViewer }) => ({ default: UnindexedFileViewer })));
@@ -71,6 +72,9 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const [knowledgeView, setKnowledgeView] = useState<"files" | "memory">("files");
   const [rememberDraft, setRememberDraft] = useState<RememberDraft | null>(null);
   const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
+  useEffect(() => {
+    if (active && takeAutomationSource(vaultId, "notes")) setKnowledgeView("memory");
+  }, [active, vaultId]);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged") documentSessions.revalidateBrowserAccess(vaultId);
     if (event.type !== "vault.fileChanged") return;
@@ -582,6 +586,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             setRememberDraft({ text, ...(text && selected && { sourcePath: selected }) });
           }}>记住…</Button>}
         </div>
+        {knowledgeView === "memory" && !engine.endpoint.browserSessionId && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         {knowledgeView === "memory" && <KnowledgeMemoryPanel writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false} selection={memoryRef}
           select={setMemoryRef} remember={() => setRememberDraft({ text: "" })} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }} />}
         <div className="knowledge-files-panel" hidden={knowledgeView !== "files"}>

@@ -5,7 +5,9 @@ import { z } from "zod";
 import type { HcHostRuntime } from "./hc-host-runtime.js";
 
 const base = { plugin: "agent-cli", exposable: false, defaultExposed: false, input: z.strictObject({}) } as const;
-const operation = { ...base, desktopOnly: true, scope: "execute", risk: "high", timeoutMs: 190_000, output: z.object({ ok: z.literal(true) }) } as const;
+// Preparation can spend up to 180 seconds in the installer before starting and verifying Core.
+export const hostPreparationTimeoutMs = 210_000;
+const operation = { ...base, desktopOnly: true, scope: "execute", risk: "high", timeoutMs: hostPreparationTimeoutMs, output: z.object({ ok: z.literal(true) }) } as const;
 export const runtimeDescriptors = {
   status: defineCapabilityDescriptor({
     ...base, scope: "read", risk: "normal", name: "homecli.runtime.status", title: "HC 宿主状态", description: "读取准备进度、可执行文件与运行中的 Core。",

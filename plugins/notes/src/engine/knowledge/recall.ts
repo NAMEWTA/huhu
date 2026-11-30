@@ -1,19 +1,23 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { setImmediate as yieldNow } from "node:timers/promises";
 import {
   HuhuError, KNOWLEDGE_BUDGET_STATE_DIR, KNOWLEDGE_INITIAL_TEXT_FORMATS, KNOWLEDGE_LIMITS, decodeKnowledgeRef,
   encodeKnowledgeRef, errors, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput,
-  type KnowledgeReadItem, type KnowledgeRef, type KnowledgeRefParts, type KnowledgeScope, type KnowledgeSource,
+  type KnowledgeReadItem, type KnowledgeRef, type KnowledgeRefParts, type KnowledgeScope, type KnowledgeSource, type PeriodicRunContext,
 } from "@huhu/contracts";
-import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
+import { KnowledgeAccessGate, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter } from "@huhu/vault";
 import { z } from "zod";
 import { assertUnlinkedPath } from "../vault-path.js";
+import { knowledgeAccessState } from "./access.js";
 import type { KnowledgeCatalog } from "./catalog.js";
 import { KnowledgeMemory, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
-import { hashKnowledgeBytes } from "./normalize-source.js";
+import { hashKnowledgeBytes, knowledgeSourceTags } from "./normalize-source.js";
 import type { KnowledgeSnapshot } from "./publication.js";
+import { rankKnowledge, vectorKeys, type SearchDocument } from "./search.js";
+import { KnowledgeSearchIndex } from "./search-index.js";
 
 type Purpose = KnowledgeCapabilityInput<"knowledge.context.get">["purpose"];
 type Budget = KnowledgeCapabilityInput<"knowledge.search">["budget"];
@@ -45,7 +49,7 @@ export class KnowledgeRecall {
   private readonly cursorKey = randomUUID();
   private readonly volatile = new Map<string, { start: number; used: Charge }>();
 
-  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date) {
+  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date, private readonly modelConfigured: () => boolean, readonly hybrid: KnowledgeSearchIndex) {
     this.memory = new KnowledgeMemory(api, catalog, now, (ctx, refs, view = this.catalog.writer.snapshot()) => {
       for (const ref of refs) {
         const target = refParts(ref);
@@ -56,7 +60,10 @@ export class KnowledgeRecall {
   }
 
   private owner(ctx: CapabilityContext) { return ctx.subject ?? ctx.caller; }
-  private version(view: KnowledgeSnapshot, ctx: CapabilityContext) { return `${view.commitSeq}:${this.api.vault.index.treeRevision}:${ctx.currentKnowledge?.().policyStamp ?? ""}`; }
+  private version(view: KnowledgeSnapshot, ctx: CapabilityContext) { return `${this.authorityVersion(view, ctx)}:${this.hybrid.status().generation}:${this.hybrid.space()?.id ?? ""}`; }
+  private authorityVersion(view: KnowledgeSnapshot, ctx: CapabilityContext) {
+    return `${view.commitSeq}:${this.api.vault.index.treeRevision}:${ctx.currentKnowledge?.().stamp ?? ""}`;
+  }
   private epochs(view: KnowledgeSnapshot) { return { policyEpoch: view.publication?.policyEpoch ?? 0, deletionEpoch: view.publication?.deletionEpoch ?? 0 }; }
   private permitted(ctx: CapabilityContext, scope: KnowledgeScope, purpose: Purpose = "recall") {
     return ctx.caller === "desktop" || ctx.currentKnowledge?.().allowScope(scope, purpose) === true;
@@ -238,9 +245,167 @@ export class KnowledgeRecall {
       && this.permitted(ctx, row.scope, purpose) && ctx.currentKnowledge?.().allowPath(row.path, purpose) !== false;
   }
 
+  private modelSources(view: KnowledgeSnapshot) {
+    const rules = new Map(knowledgeAccessState(this.api.vault.files, this.catalog.writer, true).paths.map((rule) => [rule.path, rule]));
+    return new Map(this.catalog.sources(view).flatMap((source) => {
+      if (source.locator.kind !== "vault" || source.admittedHash !== source.contentHash || source.permissions.model !== true) return [];
+      const rule = rules.get(source.locator.path);
+      if (rule?.id !== source.sourceId || rule.state !== "admitted" || !rule.purposes.includes("model")) return [];
+      return [[source.sourceId, source] as const];
+    }));
+  }
+
+  private async searchDocuments(
+    ctx: CapabilityContext, view: KnowledgeSnapshot,
+    input: Pick<KnowledgeCapabilityInput<"knowledge.search">, "scope" | "validAt" | "knownAt" | "collectionId" | "view">,
+    deadline: number, signal = ctx.signal, onlyModel = false,
+  ) {
+    const { scope, validAt, knownAt, collectionId, view: requested } = input;
+    const documents: SearchDocument[] = [];
+    if ((collectionId && collectionId !== "vault") || requested === "wiki") return { documents, partial: false };
+    const paths = this.byPath(view);
+    const space = this.hybrid.space();
+    if (onlyModel && !space) return { documents, partial: false };
+    const modelSources = space ? this.modelSources(view) : new Map<string, KnowledgeSource>();
+    const allow = this.rawFilter(ctx, view, paths, scope);
+    const gate = ctx.currentKnowledge?.();
+    const queryModel = (scope: KnowledgeScope) => this.permitted(ctx, scope, "model");
+    const at = validAt ?? this.now().toISOString();
+    let bytes = 0;
+    let checked = 0;
+    const yieldBatch = async () => {
+      await yieldNow(undefined, { signal });
+      ctx.assertCapabilityCurrent?.();
+    };
+    const add = (doc: SearchDocument) => {
+      bytes += Buffer.byteLength(doc.body);
+      documents.push(doc);
+    };
+    const complete = () => performance.now() < deadline && bytes < 32 * 1024 * 1024;
+    if (requested !== "raw") {
+      for (const row of this.memory.rows(view)) {
+        if (++checked % 24 === 0) await yieldBatch();
+        if (!complete()) return { documents, partial: true };
+        if (!this.visibleMemory(ctx, row) || !scopeMatches(row.scope, scope) || (knownAt && row.recordedAt > knownAt)
+          || (row.validFrom && row.validFrom > at) || (row.validTo && row.validTo <= at)
+          || (row.status === "candidate" && requested !== "memory") || !safeKnowledgeText(row.statement)) continue;
+        const canEmbed = row.status === "active" && row.sourceRefs.length > 0 && row.sourceRefs.every((ref) => {
+          const target = decodeKnowledgeRef(ref);
+          const approved = modelSources.get(target.id);
+          return !!approved && target.revision === approved.sourceRevision;
+        });
+        const canQueryModel = canEmbed && queryModel(row.scope) && row.sourceRefs.every((ref) => {
+          const source = modelSources.get(decodeKnowledgeRef(ref).id);
+          return source?.locator.kind === "vault" && gate?.allowPath(source.locator.path, "model") !== false;
+        });
+        if (onlyModel && (!canEmbed || !canQueryModel)) continue;
+        const item = this.memoryItem(ctx, view, row);
+        if ((canEmbed || ctx.caller !== "desktop") && item.evidenceStatus === "partial") continue;
+        add({ item, body: row.statement, tags: Object.values(row.scope).join(" "), canEmbed, canQueryModel });
+      }
+    }
+    if (requested !== "memory") {
+      const files = onlyModel
+        ? [...modelSources.values()].flatMap((source) => source.locator.kind === "vault" ? [source.locator.path] : [])
+        : new Set([...this.api.vault.index.entries().flatMap((entry) => entry.type === "file" ? [entry.path] : []), ...paths.keys()]);
+      for (const rel of files) {
+        if (++checked % 24 === 0) await yieldBatch();
+        if (!complete()) return { documents, partial: true };
+        if (!allow(rel)) continue;
+        const source = paths.get(rel);
+        if (knownAt && (!source || source.observedAt > knownAt)) continue;
+        const raw = this.rawFile(view, rel, source);
+        if (!raw) continue;
+        const { doc, data } = parseFrontmatter(raw.content);
+        const heading = typeof data["title"] === "string" ? data["title"] : /^#\s+(.+)$/m.exec(doc.body)?.[1];
+        if (heading) raw.item.title = heading;
+        // Decline the whole unsafe revision before forming the ranking or sending any chunk.
+        if (!safeKnowledgeText(raw.content) || !safeKnowledgeText(raw.item.title)) continue;
+        const canEmbed = !!source && modelSources.has(source.sourceId);
+        const canQueryModel = canEmbed && queryModel(raw.item.applicability.scope) && gate?.allowPath(rel, "model") !== false;
+        if (onlyModel && (!canEmbed || !canQueryModel)) continue;
+        add({ item: raw.item, body: doc.body, tags: knowledgeSourceTags(raw.content).join(" "), canEmbed, canQueryModel });
+      }
+    }
+    return { documents, partial: false };
+  }
+
+  private async buildSnapshot(ctx: CapabilityContext, scope: KnowledgeScope | undefined, signal: AbortSignal, entityIds?: ReadonlySet<string>) {
+    const view = this.catalog.writer.snapshot();
+    const stamp = this.authorityVersion(view, ctx);
+    const { documents, partial } = await this.searchDocuments(ctx, view, { view: "auto", scope }, Infinity, signal, true);
+    const approved = this.modelSources(view);
+    return {
+      stamp, seq: view.commitSeq, partial, documents: documents.filter(({ item }) => !entityIds || entityIds.has(item.id)).map(({ item, body }) => ({
+        key: item.ref, entity: item.id, scope: item.applicability.scope, body,
+        current: () => {
+          if (!item.path || ctx.currentKnowledge?.().allowPath(item.path) === false) return false;
+          if (item.corpus === "raw") {
+            const source = approved.get(item.id);
+            return !!source && ctx.currentKnowledge?.().allowPath(item.path, "model") !== false
+              && this.rawFile(view, item.path, source)?.item.ref === item.ref;
+          }
+          const memory = this.memory.get(view, item.id);
+          return !!memory && memoryRef(memory) === item.ref && memory.sourceRefs.every((ref) => {
+            const source = approved.get(decodeKnowledgeRef(ref).id);
+            return source?.locator.kind === "vault" && ctx.currentKnowledge?.().allowPath(source.locator.path, "model") !== false
+              && this.rawFile(view, source.locator.path, source)?.item.ref === ref;
+          });
+        },
+      })),
+    };
+  }
+
+  async indexStatus(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.index.status">) {
+    const view = this.catalog.writer.snapshot();
+    if (!this.permitted(ctx, input.scope ?? {}) && input.scope) throw known();
+    const { documents, partial } = await this.searchDocuments(ctx, view, { view: "auto", scope: input.scope }, performance.now() + 1500, ctx.signal, true);
+    return { ...this.searchMetadata(view, documents, ctx.caller === "desktop", partial).index };
+  }
+
+  rebuildIndex(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.index.rebuild">) {
+    if ("cancelOperationId" in input) return this.hybrid.cancel(input.cancelOperationId);
+    return this.replaceIndex(ctx, input);
+  }
+
+  private replaceIndex(ctx: CapabilityContext, input: { scope?: KnowledgeScope | undefined; budget?: Budget; targetSpace?: string | undefined; entityIds?: ReadonlySet<string> }) {
+    return this.hybrid.rebuild(input, (signal) => this.buildSnapshot(ctx, input.scope, signal, input.entityIds), (stamp) => {
+      ctx.assertCapabilityCurrent?.();
+      return this.authorityVersion(this.catalog.writer.snapshot(), ctx) === stamp;
+    }, ctx.signal);
+  }
+
+  async rebuildScheduledIndex(input: KnowledgeCapabilityInput<"knowledge.jobs.run">, occurrence: PeriodicRunContext) {
+    const actor = { caller: "desktop", subject: "desktop" };
+    const gate = new KnowledgeAccessGate(this.api.vault.files.root, () => knowledgeAccessState(this.api.vault.files, this.catalog.writer, true), () => []);
+    const ctx: CapabilityContext = {
+      ...actor, requestId: occurrence.occurrenceId, signal: occurrence.signal,
+      assertCapabilityCurrent: () => {
+        occurrence.signal.throwIfAborted();
+        if (!occurrence.isCurrent()) throw errors.permissionDenied("索引发生已失效");
+      },
+      currentKnowledge: () => gate.guard(actor),
+    };
+    return (await this.replaceIndex(ctx, { scope: input.scope, budget: input.budget, ...(input.sourceIds && { entityIds: new Set(input.sourceIds) }) })).state;
+  }
+
+  private searchMetadata(view: KnowledgeSnapshot, documents: SearchDocument[], owner: boolean, scanPartial: boolean) {
+    const meta = this.metadata(view);
+    const state = this.hybrid.status(vectorKeys(documents), owner);
+    const { indexedSeq: vectorSeq, ...index } = state;
+    const needsVectors = !!state.space && !!state.backlog;
+    const indexedSeq = needsVectors ? Math.min(view.commitSeq, vectorSeq) : meta.index.indexedSeq;
+    return {
+      ...meta,
+      index: { ...meta.index, ...index, indexedSeq, indexing: meta.index.indexing || state.indexing, partial: meta.index.partial || scanPartial || needsVectors },
+      indexLag: Math.max(0, view.commitSeq - indexedSeq),
+      ...(scanPartial && { coverage: { state: "partial" as const, reason: "check_budget" as const, gaps: [] } }),
+    };
+  }
+
   describe(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.describe">): KnowledgeCapabilityOutput<"knowledge.describe"> {
     const view = this.catalog.writer.snapshot();
-    const { index, coverage, policyEpoch, deletionEpoch } = this.metadata(view);
+    const { index, coverage, policyEpoch, deletionEpoch } = this.searchMetadata(view, [], ctx.caller === "desktop", false);
     const scope = input.scope ?? {};
     const budget = this.budget(ctx, input.budget);
     const title = "Vault";
@@ -251,58 +416,66 @@ export class KnowledgeRecall {
     }] : [];
     budget.finish();
     return { contractVersion: 1, collections: collections.map(({ views, ...row }) => ({ ...row, views: [...views] })), textFormats: [...KNOWLEDGE_INITIAL_TEXT_FORMATS], index,
-      model: "unconfigured", readOrder: ["describe", "context", "search", "read", "evidence"], policyEpoch, deletionEpoch };
+      model: this.modelConfigured() ? "configured" : "unconfigured", readOrder: ["describe", "context", "search", "read", "evidence"], policyEpoch, deletionEpoch };
   }
 
-  search(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.search">): KnowledgeCapabilityOutput<"knowledge.search"> {
-    const view = this.catalog.writer.snapshot();
-    const { view: requested, scope, query, limit, validAt, knownAt } = input;
+  async search(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.search">): Promise<KnowledgeCapabilityOutput<"knowledge.search">> {
+    let view = this.catalog.writer.snapshot();
+    const { view: requested, query, limit } = input;
     const { cursor, budget: _requestedBudget, ...cursorKey } = input;
     const offset = this.offset(ctx, view, cursorKey, cursor);
-    const meta = this.metadata(view);
+    const deadline = performance.now() + Math.min(3000, input.budget?.maxMs ?? 3000);
+    let authority = this.authorityVersion(view, ctx);
+    let selection = await this.searchDocuments(ctx, view, input, deadline);
+    if (this.authorityVersion(this.catalog.writer.snapshot(), ctx) !== authority) {
+      if (cursor) throw errors.invalidInput("分页游标已失效，请重新查询");
+      view = this.catalog.writer.snapshot();
+      authority = this.authorityVersion(view, ctx);
+      selection = await this.searchDocuments(ctx, view, input, deadline);
+      if (this.authorityVersion(this.catalog.writer.snapshot(), ctx) !== authority) throw known();
+    }
+    const keys = vectorKeys(selection.documents);
+    const modelBudget = Math.floor(deadline - performance.now());
+    const allMemories = requested === "memory" && query === "*";
+    const mayEmbed = !allMemories && keys.size && safeKnowledgeText(query) && modelBudget > 0
+      && Buffer.byteLength(query) + 1 <= Math.min(input.budget?.maxBytes ?? Infinity, input.budget?.maxTokens ?? Infinity);
+    const vector = mayEmbed ? await this.hybrid.search(query, keys, ctx.signal,
+      () => this.authorityVersion(this.catalog.writer.snapshot(), ctx) === authority, modelBudget) : undefined;
+    ctx.assertCapabilityCurrent?.();
+    const changed = vector?.reason === "snapshot-changed" || this.authorityVersion(this.catalog.writer.snapshot(), ctx) !== authority;
+    if (changed) {
+      if (cursor) throw errors.invalidInput("分页游标已失效，请重新查询");
+      view = this.catalog.writer.snapshot();
+      authority = this.authorityVersion(view, ctx);
+      selection = await this.searchDocuments(ctx, view, input, deadline);
+      if (this.authorityVersion(this.catalog.writer.snapshot(), ctx) !== authority) throw known();
+    } else if (vector?.hits.length) {
+      // The watcher can lag disk writes. Confirm each vector revision against the live original.
+      const current = await this.searchDocuments(ctx, view, input, deadline);
+      const keysNow = vectorKeys(current.documents);
+      if (keysNow.size !== keys.size || [...keys].some((key) => !keysNow.has(key))) {
+        if (cursor) throw errors.invalidInput("分页游标已失效，请重新查询");
+        vector.hits.length = 0;
+      }
+      if (this.authorityVersion(this.catalog.writer.snapshot(), ctx) !== authority) throw known();
+      selection = current;
+    }
+    const ranked = rankKnowledge(selection.documents, query, allMemories, changed ? [] : vector?.hits ?? [], deadline);
+    const meta = this.searchMetadata(view, selection.documents, ctx.caller === "desktop", selection.partial || ranked.partial);
+    meta.index.relaxed = ranked.relaxed;
+    const modelDenied = !keys.size && selection.documents.some((doc) => doc.canEmbed && !doc.canQueryModel);
+    const reason: KnowledgeCapabilityOutput<"knowledge.search">["index"]["reason"] = changed ? "snapshot-changed"
+      : vector?.reason ?? (keys.size && !mayEmbed && !allMemories ? "budget-exhausted" : modelDenied ? "model-not-authorized" : undefined);
+    const index = { ...meta.index, ...(reason && { reason }), ...(vector && "backend" in vector && !changed && { vector: vector.backend }) };
     const budget = this.budget(ctx, input.budget);
-    const sources = this.byPath(view);
-    const term = query.normalize("NFKC").toLowerCase();
-    const at = validAt ?? this.now().toISOString();
-    const found: { item: KnowledgeReadItem; snippet: string; lane: "exact" | "fts" }[] = [];
-    if ((!input.collectionId || input.collectionId === "vault") && requested !== "wiki") {
-      if (requested !== "raw") {
-        for (const row of this.memory.rows(view)) {
-          if (!this.visibleMemory(ctx, row) || !scopeMatches(row.scope, scope) || (knownAt && row.recordedAt > knownAt)
-            || (row.validFrom && row.validFrom > at) || (row.validTo && row.validTo <= at)) continue;
-          if (row.status === "candidate" && requested !== "memory") continue;
-          if (!(requested === "memory" && term === "*") && !row.statement.normalize("NFKC").toLowerCase().includes(term)
-            && !Object.values(row.scope).some((value) => value?.toLowerCase().includes(term))) continue;
-          found.push({ item: this.memoryItem(ctx, view, row), snippet: row.statement.slice(0, 320), lane: "exact" });
-        }
-      }
-      if (requested !== "memory") {
-        const allow = this.rawFilter(ctx, view, sources, scope);
-        const exact = this.api.vault.index.entries().find((entry) => entry.type === "file" && entry.path === query && allow(entry.path));
-        const hits = exact ? [{ path: exact.path, title: exact.path }] : this.api.vault.index.query(query, { limit: Math.min(500, offset + limit + 1), allow }).hits;
-        for (const hit of hits) {
-          const raw = this.rawFile(view, hit.path, sources.get(hit.path), hit.title);
-          if (!raw) continue;
-          const body = parseFrontmatter(raw.content).doc.body;
-          const pos = Math.max(0, body.toLowerCase().indexOf(query.toLowerCase()) - 80);
-          const snippet = body.slice(pos, pos + 240);
-          if (safeKnowledgeText(snippet) && safeKnowledgeText(raw.item.title)) found.push({ item: raw.item, snippet, lane: exact ? "exact" : "fts" });
-        }
-      }
-    }
-    if (ctx.caller !== "desktop") {
-      for (let i = found.length - 1; i >= 0; i--) {
-        const { item } = found[i]!;
-        if (item.corpus === "memory" && item.evidenceStatus === "partial") found.splice(i, 1);
-      }
-    }
+    const found = ranked.hits;
     const groups = new Set<string>();
     const hits: KnowledgeCapabilityOutput<"knowledge.search">["hits"] = [];
     const used = [...new Set(found.map(({ item }) => item.corpus))];
     let nextOffset = offset;
     let considered = 0;
     let more = false;
-    for (const { item, snippet, lane } of found) {
+    for (const { item, snippet, lanes } of found) {
       const key = item.rootEvidenceIds.length ? [...item.rootEvidenceIds].sort().join(",") : item.ref;
       if (requested === "auto" && groups.has(key)) continue;
       groups.add(key);
@@ -312,11 +485,11 @@ export class KnowledgeRecall {
         break;
       }
       nextOffset++;
-      hits.push({ ...item, snippet, relevance: { rank: nextOffset, lanes: [lane] } });
+      hits.push({ ...item, snippet, relevance: { rank: nextOffset, lanes } });
     }
     const { id: queryId } = this.rememberUse("query", ctx, view, hits.flatMap((hit) => [hit.ref, ...hit.sourceRefs]));
     return {
-      ...meta, queryId, hits, budget: budget.finish(), dropped: found.length - hits.length,
+      ...meta, index, queryId, hits, budget: budget.finish(), dropped: found.length - hits.length,
       evidenceStatus: hits.some((hit) => hit.evidenceStatus === "partial") ? "partial" : hits.length ? "verified" : "none",
       route: { requested, used, reason: requested === "auto" ? "no_wiki" : "explicit_view" },
       ...(more && { nextCursor: this.cursor(ctx, view, cursorKey, nextOffset) }),

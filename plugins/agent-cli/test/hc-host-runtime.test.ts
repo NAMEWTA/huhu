@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { HerdrCore } from "@huhu/herdr-client";
 import { expect, test, vi } from "vitest";
 import { discoverHc, HcHostRuntime } from "../src/engine/hc-host-runtime.js";
 
@@ -80,6 +81,30 @@ test("daemon negotiation diagnoses generation separately from the installed bina
   await expect(runtime.handshake({ call: async () => ({ generation: 2 }) } as never)).rejects.toThrow("协议过新");
   await expect(runtime.handshake({ call: async () => ({ generation: 0 }) } as never)).rejects.toThrow("协议过旧");
   expect(runtime.phase).toBe("failed");
+});
+
+test.skipIf(process.platform !== "linux")("a package manager's hc is left intact and an official update targets the selected Core", async () => {
+  const f = await fixture();
+  try {
+    const shims = path.join(f.host.home, ".local", "share", "mise", "shims");
+    await mkdir(shims, { recursive: true });
+    await f.writeHc(shims);
+    const run = vi.fn(async () => f.writeHc(f.bin, "hc 0.1.23"));
+    const download = vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+    const life = new AbortController().signal;
+    const managed = new HcHostRuntime(undefined, life, { ...f.host, env: { ...f.host.env, PATH: shims } }, download, run);
+    const privateEnv = { HC_SESSION: "fixture-private", HC_SOCKET: path.join(f.host.home, "fixture.sock") };
+    const core = new HerdrCore({ bin: path.join(f.bin, "hc"), vaultId: "fixture-vault", machineId: "fixture-machine", runtimeDir: f.host.home, borrowedEndpoint: privateEnv.HC_SOCKET, session: privateEnv.HC_SESSION });
+    await expect(managed.update(core)).rejects.toThrow("mise");
+    expect(run).not.toHaveBeenCalled();
+    await f.writeHc();
+    const official = new HcHostRuntime(undefined, life, f.host, download, run);
+    await expect(official.update(core)).resolves.toMatchObject({ version: "0.1.23" });
+    expect(run).toHaveBeenCalledExactlyOnceWith(path.join(f.bin, "hc"), ["update", "--json"], expect.objectContaining(privateEnv), expect.any(AbortSignal));
+    expect(download).not.toHaveBeenCalled();
+  } finally {
+    await f.dispose();
+  }
 });
 
 test.runIf(process.platform === "linux" && process.env["HUHU_TEST_OFFICIAL_HC_INSTALL"] === "1")("official Linux installation in isolated HOME joins two first-use requests", async () => {

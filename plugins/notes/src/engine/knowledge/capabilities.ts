@@ -8,7 +8,9 @@ const write = { ...exposed, ...durableExternal, scope: "write", risk: "high", in
 const owner = { ...write, exposable: false, desktopOnly: true } as const;
 const definitions = {
   describe: describe({ ...read, ...contracts["knowledge.describe"], name: "knowledge.describe", title: "了解知识库", description: "返回当前授权范围、原文和记忆覆盖、索引状态及预算内的读取顺序。先看覆盖，再搜索并按准确引用读取，不写文件。" }),
-  search: describe({ ...read, ...contracts["knowledge.search"], name: "knowledge.search", title: "检索知识", description: "raw 找原文，memory 找长期记忆，wiki 查询已发布页面，auto 选择并按根证据去重。返回类型、引用、覆盖及分页预算，不运行模型或编译。" }),
+  indexStatus: describe({ ...read, ...contracts["knowledge.index.status"], name: "knowledge.index.status", title: "查看知识索引", description: "查看当前许可范围的索引代次、待处理记录、嵌入空间和降级原因。" }),
+  indexRebuild: describe({ ...contracts["knowledge.index.rebuild"], plugin: "notes", name: "knowledge.index.rebuild", title: "重建知识索引", description: "保留上次可用代次，重建获准范围的向量索引。传入运行 ID 可取消，取消后保留上一代。", scope: "write", risk: "high", desktopOnly: true, exposable: false, defaultExposed: false, idempotency: "handler" }),
+  search: describe({ ...read, ...contracts["knowledge.search"], name: "knowledge.search", title: "检索知识", description: "raw 找原文，memory 找长期记忆，wiki 查询已发布页面，auto 选择并按根证据去重。返回类型、引用、覆盖及分页预算。模型已获授权且索引就绪时可做嵌入召回。" }),
   read: describe({ ...read, ...contracts["knowledge.read"], name: "knowledge.read", title: "按引用读取知识", description: "传入搜索返回的 URI 读取绑定修订和片段。权限、覆盖、预算或修订不可用时检查状态并重新搜索，内容不写入。" }),
   context: describe({ ...read, ...contracts["knowledge.context.get"], name: "knowledge.context.get", title: "获取有限上下文", description: "只返回授权且已确认的核心记忆；同时限制字符、字节和估算 token。使用返回的快照 ID 校验修订，无持久内容变更。" }),
   check: describe({ ...read, ...contracts["knowledge.context.check"], name: "knowledge.context.check", title: "校验上下文快照", description: "判断主体、授权代次、索引或条目修订是否变化。失效时丢弃已有快照并获取新快照。" }),
@@ -29,6 +31,8 @@ function memoryId(ref: string) {
 
 export function registerKnowledgeRead(api: HuhuApi, recall: KnowledgeRecall) {
   api.defineCapability(bindCapability(definitions.describe, (ctx, input) => recall.describe(ctx, input)));
+  api.defineCapability(bindCapability(definitions.indexStatus, (ctx, input) => recall.indexStatus(ctx, input)));
+  api.defineCapability(bindCapability(definitions.indexRebuild, (ctx, input) => recall.rebuildIndex(ctx, input)));
   api.defineCapability(bindCapability(definitions.search, (ctx, input) => recall.search(ctx, input)));
   api.defineCapability(bindCapability(definitions.read, (ctx, input) => recall.read(ctx, input)));
   api.defineCapability(bindCapability(definitions.context, (ctx, input) => recall.context(ctx, input)));

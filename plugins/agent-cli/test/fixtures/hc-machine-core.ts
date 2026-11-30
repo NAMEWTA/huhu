@@ -11,12 +11,15 @@ type Machine = { id: string; name: string; host: string; version: string; state:
 const data = Buffer.from([0, 255, 42, 0x0a]);
 const methods = ["machine.list", "machine.add", "machine.connect", "machine.rename", "machine.rm", "machine.exec", "file.read", "doc.get", "doc.set", "events.subscribe", "terminal.list", "terminal.get", "terminal.run", "terminal.attach"];
 
-export async function startHcMachineCore() {
+type FixtureReply = { result: unknown } | { error: { kind: string; message: string } };
+
+export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | undefined) {
   const dir = await mkdtemp(path.join(tmpdir(), "huhu-machine-"));
   const endpoint = process.platform === "win32" ? `\\\\.\\pipe\\${path.basename(dir)}` : path.join(dir, "hc.sock");
   const calls: Rpc[] = [];
   const terminals = new Map<string, Terminal>();
   const machines = new Map<string, Machine>();
+  const documents = new Map<string, { version: number; value: unknown }>();
   const sockets = new Set<Socket>();
   const relayed = new Map<Socket, string>();
   const input: Buffer[] = [];
@@ -44,6 +47,8 @@ export async function startHcMachineCore() {
         if (framed) notify(0, FrameKind.DATA, payload);
         else socket.write(Buffer.concat([payload, Buffer.from("\n")]));
       };
+      const override = respond?.({ id, method, params });
+      if (override) return "result" in override ? reply(override.result) : fail(override.error.kind, override.error.message);
       switch (method) {
         case "hello":
           reply({ ...hello, framed: params.framed === true });
@@ -90,10 +95,21 @@ export async function startHcMachineCore() {
           machines.delete(String(params.machine));
           reply({ removed: true });
           break;
+        case "doc.get":
+        case "doc.set": {
+          const name = String(params.name);
+          if (!/^[a-z0-9][a-z0-9._-]{0,31}$/u.test(name)) return fail("invalid_params", "invalid document name");
+          const current = documents.get(name) ?? { version: 0, value: null };
+          if (method === "doc.get") return reply(current);
+          if (params.version !== current.version) return fail("conflict", `document is at ${current.version}`);
+          const version = current.version + 1;
+          documents.set(name, { version, value: params.value });
+          return reply({ version });
+        }
         case "terminal.run": {
           const machine = [...machines.values()].find(({ id }) => id === params.on);
           if (params.on && !machine) return fail("machine_unknown", "unknown machine");
-          const address = machine ? `${machine.name}/t3` : `t${terminals.size + 1}`;
+          const address = machine ? `${machine.name}/t${3 + [...terminals.keys()].filter((key) => key.startsWith(`${machine.name}/`)).length}` : `t${terminals.size + 1}`;
           const record = { address, pid: 4303, created_ms: 1_796_024_000_000, state: "live", labels: params.labels as object, finished_ms: null, exit_code: null };
           terminals.set(address, record);
           reply({ address });
@@ -152,7 +168,7 @@ export async function startHcMachineCore() {
   });
   await new Promise<void>((resolve) => server.listen(endpoint, resolve));
   return {
-    endpoint, calls, terminals, machines, attached, data, input,
+    endpoint, calls, terminals, machines, documents, attached, data, input,
     dropRelay: (name: string) => {
       const notice = Buffer.from(`\x18\r\n[line to ${name} lost; reconnecting...]\r\n`);
       for (const [socket, address] of relayed) {

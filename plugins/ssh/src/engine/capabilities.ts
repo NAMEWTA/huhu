@@ -45,6 +45,8 @@ import { execDispatchTimeoutMs, execStopGraceMs } from "./exec-interrupt.js";
 import { ExecJobId, ExecJobStatus, PrepareExecJob, ReadExecOutput, StartExecJob } from "./public-jobs.js";
 import { ChangeOwnedShell, OpenOwnedShell, ReadOwnedShell, ResizeOwnedShell, Shell, ShellCloseReceipt, ShellOutputPage, ShellResizeReceipt, ShellSize, ShellWriteReceipt, WriteOwnedShell } from "./public-shells.js";
 import { DownloadBytes, DownloadPage, FileIntentFields, OpenOwnedFiles, TargetRevision, TransferHandle, UploadBytes } from "./public-files.js";
+import { sshClientUploadDescriptors } from "./client-uploads.js";
+import { forwardPlanDescriptor } from "./forward-plans.js";
 import { RemoteArchiveRequest, RemoteArchiveSupport } from "./public-archives.js";
 import { ResumeOwnedForward, RunId as ForwardRunId, StartOwnedForward, StopOwnedForward } from "./public-forwarding.js";
 import { MonitorPanelRuntime, OpenOwnedMonitor, OwnedMonitorTool, PanelRuntimeFields } from "./public-monitors.js";
@@ -85,6 +87,8 @@ const fileTarget = <T extends z.ZodRawShape>(shape: T) => z.union([FileSessionId
 const Size = z.object({ size: z.number() });
 
 export const sshCapabilityDescriptors = {
+  ...sshClientUploadDescriptors,
+  forwardPlanConfigure: forwardPlanDescriptor,
   ...sshKeyDescriptors,
   ...sshConfigSyncDescriptors,
   ...sshOutboundProxyDescriptors,
@@ -449,7 +453,6 @@ export const sshCapabilityDescriptors = {
   }),
   forwardRulesList: defineCapabilityDescriptor({
     ...resource,
-    desktopOnly: true,
     name: "ssh.forwarding.rules.list",
     title: "查看 SSH 转发规则",
     description: "查看已配置的回环监听和出口。",
@@ -460,7 +463,6 @@ export const sshCapabilityDescriptors = {
   }),
   forwardRulesSave: defineCapabilityDescriptor({
     ...resource,
-    desktopOnly: true,
     name: "ssh.forwarding.rules.save",
     title: "保存 SSH 转发规则",
     description: "按版本保存转发规则。外部调用可为闲置规则修改显示名称。",
@@ -472,7 +474,6 @@ export const sshCapabilityDescriptors = {
   }),
   forwardRulesDelete: defineCapabilityDescriptor({
     ...resource,
-    desktopOnly: true,
     name: "ssh.forwarding.rules.delete",
     title: "删除 SSH 转发规则",
     description: "按版本删除转发规则。外部调用可删除闲置规则。",

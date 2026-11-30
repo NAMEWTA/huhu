@@ -8,6 +8,7 @@ import { z } from "zod";
 import { machineTerminalId, type MachineAddInput, type MachineSelection, type MachineStatus, type MachineTerminalView } from "../shared/machines.js";
 import { launchHash, processBinding, sameProcess, type ProcessBinding, type Terminal } from "./launch-binding.js";
 import { sshConfigHosts } from "./ssh-config-hosts.js";
+import { selectTargetMachine, TargetMachine, type TargetPlatform } from "./target-machine.js";
 
 const methods = ["machine.list", "machine.add", "machine.connect", "machine.rename", "machine.rm", "terminal.list", "terminal.get", "terminal.run", "terminal.attach"];
 const bindingSchema = z.strictObject({ address: z.string(), createdMs: z.int().positive(), pid: z.int().positive() });
@@ -52,6 +53,8 @@ export function machineAddArgs(input: MachineAddInput): string[] {
 }
 
 export class HcMachines {
+  private readonly platforms = new Map<string, { os: TargetPlatform; arch: string }>();
+
   constructor(
     private readonly core: HerdrCore,
     private readonly scope: { vaultId: string; deviceId: string; stateDir: string; signal: AbortSignal; readOnly: boolean },
@@ -76,11 +79,12 @@ export class HcMachines {
     return !this.scope.readOnly;
   }
 
-  private status(row: z.infer<typeof machineReply>): MachineStatus {
+  private status(row: z.infer<typeof machineReply>, coreId: string): MachineStatus {
+    const probe = this.platforms.get(`${coreId}:${row.id}`);
     return {
       id: row.id, name: row.name, host: row.host, version: row.version, state: row.state,
       session: row.session ?? null, temporary: row.temporary ?? false, keepsRunningAfterLogout: row.keeps_running_after_logout ?? null,
-      ...(row.why && { why: row.why }), ...(row.os && { os: row.os }), ...(row.arch && { arch: row.arch }),
+      ...(row.why && { why: row.why }), ...(row.os && { os: row.os }), ...(row.arch && { arch: row.arch }), ...probe,
     };
   }
 
@@ -96,13 +100,26 @@ export class HcMachines {
       ownership: this.core.ownership,
       engineHost: os.hostname(),
       core: current ? { id: current.hello.core.id, host: current.hello.core.name, version: current.hello.version } : null,
-      machines: current ? (await this.rows(current.client, current.signal)).map((row) => this.status(row)) : [],
+      machines: current ? (await this.rows(current.client, current.signal)).map((row) => this.status(row, current.hello.core.id)) : [],
       recent: showRecent ? this.recent(current?.hello.core.id) : [],
     };
   }
 
   async connectionOptions() {
     return { aliases: await sshConfigHosts(this.host.home), sshAvailable: Boolean(this.host.ssh()), platform: this.host.platform };
+  }
+
+  rememberPlatform(target: TargetMachine, platform: { os: TargetPlatform; arch: string }) {
+    this.platforms.set(`${target.binding.coreId}:${target.machineId}`, platform);
+  }
+
+  async inspect(selection: MachineSelection, signal?: AbortSignal) {
+    const lifetime = signal ? AbortSignal.any([signal, this.scope.signal]) : this.scope.signal;
+    const target = new TargetMachine(await selectTargetMachine(this.core, selection.id, lifetime), lifetime);
+    if (target.binding.machine.name !== selection.name) throw stale();
+    const platform = await target.platform();
+    this.rememberPlatform(target, platform);
+    return platform;
   }
 
   private async ready(signal?: AbortSignal) {
@@ -137,17 +154,18 @@ export class HcMachines {
   }
 
   async connect(selection: MachineSelection, signal?: AbortSignal) {
-    const { client, signal: lifetime } = await this.ready(signal);
+    const { client, hello, signal: lifetime } = await this.ready(signal);
     await this.selected(client, selection, lifetime);
-    return this.status(machineReply.parse(await client.call("machine.connect", { machine: selection.name }, lifetime)));
+    return this.status(machineReply.parse(await client.call("machine.connect", { machine: selection.name }, lifetime)), hello.core.id);
   }
 
   async change(action: "rename" | "remove", selection: MachineSelection, newName?: string, signal?: AbortSignal) {
-    const { client, signal: lifetime } = await this.ready(signal);
+    const { client, hello, signal: lifetime } = await this.ready(signal);
     await this.selected(client, selection, lifetime);
     await client.call(action === "rename" ? "machine.rename" : "machine.rm", {
       machine: selection.name, ...(action === "rename" && { new_name: newName }),
     }, lifetime);
+    if (action === "remove") this.platforms.delete(`${hello.core.id}:${selection.id}`);
     return { ok: true as const };
   }
 
@@ -158,11 +176,21 @@ export class HcMachines {
     return this.maintenance(current, id, action === "login" ? `登录 ${selection.name}` : `更新 ${selection.name}`, ["machine", action, "--", selection.name], selection.id);
   }
 
-  async shell(selection: MachineSelection, cwd: string | undefined, id: string, signal?: AbortSignal) {
+  shell(selection: MachineSelection, cwd: string | undefined, id: string, signal?: AbortSignal) {
+    return this.launchTarget(selection, cwd, id, undefined, signal);
+  }
+
+  async launchTarget(selection: MachineSelection, cwd: string | undefined, id: string, executable: string | undefined, signal?: AbortSignal) {
+    return this.launchProgram(selection, cwd, id, executable ? { argv: [executable] } : undefined, signal);
+  }
+
+  async launchProgram(selection: MachineSelection, cwd: string | undefined, id: string, program: { argv: string[]; env?: Record<string, string> } | undefined, signal?: AbortSignal) {
     const current = await this.ready(signal);
     const row = await this.selected(current.client, selection, current.signal);
     if (row.state !== "connected") throw unavailable(`${row.name}：${row.why ?? row.state}`);
-    return this.run(current, id, `Shell · ${row.name}`, row.id, { on: row.id, ...(cwd && { cwd }) }, { cwd, kind: "shell" });
+    if (row.id === current.hello.core.id || row.id === current.hello.core.name) throw unavailable("目标机标识与 Engine Core 冲突");
+    return this.run(current, id, `${program ? "Agent" : "Shell"} · ${row.name}`, row.id,
+      { on: row.id, ...(cwd && { cwd }), ...program }, { cwd, program, kind: "workspace" });
   }
 
   private async maintenance(current: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, args: string[], target?: string) {

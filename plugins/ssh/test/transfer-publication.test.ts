@@ -120,6 +120,31 @@ test("a new Engine sees one terminal outcome for an interrupted transfer and can
   }
 });
 
+test("keep-both publishes to a new sibling without replacing either occupied name", async () => {
+  const f = await fixture();
+  try {
+    const from = await f.endpoint();
+    const to = await f.endpoint();
+    const destination = "/home/test/中文 文件.bin";
+    const firstSibling = "/home/test/中文 文件 (1).bin";
+    const newSibling = "/home/test/中文 文件 (2).bin";
+    from.server.fs.files.set(source, Buffer.from([0, 255, 1]));
+    to.server.fs.files.set(destination, original);
+    to.server.fs.files.set(firstSibling, fresh);
+    const job = f.queue.start({ source: from.file(source), target: to.file(destination) });
+    await f.state(job.transferId, "waiting");
+    f.queue.decide(job.transferId, "keep-both");
+    await f.state(job.transferId, "completed");
+    expect(f.find(job.transferId)?.target.path).toBe(newSibling);
+    expect(to.server.fs.files.get(newSibling)).toEqual(Buffer.from([0, 255, 1]));
+    expect(to.server.fs.files.get(destination)).toEqual(original);
+    expect(to.server.fs.files.get(firstSibling)).toEqual(fresh);
+    expect(temporary(to.server.fs.files)).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
 test("remote directory downloads complete ordinary children and report unsupported links in the same batch", async () => {
   const f = await fixture();
   try {

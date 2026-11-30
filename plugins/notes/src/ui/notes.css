@@ -1525,6 +1525,11 @@
     padding-inline: var(--space-4);
   }
 
+  .knowledge-model-form {
+    display: grid;
+    gap: var(--space-3);
+  }
+
   @container knowledge-memory (width < 720px) {
     .knowledge-memory-grid {
       grid-template-columns: minmax(0, 1fr);
