@@ -10,6 +10,7 @@ import { openApp, rmTree } from "../helpers/launch.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { desktopCall } from "../ssh/workbench.js";
 import type { MachineStatus } from "../../../plugins/homecli/src/shared/machines.js";
+import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 
 const id = () => `hc-terminal-${randomUUID()}`;
 const packaged = Boolean(process.env["HUHU_TASK_JOURNEY_PACKAGE_ARTIFACT"]);
@@ -297,7 +298,9 @@ test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定�
     for (const name of ["box", "lab"]) {
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
       const space = await desktopCall<{ id: string; revision: number }>(page, "homecli.workspaces.save", { machineId: `host-${name}`, name: `项目 ${name}`, directory: "/srv/app" });
-      await desktopCall(page, "homecli.workspaces.launch", { spaceId: space.id, spaceRevision: space.revision, provider: "shell", id: id() });
+      const scope = { spaceId: space.id, spaceRevision: space.revision };
+      const layout = await desktopCall<WorkspaceView>(page, "homecli.layout.get", scope);
+      await desktopCall(page, "homecli.workspaces.launch", { ...scope, baseVersion: layout.version, target: { kind: "tab" }, provider: "shell", id: id() });
       const origin = core.terminals.get(`${name}/t3`)!;
       Object.assign(origin, { title: "同名 Agent", status: { state: "blocked", app: "codex" }, status_ms: 1_796_024_100_000 });
       const child = { ...origin, address: `${name}/t9`, pid: 4890, created_ms: origin.created_ms + 100, labels: {} };

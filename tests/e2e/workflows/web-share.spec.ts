@@ -1,7 +1,7 @@
 import { chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -91,7 +91,8 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
   let sdk: { close(): Promise<void> } | undefined;
   await withFixtureCleanup(async () => {
     await engineReady(desktop.page);
-    const { id } = await call<{ id: string }>(desktop.page, "homecli.workspaces.local.save", { name: "共用工作区", root: desktop.vault });
+    const root = mkdtempSync(path.join(desktop.vault, "homecli-shared-"));
+    const { id } = await call<{ id: string }>(desktop.page, "homecli.workspaces.local.save", { name: "共用工作区", root });
     const { addresses } = await call<{ addresses: { url: string }[] }>(desktop.page, "web.share.start", { mode: "local", port: 0 });
     const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
     browser = await chromium.launch({ executablePath: browserBinary!, headless: true });

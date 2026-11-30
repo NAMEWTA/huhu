@@ -39,8 +39,10 @@ function seed(core: Core, name: string, cwd: string) {
 
 async function processIdentity(core: Core, address: string) {
   const client = new HerdrClient({ endpoint: core.endpoint });
+  const signal = AbortSignal.timeout(8_000);
   try {
-    const { pid, created_ms, state } = await client.call<{ pid: number; created_ms: number; state: string }>("terminal.get", { terminal: address.split("/").at(-1) });
+    await client.connect(signal);
+    const { pid, created_ms, state } = await client.call<{ pid: number; created_ms: number; state: string }>("terminal.get", { terminal: address.split("/").at(-1) }, signal);
     return { pid, created_ms, state };
   } finally {
     client.close();
@@ -114,8 +116,9 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
     expect(box.machine.id).not.toBe(lab.machine.id);
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const open = async (name: string) => {
-      await page.getByRole("button", { name: name + " 项目" }).click();
-      const terminal = page.getByRole("tabpanel").getByTestId("terminal-view");
+      const space = name + " 项目";
+      await page.getByRole("button", { name: space, exact: true }).click();
+      const terminal = page.getByRole("region", { name: space, exact: true }).getByRole("tabpanel").getByTestId("terminal-view");
       await expect(terminal).toHaveAttribute("data-state", "open");
       return terminal;
     };
