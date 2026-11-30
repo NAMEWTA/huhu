@@ -21,6 +21,7 @@ import { emptyAgentSettings, type AgentSettingsFile } from "../shared/index.js";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { HistoryPanel, type HistoryAction, type HistorySelection } from "./history/HistoryPanel.js";
 import { ReviewPanel } from "./ReviewPanel.js";
+import { HcMachinesDialog } from "./HcMachinesDialog.js";
 import { ProtectedLaunchDialog } from "./ProtectedLaunchDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
 import { WorkspaceFilesDialog } from "./WorkspaceFilesDialog.js";
@@ -560,6 +561,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
           <Plus size={14} aria-hidden />
           新建 Space
         </button>
+        <HcMachinesDialog desktop={Boolean(host())} />
         <div className="hu-v9-core-note" data-testid="core-status">
           <span className="shell-status-dot" />
           {t.coreStatus} · {core.data?.state === "connected" ? `${core.data.version} ${t.connected}` : core.data?.state === "idle" ? "未启动" : t.unavailable}

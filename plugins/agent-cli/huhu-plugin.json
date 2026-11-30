@@ -63,7 +63,16 @@
       "agent.workspace.worktrees.list",
       "agent.workspace.worktrees.open",
       "agent.workspace.worktrees.create",
-      "agent.workspace.save"
+      "agent.workspace.save",
+      "homecli.machines.list",
+      "homecli.machines.open",
+      "homecli.machines.options",
+      "homecli.machines.add",
+      "homecli.machines.connect",
+      "homecli.machines.maintenance",
+      "homecli.machines.change",
+      "homecli.machines.shell",
+      "homecli.machines.terminal"
     ],
     "fileKinds": []
   }

@@ -1,7 +1,6 @@
 import { Button, EmptyState, SearchBox } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
 import { useId, useState, type FormEvent } from "react";
-import type { LocalEnvironment } from "../shared/local-shell.js";
 import { deviceDefaults, saveDevicePreferences, sshNavigation, terminalScrollbackChoices, useDevicePreferences, type DevicePreferences } from "./device-preferences.js";
 import { canScaleTerminal } from "./SshTerminal.js";
 import { KnownHostsPanel } from "./KnownHostsPanel.js";
@@ -40,7 +39,6 @@ const fields = {
   terminalCompletion: "从快捷命令补全终端输入",
   terminalBellNotice: "显示终端响铃通知",
   defaultAuthKind: "新建主机默认认证方式",
-  localShellEnvironment: "默认本地 Shell",
   showDotFiles: "显示以点开头的文件",
   fileSort: "文件排序方式",
   remoteOnLeft: "双栏默认将远端放在左侧",
@@ -72,7 +70,6 @@ const keys = {
     "terminalHighlightRules",
     "terminalCompletion",
     "terminalBellNotice",
-    "localShellEnvironment",
   ],
   files: [
     "showDotFiles",
@@ -109,7 +106,6 @@ function DeviceForm({ category, filter }: { category: DeviceCategory; filter: st
   const [error, setError] = useState("");
   const shown = (field: keyof typeof fields) => keys[category].some((key) => key === field) && (labels[category].toLowerCase().includes(filter) || fields[field].toLowerCase().includes(filter));
   const desktop = Boolean(host());
-  const environments = useCapability<LocalEnvironment[]>("ssh.local.environments", {}, { enabled: desktop && shown("localShellEnvironment") });
   const different = (key: keyof typeof fields) => JSON.stringify(draft[key]) !== JSON.stringify(base[key]);
   const changed = keys[category].some(different);
   function set<Key extends keyof DevicePreferences>(key: Key, value: DevicePreferences[Key]) {
@@ -303,30 +299,6 @@ function DeviceForm({ category, filter }: { category: DeviceCategory; filter: st
           </label>
         ) : (
           <p>在桌面应用中设置新建 SSH 主机的默认认证。</p>
-        ))}
-      {shown("localShellEnvironment") &&
-        (desktop ? (
-          <>
-            <label className="hu-setting-row">
-              {fields.localShellEnvironment}
-              <select value={draft.localShellEnvironment} disabled={!environments.data} onChange={(event) => set("localShellEnvironment", event.target.value)}>
-                <option value="">每次选择</option>
-                {draft.localShellEnvironment && !environments.data?.some(({ id }) => id === draft.localShellEnvironment) && (
-                  <option value={draft.localShellEnvironment} disabled>
-                    已保存的环境不可用
-                  </option>
-                )}
-                {environments.data?.map(({ id, kind, name }) => (
-                  <option key={id} value={id}>
-                    {kind === "wsl" ? "WSL" : "本机 Shell"} · {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {environments.isError && <p role="alert">无法读取此设备已安装的 Shell。</p>}
-          </>
-        ) : (
-          <p>在桌面应用中选择默认本地 Shell。</p>
         ))}
       {category === "terminal" && !filter && <p>配色跟随 Huhu 外观。减少回滚行数会截去本机已打开视图中更早的内容。</p>}
       {shown("showDotFiles") && (

@@ -1,6 +1,6 @@
 import { Badge, Button, DataTable, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented } from "@huhu/ui";
 import { Activity, ArrowRight, Cable, FileUp, Fingerprint, Folder, KeyRound, LockKeyhole, Monitor, Network, Play, Plus, Server, ShieldCheck, Terminal, TextCursorInput, Unplug, X } from "lucide-react";
-import { host as desktopHost, queryKey, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
+import { createRequestId, host as desktopHost, queryKey, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { DirectoryView } from "../engine/directory-schema.js";
@@ -10,6 +10,7 @@ import type { ConnectionHop, ConnectionStatus, HostKeyPrompt } from "../shared/t
 import { ReconnectSchedule } from "./ReconnectSchedule.js";
 import { AttachedFiles, FileWorkspace } from "./FileWorkspace.js";
 import type { FileSession } from "../shared/files.js";
+import type { WorkbenchExecResult } from "../shared/exec.js";
 import type { SshFileWindowHost } from "../shared/file-window.js";
 import { HostEditorDialog } from "./HostEditorDialog.js";
 import { HostDirectory } from "./HostDirectory.js";
@@ -28,7 +29,6 @@ import { RoutePanel } from "./RoutePanel.js";
 import { QuickConnectionDialog } from "./QuickConnectionDialog.js";
 import { ShortcutPanel } from "./ShortcutPanel.js";
 import { RecordTerminal, TerminalRecordingsPanel } from "./TerminalRecordings.js";
-import { LocalShellPanel } from "./LocalShellPanel.js";
 import { directJumpIds, routeForHost } from "../shared/route.js";
 import { t } from "./i18n.js";
 import { useDevicePreferences } from "./device-preferences.js";
@@ -40,12 +40,13 @@ interface Shell {
   state: "running" | "ended";
   source?: "external";
 }
-interface ExecResult {
-  stdout: string;
-  stderr: string;
-  exitCode: number | null;
-  ms: number;
-  interrupted: boolean;
+type ExecResult = { hostId: string; command: string; value: WorkbenchExecResult };
+
+function execStatus(result: WorkbenchExecResult): string {
+  const request = result.stopRequested === "cancel" ? "已请求取消，" : result.stopRequested === "timeout" ? "已超时，" : "";
+  if (result.state === "unknown") return request + "远端退出状态未知";
+  if (result.exitCode !== null) return request + `${t.exitCode} ${result.exitCode}`;
+  return request + (result.exitSignal ? `退出信号 ${result.exitSignal}` : "远端已报告退出信号");
 }
 
 type Tab = "overview" | "terminal" | "exec" | "files" | "audit" | "known";
@@ -97,6 +98,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const [hostAction, setHostAction] = useState<HostAction | null>(null);
   const [cmd, setCmd] = useState("");
   const [result, setResult] = useState<ExecResult | null>(null);
+  const [runningExec, setRunningExec] = useState<{ id: string; hostId: string; stopping: boolean } | null>(null);
   const [activeShell, setActiveShell] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [query, setQuery] = useState("");
@@ -106,7 +108,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const [routes, setRoutes] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [recordings, setRecordings] = useState(false);
-  const [localTerminal, setLocalTerminal] = useState(false);
   const [forwarding, setForwarding] = useState(false);
   const [monitoring, setMonitoring] = useState(false);
   const [monitorPanelId, setMonitorPanelId] = useState<string>();
@@ -118,6 +119,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const importStatus = importResult?.vaultId === engine.vaultId ? importResult : null;
   const recoveredHostId = connections.data?.find((status) => (status.state === "waiting" || status.state === "auth-waiting") && !status.workspace && !status.purpose)?.hostId;
   const host = (hosts.data ?? []).find((h) => h.id === (sel ?? recoveredHostId)) ?? hosts.data?.[0] ?? null;
+  const execResult = result?.hostId === host?.id ? result : null;
   const outbound = useCapability<OutboundProxySummary>("ssh.outboundProxies.preview", host ? { hostId: host.id } : {}, { enabled: Boolean(host && isManagedHost(host)) });
   const shells = useCapability<Shell[]>("ssh.shells.list", host ? { hostId: host.id } : {});
   const jobs = useCapability<{ jobId: string; state: string }[]>("ssh.jobs.list", host ? { hostId: host.id } : {});
@@ -181,13 +183,33 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     }
   }
   async function run() {
-    if (!host || !cmd.trim()) return;
+    if (!host || !cmd.trim() || runningExec) return;
+    const id = createRequestId();
+    const hostId = host.id;
+    const command = cmd;
     setError(null);
+    setResult(null);
+    setRunningExec({ id, hostId, stopping: false });
     try {
-      setResult(await engine.call<ExecResult>("ssh.exec.run", { hostId: host.id, command: cmd, timeoutSec: 60 }, { write: true }));
+      const value = await engine.call<WorkbenchExecResult>("ssh.exec.run", { hostId, command, execId: id, timeoutSec: 60 }, { write: true });
+      setResult({ hostId, command, value });
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setRunningExec(null);
+    }
+  }
+  async function cancelExec() {
+    if (!runningExec || runningExec.stopping) return;
+    const { id } = runningExec;
+    setRunningExec({ ...runningExec, stopping: true });
+    try {
+      const { requested } = await engine.call<{ requested: boolean }>("ssh.exec.cancel", { execId: id }, { write: true });
+      if (requested) return;
     } catch (e) {
       setError(message(e));
     }
+    setRunningExec((current) => (current?.id === id ? { ...current, stopping: false } : current));
   }
   async function newShell() {
     if (!host || openingShell) return;
@@ -351,7 +373,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       />
     );
   if (recordings) return <TerminalRecordingsPanel onBack={() => setRecordings(false)} />;
-  if (localTerminal) return <LocalShellPanel onBack={() => setLocalTerminal(false)} />;
   if (routes)
     return (
       <RoutePanel
@@ -568,11 +589,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           {!hiddenNavigation.includes("shortcuts") && (
             <Button variant="ghost" icon={TextCursorInput} onClick={() => setShortcuts(true)}>
               快捷命令
-            </Button>
-          )}
-          {desktop && (
-            <Button variant="ghost" icon={Terminal} onClick={() => setLocalTerminal(true)}>
-              本地终端
             </Button>
           )}
           {!hiddenNavigation.includes("audit") && (
@@ -906,7 +922,12 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                     ))}
                   </div>
                   <span className="hu-flex-fill" />
-                  <Button type="submit" variant="primary" icon={Play} disabled={!cmd.trim() || !isConn}>
+                  {runningExec?.hostId === host.id && (
+                    <Button type="button" disabled={runningExec.stopping} onClick={() => void cancelExec()}>
+                      {runningExec.stopping ? "正在等待退出" : "取消远程命令"}
+                    </Button>
+                  )}
+                  <Button type="submit" variant="primary" icon={Play} disabled={!cmd.trim() || !isConn || Boolean(runningExec)}>
                     {t.run}
                   </Button>
                 </div>
@@ -935,18 +956,29 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 </ul>
               </section>
             )}
-            {result ? (
+            <div role="status" className="small">
+              {execResult && !runningExec && (
+                <>
+                  <Badge tone={execResult.value.exitCode === 0 ? "success" : "neutral"}>{execStatus(execResult.value)}</Badge>
+                  {execResult.value.stdout.truncated && <p>标准输出已截断，跳过 {execResult.value.stdout.skippedBytes} 字节。</p>}
+                  {execResult.value.stderr.truncated && <p>标准错误已截断，跳过 {execResult.value.stderr.skippedBytes} 字节。</p>}
+                </>
+              )}
+            </div>
+            {execResult ? (
               <div className="ssh-exec-result">
                 <div className="row">
-                  <code className="hu-flex-fill">$ {cmd}</code>
-                  <span className="small muted">{result.ms} ms</span>
-                  <Badge tone={result.exitCode === 0 ? "success" : "danger"}>{result.interrupted ? "已中断" : `exit ${result.exitCode ?? "?"}`}</Badge>
+                  <code className="hu-flex-fill">$ {execResult.command}</code>
+                  <span className="small muted">{execResult.value.ms} ms</span>
                 </div>
-                <pre data-testid="exec-output" aria-label={t.output}>
-                  {result.stdout}
-                  {result.stderr}
-                  {`\n${t.exitCode}: ${result.exitCode ?? "?"}`}
-                </pre>
+                <h4>标准输出</h4>
+                <pre data-testid="exec-output">{execResult.value.stdout.text}</pre>
+                {execResult.value.stderr.text && (
+                  <>
+                    <h4>标准错误</h4>
+                    <pre data-testid="exec-stderr">{execResult.value.stderr.text}</pre>
+                  </>
+                )}
               </div>
             ) : (
               <EmptyState icon={Terminal} title="命令输出会显示在这里" hint="试试 uname -a 或 df -h。" />

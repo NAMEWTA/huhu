@@ -19,7 +19,6 @@ import { HostIntents, sealCredentialPatches } from "./host-intents.js";
 import { hostImportCapabilities } from "./import/capability.js";
 import { registerSshKeys } from "./key-library-capabilities.js";
 import { keyLibraryPackageFile } from "./key-library.js";
-import { registerSshLocalShells, type LaunchLocalPty } from "./local-shell.js";
 import { OutboundProxies, effectiveOutboundProxy, outboundProxyPackageFiles } from "./outbound-proxies.js";
 import { registerOutboundProxies } from "./outbound-proxy-capabilities.js";
 import { registerDeviceProxies } from "./device-proxy-capabilities.js";
@@ -63,7 +62,6 @@ import * as sftp from "./sftp.js";
 export { sshCapabilityDescriptors } from "./capabilities.js";
 export { HostStore } from "./hosts.js";
 export { SshManager } from "./manager.js";
-export { createHerdrLocalPty } from "./local-pty-herdr.js";
 
 export function hasSavedSshHosts(files: HuhuApi["vault"]["files"], ids: readonly string[]): boolean {
   return readPortableHosts(files, new Set(ids)).length === ids.length;
@@ -73,7 +71,7 @@ export function sshPortablePackageFiles(files: HuhuApi["vault"]["files"]) {
   return [hostPackageFile(files), keyLibraryPackageFile(files), ...outboundProxyPackageFiles(files)];
 }
 
-export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredentialHost, execJobs?: { runtimeDir: string; vaultInstance: string; retainActivity?: RetainActivity }, launchLocalPty?: LaunchLocalPty): { manager: SshManager } {
+export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredentialHost, execJobs?: { runtimeDir: string; vaultInstance: string; retainActivity?: RetainActivity }): { manager: SshManager } {
   const root = path.join(api.vault.stateDir, "ssh");
   const relativeState = path.relative(api.vault.files.root, root);
   const stateInVault = !path.isAbsolute(relativeState) && relativeState !== ".." && !relativeState.startsWith(`..${path.sep}`);
@@ -181,7 +179,6 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   const proxyShare = registerSshProxyShare(api, manager);
   registerSshWorkspacePanes(api, runs, publicWorkspaces);
   const recordings = execJobs && registerSshRecordings(api, manager, path.join(execJobs.runtimeDir, "ssh-recordings"), () => preferences.runtime().recording);
-  const localShells = launchLocalPty && registerSshLocalShells(api, launchLocalPty);
   api.events.subscribe((event) => {
     if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
     if (event.payload.kind === "tool-access") {
@@ -218,7 +215,6 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
     deviceProxies?.dispose();
     manager.disposeAll();
   });
-  if (localShells) ctx.effect(() => () => localShells.dispose());
 
   api.defineCapability(bindCapability(sshCapabilityDescriptors.settingsGet, () => preferences.get()));
   api.defineCapability(
@@ -818,18 +814,18 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
       }
       if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部 SSH 执行需要已准备的自有作业和会话");
       const { hostId, command, timeoutSec, execId } = input;
-      return manager.exec(hostId, command, { ...(timeoutSec && { timeoutSec }), ...(execId && { execId }) });
+      return manager.exec(hostId, command, { ...(timeoutSec && { timeoutSec }), ...(execId && { execId }), signal: context.signal });
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.execCancel, (context, { execId, jobId, hostId, routeRevision }) => {
       if (isWorkbenchCaller(context.caller)) {
         if (execId === undefined) throw errors.invalidInput("缺少 SSH 命令 ID");
-        return { cancelled: manager.cancel(execId) };
+        return { requested: manager.cancel(execId) };
       }
       if (execId !== undefined || !jobId || !hostId || !routeRevision) throw errors.invalidInput("取消外部 SSH 作业需要作业、主机和路由版本");
       if (!publicJobs) throw errors.notFound("SSH 作业");
-      return { cancelled: publicJobs.cancel(context, jobId, { hostId, routeRevision }).requested };
+      return publicJobs.cancel(context, jobId, { hostId, routeRevision });
     }),
   );
   api.defineCapability(
@@ -1102,6 +1098,6 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   api.defineCapability(bindCapability(sshCapabilityDescriptors.shellsRead, (context, input) => publicShells.read(context, input)));
   api.defineCapability(bindCapability(sshCapabilityDescriptors.shellsWrite, (context, input) => publicShells.write(context, input)));
   api.defineCapability(bindCapability(sshCapabilityDescriptors.shellsResize, (context, input) => publicShells.resize(context, input)));
-  registerSshTerminalBridge(api, manager, localShells?.attach);
+  registerSshTerminalBridge(api, manager);
   return { manager };
 }

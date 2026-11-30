@@ -1,14 +1,11 @@
-import { createHash } from "node:crypto";
-import { once } from "node:events";
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, DashboardView } from "@huhu/contracts";
-import { HerdrCore } from "@huhu/herdr-client";
-import { endpointRootBinding } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
+import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
+import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { boot } from "../src/boot.js";
 
 function openStream(base: string, route: string, headers: Record<string, string>, bearer?: string) {
@@ -146,146 +143,74 @@ test("桌面启用分享后，独立浏览器会话可访问同一 Vault 并按�
   }
 });
 
-const herdrBin = path.resolve(import.meta.dirname, "../../desktop/resources/herdr", process.platform + "-" + process.arch, "herdr-core");
-
-test.skipIf(process.platform === "win32")("停用 SSH 后可见本机资源回收结果待核对，确认后可重新启用", async () => {
-  const fixture = mkdtempSync(path.join(tmpdir(), "huhu-ssh-stop-"));
+test("停用 Agent 且缺少 HC 和原生 PTY 时，SSH 仍可执行并分别释放远程 Shell 与文件会话", { timeout: 30_000 }, async () => {
+  const fixture = mkdtempSync(path.join(tmpdir(), "huhu-ssh-remote-"));
+  const bin = path.join(fixture, "bin");
   const runtime = path.join(fixture, "run");
   const vaultPath = path.join(fixture, "vault");
-  mkdirSync(runtime, { mode: 0o700 });
-  mkdirSync(vaultPath);
+  const userData = path.join(fixture, "user-data");
+  for (const directory of [bin, runtime, path.join(vaultPath, ".huhu"), userData]) mkdirSync(directory, { recursive: true, mode: 0o700 });
+  writeFileSync(path.join(vaultPath, ".huhu/plugins.json"), JSON.stringify({ builtin: { "agent-cli": { enabled: false } } }));
+  const fake = await startFakeSsh();
+  fake.fs.files.set("/home/test/readme", Buffer.from("fixture"));
+  vi.stubEnv("PATH", bin);
+  vi.stubEnv("HUHU_HERDR_BIN", undefined);
+  vi.stubEnv("HUHU_AGENT_PTY_HOST", undefined);
   vi.stubEnv("XDG_RUNTIME_DIR", runtime);
-  const orphan = createServer();
   let engine: Awaited<ReturnType<typeof boot>> | undefined;
   try {
-    const running = (engine = await boot({ vaultPath, create: true }));
-    const digest = createHash("sha256").update(endpointRootBinding(running.vault.root)).digest("hex").slice(0, 20);
-    const core = new HerdrCore({ vaultId: running.vault.id, machineId: "fixture", runtimeDir: runtime, bin: "unused", socketName: `huhu-ssh-${digest}` });
-    mkdirSync(path.dirname(core.endpoint), { mode: 0o700, recursive: true });
-    const holder = core.endpoint.replace(/\.sock$/u, ".holder.1234abcd.sock");
-    orphan.listen(holder);
-    await once(orphan, "listening");
-
-    const desktop = (capability: string, input: unknown = {}) => running.dispatcher.call("desktop", { capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() });
-    const deactivate = { id: "ssh", enabled: false };
-    const unconfirmed = { ok: false, error: { code: "HERDR_UNAVAILABLE", details: { outcome: "unknown", state: "disabled" } } };
-    expect(await desktop("plugins.setEnabled", deactivate)).toMatchObject(unconfirmed);
-    expect(await desktop("plugins.list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ id: "ssh", state: "disabled", error: expect.stringContaining("无法确认") })]) });
-    expect(await desktop("ssh.local.environments")).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
-    expect(await desktop("plugins.setEnabled", { ...deactivate, enabled: true })).toMatchObject(unconfirmed);
-    expect(orphan.listening).toBe(true);
-
-    const closed = once(orphan, "close");
-    orphan.close();
-    await closed;
-    expect(existsSync(holder)).toBe(false);
-    expect(await desktop("plugins.setEnabled", deactivate)).toEqual({ ok: true, data: { state: "disabled", alsoDisabled: [] } });
-    expect(await desktop("plugins.setEnabled", { ...deactivate, enabled: true })).toMatchObject({ ok: true, data: { state: "active" } });
-  } finally {
-    if (orphan.listening) {
-      const closed = once(orphan, "close");
-      orphan.close();
-      await closed;
-    }
-    try {
-      await engine?.shutdown();
-    } finally {
-      vi.unstubAllEnvs();
-      rmSync(fixture, { recursive: true, force: true, maxRetries: 3 });
-    }
-  }
-});
-
-test.skipIf(process.platform !== "linux" || !existsSync(herdrBin)).each(["随包绝对路径", "PATH"] as const)("SSH 本地 PTY 在 Agent 停用时可重挂，Web 无法访问，SSH 停用后释放进程（%s）", { timeout: 30_000 }, async (source) => {
-  const fixture = mkdtempSync(path.join(tmpdir(), "huhu-ssh-local-"));
-  const runtime = path.join(fixture, "run");
-  const home = path.join(fixture, "home");
-  const webAssetsDir = path.join(fixture, "web");
-  const vaultPath = path.join(fixture, "vault");
-  for (const directory of [runtime, home, webAssetsDir, vaultPath]) mkdirSync(directory);
-  chmodSync(runtime, 0o1777);
-  writeFileSync(path.join(webAssetsDir, "index.html"), "<!doctype html><title>SSH test</title>");
-  vi.stubEnv("HUHU_HERDR_BIN", source === "PATH" ? undefined : herdrBin);
-  vi.stubEnv("XDG_RUNTIME_DIR", runtime);
-  vi.stubEnv("HOME", home);
-  vi.stubEnv("SHELL", "/bin/sh");
-  let engine: Awaited<ReturnType<typeof boot>> | undefined;
-  try {
-    const running = (engine = await boot({ vaultPath, webAssetsDir, create: true }));
-    const desktop = async <T>(capability: string, input: unknown = {}): Promise<T> => {
+    const running = (engine = await boot({ vaultPath, create: true, desktopUserData: userData, moduleCredentialProtection: new TestProtection(userData) }));
+    const call = async <T>(capability: string, input: object = {}): Promise<T> => {
       const result = await running.dispatcher.call("desktop", { capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() });
       if (!result.ok) throw new Error(capability + " " + result.error.code + " " + result.error.message);
       return result.data as T;
     };
-    await desktop("plugins.setEnabled", { id: "agent-cli", enabled: false });
-    const environments = await desktop<{ id: string; name: string }[]>("ssh.local.environments");
-    const shell = environments.find(({ name }) => name === "sh");
-    expect(shell).toBeDefined();
-    expect(readdirSync(runtime)).toEqual([]);
-    const open = { action: "launch", environmentId: shell!.id };
-    if (source === "PATH") {
-      const bin = path.join(fixture, "bin");
-      mkdirSync(bin);
-      const previousPath = process.env["PATH"];
-      vi.stubEnv("PATH", bin);
-      await expect(desktop("ssh.local.open", open)).rejects.toThrow(/HERDR_UNAVAILABLE/u);
-      expect(readdirSync(runtime)).toEqual([]);
-      symlinkSync(herdrBin, path.join(bin, "herdr-core"));
-      vi.stubEnv("PATH", [bin, previousPath].filter(Boolean).join(path.delimiter));
-    }
-    const session = await desktop<{ id: string; state: string }>("ssh.local.open", open);
-    expect(session.state).toBe("running");
-    const coreSocket = readdirSync(runtime, { recursive: true, encoding: "utf8" }).find((file) => /^huhu-ssh-[a-f0-9]{20}\.sock$/u.test(path.basename(file)));
-    expect(coreSocket).toBeDefined();
-    expect(statSync(path.dirname(path.join(runtime, coreSocket!))).mode & 0o077).toBe(0);
-    const route = "/ws/terminal/" + session.id + "?cols=101&rows=29";
-    const control = "http://127.0.0.1:" + running.port;
-    const terminal = await openStream(control, route, {}, running.rendererToken);
-    await expect.poll(() => terminal.messages).toContainEqual({ type: "mode", mode: "control" });
-    terminal.ws.send(Buffer.from('printf \'huhu-pty-%s-%s\\n\' "$$" "$((6 * 7))"\nstty size\n'));
-    const output = () => Buffer.concat(terminal.output).toString("utf8");
-    const marker = /huhu-pty-(\d+)-42/u;
-    await expect.poll(output).toMatch(marker);
-    await expect.poll(output).toMatch(/\b29 101\b/u);
-    const pid = Number(output().match(marker)![1]);
-    terminal.ws.close();
-    await terminal.closed;
-
-    const reattached = await openStream(control, route, {}, running.rendererToken);
-    await expect.poll(() => reattached.messages).toContainEqual({ type: "mode", mode: "control" });
-    reattached.ws.send(Buffer.from("printf 'huhu-reattach-%s\\n' \"$$\"\n"));
-    await expect.poll(() => Buffer.concat(reattached.output).toString("utf8")).toContain("huhu-reattach-" + pid);
-
-    const sharing = await desktop<{ addresses: { url: string }[] }>("web.share.start", { mode: "local" });
-    const origin = sharing.addresses[0]!.url;
-    const invitation = await desktop<{ links: string[] }>("web.invitations.create");
-    const invite = new URLSearchParams(new URL(invitation.links[0]!).hash.slice(1)).get("invite");
-    const joined = await fetch(origin + "/api/v1/session", { method: "POST", headers: { origin, authorization: "Bearer " + invite } });
-    expect(joined.status).toBe(204);
-    const cookie = joined.headers.get("set-cookie")!.split(";")[0]!;
-    const browser = await openStream(origin, route, { origin, cookie });
-    expect(await browser.closed).toBe(4404);
-    expect(browser.output).toEqual([]);
-    expect(reattached.ws.readyState).toBe(WebSocket.OPEN);
-
-    if (source === "PATH") vi.stubEnv("PATH", path.join(fixture, "bin-no-longer-in-use"));
-    await desktop("plugins.setEnabled", { id: "ssh", enabled: false });
-    expect(await reattached.closed).toBe(1000);
+    expect(await call("plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "agent-cli", state: "disabled" })]));
+    const catalog = await call<{ name: string }[]>("capabilities.list", { includeInactive: true });
+    expect(catalog.some(({ name }) => name.startsWith("ssh.local."))).toBe(false);
+    const { hostId } = await call<{ hostId: string }>("ssh.hosts.configure", {
+      name: "fake remote",
+      host: "127.0.0.1",
+      port: fake.port,
+      user: "fixture",
+      authKind: "password",
+      expectedRevision: null,
+      credentials: [{ action: "replace", purpose: "password", value: "pw" }],
+    });
+    const { attemptId } = await call<{ attemptId: string }>("ssh.connect", { hostId, background: true });
+    let promptId: string | undefined;
     await expect
-      .poll(() => {
-        try {
-          process.kill(pid, 0);
-          return true;
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === "ESRCH") return false;
-          throw error;
-        }
+      .poll(async () => {
+        const statuses = await call<{ attemptId: string; prompt?: { promptId: string; fingerprint: string } }[]>("ssh.connections.status");
+        const prompt = statuses.find((status) => status.attemptId === attemptId)?.prompt;
+        promptId = prompt?.promptId;
+        return prompt?.fingerprint;
       })
-      .toBe(false);
-    expect(readdirSync(runtime, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".sock"))).toEqual([]);
+      .toBe(fake.fingerprint);
+    expect(await call("ssh.hostKey.decide", { attemptId, hop: 0, promptId, accept: true })).toEqual({ applied: true });
+    await expect.poll(async () => call("ssh.connections.status")).toEqual(expect.arrayContaining([expect.objectContaining({ attemptId, state: "connected" })]));
+    expect(await call("ssh.exec.run", { hostId, command: "echo fixture" })).toMatchObject({ state: "exited", exitCode: 0, stdout: { text: "fixture\n" } });
+
+    const { id } = await call<{ id: string }>("ssh.shells.open", { hostId });
+    const socket = await openStream("http://127.0.0.1:" + running.port, "/ws/terminal/" + id, {}, running.rendererToken);
+    await expect.poll(() => socket.messages).toContainEqual({ type: "mode", mode: "control" });
+    const openFiles = () => call<{ fileSessionId: string }>("ssh.fileSessions.open", { hostId });
+    const first = await openFiles();
+    await call("ssh.fileSessions.close", { fileSessionId: first.fileSessionId });
+    socket.ws.send(Buffer.from("lease-probe\n"));
+    await expect.poll(() => Buffer.concat(socket.output).toString()).toContain("ECHO:lease-probe");
+    const second = await openFiles();
+    await call("ssh.shells.close", { id });
+    await socket.closed;
+    expect(await call("ssh.sftp.read", { fileSessionId: second.fileSessionId, path: "/home/test/readme" })).toMatchObject({ text: "fixture" });
+    expect(fake.conns).toHaveLength(1);
+    await call("ssh.disconnect", { hostId });
+    await expect.poll(() => fake.closed()).toBe(1);
+    expect(readdirSync(runtime, { recursive: true })).toEqual([]);
   } finally {
     try {
       await engine?.shutdown();
+      await fake.close();
     } finally {
       vi.unstubAllEnvs();
       rmSync(fixture, { recursive: true, force: true, maxRetries: 3 });

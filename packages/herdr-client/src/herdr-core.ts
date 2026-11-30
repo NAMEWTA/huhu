@@ -19,6 +19,8 @@ export interface HerdrCoreOptions {
   runtimeDir: string;
   signal?: AbortSignal;
   session?: string;
+  /** Explicitly selected existing Core. Its endpoint is never started or stopped here. */
+  borrowedEndpoint?: string;
   /** A distinct endpoint for an application-owned Core. Unix stores it under a private directory. */
   socketName?: string;
 }
@@ -32,6 +34,7 @@ export class HerdrCore {
   constructor(private readonly o: HerdrCoreOptions) {}
 
   get endpoint(): string {
+    if (this.o.borrowedEndpoint) return this.o.borrowedEndpoint;
     const tag = this.o.socketName ?? `huhu-${this.o.vaultId.replace(/^vault-/, "").slice(0, 8)}-${this.o.machineId.slice(0, 4)}`;
     if (process.platform === "win32") return `\\\\.\\pipe\\${tag}`;
     const runtime = process.env["XDG_RUNTIME_DIR"] ?? os.tmpdir();
@@ -44,7 +47,7 @@ export class HerdrCore {
   }
 
   private checkSocketDirectory(create: boolean): void {
-    if (process.platform === "win32" || !this.o.socketName) return;
+    if (this.o.borrowedEndpoint || process.platform === "win32" || !this.o.socketName) return;
     const directory = path.dirname(this.endpoint);
     if (!create && !lstatSync(directory, { throwIfNoEntry: false })) return;
     const parent = path.dirname(directory);
@@ -68,9 +71,13 @@ export class HerdrCore {
     return this.o.signal?.aborted ? null : this.client;
   }
 
-  private env(): NodeJS.ProcessEnv {
+  get ownership(): "owned" | "borrowed" {
+    return this.o.borrowedEndpoint ? "borrowed" : "owned";
+  }
+
+  commandEnvironment(): NodeJS.ProcessEnv {
+    if (this.o.borrowedEndpoint) return { HC_SESSION: this.o.session ?? "default", HC_SOCKET: this.endpoint };
     return {
-      ...process.env,
       HC_SESSION: this.o.session ?? "huhu",
       HC_SOCKET: this.endpoint,
       XDG_STATE_HOME: path.join(this.o.runtimeDir, "state"),
@@ -78,7 +85,7 @@ export class HerdrCore {
     };
   }
 
-  private resolveBinary(): string | null {
+  executable(): string | null {
     const { bin } = this.o;
     if (!path.isAbsolute(bin) && path.basename(bin) === bin) return findOnPath(bin);
     return runnable(bin) ? path.resolve(bin) : null;
@@ -99,13 +106,14 @@ export class HerdrCore {
   private starting: Promise<HerdrClient> | null = null;
 
   private async start(): Promise<HerdrClient> {
-    const bin = this.resolveBinary();
+    if (this.o.borrowedEndpoint) return this.connect();
+    const bin = this.executable();
     if (!bin) throw new HuhuError("HERDR_UNAVAILABLE", `找不到可运行的 Herdr Core：${this.o.bin}`);
     this.checkSocketDirectory(true);
     mkdirSync(this.o.runtimeDir, { recursive: true });
     this.startedWith = bin;
     await new Promise<void>((resolve, reject) => {
-      const p = spawn(bin, ["server", "start"], { env: this.env(), stdio: "ignore", windowsHide: true });
+      const p = spawn(bin, ["server", "start"], { env: { ...process.env, ...this.commandEnvironment() }, stdio: "ignore", windowsHide: true });
       const timer = setTimeout(() => {
         p.kill();
         reject(new HuhuError("HERDR_UNAVAILABLE", "启动 Herdr Core 超时"));
@@ -191,7 +199,7 @@ export class HerdrCore {
   async probe(): Promise<{ state: "connected" | "idle" | "unavailable"; version: string | null; error?: string }> {
     const status = await this.statusIfRunning();
     if (status.state !== "idle") return status;
-    return this.resolveBinary() ? status : { state: "unavailable", version: null, error: `找不到可运行的 Herdr Core：${this.o.bin}` };
+    return this.executable() ? status : { state: "unavailable", version: null, error: `找不到可运行的 Herdr Core：${this.o.bin}` };
   }
 
   async statusIfRunning(allowConnect = true): Promise<CoreStatus> {
@@ -236,6 +244,7 @@ export class HerdrCore {
   /** 结束 Core。私有宿主可要求确认停止，供卸载和 Vault 切换时使用。 */
   async stop({ requireConfirmation = false }: { requireConfirmation?: boolean } = {}): Promise<void> {
     this.o.signal?.throwIfAborted();
+    if (this.o.borrowedEndpoint) throw new HuhuError("HERDR_UNAVAILABLE", "请在原宿主维护借用的 Herdr Core");
     if (requireConfirmation) {
       this.stopping ??= this.stopPrivate().finally(() => {
         this.stopping = undefined;
@@ -243,9 +252,9 @@ export class HerdrCore {
       return this.stopping;
     }
     this.dispose();
-    const bin = this.startedWith ?? this.resolveBinary() ?? this.o.bin;
+    const bin = this.startedWith ?? this.executable() ?? this.o.bin;
     await new Promise<void>((resolve) => {
-      const p = spawn(bin, ["server", "stop"], { env: this.env(), stdio: "ignore", windowsHide: true });
+      const p = spawn(bin, ["server", "stop"], { env: { ...process.env, ...this.commandEnvironment() }, stdio: "ignore", windowsHide: true });
       p.once("exit", () => resolve());
       p.once("error", () => resolve());
     });

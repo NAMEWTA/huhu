@@ -441,6 +441,24 @@
     min-inline-size: 0;
     overflow: hidden;
   }
+  .agent-hc-machine-list {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: 1.25rem;
+  }
+  .agent-hc-machine-form {
+    display: grid;
+    gap: var(--space-2);
+    margin-block: var(--space-2);
+  }
+  .agent-hc-machine-list .row,
+  .agent-hc-machine-form .row {
+    flex-wrap: wrap;
+  }
+  .agent-hc-machine-terminal {
+    block-size: clamp(12rem, 40vh, 26rem);
+  }
+
   .agent-workspace-pane-body > .hu-terminal-wrap {
     min-block-size: 0;
   }

@@ -113,7 +113,7 @@ test.skipIf(process.platform === "win32")("four fake SSH services accept only th
     const d = saved.at(-1)!;
     await connect(d.id, ["A", "B", "C", "D"]);
     await expect.poll(() => manager.isConnected(d.id)).toBe(true);
-    expect(await manager.exec(d.id, "echo fixture-d")).toMatchObject({ stdout: "fixture-d\n", exitCode: 0 });
+    expect(await manager.exec(d.id, "echo fixture-d")).toMatchObject({ stdout: { text: "fixture-d\n" }, exitCode: 0 });
     expect(topology.forwards).toEqual(topology.nodes.slice(1).map(({ host }, index) => ({ from: topology.nodes[index]!.name, host, port: 22, allowed: true })));
     manager.disconnect(d.id);
     await expect.poll(() => topology.nodes.map(({ server }) => server.closed())).toEqual([1, 1, 1, 1]);

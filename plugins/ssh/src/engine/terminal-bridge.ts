@@ -173,9 +173,9 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
   };
 }
 
-export function registerSshTerminalBridge(api: HuhuApi, manager: SshManager, local?: SshTerminalAttacher): void {
+export function registerSshTerminalBridge(api: HuhuApi, manager: SshManager): void {
   api.provide(
     "terminalBridge:ssh",
-    makeSshTerminalBridge((id, view) => manager.attachShell(id, view) ?? local?.(id, view) ?? null),
+    makeSshTerminalBridge((id, view) => manager.attachShell(id, view)),
   );
 }

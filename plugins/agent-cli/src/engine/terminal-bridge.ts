@@ -1,9 +1,11 @@
 import { attachTerminal } from "@huhu/herdr-client";
+import { machineTerminalId } from "../shared/machines.js";
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 import type { HerdrCore } from "./herdr-core.js";
 import type { SessionsService } from "./sessions.js";
 import type { InputOwnership } from "./input-ownership.js";
+import type { HcMachines } from "./hc-machines.js";
 
 export type TerminalBridge = (sessionId: string, ws: WebSocket, opts: { cols: number; rows: number; observe: boolean }) => Promise<boolean>;
 
@@ -101,30 +103,45 @@ function observeFloodBridge(sessionId: string) {
   };
 }
 
+function relayLost(machine: string): (bytes: Buffer) => boolean {
+  // HC 0.1.22 leaves the local stream open on a remote line loss and emits this notice before a replacement paint.
+  const notice = Buffer.from(`\x18\r\n[line to ${machine} lost; reconnecting...]\r\n`);
+  const overlap = notice.length - 1;
+  let tail = Buffer.alloc(0);
+  return (bytes) => {
+    const boundary = Buffer.concat([tail, bytes.subarray(0, overlap)]);
+    const found = boundary.includes(notice) || bytes.includes(notice);
+    tail = Buffer.from((bytes.length >= overlap ? bytes : boundary).subarray(-overlap));
+    return found;
+  };
+}
+
 /**
  * Engine 里的终端桥：WebSocket ↔ Herdr attach。
  * 服务端 → 客户端：二进制 = 终端输出；文本 JSON `{type:"closed",reason}` = 程序结束。
  * 客户端 → 服务端：二进制 = 键盘输入；文本 JSON `{type:"resize",cols,rows}`。
  * 关闭 WebSocket 只是 detach，进程继续运行（可从历史重新打开同一个终端）。
  */
-export function createTerminalBridge(d: { sessions: SessionsService; core: HerdrCore; ownership?: InputOwnership; signal?: AbortSignal }): TerminalBridge {
+export function createTerminalBridge(d: { sessions: SessionsService; core: HerdrCore; machines?: HcMachines; ownership?: InputOwnership; signal?: AbortSignal }): TerminalBridge {
   /** 每个会话同一时刻只有一个视图可以输入（ACC-AG-09）：后来的视图自动成为观察者，不能输入、不改变终端尺寸。 */
   const controllers = new Map<string, WebSocket>();
   const demoted = new Map<string, WebSocket[]>(); // 被降级的视图：控制者离开后通知第一个重新连接以接管输入
   return async (sessionId, ws, requested) => {
     if (d.signal?.aborted) return false;
-    const s = d.sessions.list().find((x) => x.id === sessionId);
-    if (!s?.terminalId) return false;
+    const hcTerminal = machineTerminalId.safeParse(sessionId).success;
+    const s = hcTerminal ? undefined : d.sessions.list().find((x) => x.id === sessionId);
+    if (hcTerminal ? !d.machines : !s?.terminalId) return false;
     const diagnostic = process.env["HUHU_PERF_DIAGNOSTICS"] === "1" ? observeFloodBridge(sessionId) : undefined;
     const holder = controllers.get(sessionId);
     const taken = holder !== undefined && holder.readyState === holder.OPEN;
-    const controlId = !s.controlled && !requested.observe && !taken ? randomUUID() : undefined;
-    const recoveryOnly = controlId !== undefined && d.ownership !== undefined && d.sessions.reviewInputPending(sessionId);
+    const controlId = !s?.controlled && !requested.observe && !taken && (!hcTerminal || d.machines?.canControl) ? randomUUID() : undefined;
+    const ownership = hcTerminal ? undefined : d.ownership;
+    const recoveryOnly = controlId !== undefined && ownership !== undefined && d.sessions.reviewInputPending(sessionId);
     const reconnect = () => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "mode", mode: "control-free" }));
     };
-    const release = controlId ? d.ownership?.take(sessionId, "manual", controlId, recoveryOnly ? { onReviewRecovered: reconnect } : undefined) : undefined;
-    const controlsView = controlId !== undefined && (d.ownership === undefined || release !== undefined);
+    const release = controlId ? ownership?.take(sessionId, "manual", controlId, recoveryOnly ? { onReviewRecovered: reconnect } : undefined) : undefined;
+    const controlsView = controlId !== undefined && (ownership === undefined || release !== undefined);
     const opts = { ...requested, observe: !controlsView || recoveryOnly };
     if (controlsView) controllers.set(sessionId, ws);
     else if (!requested.observe && ws.readyState === ws.OPEN) {
@@ -164,7 +181,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     ws.on("message", (data, isBinary) => {
       if (wsClosed || d.signal?.aborted) return;
       if (term) handle(Buffer.from(data as Buffer), isBinary);
-      else queue.push({ data: Buffer.from(data as Buffer), isBinary });
+      else if (!hcTerminal) queue.push({ data: Buffer.from(data as Buffer), isBinary });
     });
     const onScopeEnd = () => {
       wsClosed = true;
@@ -182,14 +199,19 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     });
     // 发送缓冲超过 4 MiB 时暂停回报 CREDIT（interfaces.md §7）
     let t: Awaited<ReturnType<typeof attachTerminal>>;
+    let lostRelay: ReturnType<typeof relayLost> | undefined;
     try {
-      await d.core.ensure();
+      const remote = hcTerminal ? await d.machines!.terminal(sessionId, d.signal) : undefined;
+      if (remote?.view.machineId) lostRelay = relayLost(remote.view.address.split("/")[0]!);
+      if (!remote) await d.core.ensure();
       if (wsClosed) return true;
       t = await attachTerminal(d.core.endpoint, {
-        terminal: s.terminalId,
+        terminal: remote?.view.address ?? s!.terminalId!,
         cols: opts.cols,
         rows: opts.rows,
         observe: opts.observe,
+        ...(remote && { verify: remote.verify, verifyTerminal: remote.verifyTerminal }),
+        ...(d.signal && { signal: d.signal }),
         canSend: () => {
           const bufferedAmount = ws.bufferedAmount;
           const allowed = bufferedAmount < 4 * 1024 * 1024;
@@ -212,9 +234,11 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       if (ws.readyState !== ws.OPEN) return;
       if (diagnostic) diagnostic.send(ws, b);
       else ws.send(b, { binary: true });
+      if (lostRelay?.(b)) t.close();
     });
     t.onClose((reason) => {
       if (ws.readyState === ws.OPEN) {
+        if (hcTerminal && !reason) return ws.close(1011, "Core transport disconnected");
         ws.send(JSON.stringify({ type: "closed", reason }));
         ws.close(1000, "terminal closed");
       }

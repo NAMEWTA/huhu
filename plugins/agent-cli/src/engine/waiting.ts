@@ -36,6 +36,7 @@ export class WaitingWatcher {
   private readonly pendingBindings = new Map<string, number>();
   private readonly handling = new Set<string>();
   private stopped = true;
+  private generation = 0;
   private delay: number;
   private retryDelay: number;
   private readonly range: { min: number; max: number };
@@ -54,6 +55,7 @@ export class WaitingWatcher {
 
   stop(): void {
     this.stopped = true;
+    this.generation++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     if (this.retryTimer) clearTimeout(this.retryTimer);
@@ -74,7 +76,7 @@ export class WaitingWatcher {
   }
 
   private schedule(): void {
-    if (this.stopped) return;
+    if (this.stopped || this.timer) return;
     this.timer = setTimeout(() => this.attempt(), this.delay);
     this.delay = Math.min(this.delay * 2, this.range.max);
   }
@@ -85,22 +87,33 @@ export class WaitingWatcher {
     // Core 还没启动（没有人开过终端）：不替用户启动它，稍后再看
     if (process.platform !== "win32" && !existsSync(this.d.endpoint)) return this.schedule();
     this.connecting = true;
+    const generation = ++this.generation;
+    const current = () => !this.stopped && this.generation === generation;
     subscribeEvents(this.d.endpoint, {
       // 固定 Core 0.1.19 只向未按终端标签筛选的阅者发文档事件。
       ...(!this.d.document && { labels: { "huhu.vault": this.d.vaultId } }),
-      onEvent: (e) => void this.onEvent(e),
+      onSnapshot: async ({ terminals }) => {
+        if (!current()) return;
+        this.d.document?.changed();
+        await this.reconcile(terminals as TerminalRecord[], current);
+      },
+      onEvent: (e) => { if (current()) void this.onEvent(e, current); },
       onLost: () => {
+        if (!current()) return;
+        this.generation++;
         this.sub = null;
         this.schedule();
       },
     }).then(
-      async (sub) => {
+      (sub) => {
         this.connecting = false;
-        if (this.stopped) return sub.close();
+        if (!current() || sub.closed) {
+          sub.close();
+          if (!this.stopped && !this.timer) this.attempt();
+          return;
+        }
         this.sub = sub;
         this.delay = this.range.min;
-        this.d.document?.changed();
-        await this.reconcile(sub.snapshot.terminals as TerminalRecord[]); // 订阅之后读快照：断线期间发生的 blocked 在这里补上
         this.reconcileSessions();
       },
       () => {
@@ -116,13 +129,15 @@ export class WaitingWatcher {
     return this.d.sessions.byTerminal(t.address, id);
   }
 
-  private async reconcile(terminals: TerminalRecord[]): Promise<void> {
+  private async reconcile(terminals: TerminalRecord[], current: () => boolean): Promise<void> {
     for (const t of terminals) {
+      if (!current()) return;
       const sess = this.sessionOf(t);
       if (!sess) continue;
       if (t.state === "finished") this.expire(sess.id);
-      else await this.apply(sess.id, t.status ?? null);
+      else await this.apply(sess.id, t.status ?? null, current);
     }
+    if (!current()) return;
     // 订阅快照里已经没有的终端：对应会话里残留的等待标为过期
     const live = new Set(terminals.map((t) => t.address));
     for (const s of this.d.sessions.list()) if (s.waiting?.active && s.terminalId && !live.has(s.terminalId)) this.expire(s.id);
@@ -163,30 +178,31 @@ export class WaitingWatcher {
     this.retryDelay = Math.min(this.retryDelay * 2, this.range.max);
   }
 
-  private async deliver(session: SessionRecord) {
+  private async deliver(session: SessionRecord, current = () => !this.stopped) {
     const wait = session.waiting;
     if (!wait?.active || this.handling.has(session.id)) return;
     this.handling.add(session.id);
     try {
       await this.d.onBlocked(session);
+      if (!current()) return;
       this.pendingBindings.delete(session.id);
       this.d.sessions.markWaitingHandled(session.id, wait.n);
       this.d.onChanged?.(session.id);
     } catch (error) {
-      if (!this.stopped && error instanceof HuhuError && error.code === "RUN_UNKNOWN") this.pendingBindings.set(session.id, wait.n);
+      if (current() && error instanceof HuhuError && error.code === "RUN_UNKNOWN") this.pendingBindings.set(session.id, wait.n);
     } finally {
       this.handling.delete(session.id);
       this.retryBindings();
     }
   }
 
-  private async apply(sessionId: string, status: ProgramStatus | null): Promise<void> {
+  private async apply(sessionId: string, status: ProgramStatus | null, current: () => boolean): Promise<void> {
     try {
       const r = this.d.sessions.applyStatus(sessionId, status);
       const w = r.session.waiting;
       // 进入 blocked，或上次未完成原执行关联时重试。
       if (status?.state === "blocked" && w?.active && w.handled !== w.n) {
-        await this.deliver(r.session);
+        await this.deliver(r.session, current);
       } else if (r.transition) {
         if (r.transition === "cleared") this.pendingBindings.delete(sessionId);
         this.d.onChanged?.(sessionId);
@@ -196,7 +212,7 @@ export class WaitingWatcher {
     }
   }
 
-  private async onEvent(e: { type: string; terminal?: string; data?: unknown }): Promise<void> {
+  private async onEvent(e: { type: string; terminal?: string; data?: unknown }, current: () => boolean): Promise<void> {
     if (e.type === "doc") {
       const data = e.data as { name?: string } | undefined;
       if (this.d.document && data?.name === this.d.document.name) this.d.document.changed();
@@ -207,7 +223,7 @@ export class WaitingWatcher {
     if (!sess) return;
     if (e.type === "status") {
       const data = e.data as { status?: ProgramStatus | null } | undefined;
-      await this.apply(sess.id, data?.status ?? null);
+      await this.apply(sess.id, data?.status ?? null, current);
     } else if (e.type === "finished" || e.type === "removed") {
       this.expire(sess.id);
       this.reconcileSessions();

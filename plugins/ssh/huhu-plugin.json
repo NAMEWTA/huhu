@@ -5,7 +5,6 @@
   "version": "0.0.3-rc.1",
   "origin": "builtin",
   "dependsOn": [],
-  "optionalDeps": ["agent-cli"],
   "permissions": [],
   "activation": "vault-open",
   "contributes": {
@@ -142,10 +141,6 @@
       "ssh.recordings.read",
       "ssh.recordings.start",
       "ssh.recordings.stop",
-      "ssh.local.environments",
-      "ssh.local.list",
-      "ssh.local.open",
-      "ssh.local.close",
       "ssh.fileSessions.scp.download",
       "ssh.fileSessions.scp.support",
       "ssh.fileSessions.scp.upload",
