@@ -161,16 +161,16 @@ export class TargetWorkspaces {
     this.files.assertWritable();
     const { space, target } = await this.target(input, signal);
     const current = await this.layout(input, signal);
-    if (sessionPlacement(current.layout, input.id)) {
-      return { terminal: (await this.workspaceTerminal(space, input.id, signal)).view, workspace: current };
-    }
-    if (current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
-    const placement = placeSession(current.layout, input.target, input.id, input.id);
-    if (!placement || !SpaceLayoutSchema.safeParse(placement.layout).success) throw errors.invalidInput("工作区没有可用的分栏");
+    const existing = sessionPlacement(current.layout, input.id);
+    if (existing) await this.workspaceTerminal(space, input.id, signal);
+    else if (current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
+    const placement = existing ? null : placeSession(current.layout, input.target, input.id, input.id);
+    if (!existing && (!placement || !SpaceLayoutSchema.safeParse(placement.layout).success)) throw errors.invalidInput("工作区没有可用的分栏");
     const selection = { id: space.machineId, name: target.binding.machine.name };
     const executable = input.provider === "shell" ? null : (await this.detect(target, space.os, space.root)).find((row) => row.provider === input.provider)?.path;
     if (input.provider !== "shell" && !executable) throw errors.notFound(`目标机未安装 ${input.provider}`);
     const terminal = await this.machines.launchTarget(selection, space.root, input.id, executable ?? undefined, signal);
+    if (!placement) return { terminal, workspace: current };
     try {
       const workspace = await this.publishLayout(input, current.version, placement.layout, signal, terminal.id);
       return { terminal, workspace };

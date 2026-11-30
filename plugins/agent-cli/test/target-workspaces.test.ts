@@ -61,6 +61,7 @@ test("两个目标使用同名目录各自读取文件、探测 CLI、开启终�
     expect(await workspaces.launch(shell)).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
     expect(await workspaces.launch(shell)).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
     expect(await workspaces.launch({ ...scope(lab), baseVersion: 0, target: { kind: "tab" }, provider: "claude", id: requestId(4) })).toMatchObject({ terminal: { address: "lab/t3" } });
+    await expect(workspaces.launch({ ...shell, provider: "codex" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => ({ on: params.on, cwd: params.cwd, argv: params.argv })))
       .toEqual([{ on: "host-box", cwd: "/srv/app", argv: undefined }, { on: "host-lab", cwd: "/srv/app", argv: ["/opt/lab/claude"] }]);
     fake.machines.get("box")!.state = "unreachable";

@@ -18,7 +18,7 @@ vi.mock("@huhu/herdr-client", () => ({
     };
   },
 }));
-const { createTerminalBridge } = await import("../src/engine/terminal-bridge.js");
+const { createTerminalBridge, hasRemoteTerminalControl } = await import("../src/engine/terminal-bridge.js");
 
 class FakeWs extends EventEmitter {
   OPEN = 1;
@@ -66,20 +66,26 @@ describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", (
 test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入", async () => {
   attaches.length = 0;
   const sessionId = "hc-terminal-0123456789abcdef0123456789abcdef";
-  const machines = {
-    canControl: true,
-    terminal: vi.fn(async () => ({ view: { address: "box/t3", machineId: "host-box" } })),
+  const remote = {
+    view: { id: sessionId, address: "box/t3", machineId: "host-box" },
+    identity: { coreId: "fixture", machineId: "host-box", processGeneration: "first", pid: 41, controlled: false },
   };
+  const machines = { allowsInput: () => true, terminal: vi.fn(async () => remote) };
   const core = { ensure: vi.fn(), endpoint: "fixture" };
   const bridge = createTerminalBridge({ sessions: { list: () => [] } as never, core: core as never, machines: machines as never });
   const ws = new FakeWs();
   await bridge(sessionId, ws as never, { cols: 80, rows: 24, observe: false });
   expect(core.ensure).not.toHaveBeenCalled();
+  const proof = ws.sent.filter((frame): frame is string => typeof frame === "string")
+    .map((frame) => JSON.parse(frame)).find(({ mode }) => mode === "control")?.controlId;
+  expect(proof).toEqual(expect.any(String));
+  expect(hasRemoteTerminalControl(machines as never, remote as never, proof)).toBe(true);
   const notice = Buffer.from("\x18\r\n[line to box lost; reconnecting...]\r\n");
   attaches[0]!.emit(notice.subarray(0, 5));
   expect(ws.readyState).toBe(ws.OPEN);
   attaches[0]!.emit(notice.subarray(5));
   expect(ws.readyState).toBe(3);
+  expect(hasRemoteTerminalControl(machines as never, remote as never, proof)).toBe(false);
   ws.emit("message", Buffer.from("old-input"), true);
   expect(attaches[0]!.writes).toEqual([]);
   const next = new FakeWs();
