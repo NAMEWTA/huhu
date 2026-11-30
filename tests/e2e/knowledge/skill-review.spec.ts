@@ -19,6 +19,7 @@ test("M10 工作台审核固定技能 hash，修改工作副本与撤证有可�
     const hits = await call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { query: "m10-private-fixture", view: "raw" });
     await call(page, "memory.remember", { statement: "本地发布验证流程", type: "experience", scope: {}, sourceRefs: [hits.hits[0]!.ref] });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await page.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: "记忆", exact: true }).click();
     const memory = page.getByTestId("knowledge-memory");
     await memory.getByRole("row").filter({ hasText: "本地发布验证流程" }).dblclick();
     await memory.getByRole("button", { name: "新建技能草案…" }).click();

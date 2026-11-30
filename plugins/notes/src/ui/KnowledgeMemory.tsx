@@ -1,4 +1,4 @@
-import { decodeKnowledgeRef, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
+import { decodeKnowledgeRef, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
 import { Button, CalendarDateField, DataTable, Dialog, EmptyState, Field, Segmented, Select, buildDiffRows, type DataTableColumn } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Brain, Plus } from "lucide-react";
@@ -16,7 +16,8 @@ const states = { active: "已接纳", candidate: "待审核", deleted: "已遗�
 const date = (value: string | null) => value?.slice(0, 10) ?? "—";
 const utcDay = (value: string | null) => value ? value + "T00:00:00Z" : null;
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
-export type RememberDraft = { text: string; sourcePath?: string; sourceRef?: KnowledgeRef };
+type SourceSelection = NonNullable<KnowledgeCapabilityInput<"memory.remember">["sourceSelection"]>;
+export type RememberDraft = { text: string; sourcePath?: string; sourceRef?: KnowledgeRef; selection?: Omit<SourceSelection, "ref"> };
 
 export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; close(): void; saved(ref: KnowledgeRef): void }) {
   const engine = useEngine();
@@ -46,6 +47,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
       const result = await engine.call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
         statement, type, scope: project.trim() ? { projectId: project.trim() } : {}, sourceRefs,
         validFrom: utcDay(start), validTo: utcDay(end), core,
+        ...(draft.selection && sourceRefs[0] && { sourceSelection: { ...draft.selection, ref: sourceRefs[0] } }),
       }, { write: true });
       if (!result.ref) throw new Error("未收到已保存的记忆引用");
       saved(result.ref);
@@ -93,6 +95,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
           <dt>类型</dt><dd>{types[type]}</dd>
           <dt>范围</dt><dd>{project.trim() || "当前 Vault"}</dd>
           <dt>来源</dt><dd>{draft.sourcePath || "手动输入"}</dd>
+          {draft.selection && <><dt>来源原句</dt><dd>{draft.selection.quote}</dd></>}
           <dt>有效时间</dt><dd>{start ?? "未指定"} 至 {end ?? "未指定"}</dd>
         </dl>
         <p>{statement || "输入可独立阅读的事实或决定。"}</p>

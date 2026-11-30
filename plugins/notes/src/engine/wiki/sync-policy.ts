@@ -5,6 +5,7 @@ import { scopeMatches } from "../knowledge/memory.js";
 import { isCoreIndex } from "../knowledge/core-navigation.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeWriter } from "../knowledge/publication.js";
+import { memoryVaultPurposes, vaultPurposeResolver } from "../knowledge/vault-purpose.js";
 import { containsFingerprint, knowledgeIsolated, tombstones } from "../knowledge/tombstones.js";
 import { SkillDraftRecord, skillDraftPrefix } from "../knowledge/skill-drafts.js";
 import { GeneratedStart, GeneratedEnd, PREFIX, wikiPage } from "./store.js";
@@ -20,7 +21,8 @@ export function knowledgeSyncPolicy(files: VaultFiles, writer: KnowledgeWriter, 
     const forgotten = tombstones(view);
     const authorities = view.entries(KNOWLEDGE_DIR + "/governance/resources/").map((rel) => readKnowledgeRecord(view, rel, KnowledgeAccessResource)!.data);
     const resources = new Map(authorities.map((resource) => [folded(resource.path), resource]));
-    const sources = view.entries(KNOWLEDGE_DIR + "/records/sources/").map((rel) => readKnowledgeRecord(view, rel, KnowledgeSource)!.data);
+    const purposes = vaultPurposeResolver(view, files);
+    const sources = view.entries(KNOWLEDGE_DIR + "/records/sources/").map((rel) => purposes.resolve(readKnowledgeRecord(view, rel, KnowledgeSource)!.data));
     const byId = new Map(sources.map((source) => [source.sourceId, source]));
     const currentPaths = new Map(Object.entries(JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}") as Record<string, string>)
       .map(([rel, id]) => [id, rel]));
@@ -66,7 +68,7 @@ export function knowledgeSyncPolicy(files: VaultFiles, writer: KnowledgeWriter, 
     });
     return {
       known,
-      inspect(path: string) { return known(path) || byPath.has(folded(path)) || externalSources.has(folded(path)) || textPath.test(path); },
+      inspect(path: string) { return known(path) || byPath.has(folded(path)) || purposes.covers(path) || externalSources.has(folded(path)) || textPath.test(path); },
       check(path: string, bytes: Uint8Array, direction: "outbound" | "inbound"): string | undefined {
         const key = folded(path);
         const text = Buffer.from(bytes).toString("utf8");
@@ -81,12 +83,14 @@ export function knowledgeSyncPolicy(files: VaultFiles, writer: KnowledgeWriter, 
             || forgotten.some(({ entities, paths, deletionEpoch }) => (entities.includes(resource.id) || paths.some((item) => folded(item) === key))
               && (!resource.wiki || resource.wiki.deletionEpoch < deletionEpoch))
             || resource.wiki && (resource.wiki.deletionEpoch !== deletionEpoch || !resource.wiki.sources.every(({ id, scope }) => authorizedWikiSource(id, scope)))
+            || purposes.rules.length && resource.id.startsWith("mem-") && !memoryVaultPurposes(view, purposes, byId, resource.id)("export")
             || (contentHash !== resource.contentHash && !(direction === "outbound" && resource.wiki && historical(resource.id, contentHash)))) {
             return direction === "outbound" ? "受管内容缺少当前导出许可或发布凭据" : "远端受管内容需要当前来源与发布凭据";
           }
           return;
         }
         const source = byPath.get(key);
+        if (!source && direction === "outbound" && purposes.covers(path)) return "目录策略下的原件缺少当前导出凭据";
         if (source && (!active || !authorizedSource(source.sourceId) || hashKnowledgeBytes(bytes) !== source.contentHash)) return "原始来源未获准导出此修订";
         if (externalSources.has(key) && forgotten.some((row) => row.sourcePaths.some((item) => folded(item) === key)
           && containsFingerprint(text, row.content))) return "该来源修订包含已遗忘片段";

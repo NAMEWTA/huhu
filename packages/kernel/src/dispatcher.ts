@@ -57,6 +57,13 @@ type ActiveContext = Invocation & { def: CapabilityDefinition; request: Capabili
 
 const intentDigest = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
 
+function completedDesktopNoteDeletion(actor: KnowledgeActor, capability: string, binding: KnowledgeBinding | undefined, data: unknown): boolean {
+  if (capability !== "notes.delete" || actor.caller !== "desktop" || actor.subject !== "desktop" || !binding?.managedDelete) return false;
+  const path = binding.paths[0];
+  const receipt = data as { status?: string; path?: string } | null | undefined;
+  return path !== undefined && receipt?.status === "removed" && receipt.path === path;
+}
+
 /** 所有能力调用的唯一入口（interfaces.md §1 的 8 步）。 */
 export class Dispatcher {
   private closing = false;
@@ -148,10 +155,7 @@ export class Dispatcher {
     if (!knowledge || !knowledgeSurface(capability)) return result;
     const guard = knowledge.guard(actor);
     if (!guard.active) return result;
-    if (result.ok && capability === "notes.delete" && actor.caller === "desktop" && actor.subject === "desktop" && binding?.managedDelete) {
-      const receipt = result.data as { status?: string; path?: string };
-      if (receipt.status === "removed" && receipt.path === binding.paths[0]) return result;
-    }
+    if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;
     try {
       guard.assert(binding);
       if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data) };
@@ -520,7 +524,9 @@ export class Dispatcher {
       knowledge?.assert(binding);
       const data = await Promise.race([Promise.resolve(def.handler(context, input)), timeout]);
       const domainReceipt = /^(?:memory\.(?:remember|propose|review|correct|forget)|memory\.core\.remove|memory\.skills\.(?:propose|update|review)|knowledge\.jobs\.(?:run|cancel)|knowledge\.sources\.(?:configure|ingest)|knowledge\.cite|knowledge\.restore\.approve)$/.test(def.name);
-      if (knowledge && knowledgeSurface(def.name) && !domainReceipt && def.name !== "wiki.restore" && this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp) {
+      if (knowledge && knowledgeSurface(def.name) && !domainReceipt && def.name !== "wiki.restore"
+        && !completedDesktopNoteDeletion(invocation, def.name, binding, data)
+        && this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp) {
         return this.fail(errors.notFound("资料不存在或不可访问"));
       }
       return this.projectKnowledge(invocation, def.name, binding, this.projectOutput(def, { ok: true, data }, parentOperationId));

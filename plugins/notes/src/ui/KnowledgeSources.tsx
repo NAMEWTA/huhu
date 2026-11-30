@@ -4,11 +4,12 @@ import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu
 import { useId, useState } from "react";
 import type { WikiPages } from "../shared/wiki.js";
 import { KnowledgeReference } from "./KnowledgeSearch.js";
+import { KnowledgeVaultPurposes, knowledgePurposeLabels as purposes } from "./KnowledgeVaultPurposes.js";
+import { SourceMemories } from "./SourceMemories.js";
 
 type SourceList = KnowledgeCapabilityOutput<"knowledge.sources.list">;
 type Source = SourceList["sources"][number];
 
-const purposes: Record<(typeof KnowledgePurpose.options)[number], string> = { recall: "召回", evidence: "证据读取", extract: "自动提取", wiki: "Wiki 编译", model: "提交给模型", export: "外部导出", "skill-derive": "生成技能草案" };
 const coverage: Record<KnowledgeSource["coverage"]["state"], string> = {
   "raw-only": "仅原始资料",
   "text-ready": "文本可读",
@@ -48,6 +49,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
   const wiki = useCapability<WikiPages>("wiki.pages", { scope: source?.scope, sourceId: source?.sourceId }, {
     enabled: source?.locator.kind === "vault",
   });
+  const memoryPath = path ?? (source?.locator.kind === "vault" ? source.locator.path : undefined);
   const wikiLinks = source?.locator.kind === "vault" && !wiki.error ? wiki.data?.pages ?? [] : [];
 
   function refresh() {
@@ -70,6 +72,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
     <div className={path ? "knowledge-notes-section" : "knowledge-memory-grid"}>
       {!path && (
         <div>
+          <KnowledgeVaultPurposes writable={canWrite} />
           <div className="knowledge-memory-actions">
             {canWrite && (
               <Button
@@ -127,6 +130,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
               .map((purpose) => purposes[purpose])
               .join("、") || "无"}
           </p>
+          {source.inheritedFrom !== undefined && <p>继承自 {source.inheritedFrom ?? "整个 Vault"}</p>}
           <p>
             范围 {source.scope.projectId ?? source.scope.scopeId ?? "当前 Vault"} · {source.admission === "auto" ? "按用途自动提取" : "仅显式保存"}
           </p>
@@ -162,6 +166,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
         </section>
       )}
       {path && canWrite && !source && !list.error && list.data && <Button onClick={() => edit(true)}>为当前文件登记用途…</Button>}
+      {memoryPath && <SourceMemories key={memoryPath} path={memoryPath} open={setReference} />}
       {readError && <p role="alert">{readError}</p>}
       {reference && <KnowledgeReference key={reference} reference={reference} close={() => setReference(undefined)} choose={setReference} />}
       {editing && (
@@ -188,6 +193,21 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
   const [retain, setRetain] = useState(source?.retain ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  function save(next: Source["permissions"] | null) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    void api.call("knowledge.sources.configure", {
+      ...(source ? { sourceId: source.sourceId, scope: source.scope } : { registration: { kind: "vault", path: file.trim() } }),
+      expectedRevision: source?.configurationRevision ?? "r0",
+      permissions: next,
+      admission,
+      retain,
+    }, { write: true })
+      .then(saved, (failure: unknown) => setError(errorMessage(failure)))
+      .finally(() => setBusy(false));
+  }
   return (
     <Dialog
       open
@@ -201,6 +221,9 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
           <Button disabled={busy} onClick={close}>
             取消
           </Button>
+          {source?.locator.kind === "vault" && source.inheritedFrom === undefined && (
+            <Button disabled={busy} onClick={() => save(null)}>恢复范围继承</Button>
+          )}
           <Button variant="primary" form={id} type="submit" loading={busy}>
             确认保存用途
           </Button>
@@ -211,23 +234,7 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
         id={id}
         onSubmit={(event) => {
           event.preventDefault();
-          if (busy) return;
-          setBusy(true);
-          setError("");
-          void api
-            .call(
-              "knowledge.sources.configure",
-              {
-                ...(source ? { sourceId: source.sourceId, scope: source.scope } : { registration: { kind: "vault", path: file.trim() } }),
-                expectedRevision: source?.configurationRevision ?? "r0",
-                permissions,
-                admission,
-                retain,
-              },
-              { write: true },
-            )
-            .then(saved, (failure: unknown) => setError(errorMessage(failure)))
-            .finally(() => setBusy(false));
+          save(permissions);
         }}
       >
         {source ? (

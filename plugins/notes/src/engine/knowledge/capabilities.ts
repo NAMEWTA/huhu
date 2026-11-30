@@ -44,7 +44,7 @@ export function registerKnowledgeRead(api: HuhuApi, recall: KnowledgeRecall, for
   api.defineCapability(bindCapability(definitions.context, (ctx, input) => recall.context(ctx, input)));
   api.defineCapability(bindCapability(definitions.check, (ctx, input) => recall.check(ctx, input)));
   api.defineCapability(bindCapability(definitions.cite, (ctx, input) => recall.cite(ctx, input)));
-  api.defineCapability(bindCapability(definitions.remember, (ctx, input) => recall.memory.remember(ctx, input, false)));
+  api.defineCapability(bindCapability(definitions.remember, (ctx, input) => recall.remember(ctx, input)));
   api.defineCapability(bindCapability(definitions.propose, (ctx, input) => recall.memory.remember(ctx, input, true)));
   api.defineCapability(bindCapability(definitions.review, (ctx, input) => recall.memory.review(ctx, memoryId(input.ref), input)));
   api.defineCapability(bindCapability(definitions.correct, (ctx, input) => recall.memory.correct(ctx, memoryId(input.ref), input)));

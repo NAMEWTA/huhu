@@ -22,6 +22,7 @@ import { scopeMatches } from "./memory.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { knowledgeIsolated } from "./tombstones.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
+import { vaultPurposeResolver } from "./vault-purpose.js";
 import type { KnowledgeScope } from "@huhu/contracts";
 
 type Configure = KnowledgeCapabilityInput<"knowledge.sources.configure">;
@@ -113,7 +114,8 @@ export class KnowledgeIngestion {
     let stored = previous && configAt(view, previous.sourceId);
     const expected = stored?.data.revision ?? previous?.sourceRevision ?? "r0";
     if (input.expectedRevision !== expected) throw errors.versionConflict(expected);
-    const approvingUse = Object.values(input.permissions).some(Boolean);
+    if (input.permissions === null && previous?.locator.kind !== "vault") throw errors.invalidInput("只有已登记的 Vault 文件可以恢复继承");
+    const approvingUse = Object.values(input.permissions ?? {}).some(Boolean);
     if (registration?.kind === "vault" || (!registration && previous?.locator.kind === "vault" && approvingUse)) {
       if (registration && previous) throw errors.invalidInput("更新资料用途时请只提交来源 ID");
       const observed = registration?.kind === "vault"
@@ -159,9 +161,9 @@ export class KnowledgeIngestion {
       sourceRevision,
       sourceGeneration,
       parserVersion: previous?.parserVersion ?? "normalized-events-1",
-      scope: input.scope ?? previous?.scope ?? {},
-      admittedHash: contentHash,
-      permissions: input.permissions,
+      scope: input.permissions === null ? {} : input.scope ?? previous?.scope ?? {},
+      admittedHash: input.permissions === null ? null : contentHash,
+      permissions: input.permissions ?? {},
       observedAt: previous?.observedAt ?? this.now().toISOString(),
       coverage: changed && locator.kind !== "vault" ? { state: "raw-only", parserVersion: "normalized-events-1", indexedByName: false, covered: [], missing: [] } : previous?.coverage,
     });
@@ -183,6 +185,7 @@ export class KnowledgeIngestion {
       ...(ctx.assertCapabilityCurrent && { fence: ctx.assertCapabilityCurrent }),
     });
     this.api.events.publish("knowledge.policyChanged", {});
+    if (input.permissions === null) void this.catalog.reconcile(source.locator.kind === "vault" ? [source.locator.path] : undefined).catch(() => undefined);
     if (source.locator.kind === "vault" && source.permissions.model && source.permissions.extract && config.admission === "auto") this.wake();
     return { state: "committed", operationId: ctx.parentOperationId ?? receipt.opId, commitSeq: receipt.commitSeq, sourceId, configurationRevision };
   }
@@ -208,9 +211,10 @@ export class KnowledgeIngestion {
   async ingest(ctx: CapabilityContext, input: Ingest): Promise<IngestResult> {
     const view = this.catalog.writer.snapshot();
     if (knowledgeIsolated(view)) throw denied();
-    const source = this.catalog.source(input.sourceId, view);
+    const storedSource = this.catalog.sourceRecord(input.sourceId, view);
     const config = configAt(view, input.sourceId);
-    if (!source || !config) throw denied();
+    if (!storedSource || !config) throw denied();
+    const source = vaultPurposeResolver(view, this.api.vault.files).resolve(storedSource);
     const purpose = this.allowed(ctx, source, "evidence") ? "evidence" : "extract";
     if (!this.allowed(ctx, source, purpose)) throw denied();
     if (source.sourceRevision !== input.expectedRevision) throw errors.versionConflict(source.sourceRevision);
@@ -312,8 +316,8 @@ export class KnowledgeIngestion {
       .sort()
       .at(-1);
     const observedAt = source.locator.kind === "vault" || !observed || (cursor && source.observedAt > observed) ? source.observedAt : observed;
-    const sourceNext: KnowledgeSource = { ...source, observedAt, coverage: { ...source.coverage, state: status === "partial" ? "partially-parsed" : "extracted", missing: [...reasons].map((reason) => ({ reason })) } };
-    if (!writes.length && !accepted && !rejected && digest(updated) === digest(config.data) && digest(sourceNext) === digest(source)) {
+    const sourceNext: KnowledgeSource = { ...storedSource, observedAt, coverage: { ...source.coverage, state: status === "partial" ? "partially-parsed" : "extracted", missing: [...reasons].map((reason) => ({ reason })) } };
+    if (!writes.length && !accepted && !rejected && digest(updated) === digest(config.data) && digest(sourceNext) === digest(storedSource)) {
       return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed", commitSeq: view.commitSeq, accepted, rejected, status, reasons: [...reasons], more, ...(latest && { checkpoint: latest }) };
     }
     writes.push(knowledgeRecordStep(configPath(source.sourceId), updated, config.version));
@@ -351,11 +355,12 @@ export class KnowledgeIngestion {
 
   mayExtract(source: KnowledgeSource, view: KnowledgeSnapshot, manual: boolean) {
     const config = configAt(view, source.sourceId)?.data;
+    const inherited = source.locator.kind === "vault" && this.catalog.sourceRecord(source.sourceId, view)?.admittedHash === null;
     return (
       source.admittedHash === source.contentHash &&
       source.permissions.extract === true &&
       source.permissions.model === true &&
-      (manual || (config?.admission === "auto" && (source.locator.kind !== "session" || (!!config.complete && this.now().getTime() - Date.parse(source.observedAt) >= 30 * 60_000))))
+      (manual || inherited || (config?.admission === "auto" && (source.locator.kind !== "session" || (!!config.complete && this.now().getTime() - Date.parse(source.observedAt) >= 30 * 60_000))))
     );
   }
 
@@ -428,16 +433,20 @@ export class KnowledgeIngestion {
 
   list(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.sources.list">) {
     const view = this.catalog.writer.snapshot();
+    const purposes = vaultPurposeResolver(view, this.api.vault.files);
     return this.catalog
       .sources(view)
       .filter((source) => scopeMatches(source.scope, input.scope) && (ctx.caller === "desktop" || this.allowed(ctx, source, "recall") || this.allowed(ctx, source, "evidence")))
       .sort((a, b) => a.sourceId.localeCompare(b.sourceId))
       .map((source) => {
         const config = configAt(view, source.sourceId)?.data;
+        const record = this.catalog.sourceRecord(source.sourceId, view)!;
+        const inherited = purposes.inherited(record);
         return {
           ...source,
           retain: config?.retain ?? false,
-          admission: config?.admission ?? ("explicit_only" as const),
+          admission: inherited ? (source.permissions.extract ? "auto" as const : "explicit_only" as const) : config?.admission ?? "explicit_only" as const,
+          ...(inherited && { inheritedFrom: inherited.path }),
           configurationRevision: config?.revision ?? source.sourceRevision,
           ...(config?.checkpoint && { checkpoint: config.checkpoint }),
         };

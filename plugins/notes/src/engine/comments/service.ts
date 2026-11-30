@@ -37,8 +37,8 @@ const legacyAuthor = (body: string): string => /^### \S+ · ([^\r\n]+)$/m.exec(b
 /** 前置 frontmatter 之后的正文起点（批注的引用文字只在正文里找，不匹配 YAML）。 */
 export function bodyStart(text: string): number {
   const offset = text.startsWith("\uFEFF") ? 1 : 0;
-  if (!text.startsWith("---\n", offset)) return 0;
-  const m = /\n---[ \t]*(?:\n|$)/.exec(text.slice(offset + 3));
+  if (!text.startsWith("---\n", offset) && !text.startsWith("---\r\n", offset)) return 0;
+  const m = /\r?\n---[ \t]*(?:\r?\n|$)/.exec(text.slice(offset + 3));
   return m ? offset + 3 + m.index + m[0].length : 0;
 }
 

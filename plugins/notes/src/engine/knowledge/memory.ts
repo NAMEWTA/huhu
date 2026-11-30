@@ -16,6 +16,7 @@ import { scopeIdentity } from "./maintenance-policy.js";
 import { safeEvidenceText } from "./evidence-filter.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
+import { rememberedPassage, type RememberedPassage } from "./source-passages.js";
 
 const versions = `${KNOWLEDGE_DIR}/records/memory-versions/`;
 const prefix = `${KNOWLEDGE_DIR}/records/memory/`;
@@ -32,9 +33,10 @@ const record = z.strictObject({
   replaces: KnowledgeRef.optional(),
   supersedes: KnowledgeRef.optional(),
   disputed: z.boolean().optional(),
+  passages: z.array(rememberedPassage).max(12).optional(),
 });
 export type MemoryRecord = z.infer<typeof record>;
-type Change = KnowledgeCapabilityInput<"memory.remember">;
+type Change = KnowledgeCapabilityInput<"memory.propose">;
 type Write = Extract<OpStep, { action: "write" }>;
 
 export function scopeMatches(value: KnowledgeScope, filter: KnowledgeScope = {}) {
@@ -210,7 +212,7 @@ export class KnowledgeMemory {
     return [...changes.values()].flatMap((row) => memoryWrites(view, row));
   }
 
-  remember(ctx: CapabilityContext, input: Change, proposal: boolean) {
+  remember(ctx: CapabilityContext, input: Change, proposal: boolean, passage?: RememberedPassage) {
     return this.enqueue(async () => {
       this.validate(ctx, input);
       let view = this.catalog.writer.snapshot();
@@ -223,7 +225,7 @@ export class KnowledgeMemory {
       }
       const id = `mem-${randomUUID().replaceAll("-", "")}`;
       const row: MemoryRecord = {
-        ...input, id, revision: `r${view.commitSeq + 1}`, path: `${root}/${id}.md`,
+        ...input, ...(passage && { passages: [passage] }), id, revision: `r${view.commitSeq + 1}`, path: `${root}/${id}.md`,
         recordedAt: this.now().toISOString(), ...utcInterval({ validFrom: input.validFrom ?? null, validTo: input.validTo ?? null }),
         status: proposal ? "candidate" : "active", origin: proposal ? "third-party" : ctx.caller === "desktop" ? "owner" : "delegated",
         confirmed: !proposal && ctx.caller === "desktop",
@@ -235,10 +237,17 @@ export class KnowledgeMemory {
       const existing = this.rows(view).find((value) => value.type === row.type && value.status === row.status && value.validFrom === row.validFrom && value.validTo === row.validTo && memoryFingerprint(value) === key);
       if (existing) {
         const refs = [...new Set([...existing.sourceRefs, ...row.sourceRefs])];
-        if (refs.length === existing.sourceRefs.length) return {
+        const passages = existing.passages ?? [];
+        const newPassage = passage && !passages.some((item) =>
+          item.ref === passage.ref && item.start === passage.start && item.end === passage.end) ? passage : undefined;
+        if (refs.length === existing.sourceRefs.length && !newPassage) return {
           operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed" as const, ref: memoryRef(existing), commitSeq: view.commitSeq,
         };
-        const updated = { ...existing, sourceRefs: refs, revision: row.revision, recordedAt: row.recordedAt };
+        if (newPassage && passages.length >= 12) throw errors.invalidInput("该记忆的正文选区已达到上限");
+        const updated = {
+          ...existing, ...(newPassage && { passages: [...passages, newPassage] }),
+          sourceRefs: refs, revision: row.revision, recordedAt: row.recordedAt,
+        };
         const result = await this.save(ctx, view, updated);
         return { operationId: result.operationId, state: result.state, commitSeq: result.commitSeq, ref: memoryRef(updated) };
       }
@@ -354,6 +363,7 @@ export class KnowledgeMemory {
       delete next.fact;
       delete next.replaces;
       delete next.supersedes;
+      delete next.passages;
       const result = await this.save(ctx, view, next, [], plan);
       return { ...result, mode: "apply" as const, cleanupId: plan.intent.cleanupId, cleanup: plan.intent.cleanup };
     }, true);

@@ -311,6 +311,9 @@ test("a mixed collection checkpoints extraction, reports coverage, and only revi
     const before = await f.pages();
     const unaffected = before.find(({ title }) => title === "南港")!;
     const originalTopic = before.find(({ title }) => title === "铜湾")!;
+    const referringPages = (await f.call<WikiPages>("wiki.pages", { sourceId: selected[0] })).pages;
+    expect(referringPages.map(({ ref }) => ref)).toContain(originalTopic.ref);
+    expect(referringPages.map(({ ref }) => ref)).not.toContain(unaffected.ref);
     const priorBytes = readFileSync(path.join(f.vault, unaffected.path), "utf8");
     const priorCalls = f.provider.calls.length;
     f.write("late.md", "铜湾已经关闭。\n");

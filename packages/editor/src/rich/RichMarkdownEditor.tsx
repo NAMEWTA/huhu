@@ -4,7 +4,7 @@
 // 只有与“最近交给会话的文本”不同的 `value` 才会被当作外部变化，用 replaceRawBody 写回（不进撤销栈）。
 // 无编辑 = Y.Text 不变 = 不触发 onChange = 不写盘（B10）。
 import { hasMixedMarkdownLineEndings, markdownFileBody, observeMarkdownFileHistory, restoreMarkdownFileEnvelope } from "../host/markdown-file-envelope";
-import { managedKnowledgePropertyKeys, type EditorPort } from "@huhu/contracts";
+import { managedKnowledgePropertyKeys, type EditorPort, type KnowledgePassage } from "@huhu/contracts";
 import { readFmRegionWithError } from "@inkeep/open-knowledge-core/bridge";
 import { Compartment, EditorState, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -38,6 +38,7 @@ import { EditorAssetMenu, type EditorAssetActions } from "./EditorAssetMenu";
 import { FILE_LOAD_ORIGIN } from "../host/doc-source";
 import type { LocalDocProvider } from "../host/hocuspocus-provider";
 import { DocumentProvider, useDocumentContext } from "../host/document-context";
+import { useRememberedPassages } from "./remembered-passages";
 
 export type EditorViewMode = "rich" | "source" | "read";
 export type EditorVariant = "document" | "compact";
@@ -75,6 +76,7 @@ function ReadonlyProperties({ provider, heading, managedKeys, managedHint }: { p
 
 /** EditorPort + 大纲跳转 / 撤销重做。批注锚点不经由这里：富文本选区不会被换算成源码偏移（S4，D05）。 */
 export interface RichEditorPort extends EditorPort {
+  getSourceSelection(): { quote: string; prefix: string; suffix: string; start?: number; end?: number } | null;
   prepareModeChange?(next: EditorViewMode): void;
   /** 把源码偏移所在行设为光标（大纲跳转） */
   gotoLine(line: number): void;
@@ -104,6 +106,7 @@ export interface RichMarkdownEditorProps {
   /** 顶部 YAML 属性面板（OK PropertyPanel；默认：document 变体开启）。属性与正文共用同一 Y.Text，只改 frontmatter 段。 */
   properties?: boolean;
   persistedPropertySource?: string;
+  rememberedPassages?: readonly KnowledgePassage[] | undefined;
   readOnlyPropertyKeys?: readonly string[];
   /** 字号（px）与正文可读宽度（px，null = 不限制）：来自笔记设置 */
   fontSize?: number;
@@ -138,6 +141,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   const { t, i18n } = useLingui();
   const { docName, value, onChange, mode = "rich", variant = "document", readOnly = false, placeholder, properties, onPort, className, fontSize, contentWidth, referenceSearch, ariaLabel } = props;
   const [provider, setProvider] = useState<LocalDocProvider | null>(null);
+  useRememberedPassages(docName, mode, value, props.rememberedPassages);
   const editorScope = useRef<HTMLDivElement>(null);
   const { onRevealSource } = props;
   const enableEmojiPicker = mode === "rich" && !readOnly;
@@ -484,6 +488,31 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
         if (!ed) return null;
         const { from, to } = ed.state.selection;
         return { text: ed.state.doc.textBetween(from, to, "\n"), from, to };
+      },
+      getSourceSelection() {
+        if (mode === "source") {
+          const view = cm();
+          if (!view) return null;
+          const { from, to } = view.state.selection.main;
+          if (from === to) return null;
+          return {
+            quote: view.state.sliceDoc(from, to),
+            prefix: view.state.sliceDoc(Math.max(0, from - 96), from),
+            suffix: view.state.sliceDoc(to, Math.min(view.state.doc.length, to + 96)),
+            start: from,
+            end: to,
+          };
+        }
+        const editor = tip();
+        if (!editor) return null;
+        const { from, to, empty } = editor.state.selection;
+        if (empty) return null;
+        const doc = editor.state.doc;
+        return {
+          quote: doc.textBetween(from, to, "\n"),
+          prefix: doc.textBetween(Math.max(0, from - 96), from, "\n").slice(-96),
+          suffix: doc.textBetween(to, Math.min(doc.content.size, to + 96), "\n").slice(0, 96),
+        };
       },
       getOutline: outlineHeadings,
       gotoLine(line) {

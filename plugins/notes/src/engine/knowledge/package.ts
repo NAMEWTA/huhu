@@ -7,10 +7,10 @@ import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../wiki/store.js"
 import { DEFAULT_MANAGED_ROOTS, readKnowledgeRecord } from "./catalog.js";
 import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
+import { knowledgePolicyPath, memoryVaultPurposes, vaultPurposeResolver } from "./vault-purpose.js";
 import { KNOWLEDGE_DIR, KnowledgeWriter, PUBLICATION_PATH } from "./publication.js";
 import { RESTORE_ISOLATION, TOMBSTONES, containsFingerprint, deniesRef, knowledgeIsolated, tombstones, type MemoryTombstone } from "./tombstones.js";
 
-const policyPath = KNOWLEDGE_DIR + "/governance/policy.json";
 const rootsPath = KNOWLEDGE_DIR + "/governance/managed-roots.json";
 const resources = KNOWLEDGE_DIR + "/governance/resources/";
 const sourcePrefix = KNOWLEDGE_DIR + "/records/sources/";
@@ -41,7 +41,9 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
   const view = writer.snapshot();
   const deleted = tombstones(view);
   const authorities = view.entries(resources).map((rel) => readKnowledgeRecord(view, rel, KnowledgeAccessResource)!.data);
-  const sources = view.entries(sourcePrefix).map((rel) => readKnowledgeRecord(view, rel, KnowledgeSource)!.data);
+  const purposes = vaultPurposeResolver(view, files);
+  const sources = view.entries(sourcePrefix).map((rel) => purposes.resolve(readKnowledgeRecord(view, rel, KnowledgeSource)!.data));
+  const bySourceId = new Map(sources.map((source) => [source.sourceId, source]));
   const byPath = new Map(authorities.map((row) => [folded(row.path), row]));
   const pathSources = sources.flatMap((source) => source.locator.kind === "vault" ? [[folded(source.locator.path), source] as const] : []);
   const bySourcePath = new Map(pathSources);
@@ -73,10 +75,12 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
     if (forbidden) return false;
     if (resource || roots.some((root) => matchPath(key, root))) {
       if (!resource || !preservedManual && resource.state !== "admitted" || !backup && (knowledgeIsolated(view) || !resource.purposes.includes("export"))) return false;
+      if (!backup && purposes.rules.length && resource.id.startsWith("mem-") && !memoryVaultPurposes(view, purposes, bySourceId, resource.id)("export")) return false;
       if (resource.wiki && !preservedManual && (resource.wiki.deletionEpoch !== (view.publication?.deletionEpoch ?? 0)
-        || !backup && resource.wiki.sources.some(({ id }) => !sources.find((source) => source.sourceId === id)?.permissions.export))) return false;
+        || !backup && resource.wiki.sources.some(({ id }) => !bySourceId.get(id)?.permissions.export))) return false;
     }
     const source = bySourcePath.get(key);
+    if (!backup && !resource && !source && purposes.covers(path)) return false;
     if (!backup && (source && (source.admittedHash !== source.contentHash || !source.permissions.export)
       || deleted.some((row) => row.sourcePaths.some((p) => samePath(path, p)) || source && row.sourceIds.includes(source.sourceId)))) return false;
     if (resource || source) {
@@ -129,7 +133,7 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
   };
   try {
     for (const { logicalPath: relative } of incoming.manifest.files) {
-      if (relative === policyPath || relative === RESTORE_ISOLATION || relative.startsWith(TOMBSTONES)) continue;
+      if (relative === knowledgePolicyPath || relative === RESTORE_ISOLATION || relative.startsWith(TOMBSTONES)) continue;
       const internal = relative.startsWith(KNOWLEDGE_DIR + "/");
       const currentFile = internal ? incoming.read(relative) : staged.read(relative);
       if (!currentFile) continue;
@@ -181,7 +185,7 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
         writeStaged(staged.root, plans, bytes(data));
       }
     }
-    add(policyPath, bytes({ revision: `r${commitSeq}`, grants: [], policyEpoch, deletionEpoch }));
+    add(knowledgePolicyPath, bytes({ revision: `r${commitSeq}`, grants: [], vaultRules: [], policyEpoch, deletionEpoch }));
     if (isolated) add(RESTORE_ISOLATION, bytes({ at: new Date().toISOString(), reason: "无法证明旧备份包含此后全部删除记录。请核对后重新授权。" }));
     const manifest = bytes(KnowledgePublicationManifest.parse({ commitSeq, files: [...output.values()], collections: incoming.manifest.collections }));
     const manifestPath = generation + "/manifest.json";

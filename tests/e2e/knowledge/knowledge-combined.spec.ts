@@ -84,7 +84,6 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     expect(boxBefore.messages[0]?.text).toBe("host-box 原句");
     expect(labBefore.messages[0]?.text).toBe("host-lab 原句");
 
-    await compileWiki(page, model, "铜湾.md", scope);
     const key = await call<{ id: string; token: string }>(page, "gateway.tokens.create", { name: "M11 synthetic consumer" });
     const policy = await call<{ revision: string }>(page, "knowledge.policy.read", {});
     await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: ["cli", "mcp:" + key.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })) });
@@ -127,6 +126,7 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     expect(await mcp("knowledge.read", { ref: visibleRef })).toMatchObject({ structuredContent: { data: { content: "host-lab 原句" } } });
     expect(JSON.stringify(await mcp("knowledge.sessions.search", { query: "原句", scope }))).not.toContain("host-box");
 
+    await compileWiki(page, model, "铜湾.md", scope);
     const input = { view: "auto", query: "铜湾", scope };
     const search = await mcp("knowledge.search", input);
     const wiki = (search.structuredContent.data as Search).hits.find(({ corpus }) => corpus === "wiki");

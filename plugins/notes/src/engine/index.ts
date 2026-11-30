@@ -496,7 +496,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   let wakeKnowledgePlans: (() => void) | undefined;
   const knowledge = new KnowledgeCatalog(files, ops, svc, now, () => wakeKnowledgePlans?.());
   api.provide("knowledgeCatalog", knowledge);
-  registerKnowledgePolicy(api, knowledge.writer);
+  registerKnowledgePolicy(api, knowledge.writer, async () => {
+    await knowledge.reconcile();
+    wakeKnowledgePlans?.();
+  });
   const ingestion = new KnowledgeIngestion(api, knowledge, now, () => wakeKnowledgePlans?.());
   registerKnowledgeIngestion(api, ingestion);
   const jobs = registerKnowledgeJobs(api, knowledge, lifetime.signal, opts.credentialHost,
@@ -512,7 +515,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     if (service) await service.purge(selection);
     else if (files.exists(".huhu/history")) throw errors.pluginDisabled("versioning");
   }, lifetime.signal);
-  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid, wiki, forgetter);
+  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid, wiki, forgetter, (rel) => svc.ensureId(rel));
   api.provide("knowledgeSearchIndex", hybrid);
   registerKnowledgeRead(api, recall, forgetter);
   registerKnowledgeSkills(api, new KnowledgeSkills(api, knowledge, recall.memory,

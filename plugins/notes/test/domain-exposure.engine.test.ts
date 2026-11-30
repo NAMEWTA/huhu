@@ -491,10 +491,45 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const matrix = await cases(f);
     const events = businessEvents(f);
     const pending: { id: string; input: unknown; key: string; reply: unknown; opId: string }[] = [];
-    const catalog = z.object({ name: z.string(), plugin: z.string(), scope: z.string().nullable(), risk: z.string().optional(), availability: z.string(), exposable: z.boolean(), selected: z.boolean().nullable() });
+    const catalog = z.object({ name: z.string(), plugin: z.string(), scope: z.string().nullable(), risk: z.string().optional(), availability: z.string(), exposable: z.boolean(), selected: z.boolean().nullable(), exposed: z.boolean() });
     const entries = z.array(catalog).parse(await f.callDesktop("capabilities.list"));
-    const shared = entries.filter(({ plugin }) => ["notes", "inbox", "agent-guide"].includes(plugin));
+    const catalogEntries = entries.filter(({ plugin }) => ["notes", "inbox", "agent-guide"].includes(plugin));
+    const isKnowledge = ({ name }: { name: string }) => /^(knowledge|memory|wiki)\./.test(name);
+    const shared = catalogEntries.filter((item) => !isKnowledge(item));
+    const knowledge = catalogEntries.filter(isKnowledge);
     expect(shared).toHaveLength(55);
+    expect(knowledge).toHaveLength(47);
+    expect(knowledge.filter(({ exposable }) => exposable).map(({ name }) => name).sort()).toEqual([
+      "knowledge.cite",
+      "knowledge.context.check",
+      "knowledge.context.get",
+      "knowledge.describe",
+      "knowledge.index.status",
+      "knowledge.read",
+      "knowledge.search",
+      "knowledge.sessions.read",
+      "knowledge.sessions.search",
+      "knowledge.sources.ingest",
+      "knowledge.sources.list",
+      "memory.propose",
+      "memory.remember",
+      "memory.skills.export",
+      "memory.skills.list",
+      "memory.skills.propose",
+      "memory.skills.read",
+      "memory.timeline",
+      "wiki.diff",
+      "wiki.history",
+      "wiki.lint",
+      "wiki.pages",
+      "wiki.status",
+    ]);
+    const initialTools = new Set((await f.tools()).map(({ name }) => name));
+    for (const item of knowledge) {
+      expect(item).toMatchObject({ availability: "active", exposed: false });
+      expect(f.engine().registry.get(item.name)?.defaultExposed).toBe(false);
+      expect(initialTools.has(entry === "mcp" ? item.name.replaceAll(".", "_") : item.name)).toBe(false);
+    }
     const commentNames = shared
       .map(({ name }) => name)
       .filter((name) => name.startsWith("comments."))

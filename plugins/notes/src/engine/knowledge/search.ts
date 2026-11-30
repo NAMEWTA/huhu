@@ -1,9 +1,10 @@
+import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { KNOWLEDGE_LIMITS, type KnowledgeReadItem } from "@huhu/contracts";
 import { fuseKnowledgeRanks, KnowledgeLexicalIndex, knowledgeTerms, tokenize, type KnowledgeMatch } from "@huhu/vault";
 import { safeKnowledgeText } from "./memory.js";
 
 export type SearchDocument = {
-  item: KnowledgeReadItem;
+  item: KnowledgeReadItem & Pick<KnowledgeCapabilityOutput<"knowledge.search">["hits"][number], "sourcePassages">;
   body: string;
   tags: string;
   canEmbed: boolean;

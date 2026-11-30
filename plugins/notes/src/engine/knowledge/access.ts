@@ -1,7 +1,7 @@
 import { lstatSync } from "node:fs";
 import {
-  KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeAccessResource, KnowledgeRevisionId, KnowledgeScope, KnowledgeSource,
-  KnowledgePurpose, KnowledgeEpochs, errors, type KnowledgeAccessResource as AccessResource,
+  KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeAccessResource, KnowledgePolicy, KnowledgeSource,
+  KnowledgePurpose, errors, type KnowledgeAccessResource as AccessResource, type KnowledgeScope,
 } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, durableExternal, type HuhuApi, type KnowledgeAccessState, type KnowledgePathRule } from "@huhu/kernel";
 import type { VaultFiles } from "@huhu/vault";
@@ -11,17 +11,11 @@ import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { containsFingerprint, knowledgeIsolated, RESTORE_ISOLATION, tombstones } from "./tombstones.js";
 import { KNOWLEDGE_DIR, KnowledgeWriter, type KnowledgeSnapshot } from "./publication.js";
+import { initialKnowledgePolicy, knowledgePolicyPath, memoryVaultPurposes, validateVaultPurposeRule, vaultPurposeResolver, withinVaultPurposePath } from "./vault-purpose.js";
 
-const POLICY_PATH = `${KNOWLEDGE_DIR}/governance/policy.json`;
 const RESOURCE_PREFIX = `${KNOWLEDGE_DIR}/governance/resources/`;
 const ROOTS_PATH = `${KNOWLEDGE_DIR}/governance/managed-roots.json`;
-
-const Policy = KnowledgeEpochs.extend({
-  revision: KnowledgeRevisionId,
-  grants: z.array(z.strictObject({ subject: z.string().min(1), scope: KnowledgeScope, purposes: z.array(KnowledgePurpose) })),
-});
 const Roots = z.record(z.string(), z.string());
-const initial = { revision: "r0", grants: [], policyEpoch: 0, deletionEpoch: 0 } satisfies z.infer<typeof Policy>;
 
 export function knowledgeAccessResourceStep(record: AccessResource, view: KnowledgeSnapshot) {
   const data = KnowledgeAccessResource.parse(record);
@@ -43,9 +37,11 @@ export function knowledgeAccessState(
   const forgotten = tombstones(view);
   const isolated = knowledgeIsolated(view);
   const roots = Object.values(readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data ?? {});
-  const policy = readKnowledgeRecord(view, POLICY_PATH, Policy)?.data ?? initial;
+  const policy = readKnowledgeRecord(view, knowledgePolicyPath, KnowledgePolicy)?.data ?? initialKnowledgePolicy;
   const authorities = view.entries(RESOURCE_PREFIX).map((rel) => readKnowledgeRecord(view, rel, KnowledgeAccessResource)!.data);
-  const sources = view.entries(`${KNOWLEDGE_DIR}/records/sources/`).map((rel) => readKnowledgeRecord(view, rel, KnowledgeSource)!.data);
+  const purposes = vaultPurposeResolver(view, files);
+  const sourceRecords = view.entries(`${KNOWLEDGE_DIR}/records/sources/`).map((rel) => readKnowledgeRecord(view, rel, KnowledgeSource)!.data);
+  const sources = sourceRecords.map(purposes.resolve);
   const sourceById = new Map(sources.map((source) => [source.sourceId, source]));
   const identities = z.record(z.string(), z.string()).parse(JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}"));
   const pathsById = new Map(Object.entries(identities).map(([rel, id]) => [id, rel]));
@@ -67,9 +63,13 @@ export function knowledgeAccessState(
       && (!r.wiki || r.wiki.deletionEpoch < deletionEpoch));
     const live = !isolated && !deleted && (!r.wiki || (r.wiki.deletionEpoch === view.publication!.deletionEpoch
       && dependencies.every((source) => source?.admittedHash && source.permissions.wiki && source.permissions.model)));
+    const memoryAllows = purposes.rules.length && r.id.startsWith("mem-")
+      ? memoryVaultPurposes(view, purposes, sourceById, r.id)
+      : undefined;
     return {
       path: relative, id: r.id, scope: r.scope,
-      purposes: r.purposes.filter((purpose) => dependencies.every((source) => source?.permissions[purpose] === true)),
+      purposes: r.purposes.filter((purpose) => dependencies.every((source) => source?.permissions[purpose] === true)
+        && memoryAllows?.(purpose) !== false),
       state: notesEnabled && live ? r.state : "withdrawn", current: verified(relative, r.contentHash),
       ...(r.wiki?.editable && { ownerEditable: true }),
     };
@@ -89,10 +89,12 @@ export function knowledgeAccessState(
       return !bytes || containsFingerprint(bytes.toString("utf8"), relevant.flatMap(({ content }) => content));
     };
   };
-  for (const source of sources) {
+  for (const record of sourceRecords) {
+    const source = sourceById.get(record.sourceId)!;
     if (source.locator.kind !== "vault" || ids.has(source.sourceId)) continue;
     const relative = pathsById.get(source.sourceId) ?? source.locator.path;
-    for (const filename of new Set([relative, source.locator.path])) {
+    const registered = record.locator.kind === "vault" ? record.locator.path : source.locator.path;
+    for (const filename of new Set([relative, registered])) {
       paths.push({
         path: filename,
         id: source.sourceId,
@@ -100,7 +102,7 @@ export function knowledgeAccessState(
         state: notesEnabled ? "admitted" : "withdrawn",
         ownerEditable: !isolated,
         externalRestricted: isolated ? () => true : externalRestricted(source.sourceId, filename),
-        purposes: source.admittedHash ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose]) : [],
+        purposes: filename === relative && source.admittedHash ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose]) : [],
         current: verified(filename, source.admittedHash ?? source.contentHash),
       });
     }
@@ -118,6 +120,7 @@ export function knowledgeAccessState(
     policyEpoch: view.publication.policyEpoch, deletionEpoch: view.publication.deletionEpoch,
     roots: notesEnabled ? roots : [...new Set([...roots, ...Object.values(DEFAULT_MANAGED_ROOTS)])],
     paths, grants: notesEnabled && !isolated ? policy.grants : [],
+    sourceDirectories: purposes.rules.map(({ path }) => path),
     scopedSources: sources.filter(({ locator }) => locator.kind !== "vault").map((source) => ({
       id: source.sourceId, scope: source.scope,
       purposes: notesEnabled && !isolated && source.admittedHash === source.contentHash
@@ -134,7 +137,7 @@ const read = defineCapabilityDescriptor({
 });
 const update = defineCapabilityDescriptor({
   ...base, name: "knowledge.policy.update", scope: "write", risk: "high", ...durableExternal,
-  title: "更新知识授权策略", description: "按修订号保存知识主体与用途授权。",
+  title: "更新知识授权策略", description: "按同一修订号保存知识主体授权或 Vault 来源用途。",
   ...KNOWLEDGE_CAPABILITY_CONTRACTS["knowledge.policy.update"],
 });
 const restoreStatus = defineCapabilityDescriptor({
@@ -149,7 +152,7 @@ const approveRestore = defineCapabilityDescriptor({
 });
 export const knowledgePolicyDescriptors = [read, update, restoreStatus, approveRestore];
 
-export function registerKnowledgePolicy(api: HuhuApi, writer: KnowledgeWriter): void {
+export function registerKnowledgePolicy(api: HuhuApi, writer: KnowledgeWriter, refreshSources: () => Promise<void>): void {
   api.defineCapability(bindCapability(restoreStatus, () => {
     const view = writer.snapshot();
     return { isolated: knowledgeIsolated(view), deletionEpoch: view.publication?.deletionEpoch ?? 0 };
@@ -160,20 +163,20 @@ export function registerKnowledgePolicy(api: HuhuApi, writer: KnowledgeWriter): 
     if (deletionEpoch !== input.expectedDeletionEpoch) throw errors.versionConflict(String(deletionEpoch));
     if (!knowledgeIsolated(view)) return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed" as const, commitSeq: view.commitSeq };
     const policyEpoch = (view.publication?.policyEpoch ?? 0) + 1;
-    const policy = readKnowledgeRecord(view, POLICY_PATH, Policy);
+    const policy = readKnowledgeRecord(view, knowledgePolicyPath, KnowledgePolicy);
     const receipt = await writer.commit({
       expectedCommitSeq: view.commitSeq, epochs: { deletionEpoch, policyEpoch },
       intentKey: `knowledge-restore:${ctx.parentOperationId ?? ctx.requestId}`, fingerprint: hashKnowledgeBytes(JSON.stringify(input)),
-      writes: [knowledgeRecordStep(POLICY_PATH, { policyEpoch, deletionEpoch, grants: [], revision: `r${view.commitSeq + 1}` }, policy?.version ?? null)],
+      writes: [knowledgeRecordStep(knowledgePolicyPath, { policyEpoch, deletionEpoch, grants: [], vaultRules: [], revision: `r${view.commitSeq + 1}` }, policy?.version ?? null)],
       removes: [RESTORE_ISOLATION],
       ...(ctx.assertCapabilityCurrent && { fence: ctx.assertCapabilityCurrent }),
     });
     api.events.publish("knowledge.policyChanged", {});
     return { operationId: ctx.parentOperationId ?? receipt.opId, state: "committed" as const, commitSeq: receipt.commitSeq };
   }));
-  const policyAt = (view: KnowledgeSnapshot) => readKnowledgeRecord(view, POLICY_PATH, Policy);
+  const policyAt = (view: KnowledgeSnapshot) => readKnowledgeRecord(view, knowledgePolicyPath, KnowledgePolicy);
   api.defineCapability(bindCapability(read, (_ctx, input) => {
-    const current = policyAt(writer.snapshot())?.data ?? initial;
+    const current = policyAt(writer.snapshot())?.data ?? initialKnowledgePolicy;
     return {
       ...current,
       grants: current.grants.filter((grant) => (!input.subject || grant.subject === input.subject)
@@ -183,18 +186,36 @@ export function registerKnowledgePolicy(api: HuhuApi, writer: KnowledgeWriter): 
   api.defineCapability(bindCapability(update, async (ctx, input) => {
     const view = writer.snapshot();
     const stored = policyAt(view);
-    const current = stored?.data ?? initial;
+    const current = stored?.data ?? initialKnowledgePolicy;
     if (current.revision !== input.expectedRevision) throw errors.versionConflict(current.revision);
-    if (input.grants.some((grant) => !grant.scope.scopeId || new Set(grant.purposes).size !== grant.purposes.length)) throw errors.invalidInput("知识用途授权须绑定作用域及唯一用途");
+    if (input.grants?.some((grant) => !grant.scope.scopeId || new Set(grant.purposes).size !== grant.purposes.length)) throw errors.invalidInput("知识用途授权须绑定作用域及唯一用途");
+    const { vaultRule } = input;
+    const vaultRules = vaultRule ? [...current.vaultRules.filter(({ path }) => path !== vaultRule.path), vaultRule] : current.vaultRules;
+    if (vaultRule && (!current.vaultRules.some(({ path }) => path === vaultRule.path) || Object.values(vaultRule.permissions).includes(true))) {
+      validateVaultPurposeRule(api.vault.files, vaultRule);
+    }
     const policyEpoch = (view.publication?.policyEpoch ?? 0) + 1;
-    const next = Policy.parse({ revision: `r${view.commitSeq + 1}`, policyEpoch, deletionEpoch: view.publication?.deletionEpoch ?? 0, grants: input.grants });
+    const parsed = KnowledgePolicy.safeParse({ revision: `r${view.commitSeq + 1}`, policyEpoch, deletionEpoch: view.publication?.deletionEpoch ?? 0,
+      grants: input.grants ?? current.grants, vaultRules });
+    if (!parsed.success) throw errors.invalidInput("Vault 用途规则数超过上限");
+    const next = parsed.data;
+    const work = vaultRule && (vaultRule.permissions.extract || vaultRule.permissions.model)
+      ? view.entries(`${KNOWLEDGE_DIR}/records/sources/`).flatMap((relative) => {
+          const { sourceId, locator, admittedHash } = readKnowledgeRecord(view, relative, KnowledgeSource)!.data;
+          return locator.kind === "vault" && admittedHash === null && withinVaultPurposePath(locator.path, vaultRule.path)
+            ? [{ key: `vault-purpose:${policyEpoch}:${sourceId}`, kind: "reconcile" as const, path: locator.path, status: "pending" as const }]
+            : [];
+        })
+      : [];
     await writer.commit({
       expectedCommitSeq: view.commitSeq, epochs: { policyEpoch, deletionEpoch: next.deletionEpoch },
       intentKey: `policy:${ctx.requestId}`, fingerprint: hashKnowledgeBytes(JSON.stringify(input)),
-      writes: [knowledgeRecordStep(POLICY_PATH, next, stored?.version ?? null)],
+      writes: [knowledgeRecordStep(knowledgePolicyPath, next, stored?.version ?? null)],
+      work,
       ...(ctx.assertCapabilityCurrent && { fence: ctx.assertCapabilityCurrent }),
     });
     api.events.publish("knowledge.policyChanged", {});
+    if (vaultRule) void refreshSources().then(() => api.events.publish("knowledge.policyChanged", {})).catch(() => undefined);
     return next;
   }));
 }
