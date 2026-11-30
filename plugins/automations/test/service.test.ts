@@ -108,7 +108,7 @@ function setup(
       call: async (capability, input, key) => {
         const i = input as Record<string, unknown>;
         calls.push({ capability, input: i, ...(key ? { key } : {}) });
-        if (!key && !/^(agent\.spaces\.list|agent\.sessions\.(list|output)|tasks\.(list|read))$/.test(capability)) throw new Error("写入类能力必须提供幂等键"); // 与内核 Dispatcher 一致：缺幂等键会被拒绝
+        if (!key && !/^(homecli\.workspaces\.local\.list|homecli\.sessions\.(list|output)|tasks\.(list|read))$/.test(capability)) throw new Error("写入类能力必须提供幂等键"); // 与内核 Dispatcher 一致：缺幂等键会被拒绝
         if (capability === "homecli.workspaces.local.list") return [{ id: "space-1", revision: opts.spaceRevision?.() ?? 1, root }];
         if (capability === "homecli.sessions.launch") {
           if (opts.terminal?.launchError) throw new Error(opts.terminal.launchError);
