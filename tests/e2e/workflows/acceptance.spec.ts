@@ -311,7 +311,7 @@ test("W05-W06 Agent 入口随插件启停，最近活动在看板内筛选", asy
     await expect(agent.getByTestId("core-status")).toHaveCount(0);
     await agent.getByRole("button", { name: "管理 CLI 会话" }).click();
     await expect(page.getByTestId("agent-cli-module")).toBeVisible();
-    await expect(page.getByTestId("session-tab")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-tab").filter({ hasNotText: "空分栏" })).toHaveCount(0);
     await page.getByRole("button", { name: "工作台", exact: true }).first().click();
     expect((await call("plugins.setEnabled", { id: "agent-cli", enabled: false })).ok).toBe(true);
     await expect(agent).toHaveCount(0);
@@ -2298,6 +2298,7 @@ test("Agent CLI：Space 可以编辑（改名）与删除（只删配置，不�
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("agent-space-item").filter({ hasText: "新名字" })).toBeVisible();
     await expect(page.getByTestId("agent-space-item").filter({ hasText: "旧名字" })).toHaveCount(0);
+    await page.getByTestId("space-edit").click();
     await page.getByTestId("space-delete").click();
     await page.getByTestId("space-delete-confirm").click();
     await expect(page.getByTestId("agent-space-item").filter({ hasText: "新名字" })).toHaveCount(0);

@@ -171,7 +171,7 @@ export function HcMachinesDialog({ desktop, localSpaces, onLocalSpace }: { deskt
             </li>
           ))}
         </ul>
-        {activeMachine ? <TargetWorkspacePanel key={activeMachine.id} machine={activeMachine} onTerminal={show} onReopen={reopen} /> : null}
+        {activeMachine ? <TargetWorkspacePanel key={activeMachine.id} machine={activeMachine} onTerminal={show} /> : null}
         {selection ? (
           <form className="agent-hc-machine-form" aria-label={`${selection.machine.name} 的操作`} onSubmit={submitSelection}>
             {selection.action === "shell" ? <label className="hu-field">目标机目录<input className="hu-input" name="cwd" placeholder="默认目录" /></label> : null}

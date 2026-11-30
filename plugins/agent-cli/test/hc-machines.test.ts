@@ -224,7 +224,7 @@ test.runIf(process.platform === "linux" && Boolean(realHc))("Linux HC 0.1.22 在
     const selection = { spaceId: workspace.id, spaceRevision: workspace.revision };
     expect(await workspaces.file(selection, "site.txt")).toEqual({ kind: "text", text: "read through HC\n" });
     expect(await workspaces.filesList(selection, "")).toMatchObject({ entries: [{ name: "site.txt", path: "site.txt", directory: false }] });
-    const { terminal: launched } = await workspaces.launch({ ...selection, id: requestId(2), provider: "shell" });
+    const { terminal: launched } = await workspaces.launch({ ...selection, baseVersion: 0, target: { kind: "tab" }, id: requestId(2), provider: "shell" });
     const originClient = await origin.ensure();
     const binding = spaces.remote(workspace.id, workspace.revision);
     const name = targetDocument(vault.id, binding.machineId, binding.coreId, workspace.id, directory);

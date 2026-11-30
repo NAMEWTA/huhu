@@ -116,6 +116,13 @@ function relayLost(machine: string): (bytes: Buffer) => boolean {
   };
 }
 
+type RemoteTerminal = Awaited<ReturnType<HcMachines["terminal"]>>;
+const remoteControl = new WeakMap<HcMachines, (terminal: RemoteTerminal, controlId: string | undefined) => boolean>();
+
+export function hasRemoteTerminalControl(machines: HcMachines, terminal: RemoteTerminal, controlId: string | undefined) {
+  return remoteControl.get(machines)?.(terminal, controlId) === true;
+}
+
 /**
  * Engine 里的终端桥：WebSocket ↔ Herdr attach。
  * 服务端 → 客户端：二进制 = 终端输出；文本 JSON `{type:"closed",reason}` = 程序结束。
@@ -124,7 +131,15 @@ function relayLost(machine: string): (bytes: Buffer) => boolean {
  */
 export function createTerminalBridge(d: { sessions: SessionsService; core: HerdrCore; machines?: HcMachines; ownership?: InputOwnership; signal?: AbortSignal }): TerminalBridge {
   /** 每个会话同一时刻只有一个视图可以输入（ACC-AG-09）：后来的视图自动成为观察者，不能输入、不改变终端尺寸。 */
-  const controllers = new Map<string, WebSocket>();
+  const controllers = new Map<string, { ws: WebSocket; id: string; remote?: RemoteTerminal }>();
+  if (d.machines) remoteControl.set(d.machines, (terminal, controlId) => {
+    const lease = controllers.get(terminal.view.id);
+    return !!lease?.remote && lease.ws.readyState === lease.ws.OPEN && !d.signal?.aborted
+      && !terminal.identity.controlled && d.machines!.allowsInput(terminal.view.id) && controlId === lease.id
+      && lease.remote.view.address === terminal.view.address
+      && lease.remote.identity.processGeneration === terminal.identity.processGeneration
+      && lease.remote.identity.pid === terminal.identity.pid;
+  });
   const demoted = new Map<string, WebSocket[]>(); // 被降级的视图：控制者离开后通知第一个重新连接以接管输入
   return async (sessionId, ws, requested) => {
     if (d.signal?.aborted) return false;
@@ -133,7 +148,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     if (hcTerminal ? !d.machines : !s?.terminalId) return false;
     const diagnostic = process.env["HUHU_PERF_DIAGNOSTICS"] === "1" ? observeFloodBridge(sessionId) : undefined;
     const holder = controllers.get(sessionId);
-    const taken = holder !== undefined && holder.readyState === holder.OPEN;
+    const taken = holder !== undefined && holder.ws.readyState === holder.ws.OPEN;
     const controlId = !s?.controlled && !requested.observe && !taken && (!hcTerminal || d.machines?.allowsInput(sessionId)) ? randomUUID() : undefined;
     const ownership = hcTerminal ? undefined : d.ownership;
     const recoveryOnly = controlId !== undefined && ownership !== undefined && d.sessions.reviewInputPending(sessionId);
@@ -143,7 +158,8 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     const release = controlId ? ownership?.take(sessionId, "manual", controlId, recoveryOnly ? { onReviewRecovered: reconnect } : undefined) : undefined;
     const controlsView = controlId !== undefined && (ownership === undefined || release !== undefined);
     const opts = { ...requested, observe: !controlsView || recoveryOnly };
-    if (controlsView) controllers.set(sessionId, ws);
+    const lease = controlsView ? { ws, id: controlId } : undefined;
+    if (lease) controllers.set(sessionId, lease);
     else if (!requested.observe && ws.readyState === ws.OPEN) {
       ws.send(JSON.stringify({ type: "mode", mode: "observe" })); // 告诉客户端它被降级为观察者
       demoted.set(sessionId, [...(demoted.get(sessionId) ?? []), ws]);
@@ -153,7 +169,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
         sessionId,
         (demoted.get(sessionId) ?? []).filter((x) => x !== ws),
       );
-      if (controllers.get(sessionId) !== ws) return;
+      if (!lease || controllers.get(sessionId) !== lease) return;
       controllers.delete(sessionId);
       const promoteNext = () => {
         const next = (demoted.get(sessionId) ?? []).find((x) => x.readyState === x.OPEN);
@@ -199,9 +215,10 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     });
     // 发送缓冲超过 4 MiB 时暂停回报 CREDIT（interfaces.md §7）
     let t: Awaited<ReturnType<typeof attachTerminal>>;
+    let remote: RemoteTerminal | undefined;
     let lostRelay: ReturnType<typeof relayLost> | undefined;
     try {
-      const remote = hcTerminal ? await d.machines!.terminal(sessionId, d.signal) : undefined;
+      remote = hcTerminal ? await d.machines!.terminal(sessionId, d.signal) : undefined;
       if (remote?.view.machineId) lostRelay = relayLost(remote.view.address.split("/")[0]!);
       if (!remote) await d.core.ensure();
       if (wsClosed) return true;
@@ -244,7 +261,10 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       }
     });
     term = t;
-    if (release && ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "mode", mode: opts.observe ? "observe" : "control", controlId }));
+    if (lease && !opts.observe && remote && controllers.get(sessionId) === lease) Object.assign(lease, { remote });
+    if ((release || (remote && lease && !opts.observe)) && ws.readyState === ws.OPEN) {
+      ws.send(JSON.stringify({ type: "mode", mode: opts.observe ? "observe" : "control", controlId }));
+    }
     for (const m of queue.splice(0)) handle(m.data, m.isBinary);
     return true;
   };

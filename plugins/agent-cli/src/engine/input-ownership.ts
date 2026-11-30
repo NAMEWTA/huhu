@@ -55,6 +55,12 @@ export class InputOwnership {
     return (!owner || owner === dispatchId) && !this.local.has(sessionId) && !this.hasPendingReview(sessionId);
   }
 
+  allowsWorkspaceControl(sessionId: string, controlId?: string): boolean {
+    if (this.taskOwner(sessionId) || this.hasPendingReview(sessionId)) return false;
+    const claim = this.local.get(sessionId);
+    return claim ? claim.owner === "manual" && controlId !== undefined && claim.controlId === controlId : controlId === undefined;
+  }
+
   hasTask(sessionId: string, dispatchId?: string): boolean {
     const owner = this.taskOwner(sessionId);
     return owner !== undefined && (dispatchId === undefined || owner === dispatchId);

@@ -448,7 +448,7 @@ test.skipIf(!coreBinary)(
         target: { kind: "leaf", tab: tab.id, leaf: tab.pane.id },
         provider: "shell",
       };
-      const otherWindow = await data<WorkspaceView>("agent.workspace.close", { spaceId: space.id, baseVersion: 0, tab: tab.id, leaf: tab.pane.id, sessionId: null, terminate: false });
+      const otherWindow = await data<WorkspaceView>("agent.workspace.close", { spaceId: space.id, baseVersion: 0, selection: { kind: "pane", tab: tab.id, leaf: tab.pane.id }, terminate: false });
       expect(otherWindow.layout.tabs).toEqual([]);
       expect(await call("agent.workspace.launch", originalLaunch)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
       expect(await data<unknown[]>("agent.sessions.list", { spaceId: space.id })).toEqual([]);
@@ -460,7 +460,7 @@ test.skipIf(!coreBinary)(
       const replay = await data<WorkspaceLaunchView>("agent.workspace.launch", intended);
       expect(replay).toEqual(start);
       expect(await call("agent.workspace.launch", { ...intended, baseVersion: 2 })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
-      const close = { spaceId: space.id, baseVersion: 2, ...start.placement, sessionId: start.sessionId };
+      const close = { spaceId: space.id, baseVersion: 2, selection: { kind: "pane", ...start.placement } };
       const parked = await data<WorkspaceView>("agent.workspace.close", { ...close, terminate: false });
       expect(parked).toMatchObject({ version: 3, layout: { tabs: [] } });
       expect(await call("agent.workspace.close", { ...close, terminate: true })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
@@ -495,13 +495,10 @@ test.skipIf(!coreBinary)(
         return (await actual.call(this, method, params)) as T;
       });
       try {
-        const closed = await data<WorkspaceView>("agent.workspace.close", {
-          spaceId: space.id,
-          baseVersion: 4,
-          ...second.placement,
-          sessionId: second.sessionId,
-          terminate: true,
-        });
+        const target = { spaceId: space.id, baseVersion: 4, selection: { kind: "pane", ...second.placement } };
+        const preview = await data<{ confirmation: string; terminals: { action: string }[] }>("agent.workspace.closePreview", target);
+        expect(preview.terminals).toMatchObject([{ action: "terminate" }]);
+        const closed = await data<WorkspaceView>("agent.workspace.close", { ...target, confirmation: preview.confirmation, terminate: true });
         expect(changed).toBe(true);
         expect(closed).toMatchObject({ version: 5, layout: { tabs: [] } });
         expect(await data<WorkspaceView>("agent.workspace.get", { spaceId: other.id })).toMatchObject({ version: 1, layout: { tabs: [] } });

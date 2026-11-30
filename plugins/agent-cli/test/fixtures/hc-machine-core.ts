@@ -6,10 +6,10 @@ import path from "node:path";
 import { FrameDecoder, FrameKind, encodeFrame } from "@huhu/herdr-client";
 
 type Rpc = { id: number; method: string; params: Record<string, unknown> };
-type Terminal = { address: string; pid: number; created_ms: number; state: string; labels: object; finished_ms: null; exit_code: null };
+type Terminal = { address: string; pid: number; created_ms: number; state: string; labels: Record<string, unknown>; finished_ms: number | null; exit_code: number | null; keep?: boolean; parent?: string; die_with_parent?: boolean; status?: { state: string }; status_ms?: number };
 type Machine = { id: string; name: string; host: string; version: string; state: string; session: string | null; via: boolean; temporary: boolean; keeps_running_after_logout: boolean | null };
 const data = Buffer.from([0, 255, 42, 0x0a]);
-const methods = ["machine.list", "machine.add", "machine.connect", "machine.rename", "machine.rm", "machine.exec", "file.read", "doc.get", "doc.set", "events.subscribe", "terminal.list", "terminal.get", "terminal.run", "terminal.attach"];
+const methods = ["machine.list", "machine.add", "machine.connect", "machine.rename", "machine.rm", "machine.exec", "file.read", "doc.get", "doc.set", "events.subscribe", "terminal.list", "terminal.get", "terminal.run", "terminal.attach", "terminal.kill", "terminal.keep", "terminal.label"];
 
 type FixtureReply = { result: unknown } | { error: { kind: string; message: string } };
 
@@ -112,7 +112,7 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
           const machine = [...machines.values()].find(({ id }) => id === params.on);
           if (params.on && !machine) return fail("machine_unknown", "unknown machine");
           const address = machine ? `${machine.name}/t${3 + [...terminals.keys()].filter((key) => key.startsWith(`${machine.name}/`)).length}` : `t${terminals.size + 1}`;
-          const record = { address, pid: 4303, created_ms: 1_796_024_000_000, state: "live", labels: params.labels as object, finished_ms: null, exit_code: null };
+          const record = { address, pid: 4303, created_ms: 1_796_024_000_000, state: "live", labels: params.labels as Record<string, unknown>, finished_ms: null, exit_code: null };
           terminals.set(address, record);
           reply({ address });
           break;
@@ -120,6 +120,22 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
         case "terminal.get": {
           const record = terminals.get(String(params.terminal));
           if (!record) return fail("not_found", "unknown terminal");
+          reply(record);
+          break;
+        }
+        case "terminal.kill":
+        case "terminal.keep":
+        case "terminal.label": {
+          const record = terminals.get(String(params.terminal));
+          if (!record) return fail("not_found", "unknown terminal");
+          if (method === "terminal.kill") {
+            record.state = "finished";
+            record.finished_ms = record.created_ms + 1;
+          } else if (method === "terminal.keep") record.keep = params.keep === true;
+          else for (const [key, value] of Object.entries(params.labels as Record<string, string>)) {
+            if (value) record.labels[key] = value;
+            else delete record.labels[key];
+          }
           reply(record);
           break;
         }

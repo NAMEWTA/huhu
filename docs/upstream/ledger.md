@@ -328,3 +328,11 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [QMD store.ts](https://github.com/tobi/qmd/blob/8be0c42395c02ff73bce6d6c2e67d7905b0a771c/src/store.ts#L5440) · [RRF](https://github.com/tobi/qmd/blob/8be0c42395c02ff73bce6d6c2e67d7905b0a771c/src/store.ts#L6048) | 采用候选行 ID 进入 KNN 和按名次融合。Huhu 先核验当前治理、作用域与原文修订，再将许可行绑定到 FTS 和 KNN。 |
 | [sqlite-vec](https://github.com/asg017/sqlite-vec/tree/04d28bd21773981e2d266bbf6aa4efbd011eb4f6) · [发布构件](https://github.com/asg017/sqlite-vec/releases/tag/v0.1.10-alpha.4) | 固定三平台构件和 SHA-256，打包复制到 ASAR 外。向量按模型配置代次隔离。扩展不可用时在许可子集内用有界精确余弦。 |
 | [WeKnora 的 OpenCC 字典副本](https://github.com/Tencent/WeKnora/tree/a33076802b6932168a515c6e3ee0332d7b55e7e4/internal/textconv/data) | 使用 `TSPhrases` 与 `TSCharacters` 的首选值，长词优先。字典沿用 [Apache-2.0 声明](https://github.com/Tencent/WeKnora/blob/a33076802b6932168a515c6e3ee0332d7b55e7e4/licenses/OpenCC-Apache-2.0.txt)。仅在词法比较中归一化，原文片段与引用保留原字形。 |
+
+### #19 08 终端画布与生命周期
+
+| 固定来源 | Huhu 落点 |
+| --- | --- |
+| [herdr-app 标签](https://github.com/herdrdev/herdr-app/blob/7cefd73be2560d98ebe758cd2e9019ca22e611b1/defaults/mods/tabs/main.js) · [分栏](https://github.com/herdrdev/herdr-app/blob/7cefd73be2560d98ebe758cd2e9019ca22e611b1/defaults/mods/pane/main.js) | 转译按 Space 组织标签与 pane 焦点、分栏和最大化。标签使用 U01 生产 `TabStrip`，确认的 Huhu 原型补充四向及中心落点。 |
+| [herdr-app 窗口生命周期](https://github.com/herdrdev/herdr-app/blob/7cefd73be2560d98ebe758cd2e9019ca22e611b1/src/window.rs) · [确认 mod](https://github.com/herdrdev/herdr-app/blob/7cefd73be2560d98ebe758cd2e9019ca22e611b1/defaults/mods/confirm/main.js) · [HC OpenRPC](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/schema/hc.openrpc.json) | 复用终端身份、分组关闭、`terminal.keep` / `terminal.kill`、布局 CAS。Huhu 在确认前后核对当前作用域、控制权和依随父进程结束的子终端。 |
+| [Orca 分隔条与取消](https://github.com/stablyai/orca/blob/cc18af50fe8c2a30fac2b9a1a4687df370dfd97a/src/renderer/src/components/pane-resize/PaneSplitResizeHandle.tsx) · [保留的 pane](https://github.com/stablyai/orca/blob/cc18af50fe8c2a30fac2b9a1a4687df370dfd97a/src/renderer/src/components/tab-group/retained-pane/RetainedPaneHost.tsx) | 转译指针取消和按稳定 pane ID 保留附着视图。关闭的或缓存淘汰的视图释放 attach，由原会话身份恢复。 |

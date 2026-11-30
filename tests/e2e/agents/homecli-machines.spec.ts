@@ -150,7 +150,7 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
       await workspace.getByRole("button", { name: "readme.txt", exact: true }).click();
       await expect(workspace.getByText(`host-${name} content`, { exact: true })).toBeVisible();
       await workspace.getByRole("button", { name: "启动 Shell", exact: true }).click();
-      await expect(dialog.getByText(`Shell · ${name} · ${name}/t3`, { exact: true })).toBeVisible();
+      await expect(workspace.getByRole("tabpanel").getByText(`${name}/t3`, { exact: true })).toBeVisible();
     }
     await machines.getByRole("listitem").filter({ has: page.getByText("box", { exact: true }) }).getByRole("button", { name: "工作区", exact: true }).click();
     const workspace = dialog.getByRole("region", { name: "box 工作区", exact: true });

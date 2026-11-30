@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -5,10 +6,11 @@ import { HerdrCore } from "@huhu/herdr-client";
 import { exportPackage, importPackage, machineId, Vault } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { HcMachines } from "../src/engine/hc-machines.js";
+import { createTerminalBridge, hasRemoteTerminalControl } from "../src/engine/terminal-bridge.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { readAcceptedTargetLayout, TargetWorkspaces, targetDocument } from "../src/engine/target-workspaces.js";
 import { readWorkspacePackage, workspacePackagePath, workspacePackageSnapshot } from "../src/engine/workspace-package.js";
-import { leaves, type SpaceLayout } from "../src/shared/workspace-layout.js";
+import { leaves, sessionPlacement, type SpaceLayout } from "../src/shared/workspace-layout.js";
 import { startHcTargetWorkspaces } from "./fixtures/hc-target-workspaces.js";
 
 const requestId = (digit: number) => `hc-terminal-${String(digit).padStart(32, "0")}`;
@@ -55,10 +57,10 @@ test("两个目标使用同名目录各自读取文件、探测 CLI、开启终�
     await expect(workspaces.file(scope(box), "../readme.txt")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect((await workspaces.cli(scope(box)))[0]).toEqual({ provider: "codex", path: "/opt/box/codex" });
     expect((await workspaces.cli(scope(lab)))[0]).toEqual({ provider: "codex", path: null });
-    const shell = { ...scope(box), provider: "shell" as const, id: requestId(3) };
+    const shell = { ...scope(box), baseVersion: 0, target: { kind: "tab" } as const, provider: "shell" as const, id: requestId(3) };
     expect(await workspaces.launch(shell)).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
     expect(await workspaces.launch(shell)).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
-    expect(await workspaces.launch({ ...scope(lab), provider: "claude", id: requestId(4) })).toMatchObject({ terminal: { address: "lab/t3" } });
+    expect(await workspaces.launch({ ...scope(lab), baseVersion: 0, target: { kind: "tab" }, provider: "claude", id: requestId(4) })).toMatchObject({ terminal: { address: "lab/t3" } });
     expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => ({ on: params.on, cwd: params.cwd, argv: params.argv })))
       .toEqual([{ on: "host-box", cwd: "/srv/app", argv: undefined }, { on: "host-lab", cwd: "/srv/app", argv: ["/opt/lab/claude"] }]);
     fake.machines.get("box")!.state = "unreachable";
@@ -107,7 +109,7 @@ test("布局 CAS 按 Vault、主机和 Core 区分，冷数据包只带采纳修
   try {
     const { box, lab, fake, vault, workspaces, deviceId, core } = fixture;
     const accepted: SpaceLayout = { tabs: [{ id: "private-tab", pane: { kind: "leaf", id: "private-pane", sessionId: requestId(6) } }] };
-    const launched = await workspaces.launch({ ...scope(box), provider: "shell", id: requestId(6) });
+    const launched = await workspaces.launch({ ...scope(box), baseVersion: 0, target: { kind: "tab" }, provider: "shell", id: requestId(6) });
     const noStart = vi.spyOn(core, "ensure").mockRejectedValue(new Error("cold export started Core"));
     try {
       await expect(workspaces.writeLayout(scope(lab), 0, accepted)).rejects.toMatchObject({ code: "INVALID_INPUT" });
@@ -151,4 +153,96 @@ test("布局 CAS 按 Vault、主机和 Core 区分，冷数据包只带采纳修
       expect(noStart).not.toHaveBeenCalled();
     } finally { noStart.mockRestore(); }
   } finally { peek.mockRestore(); await fixture.close(); await rm(external, { recursive: true, force: true }); }
+});
+
+
+test("远端分栏按原进程保留，观察者无法借用控制证明，批量关闭只提交一次", async () => {
+  const fixture = await workspaceFixture();
+  const sockets: SocketView[] = [];
+  class SocketView extends EventEmitter {
+    readonly OPEN = 1;
+    readyState = 1;
+    bufferedAmount = 0;
+    messages: { type: string; mode?: string; controlId?: string }[] = [];
+    send(frame: string | Buffer) { if (typeof frame === "string") this.messages.push(JSON.parse(frame)); }
+    close() { if (this.readyState === this.OPEN) { this.readyState = 3; this.emit("close"); } }
+    control() { return this.messages.find(({ mode }) => mode === "control")?.controlId; }
+  }
+  try {
+    const { workspaces, core, machines, box, fake } = fixture;
+    const input = scope(box);
+    const bridge = createTerminalBridge({ core, machines, sessions: { list: () => [] } as never });
+    async function attach(id: string, observe = false) {
+      const socket = new SocketView();
+      sockets.push(socket);
+      await bridge(id, socket as never, { cols: 80, rows: 24, observe });
+      return socket;
+    }
+    const first = await workspaces.launch({ ...input, baseVersion: 0, id: requestId(7), provider: "shell", target: { kind: "tab" } });
+    const location = sessionPlacement(first.workspace.layout, first.terminal.id)!;
+    const secondIntent = { ...input, id: requestId(8), provider: "shell" as const, target: { kind: "leaf", ...location, direction: "down" } as const };
+    await expect(workspaces.launch({ ...secondIntent, baseVersion: 0 })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(1);
+    const second = await workspaces.launch({ ...secondIntent, baseVersion: first.workspace.version });
+    expect(second.workspace.layout.tabs.find(({ id }) => id === location.tab)?.pane).toMatchObject({ kind: "split", axis: "rows" });
+    const third = await workspaces.launch({ ...input, baseVersion: second.workspace.version, id: requestId(9), provider: "shell", target: { kind: "tab" } });
+
+    const row = fake.terminals.get(second.terminal.address)!;
+    row.status = { state: "blocked" };
+    row.status_ms = 1796024001000;
+    expect(await workspaces.terminals(input)).toEqual(expect.arrayContaining([
+      { ...second.terminal, attention: "blocked:1796024001000" },
+    ]));
+    const firstWs = await attach(first.terminal.id);
+    const observer = await attach(first.terminal.id, true);
+    const proof = firstWs.control();
+    expect(proof).toEqual(expect.any(String));
+    expect(observer.control()).toBeUndefined();
+    const beforePark = await machines.terminal(first.terminal.id);
+    expect(hasRemoteTerminalControl(machines, beforePark, proof)).toBe(true);
+    expect(hasRemoteTerminalControl(machines, { ...beforePark, identity: { ...beforePark.identity, processGeneration: "replaced" } }, proof)).toBe(false);
+    const park = { ...input, baseVersion: third.workspace.version, sessionId: first.terminal.id, position: { kind: "park", ...location } as const };
+    await expect(workspaces.place(park)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    const parked = await workspaces.place({ ...park, controlId: proof });
+    expect(sessionPlacement(parked.layout, first.terminal.id)).toBeNull();
+    expect(await workspaces.parked(input)).toEqual([first.terminal]);
+    expect(fake.terminals.get(first.terminal.address)).toMatchObject({ state: "live", keep: false });
+    const kept = await workspaces.place({
+      ...input, baseVersion: parked.version, sessionId: first.terminal.id, controlId: proof,
+      position: { kind: "keep", target: { kind: "tab" }, placementId: "keep-original" },
+    });
+    expect(sessionPlacement(kept.layout, first.terminal.id)).not.toBeNull();
+    expect(await workspaces.parked(input)).toEqual([]);
+    expect(fake.terminals.get(first.terminal.address)).toMatchObject({ state: "live", keep: true, pid: beforePark.identity.pid });
+    expect(await machines.terminal(first.terminal.id)).toMatchObject({ identity: { processGeneration: beforePark.identity.processGeneration } });
+
+    const secondWs = await attach(second.terminal.id);
+    const thirdWs = await attach(third.terminal.id, true);
+    expect(thirdWs.control()).toBeUndefined();
+    const request = { ...input, baseVersion: kept.version, selection: { kind: "tabs" as const, ids: kept.layout.tabs.map(({ id }) => id) },
+      controls: { [first.terminal.id]: proof!, [second.terminal.id]: secondWs.control()! } };
+    const foreignChild = "box/t9";
+    fake.terminals.set(foreignChild, { ...row, address: foreignChild, pid: 4344, labels: { "huhu.vault": "external-vault" }, parent: second.terminal.address, die_with_parent: true });
+    expect((await workspaces.previewClose(request)).terminals.find(({ address }) => address === second.terminal.address)?.action).toBe("hide");
+    fake.terminals.delete(foreignChild);
+    const initialPreview = await workspaces.previewClose(request);
+    expect(initialPreview.terminals.map(({ action }) => action)).toEqual(["terminate", "terminate", "hide"]);
+    firstWs.close();
+    expect(hasRemoteTerminalControl(machines, beforePark, proof)).toBe(false);
+    const baseline = fake.calls.length;
+    await expect(workspaces.close({ ...request, confirmation: initialPreview.confirmation, terminate: true })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(fake.calls.slice(baseline).filter(({ method }) => method === "doc.set" || method === "terminal.kill")).toEqual([]);
+    const currentPreview = await workspaces.previewClose(request);
+    expect(currentPreview.terminals.map(({ action }) => action)).toEqual(["hide", "terminate", "hide"]);
+    const point = fake.calls.length;
+    const closed = await workspaces.close({ ...request, confirmation: currentPreview.confirmation, terminate: true });
+    expect(closed).toMatchObject({ version: kept.version + 1, layout: { tabs: [] } });
+    expect(fake.calls.slice(point).filter(({ method }) => method === "doc.set" || method === "terminal.kill").map(({ method, params }) => [method, params.terminal]))
+      .toEqual([["doc.set", undefined], ["terminal.kill", second.terminal.address]]);
+    expect([...fake.terminals.values()].map(({ state }) => state)).toEqual(["live", "finished", "live"]);
+    expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(3);
+  } finally {
+    for (const socket of sockets) socket.close();
+    await fixture.close();
+  }
 });
