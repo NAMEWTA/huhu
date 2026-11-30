@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
+import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
@@ -46,10 +46,11 @@ test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项"
       {
         statement,
         type: "decision",
+        scope: {},
         sourceRefs: [raw.hits[0]!.ref],
         core: true,
         locked: true,
-      },
+      } satisfies KnowledgeCapabilityInput<"memory.remember">,
       "m7b-locked",
     );
     await call(page, "knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: "http://127.0.0.1:" + address.port, model: "maintenance-fixture", maintenanceDailyTokens: 4000, maintenanceBatchSize: 6 });
