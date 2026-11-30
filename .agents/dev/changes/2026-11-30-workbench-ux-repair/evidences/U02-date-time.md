@@ -9,7 +9,7 @@
 - `packages/ui` 新增日期、日期时间、时刻和日期区间控件。账本报表使用双月历和“本月”“本年”快捷项。流水起止字段支持单独筛选一端。
 - 替换 6 个文件中的 9 处旧共享组件调用和 15 处原生输入。移除旧日期组件、样式和 Tasks 私有夏令时换算。任务保留 ISO 绝对时刻，指定时区的壁钟值可写入 `disambiguation`。
 - 日期框跟随工作台文档语言，中文分段依次为年、月、日，月历周一开头。弹层挂载在最近的 Huhu 原生对话框内，复用 React Aria 的日历键盘导航和焦点恢复。
-- React Aria Components 1.22.1 与 `@internationalized/date` 3.12.4 由 `pnpm add --filter @huhu/ui` 持锁安装，更新 `packages/ui/package.json` 和根 `pnpm-lock.yaml`。[上游固定提交和落点](../../../../docs/upstream/ledger.md#u02-共享日期组件)
+- React Aria Components 1.22.1 与 `@internationalized/date` 3.12.4 由 `pnpm add --filter @huhu/ui` 持锁安装，更新 `packages/ui/package.json` 和根 `pnpm-lock.yaml`。[上游固定提交和落点](../../../../../docs/upstream/ledger.md#u02-共享日期组件)
 
 ### 已运行
 
