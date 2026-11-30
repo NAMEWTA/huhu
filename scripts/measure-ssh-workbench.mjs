@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { createReadStream } from "node:fs";
 import net from "node:net";
@@ -12,7 +12,9 @@ import { performance } from "node:perf_hooks";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
 
-const { WebSocket } = createRequire(new URL("../plugins/ssh/package.json", import.meta.url))("ws");
+const requireSshDependency = createRequire(new URL("../plugins/ssh/package.json", import.meta.url));
+const { WebSocket } = requireSshDependency("ws");
+const { SocksClient } = requireSshDependency("socks");
 const run = promisify(execFile);
 const byteBlock = 1024 * 1024;
 const networkWindow = 25;
@@ -181,13 +183,14 @@ async function main() {
   const [configPath, output, mode] = process.argv.slice(2);
   assert(configPath && output && (mode === undefined || mode === "--smoke"), "Usage: node scripts/measure-ssh-workbench.mjs CONFIG.json REPORT.json [--smoke]");
   const config = JSON.parse(await readFile(configPath, "utf8"));
-  const { endpoint, rendererToken, hostId, fingerprints, enginePid, rendererPids = [], label, sha, dir, dataRoot, network } = config;
+  const { endpoint, rendererToken, hostId, fingerprints, enginePid, rendererPids = [], label, sha, dir, dataRoot, network, forwardTarget } = config;
   const fixture = mode === "--smoke";
   const scale = fixture ? smoke : formal;
   assert(/^[\w.-]+$/.test(label) && /^[a-f\d]{40}$/.test(sha), "Identify the measured revision");
   assert(/^\/[-/\w.]+$/.test(dir) && path.isAbsolute(dataRoot), "Use a dedicated fixture directory and accessible absolute file path");
   assert(Number.isInteger(enginePid) && enginePid > 0 && (fixture || (rendererPids.length > 0 && config.eventLoopLog && network)), "Declare the Engine/renderer PIDs, the delay log and actual network settings");
   assert.equal(fingerprints.length, 4, "Register the four expected fingerprint values");
+  assert(typeof forwardTarget?.host === "string" && forwardTarget.host.length > 0 && Number.isInteger(forwardTarget.port) && forwardTarget.port > 0 && forwardTarget.port <= 65535, "Declare the routed probe responder");
   if (!fixture) {
     assert(rendererPids.every((pid) => Number.isInteger(pid) && pid > 0) && config.renderer, "Record the renderer environment");
     assert.equal(network.conditions.bandwidthMbit, 100);
@@ -207,6 +210,7 @@ async function main() {
     mode: modeName,
     scale,
     forwardPort: config.forwardPort ?? 0,
+    forwardTarget,
     consumer,
     network: network ?? null,
     environment: { platform: release(), node: process.version, cpuCount: availableParallelism(), totalMemoryBytes: totalmem(), enginePid, rendererPids, renderer: config.renderer ?? null },
@@ -395,23 +399,30 @@ async function main() {
         sockets.push(slow);
         await Promise.all(sockets.map((terminal) => terminal.ready()));
         await sockets[0].send(showMarker("ready") + "\r", marker("ready"));
+        files = await session();
+        probeRule = await call("ssh.forwarding.rules.save", { name: "SSH load probe", hostId, mode: "socks5", listenPort: config.forwardPort ?? 0, resume: false });
+        const { id, revision: expectedRevision } = probeRule;
+        await call("ssh.forwarding.runs.start", { id, expectedRevision });
+        const running = await poll(async () => (await call("ssh.forwarding.runs.list")).find(({ ruleId, state }) => ruleId === id && state === "running"));
+        assert(running.listener?.device === "local", "Expected an Engine SOCKS5 listener");
+
+        const startingBytes = sockets[0].counts().bytes;
+        const pressureStarted = performance.now();
         const loaded = sockets[0].send(stream(scale.execBytes) + "; " + showMarker("stream_end") + "\r", marker("stream_end"));
-        // A failed peer should be reported after the rest of the pending work and sockets have been cleaned up.
         loaded.catch(() => undefined);
         concurrent = (async () => {
-          files = await session();
-          const listing = await call("ssh.sftp.list", { fileSessionId: files.fileSessionId, path: dir });
-          probeRule = await call("ssh.forwarding.rules.save", { name: "SSH load probe", hostId, mode: "socks5", listenPort: config.forwardPort ?? 0, resume: false });
-          const { id, revision: expectedRevision } = probeRule;
-          await call("ssh.forwarding.runs.start", { id, expectedRevision });
-          const forward = await poll(async () => (await call("ssh.forwarding.runs.list")).find(({ ruleId, state }) => ruleId === id && state === "running"));
-          assert(await listens(forward.listener.port), "The listener did not accept during terminal load");
-          return { listedEntries: listing.entries.length, listener: forward.listener };
+          await poll(() => (sockets[0].counts().bytes - startingBytes >= 4096 ? true : undefined), 5000, 2);
+          const [listing, forward] = await Promise.all([
+            call("ssh.sftp.list", { fileSessionId: files.fileSessionId, path: dir }),
+            probeForwarding(running.listener.port, forwardTarget).then((receipt) => ({ ...receipt, completedAfterMs: performance.now() - pressureStarted })),
+          ]);
+          return { listedEntries: listing.entries.length, listener: running.listener, forward };
         })();
         concurrent.catch(() => undefined);
         const response = [];
         for (let i = 0; i < scale.inputs; i++) response.push(await sockets[1].send(showMarker(i) + "\r", marker(i)));
         const [pressureMs, concurrentServices] = await Promise.all([loaded, concurrent]);
+        assert(concurrentServices.forward.completedAfterMs < pressureMs, "The routed receipt arrived outside the terminal pressure window");
         assert(sockets[0].counts().bytes >= scale.execBytes, "Pressure terminal did not receive the declared output");
         let interruptMs = null;
         if (!fixture) {
@@ -572,6 +583,40 @@ async function main() {
   }
 }
 
+async function probeForwarding(port, destination) {
+  const started = performance.now();
+  const payload = randomBytes(32);
+  const expected = Buffer.concat([Buffer.from("HUHU-PROBE:"), payload]);
+  const { socket } = await SocksClient.createConnection({
+    command: "connect",
+    proxy: { host: "127.0.0.1", port, type: 5 },
+    destination,
+    timeout: 5000,
+  });
+  try {
+    socket.setTimeout(5000, () => socket.destroy(new Error("SOCKS5 fixture did not send its receipt")));
+    socket.write(payload);
+    const receipt = Buffer.alloc(expected.length);
+    let received = 0;
+    for await (const chunk of socket) {
+      assert(received + chunk.length <= receipt.length, "SOCKS5 fixture receipt exceeded its declared length");
+      chunk.copy(receipt, received);
+      received += chunk.length;
+    }
+    assert.equal(received, expected.length, "SOCKS5 fixture receipt ended before its declared length");
+    assert.deepEqual(receipt, expected, "SOCKS5 fixture receipt did not match the sent challenge");
+    return {
+      elapsedMs: performance.now() - started,
+      sentBytes: payload.length,
+      receivedBytes: received,
+      payloadSha256: createHash("sha256").update(payload).digest("hex"),
+      receiptSha256: createHash("sha256").update(receipt).digest("hex"),
+    };
+  } finally {
+    socket.destroy();
+  }
+}
+
 async function listens(port) {
   return new Promise((resolve) => {
     const socket = net.connect({ host: "127.0.0.1", port });
@@ -597,7 +642,7 @@ async function compare(baselineFile, candidateFile) {
   assert.equal(candidate.mode, baseline.mode);
   assert.equal(baseline.sha, "9cfd322c374bad1cd01dea1a8f464e2f78145c22", "Use the SSH 01 source baseline");
   assert.notEqual(candidate.sha, baseline.sha);
-  for (const key of ["scale", "forwardPort", "consumer"]) assert.deepEqual(candidate[key], baseline[key], key + " differs");
+  for (const key of ["scale", "forwardPort", "forwardTarget", "consumer"]) assert.deepEqual(candidate[key], baseline[key], key + " differs");
   for (const key of ["platform", "node", "cpuCount", "totalMemoryBytes", "renderer"]) assert.deepEqual(candidate.environment[key], baseline.environment[key], key + " differs");
   assert.deepEqual(candidate.network.conditions, baseline.network.conditions, "Network and disk conditions differ");
   assert.equal(candidate.environment.rendererPids.length, baseline.environment.rendererPids.length);
@@ -606,6 +651,7 @@ async function compare(baselineFile, candidateFile) {
     sha,
     connectionMs: stages.find(({ name }) => name === "connection").result.connectMs,
     inputMs: stages.find(({ name }) => name === "terminals-and-exec").result.responseMs,
+    forward: stages.find(({ name }) => name === "terminals-and-exec").result.concurrentServices.forward,
     throughputMiBps: stages.find(({ name }) => name === "sftp").result.throughputMiBps,
     rss: rss.map(({ name, engine, renderers }) => ({ name, engine, renderers: renderers.map(({ peak, end }) => ({ peak, end })) })),
     eventLoopSummary,

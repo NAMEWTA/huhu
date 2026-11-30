@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { execFile, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import net from "node:net";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -33,13 +35,36 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
   let shellsOpened = 0;
   let shellsClosed = 0;
   const fixtureErrors: unknown[] = [];
+  const destination = path.join(temp, "D-echo");
+  const forwardTarget = { host: "receipt.ssh-workbench.invalid", port: 30123 };
+  const delivered: Buffer[] = [];
+  let acknowledge!: () => void;
+  const routed = new Promise<void>((resolve) => {
+    acknowledge = resolve;
+  });
+  const echo = net.createServer({ allowHalfOpen: true }, (socket) => {
+    const body = Buffer.alloc(32);
+    let size = 0;
+    socket.on("error", () => socket.destroy());
+    socket.on("data", (fragment) => {
+      if (size + fragment.length > body.length) return socket.destroy();
+      fragment.copy(body, size);
+      size += fragment.length;
+      if (size !== body.length) return;
+      delivered.push(body);
+      socket.end(Buffer.concat([Buffer.from("HUHU-PROBE:"), body]), acknowledge);
+    });
+  });
   try {
+    echo.listen(destination);
+    await once(echo, "listening");
     const vault = path.join(temp, "vault");
     const device = path.join(temp, "device");
     await Promise.all([mkdir(path.join(vault, ".huhu"), { recursive: true }), mkdir(device)]);
-    await writeFile(path.join(vault, ".huhu", "plugins.json"), JSON.stringify({ builtin: { "homecli": { enabled: false } } }));
+    await writeFile(path.join(vault, ".huhu", "plugins.json"), JSON.stringify({ builtin: { homecli: { enabled: false } } }));
     topology = await startWorkbenchTopology({
       D: {
+        directTcpSocket: (host, port) => (host === forwardTarget.host && port === forwardTarget.port ? destination : undefined),
         onShellClose: () => {
           shellsClosed++;
         },
@@ -51,7 +76,12 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
             const size = stream.exec(command)?.[1];
             const id = probe.exec(command)?.[1];
             void (async () => {
-              if (size) await emit(channel, Number(size));
+              if (size) {
+                await emit(channel, 4096);
+                await Promise.race([routed, wait(1000)]);
+                await wait(30);
+                await emit(channel, Number(size) - 4096);
+              }
               if (id) channel.write(`\nHUHU_PROBE_${id}\n`);
             })().catch((error: unknown) => {
               fixtureErrors.push(error);
@@ -110,22 +140,38 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
         label: "fixture",
         dir: "/home/test",
         dataRoot: temp,
+        forwardTarget,
       }),
       { mode: 0o600 },
     );
     const evidence = process.env["HUHU_SSH_PERF_TEST_LOG"] ?? path.join(temp, "report.json");
     await exec(process.execPath, [path.join(project, "scripts/measure-ssh-workbench.mjs"), configPath, evidence, "--smoke"], { timeout: 80_000 });
-    expect(JSON.parse(await readFile(evidence, "utf8"))).toMatchObject({
+    const report = JSON.parse(await readFile(evidence, "utf8"));
+    expect(report).toMatchObject({
       mode: "fake-smoke",
       stages: [
         { name: "connection", result: { first: { prompts: Array.from({ length: 4 }, (_, hop) => expect.objectContaining({ type: "trust", hop })) }, runs: [expect.any(Object), expect.any(Object)], connectMs: { count: 2 } } },
-        { name: "terminals-and-exec", result: { responseMs: { count: 3 }, concurrentServices: { listedEntries: 8, listener: { port: expect.any(Number) } }, exec: { truncated: true } } },
+        {
+          name: "terminals-and-exec",
+          result: {
+            responseMs: { count: 3 },
+            concurrentServices: { listedEntries: 8, listener: { port: expect.any(Number) }, forward: { sentBytes: 32, receivedBytes: 43, receiptSha256: expect.stringMatching(/^[a-f\d]{64}$/u) } },
+            exec: { truncated: true },
+          },
+        },
         { name: "sftp", result: { downloads: [{ bytes: 768 * 1024 }], uploads: [{ bytes: 768 * 1024 }], directory: { count: 8 }, sha256: expect.stringMatching(/^[a-f\d]{64}$/) } },
       ],
       failures: [],
       cancel: expect.objectContaining({ ms: expect.any(Number) }),
       lifecycle: expect.arrayContaining([expect.objectContaining({ label: "disconnect+300ms" }), expect.objectContaining({ label: "cancel+300ms" }), expect.objectContaining({ label: "plugin-stop+300ms" })]),
     });
+    expect(delivered).toHaveLength(1);
+    const terminalStage = report.stages[1].result;
+    const receipt = terminalStage.concurrentServices.forward;
+    expect(receipt.completedAfterMs).toBeLessThan(terminalStage.pressureMs);
+    expect(receipt.payloadSha256).toBe(createHash("sha256").update(delivered[0]!).digest("hex"));
+    expect(receipt.receiptSha256).toBe(createHash("sha256").update("HUHU-PROBE:").update(delivered[0]!).digest("hex"));
+    expect(topology.forwards).toContainEqual({ from: "D", ...forwardTarget, allowed: true });
     await vi.waitFor(() => {
       for (const { server } of topology!.nodes) expect(server.closed()).toBe(server.conns.length);
       const sftp = topology!.nodes[3]!.server.sftpChannels();
@@ -138,6 +184,7 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
   } finally {
     await engine?.shutdown();
     await topology?.close();
+    await new Promise<void>((resolve) => echo.close(() => resolve()));
     await rm(temp, { recursive: true, force: true });
   }
 });
