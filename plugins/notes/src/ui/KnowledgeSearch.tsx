@@ -69,15 +69,17 @@ export function KnowledgeReference({ reference, close, choose }: { reference: Kn
   );
 }
 
-export function KnowledgeSearch({ agent = false, openGateway }: { agent?: boolean; openGateway?(): void }) {
+export function KnowledgeSearch({ agent = false, initialQuery, openGateway }: { agent?: boolean; initialQuery?: string | undefined; openGateway?(): void }) {
   const id = useId();
-  const [term, setTerm] = useState("");
+  const [term, setTerm] = useState(initialQuery ?? "");
   const [view, setView] = useState<View>("auto");
   const [project, setProject] = useState("");
   const [allowStale, setStale] = useState(false);
   const [effective, setEffective] = useState<string | null>(null);
   const [known, setKnown] = useState<string | null>(null);
-  const [active, setActive] = useState<{ view: View; query: string; scope?: { projectId: string }; validAt?: string; knownAt?: string; freshness: Query["freshness"]; cursor?: string }>();
+  const [active, setActive] = useState<{ view: View; query: string; scope?: { projectId: string }; validAt?: string; knownAt?: string; freshness: Query["freshness"]; cursor?: string } | undefined>(
+    initialQuery ? { query: initialQuery, view: "auto", freshness: "required" } : undefined,
+  );
   const [selected, select] = useState<KnowledgeRef>();
   const [describing, setDescribing] = useState(false);
   const [context, setContext] = useState<KnowledgeCapabilityOutput<"knowledge.context.get">>();

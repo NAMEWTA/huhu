@@ -9,6 +9,7 @@ import type { UiState } from "../state/ui-store.js";
 import { runExternalCommand, type ExternalCommandRef } from "../plugins/run-command.js";
 import { LatestOnly, rankItems, type PaletteItem } from "./palette-model.js";
 import { focusOpenedModule } from "../shell/destination-focus.js";
+import { requestKnowledgeSearch } from "../state/open-request.js";
 
 export type PaletteSearchHit = { path: string; kind: string; title: string; id?: string; archive?: boolean };
 
@@ -56,6 +57,11 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   const [searching, setSearching] = useState(false);
   const latest = useRef(new LatestOnly());
   const pendingAction = useRef<(() => void) | null>(null);
+  const currentClient = useRef(client);
+  useLayoutEffect(() => {
+    currentClient.current = client;
+    return () => { currentClient.current = null; };
+  }, [client]);
   const listId = useId();
   const [recents, setRecents] = useState<string[]>(readRecents);
   const resetSearch = useCallback(() => {
@@ -176,7 +182,31 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     ],
     [modules, commands, pluginCommands, client, s, ui],
   );
-  const items = useMemo(() => [...rankItems(base, q, recents), ...results], [base, q, recents, results]);
+  const items = useMemo(() => {
+    const items = [...rankItems(base, q, recents), ...results];
+    const query = q.trim();
+    if (query && query.length <= 8000 && client && modules.some(({ id }) => id === "notes")) {
+      items.push({
+        id: "search:knowledge",
+        group: "result",
+        groupLabel: "知识库",
+        title: "在知识库检索",
+        hint: query,
+        icon: <Search size={18} aria-hidden />,
+        run: () => {
+          void ui.getState().openModule("notes", {
+            onOpen: () => {
+              requestKnowledgeSearch(client.vaultId, query);
+              focusOpenedModule(ui, "notes");
+            },
+            guardCurrent: true,
+            isCurrent: () => currentClient.current === client && registry.getSnapshot().modules.some(({ id }) => id === "notes"),
+          });
+        },
+      });
+    }
+    return items;
+  }, [base, q, recents, results, client, modules, registry, ui]);
   const run = (it: PaletteItem) => {
     if (it.isCurrent?.() === false) return;
     const next = [it.id, ...recents.filter((r) => r !== it.id)].slice(0, 8);

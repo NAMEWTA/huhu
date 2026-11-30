@@ -14,7 +14,7 @@ export type KnowledgePathRule = {
   state: "admitted" | "pending" | "withdrawn";
   /** Bind generic file reads to a specific accepted set of bytes. */
   current?: () => boolean;
-  /** Authored edits on a governed Wiki file remain visible to its local owner. */
+  /** The local owner may edit this exact file independently of its accepted knowledge revision. */
   ownerEditable?: boolean;
   externalRestricted?: () => boolean;
 };
@@ -31,11 +31,11 @@ export interface KnowledgeAccessState {
   grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
 }
 export type KnowledgeActor = { caller: string; subject: string; session?: McpSessionIdentity | undefined };
-export type KnowledgeBinding = { paths: string[]; ids: string[]; purpose: Purpose; subtree: boolean; whole: boolean; wikiEdit?: true | undefined; managedDelete?: true | undefined; managedHistory?: true | undefined; governedSync?: true | undefined; stamp?: string | undefined };
+export type KnowledgeBinding = { paths: string[]; ids: string[]; purpose: Purpose; subtree: boolean; whole: boolean; noteEdit?: true | undefined; managedDelete?: true | undefined; managedHistory?: true | undefined; governedSync?: true | undefined; stamp?: string | undefined };
 export const KnowledgeBindingSchema = z.strictObject({
   paths: z.array(z.string()), ids: z.array(z.string()), purpose: KnowledgePurpose,
   subtree: z.boolean(), whole: z.boolean(),
-  wikiEdit: z.literal(true).optional(),
+  noteEdit: z.literal(true).optional(),
   managedDelete: z.literal(true).optional(),
   managedHistory: z.literal(true).optional(),
   governedSync: z.literal(true).optional(),
@@ -83,7 +83,7 @@ export function bindKnowledgeResources(capability: string, input: unknown, write
   const purpose = capability === "vault.exportPackage" ? "export" : history || evidenceRead ? "evidence" : "recall";
   return { paths, ids, purpose, subtree: (write && !capability.startsWith("notes.draft.")) || history, whole,
     ...(governedSync && { governedSync: true as const }),
-    ...(capability === "notes.save" && { wikiEdit: true as const }),
+    ...(capability === "notes.save" && { noteEdit: true as const }),
     ...(capability === "notes.delete" && { managedDelete: true as const }),
     ...(/^history\.(timeline|read|checkpoint)$/.test(capability) && { managedHistory: true as const }) };
 }
@@ -180,8 +180,8 @@ export class KnowledgeAccessGate {
         if (!binding || !state.active) return;
         if ((binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) || (binding.whole && (!state.available || !(owner && binding.governedSync) && (roots.length > 0 || rules.length > 0)))
           || binding.paths.some((rel) => {
-            const exactOwnerAction = owner && (binding.wikiEdit || binding.managedDelete || binding.managedHistory) && aliases(rel).some((key) =>
-              rules.some((entry) => entry.key === key && (binding.wikiEdit && entry.rule.ownerEditable || (binding.managedDelete || binding.managedHistory) && entry.rule.state === "admitted")));
+            const exactOwnerAction = owner && (binding.noteEdit || binding.managedDelete || binding.managedHistory) && aliases(rel).some((key) =>
+              rules.some((entry) => entry.key === key && (binding.noteEdit && entry.rule.ownerEditable || (binding.managedDelete || binding.managedHistory) && entry.rule.state === "admitted")));
             return !allowPath(rel, binding.purpose, binding.subtree && !exactOwnerAction);
           })
           || binding.ids.some((id) => !allowId(id, binding.purpose))) throw denied();

@@ -31,3 +31,12 @@
 
 - 构建进度使用有名称的原生 `progress`。有已知输入数时显示实际处理量，准备中使用不确定进度，状态通过 `role="status"` 更新。
 - 来源选择与引用列表使用原生 `details` / `summary`，导航与撤回使用可键盘操作的按钮，目录复用已具语义的 `DataTable`。
+
+### 第五批整合复查
+
+- 状态 — 实施完成，待 Lead 复跑。修复提交 `493ad33a`。
+- `main@7eff73d3` 的 `e2e-5-22.log` 在 `wiki-first-build.spec.ts:56` 记录 `notes.save` 返回 `NOT_FOUND`。M9b 后仍能用真实 Engine 复现，定向探针 `task07-wiki-red.log` 同样在保存已登记原件时返回 `NOT_FOUND`。
+- Vault 原件登记后的路径规则现在允许本机桌面所有者精确保存该文件。通用目录写入继续受控。保存后本机可读新文件版本，来源的知识许可仍绑定已获准的 hash。引擎回归确认旧引用失效，重新授权后正确编译新主题。保存触发的后台对账结束后，lint 仍报告相同的修订不可用原因。Kernel 回归确认已有授权的 Web 主体在 hash 不符时仍无法读通用 Vault 正文。
+- 复用现有 Wiki 单文件编辑、来源规则与 Notes CAS 保存。此次无新增上游移植。
+- 在共享验证锁内以 `volta run --node 24.22.1 pnpm exec vitest run <文件>` 逐一验证 `plugins/notes/test/knowledge-wiki.engine.test.ts`、`packages/kernel/test/knowledge-access.test.ts` 和 `plugins/notes/test/knowledge-authorization.engine.test.ts`。依次通过 6、3、2 例。`volta run --node 24.22.1 pnpm --filter <包名> run typecheck` 核对 `@huhu/kernel`、`@huhu/plugin-notes`，均退出 0。原始日志在本票既有目录下的 `task07-*.log`。
+- 待 Lead 复跑 `tests/e2e/knowledge/wiki-first-build.spec.ts`「M09a Wiki 构建可查看准确来源并保留并发编辑草稿」。原有三份来源覆盖、侧栏引用和草稿断言均保留。本轮 worker 未运行 Electron E2E、全量验证、构建或发布打包。Windows/macOS、真实 SSH/密钥和远程 HC 未验证（用户自测）。

@@ -96,7 +96,7 @@ export class WikiReader {
     };
   }
 
-  pages(ctx: CapabilityContext, input: Selector): WikiPages {
+  pages(ctx: CapabilityContext, input: Selector & { sourceId?: string | undefined }): WikiPages {
     const view = this.view();
     const { build } = this.select(ctx, view, input);
     if (!build) return { pages: [] };
@@ -104,7 +104,7 @@ export class WikiReader {
     const checks = new Map(build.checks.map(({ pageId, reason }) => [pageId, reason]));
     return { pages: build.pageIds.flatMap((id) => {
       const page = this.store.page(view, id);
-      if (!page || !this.visible(ctx, view, page, build)) return [];
+      if (!page || (input.sourceId && !page.sourceIds.includes(input.sourceId)) || !this.visible(ctx, view, page, build)) return [];
       return [{ id, ref: pageRef(page), title: page.title, path: page.path, category: page.category,
         freshness, revision: page.revision, sourceRefs: page.sourceRefs, generatedAt: page.generatedAt,
         ...(checks.get(id) && { checkedReason: checks.get(id) }),

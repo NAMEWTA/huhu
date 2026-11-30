@@ -75,7 +75,10 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const [wikiPage, setWikiPage] = useState<string | null>(null);
   const [wikiProject, setWikiProject] = useState("");
   const [rememberDraft, setRememberDraft] = useState<RememberDraft | null>(null);
+  const [rememberPending, setRememberPending] = useState(false);
+  const [rememberError, setRememberError] = useState("");
   const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
+  const [searchRequest, setSearchRequest] = useState<{ vaultId: string; query: string; sequence: number }>();
   useEffect(() => {
     if (active && takeAutomationSource(vaultId, "notes")) setKnowledgeView("memory");
   }, [active, vaultId]);
@@ -228,6 +231,29 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     };
   }, [commentsVisible]);
   const flushForComments = (): Promise<boolean> => (flushRef.current ? flushRef.current() : Promise.resolve(true));
+  const rememberFromEditor = async () => {
+    setRememberError("");
+    const text = editorPort?.getSelection()?.text.trim() ?? "";
+    if (!text || !selected) {
+      setRememberDraft({ text: "" });
+      return;
+    }
+    setRememberPending(true);
+    try {
+      if (!await flushForComments()) {
+        setRememberError("请先处理笔记的保存问题，再记住所选内容。");
+        return;
+      }
+      const current = activeTabRef.current;
+      if (vaultRef.current === vaultId && current && tabFilePath(current) === selected) {
+        setRememberDraft({ text, sourcePath: selected });
+      }
+    } catch (failure) {
+      setRememberError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setRememberPending(false);
+    }
+  };
   const q = query.trim().toLowerCase();
   // 非 Markdown 文件的元信息来自索引（vault.indexSnapshot）：只用于搜索结果、FileViewer 与标签存活判断；树本身直接列举文件系统
   const indexEntries = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
@@ -472,6 +498,15 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     const take = () => {
       const r = takeOpenRequest();
       if (!r) return;
+      if (r.kind === "knowledge-search") {
+        if (r.vaultId === vaultRef.current) {
+          setSearchRequest((previous) => ({ vaultId: r.vaultId, query: r.query, sequence: (previous?.sequence ?? 0) + 1 }));
+          setMemoryRef(undefined);
+          setKnowledgeView("memory");
+        }
+        return;
+      }
+      setKnowledgeView("files");
       if (!r.folder) return openLinked(r.path);
       const folderNote = (everyRef.current ?? []).find((x) => x.path.toLowerCase() === `${r.path.toLowerCase()}/index.md`);
       if (folderNote) return openLinked(folderNote.path); // 文件夹笔记：直接打开 index.md（档案则是档案记录标签）
@@ -585,17 +620,15 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
       <div className="notes-main" ref={notesMain}>
         <div className="knowledge-memory-bar knowledge-views">
           <Segmented<"files" | "wiki" | "memory"> label="知识库视图" value={knowledgeView} options={[{ value: "files", label: "全部资料" }, { value: "wiki", label: "Wiki" }, { value: "memory", label: "记忆" }]} onChange={setKnowledgeView} />
-          {knowledgeView === "files" && !engine.endpoint.browserSessionId && vault.data?.readOnly === false && <Button onClick={() => {
-            const text = editorPort?.getSelection()?.text.trim() ?? "";
-            setRememberDraft({ text, ...(text && selected && { sourcePath: selected }) });
-          }}>记住…</Button>}
+          {knowledgeView === "files" && !engine.endpoint.browserSessionId && vault.data?.readOnly === false && <Button loading={rememberPending} onClick={() => void rememberFromEditor()}>记住…</Button>}
         </div>
+        {rememberError && knowledgeView === "files" && <p role="alert" className="hu-field-error">{rememberError}</p>}
         {!engine.endpoint.browserSessionId && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />}
         {knowledgeView === "wiki" && <KnowledgeWiki writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false}
           selectedFile={selected} pageId={wikiPage} select={setWikiPage} project={wikiProject} setProject={setWikiProject} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }}
           {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         {knowledgeView === "memory" && !engine.endpoint.browserSessionId && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
-        {knowledgeView === "memory" && <KnowledgeMemoryPanel writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false} selection={memoryRef}
+        {knowledgeView === "memory" && <KnowledgeMemoryPanel writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false} selection={memoryRef} searchRequest={searchRequest?.vaultId === vaultId ? searchRequest : undefined}
           select={setMemoryRef} remember={() => setRememberDraft({ text: "" })} open={(rel) => { setKnowledgeView("files"); openLinked(rel); }}
           {...(onNavigate && { openGateway: () => onNavigate("gateway") })} />}
         <div className="knowledge-files-panel" hidden={knowledgeView !== "files"}>
@@ -734,6 +767,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
       </div>
       {rememberDraft && <RememberMemory draft={rememberDraft} close={() => setRememberDraft(null)} saved={(ref) => {
         setRememberDraft(null);
+        setSearchRequest(undefined);
         setMemoryRef(ref);
         setKnowledgeView("memory");
         void refresh();

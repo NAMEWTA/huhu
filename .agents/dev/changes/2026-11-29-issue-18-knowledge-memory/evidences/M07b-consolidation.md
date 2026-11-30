@@ -21,6 +21,13 @@
 - Lead 运行 `tests/e2e/knowledge/memory-maintenance.spec.ts`「M7b 桌面显示整理预算和运行结果并保留人工锁定核心项」。跨入口最终签收归 M11。
 - Windows/macOS、真实 SSH 主机及密钥、真实远程 HC machine、release 打包未验证（用户自测）。
 
+### 第五批整合复查
+
+- 状态 — 实施完成，待 Lead 复跑。测试修复提交 `7da828c6`。
+- `main@7eff73d3` 的 `e2e-5-21.log` 在 `memory-maintenance.spec.ts:43` 记录 `memory.remember` 因缺少必填的 `scope` 返回 `INVALID_INPUT`。夹具现传入 `scope: {}` 表示本 Vault 默认范围，并以 `KnowledgeCapabilityInput<"memory.remember">` 约束调用。整理完成、单次及当日预算、锁定项提示、原版本及核心快照断言均保留。
+- 持共享锁以 `volta run --node 24.22.1 pnpm exec vitest run <文件>` 运行真实 Engine 探针。原请求因缺少 `scope` 返回预期的 `INVALID_INPUT`。补齐后得到 `no-op`、一次模型调用与 40/4000 tokens、`locked-or-edited`，且 `knowledge.read` 和 `knowledge.context.get` 仍返回同一个锁定引用。M7b 原有引擎回归一并复跑。无产品代码改动或新增上游移植。日志在 M09a 既有附件目录的 `task07-locked-core.probe.log` 与 `task07-memory-engine.log`。
+- 待 Lead 复跑 `tests/e2e/knowledge/memory-maintenance.spec.ts`「M7b 桌面显示整理预算和运行结果并保留人工锁定核心项」。本轮 worker 未运行 Electron E2E、全量验证、构建或发布打包。Windows/macOS、真实 SSH/密钥和远程 HC 未验证（用户自测）。
+
 ## 第三轮审查修复
 
 - `cf959fa3` 将临时日额度等待记为独立状态。模型未调用且未产生费用时保留既有失败次数，按 UTC 下一日重领；整日预算本身装不下材料时仍报告配置预算失败。

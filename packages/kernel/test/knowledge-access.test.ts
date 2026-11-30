@@ -118,6 +118,11 @@ test("one live authority protects listing, search, bytes, deferred results, expo
     const event = { id: "event", vaultId: vault.id, type: "vault.fileChanged", at: "", payload: { path: allowed, change: "modified" } } as const;
     expect(dispatcher.filterKnowledgeEvent(actorA, event)).not.toBeNull();
     expect(dispatcher.filterKnowledgeEvent(actorB, event)).toBeNull();
+    const previous = state;
+    state = { ...state, paths: state.paths.map((rule) => rule.path === allowed ? { ...rule, ownerEditable: true, current: () => false } : rule) };
+    expect(data(await call("desktop", "vault.readFile", { path: allowed }))).toMatchObject({ text: "both materials for project" });
+    expect(await call(actorA, "vault.readFile", { path: allowed })).toEqual(missing);
+    state = previous;
     const intent = "durable-draft";
     const first = await call("http", "notes.draft.save", { path: allowed }, session, intent);
     assert(first.ok && first.opId, JSON.stringify(first));

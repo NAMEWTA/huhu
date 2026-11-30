@@ -24,8 +24,6 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     const raw = success(await call("knowledge.search", { query: "Qt6", view: "raw" }));
     const source = raw.hits[0]!;
     expect(source).toMatchObject({ path: "项目 A.md", contentKind: "source" });
-    expect(success(await call("knowledge.sources.list", { path: "项目 A.md" })).sources).toMatchObject([{ locator: { kind: "vault", path: "项目 A.md" } }]);
-    expect(success(await call("knowledge.sources.list", { path: "未登记.md" })).sources).toEqual([]);
     expect(success(await call("knowledge.read", { ref: source.ref }))).toMatchObject({ content: expect.stringContaining("项目 A 采用 Qt6。") });
     const input = { statement: "项目 A 采用 Qt6。", type: "decision", scope: { projectId: "项目 A" }, sourceRefs: [source.ref], core: true };
     const saved = success(await call("memory.remember", input));
@@ -60,7 +58,20 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(success(await call("knowledge.context.check", { snapshotId: beforeRebuild.snapshotId }))).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
     expect(success(await call("memory.forget", { mode: "apply", ref: corrected.ref, expectedRevision: current.revision }))).toMatchObject({ mode: "apply", deletionEpoch: 1 });
     expect(await call("knowledge.read", { ref: corrected.ref })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);
 
+test("removing a core item preserves recall, and source settings match only the registered path", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-workbench-"));
+  writeFileSync(path.join(directory.path, "项目 A.md"), "项目采用 Qt6。\n");
+  writeFileSync(path.join(directory.path, "项目 A 附录.md"), "附录。\n");
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) => engine.dispatcher.call("desktop", {
+    capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
+  }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
+  try {
     const pinned = success(await call("memory.remember", { statement: "保留在普通记忆", type: "fact", scope: {}, core: true }));
     const pinnedItem = success(await call("knowledge.read", { ref: pinned.ref }));
     const oldCore = success(await call("knowledge.context.get", {}));
@@ -70,6 +81,17 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(success(await call("knowledge.context.check", { snapshotId: oldCore.snapshotId }))).toMatchObject({ valid: false });
     expect(success(await call("knowledge.context.get", {})).items).toEqual([]);
     expect(success(await call("knowledge.read", { ref: removed.ref }))).toMatchObject({ content: "保留在普通记忆", trust: { status: "active" } });
+
+    expect(success(await call("knowledge.sources.list", { path: "项目 A.md" })).sources).toEqual([]);
+    for (const rel of ["项目 A.md", "项目 A 附录.md"]) {
+      success(await call("knowledge.sources.configure", {
+        registration: { kind: "vault", path: rel }, expectedRevision: "r0", permissions: { recall: true },
+      }));
+    }
+    expect(success(await call("knowledge.sources.list", { path: "项目 A.md", limit: 1 }))).toMatchObject({
+      sources: [{ locator: { kind: "vault", path: "项目 A.md" } }],
+    });
+    expect(success(await call("knowledge.sources.list", { path: "项目 A" })).sources).toEqual([]);
   } finally {
     await engine.shutdown();
   }
