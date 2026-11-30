@@ -602,7 +602,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   registerNativeHistory(api, nativeHistory, core, spaces, machines, targetWorkspaces, pins);
   registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces);
   registerWorkbenchTemplates(api, spaces, core, machines);
-  registerWorkbenchTransfer(api, sessions, spaces, core, machines, targetWorkspaces);
+  const terminalFiles = registerWorkbenchTransfer(api, sessions, spaces, core, machines, targetWorkspaces);
+  if (!api.vault.files.readOnly) ctx.effect(() => {
+    const reconcile = () => { void terminalFiles.drain(lifetime.signal).catch(() => undefined); };
+    const retry = setInterval(reconcile, 5_000);
+    retry.unref();
+    reconcile();
+    return () => clearInterval(retry);
+  });
   const historyRoots = (i: z.infer<typeof HistoryScope>) => {
     const sp = spaceOf(i.spaceId);
     return i.allSpaces

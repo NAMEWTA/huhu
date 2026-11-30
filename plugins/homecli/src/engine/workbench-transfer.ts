@@ -11,8 +11,9 @@ import { leaves } from "../shared/workspace-layout.js";
 import type { HcMachines } from "./hc-machines.js";
 import type { SessionsService } from "./sessions.js";
 import type { SpaceStore } from "./spaces.js";
-import { selectTargetMachine, TargetMachine, targetPath } from "./target-machine.js";
+import { selectTargetMachine, TargetMachine } from "./target-machine.js";
 import type { TargetWorkspaces } from "./target-workspaces.js";
+import { RemoteTerminalFiles } from "./remote-terminal-file.js";
 import { hasRemoteTerminalControl } from "./terminal-bridge.js";
 
 export const workbenchTransferDescriptor = defineCapabilityDescriptor({
@@ -42,12 +43,14 @@ export const workbenchTransferDescriptor = defineCapabilityDescriptor({
 });
 
 export function registerWorkbenchTransfer(api: HuhuApi, sessions: SessionsService, spaces: SpaceStore, core: HerdrCore, machines: HcMachines, targets: TargetWorkspaces) {
+  const staging = new RemoteTerminalFiles(core, path.join(api.vault.stateDir, "runtime", spaces.machineId, "homecli-terminal-cleanup"));
   api.defineCapability(
     bindCapability(workbenchTransferDescriptor, async ({ signal }, input) => {
       api.vault.files.assertWritable();
       const data = Buffer.from(input.data, "base64");
       const extension = /\.[a-z0-9]{1,10}$/iu.exec(input.name)?.[0] ?? "";
-      const name = `file-${randomUUID()}${extension}`;
+      const id = randomUUID();
+      const name = `file-${id}${extension}`;
       if (!machineTerminalId.safeParse(input.sessionId).success) {
         spaces.validateForLaunch(input.spaceId, input.spaceRevision);
         const verify = async () => {
@@ -82,23 +85,13 @@ export function registerWorkbenchTransfer(api: HuhuApi, sessions: SessionsServic
       const generation = await verify();
       const binding = await selectTargetMachine(core, remote.machineId, signal);
       if (binding.coreId !== remote.coreId) throw errors.permissionDenied("原目标 Core 已变化");
-      const target = new TargetMachine(binding, signal);
-      const directory = (
-        await target.command(
-          remote.os,
-          'umask 077; mktemp -d "${TMPDIR:-/tmp}/huhu-terminal.XXXXXXXXXX"',
-          '[IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ("huhu-terminal-"+[guid]::NewGuid()))).FullName',
-          [],
-          remote.root,
-        )
-      ).trim();
-      const style = targetPath(remote.os);
-      if (!style.isAbsolute(directory) || /\p{Cc}/u.test(directory) || !style.basename(directory).startsWith("huhu-terminal")) throw errors.invalidInput("目标机未返回可用的临时目录");
-      const saved = style.join(directory, name);
-      const receipt = z.object({ bytes: z.int().nonnegative(), path: z.string() }).parse(await binding.client.call("file.write", { on: remote.machineId, path: saved, data: input.data }, signal));
-      if (receipt.bytes !== data.length || style.relative(saved, receipt.path) !== "") throw errors.invalidInput("目标机未确认完整写入");
-      if ((await verify()) !== generation) throw errors.permissionDenied("目标终端进程已变化");
+      const saved = await staging.write(new TargetMachine(binding, signal),
+        { id, os: remote.os, extension, encoded: input.data, bytes: data.length },
+        async () => {
+          if ((await verify()) !== generation) throw errors.permissionDenied("目标终端进程已变化");
+        }, signal);
       return { path: saved, shell: remote.os === "win32" ? ("powershell" as const) : ("posix" as const) };
     }),
   );
+  return staging;
 }

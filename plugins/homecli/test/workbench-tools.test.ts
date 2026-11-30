@@ -57,8 +57,16 @@ test("desktop Changes mounts its capabilities, rejects stale confirmation and co
     await writeFile(path.join(root, "staged.txt"), "still staged separately");
     git("add", "staged.txt");
     await expect(call("homecli.workspaces.local.commit", { ...scope, paths: ["picked.txt"], message: "selected", revision: first.revision })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    const reviewed = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
+    const base = git("rev-parse", "HEAD");
+    await writeFile(path.join(root, "picked.txt"), "changed once more");
+    await expect(call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: reviewed.revision }))
+      .rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(call("homecli.workspaces.local.commit", { ...scope, paths: ["picked.txt"], message: "selected", revision: reviewed.revision })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(git("rev-parse", "HEAD")).toBe(base);
+    await writeFile(path.join(root, "picked.txt"), "selected by user");
     const now = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
-    await expect(call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt" })).resolves.toContain("selected by user");
+    await expect(call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: now.revision })).resolves.toContain("selected by user");
     await call("homecli.workspaces.local.commit", { ...scope, paths: ["picked.txt"], message: "selected", revision: now.revision });
     expect(git("show", "--name-only", "--format=", "HEAD").trim()).toBe("picked.txt");
     expect(git("diff", "--cached", "--name-only").trim()).toBe("staged.txt");

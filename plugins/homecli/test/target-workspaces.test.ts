@@ -1,14 +1,17 @@
 import { EventEmitter } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HerdrCore } from "@huhu/herdr-client";
 import { exportPackage, importPackage, machineId, Vault } from "@huhu/vault";
+import type { CapabilityDefinition, HuhuApi } from "@huhu/kernel";
 import { expect, test, vi } from "vitest";
 import { HcMachines } from "../src/engine/hc-machines.js";
 import { createTerminalBridge, hasRemoteTerminalControl } from "../src/engine/terminal-bridge.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { readAcceptedTargetLayout, TargetWorkspaces, targetDocument } from "../src/engine/target-workspaces.js";
+import { registerWorkbenchAgents } from "../src/engine/workbench-agents.js";
+import { registerWorkbenchTransfer } from "../src/engine/workbench-transfer.js";
 import { readWorkspacePackage, workspacePackagePath, workspacePackageSnapshot } from "../src/engine/workspace-package.js";
 import { leaves, sessionPlacement, type SpaceLayout } from "../src/shared/workspace-layout.js";
 import { startHcTargetWorkspaces } from "./fixtures/hc-target-workspaces.js";
@@ -16,6 +19,23 @@ import { startHcTargetWorkspaces } from "./fixtures/hc-target-workspaces.js";
 const requestId = (digit: number) => `hc-terminal-${String(digit).padStart(32, "0")}`;
 const catalog = (root: string) => path.join(root, ".huhu", "homecli", "spaces");
 const scope = (space: { id: string; revision: number }) => ({ spaceId: space.id, spaceRevision: space.revision });
+
+class SocketView extends EventEmitter {
+  readonly OPEN = 1;
+  readyState = 1;
+  bufferedAmount = 0;
+  messages: { type: string; mode?: string; controlId?: string }[] = [];
+  send(frame: string | Buffer) { if (typeof frame === "string") this.messages.push(JSON.parse(frame)); }
+  close() { if (this.readyState === this.OPEN) { this.readyState = 3; this.emit("close"); } }
+  control() { return this.messages.find(({ mode }) => mode === "control")?.controlId; }
+}
+
+function capabilityFixture(files: Vault["files"], root: string) {
+  const capabilities = new Map<string, CapabilityDefinition>();
+  const api = { vault: { files, stateDir: path.join(root, ".huhu"), vaultId: "fixture-vault" },
+    defineCapability: (def: CapabilityDefinition) => { capabilities.set(def.name, def); } } as unknown as HuhuApi;
+  return { api, capabilities };
+}
 
 async function workspaceFixture() {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-target-vault-"));
@@ -83,8 +103,11 @@ test("同名仓库只提交选定文件，worktree 删除前核对目标脏文�
     fake.runGit("host-box", ["add", "--", "staged.txt"]);
     const status = await workspaces.changes(scope(box));
     expect(status.files).toEqual(expect.arrayContaining([{ state: "??", path: "add.txt" }, { state: "M ", path: "staged.txt" }]));
-    expect(await workspaces.diff(scope(box), "add.txt")).toContain("+new on box");
+    expect(await workspaces.diff(scope(box), "add.txt", status.revision)).toContain("+new on box");
     await expect(workspaces.commit(scope(lab), ["add.txt"], "should fail", status.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    fake.write("host-box", "app/add.txt", "changed!box\n");
+    await expect(workspaces.commit(scope(box), ["add.txt"], "stale content", status.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    fake.write("host-box", "app/add.txt", "new on box\n");
     await workspaces.commit(scope(box), ["add.txt"], "only add", status.revision);
     expect(fake.runGit("host-box", ["show", "--pretty=format:", "--name-only", "HEAD"]).trim()).toBe("add.txt");
     expect(fake.runGit("host-box", ["diff", "--cached", "--name-only"]).trim()).toBe("staged.txt");
@@ -163,17 +186,8 @@ test("布局 CAS 按 Vault、主机和 Core 区分，冷数据包只带采纳修
 test("远端分栏按原进程保留，观察者无法借用控制证明，批量关闭只提交一次", async () => {
   const fixture = await workspaceFixture();
   const sockets: SocketView[] = [];
-  class SocketView extends EventEmitter {
-    readonly OPEN = 1;
-    readyState = 1;
-    bufferedAmount = 0;
-    messages: { type: string; mode?: string; controlId?: string }[] = [];
-    send(frame: string | Buffer) { if (typeof frame === "string") this.messages.push(JSON.parse(frame)); }
-    close() { if (this.readyState === this.OPEN) { this.readyState = 3; this.emit("close"); } }
-    control() { return this.messages.find(({ mode }) => mode === "control")?.controlId; }
-  }
   try {
-    const { workspaces, core, machines, box, fake } = fixture;
+    const { workspaces, core, machines, box, fake, spaces, vault, root } = fixture;
     const input = scope(box);
     const bridge = createTerminalBridge({ core, machines, sessions: { list: () => [] } as never });
     async function attach(id: string, observe = false) {
@@ -207,10 +221,26 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     expect(hasRemoteTerminalControl(machines, { ...beforePark, identity: { ...beforePark.identity, processGeneration: "replaced" } }, proof)).toBe(false);
     const park = { ...input, baseVersion: third.workspace.version, sessionId: first.terminal.id, position: { kind: "park", ...location } as const };
     await expect(workspaces.place(park)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
-    const parked = await workspaces.place({ ...park, controlId: proof });
+    const cancellation = new AbortController();
+    const client = await core.ensure();
+    const originalCall = client.call.bind(client);
+    const interrupted = vi.spyOn(client, "call").mockImplementation(async (method, params, signal) => {
+      const reply = await originalCall(method, params, signal);
+      if (method === "doc.set") cancellation.abort();
+      return reply;
+    });
+    try {
+      await expect(workspaces.place({ ...park, controlId: proof }, cancellation.signal)).rejects.toThrow();
+    } finally { interrupted.mockRestore(); }
+    const parked = await workspaces.layout(input);
+
     expect(sessionPlacement(parked.layout, first.terminal.id)).toBeNull();
     expect(await workspaces.parked(input)).toEqual([first.terminal]);
-    expect(fake.terminals.get(first.terminal.address)).toMatchObject({ state: "live", keep: false });
+    const { api, capabilities } = capabilityFixture(vault.files, root);
+    registerWorkbenchAgents(api, {} as never, spaces, core, machines, workspaces);
+    const agents = await capabilities.get("homecli.sessions.agents")!.handler({ signal: new AbortController().signal } as never, input);
+    expect(agents).toEqual(expect.arrayContaining([expect.objectContaining({ sessionId: first.terminal.id, address: first.terminal.address, activity: "running" })]));
+    expect(fake.terminals.get(first.terminal.address)).toMatchObject({ state: "live" });
     const kept = await workspaces.place({
       ...input, baseVersion: parked.version, sessionId: first.terminal.id, controlId: proof,
       position: { kind: "keep", target: { kind: "tab" }, placementId: "keep-original" },
@@ -249,4 +279,98 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     for (const socket of sockets) socket.close();
     await fixture.close();
   }
+});
+
+
+test("远端传入失败清理部分写入，断线后从原机器继续清理", async () => {
+  const fixture = await workspaceFixture();
+  const socket = new SocketView();
+  try {
+    const { workspaces, core, machines, box, fake, vault, spaces } = fixture;
+    const input = scope(box);
+    const launched = await workspaces.launch({ ...input, id: requestId(16), baseVersion: 0, target: { kind: "tab" }, provider: "shell" });
+    const bridge = createTerminalBridge({ core, machines, sessions: { list: () => [] } as never });
+    await bridge(launched.terminal.id, socket as never, { cols: 80, rows: 24, observe: false });
+    const client = await core.ensure();
+    const originalCall = client.call.bind(client);
+    const { api, capabilities } = capabilityFixture(vault.files, fixture.root);
+    const staging = registerWorkbenchTransfer(api, {} as never, spaces, core, machines, workspaces);
+    const transfer = capabilities.get("homecli.workspaces.local.terminalFile")!;
+    const payload = Buffer.from([0, 32, 255, 13]);
+    const request = { ...input, sessionId: launched.terminal.id, controlId: socket.control(), name: "proof.txt", data: payload.toString("base64") };
+    const deliver = (signal: AbortSignal) => transfer.handler({ signal } as never, request);
+    const machine = fake.machines.get("box")!;
+    for (const offline of [false, true]) {
+      const cancel = new AbortController();
+      const interrupted = vi.spyOn(client, "call").mockImplementation(async (method, params, signal) => {
+        const reply = await originalCall(method, params, signal);
+        const args = (params as { argv?: string[] } | undefined)?.argv;
+        if (method === "machine.exec" && args?.[2]?.includes("base64")) {
+          if (offline) machine.state = "unreachable";
+          cancel.abort();
+        }
+        return reply;
+      });
+      try { await expect(deliver(cancel.signal)).rejects.toThrow(); } finally { interrupted.mockRestore(); }
+      const leftovers = await readdir(fake.temp("host-box"));
+      if (offline) {
+        expect(leftovers).toHaveLength(1);
+        machine.state = "connected";
+        const restarted = registerWorkbenchTransfer(api, {} as never, spaces, core, machines, workspaces);
+        await restarted.drain(new AbortController().signal);
+      } else expect(leftovers).toEqual([]);
+      expect(await readdir(fake.temp("host-box"))).toEqual([]);
+      const late = fake.calls.findLast(({ method, params }) => method === "machine.exec" && (params.argv as string[] | undefined)?.[2]?.includes("base64"));
+      const lateReply = await originalCall<{ code: number }>("machine.exec", late!.params);
+      expect(lateReply.code).not.toBe(0);
+      expect(await readdir(fake.temp("host-box"))).toEqual([]);
+    }
+    const saved = await deliver(new AbortController().signal) as { path: string };
+    expect(await readFile(saved.path)).toEqual(payload);
+    await staging.drain(new AbortController().signal);
+    expect(await readFile(saved.path)).toEqual(payload);
+    const successful = await readdir(fake.temp("host-box"));
+    const demoted = vi.spyOn(client, "call").mockImplementation(async (method, params, signal) => {
+      const reply = await originalCall(method, params, signal);
+      if (method === "machine.exec" && (params as { argv?: string[] } | undefined)?.argv?.[2]?.includes("base64")) socket.close();
+      return reply;
+    });
+    try {
+      await expect(deliver(new AbortController().signal)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+      expect(await readdir(fake.temp("host-box"))).toEqual(successful);
+    } finally { demoted.mockRestore(); }
+  } finally {
+    socket.close();
+    await fixture.close();
+  }
+});
+
+
+test("远端候选索引与已确认内容不同会拒绝发布且保留其他暂存", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { box, fake, core, workspaces } = fixture;
+    const input = scope(box);
+    fake.write("host-box", "app/readme.txt", "first version\n");
+    fake.write("host-box", "app/staged.txt", "keep staged\n");
+    fake.runGit("host-box", ["add", "--", "staged.txt"]);
+    const reviewed = await workspaces.changes(input);
+    const before = fake.runGit("host-box", ["rev-parse", "HEAD"]);
+    const client = await core.ensure();
+    const original = client.call.bind(client);
+    const racing = vi.spyOn(client, "call").mockImplementation((method, params, signal) => {
+      const args = (params as { argv?: string[] } | undefined)?.argv;
+      if (method === "machine.exec" && args?.includes("huhu-reviewed-commit")) {
+        fake.write("host-box", "app/readme.txt", "raced version\n");
+      }
+      return original(method, params, signal);
+    });
+    try {
+      await expect(workspaces.commit(input, ["readme.txt"], "reviewed", reviewed.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    } finally { racing.mockRestore(); }
+    expect(fake.runGit("host-box", ["rev-parse", "HEAD"])).toBe(before);
+    expect(fake.runGit("host-box", ["diff", "--cached", "--name-only"]).trim()).toBe("staged.txt");
+    expect(fake.runGit("host-box", ["show", ":staged.txt"])).toBe("keep staged\n");
+    await expect(workspaces.diff(input, "readme.txt", reviewed.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  } finally { await fixture.close(); }
 });

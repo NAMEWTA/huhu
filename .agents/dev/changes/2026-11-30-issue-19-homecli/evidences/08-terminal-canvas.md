@@ -36,3 +36,11 @@ Linux、Node 24.22.1。以下每行独立持有 `/home/wta/projects/huhu/temp/de
 - [web-terminal-widgets.spec.ts](../../../../../tests/e2e/workflows/web-terminal-widgets.spec.ts) 的「G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话」及 [workbench-baseline.spec.ts](../../../../../tests/e2e/workflows/workbench-baseline.spec.ts) 的「普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍准确」「U0 真实 PTY 分栏拖动后的末行与光标」「UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见」「UX09 Space 树定位同一终端，标签按工作区分组且刷新保留布局」。
 - [shell.spec.ts](../../../../../tests/e2e/shell.spec.ts) 的「ACC-AG-04 Agent CLI：在 Space 里启动 shell，经 xterm 输入并看到输出；关闭视图后进程仍在，可重新打开」「ACC-AG-08：有运行中的会话，退出 HUHU 再打开同一 Vault，会话仍在运行并可重新连接」「Agent CLI 递归分栏在两个 Space 隔离，终端身份、比例和收起的会话在重开后保留」「Agent CLI 跨标签移动分栏与重排标签保留实际终端」「Agent CLI 的启动响应丢失后，用原请求找回原终端及目标分栏」「Agent CLI：shell 里 exit 之后，会话标记为已结束（带退出码），不再提供终端；其他会话不受影响」，以及 [acceptance.spec.ts](../../../../../tests/e2e/workflows/acceptance.spec.ts) 的「W05-W06 Agent 入口随插件启停，最近活动在看板内筛选」「Agent CLI：Space 可以编辑（改名）与删除（只删配置，不动目录文件）」。
 - 浏览器及 Electron 的真实 IME、长粘贴、备用屏幕、Ctrl-C、终端搜索、链接、缩放、DPR 与慢输出场景留给 Lead。真实远程 HC machine、SSH 主机及密钥、Windows/macOS 和 release 打包 **未验证（用户自测）**。
+
+### 第三轮审查复验（task06）
+
+修复提交 `873f9f3e75856995d434c7d1484abda6398ea1ac`。远端 park 在移除布局分栏前写入并复核 HC 恢复标记。布局 CAS 已接受但调用取消时，Agents 可以沿同一机器和 Core 核对原终端。标记随终端保留，以当前布局判断是否显示为已收起。放回后正式 pane 不会在已收起列表重复出现。
+
+- Linux、Node 24.22.1，持共享验证锁运行 `pnpm exec vitest run plugins/homecli/test/target-workspaces.test.ts`，6 项通过。失败基线在 `doc.set` 已接受后取消，原收起列表为空。修复后同一注入点保留原进程，Agents 返回同一地址、状态和会话。放回再次核对原 PID、进程代次及 HC keep。
+- `pnpm --filter @huhu/plugin-homecli run typecheck` 通过。日志目录为 `/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/08-terminal-canvas/review03/`，失败基线 `target-red.log`，复验 `target-verified.log` 和 `types-verified.log`。
+- Lead 复跑 [homecli-terminal-canvas.spec.ts](../../../../../tests/e2e/agents/homecli-terminal-canvas.spec.ts) 的「#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次」及「#19 08 批量关闭只弹一次，安全焦点和取消返回后可收起视图」。真实远程 HC、SSH 主机及密钥、Windows/macOS 和 release 打包 **未验证（用户自测）**。

@@ -39,12 +39,12 @@ export const LIMITS = { files: 500, filePatchBytes: 256 * 1024, totalPatchBytes:
 const EMPTY_TREE_SHA1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const EMPTY_TREE_SHA256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
 
-function git(root: string, args: string[], signal?: AbortSignal): Promise<{ code: number; stdout: string }> {
+function git(root: string, args: string[], signal?: AbortSignal, input?: string): Promise<{ code: number; stdout: string; stderr: string }> {
   const env = { ...process.env };
-  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[name];
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE"]) delete env[name];
   return new Promise((resolve) => {
     // 固定仓库目录，禁用外部 diff 和分页器。工作树写入仍由 Git 获取所需锁。
-    execFile(
+    const child = execFile(
       "git",
       ["--literal-pathspecs", "-C", root, "-c", "core.quotepath=false", "-c", "core.fsmonitor=false", ...args],
       {
@@ -56,11 +56,15 @@ function git(root: string, args: string[], signal?: AbortSignal): Promise<{ code
         ...(signal && { signal }),
         env: { ...env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat", GIT_EXTERNAL_DIFF: "" },
       },
-      (err, stdout) => {
+      (err, stdout, stderr) => {
         const code = err ? (typeof (err as { code?: unknown }).code === "number" ? (err as { code: number }).code : 1) : 0;
-        resolve({ code, stdout: stdout ?? "" });
+        resolve({ code, stdout: stdout ?? "", stderr: stderr ?? "" });
       },
     );
+    if (input !== undefined) {
+      child.stdin?.on("error", () => undefined);
+      child.stdin?.end(input);
+    }
   });
 }
 

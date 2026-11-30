@@ -35,8 +35,8 @@ export class TargetMachine {
     return { code: result.code, stdout: Buffer.from(result.stdout, "base64").toString("utf8"), stderr: Buffer.from(result.stderr, "base64").toString("utf8") };
   }
 
-  async expect(argv: string[], cwd?: string, timeout?: number) {
-    const result = await this.run(argv, cwd, timeout);
+  async expect(argv: string[], cwd?: string, timeout?: number, input?: string) {
+    const result = await this.run(argv, cwd, timeout, input);
     if (result.code !== 0) throw new HuhuError("INVALID_INPUT", result.stderr.trim().slice(0, 700) || `目标机 ${this.binding.machine.name} 未完成 ${argv[0]}`);
     return result.stdout;
   }
@@ -52,10 +52,10 @@ export class TargetMachine {
     return { os: "win32", arch: arch.trim() };
   }
 
-  command(os: TargetPlatform, unix: string, windows: string, args: string[], cwd?: string) {
+  command(os: TargetPlatform, unix: string, windows: string, args: string[], cwd?: string, input?: string) {
     return this.expect(os === "win32"
       ? ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `& { $ErrorActionPreference='Stop'; ${windows} }`, ...args.map((value) => "'" + value.replaceAll("'", "''") + "'")]
-      : ["/bin/sh", "-c", unix, "homecli", ...args], cwd);
+      : ["/bin/sh", "-c", unix, "homecli", ...args], cwd, undefined, input);
   }
 
   async directory(os: TargetPlatform, requested: string, base?: string): Promise<string> {
