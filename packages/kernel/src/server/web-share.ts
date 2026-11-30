@@ -64,6 +64,7 @@ export class WebShareService {
       const owner = new WebInvitations(this.vaultId, generation);
       const streams = attachWorkbenchStreams(server, {
         events,
+        filterEvent: (caller, event) => dispatcher.filterKnowledgeEvent(caller, event),
         terminal,
         authorize: (req) => {
           if (!acceptsWebOrigin(this.origins(), (name) => req.headers[name], true)) return { status: 403 };

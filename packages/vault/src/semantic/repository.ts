@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, statSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { HuhuError, KINDS, errors, isId, newId, type IdPrefix, type KindName } from "@huhu/contracts";
 import { stringify } from "yaml";
@@ -34,6 +34,8 @@ const ID_PREFIX: Record<KindName, IdPrefix> = {
   "automation-run": "arun",
   capture: "cap",
   comment: "cmt",
+  memory: "mem",
+  wiki: "wiki",
 };
 
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -46,6 +48,7 @@ export class SemanticRepository {
   constructor(
     private readonly files: VaultFiles,
     private readonly ops: OperationLog,
+    private readonly resolveDirectory: (kind: KindName) => string | null = (kind) => KINDS[kind].dir,
   ) {}
 
   /** 所有 kind 当前的问题列表（供健康中心）。 */
@@ -57,15 +60,8 @@ export class SemanticRepository {
     const spec = KINDS[kind];
     const problems: Problem[] = [];
     const found: Entity[] = [];
-    let names: string[] = [];
-    try {
-      names = readdirSync(this.files.abs(spec.dir)).filter((n) => n.endsWith(".md"));
-    } catch {
-      // 目录尚不存在：没有该类实体
-    }
-    for (const name of names) {
-      const rel = `${spec.dir}/${name}`;
-      if (!statSync(this.files.abs(rel)).isFile()) continue;
+    const dir = this.resolveDirectory(kind);
+    for (const rel of dir ? this.documents(dir, spec.nested === true) : []) {
       const file = this.files.read(rel);
       if (!file) continue;
       const text = file.bytes.toString("utf8");
@@ -99,6 +95,16 @@ export class SemanticRepository {
     return ok.sort((a, b) => a.path.localeCompare(b.path));
   }
 
+  private *documents(dir: string, nested: boolean): Generator<string> {
+    const absolute = this.files.abs(dir);
+    if (!lstatSync(absolute, { throwIfNoEntry: false })?.isDirectory()) return;
+    for (const entry of readdirSync(absolute, { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory() && nested) yield* this.documents(rel, nested);
+      else if (entry.isFile() && entry.name.endsWith(".md")) yield rel;
+    }
+  }
+
   list(kind: KindName): Entity[] {
     return this.scanKind(kind);
   }
@@ -111,7 +117,18 @@ export class SemanticRepository {
 
   /** 新建语义文件；由仓储写入 huhu 头。需要恢复的调用者可以提供预留的 ID。 */
   async create(kind: KindName, data: Record<string, unknown>, body = "", reservedId?: string, beforeCommit?: () => void): Promise<Entity> {
+    const { entity, step } = this.prepareCreate(kind, data, body, reservedId);
+    const { version } = await this.files.write(step.path, step.bytes, { expectedVersion: null, ...(beforeCommit && { beforeCommit }) });
+    this.onWritten?.([step.path]);
+    return { ...entity, version };
+  }
+
+  /** Serialize and validate without writing so a domain operation can publish the bytes with its records. */
+  prepareCreate(kind: KindName, data: Record<string, unknown>, body = "", reservedId?: string, relativeDir?: string) {
     const spec = KINDS[kind];
+    const root = this.resolveDirectory(kind);
+    if (!root) throw errors.invalidInput("该类型尚未启用");
+    if (relativeDir && (!spec.nested || !/^[a-z][a-z0-9_-]*(\/[a-z][a-z0-9_-]*)*$/.test(relativeDir))) throw errors.invalidInput("语义文件目录无效");
     const prefix = ID_PREFIX[kind];
     if (reservedId !== undefined && !isId(reservedId, prefix)) throw errors.invalidInput("预留的对象 ID 不符合文件类型");
     const id = reservedId ?? newId(prefix);
@@ -120,12 +137,13 @@ export class SemanticRepository {
     const parsed = spec.schema.safeParse(full);
     if (!parsed.success) throw errors.invalidInput("字段不符合要求", parsed.error.issues);
     const title = String((full as Record<string, unknown>)[spec.titleField] ?? kind);
-    const rel = `${spec.dir}/${semanticFilename(title, id)}`;
+    const rel = `${relativeDir ? `${root}/${relativeDir}` : root}/${semanticFilename(title, id)}`;
     const yamlText = stringify(full, { lineWidth: 0 });
     const text = joinDocument({ bom: "", eol: "\n", yaml: yamlText, body: body.length && !body.startsWith("\n") ? `\n${body}` : body });
-    const { version } = await this.files.write(rel, Buffer.from(text), { expectedVersion: null, ...(beforeCommit && { beforeCommit }) });
-    this.onWritten?.([rel]);
-    return { kind, id, path: rel, version, data: parsed.data as Record<string, unknown>, body: splitDocument(text).body, readOnly: false };
+    const bytes = Buffer.from(text);
+    const step = { action: "write", path: rel, bytes, expectedVersion: null } as const;
+    const entity: Entity = { kind, id, path: rel, version: versionOf(bytes), data: parsed.data as Record<string, unknown>, body: splitDocument(text).body, readOnly: false };
+    return { entity, step };
   }
 
   /**
@@ -152,7 +170,7 @@ export class SemanticRepository {
     const check = spec.schema.safeParse(merged);
     if (!check.success) throw errors.invalidInput("字段不符合要求", check.error.issues);
     const title = String((check.data as Record<string, unknown>)[spec.titleField] ?? "");
-    const wantPath = `${spec.dir}/${semanticFilename(title, id)}`;
+    const wantPath = `${path.posix.dirname(cur.path)}/${semanticFilename(title, id)}`;
     const bytes = Buffer.from(next);
     if (wantPath === cur.path) {
       const { version } = await this.files.write(cur.path, bytes, { expectedVersion, ...(beforeCommit && { beforeCommit }) });
@@ -190,6 +208,6 @@ export class SemanticRepository {
 
   /** 目录是否存在某 kind 的任意文件（路径展示用）。 */
   dirOf(kind: KindName): string {
-    return path.posix.join(KINDS[kind].dir);
+    return this.resolveDirectory(kind) ?? KINDS[kind].dir;
   }
 }

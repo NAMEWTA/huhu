@@ -1,5 +1,5 @@
 import type { IncomingMessage, Server } from "node:http";
-import { isWorkbenchCaller, type Caller } from "@huhu/contracts";
+import { isWorkbenchCaller, type Caller, type HuhuEvent } from "@huhu/contracts";
 import { WebSocket, WebSocketServer } from "ws";
 import type { EventBus } from "../context.js";
 import { EventReplay, EVENT_SOCKET_BYTES, eventFrame, type EventFrame } from "./ws-events.js";
@@ -11,6 +11,7 @@ interface StreamOptions {
   terminal?: TerminalBridge;
   authorize(req: IncomingMessage, terminal: boolean): { caller: Caller; signal: AbortSignal } | { status: number };
   bearerProtocol?: boolean;
+  filterEvent?(caller: Caller, event: HuhuEvent): HuhuEvent | null;
 }
 
 /**
@@ -21,7 +22,8 @@ interface StreamOptions {
  */
 export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
   const replay = new EventReplay();
-  const eventClients = new Set<WebSocket>();
+  const eventClients = new Map<WebSocket, Caller>();
+  const scoped = new Map<Caller, EventReplay>();
   const credentials = new Map<AbortSignal, { clients: Set<WebSocket>; revoke: () => void }>();
   const wss = new WebSocketServer({
     noServer: true,
@@ -38,11 +40,22 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
     }
     ws.send(frame.text);
   };
-  const resync = () => eventFrame({ type: "resync", seq: replay.lastSeq, epoch: replay.epoch });
+  const resync = (journal: EventReplay) => eventFrame({ type: "resync", seq: journal.lastSeq, epoch: journal.epoch });
   const unsubscribe = options.events.subscribe((event) => {
-    const { frame } = replay.push(event);
-    const message = frame ?? resync();
-    for (const ws of eventClients) send(ws, message);
+    if (!options.filterEvent) {
+      const { frame } = replay.push(event);
+      for (const ws of eventClients.keys()) send(ws, frame ?? resync(replay));
+      return;
+    }
+    const reset = event.type === "knowledge.policyChanged" || (event.type === "plugin.stateChanged" && (event.payload as { id?: string }).id === "notes");
+    for (const [caller, prior] of scoped) {
+      const filtered = options.filterEvent(caller, event);
+      if (!filtered && !reset) continue;
+      const journal = reset ? new EventReplay() : prior;
+      if (reset) scoped.set(caller, journal);
+      const frame = reset ? resync(journal) : journal.push(filtered!).frame ?? resync(journal);
+      for (const [ws, identity] of eventClients) if (identity === caller) send(ws, frame);
+    }
   });
 
   server.on("upgrade", (req, socket, head) => {
@@ -100,15 +113,25 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
         return;
       }
 
-      eventClients.add(ws);
+      const caller = principal.caller;
+      eventClients.set(ws, caller);
+      let journal = replay;
+      if (options.filterEvent) {
+        journal = scoped.get(caller) ?? new EventReplay();
+        if (!scoped.has(caller)) {
+          scoped.set(caller, journal);
+          signal.addEventListener("abort", () => scoped.delete(caller), { once: true });
+        }
+      }
       const last = url.searchParams.get("lastSeq");
       const epoch = url.searchParams.get("epoch");
       if (last === null) {
-        send(ws, eventFrame({ type: "hello", seq: replay.lastSeq, epoch: replay.epoch }));
+        send(ws, eventFrame({ type: "hello", seq: journal.lastSeq, epoch: journal.epoch }));
       } else {
-        const result = epoch !== null && epoch !== replay.epoch ? { resync: true as const } : replay.since(Number(last));
-        if (result.resync || result.events.reduce((bytes, { frame }) => bytes + frame.bytes, 0) > EVENT_SOCKET_BYTES) {
-          send(ws, resync());
+        const result = epoch !== null && epoch !== journal.epoch ? { resync: true as const } : journal.since(Number(last));
+        if (result.resync || result.events.some(({ event }) => options.filterEvent?.(caller, event) === null)
+          || result.events.reduce((bytes, { frame }) => bytes + frame.bytes, 0) > EVENT_SOCKET_BYTES) {
+          send(ws, resync(journal));
         } else {
           for (const { frame } of result.events) send(ws, frame);
         }
@@ -121,6 +144,7 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
     activeConnections: () => wss.clients.size,
     close: () => {
       unsubscribe();
+      scoped.clear();
       for (const ws of wss.clients) ws.terminate();
       wss.close();
     },

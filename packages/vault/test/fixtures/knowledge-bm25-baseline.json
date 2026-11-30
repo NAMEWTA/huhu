@@ -1,0 +1,67 @@
+{
+  "baselineCommit": "9cfd322c374bad1cd01dea1a8f464e2f78145c22",
+  "fixturesDigest": "ff3b6629bcd4105555dde7c4b6316596c8f6a6e7750d96f4b610ef04166e4ee4",
+  "limit": 5,
+  "rankedRefs": {
+    "single-cjk": [
+      "src-routing01@r1"
+    ],
+    "two-cjk": [
+      "src-routing01@r1"
+    ],
+    "simplified": [
+      "src-routing01@r1"
+    ],
+    "traditional": [
+      "src-routing02@r1"
+    ],
+    "english": [
+      "src-request01@r1"
+    ],
+    "identifier": [
+      "src-request01@r1"
+    ],
+    "path": [
+      "src-request01@r1"
+    ],
+    "cross-doc": [
+      "src-metrics01@r1",
+      "src-metrics02@r1"
+    ],
+    "different-basis": [
+      "src-metrics02@r1"
+    ],
+    "same-name": [
+      "src-metrics01@r1",
+      "src-metrics03@r1"
+    ],
+    "authorized": [
+      "src-metrics01@r1"
+    ],
+    "old-decision": [
+      "src-deploy001@r1"
+    ],
+    "new-decision": [
+      "src-deploy001@r2"
+    ],
+    "long-fork": [
+      "src-session02@r1",
+      "src-session01@r1"
+    ],
+    "no-answer": [],
+    "injection": [
+      "src-unsafe001@r1"
+    ],
+    "before-counterevidence": [
+      "src-canary001@r1"
+    ],
+    "new-counterevidence": [
+      "src-canary001@r1",
+      "src-canary002@r1"
+    ],
+    "after-forget": [],
+    "coverage": [
+      "src-pdf000001@r1"
+    ]
+  }
+}

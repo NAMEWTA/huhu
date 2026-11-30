@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { errors, ToolAccessFileSchema, type ToolAccessResources, type ToolAccessSnapshot } from "@huhu/contracts";
+import { errors, TOOL_ACCESS_RESOURCE_GROUPS, ToolAccessFileSchema, ToolAccessResourcesSchema, type ToolAccessResources, type ToolAccessSnapshot } from "@huhu/contracts";
 import { versionOf, type VaultFiles } from "@huhu/vault";
 
 export const TOOL_ACCESS_FILE = ".huhu/gateway/tool-access.json";
@@ -17,6 +17,16 @@ export function toolSelection(policy: ToolAccessSnapshot, name: string): boolean
 
 export function toolResourceIds(policy: ToolAccessSnapshot, group: keyof ToolAccessResources): readonly string[] {
   return policy.state === "ready" ? (policy.resources?.[group] ?? []) : [];
+}
+
+export function toolResourceChanges(policy: ToolAccessSnapshot, patch: ToolAccessResources | undefined) {
+  return TOOL_ACCESS_RESOURCE_GROUPS.flatMap((group) => {
+    const selection = patch?.[group];
+    if (!selection) return [];
+    const before = new Set(toolResourceIds(policy, group));
+    const added = selection.filter((id) => !before.has(id));
+    return added.length || selection.length !== before.size ? [{ group, added }] : [];
+  });
 }
 
 /** 每个 Vault 的工具开放策略。内置插件启停使用独立的 plugins.json。 */
@@ -73,14 +83,13 @@ export class ExposureStore {
       if (policy.state === "error") throw errors.invalidInput(policy.message, { reason: policy.reason });
       if (expectedRevision !== undefined && policy.revision !== expectedRevision) throw errors.versionConflict(String(policy.revision));
       assertCurrentCatalog?.();
-      const previouslySelected = new Set(toolResourceIds(policy, "ssh.hosts"));
-      const selected = resources?.["ssh.hosts"];
-      const sameResources = !selected || (selected.length === previouslySelected.size && selected.every((id) => previouslySelected.has(id)));
+      const patch = resources && ToolAccessResourcesSchema.parse(resources);
+      const sameResources = toolResourceChanges(policy, patch).length === 0;
       if (sameResources && changes.every(({ capability, exposed }) => toolSelection(policy, capability) === exposed)) return { revision: policy.revision, changed: false };
       if (policy.revision === Number.MAX_SAFE_INTEGER) throw errors.invalidInput("工具开放配置的版本已达上限");
       const revision = policy.revision + 1;
       const choices = { ...policy.choices, ...Object.fromEntries(changes.map(({ capability, exposed }) => [capability, exposed])) };
-      await this.writePolicy(revision, choices, policy.version, resources ?? policy.resources);
+      await this.writePolicy(revision, choices, policy.version, patch ? { ...policy.resources, ...patch } : policy.resources);
       return { revision, changed: true };
     });
     this.pending = save.catch(() => undefined);

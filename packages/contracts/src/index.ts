@@ -17,3 +17,7 @@ export * from "./ledger.js";
 export * from "./mcp-routing.js";
 export * from "./system-deletion.js";
 export * from "./knowledge-properties.js";
+export * from "./knowledge.js";
+export * from "./knowledge-read.js";
+export * from "./knowledge-capabilities.js";
+export * from "./knowledge-access.js";

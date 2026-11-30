@@ -68,6 +68,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const reveal = treeReveal?.tab === tab ? treeReveal : null;
   const [error, setError] = useState<string | null>(null);
   useEngineEvents((event) => {
+    if (event.type === "knowledge.policyChanged") documentSessions.revalidateBrowserAccess(vaultId);
     if (event.type !== "vault.fileChanged") return;
     const { path, change, from, writeId } = event.payload as EventPayload<"vault.fileChanged">;
     const removed = change === "deleted" ? path : change === "renamed" ? from : undefined;

@@ -52,7 +52,8 @@ interface NotesPreferences {
 function withExtension(name: string, ext: string): string {
   return ext && name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
 }
-const SEMANTIC_DIRS = new Set(Object.values(KINDS).map((k) => k.dir));
+// Knowledge roots become managed after explicit adoption. An existing directory can remain ordinary.
+const SEMANTIC_DIRS = new Set(Object.entries(KINDS).filter(([kind]) => kind !== "memory" && kind !== "wiki").map(([, spec]) => spec.dir));
 /** 笔记 = 普通 Markdown。Tasks/、Automations/ 等语义目录里的文件由各自的插件管理，不是笔记。 */
 const isNoteFile = (p: string) => /\.md$/i.test(p) && !SEMANTIC_DIRS.has(p.split("/")[0] ?? "");
 const TEMPLATE_FOLDER = "模板";
@@ -595,7 +596,7 @@ export class NotesService {
   }
 
   /** 编辑器保存：必须带 expectedVersion，冲突时返回 VERSION_CONFLICT。 */
-  async save(rel: string, text: string, expectedVersion: string): Promise<{ version: string; previous: { text: string; version: string }; noteIndex?: NoteIndexDelta }> {
+  async save(rel: string, text: string, expectedVersion: string, beforeCommit?: () => void): Promise<{ version: string; previous: { text: string; version: string }; noteIndex?: NoteIndexDelta }> {
     const norm = normalizeRelPath(rel);
     const file = this.d.files.read(norm);
     if (!file) throw errors.notFound(`文件不存在：${rel}`);
@@ -610,7 +611,7 @@ export class NotesService {
     }
     if (file.bytes.includes(0)) throw errors.invalidInput("不能把二进制文件当作文本覆盖");
     if (textViewerLimit(norm) === HTML_LIMIT && Buffer.byteLength(text, "utf8") > HTML_LIMIT) throw errors.invalidInput("HTML 正文超过 8 MiB，请缩小内容后重试保存");
-    const r = await this.d.files.write(norm, Buffer.from(text), { expectedVersion });
+    const r = await this.d.files.write(norm, Buffer.from(text), { expectedVersion, ...(beforeCommit && { beforeCommit }) });
     const index = this.d.index;
     const before = index.treeRevision;
     const previousEntry = index.entry(norm);

@@ -1,5 +1,6 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync, type BigIntStats } from "node:fs";
 import path from "node:path";
+import { KINDS } from "@huhu/contracts";
 import { splitDocument, parseFrontmatter } from "../semantic/frontmatter.js";
 import { isIgnored, takeSnapshot } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
@@ -170,15 +171,17 @@ export class VaultIndex {
     const body = splitDocument(text).body;
     const meta = fm.data["huhu"] as { kind?: unknown; id?: unknown } | undefined;
     const huhuKind = typeof meta?.kind === "string" ? meta.kind : undefined;
+    const knowledgeKind = huhuKind === "memory" || huhuKind === "wiki" ? huhuKind : undefined;
+    const typedKnowledge = knowledgeKind && KINDS[knowledgeKind].schema.safeParse(fm.data).success;
     // 文件夹笔记（文件夹里的 index.md）没有显式标题时，以文件夹名为标题（不取 H1）
     const folder = folderNoteDir(rel);
     const title = typeof fm.data["title"] === "string" ? (fm.data["title"] as string) : folder !== null ? path.posix.basename(folder) : (/^#\s+(.+)$/m.exec(body)?.[1] ?? base);
     const yamlTags = fm.data["tags"];
     const tags = [...new Set((Array.isArray(yamlTags) ? yamlTags : [yamlTags]).flatMap((tag) => typeof tag === "string" && tag.trim() ? [tag.trim()] : []))];
     const links = parseWikiLinks(body);
-    if (!huhuKind) notes.set(rel, { path: rel, title, tags, links });
+    if (!huhuKind || typedKnowledge) notes.set(rel, { path: rel, title, tags, links });
     else notes.delete(rel);
-    const id = (huhuKind === "task" || huhuKind === "capture") && typeof meta?.id === "string" ? meta.id : undefined;
+    const id = (huhuKind === "task" || huhuKind === "capture" || typedKnowledge) && typeof meta?.id === "string" ? meta.id : undefined;
     search.upsert({ path: rel, kind: huhuKind ?? "note", title, body, tags: tags.join(" "), ...(id && { id }) });
   }
 
@@ -323,7 +326,7 @@ export class VaultIndex {
     return selected.map((path) => this.tree.get(path)!);
   }
 
-  query(term: string, opts: { kind?: string; limit?: number } = {}): { indexing: boolean; hits: SearchHit[] } {
+  query(term: string, opts: { kind?: string; limit?: number; allow?: (path: string) => boolean } = {}): { indexing: boolean; hits: SearchHit[] } {
     return { indexing: this._indexing, hits: this.search.query(term, opts) };
   }
 
@@ -353,9 +356,12 @@ export class VaultIndex {
   }
 
   /** 全部标签及出现的笔记数（标签云用）。 */
-  allTags(): { tag: string; count: number }[] {
+  allTags(allow?: (path: string) => boolean): { tag: string; count: number }[] {
     const m = new Map<string, number>();
-    for (const n of this.notes.values()) for (const t of new Set(n.tags)) m.set(t, (m.get(t) ?? 0) + 1);
+    for (const n of this.notes.values()) {
+      if (allow && !allow(n.path)) continue;
+      for (const t of new Set(n.tags)) m.set(t, (m.get(t) ?? 0) + 1);
+    }
     return [...m.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }
 
@@ -363,9 +369,9 @@ export class VaultIndex {
     return this.notes.get(rel)?.tags ?? [];
   }
 
-  counts(): Record<string, number> {
+  counts(allow?: (path: string) => boolean): Record<string, number> {
     let files = 0;
-    for (const e of this.tree.values()) if (e.type === "file") files++;
-    return { files, notes: this.notes.size };
+    for (const e of this.tree.values()) if (e.type === "file" && (!allow || allow(e.path))) files++;
+    return { files, notes: allow ? [...this.notes.keys()].filter(allow).length : this.notes.size };
   }
 }

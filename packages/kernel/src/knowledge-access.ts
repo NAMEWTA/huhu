@@ -1,0 +1,195 @@
+import { lstatSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import path from "node:path";
+import { errors, KnowledgePurpose, type KnowledgeScope, type McpSessionIdentity } from "@huhu/contracts";
+import { normalizeRelPath } from "@huhu/vault";
+import { z } from "zod";
+
+type Purpose = typeof KnowledgePurpose.options[number];
+export type KnowledgePathRule = {
+  path: string;
+  id?: string;
+  scope: KnowledgeScope;
+  purposes: readonly Purpose[];
+  state: "admitted" | "pending" | "withdrawn";
+  /** Bind generic file reads to a specific accepted set of bytes. */
+  current?: () => boolean;
+};
+
+export interface KnowledgeAccessState {
+  active: boolean;
+  available: boolean;
+  revision?: number;
+  roots: readonly string[];
+  paths: readonly KnowledgePathRule[];
+  grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
+}
+export type KnowledgeActor = { caller: string; subject: string; session?: McpSessionIdentity | undefined };
+export type KnowledgeBinding = { paths: string[]; ids: string[]; purpose: Purpose; subtree: boolean; whole: boolean; stamp?: string | undefined };
+export const KnowledgeBindingSchema = z.strictObject({
+  paths: z.array(z.string()), ids: z.array(z.string()), purpose: KnowledgePurpose,
+  subtree: z.boolean(), whole: z.boolean(),
+  stamp: z.string().optional(),
+});
+
+const DEFAULT_ROOTS = ["Memories", "Evidence", "Wiki", "Memory/Core", "SkillDrafts"];
+const PATH_KEYS = ["path", "dir", "folder", "targetDir", "notePath", "templatePath", "from", "to", "rel", "sourcePath", "originalPath"];
+const ID_KEYS = ["id", "noteId", "documentId", "sourceId", "pageId"];
+const VISIBLE_IDS = /^(?:note|src|mem|wiki|evd|clm)-[a-z0-9]+$/;
+const DOCUMENT_SURFACES = /^(?:vault|notes|comments|folders|archives|history|git|sync|conflicts|knowledge|memory|wiki)\./;
+const POLICY = /^knowledge\.policy\./;
+const AT_OR_UNDER = (entry: string, base: string) => entry === base || entry.startsWith(base + "/");
+const KEY = (value: string) => value.normalize("NFC").toLowerCase();
+const denied = () => errors.notFound("资料不存在或不可访问");
+const object = (value: unknown): Record<string, unknown> | undefined =>
+  value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+
+function matchingScope(scope: KnowledgeScope, grant: KnowledgeScope): boolean {
+  return Object.entries(scope).every(([key, val]) => grant[key as keyof KnowledgeScope] === val)
+    && Object.entries(grant).every(([key, val]) => scope[key as keyof KnowledgeScope] === val);
+}
+
+export function knowledgeSurface(capability: string): boolean {
+  return (DOCUMENT_SURFACES.test(capability) && !POLICY.test(capability)) || capability === "home.notes.recent" || capability === "home.summary";
+}
+
+export function bindKnowledgeResources(capability: string, input: unknown, write = false): KnowledgeBinding | undefined {
+  if (!knowledgeSurface(capability)) return;
+  const data = object(input) ?? {};
+  const paths = PATH_KEYS.flatMap((key) => typeof data[key] === "string" && data[key] && !(key === "dir" && data[key] === ".") ? [data[key] as string] : []);
+  if (Array.isArray(data.paths)) paths.push(...data.paths.filter((value): value is string => typeof value === "string" && !!value));
+  const ids = ID_KEYS.flatMap((key) => {
+    const id = data[key];
+    return typeof id === "string" && VISIBLE_IDS.test(id) ? [id] : [];
+  });
+  const history = capability.startsWith("history.");
+  const whole = /^(?:git|sync|conflicts)\./.test(capability)
+    || /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$|vault\.importPackage$)/.test(capability);
+  const purpose = capability === "vault.exportPackage" ? "export" : history ? "evidence" : "recall";
+  return { paths, ids, purpose, subtree: (write && !capability.startsWith("notes.draft.")) || history, whole };
+}
+
+/** Kernel consumes authority through this port even when the producing plugin is disabled. */
+export class KnowledgeAccessGate {
+  constructor(
+    private readonly root: string,
+    private readonly load: () => KnowledgeAccessState,
+    private readonly externalScopes: () => readonly string[],
+  ) {}
+
+  private state(): KnowledgeAccessState {
+    try {
+      return this.load();
+    } catch {
+      return { active: true, available: false, roots: DEFAULT_ROOTS, paths: [], grants: [] };
+    }
+  }
+
+  guard(actor: KnowledgeActor) {
+    const state = this.state();
+    const owner = actor.caller === "desktop" && actor.subject === "desktop";
+    const selected = owner ? [] : this.externalScopes();
+    const credential = actor.session && `mcp:${actor.session.credentialId}`;
+    const grants = owner ? [] : state.grants.filter((grant) => grant.subject === actor.subject || grant.subject === credential);
+    const stamp = createHash("sha256").update(JSON.stringify([state.available, state.revision, [...selected].sort(), grants, state.paths.map(({ path, state }) => [path, state])])).digest("hex");
+    const roots = state.roots.map(KEY);
+    const rules = state.paths.map((rule) => ({ rule, key: KEY(rule.path) }));
+    const visibleRule = (rule: KnowledgePathRule, purpose: Purpose) => {
+      if (!state.available || rule.state !== "admitted" || rule.current?.() === false) return false;
+      if (owner) return true;
+      const scopeId = rule.scope.scopeId;
+      return !!scopeId && selected.includes(scopeId) && rule.purposes.includes(purpose)
+        && grants.some((grant) => grant.purposes.includes(purpose) && matchingScope(rule.scope, grant.scope));
+    };
+    const aliases = (relative: string) => {
+      const normalized = normalizeRelPath(relative);
+      const initial = KEY(normalized);
+      const absolute = path.join(this.root, normalized);
+      if (!state.active) return [initial];
+      try {
+        const actual = realpathSync(absolute);
+        const rel = path.relative(realpathSync(this.root), actual).split(path.sep).join("/");
+        if (rel === ".." || rel.startsWith("../") || path.posix.isAbsolute(rel)) return [];
+        const info = lstatSync(actual);
+        if (info.isFile() && info.nlink > 1) return [];
+        return [initial, KEY(rel)];
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code === "ENOENT" ? [initial] : [];
+      }
+    };
+    const allowPath = (relative: string, purpose: Purpose = "recall", subtree = false): boolean => {
+      if (!state.active) return true;
+      try {
+        const candidates = aliases(relative);
+        if (!candidates.length) return false;
+        return candidates.every((candidate) => {
+          if (AT_OR_UNDER(candidate, ".huhu/knowledge")) return false;
+          if (!state.available) return false;
+          const matches = rules.filter(({ key }) => AT_OR_UNDER(candidate, key) || (subtree && AT_OR_UNDER(key, candidate)));
+          const managed = roots.some((root) => AT_OR_UNDER(candidate, root) || (subtree && AT_OR_UNDER(root, candidate)));
+          if (subtree && (managed || matches.length)) return false;
+          if (managed && !matches.length && !rules.some(({ key, rule }) => AT_OR_UNDER(key, candidate) && visibleRule(rule, purpose))) return false;
+          if (purpose === "evidence" && (managed || matches.length)) return false;
+          return matches.every(({ rule }) => visibleRule(rule, purpose));
+        });
+      } catch {
+        return false;
+      }
+    };
+    const allowId = (id: string, purpose: Purpose = "recall") => {
+      if (!state.active) return true;
+      if (!state.available) return false;
+      const matches = rules.filter(({ rule }) => rule.id === id);
+      if (matches.length) return !matches.some(({ rule }) => rule.state === "withdrawn") && matches.some(({ rule }) => allowPath(rule.path, purpose));
+      return !/^(?:src|mem|wiki|evd|clm)-/.test(id);
+    };
+    return {
+      active: state.active,
+      stamp,
+      allowPath,
+      allowId,
+      canBackUp: state.available && owner && rules.every(({ rule }) => visibleRule(rule, "export")),
+      assert: (binding: KnowledgeBinding | undefined) => {
+        if (!binding || !state.active) return;
+        if ((binding.stamp && binding.stamp !== stamp) || (binding.whole && (!state.available || roots.length > 0 || rules.length > 0))
+          || binding.paths.some((rel) => !allowPath(rel, binding.purpose, binding.subtree))
+          || binding.ids.some((id) => !allowId(id, binding.purpose))) throw denied();
+      },
+      deniesBulk: !state.available || roots.length > 0 || rules.length > 0,
+    };
+  }
+
+  /** Validate current bindings on first response and on every replay. */
+  project(actor: KnowledgeActor, capability: string, binding: KnowledgeBinding | undefined, value: unknown): unknown {
+    if (!knowledgeSurface(capability)) return value;
+    const guard = this.guard(actor);
+    if (!guard.active) return value;
+    guard.assert(binding);
+    if (capability === "vault.exportPackage" || capability === "vault.importPackage") return value;
+    const visible = (item: unknown) => {
+      const data = object(item);
+      if (!data) return typeof item !== "string" || guard.allowPath(item);
+      return PATH_KEYS.every((key) => typeof data[key] !== "string" || !data[key] || guard.allowPath(data[key]))
+        && ID_KEYS.every((key) => typeof data[key] !== "string" || !VISIBLE_IDS.test(data[key]) || guard.allowId(data[key]));
+    };
+    if (Array.isArray(value)) return value.filter(visible);
+    const data = object(value);
+    if (!data) return value;
+    if (!visible(data)) throw denied();
+    const projected = { ...data };
+    for (const key of ["entries", "hits", "backlinks", "paths", "files", "targets", "hiddenPaths", "recentNotes"]) {
+      const rows = projected[key];
+      if (Array.isArray(rows)) projected[key] = rows.filter(visible);
+    }
+    return projected;
+  }
+
+  allowsEvent(actor: KnowledgeActor, type: string, payload: unknown): boolean {
+    if (!/^(?:vault\.|entity\.changed$)/.test(type)) return true;
+    const guard = this.guard(actor);
+    if (!guard.active) return true;
+    const data = object(payload) ?? {};
+    return PATH_KEYS.every((key) => typeof data[key] !== "string" || !data[key] || guard.allowPath(data[key]))
+      && ID_KEYS.every((key) => typeof data[key] !== "string" || !VISIBLE_IDS.test(data[key]) || guard.allowId(data[key]));
+  }
+}

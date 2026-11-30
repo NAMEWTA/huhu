@@ -1,0 +1,139 @@
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { type Caller, type CapabilityResult, type KnowledgeScope, type McpSessionPrincipal } from "@huhu/contracts";
+import { readBoundedZip, Vault, VaultIndex } from "@huhu/vault";
+import { assert, expect, test } from "vitest";
+import { z } from "zod";
+import {
+  CapabilityRegistry, Dispatcher, ExposureStore, GatewayAudit, IdempotencyStore, KnowledgeAccessGate, OperationReceipts,
+  defineCapability, registerPackageCapabilities, registerVaultCapabilities, type KnowledgeAccessState,
+} from "../src/index.js";
+
+function data<T = unknown>(result: CapabilityResult<unknown>): T {
+  assert(result.ok, JSON.stringify(result));
+  return result.data as T;
+}
+
+test.each(["ssh-first", "knowledge-first"] as const)("resource patch CAS preserves the other group (%s)", async (order) => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-scope-cas-"));
+  const vault = await Vault.open(directory.path, { create: true });
+  const store = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  try {
+    await store.initialize([]);
+    const ssh = { "ssh.hosts": ["host-example1"] };
+    const knowledge = { "knowledge.scopes": ["scope-example1"] };
+    const [first, later] = order === "ssh-first" ? [ssh, knowledge] : [knowledge, ssh];
+    expect(await store.setMany([], 0, undefined, first)).toEqual({ revision: 1, changed: true });
+    await expect(store.setMany([], 0, undefined, later)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(await store.setMany([], 1, undefined, later)).toEqual({ revision: 2, changed: true });
+    expect(await store.setMany([], 2, undefined, knowledge)).toEqual({ revision: 2, changed: false });
+    expect(store.snapshot()).toMatchObject({ revision: 2, resources: { ...ssh, ...knowledge } });
+  } finally {
+    await vault.close();
+  }
+  const reopened = await Vault.open(directory.path);
+  try {
+    const actual = new ExposureStore(reopened.files, path.join(reopened.stateDir, "plugins.json"));
+    expect(actual.snapshot()).toMatchObject({ revision: 2, resources: { "ssh.hosts": ["host-example1"], "knowledge.scopes": ["scope-example1"] } });
+    expect(await actual.setMany([], 2, undefined, { "knowledge.scopes": [] })).toEqual({ revision: 3, changed: true });
+    expect(actual.snapshot()).toMatchObject({ revision: 3, resources: { "ssh.hosts": ["host-example1"], "knowledge.scopes": [] } });
+  } finally {
+    await reopened.close();
+  }
+});
+
+test("one live authority protects listing, search, bytes, deferred results, export, and event recovery", async () => {
+  using workspace = mkdtempDisposableSync(path.join(tmpdir(), "huhu-knowledge-access-"));
+  const root = path.join(workspace.path, "vault");
+  mkdirSync(path.join(root, "Projects"), { recursive: true });
+  const allowed = "Projects/Granted.md";
+  const denied = "Projects/Unlisted.md";
+  const attachment = "Projects/Attachment.png";
+  const privateText = "private-canary text";
+  writeFileSync(path.join(root, allowed), "both materials for project");
+  writeFileSync(path.join(root, denied), `# different scope\n${privateText}\nboth materials for project`);
+  writeFileSync(path.join(root, attachment), "attachment");
+  const vault = await Vault.open(root, { create: true });
+  try {
+    const scopeA: KnowledgeScope = { scopeId: "scope-examplea", projectId: "a" };
+    const scopeB: KnowledgeScope = { scopeId: "scope-exampleb", projectId: "b" };
+    const actorA = "web:scope-a";
+    const actorB = "web:scope-b";
+    const session: McpSessionPrincipal = {
+      signal: new AbortController().signal,
+      identity: { caller: "http", entry: "mcp-http", credentialId: "fixture-credential", clientSessionId: "fixture-session", vaultInstance: vault.id, serviceGeneration: "fixture" },
+    };
+    const grants: KnowledgeAccessState["grants"] = [
+      { subject: actorA, scope: scopeA, purposes: ["recall"] },
+      { subject: actorB, scope: scopeB, purposes: ["recall"] },
+      { subject: "cli-subject", scope: scopeA, purposes: ["recall", "export"] },
+      { subject: "mcp:fixture-credential", scope: scopeA, purposes: ["recall"] },
+    ];
+    let state: KnowledgeAccessState = {
+      active: true, available: true, revision: 1, roots: ["Memories"], grants,
+      paths: [
+        { path: allowed, id: "note-examplea", scope: scopeA, state: "admitted", purposes: ["recall", "export"] },
+        { path: denied, id: "note-exampleb", scope: scopeB, state: "admitted", purposes: ["recall"] },
+        { path: attachment, id: "src-examplea", scope: scopeA, state: "admitted", purposes: ["recall"] },
+      ],
+    };
+    const gate = new KnowledgeAccessGate(root, () => state, () => ["scope-examplea", "scope-exampleb"]);
+    const registry = new CapabilityRegistry();
+    const index = new VaultIndex(root);
+    await index.build();
+    registerVaultCapabilities(registry, vault, index);
+    registerPackageCapabilities(registry, vault);
+    let writes = 0;
+    registry.register(defineCapability({
+      name: "notes.draft.save", plugin: "fixture", scope: "write", idempotency: "durable", exposable: true, defaultExposed: false,
+      input: z.object({ path: z.string() }), output: z.object({ title: z.string(), body: z.string() }),
+      handler: () => ({ title: "stored fixture", body: `receipt body ${++writes}` }),
+    }));
+    const ledger = new OperationReceipts(path.join(vault.runtimeDir, "knowledge-access-intents.ndjson"));
+    const makeDispatcher = () => new Dispatcher({
+      registry, knowledgeAccess: gate, audit: new GatewayAudit(), idempotency: new IdempotencyStore(),
+      isPluginEnabled: () => true, grantedPermissions: () => [], pluginOrigin: () => "builtin",
+      toolAccess: () => ({ state: "ready", revision: 1, choices: Object.fromEntries(registry.list().map((def) => [def.name, true])) }),
+      operations: { ledger, vaultInstance: vault.id },
+    });
+    const dispatcher = makeDispatcher();
+    const call = (caller: Caller, capability: string, input: object, principal: string | McpSessionPrincipal = caller, intentKey?: string) =>
+      dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey && { intentKey }) }, undefined, principal);
+    expect(data(await call(actorA, "vault.list", { dir: "Projects" }))).toMatchObject({ total: 2, entries: [{ path: attachment }, { path: allowed }] });
+    expect(data(await call(actorB, "vault.list", { dir: "Projects" }))).toMatchObject({ total: 1, entries: [{ path: denied }] });
+    expect(data(await call("desktop", "vault.readFile", { path: denied }))).toMatchObject({ text: expect.stringContaining(privateText) });
+    const missing = await call(actorA, "vault.readFile", { path: "Projects/no-such-file.md" });
+    expect(await call(actorA, "vault.readFile", { path: denied })).toEqual(missing);
+    expect(data(await call(actorA, "vault.readRange", { path: attachment, offset: 0, length: 4 }))).toMatchObject({ base64: "YXR0YQ==" });
+    expect(data(await call(actorA, "vault.search", { query: "both materials", limit: 1 }))).toMatchObject({ hits: [{ path: allowed }] });
+    expect(data(await call("cli", "vault.indexEntries", {}, "cli-subject"))).toEqual(expect.not.arrayContaining([expect.objectContaining({ path: denied })]));
+    const packageId = randomUUID();
+    const issued = await call("cli", "vault.exportPackage", { packageId }, "cli-subject", "export-known");
+    const archive = data<{ path: string }>(issued);
+    const selection = readBoundedZip(readFileSync(archive.path), { archiveBytes: 1048576, entryBytes: 65536, totalBytes: 1048576, entries: 100 });
+    expect(selection.has(allowed)).toBe(true);
+    expect(selection.has(denied)).toBe(false);
+    const event = { id: "event", vaultId: vault.id, type: "vault.fileChanged", at: "", payload: { path: allowed, change: "modified" } } as const;
+    expect(dispatcher.filterKnowledgeEvent(actorA, event)).not.toBeNull();
+    expect(dispatcher.filterKnowledgeEvent(actorB, event)).toBeNull();
+    const intent = "durable-draft";
+    const first = await call("http", "notes.draft.save", { path: allowed }, session, intent);
+    assert(first.ok && first.opId, JSON.stringify(first));
+    expect(writes).toBe(1);
+    state = { ...state, revision: 2, grants: grants.filter((grant) => grant.scope.scopeId !== scopeA.scopeId) };
+    expect(dispatcher.filterKnowledgeEvent(actorA, event)).toBeNull();
+    expect(dispatcher.readOperation("http", session, { operationId: first.opId })).toEqual(missing);
+    expect(await call("http", "notes.draft.save", { path: allowed }, { ...session, recovered: true }, intent)).toEqual(missing);
+    expect(await call("http", "notes.draft.save", { path: allowed }, session, intent)).toEqual(missing);
+    expect(await call("cli", "vault.exportPackage", { packageId }, "cli-subject", "export-known")).toEqual(missing);
+    expect(writes).toBe(1);
+    state = { ...state, revision: 3, paths: state.paths.map((entry) => entry.path === allowed ? { ...entry, state: "withdrawn" } : entry) };
+    expect(await call("desktop", "vault.readFile", { path: allowed })).toEqual(missing);
+    state = { ...state, available: false };
+    expect(await call(actorB, "vault.readFile", { path: denied })).toEqual(missing);
+  } finally {
+    await vault.close();
+  }
+});

@@ -20,7 +20,7 @@ import {
 } from "@huhu/contracts";
 import { z } from "zod";
 import { bindCapability, defineCapabilityDescriptor, type CapabilityDefinition, type CapabilityRegistry } from "./define.js";
-import { toolResourceIds, toolSelection, type ExposureStore } from "../exposure.js";
+import { toolResourceChanges, toolResourceIds, toolSelection, type ExposureStore } from "../exposure.js";
 import { auditRecordSchema, type AuditRecord } from "../gateway-audit.js";
 import type { PluginManager } from "../plugin-manager.js";
 
@@ -75,7 +75,7 @@ export function registerSystemCapabilities(
   plugins: PluginManager,
   exposure: Pick<ExposureStore, "snapshot" | "setMany"> & { setPluginEnabled?(id: string, enabled: boolean): void; publishPolicyChange?(): void },
   gateway?: {
-    hasSavedSshHosts?(ids: readonly string[]): boolean;
+    resourceValidators?: Partial<Record<keyof ToolAccessResources, (ids: readonly string[]) => boolean>>;
     audit?: { list(): AuditRecord[]; clear(): void };
     mcp?: {
       status(): GatewayMcpStatus;
@@ -137,9 +137,11 @@ export function registerSystemCapabilities(
     return [...changes].map(([capability, exposed]) => ({ capability, exposed }));
   }
 
-  function checkResourceSelection(resources: ToolAccessResources | undefined, previouslySelected: readonly string[]) {
-    const added = resources?.["ssh.hosts"].filter((id) => !previouslySelected.includes(id));
-    if (added?.length && !gateway?.hasSavedSshHosts?.(added)) throw errors.invalidInput("只能授权已保存的 SSH 主机");
+  function checkResourceSelection(caller: string, resources: ToolAccessResources | undefined, policy: Parameters<typeof toolResourceChanges>[0]) {
+    if (caller !== "desktop" && resources?.["knowledge.scopes"]) throw errors.permissionDenied("知识资源授权");
+    for (const { group, added } of toolResourceChanges(policy, resources)) {
+      if (added.length && !gateway?.resourceValidators?.[group]?.(added)) throw errors.invalidInput(`资源组 ${group} 包含不存在的对象`);
+    }
   }
 
   let pluginChanges: Promise<unknown> = Promise.resolve();
@@ -236,7 +238,10 @@ export function registerSystemCapabilities(
       output: z.object({ mcp: GatewayMcpStatusSchema, tokens: z.number(), toolAccess: ToolAccessSnapshotSchema }),
       handler: ({ caller }) => {
         const policy = exposure.snapshot();
-        const toolAccess = policy.state === "ready" && !isWorkbenchCaller(caller) ? { state: policy.state, revision: policy.revision, choices: policy.choices } : policy;
+        const toolAccess = policy.state === "ready" && caller !== "desktop" ? {
+          state: policy.state, revision: policy.revision, choices: policy.choices,
+          ...(isWorkbenchCaller(caller) && policy.resources?.["ssh.hosts"] && { resources: { "ssh.hosts": policy.resources["ssh.hosts"] } }),
+        } : policy;
         const mcp = gateway?.mcp?.status() ?? { enabled: false, url: null, activePort: null, configuredPort: null, restartRequired: false };
         return { mcp, tokens: gateway?.tokens.list().length ?? 0, toolAccess };
       },
@@ -328,7 +333,7 @@ export function registerSystemCapabilities(
         const current = catalog();
         if (expectedRevision !== undefined && expectedRevision !== policy.revision) throw errors.versionConflict(String(policy.revision));
         if (expectedCatalog !== undefined && expectedCatalog !== current.revision) throw errors.versionConflict(current.revision);
-        checkResourceSelection(resources, toolResourceIds(policy, "ssh.hosts"));
+        checkResourceSelection(caller, resources, policy);
         const targets = verifiedChanges(changes, current.entries).map(({ capability, exposed }) => {
           const { cap, availability, risk, title } = current.entries.get(capability)!;
           return { capability, exposed, plugin: cap.plugin, scope: cap.scope, availability, risk, title, selected: toolSelection(policy, capability) };
@@ -360,7 +365,7 @@ export function registerSystemCapabilities(
           input.expectedRevision,
           () => {
             assertCatalog(catalog().revision);
-            checkResourceSelection(resources, toolResourceIds(exposure.snapshot(), "ssh.hosts"));
+            checkResourceSelection(caller, resources, exposure.snapshot());
           },
           resources,
         );
@@ -420,7 +425,7 @@ export function registerSystemCapabilities(
           const policy = exposure.snapshot();
           if (policy.state === "error") return { allowed: false, reason: policy.message };
           if (toolSelection(policy, cap.name) !== true) return { allowed: false, reason: "尚未开放：先在上面打开它的开关" };
-          if (cap.resourceGuarded && !toolResourceIds(policy, cap.resourceGuarded).length) return { allowed: false, reason: "尚未选择已授权的 SSH 主机" };
+          if (cap.resourceGuarded && !toolResourceIds(policy, cap.resourceGuarded).length) return { allowed: false, reason: "尚未选择此能力所需的授权资源" };
           const requirement = cap.externalIntentRequired ? "（需要持久意图键）" : cap.scope === "write" || cap.scope === "execute" ? "（需要幂等键）" : "";
           return { allowed: true, reason: `允许调用${requirement}` };
         };

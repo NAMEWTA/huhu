@@ -28,3 +28,4 @@ export { ModuleCredentials, type CredentialAction, type CredentialOwner, type Cr
 export { CredentialError, LocalProtectionError, type CredentialErrorCode, type LocalCredentialProtection } from "./credentials/protection.js";
 export { WebShareService } from "./server/web-share.js";
 export { registerWebShareCapabilities } from "./capabilities/web-share.js";
+export * from "./knowledge-access.js";

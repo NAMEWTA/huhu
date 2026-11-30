@@ -258,3 +258,23 @@ SOFTWARE.
 | [Open Knowledge 属性面板](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/components/PropertyPanel.tsx) · [阅读属性面板](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/components/ReadonlyPropertyPanel.tsx) · [正文标签](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/editor/extensions/tag-view.ts) | 复用已引入的属性面板和 YAML 编辑会话，在 [RichMarkdownEditor](../../packages/editor/src/rich/RichMarkdownEditor.tsx) 接入正文顶部和受管属性只读状态。Huhu 编辑器取消正文标签提升、渲染与建议，[Vault 索引](../../packages/vault/src/index/vault-index.ts) 读取 YAML。 |
 | [Electron 44.9.1 shell.trashItem](https://github.com/electron/electron/blob/v44.9.1/docs/api/shell.md#shelltrashitempath) | [桌面主进程](../../apps/desktop/src/main/engine-supervisor.ts) 在校验 Vault 路径及文件修订后调系统回收站，供桌面和获邀 Web 共用。 |
 | [trash 10.1.1 固定提交](https://github.com/sindresorhus/trash/tree/fb87a87ac4648ee6a4b5b70f0591676b3a3cc3a5) · [npm 发布包](https://registry.npmjs.org/trash/-/trash-10.1.1.tgz) | MIT。独立 Engine 调用发布包的单路径接口，关闭 glob。运行时依赖与完整性固定在根锁文件。 |
+### #18 Knowledge Wiki（M0）
+
+上游 Markdown 提示词、cell 12 的字符串值及默认常量冻结在 Notes 的 [wiki/prompts/](../../plugins/notes/src/engine/wiki/prompts/)，提交 `bb6b5831`。保留上游 MIT 声明。表中的 TypeScript 是后续实施落点，验证列指向负责验收行为的票据。
+
+| 编号 | 固定来源 | 冻结物与 TypeScript 落点 | 适配与验证 |
+| --- | --- | --- | --- |
+| R16-a | [notebook cell 12 `WIKI_SCHEMA`][r16-notebook] | `wiki/prompts/wiki_schema.md` → `plugins/notes/src/engine/wiki/schema.ts` | 保留索引、类别、Current picture 和逐事实来源。将交易示例换成项目语料，标题与稳定 ID 分开。M9a 核对目录、页面和证据锚点。 |
+| R16-b | [notebook cell 12 `EXTRACTOR_SYSTEM`][r16-notebook] | `wiki/prompts/extractor_system.md` → `plugins/notes/src/engine/wiki/extractor.ts` | 完整读取改由输入 manifest 核对，输出带原文锚点及修订的结构化提案到 staging。M9a 验证批次失败及原句定位。 |
+| R16-c | [notebook cell 12 `RESOLVER_SYSTEM`、`RESOLVE_LIMIT`、`ALLOW_WEB_RESEARCH`][r16-notebook] | `wiki/prompts/resolver_system.md`、`wiki/prompts/cell12-defaults.json` → `plugins/notes/src/engine/wiki/resolver.ts` | 冻结文本按上游默认值插入预算 10、关闭网络。适配为获准的 Wiki 和原文读取，分开缺材料、未解决和被阻断。M9a 核对有界读取与缺口。 |
+| R16-d | [`analyzer_system.md`](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/analyzer_system.md) | `wiki/prompts/analyzer_system.md` → `plugins/notes/src/engine/wiki/analyzer.ts` | 保留 Verify → Enrich → Organize。移除交易专用分类，保留矛盾、跨批支持、工具观察与原文证据。M7b/M9a 核对同源去重与反证。 |
+| R16-e | [`organizer_system.md`](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/organizer_system.md) | `wiki/prompts/organizer_system.md` → `plugins/notes/src/engine/wiki/organizer.ts` | 保留最后独占整理，Huhu 单 writer 校验 CAS 并发布，保全人工区块和历史值。M9a 验证生成区改写与人工冲突。 |
+| R16-f | [`lead_system.md`](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/lead_system.md) · [notebook cell 18 `build_request`][r16-notebook] | `wiki/prompts/lead_system.md`、cell 12 的 `wiki/prompts/store_instructions.md` → `plugins/notes/src/engine/wiki/compile.ts` | 把阶段依赖、覆盖和失败语义接入 Automations，移除云端 Agent 运行时和共享文件直写。M7a/M9a 验证重试、取消、失败不发布和 partial。 |
+| R16-g | [notebook cell 16 `STEERING` / cell 30 `ANALYST_SYSTEM`][r16-notebook] | `plugins/notes/src/engine/knowledge/guide.ts` | 移植只读问答流程，先导航、再读结论及引用。Huhu 扩展来源、时序、覆盖和回原文。M9a/M10 验证 stale 回退与引用消费。 |
+| R16-h | [`utilities.py` `wiki_lint`、`check_run`、`check_build`][r16-utils] | `plugins/notes/src/engine/wiki/lint.ts`、`plugins/notes/src/engine/wiki/validate-build.ts` | 将结构、链接、索引和运行记录核对移植为纯函数，加入修订、输入覆盖、人工块和授权检查。M9a/M9b 以失败、跳过和锚点不符夹具验收。 |
+| R16-i | [`utilities.py` `normalize_any`、`batch_documents`、`sweep_stubs`、`copy_store`][r16-utils] | `plugins/notes/src/engine/knowledge/normalize-source.ts`、`plugins/notes/src/engine/wiki/staging.ts` | 复用 Huhu 路径和解析入口，保留来源头、覆盖和锚点，以代次清单固定副本和预期 hash。M1/M9a/M9b 验证未知格式、局部覆盖和中断。 |
+
+R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlite` 在 utilityProcess 加载并执行许可子集内的余弦 KNN。发布纳入和其他平台归 M6/M11。[sqlite-vec@04d28bd2](https://github.com/asg017/sqlite-vec/tree/04d28bd21773981e2d266bbf6aa4efbd011eb4f6) · [运行入口](../../apps/desktop/test/probes/run-knowledge-vector-linux.sh)
+
+[r16-notebook]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/distill_documents_into_knowledge_wiki.ipynb
+[r16-utils]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/utilities.py

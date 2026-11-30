@@ -94,7 +94,14 @@ async function setup(entry: Entry) {
   log.append({ module: secretMarker, message: secretMarker, tone: "error" });
   const probe = vi.fn(() => [{ id: "herdr", title: "Herdr Core", status: "ok" as const, detail: secretMarker }]);
   registerHealthCapabilities(registry, { vault, plugins, index, events: log, fileProblems: () => [{ path: secretMarker, kind: "note", code: "BAD", message: secretMarker }], watcherMode: () => "native", extra: probe });
-  registerSystemCapabilities(registry, plugins, exposure, { audit, tokens: gateway });
+  registerSystemCapabilities(registry, plugins, exposure, {
+    audit,
+    tokens: gateway,
+    resourceValidators: {
+      "ssh.hosts": (ids) => ids.every((id) => id === "host-example1"),
+      "knowledge.scopes": (ids) => ids.every((id) => id === "scope-example1"),
+    },
+  });
   registerHomeCapabilities(registry, home, vault, [], () => undefined);
   registerVaultCapabilities(registry, vault, index);
   registerPackageCapabilities(registry, vault);
@@ -407,6 +414,26 @@ describe.each(["http", "mcp"] as const)("Kernel 外部能力 %s", (entry) => {
       expect(await external(name)).toMatchObject(notExposed);
     }
   });
+});
+
+test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和更新共用全策略 CAS (%s)", async (order) => {
+  const { desktop } = await setup("http");
+  const ssh = { "ssh.hosts": ["host-example1"] };
+  const knowledge = { "knowledge.scopes": ["scope-example1"] };
+  const [first, second] = order === "ssh-first" ? [ssh, knowledge] : [knowledge, ssh];
+  const previewSchema = z.object({ revision: z.number(), catalogRevision: z.string() });
+  const preview = async (resources: object) => previewSchema.parse(data(await desktop("gateway.policy.preview", { resources })));
+  const update = (resources: object, { revision, catalogRevision }: z.infer<typeof previewSchema>) =>
+    desktop("gateway.policy.update", { resources, expectedRevision: revision, catalogRevision });
+  const [base, stale] = await Promise.all([preview(first), preview(second)]);
+  expect(stale).toEqual(base);
+  expect(await update(first, base)).toMatchObject({ ok: true, data: { revision: base.revision + 1, changed: true } });
+  expect(await update(second, stale)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  const current = await preview(second);
+  expect(await update(second, current)).toMatchObject({ ok: true, data: { revision: current.revision + 1, changed: true } });
+  expect(data(await desktop("gateway.get"))).toMatchObject({ toolAccess: { resources: { ...ssh, ...knowledge } } });
+  expect(await desktop("gateway.policy.preview", { resources: { "knowledge.scopes": ["scope-unknown1"] } }))
+    .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
 });
 
 test("冷态健康检查和诊断仅取快照，查询不会从诊断原文推断私有内容", async () => {
