@@ -370,7 +370,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     stateFiles,
     { vaultId: api.vault.vaultId, machineId: mid, instance: terminalOwner },
     svc,
-    ["mail", "versioning", "ssh", "ledger"],
+    ["mail", "versioning", "ssh", "ledger", "notes"],
     (plugin) => api.service<PeriodicPlanSource>(periodicPlanSourceService(plugin)),
     opts.periodicClock ?? { now: Date.now },
     (id, sourcePlugin, kind) => api.events.publish("entity.changed", { kind, id, sourcePlugin, op: "updated" }),

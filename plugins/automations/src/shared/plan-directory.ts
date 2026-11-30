@@ -10,6 +10,7 @@ const sources: Record<string, string> = {
   ssh: "SSH",
   kernel: "专注",
   ledger: "账本",
+  notes: "知识库",
 };
 
 export function planSourceName(plugin: string): string {

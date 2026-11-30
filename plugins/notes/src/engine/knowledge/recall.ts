@@ -45,7 +45,7 @@ export class KnowledgeRecall {
   private readonly cursorKey = randomUUID();
   private readonly volatile = new Map<string, { start: number; used: Charge }>();
 
-  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date) {
+  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date, private readonly modelConfigured: () => boolean) {
     this.memory = new KnowledgeMemory(api, catalog, now, (ctx, refs, view = this.catalog.writer.snapshot()) => {
       for (const ref of refs) {
         const target = refParts(ref);
@@ -251,7 +251,7 @@ export class KnowledgeRecall {
     }] : [];
     budget.finish();
     return { contractVersion: 1, collections: collections.map(({ views, ...row }) => ({ ...row, views: [...views] })), textFormats: [...KNOWLEDGE_INITIAL_TEXT_FORMATS], index,
-      model: "unconfigured", readOrder: ["describe", "context", "search", "read", "evidence"], policyEpoch, deletionEpoch };
+      model: this.modelConfigured() ? "configured" : "unconfigured", readOrder: ["describe", "context", "search", "read", "evidence"], policyEpoch, deletionEpoch };
   }
 
   search(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.search">): KnowledgeCapabilityOutput<"knowledge.search"> {

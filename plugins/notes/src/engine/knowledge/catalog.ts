@@ -9,7 +9,7 @@ import { SemanticRepository, normalizeRelPath, parseFrontmatter, protectedKindOf
 import { z } from "zod";
 import type { NotesService } from "../service.js";
 import { detectSourceFormat, hashKnowledgeBytes, normalizeVaultSource, type NormalizedSource, type SourceParser } from "./normalize-source.js";
-import { KNOWLEDGE_DIR, KnowledgeSnapshot, KnowledgeWriter } from "./publication.js";
+import { KNOWLEDGE_DIR, KnowledgeSnapshot, KnowledgeWriter, type KnowledgeWorkIntent } from "./publication.js";
 export const DEFAULT_MANAGED_ROOTS = { memory: "Memories", evidence: "Evidence", wiki: "Wiki", core: "Memory/Core", skill: "SkillDrafts" } as const;
 const managedKind = z.enum(["memory", "evidence", "wiki", "core", "skill"]);
 type ManagedKind = z.infer<typeof managedKind>;
@@ -42,6 +42,7 @@ export class KnowledgeCatalog {
     ops: OperationLog,
     private readonly notes: Pick<NotesService, "ensureId" | "identities">,
     private readonly now: () => Date = () => new Date(),
+    private readonly dirty?: () => void,
   ) {
     this.writer = new KnowledgeWriter(files, ops, now);
     this.semantic = new SemanticRepository(files, ops, (kind) =>
@@ -53,13 +54,14 @@ export class KnowledgeCatalog {
     return readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data ?? {};
   }
 
-  private publish(view: KnowledgeSnapshot, steps: WriteStep[], label: string, fence?: () => void) {
+  private publish(view: KnowledgeSnapshot, steps: WriteStep[], label: string, fence?: () => void, work?: KnowledgeWorkIntent[]) {
     return this.writer.commit({
       expectedCommitSeq: view.commitSeq,
       intentKey: `${label}-${randomUUID()}`,
       fingerprint: fullHash(JSON.stringify(steps.map((step) => [step.path, fullHash(Buffer.from(step.bytes))]))),
       writes: steps,
       ...(fence && { fence }),
+      ...(work && { work }),
     });
   }
 
@@ -131,6 +133,7 @@ export class KnowledgeCatalog {
           expectedCommitSeq: view.commitSeq, intentKey: `reconcile:${key}`, fingerprint: fullHash(key), writes: [],
           work: [{ key, kind: "reconcile", path: rel, status: "pending" }],
         });
+        this.dirty?.();
       }
     });
     this.reconciling = work.then(() => { this.reconcileFailed = false; }, () => { this.reconcileFailed = true; });
@@ -198,7 +201,11 @@ export class KnowledgeCatalog {
       steps.unshift(knowledgeRecordStep(location + ".json", revision, null));
       if (retained) steps.unshift({ action: "write", path: location + ".txt", bytes: Buffer.from(observed.text!), expectedVersion: null });
     }
-    await this.publish(view, steps, "knowledge-source");
+    const work: KnowledgeWorkIntent[] | undefined = source.locator.kind === "vault" ? [{
+      key: JSON.stringify([source.sourceId, source.sourceRevision, source.locator.path]), kind: "index", path: source.locator.path, status: "pending",
+    }] : undefined;
+    await this.publish(view, steps, "knowledge-source", undefined, work);
+    if (work) this.dirty?.();
     return source;
   }
 

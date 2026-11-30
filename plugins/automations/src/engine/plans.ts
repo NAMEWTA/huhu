@@ -443,7 +443,12 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
       return deps.periodic.readOccurrence(occurrenceId) ?? deps.readCronOccurrence(occurrenceId) ?? deps.followUps.readOccurrence(occurrenceId);
     },
   };
-  api.defineCapability(bindCapability(planDescriptors.list, (context, input) => directory.list(input, context.signal)));
+  const visiblePlan = (caller: string, plan: PlanSummary): PlanSummary =>
+    plan.source.plugin === "notes" && caller !== "desktop" ? { ...plan, actions: [] } : plan;
+  api.defineCapability(bindCapability(planDescriptors.list, async (context, input) => {
+    const page = await directory.list(input, context.signal);
+    return { ...page, plans: page.plans.map((plan) => visiblePlan(context.caller, plan)) };
+  }));
   api.defineCapability(
     bindCapability(planDescriptors.summary, ({ caller, signal }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("查看工作台计划摘要");
@@ -451,7 +456,10 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
       return summarizePlans(catalogue(undefined, false));
     }),
   );
-  api.defineCapability(bindCapability(planDescriptors.read, (context, { planId }) => directory.read(planId, context.signal)));
+  api.defineCapability(bindCapability(planDescriptors.read, async (context, { planId }) => {
+    const plan = await directory.read(planId, context.signal);
+    return plan && visiblePlan(context.caller, plan);
+  }));
   api.defineCapability(bindCapability(planDescriptors.occurrence, (context, { occurrenceId }) => directory.readOccurrence(occurrenceId, context.signal)));
   api.defineCapability(
     bindCapability(planDescriptors.recoverEffect, ({ caller, signal }, { effectId, ...link }) => {
@@ -581,9 +589,11 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
         assertCurrent();
         api.vault.files.assertWritable();
         const rule = deps.rules.rules().find(({ id }) => id === planId);
+        const periodic = deps.periodic.read(planId);
+        if (periodic?.source.plugin === "notes" && context.caller !== "desktop") throw errors.permissionDenied("管理知识计划");
         const plan = rule
           ? await changeRule(rule, change, deps, api, assertCurrent)
-          : deps.periodic.read(planId)
+          : periodic
             ? await deps.periodic.change(change, context.signal)
             : deps.taskReminders.read(planId)
               ? await deps.taskReminders.change(change, context.signal)

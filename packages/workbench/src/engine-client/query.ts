@@ -30,12 +30,14 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "periodic-plan": ["automations.plans."],
   "periodic-occurrence": ["automations.plans."],
   "mail-ai-settings": ["mail.ai.getSettings"],
+  "knowledge-model": ["knowledge.model.", "knowledge.jobs.", "knowledge.describe"],
 };
 const PERIODIC_SOURCE_CAPS: Record<string, string[]> = {
   ledger: ["ledger.recurring.", "ledger.overview.activity"],
   mail: ["mail.sync.settings"],
   versioning: ["sync.get"],
   ssh: ["ssh.monitor.panels.list", "ssh.monitor.panels.run"],
+  notes: ["knowledge.jobs."],
 };
 
 type RefreshScope = AbortSignal | undefined;

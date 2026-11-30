@@ -64,8 +64,9 @@ const actionOptions = {
   "ssh.monitor.panels.run": "采样监控",
   "home.focus.update": "结算专注",
   "ledger.recurring.generate": "生成固定收支",
+  "knowledge.jobs.run": "处理知识",
 };
-const sourceOptions = ["automations", "tasks", "agent-cli", "mail", "versioning", "ssh", "kernel", "ledger"];
+const sourceOptions = ["automations", "tasks", "agent-cli", "mail", "versioning", "ssh", "kernel", "ledger", "notes"];
 
 const templates = [
   { id: "reminder", title: "周期提醒", detail: "按日历发送提醒或创建任务", draft: { kind: "reminder", title: "周期提醒", cron: "0 9 * * *" } },
@@ -275,7 +276,7 @@ export function PlanDirectory({
       onNavigate?.("ledger", "recurring");
     } else if (plugin === "versioning") onNavigate?.("settings", "versioning");
     else {
-      if (plugin === "mail" || (plugin === "ssh" && !engine.endpoint.browserSessionId && object.kind === "ssh-monitor-panel")) {
+      if (plugin === "mail" || plugin === "notes" || (plugin === "ssh" && !engine.endpoint.browserSessionId && object.kind === "ssh-monitor-panel")) {
         requestAutomationSource(engine.vaultId, plan);
       }
       onNavigate?.(plugin === "kernel" ? "home" : plugin);
@@ -450,6 +451,7 @@ export function PlanDirectory({
                   busy={busy || write !== null}
                   onEdit={() => void openEditor(selectedPlan)}
                   onToggle={() => toggle(selectedPlan)}
+                  onRun={() => void submit({ change: "run-now", planId: selectedPlan.planId, expectedRevision: selectedPlan.revision, intentId: planIntentId() })}
                   onMenu={() => openSheet({ kind: "menu", plan: selectedPlan })}
                   onOccurrence={(id) => openSheet({ kind: "occurrence", id, plan: selectedPlan })}
                   onSource={
@@ -666,6 +668,7 @@ function PlanInspector({
   busy,
   onEdit,
   onToggle,
+  onRun,
   onMenu,
   onOccurrence,
   onSource,
@@ -676,6 +679,7 @@ function PlanInspector({
   busy: boolean;
   onEdit(): void;
   onToggle(): void;
+  onRun(): void;
   onMenu(): void;
   onOccurrence(id: string): void;
   onSource: (() => void) | undefined;
@@ -725,6 +729,7 @@ function PlanInspector({
       <section className="automations-plan-detail-section">
         <h3>做什么</h3>
         <p>{plan.action.summary}</p>
+        {plan.actions.includes("run-now") && <Button variant="primary" icon={Play} onClick={onRun} disabled={busy || plan.availability.state === "blocked"}>立即运行一次</Button>}
         {rule.data && rule.data.data.legacyEnvironment !== true ? <RuleRun rule={rule.data} plan={plan} refresh={refresh} onOccurrence={onOccurrence} /> : null}
         {rule.error ? <p role="alert">{rule.error.message}</p> : null}
         {rule.data ? <RuleDetails rule={rule.data} /> : null}

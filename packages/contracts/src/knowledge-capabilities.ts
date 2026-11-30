@@ -90,13 +90,14 @@ const wikiDiagnostic = z.strictObject({
 });
 
 const jobStage = z.enum(["ingest", "extract", "consolidate", "reflect", "promote", "demote", "compile", "cleanup", "index"]);
+const jobBlocked = z.enum(["scheduler-unavailable", "model-unconfigured", "plan-unavailable", "stage-unavailable"]);
 const job = z.strictObject({
   jobId: KnowledgeId,
   stage: jobStage,
   state: z.enum(["pending", "running", "committed", "no-op", "retry", "dead-letter", "blocked", "cancelled"]),
   sourceId: sourceId.optional(),
   occurrenceId: z.string().min(1).optional(),
-  reason: KnowledgeReason.optional(),
+  reason: z.union([KnowledgeReason, jobBlocked]).optional(),
   updatedAt: KnowledgeInstant,
 });
 const skill = z.strictObject({
@@ -225,7 +226,7 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
   "knowledge.jobs.read": { input: z.strictObject({ jobId: KnowledgeId }), output: job },
   "knowledge.jobs.run": {
     input: z.strictObject({ stage: jobStage, sourceIds: z.array(sourceId).optional(), scope, budget }),
-    output: occurrenceReceipt,
+    output: z.union([occurrenceReceipt, operationReceipt.omit({ state: true }).extend({ state: z.literal("blocked"), reason: jobBlocked })]),
   },
   "knowledge.jobs.cancel": { input: z.strictObject({ jobId: KnowledgeId }), output: operationReceipt },
   "knowledge.index.status": { input: z.strictObject({ scope }), output: KnowledgeIndexStatus },
