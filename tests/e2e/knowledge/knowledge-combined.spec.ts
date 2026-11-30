@@ -12,7 +12,7 @@ import { startHcHistoryCore } from "../../../plugins/homecli/test/fixtures/hc-hi
 import { wikiModel } from "../../../plugins/notes/test/fixtures/wiki-model.js";
 import { readBoundedZip } from "../../../packages/vault/src/package/bounded-zip.js";
 import { openApp, rmTree } from "../helpers/launch.js";
-import { openNoteProperties, treeItem, treeSettled } from "../helpers/tree.js";
+import { openNoteProperties, treeFolder, treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
 type Search = KnowledgeCapabilityOutput<"knowledge.search">;
@@ -147,7 +147,7 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     await expect(memory.getByRole("status").filter({ hasText: "使用现行 Wiki" })).toBeVisible();
     await memory.getByRole("button", { name: "铜湾", exact: true }).first().click();
     const exact = memory.getByRole("complementary", { name: "准确版本" });
-    await expect(exact.getByText(wiki!.revision, { exact: false })).toBeVisible();
+    await expect(exact.getByText(`Wiki · ${wiki!.revision} ·`)).toBeVisible();
     await exact.getByRole("button", { name: "打开证据 1" }).click();
     await expect(exact.getByText(statement, { exact: true })).toBeVisible();
   } finally {
@@ -203,8 +203,9 @@ test("M11 组合 3 系统回收站还原后墓碑继续约束查询、Wiki 与�
     await source.getByRole("button", { name: "铜湾", exact: true }).click();
     await expect(page.getByRole("complementary", { name: "准确版本" })).toContainText(wiki.revision);
     await page.getByTestId("note-inspector-close").click();
-    await page.locator('[data-testid="notes-resource-tree"] [data-item-path="Memories"]').click();
-    await treeItem(page, path.basename(memory.path!)).click();
+    const memoryPath = memory.path!;
+    await treeFolder(page, path.posix.dirname(memoryPath)).click();
+    await treeItem(page, memoryPath).click();
     const properties = await openNoteProperties(page);
     await expect(properties.locator('[data-testid="readonly-property-row"][data-key="memory"]')).toBeVisible();
 

@@ -78,7 +78,7 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     };
     const mcpRead = async () => {
       const result = await mcpRequest(mcpUrl, token.token, mcpRpc("tools/call", { name: "notes_read", arguments: input }), session);
-      expect(result.ok()).toBe(true);
+      expect(result.status).toBe(200);
       return (await result.json()).result;
     };
     const search = () => call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { view: "raw", query: "VaultPurposeFixture", scope });
