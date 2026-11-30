@@ -144,7 +144,7 @@ for (const zoom of [1, 1.25]) {
       await chooseLastOption(taskType);
       await expect(taskType).toHaveValue("agent");
       const space = editor.getByRole("combobox", { name: "工作目录（Space）" });
-      const cli = editor.getByRole("combobox", { name: "任务homecli" });
+      const cli = editor.getByRole("combobox", { name: "任务 CLI", exact: true });
       await expect(editor.getByTestId("task-available-at")).toBeInViewport();
       await expect(space.locator('option[value]:not([value=""])').first()).toBeAttached();
       await chooseLastOption(space);

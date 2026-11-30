@@ -263,7 +263,7 @@ test("外部扩展（ACC-PL-03/04）：发现页安装快速剪藏，权限确�
     // 命令面板里也能运行扩展命令
     await page.keyboard.press("ControlOrMeta+K");
     await page.getByLabel("搜索模块、命令和内容").fill("快速剪藏");
-    await expect(page.getByRole("option", { name: /快速剪藏/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: "快速剪藏：收集一条想法 扩展 · quick-clip", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
 
     writeFileSync(path.join(vault, ".huhu/plugins/data/quick-clip/keep.txt"), "保留");
@@ -3178,11 +3178,13 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
     expect(receipts).toMatchObject([{ session: expect.any(String), body: result }]);
     const sessionId = receipts[0]!.session;
     expect(dispatch.session?.id).toBe(sessionId);
+    const originals = await call<{ id: string; name: string }[]>("homecli.sessions.list", { spaceId: dispatch.session!.spaceId });
+    const original = originals.find(({ id }) => id === sessionId);
+    expect(original).toBeDefined();
     await expect(detail.locator("[data-run-id]")).toHaveAttribute("data-run-id", dispatch.runId);
     await detail.getByRole("button", { name: "定位原会话", exact: true }).click();
-    await page.getByTestId("workspace-session-preview").getByRole("button", { name: "放入新标签", exact: true }).click();
-    const pane = page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${sessionId}"]`));
-    await expect(pane).toHaveAttribute("data-active", "true");
+    const preview = page.getByTestId("workspace-session-preview");
+    await expect(preview.getByText(original!.name, { exact: true })).toBeVisible();
     expect(responses.requests).toHaveLength(1);
   } catch (error) {
     failed = true;

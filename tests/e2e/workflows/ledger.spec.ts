@@ -1401,7 +1401,7 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
     await expect(ledger.getByRole("table", { name: "流水明细" })).toContainText("还没有流水。");
     await expect(ledger.getByRole("group", { name: "流水期间", exact: true })).toBeVisible();
     await page.getByTestId("ledger-nav-accounts").click();
-    await expect(ledger.getByRole("table", { name: "资金账户" }).getByRole("cell", { name: "首个账户" })).toBeVisible();
+    await expect(ledger.getByRole("table", { name: "资金账户" }).getByRole("cell", { name: "首个账户", exact: true })).toBeVisible();
     await page.getByTestId("ledger-nav-budgets").click();
     await expect(ledger.getByRole("table", { name: "预算列表" })).toContainText("所选期间和币种没有预算。");
     await page.getByTestId("ledger-nav-recurring").click();
@@ -1481,7 +1481,7 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
     await ledger.getByRole("searchbox", { name: "搜索流水" }).fill("无此事项");
     await ledger.getByRole("button", { name: "应用筛选" }).click();
     await expect(table).toContainText("没有匹配的流水。");
-    await expect(table.getByRole("columnheader", { name: "金额", exact: true })).toBeVisible();
+    await expect(table.getByRole("columnheader").filter({ hasText: /^金额$/ })).toBeVisible();
     await ledger.getByRole("button", { name: "清除筛选" }).click();
     await expect(table.getByRole("cell", { name: "当日材料", exact: true })).toBeVisible();
 
