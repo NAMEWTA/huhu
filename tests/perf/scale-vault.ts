@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { TaskWritableSchema } from "../../packages/contracts/src/dto/task.js";
 import { OperationLog, SemanticRepository, SystemDeletion, VaultFiles } from "../../packages/vault/src/index.js";
 import { TasksService } from "../../plugins/tasks/src/engine/service.js";
 
@@ -19,6 +20,28 @@ export interface ScaleOptions {
   paragraphs?: number;
 }
 
+async function withTaskSeeder(root: string, seed: (tasks: TasksService) => Promise<void>): Promise<void> {
+  using scratch = mkdtempDisposableSync(path.join(tmpdir(), "huhu-scale-ops-"));
+  const files = new VaultFiles(root);
+  const repo = new SemanticRepository(files, new OperationLog(files, path.join(scratch.path, "ops")));
+  await seed(new TasksService({ repo, files, deletion: new SystemDeletion(files, async () => false), publish: () => undefined, zone: () => "UTC", now: () => new Date(), pathKind: () => null }));
+}
+
+/** Prepare the task scroll workload before the Engine starts watching the Vault. */
+export async function seedTaskScrollVault(root: string, rows: number): Promise<void> {
+  await withTaskSeeder(root, async (tasks) => {
+    const templateTitle = "模板任务";
+    const template = await tasks.create(TaskWritableSchema.parse({ title: templateTitle, type: "human" }), { kind: "desktop" });
+    const contents = readFileSync(path.join(root, template.path), "utf8");
+    const directory = path.dirname(path.join(root, template.path));
+    for (let index = 0; index < rows - 1; index++) {
+      const id = `${template.id}${String(index).padStart(4, "0")}`;
+      const title = `任务 ${index}`;
+      writeFileSync(path.join(directory, `${title}--${id}.md`), contents.replaceAll(template.id, id).replace(templateTitle, title));
+    }
+  });
+}
+
 export async function createScaleVault(root: string, o: ScaleOptions = {}): Promise<{ notes: number; tasks: number; archives: number }> {
   const notes = o.notes ?? 10_000;
   const tasks = o.tasks ?? 1_000;
@@ -32,16 +55,14 @@ export async function createScaleVault(root: string, o: ScaleOptions = {}): Prom
     writeFileSync(path.join(dir, `笔记${i}.md`), `# 笔记${i}\n\n#${WORDS[i % WORDS.length]}\n\n${body}\n`);
   }
   // 任务经服务写入；操作日志放在 Vault 之外，不污染被测目录
-  const scratch = mkdtempSync(path.join(tmpdir(), "huhu-scale-ops-"));
-  const files = new VaultFiles(root);
-  const repo = new SemanticRepository(files, new OperationLog(files, path.join(scratch, "ops")));
-  const taskSvc = new TasksService({ repo, files, deletion: new SystemDeletion(files, async () => false), publish: () => undefined, zone: () => "UTC", now: () => new Date(), pathKind: () => null });
-  for (let i = 0; i < tasks; i++) {
-    await taskSvc.create(
-      { title: `任务 ${i} ${WORDS[i % WORDS.length]}`, type: "human", body: `任务正文 ${i}`, tags: [WORDS[i % WORDS.length] as string], due: null, project: `项目${i % 20}`, execution: null, reminders: [] },
-      { kind: "desktop" },
-    );
-  }
+  await withTaskSeeder(root, async (service) => {
+    for (let i = 0; i < tasks; i++) {
+      await service.create(
+        { title: `任务 ${i} ${WORDS[i % WORDS.length]}`, type: "human", body: `任务正文 ${i}`, tags: [WORDS[i % WORDS.length] as string], due: null, project: `项目${i % 20}`, execution: null, reminders: [] },
+        { kind: "desktop" },
+      );
+    }
+  });
   // 档案 = Archives/<类型>/<名称>/ 下的文件夹笔记：类型的 index.md 是字段模板，档案的 index.md 存字段值
   mkdirSync(path.join(root, "Archives/项目"), { recursive: true });
   writeFileSync(path.join(root, "Archives/项目/index.md"), "---\nicon: folder\nfields:\n  - name: 负责人\n    type: text\n---\n");

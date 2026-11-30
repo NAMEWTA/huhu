@@ -8,7 +8,7 @@ import { HerdrClient, HerdrCore } from "../../packages/herdr-client/src/index.js
 import { machineId } from "../../packages/vault/src/vault.js";
 import { fixtureProcessRunning } from "../../plugins/homecli/test/fixtures/core-cli.js";
 import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
-import { createScaleVault } from "../perf/scale-vault.js";
+import { createScaleVault, seedTaskScrollVault } from "../perf/scale-vault.js";
 import { withFixtureCleanup, withFixtureDeadline } from "./helpers/candidate-desktop.js";
 import { openApp, rmTree, root, USER_DATA_ARG } from "./helpers/launch.js";
 import { observeTaskPerformance, observeTaskQuit, observeTerminalFlood, observeTerminalFloodBridge, readTerminalFloodTail } from "./helpers/perf-diagnostics.js";
@@ -205,30 +205,20 @@ test("编辑输入延迟 p95 ≤ 16 ms（实时预览，5,000 行文档）", asy
 
 test("任务列表 1,000 行滚动：没有超过 50 ms 的长任务", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-perf-"));
-  const app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
   const collectDiagnostics = process.env["HUHU_PERF_DIAGNOSTICS"] === "1";
+  let app: ElectronApplication | undefined;
   let diagnostics: Awaited<ReturnType<typeof observeTaskPerformance>> | undefined;
   try {
+    // Measure list scrolling on a populated Vault without live file-import work.
+    await seedTaskScrollVault(vault, 1001);
+    const seeded = Date.now();
+    app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
     const page = await app.firstWindow();
-    if (collectDiagnostics) diagnostics = await observeTaskPerformance(page, test.info());
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    // 先用 API 建一个任务作为模板，再把文件复制成 1,000 份（逐个调 API 创建要几分钟，不是本用例要测的东西）
-    const ep = await page.evaluate(() => window.huhuHost.engine());
-    const created = await page.evaluate(async (e) => {
-      const r = await fetch(`${e.baseUrl}/api/v1/call`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${e.token}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability: "tasks.create", input: { title: "模板任务", type: "human" }, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
-      });
-      return (await r.json()) as { data: { id: string; path: string } };
-    }, ep);
-    const tpl = readFileSync(path.join(vault, created.data.path), "utf8");
-    diagnostics?.mark("file-writes-start");
-    for (let i = 0; i < 1000; i++) {
-      const id = `${created.data.id}${String(i).padStart(4, "0")}`;
-      writeFileSync(path.join(vault, "Tasks", `任务 ${i}--${id}.md`), tpl.replaceAll(created.data.id, id).replace("模板任务", `任务 ${i}`));
+    if (collectDiagnostics) {
+      diagnostics = await observeTaskPerformance(page, test.info());
+      diagnostics.mark("file-writes-done", seeded);
     }
-    diagnostics?.mark("file-writes-done");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     await expect(page.getByTestId("task-row")).toHaveCount(1001, { timeout: 30_000 });
     await expect(page.getByTestId("task-row").first()).toBeVisible({ timeout: 30_000 });
@@ -294,17 +284,20 @@ test("任务列表 1,000 行滚动：没有超过 50 ms 的长任务", async () 
     await page.keyboard.press("Tab");
     await expect(pendingRows.nth(40).getByRole("checkbox")).toBeFocused();
   } finally {
-    await diagnostics?.finishProfile();
-    await diagnostics?.attach("before-close");
-    if (collectDiagnostics) await observeTaskQuit(app, vault);
-    diagnostics?.mark("app.close-start");
     try {
-      await app.close();
+      await diagnostics?.finishProfile();
+      await diagnostics?.attach("before-close");
+      if (collectDiagnostics && app) await observeTaskQuit(app, vault);
     } finally {
-      diagnostics?.mark("app.close-settled");
-      await diagnostics?.attach("after-close");
+      diagnostics?.mark("app.close-start");
+      try {
+        await app?.close();
+      } finally {
+        diagnostics?.mark("app.close-settled");
+        rmTree(vault);
+        await diagnostics?.attach("after-close");
+      }
     }
-    rmSync(vault, { recursive: true, force: true });
   }
 });
 
