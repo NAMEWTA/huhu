@@ -8,7 +8,7 @@ import { publicAgentTool } from "./tool-access.js";
 import { agentWorkspaceFileDescriptors } from "./workspace-files.js";
 import { agentWorkspaceLayoutDescriptors } from "./workspace-layout.js";
 import { agentWorkspaceWorktreeDescriptors } from "./workspace-worktrees.js";
-import { runtimeDescriptors } from "./host-runtime-capabilities.js";
+import { hostPreparationTimeoutMs, runtimeDescriptors } from "./host-runtime-capabilities.js";
 import { machineDescriptors } from "./machine-capabilities.js";
 
 const DetectOut = z.object({
@@ -280,6 +280,7 @@ export const mainAgentDescriptors = {
     risk: "high",
     title: "启动 Agent 会话",
     description: "在选定的 Space 中启动会话，按请求标识核对结果。",
+    timeoutMs: hostPreparationTimeoutMs,
     idempotency: "handler",
     input: LaunchTarget.extend({ requestId: z.string().min(8) }).strict(),
     output: Session,
@@ -291,6 +292,7 @@ export const mainAgentDescriptors = {
     risk: "high",
     title: "在工作区启动会话",
     description: "将会话附加到选定的工作区分栏。",
+    timeoutMs: hostPreparationTimeoutMs,
     idempotency: "handler",
     input: WorkspaceLaunch,
     output: WorkspaceLaunchViewSchema,
@@ -302,6 +304,7 @@ export const mainAgentDescriptors = {
     risk: "high",
     title: "使用受保护环境启动",
     description: "按已有的本机启动批准启动会话。",
+    timeoutMs: hostPreparationTimeoutMs,
     desktopOnly: true,
     idempotency: "handler",
     input: WorkspaceLaunch.extend({ environment: ApprovedEnvironment }),

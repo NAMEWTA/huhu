@@ -7,7 +7,7 @@
 **实施完成，待 Lead 验收。** 代码提交 `70387544d02409dd0288b5b51844c1a3d8c5fc65`，打包入口清理见同票据证据提交。
 
 - Engine 按显式 `HUHU_HOMECLI_HC_BIN`、Engine PATH、各平台常见安装目录、限时登录 PATH 查找。校验 `hc <semver>`，跳过同名假程序。显式路径错误给出修复字段。使用宿主二进制及实际 daemon 的各自版本，代次、方法和特性在握手核对。借用 Core 保留独立生命周期。 [herdr-app 宿主发现及更新](https://github.com/herdrdev/herdr-app/blob/7cefd73be2560d98ebe758cd2e9019ca22e611b1/src/core_bin.rs)
-- 打开 Vault、目录和只读诊断、冷导出走现有连接或已保存文件。用户进入工作台或启动操作时，已有 HC 离线可用。缺失时检查官方稳定版元数据，按平台运行官方用户级安装器。宿主用户级可续租锁协调两个 Engine，取锁后重新发现。重试从当前安装开始，取消结束本次安装器进程。更新走官方 `hc update --json`；包管理器安装指向对应更新入口。终端的原启动处理等到同一次准备结束。 [官方稳定版元数据](https://releases.herdr.dev/core/latest.json) · [Unix 安装器](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/distribution/install.sh) · [Windows 安装器](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/distribution/install.ps1)
+- 打开 Vault、目录和只读诊断、冷导出走现有连接或已保存文件。用户进入工作台或启动操作时，已有 HC 离线可用。缺失时检查官方稳定版元数据，按平台运行官方用户级安装器。宿主用户级可续租锁协调两个 Engine，取锁后重新发现。重试从当前安装开始，取消结束本次安装器进程。更新走官方 `hc update --json`，包管理器安装指向对应更新入口。启动原请求的等待时限覆盖安装、启动和握手。 [官方稳定版元数据](https://releases.herdr.dev/core/latest.json) · [Unix 安装器](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/distribution/install.sh) · [Windows 安装器](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/distribution/install.ps1)
 - #20 02 已移除 SSH 私有本机 Shell 后，删除项目 HC 下载器、锁文件、资源、打包闭环和桌面/CLI 注入。CI 仅在测试宿主调用官方安装器。保留用户全局 Core、原生历史、Agent protected launch 和原生 PTY helper。旧工作树的生成副本移到运行附件目录，版本提交不含 HC 二进制。
 - UI 在宿主状态中显示准备阶段、取消、失败原因、Engine 主机和可执行文件/daemon 版本。更新前呈现同用户宿主共享影响。
 
@@ -17,9 +17,9 @@
 
 | 命令（共享锁和 volta 之后） | 结果 |
 | --- | --- |
-| `HUHU_TEST_OFFICIAL_HC_INSTALL=1 pnpm exec vitest run plugins/agent-cli/test/hc-host-runtime.test.ts` | 5 项通过，包括隔离 HOME 下两个准备者共用一次真实官方安装，耗时 9.063 秒；假安装器另计数为一次。 |
+| `HUHU_TEST_OFFICIAL_HC_INSTALL=1 pnpm exec vitest run plugins/agent-cli/test/hc-host-runtime.test.ts` | 6 项通过。隔离 HOME 内两个准备者共用一次真实官方安装，首跑 9.063 秒。一次复跑遇到上游 TLS 中断，重试通过，耗时 9.820 秒。夹具另验证管理器安装保持原状及官方更新指向选定 Core。 |
 | `pnpm exec vitest run apps/engine/test/web-share.test.ts -t '停用 Agent 且缺少 HC 和原生 PTY'` | 1 项通过。未装 HC、停用 Agent 时 SSH 仍连接夹具并回收远端 Shell 和文件会话。 |
 | `pnpm exec vitest run packages/herdr-client/test/herdr-core.test.ts`、`plugins/agent-cli/test/spaces-package.test.ts` 逐文件 | 各 3 项通过。 |
 | `pnpm --filter <包> run typecheck` | `@huhu/vault`、`@huhu/herdr-client`、`@huhu/plugin-agent-cli`、`@huhu/engine`、`@huhu/desktop` 和 `@huhu/cli` 均通过，0 错误。 |
 
-Lead 的安装与制品入口为 [packaged.spec.ts](../../../../../tests/e2e/packaged/packaged.spec.ts) 的「打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell 会话」。包内无 HC 插件资源的检查在该候选启动入口运行。E2E 由 Lead 执行。Windows/macOS、真实远程 SSH/密钥及 release 打包 **未验证（用户自测）**。
+Lead 的安装与制品入口为「打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell 会话」。候选启动入口检查包内资源。E2E 由 Lead 执行。Windows/macOS、真实远程 SSH/密钥及 release 打包 **未验证（用户自测）**。 [packaged.spec.ts](../../../../../tests/e2e/packaged/packaged.spec.ts)

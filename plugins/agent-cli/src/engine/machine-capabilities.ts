@@ -2,6 +2,7 @@ import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/
 import { z } from "zod";
 import { machineAddInput, machineSelection, machineStatus, machineTerminalId, machineTerminalView } from "../shared/machines.js";
 import type { HcMachines } from "./hc-machines.js";
+import { hostPreparationTimeoutMs } from "./host-runtime-capabilities.js";
 
 const local = { plugin: "agent-cli", exposable: false, defaultExposed: false, desktopOnly: true } as const;
 const read = { ...local, scope: "read", risk: "normal" } as const;
@@ -23,7 +24,7 @@ export const machineDescriptors = {
   }),
   open: defineCapabilityDescriptor({
     ...mutate, name: "homecli.machines.open", title: "打开 HC 机器工作台", description: "连接所选 Core，受管实例可按需启动。",
-    input: empty, output: empty,
+    input: empty, output: empty, timeoutMs: hostPreparationTimeoutMs,
   }),
   options: defineCapabilityDescriptor({
     ...read, name: "homecli.machines.options", title: "读取 OpenSSH 入口", description: "显示 Engine 宿主的 OpenSSH 客户端与 Host 别名。",
