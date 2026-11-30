@@ -4,13 +4,13 @@
 
 ## 实施记录
 
-实施提交 `bbb50789`、`015f14f4` 与回归补充 `52662504`。homecli 合并及 #18 正式名称切换为 `8f3996fa`，remote 父提交 `c2fb7714` 包含 `fa029f80`。双方使用逐字相同的 `NATIVE_HISTORY_SERVICE` 合同。工作台已补齐下列入口，尚有原型差异。Lead 在统一候选逐项验收。实现核对使用确认原型 `a6d49fdd799b6f52ae6e5ebfcbd456c99830b9ce77d8377ffb90d84b483a327a`。 [原型走查记录](../prototype-review.md) · [原型固定版本](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype/index.html)
+实施提交 `bbb50789`、`015f14f4` 与回归补充 `52662504`。homecli 合并及 #18 正式名称切换为 `8f3996fa`，remote 父提交 `c2fb7714` 包含 `fa029f80`。双方使用逐字相同的 `NATIVE_HISTORY_SERVICE` 合同。工作台入口、目录用途继承、选文锚点和来源反查已实施。Lead 在统一候选逐项验收。实现核对使用确认原型 `a6d49fdd799b6f52ae6e5ebfcbd456c99830b9ce77d8377ffb90d84b483a327a`。 [原型走查记录](../prototype-review.md) · [原型固定版本](https://github.com/NAMEWTA/huhu/blob/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype/index.html)
 
 | 界面 | 本轮核对与实施 |
 | --- | --- |
-| 全部资料、记住、审核 | 保留原文编辑和文件树、YAML 标签及受管属性。文档详情新增按准确路径查询的来源页，显示修订、hash、用途、覆盖和待接纳状态，桌面所有者可登记文件、调整用途或重新接纳。选文记住前先结算当前笔记。候选详情复用版本差异组件，批量操作先列出逐条审核项，执行时复核选定的准确修订及证据。更正接受原因和生效时间，支持明确并存，冲突保留输入。 |
+| 全部资料、记住、审核 | 保留原文编辑和文件树、YAML 标签及受管属性。文档详情新增按准确路径查询的来源页，显示修订、hash、用途、覆盖和待接纳状态，桌面所有者可登记文件、调整用途或重新接纳。选文记住前先结算当前笔记，并随记忆记录来源身份、准确修订与锚点。候选详情复用版本差异组件，批量操作先列出逐条审核项，执行时复核选定的准确修订及证据。更正接受原因和生效时间，支持明确并存，冲突保留输入。 |
 | 知识检索和核心 | 命令面板可按输入直接打开知识检索，使用当前 Vault 与主体。记忆内提供 auto、原文、Wiki、记忆及会话检索，显示已用路径、覆盖、时点、向量降级与准确版本侧栏。需要证据时显式读取其修订。L0 显示预算和引用，移出核心通过 CAS，验证快照及导航发生变化，记忆仍可读取和检索。 |
-| Wiki 首页、页面、构建和来源 | 核对 Wiki 来源跳转、人工区、构建覆盖和最后成功/最近尝试、版本对比和恢复。来源侧栏显示引用该来源的获准 Wiki 修订。合并后对 M9b 的混合集复测，17 份文本和 1 份 PDF，首批积压 5。初次 19 次模型调用（17 次提取，831 ms），新增反证只提取 1 份、重核 1 个主题，总计 3 次模型调用（975 ms）。计时含轮询和文件操作，模型使用合成响应。 [M9b 独立候选日志与说明](M09b-wiki-maintenance.md) |
+| Wiki 首页、页面、构建和来源 | 核对 Wiki 来源跳转、人工区、构建覆盖和最后成功/最近尝试、版本对比和恢复。来源侧栏反查引用该原件的获准 Wiki 修订与关联记忆。合并后对 M9b 的混合集复测，17 份文本和 1 份 PDF，首批积压 5。初次 19 次模型调用（17 次提取，831 ms），新增反证只提取 1 份、重核 1 个主题，总计 3 次模型调用（975 ms）。计时含轮询和文件操作，模型使用合成响应。 [M9b 独立候选日志与说明](M09b-wiki-maintenance.md) |
 | 计划、技能与 Agent | 核对共享自动化计划和发生记录、技能固定 hash 与暂停状态、CLI/MCP 指南。Agent 接入页支持用当前权限诊断、试取有界上下文并打开能力网关。M7b 补丁 `cf959fa3` 将额度等待与持久失败重试分开，附记见 [M7b](M07b-consolidation.md)。 |
 | 遗忘、恢复和导出 | 核对墓碑、进度和恢复隔离入口。组合 3 的用例验证原文先可分享、系统回收站外部还原、墓碑仍拦截检索和导出，用户原件保留。包内验证保留受管历史和工作区定义，过滤本机凭据、会话及启动申请。 |
 
@@ -45,9 +45,29 @@
 - 待 Lead 运行 `tests/e2e/knowledge/vault-purpose.spec.ts`「M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP」。 本轮未运行 Electron / 邀请 Web E2E、构建、打包或全量套件。Windows/macOS、真实 SSH／密钥和真实远程 HC 未验证（用户自测）。
 - 界面复用现有 `DataTable`、`Dialog`、`Field` 与 `Select`。相关指南记录在 M11 附件的 `task08-web-retrieve.log`。
 
-### 尚缺交互和验证
+### task09 选文高亮与来源反查
 
-- 目录继承的实现与待跑 E2E 见上文「Vault 与目录用途验收补充」。选文记忆保留准确来源修订，正文持续高亮需要稳定的片段锚点；当前手动记住从文件引用建立依据。来源侧栏可以反查 Wiki，反查关联记忆尚缺按来源查询的接口。
+实施提交 `a919970d`。选文记忆储存稳定笔记身份、准确来源引用、原句及有界上下文。重开文档后，富文本、阅读及源码模式通过编辑器装饰显示已记住的选区。原句在修订中仍可定位时更新显示位置，遇到改写或歧义时提示失效。遗忘同时抑制选中文本，撤销证据用途时来源反查结果消失。
+
+源文件详情的「关联记忆」以 `knowledge.search` 的 `sourcePath` 和 `view: "memory"` 查询，匹配当前获准原件及其证据引用，沿用权限、墓碑与分页。点击后读取准确的记忆修订。另一份笔记出现同样的原句时，来源反查保持按文件身份匹配。
+
+锚点和 Markdown 匹配沿用 R-24，呈现文本的索引与定位沿用 R-47。正文用语义 `<mark>` 及状态文本表达。存在受管目录时，通用改名受既有授权限制，本轮重定位回归通过真实 `notes.save` 修订正文。[复用台账](../../../../../docs/upstream/ledger.md)
+
+| Linux 定向门禁 | 结果 |
+| --- | --- |
+| `plugins/notes/test/knowledge-source-passages.test.ts` | 3 例通过，覆盖 LF/CRLF、YAML 同词、Markdown 格式与重复原句。 |
+| `plugins/notes/test/knowledge-source-passages.engine.test.ts` | 2 例通过，覆盖 Engine 重开、正文改动、失效、原句遗忘与证据用途撤销。 |
+| `packages/editor/src/rich/remembered-passages.test.ts` | 2 例通过，覆盖跨格式和段落的装饰、歧义与改写保护。 |
+| `plugins/notes/test/comments.test.ts` | 29 例通过。 |
+| `@huhu/contracts`、`@huhu/editor`、`@huhu/plugin-notes` | 包级类型检查退出 0。 |
+
+命令使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm exec vitest run <单文件>` 或同锁下的 `pnpm --filter <包名> run typecheck`。原始日志在 M11 附件目录，文件名以 `task09-` 开头。
+
+交 Lead 运行 `tests/e2e/knowledge/remembered-passages.spec.ts` 的「M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提示选区失效」。Windows/macOS、真实 SSH 与密钥、真实远程 HC machine 和 release 打包未验证（用户自测）。
+
+### 待统一候选验收与用户自测
+
+- 目录继承的实现与待跑 E2E 见上文「Vault 与目录用途验收补充」。
 - Worker 未运行 Electron 或邀请 Web E2E、三平台安装包、全量套件。Lead 需复跑同一候选的 U01–U15、窄窗与中文输入、主题与焦点、草稿与断连恢复。组合用例已写入，结果待运行。
 - K24 的冻结原文基线与 M9b 的混合库各自有数据。相同候选中 raw、Wiki、auto 的引用正确率、过期率、缺口率、更新成本、时延和资源对照仍待采集。
 - Windows x64、macOS arm64、release 安装包、真实 SSH 主机与密钥、真实远程 HC machine 及其真实模型质量，未验证（用户自测）。
@@ -58,7 +78,7 @@
 
 | 编号 | 证据与待验内容 |
 | --- | --- |
-| A01 | [M04](M04-unified-read-memory.md) 跨 CLI/MCP 的同一 Markdown 与桌面保存分两例；Lead 对照同实体与离线。 |
+| A01 | [M04](M04-unified-read-memory.md) 跨 CLI/MCP 的同一 Markdown 与桌面保存分两例；task09 验证选文锚点重开恢复；Lead 对照同实体与离线。 |
 | A02 | [M02](M02-publication.md) 快照发布/重建；[M04](M04-unified-read-memory.md) 精确读与新鲜度。 |
 | A03 | [M02](M02-publication.md) CAS；[M08](M08-time-forget-restore.md) 时间线；M11 更正冲突保稿，三方并发待 Lead。 |
 | A04 | [M02](M02-publication.md) 持久回执；[M03](M03-authorization.md) 当前权限投影和重放。 |
@@ -75,7 +95,7 @@
 | A15 | [M05](M05-evidence-ingestion.md) 回声、非用户提示及工具回执边界；[M07b](M07b-consolidation.md) 引用使用信号。 |
 | A16 | [M07b](M07b-consolidation.md) 锁定核心、更正与替换；Lead 运行 memory-maintenance.spec.ts。 |
 | A17 | [M04](M04-unified-read-memory.md)/[M10](M10-skills-clients.md) 有限上下文和累计预算；M11 核心视图。 |
-| A18 | [M04](M04-unified-read-memory.md) 准确版本与证据窗口；[M05](M05-evidence-ingestion.md) 脱敏；[M09a](M09a-first-wiki.md) Wiki 引用侧栏。 |
+| A18 | [M04](M04-unified-read-memory.md) 准确版本与证据窗口；[M05](M05-evidence-ingestion.md) 脱敏；[M09a](M09a-first-wiki.md) Wiki 引用侧栏；task09 来源反查和选文自动重定位。 |
 | A19 | [M05](M05-evidence-ingestion.md) 205 条/4 MiB 三 provider 夹具；实际远端未验证（用户自测）。 |
 | A20 | [M05](M05-evidence-ingestion.md) checkpoint/追加/轮转及 #19 05 固定原生窗口夹具。 |
 | A21 | [M06](M06-hybrid-search.md) 授权候选前筛；Lead 运行 hybrid-search.spec.ts。 |
@@ -84,7 +104,7 @@
 | A24 | [M06](M06-hybrid-search.md) knowledge-search-index 撤权期间丢弃延后 embedding。 |
 | A25 | [M06](M06-hybrid-search.md) 空间变更、精确余弦与离线词法降级。 |
 | A26 | [M06](M06-hybrid-search.md) rebuild 变更、取消和旧代次保全。 |
-| A27 | [M05](M05-evidence-ingestion.md) evidence-ingestion 脱敏、旧引用与分页守卫。 |
+| A27 | [M05](M05-evidence-ingestion.md) evidence-ingestion 脱敏、旧引用与分页守卫；task09 验证撤销证据用途后反查隐藏、遗忘抑制选文。 |
 | A28 | [M03](M03-authorization.md) 权限边界、Web/CLI/MCP 交叉验证；[M05](M05-evidence-ingestion.md) 历史隔离。 |
 | A29 | [M08](M08-time-forget-restore.md) knowledge-forget.engine 双时态与迟到更正。 |
 | A30 | [M07b](M07b-consolidation.md) 不同作用域/有效区间；[M08](M08-time-forget-restore.md) 重叠更正与共存。 |
@@ -113,7 +133,7 @@
 | A53 | [M02](M02-publication.md) 回执；[M04](M04-unified-read-memory.md)/[M10](M10-skills-clients.md) CLI 可在 MCP 关闭时调用；M11 组合 2。 |
 | A54 | [M03](M03-authorization.md) 模块停用与授权交集；[M10](M10-skills-clients.md) 工具/资源发现。 |
 | A55 | [M04](M04-unified-read-memory.md)/[M10](M10-skills-clients.md) 真实 CLI/SDK；M11 组合 2/3。真实 provider/远端未验证（用户自测）。 |
-| A56 | U01–U03 界面基线、M11 新面板；Electron/获邀 Web、窄窗、主题、IME 交 Lead。 |
+| A56 | U01–U03 界面基线、M11 新面板与正文标记；Electron/获邀 Web、窄窗、主题、IME 交 Lead。 |
 | A57 | [M00](M00-baseline.md) 两规模固定词法、[M06](M06-hybrid-search.md) 向量及资源基线；同候选冻结语料完整指标待 Lead。 |
 | A58 | [M00](M00-baseline.md) Linux utilityProcess 载入、[M06](M06-hybrid-search.md) 本地混合检索；三平台安装包未验证（用户自测）。 |
 | A59 | [M00](M00-baseline.md)/[M01](M01-sources-governance.md)/[M06](M06-hybrid-search.md)/[M08](M08-time-forget-restore.md)/[M09a](M09a-first-wiki.md)/[M09b](M09b-wiki-maintenance.md)/[M10](M10-skills-clients.md) 源码固定提交链接，见 docs/upstream/ledger.md。 |
@@ -154,11 +174,11 @@
 | K22 | #19 05 双机 fixture 与 [M05](M05-evidence-ingestion.md) consumer；M11 组合 2；真实远端及 provider 未验证（用户自测）。 |
 | K23 | U03 editor-s3-properties 与 system-deletion；M11 组合 3。 |
 | K24 | [M00](M00-baseline.md) 固定语料与模型预算；候选 raw/Wiki/auto 对照及完整指标待 Lead。 |
-| U01 | [M04](M04-unified-read-memory.md) unified-recall.spec.ts 保存事实/实际 Markdown；M11 交 Lead 同一候选入口比对。 |
+| U01 | [M04](M04-unified-read-memory.md) unified-recall.spec.ts 保存事实/实际 Markdown；task09 的选文重开与正文高亮交 Lead 在同一候选运行。 |
 | U02 | [M05](M05-evidence-ingestion.md) 摄取与来源撤权；[M07b](M07b-consolidation.md) 提案复核；[M04](M04-unified-read-memory.md) 拒绝防重复与 M11 审核对照。 |
 | U03 | [M08](M08-time-forget-restore.md) 有效时点/获知时点；M11 更正输入、冲突后保稿与时间线。 |
 | U04 | [M02](M02-publication.md) CAS；U03 文档属性；[M09a](M09a-first-wiki.md) 草稿保全；M11 更正冲突与主线测试。 |
-| U05 | [M04](M04-unified-read-memory.md)/[M10](M10-skills-clients.md) snapshot/read/cite；[M05](M05-evidence-ingestion.md) 会话证据；M11 知识检索和核心视图。 |
+| U05 | [M04](M04-unified-read-memory.md)/[M10](M10-skills-clients.md) snapshot/read/cite；[M05](M05-evidence-ingestion.md) 会话证据；M11 知识检索、核心视图和来源侧栏反查关联记忆。 |
 | U06 | [M09a](M09a-first-wiki.md) 准确来源；[M09b](M09b-wiki-maintenance.md) 增量导航；Lead 运行 wiki-first-build 和 wiki-maintenance。 |
 | U07 | [M08](M08-time-forget-restore.md) 遗忘/清理/备份；[M10](M10-skills-clients.md) Skills；M11 组合 3。 |
 | U08 | [M03](M03-authorization.md) 治理及目录继承 CAS；M11 目录继承组合用例已写入；[M05](M05-evidence-ingestion.md) 同名历史；M11 组合 2，Web 双身份交 Lead。 |
