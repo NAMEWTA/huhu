@@ -332,7 +332,10 @@ async function ledger({ page }: Desktop, save: Checkpoint) {
   const accounts = module.getByRole("table", { name: "资金账户", exact: true });
   const accountsScroll = module.getByRole("region", { name: "滚动查看资金账户", exact: true });
   await expect(accounts).toContainText("矩阵账户");
-  await expect(accounts.getByRole("columnheader", { name: "账户", exact: true })).toBeVisible();
+  // The resize separator also contributes its accessible label to the header name.
+  const accountHeader = accounts.getByRole("columnheader").filter({ hasText: /^账户$/u });
+  await expect(accountHeader).toHaveAttribute("scope", "col");
+  await expect(accountHeader).toBeInViewport({ ratio: 0.95 });
   await expect.poll(() => horizontalOverflow(accountsScroll)).toMatchObject({ left: 0, right: 0 });
   await save("S1-ledger-data-table", module, module.getByRole("button", { name: "新增账户", exact: true }), accountsScroll);
   if ((await horizontalOverflow(accountsScroll)).scroll > 0) {
