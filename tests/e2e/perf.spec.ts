@@ -10,6 +10,7 @@ import { fixtureProcessRunning } from "../../plugins/homecli/test/fixtures/core-
 import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
 import { createScaleVault, seedTaskScrollVault } from "../perf/scale-vault.js";
 import { withFixtureCleanup, withFixtureDeadline } from "./helpers/candidate-desktop.js";
+import { expectHomecliCoreConnected, openAgentHistory } from "./helpers/homecli-tools.js";
 import { openApp, rmTree, root, USER_DATA_ARG } from "./helpers/launch.js";
 import { observeTaskPerformance, observeTaskQuit, observeTerminalFlood, observeTerminalFloodBridge, readTerminalFloodTail } from "./helpers/perf-diagnostics.js";
 import { observePluginPerformance } from "./helpers/plugin-perf-diagnostics.js";
@@ -504,7 +505,6 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
   signal.throwIfAborted();
   await page.getByRole("button", { name: "homecli" }).first().click();
-  // Core starts on the first real terminal request; merely viewing homecli does not start it.
   signal.throwIfAborted();
   await page.getByRole("button", { name: "新终端", exact: true }).click();
   signal.throwIfAborted();
@@ -514,11 +514,13 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   await expect(terminal).toHaveAttribute("data-state", "open", { timeout: 15_000 });
   terminalPerf.coreStarted = true;
   signal.throwIfAborted();
-  await expect(page.getByTestId("core-status")).toContainText("已连接", { timeout: 20_000 });
+  await expectHomecliCoreConnected(page);
   const sessionId = diagnostics ? await terminal.evaluate((view) => view.closest("[data-session-id]")?.getAttribute("data-session-id") ?? null).catch(() => null) : null;
   terminalPerf.bridge?.select(sessionId);
   signal.throwIfAborted();
-  const search = page.getByRole("searchbox", { name: "搜索会话历史", exact: true });
+  await openAgentHistory(page);
+  signal.throwIfAborted();
+  const search = page.getByTestId("homecli-history").getByRole("searchbox", { name: "搜索会话历史", exact: true });
   await expect(search).toBeVisible();
   const gate = path.join(vault, ".huhu", "perf-flood-start");
   const quotedGate = `'${gate.replaceAll("'", "'\"'\"'")}'`;

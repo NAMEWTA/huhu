@@ -175,3 +175,31 @@ Lead 补充的四项 oxlint、两项 Knip 以及 CSS 前缀问题已处理。文
 | 定向 CSS 与 Knip 配置探针 | 91 个现行类名获前缀规则接受，插件源代码的 83 个类名引用均找到定义，确认 Windows 二进制配置的工作区范围。见 `10-css-knip-probe.log` 和 `10-css-reference-probe.log`。 |
 
 Lead 在整合候选复跑全量 Vitest、lint、Knip，并复验 [双机重挂及历史](../../../../../tests/e2e/agents/homecli-candidate.spec.ts) 与 [可见的官方登录终端](../../../../../tests/e2e/agents/homecli-machines.spec.ts) 两例。实施者未执行上述全量检查、Playwright、构建、打包或截图取证。真实远程 HC、真实 SSH 和密钥、Windows/macOS 及发布打包未验证（用户自测）。
+
+### 最终候选全量 E2E 后续修复（2026-12-01）
+
+`wave/remote` 通过 `git merge --no-edit main` 快进至 `cc6b4b6f`。homecli 用例提交 `968b976409cd8988e4ceababafb36d4dc4319c03`，与 SSH worker 分开提交共享 spec。逐例核对首个 Playwright 错误、trace、现行实现和规格 §2、§4 后，九个首错均判定为 spec 过期。 [根目录批次日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c2-e2e-root-1.log) · [工作流批次日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c2-e2e-workflows-1.log)
+
+| Lead 复跑入口 | 判定与改动 |
+| --- | --- |
+| `perf.spec.ts`「终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 100 ms」 | 等待旧页脚文案。使用 `homecli.runtime.coreStatus` 确认 `connected`，然后通过 Agents 打开真实历史搜索框。10 MiB 满速输出、尾标、窗内按键采样和 100 ms 阈值保持原样。 |
+| `shell.spec.ts` ACC-AG-08，退出 HUHU 后重连同一 Vault | 等待旧页脚文案。改查 Core 状态，恢复后读出退出前在原 shell 写入的变量并核对回显，验证同一进程继续运行。 |
+| `shell.spec.ts` ACC-AG-04，启动 Shell、输入及切回 | 等待旧页脚文案。改查 Core 状态，切回后用原 shell 变量核对输入和回显。 |
+| `shell.spec.ts` 两个 Space 的文件面板与 worktree | 从旧“工作区文件”按钮查找模态框。改走 `Files` 辅助栏，分别核对工作目录、选中文件与内容。保留 Escape 关闭及焦点归还，按 Git worktree 的真实路径定位打开动作。 |
+| `shell.spec.ts` Shell 退出码及另一个会话 | 等待旧页脚文案。改查 Core 状态，进一步检查退出分栏已无终端且另一个会话仍可打开。 |
+| `shell.spec.ts` ACC-AG-10，变更审查及意见送达 | 等待旧页脚文案。改查 Core 状态，继续核对非 Git 提示、行级差异、意见确认及原终端回显。 |
+| `workflows/acceptance.spec.ts` ACC-AG-05，历史按 Space 隔离且搜索清空 | 按常驻历史栏查列表。改从 Agents 打开历史，核对两次选中的 Space、唯一条目和切换后清空搜索。 |
+| `workflows/acceptance.spec.ts` 历史固定、取消与落盘 | 按常驻历史栏查列表。首次和重新加载后均打开历史，保留固定排序、落盘内容、重新进入和只读原句断言。 |
+| `workflows/acceptance.spec.ts` Space 改名和删除 | 改名后再次点击已展开的操作项，关闭了编辑入口。按目标 Space 行定位，只在编辑按钮隐藏时展开；删除后读回原文件内容。 |
+
+Linux、Node 24.22.1 持共享锁逐项执行。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
+
+| 命令或检查 | 结果 |
+| --- | --- |
+| `pnpm exec vitest run plugins/homecli/test/workspace-lifecycle.test.ts` | 3 项通过，`11-workspace-lifecycle.log`。 |
+| `pnpm exec vitest run plugins/homecli/test/history.test.ts` | 17 项通过，`11-history.log`。 |
+| `pnpm exec vitest run plugins/homecli/test/review.test.ts` | 11 项通过，`11-review.log`。 |
+| `HUHU_AGENT_LAUNCH_TEST_BIN=/home/wta/.local/bin/hc pnpm exec vitest run apps/engine/test/agent-workspace.test.ts` | 7 项通过，含本机隔离 Core 的三例，`11-engine-workspaces-real.log`。 |
+| 三份 spec 与共享 helper 的定向 oxlint、oxfmt、TS 语法检查 | 均通过。见 `11-oxlint.log`、`11-oxfmt-final.log`、`11-spec-syntax.log`。 |
+
+本轮改动限于 Playwright spec 和测试 helper，包级类型检查无受影响的包。实施者未运行 Playwright、构建、打包或截图取证。Lead 复跑上表九例后记录 E2E 与 10 MiB 性能结果。Windows/macOS、真实远程 HC、真实 SSH 和密钥及发布打包未验证（用户自测）。

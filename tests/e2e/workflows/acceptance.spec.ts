@@ -6,6 +6,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
+import { openAgentHistory } from "../helpers/homecli-tools.js";
 import { treeFileRows, treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 
@@ -548,15 +549,19 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
       await page.getByTestId("space-save").click();
       await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toBeVisible();
     }
-    const items = page.getByTestId("history-item");
-    // 当前是刚建好的“空间乙”
+    await openAgentHistory(page);
+    const history = page.getByTestId("homecli-history");
+    const items = history.getByTestId("history-item");
+    const search = history.getByRole("searchbox", { name: "搜索会话历史" });
+    await expect(history.getByText("空间乙", { exact: true })).toBeVisible();
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("乙目录里的提问");
-    await page.getByLabel("搜索会话历史").fill("乙目录");
+    await search.fill("乙目录");
     await page.getByTestId("homecli-space-item").filter({ hasText: "空间甲" }).click();
+    await expect(history.getByText("空间甲", { exact: true })).toBeVisible();
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("甲目录里的提问");
-    await expect(page.getByLabel("搜索会话历史")).toHaveValue("");
+    await expect(search).toHaveValue("");
   } finally {
     await close();
     rmSync(base, { recursive: true, force: true });
@@ -680,7 +685,9 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await page.getByLabel("Space 名称").fill("项目");
     await page.getByLabel("工作目录").fill(dir);
     await page.getByTestId("space-save").click();
-    const titles = page.getByTestId("history-title");
+    await expect(page.getByRole("button", { name: "项目", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await openAgentHistory(page);
+    const titles = page.getByTestId("homecli-history").getByTestId("history-title");
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
     const call = await caller(page);
     const spaces = (await call("homecli.workspaces.local.list")).data as { id: string; name: string }[];
@@ -697,6 +704,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
+    await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
     await page.getByRole("button", { name: "取消固定 较旧的提问" }).click();
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
@@ -708,6 +716,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
+    await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
     await page.getByRole("button", { name: "取消固定 较旧的提问" }).click();
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
@@ -754,8 +763,9 @@ test("ACC-SH-04 远程连接：编辑主机、从已有主机里按顺序选跳�
       .click();
     await page.getByTestId("ssh-host-edit").click();
     await dialog.getByLabel("添加跳板").selectOption({ label: "目标乙（b2.example.internal）" });
-    await dialog.getByTestId("ssh-host-save").click();
     await expect(dialog.getByRole("alert")).toContainText("跳板链不能形成循环");
+    await expect(dialog.getByTestId("ssh-host-save")).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "保存并连接", exact: true })).toBeDisabled();
     const list = (await call("ssh.hosts.list", {})).data as { name: string; jumpHostIds: string[] }[];
     expect(list.find((h) => h.name === "跳板甲")?.jumpHostIds).toEqual([]);
   } finally {
@@ -2244,21 +2254,38 @@ test("远程连接：认证方式可选 密码 / SSH 私钥 / 系统 ssh-agent�
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    const call = await caller(page);
+    const list = () => call("ssh.hosts.list", {});
+    expect(await call("safe.status")).toMatchObject({ ok: true, data: { initialized: false } });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await page.getByRole("button", { name: "新增 SSH 主机" }).first().click();
     const dialog = page.getByTestId("ssh-host-dialog");
+    const auth = dialog.getByLabel("认证方式");
+    const save = dialog.getByTestId("ssh-host-save");
     await dialog.getByLabel("显示名称").fill("代理机");
     await dialog.getByLabel("主机名或 IP").fill("agent.example.internal");
     await dialog.getByLabel("用户名").fill("ops");
-    await expect(dialog.getByTestId("ssh-host-save")).toBeDisabled(); // 默认是密码：还没填
-    await dialog.getByLabel("认证方式").selectOption("key");
-    await expect(dialog.getByLabel("私钥", { exact: true })).toBeVisible();
-    await expect(dialog.getByTestId("ssh-host-save")).toBeDisabled(); // 私钥为空
-    await dialog.getByLabel("认证方式").selectOption("agent");
-    await expect(dialog.getByText("SSH_AUTH_SOCK")).toBeVisible();
-    await dialog.getByTestId("ssh-host-save").click();
+    await expect(auth).toHaveValue("password");
+    await expect(dialog.getByLabel("密码", { exact: true })).toHaveValue("");
+    await expect(dialog.getByText("留空可在连接时输入。", { exact: true })).toBeVisible();
+    await expect(save).toBeEnabled();
+
+    await auth.selectOption("key");
+    const key = dialog.getByLabel("私钥", { exact: true });
+    await expect(key).toHaveValue("");
+    await save.click();
+    await expect(key).toBeFocused();
+    expect(await list()).toMatchObject({ ok: true, data: [] });
+
+    await auth.selectOption("agent");
+    await expect(dialog.getByText(/SSH_AUTH_SOCK/)).toBeVisible();
+    await expect(dialog.getByLabel("密码", { exact: true })).toHaveCount(0);
+    await expect(dialog.getByLabel("私钥口令", { exact: true })).toHaveCount(0);
+    await save.click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: /代理机/ }).first()).toBeVisible();
-    await expect(page.getByText("SSH Agent").first()).toBeVisible();
+    await expect(page.getByTestId("ssh-host-auth-state")).toHaveText("连接时检查本机 SSH Agent");
+    expect(await list()).toMatchObject({ ok: true, data: [{ name: "代理机", auth: { kind: "agent" } }] });
   } finally {
     await close();
   }
@@ -2291,6 +2318,15 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
   writeFileSync(path.join(dir, "keep.txt"), "x");
   const { page, close } = await openApp();
   try {
+    async function openEditor(name: string) {
+      const space = page.getByRole("button", { name, exact: true });
+      const row = page.getByRole("listitem").filter({ has: space });
+      await expect(space).toHaveAttribute("aria-pressed", "true");
+      const edit = row.getByTestId("space-edit");
+      if (!(await edit.isVisible())) await row.locator(`summary[aria-label="${name} 的操作"]`).click();
+      await edit.click();
+    }
+
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("space-new").click();
@@ -2298,18 +2334,16 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
     await page.getByLabel("工作目录").fill(dir);
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toBeVisible();
-    await page.locator('summary[aria-label$=" 的操作"]').click();
-    await page.getByTestId("space-edit").click();
+    await openEditor("旧名字");
     await page.getByLabel("Space 名称").fill("新名字");
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "新名字" })).toBeVisible();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toHaveCount(0);
-    await page.locator('summary[aria-label$=" 的操作"]').click();
-    await page.getByTestId("space-edit").click();
+    await openEditor("新名字");
     await page.getByTestId("space-delete").click();
     await page.getByTestId("space-delete-confirm").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "新名字" })).toHaveCount(0);
-    expect(existsSync(path.join(dir, "keep.txt"))).toBe(true);
+    expect(readFileSync(path.join(dir, "keep.txt"), "utf8")).toBe("x");
   } finally {
     await close();
     rmSync(dir, { recursive: true, force: true });

@@ -271,11 +271,17 @@ test("SSH Web 入口可查看已保存主机和分组，导入入口仅出现在
     const tab = await browser.newPage();
     await tab.goto(link);
     await nav(tab).click();
-    await expect(hostList(tab).getByRole("button", { name: /fixture@netcatty\.invalid/ })).toBeVisible();
-    await expect(moduleView(tab).getByText("Fixtures / Cat", { exact: true })).toBeVisible();
+    const web = moduleView(tab);
+    const imported = hostList(tab).getByRole("button", { name: /fixture@netcatty\.invalid/ });
+    await expect(imported).toBeVisible();
+    await expect(web.getByText("Fixtures / Cat", { exact: true })).toBeVisible();
+    await imported.click();
     await expect(importButton(tab)).toHaveCount(0);
-    for (const name of ["新增 SSH 主机", "编辑主机", "复制主机", "删除主机"]) {
-      await expect(moduleView(tab).getByRole("button", { name, exact: true })).toHaveCount(0);
+    for (const name of ["新增 SSH 主机", "编辑主机"]) {
+      await expect(web.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    for (const name of ["复制主机", "删除主机"]) {
+      await expect(web.getByRole("button", { name, exact: true })).toHaveCount(0);
     }
   } finally {
     try {
