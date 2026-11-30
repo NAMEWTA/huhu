@@ -35,7 +35,7 @@ export interface FakeSshOptions {
   onWriteFile?: (file: string) => void;
   waitWriteFile?: (file: string) => Promise<void> | undefined;
   failRename?: (from: string, to: string) => boolean;
-  waitReadFile?: (file: string) => Promise<void> | undefined;
+  waitReadFile?: (file: string, offset: number) => Promise<void> | undefined;
   dropRenameReply?: (from: string, to: string) => boolean;
   denySetAttributes?: (file: string) => boolean;
   remoteForwarding?: boolean;
@@ -454,7 +454,7 @@ function serveSftp(
       if (offset >= buf.length) return st(id, STATUS_CODE.EOF);
       sftp.data(id, buf.subarray(offset, Math.min(buf.length, offset + len)));
     };
-    const waiting = waitReadFile?.(f.path);
+    const waiting = waitReadFile?.(f.path, offset);
     if (waiting)
       void waiting.then(read, () => {
         if (!closed) st(id, STATUS_CODE.FAILURE);

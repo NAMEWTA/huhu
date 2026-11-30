@@ -23,6 +23,7 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
     .exitOverride()
     .configureOutput({ writeOut: (s) => io.out(s.trimEnd()), writeErr: (s) => io.err(s.trimEnd()) });
   let code = 0;
+  let downloadInterrupted = false;
   const explicitEngine = () => new Option("--engine <url>", "通过已配置的回环隧道使用另一台机器的 Engine（从环境读取 HUHU_CLI_TOKEN）").conflicts("vault");
 
   const engine = program.command("engine").description("管理所选 Vault 的本机 Engine。计划只在机器和 Engine 在线时运行");
@@ -187,7 +188,18 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
   );
   shortcut(
     ssh.command("download <remote-path> <local-path>").description("验证有界块后发布客户端文件").requiredOption("--session <id>", "当前主体的 SSH 文件会话").addOption(explicitEngine()).option("--overwrite", "确认替换客户端文件"),
-    (conn, opts, [remotePath, localPath]) => downloadSshFile(conn, { localPath: localPath!, remotePath: remotePath!, fileSessionId: opts["session"] as string, overwrite: opts["overwrite"] === true }),
+    async (conn, opts, [remotePath, localPath]) => {
+      const controller = new AbortController();
+      const interrupt = () => controller.abort();
+      process.on("SIGINT", interrupt);
+      try {
+        const result = await downloadSshFile(conn, { localPath: localPath!, remotePath: remotePath!, fileSessionId: opts["session"] as string, overwrite: opts["overwrite"] === true, signal: controller.signal });
+        downloadInterrupted = controller.signal.aborted && !result.ok;
+        return result;
+      } finally {
+        process.removeListener("SIGINT", interrupt);
+      }
+    },
   );
   shortcut(ssh.command("cancel-upload <transfer-id>").description("取消并收回尚未发布的上传").addOption(explicitEngine()), "ssh.transfers.upload.cancel", (_opts, [transferId]) => ({ transferId }));
   shortcut(program.command("guide").description("Agent 指南").command("status"), "guide.status", () => ({}));
@@ -253,5 +265,5 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
     if (e instanceof CommanderError) return e.exitCode === 0 ? 0 : 2;
     throw e;
   }
-  return code;
+  return downloadInterrupted ? 130 : code;
 }

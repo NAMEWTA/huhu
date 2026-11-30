@@ -107,6 +107,23 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
     await expect(files.getByText("已取消下载", { exact: true })).toBeVisible();
     expect(cancellations).toMatchObject([{ fileSessionId: first!.fileSessionId, transferId: first!.transferId }]);
     expect(publications).toBe(0);
+
+    releaseSecondPage?.();
+    await web.unroute("**/api/v1/call");
+    let modified = false;
+    server.fs.timestamps.set(remote, 1_701_234_567);
+    await web.route("**/api/v1/call", async (route) => {
+      const request = route.request().postDataJSON();
+      if (!modified && request?.capability === "ssh.sftp.download" && request.input.offset > 0) {
+        modified = true;
+        server.fs.files.set(remote, Buffer.alloc(bytes.length, 151));
+      }
+      await route.continue();
+    });
+    await files.getByRole("button", { name: "下载 " + label, exact: true }).click();
+    await expect(files.getByRole("alert").filter({ hasText: "整文件摘要不符" })).toBeVisible();
+    expect(modified).toBe(true);
+    expect(publications).toBe(0);
   } finally {
     releaseSecondPage?.();
     await browser?.close();

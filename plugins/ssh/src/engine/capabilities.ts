@@ -1148,7 +1148,7 @@ export const sshCapabilityDescriptors = {
     ...resource,
     name: "ssh.sftp.download",
     title: "下载文件",
-    description: "外部工具按字节偏移读取最多 256 KiB 的 base64 内容。设备本地路径限工作台。",
+    description: "外部工具按字节偏移读取最多 256 KiB 的 base64 内容。发布前须以 EOF 页的 fileSha256 核对整文件。设备本地路径限桌面宿主。",
     scope: "execute",
     risk: "high",
     timeoutMs: 30 * 60_000,

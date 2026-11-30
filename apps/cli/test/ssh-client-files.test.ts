@@ -1,7 +1,10 @@
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult } from "@huhu/contracts";
@@ -23,26 +26,29 @@ function data<T>(result: CapabilityResult<T>): T {
   return result.data;
 }
 
-function cli(root: string, endpoint: string, token: string, args: string[], input?: object): Promise<{ code: number | null; value: CapabilityResult<unknown>; errors: string }> {
-  const tsx = createRequire(import.meta.url).resolve("tsx/cli");
+function startCli(root: string, endpoint: string, token: string, args: string[], input?: object) {
   const entry = path.resolve(import.meta.dirname, "../src/bin.ts");
-  const processArgs = [tsx, entry, ...args, "--engine", endpoint, "--json", ...(input ? ["--input-file", "-"] : [])];
+  const processArgs = ["--import", pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href, entry, ...args, "--engine", endpoint, "--json", ...(input ? ["--input-file", "-"] : [])];
   const child = spawn(process.execPath, processArgs, { cwd: root, env: { ...process.env, HUHU_CLI_TOKEN: token }, stdio: ["pipe", "pipe", "pipe"], timeout: 20_000 });
   let out = "";
   let errors = "";
   child.stdout.setEncoding("utf8").on("data", (text) => (out += text));
   child.stderr.setEncoding("utf8").on("data", (text) => (errors += text));
   child.stdin.end(input ? JSON.stringify(input) : undefined);
-  return new Promise((resolve, reject) => {
+  const done = new Promise<{ code: number | null; signal: NodeJS.Signals | null; out: string; errors: string }>((resolve, reject) => {
     child.once("error", reject);
-    child.once("close", (code) => {
-      try {
-        resolve({ code, value: JSON.parse(out), errors });
-      } catch {
-        reject(new Error("CLI did not return a structured result, exit: " + code + ", stderr: " + errors));
-      }
-    });
+    child.once("close", (code, signal) => resolve({ code, signal, out, errors }));
   });
+  return { child, done };
+}
+
+async function cli(...args: Parameters<typeof startCli>) {
+  const { code, signal, out, errors } = await startCli(...args).done;
+  try {
+    return { code, signal, value: JSON.parse(out) as CapabilityResult<unknown>, errors };
+  } catch {
+    throw new Error("CLI did not return a structured result, exit: " + code + ", stderr: " + errors);
+  }
 }
 
 test("SSH client files use the CLI process file system and MCP bounded blocks", { timeout: 90_000 }, async () => {
@@ -52,7 +58,14 @@ test("SSH client files use the CLI process file system and MCP bounded blocks", 
   const clientRoot = path.join(root, "cli-client");
   await Promise.all([mkdir(vaultPath), mkdir(device), mkdir(clientRoot)]);
   const password = randomUUID();
-  const remote = await startFakeSsh({ password });
+  let mutateOffset: ((offset: number) => void) | undefined;
+  const remote = await startFakeSsh({
+    password,
+    waitReadFile: (name, offset) => {
+      if (name.endsWith("/CLI 验收.bin")) mutateOffset?.(offset);
+      return undefined;
+    },
+  });
   const engine = await boot({ vaultPath, desktopUserData: device, moduleCredentialProtection: new TestProtection(device), create: true });
   const endpoint = "http://127.0.0.1:" + engine.port;
   const sdk = new Client({ name: "ssh-client-fixture", version: "1" });
@@ -144,6 +157,20 @@ test("SSH client files use the CLI process file system and MCP bounded blocks", 
     expect(await cli(clientRoot, endpoint, engine.cliToken, download)).toMatchObject({ code: 0, value: { ok: true, data: { sha256: sha(payload), size: payload.length } } });
     expect(sha(await readFile(path.join(clientRoot, "客户端 回读.bin")))).toBe(sha(payload));
     expect(await cli(clientRoot, endpoint, engine.cliToken, download)).toMatchObject({ code: 1, value: { ok: false, error: { code: "NAME_CONFLICT" } } });
+    const fixedTimestamp = 1_701_234_567;
+    remote.fs.timestamps.set(remotePath, fixedTimestamp);
+    let sameMetadataMutation = false;
+    mutateOffset = (offset) => {
+      if (offset < chunkBytes) return;
+      mutateOffset = undefined;
+      sameMetadataMutation = true;
+      remote.fs.files.set(remotePath, Buffer.alloc(payload.length, 52));
+    };
+    const changed = await cli(clientRoot, endpoint, engine.cliToken, [...download, "--overwrite"]);
+    expect(sameMetadataMutation).toBe(true);
+    expect(changed).toMatchObject({ code: 1, value: { ok: false, error: { code: "VERSION_CONFLICT", message: expect.stringContaining("整文件摘要不符") } } });
+    expect(await readFile(path.join(clientRoot, "客户端 回读.bin"))).toEqual(payload);
+    expect((await readdir(clientRoot)).some((name) => name.startsWith(".huhu-download-"))).toBe(false);
 
     const cancel = { ...start, remotePath: "/home/test/cancelled.bin", intentKey: randomUUID() };
     const cancelled = data(await cliApi<{ transferId: string }>("ssh.transfers.upload.start", cancel));
@@ -181,9 +208,10 @@ test("SSH client files use the CLI process file system and MCP bounded blocks", 
     const whole = createHash("sha256");
     let expectedRevision: string | undefined;
     let offset = 0;
+    let fileSha256: string | undefined;
     while (true) {
       const page = data(
-        await invoke<{ dataBase64: string; size: number; sha256: string; revision: string; nextOffset: number; eof: boolean }>("ssh.sftp.download", {
+        await invoke<{ dataBase64: string; size: number; sha256: string; revision: string; nextOffset: number; eof: boolean; fileSha256?: string }>("ssh.sftp.download", {
           fileSessionId: mcpFiles.fileSessionId,
           remotePath: mcpPath,
           offset,
@@ -197,9 +225,21 @@ test("SSH client files use the CLI process file system and MCP bounded blocks", 
       whole.update(bytes);
       expectedRevision = page.revision;
       offset = page.nextOffset;
-      if (page.eof) break;
+      if (page.eof) {
+        fileSha256 = page.fileSha256;
+        break;
+      }
     }
-    expect(whole.digest("hex")).toBe(sha(payload));
+    expect(fileSha256).toBe(sha(payload));
+    expect(whole.digest("hex")).toBe(fileSha256);
+    const empty = "/home/test/empty-download.bin";
+    remote.fs.files.set(empty, Buffer.alloc(0));
+    expect(data(await invoke("ssh.sftp.download", { fileSessionId: mcpFiles.fileSessionId, remotePath: empty, transferId: randomUUID() }))).toMatchObject({
+      eof: true,
+      size: 0,
+      dataBase64: "",
+      fileSha256: sha(Buffer.alloc(0)),
+    });
     const askEnginePath = { fileSessionId: mcpFiles.fileSessionId, remotePath: mcpPath, localPath: path.join(vaultPath, "private-test.bin") };
     expect(await invoke("ssh.sftp.download", askEnginePath)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     await expect(readFile(askEnginePath.localPath)).rejects.toMatchObject({ code: "ENOENT" });
@@ -211,6 +251,66 @@ test("SSH client files use the CLI process file system and MCP bounded blocks", 
     await Promise.all([sdk.close(), second.close()]);
     await engine.shutdown();
     await remote.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test.skipIf(process.platform !== "linux")("SSH download handles SIGINT while fetching a second page and removes staged bytes before exit", { timeout: 25_000 }, async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "huhu-ssh-sigint-"));
+  const target = path.join(root, "destination");
+  const original = Buffer.from("keep the same destination");
+  let sawRequest!: () => void;
+  let sawDisconnect!: () => void;
+  const requested = new Promise<void>((resolve) => {
+    sawRequest = resolve;
+  });
+  const disconnected = new Promise<void>((resolve) => {
+    sawDisconnect = resolve;
+  });
+  const endpoint = createServer((request, response) => {
+    void (async () => {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const { input } = JSON.parse(Buffer.concat(chunks).toString());
+      if (input.offset !== 0) {
+        response.once("close", sawDisconnect);
+        sawRequest();
+        return;
+      }
+      const chunk = Buffer.alloc(256 * 1024, 76);
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({ ok: true, data: { dataBase64: chunk.toString("base64"), size: chunk.length, nextOffset: chunk.length, eof: false, revision: "a".repeat(64), sha256: sha(chunk) } }));
+    })().catch((error: unknown) => response.destroy(error instanceof Error ? error : undefined));
+  });
+  let running: ReturnType<typeof startCli> | undefined;
+  try {
+    await writeFile(target, original);
+    endpoint.listen(0, "127.0.0.1");
+    await once(endpoint, "listening");
+    const address = endpoint.address();
+    if (!address || typeof address === "string") throw new Error("Missing fixture port");
+    running = startCli(root, "http://127.0.0.1:" + address.port, "only-fixture", ["ssh", "download", "/remote.bin", target, "--session", randomUUID(), "--overwrite"]);
+    await Promise.race([
+      requested,
+      running.done.then(() => {
+        throw new Error("CLI exited before requesting the held page");
+      }),
+    ]);
+    const staging = (await readdir(root)).find((name) => name.startsWith(".huhu-download-"));
+    expect(staging).toBeDefined();
+    expect((await readFile(path.join(root, staging!, "download"))).length).toBe(256 * 1024);
+    expect(running.child.kill("SIGINT")).toBe(true);
+    const outcome = await running.done;
+    expect(await readdir(root)).toEqual(["destination"]);
+    expect(await readFile(target)).toEqual(original);
+    expect(outcome).toMatchObject({ code: 130, signal: null });
+    expect(JSON.parse(outcome.out)).toMatchObject({ ok: false, error: { message: expect.stringContaining("下载已取消") } });
+    await disconnected;
+  } finally {
+    running?.child.kill();
+    endpoint.closeAllConnections();
+    await new Promise<void>((resolve) => endpoint.close(() => resolve()));
+    await running?.done.catch(() => undefined);
     await rm(root, { recursive: true, force: true });
   }
 });
