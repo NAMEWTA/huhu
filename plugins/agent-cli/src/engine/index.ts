@@ -50,6 +50,8 @@ import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
 import { registerWorkspaceWorktrees } from "./workspace-worktrees.js";
 import { HcHostRuntime } from "./hc-host-runtime.js";
+import { TargetWorkspaces } from "./target-workspaces.js";
+import { registerTargetWorkspaces } from "./target-workspace-capabilities.js";
 import { registerHostRuntime } from "./host-runtime-capabilities.js";
 import { HcMachines } from "./hc-machines.js";
 import { registerHcMachines } from "./machine-capabilities.js";
@@ -160,6 +162,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
   });
   registerHcMachines(api, machines);
   registerHostRuntime(api, runtime, core);
+  registerTargetWorkspaces(api, new TargetWorkspaces(core, machines, spaces, api.vault.files, vaultId, (id) => readWorkspacePackage(api.vault.files)?.[id]));
   ctx.effect(() => () => {
     const { code, message, details, recovery } = errors.pluginDisabled("agent-cli");
     lifetime.abort(new HuhuError(code, message, { ...(details && { details }), ...(recovery && { recovery }), retryable: true }));

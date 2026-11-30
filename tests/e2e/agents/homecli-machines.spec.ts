@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { startHcMachineCore } from "../../../plugins/agent-cli/test/fixtures/hc-machine-core.js";
+import { startHcTargetWorkspaces } from "../../../plugins/agent-cli/test/fixtures/hc-target-workspaces.js";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { desktopCall } from "../ssh/workbench.js";
@@ -113,5 +114,69 @@ test("homecli 区分机器协议重连和可见的官方登录终端", async () 
     } finally {
       await core.close();
     }
+  }
+});
+
+test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移除 worktree 前确认影响", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    core.write("host-box", "app/box-only.txt", "selected change\n");
+    core.write("host-box", "app/staged.txt", "keep staged\n");
+    core.runGit("host-box", ["add", "--", "staged.txt"]);
+    core.runGit("host-box", ["worktree", "add", "-b", "topic", "../linked"]);
+    core.write("host-box", "linked/readme.txt", "committed in worktree\n");
+    core.runGit("host-box", ["commit", "-am", "unpushed topic work"], "linked");
+    core.write("host-box", "linked/dirty.txt", "dirty worktree\n");
+    app = await launch(core.endpoint);
+    const { page } = app;
+    for (const name of ["box", "lab"]) {
+      await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+    }
+    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "HC 机器" }).click();
+    const dialog = page.getByRole("dialog", { name: "HC 机器" });
+    const machines = dialog.getByRole("list", { name: "已添加的机器" });
+    for (const name of ["box", "lab"]) {
+      const row = machines.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+      await row.getByRole("button", { name: "工作区", exact: true }).click();
+      const workspace = dialog.getByRole("region", { name: `${name} 工作区`, exact: true });
+      await workspace.getByLabel("工作区名称").fill(name);
+      await workspace.getByLabel("目标绝对目录").fill("/srv/app");
+      await workspace.getByRole("button", { name: "新建工作区", exact: true }).click();
+      await expect(workspace.getByRole("button", { name: name === "box" ? "codex" : "claude", exact: true })).toBeEnabled();
+      await workspace.getByRole("button", { name: "文件", exact: true }).click();
+      await workspace.getByRole("button", { name: "readme.txt", exact: true }).click();
+      await expect(workspace.getByText(`host-${name} content`, { exact: true })).toBeVisible();
+      await workspace.getByRole("button", { name: "启动 Shell", exact: true }).click();
+      await expect(dialog.getByText(`Shell · ${name} · ${name}/t3`, { exact: true })).toBeVisible();
+    }
+    await machines.getByRole("listitem").filter({ has: page.getByText("box", { exact: true }) }).getByRole("button", { name: "工作区", exact: true }).click();
+    const workspace = dialog.getByRole("region", { name: "box 工作区", exact: true });
+    await workspace.getByRole("button", { name: "box · /srv/app", exact: true }).click();
+    await workspace.getByRole("button", { name: "更改", exact: true }).click();
+    const commit = workspace.getByRole("form", { name: "提交 Git 变更" });
+    await commit.getByRole("checkbox", { name: /box-only\.txt/ }).check();
+    await commit.getByLabel("提交说明").fill("selected target only");
+    await commit.getByRole("button", { name: "提交所选 1 个文件", exact: true }).click();
+    await expect(commit.getByRole("checkbox", { name: /box-only\.txt/ })).toHaveCount(0);
+    expect(core.runGit("host-box", ["show", "--pretty=format:", "--name-only", "HEAD"]).trim()).toBe("box-only.txt");
+    expect(core.runGit("host-box", ["diff", "--cached", "--name-only"]).trim()).toBe("staged.txt");
+    expect(core.runGit("host-lab", ["log", "-1", "--format=%s"]).trim()).toBe("initial");
+    await workspace.getByRole("button", { name: "Worktree", exact: true }).click();
+    const worktree = workspace.getByRole("region", { name: "目标 Worktree" }).getByRole("listitem").filter({ hasText: "/srv/linked" });
+    await worktree.getByRole("button", { name: "移除", exact: true }).click();
+    const removal = page.getByRole("dialog", { name: "移除目标 Worktree" });
+    await expect(removal.getByText("dirty.txt", { exact: true })).toBeVisible();
+    await expect(removal.getByText(/unpushed topic work/)).toBeVisible();
+    await expect(removal.getByRole("button", { name: "确认移除", exact: true })).toBeDisabled();
+    await removal.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(worktree).toBeVisible();
+    await worktree.getByRole("button", { name: "移除", exact: true }).click();
+    await removal.getByRole("checkbox", { name: /确认移除该目录/ }).check();
+    await removal.getByRole("button", { name: "确认移除", exact: true }).click();
+    await expect(worktree).toHaveCount(0);
+  } finally {
+    try { await app?.close(); } finally { await core.close(); }
   }
 });

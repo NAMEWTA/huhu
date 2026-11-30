@@ -30,6 +30,10 @@ export const machineDescriptors = {
     ...read, name: "homecli.machines.options", title: "读取 OpenSSH 入口", description: "显示 Engine 宿主的 OpenSSH 客户端与 Host 别名。",
     input: empty, output: z.strictObject({ aliases: z.array(z.string()), sshAvailable: z.boolean(), platform: z.string() }),
   }),
+  inspect: defineCapabilityDescriptor({
+    ...read, name: "homecli.machines.inspect", title: "读取目标系统与架构", description: "通过 HC 在已连接目标机上核对操作系统与 CPU。",
+    input: machineSelection, output: z.strictObject({ os: z.enum(["linux", "darwin", "win32"]), arch: z.string() }),
+  }),
   add: defineCapabilityDescriptor({
     ...mutate, name: "homecli.machines.add", title: "添加 HC 机器", description: "通过 HC 添加 OpenSSH 目标或自定义传输目标。",
     input: start.extend({ target: machineAddInput, interactive: z.boolean() }),
@@ -70,6 +74,7 @@ export function registerHcMachines(api: HuhuApi, machines: HcMachines) {
   api.defineCapability(bindCapability(d.list, ({ signal, caller }) => machines.list(false, signal, caller === "desktop")));
   api.defineCapability(bindCapability(d.open, async ({ signal }) => { await machines.list(true, signal); return {}; }));
   api.defineCapability(bindCapability(d.options, () => machines.connectionOptions()));
+  api.defineCapability(bindCapability(d.inspect, ({ signal }, input) => machines.inspect(input, signal)));
   api.defineCapability(bindCapability(d.add, ({ signal }, input) => machines.add(input.target, input.id, input.interactive, signal)));
   api.defineCapability(bindCapability(d.connect, ({ signal }, input) => machines.connect(input, signal)));
   api.defineCapability(bindCapability(d.maintenance, ({ signal }, input) => machines.maintain(input.action, input.target, input.id, signal)));

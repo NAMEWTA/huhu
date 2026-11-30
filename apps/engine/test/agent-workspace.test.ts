@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { HerdrCore, workspacePackageSnapshot } from "@huhu/plugin-agent-cli/engine";
 import * as kernel from "@huhu/kernel";
-import { HuhuError } from "@huhu/contracts";
 import { machineId, Vault } from "@huhu/vault";
 import { unzipSync, zipSync } from "fflate";
 import { assert, expect, test, vi } from "vitest";
@@ -137,7 +136,7 @@ test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目�
   }
 });
 
-test("冷导出只停止私有 Core，取消和连接无法核对后仍可重试", async () => {
+test("冷导出核对落盘修订，取消和连接无法核对后仍可重试且不启动 Core", async () => {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-cold-")));
   const vault = await Vault.open(root, { create: true });
   const spaceId = "space-fixture";
@@ -146,58 +145,28 @@ test("冷导出只停止私有 Core，取消和连接无法核对后仍可重试
   const accepted = { version: 3, value: { format: 1, spaces: { [spaceId]: emptyLayout(spaceId) } } };
   const sourceState = JSON.stringify({ [WORKSPACE_DOCUMENT]: accepted, "other-doc": { version: 1, value: "private-fixture" } });
   const sourceFile = path.join(docs, "docs.json");
-  const sourceEndpoint = new HerdrCore({ bin: "unused", vaultId: vault.id, machineId: machineId(), runtimeDir: path.join(vault.runtimeDir, "herdr") }).endpoint;
   const controller = new AbortController();
-  const spawned: string[] = [];
-  const stopped: string[] = [];
-  const mockRpc = vi.fn(async () => accepted);
   const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue(null);
-  const ensure = vi.spyOn(HerdrCore.prototype, "ensure").mockImplementation(async function (this: HerdrCore) {
-    spawned.push(this.endpoint);
-    if (spawned.length === 1) controller.abort();
-    return { call: mockRpc } as unknown as HerdrClient;
-  });
-  const stop = vi.spyOn(HerdrCore.prototype, "stop").mockImplementation(async function (this: HerdrCore) {
-    stopped.push(this.endpoint);
-  });
+  const ensure = vi.spyOn(HerdrCore.prototype, "ensure").mockRejectedValue(new Error("cold export started Core"));
+  const stop = vi.spyOn(HerdrCore.prototype, "stop").mockRejectedValue(new Error("cold export stopped Core"));
   try {
     mkdirSync(catalog, { recursive: true });
     mkdirSync(docs, { recursive: true });
     writeFileSync(path.join(catalog, `${spaceId}.json`), JSON.stringify({ format: 2, id: spaceId, name: "Fixture", createdAt: "2026-11-21", revision: 1, directory: { kind: "vault" } }));
     writeFileSync(sourceFile, sourceState);
     await expect(workspacePackageSnapshot(vault, new AbortController().signal)).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE", retryable: true });
-    expect(ensure).not.toHaveBeenCalled();
     peek.mockResolvedValue("absent");
+    controller.abort();
     await expect(workspacePackageSnapshot(vault, controller.signal)).rejects.toMatchObject({ name: "AbortError" });
-    expect(mockRpc).not.toHaveBeenCalled();
+    writeFileSync(sourceFile, "{truncated");
+    await expect(workspacePackageSnapshot(vault, new AbortController().signal)).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE", retryable: true });
+    writeFileSync(sourceFile, sourceState);
     const retried = await workspacePackageSnapshot(vault, new AbortController().signal);
     expect(retried?.bytes.toString()).toContain(spaceId);
     expect(retried?.bytes.toString()).not.toContain("private-fixture");
-    expect(mockRpc).toHaveBeenCalledExactlyOnceWith("doc.get", { name: WORKSPACE_DOCUMENT }, expect.any(AbortSignal));
-    expect(spawned).toHaveLength(2);
-    expect(new Set(spawned).size).toBe(2);
-    expect(stopped).toEqual(spawned);
-    expect(stopped).not.toContain(sourceEndpoint);
+    expect(ensure).not.toHaveBeenCalled();
+    expect(stop).not.toHaveBeenCalled();
     expect(readFileSync(sourceFile, "utf8")).toBe(sourceState);
-    const unknown = new HuhuError("HERDR_UNAVAILABLE", "fixture stop unknown", { retryable: false, details: { outcome: "unknown" } });
-    stop.mockRejectedValue(unknown);
-    for (const cancel of [false, true]) {
-      const signal = new AbortController();
-      let ownedRuntime = "";
-      ensure.mockImplementation(async function (this: HerdrCore) {
-        ownedRuntime = (this as unknown as { o: { runtimeDir: string } }).o.runtimeDir;
-        if (cancel) signal.abort();
-        return { call: mockRpc } as unknown as HerdrClient;
-      });
-      try {
-        const result = await workspacePackageSnapshot(vault, signal.signal).catch((error: unknown) => error);
-        expect(result).toMatchObject({ code: "HERDR_UNAVAILABLE", retryable: false, details: { outcome: "unknown", cleanup: { runtimeDir: ownedRuntime } } });
-        expect(existsSync(ownedRuntime)).toBe(true);
-      } finally {
-        // ensure is mocked: this fixture never spawned a process in its captured directory.
-        if (ownedRuntime) rmSync(ownedRuntime, { recursive: true, force: true });
-      }
-    }
   } finally {
     [peek, ensure, stop].forEach((mock) => mock.mockRestore());
     await vault.close();

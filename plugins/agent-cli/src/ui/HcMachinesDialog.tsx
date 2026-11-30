@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button, Dialog, TerminalView } from "@huhu/ui";
+import { TargetWorkspacePanel } from "./TargetWorkspacePanel.js";
 import { createRequestId, useEngine } from "@huhu/workbench";
 import { machineAddInput, type MachineAddInput, type MachineStatus, type MachineTerminalView } from "../shared/machines.js";
+import type { Space } from "../shared/space.js";
 
 type MachineList = {
   ownership: "owned" | "borrowed";
@@ -17,7 +19,7 @@ const terminalId = () => `hc-terminal-${createRequestId()}`;
 const select = ({ id, name }: MachineStatus) => ({ id, name });
 const stateLabel: Record<string, string> = { connected: "已连接", connecting: "连接中", needs_login: "需要登录", needs_update: "需要更新", unreachable: "离线" };
 
-export function HcMachinesDialog({ desktop }: { desktop: boolean }) {
+export function HcMachinesDialog({ desktop, localSpaces, onLocalSpace }: { desktop: boolean; localSpaces: Space[]; onLocalSpace(id: string): void }) {
   const engine = useEngine();
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<MachineList>();
@@ -28,6 +30,7 @@ export function HcMachinesDialog({ desktop }: { desktop: boolean }) {
   const pending = useRef(false);
   const [interactive, setInteractive] = useState<{ target: MachineAddInput; id: string }>();
   const [selection, setSelection] = useState<{ action: "rename" | "remove" | "update" | "shell"; machine: MachineStatus; id: string }>();
+  const [workspaceMachine, setWorkspaceMachine] = useState<string>();
   const [terminal, setTerminal] = useState<MachineTerminalView>();
   const [attachVersion, setAttachVersion] = useState(0);
   const [lost, setLost] = useState(false);
@@ -133,6 +136,7 @@ export function HcMachinesDialog({ desktop }: { desktop: boolean }) {
     void action(async () => show(await engine.call<MachineTerminalView>("homecli.machines.terminal", { id })));
   }
 
+  const activeMachine = snapshot?.machines.find(({ id }) => id === workspaceMachine);
   return (
     <>
       <Button onClick={() => {
@@ -145,6 +149,9 @@ export function HcMachinesDialog({ desktop }: { desktop: boolean }) {
       <Dialog open={open} title="HC 机器" wide error={error} onClose={() => setOpen(false)}>
         {snapshot ? <p>Engine 主机 · {snapshot.engineHost}</p> : null}
         {snapshot?.core ? <p>{snapshot.core.host} · HC {snapshot.core.version} · {snapshot.ownership === "borrowed" ? "借用 Core" : "受管 Core"}</p> : null}
+        {localSpaces.length ? <ul aria-label="本机工作区">
+          {localSpaces.map((space) => <li key={space.id}><Button onClick={() => { onLocalSpace(space.id); setOpen(false); }}>{space.name}</Button></li>)}
+        </ul> : null}
         <ul className="agent-hc-machine-list" aria-label="已添加的机器">
           {snapshot?.machines.map((machine) => (
             <li key={machine.id}>
@@ -152,6 +159,8 @@ export function HcMachinesDialog({ desktop }: { desktop: boolean }) {
               {machine.why ? <span> · {machine.why}</span> : null}
               <span> · {machine.os ?? "系统未知"} {machine.arch ?? ""} · {machine.keepsRunningAfterLogout === null ? "登出保活未知" : machine.keepsRunningAfterLogout ? "登出后保活" : "登出后可能停止"}</span>
               {desktop ? <div className="row">
+                <Button disabled={busy} onClick={() => setWorkspaceMachine(machine.id)}>工作区</Button>
+                {machine.os && machine.arch ? null : <Button disabled={busy || machine.state !== "connected"} onClick={() => void action(async () => { await engine.call("homecli.machines.inspect", select(machine)); })}>系统信息</Button>}
                 <Button disabled={busy || machine.state !== "connected"} onClick={() => setSelection({ machine, action: "shell", id: terminalId() })}>打开 Shell</Button>
                 <Button disabled={busy} onClick={() => void action(async () => { await engine.call("homecli.machines.connect", select(machine), { write: true }); })}>重连</Button>
                 <Button disabled={busy} onClick={() => void action(async () => show(await engine.call<MachineTerminalView>("homecli.machines.maintenance", { target: select(machine), action: "login", id: terminalId() }, { write: true })))}>登录</Button>
@@ -162,6 +171,7 @@ export function HcMachinesDialog({ desktop }: { desktop: boolean }) {
             </li>
           ))}
         </ul>
+        {activeMachine ? <TargetWorkspacePanel key={activeMachine.id} machine={activeMachine} onTerminal={show} onReopen={reopen} /> : null}
         {selection ? (
           <form className="agent-hc-machine-form" aria-label={`${selection.machine.name} 的操作`} onSubmit={submitSelection}>
             {selection.action === "shell" ? <label className="hu-field">目标机目录<input className="hu-input" name="cwd" placeholder="默认目录" /></label> : null}
