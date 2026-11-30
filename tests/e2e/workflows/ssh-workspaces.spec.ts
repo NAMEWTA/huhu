@@ -83,10 +83,16 @@ test("A12 disabling connection sharing isolates same-host workspace shells", asy
       }),
     );
     expect(files.every(({ ok }) => ok)).toBe(true);
-    expect(files[0]!.data.connectionId).not.toBe(files[1]!.data.connectionId);
+    const [first, second] = files.map(({ data }) => data);
+    expect(first!.connectionId).not.toBe(second!.connectionId);
     expect(server.conns).toHaveLength(2);
     expect((await sshCall(page, "ssh.workspace.runs.close", { id: runs[0]!.id })).ok).toBe(true);
+    expect((await sshCall(page, "ssh.sftp.list", { fileSessionId: first!.fileSessionId, path: "" })).ok).toBe(true);
+    expect(server.closed()).toBe(0);
+    expect((await sshCall(page, "ssh.fileSessions.close", { fileSessionId: first!.fileSessionId })).ok).toBe(true);
     await expect.poll(() => server.closed()).toBe(1);
+    expect((await sshCall(page, "ssh.sftp.list", { fileSessionId: second!.fileSessionId, path: "" })).ok).toBe(true);
+    expect((await sshCall(page, "ssh.fileSessions.close", { fileSessionId: second!.fileSessionId })).ok).toBe(true);
     await expect(page.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-phase", "ready");
   } finally {
     await fixture.close();

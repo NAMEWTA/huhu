@@ -10,7 +10,7 @@ import { AGENT_CATALOG } from "../../../plugins/homecli/src/shared/catalog.js";
 import { emptyAgentSettings } from "../../../plugins/homecli/src/shared/settings.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
-import { candidateEnvironment, candidatePackage, confirmCandidate } from "./candidate-package.js";
+import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate } from "./candidate-package.js";
 
 type CleanupStep = readonly [label: string, run: () => unknown];
 
@@ -85,6 +85,7 @@ async function readCoreIdentity(client: HerdrClient, endpoint: string, executabl
 }
 
 export async function openCandidateDesktop(options: { identityAttachment: string; vault?: string; importPackage?: string; prepareVault?: (vault: string) => void; disableProviderDetection?: boolean }) {
+  const coreExecutable = await candidateHostHc();
   // Keep this path short for Unix holder sockets and outside the wrapper's exit trap.
   const directory = mkdtempSync(path.join("/tmp", "hc-d-"));
   const vault = options.vault ?? path.join(directory, "vault");
@@ -101,6 +102,7 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     XDG_STATE_HOME: path.join(directory, "state"),
     XDG_CACHE_HOME: path.join(directory, "cache"),
     HUHU_VAULT: vault,
+    ...(coreExecutable && { HUHU_HOMECLI_HC_BIN: coreExecutable }),
   };
   let app: ElectronApplication | undefined;
   let desktopPid: number | undefined;
@@ -163,8 +165,8 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     return pids.length === 0 && sockets.length === 0;
   };
   const captureCore = async (client: HerdrClient, endpoint: string, deadline: AbortSignal) => {
-    if (!candidate) throw new Error("未取得候选 Core 路径");
-    const observed = await readCoreIdentity(client, endpoint, path.join(candidate.resources, "herdr/linux-x64/herdr-core"), deadline);
+    if (!coreExecutable) throw new Error("未取得宿主 HC 路径，请为候选验收准备官方 HC");
+    const observed = await readCoreIdentity(client, endpoint, coreExecutable, deadline);
     corePids.add(observed.pid);
     for (const pid of observed.holderPids) corePids.add(pid);
     if (core && (core.pid !== observed.pid || core.coreIdHash !== observed.coreIdHash)) throw new Error("Core 实例已变化");

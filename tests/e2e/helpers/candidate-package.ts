@@ -1,12 +1,19 @@
 import { expect, type ElectronApplication, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { chmod, copyFile, mkdtemp, realpath, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { discoverHc } from "../../../plugins/homecli/src/engine/hc-host-runtime.js";
+
+export async function candidateHostHc() {
+  const configured = process.env["HUHU_HOMECLI_HC_BIN"];
+  const hc = await discoverHc({ ...(configured && { configured }), home: homedir(), env: process.env, platform: process.platform, signal: AbortSignal.timeout(8000) });
+  return hc ? await realpath(hc.path) : undefined;
+}
 
 async function digest(file: string) {
   const hash = createHash("sha256");
@@ -47,10 +54,10 @@ async function extractCandidate() {
   const { extractFile } = libraryRequire("@electron/asar") as { extractFile(file: string, entry: string): Buffer };
   const build = JSON.parse(extractFile(archive, "out/build-info.json").toString("utf8")) as { commit: string; version: string };
   expect(build.commit).toBe(commit);
+  expect(existsSync(path.join(resources, "herdr"))).toBe(false);
   const files = [
     executablePath,
     archive,
-    path.join(resources, "herdr/linux-x64/herdr-core"),
     path.join(resources, "agent-pty/huhu-agent-pty"),
     path.join(resources, "codex-dispatch/helper.cjs"),
     path.join(resources, "protected-launch/helper.cjs"),

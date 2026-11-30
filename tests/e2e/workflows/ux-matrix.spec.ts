@@ -1,12 +1,13 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { accessSync, constants, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fixtureCoreCli } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { calendarTrigger, dateSegment, fillTime } from "../helpers/date-fields.js";
 import { openApp, rmTree, stubSystemTrash } from "../helpers/launch.js";
+import { candidateHostHc } from "../helpers/candidate-package.js";
 import { openNoteProperties, treeItem, treeMenu } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -452,8 +453,8 @@ async function extensionsAndGateway({ page }: Desktop, save: Checkpoint, cell: M
 }
 
 async function homecli({ page }: Desktop, save: Checkpoint) {
-  await enter(page, "Agent CLI");
-  const strip = page.getByTestId("agent-workspace-tabstrip");
+  await enter(page, "homecli");
+  const strip = page.getByTestId("homecli-workspace-tabstrip");
   for (let count = 1; count <= 2; count++) {
     const launch = strip.getByRole("button", { name: "新终端", exact: true });
     await reachWithTab(page, launch);
@@ -525,9 +526,9 @@ const scenes: Scene[] = [
   { title: "W1 S1 SSH 工作台", run: ssh },
 ];
 
-function coreFixture() {
-  const bin = path.resolve(process.env["HUHU_HOMECLI_HC_BIN"] || path.join(candidate!, "resources", "herdr", `linux-${process.arch}`, "herdr-core"));
-  accessSync(bin, constants.X_OK);
+async function coreFixture() {
+  const bin = await candidateHostHc();
+  if (!bin) throw new Error("请为 U09 homecli 矩阵准备宿主官方 HC");
   const runtime = mkdtempSync(path.join(tmpdir(), "huhu-u09-core-"));
   return {
     env: { XDG_RUNTIME_DIR: runtime, HUHU_HOMECLI_HC_BIN: bin },
@@ -547,7 +548,7 @@ for (const scene of scenes) {
     for (const cell of matrix) {
       const { width, height, dpr, mode, textScale } = cell;
       test(`${width}×${height} DPR ${dpr} ${mode} text ${textScale * 100}%`, async ({}, info) => {
-        const core = scene.needsCore ? coreFixture() : undefined;
+        const core = scene.needsCore ? await coreFixture() : undefined;
         let desktop: Desktop | undefined;
         try {
           desktop = await openApp({ ...core?.env, HUHU_HOMECLI_CORE_ENDPOINT: "" }, scene.seed, candidate);

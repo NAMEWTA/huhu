@@ -393,8 +393,8 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
     await selectHost(page, "跳板甲");
     await edit(page);
     await form.getByLabel("添加跳板").selectOption(target.id);
-    await form.getByTestId("ssh-host-save").click();
     await expect(form.getByRole("alert")).toContainText("跳板链不能形成循环");
+    await expect(form.getByTestId("ssh-host-save")).toBeDisabled();
     await expect(form.getByTestId("ssh-jump-item")).toContainText("目标乙");
     expect((await list(page)).find((host) => host.id === jump!.id)?.jumpHostIds).toEqual([]);
     await form.getByRole("button", { name: "取消", exact: true }).click();

@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
+import { Button, Dialog, EmptyState, Field, PageHead } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { FORWARD_BIND, ForwardMode, SaveForward, forwardLabels, type ForwardRule, type ForwardRun } from "../shared/forwarding.js";
@@ -102,19 +102,18 @@ function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { pr
           规则名称
           <input className="hu-input" name="name" defaultValue={previous?.name} maxLength={80} required />
         </label>
-        <label className="hu-stack">
-          SSH 主机
-          <select className="hu-input" name="hostId" defaultValue={previous?.hostId ?? hosts[0]?.id} required>
+        <Field label="SSH 主机" htmlFor={`${id}-host`}>
+          <select id={`${id}-host`} className="hu-input" name="hostId" defaultValue={previous?.hostId ?? hosts[0]?.id} required>
             {hosts.map((host) => (
               <option key={host.id} value={host.id}>
                 {host.name} · {hostEndpoint(host)}
               </option>
             ))}
           </select>
-        </label>
-        <label className="hu-stack">
-          转发模式
+        </Field>
+        <Field label="转发模式" htmlFor={`${id}-mode`}>
           <select
+            id={`${id}-mode`}
             className="hu-input"
             value={mode}
             onChange={(event) => {
@@ -128,7 +127,7 @@ function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { pr
               </option>
             ))}
           </select>
-        </label>
+        </Field>
         <fieldset className="hu-stack">
           <legend>
             {mode === "remote" ? "远端主机" : "Engine"} · {FORWARD_BIND}
@@ -162,13 +161,12 @@ function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { pr
         {mode === "remote" ? (
           <p className="muted">此模式使用 SSH 远端监听，无法配置 Shell 中继。</p>
         ) : (
-          <label className="hu-stack">
-            出口中继
-            <select className="hu-input" name="relay" defaultValue={previous?.relay ?? "ssh"}>
+          <Field label="出口中继" htmlFor={`${id}-relay`}>
+            <select id={`${id}-relay`} className="hu-input" name="relay" defaultValue={previous?.relay ?? "ssh"}>
               <option value="ssh">SSH TCP 通道</option>
               <option value="shell">ViaShell（SSH 主机需要 Python 3.8+）</option>
             </select>
-          </label>
+          </Field>
         )}
         <label className="row">
           <input name="resume" type="checkbox" defaultChecked={previous?.resume} />

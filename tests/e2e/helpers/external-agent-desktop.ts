@@ -9,12 +9,14 @@ import { emptyAgentSettings } from "../../../plugins/homecli/src/shared/settings
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { withFixtureCleanup, withFixtureDeadline } from "./candidate-desktop.js";
-import { candidateEnvironment, candidatePackage, confirmCandidate } from "./candidate-package.js";
+import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate } from "./candidate-package.js";
 
 const codexSha256 = "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971";
 
 export async function openExternalAgentDesktop(config: string) {
   const candidate = await candidatePackage();
+  const coreExecutable = await candidateHostHc();
+  if (!coreExecutable) throw new Error("请为候选 Agent 验收准备宿主官方 HC");
   const configuredProvider = process.env["HUHU_CODEX_DISPATCH_BIN"];
   if (!configuredProvider || !path.isAbsolute(configuredProvider)) throw new Error("需要 HUHU_CODEX_DISPATCH_BIN 指定锁定的原生 Codex");
   const provider = await realpath(configuredProvider);
@@ -41,10 +43,10 @@ export async function openExternalAgentDesktop(config: string) {
     XDG_STATE_HOME: path.join(directory, "state"),
     XDG_CACHE_HOME: path.join(directory, "cache"),
     HUHU_VAULT: vault,
+    HUHU_HOMECLI_HC_BIN: coreExecutable,
     HUHU_CODEX_DISPATCH_BIN: provider,
     HUHU_CODEX_DISPATCH_HOME: providerHome,
   };
-  const coreExecutable = path.join(candidate.resources, "herdr/linux-x64/herdr-core");
   const corePids = new Set<number>();
   let app: ElectronApplication | undefined;
   let desktopPid: number | undefined;
