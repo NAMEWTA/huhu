@@ -346,7 +346,12 @@ engineTest(
     expect([readFileSync(legacy.metadataPath), readFileSync(legacy.sealedPath)]).toEqual(originalLegacy);
     expect((await status()).pausedReason).toBe("auth-failed");
     await live.client.call("sync.update", { pushIntervalSec: 120 }, { write: true });
-    expect(JSON.parse(readFileSync(configFile, "utf8"))).toEqual({ remote: config.remote, branch: config.branch, exclude: [], authReconfigurationRequired: true });
+    expect(JSON.parse(readFileSync(configFile, "utf8"))).toEqual({
+      remote: config.remote,
+      branch: config.branch,
+      exclude: ["/Memories/", "/Evidence/", "/Memory/Core/", "/SkillDrafts/"],
+      authReconfigurationRequired: true,
+    });
 
     const saved = await configure(null);
     expect(saved.state).toBe("configured");

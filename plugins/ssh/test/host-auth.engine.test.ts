@@ -377,11 +377,16 @@ engineTest(
     const cli = new EngineClient({ ...live.client.endpoint, token: live.engine.cliToken });
     expect(await code(cli.call("ssh.hosts.configure", input))).toBe("CAPABILITY_NOT_EXPOSED");
     expect(await mcp.call("ssh.hosts.configure", input)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
-    const web = await live.engine.dispatcher.call("web:synthetic", { capability: "ssh.hosts.configure", requestId: randomUUID(), input });
+    const web = await live.engine.dispatcher.call("web:synthetic", {
+      capability: "ssh.hosts.configure",
+      requestId: randomUUID(),
+      input: { ...input, authKind: "key", credentials: [{ purpose: "identityFile", action: "replace", value: path.join(live.root, "device-key") }] },
+    });
     expect(web).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     const catalog = await live.client.call<unknown[]>("capabilities.list");
     expect(JSON.stringify(catalog).includes(secret)).toBe(false);
     const rows = await live.client.call<HostRow[]>("ssh.hosts.list");
+    expect(rows).toHaveLength(1);
     expect(rows).toContainEqual(expect.objectContaining({ id: saved.hostId, revision: saved.revision, tags: ["loopback"], keepaliveIntervalSec: 0 }));
     expect(JSON.stringify(rows).includes(secret)).toBe(false);
     type Directory = { version: string; groups: Array<{ groupId: string }>; hosts: Array<{ hostId: string; groupId: string | null }> };

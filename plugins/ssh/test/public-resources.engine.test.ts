@@ -1758,7 +1758,7 @@ test.each(["cli", "mcp"] as const)("%s scopes forwarding reads and dormant confi
     const bindings = [binding(await route(jump.hostId))];
     const rename = { ...spare, name: "renamed fixture", previous: { id: other.id, expectedRevision: other.revision }, bindings, intentKey: randomUUID() };
     const stopped = { ...draft, name: "authorized rename", previous: revision, bindings: [binding(await route(target.hostId))], intentKey: randomUUID() };
-    expect(await invoke(save, { ...spare, bindings, intentKey: randomUUID() })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await invoke(save, { ...spare, bindings, intentKey: randomUUID() })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     expect(await invoke(save, { ...stopped, target: { host: "127.0.0.1", port: 9090 } })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     const [renamed, duplicate] = await Promise.all([invoke(save, rename), invoke(save, rename)]);
     expect(renamed).toEqual(duplicate);
@@ -1797,9 +1797,14 @@ test.each(["cli", "mcp"] as const)("%s scopes forwarding reads and dormant confi
     expect(target.server.conns).toHaveLength(1);
     await f.allow(runs, false);
     expect(await invoke(runs, {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
-    await f.desktop(remove, revision);
   } finally {
-    await f.close();
+    try {
+      for (const { id, revision } of await f.desktop<ForwardRule[]>(rules)) {
+        await f.desktop(remove, { id, expectedRevision: revision });
+      }
+    } finally {
+      await f.close();
+    }
   }
 });
 
