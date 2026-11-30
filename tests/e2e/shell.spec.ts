@@ -501,15 +501,15 @@ test("文档标签条：打开多篇笔记各有一个标签，点标签切换�
     await page.getByRole("button", { name: "知识库" }).first().click();
     await treeItem(page, "甲").click();
     await treeItem(page, "乙").click();
-    const tabs = page.getByTestId("document-tab");
+    const tabs = page.getByRole("tab").and(page.getByTestId("document-tab"));
     await expect(tabs).toHaveCount(2);
-    await expect(tabs.filter({ hasText: "乙" })).toHaveAttribute("aria-current", "true");
+    await expect(tabs.filter({ hasText: "乙" })).toHaveAttribute("aria-selected", "true");
     await tabs.filter({ hasText: "甲" }).click();
-    await expect(tabs.filter({ hasText: "甲" })).toHaveAttribute("aria-current", "true");
+    await expect(tabs.filter({ hasText: "甲" })).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: "关闭 甲" }).click();
     await expect(tabs).toHaveCount(1);
     await expect(tabs.first()).toContainText("乙");
-    await expect(tabs.first()).toHaveAttribute("aria-current", "true");
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
   } finally {
     await app.close();
     rmTree(vault);

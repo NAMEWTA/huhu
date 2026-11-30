@@ -1123,7 +1123,7 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
     await page.goto(url);
     const webLedger = await enterLedger(page);
     const openLedger = () => page.getByRole("button", { name: "账本", exact: true }).first().click();
-    const openTab = (title: string) => page.getByTestId("document-tab").and(page.locator(`[title="${title}"]`));
+    const openTab = (title: string) => page.getByRole("tab").and(page.getByTestId("document-tab")).and(page.getByTitle(title, { exact: true }));
     await webLedger.getByRole("button", { name: "财务笔记", exact: true }).click();
     const bookNote = page.getByRole("dialog", { name: "账本财务笔记" });
     await bookNote.getByRole("button", { name: "关联已有资源" }).click();
@@ -1133,7 +1133,7 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
     await bookNote.getByRole("button", { name: "确认关联" }).click();
     await expect(bookNote.getByText("资源已关联。")).toBeVisible();
     await bookNote.getByRole("button", { name: `打开 ${note.path}`, exact: true }).click();
-    await expect(openTab(note.path)).toHaveAttribute("aria-current", "true");
+    await expect(openTab(note.path)).toHaveAttribute("aria-selected", "true");
 
     await openLedger();
     await page.getByTestId("ledger-nav-budgets").click();
@@ -1144,7 +1144,7 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
     await budgetNote.getByRole("radio", { name: /工作室报销档案/ }).check();
     await budgetNote.getByRole("button", { name: "确认关联" }).click();
     await budgetNote.getByRole("button", { name: `打开 ${archive.path}`, exact: true }).click();
-    await expect(openTab(archive.path + "index.md")).toHaveAttribute("aria-current", "true");
+    await expect(openTab(archive.path + "index.md")).toHaveAttribute("aria-selected", "true");
 
     await openLedger();
     await page.getByTestId("ledger-nav-records").click();
@@ -1193,7 +1193,7 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
     const source = await markdown.textContent();
     await review.getByRole("button", { name: "保存为笔记" }).click();
     await review.getByRole("button", { name: "打开复盘笔记" }).click();
-    await expect(openTab("纸笔期间复盘.md")).toHaveAttribute("aria-current", "true");
+    await expect(openTab("纸笔期间复盘.md")).toHaveAttribute("aria-selected", "true");
     expect(await call(desktop, "notes.read", { path: "纸笔期间复盘.md" })).toMatchObject({ text: source });
     expect(await call(desktop, "notes.read", { path: note.path })).toMatchObject({ text: "# 财务采购说明" });
   } finally {
