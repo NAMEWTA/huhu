@@ -189,16 +189,26 @@ export class FileHistory {
       () => false,
     );
     if (!head) return [];
-    // 内容变化的版本：按 --follow 追踪（含改名前）；内容未变的命名版本是空提交，按主题里的路径找回
-    const follow = (await this.git.run(["log", "--follow", "--diff-filter=AMR", "--name-only", "--format=%x1e%H%x1f%cI%x1f%s", "--", p])).stdout;
-    const named = (await this.git.run(["log", "--fixed-strings", `--grep=|${p}`, "--format=%x1e%H%x1f%cI%x1f%s"])).stdout;
+    const follow = (await this.git.run(["log", "--follow", "--diff-filter=ACMR", "--name-status", "-z", "--format=%x00%H%x00%cI%x00%s", "--", p])).stdout;
     const byId = new Map<string, HistoryEntry>();
-    for (const block of [...follow.split("\u001e"), ...named.split("\u001e").filter((value) => value.split("\n")[0]?.endsWith(`|${p}`))].filter((b) => b.trim())) {
-      const [header = "", ...names] = block.split("\n");
-      const [id = "", at = "", subject = ""] = header.split("\u001f");
-      if (!id || byId.has(id)) continue;
+    function add(id: string, at: string, subject: string, path: string) {
+      if (!id || byId.has(id)) return;
       const [source = "edit", title = ""] = subject.split("|");
-      byId.set(id, { id, at, source: source as HistorySource, title: title || null, path: names.find((n) => n.trim())?.trim() ?? p, size: 0 });
+      byId.set(id, { id, at, source: source as HistorySource, title: title || null, path, size: 0 });
+    }
+    for (const block of follow.slice(1).split("\0\0")) {
+      const [id = "", at = "", subject = "", status = "", from, to] = block.split("\0");
+      const code = status.trimStart()[0];
+      const file = code === "R" || code === "C" ? to : from;
+      if (file) add(id, at, subject, file);
+      // Git can follow a copy into an independent note. The copy commit starts this note's history.
+      if (code === "C") break;
+    }
+    // Content-identical checkpoints are empty commits, so recover them by their named path.
+    const named = (await this.git.run(["log", "--fixed-strings", `--grep=|${p}`, "--format=%x1e%H%x1f%cI%x1f%s"])).stdout;
+    for (const block of named.split("\u001e")) {
+      const [id = "", at = "", subject = ""] = (block.split("\n", 1)[0] ?? "").split("\u001f");
+      if (subject.endsWith(`|${p}`)) add(id, at, subject, p);
     }
     const order = new Map(
       (await this.git.run(["rev-list", "HEAD"])).stdout
@@ -242,8 +252,9 @@ export class FileHistory {
       const aliases = this.managed.purge(selection.ids);
       const sources = new Set(selection.sources);
       const paths = new Set([...selection.paths, ...aliases]);
-      for (const original of [...sources]) for (const entry of await this.shadowTimeline(original)) sources.add(entry.path);
-      for (const original of [...paths]) for (const entry of await this.shadowTimeline(original)) paths.add(entry.path);
+      for (const original of selection.sources) for (const entry of await this.shadowTimeline(original)) sources.add(entry.path);
+      // Resolve only the selected paths and managed aliases. A discovered previous path may have been reused.
+      for (const original of Array.from(paths)) for (const entry of await this.shadowTimeline(original)) paths.add(entry.path);
       for (const rel of paths) this.forgottenPaths.add(rel);
       const count = await purgeShadowHistory(this.git, this.dir(), paths, sources, selection.sensitive);
       return { paths, sources, count };
