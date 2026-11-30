@@ -41,6 +41,8 @@ export class VaultWatcher {
   private heldCreated: { path: string; info: FileInfo; at: number }[] = [];
   private holdTimer: NodeJS.Timeout | null = null;
   private recentlyDeleted: { path: string; info: FileInfo; at: number }[] = [];
+  private removeReceiptListener: (() => void) | undefined;
+  private confirmedRemoved = new Set<string>();
   private closed = false;
   mode: "native" | "polling" = "native";
 
@@ -48,6 +50,20 @@ export class VaultWatcher {
 
   async start(): Promise<void> {
     this.snapshot = takeSnapshot(this.o.root);
+    this.removeReceiptListener = this.o.receipts.onRemoval((relative) => {
+      if (isIgnored(relative)) return;
+      // The item may return before the native delete/create events are flushed.
+      const removed = (candidate: string) => candidate === relative || candidate.startsWith(relative + "/");
+      this.pending.add(relative);
+      for (const entry of this.snapshot.keys()) {
+        if (!removed(entry)) continue;
+        this.confirmedRemoved.add(entry);
+        this.pending.add(entry);
+      }
+      this.heldCreated = this.heldCreated.filter(({ path }) => !removed(path));
+      this.recentlyDeleted = this.recentlyDeleted.filter(({ path }) => !removed(path));
+      this.schedule();
+    });
     if (this.o.forcePolling) {
       this.degrade("强制轮询");
       return;
@@ -143,6 +159,7 @@ export class VaultWatcher {
       if (this.o.receipts.isTemporaryFile(p)) continue;
       const absolute = path.join(this.o.root, p);
       const before = this.snapshot.get(p);
+      const restoredAfterRemoval = this.confirmedRemoved.delete(p);
       // The poll already enumerated exact directory names. Looking up an absent
       // old spelling again can resolve to its renamed file on case-insensitive volumes.
       const after = polled ? (polled.get(p) ?? null) : infoOf(absolute, true);
@@ -179,7 +196,7 @@ export class VaultWatcher {
       }
       this.snapshot.set(p, after);
       if (this.isEcho(p)) continue;
-      if (before) {
+      if (before && !restoredAfterRemoval) {
         if (before.mtimeMs !== after.mtimeMs || before.size !== after.size || before.hash !== after.hash) changes.push({ path: p, change: "modified" });
       } else created.push({ path: p, info: after });
     }
@@ -194,7 +211,7 @@ export class VaultWatcher {
     const pool = [...this.recentlyDeleted.map((d) => ({ path: d.path, info: d.info })), ...deleted];
     const takenDeleted = new Set<string>();
     for (const c of createdPool) {
-      const match = pool.find((d) => !takenDeleted.has(d.path) && ((c.info.identity !== null && d.info.identity === c.info.identity) || (c.info.identity === null && d.info.hash !== null && d.info.hash === c.info.hash)));
+      const match = pool.find((d) => d.path !== c.path && !takenDeleted.has(d.path) && ((c.info.identity !== null && d.info.identity === c.info.identity) || (c.info.identity === null && d.info.hash !== null && d.info.hash === c.info.hash)));
       if (match) {
         takenDeleted.add(match.path);
         changes.push({ path: c.path, change: "renamed", from: match.path });
@@ -227,6 +244,7 @@ export class VaultWatcher {
   async close({ flush = false } = {}): Promise<void> {
     if (flush) this.flush(true);
     this.closed = true;
+    this.removeReceiptListener?.();
     if (this.timer) clearTimeout(this.timer);
     if (this.holdTimer) clearTimeout(this.holdTimer);
     if (this.pollTimer) clearInterval(this.pollTimer);
