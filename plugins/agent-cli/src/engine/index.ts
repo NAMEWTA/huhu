@@ -49,6 +49,8 @@ import { InteractiveEnvironment } from "./interactive-environment.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
 import { registerWorkspaceWorktrees } from "./workspace-worktrees.js";
+import { HcMachines } from "./hc-machines.js";
+import { registerHcMachines } from "./machine-capabilities.js";
 
 export { agentToolDescriptors } from "./capabilities.js";
 export { HerdrCore } from "./herdr-core.js";
@@ -76,6 +78,7 @@ export interface AgentCliOptions {
   history?: { home?: string; env?: NodeJS.ProcessEnv };
   /** herdr-core 可执行文件；缺省读 HUHU_HERDR_BIN，再退回应用资源目录。 */
   herdrBin?: string;
+  borrowedCore?: { endpoint: string; session?: string };
   /** 站内通知（程序在会话里等人工时）。 */
   /** 测试用：缩短订阅的重连间隔。 */
   waitingBackoffMs?: { min: number; max: number };
@@ -140,8 +143,17 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
   );
   const core = new HerdrCore({
     ...agentCoreOptions(vaultId, api.vault.stateDir, opts.herdrBin),
+    ...(opts.borrowedCore && { borrowedEndpoint: opts.borrowedCore.endpoint, ...(opts.borrowedCore.session && { session: opts.borrowedCore.session }) }),
     signal: lifetime.signal,
   });
+  const machines = new HcMachines(core, {
+    vaultId,
+    deviceId: mid,
+    stateDir: path.join(api.vault.stateDir, "runtime", mid, "homecli-terminals"),
+    signal: lifetime.signal,
+    readOnly: api.vault.files.readOnly,
+  });
+  registerHcMachines(api, machines);
   ctx.effect(() => () => {
     const { code, message, details, recovery } = errors.pluginDisabled("agent-cli");
     lifetime.abort(new HuhuError(code, message, { ...(details && { details }), ...(recovery && { recovery }), retryable: true }));
@@ -1012,6 +1024,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
       return { id: session.id };
     },
   });
-  api.provide("terminalBridge:agent", createTerminalBridge({ sessions, core, ownership, signal: lifetime.signal }));
+  api.provide("terminalBridge:agent", createTerminalBridge({ sessions, core, machines, ownership, signal: lifetime.signal }));
   return { spaces, detector, sessions, core };
 }

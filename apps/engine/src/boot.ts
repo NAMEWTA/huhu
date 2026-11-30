@@ -346,12 +346,21 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       safeRef.current = safe.apply(ctx, api, { catalogDeclared: true });
     },
   });
+  const homecliBin = process.env["HUHU_HOMECLI_HC_BIN"] ?? process.env["HUHU_HERDR_BIN"];
+  const borrowedCoreEndpoint = process.env["HUHU_HOMECLI_CORE_ENDPOINT"];
+  const borrowedCoreSession = process.env["HUHU_HOMECLI_CORE_SESSION"];
   plugins.register({
     manifest: PluginManifestSchema.parse(agentCliManifest),
     apply: (ctx, api) =>
       void agentCli.apply(ctx, api, {
         ...(dispatchBudget && { dispatchBudget }),
-        ...(process.env["HUHU_HERDR_BIN"] ? { herdrBin: process.env["HUHU_HERDR_BIN"] } : {}),
+        ...(homecliBin && { herdrBin: homecliBin }),
+        ...(borrowedCoreEndpoint && {
+          borrowedCore: {
+            endpoint: borrowedCoreEndpoint,
+            ...(borrowedCoreSession && { session: borrowedCoreSession }),
+          },
+        }),
         ...(moduleCredentialHost && {
           credentialHost: { ...moduleCredentialHost, vault },
           codexDispatch: {
@@ -651,6 +660,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const rendererToken = tokens.issue("desktop");
   const cliToken = tokens.issue("cli");
   const terminal: NonNullable<Parameters<typeof startEngineServer>[0]["terminal"]> = (id, ws, options) => {
+    if (id.startsWith("hc-terminal-") && !options.allowHandoff) return false;
     const bridge = getService<(i: string, w: typeof ws, x: typeof options) => Promise<boolean>>(id.startsWith("ssh-") ? "terminalBridge:ssh" : "terminalBridge:agent");
     return bridge ? bridge(id, ws, options) : false;
   };

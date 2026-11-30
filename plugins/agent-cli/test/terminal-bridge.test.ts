@@ -1,12 +1,21 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, test, vi } from "vitest";
 
-const attaches: { observe: boolean; writes: Buffer[]; resizes: [number, number][] }[] = [];
+const attaches: { observe: boolean; writes: Buffer[]; resizes: [number, number][]; emit(bytes: Buffer): void }[] = [];
 vi.mock("@huhu/herdr-client", () => ({
   attachTerminal: async (_e: unknown, o: { observe: boolean }) => {
-    const rec = { observe: o.observe, writes: [] as Buffer[], resizes: [] as [number, number][] };
+    let data: ((bytes: Buffer) => void) | undefined;
+    let closed: ((reason: null) => void) | undefined;
+    let open = true;
+    const rec = { observe: o.observe, writes: [] as Buffer[], resizes: [] as [number, number][], emit: (bytes: Buffer) => { if (open) data?.(bytes); } };
     attaches.push(rec);
-    return { write: (b: Buffer) => rec.writes.push(b), resize: (c: number, r: number) => rec.resizes.push([c, r]), onData: () => undefined, onClose: () => undefined, close: () => undefined };
+    return {
+      write: (b: Buffer) => { if (open) rec.writes.push(b); },
+      resize: (c: number, r: number) => { if (open) rec.resizes.push([c, r]); },
+      onData: (handler: typeof data) => { data = handler; },
+      onClose: (handler: typeof closed) => { closed = handler; },
+      close: () => { if (open) { open = false; closed?.(null); } },
+    };
   },
 }));
 const { createTerminalBridge } = await import("../src/engine/terminal-bridge.js");
@@ -52,4 +61,30 @@ describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", (
     await bridge("s1", c as never, { cols: 80, rows: 24, observe: false });
     expect(attaches[2]?.observe).toBe(false);
   });
+});
+
+test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入", async () => {
+  attaches.length = 0;
+  const sessionId = "hc-terminal-0123456789abcdef0123456789abcdef";
+  const machines = {
+    canControl: true,
+    terminal: vi.fn(async () => ({ view: { address: "box/t3", machineId: "host-box" } })),
+  };
+  const core = { ensure: vi.fn(), endpoint: "fixture" };
+  const bridge = createTerminalBridge({ sessions: { list: () => [] } as never, core: core as never, machines: machines as never });
+  const ws = new FakeWs();
+  await bridge(sessionId, ws as never, { cols: 80, rows: 24, observe: false });
+  expect(core.ensure).not.toHaveBeenCalled();
+  const notice = Buffer.from("\x18\r\n[line to box lost; reconnecting...]\r\n");
+  attaches[0]!.emit(notice.subarray(0, 5));
+  expect(ws.readyState).toBe(ws.OPEN);
+  attaches[0]!.emit(notice.subarray(5));
+  expect(ws.readyState).toBe(3);
+  ws.emit("message", Buffer.from("old-input"), true);
+  expect(attaches[0]!.writes).toEqual([]);
+  const next = new FakeWs();
+  await bridge(sessionId, next as never, { cols: 80, rows: 24, observe: false });
+  expect(machines.terminal.mock.calls).toHaveLength(2);
+  expect(attaches[1]!.writes).toEqual([]);
+  next.close();
 });
