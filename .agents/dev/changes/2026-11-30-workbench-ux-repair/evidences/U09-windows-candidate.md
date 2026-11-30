@@ -59,3 +59,10 @@
 - 审查版本 — #20 04–07 用 main 的 `283f71b9`，排除 t245 的 #20 04 测试。#19 04–06 用 `9e3f89bf`、`7c549d92`、`0b4db3d5`、`8b2b5ca2`。#18 M5、M6、M7a 用 `67626a1f`、`c3e271e9`、`825f51e8`。U07 用 `33f5250d`。
 - 审查证据 — 固定 Git 对象、验收条款、确认原型和项目复用台账。需合入后复核的 #19 06 与 M5 以分支固定提交为本次证据。原型复用来源仍见项目台账。[复用台账](../../../../../docs/upstream/ledger.md)
 - 未验证 — 本轮为只读审查，单测、包级类型检查和 Playwright 未运行。真实 SSH 主机与密钥、真实远程 HC machine、Windows/macOS 及发布打包未验证（用户自测）。
+
+### 第三轮独立审查
+
+- 状态 — 2026-11-30 审查完成，待 Lead 验收。确认 2 项 P1、7 项 P2。两项 P1 分别是 Git 提交确认没有绑定文件内容，以及遗忘清理完成后受管技能草案正文仍在 Vault。[详细审查、固定文件位置与 Lead 复跑用例](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/review/t245-review03.md)
+- 审查版本 — #19 08 `29560d09`、`9b561e0b`，#19 09 `cc5fd4bf`。#20 09 `16552abf`、`61a1439e`，#20 10 已提交部分 `b547aa96`、`f062d8c9`。#18 M7b `13d9c158`、`25fed76e`，M8 `b2e932d6`。
+- 证据 — 10 个固定提交的 `git diff --check <提交>^ <提交>` 均通过。Linux Git 夹具复核确认输入和提交实际字节。Node 24.22.1 夹具确认 SIGINT 中断时异步清理未执行。其余问题依据固定提交的调用路径。此次仅提交验收记录，复用来源沿用批次台账。[Git 夹具](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task09-git-fixture.log) · [SIGINT 夹具](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task09-cli-signal-fixture.log) · [复用台账](../../../../../docs/upstream/ledger.md)
+- 未验证 — 本轮未运行仓库单测、包级类型检查、Playwright 或候选性能采样。Windows/macOS、真实 SSH 主机与密钥、真实远程 HC machine 和发布打包未验证（用户自测）。
