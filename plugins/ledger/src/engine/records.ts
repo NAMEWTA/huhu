@@ -101,16 +101,13 @@ export function legs(row: LedgerRecord): MoneyLeg[] {
 
 const contains = (value: string | null | undefined, query: string) => value?.toLowerCase().includes(query.toLowerCase()) ?? false;
 
-function compareMoney(filters: RecordFilters, row: LedgerRecord, samples: MoneyLeg[]) {
+function compareMoney(filters: RecordFilters, accountIds: ReadonlySet<string> | undefined, samples: MoneyLeg[]) {
   if (!filters.currency && filters.minMinor === undefined && filters.maxMinor === undefined) return true;
   const min = filters.minMinor === undefined ? undefined : BigInt(filters.minMinor);
   const max = filters.maxMinor === undefined ? undefined : BigInt(filters.maxMinor);
   return samples.some(
-    ({ currency, amount, column }) =>
-      (!filters.currency || filters.currency === currency) &&
-      (min === undefined || amount >= min) &&
-      (max === undefined || amount <= max) &&
-      (filters.toAccountId ? column === "transferInMinor" : row.type !== "transfer" || !filters.accountId || filters.accountId === (column === "transferInMinor" ? row.toAccountId : row.fromAccountId)),
+    ({ accountId, currency, amount, column }) =>
+      (!filters.currency || filters.currency === currency) && (min === undefined || amount >= min) && (max === undefined || amount <= max) && (filters.toAccountId ? column === "transferInMinor" : !accountIds || accountIds.has(accountId)),
   );
 }
 
@@ -119,6 +116,8 @@ export function filteredRecords(state: BookState, filters: RecordFilters) {
   const from = filters.from ? Date.parse(ledgerBusinessDayRange(filters.from, book.timeZone).from) : -Infinity;
   const until = filters.to ? Date.parse(ledgerBusinessDayRange(filters.to, book.timeZone).until) : Infinity;
   const offsetRows = new Set([...offsets(state), ...state.legacyOffsetRecordIds]);
+  const types = filters.types && new Set(filters.types);
+  const accountIds = filters.accountIds && new Set(filters.accountIds);
   const categories = new Map(dictionary.filter((item) => item.kind === "category").map((item) => [item.id, item.name]));
   return records
     .filter((row) => {
@@ -126,7 +125,7 @@ export function filteredRecords(state: BookState, filters: RecordFilters) {
       if (
         when < from ||
         when >= until ||
-        (filters.type && row.type !== filters.type) ||
+        (types && !types.has(row.type)) ||
         (filters.offset !== undefined && filters.offset !== offsetRows.has(row.id)) ||
         (filters.categoryId && row.categoryId !== filters.categoryId) ||
         (filters.uncategorized && row.categoryId !== null) ||
@@ -135,10 +134,10 @@ export function filteredRecords(state: BookState, filters: RecordFilters) {
         (filters.memo && !contains(row.memo, filters.memo))
       )
         return false;
-      if (filters.accountId && (row.type === "transfer" ? ![row.fromAccountId, row.toAccountId].includes(filters.accountId) : row.accountId !== filters.accountId)) return false;
+      if (accountIds && (row.type === "transfer" ? !accountIds.has(row.fromAccountId) && !accountIds.has(row.toAccountId) : !accountIds.has(row.accountId))) return false;
       if (filters.toAccountId && (row.type !== "transfer" || row.toAccountId !== filters.toAccountId)) return false;
       if (filters.query && ![recordTitle(state, row), row.memo, row.payee, categories.get(row.categoryId ?? "")].some((value) => contains(value, filters.query!))) return false;
-      return compareMoney(filters, row, legs(row));
+      return compareMoney(filters, accountIds, legs(row));
     })
     .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id));
 }

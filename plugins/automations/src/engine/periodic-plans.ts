@@ -10,6 +10,7 @@ import {
   type PeriodicPlanControl,
   type PeriodicPlanSource,
   type PlanOccurrence,
+  type PlanRef,
   type PlanSummary,
   type PlanWrite,
 } from "@huhu/contracts";
@@ -42,7 +43,10 @@ type Job = {
   running?: Promise<void>;
   occurrenceId?: string;
   wakeAt?: number;
+  manual?: true;
+  admission?: { digest: string; receipt: Promise<PlanOccurrence> };
 };
+type ManualRequest = { input: Parameters<PeriodicPlanControl["runManual"]>[2]; signal: AbortSignal; digest: string; admitted(row: PlanOccurrence): void };
 type Clock = { now(): number };
 const occurrenceId = (planId: string, revision: string, scheduledFor: string) =>
   `periodic-${createHash("sha256")
@@ -103,7 +107,7 @@ export class PeriodicPlans implements PeriodicPlanControl {
     const actions: PlanSummary["actions"] =
       this.files.readOnly || plan.owner !== this.owner.instance || intent === "deleted"
         ? []
-        : [...(!plan.catchUp || (calendar && availability.state === "ready" && port?.rescheduleCalendar) ? ["reschedule" as const] : []), "delete", intent === "enabled" ? "pause" : "resume"];
+        : [...(!plan.catchUp || (calendar && availability.state === "ready" && port?.rescheduleCalendar) ? ["reschedule" as const] : []), "delete", intent === "enabled" ? "pause" : "resume", ...(plan.manual ? ["run-now" as const] : [])];
     const unit = everySeconds % 60 === 0 ? "minutes" : "seconds";
     const latest = this.occurrences.latest(planId) ?? plan.lastOccurrence;
     const occurrence = latest ? this.readOccurrence(latest) : null;
@@ -111,7 +115,7 @@ export class PeriodicPlans implements PeriodicPlanControl {
     const now = this.clock.now();
     const first = Date.parse(updatedAt) + everySeconds * 1_000;
     const wake = this.wakeups.get(planId);
-    const next = Math.min(job?.revision === revision ? this.dueAt(job) : first >= now ? first : now + everySeconds * 1_000, wake?.revision === revision ? wake.at : Infinity);
+    const next = Math.min(job?.revision === revision && !job.manual ? this.dueAt(job) : first >= now ? first : now + everySeconds * 1_000, wake?.revision === revision ? wake.at : Infinity);
     return {
       planId,
       revision,
@@ -176,7 +180,7 @@ export class PeriodicPlans implements PeriodicPlanControl {
   }
 
   importSource(plugin: string): Promise<void> {
-    return this.importSources([plugin]);
+    return this.importSources([plugin], true);
   }
 
   importReady(): Promise<void> {
@@ -195,7 +199,65 @@ export class PeriodicPlans implements PeriodicPlanControl {
   readOccurrence(id: string): PlanOccurrence | null {
     if (!/^periodic-[a-f0-9]{64}$/.test(id)) return null;
     const occurrence = this.occurrences.read(id) ?? this.readLegacyOccurrence(id);
-    return occurrence ? this.historyState(occurrence) : null;
+    return occurrence ? this.publicOccurrence(this.historyState(occurrence)) : null;
+  }
+
+  sourceOccurrences(plugin: string): PlanOccurrence[] {
+    const plans = new Set(this.load().store.plans.filter((row) => row.source.plugin === plugin).map((row) => row.planId));
+    return [...this.occurrences.list()].filter((row) => plans.has(row.plan.planId)).map((row) => this.historyState(row));
+  }
+
+  private publicOccurrence(row: PlanOccurrence): PlanOccurrence {
+    if (!row.frozenInput) return row;
+    const { input: _input, ...frozenInput } = row.frozenInput;
+    return { ...row, frozenInput };
+  }
+
+  cancelOccurrence(id: string, plugin: string): boolean {
+    const row = this.occurrences.read(id);
+    if (!row || this.inspect(row.plan.planId)?.source.plugin !== plugin) return false;
+    const job = this.jobs.get(row.plan.planId);
+    if (job?.occurrenceId === id) this.cancel(row.plan.planId);
+    return true;
+  }
+
+  async runManual(ref: PlanRef, intentKey: string, input: Parameters<PeriodicPlanControl["runManual"]>[2], signal: AbortSignal): Promise<PlanOccurrence> {
+    signal.throwIfAborted();
+    this.files.assertWritable();
+    if (this.closed) throw errors.pluginDisabled("automations");
+    const plan = this.load().store.plans.find((row) => row.planId === ref.planId);
+    if (!plan?.manual || plan.intent === "deleted") throw errors.notFound("手动周期计划");
+    if (plan.owner !== this.owner.instance) throw errors.permissionDenied("手动周期计划属于其他设备");
+    const id = occurrenceId(plan.planId, "manual", intentKey);
+    const digest = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+    const prior = this.readOccurrence(id);
+    if (prior) {
+      if (prior.frozenInput?.digest !== digest) throw errors.idempotencyMismatch();
+      return prior;
+    }
+    if (plan.revision !== ref.revision) throw errors.versionConflict(plan.revision);
+    const source = this.findSource(plan.source.plugin);
+    const availability = this.availability(plan);
+    if (!source || availability.state !== "ready") throw errors.invalidInput("该计划当前无法执行", availability);
+    const running = this.jobs.get(plan.planId);
+    if (running?.occurrenceId === id && running.admission) {
+      if (running.admission.digest !== digest) throw errors.idempotencyMismatch();
+      return running.admission.receipt;
+    }
+    if (running?.running) throw errors.invalidInput("该计划已有正在运行的发生");
+    this.cancel(plan.planId);
+    const controller = new AbortController();
+    const job: Job = { revision: plan.revision, source, controller, signal: AbortSignal.any([controller.signal, source.signal]), next: Infinity, manual: true, occurrenceId: id };
+    let accept!: (row: PlanOccurrence) => void;
+    let reject!: (reason: unknown) => void;
+    const admitted = new Promise<PlanOccurrence>((resolve, fail) => { accept = resolve; reject = fail; });
+    job.admission = { digest, receipt: admitted };
+    this.jobs.set(plan.planId, job);
+    const scheduledFor = new Date(this.clock.now()).toISOString();
+    job.running = this.run(plan, job, scheduledFor, id, { input, digest, signal, admitted: accept })
+      .then(() => reject(errors.invalidInput("手动发生未能受理")), reject)
+      .finally(() => { if (this.jobs.get(plan.planId) === job) this.jobs.delete(plan.planId); });
+    return admitted;
   }
 
   private historyState(occurrence: PlanOccurrence): PlanOccurrence {
@@ -218,7 +280,7 @@ export class PeriodicPlans implements PeriodicPlanControl {
     }
     return [...rows.values()].map((row) => {
       const plan = plans.get(row.plan.planId);
-      return { occurrence: this.historyState(row), source: plan?.source.plugin ?? "unknown", title: plan?.title ?? "历史计划" };
+      return { occurrence: this.publicOccurrence(this.historyState(row)), source: plan?.source.plugin ?? "unknown", title: plan?.title ?? "历史计划" };
     });
   }
 
@@ -279,6 +341,10 @@ export class PeriodicPlans implements PeriodicPlanControl {
   }
 
   async change(write: PlanWrite, signal: AbortSignal): Promise<PlanSummary> {
+    if (write.change === "run-now") {
+      await this.runManual({ planId: write.planId, revision: write.expectedRevision }, write.intentId, null, signal);
+      return this.read(write.planId)!;
+    }
     const row = this.load().store.plans.find((entry) => entry.planId === write.planId);
     if (!row || row.intent === "deleted") throw errors.notFound("周期计划");
     if (write.expectedRevision !== row.revision) throw errors.versionConflict(row.revision);
@@ -288,6 +354,7 @@ export class PeriodicPlans implements PeriodicPlanControl {
       source,
       title,
       action,
+      ...(row.manual && { manual: row.manual }),
       expectedRevision: write.expectedRevision,
       everySeconds: row.everySeconds,
       intent: row.intent,
@@ -332,9 +399,12 @@ export class PeriodicPlans implements PeriodicPlanControl {
     if (!job.running) this.jobs.delete(planId);
   }
 
-  private async importSources(plugins: readonly string[] = this.sourceIds): Promise<void> {
+  private async importSources(plugins: readonly string[] = this.sourceIds, explicit = false): Promise<void> {
     if (this.closed || this.files.readOnly || !this.owner.instance) return;
-    const ready = plugins.filter((plugin) => this.sourceIds.includes(plugin) && this.findSource(plugin)?.legacy);
+    const ready = plugins.filter((plugin) => {
+      const source = this.findSource(plugin);
+      return this.sourceIds.includes(plugin) && (source?.legacy || (explicit && source?.defaults));
+    });
     if (!ready.length) return;
     const imported = this.load().store.imported;
     if (ready.every((plugin) => imported.includes(plugin))) return;
@@ -345,10 +415,10 @@ export class PeriodicPlans implements PeriodicPlanControl {
       const importedCount = store.imported.length;
       for (const plugin of ready) {
         const port = this.findSource(plugin);
-        if (!port?.legacy || port.signal.aborted || store.imported.includes(plugin)) continue;
-        const legacy = port.legacy();
-        if (!legacy.length) continue;
-        for (const spec of legacy) {
+        if (!port || port.signal.aborted || store.imported.includes(plugin)) continue;
+        const definitions = (explicit && port.defaults?.()) || port.legacy?.() || [];
+        if (!definitions.length) continue;
+        for (const spec of definitions) {
           if (spec.source.plugin !== plugin || store.plans.some(({ planId }) => planId === spec.planId)) continue;
           const plan = this.record(spec);
           store.plans.push(plan);
@@ -380,6 +450,7 @@ export class PeriodicPlans implements PeriodicPlanControl {
       if (plan.intent !== "enabled" || !source || source.signal.aborted || plan.owner !== this.owner.instance) continue;
       eligible.add(plan.planId);
       let job = this.jobs.get(plan.planId);
+      if (job?.manual) continue;
       if (job && (job.revision !== plan.revision || job.source !== source || job.signal.aborted)) {
         this.cancel(plan.planId);
         if (job.running) continue;
@@ -418,29 +489,30 @@ export class PeriodicPlans implements PeriodicPlanControl {
           });
       }
     }
-    for (const id of this.jobs.keys()) if (!eligible.has(id)) this.cancel(id);
+    for (const [id, job] of this.jobs) if (!eligible.has(id) && !job.manual) this.cancel(id);
   }
 
-  private async run(plan: StoredPlan, job: Job, scheduledFor: string, id: string): Promise<void> {
+  private async run(plan: StoredPlan, job: Job, scheduledFor: string, id: string, manual?: ManualRequest): Promise<void> {
     const { planId, revision, action } = plan;
     const scheduleRevision = this.gate?.view().revision;
     const life = () => !this.closed && !job.signal.aborted && this.findSource(plan.source.plugin) === job.source;
     const current = () => {
       if (!life()) return false;
-      if (this.gate && (this.gate.view().paused || this.gate.view().revision !== scheduleRevision || (!plan.catchUp && !this.gate.allows(scheduledFor)))) return false;
+      if (!manual && this.gate && (this.gate.view().paused || this.gate.view().revision !== scheduleRevision || (!plan.catchUp && !this.gate.allows(scheduledFor)))) return false;
       const actual = this.load().store.plans.find((entry) => entry.planId === planId);
-      return actual?.intent === "enabled" && actual.revision === revision && this.availability(actual).state === "ready";
+      return actual && (manual ? actual.intent !== "deleted" : actual.intent === "enabled") && actual.revision === revision && this.availability(actual).state === "ready";
     };
     const receipt = await this.rules.withRuleConfiguration(() => {
+      manual?.signal.throwIfAborted();
       if (!current() || (plan.lastOccurrence && this.files.currentVersion(`${journal}/${id}.json`))) return;
       const acceptedAt = new Date(this.clock.now()).toISOString();
       let row: PlanOccurrence = {
         occurrenceId: id,
         plan: { planId, revision },
-        timing: { trigger: "scheduled", scheduledFor },
+        timing: manual ? { trigger: "manual" } : { trigger: "scheduled", scheduledFor },
         state: "running",
         acceptedAt,
-        frozenInput: { revision, digest: id },
+        frozenInput: { revision, digest: manual?.digest ?? id, ...(manual && { input: manual.input }) },
         execution: null,
         effects: [{ effectId: id, kind: action.capability, target: action.object, operationId: null, state: "accepted", receiptId: null }],
       };
@@ -462,10 +534,11 @@ export class PeriodicPlans implements PeriodicPlanControl {
           signal: job.signal,
           scheduledFor,
           observedAt: acceptedAt,
+          ...(manual && { manualInput: manual.input }),
           enabledWindows: this.windows(plan),
-          isCurrent: current,
+          isCurrent: () => current() === true,
           wake(delay) {
-            if (!current() || !Number.isFinite(delay)) return;
+            if (manual || !current() || !Number.isFinite(delay)) return;
             const date = now() + Math.max(1_000, Math.min(86_400_000, delay));
             job.wakeAt = Math.min(job.wakeAt ?? Infinity, date);
           },
@@ -474,13 +547,14 @@ export class PeriodicPlans implements PeriodicPlanControl {
     });
     if (!receipt) return;
     this.changed(planId, plan.source.plugin, "periodic-occurrence");
+    manual?.admitted(receipt.row);
     const state = await receipt.actionResult.then(
       (outcome) => {
         if (outcome === "skipped") return "cancelled";
-        if (job.signal.aborted) return "unknown";
+        if (job.signal.aborted) return manual ? "cancelled" : "unknown";
         return outcome === "failed" ? "failed" : "completed";
       },
-      () => (job.signal.aborted ? ("unknown" as const) : ("failed" as const)),
+      () => (job.signal.aborted ? (manual ? "cancelled" as const : "unknown" as const) : "failed" as const),
     );
     this.occurrences.settle({
       ...receipt.row,

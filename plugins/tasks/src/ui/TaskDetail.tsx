@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
-import { StatusSelect } from "./TaskViews.js";
+import { TaskStatusMenu } from "./TaskViews.js";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
 import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
 import { TaskFollowUp } from "./TaskFollowUp.js";
@@ -80,7 +80,7 @@ export function TaskDetail({
       </div>
       <div className="tasks-detail-scroll">
         <div className="hu-tw-detail-title">
-          <StatusSelect task={task} pending={pending} onStatus={(x, s) => onStatus(x, s)} />
+          <TaskStatusMenu task={task} pending={pending} onStatus={(x, s) => onStatus(x, s)} />
           <h2 data-testid="detail-title">{task.title}</h2>
           <Badge>{task.type === "agent" ? t.agent : t.manual}</Badge>
         </div>

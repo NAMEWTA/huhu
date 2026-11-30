@@ -1,4 +1,4 @@
-import { Button, Dialog, Select } from "@huhu/ui";
+import { Button, Card, Dialog, EmptyState, Select } from "@huhu/ui";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
 import { BookOpen, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -8,6 +8,7 @@ import { LedgerBudgets } from "./Budgets.js";
 import { Overview, RecordsSection } from "./Records.js";
 import { LedgerCalendar, LedgerReports } from "./Reports.js";
 import { LedgerRecurringPage } from "./Recurring.js";
+import { LedgerHeader, LedgerLayout } from "./LedgerLayout.js";
 import { LedgerLoans } from "./Loans.js";
 import type { CycleTarget } from "./OverviewActivity.js";
 import { LedgerBackupsSection } from "./Backups.js";
@@ -15,6 +16,17 @@ import { bookVersion as version, currencies, LedgerField, useLedgerAction } from
 import "./ledger.css";
 
 const zones = ["Asia/Taipei", "Asia/Shanghai", "America/New_York", "UTC"];
+const ledgerSections = [
+  { id: "overview", label: "总览" },
+  { id: "records", label: "流水" },
+  { id: "accounts", label: "账户" },
+  { id: "budgets", label: "预算" },
+  { id: "recurring", label: "固定收支与贷款" },
+  { id: "calendar", label: "日历" },
+  { id: "reports", label: "报表" },
+  { id: "books", label: "账本设置" },
+  { id: "backups", label: "导入与恢复" },
+];
 type Editor = { mode: "create" } | { mode: "rename"; book: Book } | { mode: "remove"; preview: RemovalPreview };
 
 interface QuickEntry {
@@ -99,40 +111,46 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
     setEditor(undefined);
   }
 
+  const controls = (
+    <div className="ledger-book-controls">
+      <Select
+        aria-label="当前账本"
+        value={current?.id ?? ""}
+        disabled={working || books.length === 0}
+        onChange={(event) => {
+          const bookId = event.currentTarget.value;
+          setSource(undefined);
+          if (readOnly) setEphemeralBook(bookId);
+          else if (bookId) void run("ledger.books.open", { bookId });
+        }}
+      >
+        <option value="" disabled>
+          选择账本
+        </option>
+        {books.map((book) => (
+          <option key={book.id} value={book.id}>
+            {book.name}
+            {book.status === "archived" ? "（已归档）" : ""}
+          </option>
+        ))}
+      </Select>
+      <Button icon={Plus} disabled={locked} onClick={() => edit({ mode: "create" })}>
+        新建账本
+      </Button>
+    </div>
+  );
+  const status = (
+    <>
+      {notice && <p role="status">{notice}</p>}
+      {source && !current && <p role="status">原计划的账本已不可用。</p>}
+      {readOnly && <p role="status">当前 Vault 为只读。</p>}
+      {!editor && error && <p role="alert">{error}</p>}
+    </>
+  );
+
   return (
     <div className="hu-module-layout" data-testid="ledger-module">
-      <div className="hu-stack ledger-content">
-        <div className="hu-toolbar">
-          <LedgerField label="当前账本">
-            <Select
-              value={current?.id ?? ""}
-              disabled={working || books.length === 0}
-              onChange={(event) => {
-                const bookId = event.currentTarget.value;
-                setSource(undefined);
-                if (readOnly) setEphemeralBook(bookId);
-                else if (bookId) void run("ledger.books.open", { bookId });
-              }}
-            >
-              <option value="" disabled>
-                选择账本
-              </option>
-              {books.map((book) => (
-                <option key={book.id} value={book.id}>
-                  {book.name}
-                  {book.status === "archived" ? "（已归档）" : ""}
-                </option>
-              ))}
-            </Select>
-          </LedgerField>
-          <Button icon={Plus} disabled={locked} onClick={() => edit({ mode: "create" })}>
-            新建账本
-          </Button>
-        </div>
-        {notice && <p role="status">{notice}</p>}
-        {source && !current && <p role="status">原计划的账本已不可用。</p>}
-        {readOnly && <p role="status">当前 Vault 为只读。</p>}
-        {!editor && error && <p role="alert">{error}</p>}
+      <LedgerHeader.Provider value={{ controls, status }}>
         {section === "backups" ? (
           <LedgerBackupsSection
             key={current?.id ?? "no-book"}
@@ -145,47 +163,62 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
             }}
           />
         ) : books.length === 0 ? (
-          <section className="hu-stack">
-            <h2>还没有账本</h2>
-            <p>先建立账本，选择业务时区和第一项资金账户。</p>
-            <div>
-              <Button icon={Plus} variant="primary" disabled={locked} onClick={() => edit({ mode: "create" })}>
-                创建第一个账本
-              </Button>
-            </div>
-          </section>
+          <LedgerLayout
+            title={ledgerSections.find(({ id }) => id === section)?.label ?? "总览"}
+            empty={
+              <EmptyState
+                icon={BookOpen}
+                title="还没有账本"
+                hint="先建立账本，选择业务时区和第一项资金账户。"
+                action={
+                  <Button icon={Plus} variant="primary" disabled={locked} onClick={() => edit({ mode: "create" })}>
+                    创建第一个账本
+                  </Button>
+                }
+              />
+            }
+          />
         ) : section === "books" ? (
-          <section className="hu-stack" aria-label="账本设置">
-            <h2>账本设置</h2>
-            {books.map((book) => (
-              <article key={book.id} className="hu-stack">
-                <h3>{book.name}</h3>
-                <p>
-                  {book.defaultCurrency} · {book.timeZone} · {book.status === "archived" ? "已归档" : "使用中"}
-                </p>
-                <div className="hu-toolbar">
-                  <Button disabled={locked} onClick={() => edit({ mode: "rename", book })}>
-                    重命名
-                  </Button>
-                  <Button disabled={locked} onClick={() => void run(book.status === "archived" ? "ledger.books.restore" : "ledger.books.archive", version(book))}>
-                    {book.status === "archived" ? "恢复账本" : "归档账本"}
-                  </Button>
-                  <Button
-                    disabled={working}
-                    onClick={async () => {
-                      const preview = await run<RemovalPreview>("ledger.books.previewRemoval", { bookId: book.id }, false);
-                      if (preview) edit({ mode: "remove", preview });
-                    }}
-                  >
-                    预览删除
-                  </Button>
-                </div>
-              </article>
-            ))}
-          </section>
-        ) : (
-          current &&
-          (section === "accounts" ? (
+          <LedgerLayout title="账本设置">
+            <div className="ledger-chart-grid">
+              {books.map((book) => (
+                <Card
+                  key={book.id}
+                  title={book.name}
+                  actions={
+                    <div className="hu-toolbar">
+                      <Button disabled={locked} onClick={() => edit({ mode: "rename", book })}>
+                        重命名
+                      </Button>
+                      <Button disabled={locked} onClick={() => void run(book.status === "archived" ? "ledger.books.restore" : "ledger.books.archive", version(book))}>
+                        {book.status === "archived" ? "恢复账本" : "归档账本"}
+                      </Button>
+                      <Button
+                        disabled={working}
+                        onClick={async () => {
+                          const preview = await run<RemovalPreview>("ledger.books.previewRemoval", { bookId: book.id }, false);
+                          if (preview) edit({ mode: "remove", preview });
+                        }}
+                      >
+                        预览删除
+                      </Button>
+                    </div>
+                  }
+                >
+                  <dl className="ledger-book-details">
+                    <dt>默认币种</dt>
+                    <dd>{book.defaultCurrency}</dd>
+                    <dt>业务时区</dt>
+                    <dd>{book.timeZone}</dd>
+                    <dt>状态</dt>
+                    <dd>{book.status === "archived" ? "已归档" : "使用中"}</dd>
+                  </dl>
+                </Card>
+              ))}
+            </div>
+          </LedgerLayout>
+        ) : current ? (
+          section === "accounts" ? (
             <AccountsSection key={current.id} book={current} readOnly={readOnly} />
           ) : section === "records" ? (
             <RecordsSection
@@ -205,18 +238,27 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
           ) : section === "reports" ? (
             <LedgerReports key={current.id} book={current} readOnly={readOnly} openResource={openResource} />
           ) : section === "recurring" ? (
-            <div key={current.id} className="hu-stack">
-              <LedgerRecurringPage book={current} readOnly={readOnly} onNavigate={onNavigate} linkedPlanId={source?.planId} headingRef={target === "fixed" ? cycleHeading : undefined} registerLeaveGuard={registerLeaveGuard} />
-              <LedgerLoans
-                book={current}
-                readOnly={readOnly}
-                headingRef={target === "loan" ? cycleHeading : undefined}
-                onRecord={(recordId) => {
-                  setLinkedRecord({ bookId: current.id, recordId });
-                  onSection("records");
-                }}
-              />
-            </div>
+            <LedgerRecurringPage
+              key={current.id}
+              book={current}
+              readOnly={readOnly}
+              onNavigate={onNavigate}
+              linkedPlanId={source?.planId}
+              target={target}
+              headingRef={target === "fixed" ? cycleHeading : undefined}
+              registerLeaveGuard={registerLeaveGuard}
+              loans={
+                <LedgerLoans
+                  book={current}
+                  readOnly={readOnly}
+                  headingRef={target === "loan" ? cycleHeading : undefined}
+                  onRecord={(recordId) => {
+                    setLinkedRecord({ bookId: current.id, recordId });
+                    onSection("records");
+                  }}
+                />
+              }
+            />
           ) : (
             <Overview
               key={current.id}
@@ -224,18 +266,16 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
               readOnly={readOnly}
               openResource={openResource}
               onSection={onSection}
-              onRecord={() => {
-                quick.set(true);
-                onSection("records");
-              }}
               onCycle={(target) => {
                 setCycleJump({ bookId: current.id, target });
                 onSection("recurring");
               }}
             />
-          ))
+          )
+        ) : (
+          <LedgerLayout title={ledgerSections.find(({ id }) => id === section)?.label ?? "总览"} />
         )}
-      </div>
+      </LedgerHeader.Provider>
       {editor && (
         <Dialog
           open
@@ -328,17 +368,7 @@ export function createLedgerContributions(openRecords: () => void) {
     icon: <BookOpen size={18} aria-hidden />,
     component: (props) => <LedgerModule {...props} quick={quick} />,
     nav: "shell",
-    sections: [
-      { id: "overview", label: "总览" },
-      { id: "records", label: "流水" },
-      { id: "accounts", label: "账户" },
-      { id: "budgets", label: "预算" },
-      { id: "recurring", label: "固定收支与贷款" },
-      { id: "calendar", label: "日历" },
-      { id: "reports", label: "报表" },
-      { id: "books", label: "账本设置" },
-      { id: "backups", label: "导入与恢复" },
-    ],
+    sections: ledgerSections,
   };
   return {
     modules: [module],

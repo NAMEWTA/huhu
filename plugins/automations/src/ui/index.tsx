@@ -10,6 +10,8 @@ import { automationSummaryWidget } from "../shared/home-widget.js";
 import { t } from "./i18n.js";
 
 export { PlanScheduleControls } from "./PlanScheduleControls.js";
+export { InboxScheduleDialog } from "./RuleDraftDialog.js";
+export { describeTrigger as describePlanTrigger } from "./plan-presentation.js";
 
 export const contributions = {
   modules: [{ id: "automations", plugin: "automations", title: t.title, group: "execution", order: 30, icon: <Workflow size={18} aria-hidden />, component: AutomationsModule }] satisfies ModuleContribution[],

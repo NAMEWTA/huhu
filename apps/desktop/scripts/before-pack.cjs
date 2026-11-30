@@ -12,4 +12,6 @@ exports.default = async function beforePack(context) {
     const script = path.resolve(context.packager.projectDir, "../../native/agent-pty/build.sh");
     execFileSync("bash", [script], { stdio: "inherit" });
   }
+  const vector = path.resolve(context.packager.projectDir, "../../scripts/fetch-knowledge-vector.mjs");
+  execFileSync(process.execPath, [vector, target], { windowsHide: true, stdio: "inherit" });
 };

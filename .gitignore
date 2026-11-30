@@ -10,6 +10,7 @@ playwright-report
 lib
 !packages/editor/src/vendor/open-knowledge/**/lib
 !packages/editor/src/vendor/open-knowledge/**/lib/**
+apps/desktop/resources/knowledge-vector/
 .cache/
 .claude/worktrees
 temp/

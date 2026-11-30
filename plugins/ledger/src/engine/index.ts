@@ -134,7 +134,7 @@ const descriptors = {
   previewBase: descriptor({ ...read, name: "ledger.accounts.previewBalance", title: "预览余额校准", description: "核对业务日期、当前余额及同日基准", input: InputBase, output: BasePreview }),
   confirmBase: descriptor({ ...write, name: "ledger.accounts.confirmBalance", title: "确认余额校准", description: "确认独立余额基准，保留此前历史", input: ConfirmBase, output: LedgerBalanceBase }),
   dictionary: descriptor({ ...write, name: "ledger.dictionaries.save", title: "维护账本字典", description: "创建、重命名或归档类型、银行、分类或标签", input: DictionaryInput, output: DictionaryItem }),
-  records: descriptor({ ...read, name: "ledger.records.list", title: "查询流水", description: "按筛选返回分页明细与全结果币种汇总", input: RecordsQuery, output: RecordsPage }),
+  records: descriptor({ ...read, name: "ledger.records.list", title: "查询流水", description: "按交易类型、资金账户等条件筛选，返回分页明细与全结果币种汇总", input: RecordsQuery, output: RecordsPage }),
   record: descriptor({ ...read, name: "ledger.records.get", title: "查看流水", description: "查看流水与凭证状态", input: RecordRef, output: RecordView }),
   createRecord: descriptor({ ...write, name: "ledger.records.create", title: "记一笔", description: "记录收入、支出或一次两端同时提交的转账", input: CreateRecord, output: LedgerRecord }),
   updateRecord: descriptor({ ...write, name: "ledger.records.update", title: "编辑流水", description: "按版本修改已有流水", input: UpdateRecord, output: LedgerRecord }),

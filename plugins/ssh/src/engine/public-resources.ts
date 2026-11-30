@@ -45,8 +45,14 @@ export function externalSshOwner({ caller, subject, session }: CapabilityContext
 
 export function selectedSshHosts(context: CapabilityContext): ReadonlySet<string> {
   const ids = new Set(context.toolResourceIds?.("ssh.hosts"));
-  if (!ids.size) throw errors.permissionDenied("SSH 主机授权");
+  if (!ids.size && !context.sshManagementGrant?.()) throw errors.permissionDenied("SSH 主机授权");
   return ids;
+}
+
+export function assertSshManagement(context: CapabilityContext) {
+  const grant = context.sshManagementGrant?.();
+  if (!grant) throw errors.permissionDenied("SSH 配置管理授权");
+  return grant;
 }
 
 export function assertSshHosts(context: CapabilityContext, hostIds: readonly string[]): void {
@@ -81,12 +87,12 @@ export function readPortableHost(files: Files, id: string): ManagedHost | undefi
   return readPortableHosts(files, new Set([id]))[0];
 }
 
-export function readPortableHosts(files: Files, ids: ReadonlySet<string>): ManagedHost[] {
-  if (!ids.size) return [];
+export function readPortableHosts(files: Files, ids?: ReadonlySet<string>): ManagedHost[] {
+  if (ids?.size === 0) return [];
   try {
     return ModuleCredentials.readPortableDefinitions(files, "ssh", HostDefinition).flatMap((row) => {
       const id = row.entityId;
-      if (!ids.has(id) || !OwnedHostId.safeParse(id).success) return [];
+      if ((ids && !ids.has(id)) || !OwnedHostId.safeParse(id).success) return [];
       const { format: _format, authKind, ...profile } = row.definition;
       const required = purposes[authKind];
       const authState: ManagedHost["authState"] = Object.fromEntries(required.map((purpose) => [purpose, row.configured.includes(purpose) ? "configured" : "unconfigured"]));

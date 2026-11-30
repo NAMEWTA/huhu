@@ -40,3 +40,10 @@
 
 - Linux 桌面与独立 Web 的真实页面行为、窄窗实际弹层位置、各控件视觉尺寸、主题和参考截图对照，由 Lead 在整合候选上验证。
 - Windows/macOS、真实 SSH 与密钥、真实远程机器和 release 打包，未验证（用户自测）。
+
+### Lead 首轮 Linux E2E 回归修复
+
+- Lead 在 `main@6ac07fe2` 的 `e2e-1-3.log` 观察到 DST 缺口提交后找不到 alert。日期字段已经阻止无效提交并显示文案，React Aria 的字段错误未对辅助技术通告。修复在字段错误内加入 alert，保留原来的原生校验与字段关联。
+- `e2e-1-4.log` 的一次性跟进断言把分段容器当成焦点目标。共享对话框现在把可编辑的日期分段作为第一字段候选，跳过验证用的隐藏输入。E2E 核对焦点落在中文“年”分段，并保留 Esc 后返回触发按钮的断言。T4.1 使用 Agent 任务作为夹具，使 U04 收敛执行字段后仍覆盖实际入口。
+- 修复提交 `c71f7018f6870ecd779aa51f74b9f30cd6470a31`。Node 24.22.1 持锁运行 `pnpm exec vitest run packages/ui/test/date-fields.test.tsx`，修复前两项失败，修复后 8 项通过。原测试核对缺口显示，新断言同时核对通告、禁止提交、首次焦点及 Esc 归还。`pnpm exec vitest run packages/ui/test/shared-layout.test.tsx` 3 项通过，`pnpm --filter @huhu/ui run typecheck` 通过。日志在 `/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/`。
+- Lead 需重跑上表中 `task-journey.spec.ts` 的 T4.1/T5.5 及 `acceptance.spec.ts` 的一次性跟进。派发时的 trace 当前在指定目录已不可读，定位使用原失败日志与定向夹具。

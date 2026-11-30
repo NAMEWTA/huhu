@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { errors, TOOL_ACCESS_RESOURCE_GROUPS, ToolAccessFileSchema, ToolAccessResourcesSchema, type ToolAccessResources, type ToolAccessSnapshot } from "@huhu/contracts";
+import { errors, sshManagementGrantActive, TOOL_ACCESS_ID_GROUPS, ToolAccessFileSchema, ToolAccessResourcesSchema, type ToolAccessIdGroup, type ToolAccessResources, type ToolAccessSnapshot } from "@huhu/contracts";
 import { versionOf, type VaultFiles } from "@huhu/vault";
 
 export const TOOL_ACCESS_FILE = ".huhu/gateway/tool-access.json";
@@ -15,18 +15,30 @@ export function toolSelection(policy: ToolAccessSnapshot, name: string): boolean
   return policy.state === "ready" && Object.hasOwn(policy.choices, name) ? (policy.choices[name] ?? null) : null;
 }
 
-export function toolResourceIds(policy: ToolAccessSnapshot, group: keyof ToolAccessResources): readonly string[] {
+export function toolResourceIds(policy: ToolAccessSnapshot, group: ToolAccessIdGroup): readonly string[] {
   return policy.state === "ready" ? (policy.resources?.[group] ?? []) : [];
 }
 
+export function activeSshManagementGrant(policy: ToolAccessSnapshot, subject: string, now?: Date) {
+  return policy.state === "ready" ? policy.resources?.["ssh.management"]?.find((grant) => grant.subject === subject && sshManagementGrantActive(grant, now)) : undefined;
+}
+
 export function toolResourceChanges(policy: ToolAccessSnapshot, patch: ToolAccessResources | undefined) {
-  return TOOL_ACCESS_RESOURCE_GROUPS.flatMap((group) => {
+  return TOOL_ACCESS_ID_GROUPS.flatMap((group) => {
     const selection = patch?.[group];
     if (!selection) return [];
     const before = new Set(toolResourceIds(policy, group));
     const added = selection.filter((id) => !before.has(id));
     return added.length || selection.length !== before.size ? [{ group, added }] : [];
   });
+}
+
+export function sshManagementChanges(policy: ToolAccessSnapshot, patch: ToolAccessResources | undefined) {
+  const grants = patch?.["ssh.management"];
+  if (!grants) return undefined;
+  const previous = new Map((policy.state === "ready" ? (policy.resources?.["ssh.management"] ?? []) : []).map((grant) => [grant.subject, grant.expiresOn]));
+  const added = grants.filter(({ subject, expiresOn }) => previous.get(subject) !== expiresOn);
+  return added.length || previous.size !== grants.length ? { added } : undefined;
 }
 
 /** 每个 Vault 的工具开放策略。内置插件启停使用独立的 plugins.json。 */
@@ -84,7 +96,7 @@ export class ExposureStore {
       if (expectedRevision !== undefined && policy.revision !== expectedRevision) throw errors.versionConflict(String(policy.revision));
       assertCurrentCatalog?.();
       const patch = resources && ToolAccessResourcesSchema.parse(resources);
-      const sameResources = toolResourceChanges(policy, patch).length === 0;
+      const sameResources = toolResourceChanges(policy, patch).length === 0 && !sshManagementChanges(policy, patch);
       if (sameResources && changes.every(({ capability, exposed }) => toolSelection(policy, capability) === exposed)) return { revision: policy.revision, changed: false };
       if (policy.revision === Number.MAX_SAFE_INTEGER) throw errors.invalidInput("工具开放配置的版本已达上限");
       const revision = policy.revision + 1;

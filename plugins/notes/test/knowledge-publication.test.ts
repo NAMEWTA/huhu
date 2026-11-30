@@ -125,7 +125,7 @@ test("reconciles missed changes and retained work after re-open without admittin
   const reopened = knowledgeFixture(f.root);
   await reopened.catalog.reconcile();
   const current = reopened.catalog.writer.snapshot();
-  expect(current.pendingWork()).toMatchObject([{ kind: "reconcile", path: "ordinary.md" }]);
+  expect(current.pendingWork()).toMatchObject([{ kind: "index", path: "ordinary.md" }, { kind: "reconcile", path: "ordinary.md" }]);
   await expect(reopened.catalog.readRevision(source.sourceId, source.sourceRevision)).rejects.toMatchObject({ details: { reason: "REVISION_UNAVAILABLE" } });
   await reopened.catalog.reconcile(["ordinary.md"]);
   expect(reopened.catalog.writer.snapshot().commitSeq).toBe(current.commitSeq);

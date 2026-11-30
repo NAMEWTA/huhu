@@ -23,6 +23,7 @@ export function discoverCapabilities(dispatcher: Dispatcher, caller: Caller) {
     name: def.name,
     plugin: def.plugin,
     scope: def.scope,
+    ...dispatcher.capabilityDescription(def.name),
     input: toJsonSchema(def.input),
     output: toJsonSchema(def.output, "output"),
     ...(dispatcher.supportsDurableIntent(def) && { durableIntent: true as const, ...(def.externalIntentRequired && { intentRequired: true as const }) }),

@@ -25,7 +25,7 @@ import { PlanScheduleControls, planIntentId } from "./PlanScheduleControls.js";
 import { TaskReminderEditor } from "./TaskReminderEditor.js";
 import { RuleDetails } from "./RuleDetails.js";
 import type { EditableRule, RuleTemplate } from "./RuleEditor.js";
-import { RuleDraftDialog } from "./RuleDraftDialog.js";
+import { RuleDraftDialog, inboxReminderTemplate } from "./RuleDraftDialog.js";
 import { uncertainPlanWrite } from "./plan-write.js";
 import { t } from "./i18n.js";
 
@@ -64,11 +64,13 @@ const actionOptions = {
   "ssh.monitor.panels.run": "采样监控",
   "home.focus.update": "结算专注",
   "ledger.recurring.generate": "生成固定收支",
+  "knowledge.jobs.run": "处理知识",
 };
-const sourceOptions = ["automations", "tasks", "agent-cli", "mail", "versioning", "ssh", "kernel", "ledger"];
+const sourceOptions = ["automations", "tasks", "agent-cli", "mail", "versioning", "ssh", "kernel", "ledger", "notes"];
 
 const templates = [
   { id: "reminder", title: "周期提醒", detail: "按日历发送提醒或创建任务", draft: { kind: "reminder", title: "周期提醒", cron: "0 9 * * *" } },
+  { id: "inbox-reminder", title: "收件箱整理提醒", detail: "按日程提醒处理收件箱里的记录", draft: inboxReminderTemplate },
   { id: "scan", title: "扫描 Agent 任务", detail: "每 15 分钟检查可派遣的任务", draft: { kind: "agent_tasks", title: "处理可执行的 Agent 任务", cron: "*/15 * * * *" } },
   { id: "prompt", title: "定时固定需求", detail: "选择 Space 和 CLI，每次创建并派遣新任务", draft: { kind: "agent_prompt", title: "定时固定需求", cron: "0 9 * * *" } },
   { id: "observation", title: "Agent 状态变化提醒", detail: "选择现有 Agent 会话和递送方式" },
@@ -275,7 +277,7 @@ export function PlanDirectory({
       onNavigate?.("ledger", "recurring");
     } else if (plugin === "versioning") onNavigate?.("settings", "versioning");
     else {
-      if (plugin === "mail" || (plugin === "ssh" && !engine.endpoint.browserSessionId && object.kind === "ssh-monitor-panel")) {
+      if (plugin === "mail" || plugin === "notes" || (plugin === "ssh" && !engine.endpoint.browserSessionId && object.kind === "ssh-monitor-panel")) {
         requestAutomationSource(engine.vaultId, plan);
       }
       onNavigate?.(plugin === "kernel" ? "home" : plugin);
@@ -450,6 +452,7 @@ export function PlanDirectory({
                   busy={busy || write !== null}
                   onEdit={() => void openEditor(selectedPlan)}
                   onToggle={() => toggle(selectedPlan)}
+                  onRun={() => void submit({ change: "run-now", planId: selectedPlan.planId, expectedRevision: selectedPlan.revision, intentId: planIntentId() })}
                   onMenu={() => openSheet({ kind: "menu", plan: selectedPlan })}
                   onOccurrence={(id) => openSheet({ kind: "occurrence", id, plan: selectedPlan })}
                   onSource={
@@ -476,7 +479,7 @@ export function PlanDirectory({
               const available =
                 template.id === "observation"
                   ? canObserve && capabilities?.includes("agent.sessions.list")
-                  : canCreate && (template.id === "reminder" || capabilities?.includes(template.id === "scan" ? "tasks.list" : "agent.catalog.detect"));
+                  : canCreate && (template.draft.kind === "reminder" || capabilities?.includes(template.id === "scan" ? "tasks.list" : "agent.catalog.detect"));
               return (
                 <article key={template.id}>
                   <h3>{template.title}</h3>
@@ -666,6 +669,7 @@ function PlanInspector({
   busy,
   onEdit,
   onToggle,
+  onRun,
   onMenu,
   onOccurrence,
   onSource,
@@ -676,6 +680,7 @@ function PlanInspector({
   busy: boolean;
   onEdit(): void;
   onToggle(): void;
+  onRun(): void;
   onMenu(): void;
   onOccurrence(id: string): void;
   onSource: (() => void) | undefined;
@@ -725,6 +730,7 @@ function PlanInspector({
       <section className="automations-plan-detail-section">
         <h3>做什么</h3>
         <p>{plan.action.summary}</p>
+        {plan.actions.includes("run-now") && <Button variant="primary" icon={Play} onClick={onRun} disabled={busy || plan.availability.state === "blocked"}>立即运行一次</Button>}
         {rule.data && rule.data.data.legacyEnvironment !== true ? <RuleRun rule={rule.data} plan={plan} refresh={refresh} onOccurrence={onOccurrence} /> : null}
         {rule.error ? <p role="alert">{rule.error.message}</p> : null}
         {rule.data ? <RuleDetails rule={rule.data} /> : null}

@@ -143,7 +143,8 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
     await expect(managed).toContainText("原会话未连接或已不可用", { timeout: 12_000 });
     expect(await call("agent.sessions.list", { spaceId: space!.id })).toEqual([]);
     expect(await readdir(vault)).not.toContain("Task Runs");
-    await detail.getByTestId("task-status").selectOption("completed");
+    await detail.getByTestId("task-status").click();
+    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
     await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status).toBe("completed");
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByRole("button", { name: "激活记录", exact: true }).click();
@@ -591,11 +592,13 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
+    await pauseRules(call);
     await call("settings.update", { patch: { dateTime: { zone: "America/New_York" } } });
     // The backdoor caller bypasses the workbench cache invalidation, so reload to read the new zone.
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const task = await call<TaskDto>("tasks.create", { title: "回拨与截止", due: "2099-12-01" });
+    const [space] = await call<{ id: string }[]>("agent.spaces.list");
+    const task = await call<TaskDto>("tasks.create", { title: "回拨与截止", type: "agent", execution: { spaceId: space!.id, provider: "codex" }, due: "2099-12-01" });
     const detail = await openTask(page, task.title);
     await detail.getByTestId("detail-edit").click();
     const editor = page.getByTestId("task-editor");
@@ -603,6 +606,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await fillDate(availableAt, "2026-03-08T02:30");
     await editor.getByTestId("task-save").click();
     await expect(editor.getByRole("alert")).toContainText("此时区没有这个时间");
+    expect(await call("tasks.read", { id: task.id })).toMatchObject({ availableAt: null });
     await fillDate(availableAt, "2026-11-01T01:30");
     await calendarTrigger(availableAt).click();
     const calendar = editor.getByRole("dialog", { name: "选择最早派遣时间" });
@@ -628,8 +632,9 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByRole("button", { name: "打开自动化 保持启用的规则" }).click();
     await page.getByTestId("rule-edit").click();
-    const ruleEditor = page.getByTestId("rule-editor");
+    const ruleEditor = page.getByTestId("rule-dialog");
     await expect(ruleEditor).toContainText("保存后保持启用");
+    await ruleEditor.getByText("修改时区", { exact: true }).click();
     await ruleEditor.getByLabel("时区", { exact: true }).fill("invalid/zone");
     await expect(ruleEditor.getByTestId("rule-trigger-error")).toBeVisible();
     const enginePreview = page.waitForResponse((response) => {
@@ -841,7 +846,8 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       await expect(visibleResult).toHaveCount(1);
       await expect(visibleResult).toContainText(responses.result);
       expect((await timeline()).filter(({ event }) => event === "result")).toHaveLength(1);
-      await restoredDetail.getByTestId("task-status").selectOption("completed");
+      await restoredDetail.getByTestId("task-status").click();
+      await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
       await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status).toBe("completed");
       await testInfo.attach("T7.2 原生任务回执身份", {
         contentType: "application/json",
@@ -1154,7 +1160,8 @@ esac
     await expect(pane(session.id)).toHaveCount(0);
     await expect.poll(async () => (await sessions(homeSpace!.id)).filter(({ id, state }) => id === session.id && state === "running")).toEqual([]);
     const finalTask = await openTask(page, title);
-    await finalTask.getByTestId("task-status").selectOption("completed");
+    await finalTask.getByTestId("task-status").click();
+    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
     await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status).toBe("completed");
     expect((await listDispatches(call, task.id))[0]).toMatchObject({ runId: run.runId, dispatchId, attempt: 1 });
 

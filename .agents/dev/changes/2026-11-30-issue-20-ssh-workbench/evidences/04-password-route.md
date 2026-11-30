@@ -57,3 +57,11 @@
 
 - 我按 forms 指南的 “use the `autocomplete` attribute to specify expected data” 为新密码、登录密码及已标明的 OTP 提供相应自动填充属性。
 - 我按 dialog 指南的 “put `autofocus` on the safe action” 将共享路由确认框的初始焦点放在「返回编辑」。
+
+### 路由修订回归复验
+
+- 提交 `7325841a379534df7c626cdc3c63e5c7e904c683` 在 `wave/ux` 更新 CLI 与 MCP 的回归断言。规格 §1 与 04 票明确约定，已认证的连接继续绑定原路由，修改后的路由只用于后续连接。基线 `6811b929` 的两项旧断言都在等待原连接关闭处失败。[基线日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/08-management-grants/ssh-route-baseline.log)
+- 更新后的用例通过公开能力读取原连接状态和修订，验证旧修订用于新拨号时返回 `VERSION_CONFLICT`，再通过新修订连接，分别核对跳板和目标的信任提示及实际连接数。产品代码沿用 04 的逐跳路由绑定。
+- `pnpm exec vitest run plugins/ssh/test/public-resources.engine.test.ts -t 'edits SSH routes|changes only the owned SSH workspace layout|binds directory commits|runs archives'` — 10 项通过，54 项未选中。包含原失败的两项和八项相关回归。原命令使用共享验证锁及 Node 24.22.1。[定向日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/public-resources-route-rebind.log)
+- `pnpm --filter @huhu/plugin-ssh run typecheck` — 持锁退出 0。`git diff --check` 通过。[类型检查](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/04-password-route/typecheck-route-rebind.log)
+- Lead 仍按上文运行 Linux Playwright。真实 SSH 主机和密钥、真实远程 HC、Windows/macOS 和发布包未验证（用户自测）。

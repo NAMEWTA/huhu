@@ -71,3 +71,18 @@
 
 - Linux 桌面真实回收站与系统还原、获邀 Web 实际交互、三模式与撤销交互、示例 Vault 界面均留给 Lead 运行上列 E2E。桌面监督器、CLI/MCP 撤权及旧修订确认已有定向验证，回收站使用夹具。
 - Windows、macOS、真实 SSH 主机与密钥、真实远程 HC machine、release 打包均未验证（用户自测）。
+
+### Lead 首轮 Linux E2E 回归修复
+
+Lead 在 `main@261f75b9` 捕获这些失败。修复提交 `44750f7197da67c6518912b5b6acbd5fbe36bd0a`。原日志在 `/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/`。
+
+| 回归入口 | 定位与修复 |
+| --- | --- |
+| `acceptance.spec.ts` 的 U03 顶栏 Vault（`e2e-2-2.log`） | 测试点击“打开其他 Vault…”后直接寻找确认框。该确认框在系统目录选择返回有效路径后打开。测试为系统选择器提供临时 Vault 路径，核对标题、取消和原侧栏。 |
+| `acceptance.spec.ts` 的 AR-16 示例 Vault（同上） | 文件名按钮与 YAML 徽标是同一行的并列元素。测试现在检查整行的徽标，并保留标签筛选、通讯录、双链和被链接检查。 |
+| `editor-s3-properties.spec.ts` 的 S3 顶部属性（`e2e-2-5.log`） | 产品缺陷。属性表单写入共享 `Y.Text` 时带 `FORM_WRITE_ORIGIN`，共享撤销管理器漏收这个事务来源。让绑定和撤销管理器共用同一来源对象。原 E2E 继续核对磁盘上的撤销与重做。 |
+| `explorer-keyboard.spec.ts` 的 A07 非 Markdown 副本（`e2e-2-7.log`）与 `shell.spec.ts` 的关闭自动保存后移动到回收站（`e2e-2-12.log`） | 两处都用在运行时才调用裸 `require` 的回收站桩。改为在 Electron 主进程安装桩时从 `process.getBuiltinModule` 取文件模块，再沿生产 IPC 到达该桩。两项保留回收成功、原件字节、外部还原或未保存编辑落盘的断言。 |
+
+`pnpm exec vitest run packages/editor/test/document-history.test.ts` 先复现 YAML 已变更但撤销不可用，修复后 2 项通过。使用上游配置逐文件运行 `src/vendor/open-knowledge/app/src/editor/source-undo-mode-flip.test.ts`，16 项通过。`pnpm --filter @huhu/editor run typecheck` 通过。所有命令持共享锁并使用 Node 24.22.1，日志在 `/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/`。
+
+修改过的 4 个 Playwright spec 与辅助文件通过语法解析。以上 5 个 E2E 等待 Lead 重跑。Lead 同一基线的真实 Linux 回收与外部还原（`e2e-2-3.log`）和获邀 Web 二次确认（`e2e-2-4.log`）均已通过。

@@ -1,4 +1,4 @@
-import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
+import { calendarTrigger, dateSegment, fillDate } from "../helpers/date-fields.js";
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
@@ -1334,7 +1334,7 @@ test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置�
   }
 });
 
-test("能力网关：逐项和批量选择先预览，旧版本保留草稿并在刷新后整批保存", async () => {
+test("能力网关：逐项即时保存，批量预览遇版本冲突可刷新后保存", async () => {
   const { page, vault, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -1347,37 +1347,39 @@ test("能力网关：逐项和批量选择先预览，旧版本保留草稿并�
     const single = page.getByRole("switch", { name: "暴露 notes.read" });
     await expect(single).not.toBeChecked();
     await single.click();
-    const draft = page.getByRole("dialog", { name: "开放工具" });
-    await expect(draft).toContainText("notes.read");
-    await page.keyboard.press("Escape");
-    await expect(draft).toBeHidden();
-    await expect(single).toBeFocused();
-    expect(readPolicy().revision).toBe(0);
+    await expect.poll(() => readPolicy().choices["notes.read"]).toBe(true);
+    await expect(single).toBeChecked();
+    await expect(single).toBeEnabled();
+    await single.click();
+    await expect.poll(() => readPolicy().choices["notes.read"]).toBe(false);
+    await expect(single).not.toBeChecked();
+    await expect(single).toBeEnabled();
+    const currentRevision = readPolicy().revision;
 
     await page.getByRole("checkbox", { name: "选择 notes.read", exact: true }).check();
     await filter.fill("notes.list");
     await page.getByRole("checkbox", { name: "选择 notes.list", exact: true }).check();
-    const openSelected = page.getByRole("button", { name: "开启所选" });
+    const openSelected = page.getByRole("button", { name: "开放所选" });
     await openSelected.click();
-    const bulk = page.getByRole("dialog", { name: "开启所选" });
+    const bulk = page.getByRole("dialog", { name: "开放所选" });
     await expect(bulk.getByRole("listitem")).toHaveCount(2);
     await page.keyboard.press("Escape");
     await expect(bulk).toBeHidden();
     await expect(openSelected).toBeFocused();
-    expect(readPolicy().revision).toBe(0);
+    expect(readPolicy().revision).toBe(currentRevision);
 
     await openSelected.click();
-    await expect(bulk).toContainText("策略版本 0");
+    await expect(bulk).toContainText(`策略版本 ${currentRevision}`);
     expect((await call("gateway.update", { capability: "vault.info", exposed: true })).ok).toBe(true);
     await bulk.getByRole("button", { name: "保存选择" }).click();
     await expect(bulk.getByRole("alert")).toContainText("策略或工具目录已变化");
     expect(readPolicy().choices).toMatchObject({ "vault.info": true, "notes.read": false, "notes.list": false });
     await bulk.getByRole("button", { name: "刷新预览" }).click();
-    await expect(bulk).toContainText("策略版本 1");
+    await expect(bulk).toContainText(`策略版本 ${currentRevision + 1}`);
     await expect(bulk.getByRole("listitem")).toHaveCount(2);
     await bulk.getByRole("button", { name: "保存选择" }).click();
     await expect(page.getByRole("status").filter({ hasText: "已保存 2 项工具选择" })).toBeVisible();
-    expect(readPolicy()).toMatchObject({ revision: 2, choices: { "vault.info": true, "notes.read": true, "notes.list": true } });
+    expect(readPolicy()).toMatchObject({ revision: currentRevision + 2, choices: { "vault.info": true, "notes.read": true, "notes.list": true } });
   } finally {
     await close();
   }
@@ -1447,7 +1449,7 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await schedule.click();
     const editor = page.getByRole("dialog", { name: "一次性跟进", exact: true });
     const timestamp = editor.getByRole("group", { name: "跟进时间", exact: true });
-    await expect(timestamp).toBeFocused();
+    await expect(dateSegment(timestamp, "year")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(schedule).toBeFocused();
     await schedule.click();
@@ -1540,8 +1542,12 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
 });
 
 test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换 Vault", async () => {
-  const { page, close } = await openApp();
+  const { app, page, close } = await openApp();
+  const other = mkdtempSync(path.join(tmpdir(), "huhu-switch-vault-"));
   try {
+    await app.evaluate(({ dialog }, selected) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selected] });
+    }, other);
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
@@ -1549,11 +1555,14 @@ test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换 Vau
     await expect(explorer.getByRole("button", { name: "切换 Vault" })).toHaveCount(0);
     await page.getByTestId("vault-name").click();
     await page.getByTestId("vault-open-other").click();
-    await expect(page.getByTestId("svault-switch-dialog")).toBeVisible();
-    await page.getByRole("button", { name: "取消" }).click();
-    await expect(page.getByTestId("svault-switch-dialog")).toHaveCount(0);
+    const switcher = page.getByTestId("svault-switch-dialog");
+    await expect(switcher.getByRole("heading")).toHaveText(`切换到 ${path.basename(other)}`);
+    await switcher.getByRole("button", { name: "取消" }).click();
+    await expect(switcher).toHaveCount(0);
+    await expect(explorer.getByText("文件资源管理器")).toBeVisible();
   } finally {
     await close();
+    rmTree(other);
   }
 });
 
@@ -1838,7 +1847,7 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
     expect(task.ok).toBe(true);
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-editor");
+    const editor = page.getByTestId("rule-dialog");
     await editor.getByLabel("规则名称").fill("周期校对提醒");
     await editor.getByLabel("关联任务").selectOption(task.data.id);
     await editor.getByLabel("通知内容").fill("检查校对记录");
@@ -2601,7 +2610,7 @@ test("AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await page.getByTestId("notes-section-tags").click();
-    const tagged = page.getByTestId("notes-explorer-tree").getByTestId("note-item");
+    const tagged = page.getByTestId("notes-explorer-tree").locator(".hu-knowledge-tree-line").filter({ has: page.getByTestId("note-item") });
     await expect(tagged.filter({ hasText: "欢迎使用 HUHU" })).toContainText("入门");
     await expect(tagged.filter({ hasText: "双链示例" })).toContainText("示例");
     await page.getByRole("button", { name: "入门", exact: true }).click();

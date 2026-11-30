@@ -179,9 +179,12 @@ test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", asy
     const rowPositions = () => tabs.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));
     const before = await rowPositions();
     expect(new Set(before).size).toBeGreaterThan(1);
-    await strip.getByRole("tab", { name: "设置", exact: true }).click();
+    const settings = strip.getByRole("tab", { name: "设置", exact: true });
+    await settings.click();
+    await expect(settings).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("complementary", { name: "模块侧栏" })).toBeVisible();
     expect(await rowPositions()).toEqual(before);
-    await strip.getByRole("tab", { name: "设置", exact: true }).press("Shift+F10");
+    await settings.press("Shift+F10");
     await page.getByRole("menuitem", { name: "全部关闭" }).click();
     await expect(tabs).toHaveCount(0);
     await expect(page.getByText("没有打开的功能", { exact: true })).toBeVisible();
@@ -252,20 +255,34 @@ test("U01 1280×800 的 125% 缩放宽表单双栏、必填项与底栏可达", 
     await expect(dialog).toBeVisible();
     const field = dialog.getByRole("textbox", { name: "任务名称" });
     const save = dialog.getByTestId("task-save");
-    await expect(field).toBeInViewport();
-    await expect(save).toBeInViewport();
-    await expect
-      .poll(() =>
-        dialog.locator(".hu-form-grid").evaluate((grid) => {
-          const main = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
-          const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
-          const body = grid.closest(".hu-modal-body")!;
-          return aside.left >= main.right && Math.abs(aside.top - main.top) < 2 && body.scrollHeight <= body.clientHeight + 1;
-        }),
-      )
-      .toBe(true);
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    const formGeometry = () =>
+      dialog.locator(".hu-form-grid").evaluate((grid) => {
+        const main = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
+        const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
+        const body = grid.closest(".hu-modal-body")!;
+        return {
+          columns: aside.left >= main.right && Math.abs(aside.top - main.top) < 2 ? "side by side" : aside.top >= main.bottom && Math.abs(aside.left - main.left) < 2 ? "stacked" : "overlapping",
+          bodyScroll: Math.max(0, body.scrollHeight - body.clientHeight),
+        };
+      });
+    await expect.poll(async () => (await formGeometry()).columns).toBe("side by side");
+    await expect.poll(async () => (await formGeometry()).bodyScroll).toBeLessThanOrEqual(1);
     await save.click();
     await expect(field).toHaveAttribute("aria-invalid", "true");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.setMinimumSize(440, 560);
+      win.setContentSize(720, 800);
+    });
+    await trigger.click();
+    await expect.poll(async () => (await formGeometry()).columns).toBe("stacked");
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
   } finally {

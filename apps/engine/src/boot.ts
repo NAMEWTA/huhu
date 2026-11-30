@@ -299,6 +299,23 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const serverRef: { current?: RunningServer } = {};
   const gatewayAudit = new GatewayAudit(path.join(runtime, "gateway-audit.ndjson"));
   const exposure = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  let sshGrantTimer: NodeJS.Timeout | undefined;
+  const publishToolAccess = () => events.publish("entity.changed", { kind: "tool-access", id: "policy", op: "updated" });
+  function scheduleSshGrantExpiry() {
+    clearTimeout(sshGrantTimer);
+    const policy = exposure.snapshot();
+    const now = Date.now();
+    const next = (policy.state === "ready" ? policy.resources?.["ssh.management"] ?? [] : []).reduce((earliest, { expiresOn }) => {
+      if (!expiresOn) return earliest;
+      const end = Date.parse(`${expiresOn}T00:00:00Z`) + 86_400_000;
+      return end > now ? Math.min(earliest, end) : earliest;
+    }, Infinity);
+    if (!Number.isFinite(next)) return;
+    sshGrantTimer = setTimeout(() => {
+      if (Date.now() >= next) publishToolAccess();
+      scheduleSshGrantExpiry();
+    }, Math.min(next - now, 2_147_483_647)).unref();
+  }
   const knowledgeWriter = new notes.KnowledgeWriter(vault.files, operations);
   const loadKnowledge = () => notes.knowledgeAccessState(vault.files, knowledgeWriter, plugins.isEnabled("notes"));
   const knowledgeAccess = new KnowledgeAccessGate(vault.root, loadKnowledge, () => toolResourceIds(exposure.snapshot(), "knowledge.scopes"));
@@ -327,7 +344,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(notesManifest),
-    apply: (ctx, api) => void notes.apply(ctx, api, { zone: settingsZone }),
+    apply: (ctx, api) => void notes.apply(ctx, api, { zone: settingsZone, ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }) }),
   });
   const guideRef: { current: agentGuide.GuideService | null } = { current: null };
   plugins.register({
@@ -543,7 +560,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       setMany: (changes, revision, assertCatalog, resources) => exposure.setMany(changes, revision, assertCatalog, resources),
       setPluginEnabled: (id, v) => (external.has(id) ? external.setEnabled(id, v) : exposure.setPluginEnabled(id, v)),
       publishPolicyChange: () => {
-        events.publish("entity.changed", { kind: "tool-access", id: "policy", op: "updated" });
+        scheduleSshGrantExpiry();
+        publishToolAccess();
         if (knowledgeAccess.guard({ caller: "desktop", subject: "desktop" }).active) events.publish("knowledge.policyChanged", {});
       },
     },
@@ -653,6 +671,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       }),
     isPluginEnabled: (id) => plugins.isEnabled(id),
     toolAccess: () => exposure.snapshot(),
+    sshManagementHostIds: () => ssh.savedSshHostIds(vault.files),
     grantedPermissions: (id) => (plugins.originOf(id) === "external" ? external.grantsOf(id) : plugins.permissionsOf(id)),
     pluginOrigin: (id) => plugins.originOf(id),
   });
@@ -785,6 +804,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const shutdown = () =>
     (closed ??= (async () => {
       real.beginClose();
+      clearTimeout(sshGrantTimer);
       attachmentLifetime.abort();
       events.publish("engine.closing", {});
       try {
@@ -823,6 +843,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     }
   }
 
+  scheduleSshGrantExpiry();
   return {
     vault,
     port: server.port,

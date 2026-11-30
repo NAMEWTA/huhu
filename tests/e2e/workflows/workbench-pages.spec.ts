@@ -361,7 +361,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await page.setViewportSize({ width: 480, height: 850 });
       await navigate(page, "邮件");
       await expect(page.getByTestId("mail-no-accounts")).toBeVisible();
-      const add = page.getByRole("button", { name: "添加邮箱", exact: true });
+      const add = page.getByRole("button", { name: "添加第一个邮箱", exact: true });
       await add.click();
       const accountDialog = page.getByRole("dialog", { name: "添加邮箱", exact: true });
       await expect(accountDialog).toBeVisible();
@@ -400,8 +400,10 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
 
       await page.setViewportSize({ width: 480, height: 850 });
       await expect(panes).toBeHidden();
+      const conversation = contacts.getByRole("button", { name: /sender@example\.test/ });
       await page.getByRole("button", { name: "返回邮件列表" }).click();
-      await page.getByRole("button", { name: "返回账号" }).click();
+      await expect(conversation).toBeFocused();
+      await page.getByRole("button", { name: "切换邮箱" }).click();
       await expect(account).toBeFocused();
       await account.click();
       await contacts.getByRole("button", { name: /sender@example\.test/ }).click();
@@ -412,8 +414,14 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await composer.getByRole("button", { name: "保存草稿", exact: true }).click();
       await expect(composer.getByRole("button", { name: "保存草稿", exact: true })).toBeDisabled();
       await composer.getByRole("button", { name: "关闭写信" }).click();
-      await page.getByRole("button", { name: "草稿", exact: true }).click();
+      await expect(page.getByRole("button", { name: "引用回复", exact: true })).toBeFocused();
+      const drafts = page.getByRole("button", { name: "草稿", exact: true });
+      await drafts.click();
       await expect(page.getByRole("complementary", { name: "草稿列表" })).toContainText(subject);
+      await page.getByRole("button", { name: "继续编辑" }).click();
+      await expect(composer.getByRole("textbox", { name: "正文", exact: true })).toContainText("保留到原回复草稿");
+      await composer.getByRole("button", { name: "关闭写信" }).click();
+      await expect(drafts).toBeFocused();
 
       const draftId = randomUUID();
       const revision = randomUUID();

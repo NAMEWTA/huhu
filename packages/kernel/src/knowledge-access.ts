@@ -1,7 +1,7 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { errors, KnowledgePurpose, type KnowledgeScope, type McpSessionIdentity } from "@huhu/contracts";
+import { decodeKnowledgeRef, errors, KnowledgePurpose, KnowledgeRef, type KnowledgeScope, type McpSessionIdentity } from "@huhu/contracts";
 import { normalizeRelPath } from "@huhu/vault";
 import { z } from "zod";
 
@@ -20,6 +20,8 @@ export interface KnowledgeAccessState {
   active: boolean;
   available: boolean;
   revision?: number;
+  policyEpoch?: number;
+  deletionEpoch?: number;
   roots: readonly string[];
   paths: readonly KnowledgePathRule[];
   grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
@@ -91,15 +93,17 @@ export class KnowledgeAccessGate {
     const selected = owner ? [] : this.externalScopes();
     const credential = actor.session && `mcp:${actor.session.credentialId}`;
     const grants = owner ? [] : state.grants.filter((grant) => grant.subject === actor.subject || grant.subject === credential);
+    const allowScope = (scope: KnowledgeScope, purpose: Purpose = "recall") => state.available && (owner || (
+      !!scope.scopeId && selected.includes(scope.scopeId) && grants.some((grant) => grant.purposes.includes(purpose) && matchingScope(scope, grant.scope))
+    ));
+    const policyStamp = createHash("sha256").update(JSON.stringify([state.available, state.policyEpoch ?? 0, [...selected].sort(), grants])).digest("hex");
     const stamp = createHash("sha256").update(JSON.stringify([state.available, state.revision, [...selected].sort(), grants, state.paths.map(({ path, state }) => [path, state])])).digest("hex");
     const roots = state.roots.map(KEY);
     const rules = state.paths.map((rule) => ({ rule, key: KEY(rule.path) }));
     const visibleRule = (rule: KnowledgePathRule, purpose: Purpose) => {
       if (!state.available || rule.state !== "admitted" || rule.current?.() === false) return false;
       if (owner) return true;
-      const scopeId = rule.scope.scopeId;
-      return !!scopeId && selected.includes(scopeId) && rule.purposes.includes(purpose)
-        && grants.some((grant) => grant.purposes.includes(purpose) && matchingScope(rule.scope, grant.scope));
+      return rule.purposes.includes(purpose) && allowScope(rule.scope, purpose);
     };
     const aliases = (relative: string) => {
       const normalized = normalizeRelPath(relative);
@@ -129,7 +133,6 @@ export class KnowledgeAccessGate {
           const managed = roots.some((root) => AT_OR_UNDER(candidate, root) || (subtree && AT_OR_UNDER(root, candidate)));
           if (subtree && (managed || matches.length)) return false;
           if (managed && !matches.length && !rules.some(({ key, rule }) => AT_OR_UNDER(key, candidate) && visibleRule(rule, purpose))) return false;
-          if (purpose === "evidence" && (managed || matches.length)) return false;
           return matches.every(({ rule }) => visibleRule(rule, purpose));
         });
       } catch {
@@ -146,12 +149,16 @@ export class KnowledgeAccessGate {
     return {
       active: state.active,
       stamp,
+      policyStamp,
+      allowScope,
+      allowReceiptId: (id: string) => rules.some(({ rule }) => rule.id === id && rule.state === "admitted"
+        && rule.current?.() !== false && allowScope(rule.scope)),
       allowPath,
       allowId,
       canBackUp: state.available && owner && rules.every(({ rule }) => visibleRule(rule, "export")),
       assert: (binding: KnowledgeBinding | undefined) => {
         if (!binding || !state.active) return;
-        if ((binding.stamp && binding.stamp !== stamp) || (binding.whole && (!state.available || roots.length > 0 || rules.length > 0))
+        if ((binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) || (binding.whole && (!state.available || roots.length > 0 || rules.length > 0))
           || binding.paths.some((rel) => !allowPath(rel, binding.purpose, binding.subtree))
           || binding.ids.some((id) => !allowId(id, binding.purpose))) throw denied();
       },
@@ -175,6 +182,8 @@ export class KnowledgeAccessGate {
     if (Array.isArray(value)) return value.filter(visible);
     const data = object(value);
     if (!data) return value;
+    if (capability.startsWith("memory.") && KnowledgeRef.safeParse(data.ref).success
+      && !guard.allowReceiptId(decodeKnowledgeRef(data.ref as string).id)) throw denied();
     if (!visible(data)) throw denied();
     const projected = { ...data };
     for (const key of ["entries", "hits", "backlinks", "paths", "files", "targets", "hiddenPaths", "recentNotes"]) {

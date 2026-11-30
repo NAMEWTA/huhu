@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
 import type { AccountsView, BasePreview, DictionaryItem } from "../shared/entries.js";
+import { LedgerLayout } from "./LedgerLayout.js";
 import { bookVersion, currencies, displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
 
 type AccountRow = AccountsView["accounts"][number];
@@ -31,8 +32,7 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
   const [preview, setPreview] = useState<BasePreview>();
   const formId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
-  if (query.isPending) return <p role="status">正在读取资金账户…</p>;
-  if (query.isError) return <p role="alert">{query.error.message}</p>;
+  if (!query.data) return <LedgerLayout title="资金账户">{query.error ? <p role="alert">{query.error.message}</p> : <p role="status">正在读取资金账户…</p>}</LedgerLayout>;
   const view = query.data;
   const disabled = readOnly || book.status === "archived" || action.working;
 
@@ -92,23 +92,25 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
   }
 
   return (
-    <section className="hu-stack" aria-label="资金账户">
-      <div className="hu-toolbar">
-        <h2>资金账户</h2>
-        <Button icon={Plus} disabled={disabled} onClick={() => open({ kind: "account", book: view.book })}>
+    <LedgerLayout
+      title="资金账户"
+      actions={
+        <Button icon={Plus} variant="primary" disabled={disabled} onClick={() => open({ kind: "account", book: view.book })}>
           新增账户
         </Button>
-      </div>
+      }
+    >
       {!editor && action.error && <p role="alert">{action.error}</p>}
       <DataTable
         label="资金账户"
         rows={view.accounts}
         rowKey={(row) => row.id}
+        empty={<p>还没有资金账户。</p>}
         columns={[
           { id: "name", header: "账户", cell: (row) => row.name },
           { id: "type", header: "类型", cell: (row) => view.dictionary.find(({ id }) => id === row.labels.accountTypeId)?.name ?? accountTypes[row.type] },
           { id: "bank", header: "银行", cell: (row) => view.dictionary.find(({ id }) => id === row.labels.bankId)?.name ?? "—" },
-          { id: "balance", header: "余额", cell: (row) => displayMoney(row.balanceMinor, row.currency) },
+          { id: "balance", header: "余额", compact: true, className: "ledger-amount", cell: (row) => displayMoney(row.balanceMinor, row.currency) },
           { id: "status", header: "状态", cell: (row) => (row.status === "active" ? "使用中" : "已归档") },
           {
             id: "actions",
@@ -298,6 +300,6 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
           </form>
         </Dialog>
       )}
-    </section>
+    </LedgerLayout>
   );
 }

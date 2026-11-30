@@ -3,7 +3,7 @@ import {
   KNOWLEDGE_LIMITS, KNOWLEDGE_INITIAL_TEXT_FORMATS,
   KnowledgeAdmission, KnowledgeCollectionVersion, KnowledgeEpistemic, KnowledgeEpochs,
   KnowledgeEvidenceLink, KnowledgeFormat, KnowledgeHash, KnowledgeId, KnowledgeInstant,
-  KnowledgeOrigin, KnowledgePurpose, KnowledgeRef, KnowledgeRefKind, KnowledgeRevisionId,
+  KnowledgeMemoryType, KnowledgeOrigin, KnowledgePurpose, KnowledgeRef, KnowledgeRefKind, KnowledgeRevisionId, KnowledgeVaultPath,
   KnowledgeScope, KnowledgeSequence, KnowledgeTime,
 } from "./knowledge.js";
 
@@ -27,6 +27,21 @@ export const KnowledgeCoverage = z.discriminatedUnion("state", [
   }),
 ]);
 export const KnowledgeEvidenceStatus = z.enum(["verified", "partial", "missing", "unavailable", "none"]);
+export const KnowledgeVectorSpace = z.strictObject({
+  id: z.string().min(1),
+  model: z.string().min(1),
+  dimensions: z.int().positive(),
+  tokenizerVersion: z.string().min(1),
+});
+export const KnowledgeIndexReason = z.enum([
+  "model-unconfigured", "model-unavailable", "model-not-authorized", "extension-unavailable",
+  "exact-budget", "budget-exhausted", "snapshot-changed", "space-mismatch", "index-failed", "index-pending", "index-busy", "operation-not-found",
+]);
+export const KnowledgeIndexRun = z.strictObject({
+  operationId: z.string().min(1),
+  state: z.enum(["running", "committed", "cancelled", "failed"]),
+  reason: KnowledgeIndexReason.optional(),
+});
 export const KnowledgeIndexStatus = z.strictObject({
   commitSeq: KnowledgeSequence,
   indexedSeq: KnowledgeSequence,
@@ -34,6 +49,11 @@ export const KnowledgeIndexStatus = z.strictObject({
   partial: z.boolean(),
   vector: z.enum(["off", "sqlite-vec", "exact-cosine", "unavailable"]),
   relaxed: z.boolean(),
+  generation: KnowledgeSequence.optional(),
+  backlog: KnowledgeSequence.optional(),
+  space: KnowledgeVectorSpace.optional(),
+  reason: KnowledgeIndexReason.optional(),
+  rebuild: KnowledgeIndexRun.optional(),
 });
 export const KnowledgeBudget = z.strictObject({
   maxTokens: z.int().positive().optional(),
@@ -63,6 +83,8 @@ export const KnowledgeReadItem = z.strictObject({
   contentKind: KnowledgeRefKind,
   revision: KnowledgeRevisionId,
   title: z.string(),
+  path: KnowledgeVaultPath.optional(),
+  memoryType: KnowledgeMemoryType.optional(),
   ref: KnowledgeRef,
   sourceRefs: z.array(KnowledgeRef),
   claimIds: z.array(KnowledgeId),

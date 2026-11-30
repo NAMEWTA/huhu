@@ -12,6 +12,16 @@ export function rmTree(p: string): void {
   }
 }
 
+/** Simulate an accepting OS trash on the Electron main-process channel. */
+export async function stubSystemTrash(app: ElectronApplication, directory: string): Promise<void> {
+  await app.evaluate(({ shell }, target) => {
+    const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
+    const path = process.getBuiltinModule("node:path") as typeof import("node:path");
+    fs.mkdirSync(target, { recursive: true });
+    shell.trashItem = async (file) => fs.renameSync(file, path.join(target, path.basename(file)));
+  }, directory);
+}
+
 export const root = path.resolve(import.meta.dirname, "../../../apps/desktop");
 const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 

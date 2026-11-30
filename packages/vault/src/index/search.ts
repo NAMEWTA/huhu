@@ -59,6 +59,8 @@ export class SearchIndex {
   private db = SearchIndex.open();
   private ids = new Map<string, number>();
 
+  constructor(private readonly tokenizer = { index: tokenize, query: tokenize }) {}
+
   private static open(): DatabaseSync {
     const db = new DatabaseSync(":memory:");
     db.exec(`CREATE VIRTUAL TABLE docs USING fts5(path UNINDEXED, kind UNINDEXED, title UNINDEXED, entity_id UNINDEXED, ftitle, fbody, ftags, fpath, tokenize = 'unicode61 remove_diacritics 0')`);
@@ -66,15 +68,15 @@ export class SearchIndex {
   }
 
   /** 词表：去重后以空格连接；FTS5 的 unicode61 分词器会按空白与标点再切一次，词内不含这些字符，所以与 `tokenize` 的结果一致。 */
-  private static words(text: string): string {
-    return [...new Set(tokenize(text))].join(" ");
+  private words(text: string): string {
+    return [...new Set(this.tokenizer.index(text))].join(" ");
   }
 
   upsert(doc: SearchDoc): void {
     this.removePath(doc.path);
     const r = this.db
       .prepare("INSERT INTO docs(path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(doc.path, doc.kind, doc.title, doc.id ?? null, SearchIndex.words(doc.title), SearchIndex.words(doc.body), SearchIndex.words(doc.tags), SearchIndex.words(doc.path));
+      .run(doc.path, doc.kind, doc.title, doc.id ?? null, this.words(doc.title), this.words(doc.body), this.words(doc.tags), this.words(doc.path));
     this.ids.set(doc.path, Number(r.lastInsertRowid));
   }
 
@@ -109,9 +111,9 @@ export class SearchIndex {
     return Number(pages) * Number(pageSize);
   }
 
-  query(term: string, opts: { kind?: string; limit?: number; allow?: (path: string) => boolean } = {}): SearchHit[] {
+  query(term: string, opts: { kind?: string; limit?: number; allow?: (path: string) => boolean; relaxed?: boolean } = {}): SearchHit[] {
     if (opts.allow) {
-      const selected = new SearchIndex();
+      const selected = new SearchIndex(this.tokenizer);
       try {
         const insert = selected.db.prepare("INSERT INTO docs(path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
         for (const row of this.db.prepare("SELECT path, kind, title, entity_id, ftitle, fbody, ftags, fpath FROM docs").iterate()) {
@@ -124,10 +126,14 @@ export class SearchIndex {
         selected.close();
       }
     }
-    const toks = [...new Set(tokenize(term))];
+    const toks = [...new Set(this.tokenizer.query(term))];
     if (toks.length === 0) return [];
     // 每个词：双引号包住（词里的双引号翻倍），加 * 表示前缀；词之间是 AND
-    const match = toks.map((t) => `"${t.replace(/"/g, '""')}"*`).join(" AND ");
+    const terms = toks.map((t) => `"${t.replace(/"/g, '""')}"*`);
+    const match = opts.relaxed
+      ? terms.flatMap((first, i) => terms.slice(i + 1).map((second) => `(${first} AND ${second})`)).join(" OR ")
+      : terms.join(" AND ");
+    if (!match) return [];
     const rows = this.db
       .prepare(`SELECT path, kind, title, entity_id, -bm25(docs, 0, 0, 0, 0, 3.0, 1.0, 2.0, 1.0) AS score FROM docs WHERE docs MATCH ?${opts.kind ? " AND kind = ?" : ""} ORDER BY score DESC LIMIT ?`)
       .all(match, ...(opts.kind ? [opts.kind] : []), opts.limit ?? 50) as { path: string; kind: string; title: string; score: number; entity_id: string | null }[];

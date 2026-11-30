@@ -36,3 +36,17 @@
 - `tests/e2e/knowledge/session-flush.spec.ts` · 「C06 手动保存模式：关闭标签留下全文草稿，显式重开后可以恢复」与「C06 设置返回：notes.draft.save / notes.read 在途的新输入留在编辑器和草稿」。
 - Linux E2E、卡片与表格密度同原型截图对照、两栏对话框与标签栏视觉验收，以及 #20 05、#19 08 接入联验均待运行。
 - Windows/macOS、真实 SSH 主机与密钥、真实远程 HC machine、release 打包均未验证（用户自测）。
+
+### L10 财务笔记标签回归
+
+- Lead 在整合版 `6ac07fe2` 的失败日志里记录到「财务采购说明.md」已打开，定位到的按钮为 `role="tab"`、`aria-selected="true"`。同一断言仍要求 `aria-current="true"`，因此失败。已确认原型和现有标签面板使用 tab / tabpanel 关系。原件为 `temp/dev/2026-11-30-program-workbench-wave/lead/e2e-1-5.log` 第 13–34 行。
+- `dc711db25d4348a848c2d9d5d696f3ce1b94263d` 更新 L10 普通笔记、档案笔记与期间复盘的活跃标签断言，也更新外壳「文档标签条：打开多篇笔记各有一个标签，点标签切换，关闭标签后切到相邻的一篇」。两处都以 tab 角色限定匹配，并检查 `aria-selected`。
+- Linux E2E 回归待 Lead 运行 `tests/e2e/workflows/ledger.spec.ts`「L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账和预览复盘」及上述 `tests/e2e/shell.spec.ts` 用例。
+
+### 多行标签与缩放表单回归
+
+- Lead 在 `main@261f75b9` 运行 `layout-tab-menu.spec.ts`，12 项通过，2 项失败。原始日志为 `temp/dev/2026-11-30-program-workbench-wave/lead/e2e-2-0.log` 第 15–80 行。
+- 多行标签的第 9 项在从工作台切换到设置时由第 1 行移至第 2 行。设置展开模块侧栏，当时的标签条位于主内容列内，侧栏占用该列宽度。提交 `2febaf03c68c13baccff269d9230fd7ad21268e0` 将标签条移至模块侧栏和内容列上方。E2E 先确认设置已选中、侧栏已展开，再比较切换前后的全部 12 项行坐标。
+- 125% 用例的失败日志只给出组合谓词为 false，无法区分列位置与滚动高度。失败版本的任务表单在正文列还包含标签、截止日期、项目和最早派遣时间。当前分支的 U04 提交 `60091ec3` 已引入共享双栏表单，分配正文与元数据，并将派遣时间收在代理任务分支。新断言分别报告双栏位置和内部滚动量，继续验证完整必填项、底栏、提交校验和按 Esc 返回焦点，并在 720×800 同缩放下检查单栏。
+- 持锁运行 `volta run --node 24.22.1 pnpm --filter @huhu/workbench run typecheck`，0 错误。持锁运行 `volta run --node 24.22.1 pnpm exec vitest run packages/workbench/test/ui-store.test.ts`，9 项通过。输出在 `temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/sidebar-typecheck.log` 和 `sidebar-ui-store.log`。
+- Linux 实际几何复验待 Lead 运行 `tests/e2e/knowledge/layout-tab-menu.spec.ts`，可先用 `-g 'U01 工作台 12 个标签|U01 1280×800'` 复查两例。

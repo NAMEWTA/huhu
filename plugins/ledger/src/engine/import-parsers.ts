@@ -2,9 +2,7 @@ import { errors } from "@huhu/contracts";
 import { csvParseRows } from "d3-dsv";
 import * as xlsx from "xlsx";
 import { maxStatementRows, type BillSource, type CsvColumns } from "../shared/imports.js";
-import type { RecordFilters } from "../shared/entries.js";
-
-type Kind = NonNullable<RecordFilters["type"]>;
+import type { RecordKind as Kind } from "../shared/entries.js";
 type TableRow = { line: number; cells: string[] };
 type Access = (names: string[]) => string;
 export type StatementRow = {

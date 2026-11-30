@@ -1,12 +1,20 @@
+import type { Settings } from "@huhu/contracts";
 import { Button, Dialog } from "@huhu/ui";
-import { CapabilityError, useEngine, type ModuleProps } from "@huhu/workbench";
+import { CapabilityError, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import { planIntentId } from "./PlanScheduleControls.js";
 import { RuleEditor, type EditableRule, type RuleDraft, type RuleTemplate } from "./RuleEditor.js";
+import { describeCron } from "./cron-presets.js";
 import { uncertainPlanWrite } from "./plan-write.js";
 import { useDraftDismissal } from "./use-draft-dismissal.js";
 
 type SaveRequest = { key: string; capability: string; input: unknown };
+
+export const inboxReminderTemplate: RuleTemplate = { kind: "reminder", title: "收件箱整理提醒", text: "整理收件箱里的待处理记录。", cron: "0 9 * * *" };
+
+export function InboxScheduleDialog(props: { onClose(): void; onSaved(id: string): void; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
+  return <RuleDraftDialog {...props} template={inboxReminderTemplate} />;
+}
 
 function unchangedAction(draft: RuleDraft["action"], saved: EditableRule["data"]["action"]): boolean {
   if (draft.kind === "agent" && draft.input.source === "tasks" && saved.kind === "agent" && saved.input.source === "tasks") {
@@ -33,7 +41,10 @@ export function RuleDraftDialog({ rule, template, onClose, onSaved, registerLeav
   const [current, setCurrent] = useState<EditableRule | null>(null);
   const [reviewed, setReviewed] = useState<EditableRule | null>(null);
   const submitted = useRef(false);
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const activeElement = globalThis.document?.activeElement;
+  const invoker = useRef<HTMLElement | null>(activeElement && activeElement instanceof HTMLElement ? activeElement : null);
+  const settings = useCapability<Settings>("settings.get", {});
+  const zone = rule?.data.trigger.zone ?? settings.data?.dateTime.zone;
   const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
 
   async function save(fields: RuleDraft): Promise<boolean> {
@@ -81,33 +92,53 @@ export function RuleDraftDialog({ rule, template, onClose, onSaved, registerLeav
     }
   }
 
+  const conflict = current ? (
+    <section className="automations-conflict" aria-label="当前计划版本">
+      <p>
+        当前版本「{current.data.title}」· {describeCron(current.data.trigger.cron, current.data.trigger.zone)}
+      </p>
+      <details>
+        <summary>查看当前配置</summary>
+        <pre>
+          {JSON.stringify(current.data.action, null, 2)}
+          {current.body ? `\n${current.body}` : ""}
+        </pre>
+      </details>
+      <Button
+        onClick={() => {
+          setReviewed(current);
+          setCurrent(null);
+          setError("再次保存将使用当前版本提交此草稿。");
+        }}
+      >
+        保留草稿并采用当前修订
+      </Button>
+    </section>
+  ) : null;
+  if (!zone) {
+    return (
+      <Dialog open title="新建自动化" returnFocusRef={invoker} onClose={dismiss} error={settings.error?.message} testId="rule-dialog">
+        {settings.error ? <Button onClick={() => void settings.refetch()}>重试读取工作台设置</Button> : <p role="status">正在读取工作台时区…</p>}
+      </Dialog>
+    );
+  }
+
   return (
-    <Dialog open wide title={rule ? "编辑自动化" : "新建自动化"} onClose={dismiss} dismissOnBackdrop error={error} testId="rule-dialog">
-      {current ? (
-        <section className="automations-conflict" aria-label="当前计划版本">
-          <p>
-            当前版本「{current.data.title}」· {current.data.trigger.cron} · {current.data.trigger.zone}
-          </p>
-          <details>
-            <summary>查看当前配置</summary>
-            <pre>
-              {JSON.stringify(current.data.action, null, 2)}
-              {current.body ? `\n${current.body}` : ""}
-            </pre>
-          </details>
-          <Button
-            onClick={() => {
-              setReviewed(current);
-              setCurrent(null);
-              setError("再次保存将使用当前版本提交此草稿。");
-            }}
-          >
-            保留草稿并采用当前修订
-          </Button>
-        </section>
-      ) : null}
-      <RuleEditor {...(rule && { rule })} {...(template && { template })} zone={zone} onSave={save} onCancel={dismiss} onDirty={() => setDirty(true)} waiting={pending !== null} />
+    <>
+      <RuleEditor
+        {...(rule && { rule })}
+        {...(template && { template })}
+        zone={zone}
+        returnFocusRef={invoker}
+        onSave={save}
+        onClose={dismiss}
+        onDirty={() => setDirty(true)}
+        busy={busy}
+        error={error}
+        notice={conflict}
+        waiting={pending !== null}
+      />
       {confirmation}
-    </Dialog>
+    </>
   );
 }

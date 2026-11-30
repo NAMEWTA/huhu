@@ -67,10 +67,42 @@ export type CapabilityAvailability = (typeof CAPABILITY_AVAILABILITIES)[number];
 
 const ToolAccessChoicesSchema = z.record(z.string().min(1), z.boolean());
 const ToolAccessRevisionSchema = z.int().nonnegative();
-export const TOOL_ACCESS_RESOURCE_GROUPS = ["ssh.hosts", "knowledge.scopes"] as const;
-const ToolAccessResourceIds = z.array(z.string().min(1).max(128)).max(1000).refine((ids) => new Set(ids).size === ids.length);
-/** A supplied group's IDs replace that group's selection. Omitted groups are untouched. */
-export const ToolAccessResourcesSchema = z.partialRecord(z.enum(TOOL_ACCESS_RESOURCE_GROUPS), ToolAccessResourceIds);
+export const TOOL_ACCESS_ID_GROUPS = ["ssh.hosts", "knowledge.scopes"] as const;
+export type ToolAccessIdGroup = (typeof TOOL_ACCESS_ID_GROUPS)[number];
+const ToolAccessResourceIds = z
+  .array(z.string().min(1).max(128))
+  .max(1000)
+  .refine((ids) => new Set(ids).size === ids.length);
+export const SshManagementGrantSchema = z.strictObject({
+  subject: z.union([
+    z.literal("cli"),
+    z.templateLiteral([
+      "mcp:",
+      z
+        .string()
+        .max(64)
+        .regex(/^tok-[0-9a-z]{5,}$/),
+    ]),
+  ]),
+  expiresOn: z.iso.date().nullable(),
+});
+export type SshManagementGrant = z.infer<typeof SshManagementGrantSchema>;
+
+/** The grant is active through its selected date in UTC. */
+export function sshManagementGrantActive(grant: SshManagementGrant, now = new Date()): boolean {
+  return grant.expiresOn === null || grant.expiresOn >= now.toISOString().slice(0, 10);
+}
+
+/** A supplied group replaces that group. Omitted groups are untouched. */
+export const ToolAccessResourcesSchema = z.strictObject({
+  "ssh.hosts": ToolAccessResourceIds.optional(),
+  "knowledge.scopes": ToolAccessResourceIds.optional(),
+  "ssh.management": z
+    .array(SshManagementGrantSchema)
+    .max(1000)
+    .refine((grants) => new Set(grants.map(({ subject }) => subject)).size === grants.length)
+    .optional(),
+});
 export type ToolAccessResources = z.infer<typeof ToolAccessResourcesSchema>;
 export const ToolAccessFileSchema = z.strictObject({
   formatVersion: z.literal(1),
@@ -103,7 +135,7 @@ export const CapabilityCatalogEntrySchema = z.object({
 });
 export type CapabilityCatalogEntry = z.infer<typeof CapabilityCatalogEntrySchema>;
 
-export const CapabilityDiscoveryEntrySchema = CapabilityCatalogEntrySchema.pick({ name: true, plugin: true, input: true, output: true }).extend({
+export const CapabilityDiscoveryEntrySchema = CapabilityCatalogEntrySchema.pick({ name: true, plugin: true, input: true, output: true, title: true, description: true }).extend({
   scope: z.enum(CAPABILITY_SCOPES),
   durableIntent: z.literal(true).optional(),
   intentRequired: z.literal(true).optional(),

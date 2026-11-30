@@ -87,12 +87,13 @@ export const RecordView = z.strictObject({
 export const RecordRef = BookRef.extend({ recordId: EntryId });
 
 export const RecordKind = z.enum(["income", "expense", "transfer"]);
+export type RecordKind = z.infer<typeof RecordKind>;
 export const RecordFilters = z
   .strictObject({
     from: LedgerBusinessDate.optional(),
     to: LedgerBusinessDate.optional(),
-    type: RecordKind.optional(),
-    accountId: EntryId.optional(),
+    types: z.array(RecordKind).min(1).describe("匹配任一所选交易类型。查询所有类型时省略。").optional(),
+    accountIds: z.array(EntryId).min(1).describe("匹配任一所选资金账户。转账匹配转出或转入账户。查询所有账户时省略。").optional(),
     toAccountId: EntryId.optional(),
     currency: LedgerCurrency.optional(),
     categoryId: EntryId.optional(),
