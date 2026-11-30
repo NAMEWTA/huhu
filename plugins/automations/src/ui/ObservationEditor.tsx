@@ -1,3 +1,4 @@
+import type { HcObservationOption } from "@huhu/contracts";
 import { Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -6,7 +7,10 @@ import { planIntentId } from "./PlanScheduleControls.js";
 import { uncertainPlanWrite } from "./plan-write.js";
 import { useDraftDismissal } from "./use-draft-dismissal.js";
 
-type Target = { kind: "task" | "agent-session"; id: string };
+type Target = ObservationConfiguration["target"];
+const targetKey = (target: Target) => "machineId" in target
+  ? JSON.stringify([target.kind, target.id, target.machineId, target.coreId, "processGeneration" in target ? target.processGeneration : null])
+  : target.id;
 type Condition = { kind: "change" } | { kind: "threshold"; status: string; seconds: number };
 type Observation = {
   title: string;
@@ -49,16 +53,27 @@ export function ObservationEditor({
   const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
   const tasks = useCapability<{ id: string; title: string }[]>("tasks.list", {}, { enabled: kind === "task" });
   const agents = useCapability<{ id: string; name: string }[]>("agent.sessions.list", {}, { enabled: kind === "agent-session" });
-  const targets = kind === "task" ? tasks.data : agents.data?.map(({ id, name }) => ({ id, title: name }));
+  const hc = useCapability<HcObservationOption[]>("homecli.observations.targets", {}, { enabled: kind === "hc-machine" || kind === "hc-session" });
+  const targets: { target: Target; title: string }[] = kind === "task" ? (tasks.data ?? []).map(({ id, title }) => ({ target: { kind, id }, title }))
+    : kind === "agent-session" ? (agents.data ?? []).map(({ id, name }) => ({ target: { kind, id }, title: name }))
+    : (hc.data ?? []).filter(({ target }) => target.kind === kind);
+  const targetOf = (key: string) => targets.find(({ target }) => targetKey(target) === key)?.target
+    ?? (original && targetKey(original.target) === key ? original.target : undefined);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitted.current || current) return;
     submitted.current = true;
     const data = new FormData(event.currentTarget);
+    const target = pending?.target ?? targetOf(String(data.get("target")));
+    if (!target) {
+      submitted.current = false;
+      setError("请选择观察对象。");
+      return;
+    }
     const input: Observation = pending ?? {
       title: String(data.get("title")),
-      target: { kind, id: String(data.get("target")) },
+      target,
       everySeconds: Number(data.get("interval")) * (data.get("unit") === "minutes" ? 60 : 1),
       condition: threshold ? { kind: "threshold", status: String(data.get("status")), seconds: Number(data.get("duration")) } : { kind: "change" },
       repeat: data.get("repeat") === "on",
@@ -93,7 +108,7 @@ export function ObservationEditor({
     }
   }
 
-  const originalTarget = original?.target.kind === kind ? original.target.id : "";
+  const originalTarget = original?.target.kind === kind ? targetKey(original.target) : "";
   const initialThreshold = original?.condition.kind === "threshold" ? original.condition : undefined;
   return (
     <Dialog
@@ -115,9 +130,11 @@ export function ObservationEditor({
           </label>
           <label>
             观察类型{" "}
-            <select value={kind} onChange={(event) => setKind(event.target.value === "task" ? "task" : "agent-session")}>
+            <select value={kind} onChange={(event) => setKind(event.target.value as Target["kind"])}>
               <option value="task">任务</option>
-              <option value="agent-session">Agent 会话</option>
+              <option value="agent-session">本机 Agent 会话</option>
+              <option value="hc-machine">HC 机器</option>
+              <option value="hc-session">HC 远端会话</option>
             </select>
           </label>
           <label>
@@ -126,14 +143,15 @@ export function ObservationEditor({
               <option value="" disabled>
                 选择对象
               </option>
-              {originalTarget && !targets?.some(({ id: targetId }) => targetId === originalTarget) ? <option value={originalTarget}>原对象暂不可用</option> : null}
-              {targets?.map((target) => (
-                <option key={target.id} value={target.id}>
-                  {target.title}
+              {originalTarget && !targets.some(({ target }) => targetKey(target) === originalTarget) ? <option value={originalTarget}>原对象暂不可用</option> : null}
+              {targets.map(({ target, title }) => (
+                <option key={targetKey(target)} value={targetKey(target)}>
+                  {title}
                 </option>
               ))}
             </select>
           </label>
+          {(kind === "hc-machine" || kind === "hc-session") && hc.isSuccess && targets.length === 0 ? <p role="status">当前没有可观察的 HC 对象。</p> : null}
           <label>
             检查间隔 <input name="interval" type="number" min={1} max={unit === "minutes" ? 1440 : 86400} defaultValue={initialInterval} required />
           </label>
@@ -170,7 +188,7 @@ export function ObservationEditor({
           ) : null}
           <label>
             递送方式{" "}
-            <select key={kind} name="effect" defaultValue={kind === "agent-session" && original?.effect === "comment" ? "notification" : (original?.effect ?? "notification")}>
+            <select key={kind} name="effect" defaultValue={kind !== "task" && original?.effect === "comment" ? "notification" : (original?.effect ?? "notification")}>
               <option value="notification">站内通知</option>
               <option value="task">新建任务</option>
               <option value="both">通知并新建任务</option>

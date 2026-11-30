@@ -70,6 +70,7 @@
       "homecli.history.launch",
       "homecli.machines.list",
       "homecli.machines.inspect",
+      "homecli.observations.targets",
       "homecli.machines.open",
       "homecli.machines.options",
       "homecli.machines.add",

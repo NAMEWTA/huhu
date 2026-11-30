@@ -134,7 +134,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     const diagnostic = process.env["HUHU_PERF_DIAGNOSTICS"] === "1" ? observeFloodBridge(sessionId) : undefined;
     const holder = controllers.get(sessionId);
     const taken = holder !== undefined && holder.readyState === holder.OPEN;
-    const controlId = !s?.controlled && !requested.observe && !taken && (!hcTerminal || d.machines?.canControl) ? randomUUID() : undefined;
+    const controlId = !s?.controlled && !requested.observe && !taken && (!hcTerminal || d.machines?.allowsInput(sessionId)) ? randomUUID() : undefined;
     const ownership = hcTerminal ? undefined : d.ownership;
     const recoveryOnly = controlId !== undefined && ownership !== undefined && d.sessions.reviewInputPending(sessionId);
     const reconnect = () => {

@@ -23,3 +23,4 @@ export * from "./knowledge-capabilities.js";
 export * from "./knowledge-access.js";
 export * from "./native-history.js";
 export * from "./native-history-fixture.js";
+export * from "./agent-observation.js";

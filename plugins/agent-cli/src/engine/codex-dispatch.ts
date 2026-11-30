@@ -18,12 +18,12 @@ import type { LaunchInput } from "./sessions.js";
 
 const Version = "codex-cli 0.171.0";
 const WindowsNativeChoiceSha256 = "cefea4ffee1fff04983a99c0dda99944d8b380e891e740a28b32f4b815a6e0b7";
-const LinuxVersion = "codex-cli 0.170.0";
-const LinuxNativeChoiceSha256 = "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971";
+export const LinuxVersion = "codex-cli 0.170.0";
+export const LinuxNativeChoiceSha256 = "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971";
 const Id = z.string().regex(/^[A-Za-z0-9._-]{1,128}$/);
 const Digest = z.string().regex(/^[a-f0-9]{64}$/);
 const HistoryProof = z.strictObject({ historyId: Digest, revision: Digest, source: Digest });
-const Thread = z.strictObject({ attempt: Id, threadId: Id, address: Id, pid: z.number().int().positive(), protocol: z.literal(2).optional(), socket: z.string().max(103).optional(), history: HistoryProof.optional() });
+export const CodexNativeThread = z.strictObject({ attempt: Id, threadId: Id, address: Id, pid: z.number().int().positive(), protocol: z.literal(2).optional(), socket: z.string().max(103).optional(), history: HistoryProof.optional() });
 const Resume = HistoryProof.extend({ threadId: z.uuid(), file: z.string().min(1), cwd: z.string().min(1), physical: z.string().min(1), dispatchId: z.string().min(1) });
 const ResumeRefusal = z.strictObject({ attempt: Id, source: Digest, address: Id, pid: z.number().int().positive(), reason: z.literal("history_writer_busy") });
 const LaunchConfiguration = z.object({
@@ -40,7 +40,7 @@ const LaunchConfiguration = z.object({
   configStamp: Digest.nullable(),
 });
 const Launch = z.looseObject({ secret: Digest, attempt: Id, vaultId: Id, machineId: Id, sessionId: Id, coreId: Id, resume: Resume.optional() });
-const Completion = z.strictObject({
+export const CodexNativeCompletion = z.strictObject({
   threadId: Id,
   turnId: Id,
   status: z.enum(["completed", "failed", "interrupted"]).optional(),
@@ -124,7 +124,7 @@ function signedFile<T>(control: Control, name: string, schema: z.ZodType<T>): T 
   }
 }
 
-function runArtifact(execution: ExecutionBinding, name: "receipt" | "completed" | "stop-write", protocol?: 2): string {
+export function runArtifact(execution: ExecutionBinding, name: "receipt" | "completed" | "stop-write", protocol?: 2): string {
   if (protocol !== 2) return name;
   const { vaultId, taskId, runId, attempt, dispatchId, sessionBinding: binding } = execution;
   const scope = [vaultId, taskId, runId, attempt, dispatchId, binding.machineId, binding.sessionId, binding.coreId, binding.coreAddress, binding.processGeneration, binding.provider, binding.nativeSessionId];
@@ -356,7 +356,7 @@ export class CodexDispatch {
   private forSession(vaultId: string, machineId: string, session: BoundSession) {
     const control = this.control({ vaultId, machineId, sessionId: session.id, coreId: session.coreId, attempt: session.attempt });
     if (!control) return null;
-    const thread = signedFile(control, "thread", Thread);
+    const thread = signedFile(control, "thread", CodexNativeThread);
     if (!thread || thread.attempt !== control.attempt || thread.pid !== session.pid || thread.address !== session.address) return null;
     const resume = control.resume;
     if (resume) {
@@ -399,7 +399,7 @@ export class CodexDispatch {
     if (!bound || bound.thread.threadId !== sessionBinding.nativeSessionId) return null;
     const proof = signedFile(bound.control, runArtifact(execution, "receipt", bound.thread.protocol), ProviderAcceptance);
     if (!proof?.nativeTurnId || launchHash(proof.execution) !== launchHash(execution)) return null;
-    const completed = signedFile(bound.control, runArtifact(execution, "completed", bound.thread.protocol), Completion);
+    const completed = signedFile(bound.control, runArtifact(execution, "completed", bound.thread.protocol), CodexNativeCompletion);
     const finished = completed?.threadId === bound.thread.threadId && completed.turnId === proof.nativeTurnId;
     return { proof, finished, terminalStatus: finished ? completed.status : undefined };
   }
@@ -421,14 +421,14 @@ export class CodexDispatch {
       const pending = this.pendingReport(control, receipt);
       if (pending) yield pending;
     }
-    const completion = signedFile(control, runArtifact(execution, "completed", bound.thread.protocol), Completion);
+    const completion = signedFile(control, runArtifact(execution, "completed", bound.thread.protocol), CodexNativeCompletion);
     if (completion?.threadId !== bound.thread.threadId || completion.turnId !== proof.nativeTurnId) return;
     const receipt = this.terminalReceipt(execution, session, completion, resultMode, stopIntent);
     const pending = receipt && this.pendingReport(control, receipt);
     if (pending) yield pending;
   }
 
-  private terminalReceipt(execution: ExecutionBinding, session: BoundSession, completion: z.infer<typeof Completion>, resultMode: "allow_no_update" | undefined, stopIntent: () => string | null): ExecutionReceipt | undefined {
+  private terminalReceipt(execution: ExecutionBinding, session: BoundSession, completion: z.infer<typeof CodexNativeCompletion>, resultMode: "allow_no_update" | undefined, stopIntent: () => string | null): ExecutionReceipt | undefined {
     const { threadId, turnId, status, error, withoutFinal } = completion;
     const receiptId = "codex-" + launchHash(["terminal", execution, threadId, turnId]);
     const base = { version: 1, receiptId, execution } as const;
@@ -466,7 +466,7 @@ export class CodexDispatch {
     if (!control.resume) return false;
     const resolved = signedFile(control, "answer-resolved-" + fingerprint, ResolvedAnswer);
     if (resolved?.fingerprint !== fingerprint) return false;
-    const completion = signedFile(control, runArtifact(execution, "completed", thread.protocol), Completion);
+    const completion = signedFile(control, runArtifact(execution, "completed", thread.protocol), CodexNativeCompletion);
     return completion?.threadId === thread.threadId && completion.turnId === resolved.turnId && rolloutConfirmsAnswer(control.resume, resolved, input.answer);
   }
 

@@ -204,6 +204,8 @@ export class AgentDispatch {
     return result;
   }
 
+  has(dispatchId: string): boolean { return this.d.store.read(dispatchId) !== null; }
+
   async inspect(input: DispatchLookup, requestSignal: AbortSignal): Promise<DispatchResponse> {
     this.assertScope(input);
     const signal = AbortSignal.any([this.d.signal, requestSignal]);

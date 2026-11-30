@@ -1,3 +1,4 @@
+import type { HcObservationTarget } from "@huhu/contracts";
 import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import path from "node:path";
@@ -378,13 +379,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   );
   api.provide(PERIODIC_PLANS_SERVICE, periodic);
   type TaskObservation = { comment(taskId: string, id: string, body: string): Promise<unknown> };
-  type AgentObservation = { status(id: string): Promise<ObservationStatus> };
+  type AgentObservation = { status(id: string): Promise<ObservationStatus>; hcStatus(target: HcObservationTarget, signal: AbortSignal): Promise<ObservationStatus> };
   const observations = new ObservationPlans(
     stateFiles,
     { vaultId: api.vault.vaultId, machineId: mid },
     svc,
     () => reminders,
-    async ({ kind, id }, signal) => {
+    async (target, signal) => {
+      const { kind, id } = target;
+      if (kind === "hc-machine" || kind === "hc-session") return (await api.service<AgentObservation>("agentObservation")?.hcStatus(target, signal)) ?? "unknown";
       if (kind === "agent-session") return (await api.service<AgentObservation>("agentObservation")?.status(id)) ?? "unknown";
       const task = await api.service<TaskActivityQuery>("taskActivity")?.readTaskActivity(id, signal);
       if (!task) return "unknown";
