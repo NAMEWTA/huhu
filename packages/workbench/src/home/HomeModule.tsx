@@ -75,7 +75,7 @@ function HomeDashboard({ ui, registry }: HomeProps) {
         return <FocusCard onNavigate={navigate} />;
       case "widget:kernel:habits":
         return (
-          <section className="hu-card-alt">
+          <section className="hu-panel-frame">
             <HabitsCard />
           </section>
         );
@@ -86,7 +86,7 @@ function HomeDashboard({ ui, registry }: HomeProps) {
     if (!widget) return null;
     const Widget = widget.component;
     return (
-      <section className="hu-card-alt home-widget" data-testid={`card-${widget.plugin}-${widget.id}`}>
+      <section className="hu-panel-frame home-widget" data-testid={`card-${widget.plugin}-${widget.id}`}>
         <div className="shell-card-head">
           <h2>{instance.title || widget.title}</h2>
         </div>
@@ -184,7 +184,7 @@ function ActivityCard({ title }: { title: Instance["title"] }) {
   const events = useCapability<{ events: EventRow[]; modules: string[] }>("health.events", { limit: 100, ...(module ? { module } : {}) });
   const data = events.data;
   return (
-    <section className="hu-card-alt" data-testid="card-activity">
+    <section className="hu-panel-frame" data-testid="card-activity">
       <div className="shell-card-head">
         <h2>
           <Activity size={17} aria-hidden /> {title || tHome.activityCard.title}

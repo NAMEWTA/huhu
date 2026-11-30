@@ -39,7 +39,7 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
 
   if (!v || focus.isError)
     return (
-      <section className="hu-card-alt hu-focus-card" data-testid="card-focus">
+      <section className="hu-panel-frame hu-focus-card" data-testid="card-focus">
         <div className="shell-card-head">
           <h2>
             <Flame size={17} aria-hidden /> {tHome.focusCard.title}
@@ -49,7 +49,7 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
       </section>
     );
   return (
-    <section className="hu-card-alt hu-focus-card" data-testid="card-focus" aria-label={tHome.focusCard.title}>
+    <section className="hu-panel-frame hu-focus-card" data-testid="card-focus" aria-label={tHome.focusCard.title}>
       <div className="shell-card-head">
         <h2>
           <Flame size={17} aria-hidden /> {tHome.focusCard.title}

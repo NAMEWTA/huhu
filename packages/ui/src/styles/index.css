@@ -23,5 +23,6 @@
 @import "./components/view-etc.css" layer(components);
 @import "./components/overlays.css" layer(components);
 @import "./components/data.css" layer(components);
+@import "./components/tabs.css" layer(components);
 @import "./components/feedback.css" layer(components);
 @import "./vendor-overrides.css";

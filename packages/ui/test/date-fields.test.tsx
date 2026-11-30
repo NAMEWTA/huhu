@@ -1,0 +1,219 @@
+// @vitest-environment jsdom
+import { parseDateTime } from "@internationalized/date";
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { CalendarDateField, CalendarDateRangeField, DateTimeField, type DateRange } from "../src/components/DateFields.js";
+import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime } from "../src/components/date-values.js";
+import { HostDateField } from "../src/components/host-ui.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+const taipei = "Asia/Taipei";
+const newYork = "America/New_York";
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  document.documentElement.lang = "zh-CN";
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+function segment(part: string) {
+  return container.querySelector<HTMLElement>(`[data-segment="${part}"]`)!;
+}
+
+async function typePart(part: string, value: string) {
+  await act(() => segment(part).focus());
+  for (const digit of value) {
+    await act(() => {
+      segment(part).dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: digit, bubbles: true, cancelable: true }));
+    });
+  }
+}
+
+async function press(element: HTMLElement, key: string) {
+  await act(() => {
+    element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  });
+}
+
+test("日期、带精度的 UTC 时刻及带时区的壁钟时间往返", () => {
+  expect(readHostDate("2028-02-29")?.toString()).toBe("2028-02-29");
+  expect(readHostDate(null)).toBeNull();
+
+  const instant = HostDateField.parse({ kind: "instant", value: "2026-11-24T01:30:10.456Z" }) as HostDateTime;
+  const { wall } = readHostDateTime(instant, taipei);
+  expect(wall?.hour).toBe(9);
+  expect(wall?.second).toBe(10);
+  expect(wall?.millisecond).toBe(456);
+  expect(writeHostDateTime(instant, wall, taipei)).toEqual(instant);
+
+  const local: HostDateTime = { kind: "local-date-time", zone: taipei, value: { local: "2026-11-24T09:30" } };
+  expect(writeHostDateTime(local, readHostDateTime(local, taipei).wall, taipei)).toEqual(local);
+  expect(writeHostDateTime(local, null, taipei)).toEqual({ ...local, value: null });
+});
+
+test("夏令时重叠的两次时刻有不同偏移，缺口不能提交", () => {
+  const overlap = parseDateTime("2026-11-01T01:30");
+  const gap = parseDateTime("2026-03-08T02:30");
+  expect(resolveWallTime(gap, newYork)).toEqual({ kind: "gap" });
+  expect(resolveWallTime(gap, taipei).kind).toBe("unique");
+  const field: HostDateTime = { kind: "instant", value: null };
+  expect(writeHostDateTime(field, gap, newYork, "later")).toBeUndefined();
+  expect(writeHostDateTime(field, overlap, newYork)).toBeUndefined();
+  for (const [occurrence, value] of [
+    ["earlier", "2026-11-01T05:30:00.000Z"],
+    ["later", "2026-11-01T06:30:00.000Z"],
+  ] as const) {
+    const instant = writeHostDateTime(field, overlap, newYork, occurrence)!;
+    expect(instant).toEqual({ kind: "instant", value });
+    expect(readHostDateTime(instant, newYork).occurrence).toBe(occurrence);
+    const local = { kind: "local-date-time", zone: newYork, value: { local: "2026-11-01T01:30", disambiguation: occurrence } } as const;
+    expect(writeHostDateTime(local, readHostDateTime(local, newYork).wall, newYork, occurrence)).toEqual(local);
+    expect(writeHostDateTime({ ...local, value: null }, overlap, newYork, occurrence)).toEqual({ ...local, value: { ...local.value, local: "2026-11-01T01:30:00" } });
+  }
+});
+
+test("中文日期按年、月、日排列，键入与方向键更新 FormData", async () => {
+  const changed = vi.fn();
+  await act(() =>
+    root.render(
+      <form>
+        <CalendarDateField label="日期" name="day" defaultValue="2026-12-01" onChange={changed} />
+      </form>,
+    ),
+  );
+  const parts = [...container.querySelectorAll("[data-segment]")].map((part) => part.getAttribute("data-segment")).filter((part) => part !== "literal");
+  expect(parts).toEqual(["year", "month", "day"]);
+
+  await typePart("day", "17");
+  expect(changed).toHaveBeenLastCalledWith("2026-12-17");
+  await press(segment("day"), "ArrowUp");
+  expect(changed).toHaveBeenLastCalledWith("2026-12-18");
+  expect(new FormData(container.querySelector("form")!).get("day")).toBe("2026-12-18");
+  await act(() => container.querySelector<HTMLButtonElement>('button[aria-label="清除日期"]')!.click());
+  expect(new FormData(container.querySelector("form")!).get("day")).toBe("");
+});
+
+test("提交时本地时刻缺口不会把上一次有效值当成当前输入", async () => {
+  const initial: HostDateTime = { kind: "instant", value: "2026-03-08T06:30:00.000Z" };
+  const updated = vi.fn();
+  await act(() =>
+    root.render(
+      <form>
+        <DateTimeField label="排程" field={initial} timeZone={newYork} onChange={updated} />
+      </form>,
+    ),
+  );
+  const form = container.querySelector("form")!;
+  expect(form.checkValidity()).toBe(true);
+  await press(segment("hour"), "ArrowUp");
+  expect(container.textContent).toContain("此时区没有这个时间");
+  const nativeField = form.querySelector<HTMLInputElement>("input[hidden]")!;
+  expect(nativeField.validity.valid).toBe(false);
+  expect(updated).not.toHaveBeenCalled();
+});
+
+test("区间组件保留两个日期，方向键编辑结束日期", async () => {
+  const changed = vi.fn();
+  function Range() {
+    const [value, setValue] = useState<DateRange | null>({ from: "2026-12-16", to: "2026-12-18" });
+    return (
+      <CalendarDateRangeField
+        label="账本期间"
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          changed(next);
+        }}
+      />
+    );
+  }
+
+  await act(() => root.render(<Range />));
+  const days = container.querySelectorAll<HTMLElement>('[data-segment="day"]');
+  expect([...days].map((day) => day.getAttribute("aria-valuenow"))).toEqual(["16", "18"]);
+  await act(() => days[1]!.focus());
+  await press(days[1]!, "ArrowUp");
+  expect(changed).toHaveBeenLastCalledWith({ from: "2026-12-16", to: "2026-12-19" });
+});
+
+test("原生对话框内的月历通过键盘选日，Esc 恢复日期按钮焦点", async () => {
+  const changed = vi.fn();
+  await act(() =>
+    root.render(
+      <dialog open>
+        <CalendarDateField label="日期" defaultValue="2026-12-17" onChange={changed} />
+      </dialog>,
+    ),
+  );
+  const host = container.querySelector("dialog")!;
+  const trigger = host.querySelector<HTMLButtonElement>("[data-date-trigger]")!;
+  await act(() => {
+    trigger.focus();
+    trigger.click();
+  });
+  const popup = host.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(popup.getAttribute("aria-label")).toBe("选择日期");
+  expect(popup.querySelectorAll('[role="grid"]')).toHaveLength(1);
+  const activeDay = popup.querySelector<HTMLElement>(".hu-date-day[data-focused]")!;
+  await press(activeDay, "ArrowRight");
+  const nextDay = popup.querySelector<HTMLElement>(".hu-date-day[data-focused]")!;
+  expect(nextDay.getAttribute("data-calendar-date")).toBe("2026-12-18");
+  await press(nextDay, "Escape");
+  expect(host.querySelector('[role="dialog"]')).toBeNull();
+  await act(async () => {
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+});
+
+test("重复时刻在弹层提供两个可选择的偏移并写回消歧选项", async () => {
+  const changed = vi.fn();
+  function Picker() {
+    const [field, setField] = useState<HostDateTime>({ kind: "local-date-time", zone: newYork, value: { local: "2026-11-01T00:30" } });
+    return (
+      <DateTimeField
+        label="排程"
+        field={field}
+        onChange={(next) => {
+          setField(next);
+          changed(next);
+        }}
+      />
+    );
+  }
+  await act(() =>
+    root.render(
+      <dialog open>
+        <Picker />
+      </dialog>,
+    ),
+  );
+  await press(segment("hour"), "ArrowUp");
+  expect(changed).not.toHaveBeenCalled();
+  const trigger = container.querySelector<HTMLButtonElement>("[data-date-trigger]")!;
+  await act(() => {
+    trigger.focus();
+    trigger.click();
+  });
+  const popup = container.querySelector<HTMLElement>('[role="dialog"]')!;
+  const options = [...popup.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+  expect(options).toHaveLength(2);
+  expect(popup.textContent).toContain("UTC-04:00");
+  expect(popup.textContent).toContain("UTC-05:00");
+  await act(() => options[1]!.click());
+  expect(changed).toHaveBeenLastCalledWith({ kind: "local-date-time", zone: newYork, value: { local: "2026-11-01T01:30:00", disambiguation: "later" } });
+});

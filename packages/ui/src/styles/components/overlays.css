@@ -232,13 +232,20 @@ dialog.hu-modal {
   color: inherit;
   margin: auto;
 }
+.hu-modal-wide {
+  width: min(780px, calc(100vw - 32px));
+}
 dialog.hu-modal[open]:has(> .hu-modal-body > .hu-form-columns) {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 .hu-modal-body:has(> .hu-form-columns) {
-  display: flex;
   min-block-size: 0;
+  overflow: auto;
+}
+dialog.hu-modal > :is(.hu-modal-head, .hu-modal-footer) {
+  flex-shrink: 0;
 }
 dialog.hu-modal::backdrop {
   background: var(--overlay-scrim);

@@ -171,7 +171,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                   <span>隔离故障</span>
                 </div>
               </div>
-              <section className="hu-card-alt shell-system-section">
+              <section className="hu-panel-frame shell-system-section">
                 <div className="shell-card-head">
                   <h2>生命周期与服务租约</h2>
                   <Badge>内部运行时不作为独立终端模块</Badge>
@@ -207,7 +207,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                 <ShieldCheck size={18} aria-hidden />
                 <p>内置与外部插件使用同一授权检查。停用插件会撤销它的视图、命令和对外能力。</p>
               </div>
-              <section className="hu-card-alt shell-system-section">
+              <section className="hu-panel-frame shell-system-section">
                 <div className="shell-card-head">
                   <h2>权限与依赖清单</h2>
                 </div>
@@ -258,7 +258,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                 </span>
               </div>
               {current ? (
-                <article className="shell-plugin-detail hu-card-alt" data-testid="plugin-detail">
+                <article className="shell-plugin-detail hu-card" data-testid="plugin-detail">
                   <div className="hu-plugin-detail-top">
                     <span className="shell-plugin-hero-icon">{icons[current.id] ?? <Blocks size={28} aria-hidden />}</span>
                     <div className="hu-flex-fill">

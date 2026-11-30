@@ -86,7 +86,7 @@ export function LocalShellPanel({ onBack }: { onBack(): void }) {
         ))}
       </div>
       {current && (
-        <article className="hu-card-alt">
+        <article className="hu-card">
           <div className="ssh-workspace-controls">
             <strong>
               {current.environment.kind === "wsl" ? "WSL" : "本机 Shell"} · {current.environment.name}

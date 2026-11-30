@@ -1,5 +1,5 @@
 import { ledgerDecimalToMinor, ledgerMinorToDecimal, ledgerSourceTime } from "@huhu/contracts";
-import { Button, Dialog, Select } from "@huhu/ui";
+import { Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
 import { createRequestId, useCapability } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
@@ -134,9 +134,7 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
                 </LedgerField>
               </>
             )}
-            <LedgerField label="业务日期">
-              <input name="date" type="date" required defaultValue={row?.businessDate ?? view.businessDate} />
-            </LedgerField>
+            <CalendarDateField label="业务日期" showLabel timeZone={book.timeZone} name="date" required defaultValue={row?.businessDate ?? view.businessDate} />
           </>
         )}
         <LedgerField label="分类">

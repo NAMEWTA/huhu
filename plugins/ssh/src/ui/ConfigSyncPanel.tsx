@@ -63,7 +63,7 @@ export function ConfigSyncPanel({ hosts, onBack, onChanged }: { hosts: ManagedHo
   return (
     <section className="hu-view-content">
       <PageHead title="OpenSSH 配置同步" description="选择配置文件和已保存主机，预览 Host 块中的跳板、身份文件与保活字段。" actions={<Button onClick={onBack}>返回跳板路由</Button>} />
-      <form className="hu-card-alt hu-form-body" onSubmit={(event) => void inspect(event)}>
+      <form className="hu-card hu-form-body" onSubmit={(event) => void inspect(event)}>
         <label className="hu-field">
           配置文件
           <input value={source.path} readOnly />
@@ -93,7 +93,7 @@ export function ConfigSyncPanel({ hosts, onBack, onChanged }: { hosts: ManagedHo
       {feedback && <p role="alert">{feedback}</p>}
       <div role="status">{announcement}</div>
       {preview && (
-        <section className="hu-card-alt hu-stack">
+        <section className="hu-card hu-stack">
           <h3>同步差异</h3>
           <p>
             源文件指纹 <code>{preview.fingerprint}</code>

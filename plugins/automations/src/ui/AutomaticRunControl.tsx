@@ -84,7 +84,7 @@ export function AutomaticRunControl() {
 
 export function AutomaticRunSettings() {
   return (
-    <section className="hu-settings-section hu-card-alt">
+    <section className="hu-settings-section hu-card">
       <h2>自动运行</h2>
       <AutomaticRunControl />
     </section>

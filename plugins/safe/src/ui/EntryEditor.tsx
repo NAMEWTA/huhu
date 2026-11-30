@@ -280,7 +280,7 @@ export function EntryEditor({
                 </div>
               ) : null}
               {editsEntry ? (
-                <fieldset className="hu-card-alt safe-tag-editor">
+                <fieldset className="hu-card safe-tag-editor">
                   <legend>标签</legend>
                   <div className="safe-tag-strip">
                     {tags.map((tag) => (
@@ -322,7 +322,7 @@ export function EntryEditor({
                 </fieldset>
               ) : null}
               {fields.accounts.map((account, index) => (
-                <fieldset className="hu-card-alt hu-stack safe-account-card" key={account.key} data-account-key={account.key}>
+                <fieldset className="hu-card hu-stack safe-account-card" key={account.key} data-account-key={account.key}>
                   <legend>{base.kind === "create" ? `账号 ${index + 1}` : "账号信息"}</legend>
                   <AccountFields draft={account} creating={base.kind !== "account"} onChange={(next) => update({ ...fields, accounts: fields.accounts.map((item) => (item.key === next.key ? next : item)) })} />
                   {base.kind === "create" && fields.accounts.length > 1 ? (

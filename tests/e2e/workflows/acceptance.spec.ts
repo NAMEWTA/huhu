@@ -1,3 +1,4 @@
+import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
@@ -1445,25 +1446,28 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     const schedule = section.getByRole("button", { name: "安排一次性跟进" });
     await schedule.click();
     const editor = page.getByRole("dialog", { name: "一次性跟进", exact: true });
-    const timestamp = editor.getByLabel("跟进时间");
+    const timestamp = editor.getByRole("group", { name: "跟进时间", exact: true });
     await expect(timestamp).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(schedule).toBeFocused();
     await schedule.click();
     await expect(editor).toContainText("America/New_York");
-    await timestamp.fill("2099-03-08T02:30");
+    await fillDate(timestamp, "2099-03-08T02:30");
     await editor.getByRole("button", { name: "保存跟进" }).click();
-    await expect(editor.getByRole("alert")).toContainText("此时区没有这个本地时间");
+    await expect(editor.getByRole("alert")).toContainText("此时区没有这个时间");
     expect((await call("automations.followUps.get", { taskId })).data).toBeNull();
 
-    await timestamp.fill("2099-11-01T01:30");
-    await editor.getByLabel("回拨时间选项").selectOption("2099-11-01T06:30:00.000Z");
+    await fillDate(timestamp, "2099-11-01T01:30");
+    await calendarTrigger(timestamp).click();
+    const calendar = editor.getByRole("dialog", { name: "选择跟进时间" });
+    await calendar.getByRole("radio", { name: /较晚.*UTC-05:00/ }).check();
+    await calendar.getByRole("button", { name: "完成" }).click();
     await editor.getByRole("button", { name: "保存跟进" }).click();
     await expect(section.getByRole("status")).toHaveText("一次性跟进已保存。");
     const first = (await call("automations.followUps.get", { taskId })).data;
     expect(first).toMatchObject({ taskId, state: "scheduled", scheduledFor: "2099-11-01T06:30:00.000Z" });
     await section.getByRole("button", { name: "改期", exact: true }).click();
-    await timestamp.fill("2099-11-01T03:45");
+    await fillDate(timestamp, "2099-11-01T03:45");
     await editor.getByRole("button", { name: "保存跟进" }).click();
     await expect(section.locator("time")).toHaveAttribute("datetime", "2099-11-01T08:45:00.000Z");
     const rescheduled = (await call("automations.followUps.get", { taskId })).data;

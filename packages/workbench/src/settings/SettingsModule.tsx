@@ -73,7 +73,7 @@ export function EditorPage() {
   const set = (patch: Record<string, unknown>) => void update({ editor: patch });
   return (
     <div data-testid="settings-editor">
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>阅读与编辑</h2>
         <div className="hu-setting-row">
           <label htmlFor="knowledge-editor-language">知识库编辑器语言</label>
@@ -189,7 +189,7 @@ export function DateTimePage() {
   const systemZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <div data-testid="settings-datetime">
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>统一日期与时间</h2>
         <p>绝对时间按所选时区显示；只含日期的值不会跨日转换。</p>
         <div className="hu-setting-row">
@@ -237,7 +237,7 @@ export function DateTimePage() {
           </Button>
         </div>
       </section>
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>统一交互规范</h2>
         <div className="shell-date-help-grid">
           <div>

@@ -285,7 +285,7 @@ test("A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启
     await treeItem(page, "入口.md").click();
     await prose(page).locator(`[data-wiki-link][data-target="${target}"]`).press("Enter");
     await expect(prose(page)).toContainText("原标签可保存");
-    await expect(tab).toHaveAttribute("aria-current", "true");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
     await tab.focus();
     await page.keyboard.press("ControlOrMeta+k");
     const search = page.getByTestId("command-palette");

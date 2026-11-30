@@ -2,7 +2,7 @@ import { Button } from "@huhu/ui";
 
 export function WidgetReadStatus({ title, failed, retry }: { title?: string; failed: boolean; retry: () => void }) {
   return (
-    <div className={title ? "hu-card-alt" : "hu-mini-empty"} aria-busy={!failed}>
+    <div className={title ? "hu-card" : "hu-mini-empty"} aria-busy={!failed}>
       {title && <h2>{title}</h2>}
       {failed ? (
         <>

@@ -174,23 +174,6 @@ pre {
   height: 100%;
   min-width: 360px;
 }
-.hu-tab-list {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.hu-tab-tools .hu-icon-btn,
-.hu-tab-list > .hu-icon-btn {
-  width: 27px;
-  height: 27px;
-  min-height: 27px;
-}
-.hu-tab-list > .hu-icon-btn {
-  margin: 0 7px;
-}
 .hu-breadcrumb .hu-badge {
   font-size: 12px;
   line-height: 15px;
@@ -603,12 +586,6 @@ pre {
 }
 .hu-knowledge-resource-footer .hu-btn svg {
   width: 13px;
-}
-.hu-knowledge-document-tabs > .hu-icon-btn {
-  height: 27px;
-  min-height: 27px;
-  width: 27px;
-  margin: 0 6px;
 }
 .hu-knowledge-document-toolbar > .hu-segmented-alt {
   flex-shrink: 0;
@@ -1443,15 +1420,6 @@ select[aria-invalid="true"]:focus-visible {
 .hu-app {
   min-width: 360px;
 }
-.hu-tab-list,
-.hu-workspace-tab {
-  min-width: 0;
-}
-.hu-tab-tools .hu-icon-btn {
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-}
 .hu-breadcrumb-bar .hu-icon-btn {
   width: 28px;
   height: 28px;
@@ -1694,7 +1662,7 @@ button,
 input,
 select,
 textarea,
-.hu-card-alt {
+.hu-card {
   transition:
     background-color var(--motion-fast),
     border-color var(--motion-fast),
@@ -1740,11 +1708,6 @@ select:focus-visible {
     /* stylelint-disable-next-line declaration-no-important -- 减少动效：必须压过组件自己的动画 / 过渡声明 */
     transition-duration: 0.01ms !important;
   }
-}
-.hu-tab-list {
-  overflow-x: auto;
-  overflow-y: hidden; /* 只横向滚动：否则会在“+”旁边多出一个竖向滚动条（带上下箭头的小胶囊） */
-  scrollbar-width: none; /* 原型的标签条不显示滚动条；滚轮 / 触控板仍可横向滚动 */
 }
 .hu-setting-row > input:not([type="range"]):not([type="checkbox"]) {
   width: 190px;

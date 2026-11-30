@@ -140,7 +140,7 @@ export function StoragePage() {
   const indexing = info.data.indexing || busy === "reindex";
   return (
     <div data-testid="settings-storage" className="storage-view-v6">
-      <section className="shell-storage-ownership hu-card-alt">
+      <section className="shell-storage-ownership hu-card">
         <div className="shell-storage-symbol">
           <Folder size={29} strokeWidth={1.5} aria-hidden />
         </div>
@@ -188,7 +188,7 @@ export function StoragePage() {
       {tab === "files" ? <FileBrowser files={files.data?.files ?? []} loading={!files.data} error={files.isError ? (files.error instanceof Error ? files.error.message : String(files.error)) : null} /> : null}
       {tab === "index" ? (
         <div className="shell-storage-two-cards">
-          <section className="hu-settings-section hu-card-alt">
+          <section className="hu-settings-section hu-card">
             <h2>{c.indexTitle}</h2>
             <p data-testid="storage-counts">
               {c.counts(info.data.counts["files"] ?? 0, info.data.counts["notes"] ?? 0)}
@@ -210,7 +210,7 @@ export function StoragePage() {
             </div>
           </section>
 
-          <section className="hu-settings-section hu-card-alt" data-testid="storage-pending-ops">
+          <section className="hu-settings-section hu-card" data-testid="storage-pending-ops">
             <h2>未完成的操作</h2>
             {(pending.data ?? []).length === 0 ? (
               <p className="hu-hint-text">没有未完成的操作。</p>
@@ -226,7 +226,7 @@ export function StoragePage() {
             )}
             <p className="hu-hint-text">多文件操作（如重命名带链接的笔记）写到一半被中断时会记在这里；启动时会尝试回滚，无法回滚的需要你确认文件内容。</p>
           </section>
-          <section className="hu-settings-section hu-card-alt">
+          <section className="hu-settings-section hu-card">
             <h2>保存与恢复的边界</h2>
             <ol className="shell-storage-steps">
               <li>
@@ -249,7 +249,7 @@ export function StoragePage() {
       ) : null}
       {tab === "export" ? (
         <>
-          <section className="hu-settings-section hu-card-alt">
+          <section className="hu-settings-section hu-card">
             <h2>{c.exportTitle}</h2>
             <p>{c.exportNote}</p>
             <div className="shell-storage-export-grid">
@@ -322,7 +322,7 @@ export function StoragePage() {
             ) : null}
           </section>
 
-          <section className="hu-settings-section hu-card-alt">
+          <section className="hu-settings-section hu-card">
             <h2>{c.importTitle}</h2>
             <p>{c.importNote}</p>
             <Field label={c.zipPath}>
@@ -367,14 +367,14 @@ export function StoragePage() {
             ) : null}
           </section>
 
-          <section className="hu-settings-section hu-card-alt">
+          <section className="hu-settings-section hu-card">
             <h2>{c.backupTitle}</h2>
             <p>{c.backupNote}</p>
           </section>
         </>
       ) : null}
       {tab === "rules" ? (
-        <section className="hu-settings-section hu-card-alt">
+        <section className="hu-settings-section hu-card">
           <h2>整个工作台共同遵守</h2>
           <table className="hu-table shell-storage-rules" data-testid="storage-rules">
             <thead>
@@ -419,7 +419,7 @@ function FileBrowser({ files, loading, error }: { files: ManagedFile[]; loading:
   const visible = useMemo(() => files.filter((f) => (domain === "all" || f.domain === domain) && (query.trim() === "" || f.path.toLowerCase().includes(query.trim().toLowerCase()))), [files, domain, query]);
   const current = files.find((f) => f.path === selected) ?? null;
   return (
-    <section className="hu-storage-browser hu-card-alt" data-testid="storage-browser">
+    <section className="hu-storage-browser hu-panel-frame" data-testid="storage-browser">
       <header>
         <SearchBox value={query} onChange={setQuery} placeholder="搜索路径或文件名…" />
         <select aria-label="按领域筛选文件" value={domain} onChange={(e) => setDomain(e.target.value)} data-testid="storage-domain">

@@ -126,7 +126,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
   }
 
   const tester = (
-    <section className="hu-card-alt shell-capability-tester" id="capability-tester">
+    <section className="hu-panel-frame shell-capability-tester" id="capability-tester">
       <div className="shell-card-head">
         <h2>
           <Code2 size={17} aria-hidden /> {g.bench}
@@ -241,7 +241,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
           ) : section === "server" ? (
             <>
               {engine.endpoint.token ? <WebSharePanel /> : null}
-              <section className="hu-card-alt hu-gateway-overview">
+              <section className="hu-card hu-gateway-overview">
                 <div className="row">
                   <span className="shell-plugin-large-icon">
                     <Server size={24} aria-hidden />
@@ -253,7 +253,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                   <Badge tone="success">随引擎运行</Badge>
                 </div>
               </section>
-              <section className="hu-settings-section hu-card-alt">
+              <section className="hu-settings-section hu-card">
                 <div className="shell-card-head">
                   <h2>{g.tokens}</h2>
                 </div>
@@ -312,7 +312,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                   />
                 )}
               </section>
-              <section className="hu-card-alt" data-testid="gateway-audit">
+              <section className="hu-panel-frame" data-testid="gateway-audit">
                 <div className="shell-card-head">
                   <h2>调用记录</h2>
                   <Button disabled={(audit.data ?? []).length === 0} data-testid="audit-clear" onClick={() => void act("gateway.audit.clear", {})}>
@@ -342,7 +342,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
             </>
           ) : section === "desktop" ? (
             <>
-              <section className="hu-card-alt hu-gateway-overview">
+              <section className="hu-card hu-gateway-overview">
                 <div className="row">
                   <span className="shell-plugin-large-icon">
                     <Monitor size={26} aria-hidden />
@@ -363,7 +363,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                 ].map(([title, Icon, strong, text]) => {
                   const I = Icon as typeof Monitor;
                   return (
-                    <div className="hu-card-alt shell-desktop-layer" key={String(title)}>
+                    <div className="hu-card shell-desktop-layer" key={String(title)}>
                       <I size={24} aria-hidden />
                       <h3>{String(title)}</h3>
                       <strong>{String(strong)}</strong>
@@ -372,7 +372,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                   );
                 })}
               </div>
-              <section className="hu-card-alt shell-system-section">
+              <section className="hu-panel-frame shell-system-section">
                 <div className="shell-card-head">
                   <h2>桌面交互入口</h2>
                 </div>
@@ -394,7 +394,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
             </>
           ) : (
             <>
-              <section className="hu-card-alt hu-gateway-overview">
+              <section className="hu-card hu-gateway-overview">
                 <div className="row">
                   <span className="shell-plugin-large-icon">
                     <Plug size={24} aria-hidden />

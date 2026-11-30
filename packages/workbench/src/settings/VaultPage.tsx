@@ -96,7 +96,7 @@ function VaultForm({
           <p>{c.readOnly}</p>
         </div>
       ) : null}
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>知识库信息</h2>
         <form
           className="hu-form-body"
@@ -170,7 +170,7 @@ function VaultForm({
           </Button>
         </div>
       </section>
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>{c.overview}</h2>
         <div className="shell-metric-grid" data-testid="svault-counts">
           <div>

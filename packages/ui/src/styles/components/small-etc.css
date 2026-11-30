@@ -17,13 +17,54 @@
   flex-wrap: wrap;
   flex-shrink: 0;
 }
-.hu-card-alt {
+.hu-card,
+.hu-panel-frame {
+  min-width: 0;
   border: 1px solid var(--line);
-  background: var(--panel);
-  overflow: hidden;
   border-radius: var(--radius-card);
-  box-shadow: none;
+  background: var(--panel);
   box-shadow: var(--shadow-card);
+}
+.hu-card {
+  padding: var(--space-4);
+}
+.hu-card:has(> .hu-card-body) {
+  display: flex;
+  flex-direction: column;
+}
+.hu-panel-frame {
+  overflow: hidden;
+}
+.hu-card-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.hu-card-head > :is(h2, h3),
+.hu-section > h2 {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.hu-card-body {
+  flex: 1;
+  min-width: 0;
+  margin-block-start: var(--space-3);
+}
+.hu-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+.hu-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-4);
 }
 .hu-card-footer-link {
   display: flex;
@@ -42,10 +83,64 @@
   background: var(--muted-bg);
   color: var(--text);
 }
-.hu-card-alt:has(> table) {
+.hu-panel-frame:has(> table) {
   overflow-x: auto;
 }
-.hu-card-alt:is(a, button, [role="button"]):hover {
+.hu-card:is(a, button, [role="button"]):hover {
   box-shadow: var(--shadow-popover);
   border-color: var(--line-strong);
+}
+
+.hu-page {
+  --hu-gutter: var(--page-gutter, var(--space-5));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.hu-page > .hu-page-head,
+.hu-page > .hu-toolbar,
+.hu-page > .hu-page-body {
+  padding-inline: var(--hu-gutter);
+  margin-inline: 0;
+}
+.hu-page > .hu-page-head {
+  flex-wrap: wrap;
+  padding-block: var(--space-5) var(--space-3);
+}
+.hu-page > .hu-page-head .hu-flex-fill > p {
+  display: block;
+}
+.hu-page > .hu-toolbar {
+  justify-content: space-between;
+  min-height: 48px;
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--line);
+}
+.hu-toolbar-start,
+.hu-toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+.hu-page-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-block: var(--space-4) var(--space-6);
+}
+.hu-page-body[data-empty] {
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+}
+.hu-section {
+  display: grid;
+  gap: var(--space-3);
+}
+.hu-section + .hu-section {
+  margin-block-start: var(--space-6);
 }

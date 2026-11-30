@@ -1,6 +1,6 @@
-import { Badge, Banner, ControlsProvider, Hint, IconButton, MotionProvider, Segmented } from "@huhu/ui";
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Folder, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus, Search, X } from "lucide-react";
-import { Component, Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Badge, Banner, ControlsProvider, EmptyState, Hint, IconButton, MotionProvider, Segmented, TabLayoutContext, TabStrip, stripTabId } from "@huhu/ui";
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Folder, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { Component, Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ModuleIconsContext, SettingsPagesContext, type ContributionRegistry, type ModuleContribution } from "../contributions.js";
@@ -10,6 +10,7 @@ import { WindowTitleBar } from "./WindowTitleBar.js";
 import { VaultMenu } from "./VaultMenu.js";
 import { VaultSwitchDialog } from "./VaultSwitchDialog.js";
 import { registerModuleLeaveGuard, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type UiState } from "../state/ui-store.js";
+import { collectDirtyDocs } from "../state/flushers.js";
 import { checkExitParticipants, localExitRequest } from "../state/exit-participants.js";
 
 class ModuleBoundary extends Component<{ children: ReactNode; moduleId: string }, { error: Error | null }> {
@@ -60,6 +61,16 @@ const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stoppe
 export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, statusSlot, statusBar, version }: AppShellProps) {
   const { modules, settingsPages } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const s = useStore(ui);
+  const moduleTabId = useId();
+  const tabLayout = useMemo(() => ({ layout: s.tabLayout, setLayout: s.setTabLayout }), [s.tabLayout, s.setTabLayout]);
+  const moduleTabs = useMemo(
+    () =>
+      s.openTabs.flatMap((id) => {
+        const module = modules.find((item) => item.id === id);
+        return module ? [{ id, label: module.title, icon: module.icon }] : [];
+      }),
+    [s.openTabs, modules],
+  );
   const [switchOpen, setSwitchOpen] = useState(false);
   useRegionCycle();
   const [switchTarget, setSwitchTarget] = useState<{ path: string; name: string } | undefined>(undefined);
@@ -173,7 +184,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     );
   };
 
-  return (
+  const shell = (
     <MotionProvider preference="system">
       <ControlsProvider>
         <ModuleIconsContext.Provider value={moduleIcons}>
@@ -248,33 +259,29 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   </>
                 ) : null}
                 <main className="hu-main-shell" data-region="content">
-                  <div className="shell-tab-strip">
-                    <nav className="hu-tab-list" aria-label="已打开的功能">
-                      {s.openTabs.map((id) => {
-                        const m = modules.find((x) => x.id === id);
-                        if (!m) return null;
-                        const on = id === s.activeModule;
-                        return (
-                          <div key={id} className={`hu-workspace-tab${on ? " active" : ""}`}>
-                            <button type="button" aria-current={on ? "page" : undefined} onClick={() => s.openModule(id)}>
-                              {m.icon}
-                              <span>{m.title}</span>
-                            </button>
-                            {id !== "home" ? (
-                              <button className="shell-tab-close" type="button" aria-label={`关闭${m.title}标签`} onClick={() => s.closeTab(id)}>
-                                <X size={12} aria-hidden />
-                              </button>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                      <IconButton icon={Plus} label="打开功能标签" onClick={() => s.setPaletteOpen(true)} />
-                    </nav>
-                    <div className="hu-tab-tools">
-                      <IconButton icon={s.sidebarCollapsed ? PanelLeftOpen : PanelLeftClose} disabled={!shellNav} label={!shellNav ? "当前页面无需侧栏" : s.sidebarCollapsed ? "展开导航" : "收起导航"} onClick={() => s.toggleSidebar()} />
-                      <IconButton icon={s.focusMode ? Minimize2 : Maximize2} label={s.focusMode ? "退出专注模式" : "专注模式"} onClick={() => s.setFocusMode(!s.focusMode)} />
-                    </div>
-                  </div>
+                  <TabStrip
+                    idBase={moduleTabId}
+                    className="shell-tab-strip"
+                    testId="workbench-tabs"
+                    label="已打开的功能"
+                    tabs={moduleTabs}
+                    activeId={s.activeModule}
+                    onActivate={s.openModule}
+                    onClose={s.closeTabs}
+                    closeLabel={(tab) => `关闭${tab.label}标签`}
+                    closeImpact={async (tab) => {
+                      if (tab.id !== "notes") return;
+                      const dirty = await collectDirtyDocs();
+                      if (dirty.length) return `有未保存的更改：${dirty.map((doc) => doc.label).join("、")}。关闭时会尝试保存或保留草稿。`;
+                    }}
+                    actions={
+                      <>
+                        <IconButton icon={Plus} label="打开功能标签" onClick={() => s.setPaletteOpen(true)} />
+                        <IconButton icon={s.sidebarCollapsed ? PanelLeftOpen : PanelLeftClose} disabled={!shellNav} label={!shellNav ? "当前页面无需侧栏" : s.sidebarCollapsed ? "展开导航" : "收起导航"} onClick={() => s.toggleSidebar()} />
+                        <IconButton icon={s.focusMode ? Minimize2 : Maximize2} label={s.focusMode ? "退出专注模式" : "专注模式"} onClick={() => s.setFocusMode(!s.focusMode)} />
+                      </>
+                    }
+                  />
                   <div className="hu-breadcrumb-bar">
                     <div className="hu-breadcrumb">
                       <Folder size={13} aria-hidden />
@@ -319,7 +326,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                     />
                   ) : null}
                   <div className={`shell-main-body hu-module-${active?.id ?? "none"} hu-module-section-${section}`}>
-                    <div className="shell-page-surface">
+                    <div className="shell-page-surface" role={active ? "tabpanel" : undefined} aria-labelledby={active ? stripTabId(moduleTabId, active.id) : undefined}>
                       {Notes && engineState === "ready" ? (
                         <div style={{ display: showNotes ? "contents" : "none" }}>
                           <ModuleBoundary moduleId="notes">
@@ -332,9 +339,17 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                           <ModuleBoundary moduleId={active.id}>
                             <Active section={section} onSection={setSection} onNavigate={navigate} registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, active.id, guard)} />
                           </ModuleBoundary>
-                        ) : (
-                          <div className="hu-empty-main">选择左侧的模块开始</div>
-                        ))}
+                        ) : !active ? (
+                          <EmptyState
+                            title="没有打开的功能"
+                            hint="选择左侧的模块开始。"
+                            action={
+                              <button type="button" className="hu-btn" onClick={() => s.setPaletteOpen(true)}>
+                                打开功能标签
+                              </button>
+                            }
+                          />
+                        ) : null)}
                     </div>
                   </div>
                 </main>
@@ -346,4 +361,5 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
       </ControlsProvider>
     </MotionProvider>
   );
+  return <TabLayoutContext.Provider value={tabLayout}>{shell}</TabLayoutContext.Provider>;
 }

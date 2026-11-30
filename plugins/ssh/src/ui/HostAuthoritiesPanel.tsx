@@ -67,7 +67,7 @@ export function HostAuthoritiesPanel() {
   const dialogError = revisionChanged ? "已知主机规则已更新。请关闭后核对当前记录。" : error;
 
   return (
-    <section className="hu-card-alt hu-stack" aria-labelledby={heading}>
+    <section className="hu-card hu-stack" aria-labelledby={heading}>
       <div className="ssh-workspace-controls">
         <h3 id={heading}>主机证书 CA</h3>
         {trust.data && managed.length > 0 && (

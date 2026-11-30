@@ -4,7 +4,7 @@ export interface DateParts {
   day: number;
 }
 
-export function today(): DateParts {
+function today(): DateParts {
   const now = new Date();
   return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
 }

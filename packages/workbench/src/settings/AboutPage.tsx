@@ -35,7 +35,7 @@ export function AboutPage() {
   );
   return (
     <div data-testid="settings-about">
-      <section className="hu-card-alt shell-about-hero">
+      <section className="hu-card shell-about-hero">
         <BrandMark className="shell-about-mark" />
         <div>
           <h1>HUHU Workbench</h1>
@@ -47,7 +47,7 @@ export function AboutPage() {
           </div>
         </div>
       </section>
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>{c.title}</h2>
         {unavailable ? (
           <p className="hu-hint-text">{c.hostOnly}</p>
@@ -65,7 +65,7 @@ export function AboutPage() {
           </>
         )}
       </section>
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>学习与复用来源</h2>
         <p>完整路径、固定提交与采用边界见随应用的开源声明与架构文档。</p>
         <div className="shell-source-link-list">
@@ -81,7 +81,7 @@ export function AboutPage() {
           ))}
         </div>
       </section>
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>{c.notices}</h2>
         {notices === null ? (
           <p>{t.loading}</p>

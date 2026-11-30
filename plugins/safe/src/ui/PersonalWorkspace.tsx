@@ -262,7 +262,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
         <div role="status">{saved ? "已保存到保险箱" : null}</div>
       </div>
       <div className="safe-grid" data-view={view} data-testid="safe-unlocked">
-        <section className="hu-card-alt safe-list">
+        <section className="hu-panel-frame safe-list">
           <div className="shell-card-head">
             <h2>
               个人条目 <Badge>{catalog?.entries.length ?? 0}</Badge>
@@ -342,7 +342,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
             </button>
           ))}
         </section>
-        <section className="hu-card-alt safe-summary" aria-label="条目和账号" data-testid="safe-accounts">
+        <section className="hu-panel-frame safe-summary" aria-label="条目和账号" data-testid="safe-accounts">
           {entry ? (
             <>
               <div className="shell-card-head">
@@ -404,7 +404,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
             <EmptyState icon={KeyRound} title="选择一个条目查看账号" />
           )}
         </section>
-        <section className="hu-card-alt hu-safe-detail" aria-label="账号详情" data-testid="safe-account-detail">
+        <section className="hu-panel-frame hu-safe-detail" aria-label="账号详情" data-testid="safe-account-detail">
           {entry && account ? (
             <>
               <div className="shell-card-head">

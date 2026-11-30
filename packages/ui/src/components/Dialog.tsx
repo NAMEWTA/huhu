@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type FormEventHandler, type ReactNode, type RefObject } from "react";
 import { IconButton } from "./ui.js";
 
 export interface DialogProps {
@@ -55,7 +55,7 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
   return (
     <dialog
       ref={ref}
-      className={`hu-modal${wide ? " shell-modal-wide" : ""}${className ? ` ${className}` : ""}`}
+      className={`hu-modal${wide ? " hu-modal-wide" : ""}${className ? ` ${className}` : ""}`}
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
       data-testid={testId}
@@ -94,5 +94,34 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
       </div>
       {actions ? <div className="hu-modal-footer">{actions}</div> : null}
     </dialog>
+  );
+}
+
+export interface FormDialogProps extends Omit<DialogProps, "children" | "actions"> {
+  main: ReactNode;
+  aside?: ReactNode;
+  advanced?: ReactNode;
+  actions(formId: string): ReactNode;
+  onSubmit: FormEventHandler<HTMLFormElement>;
+}
+
+/** The body is the only scrollable area. Submit buttons in the fixed footer target the form by ID. */
+export function FormDialog({ main, aside, advanced, actions, onSubmit, wide = Boolean(aside), ...dialog }: FormDialogProps) {
+  const formId = useId();
+  return (
+    <Dialog {...dialog} wide={wide} actions={actions(formId)}>
+      <form id={formId} className="hu-form-columns" onSubmit={onSubmit}>
+        <div className="hu-form-grid">
+          <div className="hu-form-primary">{main}</div>
+          {aside ? <div className="hu-form-aside">{aside}</div> : null}
+        </div>
+        {advanced ? (
+          <details className="hu-form-advanced">
+            <summary>高级</summary>
+            {advanced}
+          </details>
+        ) : null}
+      </form>
+    </Dialog>
   );
 }

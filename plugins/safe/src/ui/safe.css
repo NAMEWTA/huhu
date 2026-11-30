@@ -40,7 +40,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .safe-grid > .hu-card-alt {
+  .safe-grid > .hu-panel-frame {
     display: none;
     min-width: 0;
     align-self: start;
@@ -55,7 +55,7 @@
     .safe-grid {
       grid-template-columns: minmax(11rem, 0.85fr) minmax(13rem, 1fr) minmax(18rem, 1.25fr);
     }
-    .safe-grid > .hu-card-alt {
+    .safe-grid > .hu-panel-frame {
       display: block;
     }
     .safe-grid .safe-back {

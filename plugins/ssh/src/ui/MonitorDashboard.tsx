@@ -229,7 +229,7 @@ export function MonitorDashboard({
       <PageHead title="监控" />
       {!desktop && <p>请在桌面应用中管理监控面板、核对主机指纹和控制采样。</p>}
       {!!subscriptions.data?.length && (
-        <section className="hu-card-alt">
+        <section className="hu-card">
           <h2>外部工具监控订阅</h2>
           <ul>
             {subscriptions.data.map(({ id, host, interval }) => (
@@ -248,7 +248,7 @@ export function MonitorDashboard({
         </section>
       )}
       {!!externalPanels.data?.length && (
-        <section className="hu-card-alt">
+        <section className="hu-card">
           <h2>外部工具监控面板</h2>
           <ul>
             {externalPanels.data.map(({ id, expectedRevision, runId, name, state }) => (

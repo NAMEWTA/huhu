@@ -43,7 +43,7 @@ export function AgentEnvironmentSettings() {
     }
   }
   return (
-    <section className="hu-settings-section hu-card-alt" data-testid="agent-environment-settings">
+    <section className="hu-settings-section hu-card" data-testid="agent-environment-settings">
       <div className="row">
         <h2 className="hu-flex-fill">启动环境</h2>
         <Button icon={Plus} disabled={!list.data?.localAvailable} onClick={() => setEditing("new")}>

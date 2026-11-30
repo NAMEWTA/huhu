@@ -46,7 +46,7 @@ export function AppearancePage() {
   const mode = resolveMode(a.mode, dark);
   return (
     <div className="shell-appearance" data-testid="settings-appearance">
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>主题与色彩</h2>
         <p>四套主题都有浅色和深色，统一列表、编辑器、日历和弹层的色彩、字体与形状。</p>
         <div className="shell-theme-options" role="group" aria-label={t.settings.theme}>
@@ -86,7 +86,7 @@ export function AppearancePage() {
           />
         </div>
       </section>
-      <section className="hu-settings-section hu-card-alt">
+      <section className="hu-settings-section hu-card">
         <h2>字体与密度</h2>
         <div className="hu-setting-row">
           <div>

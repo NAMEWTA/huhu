@@ -1166,6 +1166,7 @@ for (const leave of ["打开设置", "切换笔记", "关闭标签"] as const) {
         await expect(prose(page)).toContainText("别篇内容");
       } else {
         await page.getByRole("button", { name: "关闭 退出交付", exact: true }).click();
+        await page.getByRole("dialog", { name: "关闭「退出交付」？" }).getByRole("button", { name: "关闭", exact: true }).last().click();
         await expect(prose(page)).toHaveCount(0);
       }
       await expect.poll(async () => (await call<{ text: string } | null>(page, "notes.draft.get", { path: name }))?.text).toBe(written);
@@ -1242,6 +1243,7 @@ for (const phase of ["notes.draft.save", "notes.read"] as const) {
       expect(readFileSync(file, "utf8")).toBe(original);
 
       await page.getByRole("button", { name: "关闭 退出交付", exact: true }).click();
+      await page.getByRole("dialog", { name: "关闭「退出交付」？" }).getByRole("button", { name: "关闭", exact: true }).last().click();
       await openNote(page);
       await page.getByTestId("note-draft-restore").click();
       await expect(editor).toContainText(fresh);

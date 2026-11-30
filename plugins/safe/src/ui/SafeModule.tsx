@@ -255,7 +255,7 @@ function Audit() {
   const rows = useCapability<AuditRow[]>("safe.audit.list", { limit: 200 });
   const fmt = (iso: string) => new Date(iso).toLocaleString("zh-CN");
   return (
-    <section className="hu-card-alt" data-testid="safe-audit">
+    <section className="hu-panel-frame" data-testid="safe-audit">
       <div className="shell-card-head">
         <h2>凭据访问记录</h2>
       </div>

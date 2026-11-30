@@ -110,7 +110,7 @@ export function WebSharePanel() {
   }
 
   return (
-    <section className="hu-card-alt hu-stack" aria-labelledby="web-share-title" data-testid="web-share-panel">
+    <section className="hu-card hu-stack" aria-labelledby="web-share-title" data-testid="web-share-panel">
       <div className="shell-card-head">
         <h2 id="web-share-title">
           <Globe size={17} aria-hidden /> Web 分享

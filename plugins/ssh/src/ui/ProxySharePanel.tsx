@@ -58,7 +58,7 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: Managed
   return (
     <section className="hu-view-content">
       <PageHead title="辅助代理分享" description="将此设备的回环 HTTP 代理分享给当前 SSH 主机的回环端口。" actions={<Button onClick={onBack}>返回跳板路由</Button>} />
-      <form className="hu-card-alt hu-form-body" onSubmit={submit}>
+      <form className="hu-card hu-form-body" onSubmit={submit}>
         <label className="hu-field">
           已连接主机
           <select
@@ -138,7 +138,7 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: Managed
         </div>
       )}
       {examples && (
-        <section className="hu-card-alt hu-stack">
+        <section className="hu-card hu-stack">
           <h3>配置预览</h3>
           <pre>{examples.shell}</pre>
           <Button onClick={() => void copy(examples.shell)}>复制 Shell 配置</Button>

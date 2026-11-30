@@ -1,5 +1,5 @@
 import { ledgerBusinessDate, ledgerDecimalToMinor, type PlanSummary, type PlanWrite, type PlanWriteResult } from "@huhu/contracts";
-import { Badge, Button, Dialog, Select } from "@huhu/ui";
+import { Badge, Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
 import { useCapability, useEngine, useTaskAutomationViews, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
@@ -264,9 +264,7 @@ export function LedgerRecurringPage({
             <LedgerField label="金额">
               <input name="amount" required inputMode="decimal" />
             </LedgerField>
-            <LedgerField label="起始业务日">
-              <input type="date" name="date" required defaultValue={day} />
-            </LedgerField>
+            <CalendarDateField label="起始业务日" showLabel timeZone={book.timeZone} name="date" required defaultValue={day} />
             <LedgerField label="重复周期">
               <Select name="frequency" defaultValue="monthly">
                 {Object.entries(recurringLabels).map(([id, title]) => (

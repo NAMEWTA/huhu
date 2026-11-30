@@ -1,0 +1,469 @@
+import { getLocalTimeZone, parseTime, type Time, toCalendarDateTime, toTime, today, type CalendarDate, type CalendarDateTime } from "@internationalized/date";
+import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  Button,
+  Calendar,
+  CalendarCell,
+  CalendarGrid,
+  CalendarGridBody,
+  CalendarGridHeader,
+  CalendarHeaderCell,
+  CalendarHeading,
+  CalendarMonthPicker,
+  DateInput as AriaDateInput,
+  DatePicker as AriaDatePicker,
+  DateRangePicker as AriaDateRangePicker,
+  DateSegment,
+  Dialog,
+  FieldError,
+  Group,
+  I18nProvider,
+  Label,
+  Popover,
+  Radio,
+  RadioGroup,
+  RangeCalendar,
+  Text,
+  TimeField as AriaTimeField,
+} from "react-aria-components";
+import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime, type Occurrence } from "./date-values.js";
+import { invokerOverlayContainer } from "./host-ui.js";
+
+interface DateControlProps {
+  id?: string;
+  label: string;
+  name?: string;
+  disabled?: boolean;
+  readOnly?: boolean;
+  required?: boolean;
+  clearable?: boolean;
+  showLabel?: boolean;
+  "aria-describedby"?: string;
+  "data-testid"?: string;
+}
+
+function locale() {
+  return globalThis.document?.documentElement.lang || "zh-CN";
+}
+
+function dateLabels(language: string, label: string) {
+  return language.startsWith("en")
+    ? {
+        open: `Choose ${label}`,
+        clearField: `Clear ${label}`,
+        today: "Today",
+        clear: "Clear",
+        time: "Time",
+        overlap: "This time occurs twice",
+        earlier: "Earlier",
+        later: "Later",
+        gap: "This time does not exist in this time zone. Choose another time.",
+        done: "Done",
+      }
+    : { open: `选择${label}`, clearField: `清除${label}`, today: "今天", clear: "清除", time: "时刻", overlap: "该时刻出现两次", earlier: "较早", later: "较晚", gap: "此时区没有这个时间（夏令时跳过了该时刻），请另选时间。", done: "完成" };
+}
+
+function Segments({ slot }: { slot?: "start" | "end" }) {
+  return (
+    <AriaDateInput className="hu-date-segments" {...(slot && { slot })}>
+      {(segment) => <DateSegment className="hu-date-segment" segment={segment} data-segment={segment.type} />}
+    </AriaDateInput>
+  );
+}
+
+function CalendarTrigger({ label }: { label: string }) {
+  const id = useId();
+  return (
+    <Button id={id} aria-label={label} aria-labelledby={id} className="hu-date-icon" data-date-trigger="">
+      <CalendarDays size={16} aria-hidden />
+    </Button>
+  );
+}
+
+function ClearDate({ label, anchor, onClear }: { label: string; anchor: RefObject<HTMLDivElement | null>; onClear(): void }) {
+  return (
+    <Button
+      slot={null}
+      aria-label={label}
+
+      className="hu-date-icon"
+      onPress={() => {
+        anchor.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+        onClear();
+      }}
+    >
+      <X size={15} aria-hidden />
+    </Button>
+  );
+}
+
+function CalendarPopover({ anchor, open, label, children }: { anchor: RefObject<HTMLDivElement | null>; open: boolean; label: string; children: ReactNode }) {
+  // A body portal would be inert when the field is inside Huhu's native modal.
+  const container = open && anchor.current ? invokerOverlayContainer(anchor.current) : null;
+  const dialog = container?.closest("dialog[open]");
+  return (
+    <Popover className="hu-date-popover" placement="bottom end" containerPadding={8} {...(container && { UNSTABLE_portalContainer: container })} {...(dialog && { boundaryElement: dialog })}>
+      <Dialog className="hu-date-popup" aria-label={label} aria-labelledby="">
+        {children}
+      </Dialog>
+    </Popover>
+  );
+}
+
+function CalendarNavigation({ monthPicker = false }: { monthPicker?: boolean }) {
+  return (
+    <header className="hu-date-navigation">
+      <Button slot="previous" className="hu-date-icon">
+        <ChevronLeft size={16} aria-hidden />
+      </Button>
+      <CalendarHeading />
+      {monthPicker && (
+        <CalendarMonthPicker format="long">
+          {({ "aria-label": label, value, onChange, items }) => (
+            <select aria-label={label} className="hu-date-month-picker" value={value} onChange={(event) => onChange(event.currentTarget.value)}>
+              {items.map(({ id, formatted }) => (
+                <option key={id} value={id}>
+                  {formatted}
+                </option>
+              ))}
+            </select>
+          )}
+        </CalendarMonthPicker>
+      )}
+      <Button slot="next" className="hu-date-icon">
+        <ChevronRight size={16} aria-hidden />
+      </Button>
+    </header>
+  );
+}
+
+function MonthGrid({ offset = 0, currentDay }: { offset?: number; currentDay: CalendarDate }) {
+  return (
+    <CalendarGrid className="hu-date-grid" weekdayStyle="short" offset={{ months: offset }}>
+      <CalendarGridHeader>{(day) => <CalendarHeaderCell>{day}</CalendarHeaderCell>}</CalendarGridHeader>
+      <CalendarGridBody>{(date) => <CalendarCell className="hu-date-day" date={date} data-calendar-date={date.toString()} data-current-day={date.compare(currentDay) === 0 || undefined} />}</CalendarGridBody>
+    </CalendarGrid>
+  );
+}
+
+interface CalendarDateFieldProps extends DateControlProps {
+  value?: string | null;
+  defaultValue?: string | undefined;
+  timeZone?: string;
+  onChange?(value: string | null): void;
+}
+
+export function CalendarDateField({ label, showLabel, disabled, readOnly, required, clearable = !required, value, defaultValue, timeZone, onChange, ...props }: CalendarDateFieldProps) {
+  const language = locale();
+  const labels = dateLabels(language, label);
+  const anchor = useRef<HTMLDivElement>(null);
+  const canClear = clearable && !disabled && !readOnly;
+  const currentDay = today(timeZone ?? getLocalTimeZone());
+  return (
+    <I18nProvider locale={language}>
+      <AriaDatePicker
+        {...props}
+        {...(showLabel ? {} : { "aria-label": label })}
+        {...(value !== undefined && { value: readHostDate(value) })}
+        {...(defaultValue && { defaultValue: readHostDate(defaultValue) })}
+        className="hu-date-control"
+        granularity="day"
+        {...(language.startsWith("zh") && { firstDayOfWeek: "mon" as const })}
+        placeholderValue={currentDay}
+        isDisabled={disabled ?? false}
+        isReadOnly={readOnly ?? false}
+        isRequired={required ?? false}
+        onChange={(next) => onChange?.(next?.toString() ?? null)}
+      >
+        {({ state, isOpen }) => (
+          <>
+            {showLabel && <Label className="hu-field-label">{label}</Label>}
+            <Group ref={anchor} className="hu-date-box">
+              <Segments />
+              {canClear && state.value && <ClearDate label={labels.clearField} anchor={anchor} onClear={() => state.setValue(null)} />}
+              <CalendarTrigger label={labels.open} />
+            </Group>
+            <FieldError className="hu-field-error" />
+            <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
+              <Calendar className="hu-date-calendar">
+                <CalendarNavigation monthPicker />
+                <MonthGrid currentDay={currentDay} />
+              </Calendar>
+              <div className="hu-date-actions">
+                {canClear && (
+                  <Button
+                    className="hu-btn"
+                    isDisabled={!state.value}
+                    onPress={() => {
+                      state.setValue(null);
+                      state.setOpen(false);
+                    }}
+                  >
+                    {labels.clear}
+                  </Button>
+                )}
+                <Button className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
+                  {labels.today}
+                </Button>
+              </div>
+            </CalendarPopover>
+          </>
+        )}
+      </AriaDatePicker>
+    </I18nProvider>
+  );
+}
+
+interface DateTimeFieldProps extends DateControlProps {
+  field: HostDateTime;
+  timeZone?: string | null;
+  onChange(field: HostDateTime): void;
+}
+
+export function DateTimeField({ label, showLabel, disabled, readOnly, required, clearable = !required, field, timeZone, onChange, ...props }: DateTimeFieldProps) {
+  const language = locale();
+  const labels = dateLabels(language, label);
+  const anchor = useRef<HTMLDivElement>(null);
+  const zone = field.kind === "local-date-time" ? field.zone : (timeZone ?? getLocalTimeZone());
+  const source = JSON.stringify(field);
+  const [draft, setDraft] = useState<{ source: string; zone: string; wall: CalendarDateTime } | null>(null);
+  const saved = readHostDateTime(field, zone);
+  const pending = draft?.source === source && draft.zone === zone ? draft.wall : null;
+  if (draft && !pending) setDraft(null);
+  const wall = pending ?? saved.wall;
+  const occurrence = pending ? undefined : saved.occurrence;
+  const resolved = wall ? resolveWallTime(wall, zone) : null;
+  const overlap = resolved?.kind === "overlap" ? resolved : null;
+  const error = resolved?.kind === "gap" ? labels.gap : overlap && !occurrence ? labels.overlap : undefined;
+  const currentDay = today(zone);
+  const canClear = clearable && !disabled && !readOnly;
+
+  function commit(next: CalendarDateTime | null, choice?: Occurrence) {
+    const updated = writeHostDateTime(field, next, zone, choice);
+    setDraft(next && !updated ? { source, zone, wall: next } : null);
+    if (updated && updated !== field) onChange(updated);
+  }
+
+  return (
+    <I18nProvider locale={language}>
+      <AriaDatePicker
+        {...props}
+        {...(showLabel ? {} : { "aria-label": label })}
+        className="hu-date-control"
+        value={wall}
+        placeholderValue={toCalendarDateTime(currentDay)}
+        granularity="minute"
+        hourCycle={24}
+        {...(language.startsWith("zh") && { firstDayOfWeek: "mon" as const })}
+        shouldCloseOnSelect={false}
+        isDisabled={disabled ?? false}
+        isReadOnly={readOnly ?? false}
+        isRequired={required ?? false}
+        {...(error && { isInvalid: true })}
+        validate={() => error ?? true}
+        onChange={(next) => commit(next, next && wall?.compare(next) === 0 ? occurrence : undefined)}
+      >
+        {({ state, isOpen }) => (
+          <>
+            {showLabel && <Label className="hu-field-label">{label}</Label>}
+            <Group ref={anchor} className="hu-date-box">
+              <Segments />
+              {canClear && wall && <ClearDate label={labels.clearField} anchor={anchor} onClear={() => commit(null)} />}
+              <CalendarTrigger label={labels.open} />
+            </Group>
+            <Text slot="description" className="hu-date-description">
+              {timeZone === null ? (language.startsWith("en") ? "Workbench time zone is unavailable." : "工作台时区不可用。") : zone}
+              {overlap && occurrence ? ` · ${labels.overlap} · ${labels[occurrence]} (${formatOffset(overlap[occurrence].offset)})` : ""}
+            </Text>
+            <FieldError className="hu-field-error">{error}</FieldError>
+            <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
+              <Calendar className="hu-date-calendar">
+                <CalendarNavigation monthPicker />
+                <MonthGrid currentDay={currentDay} />
+              </Calendar>
+              <AriaTimeField
+                aria-label={labels.time}
+                className="hu-date-box"
+                hourCycle={24}
+                value={state.timeValue && ("day" in state.timeValue ? toTime(state.timeValue) : state.timeValue)}
+                onChange={(next) => {
+                  if (next) state.setTimeValue(next);
+                }}
+                validationBehavior="aria"
+              >
+                <Segments />
+              </AriaTimeField>
+              {overlap && (
+                <RadioGroup aria-label={labels.overlap} className="hu-date-occurrences" value={occurrence ?? null} onChange={(choice) => commit(wall, choice === "later" ? "later" : "earlier")}>
+                  <Radio value="earlier">
+                    {labels.earlier} · {formatOffset(overlap.earlier.offset)}
+                  </Radio>
+                  <Radio value="later">
+                    {labels.later} · {formatOffset(overlap.later.offset)}
+                  </Radio>
+                </RadioGroup>
+              )}
+              {resolved?.kind === "gap" && <span className="hu-field-error">{labels.gap}</span>}
+              <div className="hu-date-actions">
+                {canClear && (
+                  <Button
+                    className="hu-btn"
+                    isDisabled={!wall}
+                    onPress={() => {
+                      commit(null);
+                      state.setOpen(false);
+                    }}
+                  >
+                    {labels.clear}
+                  </Button>
+                )}
+                <Button className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
+                  {labels.today}
+                </Button>
+                <Button className="hu-btn" onPress={() => state.setOpen(false)}>
+                  {labels.done}
+                </Button>
+              </div>
+            </CalendarPopover>
+          </>
+        )}
+      </AriaDatePicker>
+    </I18nProvider>
+  );
+}
+
+function formatOffset(offset: number) {
+  const minutes = Math.abs(offset) / 60_000;
+  const hours = String(Math.floor(minutes / 60)).padStart(2, "0");
+  return `UTC${offset < 0 ? "-" : "+"}${hours}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
+}
+
+interface ClockFieldProps extends DateControlProps {
+  value: string | null;
+  onChange(value: string | null): void;
+}
+
+export function ClockField({ label, disabled, readOnly, required, clearable = !required, showLabel, value, onChange, ...props }: ClockFieldProps) {
+  const language = locale();
+  const anchor = useRef<HTMLDivElement>(null);
+  const labels = dateLabels(language, label);
+  return (
+    <I18nProvider locale={language}>
+      <AriaTimeField
+        {...props}
+        {...(showLabel ? {} : { "aria-label": label })}
+        className="hu-date-control"
+        ref={anchor}
+        value={value ? parseTime(value) : null}
+        hourCycle={24}
+        isDisabled={disabled ?? false}
+        isReadOnly={readOnly ?? false}
+        isRequired={required ?? false}
+        onChange={(next: Time | null) => onChange(next?.toString().slice(0, 5) ?? null)}
+      >
+        {showLabel && <Label className="hu-field-label">{label}</Label>}
+        <div className="hu-date-box">
+          <Segments />
+          {clearable && !disabled && !readOnly && value && <ClearDate label={labels.clearField} anchor={anchor} onClear={() => onChange(null)} />}
+        </div>
+        <FieldError className="hu-field-error" />
+      </AriaTimeField>
+    </I18nProvider>
+  );
+}
+
+export interface DateRange {
+  from: string;
+  to: string;
+}
+
+interface CalendarDateRangeFieldProps extends Omit<DateControlProps, "name"> {
+  value: DateRange | null;
+  timeZone?: string;
+  presets?: readonly { label: string; value: DateRange }[];
+  onChange(value: DateRange | null): void;
+}
+
+export function CalendarDateRangeField({ label, value, disabled, readOnly, required, clearable = !required, showLabel, timeZone, presets = [], onChange, ...props }: CalendarDateRangeFieldProps) {
+  const language = locale();
+  const labels = dateLabels(language, label);
+  const anchor = useRef<HTMLDivElement>(null);
+  const selected = value && { start: readHostDate(value.from)!, end: readHostDate(value.to)! };
+  const currentDay = today(timeZone ?? getLocalTimeZone());
+
+  function update(range: { start: CalendarDate; end: CalendarDate } | null) {
+    onChange(range && { from: range.start.toString(), to: range.end.toString() });
+  }
+
+  return (
+    <I18nProvider locale={language}>
+      <AriaDateRangePicker
+        {...props}
+        {...(showLabel ? {} : { "aria-label": label })}
+        className="hu-date-control"
+        value={selected}
+        placeholderValue={currentDay}
+        {...(language.startsWith("zh") && { firstDayOfWeek: "mon" as const })}
+        isDisabled={disabled ?? false}
+        isReadOnly={readOnly ?? false}
+        isRequired={required ?? false}
+        onChange={update}
+      >
+        {({ state, isOpen }) => (
+          <>
+            {showLabel && <Label className="hu-field-label">{label}</Label>}
+            <Group ref={anchor} className="hu-date-box">
+              <Segments slot="start" />
+              <span aria-hidden>–</span>
+              <Segments slot="end" />
+              <CalendarTrigger label={labels.open} />
+            </Group>
+            <FieldError className="hu-field-error" />
+            <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
+              <RangeCalendar visibleDuration={{ months: 2 }} pageBehavior="single" className="hu-date-range-calendar">
+                <CalendarNavigation />
+                <div className="hu-date-months">
+                  <section>
+                    <CalendarHeading />
+                    <MonthGrid currentDay={currentDay} />
+                  </section>
+                  <section>
+                    <CalendarHeading offset={{ months: 1 }} />
+                    <MonthGrid offset={1} currentDay={currentDay} />
+                  </section>
+                </div>
+              </RangeCalendar>
+              <div className="hu-date-actions">
+                {presets.map((preset) => (
+                  <Button
+                    key={preset.label}
+                    className="hu-btn"
+                    onPress={() => {
+                      onChange(preset.value);
+                      state.setOpen(false);
+                    }}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+                {clearable && (
+                  <Button
+                    className="hu-btn"
+                    isDisabled={!selected}
+                    onPress={() => {
+                      state.setValue(null);
+                      state.setOpen(false);
+                    }}
+                  >
+                    {labels.clear}
+                  </Button>
+                )}
+              </div>
+            </CalendarPopover>
+          </>
+        )}
+      </AriaDateRangePicker>
+    </I18nProvider>
+  );
+}

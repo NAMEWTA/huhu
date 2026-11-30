@@ -42,61 +42,216 @@
   min-width: 0;
   min-height: 0;
 }
-.hu-datetime {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  max-inline-size: 100%;
-}
-.hu-datetime input {
-  width: auto;
+.hu-date-control {
+  display: grid;
+  gap: var(--space-1);
   min-inline-size: 0;
-  max-inline-size: 100%;
-  color-scheme: inherit;
-  flex: 1 1 8rem;
 }
-.hu-datetime-error {
-  flex-basis: 100%;
-}
-.hu-datetime input[type="date"]::-webkit-calendar-picker-indicator {
-  display: none;
-}
-.hu-date-calendar {
-  box-sizing: border-box;
-  inline-size: min(19rem, var(--radix-popover-content-available-width, 19rem));
-  max-block-size: var(--radix-popover-content-available-height);
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 12px;
-  color: var(--text);
-  background: var(--panel);
+
+.hu-date-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: var(--control-h);
+  padding-inline: var(--space-2) var(--space-1);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--fs-list);
+}
+
+.hu-date-box[data-invalid] {
+  border-color: var(--danger);
+}
+
+.hu-date-box[data-disabled],
+.hu-date-control[data-disabled] .hu-date-box {
+  opacity: 0.55;
+}
+
+.hu-date-segments {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hu-date-segment {
+  padding-inline: 2px;
+  border-radius: var(--radius-control);
+  text-align: center;
+}
+
+.hu-date-segment[data-placeholder] {
+  color: var(--muted);
+}
+
+.hu-date-segment[contenteditable="true"] {
+  cursor: text;
+}
+
+.hu-date-segment:focus-visible,
+.hu-date-icon:focus-visible,
+.hu-date-day:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.hu-date-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: calc(var(--control-h) - 2px);
+  min-block-size: calc(var(--control-h) - 2px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+}
+
+.hu-date-icon:hover:not(:disabled),
+.hu-date-day[data-hovered] {
+  background: var(--muted-bg);
+  color: var(--text);
+}
+
+.hu-date-description {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+
+.hu-date-popover {
+  box-sizing: border-box;
+  max-inline-size: calc(100vw - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--text);
   box-shadow: var(--shadow-popover);
 }
-.hu-date-parts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.hu-date-parts label {
-  flex: 1 1 4.5rem;
+
+.hu-date-popup {
   display: grid;
-  gap: 4px;
-  min-inline-size: 0;
+  gap: var(--space-2);
+  font-size: var(--fs-list);
 }
-.hu-date-parts :is(input, select) {
+
+.hu-date-navigation,
+.hu-date-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.hu-date-navigation h2,
+.hu-date-months h2 {
+  margin: 0;
+  font-size: inherit;
+  text-align: center;
+}
+
+.hu-date-month-picker {
+  min-inline-size: 0;
+  min-block-size: var(--control-h);
+}
+
+.hu-date-grid {
   inline-size: 100%;
-  min-inline-size: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+  text-align: center;
 }
-.hu-date-calendar-actions {
+
+.hu-date-grid th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.hu-date-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-inline-size: 2ch;
+  min-block-size: var(--control-h);
+  border-radius: var(--radius-control);
+  cursor: default;
+}
+
+.hu-date-day[data-outside-month] {
+  visibility: hidden;
+}
+
+.hu-date-day[data-selected] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.hu-date-day[data-current-day]::after {
+  position: absolute;
+  inset-block-end: 2px;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.hu-date-calendar,
+.hu-date-months > section {
+  inline-size: min(17rem, calc(100vw - 52px));
+}
+
+.hu-date-months {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-block-start: 8px;
+  gap: var(--space-3);
 }
+
+.hu-date-range-calendar {
+  inline-size: min(calc(34rem + var(--space-3)), calc(100vw - 46px));
+}
+
+.hu-date-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.hu-date-actions > button {
+  min-block-size: var(--control-h);
+  border-radius: var(--radius-control);
+}
+
+.hu-date-occurrences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.hu-date-occurrences > label {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-h);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.hu-date-occurrences > label[data-selected] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .hu-month-calendar {
   flex: 0 0 auto;
   display: grid;

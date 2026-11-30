@@ -63,7 +63,7 @@ export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targ
   return (
     <details
       ref={details}
-      className="hu-card-alt hu-stack"
+      className="hu-card hu-stack"
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
         if (!event.currentTarget.open) clearPreview();

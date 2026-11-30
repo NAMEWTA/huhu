@@ -184,7 +184,7 @@ export function RoutePanel({
         </label>
       </div>
       <OutboundProxyPanel />
-      <fieldset className="hu-card-alt hu-stack" disabled={Boolean(saving)}>
+      <fieldset className="hu-card hu-stack" disabled={Boolean(saving)}>
         <legend>批量路由</legend>
         <div className="ssh-workspace-controls">
           <span>
@@ -248,7 +248,7 @@ export function RoutePanel({
       )}
       {visible.length === 0 && <EmptyState title="没有匹配的目标主机" />}
       {[...groups].map(([group, members]) => (
-        <section key={group} className="hu-card-alt hu-stack">
+        <section key={group} className="hu-card hu-stack">
           <h3>{groupByJump ? (group ? (byId.get(group)?.name ?? "跳板不可用") : "直连主机") : "目标主机"}</h3>
           {members.map((host) => {
             const target = new Set([host.id]);

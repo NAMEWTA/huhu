@@ -90,7 +90,7 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
         aria-label={t.sync.settings}
       >
         <div className="hu-sync-settings-grid">
-          <section className="hu-settings-section hu-card-alt hu-sync-fields">
+          <section className="hu-settings-section hu-card hu-sync-fields">
             <h2>连接信息</h2>
             <label>
               {t.sync.remote}
@@ -101,7 +101,7 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
               <input className="hu-input" data-testid="sync-branch" disabled={busy || readOnly} value={branch} onChange={(e) => setBranch(e.target.value)} />
             </label>
           </section>
-          <section className="hu-settings-section hu-card-alt">
+          <section className="hu-settings-section hu-card">
             <h2>同步行为</h2>
             <fieldset className="hu-sync-fields" disabled={busy || readOnly || !cfg.periodics}>
               <legend>{t.sync.mode}</legend>
@@ -161,7 +161,7 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
             </div>
           </section>
         </div>
-        <section className="hu-settings-section hu-card-alt hu-sync-fields">
+        <section className="hu-settings-section hu-card hu-sync-fields">
           <h2>排除规则</h2>
           <label>
             {t.sync.exclude}

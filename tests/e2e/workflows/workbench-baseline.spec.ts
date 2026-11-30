@@ -1,3 +1,4 @@
+import { dateSegment, expectDate, fillDate } from "../helpers/date-fields.js";
 import { chromium, expect, test, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -286,7 +287,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await taskNew.click();
     const task = page.getByTestId("task-editor");
     await expect(task).toBeVisible();
-    await expect(page.getByTestId("task-due")).toHaveValue("");
+    await expect(dateSegment(page.getByTestId("task-due"), "year")).toHaveAttribute("data-placeholder", "true");
     const project = task.getByTestId("task-project");
     await project.focus();
     const projectList = task.getByRole("listbox", { name: "任务项目" });
@@ -309,7 +310,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     const dateButton = task.getByRole("button", { name: "选择截止日期" });
     await dateButton.click();
     let calendar = task.getByRole("dialog", { name: "选择截止日期" });
-    await expect(calendar.getByLabel("月", { exact: true }).locator('option[value="11"]')).toHaveText("十一月");
+    await expect(calendar.getByRole("columnheader").first()).toHaveText(/一/);
     expect(
       await calendar.evaluate((element) => {
         const probe = document.createElement("span");
@@ -339,27 +340,25 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     const englishDateButton = task.getByRole("button", { name: "Choose 截止日期" });
     await englishDateButton.click();
     calendar = task.getByRole("dialog", { name: "Choose 截止日期" });
-    await expect(calendar.getByLabel("Month", { exact: true }).locator('option[value="11"]')).toHaveText("November");
-    await calendar.getByLabel("Year", { exact: true }).fill("2028");
-    await calendar.getByLabel("Month", { exact: true }).selectOption("2");
-    await calendar.getByLabel("Day", { exact: true }).selectOption("29");
-    await calendar.getByRole("button", { name: "Apply" }).click();
-    const due = task.getByTestId("task-due");
-    await expect(due).toHaveValue("2028-02-29");
-    await englishDateButton.click();
-    await calendar.getByLabel("Year", { exact: true }).fill("2027");
-    await expect(calendar.getByRole("button", { name: "Apply" })).toBeDisabled();
+    await expect(calendar.getByRole("columnheader").first()).toHaveText(/Sun/);
     await page.keyboard.press("Escape");
-    await expect(due).toHaveValue("2028-02-29");
+    await expect(englishDateButton).toBeFocused();
+    const due = task.getByTestId("task-due");
+    await fillDate(due, "2028-02-29");
+    await expectDate(due, "2028-02-29");
+    await englishDateButton.click();
+    await expect(calendar.getByRole("gridcell", { selected: true })).toContainText("29");
+    await page.keyboard.press("Escape");
+    await expectDate(due, "2028-02-29");
     await expect(englishDateButton).toBeFocused();
     await englishDateButton.click();
     await calendar.getByRole("button", { name: "Clear", exact: true }).click();
-    await expect(due).toHaveValue("");
+    await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
     await expect(englishDateButton).toBeFocused();
-    await due.fill("2028-02-29");
+    await fillDate(due, "2028-02-29");
     await task.getByRole("button", { name: "Clear 截止日期" }).click();
-    await expect(due).toHaveValue("");
-    await expect(due).toBeFocused();
+    await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
+    await expect(dateSegment(due, "month")).toBeFocused();
     await task.getByTestId("task-save").click();
     await expect(task).toBeHidden();
     const tasks = await call<{ title: string; due: string | null }[]>(page, "tasks.list", { category: "all" });

@@ -1,3 +1,4 @@
+import { fillTime } from "../helpers/date-fields.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -854,7 +855,7 @@ test("AW3：保存请求在途时退出不被取消，响应返回后桌面进�
     await editor.getByTestId("rule-provider").selectOption("claude");
     await editor.getByTestId("rule-prompt").fill("请整理本周的工作记录，写成周报。");
     await editor.getByTestId("rule-preset").selectOption("daily");
-    await editor.getByLabel("时刻", { exact: true }).fill("09:30");
+    await fillTime(editor.getByRole("group", { name: "时刻", exact: true }), "09:30");
     await page.route("**/api/v1/call", async (route) => {
       if (!route.request().postData()?.includes("automations.create")) return route.fallback();
       createHeld = true;

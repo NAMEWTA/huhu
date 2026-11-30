@@ -6,6 +6,6 @@ export function focusOpenedModule(ui: StoreApi<UiState>, module: string): void {
   requestAnimationFrame(() => {
     const state = ui.getState();
     if (state.activeModule !== module || state.paletteOpen || document.querySelector("dialog[open]")) return;
-    document.querySelector<HTMLElement>('.hu-tab-list [aria-current="page"]')?.focus();
+    document.querySelector<HTMLElement>('[data-testid="workbench-tabs"] [role="tab"][aria-selected="true"]')?.focus();
   });
 }

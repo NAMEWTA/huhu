@@ -47,7 +47,7 @@ export function DashboardCatalog({ definitions, instances, allowed, unavailableR
           const canAdd = definition.maxInstances === null || existing.length < definition.maxInstances;
           const action = !available ? "当前不可用" : !canAdd ? "已添加" : existing.length ? "再添加一个" : "添加";
           return (
-            <article className="hu-card-alt hu-dashboard-catalog-card" key={type} aria-labelledby={titleId}>
+            <article className="hu-card hu-dashboard-catalog-card" key={type} aria-labelledby={titleId}>
               <header>
                 <h3 id={titleId}>{definition.title}</h3>
                 <small>{sourceName(definition.owner)}</small>

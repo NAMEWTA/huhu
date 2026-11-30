@@ -152,7 +152,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
         />
         <div className="shell-system-scroll hu-scroll" tabIndex={0} role="region" aria-label="健康中心内容">
           {section === "notifications" ? (
-            <section className="hu-card-alt">
+            <section className="hu-panel-frame">
               <div className="shell-card-head">
                 <h2>
                   通知 <Badge>{unread} 未读</Badge>
@@ -192,7 +192,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
           ) : section === "logs" ? (
             <>
               <SearchBox value={query} onChange={setQuery} placeholder="搜索事件内容或来源…" />
-              <section className="hu-card-alt shell-system-section">
+              <section className="hu-panel-frame shell-system-section">
                 <DataTable
                   label="事件日志"
                   rows={events.data?.events ?? []}
@@ -215,7 +215,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
             </>
           ) : (
             <>
-              <div className="hu-health-hero hu-card-alt">
+              <div className="hu-health-hero hu-card">
                 <div className="shell-health-orb">
                   <HeartPulse size={36} aria-hidden />
                 </div>
@@ -225,7 +225,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                 </div>
                 <Badge tone={running ? "warning" : overall === "error" ? "danger" : overall === "warning" ? "warning" : overall ? "success" : "neutral"}>{running ? "检查中" : overall ? "LOCAL READY" : "未检查"}</Badge>
               </div>
-              <section className="hu-card-alt shell-system-section">
+              <section className="hu-panel-frame shell-system-section">
                 {result === null
                   ? UNCHECKED.map((title) => (
                       <div className="hu-health-check" key={title} data-testid="health-check" data-status="unchecked">
