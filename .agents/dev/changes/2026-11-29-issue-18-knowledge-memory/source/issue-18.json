@@ -11,10 +11,34 @@
   "labels": [],
   "number": 18,
   "state": "OPEN",
-  "title": "[知识库长期记忆] Markdown 原件 + 分层混合检索 + 增量 Wiki，统一通过 MCP / CLI 服务外部 Harness",
-  "updatedAt": "2026-11-29T06:24:59Z",
+  "title": "[知识库统一架构] 原始资料 + 持续更新的 Wiki + 长期记忆，复刻 Knowledge Wiki 并统一 MCP / CLI",
+  "updatedAt": "2026-11-30T04:28:22Z",
   "url": "https://github.com/NAMEWTA/huhu/issues/18",
-  "bodyFile": "issue-18.md",
-  "bodySha256": "5bd833c09a349ba5af35878000ad4e75eaec67e0a29d9688098b1a4043861cc2",
-  "retrievedAt": "2026-11-29T14:40:42+00:00"
+  "retrievedAt": "2026-11-30T06:34:31+00:00",
+  "rechecked": "2026-11-30 本地同步前再次读取，正文除末尾换行外逐字节一致",
+  "bodyFile": "issue-18-20261130T063431Z.md",
+  "bodySha256": "10c0e470a77ea7a7857c8d747238b7e1d0bd71507df6b20d23e06500a7f750d7",
+  "localSpec": {
+    "file": "../spec.md",
+    "sha256": "80e4bb9647452020438506774a8138cb74fafef51d285dcef0386e0ff70c0139",
+    "differsFromBodyIn": [
+      "§0 前的第二段引用：改为已同步说明",
+      "§19 表末行：Change 已同步",
+      "§23 末句：下一步由 M0 冻结合同"
+    ]
+  },
+  "snapshots": [
+    {
+      "file": "issue-18.md",
+      "note": "2026-11-29 修订前原文"
+    },
+    {
+      "file": "issue-18-20261129T145625Z.md",
+      "note": "2026-11-29 发布版，等于当时的 spec.md，见 publication.json"
+    },
+    {
+      "file": "issue-18-20261130T063431Z.md",
+      "note": "2026-11-30 用户改写为统一知识库架构的正文"
+    }
+  ]
 }

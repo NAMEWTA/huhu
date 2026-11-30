@@ -1,6 +1,6 @@
 # #18 知识库长期记忆决策记录
 
-2026-11-30（台北）复核。此处记录会改变实现顺序、授权或验收的取舍。正式规格涵盖 11 条用户旅程、72 项验收和 M0–M11。[规格](spec.md) · [修订前原文](source/issue-18.md) · [现行 Issue 快照](source/issue-18-20261129T145625Z.md) · [发布记录](source/publication.json) · [计划](plan.md)
+2026-11-30（台北）复核。此处记录会改变实现顺序、授权或验收的取舍。正式规格涵盖 15 条用户旅程、A01–A72 与 K01–K24 验收和 M0–M11（M7、M9 各分 a/b）。[规格](spec.md) · [现行 Issue 快照](source/issue-18-20261130T063431Z.md) · [11/29 发布版](source/issue-18-20261129T145625Z.md) · [修订前原文](source/issue-18.md) · [来源记录](source/issue-18.json) · [计划](plan.md)
 
 ## 2026-11-30 用户补充：不做兼容
 
@@ -10,12 +10,30 @@
 
 | 决定 | 理由与可观察后果 | 归属 |
 | --- | --- | --- |
-| Markdown 是接纳后的内容原件，耐久治理记录决定可见修订、来源、批准及墓碑，SQLite 可重建 | 外部编辑有价值，但一份 MD 或一份陈旧索引均不足以恢复权限。已有同名目录先预览、允许取消。文件、治理与待办在同一发布代次可恢复。 | [语义文件](tasks/M01-semantic-files.md) · [发布](tasks/M02-publication.md) |
-| 主体与用途先限定候选，再在许可集合内分别计算词法和向量 Top-K，按排名融合 | 先全库取 K 个再过滤会漏掉合法排位，也可能从排名或计数暴露权限外资料。快照、回执、事件重放、草稿和导出都要按当前治理重新判断。 | [授权](tasks/M03-authorization.md) · [分层快照](tasks/M04-explicit-memory.md) · [检索](tasks/M06-hybrid-search.md) |
+| Markdown 是接纳后的内容原件，耐久治理记录决定可见修订、来源、批准及墓碑，SQLite 可重建 | 外部编辑有价值，但一份 MD 或一份陈旧索引均不足以恢复权限。已有同名目录先预览、允许取消。文件、治理与待办在同一发布代次可恢复。 | [来源与治理](tasks/M01-sources-governance.md) · [发布](tasks/M02-publication.md) |
+| 主体与用途先限定候选，再在许可集合内分别计算词法和向量 Top-K，按排名融合 | 先全库取 K 个再过滤会漏掉合法排位，也可能从排名或计数暴露权限外资料。快照、回执、事件重放、草稿和导出都要按当前治理重新判断。 | [授权](tasks/M03-authorization.md) · [统一读](tasks/M04-unified-read-memory.md) · [检索](tasks/M06-hybrid-search.md) |
 | 显式“记住”与后台候选共用提交器。历史须有可回读的准确原句和来源代次 | 预览截断、fork 副本、工具回声和同源多次引用都会扭曲证据。L0 导航/L1 记忆/L2 原证据分别按预算、需要与用途开放，已发给外部客户端的内容由其管理。 | [历史摄取](tasks/M05-evidence-ingestion.md) · [客户端契约](tasks/M10-skills-clients.md) |
-| 整理由 Automations 运行，Notes 保存耐久工作意图和断点 | 暂停允许一次明确的手动发生，重启后按计划和工作意图追补。删除计划后不得自建。提交前复核租约及治理代次，丢弃迟到结果。 | [自动化](tasks/M07-automation.md) |
+| 整理由 Automations 运行，Notes 保存耐久工作意图和断点 | 暂停允许一次明确的手动发生，重启后按计划和工作意图追补。删除计划后不得自建。提交前复核租约及治理代次，丢弃迟到结果。 | [知识计划](tasks/M07a-knowledge-plans.md) · [持续整理](tasks/M07b-consolidation.md) |
 | 更正保留有效时间与获知时间。遗忘先阻断读取，再逐项清理派生副本 | 历史查询可以解释当时的决定。旧索引、在途整理、历史回执、影子 Git 和旧备份均不可让已遗忘内容重新可见。恢复缺治理时隔离。已分发的外部副本单列处理边界。 | [遗忘与恢复](tasks/M08-time-forget-restore.md) |
-| Wiki 按受影响的结论和页面重编，保留人工块。Skills 草案按内容 hash 单独批准 | 来源更正应触及引用它的结论。撤销证据后派生结论/Skills 失效。同步 Wiki 必须检查导出用途和待推祖先。审批经验草案不会安装 Harness Hook。 | [Wiki](tasks/M09-wiki.md) · [Skills](tasks/M10-skills-clients.md) |
+| Wiki 按受影响的结论和页面重编，保留人工块。Skills 草案按内容 hash 单独批准 | 来源更正应触及引用它的结论。撤销证据后派生结论/Skills 失效。同步 Wiki 必须检查导出用途和待推祖先。审批经验草案不会安装 Harness Hook。 | [首条 Wiki](tasks/M09a-first-wiki.md) · [Wiki 维护](tasks/M09b-wiki-maintenance.md) · [Skills](tasks/M10-skills-clients.md) |
+
+## 2026-11-30 Issue 方案修订：统一知识库
+
+用户在 Issue #18 中把方案从“给记忆加 Wiki”改为“整个知识库的一套来源与证据底座，原文、Wiki、记忆三种读取方式”，并要求复制复刻 Anthropic knowledge-wiki@4a4224bd。Issue 正文写明“与旧稿冲突时以本正文和 11/30 用户决定为准”。本次按新正文同步了 `spec.md`、`plan.md` 与全部票据。下面只记录改变实现顺序或验收口径的部分，完整内容见规格。
+
+| 变化 | 规格位置 | 对实施的影响 |
+| --- | --- | --- |
+| 原始资料优先：现有笔记、目录、附件留在原处，复用 Notes ID 作为来源身份，不先复制到 Evidence，不要求每篇笔记先转成记忆 | §0 第 1 条、§1、§5 | M1 改为“来源与共同治理”，覆盖整个 Vault 的来源登记和格式覆盖状态（K01、K02） |
+| Source/Revision/Evidence/Claim/Scope/Publication 是共同模型，Wiki 与 Memory 都是其上的视图 | §0 第 2 条、§2.0、§6.0 | 同一事实三处读取共用来源修订与根证据（K03）；回流不增加独立证据 |
+| 公共读取面统一为 `knowledge.*`，`memory.*` 管准入与遗忘，`wiki.*` 管编译与版本；旧稿的 `memory.search/read/context`、`wiki.search/read` 不再实现，也不留别名 | §0 第 4 条、§16.1 | M0 冻结实际能力名；M4 交付 `knowledge.describe/search/read/context`，带 `view=raw/wiki/memory/auto` |
+| Wiki 编译复刻 Extractor → Resolver → Analyzer → Organizer，单 writer 发布；prompt 与常量先复制原文再适配 | §3、§14.2 | M0 登记 R16-a 至 R16-i；M9a 实现四阶段与 staging/CAS |
+| 新增 collectionId/corpusEpoch/membershipRulesRevision：新文档即使不在旧依赖图里，也让旧页的“已核当前语料”失效 | §14.3 | M9a 实现集合 epoch 与保守重审（K10–K12） |
+| freshness 与 coverage 是查询合同：`required` 时 stale Wiki 不作为当前结论，auto 回原文并说明缺口 | §9.4 | M9a 验收 K14、U14 |
+| 实施顺序改为先完成原文 → Wiki → Agent 的可用闭环。第一可用切片是 M0–M4 加 M7a、M9a；向量、全面会话提取和 Skills 都移到其后 | §20 | M7 拆为 M7a（计划与模型适配器）与 M7b（持续整理），M9 拆为 M9a（首条闭环）与 M9b（规模、回滚、Git 同步）。M6 只依赖 M4；M8 依赖 M7b 与 M9a |
+| 界面随可用里程碑交付，不全部留到 M11；知识库内增加“全部资料 / Wiki / 记忆”视图，不新增顶层应用或第二编辑器 | §18 | M4、M9a 各带本阶段界面；原型需覆盖 Wiki 首页、页面、构建状态与来源侧栏 |
+| 新增 U12–U15 旅程与 K01–K24 验收；A01–A72 保留编号 | §2.3、§21 | 逐票覆盖已核对，见[计划](plan.md) |
+
+本 Change 已在本地同步。Issue 正文中“仓库 Change 尚未与本轮正文同步”一句在同步后已不准确，`spec.md` 对此写了本地说明（见 `source/issue-18.json` 的差异清单）；是否修改 Issue 正文由用户决定。
 
 ## 与 #19、#20 的接手约定
 
