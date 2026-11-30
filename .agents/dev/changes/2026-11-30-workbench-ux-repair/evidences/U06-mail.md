@@ -8,8 +8,8 @@
 
 - 邮件主页由页签切换改为账号／会话／阅读三栏。账号栏按提供商分组，实际显示未读、同步及配置过的文件夹。中栏提供搜索、写信和时间筛选。窄窗从“切换邮箱”打开账号栏，更窄时在会话列表和阅读之间切换，返回将焦点交给原控件。无账号时，中栏提供“添加第一个邮箱”，宽窗保留三栏。
 - 阅读区按主题分隔往来，显示收发气泡。打开邮件后可读取正文、复制、查看原文或开始回复。回复可在底部编辑并用 Ctrl／⌘+Enter 提交。写信、全局搜索、草稿、发件箱走工作台对话框。认证和收件人错误贴字段显示，稿件关闭支持继续编辑、保存或丢弃。
-- 从固定 one-mail 源码移植工作区、账号列表、会话列表和阅读区布局，并以共享 `PageLayout`、`Dialog`、`Field`、`EmptyState` 接入 Huhu 的同步、缓存、草稿、投递和 AI 入口。[七个固定源文件和落点](../../../../docs/upstream/ledger.md#工作台第二波固定来源)
-- 与上游对照时需关注三个已知差别。无账号使用已确认原型的三栏空态，上游使用单独的开户流程。会话列表以公开参与者、主题、时间、未读和邮件数／文件夹作摘要，当前列表能力只返回元数据。展开具体气泡后才加载该封正文并触发现有的可见性与已读规则。[已确认原型 M1](../prototype-review.md#覆盖矩阵) · [上游工作区](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/features/mailbox/mailbox-workspace/mailbox-workspace-view.tsx)
+- 从固定 one-mail 源码移植工作区、账号列表、会话列表和阅读区布局，并以共享 `PageLayout`、`Dialog`、`Field`、`EmptyState` 接入 Huhu 的同步、缓存、草稿、投递和 AI 入口。[七个固定源文件和落点](../../../../../docs/upstream/ledger.md#工作台第二波待移植来源)
+- 与上游对照时需关注三个已知差别。无账号使用已确认原型的三栏空态，上游使用单独的开户流程。会话列表以公开参与者、主题、时间、未读和邮件数／文件夹作摘要，当前列表能力只返回元数据。展开具体气泡后才加载该封正文并触发现有的可见性与已读规则。[已确认原型 M1](../prototype-review.md#需求与场景覆盖) · [上游工作区](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/features/mailbox/mailbox-workspace/mailbox-workspace-view.tsx)
 
 ### Linux 已运行
 
