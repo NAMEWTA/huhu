@@ -6,7 +6,7 @@ import { CapabilityIntentKeySchema, CapabilityOperationLookupSchema, errors, typ
 import { buildGuideFiles, guideManual } from "@huhu/plugin-agent-guide/shared";
 import type { EngineMode } from "@huhu/vault";
 
-export const VERSION = "0.0.3-rc.1";
+export const VERSION = "0.0.4-rc.1";
 
 /** 运行 CLI，返回退出码。 */
 export async function run(argv: string[], io: { out: (s: string) => void; err: (s: string) => void } = { out: (s) => process.stdout.write(s + "\n"), err: (s) => process.stderr.write(s + "\n") }): Promise<number> {

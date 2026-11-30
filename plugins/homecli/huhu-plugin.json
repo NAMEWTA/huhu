@@ -2,7 +2,7 @@
   "id": "homecli",
   "title": "homecli",
   "description": "CLI 工作台。管理本机和远程工作区、分栏终端与原生会话历史。",
-  "version": "0.0.3-rc.1",
+  "version": "0.0.4-rc.1",
   "origin": "builtin",
   "dependsOn": [],
   "optionalDeps": ["safe", "tasks"],
