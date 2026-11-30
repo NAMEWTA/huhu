@@ -225,3 +225,40 @@ Linux 验证按文件和包串行持 `/home/wta/projects/huhu/temp/dev/verify.lo
 - `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/task08-ssh-typecheck.log)
 
 本轮 Linux Playwright 和真实浏览器保存选择器待 Lead 验收。真实 SSH 主机和密钥、真实远程机器、Windows/macOS 与 release 打包为未验证（用户自测）。
+
+### 全量 Vitest 与静态检查回归（t246 task01）
+
+**实施完成，待 Lead 在整合候选验收。** 从 `6c19d729` 快进到 `0babd8fe`。Lead 全量日志中的七个失败均可逐文件复现。[全量原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/final-vitest.log)
+
+- Vault 包导出对 Mail 和 SSH 的便携定义校验摘要。知识库的分享筛选原先排除了整个模块凭据目录，造成这些文件未入包。Engine 现在用同一组精确路径配置知识库筛选和外部包选择，再逐项校验摘要。CLI 和 HTTP MCP 的夹具验证恢复账号、SSH 主机、受管邮件附件与 Safe，且导出不包含设备秘密和未列入的模块文件。
+- SSH 能力目录逐名核对新增的七个快连和四个分块上传能力，继续断言默认关闭。密码测试验证 Web 拒绝 Engine 本机身份文件，且拒绝后主机目录只有原记录。既有获邀 Web 四跳夹具验证浏览器可以保存密码主机。
+- 转发夹具先删除转发规则，再移除引用的主机。只修清理后，两条用例从 `ssh.hosts.remove: INVALID_INPUT` 定位到创建规则需要管理授权。用例继续验证授权路由内可重放休眠规则的重命名和删除、运行中拒绝，以及授权收回后的行为。[只修清理后的诊断日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-probe-ssh-resources.log)
+- Versioning 补配用例精确断言持久化的四个默认排除目录，同时核对补配前零联网、Safe 原件和补配后只恢复一次同步。SSH 另删除三处无用导入和两处多余展开。沿用 Huhu 的描述符、备份快照、路由守卫和现有测试夹具。
+
+修复提交 `92bfc0245eb8ee88c74675711c238b559dc43a6c`、`155a81f7c77aaafd89c50b9c68cf57710572b3b8`、`537d67d74fa942eb10f17c92a3a6e4ea4f293e1b`。下列命令以 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm exec vitest run` 为前缀，逐文件执行。
+
+| Vitest 路径与筛选 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `plugins/ssh/test/domain-exposure.engine.test.ts` | [2 失败，1 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-before-ssh-exposure.log) | [3 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-ssh-exposure.log) |
+| `plugins/ssh/test/host-auth.engine.test.ts` | [1 失败，10 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-before-ssh-auth.log) | [11 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-ssh-auth.log) |
+| `plugins/ssh/test/public-resources.engine.test.ts -t 'scopes forwarding reads and dormant configuration edits to current authorized routes'` | [2 失败，63 项按名称跳过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-before-ssh-resources.log) | [2 通过，63 项按名称跳过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-ssh-resources.log) |
+| `plugins/mail/test/tool-exposure.test.ts` | [2 失败，3 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-before-mail.log) | [5 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-mail.log) |
+| `plugins/versioning/test/remote-auth.engine.test.ts` | [1 失败，5 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-before-versioning.log) | [6 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-versioning.log) |
+
+
+- `pnpm exec vitest run plugins/ssh/test/web-journey.engine.test.ts`，[1 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-ssh-web.log)。
+- `pnpm exec vitest run plugins/ssh/test/forwarding.engine.test.ts -t 'Automations manages a tunnel plan and recovers only an interrupted listener'`，[1 通过，7 项按名称跳过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-ssh-forwarding.log)。
+- `pnpm exec vitest run plugins/ssh/test/terminal-runtime.test.ts`，[5 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-ssh-terminal.log)。
+- `pnpm exec vitest run plugins/notes/test/knowledge-vault-purpose.engine.test.ts`，[2 通过](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-notes-export.log)。
+- `pnpm --filter @huhu/engine run typecheck`，[0 错误](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-engine-types.log)。
+- `pnpm --filter @huhu/plugin-notes run typecheck`，[0 错误](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-notes-types.log)。
+- `pnpm --filter @huhu/plugin-ssh run typecheck`，[0 错误](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-ssh-types.log)。
+- `pnpm --filter @huhu/plugin-versioning run typecheck`，[0 错误](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-versioning-types.log)。
+- `pnpm exec oxlint -c oxlint.json` 检查本轮 11 个 TypeScript 改动文件，退出码 0。 `git diff --check` 通过。[定向 Oxlint 日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-after-oxlint.log)
+
+Lead 在整合候选上复查现有 Playwright 用例。
+
+- `tests/e2e/ssh/lifecycle.spec.ts` · H12.1 新格式备份恢复主机和跳板路由，重配设备凭据后可连接
+- `tests/e2e/ssh/invited-journey.spec.ts` · B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端文件边界
+
+全量 Vitest、全仓 lint（含 Stylelint 和 CSS 检查）、Knip、整合候选的 Playwright 与 44 项签收由 Lead 完成。Windows、macOS、真实 SSH 主机与密钥、真实远程机器、release 打包为未验证（用户自测）。
