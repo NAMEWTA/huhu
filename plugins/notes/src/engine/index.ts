@@ -15,10 +15,12 @@ import { archiveCapabilityDescriptors, registerArchiveCapabilities } from "./arc
 import { MAX_ATTACH_BYTES } from "../shared/attachments.js";
 import { assertUnlinkedPath, ordinaryNotePath } from "./vault-path.js";
 import { NotesService } from "./service.js";
+import { KnowledgeCatalog } from "./knowledge/catalog.js";
 
 export { NotesService } from "./service.js";
 export { ArchivesService } from "./archives/service.js";
 export { CommentsService } from "./comments/service.js";
+export { KnowledgeCatalog } from "./knowledge/catalog.js";
 
 const publicTool = { plugin: "notes", risk: "normal", exposable: true, defaultExposed: false } as const;
 const Path = z.object({ path: z.string().min(1) });
@@ -497,6 +499,14 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
     noteId: (rel) => svc.noteId(rel),
     publish: (t, p) => api.events.publish(t, p),
     now: opts.now ?? (() => new Date()),
+  });
+  const knowledge = new KnowledgeCatalog(files, ops, svc, now);
+  api.provide("knowledgeCatalog", knowledge);
+  const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).catch(() => { knowledge.reconcileFailed = true; });
+  api.events.subscribe((event) => {
+    if (event.type !== "vault.fileChanged") return;
+    const { path, from } = event.payload as { path: string; from?: string };
+    void knowledgeReady.then(() => knowledge.reconcile(from ? [from, path] : [path])).catch(() => undefined);
   });
   const migrated = Promise.resolve().then(() => comments.migrateLegacy(ops));
   const author = (caller: string) => (isWorkbenchCaller(caller) ? "我" : caller);

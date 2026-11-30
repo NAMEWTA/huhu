@@ -1,0 +1,251 @@
+import { randomUUID } from "node:crypto";
+import {
+  HuhuError, KnowledgeEpochs, KnowledgeHash, KnowledgePublication, KnowledgePublicationManifest,
+  KnowledgeSequence, KnowledgeVaultPath, errors,
+} from "@huhu/contracts";
+import { versionOf, type OperationLog, type OpStep, type VaultFiles } from "@huhu/vault";
+import { z } from "zod";
+import { hashKnowledgeBytes } from "./normalize-source.js";
+
+export const KNOWLEDGE_DIR = ".huhu/knowledge";
+export const PUBLICATION_PATH = `${KNOWLEDGE_DIR}/publication.json`;
+const COMMIT_KIND = "knowledge-publication";
+
+const CommitProof = z.strictObject({
+  opId: z.string().regex(/^knowledge-[0-9a-f-]+$/),
+  commitSeq: KnowledgeSequence,
+  publicationHash: KnowledgeHash,
+});
+const Receipt = z.strictObject({
+  opId: CommitProof.shape.opId,
+  commitSeq: KnowledgeSequence,
+  fingerprint: KnowledgeHash,
+});
+type Receipt = z.infer<typeof Receipt>;
+export const KnowledgeWorkIntent = z.strictObject({
+  key: z.string().min(1),
+  kind: z.enum(["reconcile", "index", "wiki"]),
+  path: KnowledgeVaultPath,
+  status: z.literal("pending"),
+});
+export type KnowledgeWorkIntent = z.infer<typeof KnowledgeWorkIntent>;
+
+type WriteStep = Extract<OpStep, { action: "write" }>;
+type FileEntry = KnowledgePublicationManifest["files"][number];
+type Epochs = z.infer<typeof KnowledgeEpochs>;
+type WriterHooks = Pick<NonNullable<Parameters<OperationLog["run"]>[3]>, "afterPrepare" | "afterPublish" | "afterStep"> & {
+  afterCommitted?: () => void;
+};
+export interface KnowledgeCommit {
+  expectedCommitSeq: number;
+  expectedEpochs?: Epochs;
+  epochs?: Epochs;
+  intentKey: string;
+  fingerprint: string;
+  writes: readonly WriteStep[];
+  work?: readonly KnowledgeWorkIntent[];
+  fence?: () => void;
+}
+
+export const publicationPending = () => new HuhuError("VERSION_CONFLICT", "知识发布待恢复", { details: { reason: "SOURCE_PENDING_RECONCILIATION" } });
+const sourceChanged = () => new HuhuError("VERSION_CONFLICT", "来源内容与发布的修订不符", { details: { reason: "SOURCE_CHANGED" } });
+const proofPath = (seq: number) => `${KNOWLEDGE_DIR}/commits/${seq}.json`;
+const intentPath = (key: string) => `${KNOWLEDGE_DIR}/intents/${hashKnowledgeBytes(key)}.json`;
+const jsonBytes = (data: unknown) => Buffer.from(JSON.stringify(data) + "\n");
+const parse = <T>(schema: z.ZodType<T>, bytes: Uint8Array): T => schema.parse(JSON.parse(Buffer.from(bytes).toString("utf8")));
+
+export class KnowledgeSnapshot {
+  private readonly filesByLogicalPath: ReadonlyMap<string, FileEntry>;
+
+  constructor(
+    private readonly files: VaultFiles,
+    readonly publication: KnowledgePublication | null,
+    readonly manifest: KnowledgePublicationManifest,
+  ) {
+    this.filesByLogicalPath = new Map(manifest.files.map((entry) => [entry.logicalPath, entry]));
+    if (this.filesByLogicalPath.size !== manifest.files.length) throw publicationPending();
+  }
+
+  get commitSeq(): number {
+    return this.publication?.commitSeq ?? 0;
+  }
+
+  read(logicalPath: string): { bytes: Buffer; version: string } | null {
+    const entry = this.filesByLogicalPath.get(logicalPath);
+    if (!entry) return null;
+    const value = this.files.read(entry.path);
+    if (!value || hashKnowledgeBytes(value.bytes) !== entry.contentHash) throw sourceChanged();
+    return value;
+  }
+
+  entries(prefix: string): string[] {
+    return this.manifest.files.flatMap((file) => file.logicalPath.startsWith(prefix) ? [file.logicalPath] : []);
+  }
+
+  pendingWork(): KnowledgeWorkIntent[] {
+    return this.entries(`${KNOWLEDGE_DIR}/work/`).map((rel) => parse(KnowledgeWorkIntent, this.read(rel)!.bytes));
+  }
+}
+
+/** One locally serialized publication writer per Vault. OperationLog also reserves the on-disk publication path. */
+export class KnowledgeWriter {
+  private pending: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly files: VaultFiles,
+    private readonly operations: OperationLog,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  private readPublication() {
+    const raw = this.files.read(PUBLICATION_PATH);
+    if (!raw) return null;
+    try {
+      const publication = parse(KnowledgePublication, raw.bytes);
+      if (!CommitProof.shape.opId.safeParse(publication.opId).success) throw publicationPending();
+      if (publication.manifest.path !== `${KNOWLEDGE_DIR}/generations/${publication.opId}/manifest.json`) throw publicationPending();
+      return { ...raw, publication, hash: hashKnowledgeBytes(raw.bytes) };
+    } catch {
+      throw publicationPending();
+    }
+  }
+
+  private hasCommitted(raw: NonNullable<ReturnType<KnowledgeWriter["readPublication"]>>): boolean {
+    const { commitSeq, opId } = raw.publication;
+    const proof = this.files.read(proofPath(commitSeq));
+    if (proof) {
+      try {
+        const parsed = parse(CommitProof, proof.bytes);
+        return parsed.opId === opId && parsed.commitSeq === commitSeq && parsed.publicationHash === raw.hash;
+      } catch {
+        return false;
+      }
+    }
+    const op = this.operations.load(opId);
+    return op?.kind === COMMIT_KIND && op.state === "committed" && op.steps.at(-1)?.afterVersion === raw.version;
+  }
+
+  snapshot(): KnowledgeSnapshot {
+    const raw = this.readPublication();
+    if (!raw) return new KnowledgeSnapshot(this.files, null, { commitSeq: 0, files: [], collections: [] });
+    if (!this.hasCommitted(raw)) throw publicationPending();
+    const { publication } = raw;
+    const manifest = this.files.read(publication.manifest.path);
+    if (!manifest || hashKnowledgeBytes(manifest.bytes) !== publication.manifest.contentHash) throw publicationPending();
+    const parsed = parse(KnowledgePublicationManifest, manifest.bytes);
+    if (parsed.commitSeq !== publication.commitSeq) throw publicationPending();
+    return new KnowledgeSnapshot(this.files, publication, parsed);
+  }
+
+  /** Boot/restore calls after OperationLog has reconciled prepared rows. */
+  async recoverReceipt(): Promise<void> {
+    if (this.files.readOnly) return;
+    const raw = this.readPublication();
+    if (raw && this.hasCommitted(raw)) await this.finishProof(raw.publication, raw.hash);
+  }
+
+  private async finishProof(publication: KnowledgePublication, publicationHash: string) {
+    const path = proofPath(publication.commitSeq);
+    if (!this.files.exists(path)) {
+      const proof = CommitProof.parse({ opId: publication.opId, commitSeq: publication.commitSeq, publicationHash });
+      await this.files.write(path, jsonBytes(proof), { expectedVersion: null });
+    }
+    this.operations.releaseCommitProof(publication.opId);
+  }
+
+  commit(request: KnowledgeCommit, hooks?: WriterHooks): Promise<Receipt> {
+    const work = this.pending.then(() => this.commitQueued(request, hooks));
+    this.pending = work.catch(() => undefined);
+    return work;
+  }
+
+  private async commitQueued(request: KnowledgeCommit, hooks?: WriterHooks): Promise<Receipt> {
+    this.files.assertWritable();
+    KnowledgeHash.parse(request.fingerprint);
+    const snapshot = this.snapshot();
+    const prior = snapshot.read(intentPath(request.intentKey));
+    if (prior) {
+      const receipt = parse(Receipt, prior.bytes);
+      if (receipt.fingerprint !== request.fingerprint) throw errors.idempotencyMismatch();
+      return receipt;
+    }
+    if (snapshot.commitSeq !== request.expectedCommitSeq) throw errors.versionConflict(String(snapshot.commitSeq));
+    const policy = snapshot.publication?.policyEpoch ?? 0;
+    const deletion = snapshot.publication?.deletionEpoch ?? 0;
+    if (request.expectedEpochs && (policy !== request.expectedEpochs.policyEpoch || deletion !== request.expectedEpochs.deletionEpoch)) {
+      throw errors.versionConflict(String(snapshot.commitSeq));
+    }
+    const epochs = request.epochs ?? { policyEpoch: policy, deletionEpoch: deletion };
+    if (epochs.policyEpoch < policy || epochs.deletionEpoch < deletion) throw errors.invalidInput("发布不能降低治理代次");
+    const existing = this.readPublication();
+    if ((existing?.publication.commitSeq ?? 0) !== snapshot.commitSeq) throw errors.versionConflict(String(existing?.publication.commitSeq ?? 0));
+    const opId = `knowledge-${randomUUID()}`;
+    const commitSeq = snapshot.commitSeq + 1;
+    const receipt = Receipt.parse({ opId, commitSeq, fingerprint: request.fingerprint });
+    const generation = `${KNOWLEDGE_DIR}/generations/${opId}`;
+    const manifest = new Map(snapshot.manifest.files.map((file) => [file.logicalPath, file]));
+    const steps: WriteStep[] = [];
+    const seen = new Set<string>();
+    const stage = (write: WriteStep) => {
+      const rel = KnowledgeVaultPath.parse(write.path);
+      if (seen.has(rel) || rel === PUBLICATION_PATH) throw errors.invalidInput("发布路径重复或保留");
+      seen.add(rel);
+      let entry: FileEntry;
+      if (rel.startsWith(`${KNOWLEDGE_DIR}/`)) {
+        const previous = snapshot.read(rel);
+        if (write.expectedVersion === null && previous) throw errors.nameConflict(rel);
+        if (typeof write.expectedVersion === "string" && previous?.version !== write.expectedVersion) throw errors.versionConflict(previous?.version ?? "");
+        const stored = `${generation}/${rel.slice(KNOWLEDGE_DIR.length + 1)}`;
+        entry = { path: stored, logicalPath: rel, contentHash: hashKnowledgeBytes(write.bytes) };
+        steps.push({ ...write, path: stored, expectedVersion: null });
+      } else {
+        entry = { path: rel, logicalPath: rel, contentHash: hashKnowledgeBytes(write.bytes) };
+        steps.push(write);
+      }
+      manifest.set(rel, entry);
+    };
+    for (const write of request.writes) stage(write);
+    for (const intent of request.work ?? []) {
+      const entry = KnowledgeWorkIntent.parse(intent);
+      const rel = `${KNOWLEDGE_DIR}/work/${commitSeq}-${hashKnowledgeBytes(entry.key)}.json`;
+      stage({ action: "write", path: rel, bytes: jsonBytes(entry), expectedVersion: null });
+    }
+    stage({ action: "write", path: intentPath(request.intentKey), bytes: jsonBytes(receipt), expectedVersion: null });
+    const manifestPath = `${generation}/manifest.json`;
+    const manifestBytes = jsonBytes(KnowledgePublicationManifest.parse({ commitSeq, files: [...manifest.values()], collections: snapshot.manifest.collections }));
+    steps.push({ action: "write", path: manifestPath, bytes: manifestBytes, expectedVersion: null });
+    const publication = KnowledgePublication.parse({
+      formatVersion: 1, commitSeq, previousCommitSeq: snapshot.publication?.commitSeq ?? null, opId, ...epochs,
+      manifest: { path: manifestPath, contentHash: hashKnowledgeBytes(manifestBytes) }, publishedAt: this.now().toISOString(),
+    });
+    const bytes = jsonBytes(publication);
+    steps.push({ action: "write", path: PUBLICATION_PATH, bytes, expectedVersion: existing?.version ?? null });
+    const fence = () => request.fence?.();
+    await this.operations.run(opId, COMMIT_KIND, steps, {
+      ...hooks, retainCommitProof: true,
+      beforeCommit: () => {
+        const current = this.readPublication();
+        if ((current?.version ?? null) !== (existing?.version ?? null)) throw errors.versionConflict(String(current?.publication.commitSeq ?? 0));
+        fence();
+      },
+      beforePublish: (index) => { if (index === steps.length - 1) fence(); },
+      beforeFinalize: () => {
+        fence();
+        if (versionOf(bytes) !== this.files.currentVersion(PUBLICATION_PATH)) throw publicationPending();
+      },
+    });
+    hooks?.afterCommitted?.();
+    await this.finishProof(publication, hashKnowledgeBytes(bytes));
+    return receipt;
+  }
+
+  /** Rebuild an expendable projection against one generation, retrying if a commit overtakes it. */
+  async rebuildProjection<T>(build: (snapshot: KnowledgeSnapshot) => Promise<T>): Promise<{ indexedSeq: number; value: T }> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const snapshot = this.snapshot();
+      const value = await build(snapshot);
+      if (snapshot.commitSeq === this.snapshot().commitSeq) return { indexedSeq: snapshot.commitSeq, value };
+    }
+    throw new HuhuError("VERSION_CONFLICT", "知识索引追赶发布代次", { details: { reason: "INDEX_NOT_READY" } });
+  }
+}

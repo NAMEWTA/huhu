@@ -37,8 +37,12 @@ interface RetainedEntry {
 
 interface OperationHooks {
   beforeCommit?: () => void;
+  afterPrepare?: () => void;
+  beforePublish?: (index: number) => void;
+  beforeFinalize?: () => void;
   afterPublish?: (index: number) => void;
   afterStep?: (index: number) => void;
+  retainCommitProof?: true;
 }
 
 export type OpState = "prepared" | "committed" | "rolled_back" | "needs_attention";
@@ -50,6 +54,7 @@ export interface OpRecord {
   steps: StepRecord[];
   createdAt: string;
   attention?: string[];
+  retainCommitProof?: true;
 }
 
 const RETENTION_MS = 30 * 24 * 3600 * 1000;
@@ -104,6 +109,14 @@ export class OperationLog {
     return existsSync(this.logPath(opId)) ? (JSON.parse(readFileSync(this.logPath(opId), "utf8")) as OpRecord) : null;
   }
 
+  releaseCommitProof(opId: string): void {
+    const committed = this.load(opId);
+    if (committed?.state === "committed" && committed.retainCommitProof) {
+      delete committed.retainCommitProof;
+      this.save(committed);
+    }
+  }
+
   list(): OpRecord[] {
     if (!existsSync(this.dir)) return [];
     return readdirSync(this.dir)
@@ -143,7 +156,7 @@ export class OperationLog {
         phase: "prepared",
       };
     });
-    const op: OpRecord = { opId, kind, state: "prepared", steps: records, createdAt: new Date(this.now()).toISOString() };
+    const op: OpRecord = { opId, kind, state: "prepared", steps: records, createdAt: new Date(this.now()).toISOString(), ...(hooks.retainCommitProof && { retainCommitProof: true }) };
     return this.files.withCommit(stepPaths(records), (write) => this.apply(op, steps, write, hooks));
   }
 
@@ -159,15 +172,18 @@ export class OperationLog {
 
     const untrack = records.flatMap((rec) => [rec.creationStage, rec.renameStage && path.posix.dirname(rec.renameStage), rec.renameStage].flatMap((temporary) => (temporary ? [this.files.receipts.trackTemporaryFile(temporary)] : [])));
     try {
+      hooks.afterPrepare?.();
       for (const [i, s] of steps.entries()) {
         const rec = records[i] as StepRecord;
         // 执行前确认目标仍是 prepare 时的版本，绝不覆盖第三方改动
         this.checkStepVersion(rec);
         if (s.action === "write") {
+          const fence = hooks.beforePublish && { beforeCommit: () => hooks.beforePublish?.(i) };
           if (rec.creationStage) {
             try {
               await write(s.path, s.bytes, {
                 expectedVersion: null,
+                ...fence,
                 creationStage: {
                   path: rec.creationStage,
                   recordIdentity: (identity) => {
@@ -185,6 +201,7 @@ export class OperationLog {
           } else {
             await write(s.path, s.bytes, {
               expectedVersion: rec.beforeVersion,
+              ...fence,
               publishReplacement: (stage, target, retainStage) => this.changeExisting(op, rec, target, untrack, { path: stage, retainStage }),
             });
           }
@@ -219,6 +236,7 @@ export class OperationLog {
         this.save(op);
         hooks.afterStep?.(i);
       }
+      hooks.beforeFinalize?.();
       op.state = "committed";
       this.save(op);
       this.clearStaging(op);
@@ -454,7 +472,7 @@ export class OperationLog {
       if (op.state === "prepared") results.push(this.rollback(op));
       else if (op.state === "committed" || op.state === "rolled_back") {
         this.clearStaging(op);
-        if (this.now() - statSync(this.logPath(op.opId)).mtimeMs > RETENTION_MS) {
+        if (!(op.state === "committed" && op.retainCommitProof) && this.now() - statSync(this.logPath(op.opId)).mtimeMs > RETENTION_MS) {
           rmSync(this.logPath(op.opId), { force: true });
           rmSync(this.backupDir(op.opId), { recursive: true, force: true });
         }

@@ -9,8 +9,7 @@ import { SemanticRepository, normalizeRelPath, parseFrontmatter, protectedKindOf
 import { z } from "zod";
 import type { NotesService } from "../service.js";
 import { detectSourceFormat, hashKnowledgeBytes, normalizeVaultSource, type NormalizedSource, type SourceParser } from "./normalize-source.js";
-
-export const KNOWLEDGE_DIR = ".huhu/knowledge";
+import { KNOWLEDGE_DIR, KnowledgeSnapshot, KnowledgeWriter } from "./publication.js";
 export const DEFAULT_MANAGED_ROOTS = { memory: "Memories", evidence: "Evidence", wiki: "Wiki", core: "Memory/Core", skill: "SkillDrafts" } as const;
 const managedKind = z.enum(["memory", "evidence", "wiki", "core", "skill"]);
 type ManagedKind = z.infer<typeof managedKind>;
@@ -27,27 +26,41 @@ export function knowledgeRecordStep(path: string, data: unknown, expectedVersion
   return { action: "write", path, expectedVersion, bytes: Buffer.from(JSON.stringify(data) + "\n") };
 }
 
-export function readKnowledgeRecord<T>(files: VaultFiles, path: string, schema: z.ZodType<T>): { data: T; version: string } | null {
-  const file = files.read(path);
+export function readKnowledgeRecord<T>(view: KnowledgeSnapshot, path: string, schema: z.ZodType<T>): { data: T; version: string } | null {
+  const file = view.read(path);
   return file && { data: schema.parse(JSON.parse(file.bytes.toString("utf8"))), version: file.version };
 }
 
 export class KnowledgeCatalog {
   readonly semantic: SemanticRepository;
+  readonly writer: KnowledgeWriter;
+  private reconciling: Promise<unknown> = Promise.resolve();
+  reconcileFailed = false;
 
   constructor(
     private readonly files: VaultFiles,
-    private readonly ops: OperationLog,
+    ops: OperationLog,
     private readonly notes: Pick<NotesService, "ensureId" | "identities">,
     private readonly now: () => Date = () => new Date(),
   ) {
+    this.writer = new KnowledgeWriter(files, ops, now);
     this.semantic = new SemanticRepository(files, ops, (kind) =>
       kind === "memory" || kind === "wiki" ? this.managedRoots()[kind] ?? null : KINDS[kind].dir,
     );
   }
 
-  managedRoots() {
-    return readKnowledgeRecord(this.files, ROOTS_PATH, Roots)?.data ?? {};
+  managedRoots(view = this.writer.snapshot()) {
+    return readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data ?? {};
+  }
+
+  private publish(view: KnowledgeSnapshot, steps: WriteStep[], label: string, fence?: () => void) {
+    return this.writer.commit({
+      expectedCommitSeq: view.commitSeq,
+      intentKey: `${label}-${randomUUID()}`,
+      fingerprint: fullHash(JSON.stringify(steps.map((step) => [step.path, fullHash(Buffer.from(step.bytes))]))),
+      writes: steps,
+      ...(fence && { fence }),
+    });
   }
 
   previewRoot(kind: ManagedKind, suggested: string = DEFAULT_MANAGED_ROOTS[kind]) {
@@ -72,7 +85,8 @@ export class KnowledgeCatalog {
     const current = this.previewRoot(preview.kind, preview.root);
     if (current.token !== preview.token) throw errors.versionConflict(current.token);
     if (current.exists && !allowExisting) throw errors.nameConflict(current.root);
-    const saved = readKnowledgeRecord(this.files, ROOTS_PATH, Roots);
+    const view = this.writer.snapshot();
+    const saved = readKnowledgeRecord(view, ROOTS_PATH, Roots);
     const roots = saved?.data ?? {};
     const lower = current.root.toLowerCase();
     if (Object.entries(roots).some(([kind, root]) => kind !== current.kind
@@ -80,20 +94,51 @@ export class KnowledgeCatalog {
       throw errors.nameConflict(current.root);
     }
     const step = knowledgeRecordStep(ROOTS_PATH, Roots.parse({ ...roots, [current.kind]: current.root }), saved?.version ?? null);
-    await this.ops.run(`knowledge-root-${randomUUID()}`, "knowledge-root", [step], {
-      beforeCommit: () => {
-        const actual = this.previewRoot(preview.kind, preview.root);
-        if (actual.token !== preview.token) throw errors.versionConflict(actual.token);
-      },
+    await this.publish(view, [step], "knowledge-root", () => {
+      const actual = this.previewRoot(preview.kind, preview.root);
+      if (actual.token !== preview.token) throw errors.versionConflict(actual.token);
     });
   }
 
-  source(id: string): KnowledgeSource | null {
-    return readKnowledgeRecord(this.files, sourcePath(id), KnowledgeSource)?.data ?? null;
+  source(id: string, view = this.writer.snapshot()): KnowledgeSource | null {
+    return readKnowledgeRecord(view, sourcePath(id), KnowledgeSource)?.data ?? null;
   }
 
-  revision(id: string, revision: string): KnowledgeRevision | null {
-    return readKnowledgeRecord(this.files, revisionPath(id, revision) + ".json", KnowledgeRevision)?.data ?? null;
+  sources(view = this.writer.snapshot()): KnowledgeSource[] {
+    return view.entries(`${KNOWLEDGE_DIR}/records/sources/`).map((rel) => readKnowledgeRecord(view, rel, KnowledgeSource)!.data);
+  }
+
+  reconcile(paths?: readonly string[]): Promise<void> {
+    if (this.files.readOnly) return Promise.resolve();
+    const work = this.reconciling.then(async () => {
+      const identities = new Map(Object.entries(this.notes.identities()).map(([rel, id]) => [id, rel]));
+      for (const source of this.sources()) {
+        if (source.locator.kind !== "vault") continue;
+        const rel = identities.get(source.sourceId) ?? source.locator.path;
+        if (paths && !paths.includes(rel) && !paths.includes(source.locator.path)) continue;
+        let actual: string;
+        try {
+          actual = (await normalizeVaultSource(this.files.root, rel, source.format)).contentHash;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT" && !(error instanceof HuhuError)) throw error;
+          actual = "unavailable";
+        }
+        if (actual === source.contentHash && rel === source.locator.path) continue;
+        const key = JSON.stringify([source.sourceId, source.sourceRevision, rel, actual]);
+        const view = this.writer.snapshot();
+        if (this.source(source.sourceId, view)?.sourceRevision !== source.sourceRevision) continue;
+        await this.writer.commit({
+          expectedCommitSeq: view.commitSeq, intentKey: `reconcile:${key}`, fingerprint: fullHash(key), writes: [],
+          work: [{ key, kind: "reconcile", path: rel, status: "pending" }],
+        });
+      }
+    });
+    this.reconciling = work.then(() => { this.reconcileFailed = false; }, () => { this.reconcileFailed = true; });
+    return work;
+  }
+
+  revision(id: string, revision: string, view = this.writer.snapshot()): KnowledgeRevision | null {
+    return readKnowledgeRecord(view, revisionPath(id, revision) + ".json", KnowledgeRevision)?.data ?? null;
   }
 
   async observeFile(rel: string, scope: KnowledgeScope = {}, parser?: SourceParser): Promise<KnowledgeSource> {
@@ -123,9 +168,10 @@ export class KnowledgeCatalog {
     observed: NormalizedSource,
     retain = false,
   ): Promise<KnowledgeSource> {
-    const current = readKnowledgeRecord(this.files, sourcePath(id), KnowledgeSource);
+    const view = this.writer.snapshot();
+    const current = readKnowledgeRecord(view, sourcePath(id), KnowledgeSource);
     const previous = current?.data;
-    const oldRevision = previous && this.revision(id, previous.sourceRevision);
+    const oldRevision = previous && this.revision(id, previous.sourceRevision, view);
     const unchanged = previous?.contentHash === observed.contentHash
       && previous.parserVersion === observed.coverage.parserVersion
       && oldRevision?.normalizedTextHash === observed.normalizedTextHash
@@ -152,19 +198,19 @@ export class KnowledgeCatalog {
       steps.unshift(knowledgeRecordStep(location + ".json", revision, null));
       if (retained) steps.unshift({ action: "write", path: location + ".txt", bytes: Buffer.from(observed.text!), expectedVersion: null });
     }
-    await this.ops.run(`knowledge-source-${randomUUID()}`, "knowledge-source", steps);
+    await this.publish(view, steps, "knowledge-source");
     return source;
   }
 
-  async readRevision(id: string, revision: string): Promise<string> {
-    const version = this.revision(id, revision);
+  async readRevision(id: string, revision: string, view = this.writer.snapshot()): Promise<string> {
+    const version = this.revision(id, revision, view);
     if (!version) throw unavailable();
     if (version.retained) {
-      const retained = this.files.read(revisionPath(id, revision) + ".txt");
+      const retained = view.read(revisionPath(id, revision) + ".txt");
       if (!retained || fullHash(retained.bytes) !== version.normalizedTextHash) throw unavailable();
       return retained.bytes.toString("utf8");
     }
-    const current = this.source(id);
+    const current = this.source(id, view);
     if (current?.locator.kind !== "vault" || current.sourceRevision !== revision) throw unavailable();
     const rel = Object.entries(this.notes.identities()).find(([, noteId]) => id === noteId)?.[0] ?? current.locator.path;
     const observed = await normalizeVaultSource(this.files.root, rel, current.format).catch((error: unknown) => {
@@ -176,8 +222,9 @@ export class KnowledgeCatalog {
   }
 
   async recordEvidence(input: KnowledgeEvidence): Promise<void> {
+    const view = this.writer.snapshot();
     const evidence = KnowledgeEvidence.parse(input);
-    const text = await this.readRevision(evidence.sourceId, evidence.sourceRevision);
+    const text = await this.readRevision(evidence.sourceId, evidence.sourceRevision, view);
     if (evidence.anchor.kind === "bytes") {
       const bytes = Buffer.from(text);
       const { start, end } = evidence.anchor.range;
@@ -188,13 +235,14 @@ export class KnowledgeCatalog {
       throw errors.invalidInput("此定位类型需要来源解析器");
     }
     const step = knowledgeRecordStep(`${KNOWLEDGE_DIR}/records/evidence/${evidence.evidenceId}.json`, evidence, null);
-    await this.ops.run(`knowledge-evidence-${randomUUID()}`, "knowledge-evidence", [step]);
+    await this.publish(view, [step], "knowledge-evidence");
   }
 
   async recordClaim(input: KnowledgeClaim): Promise<void> {
+    const view = this.writer.snapshot();
     const claim = KnowledgeClaim.parse(input);
     const step = knowledgeRecordStep(`${KNOWLEDGE_DIR}/records/claims/${claim.claimId}/${claim.revision}.json`, claim, null);
-    await this.ops.run(`knowledge-claim-${randomUUID()}`, "knowledge-claim", [step]);
+    await this.publish(view, [step], "knowledge-claim");
   }
 
   inspectManaged(kind: "wiki" | "memory", text: string, admittedHash: string | null) {

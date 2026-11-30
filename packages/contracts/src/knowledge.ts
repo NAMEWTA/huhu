@@ -172,7 +172,7 @@ export const KnowledgeCollectionVersion = z.strictObject({
 const manifestFile = z.strictObject({ path: KnowledgeVaultPath, contentHash: KnowledgeHash });
 export const KnowledgePublicationManifest = z.strictObject({
   commitSeq: KnowledgeSequence,
-  files: z.array(manifestFile),
+  files: z.array(manifestFile.extend({ logicalPath: KnowledgeVaultPath })),
   collections: z.array(KnowledgeCollectionVersion),
 });
 export type KnowledgePublicationManifest = z.infer<typeof KnowledgePublicationManifest>;
