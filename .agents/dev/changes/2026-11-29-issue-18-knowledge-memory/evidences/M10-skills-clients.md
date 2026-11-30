@@ -41,3 +41,10 @@
 - 新增 `tests/e2e/knowledge/skill-review.spec.ts` 的「M10 工作台审核固定技能 hash，修改工作副本与撤证有可见状态」，交 Lead 运行。
 - 跨入口最终验收归 M11。沿用 `tests/e2e/knowledge/unified-recall.spec.ts` 的「M04 CLI 与真实 MCP SDK 共用记忆修订和原文证据」和 `tests/e2e/workflows/task-journey.spec.ts` 的「受控 Task 只调用授权工具，结束和撤销后旧会话失效」。
 - 本轮实测客户端为 Linux Huhu CLI 与 MCP SDK。当前会话名额已满，M10 未启动实际 Codex、Claude Code 或 Pi provider。真实受控 Codex 路径可由 Lead 用 `apps/engine/test/task-mcp.live.test.ts` 复验。Windows、macOS、真实 SSH 与密钥、真实远程 HC machine、发行打包均未验证（用户自测）。
+
+### 第六批技能审核回归
+
+- `main@ba5104c0` 的 `e2e-6-20` 在等待「本地发布验证流程」行时超时。打开「知识库」默认进入「全部资料」，此时记忆列表尚未挂载。原用例保存经验后直接查记忆列表，少了切换视图的步骤。日志与 trace 在 `/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-6-20.log` 和 `/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/results/e2e-6-20/`。
+- `ce15bd31` 通过「知识库视图」的「记忆」页签进入列表。保留经验选择、草案提交、证据展示、固定 hash 批准、工作副本比较、导出和撤权全部断言。
+- 持共享锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-skills.engine.test.ts`，1 例通过。验证批准版本保持固定、工作副本变化、来源撤销及遗忘。日志 `/home/wta/projects/huhu/temp/dev/2026-11-29-issue-18-knowledge-memory/M10-skills-clients/task09-review-e2e-6-20-skills.log`。
+- 交 Lead 复跑 `tests/e2e/knowledge/skill-review.spec.ts` 的「M10 工作台审核固定技能 hash，修改工作副本与撤证有可见状态」。本次为 Playwright 导航夹具修复，包源码未改动。
