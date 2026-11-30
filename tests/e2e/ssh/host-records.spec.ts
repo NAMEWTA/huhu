@@ -239,8 +239,8 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     const form = await openNew(page, "版本主机", "primary.invalid", "password");
     await form.getByLabel("密码", { exact: true }).fill(password);
     await form.getByLabel("端口", { exact: true }).fill("2222");
-    await form.getByLabel("标签").fill("研发，验收");
     await form.getByText("高级", { exact: true }).click();
+    await form.getByLabel("标签").fill("研发，验收");
     await form.getByLabel("连接超时（秒）").fill("45");
     await form.getByLabel("协议保活间隔（秒）").fill("0");
     await expect(form.getByTestId("ssh-host-save")).toBeInViewport();

@@ -22,16 +22,24 @@ export function QuickConnectionDialog({ initial, initialSession, onClose, onRevi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const request = useCapability<QuickStatus>("ssh.quickConnections.status", { id: session?.id }, { enabled: Boolean(session) });
+  const refetch = request.refetch;
   const status = request.data?.status;
   const shellId = request.data?.shellId;
   const failed = status?.state === "failed" ? status.message : status?.state === "key-changed" ? "该主机的密钥已变更，需要核对新指纹。" : undefined;
   const prompt = status?.state === "waiting" || status?.state === "key-changed" ? status.prompt : undefined;
   const authentication = status?.state === "auth-waiting" ? status.authPrompt : undefined;
   const ended = Boolean(session && request.data === null);
+  const opening = status?.state === "connecting" || (status?.state === "connected" && !shellId);
 
   useEngineEvents((event) => {
-    if (session && event.type === "ssh.connectionChanged" && "hostId" in event.payload && event.payload.hostId === session.hostId) void request.refetch();
+    if (session && event.type === "ssh.connectionChanged" && "hostId" in event.payload && event.payload.hostId === session.hostId) void refetch({ cancelRefetch: false });
   });
+  useEffect(() => {
+    if (!session || !opening) return;
+    // The first status read can finish after the event that advances it to a prompt.
+    const refresh = window.setInterval(() => void refetch({ cancelRefetch: false }), 500);
+    return () => window.clearInterval(refresh);
+  }, [session, opening, refetch]);
   useEffect(
     () => () => {
       const id = owner.current;

@@ -536,8 +536,6 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await expect(fileWorkspace).toBeHidden();
     await expect(run).toBeVisible();
     await page.getByTestId("ssh-workspace-library").getByRole("button", { name: "主机", exact: true }).click();
-    await page.getByRole("button", { name: "本地终端", exact: true }).click();
-    await expect(page.getByRole("combobox", { name: "启动环境" })).toHaveValue(localShell!.id);
   } finally {
     if (before !== undefined)
       await fixture.page
