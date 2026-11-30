@@ -272,3 +272,25 @@ Lead 在整合候选上复查现有 Playwright 用例。
 - `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。`git diff --check` 通过。[类型检查日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t246-task02-ssh-typecheck.log)
 
 Lead 候选验收入口为 `tests/e2e/workflows/ssh-workspaces.spec.ts` · H4.1 工作区模板保存顺序与自定义布局，跨应用重开并删除。Windows、macOS、真实 SSH 主机与密钥、真实远程机器和 release 打包为未验证（用户自测）。
+
+### 最终候选的四个 SSH Playwright 用例（t247 task01）
+
+**实施完成，待 Lead 验收。** 以 `main@cc6b4b6f` 为基线。修复提交 `d119476628c74a1e10a4a553849cee703be3ce4e`。四例的首个失败均为 Playwright 预期过期。此次沿用现有的 SSH 状态栏、原生表单校验及获邀 Web 入口。[SSH 规格 §1、§2、§5](../spec.md) · [确认原型](../prototype-review.md)
+
+| Lead 复跑入口及用例 | 失败观察与本轮调整 |
+| --- | --- |
+| `tests/e2e/shell.spec.ts` · 远程连接：使用模块密码完成指纹确认、Exec、交互终端和 SFTP | 标准输出已有「来自远端」。依规格 §2 在独立的状态区精确核对「退出码 0」，继续核对指纹落盘、交互回显、SFTP 预览和上传后的远端内容。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c2-e2e-root-1.log#L239) |
+| `tests/e2e/ssh/import.spec.ts` · SSH Web 入口可查看已保存主机和分组，导入入口仅出现在桌面 | 桌面已完成导入，Web 已显示同一主机及分组，随后旧断言发现 Web 有新增按钮。依规格 §5 及既有获邀 Web 管理流程，断言新建与编辑可见。继续核对导入、复制和删除入口在 Web 缺席。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c2-e2e-ssh-1.log#L32) |
+| `tests/e2e/workflows/acceptance.spec.ts` · ACC-SH-04 远程连接：编辑主机、从已有主机里按顺序选跳板；跳板链不能形成循环 | 首次保存并显示有效路径，反向建环后点击已禁用的保存按钮超时。依规格 §1 和确认原型的路由规则，核对即时环路提示、两个保存操作均禁用，以及原直接跳板仍为空。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c2-e2e-workflows-1.log#L131) |
+| `tests/e2e/workflows/acceptance.spec.ts` · 远程连接：认证方式可选 密码 / SSH 私钥 / 系统 ssh-agent；选 ssh-agent 不需要保险箱与口令 | 默认密码留空时可保存，提示连接时输入。空私钥由浏览器在提交时拦截，测试点击保存后核对焦点与零主机写入。随后在 Safe 未初始化、无密码或私钥口令字段时，核对 agent 主机成功保存且认证方式为 `agent`。[原始日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/c2-e2e-workflows-1.log#L242) |
+
+Linux 本机在 Node 24.22.1 下逐文件持锁验证。命令前缀为 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm exec vitest run`。
+
+- `plugins/ssh/test/manager.test.ts`，37 通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t247-task01-manager.log)
+- `plugins/ssh/test/host-import.test.ts`，11 通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t247-task01-host-import.log)
+- `plugins/ssh/test/route-edits.test.ts`，9 通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t247-task01-route-edits.log)
+- `plugins/ssh/test/host-auth.engine.test.ts`，11 通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t247-task01-host-auth.engine.log)
+
+`flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1 pnpm --filter @huhu/plugin-ssh run typecheck` 通过。三份变更的 spec 通过定向 Oxlint 和 Oxfmt，提交通过 `git diff --check`。[类型检查日志](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/10-candidate/t247-task01-ssh-typecheck.log)
+
+上述四个 Playwright 用例与最终候选整体验收由 Lead 复跑。本轮未测 Windows、macOS、真实 SSH 主机与密钥、真实远程机器及 release 安装包，按批次约定登记为未验证（用户自测）。

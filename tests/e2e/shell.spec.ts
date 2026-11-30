@@ -1230,7 +1230,12 @@ test("远程连接：使用模块密码完成指纹确认、Exec、交互终端�
     await page.getByLabel("命令", { exact: true }).fill("echo 来自远端");
     await page.getByRole("button", { name: "运行" }).click();
     await expect(page.getByTestId("exec-output")).toContainText("来自远端");
-    await expect(page.getByTestId("ssh-module").getByRole("status").filter({ hasText: /^退出码 0$/ })).toBeVisible();
+    await expect(
+      page
+        .getByTestId("ssh-module")
+        .getByRole("status")
+        .filter({ hasText: /^退出码 0$/ }),
+    ).toBeVisible();
 
     await page.getByRole("tab", { name: "交互终端" }).click();
     await page.getByRole("button", { name: "新建终端" }).first().click();
