@@ -14,7 +14,7 @@ import type { DashboardView } from "../../../packages/contracts/src/home.js";
 
 const artifacts = process.env["HUHU_U0_DESKTOP_APP"] ?? root;
 const size = { width: 1000, height: 720 };
-const core = path.join(root, "resources/herdr/linux-x64/herdr-core");
+const core = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 const noteName = "中文现场.md";
 const diskText = "# 现场\n\n初始正文\n";
 
@@ -860,7 +860,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
   test.setTimeout(90_000);
   const bytes = Buffer.from([0xe4, 0xb8, 0xad, 0xf0, 0x9f, 0xa6, 0x8a]); // 中🦊
   const directory = mkdtempSync(path.join(tmpdir(), "huhu-rpc-"));
-  const relay = await fragmentHerdrEvents(directory, process.env.HUHU_HERDR_BIN ?? core, bytes);
+  const relay = await fragmentHerdrEvents(directory, process.env.HUHU_HOMECLI_HC_BIN ?? core, bytes);
   try {
     await runOnHosts(
       info,
@@ -897,7 +897,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
         );
       },
       size,
-      { HUHU_HERDR_BIN: relay.launcher },
+      { HUHU_HOMECLI_HC_BIN: relay.launcher },
     );
   } finally {
     await relay.close();

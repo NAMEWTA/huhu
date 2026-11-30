@@ -13,7 +13,7 @@ export function rmTree(p: string): void {
 }
 
 export const root = path.resolve(import.meta.dirname, "../../../apps/desktop");
-const HERDR = process.env["HUHU_HERDR_BIN"] ?? path.resolve(root, "resources/herdr", `${process.platform}-${process.arch}`, process.platform === "win32" ? "herdr-core.exe" : "herdr-core");
+const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 
 export function linuxProtectedPtyEnvironment(): { HUHU_AGENT_PTY_HOST: string } {
   const helper = process.env["HUHU_AGENT_PTY_HOST"] ?? path.resolve(root, "../../native/agent-pty/bin/huhu-agent-pty");
@@ -55,7 +55,7 @@ export async function openApp(extraEnv: Record<string, string> = {}, prepareVaul
   try {
     prepareVault?.(vault);
     clearProfileZoom();
-    app = await electron.launch({ args: [applicationRoot, "--no-sandbox", USER_DATA_ARG], env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HERDR_BIN: HERDR } : {}), ...extraEnv } });
+    app = await electron.launch({ args: [applicationRoot, "--no-sandbox", USER_DATA_ARG], env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv } });
     page = await app.firstWindow();
   } catch (error) {
     await app?.close().catch(() => {});

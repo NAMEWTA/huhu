@@ -22,3 +22,4 @@ export * from "./system-deletion.js";
 export * from "./list.js";
 export * from "./read-asset.js";
 export { renameNoReplace } from "./rename.js";
+export { withHostMaintenance } from "./host-maintenance.js";

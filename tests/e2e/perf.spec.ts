@@ -18,7 +18,7 @@ import { call as engineCall, engineReady } from "./knowledge/session-slow-bridge
 
 import { journeyMachine, journeyPercentiles, launchJourney, measureNoteJourney, noteScenarios, prepareNotes, seedComments } from "./perf-note-journey.js";
 
-const HERDR = process.env["HUHU_HERDR_BIN"] ?? path.resolve(root, "resources/herdr", `${process.platform}-${process.arch}`, process.platform === "win32" ? "herdr-core.exe" : "herdr-core");
+const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 
 const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.max(0, Math.ceil(xs.length * 0.95) - 1)] ?? 0;
 
@@ -433,7 +433,7 @@ const terminalPerfTest = test.extend<{ terminalPerf: TerminalPerfFixture }>({
           teardown.signal.throwIfAborted();
           launch = electron.launch({
             args: [root, "--no-sandbox", USER_DATA_ARG],
-            env: { ...process.env, HUHU_VAULT: vault, HUHU_HERDR_BIN: HERDR, XDG_RUNTIME_DIR: runtime },
+            env: { ...process.env, HUHU_VAULT: vault, HUHU_HOMECLI_HC_BIN: HERDR, XDG_RUNTIME_DIR: runtime },
             timeout: info.timeout,
           });
           const app = await launch;

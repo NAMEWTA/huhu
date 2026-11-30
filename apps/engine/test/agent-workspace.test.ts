@@ -232,7 +232,7 @@ test.skipIf(!coreBinary)(
     mkdirSync(vaultPath);
     mkdirSync(external);
     mkdirSync(socketDirectory, { mode: 0o700 });
-    vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
     vi.stubEnv("XDG_RUNTIME_DIR", socketDirectory);
     let engine: RunningEngine | undefined;
     let core: HerdrCore | undefined;
@@ -364,7 +364,7 @@ test.skipIf(!coreBinary)(
     const other = path.join(fixture, "other");
     mkdirSync(vaultPath);
     mkdirSync(other);
-    vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
     let engine: RunningEngine | undefined;
     let core: HerdrCore | undefined;
     const call = (capability: string, input: unknown, caller: "desktop" | "cli" = "desktop") => engine!.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
@@ -454,7 +454,7 @@ test.skipIf(!coreBinary)(
   "真实 Core 在旧分栏版本下既不会启动，也不会终止已收起的会话",
   async () => {
     const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-guard-")));
-    vi.stubEnv("HUHU_HERDR_BIN", coreBinary!);
+    vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
     let engine: RunningEngine | undefined;
     let core: HerdrCore | undefined;
     const call = (capability: string, input: unknown) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });

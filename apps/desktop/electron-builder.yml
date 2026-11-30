@@ -22,8 +22,6 @@ extraResources:
     to: bin
   - from: ../cli/dist/cli.mjs
     to: cli/cli.mjs
-  - from: resources/herdr/${platform}-${arch}
-    to: herdr/${platform}-${arch}
     filter: ["**/*"]
   - from: resources/demo-vault
     to: demo-vault

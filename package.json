@@ -20,7 +20,6 @@
     "knip": "knip --no-progress",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "fetch:herdr": "node scripts/fetch-herdr.mjs",
     "gen:themes": "pnpm --filter @huhu/ui run gen:themes",
     "visual:baseline": "node scripts/visual.mjs baseline",
     "visual:compare": "node scripts/visual.mjs compare",
