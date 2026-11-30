@@ -45,3 +45,9 @@ Wiki 旧回归曾在来源重授权与对账交错时触发发布冲突。编译
 - Worker 未运行 E2E、构建、打包或全量验证。Windows/macOS、真实远端 Git、安装包未验证（用户自测）。Wiki 导出许可、待推历史和远端同步验收由 M9b 接续。
 - 本机清理报告保留用户原始文件、Agent 原生会话，以及系统回收站外部控制边界。远端历史、外部备份、已返回给调用者的内容、系统快照与第三方日志列为外部副本。SQLite 全文索引与知识向量库使用进程内数据库，验证针对活动索引和在途重建。
 - Modern Web Guidance 核对 Electron 44.9.1／Chromium 152 与 Web Baseline。遗忘确认复用项目 Dialog，将初始焦点放在取消。错误与清理状态经 live region 通知。原文见 `web-retrieve.log` 中 “put autofocus on the safe action” 与 “Announce dynamic errors via live regions”。
+
+### 第三轮审查补充
+
+- P1 · `4d433a44` 将受影响技能草案 Markdown 按受管根加入删除事务，自动生成的草案无需额外授权资源记录。新增夹具直接用整理使用的 `writeSkillDraft`，核对无授权记录时 `SKILL.md` 在原 Vault 与按当前治理恢复出的 Vault 中均已移除，清理状态为 `cleared`。
+- P2 · `55e48ec9` 在墓碑事务中按受管 L0 导航的独立引用行筛掉被遗忘条目，保全同一个索引里的其他引用和人工段落。版本读取立即拒绝带已删除引用的旧内容，后台处理受影响的历史与操作副本。导入旧备份时重放同样的行过滤。
+- Linux 持锁运行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-forget.engine.test.ts`。3 例通过。原始日志 `M09b-wiki-maintenance/knowledge-forget.engine.test.ts.latest.log`。[第三轮审查](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/review/t245-review03.md)
