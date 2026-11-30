@@ -19,7 +19,17 @@ function openLink(url: string) {
   else window.open(url, "_blank", "noopener,noreferrer");
 }
 
-export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connected, requestedSession, onOpenLink, toolbar }: {
+export function TargetWorkspaceCanvas({
+  scope,
+  view,
+  onView,
+  onHide,
+  cli,
+  connected,
+  requestedSession,
+  onOpenLink,
+  toolbar,
+}: {
   scope: Scope;
   view: WorkspaceView;
   onView(view: WorkspaceView): void;
@@ -57,23 +67,33 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
   const intent = useRef<{ key: string; id: string } | undefined>(undefined);
   const { spaceId, spaceRevision } = scope;
 
-  const waitingTabs = view.layout.tabs.filter(({ id, pane }) => {
-    const baseline = settledAttention.current.get(id);
-    return settled.includes(id) && leaves(pane).some(({ sessionId }) => {
-      const attention = sessionId && terminals[sessionId]?.attention;
-      return !!attention && typeof sessionId === "string" && baseline?.get(sessionId) !== attention;
-    });
-  }).map(({ id }) => id);
+  const waitingTabs = view.layout.tabs
+    .filter(({ id, pane }) => {
+      const baseline = settledAttention.current.get(id);
+      return (
+        settled.includes(id) &&
+        leaves(pane).some(({ sessionId }) => {
+          const attention = sessionId && terminals[sessionId]?.attention;
+          return !!attention && typeof sessionId === "string" && baseline?.get(sessionId) !== attention;
+        })
+      );
+    })
+    .map(({ id }) => id);
   const settledTabs = settled.filter((id) => !waitingTabs.includes(id));
   const tabs = view.layout.tabs.filter(({ id }) => !settledTabs.includes(id));
   const tab = tabs.find(({ id }) => id === tabId) ?? tabs[0];
   const active = tab && (leaves(tab.pane).find(({ id }) => id === focus[tab.id]) ?? leaves(tab.pane)[0]);
-  const zoom = tab ? zoomByTab[tab.id] ?? null : null;
+  const zoom = tab ? (zoomByTab[tab.id] ?? null) : null;
   const editable = view.writable && connected && !busy && !closing;
   const version = view.version;
   const sessions: WorkspaceSession[] = Object.values(terminals).map((item) => ({
-    id: item.id, spaceId, provider: "shell", name: item.label, terminalId: item.address,
-    state: "exitCode" in item ? "exited" : "running", ...(item.exitCode !== undefined && { exitCode: item.exitCode }),
+    id: item.id,
+    spaceId,
+    provider: "shell",
+    name: item.label,
+    terminalId: item.address,
+    state: "exitCode" in item ? "exited" : "running",
+    ...(item.exitCode !== undefined && { exitCode: item.exitCode }),
   }));
 
   useEffect(() => {
@@ -96,14 +116,21 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
     };
     void refresh();
     const timer = setInterval(() => void refresh(), 3000);
-    return () => { clearInterval(timer); controller.abort(); };
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
   }, [connected, engine, spaceId, spaceRevision, version]);
 
   useEffect(() => {
     if (!connected) return;
     const controller = new AbortController();
-    void engine.call<MachineTerminalView[]>("homecli.layout.parked", { spaceId, spaceRevision }, { signal: controller.signal })
-      .then((items) => { if (!controller.signal.aborted) setParked(items); }).catch(() => undefined);
+    void engine
+      .call<MachineTerminalView[]>("homecli.layout.parked", { spaceId, spaceRevision }, { signal: controller.signal })
+      .then((items) => {
+        if (!controller.signal.aborted) setParked(items);
+      })
+      .catch(() => undefined);
     return () => controller.abort();
   }, [connected, engine, spaceId, spaceRevision, view.version]);
 
@@ -136,11 +163,19 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
     setBusy(true);
     setError(undefined);
     setNotice(undefined);
-    try { await work(); }
-    catch (failure) {
+    try {
+      await work();
+    } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
-      try { onView(await engine.call<WorkspaceView>("homecli.layout.get", scope)); } catch { /* Keep the last accepted layout. */ }
-    } finally { pending.current = false; setBusy(false); }
+      try {
+        onView(await engine.call<WorkspaceView>("homecli.layout.get", scope));
+      } catch {
+        /* Keep the last accepted layout. */
+      }
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
   }
 
   const versioned = { ...scope, baseVersion: view.version };
@@ -203,7 +238,7 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
   }
 
   function rememberControl(id: string, control: TerminalControl | undefined) {
-    setControls((previous) => previous[id]?.id === control?.id && previous[id]?.canInput === control?.canInput ? previous : { ...previous, [id]: control });
+    setControls((previous) => (previous[id]?.id === control?.id && previous[id]?.canInput === control?.canInput ? previous : { ...previous, [id]: control }));
   }
 
   async function applyClose(input: CloseRequest, terminate: boolean, confirmation?: string) {
@@ -215,8 +250,8 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
 
   function requestClose(selection: CloseSelection, from?: HTMLElement | null) {
     if (!editable || pending.current) return false;
-    trigger.current = from ?? trigger.current ?? document.activeElement as HTMLElement | null;
-    const controlIds = Object.fromEntries(Object.entries(controls).flatMap(([id, lease]) => lease?.canInput ? [[id, lease.id]] : []));
+    trigger.current = from ?? trigger.current ?? (document.activeElement as HTMLElement | null);
+    const controlIds = Object.fromEntries(Object.entries(controls).flatMap(([id, lease]) => (lease?.canInput ? [[id, lease.id]] : [])));
     const input = { ...versioned, selection, controls: controlIds };
     void perform(async () => {
       const preview = await engine.call<ClosePreview>("homecli.layout.closePreview", input);
@@ -243,116 +278,250 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
     const controlId = controls[parkPreview.id]?.id;
     if (!controlId) return;
     const sessionId = parkPreview.id;
-    void perform(async () => focusTerminal(await engine.call<WorkspaceView>("homecli.layout.place", {
-      ...versioned, sessionId, controlId, position: { kind: "keep", target: defaultTarget, placementId: createRequestId() },
-    }, { write: true }), sessionId));
+    void perform(async () =>
+      focusTerminal(
+        await engine.call<WorkspaceView>(
+          "homecli.layout.place",
+          {
+            ...versioned,
+            sessionId,
+            controlId,
+            position: { kind: "keep", target: defaultTarget, placementId: createRequestId() },
+          },
+          { write: true },
+        ),
+        sessionId,
+      ),
+    );
   }
 
   function title({ id, pane }: SpaceLayout["tabs"][number]) {
     const selected = leaves(pane).find((leaf) => leaf.id === focus[id]) ?? leaves(pane)[0];
-    return selected?.sessionId ? terminals[selected.sessionId]?.label ?? "目标终端" : "空分栏";
+    return selected?.sessionId ? (terminals[selected.sessionId]?.label ?? "目标终端") : "空分栏";
   }
 
-  const cached = view.layout.tabs.filter(({ id }) => id !== tab?.id && visited.includes(id)).flatMap(({ pane }) => leaves(pane)).slice(0, 8);
+  const cached = view.layout.tabs
+    .filter(({ id }) => id !== tab?.id && visited.includes(id))
+    .flatMap(({ pane }) => leaves(pane))
+    .slice(0, 8);
   if (moving && !cached.some(({ id }) => id === moving.pane.id)) cached.push(moving.pane);
   const activePane = tab ?? view.layout.tabs.find(({ id }) => id === tabId) ?? view.layout.tabs[0];
-  return <section ref={root} className="homecli-target-canvas" aria-label="目标终端画布">
-    {error && <p role="alert">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    {!connected && <p role="status">目标机离线，显示上次接受的布局。</p>}
-    <div className="homecli-tabs" onContextMenuCapture={(event) => {
-      trigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
-    }} onPointerDownCapture={(event) => {
-      const close = (event.target as HTMLElement).closest(".hu-tabstrip-close");
-      if (close) trigger.current = close.parentElement?.querySelector("[data-strip-tab]") ?? null;
-    }} onKeyDownCapture={(event) => {
-      trigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
-    }}>
-      <TabStrip idBase={idBase} label="目标工作区标签" testId="homecli-workspace-tabstrip" tabs={tabs.map((item) => ({
-        id: item.id, label: title(item),
-      }))} activeId={parkPreview ? null : tab?.id ?? null} onActivate={select}
-        {...(editable && !moving && { onClose: (ids: readonly string[]) => requestClose({ kind: "tabs", ids: [...ids] }) })}
-        extraActions={(item) => [{ label: "收起标签", run: () => {
-          const pane = view.layout.tabs.find(({ id }) => id === item.id)?.pane;
-          const attention = new Map<string, string>();
-          if (pane) for (const leaf of leaves(pane)) {
-            const id = leaf.sessionId;
-            const state = id && terminals[id]?.attention;
-            if (id && state) attention.set(id, state);
+  return (
+    <section ref={root} className="homecli-target-canvas" aria-label="目标终端画布">
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {!connected && <p role="status">目标机离线，显示上次接受的布局。</p>}
+      <div
+        className="homecli-tabs"
+        onContextMenuCapture={(event) => {
+          trigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
+        }}
+        onPointerDownCapture={(event) => {
+          const close = (event.target as HTMLElement).closest(".hu-tabstrip-close");
+          if (close) trigger.current = close.parentElement?.querySelector("[data-strip-tab]") ?? null;
+        }}
+        onKeyDownCapture={(event) => {
+          trigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
+        }}
+      >
+        <TabStrip
+          idBase={idBase}
+          label="目标工作区标签"
+          testId="homecli-workspace-tabstrip"
+          tabs={tabs.map((item) => ({
+            id: item.id,
+            label: title(item),
+          }))}
+          activeId={parkPreview ? null : (tab?.id ?? null)}
+          onActivate={select}
+          {...(editable && !moving && { onClose: (ids: readonly string[]) => requestClose({ kind: "tabs", ids: [...ids] }) })}
+          extraActions={(item) => [
+            {
+              label: "收起标签",
+              run: () => {
+                const pane = view.layout.tabs.find(({ id }) => id === item.id)?.pane;
+                const attention = new Map<string, string>();
+                if (pane)
+                  for (const leaf of leaves(pane)) {
+                    const id = leaf.sessionId;
+                    const state = id && terminals[id]?.attention;
+                    if (id && state) attention.set(id, state);
+                  }
+                settledAttention.current.set(item.id, attention);
+                setSettled((items) => [...items, item.id]);
+                setVisited((items) => [item.id, ...items.filter((id) => id !== item.id)].slice(0, 3));
+              },
+            },
+          ]}
+          actions={
+            <>
+              {settledTabs.some((id) => view.layout.tabs.some((item) => item.id === id)) && (
+                <details className="homecli-settled-tabs">
+                  <summary>已收起标签</summary>
+                  <div>
+                    {view.layout.tabs
+                      .filter(({ id }) => settledTabs.includes(id))
+                      .map((item) => (
+                        <Button key={item.id} onClick={() => select(item.id)}>
+                          {title(item)}
+                        </Button>
+                      ))}
+                  </div>
+                </details>
+              )}
+              <IconButton
+                icon={Plus}
+                label="新建目标标签"
+                disabled={!editable}
+                onClick={(event) => {
+                  setParkPreview(undefined);
+                  chooseLaunch({ kind: "tab" }, event.currentTarget);
+                }}
+              />
+              <Button disabled={!editable || !view.layout.tabs.length} onClick={(event) => requestClose({ kind: "space" }, event.currentTarget)}>
+                关闭工作区视图
+              </Button>
+              {toolbar}
+            </>
           }
-          settledAttention.current.set(item.id, attention);
-          setSettled((items) => [...items, item.id]);
-          setVisited((items) => [item.id, ...items.filter((id) => id !== item.id)].slice(0, 3));
-        } }]}
-        actions={<>
-          {settledTabs.some((id) => view.layout.tabs.some((item) => item.id === id)) && <details className="homecli-settled-tabs">
-            <summary>已收起标签</summary>
-            <div>{view.layout.tabs.filter(({ id }) => settledTabs.includes(id)).map((item) => <Button key={item.id} onClick={() => select(item.id)}>{title(item)}</Button>)}</div>
-          </details>}
-          <IconButton icon={Plus} label="新建目标标签" disabled={!editable} onClick={(event) => { setParkPreview(undefined); chooseLaunch({ kind: "tab" }, event.currentTarget); }} />
-          <Button disabled={!editable || !view.layout.tabs.length} onClick={(event) => requestClose({ kind: "space" }, event.currentTarget)}>关闭工作区视图</Button>
-          {toolbar}
-        </>}
-      />
-    </div>
-    <div className="row" aria-label={launchPosition?.kind === "leaf" ? "在所选分栏启动" : "在目标工作区启动"}>
-      <Button ref={launchButton} disabled={!editable} onClick={() => launch("shell")}>启动 Shell</Button>
-      {cli.map(({ provider, path }) => <Button key={provider} disabled={!editable || !path} onClick={() => launch(provider)}>{provider}</Button>)}
-      {launchPosition && <Button icon={ArrowLeft} onClick={() => { setLaunchPosition(undefined); launchTrigger.current?.focus(); }}>取消选择分栏</Button>}
-    </div>
-    {parked.length > 0 && <details><summary>已收起的终端</summary>{parked.map((terminal) => <Button key={terminal.id} onClick={() => setParkPreview(terminal)}>{terminal.label} · {terminal.address}</Button>)}</details>}
-    {parkPreview && <div className="homecli-target-terminal" aria-label={parkPreview.label}>
-      <div className="row">
-        <Button onClick={() => setParkPreview(undefined)}>关闭预览</Button>
-        <Button disabled={!editable || !controls[parkPreview.id]?.canInput} onClick={keep}>保留到工作区</Button>
+        />
       </div>
-      <ScopedTerminal workspace={{ id: spaceId, revision: spaceRevision }} baseUrl={engine.endpoint.baseUrl} token={engine.endpoint.token} sessionId={parkPreview.id} ariaLabel={parkPreview.label}
-        scrollbackSearch onOpenLink={onOpenLink ?? openLink} onTerminalControl={(control) => rememberControl(parkPreview.id, control)} />
-    </div>}
-    {activePane && <div className="homecli-workspace-panel homecli-target-terminal" id={`${idBase}-panel`} role="tabpanel"
-      aria-labelledby={stripTabId(idBase, activePane.id)} hidden={!!parkPreview || !tab}>
-      <WorkspaceCanvas workspace={{ id: spaceId, revision: spaceRevision }} pane={activePane.pane} visible={!!tab && !parkPreview} active={active?.id ?? null} zoom={leaves(activePane.pane).some(({ id }) => id === zoom) ? zoom : null} cached={cached}
-        retained={moving?.pane ?? null} sessions={sessions} endpoint={engine.endpoint}
-        editable={editable} launchable={editable} showReview={false}
-        onFocus={(leaf) => { if (tab) setFocus((items) => ({ ...items, [tab.id]: leaf })); }}
-        onRequest={(event, leaf, direction) => {
-          if (!tab) return;
-          if (moving && direction) move(moving, leaf, direction);
-          else chooseLaunch({ kind: "leaf", tab: tab.id, leaf, ...(direction && { direction }) }, event.currentTarget);
-        }}
-        onMoveStart={(pane) => { if (tab) setMoving({ tab: tab.id, pane, version: view.version }); }}
-        onMoveDrop={(leaf, direction) => { if (moving) move(moving, leaf, direction); }}
-        onHoverTab={(id) => { if (moving && tab?.id !== id) select(id); }}
-        onMoveCancel={() => { if (moving) { select(moving.tab); setFocusTarget(moving.pane.id); } setMoving(undefined); }}
-        onSwap={(source, target) => {
-          if (!tab) return;
-          const pane = leaves(tab.pane).find(({ id }) => id === source);
-          if (pane) move({ tab: tab.id, pane, version: view.version }, target, "center");
-        }}
-        onResize={(divider, ratio) => {
-          if (tab) save({ tabs: view.layout.tabs.map((item) => item.id === tab.id ? { ...item, pane: replacePane(item.pane, divider, (part) => part.kind === "split" ? { ...part, ratio } : part) } : item) });
-        }}
-        onZoom={(id) => { if (tab) setZoom((items) => ({ ...items, [tab.id]: zoom === id ? null : id })); }}
-        onClose={(leaf, from) => { if (tab) requestClose({ kind: "pane", tab: tab.id, leaf }, from); }}
-        onPark={park}
-        onOpenLink={onOpenLink ?? openLink}
-        canControl={(id) => {
-          const leaf = leaves(activePane.pane).find((item) => item.id === id);
-          return !!(leaf?.sessionId && controls[leaf.sessionId]?.canInput);
-        }}
-        onTerminalControl={(id, control) => {
-          const leaf = [...leaves(activePane.pane), ...cached].find((item) => item.id === id);
-          if (leaf?.sessionId) rememberControl(leaf.sessionId, control);
-        }}
-        status={(session) => <span>{session.state === "exited" ? "已结束" : controls[session.id]?.canInput ? "控制" : "观察"}</span>}
-      />
-    </div>}
-    {closing && <WorkspaceCloseDialog kind={closing.input.selection.kind} preview={closing.preview} busy={busy} trigger={trigger}
-      onCancel={() => setClosing(undefined)}
-      onConfirm={(terminate) => void perform(async () => {
-        try { await applyClose(closing.input, terminate, closing.preview.confirmation); }
-        finally { setClosing(undefined); }
-      })}
-    />}
-  </section>;
+      <div className="row" aria-label={launchPosition?.kind === "leaf" ? "在所选分栏启动" : "在目标工作区启动"}>
+        <Button ref={launchButton} disabled={!editable} onClick={() => launch("shell")}>
+          启动 Shell
+        </Button>
+        {cli.map(({ provider, path }) => (
+          <Button key={provider} disabled={!editable || !path} onClick={() => launch(provider)}>
+            {provider}
+          </Button>
+        ))}
+        {launchPosition && (
+          <Button
+            icon={ArrowLeft}
+            onClick={() => {
+              setLaunchPosition(undefined);
+              launchTrigger.current?.focus();
+            }}
+          >
+            取消选择分栏
+          </Button>
+        )}
+      </div>
+      {parked.length > 0 && (
+        <details>
+          <summary>已收起的终端</summary>
+          {parked.map((terminal) => (
+            <Button key={terminal.id} onClick={() => setParkPreview(terminal)}>
+              {terminal.label} · {terminal.address}
+            </Button>
+          ))}
+        </details>
+      )}
+      {parkPreview && (
+        <div className="homecli-target-terminal" aria-label={parkPreview.label}>
+          <div className="row">
+            <Button onClick={() => setParkPreview(undefined)}>关闭预览</Button>
+            <Button disabled={!editable || !controls[parkPreview.id]?.canInput} onClick={keep}>
+              保留到工作区
+            </Button>
+          </div>
+          <ScopedTerminal
+            workspace={{ id: spaceId, revision: spaceRevision }}
+            baseUrl={engine.endpoint.baseUrl}
+            token={engine.endpoint.token}
+            sessionId={parkPreview.id}
+            ariaLabel={parkPreview.label}
+            scrollbackSearch
+            onOpenLink={onOpenLink ?? openLink}
+            onTerminalControl={(control) => rememberControl(parkPreview.id, control)}
+          />
+        </div>
+      )}
+      {activePane && (
+        <div className="homecli-workspace-panel homecli-target-terminal" id={`${idBase}-panel`} role="tabpanel" aria-labelledby={stripTabId(idBase, activePane.id)} hidden={!!parkPreview || !tab}>
+          <WorkspaceCanvas
+            workspace={{ id: spaceId, revision: spaceRevision }}
+            pane={activePane.pane}
+            visible={!!tab && !parkPreview}
+            active={active?.id ?? null}
+            zoom={leaves(activePane.pane).some(({ id }) => id === zoom) ? zoom : null}
+            cached={cached}
+            retained={moving?.pane ?? null}
+            sessions={sessions}
+            endpoint={engine.endpoint}
+            editable={editable}
+            launchable={editable}
+            showReview={false}
+            onFocus={(leaf) => {
+              if (tab) setFocus((items) => ({ ...items, [tab.id]: leaf }));
+            }}
+            onRequest={(event, leaf, direction) => {
+              if (!tab) return;
+              if (moving && direction) move(moving, leaf, direction);
+              else chooseLaunch({ kind: "leaf", tab: tab.id, leaf, ...(direction && { direction }) }, event.currentTarget);
+            }}
+            onMoveStart={(pane) => {
+              if (tab) setMoving({ tab: tab.id, pane, version: view.version });
+            }}
+            onMoveDrop={(leaf, direction) => {
+              if (moving) move(moving, leaf, direction);
+            }}
+            onHoverTab={(id) => {
+              if (moving && tab?.id !== id) select(id);
+            }}
+            onMoveCancel={() => {
+              if (moving) {
+                select(moving.tab);
+                setFocusTarget(moving.pane.id);
+              }
+              setMoving(undefined);
+            }}
+            onSwap={(source, target) => {
+              if (!tab) return;
+              const pane = leaves(tab.pane).find(({ id }) => id === source);
+              if (pane) move({ tab: tab.id, pane, version: view.version }, target, "center");
+            }}
+            onResize={(divider, ratio) => {
+              if (tab) save({ tabs: view.layout.tabs.map((item) => (item.id === tab.id ? { ...item, pane: replacePane(item.pane, divider, (part) => (part.kind === "split" ? { ...part, ratio } : part)) } : item)) });
+            }}
+            onZoom={(id) => {
+              if (tab) setZoom((items) => ({ ...items, [tab.id]: zoom === id ? null : id }));
+            }}
+            onClose={(leaf, from) => {
+              if (tab) requestClose({ kind: "pane", tab: tab.id, leaf }, from);
+            }}
+            onPark={park}
+            onOpenLink={onOpenLink ?? openLink}
+            canControl={(id) => {
+              const leaf = leaves(activePane.pane).find((item) => item.id === id);
+              return !!(leaf?.sessionId && controls[leaf.sessionId]?.canInput);
+            }}
+            onTerminalControl={(id, control) => {
+              const leaf = [...leaves(activePane.pane), ...cached].find((item) => item.id === id);
+              if (leaf?.sessionId) rememberControl(leaf.sessionId, control);
+            }}
+            status={(session) => <span>{session.state === "exited" ? "已结束" : controls[session.id]?.canInput ? "控制" : "观察"}</span>}
+          />
+        </div>
+      )}
+      {closing && (
+        <WorkspaceCloseDialog
+          kind={closing.input.selection.kind}
+          preview={closing.preview}
+          busy={busy}
+          trigger={trigger}
+          onCancel={() => setClosing(undefined)}
+          onConfirm={(terminate) =>
+            void perform(async () => {
+              try {
+                await applyClose(closing.input, terminate, closing.preview.confirmation);
+              } finally {
+                setClosing(undefined);
+              }
+            })
+          }
+        />
+      )}
+    </section>
+  );
 }

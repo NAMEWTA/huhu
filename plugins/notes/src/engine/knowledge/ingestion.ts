@@ -118,9 +118,7 @@ export class KnowledgeIngestion {
     const approvingUse = Object.values(input.permissions ?? {}).some(Boolean);
     if (registration?.kind === "vault" || (!registration && previous?.locator.kind === "vault" && approvingUse)) {
       if (registration && previous) throw errors.invalidInput("更新资料用途时请只提交来源 ID");
-      const observed = registration?.kind === "vault"
-        ? await this.catalog.observeFile(registration.path, input.scope)
-        : await this.catalog.observeRegisteredFile(previous!);
+      const observed = registration?.kind === "vault" ? await this.catalog.observeFile(registration.path, input.scope) : await this.catalog.observeRegisteredFile(previous!);
       view = this.catalog.writer.snapshot();
       if (previous && observed.sourceId !== previous.sourceId) throw denied();
       previous = this.catalog.source(observed.sourceId, view);
@@ -161,7 +159,7 @@ export class KnowledgeIngestion {
       sourceRevision,
       sourceGeneration,
       parserVersion: previous?.parserVersion ?? "normalized-events-1",
-      scope: input.permissions === null ? {} : input.scope ?? previous?.scope ?? {},
+      scope: input.permissions === null ? {} : (input.scope ?? previous?.scope ?? {}),
       admittedHash: input.permissions === null ? null : contentHash,
       permissions: input.permissions ?? {},
       observedAt: previous?.observedAt ?? this.now().toISOString(),
@@ -261,15 +259,24 @@ export class KnowledgeIngestion {
       });
       if (body === undefined) {
         return {
-          operationId: ctx.parentOperationId ?? ctx.requestId, state: "not-accepted", accepted: 0, rejected: 0, more: false,
+          operationId: ctx.parentOperationId ?? ctx.requestId,
+          state: "not-accepted",
+          accepted: 0,
+          rejected: 0,
+          more: false,
           status: source.coverage.state === "raw-only" ? "partial" : "missingSource",
           reasons: source.coverage.state === "raw-only" ? source.coverage.missing.map(({ reason }) => reason) : ["missing-source"],
         };
       }
       if (Buffer.byteLength(body) > 32_000) {
         return {
-          operationId: ctx.parentOperationId ?? ctx.requestId, state: "not-accepted", accepted: 0, rejected: 0,
-          status: "partial", reasons: ["document-fragment-budget"], more: false,
+          operationId: ctx.parentOperationId ?? ctx.requestId,
+          state: "not-accepted",
+          accepted: 0,
+          rejected: 0,
+          status: "partial",
+          reasons: ["document-fragment-budget"],
+          more: false,
         };
       }
       events = [
@@ -374,11 +381,13 @@ export class KnowledgeIngestion {
     const path = automaticSweepPath(key);
     const sweep = readKnowledgeRecord(view, path, automaticSweep);
     const after = sweep?.data.after ?? null;
-    const eligible = this.catalog.sources(view).filter((source) => {
-      const config = configAt(view, source.sourceId)?.data;
-      return config?.admission === "auto" && !!(config.target || config.run)
-        && scopeMatches(source.scope, scope) && this.mayExtract(source, view, true);
-    }).sort((left, right) => left.sourceId.localeCompare(right.sourceId));
+    const eligible = this.catalog
+      .sources(view)
+      .filter((source) => {
+        const config = configAt(view, source.sourceId)?.data;
+        return config?.admission === "auto" && !!(config.target || config.run) && scopeMatches(source.scope, scope) && this.mayExtract(source, view, true);
+      })
+      .sort((left, right) => left.sourceId.localeCompare(right.sourceId));
 
     const remaining = after ? eligible.filter(({ sourceId }) => sourceId.localeCompare(after) > 0) : eligible;
     const pending = remaining.length ? remaining : eligible;
@@ -445,7 +454,7 @@ export class KnowledgeIngestion {
         return {
           ...source,
           retain: config?.retain ?? false,
-          admission: inherited ? (source.permissions.extract ? "auto" as const : "explicit_only" as const) : config?.admission ?? "explicit_only" as const,
+          admission: inherited ? (source.permissions.extract ? ("auto" as const) : ("explicit_only" as const)) : (config?.admission ?? ("explicit_only" as const)),
           ...(inherited && { inheritedFrom: inherited.path }),
           configurationRevision: config?.revision ?? source.sourceRevision,
           ...(config?.checkpoint && { checkpoint: config.checkpoint }),

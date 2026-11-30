@@ -145,8 +145,7 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
   const remoteProviders = useCapability<DispatchTarget[]>("tasks.dispatch.targets", { spaceId: draft.spaceId }, { enabled: Boolean(remoteSpace && draft.type === "agent") });
   const usable = useMemo(() => {
     if (!remoteSpace) return (providers.data ?? []).filter((provider) => provider.headless && provider.installed);
-    return (remoteProviders.data ?? []).filter(({ mode, available }) => mode === "new" && available)
-      .map(({ provider }) => ({ id: provider, displayName: agentById(provider)?.displayName ?? provider, installed: true, headless: true }));
+    return (remoteProviders.data ?? []).filter(({ mode, available }) => mode === "new" && available).map(({ provider }) => ({ id: provider, displayName: agentById(provider)?.displayName ?? provider, installed: true, headless: true }));
   }, [providers.data, remoteSpace, remoteProviders.data]);
   const models = agentById(draft.provider ?? "")?.options.models ?? [];
   const model = models.find((m) => m.id === draft.model);
@@ -368,9 +367,13 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
                         {space.name} · {space.root}
                       </option>
                     ))}
-                    {remoteSpaces.data?.filter((space) => space.binding?.status !== "needs-binding").map((space) => (
-                      <option key={space.id} value={space.id}>{space.name} · {space.machineId} · {space.root}</option>
-                    ))}
+                    {remoteSpaces.data
+                      ?.filter((space) => space.binding?.status !== "needs-binding")
+                      .map((space) => (
+                        <option key={space.id} value={space.id}>
+                          {space.name} · {space.machineId} · {space.root}
+                        </option>
+                      ))}
                   </Select>
                 </Field>
                 {draft.spaceId ? (

@@ -66,11 +66,11 @@ export function NoteDocument(props: NoteDocumentProps) {
   const encodingNotice = encodingUnsupported ? <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} /> : null;
   const deferredText = useDeferredValue(text);
   const memories = useSourceMemories(path);
-  const passages = useMemo(() => memories.error || memories.isFetching ? [] : (memories.data?.hits ?? [])
-    .flatMap(({ sourcePassages }) => sourcePassages ?? []), [memories.data, memories.error, memories.isFetching]);
-  const located = useMemo(() => state === "saved" ? passages.flatMap((entry) =>
-    entry.state === "located" && text?.slice(entry.passage.start, entry.passage.end) === entry.passage.exact ? [entry.passage] : [])
-    : [], [passages, state, text]);
+  const passages = useMemo(() => (memories.error || memories.isFetching ? [] : (memories.data?.hits ?? []).flatMap(({ sourcePassages }) => sourcePassages ?? [])), [memories.data, memories.error, memories.isFetching]);
+  const located = useMemo(
+    () => (state === "saved" ? passages.flatMap((entry) => (entry.state === "located" && text?.slice(entry.passage.start, entry.passage.end) === entry.passage.exact ? [entry.passage] : [])) : []),
+    [passages, state, text],
+  );
   // 字数 / 行数：对延后的文本单遍统计（5,000 行文档每次按键都做正则 + split 会占掉输入延迟预算）
   const stats = useMemo(() => {
     const t = deferredText ?? "";
@@ -394,8 +394,7 @@ export function NoteDocument(props: NoteDocumentProps) {
       </div>
       <div className="notes-document-status">
         {located.length > 0 && <span role="status">已记住 {located.length} 处正文</span>}
-        {state === "saved" && passages.some(({ state }) => state === "unavailable") &&
-          <span role="status">部分已记住的正文选区已无法定位</span>}
+        {state === "saved" && passages.some(({ state }) => state === "unavailable") && <span role="status">部分已记住的正文选区已无法定位</span>}
         <span aria-hidden className={`notes-save-dot${state === "saved" && !flushError && !snap.writeUnconfirmed ? "" : " notes-unsaved"}`} />
         <span role="status" data-testid="save-state">
           {snap.writeUnconfirmed ? n.status.unknown : flushError && state === "dirty" ? n.status.error : n.status[state]}

@@ -63,7 +63,11 @@ export function validateWorkspacePackage(files: VaultFiles, restored: ReadonlyMa
   }
   if (!restored.has(workspacePackagePath)) return;
   const snapshot = readWorkspacePackage(files);
-  const spaces = new Set(catalogSpaces(files).list(true).map(({ id }) => id));
+  const spaces = new Set(
+    catalogSpaces(files)
+      .list(true)
+      .map(({ id }) => id),
+  );
   if (!snapshot || Object.keys(snapshot).some((id) => !spaces.has(id) || !restored.has(`${catalog}/${id}.json`))) throw errors.invalidInput("工作区布局快照引用了数据包中不存在的 Space");
 }
 
@@ -110,9 +114,8 @@ export async function workspacePackageSnapshot(vault: Pick<Vault, "id" | "files"
       const cached = readAcceptedTargetLayout(vault.files, options.machineId, document);
       const known = cached?.document === document ? cached : undefined;
       const persisted = cold?.[document];
-      const current = client !== "absent" && hello?.core?.id === remote.coreId
-        ? targetLayoutDocument.parse(await client.call("doc.get", { name: document }, signal))
-        : persisted === undefined ? undefined : targetLayoutDocument.parse(persisted);
+      const current =
+        client !== "absent" && hello?.core?.id === remote.coreId ? targetLayoutDocument.parse(await client.call("doc.get", { name: document }, signal)) : persisted === undefined ? undefined : targetLayoutDocument.parse(persisted);
       if (current && current.version >= (known?.revision ?? 0) && current.value) layouts[space.id] = current.value;
       else if (known) layouts[space.id] = known.layout;
     }

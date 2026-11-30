@@ -19,8 +19,26 @@ const Removal = z.object({ root: pathInput, dirty: z.array(z.string()), unpushed
 const removalContext = { plugin: "homecli", desktopOnly: true, exposable: false, defaultExposed: false } as const;
 
 export const agentWorkspaceWorktreeDescriptors = {
-  removePreview: defineCapabilityDescriptor({ ...removalContext, scope: "read", risk: "normal", name: "homecli.workspaces.local.worktree.previewRemove", title: "核对本机 worktree", description: "列出未提交文件和未推送提交。", input: selection.extend({ root: pathInput }), output: Removal }),
-  remove: defineCapabilityDescriptor({ ...removalContext, scope: "execute", risk: "high", name: "homecli.workspaces.local.worktree.remove", title: "移除本机 worktree", description: "核对确认时的分支和状态，只移除干净的关联目录。", input: selection.extend({ root: pathInput, revision: z.string() }), output: z.object({ removed: z.literal(true) }) }),
+  removePreview: defineCapabilityDescriptor({
+    ...removalContext,
+    scope: "read",
+    risk: "normal",
+    name: "homecli.workspaces.local.worktree.previewRemove",
+    title: "核对本机 worktree",
+    description: "列出未提交文件和未推送提交。",
+    input: selection.extend({ root: pathInput }),
+    output: Removal,
+  }),
+  remove: defineCapabilityDescriptor({
+    ...removalContext,
+    scope: "execute",
+    risk: "high",
+    name: "homecli.workspaces.local.worktree.remove",
+    title: "移除本机 worktree",
+    description: "核对确认时的分支和状态，只移除干净的关联目录。",
+    input: selection.extend({ root: pathInput, revision: z.string() }),
+    output: z.object({ removed: z.literal(true) }),
+  }),
   workspaceWorktreesList: defineCapabilityDescriptor({
     ...publicAgentTool,
     name: "homecli.workspaces.local.worktree.list",
@@ -124,27 +142,39 @@ export function registerWorkspaceWorktrees(api: HuhuApi, spaces: SpaceStore) {
     ]);
     signal.throwIfAborted();
     if (status.code || ignored.code || head.code) throw unavailable();
-    const dirty = [...new Set([...status.stdout.split("\0").filter(Boolean).map((row) => row.slice(3)), ...ignored.stdout.split("\0").filter(Boolean)])].sort();
+    const dirty = [
+      ...new Set([
+        ...status.stdout
+          .split("\0")
+          .filter(Boolean)
+          .map((row) => row.slice(3)),
+        ...ignored.stdout.split("\0").filter(Boolean),
+      ]),
+    ].sort();
     if (dirty.length > 500) throw errors.invalidInput("未提交文件过多，无法核对全部影响");
     const log = await git(["log", "--max-count=101", "--format=%h %s", ...(upstream.code === 0 ? ["@{upstream}..HEAD"] : ["HEAD", "--not", "--remotes"])]);
     if (log.code) throw unavailable();
     const unpushed = log.stdout.split(/\r?\n/u).filter(Boolean);
     return { repo, root: chosen.root, dirty, unpushed, revision: launchHash([workspaceStamp(source), chosen, head.stdout, status.stdout, unpushed, dirty]) };
   }
-  api.defineCapability(bindCapability(agentWorkspaceWorktreeDescriptors.removePreview, async ({ signal }, input) => {
-    const { repo: _, ...preview } = await removal(input, signal);
-    return preview;
-  }));
-  api.defineCapability(bindCapability(agentWorkspaceWorktreeDescriptors.remove, async ({ signal }, input) => {
-    api.vault.files.assertWritable();
-    const preview = await removal(input, signal);
-    if (input.revision !== preview.revision) throw errors.versionConflict(preview.revision);
-    if (preview.dirty.length) throw errors.invalidInput("请先提交或移走本机 worktree 的未提交文件");
-    const result = await runWorkspaceGit(preview.repo, ["worktree", "remove", "--", preview.root], signal);
-    if (result.code !== 0) throw errors.invalidInput("Git 未移除此关联目录");
-    for (const space of spaces.list().filter(({ root }) => root === preview.root)) spaces.delete(space.id);
-    return { removed: true as const };
-  }));
+  api.defineCapability(
+    bindCapability(agentWorkspaceWorktreeDescriptors.removePreview, async ({ signal }, input) => {
+      const { repo: _, ...preview } = await removal(input, signal);
+      return preview;
+    }),
+  );
+  api.defineCapability(
+    bindCapability(agentWorkspaceWorktreeDescriptors.remove, async ({ signal }, input) => {
+      api.vault.files.assertWritable();
+      const preview = await removal(input, signal);
+      if (input.revision !== preview.revision) throw errors.versionConflict(preview.revision);
+      if (preview.dirty.length) throw errors.invalidInput("请先提交或移走本机 worktree 的未提交文件");
+      const result = await runWorkspaceGit(preview.repo, ["worktree", "remove", "--", preview.root], signal);
+      if (result.code !== 0) throw errors.invalidInput("Git 未移除此关联目录");
+      for (const space of spaces.list().filter(({ root }) => root === preview.root)) spaces.delete(space.id);
+      return { removed: true as const };
+    }),
+  );
 
   api.defineCapability(
     bindCapability(agentWorkspaceWorktreeDescriptors.workspaceWorktreesList, async ({ signal, caller }, input) => {

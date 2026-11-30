@@ -85,11 +85,14 @@ export function registerWorkbenchTransfer(api: HuhuApi, sessions: SessionsServic
       const generation = await verify();
       const binding = await selectTargetMachine(core, remote.machineId, signal);
       if (binding.coreId !== remote.coreId) throw errors.permissionDenied("原目标 Core 已变化");
-      const saved = await staging.write(new TargetMachine(binding, signal),
+      const saved = await staging.write(
+        new TargetMachine(binding, signal),
         { id, os: remote.os, extension, encoded: input.data, bytes: data.length },
         async () => {
           if ((await verify()) !== generation) throw errors.permissionDenied("目标终端进程已变化");
-        }, signal);
+        },
+        signal,
+      );
       return { path: saved, shell: remote.os === "win32" ? ("powershell" as const) : ("posix" as const) };
     }),
   );

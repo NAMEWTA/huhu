@@ -43,13 +43,15 @@ export function knowledgeChunks(body: string) {
   return parts;
 }
 
-
 export class KnowledgeVectorIndex {
   private readonly rows = new Map<number, KnowledgeVectorChunk>();
   private db: DatabaseSync | undefined;
   private nextId = 1;
 
-  constructor(readonly dimension: number, extension: string | undefined) {
+  constructor(
+    readonly dimension: number,
+    extension: string | undefined,
+  ) {
     if (!Number.isSafeInteger(dimension) || dimension < 1 || dimension > 8192) throw new RangeError("Invalid embedding dimension");
     if (!extension) return;
     const db = new DatabaseSync(":memory:", { allowExtension: true });
@@ -63,7 +65,9 @@ export class KnowledgeVectorIndex {
     }
   }
 
-  get backend() { return this.db ? "sqlite-vec" as const : "exact-cosine" as const; }
+  get backend() {
+    return this.db ? ("sqlite-vec" as const) : ("exact-cosine" as const);
+  }
   get storageBytes() {
     if (!this.db) return this.rows.size * this.dimension * Float32Array.BYTES_PER_ELEMENT;
     const pages = Number(this.db.prepare("PRAGMA page_count").get()?.page_count);
@@ -134,8 +138,10 @@ export class KnowledgeVectorIndex {
         accept(id, 1 - similarity);
       }
     }
-    const hits = [...matches].sort(([a, left], [b, right]) => left.distance - right.distance || a.localeCompare(b))
-      .slice(0, limit).map(([key, { offset }]) => ({ key, offset }));
+    const hits = [...matches]
+      .sort(([a, left], [b, right]) => left.distance - right.distance || a.localeCompare(b))
+      .slice(0, limit)
+      .map(([key, { offset }]) => ({ key, offset }));
     return fallback ? { hits, backend: "exact-cosine", reason: "extension-unavailable" } : { hits, backend: "sqlite-vec" };
   }
 }

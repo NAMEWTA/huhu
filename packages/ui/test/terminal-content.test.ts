@@ -92,5 +92,7 @@ test("workspace reference links include the source machine address and file line
     const buffer = terminal.buffer.active;
     expect(terminalLinks(buffer, terminal.cols, 0)).toEqual([]);
     expect(terminalLinks(buffer, terminal.cols, 0, true).map(({ text }) => text)).toEqual(["box/t3", "src/终端.ts:27:4", "./a.txt", "t12"]);
-  } finally { terminal.dispose(); }
+  } finally {
+    terminal.dispose();
+  }
 });

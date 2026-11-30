@@ -103,13 +103,15 @@ void dynamicActivate("en").then(() => {
                     <ExternalHandoffGateProvider>
                       <SidebarProvider>
                         <div className="ok-root" style={{ height: "100vh", width: 320, display: "flex", flexDirection: "column" }} data-testid="tree-root">
-                          <FileTree requestSystemDelete={(paths) => {
-                            for (const target of paths) {
-                              log.push(["delete", target]);
-                              for (const key of files.keys()) if (key === target || key.startsWith(`${target}/`)) files.delete(key);
-                            }
-                            emitDocumentsChanged(["files"]);
-                          }} />
+                          <FileTree
+                            requestSystemDelete={(paths) => {
+                              for (const target of paths) {
+                                log.push(["delete", target]);
+                                for (const key of files.keys()) if (key === target || key.startsWith(`${target}/`)) files.delete(key);
+                              }
+                              emitDocumentsChanged(["files"]);
+                            }}
+                          />
                         </div>
                       </SidebarProvider>
                     </ExternalHandoffGateProvider>

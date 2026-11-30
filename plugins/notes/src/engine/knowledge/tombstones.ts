@@ -6,14 +6,23 @@ import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 export const TOMBSTONES = KNOWLEDGE_DIR + "/governance/tombstones/";
 export const RESTORE_ISOLATION = KNOWLEDGE_DIR + "/governance/restore-isolation.json";
 const fragment = z.strictObject({
-  sourceId: KnowledgeId, fragmentId: KnowledgeId, quoteHash: KnowledgeHash.optional(),
+  sourceId: KnowledgeId,
+  fragmentId: KnowledgeId,
+  quoteHash: KnowledgeHash.optional(),
 });
 const fingerprint = z.strictObject({ digest: KnowledgeHash, length: z.int().min(1).max(32_000), filter: z.int().nonnegative().max(0xffffffff) });
 export const MemoryTombstone = z.strictObject({
-  id: KnowledgeId, scope: KnowledgeScope, deletionEpoch: KnowledgeSequence, at: KnowledgeInstant,
-  entities: z.array(KnowledgeId), paths: z.array(KnowledgeVaultPath),
-  refs: z.array(KnowledgeRef), fragments: z.array(fragment),
-  sourceIds: z.array(KnowledgeId), sourcePaths: z.array(KnowledgeVaultPath), content: z.array(fingerprint),
+  id: KnowledgeId,
+  scope: KnowledgeScope,
+  deletionEpoch: KnowledgeSequence,
+  at: KnowledgeInstant,
+  entities: z.array(KnowledgeId),
+  paths: z.array(KnowledgeVaultPath),
+  refs: z.array(KnowledgeRef),
+  fragments: z.array(fragment),
+  sourceIds: z.array(KnowledgeId),
+  sourcePaths: z.array(KnowledgeVaultPath),
+  content: z.array(fingerprint),
 });
 export type MemoryTombstone = z.infer<typeof MemoryTombstone>;
 export type ArtifactFingerprint = z.infer<typeof fingerprint>;
@@ -62,16 +71,14 @@ export function tombstones(view: KnowledgeSnapshot): MemoryTombstone[] {
 }
 
 export function deniesFragment(tombstone: MemoryTombstone, sourceId: string, fragmentId: string, quoteHash?: string): boolean {
-  return tombstone.fragments.some((fragment) => fragment.sourceId === sourceId && (fragment.fragmentId === fragmentId
-    || !!quoteHash && fragment.quoteHash === quoteHash));
+  return tombstone.fragments.some((fragment) => fragment.sourceId === sourceId && (fragment.fragmentId === fragmentId || (!!quoteHash && fragment.quoteHash === quoteHash)));
 }
 
 export function deniesRef(tombstone: MemoryTombstone, ref: string): boolean {
   const parsed = KnowledgeRef.safeParse(ref);
   if (!parsed.success) return false;
   const { kind, id, fragmentId } = decodeKnowledgeRef(parsed.data);
-  return tombstone.entities.includes(id) || tombstone.refs.includes(parsed.data) ||
-    ((kind === "source" || kind === "evidence") && fragmentId !== undefined && deniesFragment(tombstone, id, fragmentId));
+  return tombstone.entities.includes(id) || tombstone.refs.includes(parsed.data) || ((kind === "source" || kind === "evidence") && fragmentId !== undefined && deniesFragment(tombstone, id, fragmentId));
 }
 
 export function deniesAdmission(view: KnowledgeSnapshot, statement: string, refs: readonly string[]) {
@@ -79,10 +86,12 @@ export function deniesAdmission(view: KnowledgeSnapshot, statement: string, refs
 }
 
 export function redactSource(view: KnowledgeSnapshot, sourceId: string, text: string, path?: string): string {
-  const fingerprints = tombstones(view).filter((row) => row.sourceIds.includes(sourceId) || !!path && row.sourcePaths.includes(path)).flatMap(({ content }) => content);
+  const fingerprints = tombstones(view)
+    .filter((row) => row.sourceIds.includes(sourceId) || (!!path && row.sourcePaths.includes(path)))
+    .flatMap(({ content }) => content);
   if (!containsFingerprint(text, fingerprints)) return text;
   const lines = text.split("\n");
-  const masked = lines.map((line) => containsFingerprint(line, fingerprints) ? " ".repeat(Buffer.byteLength(line)) : line).join("\n");
+  const masked = lines.map((line) => (containsFingerprint(line, fingerprints) ? " ".repeat(Buffer.byteLength(line)) : line)).join("\n");
   // A cross-line phrase cannot be sent until a revision with individually admissible fragments exists.
   return masked === text || containsFingerprint(masked, fingerprints) ? "" : masked;
 }

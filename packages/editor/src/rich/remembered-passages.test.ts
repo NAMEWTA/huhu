@@ -12,10 +12,7 @@ const schema = new Schema({
 });
 
 test("decorates a remembered passage across Markdown formatting and blocks without changing the document", () => {
-  const doc = schema.node("doc", null, [
-    schema.node("paragraph", null, [schema.text("Please "), schema.text("verify", [schema.mark("strong")]), schema.text(" now")]),
-    schema.node("paragraph", null, schema.text("Record it.")),
-  ]);
+  const doc = schema.node("doc", null, [schema.node("paragraph", null, [schema.text("Please "), schema.text("verify", [schema.mark("strong")]), schema.text(" now")]), schema.node("paragraph", null, schema.text("Record it."))]);
   const original = doc.toJSON();
   const exact = "verify** now\n\nRecord it";
   const mark = rememberedPassageDecorations(doc, [{ exact, prefix: "Please **", suffix: ".", start: 9, end: 9 + exact.length }]).find();

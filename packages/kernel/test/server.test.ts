@@ -430,7 +430,12 @@ describe("WS 事件", () => {
     await disconnected;
     for (let i = 1; i < 3; i++) events.publish("entity.changed", { kind: "task", id: `task-${i}`, op: "created" });
     const a = await openWs(port, t, `?lastSeq=1&epoch=${epoch}`);
-    await expect.poll(() => a.msgs.map((m) => [m.type, m.seq])).toEqual([["entity.changed", 2], ["entity.changed", 3]]);
+    await expect
+      .poll(() => a.msgs.map((m) => [m.type, m.seq]))
+      .toEqual([
+        ["entity.changed", 2],
+        ["entity.changed", 3],
+      ]);
     a.ws.close();
     for (const query of [`?lastSeq=999&epoch=${epoch}`, "?lastSeq=1&epoch=old-epoch", `?lastSeq=abc&epoch=${epoch}`]) {
       const connection = await openWs(port, t, query);

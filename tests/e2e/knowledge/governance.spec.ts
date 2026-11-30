@@ -46,10 +46,20 @@ test("M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回", async () =>
     const writer = new KnowledgeWriter(files, new OperationLog(files, path.join(seed, ".huhu", "operations")));
     const snapshot = writer.snapshot();
     await writer.commit({
-      expectedCommitSeq: 0, intentKey: "m03-seed", fingerprint: digest("m03 seed"),
-      writes: records.map(({ text, ...record }) => knowledgeAccessResourceStep({
-        ...record, contentHash: digest(text), purposes: ["recall"], state: "admitted",
-      }, snapshot)),
+      expectedCommitSeq: 0,
+      intentKey: "m03-seed",
+      fingerprint: digest("m03 seed"),
+      writes: records.map(({ text, ...record }) =>
+        knowledgeAccessResourceStep(
+          {
+            ...record,
+            contentHash: digest(text),
+            purposes: ["recall"],
+            state: "admitted",
+          },
+          snapshot,
+        ),
+      ),
     });
     desktop = await openApp({}, (root) => cpSync(seed, root, { recursive: true }));
     const { page } = desktop;
@@ -71,7 +81,7 @@ test("M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回", async () =>
     const subject = async (context: BrowserContext) => {
       const result = await context.request.get(origin + "/api/v1/bootstrap");
       expect(result.ok()).toBe(true);
-      return "web:" + (await result.json()).sessionId as string;
+      return ("web:" + (await result.json()).sessionId) as string;
     };
     const grantA = { subject: await subject(a), scope: scopeA, purposes: ["recall"] };
     const grantB = { subject: await subject(b), scope: scopeB, purposes: ["recall"] };
@@ -115,11 +125,10 @@ test("M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回", async () =>
     expect(await mcpRead()).toMatchObject({ structuredContent: { data: { text: "M03AtlasCanary" } } });
 
     // Capture the actual browser event frames to verify same-session policy invalidation.
-    const ready = webA.waitForEvent("websocket", { predicate: (socket) => new URL(socket.url()).pathname === "/ws/events" })
-      .then(async (socket) => {
-        await socket.waitForEvent("framereceived", { predicate: (frame) => JSON.parse(String(frame.payload)).type === "hello" });
-        return socket;
-      });
+    const ready = webA.waitForEvent("websocket", { predicate: (socket) => new URL(socket.url()).pathname === "/ws/events" }).then(async (socket) => {
+      await socket.waitForEvent("framereceived", { predicate: (frame) => JSON.parse(String(frame.payload)).type === "hello" });
+      return socket;
+    });
     const [stream] = await Promise.all([ready, webA.reload()]);
     const reset = stream.waitForEvent("framereceived", { predicate: (frame) => JSON.parse(String(frame.payload)).type === "resync" });
     await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: [grantB] });

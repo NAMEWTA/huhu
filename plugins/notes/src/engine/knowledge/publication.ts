@@ -1,9 +1,6 @@
 import { lstatSync, readdirSync, rmSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import {
-  HuhuError, KnowledgeCollectionVersion, KnowledgeEpochs, KnowledgeHash, KnowledgePublication, KnowledgePublicationManifest,
-  KnowledgeSequence, KnowledgeVaultPath, errors,
-} from "@huhu/contracts";
+import { HuhuError, KnowledgeCollectionVersion, KnowledgeEpochs, KnowledgeHash, KnowledgePublication, KnowledgePublicationManifest, KnowledgeSequence, KnowledgeVaultPath, errors } from "@huhu/contracts";
 import { versionOf, type OperationLog, type OpStep, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -82,7 +79,7 @@ export class KnowledgeSnapshot {
   }
 
   entries(prefix: string): string[] {
-    return this.manifest.files.flatMap((file) => file.logicalPath.startsWith(prefix) ? [file.logicalPath] : []);
+    return this.manifest.files.flatMap((file) => (file.logicalPath.startsWith(prefix) ? [file.logicalPath] : []));
   }
 
   pendingWork(): KnowledgeWorkIntent[] {
@@ -114,7 +111,8 @@ export class KnowledgeWriter {
   }
 
   pendingPaths(): string[] {
-    return this.operations.list("knowledge-")
+    return this.operations
+      .list("knowledge-")
       .filter((op) => op.kind === COMMIT_KIND && (op.state === "prepared" || op.state === "needs_attention"))
       .flatMap((op) => op.steps.map(({ path }) => path).filter((path) => !path.startsWith(`${KNOWLEDGE_DIR}/`)));
   }
@@ -244,19 +242,27 @@ export class KnowledgeWriter {
     const manifestBytes = jsonBytes(KnowledgePublicationManifest.parse({ commitSeq, files: [...manifest.values()], collections: [...collections.values()] }));
     steps.push({ action: "write", path: manifestPath, bytes: manifestBytes, expectedVersion: null });
     const publication = KnowledgePublication.parse({
-      formatVersion: 1, commitSeq, previousCommitSeq: snapshot.publication?.commitSeq ?? null, opId, ...epochs,
-      manifest: { path: manifestPath, contentHash: hashKnowledgeBytes(manifestBytes) }, publishedAt: this.now().toISOString(),
+      formatVersion: 1,
+      commitSeq,
+      previousCommitSeq: snapshot.publication?.commitSeq ?? null,
+      opId,
+      ...epochs,
+      manifest: { path: manifestPath, contentHash: hashKnowledgeBytes(manifestBytes) },
+      publishedAt: this.now().toISOString(),
     });
     const bytes = jsonBytes(publication);
     steps.push({ action: "write", path: PUBLICATION_PATH, bytes, expectedVersion: existing?.version ?? null });
     await this.operations.run(opId, COMMIT_KIND, steps, {
-      ...hooks, retainCommitProof: true,
+      ...hooks,
+      retainCommitProof: true,
       beforeCommit: () => {
         const current = this.readPublication();
         if ((current?.version ?? null) !== (existing?.version ?? null)) throw errors.versionConflict(String(current?.publication.commitSeq ?? 0));
         request.fence?.("writing");
       },
-      beforePublish: (index) => { if (index === steps.length - 1) request.fence?.("writing"); },
+      beforePublish: (index) => {
+        if (index === steps.length - 1) request.fence?.("writing");
+      },
       beforeFinalize: () => {
         request.fence?.("finalizing");
         if (versionOf(bytes) !== this.files.currentVersion(PUBLICATION_PATH)) throw publicationPending();

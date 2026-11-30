@@ -28,9 +28,7 @@ export function rememberedPassageDecorations(doc: ProseMirrorNode, passages: rea
   return DecorationSet.create(doc, marks);
 }
 
-export function useRememberedPassages(
-  docName: string, mode: EditorViewMode, value: string, passages: readonly KnowledgePassage[] | undefined,
-) {
+export function useRememberedPassages(docName: string, mode: EditorViewMode, value: string, passages: readonly KnowledgePassage[] | undefined) {
   useEffect(() => {
     const matching = passages?.filter(({ exact, start, end }) => value.slice(start, end) === exact);
     if (!matching?.length) return;
@@ -47,24 +45,25 @@ export function useRememberedPassages(
         if (!view || view === current) return;
         clear();
         current = view;
-        const sourceOffset = (offset: number) => value.includes("\r") ? value.slice(0, offset).replace(/\r\n?/g, "\n").length : offset;
+        const sourceOffset = (offset: number) => (value.includes("\r") ? value.slice(0, offset).replace(/\r\n?/g, "\n").length : offset);
         const ranges = matching.flatMap(({ exact, start, end }) => {
           const from = sourceOffset(start);
           const to = sourceOffset(end);
-          return view.state.sliceDoc(from, to) === exact.replace(/\r\n?/g, "\n")
-            ? [SourceDecoration.mark({ tagName: "mark", class: className }).range(from, to)] : [];
+          return view.state.sliceDoc(from, to) === exact.replace(/\r\n?/g, "\n") ? [SourceDecoration.mark({ tagName: "mark", class: className }).range(from, to)] : [];
         });
         const field = StateField.define({
           create: () => SourceDecoration.set(ranges, true),
-          update: (decorations, tx) => tx.docChanged ? SourceDecoration.none : decorations,
+          update: (decorations, tx) => (tx.docChanged ? SourceDecoration.none : decorations),
           provide: (state) => EditorView.decorations.from(state),
         });
-        view.dispatch({ effects: compartment.get(view.state) === undefined
-          ? StateEffect.appendConfig.of(compartment.of(field)) : compartment.reconfigure(field) });
+        view.dispatch({ effects: compartment.get(view.state) === undefined ? StateEffect.appendConfig.of(compartment.of(field)) : compartment.reconfigure(field) });
       };
       attach();
       const stop = subscribeFullPageCmViewRegistry(attach);
-      return () => { stop(); clear(); };
+      return () => {
+        stop();
+        clear();
+      };
     }
 
     let current = getEditorForDoc(docName);
@@ -75,18 +74,22 @@ export function useRememberedPassages(
       const editor = getEditorForDoc(docName);
       if (!editor || editor.isDestroyed || pluginKey.get(editor.state)) return;
       current = editor;
-      editor.registerPlugin(new Plugin<DecorationSet>({
-        key: pluginKey,
-        state: {
-          init: (_, state) => rememberedPassageDecorations(state.doc, matching),
-          apply: (transaction, currentMarks) => transaction.docChanged
-            ? rememberedPassageDecorations(transaction.doc, matching) : currentMarks,
-        },
-        props: { decorations: (state) => pluginKey.getState(state) },
-      }));
+      editor.registerPlugin(
+        new Plugin<DecorationSet>({
+          key: pluginKey,
+          state: {
+            init: (_, state) => rememberedPassageDecorations(state.doc, matching),
+            apply: (transaction, currentMarks) => (transaction.docChanged ? rememberedPassageDecorations(transaction.doc, matching) : currentMarks),
+          },
+          props: { decorations: (state) => pluginKey.getState(state) },
+        }),
+      );
     };
     attach();
     const stop = subscribeEditorRegistry(attach);
-    return () => { stop(); clear(); };
+    return () => {
+      stop();
+      clear();
+    };
   }, [docName, mode, value, passages]);
 }

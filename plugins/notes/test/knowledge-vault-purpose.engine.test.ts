@@ -29,8 +29,7 @@ test("directory purposes share CAS, inherit for newly observed files and revoke 
   let engine: Awaited<ReturnType<typeof boot>> | undefined;
   try {
     engine = await boot({ vaultPath: fixture.root, create: true });
-    const call = (caller: Caller, capability: string, input: object) =>
-      engine!.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const call = (caller: Caller, capability: string, input: object) => engine!.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const desktop = async <T = unknown>(capability: string, input: object = {}) => {
       const answer = await call("desktop", capability, input);
       if (!answer.ok) throw new Error(`${capability}: ${JSON.stringify(answer.error)}`);
@@ -65,13 +64,16 @@ test("directory purposes share CAS, inherit for newly observed files and revoke 
     const mcp = async (name: string, args: object) => {
       const response = await mcpRequest(endpoint, token.token, mcpRpc("tools/call", { name, arguments: args }), session);
       expect(response.status).toBe(200);
-      return (await response.json() as { result: { isError?: boolean; structuredContent?: unknown; content?: { text: string }[] } }).result;
+      return ((await response.json()) as { result: { isError?: boolean; structuredContent?: unknown; content?: { text: string }[] } }).result;
     };
 
     const listed = (await sources()).sources;
     const original = listed.find((row) => row.locator.kind === "vault" && row.locator.path === relative)!;
     expect(original).toMatchObject({ inheritedFrom: "Project/Nested", scope, permissions: { recall: true, evidence: true, export: false } });
-    for (const [file, permissions] of [[exception, { recall: true, evidence: true }], ["Project/denied.md", {}]] as const) {
+    for (const [file, permissions] of [
+      [exception, { recall: true, evidence: true }],
+      ["Project/denied.md", {}],
+    ] as const) {
       const source = listed.find((row) => row.locator.kind === "vault" && row.locator.path === file)!;
       await desktop("knowledge.sources.configure", { sourceId: source.sourceId, expectedRevision: source.configurationRevision, scope, permissions });
     }
@@ -90,8 +92,7 @@ test("directory purposes share CAS, inherit for newly observed files and revoke 
     expect(await desktop("knowledge.sources.ingest", { sourceId: inherited.sourceId, expectedRevision: inherited.sourceRevision })).toMatchObject({ accepted: 1 });
     expect((await sources()).sources.find((row) => row.sourceId === denied.sourceId)).toMatchObject({ inheritedFrom: "Project", permissions: { recall: true } });
     fixture.put("Project/Nested/new.md", "another permitted sentence");
-    await expect.poll(async () => (await sources()).sources.find((row) => row.locator.kind === "vault" && row.locator.path === "Project/Nested/new.md"))
-      .toMatchObject({ inheritedFrom: "Project/Nested", permissions: { recall: true } });
+    await expect.poll(async () => (await sources()).sources.find((row) => row.locator.kind === "vault" && row.locator.path === "Project/Nested/new.md")).toMatchObject({ inheritedFrom: "Project/Nested", permissions: { recall: true } });
 
     const epoch = (await policy()).policyEpoch;
     await patch((await policy()).revision, "Project", { recall: false, evidence: false, export: false });
@@ -109,8 +110,7 @@ test("directory purposes share CAS, inherit for newly observed files and revoke 
     expect(await call("desktop", "notes.read", { path: relative })).toMatchObject({ ok: true });
 
     await patch((await policy()).revision, null, { recall: true });
-    await expect.poll(async () => (await sources()).sources.find((source) => source.locator.kind === "vault" && source.locator.path === "Project-old/peer.md"))
-      .toMatchObject({ inheritedFrom: null, permissions: { recall: true } });
+    await expect.poll(async () => (await sources()).sources.find((source) => source.locator.kind === "vault" && source.locator.path === "Project-old/peer.md")).toMatchObject({ inheritedFrom: null, permissions: { recall: true } });
     const reopenedRevision = (await policy()).revision;
     await engine.shutdown();
     engine = await boot({ vaultPath: fixture.root, create: true });
@@ -132,16 +132,19 @@ test("directory revocation invalidates published Wiki and the export projections
   let engine: Awaited<ReturnType<typeof boot>> | undefined;
   try {
     engine = await boot({ vaultPath: fixture.root, desktopUserData: desktop.path, moduleCredentialProtection: new TestProtection(desktop.path), create: true });
-    const invoke = async (capability: string, input: object = {}) => engine!.dispatcher.call("desktop", {
-      capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
-    });
+    const invoke = async (capability: string, input: object = {}) =>
+      engine!.dispatcher.call("desktop", {
+        capability,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      });
     const call = async <T = unknown>(capability: string, input: object = {}) => {
       const answer = await invoke(capability, input);
       if (!answer.ok) throw new Error(`${capability}: ${JSON.stringify(answer.error)}`);
       return answer.data as T;
     };
-    const policy = await call<Policy>("knowledge.policy.update", { expectedRevision: "r0",
-      vaultRule: { path: "Sources", permissions: { recall: true, evidence: true, model: true, wiki: true, export: true } } });
+    const policy = await call<Policy>("knowledge.policy.update", { expectedRevision: "r0", vaultRule: { path: "Sources", permissions: { recall: true, evidence: true, model: true, wiki: true, export: true } } });
     await expect.poll(async () => (await call<Sources>("knowledge.sources.list", { path: relative })).sources.length).toBe(1);
     await call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: provider.endpoint, model: "wiki-fixture" });
     await call("wiki.compile");
@@ -150,8 +153,7 @@ test("directory revocation invalidates published Wiki and the export projections
     const page = before.hits.find(({ title }) => title === "铜湾")!;
     expect(await call("knowledge.read", { ref: page.ref })).toMatchObject({ content: expect.stringContaining(text.trim()) });
     const source = (await call<Search>("knowledge.search", { view: "raw", query: "铜湾" })).hits[0]!;
-    const saved = await call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember",
-      { statement: text.trim(), type: "decision", scope: {}, sourceRefs: [source.ref] });
+    const saved = await call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { statement: text.trim(), type: "decision", scope: {}, sourceRefs: [source.ref] });
     const memory = await call<KnowledgeCapabilityOutput<"knowledge.read">>("knowledge.read", { ref: saved.ref });
     const select = () => knowledgePackageSelection(fixture.files, fixture.catalog.writer, false);
     const sync = knowledgeSyncPolicy(fixture.files, fixture.catalog.writer, () => true);
@@ -159,8 +161,7 @@ test("directory revocation invalidates published Wiki and the export projections
     expect(select().includeFile(memory.path!)).toBe(true);
     expect(sync().check(relative, Buffer.from(text), "outbound")).toBeUndefined();
 
-    await call("knowledge.policy.update", { expectedRevision: policy.revision,
-      vaultRule: { path: "Sources", permissions: { model: false, wiki: false, export: false } } });
+    await call("knowledge.policy.update", { expectedRevision: policy.revision, vaultRule: { path: "Sources", permissions: { model: false, wiki: false, export: false } } });
     expect(await invoke("knowledge.read", { ref: page.ref, freshness: "allow_stale" })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect((await call<Search>("knowledge.search", { view: "wiki", query: "铜湾" })).hits).toEqual([]);
     expect(select().includeFile(relative)).toBe(false);

@@ -6,17 +6,20 @@ const longest = Math.max(...Object.keys(dictionary.TSPhrases).map((text) => text
 const han = /\p{Script=Han}/u;
 
 export function knowledgeTerms(text: string): string {
-  return text.normalize("NFKC").toLowerCase().replace(/\p{Script=Han}+/gu, (run) => {
-    let normalized = "";
-    for (let start = 0; start < run.length;) {
-      let end = Math.min(run.length, start + longest);
-      while (end > start + 1 && !substitutions.has(run.slice(start, end))) end--;
-      const word = run.slice(start, end);
-      normalized += substitutions.get(word) ?? word;
-      start = end;
-    }
-    return normalized;
-  });
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\p{Script=Han}+/gu, (run) => {
+      let normalized = "";
+      for (let start = 0; start < run.length;) {
+        let end = Math.min(run.length, start + longest);
+        while (end > start + 1 && !substitutions.has(run.slice(start, end))) end--;
+        const word = run.slice(start, end);
+        normalized += substitutions.get(word) ?? word;
+        start = end;
+      }
+      return normalized;
+    });
 }
 
 function tokens(text: string) {
@@ -32,9 +35,15 @@ function indexTokens(text: string) {
 export class KnowledgeLexicalIndex {
   private readonly index = new SearchIndex({ index: indexTokens, query: tokens });
 
-  add(doc: SearchDoc) { this.index.upsert(doc); }
-  close() { this.index.close(); }
-  get storageBytes() { return this.index.storageBytes; }
+  add(doc: SearchDoc) {
+    this.index.upsert(doc);
+  }
+  close() {
+    this.index.close();
+  }
+  get storageBytes() {
+    return this.index.storageBytes;
+  }
 
   search(query: string, limit: number) {
     const strict = this.index.query(query, { limit });
@@ -49,10 +58,7 @@ export type KnowledgeMatch = { key: string; offset?: number };
 export type FusedKnowledgeMatch = KnowledgeMatch & { lanes: KnowledgeLane[] };
 
 /** Each lane assigns one rank per revision, and each root occupies one result slot. */
-export function fuseKnowledgeRanks(
-  lanes: Partial<Record<KnowledgeLane, readonly KnowledgeMatch[]>>,
-  root: (key: string) => string,
-): FusedKnowledgeMatch[] {
+export function fuseKnowledgeRanks(lanes: Partial<Record<KnowledgeLane, readonly KnowledgeMatch[]>>, root: (key: string) => string): FusedKnowledgeMatch[] {
   const candidates = new Map<string, FusedKnowledgeMatch & { score: number }>();
   const weights = { exact: 2, fts: 1, vector: 1 };
   for (const lane of ["exact", "fts", "vector"] as const) {
@@ -68,10 +74,12 @@ export function fuseKnowledgeRanks(
     }
   }
   const roots = new Set<string>();
-  return [...candidates.values()].sort((a, b) => b.score - a.score || a.key.localeCompare(b.key)).flatMap(({ score: _score, ...match }) => {
-    const key = root(match.key);
-    if (roots.has(key)) return [];
-    roots.add(key);
-    return [match];
-  });
+  return [...candidates.values()]
+    .sort((a, b) => b.score - a.score || a.key.localeCompare(b.key))
+    .flatMap(({ score: _score, ...match }) => {
+      const key = root(match.key);
+      if (roots.has(key)) return [];
+      roots.add(key);
+      return [match];
+    });
 }

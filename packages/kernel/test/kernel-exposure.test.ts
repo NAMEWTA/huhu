@@ -425,8 +425,7 @@ test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和�
   const [first, second] = order === "ssh-first" ? [ssh, knowledge] : [knowledge, ssh];
   const previewSchema = z.object({ revision: z.number(), catalogRevision: z.string() });
   const preview = async (resources: object) => previewSchema.parse(data(await desktop("gateway.policy.preview", { resources })));
-  const update = (resources: object, { revision, catalogRevision }: z.infer<typeof previewSchema>) =>
-    desktop("gateway.policy.update", { resources, expectedRevision: revision, catalogRevision });
+  const update = (resources: object, { revision, catalogRevision }: z.infer<typeof previewSchema>) => desktop("gateway.policy.update", { resources, expectedRevision: revision, catalogRevision });
   const [base, stale] = await Promise.all([preview(first), preview(second)]);
   expect(stale).toEqual(base);
   expect(await update(first, base)).toMatchObject({ ok: true, data: { revision: base.revision + 1, changed: true } });
@@ -440,16 +439,13 @@ test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和�
   expect(await update(reverse, unchanged)).toMatchObject({ ok: true, data: { revision: unchanged.revision, changed: false } });
   await select("gateway.policy.preview", true);
   expect(await external("gateway.policy.preview", { resources: reverse })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-  expect(await desktop("gateway.policy.preview", { resources: { "ssh.management": [{ ...grant, subject: "mcp:tok-unknown" }] } }))
-    .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  expect(await desktop("gateway.policy.preview", { resources: { "ssh.management": [grant, grant] } }))
-    .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await desktop("gateway.policy.preview", { resources: { "ssh.management": [{ ...grant, subject: "mcp:tok-unknown" }] } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await desktop("gateway.policy.preview", { resources: { "ssh.management": [grant, grant] } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   const cleared = { "ssh.management": [] };
   const toClear = await preview(cleared);
   expect(await update(cleared, toClear)).toMatchObject({ ok: true, data: { revision: toClear.revision + 1, changed: true } });
   expect(reopened.snapshot()).toMatchObject({ resources: { "ssh.hosts": ssh["ssh.hosts"], ...cleared, ...knowledge } });
-  expect(await desktop("gateway.policy.preview", { resources: { "knowledge.scopes": ["scope-unknown1"] } }))
-    .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await desktop("gateway.policy.preview", { resources: { "knowledge.scopes": ["scope-unknown1"] } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
 });
 
 test("SSH 管理授权在所选 UTC 日期结束时到期", () => {

@@ -22,9 +22,17 @@ const arrowSteps = new Map<string, readonly [-1 | 0 | 1, -1 | 0 | 1]>([
 function WidgetPlaceholder({ name, message, retry }: { name: string; message: string; retry?: () => void }) {
   return (
     <section className="hu-card">
-      <header className="hu-card-head"><h2>{name}</h2></header>
-      <div className="hu-card-body"><p role={retry ? "alert" : "status"}>{message}</p></div>
-      {retry ? <footer className="hu-card-foot"><Button onClick={retry}>重新加载卡片</Button></footer> : null}
+      <header className="hu-card-head">
+        <h2>{name}</h2>
+      </header>
+      <div className="hu-card-body">
+        <p role={retry ? "alert" : "status"}>{message}</p>
+      </div>
+      {retry ? (
+        <footer className="hu-card-foot">
+          <Button onClick={retry}>重新加载卡片</Button>
+        </footer>
+      ) : null}
     </section>
   );
 }

@@ -66,25 +66,26 @@ function systemTrashWithDesktop(port: ParentPort): SystemTrashPort {
     const { id, accepted } = data as { id?: unknown; accepted?: unknown };
     if (typeof id === "string" && typeof accepted === "boolean") pending.get(id)?.(accepted);
   });
-  return (request) => new Promise<boolean>((resolve, reject) => {
-    const id = randomUUID();
-    const timer = setTimeout(() => {
-      pending.delete(id);
-      reject(new Error("无法确定系统回收站的处理结果，请重新读取文件状态"));
-    }, 45_000);
-    pending.set(id, (accepted) => {
-      clearTimeout(timer);
-      pending.delete(id);
-      resolve(accepted);
+  return (request) =>
+    new Promise<boolean>((resolve, reject) => {
+      const id = randomUUID();
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error("无法确定系统回收站的处理结果，请重新读取文件状态"));
+      }, 45_000);
+      pending.set(id, (accepted) => {
+        clearTimeout(timer);
+        pending.delete(id);
+        resolve(accepted);
+      });
+      try {
+        port.postMessage({ type: "system-trash:move", id, ...request });
+      } catch (error) {
+        clearTimeout(timer);
+        pending.delete(id);
+        reject(error);
+      }
     });
-    try {
-      port.postMessage({ type: "system-trash:move", id, ...request });
-    } catch (error) {
-      clearTimeout(timer);
-      pending.delete(id);
-      reject(error);
-    }
-  });
 }
 
 function arg(name: string): string | undefined {

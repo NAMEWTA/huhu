@@ -8,29 +8,44 @@ import type { HistoryEntry, HistorySource } from "./history.js";
 export const MANAGED_VERSIONS = ".huhu/history/managed-versions/";
 export type ResolveManagedHistory = (path: string) => { id?: string; blocked: boolean } | undefined;
 const version = z.strictObject({
-  id: z.string().regex(/^[a-f0-9]{64}$/), at: z.iso.datetime(), source: z.enum(["edit", "restore", "checkpoint", "sync", "external"]),
-  title: z.string().nullable(), path: KnowledgeVaultPath, size: z.int().nonnegative(), body: z.string(), bytesHash: z.string().regex(/^[a-f0-9]{64}$/),
+  id: z.string().regex(/^[a-f0-9]{64}$/),
+  at: z.iso.datetime(),
+  source: z.enum(["edit", "restore", "checkpoint", "sync", "external"]),
+  title: z.string().nullable(),
+  path: KnowledgeVaultPath,
+  size: z.int().nonnegative(),
+  body: z.string(),
+  bytesHash: z.string().regex(/^[a-f0-9]{64}$/),
 });
 type Version = z.infer<typeof version>;
 const hash = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 const summary = ({ body: _body, bytesHash: _hash, ...entry }: Version): HistoryEntry => entry;
 
 export class ManagedHistory {
-  constructor(private readonly files: VaultFiles, private readonly now: () => Date) {}
+  constructor(
+    private readonly files: VaultFiles,
+    private readonly now: () => Date,
+  ) {}
 
-  private directory(id: string) { return MANAGED_VERSIONS + KnowledgeId.parse(id); }
+  private directory(id: string) {
+    return MANAGED_VERSIONS + KnowledgeId.parse(id);
+  }
 
   private versions(id: string): Version[] {
     const directory = this.directory(id);
     if (!this.files.exists(directory)) return [];
-    return readdirSync(this.files.abs(directory), { withFileTypes: true }).flatMap((entry) => {
-      if (!entry.isFile() || !/^[a-f0-9]{64}\.json$/.test(entry.name)) return [];
-      const file = this.files.read(directory + "/" + entry.name);
-      return file ? [version.parse(JSON.parse(file.bytes.toString("utf8")))] : [];
-    }).sort((left, right) => right.at.localeCompare(left.at) || right.id.localeCompare(left.id));
+    return readdirSync(this.files.abs(directory), { withFileTypes: true })
+      .flatMap((entry) => {
+        if (!entry.isFile() || !/^[a-f0-9]{64}\.json$/.test(entry.name)) return [];
+        const file = this.files.read(directory + "/" + entry.name);
+        return file ? [version.parse(JSON.parse(file.bytes.toString("utf8")))] : [];
+      })
+      .sort((left, right) => right.at.localeCompare(left.at) || right.id.localeCompare(left.id));
   }
 
-  timeline(id: string) { return this.versions(id).map(summary); }
+  timeline(id: string) {
+    return this.versions(id).map(summary);
+  }
 
   async record(entityId: string, relative: string, bytes: Uint8Array, source: HistorySource, title: string | null, intent?: string) {
     const at = this.now().toISOString();

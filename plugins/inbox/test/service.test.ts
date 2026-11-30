@@ -22,7 +22,10 @@ function setup(opts: { disabled?: ConvertTarget[]; failBeforeCreate?: boolean; l
   const service = () =>
     new InboxService({
       repo,
-      deletion: new SystemDeletion(files, async ({ path: relative }) => { renameSync(files.abs(relative), path.join(d, "os-trash.md")); return true; }),
+      deletion: new SystemDeletion(files, async ({ path: relative }) => {
+        renameSync(files.abs(relative), path.join(d, "os-trash.md"));
+        return true;
+      }),
       publish: () => undefined,
       now: () => new Date("2026-11-10T12:00:00Z"),
       isTargetEnabled: (k) => !(opts.disabled ?? []).includes(k),

@@ -17,9 +17,13 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-"));
   writeFileSync(path.join(directory.path, "项目 A.md"), "# 项目 A\n项目 A 采用 Qt6。\n");
   const engine = await boot({ vaultPath: directory.path, create: true });
-  const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) => engine.dispatcher.call("desktop", {
-    capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
-  }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
+  const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) =>
+    engine.dispatcher.call("desktop", {
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
+    }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
   try {
     const raw = success(await call("knowledge.search", { query: "Qt6", view: "raw" }));
     const source = raw.hits[0]!;
@@ -41,8 +45,7 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     const core = success(await call("knowledge.context.get", {}));
     expect(core.items).toHaveLength(1);
     expect(success(await call("knowledge.context.check", { snapshotId: core.snapshotId }))).toMatchObject({ valid: true });
-    expect(await call("memory.correct", { ref: saved.ref, expectedRevision: "r999", statement: "Qt7", resolution: "correct", reason: "更正" }))
-      .toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(await call("memory.correct", { ref: saved.ref, expectedRevision: "r999", statement: "Qt7", resolution: "correct", reason: "更正" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     const proposal = { ...input, statement: "项目 A 使用 GTK4" };
     const candidate = success(await call("memory.propose", proposal));
     const review = success(await call("knowledge.read", { ref: candidate.ref }));
@@ -68,9 +71,13 @@ test("removing a core item preserves recall, and source settings match only the 
   writeFileSync(path.join(directory.path, "项目 A.md"), "项目采用 Qt6。\n");
   writeFileSync(path.join(directory.path, "项目 A 附录.md"), "附录。\n");
   const engine = await boot({ vaultPath: directory.path, create: true });
-  const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) => engine.dispatcher.call("desktop", {
-    capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
-  }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
+  const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) =>
+    engine.dispatcher.call("desktop", {
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
+    }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
   try {
     const pinned = success(await call("memory.remember", { statement: "保留在普通记忆", type: "fact", scope: {}, core: true }));
     const pinnedItem = success(await call("knowledge.read", { ref: pinned.ref }));
@@ -84,9 +91,13 @@ test("removing a core item preserves recall, and source settings match only the 
 
     expect(success(await call("knowledge.sources.list", { path: "项目 A.md" })).sources).toEqual([]);
     for (const rel of ["项目 A.md", "项目 A 附录.md"]) {
-      success(await call("knowledge.sources.configure", {
-        registration: { kind: "vault", path: rel }, expectedRevision: "r0", permissions: { recall: true },
-      }));
+      success(
+        await call("knowledge.sources.configure", {
+          registration: { kind: "vault", path: rel },
+          expectedRevision: "r0",
+          permissions: { recall: true },
+        }),
+      );
     }
     expect(success(await call("knowledge.sources.list", { path: "项目 A.md", limit: 1 }))).toMatchObject({
       sources: [{ locator: { kind: "vault", path: "项目 A.md" } }],
@@ -121,16 +132,8 @@ test("a single MCP session charges tools, resources and bootstrap, with bounds a
       expect(response.status).toBe(200);
       return response.json() as Promise<{ result?: { structuredContent?: { data: unknown }; messages?: { content: { text: string } }[]; contents?: { text: string }[] }; error?: unknown }>;
     };
-    const [tool, resource, prompt] = await Promise.all([
-      rpc("tools/call", { name: "knowledge_context_get", arguments: {} }),
-      rpc("resources/read", { uri: "huhu://knowledge/core" }),
-      rpc("prompts/get", { name: "knowledge-bootstrap" }),
-    ]);
-    const values = [
-      tool.result?.structuredContent?.data,
-      JSON.parse(resource.result!.contents![0]!.text),
-      JSON.parse(prompt.result!.messages![0]!.content.text.split("\n")[1]!),
-    ] as KnowledgeCapabilityOutput<"knowledge.context.get">[];
+    const [tool, resource, prompt] = await Promise.all([rpc("tools/call", { name: "knowledge_context_get", arguments: {} }), rpc("resources/read", { uri: "huhu://knowledge/core" }), rpc("prompts/get", { name: "knowledge-bootstrap" })]);
+    const values = [tool.result?.structuredContent?.data, JSON.parse(resource.result!.contents![0]!.text), JSON.parse(prompt.result!.messages![0]!.content.text.split("\n")[1]!)] as KnowledgeCapabilityOutput<"knowledge.context.get">[];
     for (const result of values) expect(result.items[0]?.summary).toBe(input.statement);
     const charged = values.map(({ budget }) => budget.sessionChars).sort((a, b) => a - b);
     expect(charged).toEqual([1, 2, 3].map((count) => count * values[0]!.budget.returnedChars));
@@ -155,9 +158,12 @@ test("required freshness remains unknown when source reconciliation fails", asyn
   const spy = vi.spyOn(KnowledgeCatalog.prototype, "reconcile");
   const engine = await boot({ vaultPath: directory.path, create: true });
   try {
-    const call = () => engine.dispatcher.call("desktop", {
-      capability: "knowledge.search", requestId: randomUUID(), input: { view: "raw", query: "canary", freshness: "required" },
-    }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<"knowledge.search">>>;
+    const call = () =>
+      engine.dispatcher.call("desktop", {
+        capability: "knowledge.search",
+        requestId: randomUUID(),
+        input: { view: "raw", query: "canary", freshness: "required" },
+      }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<"knowledge.search">>>;
     expect(success(await call()).freshness.state).toBe("current");
     const catalog = spy.mock.contexts[0] as KnowledgeCatalog | undefined;
     expect(catalog).toBeInstanceOf(KnowledgeCatalog);
@@ -175,15 +181,22 @@ test("required freshness remains unknown when source reconciliation fails", asyn
 
 test("knowledge.read applies budget and continuation to the requested Markdown section", async () => {
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-read-section-"));
-  const text = "---\ntitle: Section fixture\n---\n# Long prelude\n" + "x".repeat(4500) +
+  const text =
+    "---\ntitle: Section fixture\n---\n# Long prelude\n" +
+    "x".repeat(4500) +
     "\n\n```md\n## Later Section\nthis is fenced\n```\n\n## Later Section ##\nActual bounded answer.\n" +
-    "\n### Nested\n" + "y".repeat(4200) + "\n\n## Adjacent\nShould stay out.\n";
+    "\n### Nested\n" +
+    "y".repeat(4200) +
+    "\n\n## Adjacent\nShould stay out.\n";
   writeFileSync(path.join(directory.path, "Sections.md"), text);
   const engine = await boot({ vaultPath: directory.path, create: true });
   try {
-    const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) => engine.dispatcher.call("desktop", {
-      capability, input, requestId: randomUUID(),
-    }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
+    const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) =>
+      engine.dispatcher.call("desktop", {
+        capability,
+        input,
+        requestId: randomUUID(),
+      }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
     const ref = success(await call("knowledge.search", { view: "raw", query: "Sections.md" })).hits[0]!.ref;
     const input = { ref, section: "#later-section", budget: { maxBytes: 2500 } };
     const first = success(await call("knowledge.read", input));
@@ -205,9 +218,12 @@ test("required search freshness becomes unknown when the source check exhausts i
   for (let index = 0; index < 32; index++) writeFileSync(path.join(directory.path, `Check-${index}.md`), "# Budget coverage\nCheck canary.");
   const engine = await boot({ vaultPath: directory.path, create: true });
   try {
-    const call = (budget: { maxMs: number }) => engine.dispatcher.call("desktop", {
-      capability: "knowledge.search", requestId: randomUUID(), input: { view: "raw", query: "canary", freshness: "required", budget },
-    }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<"knowledge.search">>>;
+    const call = (budget: { maxMs: number }) =>
+      engine.dispatcher.call("desktop", {
+        capability: "knowledge.search",
+        requestId: randomUUID(),
+        input: { view: "raw", query: "canary", freshness: "required", budget },
+      }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<"knowledge.search">>>;
     expect(success(await call({ maxMs: 1000 })).freshness.state).toBe("current");
     const limited = success(await call({ maxMs: 1 }));
     expect(limited.freshness).toMatchObject({ state: "unknown", reason: "check_budget", processedThrough: null });

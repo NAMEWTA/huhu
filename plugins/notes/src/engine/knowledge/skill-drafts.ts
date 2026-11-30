@@ -18,9 +18,16 @@ export const SkillDraftRecord = z.strictObject({
   sourceRefs: z.array(KnowledgeRef),
   rootEvidenceIds: z.array(z.string()),
   experienceRef: KnowledgeRef.optional(),
-  approval: z.strictObject({
-    revision: z.string(), contentHash: KnowledgeHash, content: z.string(), approvedAt: z.iso.datetime(), enabled: z.boolean(), evidenceStamp: KnowledgeHash,
-  }).optional(),
+  approval: z
+    .strictObject({
+      revision: z.string(),
+      contentHash: KnowledgeHash,
+      content: z.string(),
+      approvedAt: z.iso.datetime(),
+      enabled: z.boolean(),
+      evidenceStamp: KnowledgeHash,
+    })
+    .optional(),
 });
 
 export type SkillDraft = z.infer<typeof SkillDraftRecord>;
@@ -44,9 +51,19 @@ export function writeSkillDraft(
   if (view.read(recordPath)) return [];
   const path = root + "/" + skillId + "/SKILL.md";
   const steps = draft.steps.map((step, index) => index + 1 + ". " + step).join("\n");
-  const bytes = Buffer.from("---\nname: " + skillId + "\ndescription: " + JSON.stringify(draft.description) + "\n---\n\n# " + draft.title
-    + "\n\n## 适用场景\n" + draft.description + "\n\n## 环境与前提\n\n## 步骤\n" + steps
-    + "\n\n## 禁用条件\n\n## 验证与成功判据\n\n## 失败案例\n");
+  const bytes = Buffer.from(
+    "---\nname: " +
+      skillId +
+      "\ndescription: " +
+      JSON.stringify(draft.description) +
+      "\n---\n\n# " +
+      draft.title +
+      "\n\n## 适用场景\n" +
+      draft.description +
+      "\n\n## 环境与前提\n\n## 步骤\n" +
+      steps +
+      "\n\n## 禁用条件\n\n## 验证与成功判据\n\n## 失败案例\n",
+  );
   return [
     { action: "write", path, bytes, expectedVersion: null },
     knowledgeRecordStep(

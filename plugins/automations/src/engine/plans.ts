@@ -443,12 +443,13 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
       return deps.periodic.readOccurrence(occurrenceId) ?? deps.readCronOccurrence(occurrenceId) ?? deps.followUps.readOccurrence(occurrenceId);
     },
   };
-  const visiblePlan = (caller: string, plan: PlanSummary): PlanSummary =>
-    plan.source.plugin === "notes" && caller !== "desktop" ? { ...plan, actions: [] } : plan;
-  api.defineCapability(bindCapability(planDescriptors.list, async (context, input) => {
-    const page = await directory.list(input, context.signal);
-    return { ...page, plans: page.plans.map((plan) => visiblePlan(context.caller, plan)) };
-  }));
+  const visiblePlan = (caller: string, plan: PlanSummary): PlanSummary => (plan.source.plugin === "notes" && caller !== "desktop" ? { ...plan, actions: [] } : plan);
+  api.defineCapability(
+    bindCapability(planDescriptors.list, async (context, input) => {
+      const page = await directory.list(input, context.signal);
+      return { ...page, plans: page.plans.map((plan) => visiblePlan(context.caller, plan)) };
+    }),
+  );
   api.defineCapability(
     bindCapability(planDescriptors.summary, ({ caller, signal }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("查看工作台计划摘要");
@@ -456,10 +457,12 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
       return summarizePlans(catalogue(undefined, false));
     }),
   );
-  api.defineCapability(bindCapability(planDescriptors.read, async (context, { planId }) => {
-    const plan = await directory.read(planId, context.signal);
-    return plan && visiblePlan(context.caller, plan);
-  }));
+  api.defineCapability(
+    bindCapability(planDescriptors.read, async (context, { planId }) => {
+      const plan = await directory.read(planId, context.signal);
+      return plan && visiblePlan(context.caller, plan);
+    }),
+  );
   api.defineCapability(bindCapability(planDescriptors.occurrence, (context, { occurrenceId }) => directory.readOccurrence(occurrenceId, context.signal)));
   api.defineCapability(
     bindCapability(planDescriptors.recoverEffect, ({ caller, signal }, { effectId, ...link }) => {

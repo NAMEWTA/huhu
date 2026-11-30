@@ -22,7 +22,14 @@ const read = { plugin: "homecli", scope: "read", risk: "normal", exposable: fals
 
 export const workbenchChangeDescriptors = {
   status: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.local.changes", title: "工作区变更", description: "读取当前 Git 仓库的分支、文件范围和修订。", input: selection, output: status }),
-  diff: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.local.diff", title: "预览工作区变更", description: "从当前工作区读取单个文件的有界差异。", input: selection.extend({ path: filePath, revision: z.string().min(1).max(128) }), output: z.string() }),
+  diff: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.local.diff",
+    title: "预览工作区变更",
+    description: "从当前工作区读取单个文件的有界差异。",
+    input: selection.extend({ path: filePath, revision: z.string().min(1).max(128) }),
+    output: z.string(),
+  }),
   commit: defineCapabilityDescriptor({
     ...read,
     scope: "execute",
@@ -46,12 +53,12 @@ export function registerWorkbenchChanges(api: HuhuApi, spaces: SpaceStore) {
     return workbenchGit(git, [root], (name) => !protectedKindOf(name));
   }
 
-  api.defineCapability(bindCapability(workbenchChangeDescriptors.status, async ({ signal }, input) =>
-    (await context(input, signal)).status()));
-  api.defineCapability(bindCapability(workbenchChangeDescriptors.diff, async ({ signal }, input) =>
-    (await context(input, signal)).diff(input.path, input.revision)));
-  api.defineCapability(bindCapability(workbenchChangeDescriptors.commit, async ({ signal }, input) => {
-    api.vault.files.assertWritable();
-    return (await context(input, signal)).commit(input.paths, input.message, input.revision, signal);
-  }));
+  api.defineCapability(bindCapability(workbenchChangeDescriptors.status, async ({ signal }, input) => (await context(input, signal)).status()));
+  api.defineCapability(bindCapability(workbenchChangeDescriptors.diff, async ({ signal }, input) => (await context(input, signal)).diff(input.path, input.revision)));
+  api.defineCapability(
+    bindCapability(workbenchChangeDescriptors.commit, async ({ signal }, input) => {
+      api.vault.files.assertWritable();
+      return (await context(input, signal)).commit(input.paths, input.message, input.revision, signal);
+    }),
+  );
 }

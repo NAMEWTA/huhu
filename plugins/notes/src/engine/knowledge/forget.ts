@@ -1,9 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync } from "node:fs";
-import {
-  KnowledgeAccessResource, KnowledgeEvidence, KnowledgeRevision, KnowledgeId, KnowledgeScope, KnowledgeVaultPath,
-  decodeKnowledgeRef, errors, type KnowledgeRef,
-} from "@huhu/contracts";
+import { KnowledgeAccessResource, KnowledgeEvidence, KnowledgeRevision, KnowledgeId, KnowledgeScope, KnowledgeVaultPath, decodeKnowledgeRef, errors, type KnowledgeRef } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter, patchFrontmatter, replaceBody, type OpStep } from "@huhu/vault";
 import { z } from "zod";
@@ -20,13 +17,20 @@ type Write = Extract<OpStep, { action: "write" }>;
 type Version = { id: string; path: string; statement: string; scope: KnowledgeScope; sourceRefs: KnowledgeRef[]; passages?: readonly { exact: string }[] | undefined };
 const kind = z.enum(["source", "revision", "evidence", "claim", "index", "wiki", "memory", "skill", "shadow-history", "sync", "snapshot", "backup"]);
 const step = z.strictObject({
-  kind, state: z.enum(["pending", "cleared", "failed", "outside-control"]), count: z.int().nonnegative(), reason: z.string().optional(),
+  kind,
+  state: z.enum(["pending", "cleared", "failed", "outside-control"]),
+  count: z.int().nonnegative(),
+  reason: z.string().optional(),
 });
 export const cleanupReport = z.strictObject({ cleanupId: KnowledgeId, deletionEpoch: z.int().nonnegative(), cleanup: z.array(step) });
 type Step = z.infer<typeof step>;
 const cleanupIntent = cleanupReport.extend({
-  scope: KnowledgeScope, logical: z.array(KnowledgeVaultPath), paths: z.array(KnowledgeVaultPath), entities: z.array(KnowledgeId),
-  content: MemoryTombstone.shape.content, sources: z.array(KnowledgeVaultPath),
+  scope: KnowledgeScope,
+  logical: z.array(KnowledgeVaultPath),
+  paths: z.array(KnowledgeVaultPath),
+  entities: z.array(KnowledgeId),
+  content: MemoryTombstone.shape.content,
+  sources: z.array(KnowledgeVaultPath),
 });
 type CleanupIntent = z.infer<typeof cleanupIntent>;
 const prefix = KNOWLEDGE_DIR + "/governance/cleanup/";
@@ -37,9 +41,7 @@ const memoryPrefix = KNOWLEDGE_DIR + "/records/memory/";
 const rawFragmentPrefix = KNOWLEDGE_DIR + "/ingestion/fragments/";
 const absent = () => errors.notFound("资料不存在或不可访问");
 
-export type HistoryCleanup = (selection: {
-  ids: ReadonlySet<string>; paths: ReadonlySet<string>; sources: ReadonlySet<string>; sensitive(text: string): boolean;
-}) => Promise<void>;
+export type HistoryCleanup = (selection: { ids: ReadonlySet<string>; paths: ReadonlySet<string>; sources: ReadonlySet<string>; sensitive(text: string): boolean }) => Promise<void>;
 type ProjectionCleanup = (entities: ReadonlySet<string>) => void;
 export type ForgetPlan = { intent: CleanupIntent; tombstone: MemoryTombstone; writes: Write[]; removes: string[] };
 
@@ -106,16 +108,13 @@ export class KnowledgeForget {
       if (indexed?.anchor.kind !== "bytes") continue;
       const source = this.catalog.source(sourceId, view);
       const retained = view.read(`${sourceRevisions}${sourceId}/${indexed.sourceRevision}.txt`);
-      const raw = retained ?? (source?.locator.kind === "vault" && source.sourceRevision === indexed.sourceRevision
-        ? this.api.vault.files.read(this.catalog.registeredFilePath(sourceId, source.locator.path)) : null);
+      const raw = retained ?? (source?.locator.kind === "vault" && source.sourceRevision === indexed.sourceRevision ? this.api.vault.files.read(this.catalog.registeredFilePath(sourceId, source.locator.path)) : null);
       if (!raw) continue;
       const { start, end } = indexed.anchor.range;
       const quote = raw.bytes.subarray(start, end);
       if (hashKnowledgeBytes(quote) === indexed.quoteHash) suppressText(quote.toString("utf8"));
     }
-    const sources = this.catalog.sources(view).flatMap((source) =>
-      sourceIds.has(source.sourceId) && source.locator.kind === "vault"
-        ? [source.locator.path, this.catalog.registeredFilePath(source.sourceId, source.locator.path)] : []);
+    const sources = this.catalog.sources(view).flatMap((source) => (sourceIds.has(source.sourceId) && source.locator.kind === "vault" ? [source.locator.path, this.catalog.registeredFilePath(source.sourceId, source.locator.path)] : []));
     for (const entry of this.api.vault.index.entries()) {
       if (entry.type === "file" && sourceIds.has("note-" + hashKnowledgeBytes(entry.path))) sources.push(entry.path);
     }
@@ -129,8 +128,17 @@ export class KnowledgeForget {
     }
     const content = [...fingerprints.values()];
     const matches: MemoryTombstone = MemoryTombstone.parse({
-      id: target.id, scope: target.scope, at: new Date().toISOString(), deletionEpoch,
-      entities: [target.id], paths: [target.path], sourceIds: [...sourceIds], sourcePaths: [...new Set(sources)], content, refs, fragments: [...fragments.values()],
+      id: target.id,
+      scope: target.scope,
+      at: new Date().toISOString(),
+      deletionEpoch,
+      entities: [target.id],
+      paths: [target.path],
+      sourceIds: [...sourceIds],
+      sourcePaths: [...new Set(sources)],
+      content,
+      refs,
+      fragments: [...fragments.values()],
     });
 
     const affectedIds = new Set([target.id]);
@@ -139,16 +147,20 @@ export class KnowledgeForget {
     const affected = (value: unknown) => recordMatches(value, affectedIds, matches);
     const pages = view.entries(WIKI.pages).map((rel) => readKnowledgeRecord(view, rel, wikiPage)!.data);
     for (const page of pages) {
-      if (page.facts.some((fact) => affected(fact.statement) || fact.evidence.some((edge) => deniesFragment(matches, edge.sourceId, edge.fragmentId, edge.quoteHash)))
-        || containsFingerprint(page.generated, content) || page.override && affected(page.override)) {
+      if (
+        page.facts.some((fact) => affected(fact.statement) || fact.evidence.some((edge) => deniesFragment(matches, edge.sourceId, edge.fragmentId, edge.quoteHash))) ||
+        containsFingerprint(page.generated, content) ||
+        (page.override && affected(page.override))
+      ) {
         affectedIds.add(page.id);
         affectedPaths.add(page.path);
       }
     }
-    for (const page of pages) if (page.links.some((id) => affectedIds.has(id))) {
-      affectedIds.add(page.id);
-      affectedPaths.add(page.path);
-    }
+    for (const page of pages)
+      if (page.links.some((id) => affectedIds.has(id))) {
+        affectedIds.add(page.id);
+        affectedPaths.add(page.path);
+      }
 
     for (const [rel, row] of evidence) {
       if (refs.some((ref) => decodeKnowledgeRef(ref).id === row.evidenceId) || deniesFragment(matches, row.sourceId, row.fragmentId, row.quoteHash)) {
@@ -167,8 +179,7 @@ export class KnowledgeForget {
       const text = file.bytes.toString("utf8");
       if (rel.startsWith(rawFragmentPrefix)) {
         const fragment = fragmentAt(view, rel);
-        if (fragment && (deniesFragment(matches, fragment.sourceId, fragment.fragmentId, fragment.quoteHash) ||
-          containsFingerprint(fragment.text, content) && sourceIds.has(fragment.sourceId))) {
+        if (fragment && (deniesFragment(matches, fragment.sourceId, fragment.fragmentId, fragment.quoteHash) || (containsFingerprint(fragment.text, content) && sourceIds.has(fragment.sourceId)))) {
           logical.set(rel, "evidence");
           affectedIds.add(fragment.evidenceId);
         }
@@ -186,19 +197,21 @@ export class KnowledgeForget {
       }
     }
     // Retained originals are removed only when their revision contains a forgotten fragment.
-    for (const rel of logical.keys()) if (rel.startsWith(sourceRevisions) && rel.endsWith(".txt")) {
-      const metadata = rel.slice(0, -4) + ".json";
-      if (view.read(metadata)) logical.set(metadata, "revision");
-    }
+    for (const rel of logical.keys())
+      if (rel.startsWith(sourceRevisions) && rel.endsWith(".txt")) {
+        const metadata = rel.slice(0, -4) + ".json";
+        if (view.read(metadata)) logical.set(metadata, "revision");
+      }
     const writes: Write[] = [];
     const removes = new Set([...logical.keys(), target.path]);
-    for (const rel of removes) if (rel.startsWith(sourceRevisions) && rel.endsWith(".json")) {
-      const prior = readKnowledgeRecord(view, rel, KnowledgeRevision);
-      if (prior && this.catalog.source(prior.data.sourceId, view)?.locator.kind === "vault") {
-        writes.push(knowledgeRecordStep(rel, { ...prior.data, retained: false }, prior.version));
-        removes.delete(rel);
+    for (const rel of removes)
+      if (rel.startsWith(sourceRevisions) && rel.endsWith(".json")) {
+        const prior = readKnowledgeRecord(view, rel, KnowledgeRevision);
+        if (prior && this.catalog.source(prior.data.sourceId, view)?.locator.kind === "vault") {
+          writes.push(knowledgeRecordStep(rel, { ...prior.data, retained: false }, prior.version));
+          removes.delete(rel);
+        }
       }
-    }
     const sanitizedPages = new Map<string, { revision: string; contentHash: string }>();
     for (const page of pages.filter(({ id }) => affectedIds.has(id))) {
       const file = this.api.vault.files.read(page.path);
@@ -212,17 +225,20 @@ export class KnowledgeForget {
       const metadata = original && typeof original === "object" ? original : {};
       const title = containsFingerprint(page.title, content) ? "待重新编译" : page.title;
       const revision = "r-redacted-" + deletionEpoch;
-      const retained = patchFrontmatter(replaceBody(text, body), { title,
-        wiki: { ...metadata, pageRevision: revision, sourceRefs: [], claimIds: [], rootEvidenceIds: [] } });
+      const retained = patchFrontmatter(replaceBody(text, body), { title, wiki: { ...metadata, pageRevision: revision, sourceRefs: [], claimIds: [], rootEvidenceIds: [] } });
       const bytes = Buffer.from(retained);
       const renderedHash = hashKnowledgeBytes(bytes);
       sanitizedPages.set(page.id, { revision, contentHash: renderedHash });
       writes.push({ action: "write", path: page.path, bytes, expectedVersion: file.version });
       const location = WIKI.pages + page.id + ".json";
       const { override: _override, ...safe } = page;
-      writes.push(knowledgeRecordStep(location, wikiPage.parse({ ...safe, title, revision, generated, retained,
-        renderedHash, facts: [], questions: [], sourceIds: [], sourceRefs: [], rootEvidenceIds: [], links: [], history: [],
-      }), view.read(location)?.version ?? null));
+      writes.push(
+        knowledgeRecordStep(
+          location,
+          wikiPage.parse({ ...safe, title, revision, generated, retained, renderedHash, facts: [], questions: [], sourceIds: [], sourceRefs: [], rootEvidenceIds: [], links: [], history: [] }),
+          view.read(location)?.version ?? null,
+        ),
+      );
       removes.delete(location);
       removes.delete(page.path);
     }
@@ -233,11 +249,17 @@ export class KnowledgeForget {
         affectedIds.add(authority.id);
         affectedPaths.add(authority.path);
         const sanitized = sanitizedPages.get(authority.id);
-        writes.push(knowledgeAccessResourceStep({
-          ...authority,
-          ...(sanitized && authority.wiki && { ...sanitized, wiki: { ...authority.wiki, deletionEpoch, sources: [] } }),
-          state: "withdrawn", purposes: [],
-        }, view));
+        writes.push(
+          knowledgeAccessResourceStep(
+            {
+              ...authority,
+              ...(sanitized && authority.wiki && { ...sanitized, wiki: { ...authority.wiki, deletionEpoch, sources: [] } }),
+              state: "withdrawn",
+              purposes: [],
+            },
+            view,
+          ),
+        );
       }
     }
     const roots = this.catalog.managedRoots(view);
@@ -260,15 +282,18 @@ export class KnowledgeForget {
       logical.set(rel, "snapshot");
     }
     const draftsDir = ".huhu/drafts";
-    const drafts = this.api.vault.files.exists(draftsDir)
-      ? readdirSync(this.api.vault.files.abs(draftsDir), { withFileTypes: true }) : [];
+    const drafts = this.api.vault.files.exists(draftsDir) ? readdirSync(this.api.vault.files.abs(draftsDir), { withFileTypes: true }) : [];
     for (const draft of drafts) {
       if (!draft.isFile() || !draft.name.endsWith(".json")) continue;
       const rel = draftsDir + "/" + draft.name;
       const file = this.api.vault.files.read(rel);
       if (!file) continue;
       let content: unknown;
-      try { content = JSON.parse(file.bytes.toString("utf8")); } catch { continue; }
+      try {
+        content = JSON.parse(file.bytes.toString("utf8"));
+      } catch {
+        continue;
+      }
       const parsed = z.looseObject({ path: KnowledgeVaultPath, text: z.string() }).safeParse(content);
       if (!parsed.success || !affectedPaths.has(parsed.data.path)) continue;
       const block = generatedBlocks(parsed.data.text);
@@ -279,12 +304,21 @@ export class KnowledgeForget {
       }
       logical.set(rel, "snapshot");
     }
-    const counts = new Map<Step["kind"], number>([["index", affectedIds.size + sourceIds.size], ["shadow-history", affectedPaths.size], ["backup", 1]]);
+    const counts = new Map<Step["kind"], number>([
+      ["index", affectedIds.size + sourceIds.size],
+      ["shadow-history", affectedPaths.size],
+      ["backup", 1],
+    ]);
     for (const [, category] of logical) counts.set(category, (counts.get(category) ?? 0) + 1);
     const intent = cleanupIntent.parse({
-      cleanupId: `cleanup-${randomUUID().replaceAll("-", "")}`, deletionEpoch, scope: target.scope,
-      logical: [...new Set([...logical.keys(), ...removes, ...affectedPaths])], paths: [...affectedPaths], sources: [...new Set([...sources, ...sharedIndexes])],
-      entities: [...new Set([...affectedIds, ...sourceIds])], content,
+      cleanupId: `cleanup-${randomUUID().replaceAll("-", "")}`,
+      deletionEpoch,
+      scope: target.scope,
+      logical: [...new Set([...logical.keys(), ...removes, ...affectedPaths])],
+      paths: [...affectedPaths],
+      sources: [...new Set([...sources, ...sharedIndexes])],
+      entities: [...new Set([...affectedIds, ...sourceIds])],
+      content,
       cleanup: [
         ...[...counts].map(([kind, count]) => ({ kind, state: "pending", count })),
         { kind: "source", state: "outside-control", count: sources.length, reason: "用户原件及 Agent 原生历史保留在原处" },
@@ -293,10 +327,7 @@ export class KnowledgeForget {
     });
     const tombstone = MemoryTombstone.parse({ ...matches, entities: [...affectedIds], paths: [...affectedPaths] });
     removes.delete(memoryPrefix + target.id + ".json");
-    writes.push(
-      knowledgeRecordStep(TOMBSTONES + target.id + ".json", tombstone, null),
-      knowledgeRecordStep(prefix + intent.cleanupId + ".json", intent, null),
-    );
+    writes.push(knowledgeRecordStep(TOMBSTONES + target.id + ".json", tombstone, null), knowledgeRecordStep(prefix + intent.cleanupId + ".json", intent, null));
     return { intent, tombstone, writes, removes: [...removes] };
   }
 
@@ -356,13 +387,21 @@ export class KnowledgeForget {
     const paths = new Set(intent.paths);
     const sources = new Set(intent.sources);
     this.signal.throwIfAborted();
-    try { this.purgeProjection(entities); } catch { failed.add("index"); }
+    try {
+      this.purgeProjection(entities);
+    } catch {
+      failed.add("index");
+    }
     try {
       await this.history({
-        ids: entities, paths, sources,
+        ids: entities,
+        paths,
+        sources,
         sensitive: (text) => containsFingerprint(text, intent.content) || pruneCoreReferences(text, entities) !== text,
       });
-    } catch { failed.add("shadow-history"); }
+    } catch {
+      failed.add("shadow-history");
+    }
     this.signal.throwIfAborted();
     try {
       await this.catalog.writer.purgeVersions(new Set(intent.logical), new Set([...paths, ...intent.logical.filter((rel) => sources.has(rel))]));
@@ -373,12 +412,18 @@ export class KnowledgeForget {
       view = this.catalog.writer.snapshot();
       const record = readKnowledgeRecord(view, path, cleanupIntent);
       if (!record) return;
-      const next = { ...record.data, cleanup: record.data.cleanup.map((step) => step.state === "outside-control" ? step
-        : { ...step, state: failed.has(step.kind) ? "failed" : "cleared", ...(failed.has(step.kind) ? { reason: "仍有纳管副本待核对，可重试" } : { reason: undefined }) }) };
+      const next = {
+        ...record.data,
+        cleanup: record.data.cleanup.map((step) =>
+          step.state === "outside-control" ? step : { ...step, state: failed.has(step.kind) ? "failed" : "cleared", ...(failed.has(step.kind) ? { reason: "仍有纳管副本待核对，可重试" } : { reason: undefined }) },
+        ),
+      };
       const fingerprint = hashKnowledgeBytes(JSON.stringify(next));
       try {
         await this.catalog.writer.commit({
-          expectedCommitSeq: view.commitSeq, intentKey: `cleanup:${cleanupId}:${view.commitSeq}`, fingerprint,
+          expectedCommitSeq: view.commitSeq,
+          intentKey: `cleanup:${cleanupId}:${view.commitSeq}`,
+          fingerprint,
           writes: [knowledgeRecordStep(path, cleanupIntent.parse(next), record.version)],
         });
         this.api.events.publish("entity.changed", { kind: "knowledge-cleanup", id: cleanupId, op: "updated" });

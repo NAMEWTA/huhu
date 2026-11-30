@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
-  decodeKnowledgeRef, encodeKnowledgeRef, KNOWLEDGE_CAPABILITY_CONTRACTS, KNOWLEDGE_LIMITS,
-  KnowledgeCoverage, KnowledgeError, KnowledgeReadInput, KnowledgeRef, KnowledgeSearchInput,
-  KnowledgeSourceCoverage, KnowledgeTime,
+  decodeKnowledgeRef,
+  encodeKnowledgeRef,
+  KNOWLEDGE_CAPABILITY_CONTRACTS,
+  KNOWLEDGE_LIMITS,
+  KnowledgeCoverage,
+  KnowledgeError,
+  KnowledgeReadInput,
+  KnowledgeRef,
+  KnowledgeSearchInput,
+  KnowledgeSourceCoverage,
+  KnowledgeTime,
 } from "../src/index.js";
 
 describe("knowledge reference", () => {
@@ -14,7 +22,10 @@ describe("knowledge reference", () => {
     ["memory", "mem-example01"],
     ["evidence", "evd-example01"],
   ] as const)("pins %s %s and its optional fragment", (kind, id) => {
-    for (const parts of [{ kind, id, revision: "r12" }, { kind, id, revision: "r12", fragmentId: "frag-example01" }]) {
+    for (const parts of [
+      { kind, id, revision: "r12" },
+      { kind, id, revision: "r12", fragmentId: "frag-example01" },
+    ]) {
       const ref = encodeKnowledgeRef(parts);
       expect(ref).toBe(`huhu://knowledge/${kind}/${id}?revision=r12${"fragmentId" in parts ? "#fragment=frag-example01" : ""}`);
       expect(decodeKnowledgeRef(ref)).toEqual(parts);
@@ -48,27 +59,45 @@ describe("knowledge capabilities", () => {
 
   it("defaults to current auto results and rejects request-supplied authority and intent", () => {
     expect(KnowledgeSearchInput.parse({ query: "答复风格" })).toEqual({
-      query: "答复风格", view: "auto", freshness: "required", limit: KNOWLEDGE_LIMITS.queryResults,
+      query: "答复风格",
+      view: "auto",
+      freshness: "required",
+      limit: KNOWLEDGE_LIMITS.queryResults,
     });
     expect(KnowledgeSearchInput.safeParse({ query: "x", principal: "owner" }).success).toBe(false);
     expect(KnowledgeSearchInput.safeParse({ query: "x", limit: 21 }).success).toBe(false);
     expect(KNOWLEDGE_CAPABILITY_CONTRACTS["wiki.compile"].input.safeParse({ intentKey: "claim" }).success).toBe(false);
-    expect(KNOWLEDGE_CAPABILITY_CONTRACTS["knowledge.sources.configure"].input.safeParse({
-      sourceId: "src-example01", expectedRevision: "r1", permissions: { recall: true }, path: "/tmp/other",
-    }).success).toBe(false);
+    expect(
+      KNOWLEDGE_CAPABILITY_CONTRACTS["knowledge.sources.configure"].input.safeParse({
+        sourceId: "src-example01",
+        expectedRevision: "r1",
+        permissions: { recall: true },
+        path: "/tmp/other",
+      }).success,
+    ).toBe(false);
   });
 
   it("keeps coverage, valid time, and domain errors explicit", () => {
     expect(KnowledgeCoverage.safeParse({ state: "partial", gaps: [] }).success).toBe(false);
-    expect(KnowledgeSourceCoverage.safeParse({
-      state: "partially-parsed", indexedByName: true, parserVersion: "pdf-1",
-      covered: [{ kind: "page", page: 1 }], missing: [{ anchor: { kind: "page", page: 2 }, reason: "OCR unavailable" }],
-    }).success).toBe(true);
+    expect(
+      KnowledgeSourceCoverage.safeParse({
+        state: "partially-parsed",
+        indexedByName: true,
+        parserVersion: "pdf-1",
+        covered: [{ kind: "page", page: 1 }],
+        missing: [{ anchor: { kind: "page", page: 2 }, reason: "OCR unavailable" }],
+      }).success,
+    ).toBe(true);
     const time = { validFrom: "2026-10-01T00:00:00Z", validTo: "2026-11-01T00:00:00Z", recordedAt: "2026-12-01T00:00:00Z" };
     expect(KnowledgeTime.safeParse(time).success).toBe(true);
     expect(KnowledgeTime.safeParse({ ...time, validTo: time.validFrom }).success).toBe(false);
-    expect(KnowledgeError.safeParse({
-      code: "NOT_FOUND", message: "确切版本不可用", retryable: false, details: { reason: "REVISION_UNAVAILABLE" },
-    }).success).toBe(true);
+    expect(
+      KnowledgeError.safeParse({
+        code: "NOT_FOUND",
+        message: "确切版本不可用",
+        retryable: false,
+        details: { reason: "REVISION_UNAVAILABLE" },
+      }).success,
+    ).toBe(true);
   });
 });

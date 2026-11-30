@@ -7,14 +7,34 @@ vi.mock("@huhu/herdr-client", () => ({
     let data: ((bytes: Buffer) => void) | undefined;
     let closed: ((reason: null) => void) | undefined;
     let open = true;
-    const rec = { observe: o.observe, writes: [] as Buffer[], resizes: [] as [number, number][], emit: (bytes: Buffer) => { if (open) data?.(bytes); } };
+    const rec = {
+      observe: o.observe,
+      writes: [] as Buffer[],
+      resizes: [] as [number, number][],
+      emit: (bytes: Buffer) => {
+        if (open) data?.(bytes);
+      },
+    };
     attaches.push(rec);
     return {
-      write: (b: Buffer) => { if (open) rec.writes.push(b); },
-      resize: (c: number, r: number) => { if (open) rec.resizes.push([c, r]); },
-      onData: (handler: typeof data) => { data = handler; },
-      onClose: (handler: typeof closed) => { closed = handler; },
-      close: () => { if (open) { open = false; closed?.(null); } },
+      write: (b: Buffer) => {
+        if (open) rec.writes.push(b);
+      },
+      resize: (c: number, r: number) => {
+        if (open) rec.resizes.push([c, r]);
+      },
+      onData: (handler: typeof data) => {
+        data = handler;
+      },
+      onClose: (handler: typeof closed) => {
+        closed = handler;
+      },
+      close: () => {
+        if (open) {
+          open = false;
+          closed?.(null);
+        }
+      },
     };
   },
 }));
@@ -76,8 +96,10 @@ test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入",
   const ws = new FakeWs();
   await bridge(sessionId, ws as never, { cols: 80, rows: 24, observe: false });
   expect(core.ensure).not.toHaveBeenCalled();
-  const proof = ws.sent.filter((frame): frame is string => typeof frame === "string")
-    .map((frame) => JSON.parse(frame)).find(({ mode }) => mode === "control")?.controlId;
+  const proof = ws.sent
+    .filter((frame): frame is string => typeof frame === "string")
+    .map((frame) => JSON.parse(frame))
+    .find(({ mode }) => mode === "control")?.controlId;
   expect(proof).toEqual(expect.any(String));
   expect(hasRemoteTerminalControl(machines as never, remote as never, proof)).toBe(true);
   const notice = Buffer.from("\x18\r\n[line to box lost; reconnecting...]\r\n");

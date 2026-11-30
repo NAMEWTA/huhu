@@ -1,8 +1,6 @@
 {
   "RESOLVE_LIMIT": 10,
   "ALLOW_WEB_RESEARCH": false,
-  "WEB_RESEARCH_DOMAINS": [
-    "sec.gov"
-  ],
+  "WEB_RESEARCH_DOMAINS": ["sec.gov"],
   "WEB_RESEARCH_HOSTS": []
 }

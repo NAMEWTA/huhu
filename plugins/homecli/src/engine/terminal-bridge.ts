@@ -132,14 +132,21 @@ export function hasRemoteTerminalControl(machines: HcMachines, terminal: RemoteT
 export function createTerminalBridge(d: { sessions: SessionsService; core: HerdrCore; machines?: HcMachines; ownership?: InputOwnership; signal?: AbortSignal }): TerminalBridge {
   /** 每个会话同一时刻只有一个视图可以输入（ACC-AG-09）：后来的视图自动成为观察者，不能输入、不改变终端尺寸。 */
   const controllers = new Map<string, { ws: WebSocket; id: string; remote?: RemoteTerminal }>();
-  if (d.machines) remoteControl.set(d.machines, (terminal, controlId) => {
-    const lease = controllers.get(terminal.view.id);
-    return !!lease?.remote && lease.ws.readyState === lease.ws.OPEN && !d.signal?.aborted
-      && !terminal.identity.controlled && d.machines!.allowsInput(terminal.view.id) && controlId === lease.id
-      && lease.remote.view.address === terminal.view.address
-      && lease.remote.identity.processGeneration === terminal.identity.processGeneration
-      && lease.remote.identity.pid === terminal.identity.pid;
-  });
+  if (d.machines)
+    remoteControl.set(d.machines, (terminal, controlId) => {
+      const lease = controllers.get(terminal.view.id);
+      return (
+        !!lease?.remote &&
+        lease.ws.readyState === lease.ws.OPEN &&
+        !d.signal?.aborted &&
+        !terminal.identity.controlled &&
+        d.machines!.allowsInput(terminal.view.id) &&
+        controlId === lease.id &&
+        lease.remote.view.address === terminal.view.address &&
+        lease.remote.identity.processGeneration === terminal.identity.processGeneration &&
+        lease.remote.identity.pid === terminal.identity.pid
+      );
+    });
   const demoted = new Map<string, WebSocket[]>(); // 被降级的视图：控制者离开后通知第一个重新连接以接管输入
   return async (sessionId, ws, requested) => {
     if (d.signal?.aborted) return false;

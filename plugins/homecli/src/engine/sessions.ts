@@ -1365,15 +1365,21 @@ export class SessionsService {
     const snapshot = records.some((record) => record.terminalId && record.state !== "exited") ? await this.snapshot(undefined, false) : null;
     const available = snapshot?.kind === "available" && snapshot.terminals.length <= 4096 ? snapshot : null;
     const terminals = new Map(available?.terminals.map((terminal) => [terminal.address, terminal]));
-    const roots = new Map(records.map((record) => {
-      const attempt = record.launchReceipt?.attempt;
-      const terminal = record.terminalId ? terminals.get(record.terminalId) : undefined;
-      const process = available && terminal && attempt?.binding && sameCore(attempt.core, available.core) && this.verifyTerminal(record, terminal);
-      return [record.id, {
-        record, terminal: process && attempt?.binding && sameProcess(attempt.binding, process) ? terminal : undefined,
-        generation: sessionGeneration(record),
-      }] as const;
-    }));
+    const roots = new Map(
+      records.map((record) => {
+        const attempt = record.launchReceipt?.attempt;
+        const terminal = record.terminalId ? terminals.get(record.terminalId) : undefined;
+        const process = available && terminal && attempt?.binding && sameCore(attempt.core, available.core) && this.verifyTerminal(record, terminal);
+        return [
+          record.id,
+          {
+            record,
+            terminal: process && attempt?.binding && sameProcess(attempt.binding, process) ? terminal : undefined,
+            generation: sessionGeneration(record),
+          },
+        ] as const;
+      }),
+    );
     return { client: available?.client, terminals, roots };
   }
 

@@ -13,7 +13,11 @@ const empty = z.strictObject({});
 
 export const machineDescriptors = {
   list: defineCapabilityDescriptor({
-    ...read, desktopOnly: false, name: "homecli.machines.list", title: "读取 HC 机器", description: "读取现有 Core 上的机器和连接状态。",
+    ...read,
+    desktopOnly: false,
+    name: "homecli.machines.list",
+    title: "读取 HC 机器",
+    description: "读取现有 Core 上的机器和连接状态。",
     input: empty,
     output: z.strictObject({
       ownership: z.enum(["owned", "borrowed"]),
@@ -24,23 +28,43 @@ export const machineDescriptors = {
     }),
   }),
   observeTargets: defineCapabilityDescriptor({
-    ...read, name: "homecli.sessions.observationTargets", title: "列出可观察的 HC 对象", description: "按原机器和进程代次选择机器或会话。",
-    input: empty, output: z.array(HcObservationOption),
+    ...read,
+    name: "homecli.sessions.observationTargets",
+    title: "列出可观察的 HC 对象",
+    description: "按原机器和进程代次选择机器或会话。",
+    input: empty,
+    output: z.array(HcObservationOption),
   }),
   open: defineCapabilityDescriptor({
-    ...mutate, name: "homecli.machines.open", title: "打开 HC 机器工作台", description: "连接所选 Core，受管实例可按需启动。",
-    input: empty, output: empty, timeoutMs: hostPreparationTimeoutMs,
+    ...mutate,
+    name: "homecli.machines.open",
+    title: "打开 HC 机器工作台",
+    description: "连接所选 Core，受管实例可按需启动。",
+    input: empty,
+    output: empty,
+    timeoutMs: hostPreparationTimeoutMs,
   }),
   options: defineCapabilityDescriptor({
-    ...read, name: "homecli.machines.options", title: "读取 OpenSSH 入口", description: "显示 Engine 宿主的 OpenSSH 客户端与 Host 别名。",
-    input: empty, output: z.strictObject({ aliases: z.array(z.string()), sshAvailable: z.boolean(), platform: z.string() }),
+    ...read,
+    name: "homecli.machines.options",
+    title: "读取 OpenSSH 入口",
+    description: "显示 Engine 宿主的 OpenSSH 客户端与 Host 别名。",
+    input: empty,
+    output: z.strictObject({ aliases: z.array(z.string()), sshAvailable: z.boolean(), platform: z.string() }),
   }),
   inspect: defineCapabilityDescriptor({
-    ...read, name: "homecli.machines.inspect", title: "读取目标系统与架构", description: "通过 HC 在已连接目标机上核对操作系统与 CPU。",
-    input: machineSelection, output: z.strictObject({ os: z.enum(["linux", "darwin", "win32"]), arch: z.string() }),
+    ...read,
+    name: "homecli.machines.inspect",
+    title: "读取目标系统与架构",
+    description: "通过 HC 在已连接目标机上核对操作系统与 CPU。",
+    input: machineSelection,
+    output: z.strictObject({ os: z.enum(["linux", "darwin", "win32"]), arch: z.string() }),
   }),
   add: defineCapabilityDescriptor({
-    ...mutate, name: "homecli.machines.add", title: "添加 HC 机器", description: "通过 HC 添加 OpenSSH 目标或自定义传输目标。",
+    ...mutate,
+    name: "homecli.machines.add",
+    title: "添加 HC 机器",
+    description: "通过 HC 添加 OpenSSH 目标或自定义传输目标。",
     input: start.extend({ target: machineAddInput, interactive: z.boolean() }),
     output: z.discriminatedUnion("kind", [
       z.strictObject({ kind: z.literal("added") }),
@@ -49,28 +73,52 @@ export const machineDescriptors = {
     ]),
   }),
   connect: defineCapabilityDescriptor({
-    ...mutate, name: "homecli.machines.connect", title: "重新连接 HC 机器", description: "在 HC 协议层重新连接已登记的机器。",
-    input: machineSelection, output: machineStatus,
+    ...mutate,
+    name: "homecli.machines.connect",
+    title: "重新连接 HC 机器",
+    description: "在 HC 协议层重新连接已登记的机器。",
+    input: machineSelection,
+    output: machineStatus,
   }),
   maintenance: defineCapabilityDescriptor({
-    ...mutate, name: "homecli.machines.maintenance", title: "打开机器维护终端", description: "在可见终端执行官方登录或更新。",
-    input: start.extend({ target: machineSelection, action: z.enum(["login", "update"]) }), output: machineTerminalView,
+    ...mutate,
+    name: "homecli.machines.maintenance",
+    title: "打开机器维护终端",
+    description: "在可见终端执行官方登录或更新。",
+    input: start.extend({ target: machineSelection, action: z.enum(["login", "update"]) }),
+    output: machineTerminalView,
   }),
   change: defineCapabilityDescriptor({
-    ...mutate, name: "homecli.machines.change", title: "重命名或移除 HC 机器", description: "变更所选的机器条目，移除会忘记连接并保留远端终端。",
-    input: z.discriminatedUnion("action", [
-      z.strictObject({ action: z.literal("rename"), target: machineSelection, name: machineSelection.shape.name }),
-      z.strictObject({ action: z.literal("remove"), target: machineSelection }),
-    ]),
+    ...mutate,
+    name: "homecli.machines.change",
+    title: "重命名或移除 HC 机器",
+    description: "变更所选的机器条目，移除会忘记连接并保留远端终端。",
+    input: z.discriminatedUnion("action", [z.strictObject({ action: z.literal("rename"), target: machineSelection, name: machineSelection.shape.name }), z.strictObject({ action: z.literal("remove"), target: machineSelection })]),
     output: z.strictObject({ ok: z.literal(true) }),
   }),
   shell: defineCapabilityDescriptor({
-    ...mutate, name: "homecli.machines.shell", title: "打开远端 Shell", description: "在已连接的目标机器和目录创建 Shell。",
-    input: start.extend({ target: machineSelection, cwd: z.string().min(1).max(4096).regex(/^[^\p{Cc}]+$/u).optional() }), output: machineTerminalView,
+    ...mutate,
+    name: "homecli.machines.shell",
+    title: "打开远端 Shell",
+    description: "在已连接的目标机器和目录创建 Shell。",
+    input: start.extend({
+      target: machineSelection,
+      cwd: z
+        .string()
+        .min(1)
+        .max(4096)
+        .regex(/^[^\p{Cc}]+$/u)
+        .optional(),
+    }),
+    output: machineTerminalView,
   }),
   terminal: defineCapabilityDescriptor({
-    ...read, name: "homecli.machines.terminal", title: "核对原 HC 终端", description: "读取原机器和进程的终端状态，供当前视图重新附着。",
-    input: start, output: machineTerminalView,
+    ...read,
+    name: "homecli.machines.terminal",
+    title: "核对原 HC 终端",
+    description: "读取原机器和进程的终端状态，供当前视图重新附着。",
+    input: start,
+    output: machineTerminalView,
   }),
 };
 
@@ -78,7 +126,12 @@ export function registerHcMachines(api: HuhuApi, machines: HcMachines) {
   const d = machineDescriptors;
   api.defineCapability(bindCapability(d.list, ({ signal, caller }) => machines.list(false, signal, caller === "desktop")));
   api.defineCapability(bindCapability(d.observeTargets, ({ signal }) => machines.observationTargets(signal)));
-  api.defineCapability(bindCapability(d.open, async ({ signal }) => { await machines.list(true, signal); return {}; }));
+  api.defineCapability(
+    bindCapability(d.open, async ({ signal }) => {
+      await machines.list(true, signal);
+      return {};
+    }),
+  );
   api.defineCapability(bindCapability(d.options, () => machines.connectionOptions()));
   api.defineCapability(bindCapability(d.inspect, ({ signal }, input) => machines.inspect(input, signal)));
   api.defineCapability(bindCapability(d.add, ({ signal }, input) => machines.add(input.target, input.id, input.interactive, signal)));

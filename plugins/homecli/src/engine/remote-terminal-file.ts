@@ -28,7 +28,10 @@ export class RemoteTerminalFiles {
   private readonly active = new Set<string>();
   private draining = false;
 
-  constructor(private readonly core: HerdrCore, private readonly receipts: string) {}
+  constructor(
+    private readonly core: HerdrCore,
+    private readonly receipts: string,
+  ) {}
 
   private receipt(id: string) {
     return path.join(this.receipts, id + ".json");
@@ -39,10 +42,12 @@ export class RemoteTerminalFiles {
     const signal = AbortSignal.timeout(7000);
     const binding = await selectTargetMachine(this.core, record.machineId, signal);
     if (binding.coreId !== record.coreId) throw errors.versionConflict("原目标 Core 已变化");
-    await new TargetMachine(binding, signal).command(record.os,
+    await new TargetMachine(binding, signal).command(
+      record.os,
       'if [ ! -e "$1" ] && [ ! -L "$1" ]; then exit 0; fi; [ -d "$1" ] && [ ! -L "$1" ] && rm -f -- "$2" && rmdir -- "$1"',
       '$d=Get-Item -LiteralPath $args[0] -Force -ErrorAction SilentlyContinue; if(!$d){return}; if(!$d.PSIsContainer -or ($d.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "Invalid staging directory"}; [IO.File]::Delete($args[1]); [IO.Directory]::Delete($args[0])',
-      [directory, file]);
+      [directory, file],
+    );
     await rm(this.receipt(record.id), { force: true });
   }
 
@@ -74,10 +79,14 @@ export class RemoteTerminalFiles {
 
   async write(target: TargetMachine, request: Omit<PendingFile, "directory" | "coreId" | "machineId"> & { encoded: string; bytes: number }, verify: () => Promise<void>, signal: AbortSignal) {
     const { id, os, extension, encoded, bytes } = request;
-    const temp = (await target.command(os, 'printf "%s\n" "${TMPDIR:-/tmp}"', '[IO.Path]::GetTempPath()', [])).trim();
+    const temp = (await target.command(os, 'printf "%s\n" "${TMPDIR:-/tmp}"', "[IO.Path]::GetTempPath()", [])).trim();
     if (!targetPath(os).isAbsolute(temp) || /\p{Cc}/u.test(temp)) throw errors.invalidInput("目标机未返回可用的临时根目录");
     const record: PendingFile = {
-      id, os, extension, machineId: target.machineId, coreId: target.binding.coreId,
+      id,
+      os,
+      extension,
+      machineId: target.machineId,
+      coreId: target.binding.coreId,
       directory: targetPath(os).join(temp, "huhu-terminal-" + id),
     };
     const [directory, file] = paths(record);
@@ -88,13 +97,16 @@ export class RemoteTerminalFiles {
       await writeFile(this.receipt(id), JSON.stringify(record), { flag: "wx", mode: 0o600, flush: true });
       recorded = true;
       signal.throwIfAborted();
-      await target.command(os, 'umask 077; mkdir -- "$1"',
-        'if(Test-Path -LiteralPath $args[0]){throw "Staging directory exists"}; [IO.Directory]::CreateDirectory($args[0]) | Out-Null', [directory]);
+      await target.command(os, 'umask 077; mkdir -- "$1"', 'if(Test-Path -LiteralPath $args[0]){throw "Staging directory exists"}; [IO.Directory]::CreateDirectory($args[0]) | Out-Null', [directory]);
       // A write arriving after cleanup must fail instead of recreating its parent.
-      const written = await target.command(os,
+      const written = await target.command(
+        os,
         'set -eu; umask 077; [ -d "$1" ] && [ ! -L "$1" ] || exit 1; set -C; base64 "$3" > "$2"; wc -c < "$2"',
         '$d=Get-Item -LiteralPath $args[0] -Force; if(!$d.PSIsContainer -or ($d.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "Invalid staging directory"}; $bytes=[Convert]::FromBase64String([Console]::In.ReadToEnd()); $f=[IO.File]::Open($args[1], [IO.FileMode]::CreateNew); try{$f.Write($bytes,0,$bytes.Length)}finally{$f.Dispose()}; $bytes.Length',
-        [directory, file, os === "darwin" ? "-D" : "-d"], undefined, encoded);
+        [directory, file, os === "darwin" ? "-D" : "-d"],
+        undefined,
+        encoded,
+      );
       const count = written.trim();
       if (!/^\d+$/u.test(count) || Number(count) !== bytes) throw errors.invalidInput("目标机未确认完整写入");
       await verify();

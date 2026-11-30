@@ -2,9 +2,7 @@
  * 跨模块请求笔记打开文件、定位目录或检索当前 Vault。
  * 请求先存起来（笔记模块可能还没挂载），笔记模块挂载或收到通知后取走。
  */
-export type OpenRequest =
-  | { kind: "path"; path: string; folder: boolean }
-  | { kind: "knowledge-search"; vaultId: string; query: string };
+export type OpenRequest = { kind: "path"; path: string; folder: boolean } | { kind: "knowledge-search"; vaultId: string; query: string };
 
 let pending: OpenRequest | null = null;
 const listeners = new Set<() => void>();

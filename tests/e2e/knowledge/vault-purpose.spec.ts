@@ -35,8 +35,7 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     await dialog.getByLabel("证据读取", { exact: true }).selectOption("true");
     await dialog.getByRole("button", { name: "保存范围用途" }).click();
     await expect(dialog).toBeHidden();
-    await expect.poll(async () => (await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { path: relative })).sources)
-      .toMatchObject([{ inheritedFrom: "Docs", scope }]);
+    await expect.poll(async () => (await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { path: relative })).sources).toMatchObject([{ inheritedFrom: "Docs", scope }]);
 
     await call(page, "web.share.start", { mode: "local", port: 0 });
     const { links } = await call<{ links: string[] }>(page, "web.invitations.create", {});
@@ -47,11 +46,10 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     const origin = new URL(links[0]!).origin;
     const bootstrap = await web.request.get(origin + "/api/v1/bootstrap");
     expect(bootstrap.ok()).toBe(true);
-    const { sessionId } = await bootstrap.json() as { sessionId: string };
+    const { sessionId } = (await bootstrap.json()) as { sessionId: string };
     const token = await call<{ id: string; token: string }>(page, "gateway.tokens.create", { name: "目录用途夹具" });
     const policy = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
-    await call(page, "knowledge.policy.update", { expectedRevision: policy.revision,
-      grants: ["web:" + sessionId, "cli", "mcp:" + token.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })) });
+    await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: ["web:" + sessionId, "cli", "mcp:" + token.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })) });
     const resources = { "knowledge.scopes": [scope.scopeId] };
     const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
     await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
@@ -62,7 +60,8 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     const input = { path: relative };
     const webRead = async () => {
       const result = await web.request.post(origin + "/api/v1/call", {
-        headers: { origin }, data: { capability: "notes.read", input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+        headers: { origin },
+        data: { capability: "notes.read", input, requestId: randomUUID(), idempotencyKey: randomUUID() },
       });
       expect(result.ok()).toBe(true);
       return result.json();

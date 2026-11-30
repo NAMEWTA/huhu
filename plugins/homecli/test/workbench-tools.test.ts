@@ -60,8 +60,7 @@ test("desktop Changes mounts its capabilities, rejects stale confirmation and co
     const reviewed = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
     const base = git("rev-parse", "HEAD");
     await writeFile(path.join(root, "picked.txt"), "changed once more");
-    await expect(call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: reviewed.revision }))
-      .rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: reviewed.revision })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     await expect(call("homecli.workspaces.local.commit", { ...scope, paths: ["picked.txt"], message: "selected", revision: reviewed.revision })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(git("rev-parse", "HEAD")).toBe(base);
     await writeFile(path.join(root, "picked.txt"), "selected by user");

@@ -36,7 +36,7 @@ export class NativeHistory implements NativeHistoryReader {
     const { source, cursor, limit = 25 } = NativeHistoryWindowInput.parse(input);
     const permitted = async () => {
       signal?.throwIfAborted();
-      if (!await authorize(source)) throw errors.permissionDenied("原生历史来源授权已撤销");
+      if (!(await authorize(source))) throw errors.permissionDenied("原生历史来源授权已撤销");
       signal?.throwIfAborted();
     };
     await permitted();
@@ -104,13 +104,15 @@ export class NativeHistory implements NativeHistoryReader {
           omissions.add("oversized-line");
           continue;
         }
-        const eventField = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 256 ? value : null;
+        const eventField = (value: unknown) => (typeof value === "string" && value.length > 0 && value.length <= 256 ? value : null);
         result.fragments.push({
           eventId: launchHash([source.sourceId, lineOffset, raw]),
           byteOffset: lineOffset,
           nativeEventId: eventField(record["uuid"] ?? record["id"]),
           parentEventId: eventField(record["parentUuid"] ?? record["parentId"]),
-          role: message.role, quote, at: message.at,
+          role: message.role,
+          quote,
+          at: message.at,
         });
       } catch {
         omissions.add("unreadable-line");

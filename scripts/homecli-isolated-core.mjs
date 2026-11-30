@@ -40,11 +40,22 @@ export async function isolatedCore(directory, hc) {
     args.splice(separator === -1 ? args.length : separator, 0, "--json");
     return JSON.parse((await call(...args)).stdout);
   };
-  const via = (socket = endpoint) => "env " + Object.entries({ ...isolated, HC_SOCKET: socket })
-    .map(([name, value]) => shellQuote(name + "=" + value)).join(" ") + " /bin/sh -c";
+  const via = (socket = endpoint) =>
+    "env " +
+    Object.entries({ ...isolated, HC_SOCKET: socket })
+      .map(([name, value]) => shellQuote(name + "=" + value))
+      .join(" ") +
+    " /bin/sh -c";
 
   return {
-    endpoint, session, home, bin, env, call, json, via,
+    endpoint,
+    session,
+    home,
+    bin,
+    env,
+    call,
+    json,
+    via,
     start: () => json("server", "start"),
     async stop() {
       if (!existsSync(endpoint)) return;
@@ -92,7 +103,10 @@ function shapedWire(profile, counts) {
         counts.passed++;
         ready.push(message);
       }
-      if (!ready.length) { callback(); return; }
+      if (!ready.length) {
+        callback();
+        return;
+      }
       void wait(profile.delay).then(() => callback(null, Buffer.concat(ready)), callback);
     },
   });
@@ -145,8 +159,12 @@ export async function localCoreRelay(endpoint, destination, profile = undefined)
     endpoint,
     traffic,
     disconnect,
-    reconnect() { enabled = true; },
-    get connections() { return connections.size; },
+    reconnect() {
+      enabled = true;
+    },
+    get connections() {
+      return connections.size;
+    },
     async close() {
       disconnect();
       server.close();

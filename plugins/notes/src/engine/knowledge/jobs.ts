@@ -89,7 +89,10 @@ function limits(budget: JobRequest["budget"]): KnowledgeModelBudget {
 }
 
 export function registerKnowledgeJobs(
-  api: HuhuApi, catalog: KnowledgeCatalog, lifetime: AbortSignal, host: KnowledgeModelHost | undefined,
+  api: HuhuApi,
+  catalog: KnowledgeCatalog,
+  lifetime: AbortSignal,
+  host: KnowledgeModelHost | undefined,
   rebuildIndex: (input: JobRequest, occurrence: PeriodicRunContext) => Promise<"committed" | "cancelled" | "failed" | "running">,
   needsVectorIndex: () => boolean,
   ingestion: KnowledgeIngestion,
@@ -134,8 +137,7 @@ export function registerKnowledgeJobs(
 
   const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model);
   api.events.subscribe((event) => {
-    if (event.type !== "vault.fileChanged" && event.type !== "knowledge.policyChanged"
-      && (event.type !== "entity.changed" || (event.payload as { kind?: string }).kind !== "knowledge-use")) return;
+    if (event.type !== "vault.fileChanged" && event.type !== "knowledge.policyChanged" && (event.type !== "entity.changed" || (event.payload as { kind?: string }).kind !== "knowledge-use")) return;
     if (lifetime.aborted) return;
     const plan = control()?.read(planKey("consolidate"));
     if (plan?.intent !== "enabled") return;
@@ -176,7 +178,11 @@ export function registerKnowledgeJobs(
       expectedCommitSeq: view.commitSeq,
       intentKey: "job:" + ctx.occurrenceId,
       fingerprint: hashKnowledgeBytes(JSON.stringify([name, ctx.occurrenceId])),
-      writes: [...candidateWrites, knowledgeRecordStep(resultPath(ctx.occurrenceId), results, null), ...(handled.length ? [knowledgeRecordStep(checkpointFile, [...new Set([...(known?.data ?? []), ...handled])], known?.version ?? null)] : [])],
+      writes: [
+        ...candidateWrites,
+        knowledgeRecordStep(resultPath(ctx.occurrenceId), results, null),
+        ...(handled.length ? [knowledgeRecordStep(checkpointFile, [...new Set([...(known?.data ?? []), ...handled])], known?.version ?? null)] : []),
+      ],
       fence: () => {
         ctx.signal.throwIfAborted();
         if (!ctx.isCurrent() || (name !== "index" && model.stamp() !== config)) throw errors.permissionDenied("知识发生已取消或配置已变化");
@@ -212,8 +218,7 @@ export function registerKnowledgeJobs(
     }
     if (!ctx.isCurrent()) return "skipped";
     let view = catalog.writer.snapshot();
-    if (name === "extract" && !catalog.managedRoots(view).memory
-      && catalog.sources(view).some((source) => ingestion.mayExtract(source, view, manual) && scopeMatches(source.scope, input.scope))) {
+    if (name === "extract" && !catalog.managedRoots(view).memory && catalog.sources(view).some((source) => ingestion.mayExtract(source, view, manual) && scopeMatches(source.scope, input.scope))) {
       await catalog.acceptRoot(catalog.previewRoot("memory", DEFAULT_MANAGED_ROOTS.memory), false);
       view = catalog.writer.snapshot();
     }
@@ -290,7 +295,12 @@ export function registerKnowledgeJobs(
         continue;
       }
       textBytes += bytes;
-      const original = file ? file.bytes.toString("utf8").replace(/^\ufeff/u, "").replace(/\r\n?/g, "\n") : "";
+      const original = file
+        ? file.bytes
+            .toString("utf8")
+            .replace(/^\ufeff/u, "")
+            .replace(/\r\n?/g, "\n")
+        : "";
       const fragmentId = vaultSourceFragment(view, source.sourceId, source.sourceRevision, sourcePath!, text !== original);
       const ref = encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision, fragmentId });
       material.push({ ref, text, rootEvidenceIds: [vaultEvidenceRoot(source.contentHash)], sourcePath: sourcePath!, ...(version && { path: sourcePath!, version }) });
@@ -312,7 +322,14 @@ export function registerKnowledgeJobs(
       );
       if (!ctx.isCurrent()) return "skipped";
       const verified = verifyCandidates(candidates, material);
-      const accepted = verified.accepted.filter(({ candidate }) => !deniesAdmission(view, candidate.statement, candidate.evidence.map(({ ref }) => ref)));
+      const accepted = verified.accepted.filter(
+        ({ candidate }) =>
+          !deniesAdmission(
+            view,
+            candidate.statement,
+            candidate.evidence.map(({ ref }) => ref),
+          ),
+      );
       const rejected = verified.rejected;
       const drafts: Parameters<KnowledgeMemory["stageCandidates"]>[1][number][] = [];
       for (const { candidate } of accepted) {
@@ -386,7 +403,8 @@ export function registerKnowledgeJobs(
     const saved = readKnowledgeRecord(snapshot, resultPath(row.occurrenceId), resultRecord)?.data;
     const processed = maintenance.work.result(snapshot, row.occurrenceId);
     const input = run.input.safeParse(row.frozenInput?.input);
-    const state = processed?.state ?? saved?.state ?? ({ scheduled: "pending", accepted: "pending", running: "running", completed: "no-op", cancelled: "cancelled", failed: "dead-letter", blocked: "blocked", unknown: "retry" } as const)[row.state];
+    const state =
+      processed?.state ?? saved?.state ?? ({ scheduled: "pending", accepted: "pending", running: "running", completed: "no-op", cancelled: "cancelled", failed: "dead-letter", blocked: "blocked", unknown: "retry" } as const)[row.state];
     const sourceId = input.success && input.data.sourceIds?.length === 1 ? input.data.sourceIds[0] : undefined;
     return {
       jobId: row.occurrenceId.replace(/^periodic-/, "job-"),

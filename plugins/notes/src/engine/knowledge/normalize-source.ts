@@ -11,8 +11,17 @@ type Coverage = z.infer<typeof KnowledgeSourceCoverage>;
 
 const TEXT_LIMIT = 10 * 1024 * 1024;
 const FORMATS: Readonly<Record<string, Format>> = {
-  ".md": "markdown", ".txt": "text", ".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx",
-  ".png": "image", ".jpeg": "image", ".jpg": "image", ".webp": "image", ".eml": "mail",
+  ".md": "markdown",
+  ".txt": "text",
+  ".pdf": "pdf",
+  ".docx": "docx",
+  ".xlsx": "xlsx",
+  ".pptx": "pptx",
+  ".png": "image",
+  ".jpeg": "image",
+  ".jpg": "image",
+  ".webp": "image",
+  ".eml": "mail",
 };
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
@@ -103,5 +112,5 @@ export async function normalizeVaultSource(root: string, rel: string, format: Fo
 export function knowledgeSourceTags(text: string): string[] {
   const tags = parseFrontmatter(text).data["tags"];
   if (typeof tags === "string") return tags.trim() ? [tags.trim()] : [];
-  return Array.isArray(tags) ? [...new Set(tags.flatMap((tag: unknown) => typeof tag === "string" && tag.trim() ? [tag.trim()] : []))] : [];
+  return Array.isArray(tags) ? [...new Set(tags.flatMap((tag: unknown) => (typeof tag === "string" && tag.trim() ? [tag.trim()] : [])))] : [];
 }

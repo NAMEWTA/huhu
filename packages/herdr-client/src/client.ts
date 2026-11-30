@@ -38,13 +38,20 @@ export function verifyCoreHello(value: unknown, methods: readonly string[] = [],
   const advertisedMethods = hello?.methods;
   const advertisedFeatures = hello?.features;
   if (
-    hello?.generation !== 1 || typeof hello.core?.id !== "string" || !hello.core.id ||
-    typeof hello.core.name !== "string" || typeof hello.version !== "string" || typeof hello.framed !== "boolean" ||
-    !Array.isArray(advertisedMethods) || !advertisedMethods.every((method) => typeof method === "string") ||
-    !Array.isArray(advertisedFeatures) || !advertisedFeatures.every((feature) => typeof feature === "string") ||
+    hello?.generation !== 1 ||
+    typeof hello.core?.id !== "string" ||
+    !hello.core.id ||
+    typeof hello.core.name !== "string" ||
+    typeof hello.version !== "string" ||
+    typeof hello.framed !== "boolean" ||
+    !Array.isArray(advertisedMethods) ||
+    !advertisedMethods.every((method) => typeof method === "string") ||
+    !Array.isArray(advertisedFeatures) ||
+    !advertisedFeatures.every((feature) => typeof feature === "string") ||
     !methods.every((method) => advertisedMethods.includes(method)) ||
     !features.every((feature) => advertisedFeatures.includes(feature))
-  ) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 未提供所需的协议代次、方法或特性");
+  )
+    throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 未提供所需的协议代次、方法或特性");
   return hello as CoreHello;
 }
 
@@ -183,7 +190,7 @@ export class HerdrClient {
           this.earlyBytes += f.payload.length + 9;
           if (this.earlyBytes > STARTING_STREAM_BUFFER) throw new RangeError("Herdr 首屏帧缓冲超限");
           let queue = this.early.get(f.channel);
-          if (!queue) this.early.set(f.channel, queue = []);
+          if (!queue) this.early.set(f.channel, (queue = []));
           queue.push(f);
         }
       }
@@ -292,17 +299,20 @@ export interface TerminalStream {
  * 在独立连接上 attach 到终端：返回字节流。framed 模式只影响这条连接，不影响共享的 plain 客户端。
  * 每转交一段输出就回报 CREDIT（Herdr 的流控）。
  */
-export async function attachTerminal(endpoint: string, o: {
-  terminal: string;
-  cols: number;
-  rows: number;
-  observe?: boolean;
-  history?: number;
-  canSend?: () => boolean;
-  signal?: AbortSignal;
-  verify?: (client: HerdrClient, hello: CoreHello) => Promise<void>;
-  verifyTerminal?: (terminal: unknown) => void;
-}): Promise<TerminalStream> {
+export async function attachTerminal(
+  endpoint: string,
+  o: {
+    terminal: string;
+    cols: number;
+    rows: number;
+    observe?: boolean;
+    history?: number;
+    canSend?: () => boolean;
+    signal?: AbortSignal;
+    verify?: (client: HerdrClient, hello: CoreHello) => Promise<void>;
+    verifyTerminal?: (terminal: unknown) => void;
+  },
+): Promise<TerminalStream> {
   const dataFns: ((b: Buffer) => void)[] = [];
   const closeFns: Parameters<TerminalStream["onClose"]>[0][] = [];
   // 订阅者尚未注册时到达的输出/结束事件先暂存，注册时补发（首屏和 CLOSE 不会丢）
@@ -433,7 +443,9 @@ export async function subscribeEvents(
     for (const event of early.splice(0)) onEvent(event);
     return {
       snapshot,
-      get closed() { return closed; },
+      get closed() {
+        return closed;
+      },
       close: () => {
         closed = true;
         c.close();

@@ -6,10 +6,41 @@ import path from "node:path";
 import { FrameDecoder, FrameKind, encodeFrame } from "@huhu/herdr-client";
 
 type Rpc = { id: number; method: string; params: Record<string, unknown> };
-type Terminal = { address: string; pid: number; created_ms: number; state: string; labels: Record<string, unknown>; finished_ms: number | null; exit_code: number | null; keep?: boolean; parent?: string; die_with_parent?: boolean; status?: { state: string }; status_ms?: number };
+type Terminal = {
+  address: string;
+  pid: number;
+  created_ms: number;
+  state: string;
+  labels: Record<string, unknown>;
+  finished_ms: number | null;
+  exit_code: number | null;
+  keep?: boolean;
+  parent?: string;
+  die_with_parent?: boolean;
+  status?: { state: string };
+  status_ms?: number;
+};
 type Machine = { id: string; name: string; host: string; version: string; state: string; session: string | null; via: boolean; temporary: boolean; keeps_running_after_logout: boolean | null };
 const data = Buffer.from([0, 255, 42, 0x0a]);
-const methods = ["machine.list", "machine.add", "machine.connect", "machine.rename", "machine.rm", "machine.exec", "file.read", "doc.get", "doc.set", "events.subscribe", "terminal.list", "terminal.get", "terminal.run", "terminal.attach", "terminal.kill", "terminal.keep", "terminal.label"];
+const methods = [
+  "machine.list",
+  "machine.add",
+  "machine.connect",
+  "machine.rename",
+  "machine.rm",
+  "machine.exec",
+  "file.read",
+  "doc.get",
+  "doc.set",
+  "events.subscribe",
+  "terminal.list",
+  "terminal.get",
+  "terminal.run",
+  "terminal.attach",
+  "terminal.kill",
+  "terminal.keep",
+  "terminal.label",
+];
 
 type FixtureReply = { result: unknown } | { error: { kind: string; message: string } };
 
@@ -27,7 +58,10 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
   const hello = { core: { id: "fixture-engine-core", name: "fixture-host" }, version: "0.1.22", generation: 1, methods, features: ["framed", "attach", "events"] };
   const server = createServer((socket) => {
     sockets.add(socket);
-    socket.on("close", () => { sockets.delete(socket); relayed.delete(socket); });
+    socket.on("close", () => {
+      sockets.delete(socket);
+      relayed.delete(socket);
+    });
     socket.on("error", () => undefined);
     let framed = false;
     let channelOpen = false;
@@ -63,9 +97,15 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
           if (params.target === "offline") return fail("unreachable", "cannot reach offline: Connection timed out");
           const name = String(params.name ?? params.target);
           const machine = {
-            id: `host-${name}`, name, host: "fixture-host", version: "0.1.22", state: "connected",
-            session: typeof params.session === "string" ? params.session : null, via: typeof params.via === "string",
-            temporary: params.temporary === true, keeps_running_after_logout: name === "box" ? null : true,
+            id: `host-${name}`,
+            name,
+            host: "fixture-host",
+            version: "0.1.22",
+            state: "connected",
+            session: typeof params.session === "string" ? params.session : null,
+            via: typeof params.via === "string",
+            temporary: params.temporary === true,
+            keeps_running_after_logout: name === "box" ? null : true,
           };
           machines.set(name, machine);
           reply(machine);
@@ -132,10 +172,11 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
             record.state = "finished";
             record.finished_ms = record.created_ms + 1;
           } else if (method === "terminal.keep") record.keep = params.keep === true;
-          else for (const [key, value] of Object.entries(params.labels as Record<string, string>)) {
-            if (value) record.labels[key] = value;
-            else delete record.labels[key];
-          }
+          else
+            for (const [key, value] of Object.entries(params.labels as Record<string, string>)) {
+              if (value) record.labels[key] = value;
+              else delete record.labels[key];
+            }
           reply(record);
           break;
         }
@@ -186,7 +227,14 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
   });
   await new Promise<void>((resolve) => server.listen(endpoint, resolve));
   return {
-    endpoint, calls, terminals, machines, documents, attached, data, input,
+    endpoint,
+    calls,
+    terminals,
+    machines,
+    documents,
+    attached,
+    data,
+    input,
     dropRelay: (name: string) => {
       const notice = Buffer.from(`\x18\r\n[line to ${name} lost; reconnecting...]\r\n`);
       for (const [socket, address] of relayed) {
@@ -194,7 +242,9 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
         for (const chunk of [notice.subarray(0, 5), notice.subarray(5)]) socket.write(encodeFrame({ channel: 1, kind: FrameKind.DATA, payload: chunk }));
       }
     },
-    disconnect: () => { for (const socket of sockets) socket.destroy(); },
+    disconnect: () => {
+      for (const socket of sockets) socket.destroy();
+    },
     close: async () => {
       for (const socket of sockets) socket.destroy();
       const closed = once(server, "close");

@@ -153,10 +153,35 @@ test("native resume freezes only the exact selected source and reuses it after t
 test("remote acceptance requires the frozen machine, Core, attempt and native turn, never terminal output", async () => {
   const call = vi.fn<HuhuApi["call"]>();
   const executor = createAgentDispatchExecutor({ vault: { vaultId: "vault" }, call }, "engine");
-  const snapshot: TaskDispatchWork["snapshot"] = { taskId: "task", expectedVersion: "v", taskVersion: "v", inputRevision: 1, inputHash: "a".repeat(16), body: "selected input", references: [], source: { kind: "desktop" }, execution: { spaceId: "remote-space", provider: "codex", model: null, effort: null, fast: false } };
+  const snapshot: TaskDispatchWork["snapshot"] = {
+    taskId: "task",
+    expectedVersion: "v",
+    taskVersion: "v",
+    inputRevision: 1,
+    inputHash: "a".repeat(16),
+    body: "selected input",
+    references: [],
+    source: { kind: "desktop" },
+    execution: { spaceId: "remote-space", provider: "codex", model: null, effort: null, fast: false },
+  };
   const host = { machineId: "lab", coreId: "hub" };
-  const work: TaskDispatchWork = { eventId: "event", dispatchId: "dispatch", runId: "run", attempt: 1, snapshot, snapshotHash: fingerprint(snapshot), agentTarget: { mode: "new", spaceId: "remote-space", spaceRevision: 1, provider: "codex", configurationId: "b".repeat(64), fast: false, host } };
-  const execution = { vaultId: "vault", taskId: "task", dispatchId: "dispatch", runId: "run", attempt: 1, sessionBinding: { ...host, sessionId: "assigned", coreAddress: "lab/t3", processGeneration: "p1", provider: "codex", nativeSessionId: "same-id" } };
+  const work: TaskDispatchWork = {
+    eventId: "event",
+    dispatchId: "dispatch",
+    runId: "run",
+    attempt: 1,
+    snapshot,
+    snapshotHash: fingerprint(snapshot),
+    agentTarget: { mode: "new", spaceId: "remote-space", spaceRevision: 1, provider: "codex", configurationId: "b".repeat(64), fast: false, host },
+  };
+  const execution = {
+    vaultId: "vault",
+    taskId: "task",
+    dispatchId: "dispatch",
+    runId: "run",
+    attempt: 1,
+    sessionBinding: { ...host, sessionId: "assigned", coreAddress: "lab/t3", processGeneration: "p1", provider: "codex", nativeSessionId: "same-id" },
+  };
   const acceptance = { status: "accepted", reason: null, acceptedAt: null, ownerActive: true, coreWrite: "not_sent", nativeWrite: "provider_accepted" };
   const response = (actual: typeof execution) => ({ ...acceptance, execution: actual, providerAcceptance: { id: "proof", execution: actual, inputSha256: createHash("sha256").update(snapshot.body).digest("hex"), nativeTurnId: "turn" } });
   const signal = new AbortController().signal;

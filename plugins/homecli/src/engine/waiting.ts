@@ -97,7 +97,9 @@ export class WaitingWatcher {
         this.d.document?.changed();
         await this.reconcile(terminals as TerminalRecord[], current);
       },
-      onEvent: (e) => { if (current()) void this.onEvent(e, current); },
+      onEvent: (e) => {
+        if (current()) void this.onEvent(e, current);
+      },
       onLost: () => {
         if (!current()) return;
         this.generation++;

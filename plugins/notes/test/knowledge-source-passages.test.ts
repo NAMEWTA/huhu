@@ -24,6 +24,5 @@ test("does not guess between duplicate selections or relocate into another copy 
   const selected = rememberPassage(text, { ref, quote: "verify now", start, end: start + 10 });
   expect(locatePassage(text, selected, true)).toMatchObject({ state: "located", passage: { start } });
   expect(locatePassage(first, selected, false)).toEqual({ state: "unavailable" });
-  expect(locatePassage(text.replace(second, "Test tasks: schedule tomorrow, then report."), selected, false))
-    .toEqual({ state: "unavailable" });
+  expect(locatePassage(text.replace(second, "Test tasks: schedule tomorrow, then report."), selected, false)).toEqual({ state: "unavailable" });
 });

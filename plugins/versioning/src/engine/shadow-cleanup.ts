@@ -47,11 +47,12 @@ export async function purgeShadowHistory(git: GitRunner, directory: string, path
       const [author, email, date, committer, committerEmail, committerDate, message = ""] = raw.split("\0");
       const subject = message.trimEnd().split("\n")[0] ?? "";
       const safe = remove.some((relative) => subject.endsWith("|" + relative)) || sensitive(message) ? "edit|" : message.trimEnd();
-      parent = (await git.run(["-c", "commit.gpgSign=false", "commit-tree", clean, ...(parent ? ["-p", parent] : []), "-F", "-"], {
-        env: { ...env, GIT_AUTHOR_NAME: author, GIT_AUTHOR_EMAIL: email, GIT_AUTHOR_DATE: date,
-          GIT_COMMITTER_NAME: committer, GIT_COMMITTER_EMAIL: committerEmail, GIT_COMMITTER_DATE: committerDate },
-        input: safe,
-      })).stdout.trim();
+      parent = (
+        await git.run(["-c", "commit.gpgSign=false", "commit-tree", clean, ...(parent ? ["-p", parent] : []), "-F", "-"], {
+          env: { ...env, GIT_AUTHOR_NAME: author, GIT_AUTHOR_EMAIL: email, GIT_AUTHOR_DATE: date, GIT_COMMITTER_NAME: committer, GIT_COMMITTER_EMAIL: committerEmail, GIT_COMMITTER_DATE: committerDate },
+          input: safe,
+        })
+      ).stdout.trim();
     }
     if (parent && head !== parent) await git.run(["update-ref", "HEAD", parent, head]);
     // A prior run may have moved HEAD and stopped before pruning the detached objects.
@@ -61,7 +62,10 @@ export async function purgeShadowHistory(git: GitRunner, directory: string, path
     const live = new Set((await git.run(["rev-list", "--objects", "HEAD"])).stdout.split("\n").map((line) => line.split(" ")[0]));
     for (const oid of forbidden) {
       if (live.has(oid)) continue; // Equal bytes may independently belong to another retained entry.
-      const exists = await git.run(["cat-file", "-e", oid]).then(() => true, () => false);
+      const exists = await git.run(["cat-file", "-e", oid]).then(
+        () => true,
+        () => false,
+      );
       if (exists) throw new Error("影子仓库仍保留待清理的对象");
     }
     return count;

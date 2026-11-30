@@ -210,16 +210,20 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
   const repo = new SemanticRepository(vault.files, operations);
   repo.onWritten = (paths) => index.refreshPaths(paths);
-  const deletion = new SystemDeletion(vault.files, opts.moveToSystemTrash ?? (async (request) => {
-    const item = inspectSystemDeletion(vault.root, request.path);
-    if (item.revision !== request.revision) throw errors.versionConflict(item.revision);
-    try {
-      await trashItem(item.absolute, { glob: false });
-      return !existsSync(item.absolute);
-    } catch {
-      return false;
-    }
-  }));
+  const deletion = new SystemDeletion(
+    vault.files,
+    opts.moveToSystemTrash ??
+      (async (request) => {
+        const item = inspectSystemDeletion(vault.root, request.path);
+        if (item.revision !== request.revision) throw errors.versionConflict(item.revision);
+        try {
+          await trashItem(item.absolute, { glob: false });
+          return !existsSync(item.absolute);
+        } catch {
+          return false;
+        }
+      }),
+  );
   // 只读打开时不能回滚：未完成的多文件操作可能正由另一个（写者）实例执行，回滚会改写用户文件
   if (!vault.readOnly) {
     operations.recover();
@@ -316,16 +320,19 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     clearTimeout(sshGrantTimer);
     const policy = exposure.snapshot();
     const now = Date.now();
-    const next = (policy.state === "ready" ? policy.resources?.["ssh.management"] ?? [] : []).reduce((earliest, { expiresOn }) => {
+    const next = (policy.state === "ready" ? (policy.resources?.["ssh.management"] ?? []) : []).reduce((earliest, { expiresOn }) => {
       if (!expiresOn) return earliest;
       const end = Date.parse(`${expiresOn}T00:00:00Z`) + 86_400_000;
       return end > now ? Math.min(earliest, end) : earliest;
     }, Infinity);
     if (!Number.isFinite(next)) return;
-    sshGrantTimer = setTimeout(() => {
-      if (Date.now() >= next) publishToolAccess();
-      scheduleSshGrantExpiry();
-    }, Math.min(next - now, 2_147_483_647)).unref();
+    sshGrantTimer = setTimeout(
+      () => {
+        if (Date.now() >= next) publishToolAccess();
+        scheduleSshGrantExpiry();
+      },
+      Math.min(next - now, 2_147_483_647),
+    ).unref();
   }
   const loadKnowledge = () => notes.knowledgeAccessState(vault.files, knowledgeWriter, plugins.isEnabled("notes"));
   const knowledgeAccess = new KnowledgeAccessGate(vault.root, loadKnowledge, () => toolResourceIds(exposure.snapshot(), "knowledge.scopes"));
@@ -459,7 +466,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     );
   };
   const callHomeDependency = (ctx: CapabilityContext, capability: string, input: unknown) => {
-    const principal = ctx.session ? { identity: ctx.session, signal: ctx.signal } : ctx.subject ?? ctx.caller;
+    const principal = ctx.session ? { identity: ctx.session, signal: ctx.signal } : (ctx.subject ?? ctx.caller);
     return dispatcherRef.current?.call(ctx.caller as Caller, { capability, input, requestId: ctx.requestId }, ctx.signal, principal);
   };
   // 首页的委托读取和响应投影都复核调用者的当前授权。

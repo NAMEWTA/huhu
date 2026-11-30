@@ -93,12 +93,14 @@ function neighbor(cells: Cell[], active: string, direction: SplitDirection) {
   const sign = direction === "up" || direction === "left" ? -1 : 1;
   const center = ({ left, top, width, height }: Bounds) => ({ x: left + width / 2, y: top + height / 2 });
   const from = center(source.bounds);
-  return cells.flatMap(({ pane, bounds }) => {
-    const to = center(bounds);
-    const distance = sign * (vertical ? to.y - from.y : to.x - from.x);
-    const offset = Math.abs(vertical ? to.x - from.x : to.y - from.y);
-    return distance > 0 ? [{ pane, distance: Math.hypot(distance, offset), offset }] : [];
-  }).sort((a, b) => a.distance - b.distance || a.offset - b.offset)[0]?.pane;
+  return cells
+    .flatMap(({ pane, bounds }) => {
+      const to = center(bounds);
+      const distance = sign * (vertical ? to.y - from.y : to.x - from.x);
+      const offset = Math.abs(vertical ? to.x - from.x : to.y - from.y);
+      return distance > 0 ? [{ pane, distance: Math.hypot(distance, offset), offset }] : [];
+    })
+    .sort((a, b) => a.distance - b.distance || a.offset - b.offset)[0]?.pane;
 }
 
 interface CanvasProps {
@@ -230,8 +232,8 @@ export function WorkspaceCanvas({
     const item = element?.closest<HTMLElement>("[data-strip-tab]");
     const tab = item?.closest('[data-testid="homecli-workspace-tabstrip"]') ? item.dataset.stripTab : undefined;
     const pane = element?.closest<HTMLElement>("[data-pane-id]:not([hidden])");
-    const destination = pane && event.currentTarget.contains(pane) && pane.dataset.paneId !== moving.current?.leaf.id
-      ? { id: pane.dataset.paneId!, direction: dropDirection(pane.getBoundingClientRect(), event.clientX, event.clientY) } : null;
+    const destination =
+      pane && event.currentTarget.contains(pane) && pane.dataset.paneId !== moving.current?.leaf.id ? { id: pane.dataset.paneId!, direction: dropDirection(pane.getBoundingClientRect(), event.clientX, event.clientY) } : null;
     return { tab, destination };
   }
 
@@ -252,7 +254,10 @@ export function WorkspaceCanvas({
     return clamp(clamp(ratio, divider.min, divider.max), 0.05, 0.95);
   }
   return (
-    <div className="homecli-workspace-canvas" ref={host} data-testid="homecli-workspace-canvas"
+    <div
+      className="homecli-workspace-canvas"
+      ref={host}
+      data-testid="homecli-workspace-canvas"
       onPointerMove={(event) => {
         const gesture = moving.current;
         if (!gesture || gesture.pointer !== event.pointerId) return;
@@ -263,7 +268,7 @@ export function WorkspaceCanvas({
         }
         const { tab, destination } = pointerLocation(event);
         if (tab) onHoverTab?.(tab);
-        setDrop((previous) => previous?.id === destination?.id && previous?.direction === destination?.direction ? previous : destination);
+        setDrop((previous) => (previous?.id === destination?.id && previous?.direction === destination?.direction ? previous : destination));
       }}
       onPointerUp={(event) => {
         const gesture = moving.current;
@@ -327,51 +332,60 @@ export function WorkspaceCanvas({
                 onFocus(leaf.id, leaf.sessionId);
               }}
               onPointerDown={() => onFocus(leaf.id, leaf.sessionId)}
-
             >
               <div className="homecli-workspace-pane-header">
-                <strong title={name} className="homecli-pane-drag-handle"
+                <strong
+                  title={name}
+                  className="homecli-pane-drag-handle"
                   onPointerDown={(event) => {
                     if (!editable || !event.isPrimary || event.button !== 0 || !host.current) return;
                     moving.current = { leaf, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false };
                     host.current.setPointerCapture(event.pointerId);
-                  }}>{name}{session?.terminalId && <small>{session.terminalId}</small>}</strong>
+                  }}
+                >
+                  {name}
+                  {session?.terminalId && <small>{session.terminalId}</small>}
+                </strong>
                 {session ? status(session) : null}
                 <span className="hu-flex-fill" />
                 {paneCount > 1 ? <IconButton icon={zoom ? Minimize : Maximize} label={zoom ? "还原分栏" : "放大分栏"} onClick={() => onZoom(leaf.id)} /> : null}
                 <IconButton icon={X} label="关闭分栏" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
               </div>
-              {(leaf.sessionId || retained) && <div className="homecli-workspace-pane-controls">
-                <IconButton
-                  icon={Move}
-                  label="移动分栏"
-                  aria-pressed={isSource}
-                  disabled={!editable}
-                  data-testid="workspace-pane-move"
-                  onClick={() => (isSource ? onMoveCancel() : onMoveStart(leaf))}
-
-                />
-                {directions.map(({ id, label, icon }) => (
-                  <IconButton
-                    key={id}
-                    icon={icon}
-                    label={retained ? label.replace("分栏", "移动") : label}
-                    data-testid={`workspace-split-${id}`}
-                    disabled={!editable || isSource || (!retained && !launchable)}
-                    onClick={(e) => onRequest(e, leaf.id, id)}
-                  />
-                ))}
-                {retained && !isSource && <Button onClick={() => onMoveDrop(leaf.id, "center")}>交换分栏</Button>}
-                {session?.state === "running" ? (
-                  <>
-                    {onPark && <Button onClick={() => onPark(leaf.id)} disabled={!editable || canControl?.(leaf.id) === false}>收起到 Agents</Button>}
-                    {onInterrupt && <Button onClick={() => onInterrupt(session.id)} disabled={canControl?.(leaf.id) === false}>{t.interrupt}</Button>}
-                    {onReview && <Button aria-expanded={active === leaf.id && showReview} data-testid="homecli-review-toggle" onClick={() => onReview(session.id)}>
-                      {active === leaf.id && showReview ? t.review.close : t.review.open}
-                    </Button>}
-                  </>
-                ) : null}
-              </div>}
+              {(leaf.sessionId || retained) && (
+                <div className="homecli-workspace-pane-controls">
+                  <IconButton icon={Move} label="移动分栏" aria-pressed={isSource} disabled={!editable} data-testid="workspace-pane-move" onClick={() => (isSource ? onMoveCancel() : onMoveStart(leaf))} />
+                  {directions.map(({ id, label, icon }) => (
+                    <IconButton
+                      key={id}
+                      icon={icon}
+                      label={retained ? label.replace("分栏", "移动") : label}
+                      data-testid={`workspace-split-${id}`}
+                      disabled={!editable || isSource || (!retained && !launchable)}
+                      onClick={(e) => onRequest(e, leaf.id, id)}
+                    />
+                  ))}
+                  {retained && !isSource && <Button onClick={() => onMoveDrop(leaf.id, "center")}>交换分栏</Button>}
+                  {session?.state === "running" ? (
+                    <>
+                      {onPark && (
+                        <Button onClick={() => onPark(leaf.id)} disabled={!editable || canControl?.(leaf.id) === false}>
+                          收起到 Agents
+                        </Button>
+                      )}
+                      {onInterrupt && (
+                        <Button onClick={() => onInterrupt(session.id)} disabled={canControl?.(leaf.id) === false}>
+                          {t.interrupt}
+                        </Button>
+                      )}
+                      {onReview && (
+                        <Button aria-expanded={active === leaf.id && showReview} data-testid="homecli-review-toggle" onClick={() => onReview(session.id)}>
+                          {active === leaf.id && showReview ? t.review.close : t.review.open}
+                        </Button>
+                      )}
+                    </>
+                  ) : null}
+                </div>
+              )}
               <div className="homecli-workspace-pane-body">
                 {session?.state === "running" ? (
                   <ScopedTerminal

@@ -392,7 +392,17 @@ const noteTools = {
   }),
 };
 
-export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors, ...knowledgeSkillDescriptors, ...knowledgeIngestionDescriptors, ...knowledgeJobDescriptors, ...knowledgeModelDescriptors, ...wikiDescriptors];
+export const notesCapabilityDescriptors = [
+  ...Object.values(noteTools),
+  ...Object.values(archiveCapabilityDescriptors),
+  ...knowledgePolicyDescriptors,
+  ...knowledgeReadDescriptors,
+  ...knowledgeSkillDescriptors,
+  ...knowledgeIngestionDescriptors,
+  ...knowledgeJobDescriptors,
+  ...knowledgeModelDescriptors,
+  ...wikiDescriptors,
+];
 
 export interface NotesOptions {
   zone?: () => string;
@@ -502,29 +512,56 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   });
   const ingestion = new KnowledgeIngestion(api, knowledge, now, () => wakeKnowledgePlans?.());
   registerKnowledgeIngestion(api, ingestion);
-  const jobs = registerKnowledgeJobs(api, knowledge, lifetime.signal, opts.credentialHost,
+  const jobs = registerKnowledgeJobs(
+    api,
+    knowledge,
+    lifetime.signal,
+    opts.credentialHost,
     (input, occurrence) => recall.rebuildScheduledIndex(input, occurrence),
-    () => hybrid.status().generation === 0, ingestion, () => recall.memory,
+    () => hybrid.status().generation === 0,
+    ingestion,
+    () => recall.memory,
   );
   wakeKnowledgePlans = jobs.wakeDirty;
   const hybrid = new KnowledgeSearchIndex(jobs.model, lifetime.signal);
   const wiki = new WikiReader(jobs.wiki.store);
   registerWiki(api, jobs.wiki, wiki);
-  const forgetter = new KnowledgeForget(api, knowledge, (ids) => recall.invalidateForgotten(ids), async (selection) => {
-    const service = api.service<{ purge: HistoryCleanup }>("versioningHistory");
-    if (service) await service.purge(selection);
-    else if (files.exists(".huhu/history")) throw errors.pluginDisabled("versioning");
-  }, lifetime.signal);
-  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid, wiki, forgetter, (rel) => svc.ensureId(rel));
+  const forgetter = new KnowledgeForget(
+    api,
+    knowledge,
+    (ids) => recall.invalidateForgotten(ids),
+    async (selection) => {
+      const service = api.service<{ purge: HistoryCleanup }>("versioningHistory");
+      if (service) await service.purge(selection);
+      else if (files.exists(".huhu/history")) throw errors.pluginDisabled("versioning");
+    },
+    lifetime.signal,
+  );
+  const recall = new KnowledgeRecall(
+    api,
+    knowledge,
+    (rel) => svc.noteId(rel),
+    now,
+    jobs.configured,
+    hybrid,
+    wiki,
+    forgetter,
+    (rel) => svc.ensureId(rel),
+  );
   api.provide("knowledgeSearchIndex", hybrid);
   registerKnowledgeRead(api, recall, forgetter);
-  registerKnowledgeSkills(api, new KnowledgeSkills(api, knowledge, recall.memory,
-    (view, content, refs) => knowledgeIsolated(view) || deniesAdmission(view, content, refs), now));
+  registerKnowledgeSkills(api, new KnowledgeSkills(api, knowledge, recall.memory, (view, content, refs) => knowledgeIsolated(view) || deniesAdmission(view, content, refs), now));
 
-  const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).then(() => {
-    forgetter.resume();
-    jobs.wakeDirty();
-  }).catch(() => { knowledge.reconcileFailed = true; });
+  const knowledgeReady = knowledge.writer
+    .recoverReceipt()
+    .then(() => knowledge.reconcile())
+    .then(() => {
+      forgetter.resume();
+      jobs.wakeDirty();
+    })
+    .catch(() => {
+      knowledge.reconcileFailed = true;
+    });
   api.events.subscribe((event) => {
     if (event.type === "plugin.stateChanged" && event.payload && "id" in event.payload && event.payload.id === "automations") {
       void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);
@@ -663,11 +700,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       const currentId = svc.noteId(rel);
       if (!workbench(c) && currentId !== (i.noteId ?? null)) throw errors.invalidInput("笔记 ID 与当前路径不符");
       const options = systemDeletionOptions(c, noteTools.delete.name, i);
-      const result = await svc.delete(rel, { ...options, beforeCommit() {
-        options.beforeCommit();
-        writePath(c, rel);
-        if (!workbench(c) && svc.noteId(rel) !== currentId) throw errors.invalidInput("笔记 ID 与当前路径不符");
-      } });
+      const result = await svc.delete(rel, {
+        ...options,
+        beforeCommit() {
+          options.beforeCommit();
+          writePath(c, rel);
+          if (!workbench(c) && svc.noteId(rel) !== currentId) throw errors.invalidInput("笔记 ID 与当前路径不符");
+        },
+      });
       if (result.status === "removed") changed(currentId, "deleted");
       return result;
     }),
@@ -709,7 +749,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     }),
   );
   api.defineCapability(bind(noteTools.folders, () => svc.folders()));
-  api.defineCapability(bind(noteTools.tags, (c) => c.knowledge ? api.vault.index.allTags(c.knowledge.allowPath) : svc.tags()));
+  api.defineCapability(bind(noteTools.tags, (c) => (c.knowledge ? api.vault.index.allTags(c.knowledge.allowPath) : svc.tags())));
   api.defineCapability(
     bind(noteTools.foldersCreate, async (c, i) => {
       await svc.createFolder(writePath(c, i.path));

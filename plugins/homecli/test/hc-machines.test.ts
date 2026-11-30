@@ -18,16 +18,26 @@ async function prepare(ssh = true) {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-hc-machine-test-"));
   const fake = await startHcMachineCore();
   const core = new HerdrCore({
-    bin: process.execPath, vaultId: homecliBaseline.vaultId, machineId: homecliBaseline.engineDeviceId,
-    runtimeDir: root, borrowedEndpoint: fake.endpoint, session: "fixture-session",
+    bin: process.execPath,
+    vaultId: homecliBaseline.vaultId,
+    machineId: homecliBaseline.engineDeviceId,
+    runtimeDir: root,
+    borrowedEndpoint: fake.endpoint,
+    session: "fixture-session",
   });
-  const env = { home: root, ssh: () => ssh ? "/fixture/ssh" : null, platform: process.platform };
+  const env = { home: root, ssh: () => (ssh ? "/fixture/ssh" : null), platform: process.platform };
   const scope = {
-    vaultId: homecliBaseline.vaultId, deviceId: homecliBaseline.engineDeviceId,
-    stateDir: path.join(root, "terminals"), readOnly: false, signal: new AbortController().signal,
+    vaultId: homecliBaseline.vaultId,
+    deviceId: homecliBaseline.engineDeviceId,
+    stateDir: path.join(root, "terminals"),
+    readOnly: false,
+    signal: new AbortController().signal,
   };
   return {
-    root, fake, core, machines: new HcMachines(core, scope, env),
+    root,
+    fake,
+    core,
+    machines: new HcMachines(core, scope, env),
     reopen: () => new HcMachines(core, scope, env),
     close: async () => {
       core.dispose();
@@ -173,101 +183,128 @@ test("缺少宿主 OpenSSH 时保留自定义传输入口", async () => {
 
 const realHc = process.env["HUHU_TEST_HOMECLI_HC"];
 
-test.runIf(process.platform === "linux" && Boolean(realHc))("Linux HC 0.1.22 在两个隔离本机 Core 间通过 --via 转发并重新附着", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "huhu-via-live-"));
-  const vault = await Vault.open(root, { create: true });
-  const scope = {
-    vaultId: homecliBaseline.vaultId, deviceId: homecliBaseline.engineDeviceId,
-    stateDir: path.join(root, "terminals"), readOnly: false, signal: new AbortController().signal,
-  };
-  function isolated(name: string) {
-    return new HerdrCore({
-      bin: realHc!, vaultId: scope.vaultId, machineId: scope.deviceId, runtimeDir: path.join(root, name),
-      socketName: `hc-via-${path.basename(root)}-${name}`, session: name,
-    });
-  }
-  const origin = isolated("origin");
-  const peer = isolated("peer");
-  const bridge = path.join(root, "带 空格's relay.py");
-  const log = path.join(root, "argv.json");
-  const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
-  await writeFile(bridge, [
-    "import json, os, sys",
-    "from pathlib import Path",
-    `Path(${JSON.stringify(log)}).write_text(json.dumps(sys.argv[1:], ensure_ascii=False), encoding="utf8")`,
-    `binary = ${JSON.stringify(realHc)}`,
-    `env = dict(os.environ, **json.loads(${JSON.stringify(JSON.stringify(peer.commandEnvironment()))}))`,
-    'os.execve(binary, [binary, "connect"], env)',
-  ].join("\n"), { mode: 0o600 });
+test.runIf(process.platform === "linux" && Boolean(realHc))(
+  "Linux HC 0.1.22 在两个隔离本机 Core 间通过 --via 转发并重新附着",
+  async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "huhu-via-live-"));
+    const vault = await Vault.open(root, { create: true });
+    const scope = {
+      vaultId: homecliBaseline.vaultId,
+      deviceId: homecliBaseline.engineDeviceId,
+      stateDir: path.join(root, "terminals"),
+      readOnly: false,
+      signal: new AbortController().signal,
+    };
+    function isolated(name: string) {
+      return new HerdrCore({
+        bin: realHc!,
+        vaultId: scope.vaultId,
+        machineId: scope.deviceId,
+        runtimeDir: path.join(root, name),
+        socketName: `hc-via-${path.basename(root)}-${name}`,
+        session: name,
+      });
+    }
+    const origin = isolated("origin");
+    const peer = isolated("peer");
+    const bridge = path.join(root, "带 空格's relay.py");
+    const log = path.join(root, "argv.json");
+    const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
+    await writeFile(
+      bridge,
+      [
+        "import json, os, sys",
+        "from pathlib import Path",
+        `Path(${JSON.stringify(log)}).write_text(json.dumps(sys.argv[1:], ensure_ascii=False), encoding="utf8")`,
+        `binary = ${JSON.stringify(realHc)}`,
+        `env = dict(os.environ, **json.loads(${JSON.stringify(JSON.stringify(peer.commandEnvironment()))}))`,
+        'os.execve(binary, [binary, "connect"], env)',
+      ].join("\n"),
+      { mode: 0o600 },
+    );
 
-  try {
-    const machines = new HcMachines(origin, scope);
-    expect(await machines.list(false)).toMatchObject({ ownership: "owned", core: null });
-    const peerClient = await peer.ensure();
-    expect(await peerClient.call("server.status")).toMatchObject({ version: "0.1.22" });
-    const argument = '中文 "引号"';
-    const command = `python3 ${quote(bridge)} ${quote(argument)}`;
-    expect(await machines.add({ kind: "via", name: "box", command, session: "peer" }, requestId(1), true)).toMatchObject({ kind: "terminal", terminal: { address: /^t[0-9a-z]+$/u } });
-    let target: { name: string; id: string } | undefined;
-    await expect.poll(async () => {
-      const found = (await machines.list(false)).machines.find((item) => item.name === "box");
-      if (found) target = { id: found.id, name: found.name };
-      return found?.state;
-    }).toBe("connected");
-    expect(await origin.ensure().then((client) => client.call("server.status"))).toMatchObject({ version: "0.1.22" });
-    const directory = path.join(root, "peer-work");
-    await mkdir(directory);
-    await writeFile(path.join(directory, "site.txt"), "read through HC\n");
-    const spaces = new SpaceStore(path.join(vault.stateDir, "homecli", "spaces"), scope.deviceId, undefined, { vaultRoot: root });
-    const workspaces = new TargetWorkspaces(origin, machines, spaces, vault.files, vault.id);
-    const workspace = await workspaces.save({ machineId: target!.id, name: "peer workspace", directory });
-    const selection = { spaceId: workspace.id, spaceRevision: workspace.revision };
-    expect(await workspaces.file(selection, "site.txt")).toEqual({ kind: "text", text: "read through HC\n" });
-    expect(await workspaces.filesList(selection, "")).toMatchObject({ entries: [{ name: "site.txt", path: "site.txt", directory: false }] });
-    const { terminal: launched } = await workspaces.launch({ ...selection, baseVersion: 0, target: { kind: "tab" }, id: requestId(2), provider: "shell" });
-    const originClient = await origin.ensure();
-    const binding = spaces.remote(workspace.id, workspace.revision);
-    const name = targetDocument(vault.id, binding.machineId, binding.coreId, workspace.id, directory);
-    expect(await originClient.call("doc.get", { name })).toMatchObject({ version: 1 });
-    expect(launched.address).toMatch(/^box\/t[0-9a-z]+$/u);
-    const borrowed = new HerdrCore({
-      bin: realHc!, vaultId: scope.vaultId, machineId: scope.deviceId, runtimeDir: scope.stateDir,
-      borrowedEndpoint: origin.endpoint, session: "origin",
-    });
-    const borrowedMachines = new HcMachines(borrowed, scope);
     try {
-      for (const value of [41, 42]) {
-        const verified = await borrowedMachines.terminal(launched.id);
-        const terminal = await attachTerminal(borrowed.endpoint, { terminal: verified.view.address, cols: 90, rows: 25, verify: verified.verify, verifyTerminal: verified.verifyTerminal });
-        try {
-          let output = "";
-          terminal.onData((bytes) => { output += bytes.toString("utf8"); });
-          terminal.write(Buffer.from(`printf 'PROOF-%d\\n' "$((1+${value}))"\n`));
-          await expect.poll(() => output.includes(`PROOF-${value + 1}`)).toBe(true);
-        } finally {
-          terminal.close();
+      const machines = new HcMachines(origin, scope);
+      expect(await machines.list(false)).toMatchObject({ ownership: "owned", core: null });
+      const peerClient = await peer.ensure();
+      expect(await peerClient.call("server.status")).toMatchObject({ version: "0.1.22" });
+      const argument = '中文 "引号"';
+      const command = `python3 ${quote(bridge)} ${quote(argument)}`;
+      expect(await machines.add({ kind: "via", name: "box", command, session: "peer" }, requestId(1), true)).toMatchObject({ kind: "terminal", terminal: { address: /^t[0-9a-z]+$/u } });
+      let target: { name: string; id: string } | undefined;
+      await expect
+        .poll(async () => {
+          const found = (await machines.list(false)).machines.find((item) => item.name === "box");
+          if (found) target = { id: found.id, name: found.name };
+          return found?.state;
+        })
+        .toBe("connected");
+      expect(await origin.ensure().then((client) => client.call("server.status"))).toMatchObject({ version: "0.1.22" });
+      const directory = path.join(root, "peer-work");
+      await mkdir(directory);
+      await writeFile(path.join(directory, "site.txt"), "read through HC\n");
+      const spaces = new SpaceStore(path.join(vault.stateDir, "homecli", "spaces"), scope.deviceId, undefined, { vaultRoot: root });
+      const workspaces = new TargetWorkspaces(origin, machines, spaces, vault.files, vault.id);
+      const workspace = await workspaces.save({ machineId: target!.id, name: "peer workspace", directory });
+      const selection = { spaceId: workspace.id, spaceRevision: workspace.revision };
+      expect(await workspaces.file(selection, "site.txt")).toEqual({ kind: "text", text: "read through HC\n" });
+      expect(await workspaces.filesList(selection, "")).toMatchObject({ entries: [{ name: "site.txt", path: "site.txt", directory: false }] });
+      const { terminal: launched } = await workspaces.launch({ ...selection, baseVersion: 0, target: { kind: "tab" }, id: requestId(2), provider: "shell" });
+      const originClient = await origin.ensure();
+      const binding = spaces.remote(workspace.id, workspace.revision);
+      const name = targetDocument(vault.id, binding.machineId, binding.coreId, workspace.id, directory);
+      expect(await originClient.call("doc.get", { name })).toMatchObject({ version: 1 });
+      expect(launched.address).toMatch(/^box\/t[0-9a-z]+$/u);
+      const borrowed = new HerdrCore({
+        bin: realHc!,
+        vaultId: scope.vaultId,
+        machineId: scope.deviceId,
+        runtimeDir: scope.stateDir,
+        borrowedEndpoint: origin.endpoint,
+        session: "origin",
+      });
+      const borrowedMachines = new HcMachines(borrowed, scope);
+      try {
+        for (const value of [41, 42]) {
+          const verified = await borrowedMachines.terminal(launched.id);
+          const terminal = await attachTerminal(borrowed.endpoint, { terminal: verified.view.address, cols: 90, rows: 25, verify: verified.verify, verifyTerminal: verified.verifyTerminal });
+          try {
+            let output = "";
+            terminal.onData((bytes) => {
+              output += bytes.toString("utf8");
+            });
+            terminal.write(Buffer.from(`printf 'PROOF-%d\\n' "$((1+${value}))"\n`));
+            await expect.poll(() => output.includes(`PROOF-${value + 1}`)).toBe(true);
+          } finally {
+            terminal.close();
+          }
+          borrowed.dispose();
         }
+        const { readFile } = await import("node:fs/promises");
+        const argv = JSON.parse(await readFile(log, "utf8")) as string[];
+        expect(argv[0]).toBe(argument);
+        expect(argv).toHaveLength(2);
+        expect(argv[1]).toContain("connect");
+        const snapshot = await peerClient.call<{ terminals: unknown[] }>("terminal.list", { all: true });
+        expect(snapshot.terminals).toHaveLength(1);
+      } finally {
         borrowed.dispose();
       }
-      const { readFile } = await import("node:fs/promises");
-      const argv = JSON.parse(await readFile(log, "utf8")) as string[];
-      expect(argv[0]).toBe(argument);
-      expect(argv).toHaveLength(2);
-      expect(argv[1]).toContain("connect");
-      const snapshot = await peerClient.call<{ terminals: unknown[] }>("terminal.list", { all: true });
-      expect(snapshot.terminals).toHaveLength(1);
-    } finally {
-      borrowed.dispose();
-    }
-  } finally {
-    try {
-      await origin.stop({ requireConfirmation: true });
     } finally {
       try {
-        await peer.stop({ requireConfirmation: true });
+        await origin.stop({ requireConfirmation: true });
       } finally {
-        try { await vault.close(); } finally { await rm(root, { recursive: true, force: true }); }
+        try {
+          await peer.stop({ requireConfirmation: true });
+        } finally {
+          try {
+            await vault.close();
+          } finally {
+            await rm(root, { recursive: true, force: true });
+          }
+        }
       }
     }
-  }
-}, 30_000);
+  },
+  30_000,
+);

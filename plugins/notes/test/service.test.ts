@@ -56,7 +56,12 @@ test("只索引 YAML 标签，字符串和数组均可用", async () => {
     "多值.md": "---\ntags: [计划, 发布, 42, true, null, {}, 发布]\n---\n#忽略\n",
     "正文.md": "#发布 #忽略",
   });
-  expect(svc.list({ tag: null }).map(({ path, tags }) => [path, tags])).toEqual(expect.arrayContaining([["单值.md", ["计划"]], ["多值.md", ["计划", "发布"]]]));
+  expect(svc.list({ tag: null }).map(({ path, tags }) => [path, tags])).toEqual(
+    expect.arrayContaining([
+      ["单值.md", ["计划"]],
+      ["多值.md", ["计划", "发布"]],
+    ]),
+  );
   expect(svc.list({ tag: null })).toHaveLength(2);
   expect(svc.list({ tag: "发布" }).map(({ path }) => path)).toEqual(["多值.md"]);
   expect(svc.list({ tag: "忽略" })).toEqual([]);
@@ -252,7 +257,12 @@ describe("移动", () => {
     await rebuild();
     expect(rd(root, "docs/sub/q.md")).toBe("q");
     expect(readdirSync(path.join(root, "docs/empty"))).toEqual([]);
-    expect(svc.list("all").map(({ path }) => path).sort()).toEqual(["docs/p.md", "docs/sub/q.md", "keep.md"]);
+    expect(
+      svc
+        .list("all")
+        .map(({ path }) => path)
+        .sort(),
+    ).toEqual(["docs/p.md", "docs/sub/q.md", "keep.md"]);
   });
   test("空文件夹改名只改登记", async () => {
     const { svc, root } = await setup();
@@ -370,7 +380,6 @@ describe("复制、回收站", () => {
     }
     expect(readdirSync(path.dirname(root)).sort()).toEqual(["outside.txt", "v"]);
   });
-
 });
 
 describe("日记与筛选", () => {
@@ -416,7 +425,6 @@ describe("审计回归", () => {
     expect(existsSync(path.join(root, "v1.2 方案.md"))).toBe(true);
     await rebuild();
     expect(svc.list("all").map((n) => n.path)).toEqual(["v1.2 方案.md"]);
-
   });
   test("仅大小写改名：内容不丢，双链改写，id 不变", async () => {
     const { svc, root } = await setup({ "readme.md": "正文", "ref.md": "[[readme]] [[readme.md]]" });

@@ -34,10 +34,11 @@ export async function sshConfigHosts(home: string): Promise<string[]> {
         for (const value of values) {
           const resolved = value.startsWith("~/") ? path.resolve(home, value.slice(2)) : path.resolve(directory, value);
           if (!/[*?[]/u.test(resolved)) await read(resolved, depth + 1);
-          else for await (const include of glob(resolved)) {
-            if (files >= 128) break;
-            await read(include, depth + 1);
-          }
+          else
+            for await (const include of glob(resolved)) {
+              if (files >= 128) break;
+              await read(include, depth + 1);
+            }
         }
       }
     } catch (error) {

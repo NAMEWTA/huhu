@@ -53,7 +53,7 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
       if (!filtered && !reset) continue;
       const journal = reset ? new EventReplay() : prior;
       if (reset) scoped.set(caller, journal);
-      const frame = reset ? resync(journal) : journal.push(filtered!).frame ?? resync(journal);
+      const frame = reset ? resync(journal) : (journal.push(filtered!).frame ?? resync(journal));
       for (const [ws, identity] of eventClients) if (identity === caller) send(ws, frame);
     }
   });
@@ -131,8 +131,7 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
         send(ws, eventFrame({ type: "hello", seq: journal.lastSeq, epoch: journal.epoch }));
       } else {
         const result = epoch !== null && epoch !== journal.epoch ? { resync: true as const } : journal.since(Number(last));
-        if (result.resync || result.events.some(({ event }) => options.filterEvent?.(caller, event) === null)
-          || result.events.reduce((bytes, { frame }) => bytes + frame.bytes, 0) > EVENT_SOCKET_BYTES) {
+        if (result.resync || result.events.some(({ event }) => options.filterEvent?.(caller, event) === null) || result.events.reduce((bytes, { frame }) => bytes + frame.bytes, 0) > EVENT_SOCKET_BYTES) {
           send(ws, resync(journal));
         } else {
           for (const { frame } of result.events) send(ws, frame);

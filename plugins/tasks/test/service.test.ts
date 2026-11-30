@@ -20,7 +20,10 @@ function setup(nowIso = "2026-11-10T12:00:00Z", over: { hasActiveRun?: (id: stri
   let now = new Date(nowIso);
   const svc = new TasksService({
     repo: new SemanticRepository(files, new OperationLog(files, path.join(d, "ops"))),
-    deletion: new SystemDeletion(files, async ({ path: relative }) => { renameSync(files.abs(relative), path.join(d, "os-trash.md")); return true; }),
+    deletion: new SystemDeletion(files, async ({ path: relative }) => {
+      renameSync(files.abs(relative), path.join(d, "os-trash.md"));
+      return true;
+    }),
     files,
     publish: (t, p) => events.push([t, p]),
     zone: () => "UTC",

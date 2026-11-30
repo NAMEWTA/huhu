@@ -37,8 +37,7 @@ interface Transcript {
 type HistorySpace = { id: string; name?: string; root?: string; machineId?: string; revision?: number };
 
 function TranscriptDialog({ space, allSpaces, entry, forkBlocked, onClose, actions }: { space: HistorySpace; allSpaces: boolean; entry: Entry; forkBlocked: string | null; onClose: () => void; actions: ReactNode }) {
-  const nativeScope = host() && !allSpaces && space.machineId && space.revision
-    ? { machineId: space.machineId, spaceId: space.id, spaceRevision: space.revision, provider: entry.provider } : undefined;
+  const nativeScope = host() && !allSpaces && space.machineId && space.revision ? { machineId: space.machineId, spaceId: space.id, spaceRevision: space.revision, provider: entry.provider } : undefined;
   const transcript = useCapability<Transcript>("homecli.history.local.read", { spaceId: space.id, allSpaces, ...reference(entry) }, { enabled: !nativeScope });
   const catalog = useCapability<{ entries: (NativeHistoryRow & { pinned: boolean })[] }>("homecli.history.list", nativeScope, { enabled: !!nativeScope });
   const [cursor, setCursor] = useState<string>();
@@ -50,11 +49,15 @@ function TranscriptDialog({ space, allSpaces, entry, forkBlocked, onClose, actio
   }
   const native = useCapability<NativeHistoryWindow>("homecli.history.read", { source, ...(cursor && { cursor }) }, { enabled: !!source });
   const messages = nativeScope ? native.data?.fragments.map(({ role, quote, at }) => ({ role, text: quote, at })) : transcript.data?.messages;
-  const failure = nativeScope ? catalog.error ?? native.error : transcript.error;
+  const failure = nativeScope ? (catalog.error ?? native.error) : transcript.error;
   return (
     <Dialog open title={entry.title} description="原生会话的只读记录。" testId="history-transcript" onClose={onClose} actions={actions}>
       {forkBlocked ? <p id={`history-fork-reason-${entry.historyId}`}>{forkBlocked}</p> : null}
-      {failure ? <p role="alert" className="hu-callout danger">{failure.message}</p> : null}
+      {failure ? (
+        <p role="alert" className="hu-callout danger">
+          {failure.message}
+        </p>
+      ) : null}
       {nativeScope && catalog.isSuccess && !source ? <p role="status">原生来源已变化或不在当前结果中，请重新查询。</p> : null}
       {native.data?.state === "missing" || native.data?.state === "changed" ? <p role="status">原生来源已变化，请重新查询。</p> : null}
       {native.data?.state === "partial" || transcript.data?.truncated ? <p role="status">超出上限或无法解读的记录已省略。</p> : null}
@@ -68,7 +71,11 @@ function TranscriptDialog({ space, allSpaces, entry, forkBlocked, onClose, actio
         ))}
         {messages?.length === 0 ? <p>没有可显示的文字内容。</p> : null}
       </div>
-      {native.data?.cursor ? <Button onClick={() => setCursor(native.data!.cursor!)} disabled={native.isFetching}>下一页原句</Button> : null}
+      {native.data?.cursor ? (
+        <Button onClick={() => setCursor(native.data!.cursor!)} disabled={native.isFetching}>
+          下一页原句
+        </Button>
+      ) : null}
     </Dialog>
   );
 }

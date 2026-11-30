@@ -38,7 +38,11 @@ function identity(source: KnowledgeSource): SessionIdentity {
 
 function message(fragment: IngestedFragment): Message {
   return {
-    eventId: fragment.eventId, role: fragment.role, at: fragment.at, text: fragment.text, ref: fragmentRef(fragment),
+    eventId: fragment.eventId,
+    role: fragment.role,
+    at: fragment.at,
+    text: fragment.text,
+    ref: fragmentRef(fragment),
     ...(fragment.parentEventId && { parentEventId: fragment.parentEventId }),
   };
 }
@@ -76,8 +80,7 @@ export class KnowledgeSessions {
   list(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.sources.list">): KnowledgeCapabilityOutput<"knowledge.sources.list"> {
     const binding = this.binding(ctx, this.snapshot(), ["sources", input.scope, input.path]);
     const { index } = this.decode(binding, input.cursor);
-    const sources = this.ingestion.list(ctx, input)
-      .filter((source) => input.path === undefined || (source.locator.kind === "vault" && source.locator.path === input.path));
+    const sources = this.ingestion.list(ctx, input).filter((source) => input.path === undefined || (source.locator.kind === "vault" && source.locator.path === input.path));
     const page = sources.slice(index, index + input.limit);
     const end = index + page.length;
     return { sources: page, ...(end < sources.length && { nextCursor: this.encode(binding, { index: end }) }) };
@@ -116,8 +119,7 @@ export class KnowledgeSessions {
       messages.push(row);
       return true;
     };
-    const matches = (row: IngestedFragment) => !suppressedFragment(view, row)
-      && (!options.query || row.text.normalize("NFKC").toLowerCase().includes(options.query));
+    const matches = (row: IngestedFragment) => !suppressedFragment(view, row) && (!options.query || row.text.normalize("NFKC").toLowerCase().includes(options.query));
     if (retained.length && (!config?.target || config.complete)) {
       let start = position.index;
       if (options.anchor && !position.index) {
@@ -150,7 +152,7 @@ export class KnowledgeSessions {
       if (!result || result.state === "missing" || result.state === "changed") return { status: "missingSource" as const, messages };
       const owner = nativeIdentity(config.target).slice(0, -1).map(String);
       const normalized = result.fragments.map((raw) => fragmentFrom(source, nativeEvent(raw, source.sourceRevision), owner, true));
-      const fragments = normalized.flatMap(({ fragment }) => fragment ? [fragment] : []);
+      const fragments = normalized.flatMap(({ fragment }) => (fragment ? [fragment] : []));
       const anchor = options.anchor ? fragments.findIndex((row) => row.eventId === options.anchor || row.fragmentId === options.anchor) : undefined;
       let index = position.skip ?? position.index;
       const searchingAnchor = anchor !== undefined && anchor < 0;

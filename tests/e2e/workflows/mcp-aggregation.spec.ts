@@ -284,8 +284,7 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
     const knowledge = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
     const grants = [{ subject: "cli", scope, purposes: ["recall"] }];
     const vaultRule = { path: "Docs", scope, permissions: { recall: true } };
-    expect(await call(page, "knowledge.policy.update", { expectedRevision: knowledge.revision, grants, vaultRule }))
-      .toMatchObject({ grants, vaultRules: [vaultRule] });
+    expect(await call(page, "knowledge.policy.update", { expectedRevision: knowledge.revision, grants, vaultRule })).toMatchObject({ grants, vaultRules: [vaultRule] });
     const host = await call<{ hostId: string }>(page, "ssh.hosts.configure", { name: "U08 主机夹具", host: "ssh-fixture.invalid", user: "fixture", authKind: "agent", expectedRevision: null });
     const resources = { "knowledge.scopes": [scope.scopeId] };
     const policy = () => call<{ toolAccess: { revision: number; choices: Record<string, boolean>; resources: Record<string, string[]> } }>(page, "gateway.get", {});

@@ -211,7 +211,9 @@ export class VaultWatcher {
     const pool = [...this.recentlyDeleted.map((d) => ({ path: d.path, info: d.info })), ...deleted];
     const takenDeleted = new Set<string>();
     for (const c of createdPool) {
-      const match = pool.find((d) => d.path !== c.path && !takenDeleted.has(d.path) && ((c.info.identity !== null && d.info.identity === c.info.identity) || (c.info.identity === null && d.info.hash !== null && d.info.hash === c.info.hash)));
+      const match = pool.find(
+        (d) => d.path !== c.path && !takenDeleted.has(d.path) && ((c.info.identity !== null && d.info.identity === c.info.identity) || (c.info.identity === null && d.info.hash !== null && d.info.hash === c.info.hash)),
+      );
       if (match) {
         takenDeleted.add(match.path);
         changes.push({ path: c.path, change: "renamed", from: match.path });

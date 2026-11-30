@@ -19,7 +19,21 @@ import {
   type TaskStatus,
   type TaskWritable,
 } from "@huhu/contracts";
-import { appendComment, buildTaskBody, idFromFilename, parseTaskBody, parseWikiLinks, replaceTaskSection, versionOf, type Entity, type NewComment, type SemanticRepository, type SystemDeletion, type DeletionOptions, type VaultFiles } from "@huhu/vault";
+import {
+  appendComment,
+  buildTaskBody,
+  idFromFilename,
+  parseTaskBody,
+  parseWikiLinks,
+  replaceTaskSection,
+  versionOf,
+  type Entity,
+  type NewComment,
+  type SemanticRepository,
+  type SystemDeletion,
+  type DeletionOptions,
+  type VaultFiles,
+} from "@huhu/vault";
 import { inCategory, todayIn, type TaskCategory } from "../shared/categories.js";
 import { canonicalJson, inputHash, processingKey } from "../shared/input.js";
 import { matchesQuery } from "../shared/search.js";

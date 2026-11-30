@@ -86,11 +86,7 @@ describe("数据包", () => {
   });
   test("数据包保留受管版本和工作区定义，排除本机历史和会话状态", async () => {
     const root = makeVault();
-    const portable = [
-      ".huhu/history/managed-versions/fixture.json",
-      ".huhu/homecli/spaces/space-fixture.json",
-      ".huhu/homecli/workspace-layout.snapshot.json",
-    ];
+    const portable = [".huhu/history/managed-versions/fixture.json", ".huhu/homecli/spaces/space-fixture.json", ".huhu/homecli/workspace-layout.snapshot.json"];
     const local = [
       ".huhu/history/local/fixture.json",
       ".huhu/homecli/sessions/session-fixture.json",

@@ -353,7 +353,13 @@ export class Dispatcher {
     const key = intentDigest([parentOperationId, slot.data]);
     const owner = JSON.stringify(["extension-step", this.d.operations?.vaultInstance, parentOperationId]);
     const knowledge = bindKnowledgeResources(target.name, parsed.data, target.scope !== "read");
-    const result = await this.durable(target, { owner, capability: def.name, key, input: [target.name, parsed.data], ...(knowledge && { knowledge }) }, signal, () => this.execute(target, delegated, { ...req, idempotencyKey: key }, parsed.data, signal, parentOperationId), "step");
+    const result = await this.durable(
+      target,
+      { owner, capability: def.name, key, input: [target.name, parsed.data], ...(knowledge && { knowledge }) },
+      signal,
+      () => this.execute(target, delegated, { ...req, idempotencyKey: key }, parsed.data, signal, parentOperationId),
+      "step",
+    );
     return this.projectKnowledge(delegated, target.name, knowledge, result);
   }
 
@@ -378,8 +384,7 @@ export class Dispatcher {
     if (!parsed.success) return this.fail(errors.invalidInput("输入不符合要求", parsed.error.issues));
     const resources = bindKnowledgeResources(def.name, parsed.data, def.scope !== "read");
     const guard = this.d.knowledgeAccess?.guard(invocation);
-    const knowledge = resources && guard && ((resources.purpose === "export" && guard.active) || def.name.startsWith("memory."))
-      ? { ...resources, stamp: resources.purpose === "export" ? guard.stamp : guard.policyStamp } : resources;
+    const knowledge = resources && guard && ((resources.purpose === "export" && guard.active) || def.name.startsWith("memory.")) ? { ...resources, stamp: resources.purpose === "export" ? guard.stamp : guard.policyStamp } : resources;
     try {
       guard?.assert(knowledge);
     } catch (error) {
@@ -523,10 +528,18 @@ export class Dispatcher {
       if (outer.aborted) return this.cancelled(parentOperationId);
       knowledge?.assert(binding);
       const data = await Promise.race([Promise.resolve(def.handler(context, input)), timeout]);
-      const domainReceipt = /^(?:memory\.(?:remember|propose|review|correct|forget)|memory\.core\.remove|memory\.skills\.(?:propose|update|review)|knowledge\.jobs\.(?:run|cancel)|knowledge\.sources\.(?:configure|ingest)|knowledge\.cite|knowledge\.restore\.approve)$/.test(def.name);
-      if (knowledge && knowledgeSurface(def.name) && !domainReceipt && def.name !== "wiki.restore"
-        && !completedDesktopNoteDeletion(invocation, def.name, binding, data)
-        && this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp) {
+      const domainReceipt =
+        /^(?:memory\.(?:remember|propose|review|correct|forget)|memory\.core\.remove|memory\.skills\.(?:propose|update|review)|knowledge\.jobs\.(?:run|cancel)|knowledge\.sources\.(?:configure|ingest)|knowledge\.cite|knowledge\.restore\.approve)$/.test(
+          def.name,
+        );
+      if (
+        knowledge &&
+        knowledgeSurface(def.name) &&
+        !domainReceipt &&
+        def.name !== "wiki.restore" &&
+        !completedDesktopNoteDeletion(invocation, def.name, binding, data) &&
+        this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp
+      ) {
         return this.fail(errors.notFound("资料不存在或不可访问"));
       }
       return this.projectKnowledge(invocation, def.name, binding, this.projectOutput(def, { ok: true, data }, parentOperationId));

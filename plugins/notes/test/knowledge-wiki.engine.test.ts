@@ -23,29 +23,47 @@ async function fixture(root: string, reply?: (request: WikiModelRequest) => Prom
   mkdirSync(user);
   const provider = await wikiModel(reply);
   const engine = await boot({ vaultPath: vault, desktopUserData: user, moduleCredentialProtection: new TestProtection(user), create: true });
-  const invoke = <T>(capability: string, input: object = {}, intentKey?: string) => engine.dispatcher.call("desktop", {
-    capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey && { intentKey }),
-  }) as Promise<CapabilityResult<T>>;
+  const invoke = <T>(capability: string, input: object = {}, intentKey?: string) =>
+    engine.dispatcher.call("desktop", {
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
+      ...(intentKey && { intentKey }),
+    }) as Promise<CapabilityResult<T>>;
   const call = async <T>(capability: string, input?: object, intentKey?: string): Promise<T> => {
     const result = await invoke<T>(capability, input, intentKey);
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.data;
   };
   return {
-    vault, provider, invoke, call,
+    vault,
+    provider,
+    invoke,
+    call,
     write: (rel: string, content: string) => {
       const target = path.join(vault, rel);
       mkdirSync(path.dirname(target), { recursive: true });
       writeFileSync(target, content);
     },
-    register: (rel: string, allowed = permissions) => call<Configure>("knowledge.sources.configure", {
-      registration: { kind: "vault", path: rel }, expectedRevision: "r0", permissions: allowed,
-    }, randomUUID()),
+    register: (rel: string, allowed = permissions) =>
+      call<Configure>(
+        "knowledge.sources.configure",
+        {
+          registration: { kind: "vault", path: rel },
+          expectedRevision: "r0",
+          permissions: allowed,
+        },
+        randomUUID(),
+      ),
     configure: () => call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: provider.endpoint, model: "fixture-wiki" }),
     status: () => call<Status>("wiki.status"),
     pages: async () => (await call<WikiPages>("wiki.pages")).pages,
     compile: (input: object = {}) => call<KnowledgeCapabilityOutput<"wiki.compile">>("wiki.compile", input, randomUUID()),
-    async close() { await engine.shutdown(); await provider.close(); },
+    async close() {
+      await engine.shutdown();
+      await provider.close();
+    },
   };
 }
 
@@ -65,8 +83,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect(f.provider.calls).toHaveLength(0);
     await f.configure();
     const receipt = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { state: "success", occurrenceId: receipt.occurrenceId,
-      manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } }, lastSuccessful: { state: "success" } });
+    await expect.poll(f.status).toMatchObject({ latestAttempt: { state: "success", occurrenceId: receipt.occurrenceId, manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } }, lastSuccessful: { state: "success" } });
     for (const entry of ["_schema.md", "_index.md", "USAGE.md", "entities", "topics", "relations", "metrics", "open_questions"]) {
       expect(existsSync(path.join(f.vault, "Wiki/vault", entry)), entry).toBe(true);
     }
@@ -117,21 +134,29 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     const changedB = "星桥目前开放。\n记录来自 B。\n";
     const savedB = await f.call<{ version: string }>("notes.save", { path: "B.txt", text: changedB, expectedVersion: originalB.version });
     expect(await f.call("notes.read", { path: "B.txt" })).toMatchObject({ text: changedB, version: savedB.version });
-    expect(await f.invoke("knowledge.read", { ref: rebuilt.sourceRefs[0]!, freshness: "allow_stale" }))
-      .toMatchObject({ ok: false, error: { details: { reason: "REVISION_UNAVAILABLE" } } });
-    await expect.poll(() => f.invoke("wiki.lint")).toMatchObject({ ok: true, data: {
-      diagnostics: expect.arrayContaining([{ code: "REVISION_UNAVAILABLE", severity: "error", message: expect.any(String), ref: rebuilt.ref }]),
-    } });
+    expect(await f.invoke("knowledge.read", { ref: rebuilt.sourceRefs[0]!, freshness: "allow_stale" })).toMatchObject({ ok: false, error: { details: { reason: "REVISION_UNAVAILABLE" } } });
+    await expect
+      .poll(() => f.invoke("wiki.lint"))
+      .toMatchObject({
+        ok: true,
+        data: {
+          diagnostics: expect.arrayContaining([{ code: "REVISION_UNAVAILABLE", severity: "error", message: expect.any(String), ref: rebuilt.ref }]),
+        },
+      });
     await f.call("knowledge.sources.configure", { sourceId: b.sourceId, expectedRevision: b.configurationRevision, permissions }, randomUUID());
     const changedTopic = await f.compile();
-    await expect.poll(async () => {
-      const attempt = (await f.status()).latestAttempt;
-      return attempt?.occurrenceId === changedTopic.occurrenceId && attempt.state === "success" ? "success" : JSON.stringify(attempt);
-    }).toBe("success");
+    await expect
+      .poll(async () => {
+        const attempt = (await f.status()).latestAttempt;
+        return attempt?.occurrenceId === changedTopic.occurrenceId && attempt.state === "success" ? "success" : JSON.stringify(attempt);
+      })
+      .toBe("success");
     const afterEdit = await f.pages();
     expect(afterEdit.some((row) => row.title === "铜湾")).toBe(false);
     expect(afterEdit.some((row) => row.title === "星桥")).toBe(true);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 }, 50_000);
 
 test("isolates failed and concurrent builds, preserves authored content, and reports three-way overrides", async () => {
@@ -168,7 +193,9 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     const absolute = path.join(f.vault, page.path);
     const original = readFileSync(absolute, "utf8");
 
-    hold = new Promise((resolve) => { release = resolve; });
+    hold = new Promise((resolve) => {
+      release = resolve;
+    });
     const before = f.provider.calls.length;
     const pending = await f.compile({ mode: "rebuild" });
     await expect.poll(() => f.provider.calls.slice(before).some((item) => item.stage === "organizer")).toBe(true);
@@ -189,7 +216,9 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
       diff: expect.stringContaining("人工核对铜湾。"),
     });
 
-    hold = new Promise((resolve) => { release = resolve; });
+    hold = new Promise((resolve) => {
+      release = resolve;
+    });
     const count = f.provider.calls.length;
     const next = await f.compile({ mode: "rebuild" });
     await expect.poll(() => f.provider.calls.slice(count).some((item) => item.stage === "organizer")).toBe(true);
@@ -199,7 +228,9 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "failed" } });
     expect((await f.pages()).find((row) => row.id === page.id)?.revision).toBe(later.revision);
 
-    hold = new Promise((resolve) => { release = resolve; });
+    hold = new Promise((resolve) => {
+      release = resolve;
+    });
     const cancelAt = f.provider.calls.length;
     const cancelled = await f.compile({ mode: "rebuild" });
     await expect.poll(() => f.provider.calls.slice(cancelAt).some((item) => item.stage === "organizer")).toBe(true);
@@ -208,31 +239,56 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     hold = undefined;
     await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: cancelled.occurrenceId, state: "cancelled" } });
 
-    const memory = await f.call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
-      type: "fact", scope: {}, statement: "构建过程中遗忘的夹具事实",
-    }, randomUUID());
+    const memory = await f.call<KnowledgeCapabilityOutput<"memory.remember">>(
+      "memory.remember",
+      {
+        type: "fact",
+        scope: {},
+        statement: "构建过程中遗忘的夹具事实",
+      },
+      randomUUID(),
+    );
     const saved = await f.call<Read>("knowledge.read", { ref: memory.ref });
     const changes = [
-      () => f.call("knowledge.sources.configure", {
-        sourceId: b.sourceId, expectedRevision: b.configurationRevision, scope: { projectId: "另一个项目" }, permissions,
-      }, randomUUID()),
-      () => f.call("knowledge.sources.configure", {
-        sourceId: a.sourceId, expectedRevision: a.configurationRevision, permissions: {},
-      }, randomUUID()),
+      () =>
+        f.call(
+          "knowledge.sources.configure",
+          {
+            sourceId: b.sourceId,
+            expectedRevision: b.configurationRevision,
+            scope: { projectId: "另一个项目" },
+            permissions,
+          },
+          randomUUID(),
+        ),
+      () =>
+        f.call(
+          "knowledge.sources.configure",
+          {
+            sourceId: a.sourceId,
+            expectedRevision: a.configurationRevision,
+            permissions: {},
+          },
+          randomUUID(),
+        ),
       () => f.call("memory.forget", { mode: "apply", ref: memory.ref, expectedRevision: saved.revision }, randomUUID()),
     ];
     for (const change of changes) {
-      hold = new Promise((resolve) => { release = resolve; });
+      hold = new Promise((resolve) => {
+        release = resolve;
+      });
       const before = f.provider.calls.length;
       const run = await f.compile({ mode: "rebuild" });
       await expect.poll(() => f.provider.calls.slice(before).some((item) => item.stage === "organizer")).toBe(true);
       await change();
       release?.();
       hold = undefined;
-      await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: run.occurrenceId, state: "failed" },
-        lastSuccessful: { occurrenceId: updated.occurrenceId } });
+      await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: run.occurrenceId, state: "failed" }, lastSuccessful: { occurrenceId: updated.occurrenceId } });
     }
-  } finally { release?.(); await f.close(); }
+  } finally {
+    release?.();
+    await f.close();
+  }
 }, 50_000);
 
 test("forgetting an exact Wiki passage preserves authored prose and rechecks the other passage in the same document", async () => {
@@ -252,17 +308,28 @@ test("forgetting an exact Wiki passage preserves authored prose and rechecks the
     await f.call("notes.save", { path: forgottenPage.path, text: file.text + "\n人工注释保留。\n", expectedVersion: file.version });
 
     const saved = await f.call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
-      statement: "铜湾开放是当前安排。", type: "fact", scope: {}, sourceRefs: forgottenPage.sourceRefs,
+      statement: "铜湾开放是当前安排。",
+      type: "fact",
+      scope: {},
+      sourceRefs: forgottenPage.sourceRefs,
     });
     const memory = await f.call<Read>("knowledge.read", { ref: saved.ref });
     expect(memory.sourceRefs).toEqual(forgottenPage.sourceRefs);
     const deletion = await f.call<KnowledgeCapabilityOutput<"memory.forget">>("memory.forget", {
-      mode: "apply", ref: memory.ref, expectedRevision: memory.revision,
+      mode: "apply",
+      ref: memory.ref,
+      expectedRevision: memory.revision,
     });
     if (deletion.mode !== "apply") throw new Error("missing deletion receipt");
-    await expect.poll(async () => (await f.call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", {
-      cleanupId: deletion.cleanupId,
-    })).cleanup.some(({ state }) => state === "pending")).toBe(false);
+    await expect
+      .poll(async () =>
+        (
+          await f.call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", {
+            cleanupId: deletion.cleanupId,
+          })
+        ).cleanup.some(({ state }) => state === "pending"),
+      )
+      .toBe(false);
     expect(await f.invoke("knowledge.read", { ref: forgottenPage.sourceRefs[0] })).toMatchObject({ ok: false });
     expect((await f.call<Read>("knowledge.read", { ref: independentPage.sourceRefs[0] })).content).toBe("南港目前开放。");
     const retained = readFileSync(path.join(f.vault, forgottenPage.path), "utf8");
@@ -276,7 +343,9 @@ test("forgetting an exact Wiki passage preserves authored prose and rechecks the
     const restored = readFileSync(path.join(targetDir, forgottenPage.path), "utf8");
     expect(restored).toContain("人工注释保留。");
     expect(restored).not.toContain(phrase);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 }, 30_000);
 
 test("a mixed collection checkpoints extraction, reports coverage, and only reviews newly affected topics", async () => {
@@ -295,16 +364,25 @@ test("a mixed collection checkpoints extraction, reports coverage, and only revi
     await f.configure();
     const start = performance.now();
     const first = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: {
-      occurrenceId: first.occurrenceId, state: "partial", work: { extracted: 12, backlog: 5 },
-    } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+      latestAttempt: {
+        occurrenceId: first.occurrenceId,
+        state: "partial",
+        work: { extracted: 12, backlog: 5 },
+      },
+    });
     expect(await f.pages()).toHaveLength(0);
     const resume = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: {
-      occurrenceId: resume.occurrenceId, state: "partial", freshness: { state: "unknown", processedThrough: null },
-      manifest: { expected: 18, processed: 17, skipped: 1 }, work: { extracted: 5, reused: 12, backlog: 0 },
-      coverage: { state: "partial", gaps: [expect.objectContaining({ reason: "当前 Wiki 解析器不支持此格式" })] },
-    } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+      latestAttempt: {
+        occurrenceId: resume.occurrenceId,
+        state: "partial",
+        freshness: { state: "unknown", processedThrough: null },
+        manifest: { expected: 18, processed: 17, skipped: 1 },
+        work: { extracted: 5, reused: 12, backlog: 0 },
+        coverage: { state: "partial", gaps: [expect.objectContaining({ reason: "当前 Wiki 解析器不支持此格式" })] },
+      },
+    });
     const initialMs = Math.round(performance.now() - start);
     const initialCalls = f.provider.calls.length;
     expect(f.provider.calls.filter(({ stage }) => stage === "extractor")).toHaveLength(17);
@@ -321,32 +399,56 @@ test("a mixed collection checkpoints extraction, reports coverage, and only revi
     expect((await f.call<Search>("knowledge.search", { view: "wiki", query: "铜湾" })).freshness.state).not.toBe("current");
     const startUpdate = performance.now();
     const update = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: {
-      occurrenceId: update.occurrenceId, state: "partial", work: { extracted: 1, reused: 17, backlog: 0, reviewedTopics: 1 },
-    } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+      latestAttempt: {
+        occurrenceId: update.occurrenceId,
+        state: "partial",
+        work: { extracted: 1, reused: 17, backlog: 0, reviewedTopics: 1 },
+      },
+    });
     const changed = await f.pages();
     expect(changed.find(({ id }) => id === unaffected.id)?.revision).toBe(unaffected.revision);
     expect(readFileSync(path.join(f.vault, unaffected.path), "utf8")).toBe(priorBytes);
     expect(changed.find(({ id }) => id === originalTopic.id)?.revision).not.toBe(originalTopic.revision);
     expect(f.provider.calls.slice(priorCalls).filter(({ stage }) => stage === "extractor")).toHaveLength(1);
     expect(await f.call("wiki.lint")).toMatchObject({ diagnostics: expect.arrayContaining([expect.objectContaining({ code: "CONFLICT" })]) });
-    console.info(JSON.stringify({ initialMs, updateMs: Math.round(performance.now() - startUpdate), initialSources: 18,
-      initialExtractorCalls: 17, firstBatchBacklog: 5, incrementalExtractorCalls: 1, incrementalTopics: 1,
-      initialModelCalls: initialCalls, incrementalModelCalls: f.provider.calls.length - priorCalls }));
+    console.info(
+      JSON.stringify({
+        initialMs,
+        updateMs: Math.round(performance.now() - startUpdate),
+        initialSources: 18,
+        initialExtractorCalls: 17,
+        firstBatchBacklog: 5,
+        incrementalExtractorCalls: 1,
+        incrementalTopics: 1,
+        initialModelCalls: initialCalls,
+        incrementalModelCalls: f.provider.calls.length - priorCalls,
+      }),
+    );
 
     const oldPageRefs = changed.map(({ ref }) => ref);
     const shadow = await f.compile({ mode: "rebuild", sourceIds: selected });
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: {
-      occurrenceId: shadow.occurrenceId, state: "partial", work: { extracted: 12, backlog: 6 },
-    } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+      latestAttempt: {
+        occurrenceId: shadow.occurrenceId,
+        state: "partial",
+        work: { extracted: 12, backlog: 6 },
+      },
+    });
     expect((await f.pages()).map(({ ref }) => ref)).toEqual(oldPageRefs);
     // Resume without a source argument. The pending rebuild owns the original selection.
     const finish = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ lastSuccessful: {
-      occurrenceId: finish.occurrenceId, state: "success",
-      manifest: { expected: 18, processed: 18, skipped: 0 }, work: { extracted: 6, reused: 12, backlog: 0 },
-    } });
-  } finally { await f.close(); }
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+      lastSuccessful: {
+        occurrenceId: finish.occurrenceId,
+        state: "success",
+        manifest: { expected: 18, processed: 18, skipped: 0 },
+        work: { extracted: 6, reused: 12, backlog: 0 },
+      },
+    });
+  } finally {
+    await f.close();
+  }
 }, 60_000);
 
 test("Wiki restore publishes a new authorized revision, preserves authored text, and rejects revoked proof", async () => {
@@ -374,7 +476,8 @@ test("Wiki restore publishes a new authorized revision, preserves authored text,
     const latest = (await f.pages()).find(({ id }) => id === first.id)!;
     expect(latest.revision).not.toBe(first.revision);
     expect(await f.call("wiki.history", { pageId: latest.id })).toMatchObject([
-      { ref: latest.ref, current: true }, { ref: first.ref, current: false },
+      { ref: latest.ref, current: true },
+      { ref: first.ref, current: false },
     ]);
     const input = { ref: first.ref, expectedRevision: latest.revision };
     const restored = await f.call<KnowledgeCapabilityOutput<"wiki.restore">>("wiki.restore", input, randomUUID());
@@ -387,12 +490,15 @@ test("Wiki restore publishes a new authorized revision, preserves authored text,
     expect(await f.invoke("wiki.restore", input, randomUUID())).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     await f.call("knowledge.sources.configure", { sourceId: registered.sourceId, expectedRevision: registered.configurationRevision, permissions: {} }, randomUUID());
     expect(await f.invoke("wiki.restore", { ref: latest.ref, expectedRevision: decodeKnowledgeRef(restored.ref!).revision }, randomUUID())).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 }, 35_000);
 
 function git(root: string, ...args: string[]) {
   return execFileSync("git", ["-C", root, "-c", "core.quotepath=false", ...args], {
-    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, GIT_AUTHOR_NAME: "Wiki fixture", GIT_AUTHOR_EMAIL: "wiki@fixture", GIT_COMMITTER_NAME: "Wiki fixture", GIT_COMMITTER_EMAIL: "wiki@fixture" },
   });
 }
@@ -426,8 +532,7 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
     expect(remoteFiles()).not.toContain(authoredPage.path);
     expect(remoteFiles()).not.toContain("A.md");
     expect(remoteFiles()).not.toContain("Evidence/private.md");
-    expect(await f.call("knowledge.sources.configure", { sourceId: first.sourceId, expectedRevision: first.configurationRevision, permissions }, randomUUID()))
-      .toMatchObject({ sourceId: first.sourceId });
+    expect(await f.call("knowledge.sources.configure", { sourceId: first.sourceId, expectedRevision: first.configurationRevision, permissions }, randomUUID())).toMatchObject({ sourceId: first.sourceId });
     const config = await f.call<{ exclude: string[] }>("sync.get");
     await f.call("sync.update", { exclude: [...config.exclude, "/" + authoredPage.path] });
     await f.call("sync.run", { mode: "push" });
@@ -440,13 +545,15 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
     const note = await f.call<{ text: string; version: string }>("notes.read", { path: authoredPage.path });
     await f.call("notes.save", { path: authoredPage.path, text: note.text + "\n这段人工备注保留在本机。\n", expectedVersion: note.version });
     const mem = await f.call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
-      statement: restricted, type: "fact", scope: {}, sourceRefs: authoredPage.sourceRefs,
+      statement: restricted,
+      type: "fact",
+      scope: {},
+      sourceRefs: authoredPage.sourceRefs,
     });
     const read = await f.call<Read>("knowledge.read", { ref: mem.ref });
     const forgotten = await f.call<KnowledgeCapabilityOutput<"memory.forget">>("memory.forget", { mode: "apply", ref: read.ref, expectedRevision: read.revision });
     if (forgotten.mode !== "apply") throw new Error("missing deletion receipt");
-    await expect.poll(async () => (await f.call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", { cleanupId: forgotten.cleanupId }))
-      .cleanup.some(({ state }) => state === "pending")).toBe(false);
+    await expect.poll(async () => (await f.call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", { cleanupId: forgotten.cleanupId })).cleanup.some(({ state }) => state === "pending")).toBe(false);
     const cleanup = await f.compile();
     await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: cleanup.occurrenceId, state: "success" } });
     await f.call("sync.run", { mode: "push" });
@@ -469,5 +576,7 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
     git(sender, "push", "origin", "main");
     expect(await f.invoke("sync.run", { mode: "pull" })).toMatchObject({ ok: false });
     expect(existsSync(path.join(f.vault, "remote-wiki.md"))).toBe(false);
-  } finally { await f.close(); }
+  } finally {
+    await f.close();
+  }
 }, 70_000);

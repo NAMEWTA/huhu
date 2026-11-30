@@ -15,7 +15,9 @@ const intent = (x: number) => `99a8f41b-b5e3-45da-89f9-00000000000${x}`;
 test("HC observation retargets later occurrences, pauses, and stays deleted after restart", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-hc-observation-"));
   const time = { current: Date.parse("2026-11-30T10:00:00Z") };
-  const advance = () => { time.current += 1500; };
+  const advance = () => {
+    time.current += 1500;
+  };
   const pending = new Map<string, { occurrenceId: string; state: "completed"; acceptedAt: string }>();
   function occurrenceId(planId: string, revision: string, scheduledFor: string) {
     return planReminderOccurrenceId({ planId, revision, scheduledFor });
@@ -31,7 +33,17 @@ test("HC observation retargets later occurrences, pauses, and stays deleted afte
   let enabled = true;
   const observe = vi.fn(async (_target: unknown) => status);
   const rules = { withRuleConfiguration: <T>(fn: () => T | Promise<T>): Promise<T> => Promise.resolve(fn()) };
-  const open = () => new ObservationPlans(new VaultFiles(root), { vaultId: "vault", machineId: "engine-device" }, rules, () => deliveries, observe, () => new Date(time.current), () => undefined, () => enabled);
+  const open = () =>
+    new ObservationPlans(
+      new VaultFiles(root),
+      { vaultId: "vault", machineId: "engine-device" },
+      rules,
+      () => deliveries,
+      observe,
+      () => new Date(time.current),
+      () => undefined,
+      () => enabled,
+    );
   const setting = { title: "远端状态", target: box, everySeconds: 1, condition: { kind: "change" as const }, repeat: false, stopAtTerminal: false, effect: "notification" as const };
   const store = open();
   try {
@@ -67,8 +79,13 @@ test("HC observation retargets later occurrences, pauses, and stays deleted afte
       expect(restored.configuration(paused.planId)).toBeNull();
       expect(observe).not.toHaveBeenCalled();
       expect(pending.has(old.occurrenceId)).toBe(true);
-    } finally { await restored.close(); }
-  } finally { await store.close(); await rm(root, { recursive: true, force: true }); }
+    } finally {
+      await restored.close();
+    }
+  } finally {
+    await store.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("已退役的会话目标保留计划并要求重建，其他观察继续执行", async () => {
@@ -78,15 +95,37 @@ test("已退役的会话目标保留计划并要求重建，其他观察继续�
   const observe = vi.fn(async (_target: unknown): Promise<ObservationStatus> => "running");
   const deliveries = { readPlanOccurrence: () => undefined } as unknown as ReminderDeliveries;
   const rules = { withRuleConfiguration: async <T>(fn: () => T | Promise<T>) => fn() };
-  const store = new ObservationPlans(files, { vaultId: "vault", machineId: "device" }, rules, () => deliveries, observe, now, () => undefined);
+  const store = new ObservationPlans(
+    files,
+    { vaultId: "vault", machineId: "device" },
+    rules,
+    () => deliveries,
+    observe,
+    now,
+    () => undefined,
+  );
   const file = files.abs("automations/observation-plans.json");
   try {
     const retired = {
-      planId: "observation-retired", revision: "old-revision", title: "原会话观察",
+      planId: "observation-retired",
+      revision: "old-revision",
+      title: "原会话观察",
       target: { kind: "agent-session", id: "old-session", originalBinding: "preserve" },
-      everySeconds: 1, condition: { kind: "change" }, repeat: false, stopAtTerminal: false, effect: "notification",
-      createdAt: now().toISOString(), updatedAt: now().toISOString(), nextAt: now().toISOString(), intent: "enabled",
-      stopped: false, machineId: "device", status: null, since: null, alerted: false, lastOccurrenceId: null,
+      everySeconds: 1,
+      condition: { kind: "change" },
+      repeat: false,
+      stopAtTerminal: false,
+      effect: "notification",
+      createdAt: now().toISOString(),
+      updatedAt: now().toISOString(),
+      nextAt: now().toISOString(),
+      intent: "enabled",
+      stopped: false,
+      machineId: "device",
+      status: null,
+      since: null,
+      alerted: false,
+      lastOccurrenceId: null,
     };
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, JSON.stringify([retired]));

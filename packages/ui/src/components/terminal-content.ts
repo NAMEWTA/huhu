@@ -139,7 +139,7 @@ export function terminalLinks(buffer: IBuffer, cols: number, row: number, refere
     let value = match[0].replace(/[.,;!?]+$/gu, "");
     let extra = value.split(")").length - value.split("(").length;
     while (extra-- > 0 && value.endsWith(")")) value = value.slice(0, -1);
-    const leading = references ? /^[([{]+/u.exec(value)?.[0].length ?? 0 : 0;
+    const leading = references ? (/^[([{]+/u.exec(value)?.[0].length ?? 0) : 0;
     value = value.slice(leading).replace(/[\]}]+$/gu, "");
     if (!terminalHttpUrl(value) && !(references && terminalReference(value))) return [];
     const position = range(parts, cols, match.index + leading, value.length);

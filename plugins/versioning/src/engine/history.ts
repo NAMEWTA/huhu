@@ -93,9 +93,8 @@ export class FileHistory {
     const p = normalizeRelPath(rel);
     return this.exclusive(() => {
       const governed = this.resolveManaged(p);
-      if (!this.canRecord(p, bytes) || governed && (governed.blocked || !governed.id)) return Promise.resolve(null);
-      return governed?.id ? this.managed.record(governed.id, p, bytes, source, null, intent)
-        : this.recordSnapshot(p, bytes, source, null, undefined, executable ? "100755" : "100644", { id: intent, recovering });
+      if (!this.canRecord(p, bytes) || (governed && (governed.blocked || !governed.id))) return Promise.resolve(null);
+      return governed?.id ? this.managed.record(governed.id, p, bytes, source, null, intent) : this.recordSnapshot(p, bytes, source, null, undefined, executable ? "100755" : "100644", { id: intent, recovering });
     });
   }
 

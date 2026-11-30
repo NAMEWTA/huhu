@@ -730,7 +730,11 @@ function PlanInspector({
       <section className="automations-plan-detail-section">
         <h3>做什么</h3>
         <p>{plan.action.summary}</p>
-        {plan.actions.includes("run-now") && <Button variant="primary" icon={Play} onClick={onRun} disabled={busy || plan.availability.state === "blocked"}>立即运行一次</Button>}
+        {plan.actions.includes("run-now") && (
+          <Button variant="primary" icon={Play} onClick={onRun} disabled={busy || plan.availability.state === "blocked"}>
+            立即运行一次
+          </Button>
+        )}
         {rule.data && rule.data.data.legacyEnvironment !== true ? <RuleRun rule={rule.data} plan={plan} refresh={refresh} onOccurrence={onOccurrence} /> : null}
         {rule.error ? <p role="alert">{rule.error.message}</p> : null}
         {rule.data ? <RuleDetails rule={rule.data} /> : null}

@@ -51,11 +51,32 @@ test("reports source coverage for complete UTF-8, large raw-only, partial PDF, f
   expect((await catalog.observeFile("n.md")).coverage.state).toBe("text-ready");
   expect((await catalog.observeFile("small.txt")).coverage.state).toBe("text-ready");
   expect((await catalog.observeFile("large.txt")).coverage).toMatchObject({ state: "raw-only", indexedByName: true, covered: [], missing: [{ reason: "text-limit" }] });
-  expect((await catalog.observeFile("p.pdf", {}, {
-    version: "pdf-1",
-    parse: async () => ({ text: "page one", covered: [{ kind: "page", page: 1 }], missing: [{ anchor: { kind: "page", page: 2 }, reason: "ocr-unavailable" }] }),
-  })).coverage).toMatchObject({ state: "partially-parsed", parserVersion: "pdf-1", missing: [{ anchor: { page: 2 } }] });
-  expect((await catalog.observeFile("p.xlsx", {}, { version: "xlsx-1", parse: async () => { throw new Error("bad file"); } })).coverage.state).toBe("failed");
+  expect(
+    (
+      await catalog.observeFile(
+        "p.pdf",
+        {},
+        {
+          version: "pdf-1",
+          parse: async () => ({ text: "page one", covered: [{ kind: "page", page: 1 }], missing: [{ anchor: { kind: "page", page: 2 }, reason: "ocr-unavailable" }] }),
+        },
+      )
+    ).coverage,
+  ).toMatchObject({ state: "partially-parsed", parserVersion: "pdf-1", missing: [{ anchor: { page: 2 } }] });
+  expect(
+    (
+      await catalog.observeFile(
+        "p.xlsx",
+        {},
+        {
+          version: "xlsx-1",
+          parse: async () => {
+            throw new Error("bad file");
+          },
+        },
+      )
+    ).coverage.state,
+  ).toBe("failed");
   expect((await catalog.observeFile("p.unknown")).coverage.state).toBe("unsupported");
   expect(knowledgeSourceTags("---\ntags: workflow\n---\n#plain")).toEqual(["workflow"]);
   expect(knowledgeSourceTags("---\ntags: [a, 42, null, a, '  b  ']\n---\n#plain")).toEqual(["a", "b"]);
@@ -87,8 +108,7 @@ test("previews collisions without disk changes and traverses adopted nested Wiki
   expect(catalog.semantic.read("wiki", "wiki-alpha01")).toMatchObject({ body: "\nproject evidence edit", version: files.currentVersion(prepared.step.path) });
   await expect(notes.save(prepared.step.path, existing.bytes.toString() + " stale edit", existing.version)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   const updated = files.read(prepared.step.path)!;
-  await expect(notes.save(prepared.step.path, updated.bytes.toString().replace("id: wiki-alpha01", "id: wiki-other01"), updated.version))
-    .rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(notes.save(prepared.step.path, updated.bytes.toString().replace("id: wiki-alpha01", "id: wiki-other01"), updated.version)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
   put(".huhu/vault.json", JSON.stringify({ kind: "huhu-vault", id: "vault-example1", name: "Knowledge fixture", description: "", formatVersion: 1, createdAt: "2026-11-30T00:00:00Z" }));
   const exported = await exportPackage(root, path.join(root, "bundle.zip"));
   expect(exported.files).toContainEqual(expect.objectContaining({ path: prepared.step.path }));
@@ -105,9 +125,14 @@ test("reports unadmitted fields and malformed/future documents, and verifies onl
   put("dev.md", "first exact line");
   const original = await catalog.observeFile("dev.md");
   const evidence = {
-    evidenceId: "evd-example01", sourceId: original.sourceId, sourceRevision: original.sourceRevision,
-    fragmentId: "frag-example01", anchor: { kind: "bytes", range: { start: 6, end: 11 } } as const,
-    quoteHash: hashKnowledgeBytes("exact"), rootEvidenceIds: ["evd-example01"], observedAt: original.observedAt,
+    evidenceId: "evd-example01",
+    sourceId: original.sourceId,
+    sourceRevision: original.sourceRevision,
+    fragmentId: "frag-example01",
+    anchor: { kind: "bytes", range: { start: 6, end: 11 } } as const,
+    quoteHash: hashKnowledgeBytes("exact"),
+    rootEvidenceIds: ["evd-example01"],
+    observedAt: original.observedAt,
   };
   await catalog.recordEvidence(evidence);
   await expect(catalog.recordEvidence({ ...evidence, evidenceId: "evd-example02", anchor: { kind: "bytes", range: { start: 7, end: 12 } } })).rejects.toMatchObject({ details: { reason: "REVISION_UNAVAILABLE" } });

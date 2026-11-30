@@ -1463,7 +1463,10 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await calendarTrigger(timestamp).click();
     const calendar = editor.getByRole("dialog", { name: "选择跟进时间" });
     const later = calendar.getByRole("radio", { name: /较晚.*UTC-05:00/ });
-    await calendar.locator("label").filter({ hasText: /较晚.*UTC-05:00/ }).click();
+    await calendar
+      .locator("label")
+      .filter({ hasText: /较晚.*UTC-05:00/ })
+      .click();
     await expect(later).toBeChecked();
     await calendar.getByRole("button", { name: "完成" }).click();
     await editor.getByRole("button", { name: "保存跟进" }).click();
@@ -2615,7 +2618,10 @@ test("AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await page.getByTestId("notes-section-tags").click();
-    const tagged = page.getByTestId("notes-explorer-tree").locator(".hu-knowledge-tree-line").filter({ has: page.getByTestId("note-item") });
+    const tagged = page
+      .getByTestId("notes-explorer-tree")
+      .locator(".hu-knowledge-tree-line")
+      .filter({ has: page.getByTestId("note-item") });
     await expect(tagged.filter({ hasText: "欢迎使用 HUHU" })).toContainText("入门");
     await expect(tagged.filter({ hasText: "双链示例" })).toContainText("示例");
     await page.getByRole("button", { name: "入门", exact: true }).click();

@@ -1,9 +1,18 @@
 import { z } from "zod";
 
-const name = z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,31}$/u, "名称需要以字母或数字开头，最多 32 个小写字母、数字、点、连字符或下划线")
+const name = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9_.-]{0,31}$/u, "名称需要以字母或数字开头，最多 32 个小写字母、数字、点、连字符或下划线")
   .refine((value) => !/^t[1-9][0-9bcdfghjkmnpqrstvwxyz]*$/u.test(value), "名称不能与 HC 终端 ID 同形");
-const safeText = z.string().min(1).max(4096).regex(/^[^\p{Cc}]+$/u);
-const destination = safeText.trim().min(1).refine((value) => !value.startsWith("-") && !/\s/u.test(value), "请输入一个 OpenSSH 目标或 Host 别名");
+const safeText = z
+  .string()
+  .min(1)
+  .max(4096)
+  .regex(/^[^\p{Cc}]+$/u);
+const destination = safeText
+  .trim()
+  .min(1)
+  .refine((value) => !value.startsWith("-") && !/\s/u.test(value), "请输入一个 OpenSSH 目标或 Host 别名");
 const session = name.optional();
 
 export const machineAddInput = z.discriminatedUnion("kind", [

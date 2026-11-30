@@ -4,7 +4,7 @@ import { z } from "zod";
 const sources: Record<string, string> = {
   automations: "自动化",
   tasks: "任务",
-  "homecli": "Agent",
+  homecli: "Agent",
   mail: "邮件",
   versioning: "版本管理",
   ssh: "SSH",

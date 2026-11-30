@@ -67,7 +67,11 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
   }
 
   const actionSize = { minInlineSize: "8rem" };
-  const cancelAction = <Button key="cancel" ref={cancel} onClick={onClose} disabled={busy} style={actionSize}>取消</Button>;
+  const cancelAction = (
+    <Button key="cancel" ref={cancel} onClick={onClose} disabled={busy} style={actionSize}>
+      取消
+    </Button>
+  );
   const deleteAction = (
     <Button key="delete" variant="danger" onClick={() => void submit()} disabled={busy} loading={busy} data-testid={confirmTestId} style={actionSize}>
       {permanent ? "永久删除" : "移到系统回收站"}
@@ -82,11 +86,15 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
       description={permanent ? "无法放入回收站，将永久删除下列路径。" : "确认后将下列路径移到系统回收站。"}
       error={error}
       initialFocusRef={cancel}
-      onClose={() => { if (!active.current) onClose(); }}
+      onClose={() => {
+        if (!active.current) onClose();
+      }}
       actions={permanent ? [deleteAction, cancelAction] : [cancelAction, deleteAction]}
     >
       <ul aria-label="删除路径">
-        {remaining.map((entry) => <li key={entry.path}>{entry.refusal?.path ?? entry.path}</li>)}
+        {remaining.map((entry) => (
+          <li key={entry.path}>{entry.refusal?.path ?? entry.path}</li>
+        ))}
       </ul>
       {description && <p>{description}</p>}
     </Dialog>

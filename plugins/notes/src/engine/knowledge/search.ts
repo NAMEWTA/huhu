@@ -34,13 +34,7 @@ function snippet(body: string, query: string, offset: number | undefined, relaxe
   return body.slice(Math.max(offset ?? 0, (offset ?? 0) + point - 60), (offset ?? 0) + point + 180);
 }
 
-export function rankKnowledge(
-  documents: readonly SearchDocument[],
-  query: string,
-  listAll: boolean,
-  vector: readonly KnowledgeMatch[],
-  deadline: number,
-) {
+export function rankKnowledge(documents: readonly SearchDocument[], query: string, listAll: boolean, vector: readonly KnowledgeMatch[], deadline: number) {
   const index = new KnowledgeLexicalIndex();
   const map = new Map<string, SearchDocument>();
   const exact: KnowledgeMatch[] = [];
@@ -60,12 +54,17 @@ export function rankKnowledge(
       if (!listAll) index.add({ path, id: item.ref, body, kind: item.corpus, tags, title: item.title });
     }
     const fts = listAll ? { hits: [], relaxed: false } : index.search(query, MAX_RESULTS);
-    const selected = fuseKnowledgeRanks({
-      exact, fts: fts.hits.map(({ id }) => ({ key: id! })), vector: vector.filter(({ key }) => map.has(key)),
-    }, (key) => {
-      const { item } = map.get(key)!;
-      return !listAll && item.rootEvidenceIds.length ? [...item.rootEvidenceIds].sort().join(",") : item.id;
-    });
+    const selected = fuseKnowledgeRanks(
+      {
+        exact,
+        fts: fts.hits.map(({ id }) => ({ key: id! })),
+        vector: vector.filter(({ key }) => map.has(key)),
+      },
+      (key) => {
+        const { item } = map.get(key)!;
+        return !listAll && item.rootEvidenceIds.length ? [...item.rootEvidenceIds].sort().join(",") : item.id;
+      },
+    );
     return {
       partial,
       relaxed: fts.relaxed,

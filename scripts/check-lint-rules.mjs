@@ -19,7 +19,7 @@ const cases = [
 
   { file: "plugins/check/src/ui/native-date.tsx", source: 'export const Field = () => <input type="date" />;', code: nativeDate },
   { file: "plugins/check/src/ui/native-time.tsx", source: 'export const Field = () => <input type={"time"} />;', code: nativeDate },
-  { file: "apps/check/src/native-datetime.tsx", source: 'export const Field = () => <input type={`datetime-local`} />;', code: nativeDate },
+  { file: "apps/check/src/native-datetime.tsx", source: "export const Field = () => <input type={`datetime-local`} />;", code: nativeDate },
   { file: "packages/check/src/native-month.tsx", source: 'export const Field = () => <input type="MONTH" />;', code: nativeDate },
   { file: "plugins/check/src/ui/allowed-date.tsx", source: 'export const Field = () => <time dateTime="2026-12-18"><input type="text" data-widget-type="date" /></time>;' },
   { file: "packages/check/src/any.ts", source: "export const value: any = 1;", code: "typescript(no-explicit-any)" },

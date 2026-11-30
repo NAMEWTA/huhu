@@ -142,10 +142,13 @@ export function registerArchiveCapabilities(api: HuhuApi, svc: ArchivesService, 
         requireVersion(i.expectedVersion, svc.typeImpact(i.path).version);
       }
       const options = systemDeletionOptions(c, archiveCapabilityDescriptors.typesDelete.name, { confirmation: i.confirmation });
-      return svc.deleteType(i.path, { ...options, beforeCommit() {
-        options.beforeCommit();
-        if (!workbench(c)) requireVersion(i.expectedVersion, svc.typeImpact(i.path).version);
-      } });
+      return svc.deleteType(i.path, {
+        ...options,
+        beforeCommit() {
+          options.beforeCommit();
+          if (!workbench(c)) requireVersion(i.expectedVersion, svc.typeImpact(i.path).version);
+        },
+      });
     }),
   );
 

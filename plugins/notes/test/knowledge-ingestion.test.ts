@@ -53,9 +53,11 @@ function fixture(reader?: NativeHistoryReader, call?: Parameters<typeof createHu
       repo: f.catalog.semantic,
       deletion: new SystemDeletion(f.files, async () => false),
     },
-    call: call ?? (async () => {
-      throw new Error("unused capability");
-    }),
+    call:
+      call ??
+      (async () => {
+        throw new Error("unused capability");
+      }),
   });
   const api = integration.facade("notes", integration.root);
   if (reader) api.provide(NATIVE_HISTORY_SERVICE, reader);
@@ -154,14 +156,24 @@ test.each(["codex", "claude", "pi"] as const)("%s consumer reads before and afte
   truncated = false;
   count = 1;
   const restart = f.connect(knowledgeFixture(f.root).catalog);
-  expect(await restart.ingestion.configure(request(), configureInput({
-    sourceId, registration: { kind: "session", target: nextTarget }, expectedRevision: configurationRevision, permissions: grant,
-  }))).toMatchObject({ sourceId });
+  expect(
+    await restart.ingestion.configure(
+      request(),
+      configureInput({
+        sourceId,
+        registration: { kind: "session", target: nextTarget },
+        expectedRevision: configurationRevision,
+        permissions: grant,
+      }),
+    ),
+  ).toMatchObject({ sourceId });
   const revised = f.catalog.source(sourceId)!;
   expect(revised.sourceRevision).not.toBe(sourceRevision);
   await expect(f.sessions.search(request(), sessionSearch({ query: "early", sourceId, cursor: early.nextCursor }))).rejects.toMatchObject({ code: "INVALID_INPUT" });
   await expect(restart.ingestion.ingest(request(), { sourceId, expectedRevision: revised.sourceRevision })).resolves.toMatchObject({
-    accepted: 1, more: false, checkpoint: { sourceGeneration: revised.sourceGeneration, fileIdentity: nextTarget.sourceId, byteOffset: 0 },
+    accepted: 1,
+    more: false,
+    checkpoint: { sourceGeneration: revised.sourceGeneration, fileIdentity: nextTarget.sourceId, byteOffset: 0 },
   });
 });
 
@@ -233,31 +245,35 @@ test("the engine stages supported quotes for review and refuses a model response
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
   const call = async <C extends KnowledgeCapabilityName | "knowledge.model.configure">(capability: C, input: object) => {
     type Output = C extends KnowledgeCapabilityName ? KnowledgeCapabilityOutput<C> : unknown;
-    const answer = await engine.dispatcher.call("desktop", {
-      capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
+    const answer = (await engine.dispatcher.call("desktop", {
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
       ...(/^(?:knowledge\.sources\.(?:configure|ingest)|knowledge\.jobs\.run)$/.test(capability) && { intentKey: randomUUID() }),
-    }) as CapabilityResult<Output>;
+    })) as CapabilityResult<Output>;
     if (!answer.ok) throw new Error(capability + ": " + JSON.stringify(answer.error));
     return answer.data;
   };
   const register = async (name: string, text: string) => {
     const configured = await call("knowledge.sources.configure", {
-      registration: { kind: "external", producerId: "fixture", externalId: name }, expectedRevision: "r0", permissions: grant, retain: true,
+      registration: { kind: "external", producerId: "fixture", externalId: name },
+      expectedRevision: "r0",
+      permissions: grant,
+      retain: true,
     });
     const { sources } = await call("knowledge.sources.list", {});
     const { sourceRevision } = sources.find(({ sourceId }) => sourceId === configured.sourceId)!;
-    await call("knowledge.sources.ingest", { sourceId: configured.sourceId, expectedRevision: sourceRevision, events: [
-      { eventId: name, sourceRevision, at: fixtureTime, role: "user", text, anchor: { kind: "message", messageId: name } },
-    ] });
+    await call("knowledge.sources.ingest", { sourceId: configured.sourceId, expectedRevision: sourceRevision, events: [{ eventId: name, sourceRevision, at: fixtureTime, role: "user", text, anchor: { kind: "message", messageId: name } }] });
     return configured;
   };
-  const respond = ({ response, ref, text }: typeof requests[number]) => {
-    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ candidates: [
-        { type: "fact", statement: text, subject: "project", attribute: "framework", evidence: [{ ref, quote: text }], uncertainty: "low" },
-      ] }) } }],
-      usage: { prompt_tokens: 30, completion_tokens: 18, total_tokens: 48 },
-    }));
+  const respond = ({ response, ref, text }: (typeof requests)[number]) => {
+    response.writeHead(200, { "content-type": "application/json" }).end(
+      JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ candidates: [{ type: "fact", statement: text, subject: "project", attribute: "framework", evidence: [{ ref, quote: text }], uncertainty: "low" }] }) } }],
+        usage: { prompt_tokens: 30, completion_tokens: 18, total_tokens: 48 },
+      }),
+    );
   };
   const start = async (sourceId: string) => {
     const job = await call("knowledge.jobs.run", { stage: "extract", sourceIds: [sourceId] });
@@ -292,16 +308,27 @@ test("the engine stages supported quotes for review and refuses a model response
 
 test("task ingestion binds a terminal receipt to its original dispatch and frozen input revision", async () => {
   const taskRun = {
-    id: "run-1", state: "succeeded", startedAt: fixtureTime, finishedAt: fixtureTime,
-    model: null, questions: 0, executionInput: { dispatchId: "dispatch-1", attempt: 1, inputRevision: 3, inputHash: "1".repeat(16) },
+    id: "run-1",
+    state: "succeeded",
+    startedAt: fixtureTime,
+    finishedAt: fixtureTime,
+    model: null,
+    questions: 0,
+    executionInput: { dispatchId: "dispatch-1", attempt: 1, inputRevision: 3, inputHash: "1".repeat(16) },
     result: { kind: "result", delivery: "delivered", receiptId: "result-1" },
   };
   const call = vi.fn(async () => [taskRun]);
   const f = fixture(undefined, call);
-  const register = (attemptId: string) => f.ingestion.configure(request(), configureInput({
-    registration: { kind: "run", taskId: "task-1", runId: taskRun.id, attemptId },
-    expectedRevision: "r0", permissions: grant, retain: true,
-  }));
+  const register = (attemptId: string) =>
+    f.ingestion.configure(
+      request(),
+      configureInput({
+        registration: { kind: "run", taskId: "task-1", runId: taskRun.id, attemptId },
+        expectedRevision: "r0",
+        permissions: grant,
+        retain: true,
+      }),
+    );
   const capture = (sourceId: string) => f.ingestion.ingest(request(), { sourceId, expectedRevision: f.catalog.source(sourceId)!.sourceRevision });
   const wrong = await register("other-dispatch");
   await expect(capture(wrong.sourceId)).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -311,7 +338,8 @@ test("task ingestion binds a terminal receipt to its original dispatch and froze
   const page = await f.sessions.read(request(), sessionRead({ sourceId: exact.sourceId, sessionId: taskRun.id }));
   expect(page.messages).toHaveLength(1);
   expect(JSON.parse(page.messages[0]!.text)).toMatchObject({
-    executionInput: { inputRevision: 3, dispatchId: "dispatch-1" }, result: { receiptId: "result-1" },
+    executionInput: { inputRevision: 3, dispatchId: "dispatch-1" },
+    result: { receiptId: "result-1" },
   });
 });
 
@@ -319,12 +347,21 @@ test("selected text is captured with a stable source while a binary attachment r
   const f = fixture();
   f.put("notes.txt", "Selected source contains a decision.");
   f.put("diagram.png", "synthetic attachment bytes");
-  const register = (path: string) => f.ingestion.configure(request(), configureInput({
-    registration: { kind: "vault", path }, expectedRevision: "r0", permissions: grant, retain: true,
-  }));
-  const capture = ({ sourceId }: { sourceId: string }) => f.ingestion.ingest(request(), {
-    sourceId, expectedRevision: f.catalog.source(sourceId)!.sourceRevision,
-  });
+  const register = (path: string) =>
+    f.ingestion.configure(
+      request(),
+      configureInput({
+        registration: { kind: "vault", path },
+        expectedRevision: "r0",
+        permissions: grant,
+        retain: true,
+      }),
+    );
+  const capture = ({ sourceId }: { sourceId: string }) =>
+    f.ingestion.ingest(request(), {
+      sourceId,
+      expectedRevision: f.catalog.source(sourceId)!.sourceRevision,
+    });
   const note = await register("notes.txt");
   await expect(capture(note)).resolves.toMatchObject({ accepted: 1, status: "exact" });
   await expect(f.sessions.read(request(), sessionRead({ sourceId: note.sourceId }))).resolves.toMatchObject({
@@ -333,9 +370,15 @@ test("selected text is captured with a stable source while a binary attachment r
 
   const earlier = f.catalog.source(note.sourceId)!;
   f.put("notes.txt", "The owner updates that decision.");
-  await f.ingestion.configure(request(), configureInput({
-    sourceId: note.sourceId, expectedRevision: note.configurationRevision, permissions: grant, retain: true,
-  }));
+  await f.ingestion.configure(
+    request(),
+    configureInput({
+      sourceId: note.sourceId,
+      expectedRevision: note.configurationRevision,
+      permissions: grant,
+      retain: true,
+    }),
+  );
   const updated = f.catalog.source(note.sourceId)!;
   expect(updated.sourceRevision).not.toBe(earlier.sourceRevision);
   expect(updated.admittedHash).toBe(updated.contentHash);
@@ -355,9 +398,13 @@ test("automatic ingestion resumes after eight eligible sources across restart an
       expect(await authorize(source)).toBe(true);
       visited.push(source.sourceId);
       const fragments: NativeHistoryWindow["fragments"] = Array.from({ length: entries }, (_, i) => ({
-        eventId: hash(source.sourceId + i), byteOffset: i * 100,
-        nativeEventId: source.sourceId + "-" + i, parentEventId: null,
-        role: "user", quote: "Synthetic history statement " + i, at: fixtureTime,
+        eventId: hash(source.sourceId + i),
+        byteOffset: i * 100,
+        nativeEventId: source.sourceId + "-" + i,
+        parentEventId: null,
+        role: "user",
+        quote: "Synthetic history statement " + i,
+        at: fixtureTime,
       }));
       return { source, state: "exact", fragments, cursor: null, omissions: [] };
     },
@@ -365,16 +412,29 @@ test("automatic ingestion resumes after eight eligible sources across restart an
   for (let i = 0; i < 3; i++) {
     const path = "auto-note-" + i + ".md";
     f.put(path, "ordinary Vault document");
-    await f.ingestion.configure(request(), configureInput({
-      registration: { kind: "vault", path }, expectedRevision: "r0", permissions: grant, admission: "auto",
-    }));
+    await f.ingestion.configure(
+      request(),
+      configureInput({
+        registration: { kind: "vault", path },
+        expectedRevision: "r0",
+        permissions: grant,
+        admission: "auto",
+      }),
+    );
   }
   const sources: { sourceId: string; nativeId: string }[] = [];
   for (let i = 0; i < 10; i++) {
     const target = { ...base, nativeSessionId: "auto-session-" + i, sourceId: hash("native-id-" + i), sourceRevision: hash("revision-" + i) };
-    const row = await f.ingestion.configure(request(), configureInput({
-      registration: { kind: "session", target }, expectedRevision: "r0", permissions: grant, retain: true, admission: "auto",
-    }));
+    const row = await f.ingestion.configure(
+      request(),
+      configureInput({
+        registration: { kind: "session", target },
+        expectedRevision: "r0",
+        permissions: grant,
+        retain: true,
+        admission: "auto",
+      }),
+    );
     sources.push({ sourceId: row.sourceId, nativeId: target.sourceId });
   }
   sources.sort((left, right) => left.sourceId.localeCompare(right.sourceId));

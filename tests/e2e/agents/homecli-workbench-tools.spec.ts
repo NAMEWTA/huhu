@@ -46,7 +46,6 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
   }
 });
 
-
 test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", async () => {
   const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
   const { page, vault, close } = await openApp({}, (root) => {
@@ -79,5 +78,7 @@ test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", asyn
     await expect(confirmation).toContainText("文件已被修改");
     expect(git(vault, "rev-parse", "HEAD")).toBe(initial);
     expect(git(vault, "status", "--porcelain", "--", "reviewed.txt")).toBe("M reviewed.txt");
-  } finally { await close(); }
+  } finally {
+    await close();
+  }
 });

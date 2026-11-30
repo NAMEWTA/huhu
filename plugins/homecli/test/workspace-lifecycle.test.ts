@@ -4,12 +4,20 @@ import type { Terminal } from "../src/engine/launch-binding.js";
 import type { SpaceLayout } from "../src/shared/workspace-layout.js";
 
 const never = new AbortController().signal;
-const layout: SpaceLayout = { tabs: [
-  { id: "one", pane: { kind: "leaf", id: "pane-one", sessionId: "session-one" } },
-  { id: "two", pane: { kind: "leaf", id: "pane-two", sessionId: "session-two" } },
-] };
+const layout: SpaceLayout = {
+  tabs: [
+    { id: "one", pane: { kind: "leaf", id: "pane-one", sessionId: "session-one" } },
+    { id: "two", pane: { kind: "leaf", id: "pane-two", sessionId: "session-two" } },
+  ],
+};
 const live = (address: string, pid: number, parent?: string): Terminal => ({
-  address, pid, created_ms: pid * 1000, state: "live", finished_ms: null, exit_code: null, ...(parent && { parent, die_with_parent: true }),
+  address,
+  pid,
+  created_ms: pid * 1000,
+  state: "live",
+  finished_ms: null,
+  exit_code: null,
+  ...(parent && { parent, die_with_parent: true }),
 });
 
 function fixture() {
@@ -17,7 +25,9 @@ function fixture() {
   let document = { format: 1, spaces: { demo: layout }, revisions: { demo: version } };
   const events: [string, string | number | boolean][] = [];
   const terminals = new Map([
-    ["box/t1", live("box/t1", 1)], ["box/t2", live("box/t2", 2, "t1")], ["box/t3", live("box/t3", 3)],
+    ["box/t1", live("box/t1", 1)],
+    ["box/t2", live("box/t2", 2, "t1")],
+    ["box/t3", live("box/t3", 3)],
   ]);
   let generation = "original";
   let rejectCas = false;
@@ -53,27 +63,42 @@ function fixture() {
     core: async () => client,
     spaces: { get: () => ({ id: "demo" }) },
     sessions: {
-      workspaceControl: (id: string) => id === "session-two" && otherController ? "observer" : "manual",
+      workspaceControl: (id: string) => (id === "session-two" && otherController ? "observer" : "manual"),
       workspaceChildControlled: () => false,
       async workspaceTerminalFacts() {
-        return { client, terminals, roots: new Map([
-          ["session-one", { record: { terminalId: "box/t1", name: "root", state: "running" }, terminal: terminals.get("box/t1"), generation }],
-          ["session-two", { record: { terminalId: "box/t3", name: "second", state: "running" }, terminal: terminals.get("box/t3"), generation: "other" }],
-        ]) };
+        return {
+          client,
+          terminals,
+          roots: new Map([
+            ["session-one", { record: { terminalId: "box/t1", name: "root", state: "running" }, terminal: terminals.get("box/t1"), generation }],
+            ["session-two", { record: { terminalId: "box/t3", name: "second", state: "running" }, terminal: terminals.get("box/t3"), generation: "other" }],
+          ]),
+        };
       },
     },
     readOnly: false,
     signal: never,
   } as unknown as ConstructorParameters<typeof WorkspaceLayoutService>[0]);
-  return { service, events, terminals,
-    changeProcess: () => { generation = "replacement"; },
-    conflict: () => { rejectCas = true; },
-    makeObserver: () => { otherController = true; },
+  return {
+    service,
+    events,
+    terminals,
+    changeProcess: () => {
+      generation = "replacement";
+    },
+    conflict: () => {
+      rejectCas = true;
+    },
+    makeObserver: () => {
+      otherController = true;
+    },
   };
 }
 
 const input: Parameters<WorkspaceLayoutService["previewClose"]>[0] = {
-  spaceId: "demo", baseVersion: 1, selection: { kind: "tabs", ids: ["one", "two"] },
+  spaceId: "demo",
+  baseVersion: 1,
+  selection: { kind: "tabs", ids: ["one", "two"] },
 };
 
 test("one layout CAS fences a batch close and its dependent terminal, preserving an observed process", async () => {
@@ -81,14 +106,20 @@ test("one layout CAS fences a batch close and its dependent terminal, preserving
   makeObserver();
   const preview = await service.previewClose(input, true);
   expect(events).toEqual([]);
-  expect(preview).toMatchObject({ closesTab: true, closesSpace: true, terminals: [
-    { address: "box/t1", action: "terminate", ownership: "manual" },
-    { address: "box/t2", action: "terminate", parent: "box/t1" },
-    { address: "box/t3", action: "hide", ownership: "observer" },
-  ] });
-  await expect(service.close({ ...input, terminate: true, confirmation: preview.confirmation }, never))
-    .resolves.toMatchObject({ layout: { tabs: [] }, version: 2 });
-  expect(events).toEqual([["doc.set", 1], ["terminal.kill", "box/t1"]]);
+  expect(preview).toMatchObject({
+    closesTab: true,
+    closesSpace: true,
+    terminals: [
+      { address: "box/t1", action: "terminate", ownership: "manual" },
+      { address: "box/t2", action: "terminate", parent: "box/t1" },
+      { address: "box/t3", action: "hide", ownership: "observer" },
+    ],
+  });
+  await expect(service.close({ ...input, terminate: true, confirmation: preview.confirmation }, never)).resolves.toMatchObject({ layout: { tabs: [] }, version: 2 });
+  expect(events).toEqual([
+    ["doc.set", 1],
+    ["terminal.kill", "box/t1"],
+  ]);
   expect(terminals.get("box/t3")?.state).toBe("live");
 });
 
@@ -110,5 +141,10 @@ test("park and keep change only the verified terminal flag while keeping its pro
   expect(parked.layout.tabs.map(({ id }) => id)).toEqual(["two"]);
   const placed = await service.place({ spaceId: "demo", baseVersion: 2, sessionId: "session-one", position: { kind: "keep", target: { kind: "tab" }, placementId: "parked" } }, never);
   expect(placed.layout.tabs[1]?.pane).toMatchObject({ sessionId: "session-one" });
-  expect(events).toEqual([["doc.set", 1], ["terminal.keep", false], ["doc.set", 2], ["terminal.keep", true]]);
+  expect(events).toEqual([
+    ["doc.set", 1],
+    ["terminal.keep", false],
+    ["doc.set", 2],
+    ["terminal.keep", true],
+  ]);
 });

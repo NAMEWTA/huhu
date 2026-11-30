@@ -22,7 +22,9 @@ const interrupted = "simulated engine interruption";
 function change(f: ReturnType<typeof fixture>, key: string, text: string): KnowledgeCommit {
   const before = f.catalog.writer.snapshot();
   return {
-    expectedCommitSeq: before.commitSeq, intentKey: key, fingerprint: hashKnowledgeBytes(text),
+    expectedCommitSeq: before.commitSeq,
+    intentKey: key,
+    fingerprint: hashKnowledgeBytes(text),
     writes: [
       { action: "write", path: doc, bytes: Buffer.from(text), expectedVersion: f.files.currentVersion(doc) },
       { action: "write", path: record, bytes: Buffer.from(JSON.stringify({ text })), expectedVersion: before.read(record)?.version ?? null },
@@ -31,43 +33,56 @@ function change(f: ReturnType<typeof fixture>, key: string, text: string): Knowl
   };
 }
 
-test.each(["prepare", "md", "governance", "pointer"] as const)(
-  "recovers a prepared publication stopped after %s and retries the same intent once",
-  async (phase) => {
-    const f = fixture();
-    const first = await f.catalog.writer.commit(change(f, "first", "accepted"));
-    const correction = change(f, "correction", "next");
-    const operations = f.ops as unknown as { rollbackReserved(): never };
-    vi.spyOn(operations, "rollbackReserved").mockImplementationOnce(() => { throw new Error(interrupted); });
-    const crash = () => { throw new Error(interrupted); };
-    await expect(f.catalog.writer.commit(correction, {
-      afterPrepare: () => { if (phase === "prepare") crash(); },
-      afterStep: (index) => { if ((phase === "md" && index === 0) || (phase === "governance" && index === 1)) crash(); },
+test.each(["prepare", "md", "governance", "pointer"] as const)("recovers a prepared publication stopped after %s and retries the same intent once", async (phase) => {
+  const f = fixture();
+  const first = await f.catalog.writer.commit(change(f, "first", "accepted"));
+  const correction = change(f, "correction", "next");
+  const operations = f.ops as unknown as { rollbackReserved(): never };
+  vi.spyOn(operations, "rollbackReserved").mockImplementationOnce(() => {
+    throw new Error(interrupted);
+  });
+  const crash = () => {
+    throw new Error(interrupted);
+  };
+  await expect(
+    f.catalog.writer.commit(correction, {
+      afterPrepare: () => {
+        if (phase === "prepare") crash();
+      },
+      afterStep: (index) => {
+        if ((phase === "md" && index === 0) || (phase === "governance" && index === 1)) crash();
+      },
       afterPublish: (index) => {
         if (phase === "pointer" && f.ops.list().some((o) => o.state === "prepared" && o.steps[index]?.path === PUBLICATION_PATH)) {
           expect(() => f.catalog.writer.snapshot()).toThrow(/待恢复/);
           crash();
         }
       },
-    })).rejects.toThrow(interrupted);
-    expect(f.ops.list().some((o) => o.state === "prepared")).toBe(true);
-    const reopened = knowledgeFixture(f.root);
-    expect(reopened.ops.recover()).toMatchObject([{ state: "rolled_back" }]);
-    const old = reopened.catalog.writer.snapshot();
-    expect(old.commitSeq).toBe(first.commitSeq);
-    expect(old.read(doc)?.bytes.toString()).toBe("accepted");
-    expect(old.read(record)?.bytes.toString()).toContain("accepted");
-    const replay = await reopened.catalog.writer.commit(correction);
-    expect(replay.commitSeq).toBe(first.commitSeq + 1);
-    expect(await reopened.catalog.writer.commit(correction)).toEqual(replay);
-    expect(reopened.catalog.writer.snapshot().pendingWork()).toHaveLength(2);
-  },
-);
+    }),
+  ).rejects.toThrow(interrupted);
+  expect(f.ops.list().some((o) => o.state === "prepared")).toBe(true);
+  const reopened = knowledgeFixture(f.root);
+  expect(reopened.ops.recover()).toMatchObject([{ state: "rolled_back" }]);
+  const old = reopened.catalog.writer.snapshot();
+  expect(old.commitSeq).toBe(first.commitSeq);
+  expect(old.read(doc)?.bytes.toString()).toBe("accepted");
+  expect(old.read(record)?.bytes.toString()).toContain("accepted");
+  const replay = await reopened.catalog.writer.commit(correction);
+  expect(replay.commitSeq).toBe(first.commitSeq + 1);
+  expect(await reopened.catalog.writer.commit(correction)).toEqual(replay);
+  expect(reopened.catalog.writer.snapshot().pendingWork()).toHaveLength(2);
+});
 
 test("preserves committed receipts and outbox after OperationLog retention and index rebuilding", async () => {
   const f = fixture();
   const request = change(f, "receipt", "durable");
-  await expect(f.catalog.writer.commit(request, { afterCommitted: () => { throw new Error(interrupted); } })).rejects.toThrow(interrupted);
+  await expect(
+    f.catalog.writer.commit(request, {
+      afterCommitted: () => {
+        throw new Error(interrupted);
+      },
+    }),
+  ).rejects.toThrow(interrupted);
   const opened = knowledgeFixture(f.root);
   const recent = opened.ops.list()[0]!;
   expect(recent).toMatchObject({ state: "committed", retainCommitProof: true });
@@ -106,10 +121,19 @@ test("enforces revision CAS, rejects read-only writes, and aborts a fenced attem
   const denied = change(f, "late", "late");
   let revoked = false;
   const current = f.catalog.writer.snapshot();
-  const fence = () => { if (revoked) throw new Error("fence revoked"); };
-  await expect(f.catalog.writer.commit({ ...denied, fence }, {
-    afterStep: (i) => { if (i === 0) revoked = true; },
-  })).rejects.toMatchObject({ details: { state: "rolled_back" } });
+  const fence = () => {
+    if (revoked) throw new Error("fence revoked");
+  };
+  await expect(
+    f.catalog.writer.commit(
+      { ...denied, fence },
+      {
+        afterStep: (i) => {
+          if (i === 0) revoked = true;
+        },
+      },
+    ),
+  ).rejects.toMatchObject({ details: { state: "rolled_back" } });
   expect(f.catalog.writer.snapshot().commitSeq).toBe(current.commitSeq);
   await expect(knowledgeFixture(f.root, true).catalog.writer.commit(denied)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
   const rollback = await f.catalog.writer.commit(change(f, "restore", JSON.parse(initialView.read(record)!.bytes.toString()).text));
@@ -125,7 +149,10 @@ test("reconciles missed changes and retained work after re-open without admittin
   const reopened = knowledgeFixture(f.root);
   await reopened.catalog.reconcile();
   const current = reopened.catalog.writer.snapshot();
-  expect(current.pendingWork()).toMatchObject([{ kind: "index", path: "ordinary.md" }, { kind: "reconcile", path: "ordinary.md" }]);
+  expect(current.pendingWork()).toMatchObject([
+    { kind: "index", path: "ordinary.md" },
+    { kind: "reconcile", path: "ordinary.md" },
+  ]);
   await expect(reopened.catalog.readRevision(source.sourceId, source.sourceRevision)).rejects.toMatchObject({ details: { reason: "REVISION_UNAVAILABLE" } });
   await reopened.catalog.reconcile(["ordinary.md"]);
   expect(reopened.catalog.writer.snapshot().commitSeq).toBe(current.commitSeq);

@@ -139,8 +139,7 @@ export function historyEvidenceMessage(provider: HistoryEntry["provider"], recor
   const type = record["type"];
 
   let outputs: unknown[] = [];
-  if (provider === "codex" && type === "response_item" && payload &&
-    ["function_call_output", "custom_tool_call_output", "mcp_tool_call_output"].includes(String(payload["type"]))) {
+  if (provider === "codex" && type === "response_item" && payload && ["function_call_output", "custom_tool_call_output", "mcp_tool_call_output"].includes(String(payload["type"]))) {
     outputs = [payload["output"] ?? obj(payload["result"])?.["content"]];
   } else if (provider === "claude" && type === "user" && record["isMeta"] !== true && record["isSidechain"] !== true && Array.isArray(message?.["content"])) {
     outputs = message["content"].flatMap((item: unknown) => {

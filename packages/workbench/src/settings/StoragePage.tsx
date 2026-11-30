@@ -272,8 +272,15 @@ export function StoragePage() {
                 <p>只导出密文，解锁仍需原主密码；HUHU 不保存明文凭据。</p>
               </div>
             </div>
-            <Segmented<"backup" | "share"> label="导出用途" value={purpose} onChange={setPurpose}
-              options={[{ value: "backup", label: "本机备份" }, { value: "share", label: "对外分享" }]} />
+            <Segmented<"backup" | "share">
+              label="导出用途"
+              value={purpose}
+              onChange={setPurpose}
+              options={[
+                { value: "backup", label: "本机备份" },
+                { value: "share", label: "对外分享" },
+              ]}
+            />
             {purpose === "share" && <p>仅导出允许分享的当前知识内容，去掉知识治理、受管版本和受遗忘限制的原文。</p>}
             <div className="hu-setting-row">
               <div>

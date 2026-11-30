@@ -22,19 +22,28 @@ type Relay = Awaited<ReturnType<typeof localCoreRelay>>;
 test.afterAll(disposeCandidate);
 
 function seed(core: Core, name: string, cwd: string) {
-  writeFileSync(path.join(core.bin, "codex"), [
-    "#!/bin/sh",
-    'if [ "$1" = --version ]; then echo "codex-cli 1.0.0"; exit; fi',
-    'if [ "$1" = --help ]; then echo "Usage: codex"; exit; fi',
-    "printf 'AGENT-" + name + "\\n'",
-    'while IFS= read -r line; do printf "REPLY-' + name + ' %s\\n" "$line"; done',
-  ].join("\n"), { mode: 0o700 });
+  writeFileSync(
+    path.join(core.bin, "codex"),
+    [
+      "#!/bin/sh",
+      'if [ "$1" = --version ]; then echo "codex-cli 1.0.0"; exit; fi',
+      'if [ "$1" = --help ]; then echo "Usage: codex"; exit; fi',
+      "printf 'AGENT-" + name + "\\n'",
+      'while IFS= read -r line; do printf "REPLY-' + name + ' %s\\n" "$line"; done',
+    ].join("\n"),
+    { mode: 0o700 },
+  );
   const directory = path.join(core.home, ".codex/sessions");
   mkdirSync(directory, { recursive: true });
-  writeFileSync(path.join(directory, "rollout-2026-" + nativeId + ".jsonl"), [
-    { type: "session_meta", payload: { id: nativeId, cwd } },
-    { type: "response_item", id: "first-turn", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "HISTORY-" + name }] } },
-  ].map((line) => JSON.stringify(line)).join("\n") + "\n");
+  writeFileSync(
+    path.join(directory, "rollout-2026-" + nativeId + ".jsonl"),
+    [
+      { type: "session_meta", payload: { id: nativeId, cwd } },
+      { type: "response_item", id: "first-turn", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "HISTORY-" + name }] } },
+    ]
+      .map((line) => JSON.stringify(line))
+      .join("\n") + "\n",
+  );
 }
 
 async function processIdentity(core: Core, address: string) {
@@ -85,7 +94,7 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
         env: { ...candidateEnvironment(), ...overrides, HUHU_VAULT: vault },
       });
     } else local = await openApp(overrides);
-    const page = local?.page ?? await packaged!.firstWindow();
+    const page = local?.page ?? (await packaged!.firstWindow());
     await engineReady(page);
     if (packaged) await confirmCandidate(packaged, page);
     await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false });
@@ -93,7 +102,9 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
     for (const target of targets) {
       const { core, name, relay } = target;
       await desktopCall(page, "homecli.machines.add", {
-        target: { kind: "via", name, command: core.via(relay.endpoint), session: core.session }, interactive: false, id: "hc-terminal-" + randomUUID(),
+        target: { kind: "via", name, command: core.via(relay.endpoint), session: core.session },
+        interactive: false,
+        id: "hc-terminal-" + randomUUID(),
       });
       const machinesFor = () => desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list");
       await expect.poll(async () => (await machinesFor()).machines.find((item) => item.name === name)?.state).toBe("connected");
@@ -104,7 +115,11 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
       const scope = { spaceId: space.id, spaceRevision: space.revision };
       const layout = await desktopCall<WorkspaceView>(page, "homecli.layout.get", scope);
       const { terminal } = await desktopCall<{ terminal: MachineTerminalView }>(page, "homecli.workspaces.launch", {
-        ...scope, baseVersion: layout.version, target: { kind: "tab" }, provider: "codex", id: "hc-terminal-" + randomUUID(),
+        ...scope,
+        baseVersion: layout.version,
+        target: { kind: "tab" },
+        provider: "codex",
+        id: "hc-terminal-" + randomUUID(),
       });
       expect(terminal.address.split("/")[0]).toBe(name);
       const identity = await processIdentity(core, terminal.address);
@@ -159,8 +174,18 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
     await test.info().attach("homecli-loopback-endpoints.json", { body: JSON.stringify(evidence), contentType: "application/json" });
   }, [
     ["关闭桌面", () => local?.close() ?? packaged?.close()],
-    ["停止隔离 Core", async () => { for (const core of cores) await core.stop(); }],
-    ["关闭 loopback relay", async () => { for (const relay of relays) await relay.close(); }],
+    [
+      "停止隔离 Core",
+      async () => {
+        for (const core of cores) await core.stop();
+      },
+    ],
+    [
+      "关闭 loopback relay",
+      async () => {
+        for (const relay of relays) await relay.close();
+      },
+    ],
     ["删除合成工作区", () => rmTree(fixture)],
   ]);
 });

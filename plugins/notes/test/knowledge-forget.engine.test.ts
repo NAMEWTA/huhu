@@ -17,9 +17,13 @@ function success<T>(result: CapabilityResult<T>) {
 }
 
 function invoke(engine: RunningEngine) {
-  return <T>(capability: string, input: object = {}) => engine.dispatcher.call("desktop", {
-    capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
-  }) as Promise<CapabilityResult<T>>;
+  return <T>(capability: string, input: object = {}) =>
+    engine.dispatcher.call("desktop", {
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
+    }) as Promise<CapabilityResult<T>>;
 }
 
 function knowledge(engine: RunningEngine) {
@@ -53,17 +57,15 @@ test("late correction separates known and valid boundaries and forgetting blocks
     writeFileSync(path.join(vault, "Shared.md"), original);
     success(await call("history.checkpoint", { path: "Shared.md", title: "Version with restricted evidence" }));
     await new Promise((resolve) => setTimeout(resolve, 5));
-    const updated = await k("memory.correct", { ref: first.ref, expectedRevision: first.revision, statement: replacement,
-      reason: "late evidence", resolution: "correct", validFrom: "2021-01-01T00:00:00Z" });
+    const updated = await k("memory.correct", { ref: first.ref, expectedRevision: first.revision, statement: replacement, reason: "late evidence", resolution: "correct", validFrom: "2021-01-01T00:00:00Z" });
     const last = await k("knowledge.read", { ref: updated.ref });
     const at = (validAt: string, knownAt: string) => k("knowledge.search", { view: "memory", query: "*", validAt, knownAt });
     expect((await at("2021-01-01T00:00:00Z", first.time.recordedAt)).hits.map((row) => row.title)).toEqual([secret]);
     expect((await at("2020-12-31T23:59:59Z", last.time.recordedAt)).hits.map((row) => row.title)).toEqual([secret]);
     expect((await at("2020-12-31T19:00:00-05:00", last.time.recordedAt)).hits.map((row) => row.title)).toEqual([replacement]);
-    expect(await k("memory.timeline", { ref: last.ref })).toEqual(expect.arrayContaining([
-      expect.objectContaining({ recordedAt: first.time.recordedAt, supersededAt: last.time.recordedAt }),
-      expect.objectContaining({ recordedAt: last.time.recordedAt, validFrom: "2021-01-01T00:00:00.000Z" }),
-    ]));
+    expect(await k("memory.timeline", { ref: last.ref })).toEqual(
+      expect.arrayContaining([expect.objectContaining({ recordedAt: first.time.recordedAt, supersededAt: last.time.recordedAt }), expect.objectContaining({ recordedAt: last.time.recordedAt, validFrom: "2021-01-01T00:00:00.000Z" })]),
+    );
     const other = await k("memory.remember", { statement: unrelated, type: "fact", scope: {} });
     const oldZip = path.join(tmp.path, "old.zip");
     const shareZip = path.join(tmp.path, "share.zip");
@@ -89,19 +91,14 @@ test("late correction separates known and valid boundaries and forgetting blocks
     expect(readFileSync(path.join(vault, "Shared.md"), "utf8")).toBe(original);
     const status = () => k("memory.cleanup.read", { cleanupId: forgotten.cleanupId });
     try {
-      await expect.poll(async () => (await status()).cleanup, { timeout: 10_000 })
-        .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "failed" })]));
+      await expect.poll(async () => (await status()).cleanup, { timeout: 10_000 }).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "failed" })]));
     } finally {
       purge.mockRestore();
     }
     await k("memory.cleanup.retry", { cleanupId: forgotten.cleanupId });
-    await expect.poll(async () => (await status()).cleanup, { timeout: 10_000 })
-      .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "cleared" })]));
+    await expect.poll(async () => (await status()).cleanup, { timeout: 10_000 }).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "cleared" })]));
     expect((await status()).cleanup.map(({ state }) => state)).not.toContain("failed");
-    expect((await status()).cleanup).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: "index", state: "cleared" }),
-      expect.objectContaining({ kind: "sync", state: "outside-control" }),
-    ]));
+    expect((await status()).cleanup).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "index", state: "cleared" }), expect.objectContaining({ kind: "sync", state: "outside-control" })]));
     await k("memory.cleanup.retry", { cleanupId: forgotten.cleanupId });
     expect(await call("history.read", { path: first.path, entryId: managedCheckpoint.id })).toMatchObject({ ok: false });
     expect(existsSync(path.join(vault, ".huhu", "history", "managed-versions", first.id))).toBe(false);
@@ -137,8 +134,7 @@ test("late correction separates known and valid boundaries and forgetting blocks
     expect(existsSync(path.join(shared, first.path!))).toBe(false);
     expect(readFileSync(path.join(shared, otherMemory.path!), "utf8")).toContain(unrelated);
     success(await call("vault.exportPackage", { dest: newZip }));
-    expect(success(await call<{ knowledge: object }>("vault.importPackage", { zipPath: newZip, targetDir: path.join(tmp.path, "restored-current") })).knowledge)
-      .toMatchObject({ state: "merged", deletionEpoch: 1 });
+    expect(success(await call<{ knowledge: object }>("vault.importPackage", { zipPath: newZip, targetDir: path.join(tmp.path, "restored-current") })).knowledge).toMatchObject({ state: "merged", deletionEpoch: 1 });
   } finally {
     await restored?.shutdown();
     await engine.shutdown();
@@ -156,14 +152,18 @@ test("system trash preserves an unrelated deletion receipt during forgetting and
   writeFileSync(path.join(vault, unrelated), original);
   const enteredTrash = Promise.withResolvers<void>();
   const finishTrash = Promise.withResolvers<void>();
-  const engine = await boot({ vaultPath: vault, create: true, moveToSystemTrash: async ({ path: relative }) => {
-    if (relative === unrelated) {
-      enteredTrash.resolve();
-      await finishTrash.promise;
-    }
-    renameSync(path.join(vault, relative), path.join(trash, path.basename(relative)));
-    return true;
-  } });
+  const engine = await boot({
+    vaultPath: vault,
+    create: true,
+    moveToSystemTrash: async ({ path: relative }) => {
+      if (relative === unrelated) {
+        enteredTrash.resolve();
+        await finishTrash.promise;
+      }
+      renameSync(path.join(vault, relative), path.join(trash, path.basename(relative)));
+      return true;
+    },
+  });
   const k = knowledge(engine);
   const call = invoke(engine);
   try {
@@ -205,8 +205,7 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
   const call = invoke(engine);
   try {
     const source = (await k("knowledge.search", { view: "raw", query: "Source.md" })).hits[0]!;
-    const one = await k("memory.remember", { type: "fact", scope: {}, core: true,
-      statement: "The first step was checked", sourceRefs: [source.ref] });
+    const one = await k("memory.remember", { type: "fact", scope: {}, core: true, statement: "The first step was checked", sourceRefs: [source.ref] });
     const two = await k("memory.remember", { type: "fact", scope: {}, core: true, statement: "An independent core entry" });
     const item = await k("knowledge.read", { ref: one.ref });
     const files = new VaultFiles(vault);
@@ -214,16 +213,27 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     const before = writer.snapshot();
     const index = "Memory/Core/" + hashKnowledgeBytes("fixture").slice(0, 24) + "/index.md";
     const draft = writeSkillDraft(before, "SkillDrafts", {}, "task-fixture", {
-      title: "Unreviewed procedure", description: "Reusable verification", steps: ["Do the synthetic fixture step 64cb7"], refs: [source.ref], roots: source.rootEvidenceIds,
+      title: "Unreviewed procedure",
+      description: "Reusable verification",
+      steps: ["Do the synthetic fixture step 64cb7"],
+      refs: [source.ref],
+      roots: source.rootEvidenceIds,
     });
     const skillPath = draft[0]!.path;
     const savedIndex = coreIndexText([one.ref!, two.ref!]) + "\nIndependent annotation.\n";
     await writer.commit({
-      expectedCommitSeq: before.commitSeq, intentKey: "fixture-core-and-unreviewed-skill", fingerprint: hashKnowledgeBytes(savedIndex),
+      expectedCommitSeq: before.commitSeq,
+      intentKey: "fixture-core-and-unreviewed-skill",
+      fingerprint: hashKnowledgeBytes(savedIndex),
       writes: [...draft, { action: "write", path: index, expectedVersion: null, bytes: Buffer.from(savedIndex) }],
     });
     expect(existsSync(path.join(vault, skillPath))).toBe(true);
-    expect(writer.snapshot().entries(".huhu/knowledge/governance/resources/").some((rel) => rel.includes("skill-"))).toBe(false);
+    expect(
+      writer
+        .snapshot()
+        .entries(".huhu/knowledge/governance/resources/")
+        .some((rel) => rel.includes("skill-")),
+    ).toBe(false);
     const checkpoint = success(await call<{ id: string }>("history.checkpoint", { path: index, title: "Earlier Core navigation" }));
     const zipPath = path.join(tmp.path, "old.zip");
     success(await call("vault.exportPackage", { dest: zipPath }));
@@ -232,10 +242,9 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     expect(readFileSync(path.join(vault, index), "utf8")).toBe(coreIndexText([two.ref!]) + "\nIndependent annotation.\n");
     expect(existsSync(path.join(vault, skillPath))).toBe(false);
     expect(await call("history.read", { path: index, entryId: checkpoint.id })).toMatchObject({ ok: false });
-    await expect.poll(async () => (await k("memory.cleanup.read", { cleanupId: gone.cleanupId })).cleanup, { timeout: 10_000 }).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: "skill", state: "cleared" }),
-      expect.objectContaining({ kind: "snapshot", state: "cleared" }),
-    ]));
+    await expect
+      .poll(async () => (await k("memory.cleanup.read", { cleanupId: gone.cleanupId })).cleanup, { timeout: 10_000 })
+      .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "skill", state: "cleared" }), expect.objectContaining({ kind: "snapshot", state: "cleared" })]));
     const targetDir = path.join(tmp.path, "restored");
     success(await call("vault.importPackage", { zipPath, targetDir }));
     expect(readFileSync(path.join(targetDir, index), "utf8")).toContain(two.ref!);

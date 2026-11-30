@@ -82,7 +82,7 @@ test.skipIf(process.platform === "win32").each(["CLI", "MCP"] as const)("%s owns
   const device = path.join(root, "device");
   const destination = path.join(root, "destination");
   await Promise.all([mkdir(path.join(vaultPath, ".huhu"), { recursive: true }), mkdir(device)]);
-  await writeFile(path.join(vaultPath, ".huhu", "plugins.json"), JSON.stringify({ builtin: { "homecli": { enabled: false } } }));
+  await writeFile(path.join(vaultPath, ".huhu", "plugins.json"), JSON.stringify({ builtin: { homecli: { enabled: false } } }));
   const target = { host: "127.0.0.1", port: 34567 };
   const makeEcho = () => net.createServer((socket) => socket.pipe(socket));
   const fromD = makeEcho();

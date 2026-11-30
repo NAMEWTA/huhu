@@ -655,12 +655,15 @@ test("Automations manages a tunnel plan and recovers only an interrupted listene
     server.conns[0]!.end();
     await state(f.client, updatedRule, "interrupted");
     await expect(f.socket(before.listener!.port)).rejects.toMatchObject({ code: "ECONNREFUSED" });
-    const recovered = await vi.waitFor(async () => {
-      const run = await findRun(f.client, updatedRule);
-      expect(run?.state).toBe("running");
-      expect(run?.id).not.toBe(before.id);
-      return run!;
-    }, { timeout: 37_000, interval: 200 });
+    const recovered = await vi.waitFor(
+      async () => {
+        const run = await findRun(f.client, updatedRule);
+        expect(run?.state).toBe("running");
+        expect(run?.id).not.toBe(before.id);
+        return run!;
+      },
+      { timeout: 37_000, interval: 200 },
+    );
     await echo(await f.socket(recovered.listener!.port), Buffer.from("scheduled route"));
     await vi.waitFor(async () => expect((await plans()).find((plan) => plan.planId === enabled.planId)?.lastOccurrence?.state).toBe("completed"));
     await command(f.client, "stop", updatedRule);

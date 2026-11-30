@@ -10,7 +10,6 @@ import { FrameDecoder, FrameKind, HerdrClient, HerdrError, MAX_PAYLOAD, creditFr
 const sockIn = (dir: string, name: string): string => (process.platform === "win32" ? `\\\\.\\pipe\\huhu-${path.basename(dir)}-${name}` : path.join(dir, name));
 const hello = { core: { id: "core-fixture", name: "中文📌" }, version: "0.1.22", generation: 1, framed: true, methods: ["terminal.attach"], features: ["framed", "attach", "automatic_input"] };
 
-
 describe("帧编解码", () => {
   test("往返；任意切分都能还原；多帧粘包", () => {
     const a = encodeFrame({ channel: 7, kind: FrameKind.DATA, payload: Buffer.from("你好") });

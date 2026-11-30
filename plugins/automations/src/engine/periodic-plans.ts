@@ -203,7 +203,11 @@ export class PeriodicPlans implements PeriodicPlanControl {
   }
 
   sourceOccurrences(plugin: string): PlanOccurrence[] {
-    const plans = new Set(this.load().store.plans.filter((row) => row.source.plugin === plugin).map((row) => row.planId));
+    const plans = new Set(
+      this.load()
+        .store.plans.filter((row) => row.source.plugin === plugin)
+        .map((row) => row.planId),
+    );
     return [...this.occurrences.list()].filter((row) => plans.has(row.plan.planId)).map((row) => this.historyState(row));
   }
 
@@ -250,13 +254,18 @@ export class PeriodicPlans implements PeriodicPlanControl {
     const job: Job = { revision: plan.revision, source, controller, signal: AbortSignal.any([controller.signal, source.signal]), next: Infinity, manual: true, occurrenceId: id };
     let accept!: (row: PlanOccurrence) => void;
     let reject!: (reason: unknown) => void;
-    const admitted = new Promise<PlanOccurrence>((resolve, fail) => { accept = resolve; reject = fail; });
+    const admitted = new Promise<PlanOccurrence>((resolve, fail) => {
+      accept = resolve;
+      reject = fail;
+    });
     job.admission = { digest, receipt: admitted };
     this.jobs.set(plan.planId, job);
     const scheduledFor = new Date(this.clock.now()).toISOString();
     job.running = this.run(plan, job, scheduledFor, id, { input, digest, signal, admitted: accept })
       .then(() => reject(errors.invalidInput("手动发生未能受理")), reject)
-      .finally(() => { if (this.jobs.get(plan.planId) === job) this.jobs.delete(plan.planId); });
+      .finally(() => {
+        if (this.jobs.get(plan.planId) === job) this.jobs.delete(plan.planId);
+      });
     return admitted;
   }
 
@@ -554,7 +563,7 @@ export class PeriodicPlans implements PeriodicPlanControl {
         if (job.signal.aborted) return manual ? "cancelled" : "unknown";
         return outcome === "failed" ? "failed" : "completed";
       },
-      () => (job.signal.aborted ? (manual ? "cancelled" as const : "unknown" as const) : "failed" as const),
+      () => (job.signal.aborted ? (manual ? ("cancelled" as const) : ("unknown" as const)) : ("failed" as const)),
     );
     this.occurrences.settle({
       ...receipt.row,

@@ -177,7 +177,7 @@ export class VaultIndex {
     const folder = folderNoteDir(rel);
     const title = typeof fm.data["title"] === "string" ? (fm.data["title"] as string) : folder !== null ? path.posix.basename(folder) : (/^#\s+(.+)$/m.exec(body)?.[1] ?? base);
     const yamlTags = fm.data["tags"];
-    const tags = [...new Set((Array.isArray(yamlTags) ? yamlTags : [yamlTags]).flatMap((tag) => typeof tag === "string" && tag.trim() ? [tag.trim()] : []))];
+    const tags = [...new Set((Array.isArray(yamlTags) ? yamlTags : [yamlTags]).flatMap((tag) => (typeof tag === "string" && tag.trim() ? [tag.trim()] : [])))];
     const links = parseWikiLinks(body);
     if (!huhuKind || typedKnowledge) notes.set(rel, { path: rel, title, tags, links });
     else notes.delete(rel);

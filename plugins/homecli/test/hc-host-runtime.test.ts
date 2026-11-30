@@ -37,16 +37,12 @@ test.skipIf(process.platform !== "linux")("discovery skips an unrelated PATH exe
 test.skipIf(process.platform !== "linux")("two Engines share one installation and each resumes after rediscovery", async () => {
   const f = await fixture();
   try {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async (url) => String(url).endsWith("latest.json")
-      ? Response.json({ version: "0.1.22", generation: 1 })
-      : new Response("# official installer fixture"));
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async (url) => (String(url).endsWith("latest.json") ? Response.json({ version: "0.1.22", generation: 1 }) : new Response("# official installer fixture")));
     const run = vi.fn(async () => f.writeHc());
     const signal = new AbortController().signal;
     const first = new HcHostRuntime(undefined, signal, f.host, fetch, run);
     const second = new HcHostRuntime(undefined, signal, f.host, fetch, run);
-    await expect(Promise.all([first.prepare(), first.prepare(), second.prepare()])).resolves.toMatchObject([
-      { version: "0.1.22" }, { version: "0.1.22" }, { version: "0.1.22" },
-    ]);
+    await expect(Promise.all([first.prepare(), first.prepare(), second.prepare()])).resolves.toMatchObject([{ version: "0.1.22" }, { version: "0.1.22" }, { version: "0.1.22" }]);
     expect(run).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledTimes(2);
   } finally {
@@ -58,9 +54,12 @@ test.skipIf(process.platform !== "linux")("cancellation releases preparation, an
   const f = await fixture();
   try {
     const signal = new AbortController().signal;
-    const remote = vi.fn<typeof fetch>().mockImplementation(async (_url, options) => new Promise<Response>((_resolve, reject) => {
-      options?.signal?.addEventListener("abort", () => reject(options.signal?.reason), { once: true });
-    }));
+    const remote = vi.fn<typeof fetch>().mockImplementation(
+      async (_url, options) =>
+        new Promise<Response>((_resolve, reject) => {
+          options?.signal?.addEventListener("abort", () => reject(options.signal?.reason), { once: true });
+        }),
+    );
     const run = vi.fn();
     const runtime = new HcHostRuntime(undefined, signal, f.host, remote, run);
     const pending = expect(runtime.prepare()).rejects.toThrow("取消");
@@ -107,32 +106,36 @@ test.skipIf(process.platform !== "linux")("a package manager's hc is left intact
   }
 });
 
-test.runIf(process.platform === "linux" && process.env["HUHU_TEST_OFFICIAL_HC_INSTALL"] === "1")("official Linux installation in isolated HOME joins two first-use requests", async () => {
-  const f = await fixture();
-  try {
-    const { home } = f.host;
-    const env = { PATH: "/usr/bin:/bin", SHELL: "/nonexistent", HOME: home, HC_INSTALL_DIR: f.bin, XDG_CONFIG_HOME: path.join(home, "config"), XDG_STATE_HOME: path.join(home, "state") };
-    const lifetime = new AbortController().signal;
-    const first = new HcHostRuntime(undefined, lifetime, { ...f.host, env });
-    const second = new HcHostRuntime(undefined, lifetime, { ...f.host, env });
-    const started = performance.now();
-    const binaries = await Promise.all([first.prepare(), second.prepare()]);
-    console.info("official-hc-install", { versions: binaries.map(({ version }) => version), elapsedMs: Math.round(performance.now() - started) });
-    expect(binaries[0]).toEqual(binaries[1]);
-    expect(binaries[0]?.path.startsWith(home)).toBe(true);
-  } finally {
-    await f.dispose();
-  }
-}, 120_000);
+test.runIf(process.platform === "linux" && process.env["HUHU_TEST_OFFICIAL_HC_INSTALL"] === "1")(
+  "official Linux installation in isolated HOME joins two first-use requests",
+  async () => {
+    const f = await fixture();
+    try {
+      const { home } = f.host;
+      const env = { PATH: "/usr/bin:/bin", SHELL: "/nonexistent", HOME: home, HC_INSTALL_DIR: f.bin, XDG_CONFIG_HOME: path.join(home, "config"), XDG_STATE_HOME: path.join(home, "state") };
+      const lifetime = new AbortController().signal;
+      const first = new HcHostRuntime(undefined, lifetime, { ...f.host, env });
+      const second = new HcHostRuntime(undefined, lifetime, { ...f.host, env });
+      const started = performance.now();
+      const binaries = await Promise.all([first.prepare(), second.prepare()]);
+      console.info("official-hc-install", { versions: binaries.map(({ version }) => version), elapsedMs: Math.round(performance.now() - started) });
+      expect(binaries[0]).toEqual(binaries[1]);
+      expect(binaries[0]?.path.startsWith(home)).toBe(true);
+    } finally {
+      await f.dispose();
+    }
+  },
+  120_000,
+);
 
 test.skipIf(process.platform !== "linux")("update waits for a different preparation intent and runs the official command once", async () => {
   const f = await fixture();
   try {
     let finishInstall: () => void = () => undefined;
-    const blocked = new Promise<void>((resolve) => { finishInstall = resolve; });
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async (url) => String(url).endsWith("latest.json")
-      ? Response.json({ version: "0.1.22", generation: 1 })
-      : new Response("# official installer fixture"));
+    const blocked = new Promise<void>((resolve) => {
+      finishInstall = resolve;
+    });
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async (url) => (String(url).endsWith("latest.json") ? Response.json({ version: "0.1.22", generation: 1 }) : new Response("# official installer fixture")));
     const run = vi.fn(async (_program: string, args: string[]) => {
       if (args[0] === "update") await f.writeHc(f.bin, "hc 0.1.23");
       else {
@@ -151,5 +154,7 @@ test.skipIf(process.platform !== "linux")("update waits for a different preparat
     await expect(Promise.all(updates)).resolves.toMatchObject([{ version: "0.1.23" }, { version: "0.1.23" }]);
     expect(run.mock.calls.filter(([, args]) => args[0] === "update")).toHaveLength(1);
     expect(run.mock.calls.at(-1)?.[1]).toEqual(["update", "--json"]);
-  } finally { await f.dispose(); }
+  } finally {
+    await f.dispose();
+  }
 });

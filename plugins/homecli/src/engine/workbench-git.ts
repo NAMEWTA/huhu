@@ -89,7 +89,9 @@ function fileInput(paths: string[]) {
 export async function workbenchGitStatus(git: WorkbenchGit, filter: (path: string) => boolean = () => true) {
   const raw = await git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
   if (raw.code !== 0) throw errors.invalidInput("无法读取工作区变更");
-  const files = raw.stdout.split("\0").filter(Boolean)
+  const files = raw.stdout
+    .split("\0")
+    .filter(Boolean)
     .map((line) => ({ state: line.slice(0, 2), path: line.slice(3) }))
     .filter(({ path }) => filter(path));
   if (files.length > LIMITS.files) throw errors.invalidInput("仓库变更过多，无法核对完整提交范围");
@@ -108,8 +110,7 @@ async function context(git: WorkbenchGit) {
 type GitReview = { head: string; branch: string; files: ChangedFile[]; scope: readonly string[] };
 
 async function capture(git: WorkbenchGit, review: GitReview, action: "status" | "diff" | "select", focus = "", selected: string[] = []) {
-  const result = await git(["-c", "alias.huhu-reviewed-snapshot=" + snapshotScript, "huhu-reviewed-snapshot", action, review.head, focus, ...selected],
-    fileInput(review.files.map(({ path }) => path)));
+  const result = await git(["-c", "alias.huhu-reviewed-snapshot=" + snapshotScript, "huhu-reviewed-snapshot", action, review.head, focus, ...selected], fileInput(review.files.map(({ path }) => path)));
   const boundary = result.stdout.indexOf("\n");
   const tree = result.stdout.slice(0, boundary).trim();
   if (result.code !== 0 || boundary < 0 || !objectId.test(tree)) throw errors.invalidInput("无法核对工作区文件内容");

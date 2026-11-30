@@ -35,7 +35,7 @@ type Status = Capture["status"];
 const SOURCES = {
   quick: "快速捕获",
   "note-excerpt": "笔记摘录",
-  "homecli": "homecli",
+  homecli: "homecli",
   import: "手动导入",
 } as const;
 const ATTENTION_TEXT: Record<TaskAttention["state"], string> = {

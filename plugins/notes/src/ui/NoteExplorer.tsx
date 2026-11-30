@@ -77,7 +77,13 @@ export function NoteExplorer(p: ExplorerProps) {
         {note.file ? null : <span className="notes-tree-extension">.md</span>}
         {note.favorite ? <Star size={11} className="notes-star" aria-label="已星标" /> : null}
       </button>
-      {p.section === "tags" && note.tags?.length ? <span className="notes-row-tags">{note.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</span> : null}
+      {p.section === "tags" && note.tags?.length ? (
+        <span className="notes-row-tags">
+          {note.tags.map((tag) => (
+            <Badge key={tag}>{tag}</Badge>
+          ))}
+        </span>
+      ) : null}
       {note.file ? null : <IconButton icon={MoreHorizontal} label={`文件操作 ${note.title}`} className="hu-knowledge-tree-more" onClick={(e) => (e.stopPropagation(), p.onMenu(note, e.currentTarget))} />}
     </div>
   );
@@ -152,9 +158,11 @@ export function NoteExplorer(p: ExplorerProps) {
             p.notes.map((note) => fileRow(note, 0))
           )}
           {p.notes.length === 0 && (p.query || p.section !== "all") ? (
-            p.section === "tags" && !p.tags.length
-              ? <EmptyState icon={Hash} title="还没有带标签的笔记" hint="在笔记属性里添加 tags。" />
-              : <EmptyState icon={FileText} title={n.noMatch} />
+            p.section === "tags" && !p.tags.length ? (
+              <EmptyState icon={Hash} title="还没有带标签的笔记" hint="在笔记属性里添加 tags。" />
+            ) : (
+              <EmptyState icon={FileText} title={n.noMatch} />
+            )
           ) : null}
         </div>
       )}

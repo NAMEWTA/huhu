@@ -113,13 +113,19 @@ function createProbe(root: string, backend: Backend) {
         // FileHistory's named-checkpoint fallback searches messages for an exact path suffix.
         const subject = message.trimEnd().split("\n")[0] ?? "";
         const cleaned = TARGET_PATHS.some((rel) => subject.endsWith(`|${rel}`)) ? "edit|" : message.trimEnd();
-        parent = (await git.run(["-c", "commit.gpgSign=false", "commit-tree", tree, ...(parent ? ["-p", parent] : []), "-F", "-"], {
-          env: {
-            GIT_AUTHOR_NAME: author, GIT_AUTHOR_EMAIL: authorEmail, GIT_AUTHOR_DATE: authorDate,
-            GIT_COMMITTER_NAME: committer, GIT_COMMITTER_EMAIL: committerEmail, GIT_COMMITTER_DATE: committerDate,
-          },
-          input: cleaned,
-        })).stdout.trim();
+        parent = (
+          await git.run(["-c", "commit.gpgSign=false", "commit-tree", tree, ...(parent ? ["-p", parent] : []), "-F", "-"], {
+            env: {
+              GIT_AUTHOR_NAME: author,
+              GIT_AUTHOR_EMAIL: authorEmail,
+              GIT_AUTHOR_DATE: authorDate,
+              GIT_COMMITTER_NAME: committer,
+              GIT_COMMITTER_EMAIL: committerEmail,
+              GIT_COMMITTER_DATE: committerDate,
+            },
+            input: cleaned,
+          })
+        ).stdout.trim();
       }
       await git.run(["update-ref", "HEAD", parent!, head]);
     } finally {
@@ -182,14 +188,16 @@ function createProbe(root: string, backend: Backend) {
     }
     const directory = path.join(archives, id);
     if (!existsSync(directory)) return [];
-    return readdirSync(directory).sort().reverse().map((revision) => [
-      revision,
-      (JSON.parse(readFileSync(path.join(directory, revision), "utf8")) as { text: string }).text,
-    ] as const);
+    return readdirSync(directory)
+      .sort()
+      .reverse()
+      .map((revision) => [revision, (JSON.parse(readFileSync(path.join(directory, revision), "utf8")) as { text: string }).text] as const);
   }
 
   async function restoreUnrelatedPending() {
-    const journal = new PendingHistory(files, state, history, 60_000, (id) => { throw new Error(id); });
+    const journal = new PendingHistory(files, state, history, 60_000, (id) => {
+      throw new Error(id);
+    });
     await journal.drainPath(NOTE_PATH);
     await journal.close();
     const ordinary = await history.timeline(NOTE_PATH);

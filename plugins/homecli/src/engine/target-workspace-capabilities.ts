@@ -10,40 +10,139 @@ import { closeInput, closePreview, closePreviewOutput, placementInput } from "./
 const base = { plugin: "homecli", exposable: false, defaultExposed: false, desktopOnly: true } as const;
 const read = { ...base, scope: "read", risk: "normal" } as const;
 const write = { ...base, scope: "execute", risk: "high" } as const;
-const path = z.string().min(1).max(4096).regex(/^[^\p{Cc}]+$/u);
+const path = z
+  .string()
+  .min(1)
+  .max(4096)
+  .regex(/^[^\p{Cc}]+$/u);
 const identifier = z.string().min(1).max(128);
 const selection = z.strictObject({ spaceId: identifier, spaceRevision: z.int().positive() });
 const layoutBasis = selection.extend({ baseVersion: z.int().nonnegative() });
 const gitChange = z.object({ path: z.string(), state: z.string() });
 const worktree = z.object({ root: z.string(), branch: z.string().nullable(), primary: z.boolean() });
 const removePreview = z.object({ root: z.string(), dirty: z.array(z.string()), unpushed: z.array(z.string()), revision: z.string() });
-const file = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("text"), text: z.string() }),
-  z.object({ kind: z.literal("unsupported"), reason: z.enum(["size", "encoding"]) }),
-]);
+const file = z.discriminatedUnion("kind", [z.object({ kind: z.literal("text"), text: z.string() }), z.object({ kind: z.literal("unsupported"), reason: z.enum(["size", "encoding"]) })]);
 
 export const targetWorkspaceDescriptors = {
   list: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.list", title: "目标工作区", description: "列出已保存的 HC 工作区。", input: z.strictObject({ machineId: identifier.optional() }), output: z.array(SpaceSchema) }),
-  save: defineCapabilityDescriptor({ ...write, name: "homecli.workspaces.save", title: "绑定目标工作区", description: "在选定机器核对目录并保存绑定。", input: z.strictObject({ id: identifier.optional(), revision: z.int().positive().optional(), name: z.string().trim().min(1).max(128), directory: path, machineId: identifier }), output: SpaceSchema }),
-  cli: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.cli", title: "探测目标 CLI", description: "读取选定机器的 CLI 路径。", input: selection, output: z.array(z.object({ provider: TargetProvider, path: z.string().nullable() })) }),
-  launch: defineCapabilityDescriptor({ ...write, name: "homecli.workspaces.launch", title: "在目标工作区启动", description: "在目标工作区放置 Shell 或已探测的 Agent。", input: layoutBasis.extend({ id: machineTerminalId, provider: TargetProvider, target: WorkspaceTargetSchema }), output: z.object({ terminal: machineTerminalView, workspace: WorkspaceViewSchema }) }),
+  save: defineCapabilityDescriptor({
+    ...write,
+    name: "homecli.workspaces.save",
+    title: "绑定目标工作区",
+    description: "在选定机器核对目录并保存绑定。",
+    input: z.strictObject({ id: identifier.optional(), revision: z.int().positive().optional(), name: z.string().trim().min(1).max(128), directory: path, machineId: identifier }),
+    output: SpaceSchema,
+  }),
+  cli: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.cli",
+    title: "探测目标 CLI",
+    description: "读取选定机器的 CLI 路径。",
+    input: selection,
+    output: z.array(z.object({ provider: TargetProvider, path: z.string().nullable() })),
+  }),
+  launch: defineCapabilityDescriptor({
+    ...write,
+    name: "homecli.workspaces.launch",
+    title: "在目标工作区启动",
+    description: "在目标工作区放置 Shell 或已探测的 Agent。",
+    input: layoutBasis.extend({ id: machineTerminalId, provider: TargetProvider, target: WorkspaceTargetSchema }),
+    output: z.object({ terminal: machineTerminalView, workspace: WorkspaceViewSchema }),
+  }),
   layout: defineCapabilityDescriptor({ ...read, name: "homecli.layout.get", title: "读取目标布局", description: "读取当前 Core 的布局或已接受的断线快照。", input: selection, output: WorkspaceViewSchema }),
-  saveLayout: defineCapabilityDescriptor({ ...write, name: "homecli.layout.save", title: "保存目标布局", description: "使用 Core document 的 revision 比较并保存。", input: layoutBasis.extend({ layout: SpaceLayoutSchema }), output: WorkspaceViewSchema }),
-  previewClose: defineCapabilityDescriptor({ ...read, name: "homecli.layout.closePreview", title: "预览目标分栏关闭", description: "读取所选分栏与子终端的关闭后果。", input: closePreview.extend(selection.shape), output: closePreviewOutput }),
-  close: defineCapabilityDescriptor({ ...write, name: "homecli.layout.close", title: "关闭目标分栏", description: "以同一个版本保存关闭集合，按确认与当前控制权终止进程。", input: closeInput.extend(selection.shape), output: WorkspaceViewSchema }),
-  terminals: defineCapabilityDescriptor({ ...read, name: "homecli.layout.terminals", title: "读取目标分栏状态", description: "核对布局内终端和需要处理的状态。", input: selection, output: z.array(machineTerminalView.extend({ attention: z.string().optional() })) }),
+  saveLayout: defineCapabilityDescriptor({
+    ...write,
+    name: "homecli.layout.save",
+    title: "保存目标布局",
+    description: "使用 Core document 的 revision 比较并保存。",
+    input: layoutBasis.extend({ layout: SpaceLayoutSchema }),
+    output: WorkspaceViewSchema,
+  }),
+  previewClose: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.layout.closePreview",
+    title: "预览目标分栏关闭",
+    description: "读取所选分栏与子终端的关闭后果。",
+    input: closePreview.extend(selection.shape),
+    output: closePreviewOutput,
+  }),
+  close: defineCapabilityDescriptor({
+    ...write,
+    name: "homecli.layout.close",
+    title: "关闭目标分栏",
+    description: "以同一个版本保存关闭集合，按确认与当前控制权终止进程。",
+    input: closeInput.extend(selection.shape),
+    output: WorkspaceViewSchema,
+  }),
+  terminals: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.layout.terminals",
+    title: "读取目标分栏状态",
+    description: "核对布局内终端和需要处理的状态。",
+    input: selection,
+    output: z.array(machineTerminalView.extend({ attention: z.string().optional() })),
+  }),
   parked: defineCapabilityDescriptor({ ...read, name: "homecli.layout.parked", title: "读取已收起的目标终端", description: "核对同一目标工作区内可放回的原进程。", input: selection, output: z.array(machineTerminalView) }),
-  place: defineCapabilityDescriptor({ ...write, name: "homecli.layout.place", title: "收起或放回目标终端", description: "复用已核验的远端进程和控制权更新布局。", input: placementInput.extend({ ...selection.shape, sessionId: machineTerminalId }), output: WorkspaceViewSchema }),
-  files: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.files", title: "读取目标文件目录", description: "从选定机器列出工作目录。", input: selection.extend({ directory: path.or(z.literal("")) }), output: z.object({ directory: z.string(), entries: z.array(z.object({ path: z.string(), name: z.string(), directory: z.boolean() })), truncated: z.boolean() }) }),
+  place: defineCapabilityDescriptor({
+    ...write,
+    name: "homecli.layout.place",
+    title: "收起或放回目标终端",
+    description: "复用已核验的远端进程和控制权更新布局。",
+    input: placementInput.extend({ ...selection.shape, sessionId: machineTerminalId }),
+    output: WorkspaceViewSchema,
+  }),
+  files: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.files",
+    title: "读取目标文件目录",
+    description: "从选定机器列出工作目录。",
+    input: selection.extend({ directory: path.or(z.literal("")) }),
+    output: z.object({ directory: z.string(), entries: z.array(z.object({ path: z.string(), name: z.string(), directory: z.boolean() })), truncated: z.boolean() }),
+  }),
   file: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.file", title: "预览目标文件", description: "用 HC 的 file.read 预览有界文本。", input: selection.extend({ path }), output: file }),
-  changes: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.changes", title: "读取目标 Git 变更", description: "读取选定仓库的变更、分支和当前修订。", input: selection, output: z.object({ files: z.array(gitChange), branch: z.string(), revision: z.string() }) }),
+  changes: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.changes",
+    title: "读取目标 Git 变更",
+    description: "读取选定仓库的变更、分支和当前修订。",
+    input: selection,
+    output: z.object({ files: z.array(gitChange), branch: z.string(), revision: z.string() }),
+  }),
   diff: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.diff", title: "读取目标 Git 差异", description: "读取选定仓库中单个文件的差异。", input: selection.extend({ path, revision: identifier }), output: z.string() }),
-  commit: defineCapabilityDescriptor({ ...write, name: "homecli.workspaces.commit", title: "提交所选文件", description: "在原目标仓库仅提交已选择的文件。", input: selection.extend({ paths: z.array(path).min(1).max(500), message: z.string().trim().min(1).max(2048), revision: z.string() }), output: z.object({ commit: z.string() }) }),
+  commit: defineCapabilityDescriptor({
+    ...write,
+    name: "homecli.workspaces.commit",
+    title: "提交所选文件",
+    description: "在原目标仓库仅提交已选择的文件。",
+    input: selection.extend({ paths: z.array(path).min(1).max(500), message: z.string().trim().min(1).max(2048), revision: z.string() }),
+    output: z.object({ commit: z.string() }),
+  }),
   worktrees: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.worktrees", title: "列出目标 worktree", description: "从选定仓库读取 worktree。", input: selection, output: z.array(worktree) }),
   openTree: defineCapabilityDescriptor({ ...write, name: "homecli.workspaces.worktree.open", title: "打开目标 worktree", description: "读取并绑定所选目标目录。", input: selection.extend({ root: path }), output: SpaceSchema }),
-  createTree: defineCapabilityDescriptor({ ...write, name: "homecli.workspaces.worktree.create", title: "创建目标 worktree", description: "在选定仓库内创建分支和 worktree。", input: selection.extend({ root: path, branch: z.string().min(1).max(128) }), output: SpaceSchema }),
-  previewRemove: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.worktree.previewRemove", title: "核对 worktree 移除影响", description: "列出原目标的未提交和未推送内容。", input: selection.extend({ root: path }), output: removePreview }),
-  removeTree: defineCapabilityDescriptor({ ...write, name: "homecli.workspaces.worktree.remove", title: "移除目标 worktree", description: "核对确认时的修订和影响并移除关联 worktree。", input: selection.extend({ root: path, revision: z.string() }), output: z.object({ removed: z.literal(true) }) }),
+  createTree: defineCapabilityDescriptor({
+    ...write,
+    name: "homecli.workspaces.worktree.create",
+    title: "创建目标 worktree",
+    description: "在选定仓库内创建分支和 worktree。",
+    input: selection.extend({ root: path, branch: z.string().min(1).max(128) }),
+    output: SpaceSchema,
+  }),
+  previewRemove: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.worktree.previewRemove",
+    title: "核对 worktree 移除影响",
+    description: "列出原目标的未提交和未推送内容。",
+    input: selection.extend({ root: path }),
+    output: removePreview,
+  }),
+  removeTree: defineCapabilityDescriptor({
+    ...write,
+    name: "homecli.workspaces.worktree.remove",
+    title: "移除目标 worktree",
+    description: "核对确认时的修订和影响并移除关联 worktree。",
+    input: selection.extend({ root: path, revision: z.string() }),
+    output: z.object({ removed: z.literal(true) }),
+  }),
 };
 
 export function registerTargetWorkspaces(api: HuhuApi, workspaces: TargetWorkspaces) {

@@ -5,7 +5,7 @@ import { decodeKnowledgeRef, errors, KnowledgePurpose, KnowledgeRef, type Knowle
 import { normalizeRelPath } from "@huhu/vault";
 import { z } from "zod";
 
-type Purpose = typeof KnowledgePurpose.options[number];
+type Purpose = (typeof KnowledgePurpose.options)[number];
 export type KnowledgePathRule = {
   path: string;
   id?: string;
@@ -32,10 +32,24 @@ export interface KnowledgeAccessState {
   grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
 }
 export type KnowledgeActor = { caller: string; subject: string; session?: McpSessionIdentity | undefined };
-export type KnowledgeBinding = { paths: string[]; ids: string[]; purpose: Purpose; subtree: boolean; whole: boolean; noteEdit?: true | undefined; managedDelete?: true | undefined; managedHistory?: true | undefined; governedSync?: true | undefined; stamp?: string | undefined };
+export type KnowledgeBinding = {
+  paths: string[];
+  ids: string[];
+  purpose: Purpose;
+  subtree: boolean;
+  whole: boolean;
+  noteEdit?: true | undefined;
+  managedDelete?: true | undefined;
+  managedHistory?: true | undefined;
+  governedSync?: true | undefined;
+  stamp?: string | undefined;
+};
 export const KnowledgeBindingSchema = z.strictObject({
-  paths: z.array(z.string()), ids: z.array(z.string()), purpose: KnowledgePurpose,
-  subtree: z.boolean(), whole: z.boolean(),
+  paths: z.array(z.string()),
+  ids: z.array(z.string()),
+  purpose: KnowledgePurpose,
+  subtree: z.boolean(),
+  whole: z.boolean(),
   noteEdit: z.literal(true).optional(),
   managedDelete: z.literal(true).optional(),
   managedHistory: z.literal(true).optional(),
@@ -52,12 +66,10 @@ const POLICY = /^knowledge\.policy\./;
 const AT_OR_UNDER = (entry: string, base: string) => entry === base || entry.startsWith(base + "/");
 const KEY = (value: string) => value.normalize("NFC").toLowerCase();
 const denied = () => errors.notFound("资料不存在或不可访问");
-const object = (value: unknown): Record<string, unknown> | undefined =>
-  value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+const object = (value: unknown): Record<string, unknown> | undefined => (value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined);
 
 function matchingScope(scope: KnowledgeScope, grant: KnowledgeScope): boolean {
-  return Object.entries(scope).every(([key, val]) => grant[key as keyof KnowledgeScope] === val)
-    && Object.entries(grant).every(([key, val]) => scope[key as keyof KnowledgeScope] === val);
+  return Object.entries(scope).every(([key, val]) => grant[key as keyof KnowledgeScope] === val) && Object.entries(grant).every(([key, val]) => scope[key as keyof KnowledgeScope] === val);
 }
 
 export function knowledgeSurface(capability: string): boolean {
@@ -67,7 +79,7 @@ export function knowledgeSurface(capability: string): boolean {
 export function bindKnowledgeResources(capability: string, input: unknown, write = false): KnowledgeBinding | undefined {
   if (!knowledgeSurface(capability)) return;
   const data = object(input) ?? {};
-  const paths = PATH_KEYS.flatMap((key) => !(capability === "vault.importPackage" && key === "targetDir") && typeof data[key] === "string" && data[key] && !(key === "dir" && data[key] === ".") ? [data[key] as string] : []);
+  const paths = PATH_KEYS.flatMap((key) => (!(capability === "vault.importPackage" && key === "targetDir") && typeof data[key] === "string" && data[key] && !(key === "dir" && data[key] === ".") ? [data[key] as string] : []));
   if (Array.isArray(data.paths)) paths.push(...data.paths.filter((value): value is string => typeof value === "string" && !!value));
   const sourceWrite = capability === "knowledge.sources.configure" || capability === "knowledge.sources.ingest";
   const ids = (sourceWrite ? ID_KEYS.filter((key) => key !== "sourceId") : ID_KEYS).flatMap((key) => {
@@ -76,17 +88,21 @@ export function bindKnowledgeResources(capability: string, input: unknown, write
   });
   const history = capability.startsWith("history.");
   const governedSync = /^(?:sync|conflicts)\./.test(capability);
-  const whole = capability.startsWith("git.") || governedSync
-    || /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$)/.test(capability);
+  const whole = capability.startsWith("git.") || governedSync || /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$)/.test(capability);
   const ref = KnowledgeRef.safeParse(data.ref).data;
-  const evidenceRead = capability === "knowledge.sessions.read" || (capability === "knowledge.read"
-    && (ref ? decodeKnowledgeRef(ref).kind === "evidence" : object(data.ref)?.kind === "evidence"));
+  const evidenceRead = capability === "knowledge.sessions.read" || (capability === "knowledge.read" && (ref ? decodeKnowledgeRef(ref).kind === "evidence" : object(data.ref)?.kind === "evidence"));
   const purpose = capability === "vault.exportPackage" ? "export" : history || evidenceRead ? "evidence" : "recall";
-  return { paths, ids, purpose, subtree: (write && !capability.startsWith("notes.draft.")) || history, whole,
+  return {
+    paths,
+    ids,
+    purpose,
+    subtree: (write && !capability.startsWith("notes.draft.")) || history,
+    whole,
     ...(governedSync && { governedSync: true as const }),
     ...(capability === "notes.save" && { noteEdit: true as const }),
     ...(capability === "notes.delete" && { managedDelete: true as const }),
-    ...(/^history\.(timeline|read|checkpoint)$/.test(capability) && { managedHistory: true as const }) };
+    ...(/^history\.(timeline|read|checkpoint)$/.test(capability) && { managedHistory: true as const }),
+  };
 }
 
 /** Kernel consumes authority through this port even when the producing plugin is disabled. */
@@ -111,13 +127,16 @@ export class KnowledgeAccessGate {
     const selected = owner ? [] : this.externalScopes();
     const credential = actor.session && `mcp:${actor.session.credentialId}`;
     const grants = owner ? [] : state.grants.filter((grant) => grant.subject === actor.subject || grant.subject === credential);
-    const allowScope = (scope: KnowledgeScope, purpose: Purpose = "recall") => state.available && (owner || (
-      !!scope.scopeId && selected.includes(scope.scopeId) && grants.some((grant) => grant.purposes.includes(purpose) && matchingScope(scope, grant.scope))
-    ));
-    const policyStamp = createHash("sha256").update(JSON.stringify([state.available, state.policyEpoch ?? 0, [...selected].sort(), grants])).digest("hex");
-    const stamp = createHash("sha256").update(JSON.stringify([state.available, state.revision, [...selected].sort(), grants, state.paths.map(({ path, state }) => [path, state])])).digest("hex");
+    const allowScope = (scope: KnowledgeScope, purpose: Purpose = "recall") =>
+      state.available && (owner || (!!scope.scopeId && selected.includes(scope.scopeId) && grants.some((grant) => grant.purposes.includes(purpose) && matchingScope(scope, grant.scope))));
+    const policyStamp = createHash("sha256")
+      .update(JSON.stringify([state.available, state.policyEpoch ?? 0, [...selected].sort(), grants]))
+      .digest("hex");
+    const stamp = createHash("sha256")
+      .update(JSON.stringify([state.available, state.revision, [...selected].sort(), grants, state.paths.map(({ path, state }) => [path, state])]))
+      .digest("hex");
     const roots = state.roots.map(KEY);
-    const sourceDirectories = state.sourceDirectories?.map((directory) => directory === null ? null : KEY(directory)) ?? [];
+    const sourceDirectories = state.sourceDirectories?.map((directory) => (directory === null ? null : KEY(directory))) ?? [];
     const rules = state.paths.map((rule) => ({ rule, key: KEY(rule.path) }));
     const scopedSources = new Map(state.scopedSources?.map((source) => [source.id, source]));
     const visibleRule = (rule: KnowledgePathRule, purpose: Purpose) => {
@@ -151,8 +170,8 @@ export class KnowledgeAccessGate {
           if (!state.available) return false;
           const matches = rules.filter(({ key }) => AT_OR_UNDER(candidate, key) || (subtree && AT_OR_UNDER(key, candidate)));
           const managed = roots.some((root) => AT_OR_UNDER(candidate, root) || (subtree && AT_OR_UNDER(root, candidate)));
-          const governed = !owner && !candidate.split("/").some((segment) => segment.startsWith(".")) &&
-            sourceDirectories.some((directory) => directory === null || AT_OR_UNDER(candidate, directory) || (subtree && AT_OR_UNDER(directory, candidate)));
+          const governed =
+            !owner && !candidate.split("/").some((segment) => segment.startsWith(".")) && sourceDirectories.some((directory) => directory === null || AT_OR_UNDER(candidate, directory) || (subtree && AT_OR_UNDER(directory, candidate)));
           if (subtree && (managed || governed || matches.length)) return false;
           if (managed && !matches.length && !rules.some(({ key, rule }) => AT_OR_UNDER(key, candidate) && visibleRule(rule, purpose))) return false;
           if (governed && !matches.length && !rules.some(({ key, rule }) => AT_OR_UNDER(key, candidate) && visibleRule(rule, purpose))) return false;
@@ -176,20 +195,25 @@ export class KnowledgeAccessGate {
       stamp,
       policyStamp,
       allowScope,
-      allowReceiptId: (id: string) => rules.some(({ rule }) => rule.id === id && rule.state === "admitted"
-        && rule.current?.() !== false && allowScope(rule.scope)),
+      allowReceiptId: (id: string) => rules.some(({ rule }) => rule.id === id && rule.state === "admitted" && rule.current?.() !== false && allowScope(rule.scope)),
       allowPath,
       allowId,
       canBackUp: state.available && owner,
       assert: (binding: KnowledgeBinding | undefined) => {
         if (!binding || !state.active) return;
-        if ((binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) || (binding.whole && (!state.available || !(owner && binding.governedSync) && (roots.length > 0 || rules.length > 0 || sourceDirectories.length > 0)))
-          || binding.paths.some((rel) => {
-            const exactOwnerAction = owner && (binding.noteEdit || binding.managedDelete || binding.managedHistory) && aliases(rel).some((key) =>
-              rules.some((entry) => entry.key === key && (binding.noteEdit && entry.rule.ownerEditable || (binding.managedDelete || binding.managedHistory) && entry.rule.state === "admitted")));
+        if (
+          (binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) ||
+          (binding.whole && (!state.available || (!(owner && binding.governedSync) && (roots.length > 0 || rules.length > 0 || sourceDirectories.length > 0)))) ||
+          binding.paths.some((rel) => {
+            const exactOwnerAction =
+              owner &&
+              (binding.noteEdit || binding.managedDelete || binding.managedHistory) &&
+              aliases(rel).some((key) => rules.some((entry) => entry.key === key && ((binding.noteEdit && entry.rule.ownerEditable) || ((binding.managedDelete || binding.managedHistory) && entry.rule.state === "admitted"))));
             return !allowPath(rel, binding.purpose, binding.subtree && !exactOwnerAction);
-          })
-          || binding.ids.some((id) => !allowId(id, binding.purpose))) throw denied();
+          }) ||
+          binding.ids.some((id) => !allowId(id, binding.purpose))
+        )
+          throw denied();
       },
       deniesBulk: !state.available || roots.length > 0 || rules.length > 0 || sourceDirectories.length > 0,
     };
@@ -215,28 +239,29 @@ export class KnowledgeAccessGate {
     const visible = (item: unknown) => {
       const data = object(item);
       if (!data) return typeof item !== "string" || guard.allowPath(item);
-      const evidence = capability === "knowledge.read" && data.contentKind === "evidence"
-        && Array.isArray(data.sourceRefs) && data.sourceRefs.length === 1 && KnowledgeRef.safeParse(data.sourceRefs[0]).data;
+      const evidence = capability === "knowledge.read" && data.contentKind === "evidence" && Array.isArray(data.sourceRefs) && data.sourceRefs.length === 1 && KnowledgeRef.safeParse(data.sourceRefs[0]).data;
       const origin = evidence ? decodeKnowledgeRef(evidence) : undefined;
-      const evidenceVisible = origin?.kind === "source" && typeof data.id === "string" && data.id.startsWith("evd-")
-        && guard.allowId(origin.id, "evidence");
+      const evidenceVisible = origin?.kind === "source" && typeof data.id === "string" && data.id.startsWith("evd-") && guard.allowId(origin.id, "evidence");
       const purpose = binding?.purpose ?? "recall";
-      return PATH_KEYS.every((key) => {
-        const value = data[key];
-        if (typeof value !== "string" || !value) return true;
-        if (capability === "wiki.diff" && (key === "from" || key === "to")) {
-          const ref = KnowledgeRef.safeParse(value).data;
-          return !!ref && guard.allowId(decodeKnowledgeRef(ref).id, purpose);
-        }
-        return guard.allowPath(value, purpose);
-      }) && ID_KEYS.every((key) => typeof data[key] !== "string" || !VISIBLE_IDS.test(data[key]) || (key === "id" && evidenceVisible)
-          || guard.allowId(data[key], purpose) || (capability === "knowledge.sources.list" && guard.allowId(data[key], "evidence")));
+      return (
+        PATH_KEYS.every((key) => {
+          const value = data[key];
+          if (typeof value !== "string" || !value) return true;
+          if (capability === "wiki.diff" && (key === "from" || key === "to")) {
+            const ref = KnowledgeRef.safeParse(value).data;
+            return !!ref && guard.allowId(decodeKnowledgeRef(ref).id, purpose);
+          }
+          return guard.allowPath(value, purpose);
+        }) &&
+        ID_KEYS.every(
+          (key) => typeof data[key] !== "string" || !VISIBLE_IDS.test(data[key]) || (key === "id" && evidenceVisible) || guard.allowId(data[key], purpose) || (capability === "knowledge.sources.list" && guard.allowId(data[key], "evidence")),
+        )
+      );
     };
     if (Array.isArray(value)) return value.filter(visible);
     const data = object(value);
     if (!data) return value;
-    if (capability.startsWith("memory.") && KnowledgeRef.safeParse(data.ref).success
-      && !guard.allowReceiptId(decodeKnowledgeRef(data.ref as string).id)) throw denied();
+    if (capability.startsWith("memory.") && KnowledgeRef.safeParse(data.ref).success && !guard.allowReceiptId(decodeKnowledgeRef(data.ref as string).id)) throw denied();
     if (!visible(data)) throw denied();
     const projected = { ...data };
     for (const key of ["sources", "sessions", "entries", "hits", "pages", "backlinks", "paths", "files", "targets", "hiddenPaths", "recentNotes"]) {
@@ -251,7 +276,6 @@ export class KnowledgeAccessGate {
     const guard = this.guard(actor);
     if (!guard.active) return true;
     const data = object(payload) ?? {};
-    return PATH_KEYS.every((key) => typeof data[key] !== "string" || !data[key] || guard.allowPath(data[key]))
-      && ID_KEYS.every((key) => typeof data[key] !== "string" || !VISIBLE_IDS.test(data[key]) || guard.allowId(data[key]));
+    return PATH_KEYS.every((key) => typeof data[key] !== "string" || !data[key] || guard.allowPath(data[key])) && ID_KEYS.every((key) => typeof data[key] !== "string" || !VISIBLE_IDS.test(data[key]) || guard.allowId(data[key]));
   }
 }

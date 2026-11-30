@@ -12,11 +12,13 @@ try {
       (3,'other','[1,0,0]'),
       (4,'allowed','[0,1,0]');
   `);
-  const rows = db.prepare(`
+  const rows = db
+    .prepare(`
     SELECT rowid, distance FROM vectors
     WHERE embedding MATCH ? AND k = 1 AND scope = ? AND rowid IN (?, ?)
     ORDER BY distance
-  `).all("[1,0,0]", "allowed", 2, 4);
+  `)
+    .all("[1,0,0]", "allowed", 2, 4);
   const lexical = db.prepare("SELECT sqlite_compileoption_used('ENABLE_FTS5') AS enabled").get();
   process.parentPort.postMessage({
     backend: "sqlite-vec",

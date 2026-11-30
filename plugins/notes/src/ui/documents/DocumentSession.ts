@@ -438,15 +438,13 @@ export class DocumentSession {
       let draftError: string | null = null;
       try {
         const loadFile = this.request<NoteFile>("notes.read", { path: this.id.path });
-        const loadDraft = () => this.readDraft().catch((error: unknown) => {
-          if (expectedRevision !== undefined || discardEdits) throw error;
-          draftError = `读取草稿失败：${error instanceof Error ? error.message : String(error)}`;
-          return null;
-        });
-        [file, draft] = await Promise.all([
-          loadFile,
-          this.browserDraft ? loadFile.then(loadDraft) : loadDraft(),
-        ]);
+        const loadDraft = () =>
+          this.readDraft().catch((error: unknown) => {
+            if (expectedRevision !== undefined || discardEdits) throw error;
+            draftError = `读取草稿失败：${error instanceof Error ? error.message : String(error)}`;
+            return null;
+          });
+        [file, draft] = await Promise.all([loadFile, this.browserDraft ? loadFile.then(loadDraft) : loadDraft()]);
         if (!canAdopt()) return false;
         if (expectedRevision !== undefined || (!discardEdits && this.loaded && file.text !== this.text)) {
           if (reason === "external" && this.deferExternalCheckWhileComposing(generation, seq)) return false;
@@ -1061,11 +1059,14 @@ export class DocumentSession {
     const check = ++this.browserAccessCheck;
     this.loadSeq++;
     this.browserAccessCurrent = false;
-    void this.request<NoteFile>("notes.read", { path: this.id.path }).then(() => {
-      if (check === this.browserAccessCheck) this.browserAccessCurrent = true;
-    }, (error: unknown) => {
-      if (check === this.browserAccessCheck) this.clearDeniedBrowserDraft(error);
-    });
+    void this.request<NoteFile>("notes.read", { path: this.id.path }).then(
+      () => {
+        if (check === this.browserAccessCheck) this.browserAccessCurrent = true;
+      },
+      (error: unknown) => {
+        if (check === this.browserAccessCheck) this.clearDeniedBrowserDraft(error);
+      },
+    );
   }
 
   private clearDeniedBrowserDraft(error: unknown): boolean {

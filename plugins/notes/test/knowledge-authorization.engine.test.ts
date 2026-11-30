@@ -14,16 +14,28 @@ test("Engine protects a published source across Notes stop and damaged policy st
   f.put(file, text);
   const scope = { projectId: "fixture", scopeId: "scope-example1" };
   await f.catalog.writer.commit({
-    expectedCommitSeq: 0, fingerprint: hashKnowledgeBytes(text), intentKey: "seed-authority",
-    writes: [knowledgeAccessResourceStep({
-      path: file, id: "note-example1", scope, revision: "r1", state: "admitted", purposes: ["recall"], contentHash: hashKnowledgeBytes(text),
-    }, f.catalog.writer.snapshot())],
+    expectedCommitSeq: 0,
+    fingerprint: hashKnowledgeBytes(text),
+    intentKey: "seed-authority",
+    writes: [
+      knowledgeAccessResourceStep(
+        {
+          path: file,
+          id: "note-example1",
+          scope,
+          revision: "r1",
+          state: "admitted",
+          purposes: ["recall"],
+          contentHash: hashKnowledgeBytes(text),
+        },
+        f.catalog.writer.snapshot(),
+      ),
+    ],
   });
   let engine: Awaited<ReturnType<typeof boot>> | undefined;
   try {
     engine = await boot({ vaultPath: f.root, create: true });
-    const request = (caller: "desktop" | "web:fixture", capability: string, input: object) =>
-      engine!.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const request = (caller: "desktop" | "web:fixture", capability: string, input: object) => engine!.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     expect(await request("web:fixture", "notes.read", { path: file })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(await request("desktop", "notes.read", { path: file })).toMatchObject({ ok: true, data: { text } });
     expect(await request("web:fixture", "knowledge.policy.update", { expectedRevision: "r0", grants: [] })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
@@ -55,10 +67,23 @@ test("home delegates Notes reads with the current MCP credential grant", async (
   f.put(relative, text);
   const base = f.catalog.writer.snapshot();
   await f.catalog.writer.commit({
-    expectedCommitSeq: base.commitSeq, fingerprint: hashKnowledgeBytes(text), intentKey: "dashboard-authority",
-    writes: [knowledgeAccessResourceStep({
-      path: relative, id: "note-dashboard", scope, revision: "r1", state: "admitted", purposes: ["recall"], contentHash: hashKnowledgeBytes(text),
-    }, base)],
+    expectedCommitSeq: base.commitSeq,
+    fingerprint: hashKnowledgeBytes(text),
+    intentKey: "dashboard-authority",
+    writes: [
+      knowledgeAccessResourceStep(
+        {
+          path: relative,
+          id: "note-dashboard",
+          scope,
+          revision: "r1",
+          state: "admitted",
+          purposes: ["recall"],
+          contentHash: hashKnowledgeBytes(text),
+        },
+        base,
+      ),
+    ],
   });
   let engine: Awaited<ReturnType<typeof boot>> | undefined;
   try {
@@ -70,7 +95,8 @@ test("home delegates Notes reads with the current MCP credential grant", async (
     };
     const credential = await desktop<{ token: string; id: string }>("gateway.tokens.create", { name: "dashboard credential" });
     const policy = await desktop<{ revision: string }>("knowledge.policy.update", {
-      expectedRevision: "r0", grants: [{ subject: `mcp:${credential.id}`, scope, purposes: ["recall"] }],
+      expectedRevision: "r0",
+      grants: [{ subject: `mcp:${credential.id}`, scope, purposes: ["recall"] }],
     });
     const resources = { "knowledge.scopes": [scope.scopeId] };
     const { revision, catalogRevision } = await desktop<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources });
@@ -82,7 +108,7 @@ test("home delegates Notes reads with the current MCP credential grant", async (
     const call = async (name: string) => {
       const response = await mcpRequest(endpoint, credential.token, mcpRpc("tools/call", { name, arguments: {} }), session);
       expect(response.status).toBe(200);
-      const body = await response.json() as { result: { structuredContent: { data: unknown } } };
+      const body = (await response.json()) as { result: { structuredContent: { data: unknown } } };
       return body.result.structuredContent.data;
     };
     expect(await call("notes_list")).toMatchObject([{ path: relative }]);

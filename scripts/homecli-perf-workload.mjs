@@ -56,7 +56,7 @@ const start = performance.now();
 const begin = sequence;
 for (let n = 0; n < count; n += 10) {
   const size = Math.min(10, count - n);
-  await wait(Math.max(0, start + (n + size) * 1000 / Number(rate) - performance.now()));
+  await wait(Math.max(0, start + ((n + size) * 1000) / Number(rate) - performance.now()));
   await lines(size);
 }
 await print("END-" + pane + "\n");

@@ -260,15 +260,7 @@ export function ArchiveTypeView({ path, onOpenArchive, onOpenHome }: { path: str
           </Field>
         </Dialog>
       ) : null}
-      {dialog === "delete" ? (
-        <SystemDeleteDialog
-          capability="archives.types.delete"
-          entries={[{ path: path, input: { path: path } }]}
-          onClose={close}
-          onRemoved={onOpenHome}
-          confirmTestId="archive-delete-confirm"
-        />
-      ) : null}
+      {dialog === "delete" ? <SystemDeleteDialog capability="archives.types.delete" entries={[{ path: path, input: { path: path } }]} onClose={close} onRemoved={onOpenHome} confirmTestId="archive-delete-confirm" /> : null}
     </section>
   );
 }
@@ -589,15 +581,7 @@ export function ArchiveView({
           </Field>
         </Dialog>
       ) : null}
-      {dialog === "delete" ? (
-        <SystemDeleteDialog
-          capability="archives.delete"
-          entries={[{ path: d.path, input: { path: d.path } }]}
-          onClose={close}
-          onRemoved={onGone}
-          confirmTestId="archive-delete-confirm"
-        />
-      ) : null}
+      {dialog === "delete" ? <SystemDeleteDialog capability="archives.delete" entries={[{ path: d.path, input: { path: d.path } }]} onClose={close} onRemoved={onGone} confirmTestId="archive-delete-confirm" /> : null}
       {dialog === "note" ? (
         <Dialog
           open

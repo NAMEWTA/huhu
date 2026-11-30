@@ -106,8 +106,12 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
         defaultExposed: false,
         input: z.object({ limit: z.number().int().min(1).max(1000).optional(), module: z.string().optional(), query: z.string().optional() }),
         output: z.object({ events: z.array(z.object({ id: z.string(), time: z.string(), module: z.string(), message: z.string(), tone: z.enum(["success", "error", "neutral"]) })), modules: z.array(z.string()) }),
-        handler: ({ caller, knowledge }, i) => knowledge?.deniesBulk ? { events: [], modules: [] }
-          : isWorkbenchCaller(caller) ? { events: d.events!.list(i), modules: d.events!.modules() } : { events: publicEvents(d.events!, i), modules: d.events!.modules().filter((module) => diagnosticModules.has(module)) },
+        handler: ({ caller, knowledge }, i) =>
+          knowledge?.deniesBulk
+            ? { events: [], modules: [] }
+            : isWorkbenchCaller(caller)
+              ? { events: d.events!.list(i), modules: d.events!.modules() }
+              : { events: publicEvents(d.events!, i), modules: d.events!.modules().filter((module) => diagnosticModules.has(module)) },
       })
     : () => undefined;
   // 诊断包：只含版本 / 模块状态 / 检查结果 / 事件记录（事件里是面向用户的一行描述），由引擎生成，不含笔记正文与凭据值

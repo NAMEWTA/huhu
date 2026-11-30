@@ -11,8 +11,7 @@ export function startHcHistoryCore() {
     if (method !== "machine.exec") return undefined;
     if (!machineIds.some((id) => id === params.on)) return { error: { kind: "unavailable", message: "an explicit host is required" } };
     const argv = params.argv as string[];
-    const body = Buffer.from(line({ type: "session_meta", payload: { id: session, cwd: "/srv/app" } })
-      + line(event(`${params.on} 原句`, "e0")) + line(event("第二条", "e1")));
+    const body = Buffer.from(line({ type: "session_meta", payload: { id: session, cwd: "/srv/app" } }) + line(event(`${params.on} 原句`, "e0")) + line(event("第二条", "e1")));
     const script = argv[2] ?? "";
     let output: string;
     if (argv[0] === "uname") output = "Linux x86_64\n";

@@ -10,7 +10,12 @@ export const hostPreparationTimeoutMs = 210_000;
 const operation = { ...base, desktopOnly: true, scope: "execute", risk: "high", timeoutMs: hostPreparationTimeoutMs, output: z.object({ ok: z.literal(true) }) } as const;
 export const runtimeDescriptors = {
   status: defineCapabilityDescriptor({
-    ...base, scope: "read", risk: "normal", name: "homecli.runtime.status", title: "HC 宿主状态", description: "读取准备进度、可执行文件与运行中的 Core。",
+    ...base,
+    scope: "read",
+    risk: "normal",
+    name: "homecli.runtime.status",
+    title: "HC 宿主状态",
+    description: "读取准备进度、可执行文件与运行中的 Core。",
     output: z.object({
       host: z.string(),
       phase: z.enum(["idle", "checking", "waiting", "download", "install", "handshake", "ready", "failed", "cancelled"]),
@@ -27,29 +32,35 @@ export const runtimeDescriptors = {
 
 export function registerHostRuntime(api: HuhuApi, runtime: HcHostRuntime, core: HerdrCore) {
   const d = runtimeDescriptors;
-  api.defineCapability(bindCapability(d.status, async ({ caller, signal }) => {
-    const client = await core.peek(signal).catch(() => null);
-    const daemon = client && client !== "absent"
-      ? await client.call<{ version: string; generation: number; features: string[] }>("hello", {}, signal).catch(() => null)
-      : null;
-    return { host: os.hostname(), phase: runtime.phase, reason: runtime.reason, executable: caller === "desktop" ? runtime.executable : null, daemon, ownership: core.ownership };
-  }));
-  api.defineCapability(bindCapability(d.prepare, async ({ signal }) => {
-    api.vault.files.assertWritable();
-    if (core.ownership === "owned" && !runtime.executable) await core.prepareExecutable();
-    const client = await core.ensure(signal);
-    if (runtime.phase !== "ready") await runtime.handshake(client, signal);
-    return { ok: true as const };
-  }));
-  api.defineCapability(bindCapability(d.cancel, () => {
-    runtime.cancel();
-    return { ok: true as const };
-  }));
-  api.defineCapability(bindCapability(d.update, async ({ signal }) => {
-    api.vault.files.assertWritable();
-    await runtime.update(core);
-    core.dispose();
-    await core.ensure(signal);
-    return { ok: true as const };
-  }));
+  api.defineCapability(
+    bindCapability(d.status, async ({ caller, signal }) => {
+      const client = await core.peek(signal).catch(() => null);
+      const daemon = client && client !== "absent" ? await client.call<{ version: string; generation: number; features: string[] }>("hello", {}, signal).catch(() => null) : null;
+      return { host: os.hostname(), phase: runtime.phase, reason: runtime.reason, executable: caller === "desktop" ? runtime.executable : null, daemon, ownership: core.ownership };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(d.prepare, async ({ signal }) => {
+      api.vault.files.assertWritable();
+      if (core.ownership === "owned" && !runtime.executable) await core.prepareExecutable();
+      const client = await core.ensure(signal);
+      if (runtime.phase !== "ready") await runtime.handshake(client, signal);
+      return { ok: true as const };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(d.cancel, () => {
+      runtime.cancel();
+      return { ok: true as const };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(d.update, async ({ signal }) => {
+      api.vault.files.assertWritable();
+      await runtime.update(core);
+      core.dispose();
+      await core.ensure(signal);
+      return { ok: true as const };
+    }),
+  );
 }

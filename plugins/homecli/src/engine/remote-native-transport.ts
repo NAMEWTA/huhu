@@ -115,7 +115,9 @@ if (op === 'probe') {
 `;
 
 export function remoteSignature(secret: string, name: string, data: unknown) {
-  return createHmac("sha256", Buffer.from(secret, "hex")).update(JSON.stringify([name, data])).digest("hex");
+  return createHmac("sha256", Buffer.from(secret, "hex"))
+    .update(JSON.stringify([name, data]))
+    .digest("hex");
 }
 
 export function validRemoteSignature(secret: string, name: string, data: unknown, mac: unknown) {

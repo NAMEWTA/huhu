@@ -245,10 +245,15 @@ export function registerSystemCapabilities(
       output: z.object({ mcp: GatewayMcpStatusSchema, tokens: z.number(), toolAccess: ToolAccessSnapshotSchema }),
       handler: ({ caller }) => {
         const policy = exposure.snapshot();
-        const toolAccess = policy.state === "ready" && caller !== "desktop" ? {
-          state: policy.state, revision: policy.revision, choices: policy.choices,
-          ...(isWorkbenchCaller(caller) && policy.resources?.["ssh.hosts"] && { resources: { "ssh.hosts": policy.resources["ssh.hosts"] } }),
-        } : policy;
+        const toolAccess =
+          policy.state === "ready" && caller !== "desktop"
+            ? {
+                state: policy.state,
+                revision: policy.revision,
+                choices: policy.choices,
+                ...(isWorkbenchCaller(caller) && policy.resources?.["ssh.hosts"] && { resources: { "ssh.hosts": policy.resources["ssh.hosts"] } }),
+              }
+            : policy;
         const mcp = gateway?.mcp?.status() ?? { enabled: false, url: null, activePort: null, configuredPort: null, restartRequired: false };
         return { mcp, tokens: gateway?.tokens.list().length ?? 0, toolAccess };
       },

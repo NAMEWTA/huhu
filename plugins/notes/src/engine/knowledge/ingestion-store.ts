@@ -42,8 +42,7 @@ export function fragmentId(sourceId: string, eventId: string) {
 }
 
 export function suppressedFragment(view: KnowledgeSnapshot, value: IngestedFragment) {
-  return tombstones(view).some((row) => deniesFragment(row, value.sourceId, value.fragmentId, value.quoteHash)
-    || containsFingerprint(value.text, row.content));
+  return tombstones(view).some((row) => deniesFragment(row, value.sourceId, value.fragmentId, value.quoteHash) || containsFingerprint(value.text, row.content));
 }
 
 export function retainedFragment(view: KnowledgeSnapshot, source: KnowledgeSource, id: string) {

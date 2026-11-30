@@ -108,9 +108,7 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
     await call(desktop.page, "gateway.update", { capability, exposed: true });
     const { token } = await call<{ token: string }>(desktop.page, "gateway.tokens.create", { name: "homecli cutover" });
     await call(desktop.page, "gateway.mcp.update", { enabled: true });
-    const cli = packaged
-      ? path.join((await candidatePackage()).resources, "cli", "cli.mjs")
-      : path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
+    const cli = packaged ? path.join((await candidatePackage()).resources, "cli", "cli.mjs") : path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
     const invokeCli = async (...args: string[]) => {
       const { stdout } = await promisify(execFile)(process.execPath, [cli, ...args, "--vault", desktop.vault, "--json"]);
       return JSON.parse(stdout);

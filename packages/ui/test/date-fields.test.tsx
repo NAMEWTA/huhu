@@ -134,13 +134,19 @@ test("提交时本地时刻缺口不会把上一次有效值当成当前输入",
 });
 
 test("先聚焦对话框的日期编辑段，取消时回到打开按钮", async () => {
-  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
-  HTMLDialogElement.prototype.close ??= function () { this.open = false; };
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function () {
+    this.open = false;
+  };
   function FollowUp() {
     const [open, setOpen] = useState(false);
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)}>安排跟进</button>
+        <button type="button" onClick={() => setOpen(true)}>
+          安排跟进
+        </button>
         <Dialog title="一次性跟进" open={open} onClose={() => setOpen(false)}>
           <form>
             <DateTimeField label="跟进时间" field={{ kind: "instant", value: null }} timeZone={newYork} onChange={() => undefined} />

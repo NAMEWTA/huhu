@@ -60,7 +60,9 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   const currentClient = useRef(client);
   useLayoutEffect(() => {
     currentClient.current = client;
-    return () => { currentClient.current = null; };
+    return () => {
+      currentClient.current = null;
+    };
   }, [client]);
   const listId = useId();
   const [recents, setRecents] = useState<string[]>(readRecents);

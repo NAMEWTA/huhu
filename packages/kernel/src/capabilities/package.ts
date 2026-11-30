@@ -123,8 +123,7 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
             verifyFiles: (files) => {
               selection?.verifyFiles?.(files);
               const current = c.currentKnowledge?.();
-              if (current?.active && (current.stamp !== c.knowledge?.stamp || (backup && !current.canBackUp)
-                || (external && files.some(({ path }) => !current.allowPath(path, "export"))))) {
+              if (current?.active && (current.stamp !== c.knowledge?.stamp || (backup && !current.canBackUp) || (external && files.some(({ path }) => !current.allowPath(path, "export"))))) {
                 throw errors.permissionDenied("导出期间知识授权发生变化");
               }
             },

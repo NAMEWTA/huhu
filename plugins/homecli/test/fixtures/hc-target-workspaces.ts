@@ -16,10 +16,13 @@ export async function startHcTargetWorkspaces() {
   const base = realpathSync(await mkdtemp(path.join(tmpdir(), "huhu-target-machine-")));
   const hostname = (id: string) => path.join(base, id);
   const temp = (id: string) => path.join(hostname(id), "temp");
-  const git = (cwd: string, args: string[], input?: Buffer) => spawnSync("git", args, {
-    ...(input && { input }),
-    cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-  });
+  const git = (cwd: string, args: string[], input?: Buffer) =>
+    spawnSync("git", args, {
+      ...(input && { input }),
+      cwd,
+      encoding: "utf8",
+      env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+    });
   const write = (id: string, relative: string, contents: string) => writeFileSync(path.join(hostname(id), relative), contents);
   const runGit = (id: string, args: string[], directory = "app") => {
     const result = git(path.join(hostname(id), directory), args);
@@ -48,7 +51,7 @@ export async function startHcTargetWorkspaces() {
       const id = String(params.on);
       if (!hostIds.some((candidate) => candidate === id)) return { error: { kind: "unavailable", message: "fixture requires an explicit target machine" } };
       const machine = hostname(id);
-      const translate = (value: string) => value.startsWith("/srv/") ? path.join(machine, value.slice(5)) : value;
+      const translate = (value: string) => (value.startsWith("/srv/") ? path.join(machine, value.slice(5)) : value);
       const back = (value: string) => value.replaceAll(machine, "/srv");
       const cwd = translate(String(params.cwd ?? shared));
       try {
@@ -76,7 +79,9 @@ export async function startHcTargetWorkspaces() {
         }
         if (argv[0] === "/bin/sh" && (script.includes("TMPDIR") || argv.slice(4).some((arg) => arg.startsWith(temp(id) + path.sep)))) {
           const result = spawnSync(argv[0], argv.slice(1), {
-            cwd, encoding: "utf8", env: { ...process.env, TMPDIR: temp(id) },
+            cwd,
+            encoding: "utf8",
+            env: { ...process.env, TMPDIR: temp(id) },
             ...(typeof params.input === "string" && { input: Buffer.from(params.input, "base64") }),
           });
           return execResult(result.status, result.stdout, result.stderr);
@@ -87,13 +92,31 @@ export async function startHcTargetWorkspaces() {
           return execResult(result.status, result.stdout, result.stderr);
         }
         if (script.includes("wc -c")) return execResult(0, `${lstatSync(path.join(cwd, argv[4]!)).size}\n`);
-        if (script.includes("for f in")) return execResult(0, readdirSync(cwd, { withFileTypes: true }).map((entry) => `${entry.isDirectory() ? "d" : "f"}\0${entry.name}\0`).join(""));
+        if (script.includes("for f in"))
+          return execResult(
+            0,
+            readdirSync(cwd, { withFileTypes: true })
+              .map((entry) => `${entry.isDirectory() ? "d" : "f"}\0${entry.name}\0`)
+              .join(""),
+          );
         return execResult(1, "", "unexpected fixture command");
       } catch (error) {
         return { error: { kind: "io", message: String(error) } };
       }
     });
-    return { ...fake, write, runGit, temp, close: async () => { try { await fake.close(); } finally { await rm(base, { recursive: true, force: true }); } } };
+    return {
+      ...fake,
+      write,
+      runGit,
+      temp,
+      close: async () => {
+        try {
+          await fake.close();
+        } finally {
+          await rm(base, { recursive: true, force: true });
+        }
+      },
+    };
   } catch (error) {
     await rm(base, { recursive: true, force: true });
     throw error;

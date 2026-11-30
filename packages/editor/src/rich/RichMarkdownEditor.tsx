@@ -630,7 +630,11 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
           ) : null}
           {provider && showProperties ? (
             <div className="editor-ok-properties" data-testid="editor-properties" style={{ flex: "0 0 auto" }}>
-              {propertiesReadOnly ? <ReadonlyProperties provider={provider} heading={propertyHeading} managedKeys={propertyKeys} managedHint={managedHint} /> : <PropertyPanel provider={provider as never} heading={propertyHeading} readOnlyKeys={propertyKeys} readOnlyHint={managedHint} addLabel={isChinese ? "添加笔记属性" : "Add note property"} />}
+              {propertiesReadOnly ? (
+                <ReadonlyProperties provider={provider} heading={propertyHeading} managedKeys={propertyKeys} managedHint={managedHint} />
+              ) : (
+                <PropertyPanel provider={provider as never} heading={propertyHeading} readOnlyKeys={propertyKeys} readOnlyHint={managedHint} addLabel={isChinese ? "添加笔记属性" : "Add note property"} />
+              )}
             </div>
           ) : null}
           {provider ? (

@@ -65,7 +65,11 @@ esac
 `;
 
 export const DEFAULT_SYNC: SyncConfig = {
-  remote: "", branch: "main", mode: "off", pullIntervalSec: 30, pushIntervalSec: 60,
+  remote: "",
+  branch: "main",
+  mode: "off",
+  pullIntervalSec: 30,
+  pushIntervalSec: 60,
   exclude: ["/Memories/", "/Evidence/", "/Memory/Core/", "/SkillDrafts/"],
 };
 
@@ -569,8 +573,7 @@ export class VaultSync {
       }
       const location = policy?.inspect(file) ? resolveInVault(this.root, file) : undefined;
       const stat = location ? lstatSync(location, { throwIfNoEntry: false }) : undefined;
-      const denied = location && stat?.isFile() && (stat.size > 10 * 1024 * 1024
-        ? "文本超过同步治理核查上限" : policy!.check(file, readFileSync(location), "outbound"));
+      const denied = location && stat?.isFile() && (stat.size > 10 * 1024 * 1024 ? "文本超过同步治理核查上限" : policy!.check(file, readFileSync(location), "outbound"));
       if (denied) skipped.set(file, denied);
       else files.push(file);
     }
@@ -586,9 +589,7 @@ export class VaultSync {
       if (isSafePath(file)) continue;
       const base = classify(file, []);
       const configured = classify(file, exclude);
-      const reason = !base.include ? base.reason
-        : policy?.known(file) && !configured.include ? configured.reason
-          : policy && !included.has(file) ? await this.checkKnowledgeBlob(policy, file, entry, "outbound") : undefined;
+      const reason = !base.include ? base.reason : policy?.known(file) && !configured.include ? configured.reason : policy && !included.has(file) ? await this.checkKnowledgeBlob(policy, file, entry, "outbound") : undefined;
       if (!reason) continue;
       pruned.push(file);
       skipped.set(file, reason + "，将移出同步树并保留本地文件");
@@ -675,7 +676,8 @@ export class VaultSync {
     const before = await gitTree(this.git, base);
     const after = await gitTree(this.git, tree);
     for (const file of new Set([...before.keys(), ...after.keys()])) {
-      const prior = before.get(file), next = after.get(file);
+      const prior = before.get(file),
+        next = after.get(file);
       if (prior?.oid === next?.oid && prior?.mode === next?.mode) continue;
       const denied = next ? await this.checkKnowledgeBlob(policy, file, next, "inbound") : policy.known(file) && "远端删除需要保全本机受管内容";
       if (denied) throw errors.permissionDenied(`无法接纳远端路径 ${file}（${denied}）`);
@@ -741,8 +743,8 @@ export class VaultSync {
       if (merge) {
         await this.verifyMergedSafe(merge.tree, expected, ours);
         await this.verifyIncomingKnowledge(merge.tree, localHead, policy);
-        if (changed.length || policy && !fastForward) verifiedTree = merge.tree;
-      } else if (ours.size || theirs.size || policy && !fastForward) throw errors.invalidInput("无法核对受管内容的 Git 合并结果");
+        if (changed.length || (policy && !fastForward)) verifiedTree = merge.tree;
+      } else if (ours.size || theirs.size || (policy && !fastForward)) throw errors.invalidInput("无法核对受管内容的 Git 合并结果");
     }
     if ((await this.head()) !== localHead || (await this.head("MERGE_HEAD"))) throw errors.invalidInput("本地 Git 状态已变化，请处理当前操作后重试");
     policy?.assertCurrent();

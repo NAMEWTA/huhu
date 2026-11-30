@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { setImmediate as yieldNow } from "node:timers/promises";
 import type { KnowledgeIndexReason, KnowledgeIndexRun, KnowledgeScope, KnowledgeVectorSpace } from "@huhu/contracts";
-import {
-  bundledKnowledgeVectorPath, KnowledgeVectorIndex, knowledgeChunks, knowledgeVector,
-  type KnowledgeVectorChunk,
-} from "@huhu/vault";
+import { bundledKnowledgeVectorPath, KnowledgeVectorIndex, knowledgeChunks, knowledgeVector, type KnowledgeVectorChunk } from "@huhu/vault";
 import { scopeMatches } from "./memory.js";
 import type { KnowledgeModelBudget } from "./model.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -32,9 +29,10 @@ const REBUILD_MS = 40_000;
 const MAX_INDEX_BYTES = 8_000_000;
 const MAX_VECTOR_BYTES = 64 * 1024 * 1024;
 
-
 class RebuildFailure extends Error {
-  constructor(readonly reason: Reason) { super(reason); }
+  constructor(readonly reason: Reason) {
+    super(reason);
+  }
 }
 
 export class KnowledgeSearchIndex {
@@ -48,11 +46,15 @@ export class KnowledgeSearchIndex {
     private readonly life: AbortSignal,
     private readonly extension = bundledKnowledgeVectorPath(process.env["HUHU_KNOWLEDGE_VECTOR_RESOURCES"]),
   ) {
-    life.addEventListener("abort", () => {
-      this.current?.stop.abort();
-      this.active?.vector.close();
-      this.active = undefined;
-    }, { once: true });
+    life.addEventListener(
+      "abort",
+      () => {
+        this.current?.stop.abort();
+        this.active?.vector.close();
+        this.active = undefined;
+      },
+      { once: true },
+    );
   }
 
   space(): Space | undefined {
@@ -80,7 +82,7 @@ export class KnowledgeSearchIndex {
       generation: generation?.generation ?? 0,
       indexedSeq: generation?.indexedSeq ?? 0,
       indexing: !!this.current,
-      vector: !space ? "off" as const : generation?.vector.backend ?? "unavailable" as const,
+      vector: !space ? ("off" as const) : (generation?.vector.backend ?? ("unavailable" as const)),
     };
   }
 
@@ -109,17 +111,27 @@ export class KnowledgeSearchIndex {
 
   private embed(texts: string[], space: Space, signal: AbortSignal, maxMs: number) {
     const bytes = texts.reduce((sum, text) => sum + Buffer.byteLength(text) + 1, 0);
-    return this.model!.run({
-      maxInputTokens: bytes, maxOutputTokens: 0, maxTotalTokens: bytes, maxCalls: 1, maxRetries: 0,
-      maxMs, timeoutMs: maxMs, maxResponseBytes: Math.min(4 * 1024 * 1024, 4096 + 32 * space.dimensions * texts.length),
-    }, signal, async (model) => {
-      const values = await model.embed(texts, space.dimensions);
-      return texts.map((_, index) => {
-        const vector = knowledgeVector(values[index] ?? [], space.dimensions);
-        if (!vector) throw new RebuildFailure("model-unavailable");
-        return vector;
-      });
-    });
+    return this.model!.run(
+      {
+        maxInputTokens: bytes,
+        maxOutputTokens: 0,
+        maxTotalTokens: bytes,
+        maxCalls: 1,
+        maxRetries: 0,
+        maxMs,
+        timeoutMs: maxMs,
+        maxResponseBytes: Math.min(4 * 1024 * 1024, 4096 + 32 * space.dimensions * texts.length),
+      },
+      signal,
+      async (model) => {
+        const values = await model.embed(texts, space.dimensions);
+        return texts.map((_, index) => {
+          const vector = knowledgeVector(values[index] ?? [], space.dimensions);
+          if (!vector) throw new RebuildFailure("model-unavailable");
+          return vector;
+        });
+      },
+    );
   }
 
   async search(query: string, keys: ReadonlySet<string>, signal: AbortSignal, stillCurrent: () => boolean, maxMs?: number) {
@@ -146,8 +158,8 @@ export class KnowledgeSearchIndex {
     const result = (state: Run["state"], reason?: Reason): Run => ({ operationId, state, ...(reason && { reason }) });
     if (this.current) return result("failed", "index-busy");
     const space = this.space();
-    if (!space) return this.latest = result("failed", "model-unconfigured");
-    if (input.targetSpace && input.targetSpace !== space.id) return this.latest = result("failed", "space-mismatch");
+    if (!space) return (this.latest = result("failed", "model-unconfigured"));
+    if (input.targetSpace && input.targetSpace !== space.id) return (this.latest = result("failed", "space-mismatch"));
 
     const stop = new AbortController();
     this.current = { run: result("running"), stop };
@@ -183,7 +195,10 @@ export class KnowledgeSearchIndex {
             const indexed: KnowledgeVectorChunk[] = [];
             for (let start = 0; start < parts.length; start += BATCH) {
               await yieldNow(undefined, { signal: lifetime });
-              if (!current(batch.stamp) || !documentCurrent()) { changed = true; break; }
+              if (!current(batch.stamp) || !documentCurrent()) {
+                changed = true;
+                break;
+              }
               check();
               const items = parts.slice(start, start + BATCH);
               const texts = items.map(({ text }) => text);
@@ -191,7 +206,10 @@ export class KnowledgeSearchIndex {
               if (spent > tokenBudget) throw new RebuildFailure("budget-exhausted");
               const vectors = await this.embed(texts, space, lifetime, Math.max(1, Math.floor(deadline - performance.now())));
               check();
-              if (!current(batch.stamp) || !documentCurrent()) { changed = true; break; }
+              if (!current(batch.stamp) || !documentCurrent()) {
+                changed = true;
+                break;
+              }
               items.forEach(({ offset }, index) => indexed.push({ offset, key: document.key, vector: vectors[index]! }));
             }
             if (changed) break;
@@ -206,10 +224,11 @@ export class KnowledgeSearchIndex {
         const vectors = new KnowledgeVectorIndex(space.dimensions, this.extension);
         candidate = vectors;
         let written = 0;
-        for (const row of rows.values()) for (const chunk of row.chunks) {
-          if (++written % 48 === 0) await yieldNow(undefined, { signal: lifetime });
-          vectors.add(chunk);
-        }
+        for (const row of rows.values())
+          for (const chunk of row.chunks) {
+            if (++written % 48 === 0) await yieldNow(undefined, { signal: lifetime });
+            vectors.add(chunk);
+          }
         check();
         if (!current(batch.stamp) || !batch.documents.every((doc) => doc.current())) {
           vectors.close();
@@ -220,12 +239,12 @@ export class KnowledgeSearchIndex {
         this.active = { space, rows, vector: vectors, generation: ++this.generation, indexedSeq: batch.seq };
         previous?.vector.close();
         candidate = undefined;
-        return this.latest = result("committed");
+        return (this.latest = result("committed"));
       }
     } catch (error) {
-      if (stop.signal.aborted || signal.aborted || this.life.aborted) return this.latest = result("cancelled");
+      if (stop.signal.aborted || signal.aborted || this.life.aborted) return (this.latest = result("cancelled"));
       const reason = time.aborted ? "budget-exhausted" : error instanceof RebuildFailure ? error.reason : candidate ? "index-failed" : "model-unavailable";
-      return this.latest = result("failed", reason);
+      return (this.latest = result("failed", reason));
     } finally {
       candidate?.close();
       this.current = undefined;

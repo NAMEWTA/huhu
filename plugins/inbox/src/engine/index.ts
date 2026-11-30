@@ -192,10 +192,6 @@ export function apply(_ctx: Context, api: HuhuApi, opts: InboxOptions = {}): Inb
   api.defineCapability(bindCapability(inboxCapabilityDescriptors.dismiss, (c, i) => change(c, i, undefined, async () => view(c, await svc.dismiss(i.id)))));
   api.defineCapability(bindCapability(inboxCapabilityDescriptors.restore, (c, i) => change(c, i, "dismissed", async () => view(c, await svc.restore(i.id)))));
   api.defineCapability(bindCapability(inboxCapabilityDescriptors.undo, (c, i) => change(c, i, "processed", async () => view(c, await svc.undo(i.id)))));
-  api.defineCapability(
-    bindCapability(inboxCapabilityDescriptors.delete, (c, i) =>
-      change(c, i, undefined, () => svc.delete(i.id, systemDeletionOptions(c, inboxCapabilityDescriptors.delete.name, i))),
-    ),
-  );
+  api.defineCapability(bindCapability(inboxCapabilityDescriptors.delete, (c, i) => change(c, i, undefined, () => svc.delete(i.id, systemDeletionOptions(c, inboxCapabilityDescriptors.delete.name, i)))));
   return svc;
 }

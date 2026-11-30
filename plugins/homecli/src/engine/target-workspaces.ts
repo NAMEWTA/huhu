@@ -68,7 +68,7 @@ export class TargetWorkspaces {
     const space = this.spaces.remote(input.spaceId, input.spaceRevision);
     const target = new TargetMachine(await selectTargetMachine(this.core, space.machineId, signal), signal);
     if (target.binding.coreId !== space.coreId) throw errors.versionConflict("原 Core 已变化，请重新绑定工作区");
-    if (verifyRoot && await target.directory(space.os, space.root) !== space.root) throw errors.versionConflict("目标根目录已变化，请重新绑定工作区");
+    if (verifyRoot && (await target.directory(space.os, space.root)) !== space.root) throw errors.versionConflict("目标根目录已变化，请重新绑定工作区");
     return { space, target };
   }
 
@@ -122,7 +122,7 @@ export class TargetWorkspaces {
     }
     const existing = new Set(current.value?.tabs.flatMap(({ pane }) => leaves(pane)).map(({ sessionId }) => sessionId));
     if (launched) existing.add(launched);
-    const sessions = next.tabs.flatMap(({ pane }) => leaves(pane)).flatMap(({ sessionId }) => sessionId ? [sessionId] : []);
+    const sessions = next.tabs.flatMap(({ pane }) => leaves(pane)).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []));
     if (sessions.some((id) => !existing.has(id))) throw errors.invalidInput("只能放置本工作区已核对的终端");
     try {
       const result = z.object({ version: z.int().positive() }).parse(await client.call("doc.set", { name: document, version: baseVersion, value: next }, signal));
@@ -143,10 +143,13 @@ export class TargetWorkspaces {
   }
 
   private async detect(target: TargetMachine, os: TargetPlatform, cwd: string) {
-    const raw = await target.command(os,
+    const raw = await target.command(
+      os,
       'for p in codex claude pi; do command -v "$p" || printf "\\n"; done',
       "foreach($p in @('codex','claude','pi')) { $c=Get-Command $p -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if($c) {$c.Source} else {[Console]::WriteLine('')} }",
-      [], cwd);
+      [],
+      cwd,
+    );
     return providers.map((provider, index) => {
       const file = raw.split(/\r?\n/u)[index]?.trim();
       return { provider, path: file && targetPath(os).isAbsolute(file) ? file : null };
@@ -200,8 +203,12 @@ export class TargetWorkspaces {
   private verifiedRow(terminal: TerminalFacts, inventory: ReadonlyMap<string, RemoteRow>) {
     const row = inventory.get(terminal.view.address);
     if (!row) return undefined;
-    try { terminal.verifyTerminal(row); return row; }
-    catch { return undefined; }
+    try {
+      terminal.verifyTerminal(row);
+      return row;
+    } catch {
+      return undefined;
+    }
   }
 
   async terminals(input: TargetSelection, signal?: AbortSignal) {
@@ -209,17 +216,19 @@ export class TargetWorkspaces {
     const { client } = target.binding;
     const current = targetLayoutDocument.parse(await client.call("doc.get", { name: this.docKey(space) }, signal));
     if (!current.value) return [];
-    const ids = current.value.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => sessionId ? [sessionId] : []));
+    const ids = current.value.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : [])));
     const inventory = await this.inventory(client, signal);
-    const rows = await Promise.all(ids.map(async (id) => {
-      const facts = await this.workspaceTerminal(space, id, signal).catch(() => undefined);
-      if (!facts) return undefined;
-      const row = this.verifiedRow(facts, inventory);
-      const status = row?.status?.state;
-      const attention = facts.state === "finished" ? `finished:${facts.identity.processGeneration}`
-        : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? facts.identity.processGeneration}` : undefined;
-      return { ...facts.view, ...(attention && { attention }) };
-    }));
+    const rows = await Promise.all(
+      ids.map(async (id) => {
+        const facts = await this.workspaceTerminal(space, id, signal).catch(() => undefined);
+        if (!facts) return undefined;
+        const row = this.verifiedRow(facts, inventory);
+        const status = row?.status?.state;
+        const attention =
+          facts.state === "finished" ? `finished:${facts.identity.processGeneration}` : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? facts.identity.processGeneration}` : undefined;
+        return { ...facts.view, ...(attention && { attention }) };
+      }),
+    );
     signal?.throwIfAborted();
     return rows.filter((item) => item !== undefined);
   }
@@ -229,7 +238,7 @@ export class TargetWorkspaces {
     if (!selected) throw errors.versionConflict(String(current.version));
     const { target, space } = await this.target(input, signal, false);
     const client = target.binding.client;
-    const ids = new Set(selected.leaves.flatMap(({ sessionId }) => sessionId ? [sessionId] : []));
+    const ids = new Set(selected.leaves.flatMap(({ sessionId }) => (sessionId ? [sessionId] : [])));
     const index = await this.inventory(client, signal);
     const effects = new Map<string, CloseEffect>();
     const roots = new Map<string, { terminal: TerminalFacts; children: Terminal[] }>();
@@ -243,15 +252,16 @@ export class TargetWorkspaces {
       const children = state === "running" ? affectedChildren(address, index) : [];
       const blocked = children.some((child) => {
         const childId = child.labels?.[terminalIdLabel];
-        return !processBinding(child) || !!child.labels?.["huhu.session"]
-          || (!!childId && !ids.has(childId))
-          || (!!child.labels?.["huhu.vault"] && child.labels["huhu.vault"] !== this.vaultId);
+        return !processBinding(child) || !!child.labels?.["huhu.session"] || (!!childId && !ids.has(childId)) || (!!child.labels?.["huhu.vault"] && child.labels["huhu.vault"] !== this.vaultId);
       });
-      const action = state === "ended" ? "closed"
-        : terminal && state === "running" && manual && !blocked && this.verifiedRow(terminal, index)?.state === "live" ? "terminate" : "hide";
+      const action = state === "ended" ? "closed" : terminal && state === "running" && manual && !blocked && this.verifiedRow(terminal, index)?.state === "live" ? "terminate" : "hide";
       if (action === "terminate" && terminal) roots.set(address, { terminal, children });
       effects.set(address, {
-        address, name: terminal?.view.label ?? id, state, action, ownership,
+        address,
+        name: terminal?.view.label ?? id,
+        state,
+        action,
+        ownership,
         ...(terminal && { generation: terminal.identity.processGeneration }),
       });
     }
@@ -300,10 +310,14 @@ export class TargetWorkspaces {
         const inventory = await this.inventory(plan.client, signal);
         const children = affectedChildren(address, inventory);
         const terminal = await this.workspaceTerminal(plan.space, root.terminal.view.id, signal);
-        if (terminal.state !== "live" || terminal.identity.processGeneration !== root.terminal.identity.processGeneration
-          || this.verifiedRow(terminal, inventory)?.state !== "live"
-          || !isDeepStrictEqual(children.map(childImpact), root.children.map(childImpact))
-          || !hasRemoteTerminalControl(this.machines, terminal, input.controls?.[terminal.view.id])) throw errors.permissionDenied("远端进程或控制权已变化");
+        if (
+          terminal.state !== "live" ||
+          terminal.identity.processGeneration !== root.terminal.identity.processGeneration ||
+          this.verifiedRow(terminal, inventory)?.state !== "live" ||
+          !isDeepStrictEqual(children.map(childImpact), root.children.map(childImpact)) ||
+          !hasRemoteTerminalControl(this.machines, terminal, input.controls?.[terminal.view.id])
+        )
+          throw errors.permissionDenied("远端进程或控制权已变化");
         for (const child of children) {
           const id = child.labels?.[terminalIdLabel];
           if (!id) continue;
@@ -349,14 +363,17 @@ export class TargetWorkspaces {
       const facts = await this.workspaceTerminal(space, input.sessionId, signal);
       const actual = await client.call<Terminal>("terminal.get", { terminal: facts.view.address }, signal);
       facts.verifyTerminal(actual);
-      if (facts.state !== "live" || facts.identity.processGeneration !== terminal.identity.processGeneration
-        || !hasRemoteTerminalControl(this.machines, facts, input.controlId)) throw errors.permissionDenied("原终端的控制权或进程无法核实");
+      if (facts.state !== "live" || facts.identity.processGeneration !== terminal.identity.processGeneration || !hasRemoteTerminalControl(this.machines, facts, input.controlId)) throw errors.permissionDenied("原终端的控制权或进程无法核实");
       return actual;
     };
     const actual = await verify();
     if (keep && actual.labels?.[parkedLabel] !== document) throw errors.permissionDenied("只能放回此工作区收起的终端");
-    const next = position.kind === "keep" ? !existing && placeSession(current.layout, position.target, input.sessionId, position.placementId)?.layout
-      : existing?.tab === position.tab && existing.leaf === position.leaf ? closeSelection(current.layout, { kind: "pane", tab: position.tab, leaf: position.leaf })?.layout : null;
+    const next =
+      position.kind === "keep"
+        ? !existing && placeSession(current.layout, position.target, input.sessionId, position.placementId)?.layout
+        : existing?.tab === position.tab && existing.leaf === position.leaf
+          ? closeSelection(current.layout, { kind: "pane", tab: position.tab, leaf: position.leaf })?.layout
+          : null;
     if (!next || !SpaceLayoutSchema.safeParse(next).success) throw errors.versionConflict(String(current.version));
     if (!keep) {
       await client.call("terminal.label", { terminal: actual.address, labels: { [parkedLabel]: document } }, signal);
@@ -379,10 +396,13 @@ export class TargetWorkspaces {
     const relative = directory ? targetRelative(directory) : ".";
     const cwd = await target.directory(space.os, relative, space.root);
     assertInside(space.os, space.root, cwd);
-    const raw = await target.command(space.os,
+    const raw = await target.command(
+      space.os,
       'n=0; for f in ./* ./.[!.]* ./..?*; do [ -e "$f" ] || continue; [ ! -L "$f" ] || continue; if [ -d "$f" ]; then k=d; elif [ -f "$f" ]; then k=f; else continue; fi; printf "%s\\0%s\\0" "$k" "${f#./}"; n=$((n+1)); [ "$n" -lt 501 ] || break; done',
       'Get-ChildItem -LiteralPath . -Force | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | Select-Object -First 501 | ForEach-Object { if($_.PSIsContainer){$k="d"}else{$k="f"}; [Console]::Write($k+[char]0+$_.Name+[char]0) }',
-      [], cwd);
+      [],
+      cwd,
+    );
     const fields = raw.split("\0");
     const entries: { path: string; name: string; directory: boolean }[] = [];
     for (let i = 0; i + 1 < fields.length && entries.length < 500; i += 2) {
@@ -409,8 +429,8 @@ export class TargetWorkspaces {
 
   private async reviewedGit(input: TargetSelection, signal?: AbortSignal) {
     const { target, space } = await this.gitContext(input, signal);
-    const git = (argv: string[], stdin?: string) => target.run(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false",
-      "-c", "core.quotepath=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], space.root, 30, stdin);
+    const git = (argv: string[], stdin?: string) =>
+      target.run(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], space.root, 30, stdin);
     return workbenchGit(git, [space.machineId, space.coreId, space.root]);
   }
 
@@ -442,8 +462,7 @@ export class TargetWorkspaces {
     const { space } = await this.target(input, signal);
     const tree = (await this.worktrees(input, signal)).find((item) => item.root === root);
     if (!tree) throw errors.notFound("目标机上找不到此 worktree");
-    return this.spaces.listRemote(space.machineId).find((item) => item.root === root)
-      ?? this.save({ name: tree.branch ?? targetPath(space.os).basename(root), machineId: space.machineId, directory: root }, signal);
+    return this.spaces.listRemote(space.machineId).find((item) => item.root === root) ?? this.save({ name: tree.branch ?? targetPath(space.os).basename(root), machineId: space.machineId, directory: root }, signal);
   }
 
   async createWorktree(input: TargetSelection, root: string, branch: string, signal?: AbortSignal) {
@@ -459,7 +478,7 @@ export class TargetWorkspaces {
   async removePreview(input: TargetSelection, root: string, signal?: AbortSignal) {
     const { git, target, space } = await this.gitContext(input, signal);
     const tree = (await this.worktrees(input, signal)).find((entry) => entry.root === root && !entry.primary);
-    if (!tree || await target.directory(space.os, root) !== root) throw errors.invalidInput("请选择目标机的有效关联 worktree");
+    if (!tree || (await target.directory(space.os, root)) !== root) throw errors.invalidInput("请选择目标机的有效关联 worktree");
     const status = await workbenchGitStatus(async (argv) => ({ code: 0, stdout: await git(argv, root) }));
     const ignored = (await git(["ls-files", "--others", "--ignored", "--exclude-standard", "-z"], root)).split("\0").filter(Boolean);
     const dirty = [...new Set([...status.map(({ path }) => path), ...ignored])].sort();

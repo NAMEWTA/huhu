@@ -5,10 +5,10 @@ import { targetRelative, type TargetMachine, type TargetPlatform } from "./targe
 const unix = [
   "total=0",
   "for file do",
-  '  dir=${file%/*}',
+  "  dir=${file%/*}",
   '  while [ "$dir" != "$file" ] && [ -n "$dir" ]; do',
   '    [ ! -L "$dir" ] || exit 8',
-  '    next=${dir%/*}',
+  "    next=${dir%/*}",
   '    [ "$next" != "$dir" ] || break',
   "    dir=$next",
   "  done",

@@ -2,7 +2,10 @@ import { errors } from "@huhu/contracts";
 import { codeRanges, splitDocument } from "@huhu/vault/markdown";
 
 const normalize = (value: string) => value.normalize("NFKC").trim().toLowerCase();
-const anchor = (value: string) => normalize(value).replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s+/gu, "-");
+const anchor = (value: string) =>
+  normalize(value)
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s+/gu, "-");
 
 export function readMarkdownSection(text: string, requested: string) {
   const { body } = splitDocument(text);

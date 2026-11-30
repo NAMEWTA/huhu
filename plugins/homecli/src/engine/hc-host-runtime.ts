@@ -26,8 +26,13 @@ function output(file: string, args: string[], env: NodeJS.ProcessEnv, signal: Ab
 function usualDirs(home: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform) {
   if (platform === "win32") return [env["HC_INSTALL_DIR"], path.join(env["LOCALAPPDATA"] ?? path.join(home, "AppData", "Local"), "Programs", "herdr-core"), path.join(home, ".cargo", "bin")];
   return [
-    env["HC_INSTALL_DIR"], path.join(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin",
-    path.join(home, ".local", "share", "mise", "shims"), path.join(home, ".nix-profile", "bin"), "/run/current-system/sw/bin",
+    env["HC_INSTALL_DIR"],
+    path.join(home, ".local", "bin"),
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    path.join(home, ".local", "share", "mise", "shims"),
+    path.join(home, ".nix-profile", "bin"),
+    "/run/current-system/sw/bin",
     path.join(home, ".cargo", "bin"),
     ...(platform === "darwin" ? [path.join(home, ".local", "share", "herdr-core", "current", "Contents", "MacOS")] : []),
   ];
@@ -47,7 +52,11 @@ export async function discoverHc(input: { configured?: string; home: string; env
   const { configured, home, env, platform, signal } = input;
   const checked = new Set<string>();
   const suffix = platform === "win32" ? ".exe" : "";
-  const paths = (value: string | undefined) => (value ?? "").split(platform === "win32" ? ";" : ":").filter((dir) => path.isAbsolute(dir)).slice(0, 128);
+  const paths = (value: string | undefined) =>
+    (value ?? "")
+      .split(platform === "win32" ? ";" : ":")
+      .filter((dir) => path.isAbsolute(dir))
+      .slice(0, 128);
   async function find(candidates: string[], source: HcExecutable["source"]) {
     for (const candidate of candidates) {
       signal.throwIfAborted();
@@ -59,7 +68,11 @@ export async function discoverHc(input: { configured?: string; home: string; env
         const physical = await realpath(candidate);
         let manager = managerOf(physical, candidate);
         if (!manager) {
-          try { await access(path.dirname(physical), 2); } catch { manager = "系统包管理器"; }
+          try {
+            await access(path.dirname(physical), 2);
+          } catch {
+            manager = "系统包管理器";
+          }
         }
         return { path: candidate, version, source, manager };
       } catch {
@@ -68,14 +81,14 @@ export async function discoverHc(input: { configured?: string; home: string; env
     }
     return null;
   }
-  const candidates = (directories: (string | undefined)[]) => directories.flatMap((dir) => dir && path.isAbsolute(dir) ? [path.join(dir, `hc${suffix}`), path.join(dir, `herdr-core${suffix}`)] : []);
+  const candidates = (directories: (string | undefined)[]) => directories.flatMap((dir) => (dir && path.isAbsolute(dir) ? [path.join(dir, `hc${suffix}`), path.join(dir, `herdr-core${suffix}`)] : []));
   if (configured) {
     const absolute = configured.startsWith("~/") ? path.join(home, configured.slice(2)) : configured;
     const result = path.isAbsolute(absolute) ? await find([absolute], "configured") : null;
     if (!result) throw unavailable(`配置的 HC 无法运行或版本标识无效，请修改 HUHU_HOMECLI_HC_BIN：${configured}`);
     return result;
   }
-  const quick = await find(candidates(paths(env["PATH"] ?? env["Path"])), "path") ?? await find(candidates(usualDirs(home, env, platform)), "install");
+  const quick = (await find(candidates(paths(env["PATH"] ?? env["Path"])), "path")) ?? (await find(candidates(usualDirs(home, env, platform)), "install"));
   if (quick || platform === "win32") return quick;
   let login: string;
   try {
@@ -94,12 +107,18 @@ async function child(command: string, args: string[], env: NodeJS.ProcessEnv, si
     const group = process.platform !== "win32";
     const processHandle = spawn(command, args, { env, detached: group, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let summary = "";
-    const collect = (chunk: Buffer) => { summary = (summary + chunk.toString("utf8")).slice(-4096); };
+    const collect = (chunk: Buffer) => {
+      summary = (summary + chunk.toString("utf8")).slice(-4096);
+    };
     processHandle.stdout.on("data", collect);
     processHandle.stderr.on("data", collect);
     const cancel = () => {
       if (group && processHandle.pid) {
-        try { process.kill(-processHandle.pid, "SIGTERM"); } catch { /* Child already exited. */ }
+        try {
+          process.kill(-processHandle.pid, "SIGTERM");
+        } catch {
+          /* Child already exited. */
+        }
       } else if (processHandle.pid) {
         const stop = spawn("taskkill.exe", ["/pid", String(processHandle.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" });
         stop.once("error", () => processHandle.kill());
@@ -127,7 +146,13 @@ export class HcHostRuntime {
   private attempt: AbortController | undefined;
   private pending: { kind: "prepare" | "update"; result: Promise<HcExecutable> } | undefined;
 
-  constructor(private readonly configured: string | undefined, private readonly lifetime: AbortSignal, private readonly host = { home: os.homedir(), env: process.env, platform: process.platform }, private readonly download: typeof fetch = fetch, private readonly execute = child) {}
+  constructor(
+    private readonly configured: string | undefined,
+    private readonly lifetime: AbortSignal,
+    private readonly host = { home: os.homedir(), env: process.env, platform: process.platform },
+    private readonly download: typeof fetch = fetch,
+    private readonly execute = child,
+  ) {}
 
   cancel() {
     this.attempt?.abort(unavailable("HC 准备已取消。重试将先检查当前安装。"));
@@ -145,14 +170,16 @@ export class HcHostRuntime {
     const attempt = new AbortController();
     this.attempt = attempt;
     this.reason = undefined;
-    const result = action(AbortSignal.any([attempt.signal, this.lifetime, AbortSignal.timeout(180_000)])).catch((error: unknown) => {
-      this.phase = attempt.signal.aborted ? "cancelled" : "failed";
-      this.reason = error instanceof Error ? error.message : String(error);
-      throw unavailable(this.reason);
-    }).finally(() => {
-      this.attempt = undefined;
-      this.pending = undefined;
-    });
+    const result = action(AbortSignal.any([attempt.signal, this.lifetime, AbortSignal.timeout(180_000)]))
+      .catch((error: unknown) => {
+        this.phase = attempt.signal.aborted ? "cancelled" : "failed";
+        this.reason = error instanceof Error ? error.message : String(error);
+        throw unavailable(this.reason);
+      })
+      .finally(() => {
+        this.attempt = undefined;
+        this.pending = undefined;
+      });
     this.pending = { kind, result };
     return result;
   }
@@ -185,7 +212,7 @@ export class HcHostRuntime {
     if (platform !== "linux" && platform !== "darwin" && platform !== "win32") throw unavailable("此宿主没有官方 HC 安装器");
     const manifest = await this.download(`${releases}/latest.json`, { signal, redirect: "error" });
     if (!manifest.ok) throw unavailable("无法读取官方 HC 稳定版，请检查 Engine 宿主网络后重试");
-    const release = await manifest.json() as { generation?: number; version?: string };
+    const release = (await manifest.json()) as { generation?: number; version?: string };
     if (release.generation !== 1 || !release.version || !/^\d+\.\d+\.\d+$/u.test(release.version)) throw unavailable("官方稳定版的协议代次超出 Huhu 支持范围，请先更新 Huhu");
     const file = platform === "win32" ? "install.ps1" : "install.sh";
     const response = await this.download(`${releases}/${file}`, { signal, redirect: "error" });
@@ -225,17 +252,19 @@ export class HcHostRuntime {
   }
 
   update(core: HerdrCore) {
-    return this.within("update", async (signal) => withHostMaintenance(path.join(this.host.home, ".huhu", "hc-maintenance"), signal, async (lease) => {
-      const found = await this.discover(lease);
-      if (!found) throw unavailable("请先准备 HC");
-      if (found.manager) throw unavailable(`此安装由 ${found.manager} 管理，请使用对应包管理器更新后重新检测`);
-      this.phase = "install";
-      const env = { ...this.host.env, ...core.commandEnvironment() };
-      delete env["HERDR_RELEASES_URL"];
-      await this.execute(found.path, ["update", "--json"], env, lease);
-      const updated = await this.discover(lease);
-      if (!updated) throw unavailable("更新命令已退出，请检查 HC 安装并重新检测");
-      return this.selected(updated);
-    }));
+    return this.within("update", async (signal) =>
+      withHostMaintenance(path.join(this.host.home, ".huhu", "hc-maintenance"), signal, async (lease) => {
+        const found = await this.discover(lease);
+        if (!found) throw unavailable("请先准备 HC");
+        if (found.manager) throw unavailable(`此安装由 ${found.manager} 管理，请使用对应包管理器更新后重新检测`);
+        this.phase = "install";
+        const env = { ...this.host.env, ...core.commandEnvironment() };
+        delete env["HERDR_RELEASES_URL"];
+        await this.execute(found.path, ["update", "--json"], env, lease);
+        const updated = await this.discover(lease);
+        if (!updated) throw unavailable("更新命令已退出，请检查 HC 安装并重新检测");
+        return this.selected(updated);
+      }),
+    );
   }
 }

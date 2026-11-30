@@ -9,11 +9,14 @@ export function isCoreIndex(path: string, root: string) {
 }
 
 export function pruneCoreReferences(text: string, denied: ReadonlySet<string>) {
-  return text.split(/(?<=\n)/u).filter((line) => {
-    const target = /^- <([^<>]+)>[\t ]*\r?\n?$/u.exec(line)?.[1];
-    const ref = KnowledgeRef.safeParse(target);
-    if (!ref.success) return true;
-    const { kind, id } = decodeKnowledgeRef(ref.data);
-    return kind !== "memory" || !denied.has(id);
-  }).join("");
+  return text
+    .split(/(?<=\n)/u)
+    .filter((line) => {
+      const target = /^- <([^<>]+)>[\t ]*\r?\n?$/u.exec(line)?.[1];
+      const ref = KnowledgeRef.safeParse(target);
+      if (!ref.success) return true;
+      const { kind, id } = decodeKnowledgeRef(ref.data);
+      return kind !== "memory" || !denied.has(id);
+    })
+    .join("");
 }

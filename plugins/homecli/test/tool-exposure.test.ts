@@ -21,7 +21,17 @@ import type { Space } from "../src/shared/space.js";
 const roots: string[] = [];
 const engines = new Set<RunningEngine>();
 const noExposure = { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } };
-const closed = ["homecli.runtime.catalog.refresh", "homecli.workspaces.targets", "homecli.runs.dispatch", "homecli.runs.inspect", "homecli.runs.answer", "homecli.runs.answer.inspect", "homecli.runs.stop", "homecli.runs.stop.inspect", "homecli.sessions.release"];
+const closed = [
+  "homecli.runtime.catalog.refresh",
+  "homecli.workspaces.targets",
+  "homecli.runs.dispatch",
+  "homecli.runs.inspect",
+  "homecli.runs.answer",
+  "homecli.runs.answer.inspect",
+  "homecli.runs.stop",
+  "homecli.runs.stop.inspect",
+  "homecli.sessions.release",
+];
 const entries = ["CLI", "HTTP MCP"] as const;
 type Entry = (typeof entries)[number];
 let historyHome: string;
@@ -90,11 +100,12 @@ test("四种入口共享 homecli 能力与 Space 修订，撤权后拒绝原意�
   const joined = await fetch(`${link.origin}/api/v1/session`, { method: "POST", headers: { origin: link.origin, authorization: `Bearer ${invite}` } });
   expect(joined.status).toBe(204);
   const webHeaders = { origin: link.origin, cookie: joined.headers.get("set-cookie")!.split(";")[0]! };
-  const web = (name: string, input: unknown, key = randomUUID()) => fetch(`${link.origin}/api/v1/call`, {
-    method: "POST",
-    headers: { ...webHeaders, "content-type": "application/json" },
-    body: JSON.stringify({ capability: name, input, requestId: randomUUID(), idempotencyKey: key }),
-  });
+  const web = (name: string, input: unknown, key = randomUUID()) =>
+    fetch(`${link.origin}/api/v1/call`, {
+      method: "POST",
+      headers: { ...webHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ capability: name, input, requestId: randomUUID(), idempotencyKey: key }),
+    });
   const catalogue = async (origin: string, headers: Record<string, string>) => {
     const response = await fetch(`${origin}/api/v1/capabilities`, { headers });
     expect(response.status).toBe(200);
@@ -114,7 +125,7 @@ test("四种入口共享 homecli 能力与 Space 修订，撤权后拒绝原意�
   const changed = (space: Space, name: string) => ({ id: space.id, name, root, expectedRevision: space.revision });
   const webEdit = changed(saved, "Invited Web");
   const webIntent = randomUUID();
-  const byWeb = unwrap<Space>(await (await web(capability, webEdit, webIntent)).json() as CapabilityResult<Space>);
+  const byWeb = unwrap<Space>((await (await web(capability, webEdit, webIntent)).json()) as CapabilityResult<Space>);
   const cliEdit = changed(byWeb, "CLI");
   const cliIntent = randomUUID();
   const byCli = unwrap(await cli.call<Space>(capability, cliEdit, cliIntent));
@@ -371,7 +382,9 @@ test.each(entries)("%s 默认关闭 Agent 目录，保持内部工具不可选�
   await read("homecli.workspaces.local.files.list", { ...selection, directory: "" }, (r) => expect(r).toMatchObject({ ok: true }));
   await read("homecli.workspaces.local.files.open", { ...selection, path: "fixture.txt" }, (r) => expect(r).toMatchObject({ ok: true, data: { kind: "text", text: "fixture body" } }));
   await read("homecli.workspaces.local.files.open", { ...selection, path: ".huhu/vault.json" }, (r) => expect(r).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } }));
-  await read("homecli.workspaces.review.diff", selection, (r) => expect(r).toMatchObject({ ok: true, data: { isRepo: true, observedAt: expect.any(String), files: expect.arrayContaining([expect.objectContaining({ path: "fixture.txt" })]) } }));
+  await read("homecli.workspaces.review.diff", selection, (r) =>
+    expect(r).toMatchObject({ ok: true, data: { isRepo: true, observedAt: expect.any(String), files: expect.arrayContaining([expect.objectContaining({ path: "fixture.txt" })]) } }),
+  );
   await read("homecli.workspaces.local.worktree.list", selection, (r) => expect(r).toMatchObject({ ok: true, data: { repository: root, observedAt: expect.any(String) } }));
   await read("homecli.history.local.list", { spaceId: space.id }, (r) => expect(r).toMatchObject({ ok: true, data: { entries: [] } }));
   await read("homecli.sessions.environments.list", {}, (r) => expect(r).toMatchObject({ ok: true, data: { profiles: [] } }));
@@ -510,7 +523,9 @@ test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同
   const comment = await once<{ id: string }>("homecli.workspaces.review.comment.add", { ...commentScope, path: "review.txt", line: 1, side: "new", text, diffRevision });
   expect(JSON.stringify(comment)).not.toContain(text);
   const interim = await withTool("homecli.sessions.list", { spaceId: space.id }, async () => unwrap(await tool.call<SessionView[]>("homecli.sessions.list", { spaceId: space.id })).find(({ id }) => id === sess.id)!);
-  await withTool("homecli.workspaces.review.comments", commentScope, async () => expect(await tool.call("homecli.workspaces.review.comments", commentScope)).toMatchObject({ ok: true, data: [expect.objectContaining({ id: comment.id, text })] }));
+  await withTool("homecli.workspaces.review.comments", commentScope, async () =>
+    expect(await tool.call("homecli.workspaces.review.comments", commentScope)).toMatchObject({ ok: true, data: [expect.objectContaining({ id: comment.id, text })] }),
+  );
   const send = { ...commentScope, commentIds: [comment.id], expectedRevision: interim.revision };
   await withTool(
     "homecli.workspaces.review.send",

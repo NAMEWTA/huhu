@@ -534,9 +534,17 @@ test("停用 Agent 后冷导出剔除不合法的 Space 数据，保留有效目
     const retiredPortable = ".huhu/agent-cli/spaces/space-retiredportable.json";
     mkdirSync(path.dirname(path.join(source, retired)), { recursive: true });
     writeFileSync(path.join(source, retired), original);
-    writeFileSync(path.join(source, retiredPortable), JSON.stringify({
-      format: 2, id: "space-retiredportable", name: "Retired", createdAt: "2026-11-30", revision: 1, directory: { kind: "vault" },
-    }));
+    writeFileSync(
+      path.join(source, retiredPortable),
+      JSON.stringify({
+        format: 2,
+        id: "space-retiredportable",
+        name: "Retired",
+        createdAt: "2026-11-30",
+        revision: 1,
+        directory: { kind: "vault" },
+      }),
+    );
     writeFileSync(path.join(source, row), original);
     const listing = await call("homecli.workspaces.local.list", {});
     assert(listing.ok && Array.isArray(listing.data));

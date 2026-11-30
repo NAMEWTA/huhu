@@ -21,9 +21,18 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     await engineReady(page);
     const sources = [];
     for (const rel of ["铜湾.md", "南港.txt", "星桥.md"]) {
-      sources.push(await call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(page, "knowledge.sources.configure", {
-        registration: { kind: "vault", path: rel }, expectedRevision: "r0", permissions: { model: true, wiki: true, recall: true, evidence: true },
-      }, "m09a-source-" + sources.length));
+      sources.push(
+        await call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(
+          page,
+          "knowledge.sources.configure",
+          {
+            registration: { kind: "vault", path: rel },
+            expectedRevision: "r0",
+            permissions: { model: true, wiki: true, recall: true, evidence: true },
+          },
+          "m09a-source-" + sources.length,
+        ),
+      );
     }
     await call(page, "knowledge.model.configure", { endpoint: provider.endpoint, model: "wiki-fixture", enabled: true, expectedRevision: null });
     await call(page, "settings.update", { patch: { editor: { autosave: false } } });
@@ -56,9 +65,16 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     await call(page, "notes.save", { path: "铜湾.md", expectedVersion: read.version, text: body.replace("目前开放", "已经关闭") });
     const scope = await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", {});
     const source = scope.sources.find((row) => row.sourceId === sources[0]!.sourceId)!;
-    await call(page, "knowledge.sources.configure", {
-      sourceId: source.sourceId, expectedRevision: source.configurationRevision, permissions: source.permissions,
-    }, "m09a-source-regrant");
+    await call(
+      page,
+      "knowledge.sources.configure",
+      {
+        sourceId: source.sourceId,
+        expectedRevision: source.configurationRevision,
+        permissions: source.permissions,
+      },
+      "m09a-source-regrant",
+    );
     const receipt = await call<KnowledgeCapabilityOutput<"wiki.compile">>(page, "wiki.compile", {}, "m09a-after-source-change");
     await expect.poll(status).toMatchObject({ lastSuccessful: { occurrenceId: receipt.occurrenceId } });
     expect(readFileSync(path.join(vault, rel), "utf8")).toContain("铜湾已经关闭。");

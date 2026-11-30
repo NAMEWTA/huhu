@@ -49,10 +49,9 @@ export function regularVaultPurposeFile(files: VaultFiles, relative: string) {
 export function vaultPurposeResolver(view: KnowledgeSnapshot, files: VaultFiles) {
   const rules = vaultPurposeRules(view).sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0));
   const identities = rules.length
-    ? new Map(Object.entries(JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}") as Record<string, string>)
-      .map(([relative, id]) => [id, relative]))
+    ? new Map(Object.entries(JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}") as Record<string, string>).map(([relative, id]) => [id, relative]))
     : new Map<string, string>();
-  const match = (relative: string) => eligibleVaultPurposePath(relative) ? rules.filter(({ path }) => withinVaultPurposePath(relative, path)) : [];
+  const match = (relative: string) => (eligibleVaultPurposePath(relative) ? rules.filter(({ path }) => withinVaultPurposePath(relative, path)) : []);
   const permits = (matching: readonly KnowledgeVaultPurposeRule[], purpose: (typeof KnowledgePurpose.options)[number]) =>
     !matching.some((rule) => rule.permissions[purpose] === false) && matching.some((rule) => rule.permissions[purpose] === true);
   const checked = new Map<string, boolean>();
@@ -93,20 +92,21 @@ export function vaultPurposeResolver(view: KnowledgeSnapshot, files: VaultFiles)
   };
 }
 
-export function memoryVaultPurposes(view: KnowledgeSnapshot, policy: ReturnType<typeof vaultPurposeResolver>,
-  sources: ReadonlyMap<string, KnowledgeSource>, memoryId: string) {
+export function memoryVaultPurposes(view: KnowledgeSnapshot, policy: ReturnType<typeof vaultPurposeResolver>, sources: ReadonlyMap<string, KnowledgeSource>, memoryId: string) {
   const record = view.read(`${KNOWLEDGE_DIR}/records/memory/${memoryId}.json`);
   const refs = record ? memoryProvenance.parse(JSON.parse(record.bytes.toString("utf8"))).sourceRefs : [];
-  const proofs = refs.flatMap<{ id: string; revision?: string | undefined }>((ref) => {
-    const { id, revision, kind } = decodeKnowledgeRef(ref);
-    if (kind !== "wiki") return [{ id, revision }];
-    const page = view.read(`${KNOWLEDGE_DIR}/governance/resources/${id}.json`);
-    const resource = page && KnowledgeAccessResource.parse(JSON.parse(page.bytes.toString("utf8")));
-    return resource?.wiki?.sources.map((source) => ({ id: source.id, revision: undefined })) ?? [];
-  }).flatMap(({ id, revision }) => {
-    const source = sources.get(id);
-    if (source?.locator.kind !== "vault" || !policy.covers(source.locator.path)) return [];
-    return [{ current: (!revision || source.sourceRevision === revision) && policy.current(source), permissions: source.permissions }];
-  });
+  const proofs = refs
+    .flatMap<{ id: string; revision?: string | undefined }>((ref) => {
+      const { id, revision, kind } = decodeKnowledgeRef(ref);
+      if (kind !== "wiki") return [{ id, revision }];
+      const page = view.read(`${KNOWLEDGE_DIR}/governance/resources/${id}.json`);
+      const resource = page && KnowledgeAccessResource.parse(JSON.parse(page.bytes.toString("utf8")));
+      return resource?.wiki?.sources.map((source) => ({ id: source.id, revision: undefined })) ?? [];
+    })
+    .flatMap(({ id, revision }) => {
+      const source = sources.get(id);
+      if (source?.locator.kind !== "vault" || !policy.covers(source.locator.path)) return [];
+      return [{ current: (!revision || source.sourceRevision === revision) && policy.current(source), permissions: source.permissions }];
+    });
   return (purpose: (typeof KnowledgePurpose.options)[number]) => proofs.every((proof) => proof.current && proof.permissions[purpose] === true);
 }

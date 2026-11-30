@@ -147,8 +147,12 @@ export function LaunchMenu({
                   </button>
                 );
               })}
-              {onTemplate && templates?.map(({ name, description, error }) => <button type="button" key={name} className="homecli-launch-menu-row"
-                title={error ?? description} disabled={!!error} onClick={() => onTemplate(name)}>模板 · {name}</button>)}
+              {onTemplate &&
+                templates?.map(({ name, description, error }) => (
+                  <button type="button" key={name} className="homecli-launch-menu-row" title={error ?? description} disabled={!!error} onClick={() => onTemplate(name)}>
+                    模板 · {name}
+                  </button>
+                ))}
               {onOpenEnvironment ? (
                 <button type="button" className="homecli-launch-menu-row" onClick={onOpenEnvironment}>
                   使用启动环境…

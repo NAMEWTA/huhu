@@ -25,8 +25,14 @@ const directorySchema = z.discriminatedUnion("kind", [
 const portableRecord = z.strictObject({ format: z.literal(2), ...metadata, directory: directorySchema });
 const localBinding = z.strictObject({ vault: z.string(), vaultStamp: z.string(), spaceId: metadata.id, root: z.string(), rootStamp: z.string() });
 const remoteBinding = z.strictObject({
-  vault: z.string(), vaultStamp: z.string(), spaceId: metadata.id,
-  machineId: z.string().min(1), coreId: z.string().min(1), root: z.string().min(1), os: targetPlatform, arch: z.string(),
+  vault: z.string(),
+  vaultStamp: z.string(),
+  spaceId: metadata.id,
+  machineId: z.string().min(1),
+  coreId: z.string().min(1),
+  root: z.string().min(1),
+  os: targetPlatform,
+  arch: z.string(),
 });
 type RemoteBinding = Omit<z.infer<typeof remoteBinding>, "vault" | "vaultStamp" | "spaceId">;
 type RemoteSpace = Space & RemoteBinding;
@@ -198,13 +204,16 @@ export class SpaceStore {
   }
 
   list(includeRemote = false): Space[] {
-    return this.records().filter((record) => includeRemote || !this.isRemote(record))
+    return this.records()
+      .filter((record) => includeRemote || !this.isRemote(record))
       .map((record) => this.view(record))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   listRemote(machineId?: string): Space[] {
-    return this.records().filter((record) => this.isRemote(record)).map((record) => this.view(record))
+    return this.records()
+      .filter((record) => this.isRemote(record))
+      .map((record) => this.view(record))
       .filter((space) => !machineId || space.machineId === machineId);
   }
 
@@ -235,15 +244,17 @@ export class SpaceStore {
     if (anchor.readOnly) throw errors.readOnlyVault();
     if (!input.name.trim()) throw errors.invalidInput("Space 名称必填");
     const previous = input.id ? this.record(input.id) : undefined;
-    if (previous && (previous.directory.kind !== "remote" || input.revision !== previous.revision))
-      throw errors.versionConflict(String(previous.revision));
-    if (this.listRemote(remote.machineId).some((space) => space.root === remote.root && space.id !== input.id))
-      throw errors.nameConflict("目标机的这个目录已有工作区");
+    if (previous && (previous.directory.kind !== "remote" || input.revision !== previous.revision)) throw errors.versionConflict(String(previous.revision));
+    if (this.listRemote(remote.machineId).some((space) => space.root === remote.root && space.id !== input.id)) throw errors.nameConflict("目标机的这个目录已有工作区");
     const id = previous?.id ?? newId("space");
     const bindingId = randomUUID();
     const next: PortableRecord = {
-      format: 2, id, name: input.name.trim(), createdAt: previous?.createdAt ?? this.now().toISOString(),
-      revision: (previous?.revision ?? 0) + 1, directory: { kind: "remote", bindingId },
+      format: 2,
+      id,
+      name: input.name.trim(),
+      createdAt: previous?.createdAt ?? this.now().toISOString(),
+      revision: (previous?.revision ?? 0) + 1,
+      directory: { kind: "remote", bindingId },
     };
     const binding = remoteBinding.parse({ ...remote, spaceId: id, vault: anchor.root, vaultStamp: anchor.stamp });
     this.write(path.join(anchor.bindings, `${bindingId}.json`), JSON.stringify(binding));

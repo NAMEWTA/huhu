@@ -11,13 +11,16 @@ const shape = (fact: WikiFact) => {
 
 export function mentionedTopics(input: string, pages: Iterable<WikiPage>) {
   const text = normalize(input);
-  return [...new Set([...pages].flatMap((page) => {
-    if (!page.facts.length) return [];
-    const { aliases } = parseFrontmatter(page.retained).data;
-    const names = [page.title, ...page.facts.map(({ key }) => key), ...(Array.isArray(aliases) ? aliases : [aliases])];
-    return names.some((name) => typeof name === "string" && normalize(name).trim().length > 1 && text.includes(normalize(name).trim()))
-      ? page.facts.map(({ key }) => key) : [];
-  }))];
+  return [
+    ...new Set(
+      [...pages].flatMap((page) => {
+        if (!page.facts.length) return [];
+        const { aliases } = parseFrontmatter(page.retained).data;
+        const names = [page.title, ...page.facts.map(({ key }) => key), ...(Array.isArray(aliases) ? aliases : [aliases])];
+        return names.some((name) => typeof name === "string" && normalize(name).trim().length > 1 && text.includes(normalize(name).trim())) ? page.facts.map(({ key }) => key) : [];
+      }),
+    ),
+  ];
 }
 
 export function reviewTopics(facts: WikiFact[], questions: WikiQuestion[], previous: readonly WikiPage[], mentioned: ReadonlySet<string>, corpusChanged: boolean, full: boolean) {
@@ -30,12 +33,11 @@ export function reviewTopics(facts: WikiFact[], questions: WikiQuestion[], previ
   for (const prior of priorQuestions.values()) if (!liveQuestionIds.has(prior.id)) changed.add(prior.key);
   for (const fact of facts) {
     const prior = priorFacts.get(fact.id);
-    if (full || !prior || shape(prior) !== shape(fact) || corpusChanged && collectionClaim.test(fact.statement)) changed.add(fact.key);
+    if (full || !prior || shape(prior) !== shape(fact) || (corpusChanged && collectionClaim.test(fact.statement))) changed.add(fact.key);
   }
   for (const question of questions) {
     const prior = priorQuestions.get(question.id);
-    if (full || corpusChanged || !prior || prior.question !== question.question || prior.sourceId !== question.sourceId
-      || prior.factIds.some((id) => !liveIds.has(id))) changed.add(question.key);
+    if (full || corpusChanged || !prior || prior.question !== question.question || prior.sourceId !== question.sourceId || prior.factIds.some((id) => !liveIds.has(id))) changed.add(question.key);
   }
   return {
     changed,

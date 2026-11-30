@@ -1,8 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  KnowledgeAdmission, KnowledgeInstant, KnowledgeOrigin, KnowledgeRef, KnowledgeScope, decodeKnowledgeRef, encodeKnowledgeRef, errors,
-  type KnowledgeCapabilityInput,
-} from "@huhu/contracts";
+import { KnowledgeAdmission, KnowledgeInstant, KnowledgeOrigin, KnowledgeRef, KnowledgeScope, decodeKnowledgeRef, encodeKnowledgeRef, errors, type KnowledgeCapabilityInput } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { patchFrontmatter, type OpStep } from "@huhu/vault";
 import { z } from "zod";
@@ -22,11 +19,21 @@ const versions = `${KNOWLEDGE_DIR}/records/memory-versions/`;
 const prefix = `${KNOWLEDGE_DIR}/records/memory/`;
 const suppressed = `${KNOWLEDGE_DIR}/governance/suppressed-memory/`;
 const record = z.strictObject({
-  id: z.string(), revision: z.string(), path: z.string(),
-  statement: z.string(), type: z.enum(["preference", "fact", "decision", "experience", "reference"]),
-  scope: KnowledgeScope, sourceRefs: z.array(KnowledgeRef),
-  validFrom: KnowledgeInstant.nullable(), validTo: KnowledgeInstant.nullable(), condition: z.string().optional(),
-  recordedAt: KnowledgeInstant, supersededAt: KnowledgeInstant.nullable().optional(), status: KnowledgeAdmission, origin: KnowledgeOrigin, confirmed: z.boolean(),
+  id: z.string(),
+  revision: z.string(),
+  path: z.string(),
+  statement: z.string(),
+  type: z.enum(["preference", "fact", "decision", "experience", "reference"]),
+  scope: KnowledgeScope,
+  sourceRefs: z.array(KnowledgeRef),
+  validFrom: KnowledgeInstant.nullable(),
+  validTo: KnowledgeInstant.nullable(),
+  condition: z.string().optional(),
+  recordedAt: KnowledgeInstant,
+  supersededAt: KnowledgeInstant.nullable().optional(),
+  status: KnowledgeAdmission,
+  origin: KnowledgeOrigin,
+  confirmed: z.boolean(),
   core: z.boolean(),
   locked: z.boolean().optional(),
   fact: z.strictObject({ subject: z.string(), attribute: z.string() }).optional(),
@@ -57,27 +64,43 @@ const safeKnowledgeText = safeEvidenceText;
 
 function memoryWrites(view: KnowledgeSnapshot, row: MemoryRecord): Write[] {
   const current = readKnowledgeRecord(view, prefix + row.id + ".json", record);
-  const historical = current && current.data.revision !== row.revision && row.status !== "deleted"
-    ? [knowledgeRecordStep(versions + row.id + "/" + current.data.revision + ".json", {
-        ...current.data, supersededAt: row.recordedAt,
-      }, null)] : [];
+  const historical =
+    current && current.data.revision !== row.revision && row.status !== "deleted"
+      ? [
+          knowledgeRecordStep(
+            versions + row.id + "/" + current.data.revision + ".json",
+            {
+              ...current.data,
+              supersededAt: row.recordedAt,
+            },
+            null,
+          ),
+        ]
+      : [];
   const text = row.status === "deleted" ? "" : row.statement;
-  const bytes = Buffer.from(patchFrontmatter(text + "\n", {
-    huhu: { kind: "memory", id: row.id, schema: 1 },
-    title: text.split("\n")[0]?.slice(0, 120) || "已遗忘",
-    memory: { type: row.type, scope: row.scope, validFrom: row.validFrom, validTo: row.validTo,
-      sources: row.sourceRefs.map(decodeKnowledgeRef).flatMap(({ id, fragmentId }) => fragmentId ? [{ sourceId: id, fragmentId }] : []),
-    },
-  }));
+  const bytes = Buffer.from(
+    patchFrontmatter(text + "\n", {
+      huhu: { kind: "memory", id: row.id, schema: 1 },
+      title: text.split("\n")[0]?.slice(0, 120) || "已遗忘",
+      memory: { type: row.type, scope: row.scope, validFrom: row.validFrom, validTo: row.validTo, sources: row.sourceRefs.map(decodeKnowledgeRef).flatMap(({ id, fragmentId }) => (fragmentId ? [{ sourceId: id, fragmentId }] : [])) },
+    }),
+  );
   return [
-      ...historical,
-      ...(row.status === "deleted" ? [] : [{ action: "write" as const, path: row.path, expectedVersion: view.read(row.path)?.version ?? null, bytes }]),
-      knowledgeRecordStep(prefix + row.id + ".json", row, current?.version ?? null),
-      knowledgeAccessResourceStep({
-        id: row.id, path: row.path, scope: row.scope, revision: row.revision, contentHash: hashKnowledgeBytes(bytes),
+    ...historical,
+    ...(row.status === "deleted" ? [] : [{ action: "write" as const, path: row.path, expectedVersion: view.read(row.path)?.version ?? null, bytes }]),
+    knowledgeRecordStep(prefix + row.id + ".json", row, current?.version ?? null),
+    knowledgeAccessResourceStep(
+      {
+        id: row.id,
+        path: row.path,
+        scope: row.scope,
+        revision: row.revision,
+        contentHash: hashKnowledgeBytes(bytes),
         purposes: row.status === "active" ? ["recall", "evidence", "export"] : [],
         state: row.status === "deleted" || row.status === "retracted" ? "withdrawn" : "admitted",
-      }, view),
+      },
+      view,
+    ),
   ];
 }
 
@@ -113,23 +136,34 @@ export class KnowledgeMemory {
   select(view: KnowledgeSnapshot, current: MemoryRecord, at: string, known = this.now().toISOString()): MemoryRecord | undefined {
     if (current.status === "deleted") return;
     if (knownAt(current, known) && validAt(current, at)) return current;
-    return this.versions(view, current.id).filter((row) => knownAt(row, known) && validAt(row, at))
+    return this.versions(view, current.id)
+      .filter((row) => knownAt(row, known) && validAt(row, at))
       .sort((left, right) => Date.parse(right.recordedAt) - Date.parse(left.recordedAt))[0];
   }
 
   timeline(ctx: CapabilityContext, id: string) {
     const view = this.catalog.writer.snapshot();
     const current = this.load(ctx, view, id);
-    return this.versions(view, id).filter((row) => this.historicalAllowed(ctx, view, current, row)).map((row) => ({
-      ref: memoryRef(row), status: row.status, recordedAt: row.recordedAt, validFrom: row.validFrom, validTo: row.validTo,
-      supersededAt: row.supersededAt ?? null,
-    }));
+    return this.versions(view, id)
+      .filter((row) => this.historicalAllowed(ctx, view, current, row))
+      .map((row) => ({
+        ref: memoryRef(row),
+        status: row.status,
+        recordedAt: row.recordedAt,
+        validFrom: row.validFrom,
+        validTo: row.validTo,
+        supersededAt: row.supersededAt ?? null,
+      }));
   }
 
   historicalAllowed(ctx: CapabilityContext, view: KnowledgeSnapshot, current: MemoryRecord, row: MemoryRecord): boolean {
-    return !knowledgeIsolated(view) && scopeMatches(current.scope, row.scope) && scopeMatches(row.scope, current.scope)
-      && (ctx.caller === "desktop" || ctx.currentKnowledge?.().allowScope(row.scope) === true)
-      && !deniesAdmission(view, row.statement, row.sourceRefs);
+    return (
+      !knowledgeIsolated(view) &&
+      scopeMatches(current.scope, row.scope) &&
+      scopeMatches(row.scope, current.scope) &&
+      (ctx.caller === "desktop" || ctx.currentKnowledge?.().allowScope(row.scope) === true) &&
+      !deniesAdmission(view, row.statement, row.sourceRefs)
+    );
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -158,8 +192,10 @@ export class KnowledgeMemory {
     const selected = () => [...(ctx.toolResourceIds?.("knowledge.scopes") ?? [])].sort().join("\n");
     const resourceSelection = selected();
     const receipt = await this.catalog.writer.commit({
-      expectedCommitSeq: view.commitSeq, epochs,
-      intentKey: `memory:${ctx.parentOperationId ?? ctx.requestId}`, fingerprint: hashKnowledgeBytes(JSON.stringify(row)),
+      expectedCommitSeq: view.commitSeq,
+      epochs,
+      intentKey: `memory:${ctx.parentOperationId ?? ctx.requestId}`,
+      fingerprint: hashKnowledgeBytes(JSON.stringify(row)),
       writes: [...memoryWrites(view, row), ...extras, ...(forget?.writes ?? [])],
       ...(forget && { removes: forget.removes }),
       fence: (phase) => {
@@ -184,8 +220,7 @@ export class KnowledgeMemory {
   }
 
   maintenanceWrites(view: KnowledgeSnapshot, rows: readonly MemoryRecord[]) {
-    return rows.filter((row) => !deniesAdmission(view, row.statement, row.sourceRefs))
-      .flatMap((row) => memoryWrites(view, { ...row, revision: `r${view.commitSeq + 1}`, recordedAt: this.now().toISOString(), supersededAt: null }));
+    return rows.filter((row) => !deniesAdmission(view, row.statement, row.sourceRefs)).flatMap((row) => memoryWrites(view, { ...row, revision: `r${view.commitSeq + 1}`, recordedAt: this.now().toISOString(), supersededAt: null }));
   }
 
   stageCandidates(view: KnowledgeSnapshot, drafts: readonly (Change & Pick<MemoryRecord, "fact" | "replaces">)[]) {
@@ -198,14 +233,24 @@ export class KnowledgeMemory {
       if (deniesAdmission(view, draft.statement, draft.sourceRefs) || Buffer.byteLength(draft.statement) > 8000 || !safeKnowledgeText(draft.statement) || view.read(suppressed + key + ".json")) continue;
       const validFrom = draft.validFrom ?? null;
       const identity = JSON.stringify([draft.type, validFrom, key]);
-      const prior = changes.get(identity) ?? existing.find((row) => row.type === draft.type && row.validFrom === validFrom
-        && row.status === "candidate" && memoryFingerprint(row) === key);
+      const prior = changes.get(identity) ?? existing.find((row) => row.type === draft.type && row.validFrom === validFrom && row.status === "candidate" && memoryFingerprint(row) === key);
       const id = prior?.id ?? `mem-${randomUUID().replaceAll("-", "")}`;
       const refs = [...new Set([...(prior?.sourceRefs ?? []), ...draft.sourceRefs])];
       if (prior && prior.sourceRefs.length === refs.length && (!draft.fact || prior.fact) && (!draft.replaces || prior.replaces === draft.replaces)) continue;
       const row: MemoryRecord = {
-        ...prior, ...draft, id, path: prior?.path ?? `${root}/${id}.md`, revision: `r${view.commitSeq + 1}`, sourceRefs: refs,
-        recordedAt: this.now().toISOString(), validFrom, validTo: null, status: "candidate", origin: "third-party", confirmed: false, core: false,
+        ...prior,
+        ...draft,
+        id,
+        path: prior?.path ?? `${root}/${id}.md`,
+        revision: `r${view.commitSeq + 1}`,
+        sourceRefs: refs,
+        recordedAt: this.now().toISOString(),
+        validFrom,
+        validTo: null,
+        status: "candidate",
+        origin: "third-party",
+        confirmed: false,
+        core: false,
       };
       changes.set(identity, row);
     }
@@ -225,9 +270,15 @@ export class KnowledgeMemory {
       }
       const id = `mem-${randomUUID().replaceAll("-", "")}`;
       const row: MemoryRecord = {
-        ...input, ...(passage && { passages: [passage] }), id, revision: `r${view.commitSeq + 1}`, path: `${root}/${id}.md`,
-        recordedAt: this.now().toISOString(), ...utcInterval({ validFrom: input.validFrom ?? null, validTo: input.validTo ?? null }),
-        status: proposal ? "candidate" : "active", origin: proposal ? "third-party" : ctx.caller === "desktop" ? "owner" : "delegated",
+        ...input,
+        ...(passage && { passages: [passage] }),
+        id,
+        revision: `r${view.commitSeq + 1}`,
+        path: `${root}/${id}.md`,
+        recordedAt: this.now().toISOString(),
+        ...utcInterval({ validFrom: input.validFrom ?? null, validTo: input.validTo ?? null }),
+        status: proposal ? "candidate" : "active",
+        origin: proposal ? "third-party" : ctx.caller === "desktop" ? "owner" : "delegated",
         confirmed: !proposal && ctx.caller === "desktop",
         core: !proposal && ctx.caller === "desktop" && input.core === true,
         locked: !proposal && ctx.caller === "desktop" && (input.locked === true || input.core === true),
@@ -238,15 +289,21 @@ export class KnowledgeMemory {
       if (existing) {
         const refs = [...new Set([...existing.sourceRefs, ...row.sourceRefs])];
         const passages = existing.passages ?? [];
-        const newPassage = passage && !passages.some((item) =>
-          item.ref === passage.ref && item.start === passage.start && item.end === passage.end) ? passage : undefined;
-        if (refs.length === existing.sourceRefs.length && !newPassage) return {
-          operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed" as const, ref: memoryRef(existing), commitSeq: view.commitSeq,
-        };
+        const newPassage = passage && !passages.some((item) => item.ref === passage.ref && item.start === passage.start && item.end === passage.end) ? passage : undefined;
+        if (refs.length === existing.sourceRefs.length && !newPassage)
+          return {
+            operationId: ctx.parentOperationId ?? ctx.requestId,
+            state: "committed" as const,
+            ref: memoryRef(existing),
+            commitSeq: view.commitSeq,
+          };
         if (newPassage && passages.length >= 12) throw errors.invalidInput("该记忆的正文选区已达到上限");
         const updated = {
-          ...existing, ...(newPassage && { passages: [...passages, newPassage] }),
-          sourceRefs: refs, revision: row.revision, recordedAt: row.recordedAt,
+          ...existing,
+          ...(newPassage && { passages: [...passages, newPassage] }),
+          sourceRefs: refs,
+          revision: row.revision,
+          recordedAt: row.recordedAt,
         };
         const result = await this.save(ctx, view, updated);
         return { operationId: result.operationId, state: result.state, commitSeq: result.commitSeq, ref: memoryRef(updated) };
@@ -263,22 +320,26 @@ export class KnowledgeMemory {
       if (edit) this.validate(ctx, edit);
       const accepted = input.action === "accept";
       const next: MemoryRecord = {
-        ...row, ...edit, revision: `r${view.commitSeq + 1}`, recordedAt: this.now().toISOString(), status: accepted ? "active" : "retracted",
-        confirmed: accepted, core: accepted && edit?.core === true, ...utcInterval({ validFrom: edit ? edit.validFrom ?? null : row.validFrom, validTo: edit ? edit.validTo ?? null : row.validTo }),
+        ...row,
+        ...edit,
+        revision: `r${view.commitSeq + 1}`,
+        recordedAt: this.now().toISOString(),
+        status: accepted ? "active" : "retracted",
+        confirmed: accepted,
+        core: accepted && edit?.core === true,
+        ...utcInterval({ validFrom: edit ? (edit.validFrom ?? null) : row.validFrom, validTo: edit ? (edit.validTo ?? null) : row.validTo }),
       };
       const suppressionPath = suppressed + memoryFingerprint(next) + ".json";
-      const extras = input.action === "reject" && input.suppressRepeat && !view.read(suppressionPath)
-        ? [knowledgeRecordStep(suppressionPath, { kind: "rejected" }, null)] : [];
+      const extras = input.action === "reject" && input.suppressRepeat && !view.read(suppressionPath) ? [knowledgeRecordStep(suppressionPath, { kind: "rejected" }, null)] : [];
       if (accepted && row.replaces) {
         const target = decodeKnowledgeRef(row.replaces);
         const prior = this.get(view, target.id);
         if (!prior || prior.revision !== target.revision || prior.status !== "active") throw errors.versionConflict(prior?.revision ?? "");
         const sameScope = scopeMatches(next.scope, prior.scope) && scopeMatches(prior.scope, next.scope);
-        const overlaps = (!prior.validTo || !next.validFrom || next.validFrom < prior.validTo)
-          && (!next.validTo || !prior.validFrom || prior.validFrom < next.validTo);
+        const overlaps = (!prior.validTo || !next.validFrom || next.validFrom < prior.validTo) && (!next.validTo || !prior.validFrom || prior.validFrom < next.validTo);
         if (sameScope && overlaps && input.action === "accept" && input.resolution !== "keep") {
           next.supersedes = row.replaces;
-          const validTo = !prior.validFrom || next.validFrom && next.validFrom > prior.validFrom ? next.validFrom : prior.validTo;
+          const validTo = !prior.validFrom || (next.validFrom && next.validFrom > prior.validFrom) ? next.validFrom : prior.validTo;
           extras.push(...this.maintenanceWrites(view, [{ ...prior, validTo, status: "superseded", core: false, disputed: false }]));
         } else if (sameScope && overlaps) {
           next.disputed = true;
@@ -319,13 +380,22 @@ export class KnowledgeMemory {
       const recordedAt = this.now().toISOString();
       const revision = `r${view.commitSeq + 1}`;
       const dates = utcInterval({ validFrom: input.validFrom === undefined ? row.validFrom : input.validFrom, validTo: row.validTo });
-      const next: MemoryRecord = { ...row, ...dates, id: targetId, path: row.path.replace(`${row.id}.md`, `${targetId}.md`), revision,
-        statement: input.statement, locked: true, scope: input.scope ?? row.scope, recordedAt, supersededAt: null };
+      const next: MemoryRecord = {
+        ...row,
+        ...dates,
+        id: targetId,
+        path: row.path.replace(`${row.id}.md`, `${targetId}.md`),
+        revision,
+        statement: input.statement,
+        locked: true,
+        scope: input.scope ?? row.scope,
+        recordedAt,
+        supersededAt: null,
+      };
       this.validate(ctx, next);
       const sameScope = scopeMatches(next.scope, row.scope) && scopeMatches(row.scope, next.scope);
       const extras: Write[] = [];
-      if (coexist && sameScope && (!row.validTo || !next.validFrom || next.validFrom < row.validTo)
-        && (!next.validTo || !row.validFrom || row.validFrom < next.validTo)) {
+      if (coexist && sameScope && (!row.validTo || !next.validFrom || next.validFrom < row.validTo) && (!next.validTo || !row.validFrom || row.validFrom < next.validTo)) {
         next.disputed = true;
         extras.push(...memoryWrites(view, { ...row, revision, recordedAt, disputed: true }));
       } else if (!coexist && sameScope && next.validFrom && (!row.validFrom || next.validFrom > row.validFrom)) {
@@ -336,7 +406,7 @@ export class KnowledgeMemory {
         for (const rel of view.entries(versions + id + "/")) {
           const entry = readKnowledgeRecord(view, rel, record)!;
           const earlier = entry.data;
-          if (earlier.supersededAt || next.validFrom && earlier.validTo && earlier.validTo <= next.validFrom) continue;
+          if (earlier.supersededAt || (next.validFrom && earlier.validTo && earlier.validTo <= next.validFrom)) continue;
           extras.push(knowledgeRecordStep(rel, { ...earlier, supersededAt: recordedAt }, entry.version));
           if (next.validFrom && (!earlier.validFrom || earlier.validFrom < next.validFrom)) {
             const carry = { ...earlier, revision: revision + "-carry-" + hashKnowledgeBytes(earlier.revision).slice(0, 12), recordedAt, validTo: next.validFrom };
@@ -356,17 +426,23 @@ export class KnowledgeMemory {
       const plan = this.forgetter.plan(view, row, this.versions(view, id));
       return { mode: "preview" as const, ref: memoryRef(row), cleanup: plan.intent.cleanup };
     }
-    return this.mutate(ctx, id, input.expectedRevision, async (view, row) => {
-      const plan = this.forgetter.plan(view, row, this.versions(view, id));
-      const next = { ...row, revision: `r${view.commitSeq + 1}`, statement: "", sourceRefs: [], status: "deleted" as const };
-      delete next.condition;
-      delete next.fact;
-      delete next.replaces;
-      delete next.supersedes;
-      delete next.passages;
-      const result = await this.save(ctx, view, next, [], plan);
-      return { ...result, mode: "apply" as const, cleanupId: plan.intent.cleanupId, cleanup: plan.intent.cleanup };
-    }, true);
+    return this.mutate(
+      ctx,
+      id,
+      input.expectedRevision,
+      async (view, row) => {
+        const plan = this.forgetter.plan(view, row, this.versions(view, id));
+        const next = { ...row, revision: `r${view.commitSeq + 1}`, statement: "", sourceRefs: [], status: "deleted" as const };
+        delete next.condition;
+        delete next.fact;
+        delete next.replaces;
+        delete next.supersedes;
+        delete next.passages;
+        const result = await this.save(ctx, view, next, [], plan);
+        return { ...result, mode: "apply" as const, cleanupId: plan.intent.cleanupId, cleanup: plan.intent.cleanup };
+      },
+      true,
+    );
   }
 
   private load(ctx: CapabilityContext, view: KnowledgeSnapshot, id: string, forgetting = false) {

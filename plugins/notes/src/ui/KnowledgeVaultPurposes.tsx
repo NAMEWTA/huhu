@@ -4,10 +4,15 @@ import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu
 import { useId, useRef, useState } from "react";
 
 type Policy = KnowledgeCapabilityOutput<"knowledge.policy.read">;
-type Purpose = typeof KnowledgePurpose.options[number];
+type Purpose = (typeof KnowledgePurpose.options)[number];
 export const knowledgePurposeLabels: Record<Purpose, string> = {
-  recall: "召回", evidence: "证据读取", extract: "自动提取", wiki: "Wiki 编译",
-  model: "提交给模型", export: "外部导出", "skill-derive": "生成技能草案",
+  recall: "召回",
+  evidence: "证据读取",
+  extract: "自动提取",
+  wiki: "Wiki 编译",
+  model: "提交给模型",
+  export: "外部导出",
+  "skill-derive": "生成技能草案",
 };
 
 const vaultRule: KnowledgeVaultPurposeRule = { path: null, permissions: {} };
@@ -17,9 +22,7 @@ const columns: DataTableColumn<KnowledgeVaultPurposeRule>[] = [
   ...KnowledgePurpose.options.map((purpose) => ({
     id: purpose,
     header: knowledgePurposeLabels[purpose],
-    cell: (rule: KnowledgeVaultPurposeRule) => rule.permissions[purpose] === undefined
-      ? (rule.path === null ? "默认关闭" : "继承")
-      : rule.permissions[purpose] ? "开启" : "关闭",
+    cell: (rule: KnowledgeVaultPurposeRule) => (rule.permissions[purpose] === undefined ? (rule.path === null ? "默认关闭" : "继承") : rule.permissions[purpose] ? "开启" : "关闭"),
   })),
 ];
 
@@ -51,21 +54,21 @@ export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
         {...(writable && data && { onSelect: (rule: KnowledgeVaultPurposeRule) => setEditing({ rule, revision: data.revision }) })}
       />
       {writable && data && <Button onClick={() => setEditing({ revision: data.revision })}>添加目录用途…</Button>}
-      {editing && <VaultPurposeForm
-        {...editing}
-        close={() => setEditing(undefined)}
-        saved={() => { setEditing(undefined); refresh(); }}
-      />}
+      {editing && (
+        <VaultPurposeForm
+          {...editing}
+          close={() => setEditing(undefined)}
+          saved={() => {
+            setEditing(undefined);
+            refresh();
+          }}
+        />
+      )}
     </section>
   );
 }
 
-function VaultPurposeForm({ rule, revision, close, saved }: {
-  rule?: KnowledgeVaultPurposeRule;
-  revision: string;
-  close(): void;
-  saved(): void;
-}) {
+function VaultPurposeForm({ rule, revision, close, saved }: { rule?: KnowledgeVaultPurposeRule; revision: string; close(): void; saved(): void }) {
   const api = useEngine();
   const id = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -79,7 +82,10 @@ function VaultPurposeForm({ rule, revision, close, saved }: {
   async function save() {
     if (busy) return;
     const relative = rule ? rule.path : directory.trim();
-    if (relative === "") { setError("请输入 Vault 内的目录路径。"); return; }
+    if (relative === "") {
+      setError("请输入 Vault 内的目录路径。");
+      return;
+    }
     const { scopeId: _previous, ...scope } = rule?.scope ?? {};
     const nextScope = scopeId.trim() ? { ...scope, scopeId: scopeId.trim() } : scope;
     const input = {
@@ -99,17 +105,37 @@ function VaultPurposeForm({ rule, revision, close, saved }: {
   }
 
   return (
-    <Dialog open title={rule ? `编辑用途 · ${ruleLabel(rule)}` : "添加目录用途"} error={error || undefined}
-      initialFocusRef={cancel} onClose={() => { if (!busy) close(); }}
-      actions={<>
-        <Button ref={cancel} disabled={busy} onClick={close}>取消</Button>
-        <Button form={id} type="submit" variant="primary" loading={busy}>保存范围用途</Button>
-      </>}
+    <Dialog
+      open
+      title={rule ? `编辑用途 · ${ruleLabel(rule)}` : "添加目录用途"}
+      error={error || undefined}
+      initialFocusRef={cancel}
+      onClose={() => {
+        if (!busy) close();
+      }}
+      actions={
+        <>
+          <Button ref={cancel} disabled={busy} onClick={close}>
+            取消
+          </Button>
+          <Button form={id} type="submit" variant="primary" loading={busy}>
+            保存范围用途
+          </Button>
+        </>
+      }
     >
-      <form id={id} onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        {!rule && <Field label="Vault 内目录路径" htmlFor={id + "-directory"}>
-          <input className="hu-input" id={id + "-directory"} required value={directory} onChange={(event) => setDirectory(event.target.value)} />
-        </Field>}
+      <form
+        id={id}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        {!rule && (
+          <Field label="Vault 内目录路径" htmlFor={id + "-directory"}>
+            <input className="hu-input" id={id + "-directory"} required value={directory} onChange={(event) => setDirectory(event.target.value)} />
+          </Field>
+        )}
         <Field label="授权作用域 ID（可选）" htmlFor={id + "-scope"}>
           <input className="hu-input" id={id + "-scope"} value={scopeId} onChange={(event) => setScopeId(event.target.value)} />
         </Field>
@@ -117,15 +143,21 @@ function VaultPurposeForm({ rule, revision, close, saved }: {
           <legend>用途</legend>
           {KnowledgePurpose.options.map((purpose) => (
             <Field key={purpose} label={knowledgePurposeLabels[purpose]} htmlFor={id + "-" + purpose}>
-              <Select id={id + "-" + purpose} value={String(permissions[purpose] ?? "inherit")} onChange={(event) => {
-                const value = event.target.value;
-                const next = { ...permissions };
-                if (value === "inherit") delete next[purpose];
-                else next[purpose] = value === "true";
-                setPermissions(next);
-              }}>
+              <Select
+                id={id + "-" + purpose}
+                value={String(permissions[purpose] ?? "inherit")}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  const next = { ...permissions };
+                  if (value === "inherit") delete next[purpose];
+                  else next[purpose] = value === "true";
+                  setPermissions(next);
+                }}
+              >
                 <option value="inherit">{rule?.path === null ? "默认" : "继承"}</option>
-                <option value="true" disabled={purpose === "model" && !model.data?.configured}>开启</option>
+                <option value="true" disabled={purpose === "model" && !model.data?.configured}>
+                  开启
+                </option>
                 <option value="false">关闭</option>
               </Select>
             </Field>

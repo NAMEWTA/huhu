@@ -6,7 +6,12 @@ import { useId, useRef, useState } from "react";
 type Jobs = KnowledgeCapabilityOutput<"knowledge.jobs.list">;
 type JobRun = KnowledgeCapabilityOutput<"knowledge.jobs.run">;
 type Plan = { plan: { planId: string; title: string; intent: "enabled" | "paused"; availability: { state: "ready" | "blocked"; detail?: string } } | null; schedulerAvailable: boolean };
-type Model = { available: boolean; configured: boolean; revision: string | null; definition: { enabled: boolean; endpoint: string; model: string; embeddingModel?: string; embeddingDimensions?: number; maintenanceDailyTokens?: number; maintenanceBatchSize?: number } | null };
+type Model = {
+  available: boolean;
+  configured: boolean;
+  revision: string | null;
+  definition: { enabled: boolean; endpoint: string; model: string; embeddingModel?: string; embeddingDimensions?: number; maintenanceDailyTokens?: number; maintenanceBatchSize?: number } | null;
+};
 const errors: Record<string, string> = {
   "scheduler-unavailable": "自动化中心已停用",
   "model-unconfigured": "尚未配置知识模型",
@@ -15,8 +20,14 @@ const errors: Record<string, string> = {
 };
 
 const jobStates: Record<Jobs["jobs"][number]["state"], string> = {
-  pending: "等待整理", running: "整理中", committed: "整理已完成", "no-op": "整理完成，记忆无需改动",
-  retry: "整理等待重试", "dead-letter": "整理停止重试", blocked: "整理受阻", cancelled: "已取消整理",
+  pending: "等待整理",
+  running: "整理中",
+  committed: "整理已完成",
+  "no-op": "整理完成，记忆无需改动",
+  retry: "整理等待重试",
+  "dead-letter": "整理停止重试",
+  blocked: "整理受阻",
+  cancelled: "已取消整理",
 };
 const jobReasons: Record<string, string> = {
   budget: "可用模型预算不足",
@@ -89,8 +100,12 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
           模型设置
         </Button>
       </div>
-      <p role="status">{latest && (latest.state !== "pending" && latest.state !== "running") ? jobStates[latest.state] : status}</p>
-      {usage && <p>本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens</p>}
+      <p role="status">{latest && latest.state !== "pending" && latest.state !== "running" ? jobStates[latest.state] : status}</p>
+      {usage && (
+        <p>
+          本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
+        </p>
+      )}
       {reason && <p>{jobReasons[reason] ?? reason}</p>}
       {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p role="status">提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}
       {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}

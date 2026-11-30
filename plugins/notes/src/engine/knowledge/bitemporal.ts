@@ -6,8 +6,7 @@ type KnownInterval = { recordedAt: string; supersededAt?: string | null | undefi
 /** Interval comparisons are on instants, including inputs with different UTC offsets. */
 export function validAt(value: ValidInterval, instant: string): boolean {
   const at = Date.parse(instant);
-  return (value.validFrom === null || Date.parse(value.validFrom) <= at)
-    && (value.validTo === null || at < Date.parse(value.validTo));
+  return (value.validFrom === null || Date.parse(value.validFrom) <= at) && (value.validTo === null || at < Date.parse(value.validTo));
 }
 
 export function knownAt(value: KnownInterval, instant: string): boolean {

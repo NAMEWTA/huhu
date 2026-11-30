@@ -7,8 +7,17 @@ import { readBoundedZip, Vault, VaultIndex } from "@huhu/vault";
 import { assert, expect, test } from "vitest";
 import { z } from "zod";
 import {
-  CapabilityRegistry, Dispatcher, ExposureStore, GatewayAudit, IdempotencyStore, KnowledgeAccessGate, OperationReceipts,
-  defineCapability, registerPackageCapabilities, registerVaultCapabilities, type KnowledgeAccessState,
+  CapabilityRegistry,
+  Dispatcher,
+  ExposureStore,
+  GatewayAudit,
+  IdempotencyStore,
+  KnowledgeAccessGate,
+  OperationReceipts,
+  defineCapability,
+  registerPackageCapabilities,
+  registerVaultCapabilities,
+  type KnowledgeAccessState,
 } from "../src/index.js";
 
 function data<T = unknown>(result: CapabilityResult<unknown>): T {
@@ -72,32 +81,54 @@ test("one live authority protects listing, search, bytes, deferred results, expo
       { subject: "mcp:fixture-credential", scope: scopeA, purposes: ["recall"] },
     ];
     let state: KnowledgeAccessState = {
-      active: true, available: true, revision: 1, roots: ["Memories"], grants,
+      active: true,
+      available: true,
+      revision: 1,
+      roots: ["Memories"],
+      grants,
       paths: [
         { path: allowed, id: "note-examplea", scope: scopeA, state: "admitted", purposes: ["recall", "export"] },
         { path: denied, id: "note-exampleb", scope: scopeB, state: "admitted", purposes: ["recall"] },
         { path: attachment, id: "src-examplea", scope: scopeA, state: "admitted", purposes: ["recall"] },
       ],
     };
-    const gate = new KnowledgeAccessGate(root, () => state, () => ["scope-examplea", "scope-exampleb"]);
+    const gate = new KnowledgeAccessGate(
+      root,
+      () => state,
+      () => ["scope-examplea", "scope-exampleb"],
+    );
     const registry = new CapabilityRegistry();
     const index = new VaultIndex(root);
     await index.build();
     registerVaultCapabilities(registry, vault, index);
     registerPackageCapabilities(registry, vault);
     let writes = 0;
-    registry.register(defineCapability({
-      name: "notes.draft.save", plugin: "fixture", scope: "write", idempotency: "durable", exposable: true, defaultExposed: false,
-      input: z.object({ path: z.string() }), output: z.object({ title: z.string(), body: z.string() }),
-      handler: () => ({ title: "stored fixture", body: `receipt body ${++writes}` }),
-    }));
+    registry.register(
+      defineCapability({
+        name: "notes.draft.save",
+        plugin: "fixture",
+        scope: "write",
+        idempotency: "durable",
+        exposable: true,
+        defaultExposed: false,
+        input: z.object({ path: z.string() }),
+        output: z.object({ title: z.string(), body: z.string() }),
+        handler: () => ({ title: "stored fixture", body: `receipt body ${++writes}` }),
+      }),
+    );
     const ledger = new OperationReceipts(path.join(vault.runtimeDir, "knowledge-access-intents.ndjson"));
-    const makeDispatcher = () => new Dispatcher({
-      registry, knowledgeAccess: gate, audit: new GatewayAudit(), idempotency: new IdempotencyStore(),
-      isPluginEnabled: () => true, grantedPermissions: () => [], pluginOrigin: () => "builtin",
-      toolAccess: () => ({ state: "ready", revision: 1, choices: Object.fromEntries(registry.list().map((def) => [def.name, true])) }),
-      operations: { ledger, vaultInstance: vault.id },
-    });
+    const makeDispatcher = () =>
+      new Dispatcher({
+        registry,
+        knowledgeAccess: gate,
+        audit: new GatewayAudit(),
+        idempotency: new IdempotencyStore(),
+        isPluginEnabled: () => true,
+        grantedPermissions: () => [],
+        pluginOrigin: () => "builtin",
+        toolAccess: () => ({ state: "ready", revision: 1, choices: Object.fromEntries(registry.list().map((def) => [def.name, true])) }),
+        operations: { ledger, vaultInstance: vault.id },
+      });
     const dispatcher = makeDispatcher();
     const call = (caller: Caller, capability: string, input: object, principal: string | McpSessionPrincipal = caller, intentKey?: string) =>
       dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey && { intentKey }) }, undefined, principal);
@@ -119,7 +150,7 @@ test("one live authority protects listing, search, bytes, deferred results, expo
     expect(dispatcher.filterKnowledgeEvent(actorA, event)).not.toBeNull();
     expect(dispatcher.filterKnowledgeEvent(actorB, event)).toBeNull();
     const previous = state;
-    state = { ...state, paths: state.paths.map((rule) => rule.path === allowed ? { ...rule, ownerEditable: true, current: () => false } : rule) };
+    state = { ...state, paths: state.paths.map((rule) => (rule.path === allowed ? { ...rule, ownerEditable: true, current: () => false } : rule)) };
     expect(data(await call("desktop", "vault.readFile", { path: allowed }))).toMatchObject({ text: "both materials for project" });
     expect(await call(actorA, "vault.readFile", { path: allowed })).toEqual(missing);
     state = previous;
@@ -134,7 +165,7 @@ test("one live authority protects listing, search, bytes, deferred results, expo
     expect(await call("http", "notes.draft.save", { path: allowed }, session, intent)).toEqual(missing);
     expect(await call("cli", "vault.exportPackage", { packageId }, "cli-subject", "export-known")).toEqual(missing);
     expect(writes).toBe(1);
-    state = { ...state, revision: 3, paths: state.paths.map((entry) => entry.path === allowed ? { ...entry, state: "withdrawn" } : entry) };
+    state = { ...state, revision: 3, paths: state.paths.map((entry) => (entry.path === allowed ? { ...entry, state: "withdrawn" } : entry)) };
     expect(await call("desktop", "vault.readFile", { path: allowed })).toEqual(missing);
     state = { ...state, available: false };
     expect(await call(actorB, "vault.readFile", { path: denied })).toEqual(missing);

@@ -570,10 +570,12 @@ test("H3.2 路由页批量关联、覆盖与启停，旧 Shell 保留原连接�
     expect(await desktopCall(page, "ssh.shells.list", { hostId: a.hostId })).toEqual(expect.arrayContaining([expect.objectContaining({ id: shell.id, state: "running" })]));
     await desktopCall(page, "ssh.disconnect", { hostId: a.hostId });
     await connect();
-    await expect.poll(async () => {
-      const direct = await status();
-      return direct?.state === "waiting" ? direct.prompt : undefined;
-    }).toMatchObject({ hop: 0, fingerprint: target.fingerprint });
+    await expect
+      .poll(async () => {
+        const direct = await status();
+        return direct?.state === "waiting" ? direct.prompt : undefined;
+      })
+      .toMatchObject({ hop: 0, fingerprint: target.fingerprint });
     await approve(page, a.hostId);
     await expect.poll(connectedPath).toEqual([a.hostId]);
 

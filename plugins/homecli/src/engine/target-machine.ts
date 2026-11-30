@@ -23,9 +23,14 @@ export async function selectTargetMachine(core: HerdrCore, machineId: string, si
 }
 
 export class TargetMachine {
-  constructor(readonly binding: Awaited<ReturnType<typeof selectTargetMachine>>, private readonly signal?: AbortSignal) {}
+  constructor(
+    readonly binding: Awaited<ReturnType<typeof selectTargetMachine>>,
+    private readonly signal?: AbortSignal,
+  ) {}
 
-  get machineId() { return this.binding.machine.id; }
+  get machineId() {
+    return this.binding.machine.id;
+  }
 
   async run(argv: string[], cwd?: string, timeout = 8, input?: string) {
     const { client, machine } = this.binding;
@@ -53,16 +58,24 @@ export class TargetMachine {
   }
 
   command(os: TargetPlatform, unix: string, windows: string, args: string[], cwd?: string, input?: string) {
-    return this.expect(os === "win32"
-      ? ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `& { $ErrorActionPreference='Stop'; ${windows} }`, ...args.map((value) => "'" + value.replaceAll("'", "''") + "'")]
-      : ["/bin/sh", "-c", unix, "homecli", ...args], cwd, undefined, input);
+    return this.expect(
+      os === "win32"
+        ? ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `& { $ErrorActionPreference='Stop'; ${windows} }`, ...args.map((value) => "'" + value.replaceAll("'", "''") + "'")]
+        : ["/bin/sh", "-c", unix, "homecli", ...args],
+      cwd,
+      undefined,
+      input,
+    );
   }
 
   async directory(os: TargetPlatform, requested: string, base?: string): Promise<string> {
-    const result = await this.command(os,
+    const result = await this.command(
+      os,
       'CDPATH= cd -P -- "$1" && pwd -P',
       'Set-Location -LiteralPath $args[0]; $d=Get-Item -LiteralPath .; $root=$d.FullName; while($d){if($d.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Directory contains a reparse point"}; $d=$d.Parent}; $root',
-      [requested], base);
+      [requested],
+      base,
+    );
     const actual = result.replace(/\r?\n$/u, "");
     if (!targetPath(os).isAbsolute(actual) || /[\r\n\0]/u.test(actual)) throw new HuhuError("INVALID_INPUT", "目标机未返回可用的工作目录");
     return actual;
@@ -74,10 +87,13 @@ export class TargetMachine {
     const actual = await this.directory(os, parent, root);
     assertInside(os, root, actual);
     const name = style.basename(relative);
-    const size = await this.command(os,
+    const size = await this.command(
+      os,
       '[ ! -L "$1" ] && [ -f "$1" ] && wc -c < "$1"',
       '$f=Get-Item -LiteralPath $args[0]; if($f.PSIsContainer -or ($f.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "Not a plain file"}; $f.Length',
-      [name], actual);
+      [name],
+      actual,
+    );
     const bytes = Number(size.trim());
     if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > 256 * 1024) return { kind: "unsupported" as const, reason: "size" as const };
     try {
@@ -92,7 +108,7 @@ export class TargetMachine {
   }
 }
 
-export const targetPath = (os: TargetPlatform) => os === "win32" ? path.win32 : path.posix;
+export const targetPath = (os: TargetPlatform) => (os === "win32" ? path.win32 : path.posix);
 export function assertInside(os: TargetPlatform, root: string, candidate: string) {
   const style = targetPath(os);
   const rel = style.relative(root, candidate);

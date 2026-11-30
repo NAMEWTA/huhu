@@ -23,10 +23,16 @@ test("M9b Wiki 从版本面板恢复受权修订并保留人工段落", async ()
     });
     try {
       await engineReady(page);
-      await call(page, "knowledge.sources.configure", {
-        registration: { kind: "vault", path: "source.md" }, expectedRevision: "r0",
-        permissions: { wiki: true, model: true, recall: true, evidence: true },
-      }, "m9b-wiki-source");
+      await call(
+        page,
+        "knowledge.sources.configure",
+        {
+          registration: { kind: "vault", path: "source.md" },
+          expectedRevision: "r0",
+          permissions: { wiki: true, model: true, recall: true, evidence: true },
+        },
+        "m9b-wiki-source",
+      );
       await call(page, "knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: provider.endpoint, model: "wiki-fixture" });
       const status = () => call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", {});
       await call(page, "wiki.compile", {}, "m9b-first");

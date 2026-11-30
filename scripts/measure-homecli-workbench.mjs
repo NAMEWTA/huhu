@@ -13,16 +13,17 @@ import { parseArgs } from "node:util";
 import { isolatedCore, localCoreRelay, shellQuote } from "./homecli-isolated-core.mjs";
 
 const workload = fileURLToPath(new URL("./homecli-perf-workload.mjs", import.meta.url));
-const options = parseArgs({ options: {
-  smoke: { type: "boolean" },
-  desktop: { type: "string", multiple: true },
-  revision: { type: "string", multiple: true },
-  hc: { type: "string" },
-  out: { type: "string" },
-  relay: { type: "boolean" },
-} }).values;
-if (process.platform !== "linux" || !options.out || (!options.smoke &&
-  (!options.desktop?.length || options.desktop.length !== options.revision?.length || !options.revision.every((value) => /^[a-f0-9]{40}$/u.test(value))))) {
+const options = parseArgs({
+  options: {
+    smoke: { type: "boolean" },
+    desktop: { type: "string", multiple: true },
+    revision: { type: "string", multiple: true },
+    hc: { type: "string" },
+    out: { type: "string" },
+    relay: { type: "boolean" },
+  },
+}).values;
+if (process.platform !== "linux" || !options.out || (!options.smoke && (!options.desktop?.length || options.desktop.length !== options.revision?.length || !options.revision.every((value) => /^[a-f0-9]{40}$/u.test(value))))) {
   throw Error("Usage: node scripts/measure-homecli-workbench.mjs --out FILE [--hc PATH] (--smoke | --desktop APP --revision SHA [--desktop BASELINE --revision SHA] [--relay])");
 }
 
@@ -32,8 +33,13 @@ const settings = options.smoke
   : { repetitions: 5, panes: [1, 4, 8], initial: 10_000, bytes: 128, rate: 100, warmMs: 10_000, idleMs: 30_000, pressureMs: 60_000, samples: 100, reclaims: 20, quietMs: 30_000, drags: 10 };
 const clockHz = Number(execFileSync("getconf", ["CLK_TCK"], { encoding: "utf8" }));
 const env = {
-  kernel: release(), arch: arch(), cpu: cpus()[0]?.model, cores: cpus().length, ramBytes: totalmem(),
-  node: process.version, hc: execFileSync(binary, ["--version"], { encoding: "utf8" }).trim(),
+  kernel: release(),
+  arch: arch(),
+  cpu: cpus()[0]?.model,
+  cores: cpus().length,
+  ramBytes: totalmem(),
+  node: process.version,
+  hc: execFileSync(binary, ["--version"], { encoding: "utf8" }).trim(),
   samplerHead: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
 };
 const network = options.relay ? { delay: 40, dropEvery: 100, seed: 17, disconnectAt: 20_000, reconnectAfter: 5000 } : null;
@@ -43,8 +49,7 @@ function stats(values) {
   if (!values.length) return null;
   const sorted = values.toSorted((a, b) => a - b);
   const mid = sorted.length / 2;
-  return { n: sorted.length, p50: sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2,
-    p95: sorted[Math.ceil(sorted.length * 0.95) - 1], min: sorted[0], max: sorted.at(-1) };
+  return { n: sorted.length, p50: sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2, p95: sorted[Math.ceil(sorted.length * 0.95) - 1], min: sorted[0], max: sorted.at(-1) };
 }
 
 function summarize(runs) {
@@ -61,12 +66,22 @@ function summarize(runs) {
     const mad = spread ? stats(trials.map((value) => Math.abs(value - spread.p50))).p50 : null;
     return { trials: spread, mad, budgetMs: spread && spread.p50 + 2 * mad };
   }
-  return Object.fromEntries([...groups].map(([key, group]) => [key, {
-    coldReady: stats(group.map((run) => run.coldReadyMs)), coldPaint: stats(group.map((run) => run.coldPaintMs)),
-    coldInput: stats(group.map((run) => run.coldInputMs)), warmReady: stats(group.map((run) => run.warmReadyMs)),
-    warmPaint: stats(group.map((run) => run.warmPaintMs)), warmInput: stats(group.map((run) => run.warmInputMs)),
-    switchPaint: stats(group.map((run) => run.switchMs)), quiet: latency(group, "quiet"), pressure: latency(group, "pressure"),
-  }]));
+  return Object.fromEntries(
+    [...groups].map(([key, group]) => [
+      key,
+      {
+        coldReady: stats(group.map((run) => run.coldReadyMs)),
+        coldPaint: stats(group.map((run) => run.coldPaintMs)),
+        coldInput: stats(group.map((run) => run.coldInputMs)),
+        warmReady: stats(group.map((run) => run.warmReadyMs)),
+        warmPaint: stats(group.map((run) => run.warmPaintMs)),
+        warmInput: stats(group.map((run) => run.warmInputMs)),
+        switchPaint: stats(group.map((run) => run.switchMs)),
+        quiet: latency(group, "quiet"),
+        pressure: latency(group, "pressure"),
+      },
+    ]),
+  );
 }
 
 async function until(read, timeout = 30_000) {
@@ -85,8 +100,9 @@ async function withFixture(run) {
   const data = path.join(directory, "workload");
   const vault = path.join(directory, "vault");
   await Promise.all([data, vault].map((p) => mkdir(p, { mode: 0o700 })));
-  try { return await run({ directory, core, data, vault }); }
-  finally {
+  try {
+    return await run({ directory, core, data, vault });
+  } finally {
     await core.stop();
     await rm(directory, { recursive: true, force: true });
   }
@@ -101,11 +117,16 @@ function sampleProc(pid, previous, now) {
     const ticks = Number(fields[11]) + Number(fields[12]);
     const rssBytes = Number(/^VmRSS:\s+(\d+)/m.exec(readFileSync(base + "/status", "utf8"))?.[1] ?? 0) * 1024;
     const links = readdirSync(base + "/fd").flatMap((fd) => {
-      try { return [readlinkSync(base + "/fd/" + fd)]; } catch (error) { if (error.code === "ENOENT") return []; throw error; }
+      try {
+        return [readlinkSync(base + "/fd/" + fd)];
+      } catch (error) {
+        if (error.code === "ENOENT") return [];
+        throw error;
+      }
     });
     const before = previous.get(pid);
     previous.set(pid, { ticks, now });
-    const cpuPercent = before && now > before.now ? (ticks - before.ticks) * 100_000 / (clockHz * (now - before.now)) : null;
+    const cpuPercent = before && now > before.now ? ((ticks - before.ticks) * 100_000) / (clockHz * (now - before.now)) : null;
     return { pid, rssBytes, cpuPercent, socketFds: links.filter((name) => name.startsWith("socket:[")).length };
   } catch (error) {
     if (error.code === "ENOENT" || error.code === "ESRCH") return null;
@@ -149,13 +170,15 @@ async function smoke() {
       captured.push(performance.now() - sent);
     }
     for (let n = 1; n <= settings.samples; n++) await input(n);
-    await writeFile(path.join(data, "pressure.json"), JSON.stringify({ lines: settings.pressureMs * settings.rate / 1000 }));
+    await writeFile(path.join(data, "pressure.json"), JSON.stringify({ lines: (settings.pressureMs * settings.rate) / 1000 }));
     for (let n = settings.samples + 1; n <= settings.samples * 2; n++) await input(n);
     const generated = await written(data, 1, true);
-    assert.equal(generated.pressureLines, settings.pressureMs * settings.rate / 1000);
+    assert.equal(generated.pressureLines, (settings.pressureMs * settings.rate) / 1000);
     assert.ok((await core.call("read", address)).stdout.includes("END-1"));
-    assert.deepEqual((await readFile(path.join(data, "1.inputs"), "utf8")).trim().split("\n"),
-      Array.from({ length: settings.samples * 2 }, (_, index) => "I-" + (index + 1)));
+    assert.deepEqual(
+      (await readFile(path.join(data, "1.inputs"), "utf8")).trim().split("\n"),
+      Array.from({ length: settings.samples * 2 }, (_, index) => "I-" + (index + 1)),
+    );
     resources.push(sampleProc(status.pid, previous, performance.now()));
     await core.json("kill", address);
     await core.stop();
@@ -168,8 +191,7 @@ async function smoke() {
 function split(panes, depth = 0, name = "root") {
   if (panes.length === 1) return { kind: "leaf", id: "pane-" + panes[0].index, sessionId: panes[0].id };
   const half = panes.length / 2;
-  return { kind: "split", id: "split-" + name, axis: depth % 2 ? "rows" : "columns", ratio: 0.5,
-    first: split(panes.slice(0, half), depth + 1, name + "-a"), second: split(panes.slice(half), depth + 1, name + "-b") };
+  return { kind: "split", id: "split-" + name, axis: depth % 2 ? "rows" : "columns", ratio: 0.5, first: split(panes.slice(0, half), depth + 1, name + "-a"), second: split(panes.slice(half), depth + 1, name + "-b") };
 }
 
 // Renderer-side clock starts on the trusted Enter event and ends on the first frame
@@ -193,9 +215,13 @@ async function installProbe(page) {
         for (const item of list.getEntries()) longTasks.push({ at: item.startTime, ms: item.duration });
       }).observe({ type: "longtask", buffered: true });
     }
-    document.addEventListener("keydown", (event) => {
-      if (current && event.isTrusted && event.key === "Enter" && event.target?.closest?.(".xterm")) current.started = performance.now();
-    }, true);
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (current && event.isTrusted && event.key === "Enter" && event.target?.closest?.(".xterm")) current.started = performance.now();
+      },
+      true,
+    );
     const observer = new MutationObserver(() => {
       for (const pane of document.querySelectorAll("[data-session-id]")) {
         const text = pane.querySelector(".xterm-rows")?.textContent;
@@ -227,10 +253,11 @@ async function installProbe(page) {
       return style ? { font: style.fontFamily, fontSize: style.fontSize, foreground: style.color, background: style.backgroundColor } : null;
     };
     Reflect.set(window, "__homecliPerf", {
-      arm: (input) => { current = input; },
+      arm: (input) => {
+        current = input;
+      },
       seen: (index) => samples.some((sample) => sample.index === index),
-      read: () => ({ samples, frames, longTasks, output: Object.fromEntries(output),
-        width: innerWidth, height: innerHeight, dpr: devicePixelRatio, terminalStyle: terminalStyle(), xterm: document.querySelectorAll(".xterm").length }),
+      read: () => ({ samples, frames, longTasks, output: Object.fromEntries(output), width: innerWidth, height: innerHeight, dpr: devicePixelRatio, terminalStyle: terminalStyle(), xterm: document.querySelectorAll(".xterm").length }),
     });
   });
 }
@@ -239,8 +266,7 @@ async function desktopRun(executable, paneCount) {
   const { _electron: electron } = await import("@playwright/test");
   return withFixture(async ({ directory, core, data, vault }) => {
     const relay = network ? await localCoreRelay(path.join(directory, "relay.sock"), core.endpoint, network) : null;
-    const appEnv = { ...core.env, HUHU_HOMECLI_HC_BIN: binary, HUHU_HOMECLI_CORE_ENDPOINT: relay?.endpoint ?? core.endpoint,
-      HUHU_HOMECLI_CORE_SESSION: core.session, HUHU_VAULT: vault };
+    const appEnv = { ...core.env, HUHU_HOMECLI_HC_BIN: binary, HUHU_HOMECLI_CORE_ENDPOINT: relay?.endpoint ?? core.endpoint, HUHU_HOMECLI_CORE_SESSION: core.session, HUHU_VAULT: vault };
     let app;
     const snapshots = [];
     const prior = new Map();
@@ -252,18 +278,22 @@ async function desktopRun(executable, paneCount) {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 800));
       await page.getByTestId("engine-state").filter({ hasText: "引擎就绪" }).waitFor();
       const version = await app.evaluate(({ app: electronApp }) => ({ app: electronApp.getVersion(), electron: process.versions.electron, chromium: process.versions.chrome }));
-      const appHc = async (capability, input = {}) => page.evaluate(async ({ capability, input }) => {
-        const host = await window.huhuHost.engine();
-        const key = crypto.randomUUID();
-        const response = await fetch(host.baseUrl + "/api/v1/call", {
-          method: "POST",
-          headers: { authorization: "Bearer " + host.token, "content-type": "application/json" },
-          body: JSON.stringify({ capability, input, requestId: key, idempotencyKey: key }),
-        });
-        const result = await response.json();
-        if (!result.ok) throw Error(capability + " " + JSON.stringify(result.error));
-        return result.data;
-      }, { capability, input });
+      const appHc = async (capability, input = {}) =>
+        page.evaluate(
+          async ({ capability, input }) => {
+            const host = await window.huhuHost.engine();
+            const key = crypto.randomUUID();
+            const response = await fetch(host.baseUrl + "/api/v1/call", {
+              method: "POST",
+              headers: { authorization: "Bearer " + host.token, "content-type": "application/json" },
+              body: JSON.stringify({ capability, input, requestId: key, idempotencyKey: key }),
+            });
+            const result = await response.json();
+            if (!result.ok) throw Error(capability + " " + JSON.stringify(result.error));
+            return result.data;
+          },
+          { capability, input },
+        );
       const entrance = page.getByRole("button", { name: "homecli", exact: true }).first();
       const cold = performance.now();
       await entrance.click();
@@ -281,10 +311,16 @@ async function desktopRun(executable, paneCount) {
       const sample = async (stage) => {
         const now = performance.now();
         const pids = await app.evaluate(({ app: electronApp }) => electronApp.getAppMetrics().map(({ pid, type }) => ({ pid, type })));
-        const engine = readdirSync(path.join(vault, ".huhu/runtime"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).flatMap((entry) => {
-          try { return [JSON.parse(readFileSync(path.join(vault, ".huhu/runtime", entry.name, "engine.json"), "utf8")).pid]; }
-          catch (error) { if (error.code === "ENOENT") return []; throw error; }
-        })[0];
+        const engine = readdirSync(path.join(vault, ".huhu/runtime"), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .flatMap((entry) => {
+            try {
+              return [JSON.parse(readFileSync(path.join(vault, ".huhu/runtime", entry.name, "engine.json"), "utf8")).pid];
+            } catch (error) {
+              if (error.code === "ENOENT") return [];
+              throw error;
+            }
+          })[0];
         const counts = await renderer.send("Memory.getDOMCounters");
         const dom = await page.evaluate(() => ({
           mountedXterm: document.querySelectorAll(".xterm").length,
@@ -292,17 +328,29 @@ async function desktopRun(executable, paneCount) {
           openAttach: document.querySelectorAll('[data-testid="terminal-view"][data-state="open"]').length,
           width: document.querySelector('[data-testid="homecli-module"]')?.getBoundingClientRect().width,
         }));
-        snapshots.push({ stage, at: now, ws: sockets.size, relay: relay?.connections ?? 0, listeners: counts.jsEventListeners,
-          ...dom, engine: sampleProc(engine, prior, now), core: sampleProc(coreStatus.pid, prior, now),
-          app: pids.map(({ pid, type }) => ({ type, ...sampleProc(pid, prior, now) })) });
+        snapshots.push({
+          stage,
+          at: now,
+          ws: sockets.size,
+          relay: relay?.connections ?? 0,
+          listeners: counts.jsEventListeners,
+          ...dom,
+          engine: sampleProc(engine, prior, now),
+          core: sampleProc(coreStatus.pid, prior, now),
+          app: pids.map(({ pid, type }) => ({ type, ...sampleProc(pid, prior, now) })),
+        });
       };
       await sample("idle-no-pane");
       const space = (await appHc("homecli.workspaces.local.list"))[0];
       const panes = [];
       for (let index = 1; index <= paneCount; index++) {
         const { id, terminalId } = await appHc("homecli.sessions.launch", {
-          spaceId: space.id, spaceRevision: space.revision, provider: "shell", shell: "sh",
-          command: workArgs(data, index).map(shellQuote).join(" "), requestId: randomUUID(),
+          spaceId: space.id,
+          spaceRevision: space.revision,
+          provider: "shell",
+          shell: "sh",
+          command: workArgs(data, index).map(shellQuote).join(" "),
+          requestId: randomUUID(),
         });
         panes.push({ index, id, terminalId });
       }
@@ -312,7 +360,16 @@ async function desktopRun(executable, paneCount) {
       const installed = await appHc("homecli.layout.local.save", { ...workspace, baseVersion: current.version, layout: { tabs: [{ id: "perf-tab", pane: split(panes) }] } });
       const all = page.getByTestId("workspace-pane");
       const terminal = (pane) => all.and(page.locator("[data-session-id='" + pane.id + "']")).getByTestId("terminal-view");
-      const readMarker = (pane, text) => until(() => terminal(pane).locator(".xterm-rows").textContent({ timeout: 800 }).then((body) => body?.includes(text), () => false));
+      const readMarker = (pane, text) =>
+        until(() =>
+          terminal(pane)
+            .locator(".xterm-rows")
+            .textContent({ timeout: 800 })
+            .then(
+              (body) => body?.includes(text),
+              () => false,
+            ),
+        );
       const tabs = page.getByTestId("homecli-workspace-tabstrip").getByRole("tab");
       await tabs.first().click();
       await readMarker(panes[0], "READY-1");
@@ -364,11 +421,12 @@ async function desktopRun(executable, paneCount) {
         const rendererStart = await browserNow();
         const startId = idx;
         for (let n = 0; n < settings.samples; n++) {
-          await wait(Math.max(0, start + n * duration / settings.samples - performance.now()));
+          await wait(Math.max(0, start + (n * duration) / settings.samples - performance.now()));
           const budget = start + duration - performance.now();
           if (budget <= 0) break;
-          try { await input(panes[n % paneCount], Math.min(1500, budget)); }
-          catch (error) {
+          try {
+            await input(panes[n % paneCount], Math.min(1500, budget));
+          } catch (error) {
             if (error.name !== "TimeoutError") throw error;
             snapshots.push({ stage: name + "-input-unavailable", index: idx, message: error.name });
           }
@@ -378,29 +436,32 @@ async function desktopRun(executable, paneCount) {
       }
       let background = Promise.resolve();
       timer = setInterval(() => {
-        background = background.then(() => sample("active")).catch((error) => {
-          snapshots.push({ stage: "resource-sample-error", message: String(error) });
-        });
+        background = background
+          .then(() => sample("active"))
+          .catch((error) => {
+            snapshots.push({ stage: "resource-sample-error", message: String(error) });
+          });
       }, 1000);
       const quiet = await windowSamples("quiet", settings.idleMs);
-      const pressureLines = settings.pressureMs * settings.rate / 1000;
+      const pressureLines = (settings.pressureMs * settings.rate) / 1000;
       await writeFile(path.join(data, "pressure.json"), JSON.stringify({ lines: pressureLines }));
       let outage;
       let reconnect;
-      if (relay) outage = wait(network.disconnectAt).then(async () => {
-        const disconnected = performance.now();
-        relay.disconnect();
-        await wait(network.reconnectAfter);
-        const restored = performance.now();
-        relay.reconnect();
-        reconnect = { disconnected, restored, allOpenMs: null };
-        for (const pane of panes) {
-          const retry = terminal(pane).getByRole("button", { name: /重试|重新连接/u });
-          if (await retry.isVisible()) await retry.click();
-        }
-        await until(async () => (await Promise.all(panes.map((pane) => terminal(pane).getAttribute("data-state")))).every((state) => state === "open"));
-        reconnect.allOpenMs = performance.now() - restored;
-      });
+      if (relay)
+        outage = wait(network.disconnectAt).then(async () => {
+          const disconnected = performance.now();
+          relay.disconnect();
+          await wait(network.reconnectAfter);
+          const restored = performance.now();
+          relay.reconnect();
+          reconnect = { disconnected, restored, allOpenMs: null };
+          for (const pane of panes) {
+            const retry = terminal(pane).getByRole("button", { name: /重试|重新连接/u });
+            if (await retry.isVisible()) await retry.click();
+          }
+          await until(async () => (await Promise.all(panes.map((pane) => terminal(pane).getAttribute("data-state")))).every((state) => state === "open"));
+          reconnect.allOpenMs = performance.now() - restored;
+        });
       const pressure = await windowSamples("pressure", settings.pressureMs);
       await outage;
       clearInterval(timer);
@@ -408,7 +469,7 @@ async function desktopRun(executable, paneCount) {
       const generated = await Promise.all(panes.map((pane) => written(data, pane.index, true)));
       for (const item of generated) assert.equal(item.pressureLines, pressureLines);
       for (const pane of panes) {
-        if (await terminal(pane).getAttribute("data-state") !== "open") {
+        if ((await terminal(pane).getAttribute("data-state")) !== "open") {
           const retry = terminal(pane).getByRole("button", { name: /重试|重新连接/u });
           if (await retry.isVisible()) await retry.click();
         }
@@ -418,7 +479,10 @@ async function desktopRun(executable, paneCount) {
       const divider = paneCount === 1 ? page.getByRole("separator", { name: /辅助/u }).first() : page.getByTestId("workspace-divider").first();
       for (let n = 0; n < settings.drags; n++) {
         const box = await divider.boundingBox({ timeout: 1000 }).catch(() => null);
-        if (!box) { drags.push({ unavailable: "visible requested divider" }); break; }
+        if (!box) {
+          drags.push({ unavailable: "visible requested divider" });
+          break;
+        }
         const x = box.x + box.width / 2;
         const y = box.y + box.height / 2;
         const dx = (n % 2 ? -1 : 1) * 240;
@@ -428,8 +492,8 @@ async function desktopRun(executable, paneCount) {
         await page.mouse.down();
         const drag = performance.now();
         for (let i = 1; i <= 30; i++) {
-          await wait(Math.max(0, drag + i * 1000 / 30 - performance.now()));
-          await page.mouse.move(x + dx * i / 30, y);
+          await wait(Math.max(0, drag + (i * 1000) / 30 - performance.now()));
+          await page.mouse.move(x + (dx * i) / 30, y);
         }
         if (n === settings.drags - 1) await page.keyboard.press("Escape");
         await page.mouse.up();
@@ -444,10 +508,17 @@ async function desktopRun(executable, paneCount) {
         await terminal(panes[0]).locator(".xterm-rows").waitFor();
         await sample("shown");
       }
-      const inputs = await Promise.all(panes.map(({ index }) => readFile(path.join(data, index + ".inputs"), "utf8").then((body) => body.trim().split("\n"), (error) => {
-        if (error.code === "ENOENT") return [];
-        throw error;
-      })));
+      const inputs = await Promise.all(
+        panes.map(({ index }) =>
+          readFile(path.join(data, index + ".inputs"), "utf8").then(
+            (body) => body.trim().split("\n"),
+            (error) => {
+              if (error.code === "ENOENT") return [];
+              throw error;
+            },
+          ),
+        ),
+      );
       const rendererData = await page.evaluate(() => Reflect.get(window, "__homecliPerf").read());
       await tabs.first().click({ button: "right" });
       await page.getByRole("menuitem", { name: "全部关闭" }).click();
@@ -465,11 +536,15 @@ async function desktopRun(executable, paneCount) {
           const index = Number(marker.slice(2));
           return index >= phase.first && index <= phase.last;
         });
-        return { ...phase, inputs: stats(valid.map(({ latencyMs }) => latencyMs)), missing: settings.samples - samples.length,
+        return {
+          ...phase,
+          inputs: stats(valid.map(({ latencyMs }) => latencyMs)),
+          missing: settings.samples - samples.length,
           wrongOrDuplicate: samples.length - valid.length,
           replayedByProgram: events.length - new Set(events).size,
           longTasks: rendererData.longTasks.filter(({ at }) => at >= phase.rendererStart && at <= phase.rendererEnd),
-          frameMs: stats(rendererData.frames.filter(({ at }) => at >= phase.rendererStart && at <= phase.rendererEnd).map(({ ms }) => ms)) };
+          frameMs: stats(rendererData.frames.filter(({ at }) => at >= phase.rendererStart && at <= phase.rendererEnd).map(({ ms }) => ms)),
+        };
       });
       for (const drag of drags) {
         if (drag.unavailable) continue;
@@ -477,11 +552,35 @@ async function desktopRun(executable, paneCount) {
         drag.longTasks = rendererData.longTasks.filter(({ at }) => at >= drag.started && at <= drag.ended);
       }
       const remainingWorkers = generated.filter(({ pid }) => (sampleProc(pid, prior, performance.now())?.rssBytes ?? 0) > 0).map(({ pid }) => pid);
-      return { executable, version, paneCount, core: hcFacts, coldReadyMs, coldPaintMs, coldInputMs, warmReadyMs, warmPaintMs, warmInputMs, switchMs, initialRevision: installed.version,
-        phases, generated, drags, snapshots, rendererData, reconnect, remainingWorkers, relayTraffic: relay?.traffic ?? null };
+      return {
+        executable,
+        version,
+        paneCount,
+        core: hcFacts,
+        coldReadyMs,
+        coldPaintMs,
+        coldInputMs,
+        warmReadyMs,
+        warmPaintMs,
+        warmInputMs,
+        switchMs,
+        initialRevision: installed.version,
+        phases,
+        generated,
+        drags,
+        snapshots,
+        rendererData,
+        reconnect,
+        remainingWorkers,
+        relayTraffic: relay?.traffic ?? null,
+      };
     } finally {
       clearInterval(timer);
-      try { await app?.close(); } finally { await relay?.close(); }
+      try {
+        await app?.close();
+      } finally {
+        await relay?.close();
+      }
     }
   });
 }

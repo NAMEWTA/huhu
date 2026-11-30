@@ -15,15 +15,13 @@ test("remembered passages survive reopening and relocation, and source lookup fo
   writeFileSync(path.join(directory.path, filename), body);
   writeFileSync(path.join(directory.path, "相同原句.md"), body);
   let engine = await boot({ vaultPath: directory.path, create: true });
-  const request = (capability: string, input: unknown) =>
-    engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  const request = (capability: string, input: unknown) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   const call = async <C extends KnowledgeCapabilityName>(capability: C, input: unknown) => {
-    const result = await request(capability, input) as CapabilityResult<KnowledgeCapabilityOutput<C>>;
+    const result = (await request(capability, input)) as CapabilityResult<KnowledgeCapabilityOutput<C>>;
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.data;
   };
-  const lookup = async (sourcePath: string) =>
-    (await call("knowledge.search", { view: "memory", query: "*", sourcePath })).hits;
+  const lookup = async (sourcePath: string) => (await call("knowledge.search", { view: "memory", query: "*", sourcePath })).hits;
   const save = async (rel: string, text: string) => {
     const read = await request("notes.read", { path: rel });
     expect(read.ok).toBe(true);
@@ -36,27 +34,33 @@ test("remembered passages survive reopening and relocation, and source lookup fo
     const original = sources.hits.find(({ path }) => path === filename)!;
     expect(original).toBeDefined();
     const input = {
-      statement: "发布前完成验证", type: "decision", scope: {}, sourceRefs: [original.ref],
+      statement: "发布前完成验证",
+      type: "decision",
+      scope: {},
+      sourceRefs: [original.ref],
       sourceSelection: { ref: original.ref, quote, prefix: "准备发布：", suffix: "，然后记录结果。" },
     };
-    expect(await request("memory.remember", { ...input, sourceSelection: { ...input.sourceSelection, quote: "没有出现的原文" } }))
-      .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await request("memory.remember", { ...input, sourceSelection: { ...input.sourceSelection, quote: "没有出现的原文" } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     const memory = await call("memory.remember", input);
     await call("memory.remember", { statement: "独立记忆", scope: {}, type: "fact" });
-    expect(await lookup(filename)).toMatchObject([{
-      ref: memory.ref,
-      sourcePassages: [{ state: "located", passage: { exact: quote, start: body.indexOf(quote) } }],
-    }]);
+    expect(await lookup(filename)).toMatchObject([
+      {
+        ref: memory.ref,
+        sourcePassages: [{ state: "located", passage: { exact: quote, start: body.indexOf(quote) } }],
+      },
+    ]);
     expect(await lookup("相同原句.md")).toEqual([]);
 
     await engine.shutdown();
     engine = await boot({ vaultPath: directory.path });
     const prepended = "本周新增一条说明。\n\n" + body;
     await save(filename, prepended);
-    expect(await lookup(filename)).toMatchObject([{
-      ref: memory.ref,
-      sourcePassages: [{ state: "located", passage: { exact: quote, start: prepended.indexOf(quote) } }],
-    }]);
+    expect(await lookup(filename)).toMatchObject([
+      {
+        ref: memory.ref,
+        sourcePassages: [{ state: "located", passage: { exact: quote, start: prepended.indexOf(quote) } }],
+      },
+    ]);
 
     await save(filename, prepended.replace(quote, "改用新的部署要求"));
     expect(await lookup(filename)).toMatchObject([{ ref: memory.ref, sourcePassages: [{ state: "unavailable" }] }]);
@@ -80,25 +84,34 @@ test("a source backlink is hidden after evidence use is withdrawn", async () => 
   writeFileSync(path.join(directory.path, filename), body);
   const engine = await boot({ vaultPath: directory.path, create: true });
   async function call<C extends KnowledgeCapabilityName>(capability: C, input: unknown) {
-    const result = await engine.dispatcher.call("desktop", {
-      capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
-    }) as CapabilityResult<KnowledgeCapabilityOutput<C>>;
+    const result = (await engine.dispatcher.call("desktop", {
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
+    })) as CapabilityResult<KnowledgeCapabilityOutput<C>>;
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.data;
   }
   try {
     const source = await call("knowledge.sources.configure", {
-      registration: { kind: "vault", path: filename }, expectedRevision: "r0",
+      registration: { kind: "vault", path: filename },
+      expectedRevision: "r0",
       permissions: { recall: true, evidence: true },
     });
     const raw = await call("knowledge.search", { view: "raw", query: filename });
     const memory = await call("memory.remember", {
-      scope: {}, type: "decision", statement: "发布前完成验证", sourceRefs: [raw.hits[0]!.ref],
+      scope: {},
+      type: "decision",
+      statement: "发布前完成验证",
+      sourceRefs: [raw.hits[0]!.ref],
     });
     const input = { view: "memory", query: "*", sourcePath: filename };
     expect((await call("knowledge.search", input)).hits).toMatchObject([{ ref: memory.ref }]);
     await call("knowledge.sources.configure", {
-      sourceId: source.sourceId, expectedRevision: source.configurationRevision, permissions: { recall: true },
+      sourceId: source.sourceId,
+      expectedRevision: source.configurationRevision,
+      permissions: { recall: true },
     });
     expect((await call("knowledge.search", input)).hits).toEqual([]);
   } finally {

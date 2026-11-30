@@ -8,9 +8,7 @@ import { uncertainPlanWrite } from "./plan-write.js";
 import { useDraftDismissal } from "./use-draft-dismissal.js";
 
 type Target = ObservationConfiguration["target"];
-const targetKey = (target: Target) => "machineId" in target
-  ? JSON.stringify([target.kind, target.id, target.machineId, target.coreId, "processGeneration" in target ? target.processGeneration : null])
-  : target.id;
+const targetKey = (target: Target) => ("machineId" in target ? JSON.stringify([target.kind, target.id, target.machineId, target.coreId, "processGeneration" in target ? target.processGeneration : null]) : target.id);
 type Condition = { kind: "change" } | { kind: "threshold"; status: string; seconds: number };
 type Observation = {
   title: string;
@@ -54,11 +52,13 @@ export function ObservationEditor({
   const tasks = useCapability<{ id: string; title: string }[]>("tasks.list", {}, { enabled: kind === "task" });
   const agents = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: kind === "homecli-session" });
   const hc = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: kind === "hc-machine" || kind === "hc-session" });
-  const targets: { target: Target; title: string }[] = kind === "task" ? (tasks.data ?? []).map(({ id, title }) => ({ target: { kind, id }, title }))
-    : kind === "homecli-session" ? (agents.data ?? []).map(({ id, name }) => ({ target: { kind, id }, title: name }))
-    : (hc.data ?? []).filter(({ target }) => target.kind === kind);
-  const targetOf = (key: string) => targets.find(({ target }) => targetKey(target) === key)?.target
-    ?? (original && targetKey(original.target) === key ? original.target : undefined);
+  const targets: { target: Target; title: string }[] =
+    kind === "task"
+      ? (tasks.data ?? []).map(({ id, title }) => ({ target: { kind, id }, title }))
+      : kind === "homecli-session"
+        ? (agents.data ?? []).map(({ id, name }) => ({ target: { kind, id }, title: name }))
+        : (hc.data ?? []).filter(({ target }) => target.kind === kind);
+  const targetOf = (key: string) => targets.find(({ target }) => targetKey(target) === key)?.target ?? (original && targetKey(original.target) === key ? original.target : undefined);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

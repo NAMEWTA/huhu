@@ -11,15 +11,12 @@ import { generatedBlocks, pageRef, PREFIX, type WikiStore } from "./store.js";
 
 const absent = () => errors.notFound("资料不存在或不可访问");
 
-export async function restoreWiki(
-  store: WikiStore, ctx: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.restore">,
-): Promise<KnowledgeCapabilityOutput<"wiki.restore">> {
+export async function restoreWiki(store: WikiStore, ctx: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.restore">): Promise<KnowledgeCapabilityOutput<"wiki.restore">> {
   const target = decodeKnowledgeRef(input.ref);
   const view = store.catalog.writer.snapshot();
   const current = target.kind === "wiki" && store.page(view, target.id);
   const build = current && store.build(view, current.collection.collectionId);
-  if (ctx.caller !== "desktop" || !current || !build || !build.pageIds.includes(current.id) || knowledgeIsolated(view)
-    || ctx.currentKnowledge?.().allowPath(current.path) === false) throw absent();
+  if (ctx.caller !== "desktop" || !current || !build || !build.pageIds.includes(current.id) || knowledgeIsolated(view) || ctx.currentKnowledge?.().allowPath(current.path) === false) throw absent();
   if (input.expectedRevision !== current.revision) throw errors.versionConflict(current.revision);
   if (current.revision === target.revision || ["schema", "usage", "index", "open-question"].includes(current.category)) {
     throw errors.invalidInput("请选择主题页的其他历史修订");
@@ -28,9 +25,14 @@ export async function restoreWiki(
   const root = store.catalog.managedRoots(view).wiki;
   const deletionEpoch = view.publication?.deletionEpoch ?? 0;
   const policyEpoch = view.publication?.policyEpoch ?? 0;
-  if (!root || !earlier || earlier.authoredEpoch !== undefined && earlier.authoredEpoch !== deletionEpoch
-    || tombstones(view).some((row) => row.entities.includes(earlier.id) && build.deletionEpoch < row.deletionEpoch)
-    || earlier.links.some((id) => !build.pageIds.includes(id))) throw absent();
+  if (
+    !root ||
+    !earlier ||
+    (earlier.authoredEpoch !== undefined && earlier.authoredEpoch !== deletionEpoch) ||
+    tombstones(view).some((row) => row.entities.includes(earlier.id) && build.deletionEpoch < row.deletionEpoch) ||
+    earlier.links.some((id) => !build.pageIds.includes(id))
+  )
+    throw absent();
 
   const currentFile = store.api.vault.files.read(current.path);
   const blocks = currentFile && generatedBlocks(currentFile.bytes.toString("utf8"));
@@ -61,26 +63,43 @@ export async function restoreWiki(
   if (deniesAdmission(view, earlier.override?.generated ?? earlier.generated, earlier.sourceRefs)) throw absent();
 
   const fingerprint = hashKnowledgeBytes(JSON.stringify([view.commitSeq, input]));
-  const dependencies = [...new Map([...earlier.sourceIds.map((id) => ({ id, scope: earlier.scope })), ...(current.authoredScope ?? [])]
-    .map((row) => [row.id, row])).values()];
-  const restored = store.prepare({ ...earlier, generated: earlier.override?.generated ?? earlier.generated },
-    root + "/" + store.scopeFolder(current.scope), build.collection, current.scope,
+  const dependencies = [...new Map([...earlier.sourceIds.map((id) => ({ id, scope: earlier.scope })), ...(current.authoredScope ?? [])].map((row) => [row.id, row])).values()];
+  const restored = store.prepare(
+    { ...earlier, generated: earlier.override?.generated ?? earlier.generated },
+    root + "/" + store.scopeFolder(current.scope),
+    build.collection,
+    current.scope,
     { inputManifestHash: fingerprint, generatedAt: new Date().toISOString(), coverage: earlier.coverage },
-    current, { bindings: dependencies, deletionEpoch }, "恢复历史生成区");
+    current,
+    { bindings: dependencies, deletionEpoch },
+    "恢复历史生成区",
+  );
   if (restored.path !== current.path || restored.version !== currentFile.version) throw errors.versionConflict(current.revision);
   const renderedVersion = versionOf(restored.steps[0]!.bytes);
   const publicationPath = PREFIX.builds + build.collection.collectionId + ".json";
   const receipt = await store.catalog.writer.commit({
-    expectedCommitSeq: view.commitSeq, expectedEpochs: { policyEpoch, deletionEpoch },
-    intentKey: "wiki-restore:" + (ctx.parentOperationId ?? ctx.requestId), fingerprint,
-    writes: [...restored.steps, ...store.pageSteps(view, restored.page),
-      knowledgeAccessResourceStep({
-        id: current.id, path: current.path, scope: current.scope, revision: restored.page.revision, contentHash: restored.page.renderedHash,
-        purposes: ["recall", "evidence", "export"], state: "admitted", wiki: { deletionEpoch, sources: dependencies, editable: true },
-      }, view),
-      knowledgeRecordStep(publicationPath, { ...build, inputFingerprint: fingerprint, build: { ...build.build,
-        freshness: { ...build.build.freshness, state: "stale", reason: "source_changed" },
-      } }, view.read(publicationPath)!.version)],
+    expectedCommitSeq: view.commitSeq,
+    expectedEpochs: { policyEpoch, deletionEpoch },
+    intentKey: "wiki-restore:" + (ctx.parentOperationId ?? ctx.requestId),
+    fingerprint,
+    writes: [
+      ...restored.steps,
+      ...store.pageSteps(view, restored.page),
+      knowledgeAccessResourceStep(
+        {
+          id: current.id,
+          path: current.path,
+          scope: current.scope,
+          revision: restored.page.revision,
+          contentHash: restored.page.renderedHash,
+          purposes: ["recall", "evidence", "export"],
+          state: "admitted",
+          wiki: { deletionEpoch, sources: dependencies, editable: true },
+        },
+        view,
+      ),
+      knowledgeRecordStep(publicationPath, { ...build, inputFingerprint: fingerprint, build: { ...build.build, freshness: { ...build.build.freshness, state: "stale", reason: "source_changed" } } }, view.read(publicationPath)!.version),
+    ],
     fence: (phase) => {
       ctx.assertCapabilityCurrent?.();
       if (store.api.vault.files.exists(draftPath)) throw errors.invalidInput("当前页面有未保存草稿，请先处理草稿");

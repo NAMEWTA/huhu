@@ -499,7 +499,12 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const knowledge = catalogEntries.filter(isKnowledge);
     expect(shared).toHaveLength(55);
     expect(knowledge).toHaveLength(47);
-    expect(knowledge.filter(({ exposable }) => exposable).map(({ name }) => name).sort()).toEqual([
+    expect(
+      knowledge
+        .filter(({ exposable }) => exposable)
+        .map(({ name }) => name)
+        .sort(),
+    ).toEqual([
       "knowledge.cite",
       "knowledge.context.check",
       "knowledge.context.get",
@@ -723,7 +728,8 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const current = SystemDeletionResult.parse(next?.ok ? next.data : undefined);
     if (current.status !== "confirm-permanent") throw new Error("fixture refused the system move");
     expect(await f.invoke("notes.delete", { path: rel, expectedVersion: f.version(rel), confirmation: { token: current.token, revision: current.revision } }, randomUUID())).toMatchObject({
-      ok: true, data: { path: rel, status: "removed", disposition: "deleted" },
+      ok: true,
+      data: { path: rel, status: "removed", disposition: "deleted" },
     });
     expect(f.exists(rel)).toBe(false);
   });

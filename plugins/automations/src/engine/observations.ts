@@ -124,7 +124,12 @@ export class ObservationPlans {
       owner: machineId ? { scope: "device", vaultId: this.owner.vaultId, machineId } : { scope: "vault", vaultId: this.owner.vaultId },
       source: { plugin: target.kind === "task" ? "tasks" : "homecli", object },
       action: { capability: "automations.plans.createObservation", object, summary: effectLabel[plan.effect] },
-      trigger: { kind: "observe", query: !supported.success ? "unavailable" : target.kind === "task" ? "task.status" : target.kind === "homecli-session" ? "homecli.sessions.state" : "homecli.sessions.hcState", object, everySeconds: plan.everySeconds },
+      trigger: {
+        kind: "observe",
+        query: !supported.success ? "unavailable" : target.kind === "task" ? "task.status" : target.kind === "homecli-session" ? "homecli.sessions.state" : "homecli.sessions.hcState",
+        object,
+        everySeconds: plan.everySeconds,
+      },
       nextAt: availability.state === "ready" && this.eligible(plan) ? plan.nextAt : null,
       lastOccurrence: recent ? { occurrenceId: recent.occurrenceId, at: recent.acceptedAt ?? plan.updatedAt, state: recent.state } : null,
     };

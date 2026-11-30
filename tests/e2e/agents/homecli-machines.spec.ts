@@ -31,7 +31,18 @@ async function launch(coreEndpoint: string): Promise<Awaited<ReturnType<typeof o
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
     await confirmCandidate(app, page);
     const application = app;
-    return { app: application, page, vault, close: async () => { try { await application.close(); } finally { rmTree(vault); } } };
+    return {
+      app: application,
+      page,
+      vault,
+      close: async () => {
+        try {
+          await application.close();
+        } finally {
+          rmTree(vault);
+        }
+      },
+    };
   } catch (error) {
     await app?.close();
     rmTree(vault);
@@ -153,7 +164,11 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
       await workspace.getByRole("button", { name: "启动 Shell", exact: true }).click();
       await expect(workspace.getByRole("tabpanel").getByText(`${name}/t3`, { exact: true })).toBeVisible();
     }
-    await machines.getByRole("listitem").filter({ has: page.getByText("box", { exact: true }) }).getByRole("button", { name: "工作区", exact: true }).click();
+    await machines
+      .getByRole("listitem")
+      .filter({ has: page.getByText("box", { exact: true }) })
+      .getByRole("button", { name: "工作区", exact: true })
+      .click();
     const workspace = dialog.getByRole("region", { name: "box 工作区", exact: true });
     await workspace.getByRole("button", { name: "box · /srv/app", exact: true }).click();
     await workspace.getByRole("button", { name: "更改", exact: true }).click();
@@ -186,7 +201,11 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     await removal.getByRole("button", { name: "确认移除", exact: true }).click();
     await expect(worktree).toHaveCount(0);
   } finally {
-    try { await app?.close(); } finally { await core.close(); }
+    try {
+      await app?.close();
+    } finally {
+      await core.close();
+    }
   }
 });
 
@@ -203,7 +222,10 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
     await page.getByRole("button", { name: "HC 机器" }).click();
     const dialog = page.getByRole("dialog", { name: "HC 机器" });
     for (const name of ["box", "lab"]) {
-      const row = dialog.getByRole("list", { name: "已添加的机器" }).getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+      const row = dialog
+        .getByRole("list", { name: "已添加的机器" })
+        .getByRole("listitem")
+        .filter({ has: page.getByText(name, { exact: true }) });
       await row.getByRole("button", { name: "工作区", exact: true }).click();
       const workspace = dialog.getByRole("region", { name: `${name} 工作区` });
       await workspace.getByLabel("工作区名称").fill(name);
@@ -221,7 +243,11 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
     await expect(dialog.getByText(/Agent · lab · lab\/t/)).toBeVisible();
     expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params).toMatchObject({ on: "host-lab", cwd: "/srv/app", argv: ["/opt/fixture/codex", "resume", expect.stringMatching(/^019a7c31/)] });
   } finally {
-    try { await app?.close(); } finally { await core.close(); }
+    try {
+      await app?.close();
+    } finally {
+      await core.close();
+    }
   }
 });
 
@@ -261,7 +287,11 @@ test("自动化中心可切换 HC 观察目标并暂停、删除计划", async (
     await page.getByRole("dialog", { name: "删除计划" }).getByRole("button", { name: "删除计划" }).click();
     await expect(row).toHaveCount(0);
   } finally {
-    try { await app?.close(); } finally { await core.close(); }
+    try {
+      await app?.close();
+    } finally {
+      await core.close();
+    }
   }
 });
 
@@ -285,7 +315,11 @@ test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端
       expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params.argv).toEqual([expect.any(String), "machine", "add", "--name", name, "--", target]);
     }
   } finally {
-    try { await app?.close(); } finally { await core.close(); }
+    try {
+      await app?.close();
+    } finally {
+      await core.close();
+    }
   }
 });
 
@@ -335,5 +369,11 @@ test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定�
     await active.getByRole("button", { name: "Files", exact: true }).click();
     await page.getByRole("button", { name: "关闭 工作区文件" }).click();
     await expect(active.getByRole("tabpanel").getByRole("application")).toBeVisible();
-  } finally { try { await app?.close(); } finally { await core.close(); } }
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      await core.close();
+    }
+  }
 });

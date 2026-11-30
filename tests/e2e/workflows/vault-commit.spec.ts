@@ -101,37 +101,44 @@ test("F03 桌面与独立 Web 改名均保留异常目标，清除冲突后保�
 });
 
 test("F04 获邀 Web 在系统拒收后可取消，按同一修订确认才永久删除", async () => {
-  await withWorkbench(async (_desktop, web, vault) => {
-    const name = "确认后才删除.md";
-    const file = path.join(vault, name);
-    writeFileSync(file, "原件\n");
-    await web.getByRole("button", { name: "知识库", exact: true }).first().click();
-    await treeSettled(web);
-    const row = treeItem(web, name);
-    await treeMenu(web, row, /删除|移到/);
-    const dialog = web.getByTestId("notes-delete-dialog");
-    await dialog.getByTestId("notes-delete-confirm").click();
-    await expect(dialog).toContainText("无法放入回收站");
-    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
-    await dialog.getByRole("button", { name: "取消" }).click();
-    await expect(dialog).toBeHidden();
-    expect(readFileSync(file, "utf8")).toBe("原件\n");
+  await withWorkbench(
+    async (_desktop, web, vault) => {
+      const name = "确认后才删除.md";
+      const file = path.join(vault, name);
+      writeFileSync(file, "原件\n");
+      await web.getByRole("button", { name: "知识库", exact: true }).first().click();
+      await treeSettled(web);
+      const row = treeItem(web, name);
+      await treeMenu(web, row, /删除|移到/);
+      const dialog = web.getByTestId("notes-delete-dialog");
+      await dialog.getByTestId("notes-delete-confirm").click();
+      await expect(dialog).toContainText("无法放入回收站");
+      await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+      await dialog.getByRole("button", { name: "取消" }).click();
+      await expect(dialog).toBeHidden();
+      expect(readFileSync(file, "utf8")).toBe("原件\n");
 
-    const first = await invoke<SystemDeletionResult>(web, "notes.delete", { path: name });
-    if (!first.ok || first.data.status !== "confirm-permanent") throw new Error("系统拒收确认缺失");
-    const confirmation = { token: first.data.token, revision: first.data.revision };
-    writeFileSync(file, "外部改动\n");
-    expect(await invoke(web, "notes.delete", { path: name, confirmation })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-    expect(readFileSync(file, "utf8")).toBe("外部改动\n");
+      const first = await invoke<SystemDeletionResult>(web, "notes.delete", { path: name });
+      if (!first.ok || first.data.status !== "confirm-permanent") throw new Error("系统拒收确认缺失");
+      const confirmation = { token: first.data.token, revision: first.data.revision };
+      writeFileSync(file, "外部改动\n");
+      expect(await invoke(web, "notes.delete", { path: name, confirmation })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      expect(readFileSync(file, "utf8")).toBe("外部改动\n");
 
-    await treeMenu(web, row, /删除|移到/);
-    await dialog.getByTestId("notes-delete-confirm").click();
-    await expect(dialog).toContainText("无法放入回收站");
-    await dialog.getByRole("button", { name: "永久删除", exact: true }).click();
-    await expect(dialog).toBeHidden();
-    await expect(row).toHaveCount(0);
-    expect(existsSync(file)).toBe(false);
-  }, async (app) => {
-    await app.evaluate(({ shell }) => { shell.trashItem = async () => { throw new Error("fixture refuses trash"); }; });
-  });
+      await treeMenu(web, row, /删除|移到/);
+      await dialog.getByTestId("notes-delete-confirm").click();
+      await expect(dialog).toContainText("无法放入回收站");
+      await dialog.getByRole("button", { name: "永久删除", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(row).toHaveCount(0);
+      expect(existsSync(file)).toBe(false);
+    },
+    async (app) => {
+      await app.evaluate(({ shell }) => {
+        shell.trashItem = async () => {
+          throw new Error("fixture refuses trash");
+        };
+      });
+    },
+  );
 });

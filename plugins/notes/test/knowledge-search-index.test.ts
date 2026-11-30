@@ -10,34 +10,54 @@ function fixture() {
   let pause: { started: () => void; pending: Promise<void> } | undefined;
   const calls: string[][] = [];
   const model: EmbeddingPort = {
-    embeddingConfig: () => configured ? { revision, model: "fixture-embedding", dimensions } : undefined,
-    run: (_limits, _signal, operation) => operation({
-      embed: async (texts, dimension) => {
-        calls.push(texts);
-        if (pause) {
-          const gate = pause;
-          pause = undefined;
-          gate.started();
-          await gate.pending;
-        }
-        if (failing) throw new Error("fixture failure");
-        return texts.map(() => [1, ...Array.from({ length: dimension - 1 }, () => 0)]);
-      },
-    }),
+    embeddingConfig: () => (configured ? { revision, model: "fixture-embedding", dimensions } : undefined),
+    run: (_limits, _signal, operation) =>
+      operation({
+        embed: async (texts, dimension) => {
+          calls.push(texts);
+          if (pause) {
+            const gate = pause;
+            pause = undefined;
+            gate.started();
+            await gate.pending;
+          }
+          if (failing) throw new Error("fixture failure");
+          return texts.map(() => [1, ...Array.from({ length: dimension - 1 }, () => 0)]);
+        },
+      }),
   };
   let seq = 1;
   let rows: IndexDocument[] = [];
   const life = new AbortController();
   const index = new KnowledgeSearchIndex(model, life.signal, "/missing/vec0.so");
-  const rebuild = (input: Parameters<typeof index.rebuild>[0] = {}) => index.rebuild(input,
-    async () => ({ stamp: String(seq), seq, documents: rows }), (expected) => expected === String(seq), signal());
+  const rebuild = (input: Parameters<typeof index.rebuild>[0] = {}) =>
+    index.rebuild(
+      input,
+      async () => ({ stamp: String(seq), seq, documents: rows }),
+      (expected) => expected === String(seq),
+      signal(),
+    );
   const define = (key: string, text = key, scope = "scope-allowed") => ({ key, entity: key, scope: { scopeId: scope }, body: text, current: () => rows.some((row) => row.key === key) });
   return {
-    index, rebuild, life, define, calls,
-    setDocs(...docs: IndexDocument[]) { seq++; rows = docs; },
-    setModel(nextDimensions: number) { revision = "configuration-two"; dimensions = nextDimensions; },
-    setFailing() { failing = true; },
-    setUnconfigured() { configured = false; },
+    index,
+    rebuild,
+    life,
+    define,
+    calls,
+    setDocs(...docs: IndexDocument[]) {
+      seq++;
+      rows = docs;
+    },
+    setModel(nextDimensions: number) {
+      revision = "configuration-two";
+      dimensions = nextDimensions;
+    },
+    setFailing() {
+      failing = true;
+    },
+    setUnconfigured() {
+      configured = false;
+    },
     delay() {
       const pending = Promise.withResolvers<void>();
       const started = Promise.withResolvers<void>();

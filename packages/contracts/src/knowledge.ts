@@ -8,11 +8,15 @@ export const KnowledgeRevisionId = z.string().regex(new RegExp(`^${revisionPatte
 export const KnowledgeHash = z.string().regex(/^[a-f0-9]{64}$/);
 export const KnowledgeInstant = z.iso.datetime({ offset: true });
 export const KnowledgeSequence = z.int().nonnegative();
-export const KnowledgeVaultPath = z.string().min(1).max(4096).refine(
-  // eslint-disable-next-line no-control-regex -- Vault-relative paths cannot contain C0 control characters.
-  (value) => !/[\\:\u0000-\u001f]/u.test(value) && value.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
-  "Expected a Vault-relative path",
-);
+export const KnowledgeVaultPath = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine(
+    // eslint-disable-next-line no-control-regex -- Vault-relative paths cannot contain C0 control characters.
+    (value) => !/[\\:\u0000-\u001f]/u.test(value) && value.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
+    "Expected a Vault-relative path",
+  );
 
 export const KnowledgeRefKind = z.enum(["source", "wiki", "memory", "evidence"]);
 export const KnowledgeRefParts = z.strictObject({
@@ -53,8 +57,7 @@ export const KnowledgeFormat = z.enum(["markdown", "text", "pdf", "docx", "xlsx"
 export const KNOWLEDGE_INITIAL_TEXT_FORMATS = ["markdown", "text"] as const satisfies readonly z.infer<typeof KnowledgeFormat>[];
 export const KnowledgeSourceCoverageState = z.enum(["raw-only", "text-ready", "partially-parsed", "extracted", "failed", "unsupported"]);
 
-const range = z.strictObject({ start: KnowledgeSequence, end: KnowledgeSequence })
-  .refine(({ start, end }) => end > start, "Expected a nonempty half-open range");
+const range = z.strictObject({ start: KnowledgeSequence, end: KnowledgeSequence }).refine(({ start, end }) => end > start, "Expected a nonempty half-open range");
 export const KnowledgeAnchor = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("bytes"), range }),
   z.strictObject({ kind: z.literal("page"), page: z.int().positive(), range: range.optional() }),
@@ -140,13 +143,14 @@ export const KnowledgeValidTimeFields = {
   validFrom: KnowledgeInstant.nullable(),
   validTo: KnowledgeInstant.nullable(),
 };
-export const KnowledgeTime = z.strictObject({
-  ...KnowledgeValidTimeFields,
-  recordedAt: KnowledgeInstant,
-  supersededAt: KnowledgeInstant.nullable().optional(),
-  observedAt: KnowledgeInstant.optional(),
-}).refine(({ validFrom, validTo }) => validFrom === null || validTo === null || Date.parse(validFrom) < Date.parse(validTo),
-  "validTo must be after validFrom");
+export const KnowledgeTime = z
+  .strictObject({
+    ...KnowledgeValidTimeFields,
+    recordedAt: KnowledgeInstant,
+    supersededAt: KnowledgeInstant.nullable().optional(),
+    observedAt: KnowledgeInstant.optional(),
+  })
+  .refine(({ validFrom, validTo }) => validFrom === null || validTo === null || Date.parse(validFrom) < Date.parse(validTo), "validTo must be after validFrom");
 export const KnowledgeClaim = z.strictObject({
   claimId: KnowledgeId,
   revision: KnowledgeRevisionId,
@@ -189,17 +193,7 @@ export const KnowledgePublication = z.strictObject({
 });
 export type KnowledgePublication = z.infer<typeof KnowledgePublication>;
 
-export const KnowledgeReason = z.enum([
-  "SOURCE_CHANGED",
-  "SOURCE_PENDING_RECONCILIATION",
-  "REVISION_UNAVAILABLE",
-  "SNAPSHOT_INVALIDATED",
-  "INDEX_NOT_READY",
-  "MODEL_UNAVAILABLE",
-  "MATERIAL_BUDGET",
-  "WIKI_STALE",
-  "COVERAGE_INCOMPLETE",
-]);
+export const KnowledgeReason = z.enum(["SOURCE_CHANGED", "SOURCE_PENDING_RECONCILIATION", "REVISION_UNAVAILABLE", "SNAPSHOT_INVALIDATED", "INDEX_NOT_READY", "MODEL_UNAVAILABLE", "MATERIAL_BUDGET", "WIKI_STALE", "COVERAGE_INCOMPLETE"]);
 export type KnowledgeReason = z.infer<typeof KnowledgeReason>;
 export const KnowledgeError = HuhuErrorSchema.extend({
   details: z.looseObject({ reason: KnowledgeReason }),
@@ -231,14 +225,16 @@ export const KNOWLEDGE_PROCESSING_DEFAULTS = Object.freeze({
 });
 export const KnowledgeMemoryType = z.enum(["preference", "fact", "decision", "experience", "reference"]);
 export const KnowledgeCandidateBatch = z.strictObject({
-  candidates: z.array(z.strictObject({
-    type: KnowledgeMemoryType,
-    statement: z.string().min(1),
-    subject: z.string().min(1),
-    attribute: z.string().min(1),
-    condition: z.string().min(1).optional(),
-    validFrom: KnowledgeInstant.optional(),
-    evidence: z.array(z.strictObject({ ref: KnowledgeRef, quote: z.string().min(1) })).min(1),
-    uncertainty: z.enum(["low", "medium", "high"]),
-  })),
+  candidates: z.array(
+    z.strictObject({
+      type: KnowledgeMemoryType,
+      statement: z.string().min(1),
+      subject: z.string().min(1),
+      attribute: z.string().min(1),
+      condition: z.string().min(1).optional(),
+      validFrom: KnowledgeInstant.optional(),
+      evidence: z.array(z.strictObject({ ref: KnowledgeRef, quote: z.string().min(1) })).min(1),
+      uncertainty: z.enum(["low", "medium", "high"]),
+    }),
+  ),
 });

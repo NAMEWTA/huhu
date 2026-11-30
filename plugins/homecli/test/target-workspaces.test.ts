@@ -25,15 +25,28 @@ class SocketView extends EventEmitter {
   readyState = 1;
   bufferedAmount = 0;
   messages: { type: string; mode?: string; controlId?: string }[] = [];
-  send(frame: string | Buffer) { if (typeof frame === "string") this.messages.push(JSON.parse(frame)); }
-  close() { if (this.readyState === this.OPEN) { this.readyState = 3; this.emit("close"); } }
-  control() { return this.messages.find(({ mode }) => mode === "control")?.controlId; }
+  send(frame: string | Buffer) {
+    if (typeof frame === "string") this.messages.push(JSON.parse(frame));
+  }
+  close() {
+    if (this.readyState === this.OPEN) {
+      this.readyState = 3;
+      this.emit("close");
+    }
+  }
+  control() {
+    return this.messages.find(({ mode }) => mode === "control")?.controlId;
+  }
 }
 
 function capabilityFixture(files: Vault["files"], root: string) {
   const capabilities = new Map<string, CapabilityDefinition>();
-  const api = { vault: { files, stateDir: path.join(root, ".huhu"), vaultId: "fixture-vault" },
-    defineCapability: (def: CapabilityDefinition) => { capabilities.set(def.name, def); } } as unknown as HuhuApi;
+  const api = {
+    vault: { files, stateDir: path.join(root, ".huhu"), vaultId: "fixture-vault" },
+    defineCapability: (def: CapabilityDefinition) => {
+      capabilities.set(def.name, def);
+    },
+  } as unknown as HuhuApi;
   return { api, capabilities };
 }
 
@@ -43,14 +56,23 @@ async function workspaceFixture() {
   const fake = await startHcTargetWorkspaces();
   const deviceId = machineId();
   const core = new HerdrCore({
-    bin: process.execPath, vaultId: vault.id, machineId: deviceId, runtimeDir: path.join(root, "core"), borrowedEndpoint: fake.endpoint,
+    bin: process.execPath,
+    vaultId: vault.id,
+    machineId: deviceId,
+    runtimeDir: path.join(root, "core"),
+    borrowedEndpoint: fake.endpoint,
   });
   const machines = new HcMachines(core, { vaultId: vault.id, deviceId, stateDir: path.join(root, "terminals"), signal: new AbortController().signal, readOnly: false });
   const spaces = new SpaceStore(catalog(root), deviceId, undefined, { vaultRoot: root });
   const workspaces = new TargetWorkspaces(core, machines, spaces, vault.files, vault.id);
   const close = async () => {
     core.dispose();
-    try { await fake.close(); } finally { await vault.close(); await rm(root, { recursive: true, force: true }); }
+    try {
+      await fake.close();
+    } finally {
+      await vault.close();
+      await rm(root, { recursive: true, force: true });
+    }
   };
   try {
     await machines.add({ kind: "via", name: "box", command: "/fixture" }, requestId(1), false);
@@ -68,7 +90,12 @@ test("两个目标使用同名目录各自读取文件、探测 CLI、开启终�
   const fixture = await workspaceFixture();
   try {
     const { box, lab, fake, machines, spaces, workspaces } = fixture;
-    expect(await machines.list(false)).toMatchObject({ machines: [{ id: "host-box", os: "linux", arch: "x86_64" }, { id: "host-lab", os: "linux", arch: "aarch64" }] });
+    expect(await machines.list(false)).toMatchObject({
+      machines: [
+        { id: "host-box", os: "linux", arch: "x86_64" },
+        { id: "host-lab", os: "linux", arch: "aarch64" },
+      ],
+    });
     expect(() => spaces.get(box.id)).toThrow();
     expect(workspaces.list(box.machineId).map(({ id }) => id)).toEqual([box.id]);
     expect(await workspaces.filesList(scope(box), "")).toMatchObject({ entries: expect.arrayContaining([{ path: "readme.txt", name: "readme.txt", directory: false }]) });
@@ -82,8 +109,10 @@ test("两个目标使用同名目录各自读取文件、探测 CLI、开启终�
     expect(await workspaces.launch(shell)).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
     expect(await workspaces.launch({ ...scope(lab), baseVersion: 0, target: { kind: "tab" }, provider: "claude", id: requestId(4) })).toMatchObject({ terminal: { address: "lab/t3" } });
     await expect(workspaces.launch({ ...shell, provider: "codex" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => ({ on: params.on, cwd: params.cwd, argv: params.argv })))
-      .toEqual([{ on: "host-box", cwd: "/srv/app", argv: undefined }, { on: "host-lab", cwd: "/srv/app", argv: ["/opt/lab/claude"] }]);
+    expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => ({ on: params.on, cwd: params.cwd, argv: params.argv }))).toEqual([
+      { on: "host-box", cwd: "/srv/app", argv: undefined },
+      { on: "host-lab", cwd: "/srv/app", argv: ["/opt/lab/claude"] },
+    ]);
     fake.machines.get("box")!.state = "unreachable";
     const point = fake.calls.length;
     await expect(workspaces.file(scope(box), "readme.txt")).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
@@ -91,7 +120,9 @@ test("两个目标使用同名目录各自读取文件、探测 CLI、开启终�
     expect(await workspaces.layout(scope(box))).toMatchObject({ version: 1, writable: false });
     expect(fake.calls.slice(point).map(({ method }) => method)).not.toEqual(expect.arrayContaining(["machine.exec"]));
     expect(fake.calls.slice(point).some(({ method }) => method === "terminal.run" || method === "file.read")).toBe(false);
-  } finally { await fixture.close(); }
+  } finally {
+    await fixture.close();
+  }
 });
 
 test("同名仓库只提交选定文件，worktree 删除前核对目标脏文件和未推送提交", async () => {
@@ -102,7 +133,12 @@ test("同名仓库只提交选定文件，worktree 删除前核对目标脏文�
     fake.write("host-box", "app/staged.txt", "kept staged\n");
     fake.runGit("host-box", ["add", "--", "staged.txt"]);
     const status = await workspaces.changes(scope(box));
-    expect(status.files).toEqual(expect.arrayContaining([{ state: "??", path: "add.txt" }, { state: "M ", path: "staged.txt" }]));
+    expect(status.files).toEqual(
+      expect.arrayContaining([
+        { state: "??", path: "add.txt" },
+        { state: "M ", path: "staged.txt" },
+      ]),
+    );
     expect(await workspaces.diff(scope(box), "add.txt", status.revision)).toContain("+new on box");
     await expect(workspaces.commit(scope(lab), ["add.txt"], "should fail", status.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     fake.write("host-box", "app/add.txt", "changed!box\n");
@@ -126,7 +162,9 @@ test("同名仓库只提交选定文件，worktree 删除前核对目标脏文�
     await expect(workspaces.removeWorktree(scope(box), current.root, current.revision)).resolves.toEqual({ removed: true });
     expect(await workspaces.worktrees(scope(box))).toEqual([{ root: "/srv/app", branch: "main", primary: true }]);
     expect(workspaces.list("host-box").map(({ id }) => id)).toEqual([box.id]);
-  } finally { await fixture.close(); }
+  } finally {
+    await fixture.close();
+  }
 });
 
 test("布局 CAS 按 Vault、主机和 Core 区分，冷数据包只带采纳修订和可移植布局", async () => {
@@ -140,10 +178,7 @@ test("布局 CAS 按 Vault、主机和 Core 区分，冷数据包只带采纳修
     const noStart = vi.spyOn(core, "ensure").mockRejectedValue(new Error("cold export started Core"));
     try {
       await expect(workspaces.writeLayout(scope(lab), 0, accepted)).rejects.toMatchObject({ code: "INVALID_INPUT" });
-      const published = await Promise.allSettled([
-        workspaces.writeLayout(scope(box), launched.workspace.version, accepted),
-        workspaces.writeLayout(scope(box), launched.workspace.version, { tabs: [] }),
-      ]);
+      const published = await Promise.allSettled([workspaces.writeLayout(scope(box), launched.workspace.version, accepted), workspaces.writeLayout(scope(box), launched.workspace.version, { tabs: [] })]);
       expect(published.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
       const rejected = published.find((result) => result.status === "rejected");
       expect(rejected).toMatchObject({ reason: { code: "VERSION_CONFLICT" } });
@@ -176,12 +211,19 @@ test("布局 CAS 按 Vault、主机和 Core 区分，冷数据包只带采纳修
         const layout = readWorkspacePackage(restored.files)?.[box.id];
         expect(leaves(layout!.tabs[0]!.pane)).toEqual([{ kind: "leaf", id: "restored-pane-1", sessionId: null, unbound: true }]);
         expect(await readFile(path.join(catalog(destination), `${box.id}.json`), "utf8")).not.toMatch(/host-box|\/srv\/app|fixture-engine-core/u);
-      } finally { await restored.close(); }
+      } finally {
+        await restored.close();
+      }
       expect(noStart).not.toHaveBeenCalled();
-    } finally { noStart.mockRestore(); }
-  } finally { peek.mockRestore(); await fixture.close(); await rm(external, { recursive: true, force: true }); }
+    } finally {
+      noStart.mockRestore();
+    }
+  } finally {
+    peek.mockRestore();
+    await fixture.close();
+    await rm(external, { recursive: true, force: true });
+  }
 });
-
 
 test("远端分栏按原进程保留，观察者无法借用控制证明，批量关闭只提交一次", async () => {
   const fixture = await workspaceFixture();
@@ -208,9 +250,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const row = fake.terminals.get(second.terminal.address)!;
     row.status = { state: "blocked" };
     row.status_ms = 1796024001000;
-    expect(await workspaces.terminals(input)).toEqual(expect.arrayContaining([
-      { ...second.terminal, attention: "blocked:1796024001000" },
-    ]));
+    expect(await workspaces.terminals(input)).toEqual(expect.arrayContaining([{ ...second.terminal, attention: "blocked:1796024001000" }]));
     const firstWs = await attach(first.terminal.id);
     const observer = await attach(first.terminal.id, true);
     const proof = firstWs.control();
@@ -231,7 +271,9 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     });
     try {
       await expect(workspaces.place({ ...park, controlId: proof }, cancellation.signal)).rejects.toThrow();
-    } finally { interrupted.mockRestore(); }
+    } finally {
+      interrupted.mockRestore();
+    }
     const parked = await workspaces.layout(input);
 
     expect(sessionPlacement(parked.layout, first.terminal.id)).toBeNull();
@@ -242,7 +284,10 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     expect(agents).toEqual(expect.arrayContaining([expect.objectContaining({ sessionId: first.terminal.id, address: first.terminal.address, activity: "running" })]));
     expect(fake.terminals.get(first.terminal.address)).toMatchObject({ state: "live" });
     const kept = await workspaces.place({
-      ...input, baseVersion: parked.version, sessionId: first.terminal.id, controlId: proof,
+      ...input,
+      baseVersion: parked.version,
+      sessionId: first.terminal.id,
+      controlId: proof,
       position: { kind: "keep", target: { kind: "tab" }, placementId: "keep-original" },
     });
     expect(sessionPlacement(kept.layout, first.terminal.id)).not.toBeNull();
@@ -253,8 +298,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const secondWs = await attach(second.terminal.id);
     const thirdWs = await attach(third.terminal.id, true);
     expect(thirdWs.control()).toBeUndefined();
-    const request = { ...input, baseVersion: kept.version, selection: { kind: "tabs" as const, ids: kept.layout.tabs.map(({ id }) => id) },
-      controls: { [first.terminal.id]: proof!, [second.terminal.id]: secondWs.control()! } };
+    const request = { ...input, baseVersion: kept.version, selection: { kind: "tabs" as const, ids: kept.layout.tabs.map(({ id }) => id) }, controls: { [first.terminal.id]: proof!, [second.terminal.id]: secondWs.control()! } };
     const foreignChild = "box/t9";
     fake.terminals.set(foreignChild, { ...row, address: foreignChild, pid: 4344, labels: { "huhu.vault": "external-vault" }, parent: second.terminal.address, die_with_parent: true });
     expect((await workspaces.previewClose(request)).terminals.find(({ address }) => address === second.terminal.address)?.action).toBe("hide");
@@ -271,8 +315,15 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const point = fake.calls.length;
     const closed = await workspaces.close({ ...request, confirmation: currentPreview.confirmation, terminate: true });
     expect(closed).toMatchObject({ version: kept.version + 1, layout: { tabs: [] } });
-    expect(fake.calls.slice(point).filter(({ method }) => method === "doc.set" || method === "terminal.kill").map(({ method, params }) => [method, params.terminal]))
-      .toEqual([["doc.set", undefined], ["terminal.kill", second.terminal.address]]);
+    expect(
+      fake.calls
+        .slice(point)
+        .filter(({ method }) => method === "doc.set" || method === "terminal.kill")
+        .map(({ method, params }) => [method, params.terminal]),
+    ).toEqual([
+      ["doc.set", undefined],
+      ["terminal.kill", second.terminal.address],
+    ]);
     expect([...fake.terminals.values()].map(({ state }) => state)).toEqual(["live", "finished", "live"]);
     expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(3);
   } finally {
@@ -280,7 +331,6 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     await fixture.close();
   }
 });
-
 
 test("远端传入失败清理部分写入，断线后从原机器继续清理", async () => {
   const fixture = await workspaceFixture();
@@ -311,7 +361,11 @@ test("远端传入失败清理部分写入，断线后从原机器继续清理",
         }
         return reply;
       });
-      try { await expect(deliver(cancel.signal)).rejects.toThrow(); } finally { interrupted.mockRestore(); }
+      try {
+        await expect(deliver(cancel.signal)).rejects.toThrow();
+      } finally {
+        interrupted.mockRestore();
+      }
       const leftovers = await readdir(fake.temp("host-box"));
       if (offline) {
         expect(leftovers).toHaveLength(1);
@@ -325,7 +379,7 @@ test("远端传入失败清理部分写入，断线后从原机器继续清理",
       expect(lateReply.code).not.toBe(0);
       expect(await readdir(fake.temp("host-box"))).toEqual([]);
     }
-    const saved = await deliver(new AbortController().signal) as { path: string };
+    const saved = (await deliver(new AbortController().signal)) as { path: string };
     expect(await readFile(saved.path)).toEqual(payload);
     await staging.drain(new AbortController().signal);
     expect(await readFile(saved.path)).toEqual(payload);
@@ -338,13 +392,14 @@ test("远端传入失败清理部分写入，断线后从原机器继续清理",
     try {
       await expect(deliver(new AbortController().signal)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
       expect(await readdir(fake.temp("host-box"))).toEqual(successful);
-    } finally { demoted.mockRestore(); }
+    } finally {
+      demoted.mockRestore();
+    }
   } finally {
     socket.close();
     await fixture.close();
   }
 });
-
 
 test("远端候选索引与已确认内容不同会拒绝发布且保留其他暂存", async () => {
   const fixture = await workspaceFixture();
@@ -367,10 +422,14 @@ test("远端候选索引与已确认内容不同会拒绝发布且保留其他�
     });
     try {
       await expect(workspaces.commit(input, ["readme.txt"], "reviewed", reviewed.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    } finally { racing.mockRestore(); }
+    } finally {
+      racing.mockRestore();
+    }
     expect(fake.runGit("host-box", ["rev-parse", "HEAD"])).toBe(before);
     expect(fake.runGit("host-box", ["diff", "--cached", "--name-only"]).trim()).toBe("staged.txt");
     expect(fake.runGit("host-box", ["show", ":staged.txt"])).toBe("keep staged\n");
     await expect(workspaces.diff(input, "readme.txt", reviewed.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-  } finally { await fixture.close(); }
+  } finally {
+    await fixture.close();
+  }
 });

@@ -603,14 +603,17 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces);
   registerWorkbenchTemplates(api, spaces, core, machines);
   const terminalFiles = registerWorkbenchTransfer(api, sessions, spaces, core, machines, targetWorkspaces);
-  if (!api.vault.files.readOnly) ctx.effect(() => {
-    const reconcile = () => { void terminalFiles.drain(lifetime.signal).catch(() => undefined); };
-    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 重试清理断线目标上未完成的文件传输，随插件停用停止。
-    const retry = setInterval(reconcile, 5_000);
-    retry.unref();
-    reconcile();
-    return () => clearInterval(retry);
-  });
+  if (!api.vault.files.readOnly)
+    ctx.effect(() => {
+      const reconcile = () => {
+        void terminalFiles.drain(lifetime.signal).catch(() => undefined);
+      };
+      // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 重试清理断线目标上未完成的文件传输，随插件停用停止。
+      const retry = setInterval(reconcile, 5_000);
+      retry.unref();
+      reconcile();
+      return () => clearInterval(retry);
+    });
   const historyRoots = (i: z.infer<typeof HistoryScope>) => {
     const sp = spaceOf(i.spaceId);
     return i.allSpaces

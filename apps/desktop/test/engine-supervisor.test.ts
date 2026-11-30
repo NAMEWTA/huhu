@@ -77,7 +77,9 @@ test("Engine 只把通过路径和修订校验的文件交给系统回收站", a
     child.emit("message", { type: "ready", port: 1234, rendererToken: "fixture", vaultId: "v" });
     writeFileSync(path.join(root, "note.md"), "source");
     const { absolute, revision } = inspectSystemDeletion(root, "note.md");
-    trashItem.mockImplementation(async (file: string) => { renameSync(file, path.join(root, "host-result.md")); });
+    trashItem.mockImplementation(async (file: string) => {
+      renameSync(file, path.join(root, "host-result.md"));
+    });
     child.emit("message", { type: "system-trash:move", id: "stale", path: "note.md", revision: "old" });
     child.emit("message", { type: "system-trash:move", id: "outside", path: "../outside", revision });
     child.emit("message", { type: "system-trash:move", id: "allowed", path: "note.md", revision });

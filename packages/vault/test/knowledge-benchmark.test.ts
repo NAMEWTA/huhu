@@ -75,26 +75,41 @@ describe("frozen knowledge BM25 baseline", () => {
         }
       });
       const average = (metric: "recall" | "reciprocalRank" | "ndcg") => {
-        const values = results.flatMap((row) => row[metric] === null ? [] : [row[metric]]);
+        const values = results.flatMap((row) => (row[metric] === null ? [] : [row[metric]]));
         return values.reduce((sum, value) => sum + value, 0) / values.length;
       };
       expect(Object.fromEntries(results.map(({ id, hits }) => [id, hits.map(({ ref }) => ref)]))).toEqual(baseline.rankedRefs);
       const ms = (samples: number[]) => ({ p50: percentile(samples, 0.5), p95: percentile(samples, 0.95) });
       return {
-        documents, distractors, inputBytes, indexBytes, corpus: "authority-filtered synthetic inputs",
-        indexingMs: ms(indexing), coldQueryMs: ms(cold), warmQueryMs: ms(warm),
-        rssStart, rssEnd: process.memoryUsage().rss, processPeakRssKiB: process.resourceUsage().maxRSS,
-        recallAt5: average("recall"), mrrAt5: average("reciprocalRank"), ndcgAt5: average("ndcg"),
+        documents,
+        distractors,
+        inputBytes,
+        indexBytes,
+        corpus: "authority-filtered synthetic inputs",
+        indexingMs: ms(indexing),
+        coldQueryMs: ms(cold),
+        warmQueryMs: ms(warm),
+        rssStart,
+        rssEnd: process.memoryUsage().rss,
+        processPeakRssKiB: process.resourceUsage().maxRSS,
+        recallAt5: average("recall"),
+        mrrAt5: average("reciprocalRank"),
+        ndcgAt5: average("ndcg"),
         results,
       };
     });
     expect(runs.map(({ results }) => results.length)).toEqual([20, 20]);
     expect(runs[0]?.indexBytes).toBeGreaterThan(0);
     expect(runs[1]?.indexBytes).toBeGreaterThan(runs[0]!.indexBytes);
-    console.log(JSON.stringify({
-      fixturesDigest, model: ANSWER_PROTOCOL.model,
-      machine: { os: platform(), kernel: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), node: process.version },
-      limit: LIMIT, repeats: REPEATS, runs,
-    }));
+    console.log(
+      JSON.stringify({
+        fixturesDigest,
+        model: ANSWER_PROTOCOL.model,
+        machine: { os: platform(), kernel: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), node: process.version },
+        limit: LIMIT,
+        repeats: REPEATS,
+        runs,
+      }),
+    );
   }, 20_000);
 });

@@ -117,8 +117,7 @@ export function movePane(layout: SpaceLayout, source: PaneLocation, target: Pane
     return {
       tabs: layout.tabs.map((tab) => {
         if (tab.id !== source.tab && tab.id !== target.tab) return tab;
-        const swap = (node: Pane): Pane => node.kind === "split" ? { ...node, first: swap(node.first), second: swap(node.second) }
-          : node.id === moved.id ? destination : node.id === destination.id ? moved : node;
+        const swap = (node: Pane): Pane => (node.kind === "split" ? { ...node, first: swap(node.first), second: swap(node.second) } : node.id === moved.id ? destination : node.id === destination.id ? moved : node);
         return { ...tab, pane: swap(tab.pane) };
       }),
     };

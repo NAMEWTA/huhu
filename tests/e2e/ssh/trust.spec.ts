@@ -351,11 +351,13 @@ test("A03 快连空密码在核对指纹后询问，结束时回收临时终端�
       if (!firstStatus || route.request().postDataJSON()?.capability !== "ssh.quickConnections.status") return route.continue();
       firstStatus = false;
       let current: { status: { state: string; hostId: string; attemptId: string } } | undefined;
-      await expect.poll(async () => {
-        const result = await route.fetch();
-        current = (await result.json()).data;
-        return current?.status.state;
-      }).toBe("waiting");
+      await expect
+        .poll(async () => {
+          const result = await route.fetch();
+          current = (await result.json()).data;
+          return current?.status.state;
+        })
+        .toBe("waiting");
       const { hostId, attemptId } = current!.status;
       // Complete the first status request with the older snapshot after the prompt exists.
       await route.fulfill({ json: { ok: true, data: { status: { state: "connecting", hostId, attemptId } } } });

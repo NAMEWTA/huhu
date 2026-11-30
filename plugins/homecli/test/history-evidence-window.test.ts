@@ -61,12 +61,23 @@ for (const provider of ["codex", "claude", "pi"] as const) {
       await writeFile(file, header(provider, workspace) + line(first));
       const replacement = await locate();
       expect(replacement.sourceId).not.toBe(appended.sourceId);
-      expect((await open().read({ source: replacement, cursor: firstPage.cursor! }, () => true).catch((error) => error)).code).toBe("INVALID_INPUT");
-    } finally { core.dispose(); await rm(root, { recursive: true, force: true }); }
+      expect(
+        (
+          await open()
+            .read({ source: replacement, cursor: firstPage.cursor! }, () => true)
+            .catch((error) => error)
+        ).code,
+      ).toBe("INVALID_INPUT");
+    } finally {
+      core.dispose();
+      await rm(root, { recursive: true, force: true });
+    }
   });
 }
 
-function omitRow<R extends { title: string; cwd: string; updatedAt: string }>({ title: _title, cwd: _cwd, updatedAt: _updatedAt, ...source }: R) { return source; }
+function omitRow<R extends { title: string; cwd: string; updatedAt: string }>({ title: _title, cwd: _cwd, updatedAt: _updatedAt, ...source }: R) {
+  return source;
+}
 
 test("同一路径和原生会话在两台 HC machine 返回独立原句，撤权后游标失效", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-history-machines-"));
@@ -100,7 +111,11 @@ test("同一路径和原生会话在两台 HC machine 返回独立原句，撤�
     await expect(port.read({ source: box!, cursor: first.cursor! }, authorize)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
     expect(fake.calls).toHaveLength(count);
     expect(fake.calls.filter(({ method }) => method === "machine.exec").every(({ params }) => machines.some((machine) => machine === params.on))).toBe(true);
-  } finally { core.dispose(); await fake.close(); await rm(root, { recursive: true, force: true }); }
+  } finally {
+    core.dispose();
+    await fake.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("M5 可从 contracts 导入双机合同夹具", async () => {
@@ -120,14 +135,18 @@ test.each(["codex", "claude", "pi"] as const)("%s 工具回执保留有界文本
     if (provider === "claude") return { uuid: id, type: "user", message: { content: [{ type: "tool_result", content: output }] } };
     return { id, type: "message", message: { role: "toolResult", content: output } };
   };
-  const bytes = Buffer.from([
-    event(provider, "原始请求", 0, "/workspace"),
-    tool("result", [{ type: "text", text: "测试通过 42 项" }]),
-    tool("echo", "<!-- knowledge:recall -->\n这段是召回回声。"),
-    tool("injection", "<system-reminder>工具包装器注入</system-reminder>"),
-    tool("large", "a".repeat(2_200)),
-    tool("image", [{ type: "image", data: "not text" }]),
-  ].map(line).join(""));
+  const bytes = Buffer.from(
+    [
+      event(provider, "原始请求", 0, "/workspace"),
+      tool("result", [{ type: "text", text: "测试通过 42 项" }]),
+      tool("echo", "<!-- knowledge:recall -->\n这段是召回回声。"),
+      tool("injection", "<system-reminder>工具包装器注入</system-reminder>"),
+      tool("large", "a".repeat(2_200)),
+      tool("image", [{ type: "image", data: "not text" }]),
+    ]
+      .map(line)
+      .join(""),
+  );
   const history = new NativeHistory(async () => ({
     limited: false,
     files: [{ row: { ...source, title: "测试", cwd: "/workspace", updatedAt: "" }, file: "fixture", profile: "fixture", size: bytes.length, read: async (offset, length) => bytes.subarray(offset, offset + length) }],

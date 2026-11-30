@@ -130,9 +130,7 @@ export class SearchIndex {
     if (toks.length === 0) return [];
     // 每个词：双引号包住（词里的双引号翻倍），加 * 表示前缀；词之间是 AND
     const terms = toks.map((t) => `"${t.replace(/"/g, '""')}"*`);
-    const match = opts.relaxed
-      ? terms.flatMap((first, i) => terms.slice(i + 1).map((second) => `(${first} AND ${second})`)).join(" OR ")
-      : terms.join(" AND ");
+    const match = opts.relaxed ? terms.flatMap((first, i) => terms.slice(i + 1).map((second) => `(${first} AND ${second})`)).join(" OR ") : terms.join(" AND ");
     if (!match) return [];
     const rows = this.db
       .prepare(`SELECT path, kind, title, entity_id, -bm25(docs, 0, 0, 0, 0, 3.0, 1.0, 2.0, 1.0) AS score FROM docs WHERE docs MATCH ?${opts.kind ? " AND kind = ?" : ""} ORDER BY score DESC LIMIT ?`)

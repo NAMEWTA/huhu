@@ -230,27 +230,47 @@ test("a single eligible original over the extraction material budget reports a r
   const view = fixture.catalog.writer.snapshot();
   const record = `.huhu/knowledge/records/sources/${source.sourceId}.json`;
   await fixture.catalog.writer.commit({
-    expectedCommitSeq: view.commitSeq, intentKey: "material-budget-fixture", fingerprint: hashKnowledgeBytes("source"),
-    writes: [knowledgeRecordStep(record, {
-      ...source, admittedHash: source.contentHash, permissions: { recall: true, model: true, extract: true, evidence: true },
-    }, view.read(record)!.version)],
+    expectedCommitSeq: view.commitSeq,
+    intentKey: "material-budget-fixture",
+    fingerprint: hashKnowledgeBytes("source"),
+    writes: [
+      knowledgeRecordStep(
+        record,
+        {
+          ...source,
+          admittedHash: source.contentHash,
+          permissions: { recall: true, model: true, extract: true, evidence: true },
+        },
+        view.read(record)!.version,
+      ),
+    ],
   });
   let calls = 0;
   const server = createServer(async (req, res) => {
-    for await (const _chunk of req) { /* Drain the provider request. */ }
+    for await (const _chunk of req) {
+      /* Drain the provider request. */
+    }
     calls++;
-    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ candidates: [] }) } }],
-      usage: { prompt_tokens: 20, completion_tokens: 4, total_tokens: 24 },
-    }));
+    res.writeHead(200, { "content-type": "application/json" }).end(
+      JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ candidates: [] }) } }],
+        usage: { prompt_tokens: 20, completion_tokens: 4, total_tokens: 24 },
+      }),
+    );
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address() as { port: number };
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
-  const call = async <T>(capability: string, input: object) => result(await engine.dispatcher.call("desktop", {
-    capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
-  }) as CapabilityResult<T>);
+  const call = async <T>(capability: string, input: object) =>
+    result(
+      (await engine.dispatcher.call("desktop", {
+        capability,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      })) as CapabilityResult<T>,
+    );
   try {
     await call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: `http://127.0.0.1:${address.port}`, model: "fixture-model" });
     const input = { stage: "extract", sourceIds: [source.sourceId] };
@@ -264,6 +284,6 @@ test("a single eligible original over the extraction material budget reports a r
     expect(calls).toBe(1);
   } finally {
     await engine.shutdown();
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   }
 }, 20_000);

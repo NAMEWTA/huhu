@@ -83,8 +83,18 @@ test("lost native reply reconciles on the stored host once and the verified work
     const [target] = await port.targets({ ...base, spaceId: box.id }, signal);
     expect(target).toMatchObject({ mode: "new", available: true, host: { machineId: "host-box", coreId: hostId } });
     expect((await port.targets({ ...base, spaceId: lab.id }, signal)).every(({ available, reason }) => !available && reason === "provider_acceptance_unavailable")).toBe(true);
-    const first: DispatchInput = { ...base, taskId: "task-1", runId: "run-1", dispatchId: "dispatch-1", attempt: 1, eventIds: ["event-1"], inputSnapshotRef: "event-1", inputSnapshotHash: hex("d"), input: "原生输入一",
-      target: { mode: "new", spaceId: box.id, spaceRevision: box.revision, provider: "codex", configurationId: target!.configurationId!, host: target!.host! } };
+    const first: DispatchInput = {
+      ...base,
+      taskId: "task-1",
+      runId: "run-1",
+      dispatchId: "dispatch-1",
+      attempt: 1,
+      eventIds: ["event-1"],
+      inputSnapshotRef: "event-1",
+      inputSnapshotHash: hex("d"),
+      input: "原生输入一",
+      target: { mode: "new", spaceId: box.id, spaceRevision: box.revision, provider: "codex", configurationId: target!.configurationId!, host: target!.host! },
+    };
     expect(await port.dispatch(first, signal)).toMatchObject({ status: "unknown", nativeWrite: "unknown" });
     expect(submissions).toHaveLength(1);
     const sessionId = submissions[0]!.execution.sessionBinding.sessionId;
@@ -107,7 +117,14 @@ test("lost native reply reconciles on the stored host once and the verified work
     expect(call.mock.calls[0]?.[1]).toMatchObject({ kind: "result", execution: recovered.execution });
     const reusable = (await open().targets({ ...base, spaceId: box.id }, signal)).find(({ mode }) => mode === "existing");
     expect(reusable).toMatchObject({ available: true, sessionId });
-    const second: DispatchInput = { ...first, taskId: "task-2", runId: "run-2", dispatchId: "dispatch-2", input: "原生输入二", target: { mode: "existing", spaceId: box.id, spaceRevision: box.revision, binding: reusable!.binding!, host: reusable!.host! } };
+    const second: DispatchInput = {
+      ...first,
+      taskId: "task-2",
+      runId: "run-2",
+      dispatchId: "dispatch-2",
+      input: "原生输入二",
+      target: { mode: "existing", spaceId: box.id, spaceRevision: box.revision, binding: reusable!.binding!, host: reusable!.host! },
+    };
     const cancelled = new AbortController();
     const cancelledFiles = new VaultFiles(root);
     const commit = cancelledFiles.withCommit.bind(cancelledFiles);
@@ -124,7 +141,14 @@ test("lost native reply reconciles on the stored host once and the verified work
     expect(await open().dispatch(second, signal)).toMatchObject({ status: "unknown" });
     accepted.add(second.dispatchId);
     expect(await open().inspect(second, signal)).toMatchObject({ status: "accepted", execution: { sessionBinding: { sessionId } } });
-    expect(submissions.map(({ host, input }) => [host, input])).toEqual([["host-box", "原生输入一"], ["host-box", "原生输入二"]]);
+    expect(submissions.map(({ host, input }) => [host, input])).toEqual([
+      ["host-box", "原生输入一"],
+      ["host-box", "原生输入二"],
+    ]);
     expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => params.on)).toEqual(["host-lab", "host-box"]);
-  } finally { core.dispose(); await fake.close(); await rm(root, { recursive: true, force: true }); }
+  } finally {
+    core.dispose();
+    await fake.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });

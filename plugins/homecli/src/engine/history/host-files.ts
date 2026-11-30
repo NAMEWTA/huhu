@@ -98,13 +98,39 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
       const entries = source ? listing.entries.filter((entry) => entry.nativeSessionId === source.nativeSessionId) : listing.entries;
       const files: HistoryFile[] = [];
       for (const entry of entries.slice(0, listLimit)) {
-        const row: NativeHistoryRow = { ...target, vaultId, coreId, profileId, nativeSessionId: entry.nativeSessionId, sourceId: launchHash([vaultId, machineId, coreId, profileId, entry.historyId]), sourceRevision: entry.revision, title: entry.title, updatedAt: entry.updatedAt, cwd: entry.cwd };
+        const row: NativeHistoryRow = {
+          ...target,
+          vaultId,
+          coreId,
+          profileId,
+          nativeSessionId: entry.nativeSessionId,
+          sourceId: launchHash([vaultId, machineId, coreId, profileId, entry.historyId]),
+          sourceRevision: entry.revision,
+          title: entry.title,
+          updatedAt: entry.updatedAt,
+          cwd: entry.cwd,
+        };
         const size = readSelectedHistory(provider, entry.file, entry.nativeSessionId, entry.historyId, (fd) => fstatSync(fd).size, entry.revision, entry.cwd);
         if (size === undefined) continue;
-        files.push({ row, file: entry.file, profile, size, read: async (offset, length) => readSelectedHistory(provider, entry.file, entry.nativeSessionId, entry.historyId, (fd) => {
-          const buffer = Buffer.alloc(length);
-          return buffer.subarray(0, readSync(fd, buffer, 0, length, offset));
-        }, entry.revision, entry.cwd) });
+        files.push({
+          row,
+          file: entry.file,
+          profile,
+          size,
+          read: async (offset, length) =>
+            readSelectedHistory(
+              provider,
+              entry.file,
+              entry.nativeSessionId,
+              entry.historyId,
+              (fd) => {
+                const buffer = Buffer.alloc(length);
+                return buffer.subarray(0, readSync(fd, buffer, 0, length, offset));
+              },
+              entry.revision,
+              entry.cwd,
+            ),
+        });
       }
       return { files, limited: entries.length > listLimit };
     }
@@ -113,7 +139,7 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
     const selected = await selectTargetMachine(core, machineId, signal);
     if (selected.coreId !== space.coreId || (source && source.coreId !== space.coreId)) return { files: [], limited: false };
     const host = new TargetMachine(selected, signal);
-    if (await host.directory(space.os, space.root) !== space.root) throw errors.versionConflict(String(space.revision));
+    if ((await host.directory(space.os, space.root)) !== space.root) throw errors.versionConflict(String(space.revision));
     const catalog = await remoteCatalog(host, space.os, provider, space.root, source && provider !== "pi" && isValidNativeId(source.nativeSessionId) ? source.nativeSessionId : undefined);
     if (!catalog) return { files: [], limited: false };
     const { profile } = catalog;
@@ -138,11 +164,17 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
         const sourceId = launchHash([vaultId, machineId, space.coreId, profileId, nativeSessionId, canonical, cwd, range.physical]);
         const sourceRevision = launchHash([sourceId, range.stamp, launchHash(range.data.toString("base64"))]);
         const row: NativeHistoryRow = { ...target, vaultId, coreId: space.coreId, profileId, nativeSessionId, sourceId, sourceRevision, title: metadata.title ?? "（无标题）", updatedAt: range.updatedAt, cwd };
-        files.push({ row, file: canonical, profile, size: range.size, read: async (offset, length) => {
-          const next = await remoteRange(host, space.os, space.root, canonical, offset, length).catch(() => undefined);
-          signal?.throwIfAborted();
-          return next?.stamp === range.stamp ? next.data : undefined;
-        } });
+        files.push({
+          row,
+          file: canonical,
+          profile,
+          size: range.size,
+          read: async (offset, length) => {
+            const next = await remoteRange(host, space.os, space.root, canonical, offset, length).catch(() => undefined);
+            signal?.throwIfAborted();
+            return next?.stamp === range.stamp ? next.data : undefined;
+          },
+        });
       } catch {
         signal?.throwIfAborted();
       }

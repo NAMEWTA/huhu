@@ -27,21 +27,33 @@ export function useSourceMemories(path: string, cursor?: string) {
 export function SourceMemories({ path, open }: { path: string; open(ref: KnowledgeRef): void }) {
   const [cursor, setCursor] = useState<string>();
   const result = useSourceMemories(path, cursor);
-  const rows = result.error ? [] : result.data?.hits ?? [];
-  return <section className="knowledge-notes-section" aria-label="关联记忆">
-    <h4>关联记忆</h4>
-    {result.error ? <>
-      <p role="alert">{result.error.message}</p>
-      {cursor && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
-    </> : result.isLoading ? <p role="status">正在读取关联记忆…</p> : <>
-      {!rows.length && <p>{result.data?.coverage.state === "complete" ? "没有关联记忆。" : "当前覆盖范围内没有找到关联记忆。"}</p>}
-      <ul>
-        {rows.map((row) => <li key={row.ref}>
-          <Button variant="ghost" onClick={() => open(row.ref)}>{row.title}</Button>
-          {row.sourcePassages?.some(({ state }) => state === "unavailable") && <span>原文选区已无法定位</span>}
-        </li>)}
-      </ul>
-      {result.data?.nextCursor && <Button onClick={() => setCursor(result.data?.nextCursor)}>下一页</Button>}
-    </>}
-  </section>;
+  const rows = result.error ? [] : (result.data?.hits ?? []);
+  return (
+    <section className="knowledge-notes-section" aria-label="关联记忆">
+      <h4>关联记忆</h4>
+      {result.error ? (
+        <>
+          <p role="alert">{result.error.message}</p>
+          {cursor && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
+        </>
+      ) : result.isLoading ? (
+        <p role="status">正在读取关联记忆…</p>
+      ) : (
+        <>
+          {!rows.length && <p>{result.data?.coverage.state === "complete" ? "没有关联记忆。" : "当前覆盖范围内没有找到关联记忆。"}</p>}
+          <ul>
+            {rows.map((row) => (
+              <li key={row.ref}>
+                <Button variant="ghost" onClick={() => open(row.ref)}>
+                  {row.title}
+                </Button>
+                {row.sourcePassages?.some(({ state }) => state === "unavailable") && <span>原文选区已无法定位</span>}
+              </li>
+            ))}
+          </ul>
+          {result.data?.nextCursor && <Button onClick={() => setCursor(result.data?.nextCursor)}>下一页</Button>}
+        </>
+      )}
+    </section>
+  );
 }

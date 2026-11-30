@@ -66,7 +66,12 @@ describe("文件历史", () => {
   test("改名后的时间线和遗忘清理不会追溯到正文相同的另一篇笔记", async () => {
     const { root, h } = setup();
     const shared = "两份笔记最初的正文完全相同。";
-    for (const [name, text] of [["保留.md", shared], ["旧名.md", shared], ["旧名.md", shared + "\n待遗忘修订"], ["保留.md", "独立笔记的新版本"]] as const) {
+    for (const [name, text] of [
+      ["保留.md", shared],
+      ["旧名.md", shared],
+      ["旧名.md", shared + "\n待遗忘修订"],
+      ["保留.md", "独立笔记的新版本"],
+    ] as const) {
       put(root, name, text);
       await h.record(name, "edit");
     }

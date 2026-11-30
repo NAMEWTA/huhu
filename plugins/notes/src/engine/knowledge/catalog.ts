@@ -1,8 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
 import {
-  HuhuError, KINDS, KnowledgeClaim, KnowledgeEvidence, KnowledgeId, KnowledgeRevision, KnowledgeRevisionId,
-  KnowledgeSessionIdentity, KnowledgeSource, KnowledgeSourceLocator, KnowledgeVaultPath, errors, type KnowledgeScope,
+  HuhuError,
+  KINDS,
+  KnowledgeClaim,
+  KnowledgeEvidence,
+  KnowledgeId,
+  KnowledgeRevision,
+  KnowledgeRevisionId,
+  KnowledgeSessionIdentity,
+  KnowledgeSource,
+  KnowledgeSourceLocator,
+  KnowledgeVaultPath,
+  errors,
+  type KnowledgeScope,
 } from "@huhu/contracts";
 import { SemanticRepository, normalizeRelPath, parseFrontmatter, protectedKindOf, takeSnapshot, type OpStep, type OperationLog, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
@@ -46,9 +57,7 @@ export class KnowledgeCatalog {
     private readonly dirty?: () => void,
   ) {
     this.writer = new KnowledgeWriter(files, ops, now);
-    this.semantic = new SemanticRepository(files, ops, (kind) =>
-      kind === "memory" || kind === "wiki" ? this.managedRoots()[kind] ?? null : KINDS[kind].dir,
-    );
+    this.semantic = new SemanticRepository(files, ops, (kind) => (kind === "memory" || kind === "wiki" ? (this.managedRoots()[kind] ?? null) : KINDS[kind].dir));
   }
 
   managedRoots(view = this.writer.snapshot()) {
@@ -75,7 +84,7 @@ export class KnowledgeCatalog {
       const entries = lstatSync(parent, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(parent) : [];
       const matching = entries.filter((name) => name.normalize("NFC").toLowerCase() === segment.normalize("NFC").toLowerCase());
       if (matching.length > 1) throw errors.nameConflict(requested);
-      root = root ? `${root}/${matching[0] ?? segment}` : matching[0] ?? segment;
+      root = root ? `${root}/${matching[0] ?? segment}` : (matching[0] ?? segment);
       const stat = lstatSync(this.files.abs(root), { throwIfNoEntry: false });
       if (stat && !stat.isDirectory()) throw errors.nameConflict(root);
     }
@@ -92,8 +101,7 @@ export class KnowledgeCatalog {
     const saved = readKnowledgeRecord(view, ROOTS_PATH, Roots);
     const roots = saved?.data ?? {};
     const lower = current.root.toLowerCase();
-    if (Object.entries(roots).some(([kind, root]) => kind !== current.kind
-      && (lower === root.toLowerCase() || lower.startsWith(root.toLowerCase() + "/") || root.toLowerCase().startsWith(lower + "/")))) {
+    if (Object.entries(roots).some(([kind, root]) => kind !== current.kind && (lower === root.toLowerCase() || lower.startsWith(root.toLowerCase() + "/") || root.toLowerCase().startsWith(lower + "/")))) {
       throw errors.nameConflict(current.root);
     }
     const step = knowledgeRecordStep(ROOTS_PATH, Roots.parse({ ...roots, [current.kind]: current.root }), saved?.version ?? null);
@@ -130,16 +138,14 @@ export class KnowledgeCatalog {
       const tracked = new Set<string>();
       const canDiscover = !knowledgeIsolated(initial) && purposes.rules.some((rule) => Object.values(rule.permissions).includes(true));
       const managed = [...Object.values(this.managedRoots(initial)), ...Object.values(DEFAULT_MANAGED_ROOTS)];
-      const eligible = (relative: string) => canDiscover && purposes.canObserve(relative)
-        && !managed.some((root) => withinVaultPurposePath(relative.toLowerCase(), root.toLowerCase()))
-        && regularVaultPurposeFile(this.files, relative);
+      const eligible = (relative: string) => canDiscover && purposes.canObserve(relative) && !managed.some((root) => withinVaultPurposePath(relative.toLowerCase(), root.toLowerCase())) && regularVaultPurposeFile(this.files, relative);
       const observe = async (relative: string) => {
         for (let attempt = 0; ; attempt++) {
           try {
             await this.observeFile(relative);
             return;
           } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === "ENOENT" || error instanceof HuhuError && error.code === "NOT_FOUND") return;
+            if ((error as NodeJS.ErrnoException).code === "ENOENT" || (error instanceof HuhuError && error.code === "NOT_FOUND")) return;
             if (!(error instanceof HuhuError) || error.code !== "VERSION_CONFLICT" || attempt === 3) throw error;
           }
         }
@@ -168,7 +174,10 @@ export class KnowledgeCatalog {
           if (this.source(source.sourceId, view)?.sourceRevision !== source.sourceRevision) break;
           try {
             await this.writer.commit({
-              expectedCommitSeq: view.commitSeq, intentKey: `reconcile:${key}`, fingerprint: fullHash(key), writes: [],
+              expectedCommitSeq: view.commitSeq,
+              intentKey: `reconcile:${key}`,
+              fingerprint: fullHash(key),
+              writes: [],
               work: [{ key, kind: "reconcile", path: rel, status: "pending" }],
             });
             this.dirty?.();
@@ -179,15 +188,20 @@ export class KnowledgeCatalog {
         }
       }
       if (canDiscover) {
-        const candidates = !paths || paths.some((relative) => lstatSync(this.files.abs(relative), { throwIfNoEntry: false })?.isDirectory())
-          ? [...takeSnapshot(this.files.root, false).keys()]
-          : paths;
+        const candidates = !paths || paths.some((relative) => lstatSync(this.files.abs(relative), { throwIfNoEntry: false })?.isDirectory()) ? [...takeSnapshot(this.files.root, false).keys()] : paths;
         for (const relative of candidates) {
           if (!tracked.has(relative) && eligible(relative)) await observe(relative);
         }
       }
     });
-    this.reconciling = work.then(() => { this.reconcileFailed = false; }, () => { this.reconcileFailed = true; });
+    this.reconciling = work.then(
+      () => {
+        this.reconcileFailed = false;
+      },
+      () => {
+        this.reconcileFailed = true;
+      },
+    );
     return work;
   }
 
@@ -204,9 +218,16 @@ export class KnowledgeCatalog {
     const format = detectSourceFormat(normalized);
     const document = await normalizeVaultSource(this.files.root, normalized, format, parser);
     const sourceId = await this.notes.ensureId(normalized);
-    return this.observe(sourceId, {
-      kind: format === "markdown" ? "note" : "attachment", format, scope, locator: { kind: "vault", path: normalized },
-    }, document);
+    return this.observe(
+      sourceId,
+      {
+        kind: format === "markdown" ? "note" : "attachment",
+        format,
+        scope,
+        locator: { kind: "vault", path: normalized },
+      },
+      document,
+    );
   }
 
   async observeRegisteredFile(source: KnowledgeSource) {
@@ -224,51 +245,74 @@ export class KnowledgeCatalog {
     const sourceId = `src-${fullHash(JSON.stringify([locator, fragment.id]))}`;
     const text = fragment.text;
     const hash = fullHash(text);
-    return this.observe(sourceId, { kind: "session", format: "session", scope, locator }, {
-      contentHash: hash, normalizedTextHash: hash, text,
-      coverage: { state: "extracted", indexedByName: false, parserVersion: "session-1", missing: [], covered: [{ kind: "message", messageId: fragment.id }] },
-    }, true);
+    return this.observe(
+      sourceId,
+      { kind: "session", format: "session", scope, locator },
+      {
+        contentHash: hash,
+        normalizedTextHash: hash,
+        text,
+        coverage: { state: "extracted", indexedByName: false, parserVersion: "session-1", missing: [], covered: [{ kind: "message", messageId: fragment.id }] },
+      },
+      true,
+    );
   }
 
-  private async observe(
-    id: string,
-    input: Pick<KnowledgeSource, "kind" | "format" | "scope" | "locator">,
-    observed: NormalizedSource,
-    retain = false,
-  ): Promise<KnowledgeSource> {
+  private async observe(id: string, input: Pick<KnowledgeSource, "kind" | "format" | "scope" | "locator">, observed: NormalizedSource, retain = false): Promise<KnowledgeSource> {
     const view = this.writer.snapshot();
     const current = readKnowledgeRecord(view, sourcePath(id), KnowledgeSource);
     const previous = current?.data;
     const oldRevision = previous && this.revision(id, previous.sourceRevision, view);
-    const unchanged = previous?.contentHash === observed.contentHash
-      && previous.parserVersion === observed.coverage.parserVersion
-      && oldRevision?.normalizedTextHash === observed.normalizedTextHash
-      && JSON.stringify(previous.coverage) === JSON.stringify(observed.coverage);
+    const unchanged =
+      previous?.contentHash === observed.contentHash &&
+      previous.parserVersion === observed.coverage.parserVersion &&
+      oldRevision?.normalizedTextHash === observed.normalizedTextHash &&
+      JSON.stringify(previous.coverage) === JSON.stringify(observed.coverage);
     if (unchanged && JSON.stringify(previous.locator) === JSON.stringify(input.locator)) return previous;
     const sourceRevision = unchanged ? previous.sourceRevision : `r-${randomUUID()}`;
     const observedAt = this.now().toISOString();
     const source = KnowledgeSource.parse({
       ...input,
-      sourceId: id, sourceGeneration: (previous?.sourceGeneration ?? 0) + Number(!unchanged),
-      locator: input.locator, scope: previous?.scope ?? input.scope,
-      sourceRevision, contentHash: observed.contentHash,
-      parserVersion: observed.coverage.parserVersion, coverage: observed.coverage,
-      admittedHash: previous?.admittedHash ?? null, permissions: previous?.permissions ?? {}, observedAt,
+      sourceId: id,
+      sourceGeneration: (previous?.sourceGeneration ?? 0) + Number(!unchanged),
+      locator: input.locator,
+      scope: previous?.scope ?? input.scope,
+      sourceRevision,
+      contentHash: observed.contentHash,
+      parserVersion: observed.coverage.parserVersion,
+      coverage: observed.coverage,
+      admittedHash: previous?.admittedHash ?? null,
+      permissions: previous?.permissions ?? {},
+      observedAt,
     });
     const steps: WriteStep[] = [knowledgeRecordStep(sourcePath(id), source, current?.version ?? null)];
     if (!unchanged) {
       const retained = retain && observed.text !== undefined;
       const revision = KnowledgeRevision.parse({
-        sourceId: id, revision: sourceRevision, sourceGeneration: source.sourceGeneration,
-        contentHash: observed.contentHash, normalizedTextHash: observed.normalizedTextHash, parserVersion: source.parserVersion, observedAt, retained,
+        sourceId: id,
+        revision: sourceRevision,
+        sourceGeneration: source.sourceGeneration,
+        contentHash: observed.contentHash,
+        normalizedTextHash: observed.normalizedTextHash,
+        parserVersion: source.parserVersion,
+        observedAt,
+        retained,
       });
       const location = revisionPath(id, sourceRevision);
       steps.unshift(knowledgeRecordStep(location + ".json", revision, null));
       if (retained) steps.unshift({ action: "write", path: location + ".txt", bytes: Buffer.from(observed.text!), expectedVersion: null });
     }
-    const work: KnowledgeWorkIntent[] | undefined = source.locator.kind === "vault" ? [{
-      key: JSON.stringify([source.sourceId, source.sourceRevision, source.locator.path]), kind: "index", path: source.locator.path, status: "pending",
-    }] : undefined;
+    const work: KnowledgeWorkIntent[] | undefined =
+      source.locator.kind === "vault"
+        ? [
+            {
+              key: JSON.stringify([source.sourceId, source.sourceRevision, source.locator.path]),
+              kind: "index",
+              path: source.locator.path,
+              status: "pending",
+            },
+          ]
+        : undefined;
     await this.publish(view, steps, "knowledge-source", undefined, work);
     if (work) this.dirty?.();
     return source;

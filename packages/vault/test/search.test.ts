@@ -10,8 +10,7 @@ describe("双链与标签", () => {
       { target: "笔记C", alias: null, heading: "小节" },
     ]);
   });
-  test("标签", () => {
-  });
+  test("标签", () => {});
 });
 
 describe("分词", () => {

@@ -45,7 +45,8 @@ const unknown = () => new HuhuError("RUN_UNKNOWN", "正在核对原终端，尚�
 
 export function machineAddArgs(input: MachineAddInput): string[] {
   return [
-    "machine", "add",
+    "machine",
+    "add",
     ...(input.name ? ["--name", input.name] : []),
     ...(input.session ? ["--session", input.session] : []),
     ...(input.temporary ? ["--temp"] : []),
@@ -83,9 +84,18 @@ export class HcMachines {
   private status(row: z.infer<typeof machineReply>, coreId: string): MachineStatus {
     const probe = this.platforms.get(`${coreId}:${row.id}`);
     return {
-      id: row.id, name: row.name, host: row.host, version: row.version, state: row.state,
-      session: row.session ?? null, temporary: row.temporary ?? false, keepsRunningAfterLogout: row.keeps_running_after_logout ?? null,
-      ...(row.why && { why: row.why }), ...(row.os && { os: row.os }), ...(row.arch && { arch: row.arch }), ...probe,
+      id: row.id,
+      name: row.name,
+      host: row.host,
+      version: row.version,
+      state: row.state,
+      session: row.session ?? null,
+      temporary: row.temporary ?? false,
+      keepsRunningAfterLogout: row.keeps_running_after_logout ?? null,
+      ...(row.why && { why: row.why }),
+      ...(row.os && { os: row.os }),
+      ...(row.arch && { arch: row.arch }),
+      ...probe,
     };
   }
 
@@ -141,15 +151,20 @@ export class HcMachines {
       const previous = this.read(id);
       if (previous) return { kind: "terminal" as const, terminal: await this.maintenance(current, id, "添加机器", machineAddArgs(input)) };
       try {
-        await current.client.call("machine.add", {
-          ...(input.kind === "ssh" ? { target: input.target } : { via: input.command }),
-          ...(input.name && { name: input.name }), ...(input.session && { session: input.session }), temporary: input.temporary ?? false,
-        }, current.signal);
+        await current.client.call(
+          "machine.add",
+          {
+            ...(input.kind === "ssh" ? { target: input.target } : { via: input.command }),
+            ...(input.name && { name: input.name }),
+            ...(input.session && { session: input.session }),
+            temporary: input.temporary ?? false,
+          },
+          current.signal,
+        );
         return { kind: "added" as const };
       } catch (error) {
         if (!(error instanceof HerdrError) || !error.kind) throw error;
-        const firstHostKey = input.kind === "ssh" && error.kind === "unreachable"
-          && /host key verification failed|authenticity of host[^\n]*can.t be established/iu.test(error.message);
+        const firstHostKey = input.kind === "ssh" && error.kind === "unreachable" && /host key verification failed|authenticity of host[^\n]*can.t be established/iu.test(error.message);
         if (!interactiveKinds.has(error.kind) && !firstHostKey) throw error;
         return { kind: "requires-terminal" as const, reason: error.message };
       }
@@ -166,9 +181,14 @@ export class HcMachines {
   async change(action: "rename" | "remove", selection: MachineSelection, newName?: string, signal?: AbortSignal) {
     const { client, hello, signal: lifetime } = await this.ready(signal);
     await this.selected(client, selection, lifetime);
-    await client.call(action === "rename" ? "machine.rename" : "machine.rm", {
-      machine: selection.name, ...(action === "rename" && { new_name: newName }),
-    }, lifetime);
+    await client.call(
+      action === "rename" ? "machine.rename" : "machine.rm",
+      {
+        machine: selection.name,
+        ...(action === "rename" && { new_name: newName }),
+      },
+      lifetime,
+    );
     if (action === "remove") this.platforms.delete(`${hello.core.id}:${selection.id}`);
     return { ok: true as const };
   }
@@ -194,8 +214,7 @@ export class HcMachines {
     if (row.state !== "connected") throw unavailable(`${row.name}：${row.why ?? row.state}`);
     if (row.id === current.hello.core.id || row.id === current.hello.core.name) throw unavailable("目标机标识与 Engine Core 冲突");
     const { controlled, ...params } = program ?? {};
-    return this.run(current, id, `${program ? "Agent" : "Shell"} · ${row.name}`, row.id,
-      { on: row.id, ...(cwd && { cwd }), ...params }, { cwd, program, kind: "workspace" }, controlled);
+    return this.run(current, id, `${program ? "Agent" : "Shell"} · ${row.name}`, row.id, { on: row.id, ...(cwd && { cwd }), ...params }, { cwd, program, kind: "workspace" }, controlled);
   }
 
   async launchLocalTemplate(cwd: string, id: string, template: string, signal?: AbortSignal) {
@@ -206,7 +225,7 @@ export class HcMachines {
   }
 
   private async maintenance(current: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, args: string[], target?: string) {
-    const executable = this.core.executable() ?? await this.core.prepareExecutable();
+    const executable = this.core.executable() ?? (await this.core.prepareExecutable());
     return this.run(current, id, label, null, { argv: [executable, ...args], env: this.core.commandEnvironment() }, { args, target });
   }
 
@@ -255,13 +274,15 @@ export class HcMachines {
     const coreId = listing.core?.id;
     if (!coreId) return [];
     const machines: HcObservationOption[] = listing.machines.map(({ id, name }) => ({ target: { kind: "hc-machine", id, machineId: id, coreId }, title: name }));
-    return machines.concat(listing.recent.flatMap(({ id, machineId, label }) => {
-      const record = this.read(id);
-      const processGeneration = record && this.generation(record);
-      if (!record || !machineId || !processGeneration) return [];
-      const name = listing.machines.find((item) => item.id === machineId)?.name;
-      return [{ target: { kind: "hc-session" as const, id, machineId, coreId, processGeneration }, title: `${name ?? machineId} · ${label}` }];
-    }));
+    return machines.concat(
+      listing.recent.flatMap(({ id, machineId, label }) => {
+        const record = this.read(id);
+        const processGeneration = record && this.generation(record);
+        if (!record || !machineId || !processGeneration) return [];
+        const name = listing.machines.find((item) => item.id === machineId)?.name;
+        return [{ target: { kind: "hc-session" as const, id, machineId, coreId, processGeneration }, title: `${name ?? machineId} · ${label}` }];
+      }),
+    );
   }
 
   async observe(target: HcObservationTarget, signal?: AbortSignal): Promise<"running" | "not_started" | "waiting_input" | "completed" | "failed" | "unknown"> {
@@ -286,10 +307,7 @@ export class HcMachines {
     return { "huhu.vault": this.scope.vaultId, "huhu.device": this.scope.deviceId, "huhu.hc-terminal": id };
   }
 
-  private async run(
-    { client, hello, signal }: Awaited<ReturnType<HcMachines["ready"]>>,
-    id: string, label: string, machineId: string | null, params: object, request: unknown, controlled?: true,
-  ): Promise<MachineTerminalView> {
+  private async run({ client, hello, signal }: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, machineId: string | null, params: object, request: unknown, controlled?: true): Promise<MachineTerminalView> {
     const file = this.file(id);
     const intent = launchHash({ machineId, request });
     const labels = this.labels(id);
@@ -349,7 +367,10 @@ export class HcMachines {
 
   private view(record: MachineRecord, binding: ProcessBinding, terminal: Terminal): MachineTerminalView {
     return {
-      id: record.id, label: record.label, machineId: record.machineId, address: binding.address,
+      id: record.id,
+      label: record.label,
+      machineId: record.machineId,
+      address: binding.address,
       ...(terminal.state === "finished" && { exitCode: terminal.exit_code ?? null }),
     };
   }
@@ -388,10 +409,12 @@ export class HcMachines {
       state: terminal.state,
       identity: { coreId: saved.coreId, machineId: saved.machineId, processGeneration: this.generation(saved)!, pid: binding.pid, controlled: saved.controlled === true },
       verify: async (client: HerdrClient, hello: CoreHello) => {
-        if (hello.core.id !== saved.coreId || view.address !== await this.address(client, saved, current.signal)) throw stale();
+        if (hello.core.id !== saved.coreId || view.address !== (await this.address(client, saved, current.signal))) throw stale();
         await this.readTerminal(client, saved, current.signal);
       },
-      verifyTerminal: (terminal: unknown) => { this.assertBinding(saved, terminal, view.address); },
+      verifyTerminal: (terminal: unknown) => {
+        this.assertBinding(saved, terminal, view.address);
+      },
     };
   }
 }

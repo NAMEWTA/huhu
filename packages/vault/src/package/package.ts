@@ -25,7 +25,9 @@ export type PackageManifest = z.infer<typeof ManifestSchema>;
 export type ValidatePackageStaging = (files: VaultFiles, restored: ReadonlyMap<string, string>) => void;
 
 export const PackageKnowledgeRestore = z.strictObject({
-  state: z.enum(["merged", "isolated"]), deletionEpoch: z.int().nonnegative(), warning: z.string().optional(),
+  state: z.enum(["merged", "isolated"]),
+  deletionEpoch: z.int().nonnegative(),
+  warning: z.string().optional(),
 });
 export type PreparePackageStaging = (files: VaultFiles, vaultId: string) => z.infer<typeof PackageKnowledgeRestore> | undefined;
 const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "gateways.json"]);
@@ -37,9 +39,7 @@ function localState(relative: string): boolean {
   if (root !== HUHU_DIR) return false;
   // Skip the retired namespace without opening files that can contain machine paths or credentials.
   if (directory === "agent-cli") return true;
-  return EXCLUDED_HUHU.has(directory ?? "") ||
-    (directory === "history" && detail !== undefined && detail !== "managed-versions") ||
-    (directory === "homecli" && HOMECLI_LOCAL_STATE.has(detail ?? ""));
+  return EXCLUDED_HUHU.has(directory ?? "") || (directory === "history" && detail !== undefined && detail !== "managed-versions") || (directory === "homecli" && HOMECLI_LOCAL_STATE.has(detail ?? ""));
 }
 
 function collect(root: string, includeAttachments: boolean, includeFile?: (relative: string) => boolean): string[] {
@@ -152,7 +152,11 @@ function reject(msg: string): never {
  * 导入数据包到空目录 `targetRoot`：先完整校验，再解压到临时目录，最后移动；任何失败都不留文件。
  * 目标已含同 id 的 Vault 时生成新 id（`existingVaultIds`）。
  */
-export function importPackage(zipPath: string, targetRoot: string, opts: { existingVaultIds?: string[]; regenerateId?: boolean; validateStaging?: ValidatePackageStaging; prepareStaging?: PreparePackageStaging } = {}): { vaultId: string; files: number; knowledge?: z.infer<typeof PackageKnowledgeRestore> } {
+export function importPackage(
+  zipPath: string,
+  targetRoot: string,
+  opts: { existingVaultIds?: string[]; regenerateId?: boolean; validateStaging?: ValidatePackageStaging; prepareStaging?: PreparePackageStaging } = {},
+): { vaultId: string; files: number; knowledge?: z.infer<typeof PackageKnowledgeRestore> } {
   const target = lstatSync(targetRoot, { throwIfNoEntry: false });
   if (target && (!target.isDirectory() || readdirSync(targetRoot).length > 0)) reject("目标目录必须为空");
   const zipBytes = readFileSync(zipPath);

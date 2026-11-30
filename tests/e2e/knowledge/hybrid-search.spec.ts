@@ -26,7 +26,9 @@ test("M06 真实桌面向量召回限定作用域，来源修订变更后立即�
     const record = `.huhu/knowledge/records/sources/${source.sourceId}.json`;
     const admitted = { ...source, admittedHash: source.contentHash, permissions: { recall: true, model: true } };
     await fixture.catalog.writer.commit({
-      expectedCommitSeq: snapshot.commitSeq, intentKey: "m06-seed:" + source.sourceId, fingerprint: hashKnowledgeBytes(document.text),
+      expectedCommitSeq: snapshot.commitSeq,
+      intentKey: "m06-seed:" + source.sourceId,
+      fingerprint: hashKnowledgeBytes(document.text),
       writes: [knowledgeRecordStep(record, admitted, snapshot.read(record)!.version)],
     });
   }
@@ -39,10 +41,12 @@ test("M06 真实桌面向量召回限定作用域，来源修订变更后立即�
       response.writeHead(400).end();
       return;
     }
-    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-      data: input.map((_, index) => ({ index, embedding: [1, 0] })),
-      usage: { prompt_tokens: input.length, total_tokens: input.length },
-    }));
+    response.writeHead(200, { "content-type": "application/json" }).end(
+      JSON.stringify({
+        data: input.map((_, index) => ({ index, embedding: [1, 0] })),
+        usage: { prompt_tokens: input.length, total_tokens: input.length },
+      }),
+    );
   });
   provider.listen(0, "127.0.0.1");
   await once(provider, "listening");
@@ -60,8 +64,12 @@ test("M06 真实桌面向量召回限定作用域，来源修订变更后立即�
     expect(await status()).toMatchObject({ vector: "off", reason: "model-unconfigured" });
 
     await call(page, "knowledge.model.configure", {
-      enabled: true, expectedRevision: null, endpoint: `http://127.0.0.1:${address.port}`, model: "fixture-text",
-      embeddingModel: "fixture-embedding", embeddingDimensions: 2,
+      enabled: true,
+      expectedRevision: null,
+      endpoint: `http://127.0.0.1:${address.port}`,
+      model: "fixture-text",
+      embeddingModel: "fixture-embedding",
+      embeddingDimensions: 2,
     });
     expect(await status()).toMatchObject({ backlog: 1, reason: "index-pending" });
     expect(await call(page, "knowledge.index.rebuild", {})).toMatchObject({ state: "committed" });

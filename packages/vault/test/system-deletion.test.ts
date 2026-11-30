@@ -20,7 +20,9 @@ function setup(port: SystemTrashPort, now = Date.now) {
 
 test("a refusal preserves the item and confirmation verifies owner, revision and live policy", async () => {
   let allowed = true;
-  const beforeCommit = () => { if (!allowed) throw new Error("authorization revoked"); };
+  const beforeCommit = () => {
+    if (!allowed) throw new Error("authorization revoked");
+  };
   const port = vi.fn(async () => false);
   const { files, deletion } = setup(port);
   const first = await deletion.remove("Folder", { owner: "a", beforeCommit });
@@ -42,7 +44,9 @@ test("a refusal preserves the item and confirmation verifies owner, revision and
 });
 
 test("a stale file revision, protected child or unknown OS result grants no confirmation", async () => {
-  const port = vi.fn(async () => { throw new Error("lost reply"); });
+  const port = vi.fn(async () => {
+    throw new Error("lost reply");
+  });
   const { files, deletion } = setup(port);
   await expect(deletion.remove("Folder/note.md", { owner: "a", expectedVersion: "stale" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   mkdirSync(files.abs("Folder/.git"));
@@ -54,7 +58,9 @@ test("a stale file revision, protected child or unknown OS result grants no conf
 
 test("system removal reserves the directory until the host reply", async () => {
   let release!: () => void;
-  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const port = vi.fn(async () => {
     await gate;
     renameSync(files.abs("Folder"), files.abs("System fixture"));

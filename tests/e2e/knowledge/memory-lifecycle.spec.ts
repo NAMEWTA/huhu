@@ -35,7 +35,9 @@ test("M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔�
       const originalManaged = path.join(trash, path.basename(item.path!));
       expect(readFileSync(originalManaged, "utf8")).toContain(marker);
       const forgotten = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", {
-        mode: "apply", ref: item.ref, expectedRevision: item.revision,
+        mode: "apply",
+        ref: item.ref,
+        expectedRevision: item.revision,
       });
       expect(forgotten.mode).toBe("apply");
       await call(page, "notes.delete", { path: original });
@@ -46,8 +48,7 @@ test("M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔�
       await treeSettled(page);
       await expect(treeItem(page, original)).toBeVisible();
       await expect(treeItem(page, path.basename(item.path!))).toHaveCount(0);
-      await expect.poll(() => call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { query: marker }))
-        .toMatchObject({ hits: [] });
+      await expect.poll(() => call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { query: marker })).toMatchObject({ hits: [] });
       await expect(call(page, "notes.read", { path: item.path })).rejects.toThrow("NOT_FOUND");
       await page.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: "记忆", exact: true }).click();
       await page.getByRole("tablist", { name: "记忆功能" }).getByRole("tab", { name: "遗忘记录", exact: true }).click();

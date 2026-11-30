@@ -36,7 +36,9 @@ test("hybrid search crosses the engine boundary with scope, model permission and
     const view = fixture.catalog.writer.snapshot();
     const record = `.huhu/knowledge/records/sources/${source.sourceId}.json`;
     await fixture.catalog.writer.commit({
-      expectedCommitSeq: view.commitSeq, intentKey: "fixture-admit:" + source.sourceId, fingerprint: hashKnowledgeBytes(file),
+      expectedCommitSeq: view.commitSeq,
+      intentKey: "fixture-admit:" + source.sourceId,
+      fingerprint: hashKnowledgeBytes(file),
       writes: [knowledgeRecordStep(record, { ...source, admittedHash: source.contentHash, permissions: { recall: true, model: true } }, view.read(record)!.version)],
     });
   }
@@ -61,10 +63,12 @@ test("hybrid search crosses the engine boundary with scope, model permission and
       response.writeHead(400).end();
       return;
     }
-    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-      data: input.map((_, index) => ({ index, embedding: [1, 0] })),
-      usage: { prompt_tokens: input.length, total_tokens: input.length },
-    }));
+    response.writeHead(200, { "content-type": "application/json" }).end(
+      JSON.stringify({
+        data: input.map((_, index) => ({ index, embedding: [1, 0] })),
+        usage: { prompt_tokens: input.length, total_tokens: input.length },
+      }),
+    );
   });
   provider.listen(0, "127.0.0.1");
   await once(provider, "listening");
@@ -73,20 +77,29 @@ test("hybrid search crosses the engine boundary with scope, model permission and
   let engine: RunningEngine | undefined;
   try {
     engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
-    const request = <T>(capability: string, input: object, caller: "desktop" | "web:fixture" = "desktop") => engine!.dispatcher.call(caller, {
-      capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(),
-    }) as Promise<CapabilityResult<T>>;
-    const invoke = <C extends KnowledgeCapabilityName>(capability: C, input: object, caller?: "desktop" | "web:fixture") =>
-      request<KnowledgeCapabilityOutput<C>>(capability, input, caller);
+    const request = <T>(capability: string, input: object, caller: "desktop" | "web:fixture" = "desktop") =>
+      engine!.dispatcher.call(caller, {
+        capability,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      }) as Promise<CapabilityResult<T>>;
+    const invoke = <C extends KnowledgeCapabilityName>(capability: C, input: object, caller?: "desktop" | "web:fixture") => request<KnowledgeCapabilityOutput<C>>(capability, input, caller);
 
     const lexical = success(await invoke("knowledge.search", { query: "服务", view: "raw", scope }));
     expect(lexical).toMatchObject({ hits: [{ path: "allowed.md", snippet: "服務搬遷計畫屬於星港。", relevance: { lanes: ["fts"] } }], index: { vector: "off" } });
     expect(success(await invoke("knowledge.index.rebuild", {}))).toMatchObject({ state: "failed", reason: "model-unconfigured" });
 
-    const config = success(await request<{ revision: string }>("knowledge.model.configure", {
-      enabled: true, expectedRevision: null, endpoint: `http://127.0.0.1:${address.port}`, model: "fixture-chat",
-      embeddingModel: "fixture-vector", embeddingDimensions: 2,
-    }));
+    const config = success(
+      await request<{ revision: string }>("knowledge.model.configure", {
+        enabled: true,
+        expectedRevision: null,
+        endpoint: `http://127.0.0.1:${address.port}`,
+        model: "fixture-chat",
+        embeddingModel: "fixture-vector",
+        embeddingDimensions: 2,
+      }),
+    );
     expect(success(await invoke("knowledge.index.status", { scope }))).toMatchObject({ backlog: 1, generation: 0, reason: "index-pending" });
     expect(success(await invoke("knowledge.index.rebuild", {}))).toMatchObject({ state: "committed" });
     expect(submitted).toEqual(expect.arrayContaining(["服務搬遷計畫屬於星港。", "另一個專案使用海灣。"]));
@@ -95,7 +108,8 @@ test("hybrid search crosses the engine boundary with scope, model permission and
     if (!("runId" in scheduled)) throw new Error("fixture index occurrence was not accepted");
     await expect.poll(async () => success(await invoke("knowledge.jobs.read", { jobId: scheduled.runId }))).toMatchObject({ state: "committed" });
     expect(success(await invoke("knowledge.index.status", { scope }))).toMatchObject({
-      generation: 2, rebuild: { state: "committed" },
+      generation: 2,
+      rebuild: { state: "committed" },
     });
     providerDown = true;
     try {
@@ -108,9 +122,12 @@ test("hybrid search crosses the engine boundary with scope, model permission and
     }
 
     const previousPolicy = success(await invoke("knowledge.policy.read", {}));
-    const policy = success(await invoke("knowledge.policy.update", {
-      expectedRevision: previousPolicy.revision, grants: [{ subject: "web:fixture", scope, purposes: ["recall", "model"] }],
-    }));
+    const policy = success(
+      await invoke("knowledge.policy.update", {
+        expectedRevision: previousPolicy.revision,
+        grants: [{ subject: "web:fixture", scope, purposes: ["recall", "model"] }],
+      }),
+    );
     const resources = { "knowledge.scopes": [scope.scopeId] };
     const preview = success(await request<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources }));
     success(await request("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision }));
@@ -148,8 +165,7 @@ test("hybrid search crosses the engine boundary with scope, model permission and
       const deletion = success(await invoke("memory.forget", { mode: "apply", ref: saved.ref, expectedRevision: memory.revision }));
       expect(deletion.mode).toBe("apply");
       if (deletion.mode !== "apply") throw new Error("missing cleanup receipt");
-      await expect.poll(async () => success(await invoke("memory.cleanup.read", { cleanupId: deletion.cleanupId })).cleanup)
-        .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "index", state: "cleared" })]));
+      await expect.poll(async () => success(await invoke("memory.cleanup.read", { cleanupId: deletion.cleanupId })).cleanup).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "index", state: "cleared" })]));
     } finally {
       hold = undefined;
       finishEmbedding.resolve();
@@ -164,10 +180,16 @@ test("hybrid search crosses the engine boundary with scope, model permission and
 
     fixture.put("allowed.md", "源文已经修改。");
     expect(success(await invoke("knowledge.search", input)).hits).toEqual([]);
-    success(await request("knowledge.model.configure", {
-      enabled: true, expectedRevision: config.revision, endpoint: `http://127.0.0.1:${address.port}`, model: "fixture-chat",
-      embeddingModel: "fixture-vector-v2", embeddingDimensions: 4,
-    }));
+    success(
+      await request("knowledge.model.configure", {
+        enabled: true,
+        expectedRevision: config.revision,
+        endpoint: `http://127.0.0.1:${address.port}`,
+        model: "fixture-chat",
+        embeddingModel: "fixture-vector-v2",
+        embeddingDimensions: 4,
+      }),
+    );
     expect(success(await invoke("knowledge.index.status", { scope: outside }))).toMatchObject({ generation: 0, backlog: 1, space: { dimensions: 4 } });
     expect(success(await invoke("knowledge.search", { scope: outside, view: "raw", query: "海湾" }))).toMatchObject({ hits: [{ path: "other.md", relevance: { lanes: ["fts"] } }] });
   } finally {

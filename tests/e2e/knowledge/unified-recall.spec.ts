@@ -22,7 +22,11 @@ test("M04 CLI 与真实 MCP SDK 共用记忆修订和原文证据", async () => 
     await call(page, "gateway.mcp.update", { enabled: false });
     const policy = await call<{ revision: string }>(page, "knowledge.policy.read", {});
     await call(page, "knowledge.policy.update", {
-      expectedRevision: policy.revision, grants: [{ subject: "cli", scope, purposes: ["recall", "evidence"] }, { subject: `mcp:${credential.id}`, scope, purposes: ["recall", "evidence"] }],
+      expectedRevision: policy.revision,
+      grants: [
+        { subject: "cli", scope, purposes: ["recall", "evidence"] },
+        { subject: `mcp:${credential.id}`, scope, purposes: ["recall", "evidence"] },
+      ],
     });
     const names = ["knowledge.describe", "knowledge.search", "knowledge.read", "knowledge.context.get", "memory.remember"];
     for (const capability of names) await call(page, "gateway.update", { capability, exposed: true });
@@ -82,7 +86,11 @@ test("M04 知识库保存记忆并在审核队列拒绝候选", async () => {
     await expect(dialog).toBeHidden();
     const memory = page.getByTestId("knowledge-memory");
     await expect(memory.getByRole("row").filter({ hasText: statement })).toBeVisible();
-    await memory.getByText(/审核队列/).filter({ visible: true }).first().click();
+    await memory
+      .getByText(/审核队列/)
+      .filter({ visible: true })
+      .first()
+      .click();
     await memory.getByRole("row").filter({ hasText: "独立待审核条目" }).dblclick();
     await memory.getByRole("button", { name: "拒绝", exact: true }).click();
     await expect(memory.getByText("没有待审核记忆")).toBeVisible();

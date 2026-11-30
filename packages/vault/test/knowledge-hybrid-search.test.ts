@@ -22,7 +22,10 @@ test("native KNN and exact fallback rank the allowed revisions before limiting a
       const selected = index.search(unit(1, 0), new Set(["repeat", "allowed"]), 2);
       expect(selected).toMatchObject({
         backend: path ? "sqlite-vec" : "exact-cosine",
-        hits: [{ key: "repeat", offset: 0 }, { key: "allowed", offset: 160 }],
+        hits: [
+          { key: "repeat", offset: 0 },
+          { key: "allowed", offset: 160 },
+        ],
       });
       index.delete((key) => key === "repeat");
       expect(index.search(unit(1, 0), new Set(["repeat", "allowed"]), 2).hits).toEqual([{ key: "allowed", offset: 160 }]);
@@ -34,7 +37,10 @@ test("native KNN and exact fallback rank the allowed revisions before limiting a
 
 test("bounded exact cosine counts allowed chunks and declines work above its cap", () => {
   const dimension = 1024;
-  const vector = knowledgeVector(Array.from({ length: dimension }, () => 1), dimension)!;
+  const vector = knowledgeVector(
+    Array.from({ length: dimension }, () => 1),
+    dimension,
+  )!;
   const index = new KnowledgeVectorIndex(dimension, "/nonexistent/vec0.so");
   const allowed = new Set<string>();
   try {
@@ -53,10 +59,13 @@ test("bounded exact cosine counts allowed chunks and declines work above its cap
 });
 
 test("RRF uses independent ranks and one slot per root", () => {
-  const rrf = fuseKnowledgeRanks({
-    fts: [{ key: "a" }, { key: "a" }, { key: "b" }],
-    vector: [{ key: "b", offset: 80 }, { key: "fork", offset: 30 }, { key: "c" }],
-  }, (key) => key === "fork" ? "a" : key);
+  const rrf = fuseKnowledgeRanks(
+    {
+      fts: [{ key: "a" }, { key: "a" }, { key: "b" }],
+      vector: [{ key: "b", offset: 80 }, { key: "fork", offset: 30 }, { key: "c" }],
+    },
+    (key) => (key === "fork" ? "a" : key),
+  );
   expect(rrf).toEqual([
     { key: "b", offset: 80, lanes: ["fts", "vector"] },
     { key: "a", lanes: ["fts"] },
@@ -104,9 +113,13 @@ test("frozen corpus compares BM25, normalized lexical, vector and RRF under scop
     const vector = new KnowledgeVectorIndex(DIMENSION, extension);
     const initialRss = process.memoryUsage().rss;
     const start = performance.now();
-    const precomputed = SOURCES.flatMap((source) => knowledgeChunks(source.body).map(({ text, offset }) => ({
-      key: revisionKey(source), offset, value: hashFeatures(text),
-    })));
+    const precomputed = SOURCES.flatMap((source) =>
+      knowledgeChunks(source.body).map(({ text, offset }) => ({
+        key: revisionKey(source),
+        offset,
+        value: hashFeatures(text),
+      })),
+    );
     const documentEmbeddingMs = performance.now() - start;
     const add = (key: string, value: Float32Array | undefined, offset = 0) => {
       if (value) vector.add({ key, offset, vector: value });
@@ -173,16 +186,32 @@ test("frozen corpus compares BM25, normalized lexical, vector and RRF under scop
     expect(rankings.lexical[QUESTIONS.findIndex(({ id }) => id === "simplified")]!.hits).toEqual(expect.arrayContaining(["src-routing01@r1", "src-routing02@r1"]));
     expect(rankings.lexical[QUESTIONS.findIndex(({ id }) => id === "traditional")]!.hits).toEqual(expect.arrayContaining(["src-routing01@r1", "src-routing02@r1"]));
     return {
-      noise, vectorBackend, vectorBytes, lexicalBytes, documentEmbeddingMs, vectorBuildMs,
-      lexicalBuildMs: quantiles(lexicalBuild), coldQueryMs: quantiles(cold), warmQueryMs: quantiles(warm),
-      queryEmbeddingMs: quantiles(queryEmbedding), initialRss, finalRss: process.memoryUsage().rss, peakRssKiB: process.resourceUsage().maxRSS,
-      scores: Object.fromEntries(Object.entries(rankings).map(([lane, rows]) => [lane, quality(rows)])), rankings,
+      noise,
+      vectorBackend,
+      vectorBytes,
+      lexicalBytes,
+      documentEmbeddingMs,
+      vectorBuildMs,
+      lexicalBuildMs: quantiles(lexicalBuild),
+      coldQueryMs: quantiles(cold),
+      warmQueryMs: quantiles(warm),
+      queryEmbeddingMs: quantiles(queryEmbedding),
+      initialRss,
+      finalRss: process.memoryUsage().rss,
+      peakRssKiB: process.resourceUsage().maxRSS,
+      scores: Object.fromEntries(Object.entries(rankings).map(([lane, rows]) => [lane, quality(rows)])),
+      rankings,
     };
   });
   expect(runs[1]?.rankings).toEqual(runs[0]?.rankings);
-  console.log(JSON.stringify({
-    machine: { os: platform(), kernel: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), node: process.version },
-    limit, repeats, model: "deterministic signed token-hash fixture", dimensions: DIMENSION,
-    runs,
-  }));
+  console.log(
+    JSON.stringify({
+      machine: { os: platform(), kernel: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), node: process.version },
+      limit,
+      repeats,
+      model: "deterministic signed token-hash fixture",
+      dimensions: DIMENSION,
+      runs,
+    }),
+  );
 }, 20_000);
