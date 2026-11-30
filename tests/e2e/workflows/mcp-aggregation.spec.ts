@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { newId } from "@huhu/contracts";
 import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { loopbackOAuth } from "../../../packages/kernel/test/fixtures/mcp-oauth.js";
@@ -179,6 +180,10 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
       return source;
     }
     const first = await addSource(1);
+    const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
+    const readCliCatalog = () => promisify(execFile)(process.execPath, [cli, "call", "mcp.catalog.list", "--vault", vault, "--input-json", JSON.stringify({ sourceId: first.sourceId }), "--json"]);
+    await expect(readCliCatalog()).rejects.toMatchObject({ code: 1, stdout: expect.stringContaining('"code":"CAPABILITY_NOT_EXPOSED"') });
+    await call(page, "gateway.update", { capability: "mcp.catalog.list", exposed: true });
     await filter.fill("u08_fixture");
     await expect(directory.getByTestId("cap-row")).toHaveCount(1);
     await addSource(2);
@@ -253,8 +258,7 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
     expect(await listed()).toEqual(expect.arrayContaining(["notes_list", "u08_fixture_1__echo"]));
     expect(await listed()).not.toContain("u08_fixture_2__echo");
 
-    const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
-    const { stdout } = await promisify(execFile)(process.execPath, [cli, "call", "mcp.catalog.list", "--vault", vault, "--input-json", JSON.stringify({ sourceId: first.sourceId }), "--json"]);
+    const { stdout } = await readCliCatalog();
     expect(JSON.parse(stdout)).toMatchObject({ ok: true, data: { entries: expect.arrayContaining([expect.objectContaining({ publicKey: "u08_fixture_1__echo", selected: true })]) } });
 
     await panel.getByRole("button", { name: "撤销", exact: true }).click();
@@ -278,7 +282,7 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
   try {
     mkdirSync(path.join(seed, ".huhu"), { recursive: true });
     const content = "U08 knowledge scope fixture";
-    const scope = { scopeId: "scope-u08-fixture", projectId: "u08" };
+    const scope = { scopeId: newId("scope"), projectId: "u08" };
     writeFileSync(path.join(seed, "Fixture.md"), content);
     const files = new VaultFiles(seed);
     const writer = new KnowledgeWriter(files, new OperationLog(files, path.join(seed, ".huhu", "operations")));
@@ -287,7 +291,7 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
       expectedCommitSeq: 0,
       intentKey: "u08-seed",
       fingerprint: digest,
-      writes: [knowledgeAccessResourceStep({ id: "note-u08-fixture", path: "Fixture.md", scope, revision: "r1", contentHash: digest, purposes: ["recall"], state: "admitted" }, writer.snapshot())],
+      writes: [knowledgeAccessResourceStep({ id: newId("note"), path: "Fixture.md", scope, revision: "r1", contentHash: digest, purposes: ["recall"], state: "admitted" }, writer.snapshot())],
     });
     desktop = await openApp({}, (root) => cpSync(seed, root, { recursive: true }));
     const { page } = desktop;
@@ -660,6 +664,7 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
     await approval.getByRole("button", { name: "确认", exact: true }).click();
     await detail.getByRole("button", { name: "检查连接" }).click();
     await expect(panel.getByRole("status").filter({ hasText: "检查成功" })).toBeVisible();
+    await detail.getByRole("button", { name: "查看此来源的目录" }).click();
     const directory = panel.getByRole("table", { name: "MCP 能力目录" });
     const selectEntry = async (name: string) => {
       await directory.getByRole("button", { name: "选择开放 " + name, exact: true }).click();
