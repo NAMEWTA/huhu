@@ -1,0 +1,1 @@
+The deal knowledge wiki. Its layout and writing rules are in _schema.md at its root.
