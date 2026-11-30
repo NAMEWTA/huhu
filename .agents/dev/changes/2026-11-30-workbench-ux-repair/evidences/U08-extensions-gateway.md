@@ -27,3 +27,24 @@
 - [shell.spec.ts](../../../../../tests/e2e/shell.spec.ts) 的“外部扩展（ACC-PL-03/04）：发现页安装快速剪藏，权限确认后运行命令写入收件箱；卸载保留数据”和“能力网关：开放/关闭能力开关、不可开放的能力无开关；创建令牌只显示一次并可撤销；MCP 开关”。
 - [gateway-package-boundaries.spec.ts](../../../../../tests/e2e/workflows/gateway-package-boundaries.spec.ts) 的“G8.2 同包批量授权拒绝陈旧策略，Web 缺资源和缺入口返回明确错误”。此用例由隔离候选包包装器运行。
 - Linux Playwright、CLI/MCP 联验和画面对照待跑。Windows/macOS、真实 SSH 主机与密钥、真实远程 HC、发布包为未验证（用户自测）。
+
+### task08 第四批集成复验修复
+
+实施完成，待 Lead 验收。变更提交 `e94f37d4e805fa3ba54b19791c4f86962e0b1ea9`。原失败使用 `main@283f71b9`，修复基线为 `7eff73d3`。
+
+使用现行 ToolPolicyCatalog、能力策略、知识 ID 生成器和公开接口。 [工具目录](../../../../../packages/workbench/src/gateway/ToolPolicyCatalog.tsx)
+
+以下为诊断结果和 Lead 复跑的用例。
+
+- `tests/e2e/shell.spec.ts` 原 L3328 · **能力网关：开放/关闭能力开关、不可开放的能力无开关；创建令牌只显示一次并可撤销；MCP 开关**。用例。模糊标签同时命中搜索区域和输入框。按精确角色与名称使用实际文本输入，保留开关、令牌和 MCP 行为断言。 [原失败 e2e-4-3](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-3.log)
+- `tests/e2e/workflows/mcp-aggregation.spec.ts` 原 L153 · **U08 统一目录多选来源与状态，开关失败回滚，混合批量与 CLI 和 MCP 结果一致**。用例。原命令对默认未开放的 mcp.catalog.list 发起 CLI 查询。补充默认拒绝断言，在隔离 Vault 开放目录读取，再核对 CLI 与 MCP 的策略结果和撤销。 [原失败 e2e-4-4](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-4.log)
+- `tests/e2e/workflows/mcp-aggregation.spec.ts` 原 L275 · **U08 网关工具写入与独立 SSH 授权保留知识资源组**。用例。知识 Note 和 Scope ID 的后缀中有 schema 不接受的连字符。用生产 newId 建立夹具，保留 SSH、工具开关和知识组的逐次 CAS 检查。 [原失败 e2e-4-4](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-4.log)
+- `tests/e2e/workflows/mcp-aggregation.spec.ts` 原 L633 · **P3 正式来源页面添加服务、预览发布并访问真实资源和提示**。用例。从来源详情应用「查看此来源的目录」，让发现的工具进入当前渲染范围。保留来源许可、发布、真实工具调用、资源、模板和提示断言。 [原失败 e2e-4-4](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/e2e-4-4.log)
+
+逐项使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1` 前缀执行下列命令。
+
+- `pnpm exec vitest run packages/workbench/test/tool-directory.test.ts` · 3 项通过 · [task08-tools.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-tools.log)
+- `pnpm exec vitest run packages/kernel/test/kernel-exposure.test.ts -t '管理能力|管理授权'` · 3 项通过 · [task08-exposure.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-exposure.log)
+- `pnpm exec vitest run packages/kernel/test/mcp-sources.test.ts -t 'refreshing an enabled MCP source'` · 1 项通过 · [task08-mcp-catalog.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U05-ledger/task08-mcp-catalog.log)
+
+Linux Playwright 与实际界面截图待 Lead 验收。Windows/macOS、真实 SSH 主机和密钥、真实远程机器及 release 打包未验证（用户自测）。

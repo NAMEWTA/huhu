@@ -3339,7 +3339,8 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "能力网关" }).first().click();
     await expect(page.getByTestId("gateway-module")).toBeVisible();
-    await page.getByLabel("筛选能力").fill("tasks.create");
+    const filter = page.getByRole("textbox", { name: "筛选能力", exact: true });
+    await filter.fill("tasks.create");
     const row = page.getByTestId("cap-row").filter({ hasText: "tasks.create" }).first();
     const policyFile = path.join(vault, ".huhu/gateway/tool-access.json");
     expect(JSON.parse(readFileSync(policyFile, "utf8")).choices["tasks.create"]).toBe(false);
@@ -3349,10 +3350,10 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(row.getByRole("switch")).toBeEnabled();
     await row.getByRole("switch").click();
     await expect.poll(() => JSON.parse(readFileSync(policyFile, "utf8")).choices["tasks.create"]).toBe(false);
-    await page.getByLabel("筛选能力").fill("gateway.tokens.create");
+    await filter.fill("gateway.tokens.create");
     await expect(page.getByTestId("cap-row").filter({ hasText: "gateway.tokens.create" }).getByRole("switch")).toHaveCount(0);
     await expect(page.getByTestId("cap-row").filter({ hasText: "gateway.tokens.create" })).toContainText("不可开放");
-    await page.getByLabel("筛选能力").fill("safe.accounts.reveal");
+    await filter.fill("safe.accounts.reveal");
     const revealRow = page.locator('[data-cap="safe.accounts.reveal"]');
     await expect(revealRow).toContainText("逐项开放");
     await expect(revealRow.getByRole("switch")).not.toBeChecked();
