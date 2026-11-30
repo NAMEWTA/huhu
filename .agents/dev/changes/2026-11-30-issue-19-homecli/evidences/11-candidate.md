@@ -156,3 +156,22 @@ Linux、Node 24.22.1 持共享锁逐项执行。以下日志位于本票运行�
 | 两份 spec 使用 TypeScript `transpileModule` 检查语法 | 通过，`07-e2e-spec-syntax.log`。 |
 
 Lead 复跑 [homecli-candidate.spec.ts](../../../../../tests/e2e/agents/homecli-candidate.spec.ts) 的「#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区分同名历史」，以及 [09 工作区变更](09-workbench-tools.md#第七批-e2e-后续修复2026-12-01) 的旧提交确认用例。实施者未运行 Playwright、构建、打包或截图取证。真实远程 HC、真实 SSH 和密钥、Windows/macOS 及发布打包未验证（用户自测）。
+
+### 全量 Vitest 与静态检查后续修复（2026-12-01）
+
+本分支将 `main@6c19d729` 快进合入，并在共享分支上纳入 `0babd8fe` 静态检查基线。自动化夹具用退役的能力名判断无幂等键的只读调用，导致 Space 查询和原会话对账被夹具拒绝。看板夹具期望已退役的 `widget:kernel:agent` 自动转换，单跑日志实际报的是 `widgetType` 差异。两处按现行合同更新夹具，继续断言启动、取消、重启对账与备份恢复原值。 [Lead 全量日志](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/final-vitest.log) · [06 自动化](06-controlled-runs.md#整合候选自动化回归2026-12-01) · [10 命名切换](10-cutover.md#整合候选命名与静态检查2026-12-01)
+
+Lead 补充的四项 oxlint、两项 Knip 以及 CSS 前缀问题已处理。文件传输的技术定时器只重试失败的暂存目录清理，并随 homecli 停用清理，按调度规则为该语句注明用途。删除未使用的导入和类型。双机用例用 `test.info().attach()` 记录证据，登录用例比较实收的完整 `argv`。CSS 前缀登记使用 `homecli-`，Windows `taskkill.exe` 登记在 homecli 工作区。 [Lead 静态检查明细](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/pre-lint-t244.txt)
+
+测试夹具提交 `f4e87e5424180c2be7379c3e05e90678d87213c8`，静态检查修复提交 `0a7590e80e0893bdcaef1d8cc8fdb045b9ed1627`。Linux、Node 24.22.1 持共享验证锁逐项执行。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
+
+| 命令或检查 | 结果 |
+| --- | --- |
+| `pnpm exec vitest run plugins/automations/test/service.test.ts` | 25 项失败复现，修复后 49 项通过，`10-automations-{red,green}.log`。 |
+| `pnpm exec vitest run apps/engine/test/dashboard-recovery.test.ts` | 1 项失败复现，修复后 6 项通过，`10-engine-{red,green}.log`。 |
+| `pnpm exec vitest run plugins/homecli/test/target-workspaces.test.ts` | 6 项通过，`10-target-workspaces-green.log`。 |
+| 分别运行 `pnpm --filter <包> run typecheck` | `@huhu/plugin-automations`、`@huhu/engine`、`@huhu/plugin-homecli` 均通过，`10-{automations,engine,homecli}-types.log`。 |
+| `pnpm exec oxlint -c oxlint.json --format json <本任务文件>` | 8 个文件、0 条诊断、退出 0，`10-oxlint-result.log`。 |
+| 定向 CSS 与 Knip 配置探针 | 91 个现行类名获前缀规则接受，插件源代码的 83 个类名引用均找到定义，确认 Windows 二进制配置的工作区范围。见 `10-css-knip-probe.log` 和 `10-css-reference-probe.log`。 |
+
+Lead 在整合候选复跑全量 Vitest、lint、Knip，并复验 [双机重挂及历史](../../../../../tests/e2e/agents/homecli-candidate.spec.ts) 与 [可见的官方登录终端](../../../../../tests/e2e/agents/homecli-machines.spec.ts) 两例。实施者未执行上述全量检查、Playwright、构建、打包或截图取证。真实远程 HC、真实 SSH 和密钥、Windows/macOS 及发布打包未验证（用户自测）。

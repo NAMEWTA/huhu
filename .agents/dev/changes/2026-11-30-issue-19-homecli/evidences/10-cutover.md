@@ -71,3 +71,9 @@
 实现提交 `b1868c5f`。四入口用例原先在 Vault 根重复创建 Space，触发 `NAME_CONFLICT`。现在在该用例的独立 Vault 下创建专用项目目录，桌面、获邀 Web、普通 CLI 与 MCP SDK 继续核对同一个新建 Space。
 
 Linux、Node 24.22.1 持共享锁运行 `pnpm exec vitest run plugins/homecli/test/tool-exposure.test.ts -t '四种入口共享 homecli'`，1 项通过。Lead 复跑 [web-share.spec.ts](../../../../../tests/e2e/workflows/web-share.spec.ts) 的「#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作区并按入口撤权」。整批指针见 [11 候选](11-candidate.md#第六批-e2e-后续修复2026-12-01)。
+
+### 整合候选命名与静态检查（2026-12-01）
+
+看板恢复夹具使用现行 `widget:homecli:entry` 卡片，继续核对恢复与落盘后的实例 ID、布局、配置及隐藏状态，也继续覆盖 Tasks、Notes 和 Inbox 已有的 v1 业务卡恢复行为。Linux、Node 24.22.1 持共享锁单跑 `pnpm exec vitest run apps/engine/test/dashboard-recovery.test.ts`，修复前 1 项失败，修复后 6 项全部通过。
+
+CSS 检查器的插件前缀登记由 `agent-` 切换为 `homecli-`。定向探针确认两份 homecli 样式中的 91 个现行类名全部通过。Knip 在 homecli 工作区登记宿主 Windows 自带的 `taskkill.exe`，并清掉没有消费者的类型导出。全仓检查由 Lead 执行。 [提交与验证记录](11-candidate.md#全量-vitest-与静态检查后续修复2026-12-01)

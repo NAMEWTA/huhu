@@ -31,3 +31,9 @@ Windows/macOS、真实 SSH/密钥、物理远程 HC machine 与发布打包 **�
 实施提交 `7ef3b5c622aa7a077fef23a6ec083a2925daec7e`。持久化输入预留后、调用目标机提交前如果已取消，撤回当前 attempt 的预留并留下可回读的 `not_sent` 状态。已经进入原生提交调用的输入继续经签名回执对账。
 
 Linux 持锁运行 `volta run --node 24.22.1 pnpm exec vitest run plugins/agent-cli/test/remote-task-dispatch.test.ts`，1 项通过。回归在第二次持久化结束时取消，请求没有触发目标 Submit。新实例重读为 `not_sent`，同一 worker 可继续承接另一项 Task。另复核了原生提交后丢回包仍能找回原受理。`@huhu/plugin-agent-cli` 包级类型检查退出 0。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/09-workbench-tools/review-remote-task-dispatch-final.log)
+
+### 整合候选自动化回归（2026-12-01）
+
+`plugins/automations/test/service.test.ts` 的 Dispatcher 夹具用退役的能力名判定只读请求，将 `homecli.workspaces.local.list`、`homecli.sessions.list` 和 `homecli.sessions.output` 当作需要幂等键的写操作。Space 查询在启动前失败，对账时会话查询失败则进入待确认。夹具现按现行能力名区分读写，继续检查写操作的幂等键。现有用例继续核对原请求、会话身份、取消、输出和重启对账。
+
+Linux、Node 24.22.1 持共享锁单跑 `pnpm exec vitest run plugins/automations/test/service.test.ts`，修复前 25 项失败，修复后 49 项全部通过。提交与完整复验见 [11 候选](11-candidate.md#全量-vitest-与静态检查后续修复2026-12-01)。 [运行附件](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-19-homecli/11-candidate/)
