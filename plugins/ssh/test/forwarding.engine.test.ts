@@ -641,7 +641,7 @@ test("Automations manages a tunnel plan and recovers only an interrupted listene
     expect(slower.trigger).toMatchObject({ every: 75 });
     const paused = await update(slower, { change: "set-intent", intent: "paused" });
     expect(paused.intent).toBe("paused");
-    const updatedRule = await save(f.client, { ...{ hostId, target, listenPort: 0, resume: true }, mode: "local", name: "New revision", previous: rev(rule) });
+    const updatedRule = await save(f.client, { hostId, target, listenPort: 0, resume: true, mode: "local", name: "New revision", previous: rev(rule) });
     expect((await plans()).find((plan) => plan.planId === configured.planId)?.availability).toMatchObject({ state: "blocked", reason: "target-unavailable" });
     const rebound = await configure(updatedRule.revision);
     expect(rebound).toMatchObject({ planId: configured.planId, intent: "paused", trigger: { every: 30 } });

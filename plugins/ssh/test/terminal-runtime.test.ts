@@ -1,6 +1,5 @@
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
-import { HuhuError } from "@huhu/contracts";
 import type { WebSocket } from "ws";
 import { expect, test, vi } from "vitest";
 import { makeSshTerminalBridge } from "../src/engine/terminal-bridge.js";

@@ -3,7 +3,6 @@ import { CapabilityIntentKeySchema, HuhuError, errors } from "@huhu/contracts";
 import type { OperationReceipts, CapabilityContext, HuhuApi } from "@huhu/kernel";
 import type { Client, ClientChannel } from "ssh2";
 import { z } from "zod";
-import { ExecOutputPage } from "../shared/exec.js";
 import { execDispatchTimeoutMs, execStopGraceMs, interruptExecChannel, readExecExit } from "./exec-interrupt.js";
 import { ExecOutput, unavailableOutput } from "./job-output.js";
 import type { SshManager } from "./manager.js";

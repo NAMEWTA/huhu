@@ -217,7 +217,7 @@ export class HostConfigurations {
         if (!this.vaultFiles) throw errors.invalidInput("此 Vault 无法读取 SSH 出站代理");
         requireOutboundProfile(this.vaultFiles, proxy.profileId);
       }
-      const settings = validateHost({ ...profile, ...(disabled && { routeDisabled: true as const }), ...(shell && { viaShell: true as const }), ...(proxy && { outboundProxy: proxy }) }, id, [...existing.map((host) => asHost(host))]);
+      const settings = validateHost({ ...profile, ...(disabled && { routeDisabled: true as const }), ...(shell && { viaShell: true as const }), ...(proxy && { outboundProxy: proxy }) }, id, existing.map((host) => asHost(host)));
       const definition: HostDefinition = { ...settings, authKind, ...(keyId && { keyId }), configId: randomUUID(), format: 1 };
       const applicable = new Set<Purpose>(keyId ? [] : purposes[authKind]);
       const actions = new Map<string, CredentialAction>();
