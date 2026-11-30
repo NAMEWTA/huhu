@@ -57,7 +57,7 @@ import ledgerManifest from "@huhu/plugin-ledger/manifest" with { type: "json" };
 import * as ledger from "@huhu/plugin-ledger/engine";
 import mailManifest from "@huhu/plugin-mail/manifest" with { type: "json" };
 import safeManifest from "@huhu/plugin-safe/manifest" with { type: "json" };
-import agentCliManifest from "@huhu/plugin-agent-cli/manifest" with { type: "json" };
+import homecliManifest from "@huhu/plugin-homecli/manifest" with { type: "json" };
 import automationsManifest from "@huhu/plugin-automations/manifest" with { type: "json" };
 import versioningManifest from "@huhu/plugin-versioning/manifest" with { type: "json" };
 import sshManifest from "@huhu/plugin-ssh/manifest" with { type: "json" };
@@ -82,7 +82,7 @@ import {
   type EngineEndpointRecord,
   type EngineMode,
 } from "@huhu/vault";
-import * as agentCli from "@huhu/plugin-agent-cli/engine";
+import * as homecli from "@huhu/plugin-homecli/engine";
 import * as agentGuide from "@huhu/plugin-agent-guide/engine";
 import * as automations from "@huhu/plugin-automations/engine";
 import * as inbox from "@huhu/plugin-inbox/engine";
@@ -92,7 +92,7 @@ import * as ssh from "@huhu/plugin-ssh/engine";
 import { tasksHomeWidget } from "@huhu/plugin-tasks/home-widget";
 import { recentNotesHomeWidget } from "@huhu/plugin-notes/shared";
 import { inboxHomeWidget } from "@huhu/plugin-inbox/shared";
-import { agentEntryHomeWidget } from "@huhu/plugin-agent-cli/shared";
+import { homecliEntryHomeWidget } from "@huhu/plugin-homecli/shared";
 import { sshHostsWidget } from "@huhu/plugin-ssh/shared";
 import { automationSummaryWidget } from "@huhu/plugin-automations/shared";
 import { gitHomeWidget } from "@huhu/plugin-versioning/shared";
@@ -163,7 +163,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   registry.declareDescriptors("ssh", Object.values(ssh.sshCapabilityDescriptors));
   registry.declareDescriptors("safe", safe.safeCapabilityDescriptors);
   registry.declareDescriptors("versioning", versioning.versioningCapabilityDescriptors);
-  registry.declareDescriptors("agent-cli", agentCli.agentToolDescriptors);
+  registry.declareDescriptors("homecli", homecli.agentToolDescriptors);
   registry.declareDescriptors("automations", Object.values(automations.automationToolDescriptors));
   registry.declareDescriptors("automations", Object.values(automations.terminalEnvironmentDescriptors));
   registry.declareDescriptors("automations", Object.values(automations.taskScanToolDescriptors));
@@ -242,9 +242,9 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   });
   registerPackageCapabilities(registry, vault, {
     withSnapshot: async (read, signal, desktop, includeAttachments) => {
-      const activeAgent = desktop && plugins.isEnabled("agent-cli") ? getService<{ core: HerdrCore }>("agentCli") : undefined;
-      const workspace = desktop ? await agentCli.workspacePackageSnapshot(vault, signal, activeAgent?.core) : undefined;
-      const spaceCatalog = desktop ? agentCli.workspacePackageCatalog(vault.files) : new Map<string, Buffer>();
+      const activeAgent = desktop && plugins.isEnabled("homecli") ? getService<{ core: HerdrCore }>("homecli") : undefined;
+      const workspace = desktop ? await homecli.workspacePackageSnapshot(vault, signal, activeAgent?.core) : undefined;
+      const spaceCatalog = desktop ? homecli.workspacePackageCatalog(vault.files) : new Map<string, Buffer>();
       return ledger.withLedgerSnapshot(vault.files, () =>
         safe.withSafePackageSnapshot(vault.files, (safeFiles) =>
           mail.withMailSnapshot(vault.files, () => {
@@ -252,7 +252,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
             const mailSelection = mail.mailPackageSelection(vault.files);
             const ledgerSelection = desktop ? ledger.ledgerPackageSelection(vault.files, includeAttachments) : undefined;
             const computedFiles = new Map(ledgerSelection?.computedFiles);
-            if (workspace) computedFiles.set(agentCli.workspacePackagePath, workspace.bytes);
+            if (workspace) computedFiles.set(homecli.workspacePackagePath, workspace.bytes);
             for (const [file, bytes] of spaceCatalog) computedFiles.set(file, bytes);
             const definitions = [mail.mailAccountPackageFile(vault.files), ...ssh.sshPortablePackageFiles(vault.files)];
             return read(signal, {
@@ -260,8 +260,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
               externalFiles: new Set(definitions.map(({ path }) => path)),
               includeFile(relative) {
                 const normalized = relative.toLowerCase();
-                if (normalized === agentCli.workspacePackagePath) return relative === normalized && workspace !== undefined;
-                if (normalized.startsWith(`${agentCli.workspaceSpaceDirectory}/`)) return spaceCatalog.has(relative);
+                if (normalized === homecli.workspacePackagePath) return relative === normalized && workspace !== undefined;
+                if (normalized.startsWith(`${homecli.workspaceSpaceDirectory}/`)) return spaceCatalog.has(relative);
                 if (normalized.startsWith(".huhu/safe/")) return safeFiles.has(relative);
                 if (ledgerSelection?.includeFile(relative) === false) return false;
                 return mailSelection.includeFile(relative);
@@ -289,7 +289,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       safe.validateSafePackage(files);
       mail.validateMailPackage(files, restored);
       ledger.validateLedgerPackage(files, restored);
-      agentCli.validateWorkspacePackage(files, restored);
+      homecli.validateWorkspacePackage(files, restored);
     },
   });
   const safeRef: { current?: { status(): { corrupt: boolean; initialized: boolean; locked: boolean } } } = {};
@@ -388,9 +388,9 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const borrowedCoreEndpoint = process.env["HUHU_HOMECLI_CORE_ENDPOINT"];
   const borrowedCoreSession = process.env["HUHU_HOMECLI_CORE_SESSION"];
   plugins.register({
-    manifest: PluginManifestSchema.parse(agentCliManifest),
+    manifest: PluginManifestSchema.parse(homecliManifest),
     apply: (ctx, api) =>
-      void agentCli.apply(ctx, api, {
+      void homecli.apply(ctx, api, {
         ...(dispatchBudget && { dispatchBudget }),
         ...(homecliBin && { herdrBin: homecliBin }),
         ...(borrowedCoreEndpoint && {
@@ -402,7 +402,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         ...(moduleCredentialHost && {
           credentialHost: { ...moduleCredentialHost, vault },
           codexDispatch: {
-            root: path.join(path.dirname(moduleCredentialHost.localRoot), "agent-cli", "codex-dispatch", moduleCredentialHost.localVaultInstanceId),
+            root: path.join(path.dirname(moduleCredentialHost.localRoot), "homecli", "codex-dispatch", moduleCredentialHost.localVaultInstanceId),
             helper: process.env["HUHU_CODEX_DISPATCH_HELPER"],
             nodeBin: process.env["HUHU_NODE_BIN"],
             binary: process.env["HUHU_CODEX_DISPATCH_BIN"],
@@ -416,7 +416,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
                   !generation.aborted &&
                   mcpListener.enabled() &&
                   plugins.isEnabled("mcp") &&
-                  plugins.isEnabled("agent-cli") &&
+                  plugins.isEnabled("homecli") &&
                   plugins.isEnabled("tasks") &&
                   getService<(dispatchKey: typeof key, grant: typeof authorization) => boolean>("taskMcpAuthorization")?.(key, authorization) === true;
                 if (!current()) return;
@@ -492,7 +492,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         notes: z.number(),
         rulesEnabled: z.number(),
         recentNotes: z.array(RecentNote),
-        enabled: z.object({ tasks: z.boolean(), inbox: z.boolean(), notes: z.boolean(), automations: z.boolean(), agentCli: z.boolean() }),
+        enabled: z.object({ tasks: z.boolean(), inbox: z.boolean(), notes: z.boolean(), automations: z.boolean(), homecli: z.boolean() }),
       }),
       handler: async (hc) => {
         const ask = async <T>(cap: string, input: unknown, fallback: T): Promise<T> => {
@@ -513,7 +513,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
           notes: notesList.length,
           rulesEnabled: rules.filter((r) => r.data.enabled).length,
           recentNotes: await recentNotes(notesList, async (relative) => (await ask("notes.read", { path: relative }, { text: "" })).text),
-          enabled: { tasks: plugins.isEnabled("tasks"), inbox: plugins.isEnabled("inbox"), notes: plugins.isEnabled("notes"), automations: plugins.isEnabled("automations"), agentCli: plugins.isEnabled("agent-cli") },
+          enabled: { tasks: plugins.isEnabled("tasks"), inbox: plugins.isEnabled("inbox"), notes: plugins.isEnabled("notes"), automations: plugins.isEnabled("automations"), homecli: plugins.isEnabled("homecli") },
         };
       },
     }),
@@ -529,7 +529,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     extra: async () => {
       const out: HealthCheck[] = [];
       // Herdr Core：Agent 终端的运行时依赖；不可用时给出“重启 Core”
-      const cli = plugins.isEnabled("agent-cli") ? getService<{ core: { probe(): Promise<{ state: string; version: string | null; error?: string }> } }>("agentCli") : undefined;
+      const cli = plugins.isEnabled("homecli") ? getService<{ core: { probe(): Promise<{ state: string; version: string | null; error?: string }> } }>("homecli") : undefined;
       if (cli) {
         // 诊断是只读动作：不为检查而拉起 Core。未运行但随包程序在 → 正常（打开终端时按需启动）
         const st = await cli.core.probe().catch((e: unknown) => ({ state: "unavailable", version: null, error: e instanceof Error ? e.message : String(e) }));
@@ -538,7 +538,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
             ? { id: "herdr", title: "Herdr Core", status: "ok", detail: `已连接${st.version ? ` · ${st.version}` : ""}` }
             : st.state === "idle"
               ? { id: "herdr", title: "Herdr Core", status: "ok", detail: "未运行，打开 Agent 终端时按需启动" }
-              : { id: "herdr", title: "Herdr Core", status: "error", detail: st.error ?? "未启动或连接失败", action: { label: "重启 Core", target: "agent-cli", capability: "agent.core.restart" } },
+              : { id: "herdr", title: "Herdr Core", status: "error", detail: st.error ?? "未启动或连接失败", action: { label: "重启 Core", target: "homecli", capability: "homecli.runtime.coreRestart" } },
         );
       }
       const safeStatus = plugins.isEnabled("safe") ? safeRef.current?.status() : undefined;
@@ -555,7 +555,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     deadlineAvailable: () => !vault.readOnly && plugins.isEnabled("automations") && getService<boolean>("focusDeadlines") === true,
     focusChanged: () => events.publish("entity.changed", { kind: "home-focus", id: "focus", op: "updated" }),
   });
-  registerHomeCapabilities(registry, home, vault, [sshHostsWidget, gitHomeWidget, automationSummaryWidget, tasksHomeWidget, recentNotesHomeWidget, inboxHomeWidget, agentEntryHomeWidget], () => {
+  registerHomeCapabilities(registry, home, vault, [sshHostsWidget, gitHomeWidget, automationSummaryWidget, tasksHomeWidget, recentNotesHomeWidget, inboxHomeWidget, homecliEntryHomeWidget], () => {
     events.publish("entity.changed", { kind: "home-dashboard", id: "home", op: "updated" });
   });
   registerSystemCapabilities(
@@ -602,7 +602,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   plugins.register({
     manifest: PluginManifestSchema.parse(automationsManifest),
     apply: (ctx, api) => {
-      const cli = () => api.service<{ spaces: { list(): { id: string; root: string }[] }; detector: agentCli.AgentDetector }>("agentCli");
+      const cli = () => api.service<{ spaces: { list(): { id: string; root: string }[] }; detector: homecli.AgentDetector }>("homecli");
       // 探测结果有 10 分钟缓存；每次扫描前再取一次（命中缓存就是即时的），这样启动时探测超时 / 之后才安装的 CLI 也能被用上
       const refreshClis = async (): Promise<void> => {
         await cli()?.detector.detect();
@@ -717,7 +717,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const cliToken = tokens.issue("cli");
   const terminal: NonNullable<Parameters<typeof startEngineServer>[0]["terminal"]> = (id, ws, options) => {
     if (id.startsWith("hc-terminal-") && !options.allowHandoff) return false;
-    const bridge = getService<(i: string, w: typeof ws, x: typeof options) => Promise<boolean>>(id.startsWith("ssh-") ? "terminalBridge:ssh" : "terminalBridge:agent");
+    const bridge = getService<(i: string, w: typeof ws, x: typeof options) => Promise<boolean>>(id.startsWith("ssh-") ? "terminalBridge:ssh" : "terminalBridge:homecli");
     return bridge ? bridge(id, ws, options) : false;
   };
   const webTerminal: typeof terminal = (id, ws, options) => !id.startsWith("ssh-quick-") && terminal(id, ws, options);

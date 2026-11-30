@@ -10,7 +10,7 @@ HUHU 是一个本地优先的 Electron 工作台，用本机目录作为 Vault�
 | Tasks | 管理人工和 Agent 任务，通过评论补充信息、派遣 Agent，并查看执行回执和结果。 | [Tasks](plugins/tasks/) |
 | Inbox | 快速捕获文本，整理后转成笔记或任务。 | [Inbox](plugins/inbox/) |
 | 自动化中心 | 创建定时、提醒和跟进计划，在同一页面查看运行记录与异常。 | [Automations](plugins/automations/) |
-| Agent CLI | 通过 Herdr Core 编排工作区和分栏终端，启动本机安装的 Codex、Claude Code 或 Pi，查看历史会话。 | [Agent CLI](plugins/agent-cli/) · [Herdr 客户端](packages/herdr-client/) |
+| homecli | CLI 工作台。通过 Herdr Core 编排工作区和分栏终端，启动本机安装的 Codex、Claude Code 或 Pi，查看历史会话。 | [homecli](plugins/homecli/) · [Herdr 客户端](packages/herdr-client/) |
 | SSH | 管理主机和跳板路由，打开远程终端、用 SFTP 传输文件、配置端口转发和查看监控。 | [SSH](plugins/ssh/) |
 | Mail | 管理多邮箱账号，按联系人浏览邮件，撰写、发送和同步邮件。 | [Mail](plugins/mail/) |
 | 账本 | 记录个人收支、导入和核对账单、管理预算及固定收支，查看日历与报表。 | [Ledger](plugins/ledger/) |

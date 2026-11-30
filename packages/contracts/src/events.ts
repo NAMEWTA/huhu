@@ -44,7 +44,7 @@ export const EVENT_PAYLOADS = {
   "run.stateChanged": z.object({ runId: z.string(), kind: z.enum(["task-run", "automation-run"]), state: z.string() }),
   "reminder.due": z.object({ taskId: z.string(), reminderId: z.string(), title: z.string() }),
   "notification.created": z.object({ id: z.string(), title: z.string(), module: z.string(), occurrence: PlanOccurrenceLinkSchema.optional() }),
-  "agent.sessionChanged": z.object({ sessionId: z.string(), state: z.string() }),
+  "homecli.sessions.changed": z.object({ sessionId: z.string(), state: z.string() }),
   "ssh.connectionChanged": z.object({ hostId: z.string(), state: z.string() }),
   "ssh.hostKeyPrompt": z.object({ attemptId: z.string(), hostId: z.string(), hop: z.number().int(), fingerprint: z.string(), keyType: z.string(), reason: z.enum(["first", "changed"]) }),
   "sync.statusChanged": z.object({ status: z.string(), ahead: z.number().int(), behind: z.number().int(), conflicts: z.number().int(), pausedReason: z.string().optional() }),

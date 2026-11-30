@@ -34,7 +34,7 @@ const digest = (value: unknown) => createHash("sha256").update(canonicalJson(val
 const sourceHash = ({ title, body, source }: CaptureDto) => digest([title, body, source]);
 const rejectedBeforeCreation = new Set(["INVALID_INPUT", "NOT_FOUND", "PERMISSION_DENIED", "NAME_CONFLICT", "PLUGIN_DISABLED"]);
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
-const VALID_DESKTOP_SOURCES = new Set(["quick", "note-excerpt", "agent-cli", "import"]);
+const VALID_DESKTOP_SOURCES = new Set(["quick", "note-excerpt", "homecli", "import"]);
 
 /** 调用者身份决定来源，输入里的来源字段只对桌面调用有意义（ACC-IN-05）。 */
 export function sourceFor(caller: string, requested?: string): CaptureSource {

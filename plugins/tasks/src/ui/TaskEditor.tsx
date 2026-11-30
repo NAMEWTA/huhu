@@ -1,5 +1,5 @@
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { agentById } from "@huhu/plugin-agent-cli/shared";
+import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
 import { Button, CalendarDateField, Combobox, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
 import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
@@ -107,7 +107,7 @@ function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { fie
 export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task: TaskDto | null; initial?: Partial<TaskDraft>; projects: string[]; onClose(): void; onSaved(saved: TaskDto): void }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const spaces = useCapability<Space[]>("agent.spaces.list", {});
+  const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {});
   const remoteSpaces = useCapability<(Space & { machineId: string; binding?: { status: string } })[]>("homecli.workspaces.list", {}, { enabled: Boolean(host()) });
   const refs = useReferenceIndex();
   const [tagInput, setTagInput] = useState("");
@@ -117,7 +117,7 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
   const providerId = useId();
   const targetId = useId();
   const titleInput = useRef<HTMLInputElement>(null);
-  const providers = useCapability<Detected[]>("agent.catalog.detect", {});
+  const providers = useCapability<Detected[]>("homecli.runtime.catalog.detect", {});
   const start = useRef(task).current; // 打开时的快照：保存用它的 version 做冲突检测，不受后台刷新影响
   const [draft, setDraft] = useState<TaskDraft>(() => (start ? draftFromTask(start) : emptyDraft(initial)));
   const original = useRef(JSON.stringify(draft)).current;
@@ -171,14 +171,14 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
     if (tag && !draft.tags.includes(tag) && draft.tags.length < 20) set("tags", [...draft.tags, tag]);
     setTagInput("");
   };
-  /** 选择一个本地目录作为工作目录：复用路径相同的 Space，没有就通过 agent.spaces.save 新建，不另外保存目录数据。 */
+  /** 选择一个本地目录作为工作目录：复用路径相同的 Space，没有就通过 homecli.workspaces.local.save 新建，不另外保存目录数据。 */
   async function chooseLocalDir() {
     const picked = await host()?.pickOpenPath("directory");
     if (!picked) return;
     try {
       const same = (spaces.data ?? []).find((s) => s.root === picked);
-      const sp = same ?? (await engine.call<Space>("agent.spaces.save", { name: picked.split(/[\\/]/).filter(Boolean).at(-1) ?? picked, root: picked }, { write: true }));
-      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("agent.spaces") });
+      const sp = same ?? (await engine.call<Space>("homecli.workspaces.local.save", { name: picked.split(/[\\/]/).filter(Boolean).at(-1) ?? picked, root: picked }, { write: true }));
+      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("homecli.workspaces.local.") });
       chooseSpace(sp.id);
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));

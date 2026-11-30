@@ -5,8 +5,8 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
-    await page.getByTestId("agent-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     const pane = page.getByTestId("workspace-pane");
     const view = pane.getByTestId("terminal-view");

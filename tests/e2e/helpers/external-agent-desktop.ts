@@ -5,8 +5,8 @@ import { lstat, mkdir, mkdtemp, readdir, readlink, realpath, rm, writeFile } fro
 import path from "node:path";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
-import { emptyAgentSettings } from "../../../plugins/agent-cli/src/shared/settings.js";
-import { fixtureProcessRunning } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { emptyAgentSettings } from "../../../plugins/homecli/src/shared/settings.js";
+import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { withFixtureCleanup, withFixtureDeadline } from "./candidate-desktop.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate } from "./candidate-package.js";
@@ -124,7 +124,7 @@ export async function openExternalAgentDesktop(config: string) {
   return withFixtureCleanup(async () => {
     for (const dir of [vault, userData, home, providerHome, runtime, env.XDG_CONFIG_HOME, env.XDG_DATA_HOME, env.XDG_STATE_HOME, env.XDG_CACHE_HOME]) await mkdir(dir, { mode: 0o700 });
     await writeFile(path.join(providerHome, "config.toml"), config, { mode: 0o600, flag: "wx" });
-    const agentsDir = path.join(vault, ".huhu", "agent-cli");
+    const agentsDir = path.join(vault, ".huhu", "homecli");
     await mkdir(agentsDir, { recursive: true, mode: 0o700 });
     // Pin discovery as well as dispatch. Probing login PATH shims under an isolated HOME can recurse.
     const settings = { ...emptyAgentSettings(), agents: { codex: { command: provider }, pi: { enabled: false }, claude: { enabled: false } } };

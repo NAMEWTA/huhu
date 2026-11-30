@@ -5,8 +5,8 @@
   "version": "0.0.3-rc.1",
   "origin": "builtin",
   "dependsOn": [],
-  "optionalDeps": ["tasks", "agent-cli", "safe"],
-  "permissions": ["tasks.read", "tasks.write", "agent.terminal"],
+  "optionalDeps": ["tasks", "homecli", "safe"],
+  "permissions": ["tasks.read", "tasks.write", "homecli.sessions.terminal"],
   "activation": "vault-open",
   "contributes": {
     "modules": ["automations"],

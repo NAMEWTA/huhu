@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import { linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { AgentDetector, HerdrCore, SessionsService } from "@huhu/plugin-agent-cli/engine";
+import { AgentDetector, HerdrCore, SessionsService } from "@huhu/plugin-homecli/engine";
 import * as kernel from "@huhu/kernel";
 import { assert, expect, test, vi } from "vitest";
 import type { HerdrClient } from "../../../packages/herdr-client/src/index.js";
-import type { LaunchInput, SessionRecord } from "../../../plugins/agent-cli/src/engine/sessions.js";
-import { createFixtureGate } from "../../../plugins/agent-cli/test/fixtures/dispatch-provider.js";
+import type { LaunchInput, SessionRecord } from "../../../plugins/homecli/src/engine/sessions.js";
+import { createFixtureGate } from "../../../plugins/homecli/test/fixtures/dispatch-provider.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 
 const claudeId = "79fc8333-8db7-463a-a6d6-02fbb2216496";
@@ -149,8 +149,8 @@ else if (args[0] === "app-server") {
     };
     try {
       engine = await boot({ vaultPath: vault, create: true });
-      const { settings } = await get<{ settings: { revision: number } }>("agent.settings.get", {});
-      await get("agent.settings.update", {
+      const { settings } = await get<{ settings: { revision: number } }>("homecli.runtime.settings.get", {});
+      await get("homecli.runtime.settings.update", {
         expectedRevision: settings.revision,
         defaultAgent: null,
         agents: {
@@ -159,9 +159,9 @@ else if (args[0] === "app-server") {
           pi: { enabled: false },
         },
       });
-      const [space] = await get<{ id: string; revision: number }[]>("agent.spaces.list", {});
+      const [space] = await get<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
       assert(space);
-      const { entries } = await get<{ entries: { provider: "claude" | "codex"; nativeSessionId: string; historyId: string; revision: string; canResume: boolean; canFork: boolean }[] }>("agent.history.list", { spaceId: space.id });
+      const { entries } = await get<{ entries: { provider: "claude" | "codex"; nativeSessionId: string; historyId: string; revision: string; canResume: boolean; canFork: boolean }[] }>("homecli.history.local.list", { spaceId: space.id });
       expect(entries).toHaveLength(2);
       expect(entries).toEqual(
         expect.arrayContaining([
@@ -185,20 +185,20 @@ else if (args[0] === "app-server") {
         };
       };
       writeFileSync(wrongSourceMarker, "");
-      await get("agent.history.workspaceLaunch", select("codex", "fork", 0));
+      await get("homecli.history.workspaceLaunch", select("codex", "fork", 0));
       expect(terminals[0]).toMatchObject({ state: "finished", exit_code: 1, stderr: expect.stringContaining("Codex resolved a different history source") });
       expect(readFileSync(rpcLog, "utf8")).not.toContain("thread/fork");
       rmSync(wrongSourceMarker);
       const claudeFork = select("claude", "fork", 1);
-      const claude = await get<{ sessionId: string; placement: object }>("agent.history.workspaceLaunch", claudeFork);
+      const claude = await get<{ sessionId: string; placement: object }>("homecli.history.workspaceLaunch", claudeFork);
       expect(claude.placement).toBeTruthy();
       expect(terminals[1]?.argv.slice(1, 4)).toEqual(["--resume", claudeId, "--fork-session"]);
       const codexFork = select("codex", "fork", 2);
       delayForkReceipt = true;
-      const codex = await get<{ sessionId: string; placement: object }>("agent.history.workspaceLaunch", codexFork);
+      const codex = await get<{ sessionId: string; placement: object }>("homecli.history.workspaceLaunch", codexFork);
       expect(codex.placement).toBeTruthy();
       assert(forkReceipt);
-      const listSessions = () => get<{ id: string; nativeSessionId?: string; cwd: string }[]>("agent.sessions.list", { spaceId: space.id });
+      const listSessions = () => get<{ id: string; nativeSessionId?: string; cwd: string }[]>("homecli.sessions.list", { spaceId: space.id });
       expect((await listSessions()).find(({ id }) => id === codex.sessionId)?.nativeSessionId).toBeUndefined();
       renameSync(`${forkReceipt}.delayed`, forkReceipt);
       const rpcCount = rpc.mock.calls.length;
@@ -206,8 +206,8 @@ else if (args[0] === "app-server") {
       expect(rpc).toHaveBeenCalledTimes(rpcCount);
       const [claudeResume, codexResume] = [select("claude", "resume", 3), select("codex", "resume", 4)];
       const restored: { sessionId: string }[] = [];
-      for (const ref of [claudeResume, codexResume]) restored.push(await get<{ sessionId: string }>("agent.history.workspaceLaunch", ref));
-      const records = await get<{ id: string; nativeSessionId?: string; cwd: string }[]>("agent.sessions.list", { spaceId: space.id });
+      for (const ref of [claudeResume, codexResume]) restored.push(await get<{ sessionId: string }>("homecli.history.workspaceLaunch", ref));
+      const records = await get<{ id: string; nativeSessionId?: string; cwd: string }[]>("homecli.sessions.list", { spaceId: space.id });
       expect(records.find(({ id }) => id === claude.sessionId)).toMatchObject({ nativeSessionId: terminals[1]!.argv.at(-1), cwd: work });
       expect(records.find(({ id }) => id === codex.sessionId)).toMatchObject({ nativeSessionId: codexChild, cwd: work });
       expect(records.find(({ id }) => id === restored[0]?.sessionId)).toMatchObject({ nativeSessionId: claudeId, cwd: work });
@@ -222,8 +222,8 @@ else if (args[0] === "app-server") {
       expect(messages.filter(({ method }) => method === "cli/resume").map(({ id }) => id)).toEqual([codexChild, codexId]);
       expect(messages.some(({ method }) => method === "turn/start")).toBe(false);
       rmSync(codexSource);
-      expect(await get("agent.history.workspaceLaunch", codexFork)).toMatchObject({ sessionId: codex.sessionId });
-      expect(await call("agent.history.workspaceLaunch", { ...codexFork, baseVersion: 5 })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await get("homecli.history.workspaceLaunch", codexFork)).toMatchObject({ sessionId: codex.sessionId });
+      expect(await call("homecli.history.workspaceLaunch", { ...codexFork, baseVersion: 5 })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
       expect(terminals).toHaveLength(5);
     } finally {
       await engine?.shutdown();
@@ -310,27 +310,27 @@ test("历史列表与认领按 Codex rollout 区分同 UUID 的不同 profile", 
     writeFileSync(selectedFile, row({ type: "session_meta", payload: { id: codexId, cwd: work } }));
     writeFileSync(privateFile, row({ type: "session_meta", payload: { id: codexId, cwd: other } }));
     const { call, read } = historyCalls(engine);
-    const [space] = await read<{ id: string; revision: number }[]>("agent.spaces.list", {});
+    const [space] = await read<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
     assert(space);
     const scope = { spaceId: space.id, spaceRevision: space.revision, provider: "codex" as const };
     const privateSession = historySession({ ...scope, cwd: other, requestId: randomUUID(), history: { mode: "resume", nativeId: codexId, sourceId: "private-history", file: privateFile } });
     const records = vi.spyOn(SessionsService.prototype, "list").mockReturnValue([privateSession]);
     const launch = vi.spyOn(SessionsService.prototype, "launch").mockImplementation(async (input) => historySession(input));
     try {
-      const { entries } = await read<{ entries: HistoryRow[] }>("agent.history.list", scope);
+      const { entries } = await read<{ entries: HistoryRow[] }>("homecli.history.local.list", scope);
       expect(entries).toEqual([expect.objectContaining({ active: false, possiblyActive: false, canResume: true, canFork: true })]);
       const [selected] = entries;
       assert(selected);
-      expect(await read("agent.history.list", { ...scope, filter: "resumable" })).toMatchObject({ entries: [{ historyId: selected.historyId }] });
+      expect(await read("homecli.history.local.list", { ...scope, filter: "resumable" })).toMatchObject({ entries: [{ historyId: selected.historyId }] });
       const input = { ...scope, action: "resume", nativeSessionId: codexId, historyId: selected.historyId, historyRevision: selected.revision };
-      expect(await call("agent.history.resume", { ...input, requestId: randomUUID() })).toMatchObject({ ok: true });
+      expect(await call("homecli.history.resume", { ...input, requestId: randomUUID() })).toMatchObject({ ok: true });
       const [probe] = launch.mock.results;
       const active = (await probe!.value) as SessionRecord;
       records.mockReturnValue([privateSession, { ...active, state: "launching" }]);
-      expect(await read("agent.history.list", scope)).toMatchObject({ entries: [{ active: false, possiblyActive: true, canResume: false, canFork: false }] });
+      expect(await read("homecli.history.local.list", scope)).toMatchObject({ entries: [{ active: false, possiblyActive: true, canResume: false, canFork: false }] });
       records.mockReturnValue([privateSession, active]);
-      expect(await read("agent.history.list", scope)).toMatchObject({ entries: [{ active: true, possiblyActive: false, canResume: false, canFork: false }] });
-      expect(await call("agent.history.resume", { ...input, requestId: randomUUID() })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await read("homecli.history.local.list", scope)).toMatchObject({ entries: [{ active: true, possiblyActive: false, canResume: false, canFork: false }] });
+      expect(await call("homecli.history.resume", { ...input, requestId: randomUUID() })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
       expect(launch).toHaveBeenCalledTimes(1);
     } finally {
       launch.mockRestore();
@@ -356,10 +356,10 @@ test("历史列表与认领允许独立的 Pi 文件并发并拦截同源硬链�
     const { dev, ino } = statSync(firstFile, { bigint: true });
     expect(statSync(linkedFile, { bigint: true })).toMatchObject({ dev, ino });
     const { call, read } = historyCalls(engine);
-    const [space] = await read<{ id: string; revision: number }[]>("agent.spaces.list", {});
+    const [space] = await read<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
     assert(space);
     const scope = { spaceId: space.id, spaceRevision: space.revision, provider: "pi" };
-    const { entries } = await read<{ entries: HistoryRow[] }>("agent.history.list", scope);
+    const { entries } = await read<{ entries: HistoryRow[] }>("homecli.history.local.list", scope);
     const byTitle = (name: string) => {
       const selected = entries.find(({ title }) => title === name);
       assert(selected, `missing ${name}`);
@@ -369,7 +369,7 @@ test("历史列表与认领允许独立的 Pi 文件并发并拦截同源硬链�
     assert(first && alias && !extra);
     expect(first.historyId).not.toBe(alias.historyId);
     const resume = (selected: HistoryRow) =>
-      call("agent.history.resume", { ...scope, action: "resume", requestId: randomUUID(), nativeSessionId: selected.nativeSessionId, historyId: selected.historyId, historyRevision: selected.revision });
+      call("homecli.history.resume", { ...scope, action: "resume", requestId: randomUUID(), nativeSessionId: selected.nativeSessionId, historyId: selected.historyId, historyRevision: selected.revision });
     const gate = createFixtureGate();
     const records = vi.spyOn(SessionsService.prototype, "list").mockReturnValue([]);
     let openingSession: SessionRecord | undefined;
@@ -393,7 +393,7 @@ test("历史列表与认领允许独立的 Pi 文件并发并拦截同源硬链�
       gate.resume();
       expect(await opening).toMatchObject({ ok: true });
       records.mockReturnValue([{ ...openingSession, state: "running" }]);
-      expect.soft(await read("agent.history.list", scope), "已登记的原会话占用硬链接").toMatchObject({
+      expect.soft(await read("homecli.history.local.list", scope), "已登记的原会话占用硬链接").toMatchObject({
         entries: expect.arrayContaining([
           expect.objectContaining({ historyId: first.historyId, active: true, possiblyActive: false }),
           expect.objectContaining({ historyId: alias.historyId, active: false, possiblyActive: true, canResume: false }),

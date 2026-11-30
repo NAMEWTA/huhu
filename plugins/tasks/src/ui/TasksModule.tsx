@@ -257,7 +257,7 @@ export function TasksModule({ onNavigate }: ModuleProps) {
           onStatus={changeStatus}
           onChanged={() => void refresh()}
           onOpenNotes={() => onNavigate?.("notes")}
-          onOpenAgent={() => onNavigate?.("agent-cli")}
+          onOpenAgent={() => onNavigate?.("homecli")}
           onNavigate={onNavigate}
           onEdit={() => editTask(selected)}
           onDuplicate={() => void run("tasks.duplicate", { id: selected.id }).then((r) => r && setSelectedId(r.id))}

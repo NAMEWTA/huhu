@@ -4,21 +4,21 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, TaskDto, TaskExecution } from "@huhu/contracts";
-import { AgentDetector, HerdrCore } from "@huhu/plugin-agent-cli/engine";
+import { AgentDetector, HerdrCore } from "@huhu/plugin-homecli/engine";
 import { machineId } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
-import { createDispatchProviderFixture, createFixtureGate, readFixtureJson } from "../../../plugins/agent-cli/test/fixtures/dispatch-provider.js";
-import type { DispatchProvider } from "../../../plugins/agent-cli/src/engine/dispatch.js";
+import { createDispatchProviderFixture, createFixtureGate, readFixtureJson } from "../../../plugins/homecli/test/fixtures/dispatch-provider.js";
+import type { DispatchProvider } from "../../../plugins/homecli/src/engine/dispatch.js";
 import type { DispatchReceipt, DispatchRecord } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import { boot, type RunningEngine } from "../src/boot.js";
-import { fixtureCoreCli, fixtureProcessRunning } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureCoreCli, fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 
 const bin = process.env["HUHU_AGENT_LAUNCH_TEST_BIN"];
 const fixture = vi.hoisted(() => ({ adapter: undefined as DispatchProvider | undefined, sandbox: "" }));
-vi.mock("@huhu/plugin-agent-cli/engine", async (original) => {
-  const agent = await original<typeof import("@huhu/plugin-agent-cli/engine")>();
+vi.mock("@huhu/plugin-homecli/engine", async (original) => {
+  const agent = await original<typeof import("@huhu/plugin-homecli/engine")>();
   return {
     ...agent,
     apply: ((ctx, api, opts) =>
@@ -61,7 +61,7 @@ const pollReceipt = (engine: RunningEngine, receipt: DispatchReceipt, expected: 
 const create = (engine: RunningEngine, name: string, spaceId: string, target?: TaskExecution["target"]) =>
   call<TaskDto>(engine, "tasks.create", { title: name, body: body(name), type: "agent", execution: { spaceId, provider: target?.mode === "existing" ? null : "claude", ...(target && { target }) } });
 const active = (engine: RunningEngine, id: string, enabled: boolean) => call(engine, "plugins.setEnabled", { id, enabled });
-const start = async (engine: RunningEngine, space: Space) => call<Session>(engine, "agent.sessions.launch", { spaceId: space.id, spaceRevision: space.revision, provider: "claude", requestId: randomUUID() });
+const start = async (engine: RunningEngine, space: Space) => call<Session>(engine, "homecli.sessions.launch", { spaceId: space.id, spaceRevision: space.revision, provider: "claude", requestId: randomUUID() });
 
 async function useSandbox(run: (root: string) => Promise<void>) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-t21-")));
@@ -81,25 +81,25 @@ test("Tasks production dispatch keeps providers without acceptance evidence unsu
     const engine = await boot({ vaultPath: root, create: true });
     try {
       await active(engine, "automations", false);
-      const [space] = await call<Space[]>(engine, "agent.spaces.list", {});
+      const [space] = await call<Space[]>(engine, "homecli.workspaces.local.list", {});
       const scope = { vaultId: engine.vault.id, machineId: machineId(), spaceId: space!.id };
-      expect(await engine.dispatcher.call("plugin:tasks", request("agent.targets.list", scope))).toMatchObject({
+      expect(await engine.dispatcher.call("plugin:tasks", request("homecli.workspaces.targets", scope))).toMatchObject({
         ok: true,
         data: expect.arrayContaining([expect.objectContaining({ mode: "new", available: false, reason: "provider_acceptance_unavailable" })]),
       });
-      expect(await engine.dispatcher.call("plugin:automations", request("agent.targets.list", scope))).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-      expect(await post(engine, "agent.targets.list", scope)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+      expect(await engine.dispatcher.call("plugin:automations", request("homecli.workspaces.targets", scope))).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+      expect(await post(engine, "homecli.workspaces.targets", scope)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
       await call(engine, "gateway.mcp.update", { enabled: true });
       const mcp = await openFixtureMcp(engine);
       const denied = { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } };
-      expect(await post(engine, "agent.targets.list", scope, engine.cliToken)).toMatchObject(denied);
-      expect(await mcp.call("agent.targets.list", scope)).toMatchObject(denied);
+      expect(await post(engine, "homecli.workspaces.targets", scope, engine.cliToken)).toMatchObject(denied);
+      expect(await mcp.call("homecli.workspaces.targets", scope)).toMatchObject(denied);
       const task = await create(engine, "new", space!.id, { mode: "new" });
       const receipt = await call<DispatchReceipt>(engine, "tasks.dispatch", intent(task, "new"));
       await pollReceipt(engine, receipt, { state: "blocked", reason: "target_unsupported" });
       expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ status: "not_started", comments: [] });
-      expect(await call(engine, "agent.sessions.list", {})).toEqual([]);
-      expect(readFixtureJson(path.join(engine.vault.stateDir, "agent-cli", "dispatches", createHash("sha256").update(JSON.stringify("new")).digest("hex") + ".json"))).toBeNull();
+      expect(await call(engine, "homecli.sessions.list", {})).toEqual([]);
+      expect(readFixtureJson(path.join(engine.vault.stateDir, "homecli", "dispatches", createHash("sha256").update(JSON.stringify("new")).digest("hex") + ".json"))).toBeNull();
       await expect(create(engine, "resume", space!.id, { mode: "resume", nativeSessionId: "old-history" })).rejects.toThrow("INVALID_INPUT");
       const legacy = await call<TaskDto>(engine, "tasks.create", {
         title: "Legacy source",
@@ -118,7 +118,7 @@ test("Tasks production dispatch keeps providers without acceptance evidence unsu
           execution: { target: { mode: "resume", nativeSessionId: "old-history" } },
           dispatchBlockers: ["请重新选择原生历史会话"],
         });
-      expect(await call(engine, "agent.sessions.list", {})).toEqual([]);
+      expect(await call(engine, "homecli.sessions.list", {})).toEqual([]);
     } finally {
       await engine.shutdown();
     }
@@ -146,7 +146,7 @@ test.skipIf(!bin)(
           .flatMap((file) => readers(file.slice(0, -6)))
           .filter((line) => line.dispatchId === id).length;
       const dispatch = (task: TaskDto, id: string) => call<DispatchReceipt>(engine, "tasks.dispatch", intent(task, id));
-      const inspect = (receipt: DispatchReceipt) => engine.dispatcher.call("plugin:tasks", request("agent.runs.inspect", { ...lookup(receipt), runId: receipt.runId, attempt: receipt.attempt, vaultId: engine.vault.id, machineId: mid }));
+      const inspect = (receipt: DispatchReceipt) => engine.dispatcher.call("plugin:tasks", request("homecli.runs.inspect", { ...lookup(receipt), runId: receipt.runId, attempt: receipt.attempt, vaultId: engine.vault.id, machineId: mid }));
       const taskRead = (task: TaskDto) => call<TaskDto>(engine, "tasks.read", { id: task.id });
       const checkTask = async (task: TaskDto, receipt: DispatchReceipt) => {
         await pollReceipt(engine, receipt, { state: "running", reason: null });
@@ -171,15 +171,15 @@ test.skipIf(!bin)(
         started = true;
         await active(engine, "automations", false);
         fixture.adapter = adapter;
-        await active(engine, "agent-cli", false);
-        await active(engine, "agent-cli", true);
-        await call(engine, "agent.settings.update", {
+        await active(engine, "homecli", false);
+        await active(engine, "homecli", true);
+        await call(engine, "homecli.runtime.settings.update", {
           expectedRevision: 0,
           defaultAgent: "claude",
           waitingTasks: false,
           agents: { claude: { command: process.execPath, args: [script, proofDir] }, codex: { enabled: false }, pi: { enabled: false } },
         });
-        const [space] = await call<Space[]>(engine, "agent.spaces.list", {});
+        const [space] = await call<Space[]>(engine, "homecli.workspaces.local.list", {});
         const id = "new-original";
         const task = await create(engine, id, space!.id);
         await call(engine, "tasks.comments.add", { taskId: task.id, body: "This discussion stays in the task." });
@@ -209,7 +209,7 @@ test.skipIf(!bin)(
         }
         await expect.poll(() => [lostLaunches, lostWrites, count(id)]).toEqual([1, 1, 1]);
         expect(await taskRead(task)).toMatchObject({ status: "not_started", comments: [{ source: "human" }] });
-        const [original] = await call<Session[]>(engine, "agent.sessions.list", { spaceId: space!.id });
+        const [original] = await call<Session[]>(engine, "homecli.sessions.list", { spaceId: space!.id });
         expect(original?.spaceId).toBe(space!.id);
         const originalPid = pidOf(original!.terminalId);
         expect(readers(original!.terminalId)).toEqual([{ pid: originalPid, dispatchId: id, sha256: createHash("sha256").update(task.body).digest("hex"), proof: true }]);
@@ -226,7 +226,7 @@ test.skipIf(!bin)(
           ok: true,
           data: { status: "accepted", coreWrite: "unknown", providerAcceptance: { execution: { runId: receipt.runId, sessionBinding: { sessionId: original!.id, coreAddress: original!.terminalId } } } },
         });
-        expect(await call(engine, "agent.sessions.list", { spaceId: space!.id })).toMatchObject([original]);
+        expect(await call(engine, "homecli.sessions.list", { spaceId: space!.id })).toMatchObject([original]);
         expect(pidOf(original!.terminalId)).toBe(originalPid);
         expect(count(id)).toBe(1);
         expect(await post(engine, "automations.list", {})).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
@@ -247,7 +247,7 @@ test.skipIf(!bin)(
         controls.allowProof = true;
         await checkTask(existing, existingReceipt);
         expect(readers(selected.terminalId).map((entry) => entry.dispatchId)).toEqual(["explicit-existing"]);
-        const afterExisting = await call<Session[]>(engine, "agent.sessions.list", { spaceId: space!.id });
+        const afterExisting = await call<Session[]>(engine, "homecli.sessions.list", { spaceId: space!.id });
         expect(afterExisting.map(({ id }) => id).sort()).toEqual([original!.id, selected.id].sort());
         console.info(JSON.stringify({ phase: "existing-after-manual-owner", session: selected, count: count("explicit-existing") }));
 
@@ -268,21 +268,21 @@ test.skipIf(!bin)(
         const newDir = path.join(sandbox, "new-dir");
         mkdirSync(oldDir);
         mkdirSync(newDir);
-        const other = await call<Space>(engine, "agent.spaces.save", { name: "Stale revision fixture", root: oldDir });
+        const other = await call<Space>(engine, "homecli.workspaces.local.save", { name: "Stale revision fixture", root: oldDir });
         const stale = await create(engine, "space-revised", other.id);
         const staleGate = createFixtureGate();
         controls.blockReady = staleGate.wait;
         const staleReceipt = await dispatch(stale, "space-revised");
         try {
           await staleGate.entered;
-          await call(engine, "agent.spaces.save", { id: other.id, expectedRevision: other.revision, name: other.name, root: newDir });
+          await call(engine, "homecli.workspaces.local.save", { id: other.id, expectedRevision: other.revision, name: other.name, root: newDir });
         } finally {
           staleGate.resume();
         }
         await pollReceipt(engine, staleReceipt, { state: "claimed", reason: "waiting_resource" });
         expect(recordOf(engine, staleReceipt)).toMatchObject({ agentTarget: { spaceId: other.id, spaceRevision: other.revision } });
         expect(count("space-revised")).toBe(0);
-        expect(await call(engine, "agent.sessions.list", { spaceId: other.id })).toMatchObject([{ spaceId: other.id }]);
+        expect(await call(engine, "homecli.sessions.list", { spaceId: other.id })).toMatchObject([{ spaceId: other.id }]);
         console.info(JSON.stringify({ phase: "frozen-targets", staleRevision: other.revision, reusedAddress: displaced.terminalId, staleInputs: count("space-revised"), reusedInputs: count("address-reused") }));
 
         const aborted = await create(engine, "tasks-disabled", space!.id);

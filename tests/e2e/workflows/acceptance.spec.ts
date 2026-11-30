@@ -293,7 +293,7 @@ test("W05-W06 Agent 入口随插件启停，最近活动在看板内筛选", asy
     expect((await call("notes.create", { name: "活动笔记", folder: "样例" })).ok).toBe(true);
     expect((await call("inbox.capture", { title: "活动捕获", body: "样例" })).ok).toBe(true);
     await page.getByTestId("home-customize").click();
-    for (const name of ["Agent CLI", "最近活动"]) {
+    for (const name of ["homecli", "最近活动"]) {
       await page.getByRole("button", { name: "添加卡片", exact: true }).click();
       await page.getByRole("button", { name: `添加 ${name}`, exact: true }).click();
     }
@@ -306,24 +306,24 @@ test("W05-W06 Agent 入口随插件启停，最近活动在看板内筛选", asy
     await expect(activity.locator(".shell-activity-row")).toHaveCount(events.data.events.filter(({ module }: { module: string }) => module === "笔记").length);
     await filter.selectOption("");
     await expect(activity.locator(".shell-activity-row")).toHaveCount(events.data.events.length);
-    const agent = page.getByTestId("card-agent-cli-entry");
+    const agent = page.getByTestId("card-homecli-entry");
     await expect(agent.getByRole("button", { name: "管理 CLI 会话" })).toBeVisible();
     await expect(agent.getByTestId("core-status")).toHaveCount(0);
     await agent.getByRole("button", { name: "管理 CLI 会话" }).click();
-    await expect(page.getByTestId("agent-cli-module")).toBeVisible();
+    await expect(page.getByTestId("homecli-module")).toBeVisible();
     await expect(page.getByTestId("workspace-tab").filter({ hasNotText: "空分栏" })).toHaveCount(0);
     await page.getByRole("button", { name: "工作台", exact: true }).first().click();
-    expect((await call("plugins.setEnabled", { id: "agent-cli", enabled: false })).ok).toBe(true);
+    expect((await call("plugins.setEnabled", { id: "homecli", enabled: false })).ok).toBe(true);
     await expect(agent).toHaveCount(0);
     await expect(activity).toBeVisible();
-    expect((await call("plugins.setEnabled", { id: "agent-cli", enabled: true })).ok).toBe(true);
+    expect((await call("plugins.setEnabled", { id: "homecli", enabled: true })).ok).toBe(true);
     await expect(agent.getByRole("button", { name: "管理 CLI 会话" })).toBeVisible();
-    const capabilityDelivery = await hideCapability(page, "agent.core.status");
+    const capabilityDelivery = await hideCapability(page, "homecli.runtime.coreStatus");
     await page.reload();
     await expect(page.getByTestId("home-dashboard")).toContainText("当前连接没有卡片所需的读取权限", { timeout: 20_000 });
     const delivery = await capabilityDelivery();
-    expect(delivery?.original).toContain("agent.core.status");
-    expect(delivery?.delivered).not.toContain("agent.core.status");
+    expect(delivery?.original).toContain("homecli.runtime.coreStatus");
+    expect(delivery?.delivered).not.toContain("homecli.runtime.coreStatus");
     await expect(agent).toHaveCount(0);
     await expect(activity).toBeVisible();
   } finally {
@@ -364,7 +364,7 @@ test("ACC-AG-11 本机没有任何受支持 CLI：新建菜单提供“新终端
   const { page, close } = await openApp(process.platform === "win32" ? { PATH: "/nonexistent-huhu-bin" } : { PATH: "/nonexistent-huhu-bin", HOME: home, USERPROFILE: home });
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByRole("button", { name: "新终端" }).first().click();
     const menu = page.getByRole("dialog", { name: "启动 Agent" });
     await expect(menu).toBeVisible();
@@ -537,7 +537,7 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
   const { page, close } = await openApp({ CLAUDE_CONFIG_DIR: claude });
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     for (const [name, dir] of [
       ["空间甲", dirA],
       ["空间乙", dirB],
@@ -546,14 +546,14 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
       await page.getByLabel("Space 名称").fill(name);
       await page.getByLabel("工作目录").fill(dir);
       await page.getByTestId("space-save").click();
-      await expect(page.getByTestId("agent-space-item").filter({ hasText: name })).toBeVisible();
+      await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toBeVisible();
     }
     const items = page.getByTestId("history-item");
     // 当前是刚建好的“空间乙”
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("乙目录里的提问");
     await page.getByLabel("搜索会话历史").fill("乙目录");
-    await page.getByTestId("agent-space-item").filter({ hasText: "空间甲" }).click();
+    await page.getByTestId("homecli-space-item").filter({ hasText: "空间甲" }).click();
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("甲目录里的提问");
     await expect(page.getByLabel("搜索会话历史")).toHaveValue("");
@@ -654,7 +654,7 @@ test("ACC-WB-02 目录无写权限：提示“无法写入”并可“以只读�
   }
 });
 
-test("Agent CLI 历史固定：固定后置顶、重新进入后仍在；取消固定恢复时间顺序（落盘 agent-cli/pins.json）", async () => {
+test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固定恢复时间顺序（落盘 homecli/pins.json）", async () => {
   const base = mkdtempSync(path.join(tmpdir(), "huhu-pin-"));
   const dir = path.join(base, "项目");
   const claude = path.join(base, "claude-config");
@@ -675,7 +675,7 @@ test("Agent CLI 历史固定：固定后置顶、重新进入后仍在；取消�
   const { page, vault, close } = await openApp({ CLAUDE_CONFIG_DIR: claude });
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("space-new").click();
     await page.getByLabel("Space 名称").fill("项目");
     await page.getByLabel("工作目录").fill(dir);
@@ -683,20 +683,20 @@ test("Agent CLI 历史固定：固定后置顶、重新进入后仍在；取消�
     const titles = page.getByTestId("history-title");
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
     const call = await caller(page);
-    const spaces = (await call("agent.spaces.list")).data as { id: string; name: string }[];
+    const spaces = (await call("homecli.workspaces.local.list")).data as { id: string; name: string }[];
     const spaceId = spaces.find((space) => space.name === "项目")!.id;
-    const entries = (await call("agent.history.list", { spaceId })).data.entries as { historyId: string; nativeSessionId: string }[];
+    const entries = (await call("homecli.history.local.list", { spaceId })).data.entries as { historyId: string; nativeSessionId: string }[];
     const selected = entries.find((item) => item.nativeSessionId === "old")!;
     const legacy = createHash("sha256")
       .update(JSON.stringify(["claude", "old", realpathSync(path.join(proj, "old.jsonl")), real]))
       .digest("hex");
-    const pinsFile = path.join(vault, ".huhu/agent-cli/pins.json");
+    const pinsFile = path.join(vault, ".huhu/homecli/pins.json");
     mkdirSync(path.dirname(pinsFile), { recursive: true });
     writeFileSync(pinsFile, JSON.stringify({ [spaceId]: [legacy, "claude:old"] }));
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
-    await page.getByTestId("agent-space-item").filter({ hasText: "项目" }).click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
     await page.getByRole("button", { name: "取消固定 较旧的提问" }).click();
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
@@ -706,8 +706,8 @@ test("Agent CLI 历史固定：固定后置顶、重新进入后仍在；取消�
     expect(JSON.parse(readFileSync(pinsFile, "utf8"))).toEqual({ [spaceId]: [selected.historyId] });
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
-    await page.getByTestId("agent-space-item").filter({ hasText: "项目" }).click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
     await page.getByRole("button", { name: "取消固定 较旧的提问" }).click();
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
@@ -1390,8 +1390,8 @@ test("任务详情：提前派遣先核对原目标，不可用时重开仍显�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    await expect.poll(async () => (await call("agent.spaces.list")).data?.length).toBeGreaterThan(0);
-    const spaces = (await call("agent.spaces.list")).data as { id: string }[];
+    await expect.poll(async () => (await call("homecli.workspaces.local.list")).data?.length).toBeGreaterThan(0);
+    const spaces = (await call("homecli.workspaces.local.list")).data as { id: string }[];
     expect(spaces.length).toBeGreaterThan(0);
     const spaceId = spaces[0]!.id;
     const created = await call("tasks.create", {
@@ -1423,7 +1423,7 @@ test("任务详情：提前派遣先核对原目标，不可用时重开仍显�
     await detail.getByRole("button", { name: "关闭任务详情", exact: true }).click();
     await task.click();
     await expect(detail.getByTestId("managed-task-run")).toHaveAttribute("data-run-id", rows[0]!.runId);
-    expect((await call("agent.sessions.list", { spaceId })).data).toEqual([]);
+    expect((await call("homecli.sessions.list", { spaceId })).data).toEqual([]);
   } finally {
     await close();
   }
@@ -1495,7 +1495,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
     expect((await call("inbox.capture", { title: "整理研究资料", body: "把本周的研究笔记整理成摘要" })).ok).toBe(true);
-    const spaces = (await call("agent.spaces.list")).data as { id: string }[];
+    const spaces = (await call("homecli.workspaces.local.list")).data as { id: string }[];
     expect(spaces.length).toBeGreaterThan(0);
     const spaceId = spaces[0]!.id;
     const created = await call("tasks.create", {
@@ -1536,7 +1536,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
     await expect(row).toContainText("原会话未连接或已不可用");
     await expect(row).toHaveAttribute("data-run-id", rows[0]!.runId);
     expect((await call("tasks.read", { id: taskId })).data.status).toBe("not_started");
-    expect((await call("agent.sessions.list", { spaceId })).data).toEqual([]);
+    expect((await call("homecli.sessions.list", { spaceId })).data).toEqual([]);
     expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
   } finally {
     await close();
@@ -1717,7 +1717,7 @@ test("终端规则在桌面配置和清除受保护环境，Safe 停用后仍可
   }
 });
 
-test("Agent CLI 新建菜单：悬停智能体打开子菜单，选模型 / 附加提示词后启动，参数带上所选项与完全访问参数（假 Claude 记录 argv）", async () => {
+test("homecli 新建菜单：悬停智能体打开子菜单，选模型 / 附加提示词后启动，参数带上所选项与完全访问参数（假 Claude 记录 argv）", async () => {
   test.skip(process.platform === "win32", "假 Claude 是 POSIX shell 脚本");
   const fs = await import("node:fs");
   const bin = mkdtempSync(path.join(tmpdir(), "huhu-launch-bin-"));
@@ -1727,7 +1727,7 @@ test("Agent CLI 新建菜单：悬停智能体打开子菜单，选模型 / 附�
   const { page, close } = await openApp({ PATH: `${bin}:${process.env["PATH"] ?? ""}` });
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByRole("button", { name: "新终端" }).first().click();
     const menu = page.getByTestId("launch-menu");
     await menu.locator('[data-agent="claude"]').hover();
@@ -1747,7 +1747,7 @@ test("Agent CLI 新建菜单：悬停智能体打开子菜单，选模型 / 附�
   }
 });
 
-test("Agent CLI 智能体设置页：列出检测状态，设置默认模型并持久化到 agents.json，命令行预览实时刷新；刷新检测；重启 Core 需确认；菜单里的“智能体设置…”可达", async () => {
+test("homecli 智能体设置页：列出检测状态，设置默认模型并持久化到 agents.json，命令行预览实时刷新；刷新检测；重启 Core 需确认；菜单里的“智能体设置…”可达", async () => {
   test.skip(process.platform === "win32", "假 Claude 是 POSIX shell 脚本");
   const fs = await import("node:fs");
   const bin = mkdtempSync(path.join(tmpdir(), "huhu-aset-bin-"));
@@ -1757,7 +1757,7 @@ test("Agent CLI 智能体设置页：列出检测状态，设置默认模型并�
     writeFileSync(claude, `#!/bin/sh\ncase "$1" in\n  --version) echo "${version}" >> "$HUHU_E2E_AGENT_PROBE_LOG"; echo "${version} (Claude Code)" ;;\n  --help) echo '  --resume [id]' ;;\n  *) exit 1 ;;\nesac\n`, { mode: 0o755 });
   writeVersion("2.1.0");
   const { page, vault, close } = await openApp({ PATH: `${bin}:${process.env["PATH"] ?? ""}`, HUHU_E2E_AGENT_PROBE_LOG: probeLog }, (vault) => {
-    const directory = path.join(vault, ".huhu/agent-cli");
+    const directory = path.join(vault, ".huhu/homecli");
     mkdirSync(directory, { recursive: true });
     writeFileSync(path.join(directory, "agents.json"), JSON.stringify({ schema: 1, revision: 0, defaultAgent: null, agents: { codex: { enabled: false }, pi: { enabled: false } } }));
     // Automations probes versions on startup. Isolate the settings page's cold catalogue.
@@ -1765,30 +1765,30 @@ test("Agent CLI 智能体设置页：列出检测状态，设置默认模型并�
   });
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     // 经新建菜单底部的“智能体设置…”进入插件设置页
     await page.getByRole("button", { name: "新终端" }).first().click();
     await page.getByTestId("launch-open-settings").click();
-    const settingsPage = page.getByTestId("agent-settings");
+    const settingsPage = page.getByTestId("homecli-settings");
     await expect(settingsPage).toBeVisible();
     const row = settingsPage.locator('[data-provider="claude"]');
     await expect(row).toContainText("已检测");
     expect(existsSync(probeLog)).toBe(false);
     // 初次读取只扫描程序位置；版本命令由显式刷新触发。
-    await settingsPage.getByTestId("agent-redetect").click();
+    await settingsPage.getByTestId("homecli-redetect").click();
     await expect(row).toContainText("2.1.0", { timeout: 15_000 });
     expect(readFileSync(probeLog, "utf8")).toBe("2.1.0\n");
-    await expect(row.getByTestId("agent-command-preview")).toContainText("claude --dangerously-skip-permissions");
+    await expect(row.getByTestId("homecli-command-preview")).toContainText("claude --dangerously-skip-permissions");
     await row.getByRole("button", { expanded: false }).first().click();
     await row.getByLabel("Claude Code 模型").selectOption("opus");
-    await expect.poll(() => (fs.existsSync(`${vault}/.huhu/agent-cli/agents.json`) ? fs.readFileSync(`${vault}/.huhu/agent-cli/agents.json`, "utf8") : "")).toContain("opus");
-    await expect(row.getByTestId("agent-command-preview")).toContainText("--model opus");
+    await expect.poll(() => (fs.existsSync(`${vault}/.huhu/homecli/agents.json`) ? fs.readFileSync(`${vault}/.huhu/homecli/agents.json`, "utf8") : "")).toContain("opus");
+    await expect(row.getByTestId("homecli-command-preview")).toContainText("--model opus");
     writeVersion("2.1.1");
-    await settingsPage.getByTestId("agent-redetect").click();
+    await settingsPage.getByTestId("homecli-redetect").click();
     await expect(row).toContainText("2.1.1");
     expect(readFileSync(probeLog, "utf8")).toBe("2.1.0\n2.1.1\n");
-    await settingsPage.getByTestId("agent-core-restart").click();
-    await expect(settingsPage.getByTestId("agent-core-restart-yes")).toBeVisible(); // 先确认，不会直接重启
+    await settingsPage.getByTestId("homecli-core-restart").click();
+    await expect(settingsPage.getByTestId("homecli-core-restart-yes")).toBeVisible(); // 先确认，不会直接重启
     await settingsPage.getByRole("button", { name: "取消" }).click();
   } finally {
     await close();
@@ -2283,29 +2283,29 @@ test("知识库：详情“关联”显示关联任务；笔记菜单“保存�
   }
 });
 
-test("Agent CLI：Space 可以编辑（改名）与删除（只删配置，不动目录文件）", async () => {
+test("homecli：Space 可以编辑（改名）与删除（只删配置，不动目录文件）", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-space-"));
   writeFileSync(path.join(dir, "keep.txt"), "x");
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("space-new").click();
     await page.getByLabel("Space 名称").fill("旧名字");
     await page.getByLabel("工作目录").fill(dir);
     await page.getByTestId("space-save").click();
-    await expect(page.getByTestId("agent-space-item").filter({ hasText: "旧名字" })).toBeVisible();
+    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toBeVisible();
     await page.locator('summary[aria-label$=" 的操作"]').click();
     await page.getByTestId("space-edit").click();
     await page.getByLabel("Space 名称").fill("新名字");
     await page.getByTestId("space-save").click();
-    await expect(page.getByTestId("agent-space-item").filter({ hasText: "新名字" })).toBeVisible();
-    await expect(page.getByTestId("agent-space-item").filter({ hasText: "旧名字" })).toHaveCount(0);
+    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "新名字" })).toBeVisible();
+    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toHaveCount(0);
     await page.locator('summary[aria-label$=" 的操作"]').click();
     await page.getByTestId("space-edit").click();
     await page.getByTestId("space-delete").click();
     await page.getByTestId("space-delete-confirm").click();
-    await expect(page.getByTestId("agent-space-item").filter({ hasText: "新名字" })).toHaveCount(0);
+    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "新名字" })).toHaveCount(0);
     expect(existsSync(path.join(dir, "keep.txt"))).toBe(true);
   } finally {
     await close();

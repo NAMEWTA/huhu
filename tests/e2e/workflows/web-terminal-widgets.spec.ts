@@ -93,8 +93,8 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 test.afterAll(disposeCandidate);
 
 async function openAgent(page: Page) {
-  await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
-  await expect(page.getByTestId("agent-cli-module")).toBeVisible();
+  await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+  await expect(page.getByTestId("homecli-module")).toBeVisible();
 }
 
 function sessionTerminal(page: Page, sessionId: string) {
@@ -266,7 +266,7 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
   await page.getByTestId("workspace-pane-launch").click();
   await page.getByTestId("launch-shell").click();
   await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
-  const sessions = () => call<ShellSession[]>(page, "agent.sessions.list", {});
+  const sessions = () => call<ShellSession[]>(page, "homecli.sessions.list", {});
   await expect.poll(sessions).toMatchObject([{ provider: "shell", state: "running", terminalId: expect.any(String) }]);
   const { id, spaceId, terminalId } = (await sessions())[0]!;
   const desktopTerminal = sessionTerminal(page, id);

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
+  NATIVE_HISTORY_SERVICE,
   createNativeHistoryConsumerFixture,
   decodeKnowledgeRef,
   type CapabilityResult,
@@ -57,7 +58,7 @@ function fixture(reader?: NativeHistoryReader, call?: Parameters<typeof createHu
     }),
   });
   const api = integration.facade("notes", integration.root);
-  if (reader) api.provide("agentNativeHistory", reader);
+  if (reader) api.provide(NATIVE_HISTORY_SERVICE, reader);
   const wake = vi.fn();
   const connect = (catalog = f.catalog) => {
     const ingestion = new KnowledgeIngestion(api, catalog, now, wake);

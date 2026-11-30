@@ -19,7 +19,7 @@
     "@huhu/cordis": "workspace:*",
     "@huhu/editor": "workspace:*",
     "@huhu/kernel": "workspace:*",
-    "@huhu/plugin-agent-cli": "workspace:*",
+    "@huhu/plugin-homecli": "workspace:*",
     "@huhu/ui": "workspace:*",
     "@huhu/vault": "workspace:*",
     "@huhu/workbench": "workspace:*",

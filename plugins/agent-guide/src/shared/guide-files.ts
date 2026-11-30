@@ -77,6 +77,10 @@ metadata:
 
 示例中的路径与 ID 必须先通过查询得到，不能当作真实对象。
 
+## homecli 工作台
+
+用能力目录确认当前 Vault 开放的 \`homecli.*\` 能力。读取选定机器、工作区或会话的 ID 和修订后，沿用同一目标发起调用。宿主安装、机器登录与终端输入控制使用桌面工作台。
+
 ## SSH 与客户端文件
 
 先通过能力网关授予当前主体相应工具和 SSH 范围。配置新主机需要 Vault SSH 配置管理权。用 \`ssh.resources.host.get\` 取得路由修订，拨号后按原 attempt 和跳点核对指纹，再打开文件会话。主机认证输入使用 \`huhu call ssh.hosts.configure --input-file -\`，由受保护输入通道传入 JSON。

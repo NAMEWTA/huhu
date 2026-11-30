@@ -421,21 +421,21 @@ describe("Engine 启动与关闭", () => {
     walk(dir);
     expect(hits).toEqual([]);
   });
-  test("agent-cli：默认 Space 指向 Vault 根；Provider 检测可调用；对外不开放", async () => {
+  test("homecli：默认 Space 指向 Vault 根；Provider 检测可调用；对外不开放", async () => {
     const dir = tmp();
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
     const call = (token: string, capability: string, input: unknown) => post(e, token, { capability, input, requestId: "r" }) as unknown as Promise<{ ok: boolean; data: { root: string }[]; error?: { code: string } }>;
-    const spaces = await call(e.rendererToken, "agent.spaces.list", {});
+    const spaces = await call(e.rendererToken, "homecli.workspaces.local.list", {});
     expect(spaces.data).toHaveLength(1);
     const { realpathSync } = await import("node:fs");
     expect(spaces.data[0]?.root).toBe(realpathSync(dir));
-    expect((await call(e.rendererToken, "agent.catalog.detect", {})).ok).toBe(true);
-    expect((await call(e.cliToken, "agent.spaces.list", {})).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+    expect((await call(e.rendererToken, "homecli.runtime.catalog.detect", {})).ok).toBe(true);
+    expect((await call(e.cliToken, "homecli.workspaces.local.list", {})).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
   });
   const REAL_HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
   test.skipIf(!existsSync(REAL_HERDR))(
-    "agent-cli：经 HTTP 在真实 Herdr Core 里启动 shell 会话并结束",
+    "homecli：经 HTTP 在真实 Herdr Core 里启动 shell 会话并结束",
     async () => {
       process.env["HUHU_HOMECLI_HC_BIN"] = REAL_HERDR;
       const dir = tmp();
@@ -444,16 +444,16 @@ describe("Engine 启动与关闭", () => {
       type R = { ok: boolean; data: { id: string; state: string; terminalId: string; revision: number; state2?: string; version: string | null } & { length?: number }; error?: { code: string } };
       const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
       try {
-        const status = await call("agent.core.status", {});
+        const status = await call("homecli.runtime.coreStatus", {});
         expect(status.data).toMatchObject({ state: "idle" });
-        const spaces = (await call("agent.spaces.list", {})) as unknown as { data: { id: string; revision: number }[] };
+        const spaces = (await call("homecli.workspaces.local.list", {})) as unknown as { data: { id: string; revision: number }[] };
         const sp = spaces.data[0] as { id: string; revision: number };
-        const s = await call("agent.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-http-1234" });
+        const s = await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-http-1234" });
         expect(s.data).toMatchObject({ state: "running" });
-        expect((await call("agent.core.status", {})).data).toMatchObject({ state: "connected" });
-        expect((await call("agent.sessions.kill", { id: s.data.id })).ok).toBe(true);
+        expect((await call("homecli.runtime.coreStatus", {})).data).toMatchObject({ state: "connected" });
+        expect((await call("homecli.sessions.kill", { id: s.data.id })).ok).toBe(true);
       } finally {
-        const { HerdrCore } = await import("@huhu/plugin-agent-cli/engine");
+        const { HerdrCore } = await import("@huhu/plugin-homecli/engine");
         const { machineId } = await import("@huhu/vault");
         await new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") }).stop();
         delete process.env["HUHU_HOMECLI_HC_BIN"];
@@ -471,23 +471,23 @@ describe("Engine 启动与关闭", () => {
       engines.push(e);
       type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
       const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
-      const { HerdrCore } = await import("@huhu/plugin-agent-cli/engine");
+      const { HerdrCore } = await import("@huhu/plugin-homecli/engine");
       const { machineId } = await import("@huhu/vault");
       const core = new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") });
       try {
-        const sp = (await call("agent.spaces.list", {})).data[0] as { id: string; revision: number };
-        expect((await call("agent.review.diff", { spaceId: sp.id })).data).toMatchObject({ isRepo: false, files: [] }); // 还不是仓库
+        const sp = (await call("homecli.workspaces.local.list", {})).data[0] as { id: string; revision: number };
+        expect((await call("homecli.workspaces.review.diff", { spaceId: sp.id })).data).toMatchObject({ isRepo: false, files: [] }); // 还不是仓库
         execFileSync("git", ["-C", dir, "init", "-q", "-b", "main"]);
         writeFileSync(path.join(dir, "审查笔记.md"), "第一行\n第二行\n");
-        const diff = (await call("agent.review.diff", { spaceId: sp.id })).data;
+        const diff = (await call("homecli.workspaces.review.diff", { spaceId: sp.id })).data;
         expect(diff.isRepo).toBe(true);
         expect(diff.files.find((f: { path: string }) => f.path === "审查笔记.md")).toMatchObject({ status: "untracked", additions: 2 });
 
-        const s = (await call("agent.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-review-1" })).data as { id: string; terminalId: string };
-        expect((await call("agent.review.comment.add", { sessionId: s.id, path: "审查笔记.md", side: "new", line: 2, text: "REVIEWMARK 第二行需要补充来源" })).ok).toBe(true);
-        const sent = await call("agent.review.send", { sessionId: s.id });
+        const s = (await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-review-1" })).data as { id: string; terminalId: string };
+        expect((await call("homecli.workspaces.review.comment.add", { sessionId: s.id, path: "审查笔记.md", side: "new", line: 2, text: "REVIEWMARK 第二行需要补充来源" })).ok).toBe(true);
+        const sent = await call("homecli.workspaces.review.send", { sessionId: s.id });
         expect(sent.data.sent).toBe(1);
-        expect((await call("agent.review.comments", { sessionId: s.id })).data[0].sentAt).not.toBeNull();
+        expect((await call("homecli.workspaces.review.comments", { sessionId: s.id })).data[0].sentAt).not.toBeNull();
         const client = await core.ensure();
         let seen = "";
         for (let i = 0; i < 40 && !seen.includes("REVIEWMARK"); i++) {
@@ -496,17 +496,17 @@ describe("Engine 启动与关闭", () => {
         }
         expect(seen).toContain("REVIEWMARK"); // 终端里收到了意见文本
         expect(seen).toContain("审查笔记.md");
-        expect((await call("agent.sessions.kill", { id: s.id })).ok).toBe(true);
+        expect((await call("homecli.sessions.kill", { id: s.id })).ok).toBe(true);
         // 终端被结束后对账：记录变成 exited（真实 Core 的 finished 状态）
         await new Promise((r) => setTimeout(r, 2200));
-        const listed = (await call("agent.sessions.list", { spaceId: sp.id })).data as { id: string; state: string }[];
+        const listed = (await call("homecli.sessions.list", { spaceId: sp.id })).data as { id: string; state: string }[];
         expect(listed.find((x) => x.id === s.id)?.state).toBe("exited");
         // 会话结束后再发：给出恢复会话的提示，意见保持未发送
-        await call("agent.review.comment.add", { sessionId: s.id, path: "审查笔记.md", side: "new", line: 1, text: "结束后的意见" });
-        const late = await call("agent.review.send", { sessionId: s.id });
+        await call("homecli.workspaces.review.comment.add", { sessionId: s.id, path: "审查笔记.md", side: "new", line: 1, text: "结束后的意见" });
+        const late = await call("homecli.workspaces.review.send", { sessionId: s.id });
         expect(late.ok).toBe(false); // 终端已被结束：Core 明确拒绝
         expect(["INVALID_INPUT", "INTERNAL", "HERDR_UNAVAILABLE"]).toContain(late.error?.code);
-        expect((await call("agent.review.comments", { sessionId: s.id })).data.find((x: { text: string }) => x.text === "结束后的意见").sentAt).toBeNull(); // 保持未发送
+        expect((await call("homecli.workspaces.review.comments", { sessionId: s.id })).data.find((x: { text: string }) => x.text === "结束后的意见").sentAt).toBeNull(); // 保持未发送
       } finally {
         await core.stop();
         delete process.env["HUHU_HOMECLI_HC_BIN"];
@@ -519,7 +519,7 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
     const call = (capability: string, input: unknown, key = `test-${Math.random().toString(36)}`) => post(e, e.rendererToken, { capability, input, requestId: "fixture-rule", idempotencyKey: key });
-    const [space] = (await call("agent.spaces.list", {})).data as unknown as { id: string }[];
+    const [space] = (await call("homecli.workspaces.local.list", {})).data as unknown as { id: string }[];
     const { data: task } = await call("tasks.create", {
       title: "整理资料",
       type: "agent",
@@ -549,14 +549,14 @@ describe("Engine 启动与关闭", () => {
     });
     expect(await call("tasks.dispatch.list", { taskId: task.id })).toMatchObject({ ok: true, data: [{ dispatchId: expect.stringMatching(/^scan-/), runId: expect.any(String) }] });
     expect(existsSync(path.join(dir, "Task Runs"))).toBe(false);
-    expect(await call("agent.sessions.list", { spaceId: space!.id })).toMatchObject({ ok: true, data: [] });
+    expect(await call("homecli.sessions.list", { spaceId: space!.id })).toMatchObject({ ok: true, data: [] });
   }, 30_000);
   test("恢复 Engine 时只查询新任务派遣，旧监督记录保留原字节", async () => {
     const dir = tmp();
     let engine = await boot({ vaultPath: dir, create: true });
     engines.push(engine);
     const call = (capability: string, input: unknown) => post(engine, engine.rendererToken, { capability, input, requestId: "cutover", idempotencyKey: `cutover-${Math.random().toString(36)}` });
-    const [space] = (await call("agent.spaces.list", {})).data as unknown as { id: string }[];
+    const [space] = (await call("homecli.workspaces.local.list", {})).data as unknown as { id: string }[];
     const { data } = await call("tasks.create", {
       title: "已有旧记录的任务",
       type: "agent",
@@ -840,7 +840,7 @@ describe("Engine 启动与关闭", () => {
     const h = (await call("health.run", {})).data as { overall: string; checks: { id: string; status: string; detail: string }[] };
     // 显式缺失的 Core 应提示处理，不依赖开发机器的 PATH 或随包资源。
     const herdr = h.checks.find((c) => c.id === "herdr") as { status: string; action?: { label: string; capability?: string } } | undefined;
-    expect(herdr).toMatchObject({ status: "error", action: { label: "重启 Core", capability: "agent.core.restart" } });
+    expect(herdr).toMatchObject({ status: "error", action: { label: "重启 Core", capability: "homecli.runtime.coreRestart" } });
     expect(h.checks.filter((c) => c.id !== "herdr").some((c) => c.status === "error")).toBe(false);
     expect(h.checks.find((c) => c.id === "files")).toMatchObject({ status: "warning" });
     expect(h.checks.find((c) => c.id === "files")?.detail).toContain("bad.md");
@@ -915,16 +915,16 @@ describe("Engine 启动与关闭", () => {
       engines.push(e);
       type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
       const call = (capability: string, input: unknown, intentKey?: string): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: intentKey ?? randomUUID(), intentKey }) as unknown as Promise<R>;
-      const { HerdrCore } = await import("@huhu/plugin-agent-cli/engine");
+      const { HerdrCore } = await import("@huhu/plugin-homecli/engine");
       const { machineId } = await import("@huhu/vault");
       const core = new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") });
       try {
-        const sp = (await call("agent.spaces.list", {})).data[0] as { id: string; revision: number };
-        const s = (await call("agent.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-wait-1234" })).data as { id: string; terminalId: string };
+        const sp = (await call("homecli.workspaces.local.list", {})).data[0] as { id: string; revision: number };
+        const s = (await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-wait-1234" })).data as { id: string; terminalId: string };
         const client = await core.ensure();
         const osc = (state: string) => client.call("terminal.send", { terminal: s.terminalId, force: true, text: `printf '\\033]7501;state=${state}:kind=permission:app=e2e\\033\\\\'` });
         const reminders = async () => ((await call("notifications.list", {})).data as { title: string }[]).filter(({ title }) => title.startsWith("需要核对原会话"));
-        const waiting = async () => ((await call("agent.sessions.list", {})).data as { waiting?: { active: boolean; n: number } }[])[0]?.waiting;
+        const waiting = async () => ((await call("homecli.sessions.list", {})).data as { waiting?: { active: boolean; n: number } }[])[0]?.waiting;
         await osc("blocked");
         await expect.poll(waiting, { timeout: 15_000 }).toMatchObject({ active: true, n: 1 });
         expect(await reminders()).toEqual([]);
@@ -933,7 +933,7 @@ describe("Engine 启动与关闭", () => {
           "automations.plans.createObservation",
           {
             title: "需要核对原会话",
-            target: { kind: "agent-session", id: s.id },
+            target: { kind: "homecli-session", id: s.id },
             everySeconds: 1,
             condition: { kind: "threshold", status: "waiting_input", seconds: 1 },
             stopAtTerminal: true,
@@ -978,8 +978,8 @@ describe("Engine 启动与关闭", () => {
       const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
       const { WebSocket } = await import("ws");
       try {
-        const sp = ((await call("agent.spaces.list", {})).data as { id: string; revision: number }[])[0] as { id: string; revision: number };
-        const s = (await call("agent.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-ws-1234" })).data as { id: string; terminalId: string };
+        const sp = ((await call("homecli.workspaces.local.list", {})).data as { id: string; revision: number }[])[0] as { id: string; revision: number };
+        const s = (await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-ws-1234" })).data as { id: string; terminalId: string };
         const open = (token: string, id: string) =>
           new Promise<InstanceType<typeof WebSocket>>((resolve, reject) => {
             const ws = new WebSocket(`ws://127.0.0.1:${e.port}/ws/terminal/${id}?cols=100&rows=30`, [`bearer.${token}`]);
@@ -1011,7 +1011,7 @@ describe("Engine 启动与关闭", () => {
         const bad = await open(e.rendererToken, "sess-none").then((w) => new Promise<number>((r) => w.on("close", (code) => r(code))));
         expect(bad).toBe(4404);
       } finally {
-        const { HerdrCore } = await import("@huhu/plugin-agent-cli/engine");
+        const { HerdrCore } = await import("@huhu/plugin-homecli/engine");
         const { machineId } = await import("@huhu/vault");
         await new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") }).stop();
         delete process.env["HUHU_HOMECLI_HC_BIN"];
@@ -1140,10 +1140,10 @@ describe("Engine 启动与关闭", () => {
     expect(shown).toMatchObject({ ok: true, data: { data: { legacyEnvironment: true } } });
     expect(JSON.stringify(shown)).not.toContain("retired-reference");
     expect(await call("automations.runNow", { id: old.id })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    const available = await call("agent.spaces.list");
+    const available = await call("homecli.workspaces.local.list");
     expect(available.ok).toBe(true);
     const [space] = available.data as unknown as { id: string; revision: number }[];
-    expect(await call("agent.sessions.launch", { spaceId: space!.id, spaceRevision: space!.revision, provider: "shell", requestId: "obsolete-launch", command: "echo fixture", envRefs: action.envRefs })).toMatchObject({
+    expect(await call("homecli.sessions.launch", { spaceId: space!.id, spaceRevision: space!.revision, provider: "shell", requestId: "obsolete-launch", command: "echo fixture", envRefs: action.envRefs })).toMatchObject({
       ok: false,
       error: { code: "INVALID_INPUT" },
     });
@@ -1481,14 +1481,14 @@ describe("Engine 启动与关闭", () => {
     expect((await call(e.rendererToken, "vault.reindexCancel", {})).data).toEqual({ cancelled: false });
     expect((await call(e.rendererToken, "vault.reindex", {})).data).toEqual({ completed: true });
   }, 30_000);
-  test("AW6：固定需求计划立即反映 Agent CLI 设置，保留原修订与暂停意图", async () => {
+  test("AW6：固定需求计划立即反映 homecli 设置，保留原修订与暂停意图", async () => {
     const root = tmp();
     const configure = (engine: RunningEngine, capability: string, input: unknown = {}) => post(engine, engine.rendererToken, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const setCodex = async (engine: RunningEngine, enabled: boolean) => {
-      const current = await configure(engine, "agent.settings.get");
+      const current = await configure(engine, "homecli.runtime.settings.get");
       const { settings } = current.data as unknown as { settings: { revision: number } };
       expect(
-        await configure(engine, "agent.settings.update", {
+        await configure(engine, "homecli.runtime.settings.update", {
           expectedRevision: settings.revision,
           defaultAgent: "codex",
           agents: { codex: { enabled, command: process.execPath }, claude: { enabled: false }, pi: { enabled: false } },
@@ -1502,7 +1502,7 @@ describe("Engine 启动与关闭", () => {
     engines.pop();
     const engine = await boot({ vaultPath: root });
     engines.push(engine);
-    const [space] = (await configure(engine, "agent.spaces.list")).data as unknown as { id: string }[];
+    const [space] = (await configure(engine, "homecli.workspaces.local.list")).data as unknown as { id: string }[];
     const created = await configure(engine, "automations.create", {
       title: "整理周报",
       body: "请整理本周的工作记录。",

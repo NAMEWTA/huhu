@@ -175,7 +175,6 @@ const renamedWidgetTypes = new Map<string, HomeWidgetType>([
   ["widget:kernel:tasks", "widget:tasks:tasks"],
   ["widget:kernel:notes", "widget:notes:recent"],
   ["widget:kernel:inbox", "widget:inbox:inbox"],
-  ["widget:kernel:agent", "widget:agent-cli:entry"],
 ]);
 const DashboardInstanceSchema = z.strictObject({
   instanceId: DashboardInstanceIdSchema,

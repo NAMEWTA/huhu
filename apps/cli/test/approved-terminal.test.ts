@@ -12,7 +12,7 @@ import { exportPackage, importPackage } from "@huhu/vault";
 import { assert, expect, test, vi } from "vitest";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { SessionsService, type SessionRecord } from "../../../plugins/agent-cli/src/engine/sessions.js";
+import { SessionsService, type SessionRecord } from "../../../plugins/homecli/src/engine/sessions.js";
 
 const prefix = "automations.terminal.external";
 const approvals = "automations.terminal.approval";
@@ -163,7 +163,7 @@ test.skipIf(!(linux || (process.platform === "win32" && process.arch === "x64"))
       const moved = path.join(fixture, "moved");
       mkdirSync(workspace);
       mkdirSync(moved);
-      const space = await desktop<{ id: string; revision: number }>("agent.spaces.save", { name: "批准目标", root: workspace });
+      const space = await desktop<{ id: string; revision: number }>("homecli.workspaces.local.save", { name: "批准目标", root: workspace });
       const isolated = await desktop<{ id: string }>("automations.create", {
         title: "Space 版本测试",
         trigger: { preset: "every15", cron: "*/15 * * * *", zone: "UTC" },
@@ -171,7 +171,7 @@ test.skipIf(!(linux || (process.platform === "win32" && process.arch === "x64"))
       });
       await approveRule(isolated.id);
       expect(await cli("status", { ruleId: isolated.id })).toMatchObject({ ok: true });
-      await desktop("agent.spaces.save", { id: space.id, name: "批准目标", root: moved, expectedRevision: space.revision });
+      await desktop("homecli.workspaces.local.save", { id: space.id, name: "批准目标", root: moved, expectedRevision: space.revision });
       expect(await cli("status", { ruleId: isolated.id })).toMatchObject(denied("PERMISSION_DENIED"));
       const expected = { ...id, expectedRuleVersion: rule.version, expectedRevision: null as string | null };
       expect(await cli("save", { ...expected, changes: [{ name: "PATH", action: "replace", value: marker }] })).toMatchObject(denied("PERMISSION_DENIED"));
@@ -194,7 +194,7 @@ test.skipIf(!(linux || (process.platform === "win32" && process.arch === "x64"))
       expect(first.state).toBe("unknown");
       expect(starts).toHaveLength(1);
       const originalSession = () => {
-        const dir = path.join(e!.vault.stateDir, "agent-cli", "sessions");
+        const dir = path.join(e!.vault.stateDir, "homecli", "sessions");
         return readdirSync(dir)
           .filter((file) => file.endsWith(".json"))
           .map((file) => JSON.parse(readFileSync(path.join(dir, file), "utf8")) as SessionRecord)
@@ -309,7 +309,7 @@ test.skipIf(process.platform === "win32")("POSIX 拒绝向外部批准 default �
     assert(created.ok);
     const ruleId = (created.data as { id: string }).id;
     expect(await call(`${approvals}.review`, { ruleId })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-    expect(await call("agent.sessions.list", {})).toMatchObject({ ok: true, data: [] });
+    expect(await call("homecli.sessions.list", {})).toMatchObject({ ok: true, data: [] });
   } finally {
     await engine?.shutdown();
     rmSync(fixture, { recursive: true, force: true });

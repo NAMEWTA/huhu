@@ -24,12 +24,13 @@ const ManifestSchema = z.object({
 export type PackageManifest = z.infer<typeof ManifestSchema>;
 export type ValidatePackageStaging = (files: VaultFiles, restored: ReadonlyMap<string, string>) => void;
 
-const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "history", "gateways.json"]);
+// The retired plugin's directory is opaque and can contain device paths and credentials.
+const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "history", "gateways.json", "agent-cli"]);
 const IGNORED_ROOT = new Set([".git", "node_modules", ".agents"]);
 
 function localState(relative: string): boolean {
   const [root, directory, detail] = relative.toLowerCase().split("/");
-  return root === HUHU_DIR && (EXCLUDED_HUHU.has(directory ?? "") || (directory === "agent-cli" && (detail === "sessions" || detail === "launch-requests")));
+  return root === HUHU_DIR && (EXCLUDED_HUHU.has(directory ?? "") || (directory === "homecli" && (detail === "sessions" || detail === "launch-requests")));
 }
 
 function collect(root: string, includeAttachments: boolean, includeFile?: (relative: string) => boolean): string[] {

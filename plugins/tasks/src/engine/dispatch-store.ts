@@ -17,7 +17,7 @@ import {
   TaskMcpAuthorizationSchema,
   RecentTaskRunSchema,
 } from "@huhu/contracts";
-import { AgentDispatchTargetSchema } from "@huhu/plugin-agent-cli/engine";
+import { AgentDispatchTargetSchema } from "@huhu/plugin-homecli/engine";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { canonicalJson } from "../shared/input.js";

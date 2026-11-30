@@ -37,7 +37,7 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
     const vault = path.join(temp, "vault");
     const device = path.join(temp, "device");
     await Promise.all([mkdir(path.join(vault, ".huhu"), { recursive: true }), mkdir(device)]);
-    await writeFile(path.join(vault, ".huhu", "plugins.json"), JSON.stringify({ builtin: { "agent-cli": { enabled: false } } }));
+    await writeFile(path.join(vault, ".huhu", "plugins.json"), JSON.stringify({ builtin: { "homecli": { enabled: false } } }));
     topology = await startWorkbenchTopology({
       D: {
         onShellClose: () => {
@@ -77,7 +77,7 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
     engine = await boot({ vaultPath: vault, desktopUserData: device, moduleCredentialProtection: new TestProtection(device), create: true });
     const endpoint = "http://127.0.0.1:" + engine.port;
     const client = new EngineClient({ baseUrl: endpoint, token: engine.rendererToken, vaultId: engine.vault.id });
-    expect(await client.call("plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "agent-cli", state: "disabled" })]));
+    expect(await client.call("plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", state: "disabled" })]));
     let hostId: string | undefined;
     for (const { name, host, port, user, password } of topology.nodes) {
       const result: { hostId: string } = await client.call(

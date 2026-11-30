@@ -15,7 +15,7 @@ export default defineConfig({
           "@huhu/plugin-ssh",
           "@huhu/plugin-versioning",
           "@huhu/plugin-automations",
-          "@huhu/plugin-agent-cli",
+          "@huhu/plugin-homecli",
           "@huhu/plugin-agent-guide",
           "@huhu/plugin-safe",
           "@huhu/plugin-inbox",

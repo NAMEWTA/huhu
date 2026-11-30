@@ -582,7 +582,7 @@ test("AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时�
 test("同一 Vault 的双端目录列出每个来源并同步修订", async () => {
   test.setTimeout(90_000);
   await openDomainPlans(async ({ page, mail, git, gitPull, ssh }) => {
-    const [space] = await call<{ id: string }[]>(page, "agent.spaces.list", {});
+    const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     const task = await call<TaskDto>(page, "tasks.create", {
       title: "双端原任务",
       type: "agent",
@@ -592,8 +592,8 @@ test("同一 Vault 的双端目录列出每个来源并同步修订", async () =
     const remind = randomUUID();
     const reminder = await call<PlanSummary>(page, "automations.plans.createTaskReminder", { taskId: task.id, scheduledFor, intentId: remind }, remind);
     const followUp = await call<{ planId: string }>(page, "automations.followUps.schedule", { taskId: task.id, scheduledFor, expectedRevision: null });
-    const [spaceVersion] = await call<{ id: string; revision: number }[]>(page, "agent.spaces.list", {});
-    const session = await call<{ id: string }>(page, "agent.sessions.launch", {
+    const [spaceVersion] = await call<{ id: string; revision: number }[]>(page, "homecli.workspaces.local.list", {});
+    const session = await call<{ id: string }>(page, "homecli.sessions.launch", {
       provider: "shell",
       spaceId: spaceVersion!.id,
       spaceRevision: spaceVersion!.revision,
@@ -603,7 +603,7 @@ test("同一 Vault 的双端目录列出每个来源并同步修订", async () =
     const observations = [];
     for (const [title, target] of [
       ["任务观察", { kind: "task", id: task.id }],
-      ["会话观察", { kind: "agent-session", id: session.id }],
+      ["会话观察", { kind: "homecli-session", id: session.id }],
     ] as const) {
       const intentId = randomUUID();
       observations.push(

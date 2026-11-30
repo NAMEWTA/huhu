@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, readlink, rename, rm } from "node:fs/promises
 import path from "node:path";
 import type { UtilityProcess } from "electron";
 import type { CapabilityResult } from "../../../packages/contracts/src/index.js";
-import { fixtureProcessRunning } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { withFixtureCleanup, withFixtureDeadline, type openCandidateDesktop } from "./candidate-desktop.js";
 
 type Candidate = Pick<Awaited<ReturnType<typeof openCandidateDesktop>>, "app" | "resources" | "confirmEngine">;

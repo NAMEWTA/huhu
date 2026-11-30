@@ -82,7 +82,7 @@ test.skipIf(process.platform === "win32").each(["CLI", "MCP"] as const)("%s owns
   const device = path.join(root, "device");
   const destination = path.join(root, "destination");
   await Promise.all([mkdir(path.join(vaultPath, ".huhu"), { recursive: true }), mkdir(device)]);
-  await writeFile(path.join(vaultPath, ".huhu", "plugins.json"), JSON.stringify({ builtin: { "agent-cli": { enabled: false } } }));
+  await writeFile(path.join(vaultPath, ".huhu", "plugins.json"), JSON.stringify({ builtin: { "homecli": { enabled: false } } }));
   const target = { host: "127.0.0.1", port: 34567 };
   const makeEcho = () => net.createServer((socket) => socket.pipe(socket));
   const fromD = makeEcho();
@@ -105,7 +105,7 @@ test.skipIf(process.platform === "win32").each(["CLI", "MCP"] as const)("%s owns
   const peer = new Client({ name: "distinct-session", version: "1" });
   try {
     const desktop: Invoke = async (capability, input = {}) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }) as Promise<CapabilityResult<never>>;
-    expect(use(await desktop("plugins.list"))).toEqual(expect.arrayContaining([expect.objectContaining({ id: "agent-cli", state: "disabled" })]));
+    expect(use(await desktop("plugins.list"))).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", state: "disabled" })]));
     const cli: Invoke = async (capability, input = {}) => {
       const output: string[] = [];
       await run(["call", capability, "--vault", vaultPath, "--json", "--input-json", JSON.stringify(input)], {

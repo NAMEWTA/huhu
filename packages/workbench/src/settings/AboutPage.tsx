@@ -13,7 +13,7 @@ export function AboutPage() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [notices, setNotices] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const core = useCapability<{ state: string; version: string | null }>("agent.core.status", {});
+  const core = useCapability<{ state: string; version: string | null }>("homecli.runtime.coreStatus", {});
   useEffect(() => {
     const h = host();
     if (!h) {

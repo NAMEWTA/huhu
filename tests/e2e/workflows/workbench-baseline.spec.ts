@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { openApp, rmTree, root } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
-import { fixtureCoreCli } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { fragmentHerdrEvents } from "../helpers/herdr-fragment-proxy.js";
 import type { DashboardView } from "../../../packages/contracts/src/home.js";
 
@@ -815,15 +815,15 @@ test("F22 命令面板隔离键盘焦点并在关闭或执行后恢复导航", a
 });
 
 async function showAgent(page: Page) {
-  await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
-  await expect(page.getByTestId("agent-cli-module")).toBeVisible();
+  await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+  await expect(page.getByTestId("homecli-module")).toBeVisible();
 }
 
 async function launchWorkspacePane(page: Page, launch: Locator) {
   const [response] = await Promise.all([
     page.waitForResponse((response) => {
       const request = response.request();
-      return request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/call" && request.postDataJSON()?.capability === "agent.workspace.launch";
+      return request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/call" && request.postDataJSON()?.capability === "homecli.sessions.launchInWorkspace";
     }),
     launch.click(),
   ]);
@@ -870,7 +870,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
         const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
         const id = (await pane.getAttribute("data-session-id"))!;
         const label = `工作区 ${bytes.toString("utf8")} ${host}`;
-        await call(page, "agent.sessions.rename", { id, name: label });
+        await call(page, "homecli.sessions.rename", { id, name: label });
         const tab = page.getByRole("tab", { name: label, exact: true });
         await expect.poll(() => relay.subscriptions).toBeGreaterThan(0);
         const count = relay.boundaries.length;
@@ -879,7 +879,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
         await page.keyboard.type("sh .split-herdr.sh");
         await page.keyboard.press("Enter");
         await expect(tab.getByTestId("session-waiting")).toBeVisible();
-        const sessions = () => call<{ id: string; name: string; waiting?: { msg: string } }[]>(page, "agent.sessions.list", {});
+        const sessions = () => call<{ id: string; name: string; waiting?: { msg: string } }[]>(page, "homecli.sessions.list", {});
         await expect.poll(async () => (await sessions()).find((entry) => entry.id === id)?.waiting?.msg).toBe(bytes.toString("utf8"));
         const rendered = terminal.locator(".xterm-rows > div").filter({ hasText: /^中🦊$/u });
         await expect(rendered).toHaveCount(1);
@@ -1178,7 +1178,7 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       if (name === "web") await page.reload();
       await showAgent(page);
       const panes = page.getByTestId("workspace-pane");
-      const top = page.getByTestId("agent-workspace-tabstrip");
+      const top = page.getByTestId("homecli-workspace-tabstrip");
       const items = top.getByRole("tab");
       if (name === "electron") {
         const start = async (count: number) => {
@@ -1195,12 +1195,12 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
         await page.getByLabel("Space 名称").fill(otherName);
         await page.getByLabel("工作目录", { exact: true }).fill(path.join(vault, "ux09-other"));
         await page.getByTestId("space-save").click();
-        await expect(page.getByTestId("agent-space-item").filter({ hasText: otherName })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByTestId("homecli-space-item").filter({ hasText: otherName })).toHaveAttribute("aria-pressed", "true");
         await start(1);
         await start(2);
       }
       type Entry = { id: string; spaceId: string; terminalId: string | null };
-      const list = () => call<Entry[]>(page, "agent.sessions.list", {});
+      const list = () => call<Entry[]>(page, "homecli.sessions.list", {});
       await expect(top).toHaveCount(1);
       await expect(items).toHaveCount(1);
       const before = await list();

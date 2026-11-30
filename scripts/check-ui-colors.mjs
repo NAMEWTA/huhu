@@ -9,7 +9,7 @@ const ALLOW = [
   [/^packages\/ui\/src\/styles\/(themes|fonts)\.generated\.css$/, "生成文件"],
   [/^packages\/ui\/src\/styles\/tokens\.css$/, "与主题无关的中性墨色 --shadow-ink / --on-solid"],
   [/^apps\/desktop\/src\/main\/index\.ts$/, "窗口底色：渲染进程加载前的首帧，按 nativeTheme 取值"],
-  [/^plugins\/agent-cli\/src\/ui\/AgentIcon\.tsx$/, "第三方智能体的品牌色"],
+  [/^plugins\/homecli\/src\/ui\/AgentIcon\.tsx$/, "第三方智能体的品牌色"],
   [/^packages\/editor\/src\/vendor\//, "引入的第三方编辑器源码（只读）"],
   [/\.(test|spec)\.tsx?$/, "测试夹具"],
   [/^(tests|scripts|temp|\.agents|\.claude)\//, "非界面代码"],

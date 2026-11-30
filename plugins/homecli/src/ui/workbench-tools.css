@@ -1,0 +1,275 @@
+@layer modules {
+  .homecli-workbench-root {
+    container: agent-workbench / inline-size;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .homecli-workbench-root > .hu-module-layout.homecli-layout {
+    --agent-sidebar-width: 14.5rem;
+    display: grid;
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    grid-template-columns: var(--agent-sidebar-width) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .homecli-workbench-root > .hu-module-layout.homecli-layout.homecli-sidebar-hidden {
+    --agent-sidebar-width: 0rem;
+  }
+
+  .homecli-workbench-root > .homecli-layout.homecli-aux-open {
+    grid-template-columns: var(--agent-sidebar-width) minmax(0, 1fr) minmax(16rem, 22rem);
+  }
+
+  .homecli-workbench-root .hu-v9-session-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .homecli-workbench-root .homecli-spaces {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    border-inline-end: 1px solid var(--line);
+  }
+
+  .homecli-workbench-root .homecli-spaces[hidden],
+  .homecli-workbench-root [hidden] {
+    display: none;
+  }
+
+  .homecli-tools-sidebar-scroll {
+    display: grid;
+    grid-template-rows: minmax(6rem, 1fr) minmax(6rem, 1fr);
+    min-height: 0;
+    flex: 1;
+  }
+
+  .homecli-tools-section {
+    padding: 0.375rem;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .homecli-tools-section-head {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.25rem 0.375rem;
+  }
+
+  .homecli-tools-section-head :is(strong, code):first-child {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .homecli-tools-tree,
+  .homecli-tools-command-list {
+    display: grid;
+    list-style: none;
+    padding: 0;
+    margin: 0.25rem 0;
+    min-width: 0;
+  }
+
+  .homecli-tools-tree-children {
+    margin-inline-start: 1rem;
+  }
+  .homecli-tools-tree-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .homecli-tools-tree-row > svg {
+    flex: none;
+  }
+
+  .homecli-tools-item {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    text-align: start;
+    gap: 0.375rem;
+    padding: 0.25rem 0.375rem;
+    min-width: 0;
+    min-height: 1.75rem;
+    inline-size: 100%;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    border-radius: var(--radius-button-primary);
+  }
+
+  .homecli-tools-item > svg {
+    flex: none;
+  }
+  .homecli-tools-item > :is(span, strong) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .homecli-tools-item > small,
+  .homecli-tools-muted {
+    color: var(--muted);
+  }
+  .homecli-tools-item:hover,
+  .homecli-tools-item[aria-pressed="true"],
+  .homecli-tools-item[aria-current],
+  .homecli-tools-item[data-agent-command-active="true"] {
+    background: var(--muted-bg);
+  }
+
+  .homecli-tools-command-list {
+    max-height: 55dvh;
+    overflow: auto;
+  }
+
+  .homecli-workbench-auxiliary {
+    grid-column: 3;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--panel);
+    border-inline-start: 1px solid var(--line);
+    z-index: 2;
+  }
+
+  .homecli-tools-scroll {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 0.375rem;
+  }
+
+  .homecli-tools-panel-section,
+  .homecli-tools-worktree {
+    display: grid;
+    min-width: 0;
+    gap: 0.375rem;
+  }
+  .homecli-tools-panel-section :is(pre, code, h3),
+  .homecli-tools-worktree code {
+    overflow-wrap: anywhere;
+  }
+  .homecli-tools-panel-section pre,
+  .homecli-tools-peek pre {
+    overflow: auto;
+    margin: 0;
+    max-height: 20rem;
+    white-space: pre-wrap;
+  }
+  .homecli-main-tools {
+    flex: none;
+  }
+  .homecli-tools-peek {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.375rem;
+    border: 1px solid var(--line);
+    min-height: 0;
+  }
+
+  .homecli-workbench-root .homecli-workbench-footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 1.5rem;
+    padding-inline: 0.5rem;
+    gap: 0.5rem;
+    border-block-start: 1px solid var(--line);
+    color: var(--muted);
+  }
+
+  .homecli-scoped-terminal {
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+  .homecli-terminal-transfer-status {
+    position: absolute;
+    inset: auto 0.25rem 0.25rem;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    background: var(--panel);
+    color: var(--text);
+    pointer-events: none;
+  }
+
+  @container agent-workbench (max-width: 67rem) {
+    .homecli-workbench-root > .homecli-layout.homecli-aux-open {
+      grid-template-columns: var(--agent-sidebar-width) minmax(0, 1fr);
+    }
+    .homecli-workbench-auxiliary {
+      position: absolute;
+      inset: 0 0 0 auto;
+      inline-size: min(22rem, 86%);
+      box-shadow: var(--shadow-popover);
+    }
+  }
+
+  @container agent-workbench (max-width: 40rem) {
+    .homecli-workbench-root > .hu-module-layout.homecli-layout:not(.homecli-sidebar-hidden) {
+      --agent-sidebar-width: 10rem;
+    }
+  }
+}
+
+@layer modules {
+  .homecli-workbench-root .homecli-tools-peek {
+    position: absolute;
+    inset: auto auto 1.75rem calc(var(--agent-sidebar-width) + 0.5rem);
+    z-index: 3;
+    inline-size: min(29rem, 80%);
+    max-block-size: 75%;
+    overflow: auto;
+    background: var(--panel);
+  }
+  .homecli-workbench-root .homecli-workbench-template {
+    min-height: 50vh;
+  }
+}
+
+@layer modules {
+  .homecli-terminal-context {
+    position: fixed;
+    z-index: 8;
+    display: grid;
+    gap: 0.125rem;
+    padding: 0.25rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+}
+
+@layer modules {
+  .homecli-history-transcript {
+    display: grid;
+    gap: 0.625rem;
+    max-height: 55dvh;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

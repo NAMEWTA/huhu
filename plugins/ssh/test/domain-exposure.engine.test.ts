@@ -11,7 +11,7 @@ import { run } from "../../../apps/cli/src/main.js";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { mcpRequest, mcpRpc, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { HerdrCore } from "../../agent-cli/src/engine/herdr-core.js";
+import { HerdrCore } from "../../homecli/src/engine/herdr-core.js";
 import { SshPreferences } from "../src/engine/preferences.js";
 import { Transfers } from "../src/engine/transfers.js";
 import { defaultVaultPreferences } from "../src/shared/preferences.js";

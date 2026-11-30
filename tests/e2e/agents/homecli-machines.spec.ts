@@ -3,13 +3,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
-import { startHcMachineCore } from "../../../plugins/agent-cli/test/fixtures/hc-machine-core.js";
-import { startHcHistoryCore } from "../../../plugins/agent-cli/test/fixtures/hc-history-core.js";
-import { startHcTargetWorkspaces } from "../../../plugins/agent-cli/test/fixtures/hc-target-workspaces.js";
+import { startHcMachineCore } from "../../../plugins/homecli/test/fixtures/hc-machine-core.js";
+import { startHcHistoryCore } from "../../../plugins/homecli/test/fixtures/hc-history-core.js";
+import { startHcTargetWorkspaces } from "../../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { desktopCall } from "../ssh/workbench.js";
-import type { MachineStatus } from "../../../plugins/agent-cli/src/shared/machines.js";
+import type { MachineStatus } from "../../../plugins/homecli/src/shared/machines.js";
 
 const id = () => `hc-terminal-${randomUUID()}`;
 const packaged = Boolean(process.env["HUHU_TASK_JOURNEY_PACKAGE_ARTIFACT"]);
@@ -46,7 +46,7 @@ test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", a
     const { page } = app;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false });
-    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "homecli" }).first().click();
     await page.getByRole("button", { name: "HC 机器" }).click();
     const dialog = page.getByRole("dialog", { name: "HC 机器" });
     await expect(dialog.getByText(/0\.1\.22.*借用 Core/)).toBeVisible();
@@ -96,7 +96,7 @@ test("homecli 区分机器协议重连和可见的官方登录终端", async () 
     await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
     const status = (await desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list")).machines[0]!;
     core.machines.get("box")!.state = "needs_login";
-    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "homecli" }).first().click();
     await page.getByRole("button", { name: "HC 机器" }).click();
     const dialog = page.getByRole("dialog", { name: "HC 机器" });
     const machineRow = dialog.getByRole("listitem").filter({ hasText: "box" }).first();
@@ -134,7 +134,7 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     for (const name of ["box", "lab"]) {
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
     }
-    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "homecli" }).first().click();
     await page.getByRole("button", { name: "HC 机器" }).click();
     const dialog = page.getByRole("dialog", { name: "HC 机器" });
     const machines = dialog.getByRole("list", { name: "已添加的机器" });
@@ -198,7 +198,7 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
     for (const name of ["box", "lab"]) {
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
     }
-    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "homecli" }).first().click();
     await page.getByRole("button", { name: "HC 机器" }).click();
     const dialog = page.getByRole("dialog", { name: "HC 机器" });
     for (const name of ["box", "lab"]) {
@@ -270,7 +270,7 @@ test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端
   try {
     app = await launch(core.endpoint);
     const { page } = app;
-    await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await page.getByRole("button", { name: "homecli" }).first().click();
     await page.getByRole("button", { name: "HC 机器" }).click();
     const dialog = page.getByRole("dialog", { name: "HC 机器" });
     await dialog.getByText("添加机器", { exact: true }).click();
@@ -304,7 +304,7 @@ test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定�
       Object.assign(child, { parent: origin.address, title: "原 Agent 的子项", status: { state: "working", app: "pi" } });
       core.terminals.set(child.address, child);
     }
-    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await expect(page.getByRole("complementary", { name: "会话历史", exact: true })).toHaveCount(0);
     for (const name of ["box", "lab"]) {
       await page.getByRole("button", { name: `项目 ${name}`, exact: true }).click();

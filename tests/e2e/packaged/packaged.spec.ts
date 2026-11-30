@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { fixtureCoreCli } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { FileDocument, FileSession } from "../../../plugins/ssh/src/shared/files.js";
@@ -150,12 +150,12 @@ test("打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell
     const health = await s.call("health.run", {});
     expect(health.ok).toBe(true);
     // Vault 根目录启动时已有默认 Space
-    const spaces = await s.call("agent.spaces.list", {});
+    const spaces = await s.call("homecli.workspaces.local.list", {});
     const space = { data: spaces.data[0] };
     expect(space.data, JSON.stringify(spaces)).toBeTruthy();
-    const sess = await s.call("agent.sessions.launch", { spaceId: space.data.id, spaceRevision: space.data.revision, provider: "shell", requestId: "packaged-shell-1" });
+    const sess = await s.call("homecli.sessions.launch", { spaceId: space.data.id, spaceRevision: space.data.revision, provider: "shell", requestId: "packaged-shell-1" });
     expect(sess.ok, JSON.stringify(sess)).toBe(true);
-    await expect.poll(async () => (await s.call("agent.core.status", {})).data?.state, { timeout: 15_000 }).toBe("connected");
+    await expect.poll(async () => (await s.call("homecli.runtime.coreStatus", {})).data?.state, { timeout: 15_000 }).toBe("connected");
     // 终端：经 WebSocket 发送 echo，读到输出（验证宿主 HC 的 PTY 与桥接）
     const ep = await s.page.evaluate(() => window.huhuHost.engine());
     const out = await s.page.evaluate(
@@ -179,7 +179,7 @@ test("打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell
       [ep, sess.data.id] as const,
     );
     expect(out).toContain("packaged-42");
-    await s.call("agent.sessions.kill", { id: sess.data.id });
+    await s.call("homecli.sessions.kill", { id: sess.data.id });
   } finally {
     await s.stop();
   }
@@ -284,7 +284,7 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
 test("打包后：自动化发生、运行抽屉与任务详情使用同一笔派遣", async () => {
   const { page, call, vault, stop } = await start();
   try {
-    const spaces = await call("agent.spaces.list");
+    const spaces = await call("homecli.workspaces.local.list");
     expect(spaces.ok).toBe(true);
     const [space] = spaces.data as { id: string }[];
     expect(space).toBeDefined();
@@ -315,7 +315,7 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     await drawer.getByRole("button", { name: "打开原任务" }).click();
     await expect(page.getByTestId("managed-task-run")).toHaveAttribute("data-run-id", runId);
     expect((await call("tasks.read", { id: taskId })).data.status).toBe("not_started");
-    expect((await call("agent.sessions.list", { spaceId })).data).toEqual([]);
+    expect((await call("homecli.sessions.list", { spaceId })).data).toEqual([]);
     expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
   } finally {
     await stop();

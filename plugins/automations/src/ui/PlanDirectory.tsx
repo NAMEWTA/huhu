@@ -40,7 +40,7 @@ type Filter = {
 type Sheet =
   | { kind: "templates" | "reminder" | "restore-default" }
   | { kind: "rule"; rule?: EditableRule; template?: RuleTemplate }
-  | { kind: "observation"; config?: ObservationConfiguration; target?: "task" | "agent-session" }
+  | { kind: "observation"; config?: ObservationConfiguration; target?: "task" | "homecli-session" }
   | { kind: "menu" | "delete"; plan: PlanSummary }
   | { kind: "occurrence"; id: string; plan: PlanSummary };
 
@@ -66,7 +66,7 @@ const actionOptions = {
   "ledger.recurring.generate": "生成固定收支",
   "knowledge.jobs.run": "处理知识",
 };
-const sourceOptions = ["automations", "tasks", "agent-cli", "mail", "versioning", "ssh", "kernel", "ledger", "notes"];
+const sourceOptions = ["automations", "tasks", "homecli", "mail", "versioning", "ssh", "kernel", "ledger", "notes"];
 
 const templates = [
   { id: "reminder", title: "周期提醒", detail: "按日历发送提醒或创建任务", draft: { kind: "reminder", title: "周期提醒", cron: "0 9 * * *" } },
@@ -253,12 +253,12 @@ export function PlanDirectory({
   async function openSource(plan: PlanSummary) {
     const { plugin, object } = plan.source;
     setError("");
-    if (plugin === "agent-cli" && object.kind === "agent-session") {
+    if (plugin === "homecli" && object.kind === "homecli-session") {
       sourceLookup.current?.abort();
       const lookup = new AbortController();
       sourceLookup.current = lookup;
       try {
-        const sessions = await engine.call<{ id: string; spaceId: string }[]>("agent.sessions.list", {}, { signal: lookup.signal });
+        const sessions = await engine.call<{ id: string; spaceId: string }[]>("homecli.sessions.list", {}, { signal: lookup.signal });
         if (lookup.signal.aborted || readAutomationPlanLink(engine.vaultId) !== plan.planId) return;
         const sourceSession = sessions.find(({ id }) => id === object.id);
         if (!sourceSession) throw new Error("原 Agent 会话已不可用。");
@@ -478,14 +478,14 @@ export function PlanDirectory({
             {templates.map((template) => {
               const available =
                 template.id === "observation"
-                  ? canObserve && capabilities?.includes("agent.sessions.list")
-                  : canCreate && (template.draft.kind === "reminder" || capabilities?.includes(template.id === "scan" ? "tasks.list" : "agent.catalog.detect"));
+                  ? canObserve && capabilities?.includes("homecli.sessions.list")
+                  : canCreate && (template.draft.kind === "reminder" || capabilities?.includes(template.id === "scan" ? "tasks.list" : "homecli.runtime.catalog.detect"));
               return (
                 <article key={template.id}>
                   <h3>{template.title}</h3>
                   <p>{template.detail}</p>
                   {!available ? <p>需要启用相应来源插件。</p> : null}
-                  <Button disabled={!available} onClick={() => openSheet("draft" in template ? { kind: "rule", template: template.draft } : { kind: "observation", target: "agent-session" })}>
+                  <Button disabled={!available} onClick={() => openSheet("draft" in template ? { kind: "rule", template: template.draft } : { kind: "observation", target: "homecli-session" })}>
                     使用模板 · {template.title}
                   </Button>
                 </article>

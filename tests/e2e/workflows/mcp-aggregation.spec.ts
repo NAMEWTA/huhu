@@ -10,7 +10,7 @@ import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstre
 import { loopbackOAuth } from "../../../packages/kernel/test/fixtures/mcp-oauth.js";
 import { openApp, root, rmTree, USER_DATA_ARG } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
-import { fixtureProcessRunning } from "../../../plugins/agent-cli/test/fixtures/core-cli.js";
+import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { OperationLog, VaultFiles } from "../../../packages/vault/src/index.js";
 import { knowledgeAccessResourceStep } from "../../../plugins/notes/src/engine/knowledge/access.js";
 import { KnowledgeWriter } from "../../../plugins/notes/src/engine/knowledge/publication.js";

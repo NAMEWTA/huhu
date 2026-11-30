@@ -563,7 +563,7 @@ function TaskRunDeliveries({ task, receiptId, onNavigate }: { task: TaskDto; rec
 }
 
 function TaskRunWaiting({ session, taskId, runId }: { session: NonNullable<TaskDispatchView["session"]>; taskId: string; runId: string }) {
-  const sessions = useCapability<{ id: string; state: string; waiting?: { active: boolean; taskRun?: { taskId: string; runId: string } } }[]>("agent.sessions.list", { spaceId: session.spaceId });
+  const sessions = useCapability<{ id: string; state: string; waiting?: { active: boolean; taskRun?: { taskId: string; runId: string } } }[]>("homecli.sessions.list", { spaceId: session.spaceId });
   const current = sessions.data?.find(({ id }) => id === session.id);
   const waiting = current?.waiting;
   const needsInput = current?.state === "running" && waiting?.active && waiting.taskRun?.taskId === taskId && waiting.taskRun.runId === runId;

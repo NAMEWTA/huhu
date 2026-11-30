@@ -7,9 +7,9 @@ import { ExposureStore, HomeStore, type CapabilityDefinition, type HuhuApi } fro
 import { filesystemIdentity, OperationLog, SemanticRepository, Vault, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { InteractiveEnvironment } from "../../agent-cli/src/engine/interactive-environment.js";
-import { publicSession, SessionsService } from "../../agent-cli/src/engine/sessions.js";
-import { SpaceStore } from "../../agent-cli/src/engine/spaces.js";
+import { InteractiveEnvironment } from "../../homecli/src/engine/interactive-environment.js";
+import { publicSession, SessionsService } from "../../homecli/src/engine/sessions.js";
+import { SpaceStore } from "../../homecli/src/engine/spaces.js";
 import { createAgentDispatchExecutor } from "../../tasks/src/engine/agent-dispatch-executor.js";
 import type { ApprovedLinuxShell } from "../src/engine/approved-linux-shell.js";
 import { Scheduler } from "../src/engine/scheduler.js";
@@ -68,7 +68,7 @@ function setup(
     tasksEnabled?: boolean;
     resumeEligibility?: NonNullable<import("../src/engine/service.js").TaskQueryLike["resumeEligibility"]>;
     cliAvailable?: boolean;
-    /** 假 agent-cli：按命令返回会话；output 为命令的“输出”。 */
+    /** 假 homecli：按命令返回会话；output 为命令的“输出”。 */
     terminal?: { exitCode?: number | null; output?: string; stayRunning?: boolean; launchError?: string; lostReply?: Error; unavailable?: () => boolean; releaseUnavailable?: () => boolean; hasEnv?: boolean };
     spaceState?: "ok" | "missing";
     spaceRevision?: () => number;
@@ -109,8 +109,8 @@ function setup(
         const i = input as Record<string, unknown>;
         calls.push({ capability, input: i, ...(key ? { key } : {}) });
         if (!key && !/^(agent\.spaces\.list|agent\.sessions\.(list|output)|tasks\.(list|read))$/.test(capability)) throw new Error("写入类能力必须提供幂等键"); // 与内核 Dispatcher 一致：缺幂等键会被拒绝
-        if (capability === "agent.spaces.list") return [{ id: "space-1", revision: opts.spaceRevision?.() ?? 1, root }];
-        if (capability === "agent.sessions.launch") {
+        if (capability === "homecli.workspaces.local.list") return [{ id: "space-1", revision: opts.spaceRevision?.() ?? 1, root }];
+        if (capability === "homecli.sessions.launch") {
           if (opts.terminal?.launchError) throw new Error(opts.terminal.launchError);
           sessions.set(`sess-${sessions.size + 1}`, {
             id: `sess-${sessions.size + 1}`,
@@ -122,20 +122,20 @@ function setup(
           if (opts.terminal?.lostReply) throw opts.terminal.lostReply;
           return { id: `sess-${sessions.size}` };
         }
-        if (capability === "agent.sessions.list") {
+        if (capability === "homecli.sessions.list") {
           if (opts.terminal?.unavailable?.()) throw new Error("temporary disconnect");
           return [...sessions.values()];
         }
-        if (capability === "agent.sessions.kill") {
+        if (capability === "homecli.sessions.kill") {
           const x = sessions.get(String(i["id"]));
           if (x) Object.assign(x, { state: "exited", exitCode: null });
           return {};
         }
-        if (capability === "agent.sessions.release") {
+        if (capability === "homecli.sessions.release") {
           if (opts.terminal?.releaseUnavailable?.()) throw new Error("终端释放暂不可用");
           return { ok: true };
         }
-        if (capability === "agent.sessions.output") return { text: opts.terminal?.output ?? "", complete: true };
+        if (capability === "homecli.sessions.output") return { text: opts.terminal?.output ?? "", complete: true };
         return {};
       },
       notify: (n) => notes.push(n.title),
@@ -406,7 +406,7 @@ async function terminalRule(svc: AutomationsService) {
 }
 
 function terminalLaunches(calls: Call[]) {
-  return calls.filter(({ capability }) => capability === "agent.sessions.launch");
+  return calls.filter(({ capability }) => capability === "homecli.sessions.launch");
 }
 
 type ApprovedLaunchFixture = {
@@ -444,8 +444,8 @@ test.skipIf(process.platform !== "linux")("Linux sh 外部批准固定映像、�
     vault,
     defineCapability: (entry: CapabilityDefinition) => bindings.set(entry.name, entry),
     service: (name: string) => {
-      if (name === "agentCli") return { spaces: { list: () => [{ id: "space-1", revision: spaceRevision, root }] } };
-      if (name === "agentProtectedTerminal") return { launch, ...(launcherAvailable && { launchApprovedShell }) };
+      if (name === "homecli") return { spaces: { list: () => [{ id: "space-1", revision: spaceRevision, root }] } };
+      if (name === "homecliProtectedTerminal") return { launch, ...(launcherAvailable && { launchApprovedShell }) };
     },
   } as unknown as HuhuApi;
   registerTerminalEnvironments(api, svc, { vault, localRoot, localVaultInstanceId: "linux-approved-test", protection: new TestProtection(keys) });
@@ -627,8 +627,8 @@ test.skipIf(process.platform !== "linux").each(["resume", "rotate", "revoke", "p
     vault,
     defineCapability: (entry: CapabilityDefinition) => bindings.set(entry.name, entry),
     service: (name: string) => {
-      if (name === "agentCli") return { spaces: { list: () => [{ id: "space-1", revision: 1, root }] } };
-      if (name === "agentProtectedTerminal") return { launchApprovedShell: launch };
+      if (name === "homecli") return { spaces: { list: () => [{ id: "space-1", revision: 1, root }] } };
+      if (name === "homecliProtectedTerminal") return { launchApprovedShell: launch };
     },
   } as unknown as HuhuApi;
   registerTerminalEnvironments(api, svc, { vault, localRoot, localVaultInstanceId: "delayed-approved", protection }, (_caller, subject) => principal && subject === "fixture");
@@ -666,7 +666,7 @@ test.skipIf(process.platform !== "linux").each(["resume", "rotate", "revoke", "p
       expect(read).not.toHaveBeenCalled();
       expect(consume).not.toHaveBeenCalled();
       expect(launch).toHaveBeenCalledTimes(1);
-      expect(calls.filter(({ capability }) => capability === "agent.sessions.release")).toHaveLength(cleanupRequired ? 1 : 0);
+      expect(calls.filter(({ capability }) => capability === "homecli.sessions.release")).toHaveLength(cleanupRequired ? 1 : 0);
       if (cleanupRequired) {
         releaseUnavailable = false;
         await reopened.reconcileTerminals();
@@ -780,7 +780,7 @@ test.skipIf(process.platform !== "linux" || process.arch !== "x64").each(["helpe
   const api = {
     vault,
     defineCapability() {},
-    service: (name: string) => (name === "agentProtectedTerminal" ? { readApprovedShellCancellation: lookup } : undefined),
+    service: (name: string) => (name === "homecliProtectedTerminal" ? { readApprovedShellCancellation: lookup } : undefined),
   } as unknown as HuhuApi;
   registerTerminalEnvironments(api, svc);
   const command = "printf fixture";
@@ -859,7 +859,7 @@ test.skipIf(process.platform !== "linux" || process.arch !== "x64").each(["helpe
       await reopened.reconcileTerminals();
       await reopened.idle();
       expect(reopened.runDetail(runId).data.finishedAt).toBeNull();
-      expect(calls.some(({ capability }) => capability === "agent.sessions.output" || capability === "agent.sessions.release")).toBe(false);
+      expect(calls.some(({ capability }) => capability === "homecli.sessions.output" || capability === "homecli.sessions.release")).toBe(false);
       lookupUnavailable = false;
       await reopened.reconcileTerminals();
       await reopened.idle();
@@ -869,7 +869,7 @@ test.skipIf(process.platform !== "linux" || process.arch !== "x64").each(["helpe
       releaseUnavailable = false;
       await reopened.reconcileTerminals();
       expect(reopened.runDetail(runId).data.terminalReleasePending).toBe(false);
-      const releaseCalls = calls.filter(({ capability }) => capability === "agent.sessions.release");
+      const releaseCalls = calls.filter(({ capability }) => capability === "homecli.sessions.release");
       expect(releaseCalls.map(({ input }) => input)).toEqual(Array.from({ length: 2 }, () => ({ id: listed.id, requestId: `autorun-${runId}` })));
     }
     expect(start).not.toHaveBeenCalled();
@@ -978,7 +978,7 @@ describe("agent 动作：任务输入", () => {
         expect(await svc.preview(id)).toMatchObject({ candidates: [], skipped: [skipped] });
         expect((await scans.invoke(id)).items).toEqual([expect.objectContaining({ ...skipped, state: "skipped" })]);
       }
-      expect(call.mock.calls.every(([name]) => name === "agent.targets.list")).toBe(true);
+      expect(call.mock.calls.every(([name]) => name === "homecli.workspaces.targets")).toBe(true);
     } finally {
       await scans.close();
     }
@@ -1111,12 +1111,12 @@ describe("agent 动作：提示词输入 / terminal / reminder", () => {
     expect((await deliveries.activate(await make("task", null), null))?.summary).toMatchObject({ state: "failed", task: "unavailable" });
   });
 
-  test("terminal：经 agent-cli 的 Herdr 会话运行（launch 带 command / shell / Space），automation-run 记录 sessionId，输出与退出码写入运行记录", async () => {
+  test("terminal：经 homecli 的 Herdr 会话运行（launch 带 command / shell / Space），automation-run 记录 sessionId，输出与退出码写入运行记录", async () => {
     const ctx = setup({ terminal: { exitCode: 0, output: "hello-terminal" } });
     const { svc, calls } = ctx;
     const ok = await svc.create({ title: "打招呼", trigger: every5, action: { kind: "terminal", command: "echo hello-terminal", shell: "sh", spaceId: null, envRefs: {} } });
     expect((await svc.activateTerminal(ok.id, "manual")).summary).toEqual({ state: "succeeded" });
-    const launch = calls.find((c) => c.capability === "agent.sessions.launch")!;
+    const launch = calls.find((c) => c.capability === "homecli.sessions.launch")!;
     expect(launch.input).toMatchObject({ provider: "shell", command: "echo hello-terminal", shell: "sh", spaceId: "space-1" });
     expect(launch.input).not.toHaveProperty("envRefs");
     const run = svc.runs().find((x) => x.kind === "automation-run")!;
@@ -1150,10 +1150,10 @@ describe("agent 动作：提示词输入 / terminal / reminder", () => {
     const { svc, calls } = ctx;
     const r = await svc.create({ title: "长任务", trigger: every5, action: { kind: "terminal", command: "sleep 100", shell: "default", spaceId: null, envRefs: {} } });
     const p = svc.activateTerminal(r.id, "manual");
-    for (let i = 0; i < 100 && !calls.some((c) => c.capability === "agent.sessions.launch"); i++) await new Promise((x) => setTimeout(x, 5));
+    for (let i = 0; i < 100 && !calls.some((c) => c.capability === "homecli.sessions.launch"); i++) await new Promise((x) => setTimeout(x, 5));
     svc.cancel(r.id);
     await p;
-    expect(calls.some((c) => c.capability === "agent.sessions.kill")).toBe(true);
+    expect(calls.some((c) => c.capability === "homecli.sessions.kill")).toBe(true);
     const run = svc.runs().find((x) => x.kind === "automation-run")!;
     expect(svc.runDetail(run.id).data["state"]).toBe("cancelled");
     // 对账：一个停在 running、会话已结束的运行
@@ -1182,11 +1182,11 @@ describe("agent 动作：提示词输入 / terminal / reminder", () => {
     await svc.reconcileTerminals();
     await svc.idle();
     expect(svc.runDetail(stuck.id).data["state"]).toBe("succeeded");
-    expect(calls.some((c) => c.capability === "agent.sessions.release")).toBe(true);
+    expect(calls.some((c) => c.capability === "homecli.sessions.release")).toBe(true);
     // sessionId 没写回：运行 id 对应的 requestId（autorun-<id>）能找回会话
     const lost = await repo.create("automation-run", { ruleId: "rule-gone", actionKind: "terminal", trigger: "manual", state: "running", startedAt: "2026-11-10T11:00:00Z", terminalOwner }, "");
     (ctx.svc as unknown as { d: { call: (c: string, i: unknown, k?: string) => Promise<unknown> } }).d.call = async (c) =>
-      c === "agent.sessions.list" ? [{ id: "sess-9", requestId: `autorun-${lost.id}`, state: "exited", exitCode: 0, hasEnv: false }] : c === "agent.sessions.output" ? { text: "recovered", complete: true } : {};
+      c === "homecli.sessions.list" ? [{ id: "sess-9", requestId: `autorun-${lost.id}`, state: "exited", exitCode: 0, hasEnv: false }] : c === "homecli.sessions.output" ? { text: "recovered", complete: true } : {};
     await svc.reconcileTerminals();
     await svc.idle();
     expect(svc.runDetail(lost.id).data).toMatchObject({ state: "succeeded", sessionId: "sess-9" });
@@ -1201,7 +1201,7 @@ test("暂停的终端规则可以手动运行，定时经过时不会创建会�
   expect(() => svc.activateTerminal(rule.id, "manual", null, "stale-revision")).toThrow("文件已被修改");
   expect(calls).toEqual([]);
   expect((await svc.activateTerminal(rule.id, "manual", null, rule.version)).summary).toEqual({ state: "succeeded" });
-  expect(calls.filter(({ capability }) => capability === "agent.sessions.launch")).toHaveLength(1);
+  expect(calls.filter(({ capability }) => capability === "homecli.sessions.launch")).toHaveLength(1);
 });
 
 test("受保护终端保留已完成结果和待释放义务，重开仅释放当前 Vault 的原请求", async () => {
@@ -1213,7 +1213,7 @@ test("受保护终端保留已完成结果和待释放义务，重开仅释放�
   const before = svc.runDetail(run.id);
   expect(before.data).toMatchObject({ state: "succeeded", exitCode: 0, finishedAt: expect.any(String), sessionId: "sess-1", terminalReleasePending: true });
   expect(before.body).toContain("原结果");
-  expect(calls.filter(({ capability }) => capability === "agent.sessions.release")).toEqual([{ capability: "agent.sessions.release", input: { id: "sess-1", requestId: `autorun-${run.id}` }, key: `autorelease-${run.id}` }]);
+  expect(calls.filter(({ capability }) => capability === "homecli.sessions.release")).toEqual([{ capability: "homecli.sessions.release", input: { id: "sess-1", requestId: `autorun-${run.id}` }, key: `autorelease-${run.id}` }]);
 
   calls.length = 0;
   const foreign = open("b".repeat(64)).svc;
@@ -1229,7 +1229,7 @@ test("受保护终端保留已完成结果和待释放义务，重开仅释放�
   const after = restarted.runDetail(run.id);
   expect(after.data).toEqual({ ...before.data, terminalReleasePending: false });
   expect(after.body).toBe(before.body);
-  expect(calls).toEqual([{ capability: "agent.sessions.release", input: { id: "sess-1", requestId: `autorun-${run.id}` }, key: `autorelease-${run.id}` }]);
+  expect(calls).toEqual([{ capability: "homecli.sessions.release", input: { id: "sess-1", requestId: `autorun-${run.id}` }, key: `autorelease-${run.id}` }]);
 });
 
 test("首次计划点：Agent 和提醒无历史时等待在线触发，终端从启用时间计算宽限", async () => {
@@ -1447,7 +1447,7 @@ test.each([new HuhuError("RUN_UNKNOWN", "终端启动回执未收到"), new Huhu
     expect(svc.runDetail(run.id)).toMatchObject({ data: { state: "succeeded", sessionId: "sess-1" } });
     expect(svc.runDetail(run.id).body).toContain("原命令已完成");
     expect(await svc.activateTerminal(rule.id, "schedule", slot)).toMatchObject({ activationId: first.activationId, summary: { state: "succeeded" }, finishedAt: expect.any(String) });
-    expect(calls.filter(({ capability }) => capability === "agent.sessions.launch")).toHaveLength(1);
-    expect(calls.filter(({ capability }) => capability === "agent.sessions.kill")).toHaveLength(0);
+    expect(calls.filter(({ capability }) => capability === "homecli.sessions.launch")).toHaveLength(1);
+    expect(calls.filter(({ capability }) => capability === "homecli.sessions.kill")).toHaveLength(0);
   },
 );

@@ -1,6 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { validateWorkspacePackage } from "@huhu/plugin-agent-cli/engine";
+import { validateWorkspacePackage } from "@huhu/plugin-homecli/engine";
 import { validateMailPackage } from "@huhu/plugin-mail/engine";
 import { validateSafePackage } from "@huhu/plugin-safe/engine";
 import { importPackage } from "@huhu/vault";

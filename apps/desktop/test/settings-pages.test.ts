@@ -1,5 +1,5 @@
-import agentCliManifest from "@huhu/plugin-agent-cli/manifest" with { type: "json" };
-import { contributions as agentCliUi } from "@huhu/plugin-agent-cli/ui";
+import homecliManifest from "@huhu/plugin-homecli/manifest" with { type: "json" };
+import { contributions as homecliUi } from "@huhu/plugin-homecli/ui";
 import agentGuideManifest from "@huhu/plugin-agent-guide/manifest" with { type: "json" };
 import { contributions as agentGuideUi } from "@huhu/plugin-agent-guide/ui";
 import automationsManifest from "@huhu/plugin-automations/manifest" with { type: "json" };
@@ -16,7 +16,7 @@ import { ContributionRegistry, type SettingsPageContribution } from "@huhu/workb
 import { describe, expect, test } from "vitest";
 
 const plugins: { id: string; manifest: { id: string; contributes: { settingsPages: string[] } }; ui: { settingsPages?: SettingsPageContribution[] } }[] = [
-  { id: "agent-cli", manifest: agentCliManifest, ui: agentCliUi },
+  { id: "homecli", manifest: homecliManifest, ui: homecliUi },
   { id: "agent-guide", manifest: agentGuideManifest, ui: agentGuideUi },
   { id: "automations", manifest: automationsManifest, ui: automationsUi },
   { id: "notes", manifest: notesManifest, ui: notesUi },
