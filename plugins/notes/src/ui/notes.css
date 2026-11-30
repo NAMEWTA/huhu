@@ -1433,66 +1433,66 @@
 }
 
 @layer modules {
-  .knowledge-files-panel {
+  .notes-knowledge-files-panel {
     display: flex;
     flex: 1;
     min-height: 0;
     flex-direction: column;
   }
 
-  .knowledge-files-panel[hidden] {
+  .notes-knowledge-files-panel[hidden] {
     display: none;
   }
 
-  .knowledge-memory {
+  .notes-knowledge-memory {
     flex: 1;
     min-height: 0;
     overflow: auto;
     container: knowledge-memory / inline-size;
   }
 
-  .wiki-content {
+  .notes-wiki-content {
     display: grid;
     gap: var(--space-4);
     padding: var(--space-4);
   }
 
-  .wiki-page-layout {
+  .notes-wiki-page-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
   }
 
-  .wiki-page-layout:has(aside) {
+  .notes-wiki-page-layout:has(aside) {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
 
-  .wiki-page-layout article {
+  .notes-wiki-page-layout article {
     min-width: 0;
   }
 
-  .wiki-summary {
+  .notes-wiki-summary {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     gap: var(--space-2) var(--space-3);
   }
 
-  .wiki-summary dd {
+  .notes-wiki-summary dd {
     margin: 0;
   }
 
-  .wiki-path {
+  .notes-wiki-path {
     color: var(--muted-foreground);
     overflow-wrap: anywhere;
   }
 
-  .wiki-source-option {
+  .notes-wiki-source-option {
     display: flex;
     gap: var(--space-2);
     margin-block: var(--space-2);
   }
 
-  .knowledge-memory-bar {
+  .notes-knowledge-memory-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1502,8 +1502,8 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .knowledge-notes-section,
-  .knowledge-search-results {
+  .notes-knowledge-notes-section,
+  .notes-knowledge-search-results {
     display: grid;
     align-content: start;
     gap: var(--space-2);
@@ -1511,42 +1511,42 @@
     overflow-wrap: anywhere;
   }
 
-  .knowledge-search-results {
+  .notes-knowledge-search-results {
     padding-inline-start: var(--space-4);
   }
 
-  .knowledge-search-results > li > small {
+  .notes-knowledge-search-results > li > small {
     display: block;
     color: var(--muted-foreground);
   }
 
-  .knowledge-memory-grid,
-  .knowledge-remember-layout {
+  .notes-knowledge-memory-grid,
+  .notes-knowledge-remember-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     gap: var(--space-4);
     padding: var(--space-4);
   }
 
-  .knowledge-memory-grid:not(:has(aside)) {
+  .notes-knowledge-memory-grid:not(:has(aside)) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .knowledge-fields,
-  .knowledge-filters,
-  .knowledge-memory-actions {
+  .notes-knowledge-fields,
+  .notes-knowledge-filters,
+  .notes-knowledge-memory-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
   }
 
-  .knowledge-filters {
+  .notes-knowledge-filters {
     margin-bottom: var(--space-3);
   }
 
-  .knowledge-memory-preview,
-  .knowledge-memory-detail {
+  .notes-knowledge-memory-preview,
+  .notes-knowledge-memory-detail {
     min-width: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -1554,46 +1554,46 @@
     overflow-wrap: anywhere;
   }
 
-  .knowledge-memory-detail > header {
+  .notes-knowledge-memory-detail > header {
     display: flex;
     align-items: start;
     justify-content: space-between;
     gap: var(--space-2);
   }
 
-  .knowledge-memory-preview dl {
+  .notes-knowledge-memory-preview dl {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     gap: var(--space-2);
   }
 
-  .knowledge-memory-preview dd {
+  .notes-knowledge-memory-preview dd {
     margin: 0;
   }
 
-  .knowledge-memory-preview p,
-  .knowledge-memory-text {
+  .notes-knowledge-memory-preview p,
+  .notes-knowledge-memory-text {
     white-space: pre-wrap;
   }
 
-  .knowledge-memory-notice {
+  .notes-knowledge-memory-notice {
     padding-inline: var(--space-4);
   }
 
-  .knowledge-model-form {
+  .notes-knowledge-model-form {
     display: grid;
     gap: var(--space-3);
   }
 
   @container knowledge-memory (width < 720px) {
-    .wiki-page-layout:has(aside),
-    .knowledge-memory-grid {
+    .notes-wiki-page-layout:has(aside),
+    .notes-knowledge-memory-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
   @media (width < 680px) {
-    .knowledge-remember-layout {
+    .notes-knowledge-remember-layout {
       grid-template-columns: minmax(0, 1fr);
     }
   }

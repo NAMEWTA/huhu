@@ -97,8 +97,8 @@ export function KnowledgeWiki({
   };
 
   return (
-    <section className="knowledge-memory wiki-workspace" aria-label="Wiki">
-      <div className="knowledge-memory-bar">
+    <section className="notes-knowledge-memory wiki-workspace" aria-label="Wiki">
+      <div className="notes-knowledge-memory-bar">
         <Segmented
           label="Wiki 视图"
           value={view}
@@ -112,7 +112,7 @@ export function KnowledgeWiki({
           }}
         />
         {writable && (
-          <div className="knowledge-memory-actions">
+          <div className="notes-knowledge-memory-actions">
             <Button loading={busy && !rebuild} disabled={running} onClick={() => void enqueue("incremental")}>
               {latest?.work && (latest.work.backlog || latest.work.pendingTopics) ? "继续构建" : "立即更新"}
             </Button>
@@ -153,7 +153,7 @@ export function KnowledgeWiki({
           </Dialog>
         )}
       </div>
-      <div className="wiki-content">
+      <div className="notes-wiki-content">
         {error && (
           <p role="alert" className="hu-field-error">
             {error}
@@ -181,7 +181,7 @@ export function KnowledgeWiki({
         {view === "build" ? (
           <>
             <h2>构建状态</h2>
-            <dl className="wiki-summary">
+            <dl className="notes-wiki-summary">
               <dt>最后成功构建</dt>
               <dd>{status.data?.lastSuccessful?.freshness.checkedAt ?? "尚未发布"}</dd>
               <dt>最近尝试</dt>
@@ -190,7 +190,7 @@ export function KnowledgeWiki({
             {latest && (
               <>
                 {running && <progress aria-label="构建来源处理进度" max={latest.manifest.expected || 1} value={latest.manifest.expected ? latest.manifest.processed + latest.manifest.failed + latest.manifest.skipped : undefined} />}
-                <dl className="wiki-summary">
+                <dl className="notes-wiki-summary">
                   <dt>期望来源</dt>
                   <dd>{latest.manifest.expected}</dd>
                   <dt>已处理</dt>
@@ -307,7 +307,7 @@ export function KnowledgeWiki({
                     <legend>构建范围</legend>
                     <p>未选择时沿用集合现有范围。</p>
                     {available.map((source) => (
-                      <label key={source.sourceId} className="wiki-source-option">
+                      <label key={source.sourceId} className="notes-wiki-source-option">
                         <input type="checkbox" checked={checked.includes(source.sourceId)} onChange={(event) => setChecked(event.target.checked ? [...checked, source.sourceId] : checked.filter((value) => value !== source.sourceId))} />
                         {source.locator.kind === "vault" && source.locator.path}
                       </label>
@@ -368,17 +368,17 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
   const document = useCapability<Read>("knowledge.read", { ref: page.ref, freshness: "allow_stale" });
   const diff = useCapability<KnowledgeCapabilityOutput<"wiki.diff">>("wiki.diff", { pageId: page.id, fromRevision: older?.revision ?? page.previousRevision ?? page.revision, toRevision: page.revision }, { enabled: compare });
   return (
-    <div className="wiki-page-layout">
+    <div className="notes-wiki-page-layout">
       <article>
         <Button onClick={() => select(null)}>返回 Wiki 首页</Button>
         <h2>{page.title}</h2>
-        <p className="wiki-path">
+        <p className="notes-wiki-path">
           {page.path} · {page.revision}
         </p>
         {page.checkedReason && <p>{page.checkedReason}</p>}
         {page.freshness.state !== "current" && <p role="status">此页需要核对最新来源。请按准确修订核对引用。</p>}
         {page.override && <p role="status">生成区有人工改动，可查看三方差异。</p>}
-        <div className="knowledge-memory-actions">
+        <div className="notes-knowledge-memory-actions">
           {writable && page.category !== "schema" && page.category !== "usage" && <Button onClick={() => open(page.path)}>打开笔记编辑</Button>}
           {(page.previousRevision || page.override) && <Button onClick={() => setCompare(!compare)}>{compare ? "关闭版本比较" : "版本比较"}</Button>}
         </div>
@@ -433,7 +433,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
             <p>将核对 {older.revision} 的来源和当前许可。通过后发布新生成区，保留当前人工段落。</p>
           </Dialog>
         )}
-        {diff.data && compare && <pre className="knowledge-memory-text">{diff.data.diff}</pre>}
+        {diff.data && compare && <pre className="notes-knowledge-memory-text">{diff.data.diff}</pre>}
         {diff.error && compare && <p role="alert">{message(diff.error)}</p>}
         {document.error && <p role="alert">{message(document.error)}</p>}
         {document.data?.content && (
@@ -474,12 +474,12 @@ function SourcePanel({ reference, close }: { reference: KnowledgeRef; close(): v
   const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale" });
   const properties = result.data?.sourceProperties;
   return (
-    <aside className="knowledge-memory-detail" aria-label="引用来源">
+    <aside className="notes-knowledge-memory-detail" aria-label="引用来源">
       <header>
         <h3>{result.data?.title ?? "引用来源"}</h3>
         <Button onClick={close}>关闭来源</Button>
       </header>
-      <p className="wiki-path">引用修订 {decodeKnowledgeRef(reference).revision}</p>
+      <p className="notes-wiki-path">引用修订 {decodeKnowledgeRef(reference).revision}</p>
       {result.error && <p role="alert">{message(result.error)}</p>}
       {properties && (
         <Suspense fallback={null}>
@@ -489,7 +489,7 @@ function SourcePanel({ reference, close }: { reference: KnowledgeRef; close(): v
         </Suspense>
       )}
       {result.data?.freshness.state === "stale" && <p>引用来自旧修订。</p>}
-      {result.data?.content && <blockquote className="knowledge-memory-text">{result.data.content}</blockquote>}
+      {result.data?.content && <blockquote className="notes-knowledge-memory-text">{result.data.content}</blockquote>}
     </aside>
   );
 }

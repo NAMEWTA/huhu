@@ -104,9 +104,9 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
   });
   const list = useCapability<List>("memory.skills.list", { limit: 20, ...(cursor && { cursor }) });
   return (
-    <div className="knowledge-memory-grid">
+    <div className="notes-knowledge-memory-grid">
       <div>
-        <div className="knowledge-memory-actions">
+        <div className="notes-knowledge-memory-actions">
           <Button onClick={refresh}>刷新技能</Button>
         </div>
         {list.error && <p role="alert">{errorMessage(list.error)}</p>}
@@ -122,7 +122,7 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
           empty={<EmptyState icon={FileText} title="没有可读技能" />}
         />
         {(cursor || list.data?.nextCursor) && (
-          <div className="knowledge-memory-actions">
+          <div className="notes-knowledge-memory-actions">
             {cursor && <Button onClick={() => setCursor(undefined)}>回到首页</Button>}
             {list.data?.nextCursor && <Button onClick={() => setCursor(list.data?.nextCursor)}>下一页</Button>}
           </div>
@@ -223,7 +223,7 @@ function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: S
 
   if (!row) return <p role={details.error ? "alert" : "status"}>{details.error ? errorMessage(details.error) : "加载技能…"}</p>;
   return (
-    <aside aria-label="技能审核详情" className="knowledge-memory-detail">
+    <aside aria-label="技能审核详情" className="notes-knowledge-memory-detail">
       <h3>{row.title}</h3>
       <p>
         {states[row.state]} · {row.revision} · {row.scope.projectId ?? row.scope.scopeId ?? "Vault"}
@@ -241,7 +241,7 @@ function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: S
       )}
       {reviewDraft && <p>许可证 {reviewDraft.license ?? "未声明"}</p>}
       {row.sourceRefs.length > 0 && (
-        <div className="knowledge-memory-actions">
+        <div className="notes-knowledge-memory-actions">
           {row.sourceRefs.map((ref, index) => (
             <Button
               key={ref}
@@ -259,7 +259,7 @@ function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: S
       {evidence && (
         <div>
           <h4>{evidence.title}</h4>
-          <p className="knowledge-memory-text">{evidence.content ?? "证据正文不可用。"}</p>
+          <p className="notes-knowledge-memory-text">{evidence.content ?? "证据正文不可用。"}</p>
         </div>
       )}
       {details.error && !reviewDraft && <p role="alert">{errorMessage(details.error)}</p>}
@@ -295,15 +295,15 @@ function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: S
             </Field>
           </form>
         ) : (
-          <pre className="knowledge-memory-text">{reviewDraft.content}</pre>
+          <pre className="notes-knowledge-memory-text">{reviewDraft.content}</pre>
         ))}
       {diff !== undefined && (
         <div>
           <h4>工作副本相对于批准版的差异</h4>
-          <pre className="knowledge-memory-text">{diff || "内容一致。"}</pre>
+          <pre className="notes-knowledge-memory-text">{diff || "内容一致。"}</pre>
         </div>
       )}
-      <div className="knowledge-memory-actions">
+      <div className="notes-knowledge-memory-actions">
         {writable && reviewDraft && (
           <>
             <Button form={id} type="submit" disabled={busy || !changed}>
@@ -375,7 +375,7 @@ function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: S
           }
         >
           <p>获准的 Agent 将读取此版本。后续编辑需要重新审核。</p>
-          <p className="knowledge-memory-text">
+          <p className="notes-knowledge-memory-text">
             <code>{confirmation.contentHash}</code>
           </p>
         </Dialog>

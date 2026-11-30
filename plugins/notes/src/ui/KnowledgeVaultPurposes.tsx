@@ -41,7 +41,7 @@ export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
   const rules = data?.vaultRules;
   const rows = rules ? [rules.find((rule) => rule.path === null) ?? vaultRule, ...rules.filter((rule) => rule.path !== null)] : [];
   return (
-    <section className="knowledge-notes-section" aria-label="资料范围与用途">
+    <section className="notes-knowledge-notes-section" aria-label="资料范围与用途">
       <h3>资料范围与用途</h3>
       <p>范围只包含当前 Vault。文件明确设置的用途优先。关闭一项目录用途后，继承该用途的下级目录与文件会立即停止使用。</p>
       {policy.error && <p role="alert">{policy.error.message}</p>}

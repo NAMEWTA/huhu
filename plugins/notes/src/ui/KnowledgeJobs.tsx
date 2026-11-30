@@ -80,9 +80,9 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   }
 
   return (
-    <div className="knowledge-memory-bar">
+    <div className="notes-knowledge-memory-bar">
       <span>{active?.availability.detail ?? (active ? (active.intent === "paused" ? "知识整理已暂停" : "知识整理已启用") : plan.data?.schedulerAvailable ? "没有知识整理计划" : "自动化中心不可用")}</span>
-      <div className="knowledge-memory-actions">
+      <div className="notes-knowledge-memory-actions">
         {active && openAutomations && (
           <Button
             onClick={() => {
@@ -192,7 +192,7 @@ function ModelForm({ model, close }: { model: Model; close(): void }) {
       {!model.available && <p role="status">当前宿主没有知识模型凭据存储。</p>}
       <form
         id={id}
-        className="knowledge-model-form"
+        className="notes-knowledge-model-form"
         onSubmit={(event) => {
           event.preventDefault();
           void save();

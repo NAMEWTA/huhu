@@ -100,7 +100,7 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
   });
   if (list.error) return <p role="alert">{message(list.error)}</p>;
   return (
-    <section aria-label="遗忘记录" className="wiki-content">
+    <section aria-label="遗忘记录" className="notes-wiki-content">
       {!current && !list.isLoading && <p>没有遗忘记录。</p>}
       {(list.data?.length ?? 0) > 1 && (
         <ul>
@@ -112,7 +112,7 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
         </ul>
       )}
       {current && (
-        <div className="knowledge-memory-detail">
+        <div className="notes-knowledge-memory-detail">
           <h3>遗忘清理</h3>
           <p role="status">已阻断读取 · 删除代次 {current.deletionEpoch}</p>
           <CleanupSteps steps={current.cleanup} />
@@ -190,7 +190,7 @@ export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
     }
   };
   return (
-    <div className="knowledge-memory-bar">
+    <div className="notes-knowledge-memory-bar">
       <p role="status">恢复的知识已隔离。无法证明旧备份含有后续全部删除记录。</p>
       <Button onClick={() => setConfirm(true)}>核对恢复治理</Button>
       {confirm && (

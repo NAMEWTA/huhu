@@ -88,7 +88,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
         </>
       }
     >
-      <div className="knowledge-remember-layout">
+      <div className="notes-knowledge-remember-layout">
         <form
           id={id}
           onSubmit={(event) => {
@@ -99,7 +99,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
           <Field label="记忆内容" htmlFor={id + "-statement"}>
             <textarea id={id + "-statement"} className="hu-input" rows={5} required maxLength={8000} value={statement} onChange={(event) => setStatement(event.target.value)} />
           </Field>
-          <div className="knowledge-fields">
+          <div className="notes-knowledge-fields">
             <Field label="类型" htmlFor={id + "-type"}>
               <Select id={id + "-type"} value={type} onChange={(event) => setType(event.target.value as MemoryType)}>
                 {Object.entries(types).map(([key, label]) => (
@@ -113,7 +113,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
               <input id={id + "-project"} className="hu-input" value={project} onChange={(event) => setProject(event.target.value)} />
             </Field>
           </div>
-          <div className="knowledge-fields">
+          <div className="notes-knowledge-fields">
             <CalendarDateField label="有效起" showLabel value={start} onChange={setStart} />
             <CalendarDateField label="有效至" showLabel value={end} onChange={setEnd} />
           </div>
@@ -129,7 +129,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
             </label>
           </details>
         </form>
-        <section className="knowledge-memory-preview" aria-label="记忆预览">
+        <section className="notes-knowledge-memory-preview" aria-label="记忆预览">
           <h3>将写入的记忆</h3>
           <dl>
             <dt>文件</dt>
@@ -212,8 +212,8 @@ export function KnowledgeMemoryPanel({
   const shown = (page === "review" ? pending : rows.filter((row) => row.trust.status === "active" || ((validAt || knownAt) && row.trust.status === "superseded"))).filter((row) => !kind || row.memoryType === kind);
   const checked = shown.filter(({ ref }) => reviewSelection.has(ref));
   return (
-    <section className="knowledge-memory" aria-label="记忆" data-testid="knowledge-memory">
-      <div className="knowledge-memory-bar">
+    <section className="notes-knowledge-memory" aria-label="记忆" data-testid="knowledge-memory">
+      <div className="notes-knowledge-memory-bar">
         <Segmented<"list" | "review" | "search" | "sources" | "agent" | "core" | "skills" | "forgotten">
           label="记忆功能"
           value={page}
@@ -250,9 +250,9 @@ export function KnowledgeMemoryPanel({
       ) : page === "forgotten" ? (
         <ForgottenMemory selected={cleanupId} select={setCleanupId} />
       ) : (
-        <div className="knowledge-memory-grid">
+        <div className="notes-knowledge-memory-grid">
           <div>
-            <div className="knowledge-filters">
+            <div className="notes-knowledge-filters">
               <Field label="搜索记忆" htmlFor={id + "-query"}>
                 <input id={id + "-query"} className="hu-input" value={query} onChange={(e) => setQuery(e.target.value)} />
               </Field>
@@ -272,7 +272,7 @@ export function KnowledgeMemoryPanel({
             </div>
             <details>
               <summary>细分范围</summary>
-              <div className="knowledge-fields">
+              <div className="notes-knowledge-fields">
                 <Field label="用户" htmlFor={id + "-user"}>
                   <input id={id + "-user"} className="hu-input" value={user} onChange={(e) => setUser(e.target.value)} />
                 </Field>
@@ -287,7 +287,7 @@ export function KnowledgeMemoryPanel({
             {page === "list" && (
               <details>
                 <summary>历史时点</summary>
-                <div className="knowledge-fields">
+                <div className="notes-knowledge-fields">
                   <TimeQueryField label="生效时点" value={validAt} set={setValidAt} />
                   <TimeQueryField label="获知时点" value={knownAt} set={setKnownAt} />
                 </div>
@@ -313,7 +313,7 @@ export function KnowledgeMemoryPanel({
                     keys: new Set(checked.map(({ ref }) => ref)),
                     onChange: setReviewSelection,
                     actions: (
-                      <div className="knowledge-memory-actions">
+                      <div className="notes-knowledge-memory-actions">
                         <Button onClick={() => setBatch({ action: "accept", rows: checked })}>批量接纳…</Button>
                         <Button onClick={() => setBatch({ action: "reject", rows: checked })}>批量拒绝…</Button>
                       </div>
@@ -348,7 +348,7 @@ export function KnowledgeMemoryPanel({
         </div>
       )}
       {notice && (
-        <p className="knowledge-memory-notice" role="status">
+        <p className="notes-knowledge-memory-notice" role="status">
           {notice}
         </p>
       )}
@@ -545,7 +545,7 @@ function MemoryDetails({
       ...(editing && value.memoryType && { edit: { statement: draft, type: value.memoryType, scope: value.applicability.scope, sourceRefs: value.sourceRefs, validFrom: value.time.validFrom, validTo: value.time.validTo } }),
     });
   return (
-    <aside className="knowledge-memory-detail" aria-label="记忆详情">
+    <aside className="notes-knowledge-memory-detail" aria-label="记忆详情">
       <header>
         <h3>{value.title}</h3>
         <Button variant="ghost" onClick={() => select(undefined)}>
@@ -568,7 +568,7 @@ function MemoryDetails({
       )}
       {source && (
         <div>
-          <p className="knowledge-memory-text">{source.content ?? "原文超出当前读取预算。"}</p>
+          <p className="notes-knowledge-memory-text">{source.content ?? "原文超出当前读取预算。"}</p>
           {source.path && <Button onClick={() => open(source.path!)}>在知识库中打开</Button>}
         </div>
       )}
@@ -576,7 +576,7 @@ function MemoryDetails({
       {editing && !candidate ? (
         <form
           id={id + "-correction"}
-          className="knowledge-notes-section"
+          className="notes-knowledge-notes-section"
           onSubmit={(event) => {
             event.preventDefault();
             if (!draft.trim() || !reason.trim()) return;
@@ -596,7 +596,7 @@ function MemoryDetails({
           {latest?.content && (
             <details open>
               <summary>当前修订 {latest.revision}</summary>
-              <p className="knowledge-memory-text">{latest.content}</p>
+              <p className="notes-knowledge-memory-text">{latest.content}</p>
             </details>
           )}
         </form>
@@ -605,16 +605,16 @@ function MemoryDetails({
           <textarea className="hu-input" id={id + "-draft"} rows={5} value={draft} onChange={(event) => setDraft(event.target.value)} />
         </Field>
       ) : (
-        <p className="knowledge-memory-text">{value.content ?? "正文超出当前读取预算。"}</p>
+        <p className="notes-knowledge-memory-text">{value.content ?? "正文超出当前读取预算。"}</p>
       )}
       {value.trust.epistemic === "disputed" && <p>这条记忆存在争议。</p>}
       {replacement && (
         <div>
           <h4>拟替换的记忆</h4>
           <Button onClick={() => void api.call<Details>("knowledge.read", { ref: replacement.ref }).then(setPrior, (failure) => setError(message(failure)))}>查看现有记忆</Button>
-          {prior && <p className="knowledge-memory-text">{prior.content}</p>}
+          {prior && <p className="notes-knowledge-memory-text">{prior.content}</p>}
           {comparison !== undefined && (
-            <pre className="knowledge-memory-text" aria-label="候选与既有内容的差异">
+            <pre className="notes-knowledge-memory-text" aria-label="候选与既有内容的差异">
               {comparison || "正文一致。"}
             </pre>
           )}
@@ -643,7 +643,7 @@ function MemoryDetails({
         </Button>
       )}
       {writable && (
-        <div className="knowledge-memory-actions">
+        <div className="notes-knowledge-memory-actions">
           {candidate ? (
             <>
               <Button variant="primary" loading={busy} onClick={() => review(replacement ? "replace" : undefined)}>
