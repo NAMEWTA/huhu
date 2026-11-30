@@ -22,6 +22,7 @@
 
 - `pnpm exec vitest run plugins/ssh/test/forwarding.engine.test.ts`，8 通过。[07-forwarding-final.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/05-terminal-workspace/07-forwarding-final.log)
 - `pnpm exec vitest run plugins/ssh/test/public-resources.engine.test.ts -t 'owns fixed, dynamic and acknowledged remote forwards'`，2 通过。[07-owned-forwarding.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/05-terminal-workspace/07-owned-forwarding.log)
+- `pnpm exec vitest run plugins/ssh/test/forwarding.engine.test.ts -t 'recovers only an interrupted listener'`，1 通过（复测）。30 秒计划到期后恢复同一路由并交换数据，Automations 记录完成。手动停止后端口拒绝连接，计划等待下一次实际中断。[07-scheduled-recovery.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/05-terminal-workspace/07-scheduled-recovery.log)
 - `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[07-typecheck.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/05-terminal-workspace/07-typecheck.log)
 
 ### Lead 运行的 Playwright 用例

@@ -605,7 +605,7 @@ test("cancelling Remote before the assigned port is acknowledged waits for unfor
   }
 });
 
-test("a tunnel recovery plan is managed by Automations without starting an idle rule", { timeout: 15000 }, async () => {
+test("Automations manages a tunnel plan and recovers only an interrupted listener", { timeout: 60_000 }, async () => {
   const f = await networkFixture();
   try {
     const { hostId, server } = await f.host();
@@ -645,10 +645,31 @@ test("a tunnel recovery plan is managed by Automations without starting an idle 
     expect((await plans()).find((plan) => plan.planId === configured.planId)?.availability).toMatchObject({ state: "blocked", reason: "target-unavailable" });
     const rebound = await configure(updatedRule.revision);
     expect(rebound).toMatchObject({ planId: configured.planId, intent: "paused", trigger: { every: 30 } });
-    const deleted = await update(rebound, { change: "delete" });
-    expect(deleted.intent).toBe("deleted");
     expect(server.conns).toHaveLength(0);
     expect(await findRun(f.client, rule)).toBeUndefined();
+
+    const enabled = await update(rebound, { change: "set-intent", intent: "enabled" });
+    await command(f.client, "start", updatedRule);
+    await trust(f.client, (await state(f.client, updatedRule, "waiting")).prompt!);
+    const before = await state(f.client, updatedRule, "running");
+    server.conns[0]!.end();
+    await state(f.client, updatedRule, "interrupted");
+    await expect(f.socket(before.listener!.port)).rejects.toMatchObject({ code: "ECONNREFUSED" });
+    const recovered = await vi.waitFor(async () => {
+      const run = await findRun(f.client, updatedRule);
+      expect(run?.state).toBe("running");
+      expect(run?.id).not.toBe(before.id);
+      return run!;
+    }, { timeout: 37_000, interval: 200 });
+    await echo(await f.socket(recovered.listener!.port), Buffer.from("scheduled route"));
+    await vi.waitFor(async () => expect((await plans()).find((plan) => plan.planId === enabled.planId)?.lastOccurrence?.state).toBe("completed"));
+    await command(f.client, "stop", updatedRule);
+    await expect(f.socket(recovered.listener!.port)).rejects.toMatchObject({ code: "ECONNREFUSED" });
+    const stopped = (await plans()).find((plan) => plan.planId === enabled.planId)!;
+    expect(stopped.availability).toMatchObject({ state: "blocked", reason: "connection-unavailable" });
+    const deleted = await update(stopped, { change: "delete" });
+    expect(deleted.intent).toBe("deleted");
+    expect(server.conns).toHaveLength(2);
   } finally {
     await f.close();
   }
