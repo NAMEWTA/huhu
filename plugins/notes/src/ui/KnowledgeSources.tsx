@@ -72,9 +72,9 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
     <div className={path ? "knowledge-notes-section" : "knowledge-memory-grid"}>
       {!path && (
         <div>
+          <KnowledgeVaultPurposes writable={canWrite} />
           <div className="knowledge-memory-actions">
             {canWrite && (
-          <KnowledgeVaultPurposes writable={canWrite} />
               <Button
                 onClick={() => {
                   setSelected(undefined);
@@ -130,9 +130,9 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
               .map((purpose) => purposes[purpose])
               .join("、") || "无"}
           </p>
+          {source.inheritedFrom !== undefined && <p>继承自 {source.inheritedFrom ?? "整个 Vault"}</p>}
           <p>
             范围 {source.scope.projectId ?? source.scope.scopeId ?? "当前 Vault"} · {source.admission === "auto" ? "按用途自动提取" : "仅显式保存"}
-          {source.inheritedFrom !== undefined && <p>继承自 {source.inheritedFrom ?? "整个 Vault"}</p>}
           </p>
           {source.admittedHash !== source.contentHash && <p>文件修订已变化，请复核当前内容并重新接纳。</p>}
           {source.coverage.missing.map((gap, index) => (
@@ -193,9 +193,6 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
   const [retain, setRetain] = useState(source?.retain ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  return (
-    <Dialog
-      open
 
   function save(next: Source["permissions"] | null) {
     if (busy) return;
@@ -211,6 +208,9 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
       .then(saved, (failure: unknown) => setError(errorMessage(failure)))
       .finally(() => setBusy(false));
   }
+  return (
+    <Dialog
+      open
       title={source ? "复核来源用途" : "登记知识来源"}
       error={error || undefined}
       onClose={() => {
@@ -221,12 +221,12 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
           <Button disabled={busy} onClick={close}>
             取消
           </Button>
-          <Button variant="primary" form={id} type="submit" loading={busy}>
-            确认保存用途
-          </Button>
           {source?.locator.kind === "vault" && source.inheritedFrom === undefined && (
             <Button disabled={busy} onClick={() => save(null)}>恢复范围继承</Button>
           )}
+          <Button variant="primary" form={id} type="submit" loading={busy}>
+            确认保存用途
+          </Button>
         </>
       }
     >

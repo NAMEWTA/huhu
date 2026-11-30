@@ -86,6 +86,8 @@ test("directory purposes share CAS, inherit for newly observed files and revoke 
     expect(await mcp("knowledge_read", { ref })).toMatchObject({ structuredContent: { data: { ref } } });
     const denied = (await sources()).sources.find((row) => row.locator.kind === "vault" && row.locator.path === "Project/denied.md")!;
     await desktop("knowledge.sources.configure", { sourceId: denied.sourceId, expectedRevision: denied.configurationRevision, permissions: null });
+    const inherited = (await sources()).sources.find((row) => row.sourceId === denied.sourceId)!;
+    expect(await desktop("knowledge.sources.ingest", { sourceId: inherited.sourceId, expectedRevision: inherited.sourceRevision })).toMatchObject({ accepted: 1 });
     expect((await sources()).sources.find((row) => row.sourceId === denied.sourceId)).toMatchObject({ inheritedFrom: "Project", permissions: { recall: true } });
     fixture.put("Project/Nested/new.md", "another permitted sentence");
     await expect.poll(async () => (await sources()).sources.find((row) => row.locator.kind === "vault" && row.locator.path === "Project/Nested/new.md"))

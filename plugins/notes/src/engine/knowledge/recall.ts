@@ -207,11 +207,14 @@ export class KnowledgeRecall {
   private fileId(rel: string) { return this.noteId(rel) ?? `note-${hashKnowledgeBytes(rel)}`; }
   private rawFilter(ctx: CapabilityContext, view: KnowledgeSnapshot, sources: Map<string, KnowledgeSource>, scope?: KnowledgeScope, purpose: Purpose = "recall") {
     const roots = Object.values(this.catalog.managedRoots(view));
+    const directories = vaultPurposeRules(view);
     const gate = ctx.currentKnowledge?.();
     return (rel: string) => {
       if (!/\.(?:md|txt)$/i.test(rel) || rel.split("/").some((part) => part.startsWith(".")) || roots.some((root) => rel === root || rel.startsWith(root + "/"))) return false;
       if (gate?.allowPath(rel, purpose) === false) return false;
       const source = sources.get(rel);
+      const governed = directories.some(({ path }) => withinVaultPurposePath(rel, path));
+      if (governed && (!source || source.admittedHash !== source.contentHash || source.permissions[purpose] !== true)) return false;
       if (source) return scopeMatches(source.scope, scope) && (ctx.caller === "desktop" || gate?.allowScope(source.scope, purpose) === true)
         && (ctx.caller === "desktop" || source.admittedHash === source.contentHash && source.permissions[purpose] === true);
       return !scope || scopeMatches({}, scope);
@@ -233,14 +236,11 @@ export class KnowledgeRecall {
     } catch {
       return;
     }
-    const directories = vaultPurposeRules(view);
     const hash = hashKnowledgeBytes(file.bytes);
     if (source && source.contentHash !== hash) return;
     const id = source?.sourceId ?? this.fileId(rel);
     const projection = redactSource(view, id, text, rel);
     if (!projection.trim()) return;
-      const governed = directories.some(({ path }) => withinVaultPurposePath(rel, path));
-      if (governed && (!source || source.admittedHash !== source.contentHash || source.permissions[purpose] !== true)) return false;
     const revision = source?.sourceRevision ?? `r-${hash}`;
     const fragmentId = vaultSourceFragment(view, id, revision, rel, projection !== text);
     const ref = encodeKnowledgeRef({ kind: "source", id, revision, fragmentId });

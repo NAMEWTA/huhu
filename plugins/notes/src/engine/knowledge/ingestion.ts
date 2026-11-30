@@ -211,9 +211,10 @@ export class KnowledgeIngestion {
   async ingest(ctx: CapabilityContext, input: Ingest): Promise<IngestResult> {
     const view = this.catalog.writer.snapshot();
     if (knowledgeIsolated(view)) throw denied();
-    const source = this.catalog.source(input.sourceId, view);
+    const storedSource = this.catalog.sourceRecord(input.sourceId, view);
     const config = configAt(view, input.sourceId);
-    if (!source || !config) throw denied();
+    if (!storedSource || !config) throw denied();
+    const source = vaultPurposeResolver(view, this.api.vault.files).resolve(storedSource);
     const purpose = this.allowed(ctx, source, "evidence") ? "evidence" : "extract";
     if (!this.allowed(ctx, source, purpose)) throw denied();
     if (source.sourceRevision !== input.expectedRevision) throw errors.versionConflict(source.sourceRevision);
@@ -315,8 +316,8 @@ export class KnowledgeIngestion {
       .sort()
       .at(-1);
     const observedAt = source.locator.kind === "vault" || !observed || (cursor && source.observedAt > observed) ? source.observedAt : observed;
-    const sourceNext: KnowledgeSource = { ...source, observedAt, coverage: { ...source.coverage, state: status === "partial" ? "partially-parsed" : "extracted", missing: [...reasons].map((reason) => ({ reason })) } };
-    if (!writes.length && !accepted && !rejected && digest(updated) === digest(config.data) && digest(sourceNext) === digest(source)) {
+    const sourceNext: KnowledgeSource = { ...storedSource, observedAt, coverage: { ...source.coverage, state: status === "partial" ? "partially-parsed" : "extracted", missing: [...reasons].map((reason) => ({ reason })) } };
+    if (!writes.length && !accepted && !rejected && digest(updated) === digest(config.data) && digest(sourceNext) === digest(storedSource)) {
       return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed", commitSeq: view.commitSeq, accepted, rejected, status, reasons: [...reasons], more, ...(latest && { checkpoint: latest }) };
     }
     writes.push(knowledgeRecordStep(configPath(source.sourceId), updated, config.version));
