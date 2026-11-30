@@ -66,6 +66,15 @@
 
 交 Lead 运行 `tests/e2e/knowledge/remembered-passages.spec.ts` 的「M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提示选区失效」。Windows/macOS、真实 SSH 与密钥、真实远程 HC machine 和 release 打包未验证（用户自测）。
 
+### 第七批知识库 E2E 复查
+
+- 状态 — 实施完成，待 Lead 复跑。修复提交 `4655572f`。本检出执行 `git merge --no-edit main`，快进到 `1e3ac2d5` 后修复。
+- `e2e-7a-5` 的 MCP 夹具调用返回 Fetch `Response`。目录用途用例按 HTTP 200 检查传输，并继续核对继承时的成功正文与撤回后的 `NOT_FOUND`。邀请 Web 的 Playwright `APIResponse` 保持其 `ok()` 用法。
+- `e2e-7a-6` 的组合 2 轨迹显示修订号同时出现在侧栏的元数据行和 YAML 正文。断言现匹配带 `Wiki` 标签和分隔符的修订行，继续点击证据并核对原句。
+- `e2e-7a-6` 的组合 3 轨迹等待裸 `Memories` 路径。树适配器以尾斜线表示目录。用例复用 `treeFolder` 展开所读记忆的目录，再以准确文件路径打开；受管属性只读、XDG Trash 还原、墓碑、Wiki 和 ZIP 断言均保留。
+- 持共享验证锁使用 Node 24.22.1。逐文件运行 `pnpm exec vitest run <文件>`，目录用途、Wiki、遗忘 Engine 分别通过 2、6、3 例。运行 `pnpm --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts src/vendor/open-knowledge/app/src/components/file-tree-adapter.test.ts`，通过 41 例。两份 spec 的 TypeScript 语法检查通过。改动限根目录的 E2E spec，无包级类型检查适用。原始日志与轨迹摘录见 M11 附件的 `task09-t242-*`。
+- Lead 复跑 `tests/e2e/knowledge/vault-purpose.spec.ts`「M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP」以及 `tests/e2e/knowledge/knowledge-combined.spec.ts` 的组合 2 和组合 3。本轮未运行 Electron、邀请 Web E2E、构建、打包及全量套件。Windows/macOS、真实 SSH／密钥及远程 HC 未验证（用户自测）。
+
 ### 待统一候选验收与用户自测
 
 - 目录继承的实现与待跑 E2E 见上文「Vault 与目录用途验收补充」。
