@@ -299,6 +299,14 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [Huhu 邮件模型传输](https://github.com/NAMEWTA/huhu/blob/d7ff3ea4a46e63ce12952f77db2aedd50349e2fd/plugins/mail/src/engine/ai-transport.ts) | 公共 [model-transport.ts](../../packages/kernel/src/model-transport.ts) 保留回环 HTTP、专用 HTTPS 凭据、拒绝重定向和流式响应上限。邮件与 Notes 使用同一入口。知识端的 [model.ts](../../plugins/notes/src/engine/knowledge/model.ts) 分别约束生成、嵌入、阶段预算、结束原因和结果 schema。 |
 | [Huhu 周期计划](https://github.com/NAMEWTA/huhu/blob/d7ff3ea4a46e63ce12952f77db2aedd50349e2fd/plugins/automations/src/engine/periodic-plans.ts) | 沿用来源端口、配置 CAS、发生日志和资源取消。知识阶段用同一计划添加手动发生。模型只暂存候选，M7b/M9a 接续整理接纳与 Wiki 正式发布。 |
 
+### #18 持续整理（M7b）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [Codex phase2.rs](https://github.com/openai/codex/blob/dfd76bb740dbe54d1e8015245d9758ba5debfad5/codex-rs/memories/write/src/phase2.rs) · [WeKnora memory_extraction.go](https://github.com/Tencent/WeKnora/blob/c3786353b79b0541ebd5c37b40b6fbd905053ef6/internal/application/repository/memory_extraction.go) | 移植租约持有者校验、过期重领和失败保留断点的做法。复用 Automations 发生与 Notes writer，把预算预留、已处理状态和派生写入绑定到同一租约。 |
+| [Letta reflection-v2.md](https://github.com/letta-ai/letta-code/blob/1483609d948e1de7de0f38e56113d6452e7d20ca/src/agent/subagents/builtin/reflection-v2.md) · [OpenClaw dreaming-consolidation.ts](https://github.com/openclaw/openclaw/blob/e26ccfebf07ccf00406cb675273f364febb7ef2a/extensions/memory-core/src/dreaming-consolidation.ts) | 反思先核对错误及纠正，再考虑新事实与程序经验。以结构化模型回答核对受权的逐字证据，将替换竞争留给审核。 |
+| [OpenHanako revision-store.ts](https://github.com/liliMozi/openhanako/blob/9a6cabf8c513db5edc6cf8179a538c9075885c6e/lib/memory/dream/revision-store.ts) | 沿用应用前检查基线哈希的做法。Notes 的核心索引和记忆改动共同发布，冲突时记录原因并保留人工文件。 |
+
 ### #18 混合检索（M6）
 
 | 固定来源 | Huhu 适配与验证 |

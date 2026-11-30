@@ -160,6 +160,7 @@ function MemoryDetails({ reference, writable, select, open, notice }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<Details | null>(null);
+  const [prior, setPrior] = useState<Details | null>(null);
   const [latest, setLatest] = useState<Details>();
   const [conflict, setConflict] = useState(false);
   const id = useId();
@@ -185,6 +186,12 @@ function MemoryDetails({ reference, writable, select, open, notice }: {
 
   if (!value) return <aside aria-label="记忆详情"><p role={details.error ? "alert" : "status"}>{details.error ? message(details.error) : "加载记忆…"}</p></aside>;
   const candidate = value.trust.status === "candidate";
+  const replacement = value.evidence.find(({ relation, ref }) => relation === "contradicts" && decodeKnowledgeRef(ref).kind === "memory");
+  const review = (resolution?: "keep" | "replace") => void write("memory.review", {
+    action: "accept", ...(resolution && { resolution }),
+    ...(editing && value.memoryType && { edit: { statement: draft, type: value.memoryType, scope: value.applicability.scope,
+      sourceRefs: value.sourceRefs, validFrom: value.time.validFrom, validTo: value.time.validTo } }),
+  });
   return <aside className="knowledge-memory-detail" aria-label="记忆详情">
     <header><h3>{value.title}</h3><Button variant="ghost" onClick={() => select(undefined)}>关闭</Button></header>
     <p>{states[value.trust.status]} · {value.revision} · {value.rootEvidenceIds.length} 条独立证据</p>
@@ -198,6 +205,12 @@ function MemoryDetails({ reference, writable, select, open, notice }: {
     {editing ? <Field label="更正草稿" htmlFor={id + "-draft"}>
       <textarea className="hu-input" id={id + "-draft"} rows={5} value={draft} onChange={(e) => setDraft(e.target.value)} />
     </Field> : <p className="knowledge-memory-text">{value.content ?? "正文超出当前读取预算。"}</p>}
+    {value.trust.epistemic === "disputed" && <p>这条记忆存在争议。</p>}
+    {replacement && <div>
+      <h4>拟替换的记忆</h4>
+      <Button onClick={() => void api.call<Details>("knowledge.read", { ref: replacement.ref }).then(setPrior, (failure) => setError(message(failure)))}>查看现有记忆</Button>
+      {prior && <p className="knowledge-memory-text">{prior.content}</p>}
+    </div>}
     {error && <p className="hu-field-error" role="alert">{error}</p>}
     {conflict && <Button onClick={() => {
       const { id: memoryId, kind } = decodeKnowledgeRef(reference);
@@ -209,8 +222,8 @@ function MemoryDetails({ reference, writable, select, open, notice }: {
     }}>读取新版本并保留草稿</Button>}
     {writable && <div className="knowledge-memory-actions">
       {candidate ? <>
-        <Button variant="primary" loading={busy} onClick={() => void write("memory.review", { action: "accept",
-          ...(editing && value.memoryType && { edit: { statement: draft, type: value.memoryType, scope: value.applicability.scope, sourceRefs: value.sourceRefs, validFrom: value.time.validFrom, validTo: value.time.validTo } }) })}>接纳</Button>
+        <Button variant="primary" loading={busy} onClick={() => review(replacement ? "replace" : undefined)}>{replacement ? "接纳并更正" : "接纳"}</Button>
+        {replacement && <Button disabled={busy} onClick={() => review("keep")}>接纳并保留争议</Button>}
         {!editing && <Button onClick={() => { setDraft(value.content ?? ""); edit(true); }}>修改后接纳</Button>}
         <Button disabled={busy} onClick={() => void write("memory.review", { action: "reject", suppressRepeat: suppress })}>拒绝</Button>
         <label><input type="checkbox" checked={suppress} onChange={(e) => setSuppress(e.target.checked)} /> 阻止重复提案</label>

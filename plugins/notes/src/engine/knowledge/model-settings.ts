@@ -14,6 +14,8 @@ const configuration = z.strictObject({
   model: modelName,
   embeddingModel: modelName.optional(),
   embeddingDimensions: z.int().min(1).max(8192).optional(),
+  maintenanceDailyTokens: z.int().min(100).max(1_000_000).optional(),
+  maintenanceBatchSize: z.int().min(1).max(24).optional(),
 });
 const summary = z.strictObject({
   available: z.boolean(),
@@ -119,6 +121,10 @@ export function registerKnowledgeModel(api: HuhuApi, host: KnowledgeModelHost | 
   return {
     configured: () => project().configured,
     stamp: () => current()?.revision ?? null,
+    maintenanceLimits: () => {
+      const definition = current()?.definition;
+      return { daily: definition?.maintenanceDailyTokens ?? 48_000, batch: definition?.maintenanceBatchSize ?? 6 };
+    },
     embeddingConfig: () => {
       const entry = current();
       const definition = entry?.definition;

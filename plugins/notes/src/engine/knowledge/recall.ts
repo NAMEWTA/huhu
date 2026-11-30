@@ -13,6 +13,7 @@ import { z } from "zod";
 import { assertUnlinkedPath } from "../vault-path.js";
 import { knowledgeAccessState } from "./access.js";
 import type { KnowledgeCatalog } from "./catalog.js";
+import { memoryUseWrites } from "./memory-use.js";
 import { KnowledgeMemory, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
 import { configAt, fragmentRef, retainedFragment } from "./ingestion-store.js";
 import { hashKnowledgeBytes, knowledgeSourceTags, vaultEvidenceRoot } from "./normalize-source.js";
@@ -260,13 +261,17 @@ export class KnowledgeRecall {
       }
     });
     const roots = [...new Set(sources.flatMap((source) => source.rootEvidenceIds))];
+    const proposed = row.replaces && decodeKnowledgeRef(row.replaces);
+    const prior = proposed ? this.memory.get(view, proposed.id) : undefined;
+    const replacement = prior && proposed && prior.revision === proposed.revision && prior.status === "active" && this.visibleMemory(ctx, prior)
+      ? { ref: memoryRef(prior), relation: "contradicts" as const } : undefined;
     return {
       id: row.id, revision: row.revision, corpus: "memory", contentKind: "memory", memoryType: row.type, path: row.path,
       title: row.statement.split("\n")[0]!.slice(0, 120), ref: memoryRef(row),
       sourceRefs: sources.map((source) => source.ref), claimIds: [], rootEvidenceIds: roots,
-      evidence: sources.map((source) => ({ ref: source.ref, relation: "supports" })),
+      evidence: [...sources.map((source) => ({ ref: source.ref, relation: "supports" as const })), ...(replacement ? [replacement] : [])],
       evidenceStatus: !row.sourceRefs.length ? "none" : sources.length === row.sourceRefs.length ? "verified" : "partial",
-      trust: { origin: row.origin, status: row.status, epistemic: row.confirmed ? "explicit" : row.status === "candidate" ? "inferred" : "observed", confirmed: row.confirmed, independentRoots: roots.length },
+      trust: { origin: row.origin, status: row.status, epistemic: row.disputed || replacement ? "disputed" : row.confirmed ? "explicit" : row.status === "candidate" ? "inferred" : "observed", confirmed: row.confirmed, independentRoots: roots.length },
       time: { recordedAt: row.recordedAt, validFrom: row.validFrom, validTo: row.validTo },
       applicability: { scope: row.scope, ...(row.condition && { condition: row.condition }) }, ...this.itemMeta(view),
     };
@@ -631,10 +636,21 @@ export class KnowledgeRecall {
     return valid ? { ...epochs, valid: true } : { ...epochs, valid: false, reason: "SNAPSHOT_INVALIDATED", rebuildRequired: true, invalidatedRefs: [] };
   }
 
-  cite(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.cite">): KnowledgeCapabilityOutput<"knowledge.cite"> {
+  async cite(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.cite">): Promise<KnowledgeCapabilityOutput<"knowledge.cite">> {
     const view = this.catalog.writer.snapshot();
     const proof = this.recent.get("queryId" in input ? input.queryId : input.snapshotId);
     if (proof?.owner !== this.owner(ctx) || proof.version !== this.version(view, ctx) || proof.expires <= this.now().getTime() || input.refs.some((ref) => !proof.refs.includes(ref))) throw known();
-    return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed", commitSeq: view.commitSeq };
+    const writes = memoryUseWrites(view, this.memory, ctx, input.refs, this.now().toISOString());
+    if (!writes.length) return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed", commitSeq: view.commitSeq };
+    const receipt = await this.catalog.writer.commit({
+      expectedCommitSeq: view.commitSeq, expectedEpochs: this.epochs(view),
+      intentKey: "cite:" + (ctx.parentOperationId ?? ctx.requestId),
+      fingerprint: hashKnowledgeBytes(JSON.stringify(writes.map(({ path }) => path))),
+      writes, ...(ctx.assertCapabilityCurrent && { fence: ctx.assertCapabilityCurrent }),
+    });
+    const next = this.catalog.writer.snapshot();
+    if (next.commitSeq === receipt.commitSeq) proof.version = this.version(next, ctx);
+    this.api.events.publish("entity.changed", { kind: "knowledge-use", id: receipt.opId, op: "updated" });
+    return { operationId: ctx.parentOperationId ?? receipt.opId, state: "committed", commitSeq: receipt.commitSeq };
   }
 }

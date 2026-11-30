@@ -92,6 +92,10 @@ export class KnowledgeModel {
     this.charged -= request.reservation - usage.total_tokens;
   }
 
+  usage() {
+    return { calls: this.attempts, chargedTokens: this.charged };
+  }
+
   async complete<T>(messages: ModelMessage[], schema: z.ZodType<T>, output = this.budget.maxOutputTokens): Promise<T> {
     const input = messages.reduce((sum, message) => sum + Buffer.byteLength(message.content) + 12, 8);
     const request = await this.request("chat/completions", { model: this.config.model, messages, stream: false, max_tokens: output, response_format: { type: "json_object" } }, input, output);

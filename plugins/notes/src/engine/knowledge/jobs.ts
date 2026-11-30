@@ -27,6 +27,7 @@ import { registerKnowledgeModel, type KnowledgeModelHost } from "./model-setting
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 
+import { KnowledgeMaintenance, maintenanceStage } from "./maintenance.js";
 import { WikiCompiler } from "../wiki/compiler.js";
 
 const stage = z.enum(["extract", "consolidate", "compile", "index"]);
@@ -104,6 +105,11 @@ export function registerKnowledgeJobs(
     for (const name of stage.options) {
       const current = scheduler.read(planKey(name));
       if (!current || current.intent !== "enabled") continue;
+      if (name === "consolidate" && maintenance.hasRows({ stage: name })) {
+        const delay = maintenance.nextWake(limits(undefined));
+        if (delay !== undefined) scheduler.wake(current, delay);
+        continue;
+      }
       const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
       if (dirty.some(({ key }) => !seen.has(key)) || needsInitialIndex(name)) scheduler.wake(current, 0);
     }
@@ -121,6 +127,20 @@ export function registerKnowledgeJobs(
     for (const name of stage.options) api.events.publish("entity.changed", { kind: "periodic-plan", id: planKey(name), sourcePlugin: "notes", op: "updated" });
   });
 
+  const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model);
+  api.events.subscribe((event) => {
+    if (event.type !== "vault.fileChanged" && event.type !== "knowledge.policyChanged"
+      && (event.type !== "entity.changed" || (event.payload as { kind?: string }).kind !== "knowledge-use")) return;
+    if (lifetime.aborted) return;
+    const plan = control()?.read(planKey("consolidate"));
+    if (plan?.intent !== "enabled") return;
+    try {
+      const delay = maintenance.nextWake(limits(undefined));
+      if (delay !== undefined) control()?.wake(plan, delay);
+    } catch {
+      // An in-flight publication can finish before the scheduled occurrence reads it.
+    }
+  });
   const wiki = new WikiCompiler(api, catalog, model);
   const needsInitialIndex = (name: Stage) => name === "index" && !!model.embeddingConfig() && needsVectorIndex();
 
@@ -175,6 +195,10 @@ export function registerKnowledgeJobs(
       return wiki.run({ scope, sourceIds, budget, mode: "incremental" }, ctx);
     }
     const input = ctx.manualInput ? run.input.parse(ctx.manualInput) : ({ stage: name } satisfies JobRequest);
+    const operation = maintenanceStage.safeParse(input.stage);
+    if (name === "consolidate" && operation.success && (operation.data !== "consolidate" || maintenance.hasRows(input))) {
+      return maintenance.run(operation.data, input, ctx, limits(input.budget));
+    }
     if (name === "extract" && !manual && model.configured()) await ingestion.prepareSources(input.scope, ctx.signal, ctx.occurrenceId);
     if (!ctx.isCurrent()) return "skipped";
     let view = catalog.writer.snapshot();
@@ -269,7 +293,7 @@ export function registerKnowledgeJobs(
       const { accepted, rejected } = verifyCandidates(candidates, material);
       const drafts: Parameters<KnowledgeMemory["stageCandidates"]>[1][number][] = [];
       for (const { candidate } of accepted) {
-        if (name !== "extract") break;
+        if (name !== "extract" && name !== "consolidate") break;
         const sourceRefs = candidate.evidence.map(({ ref }) => ref);
         const sources = sourceRefs.map((ref) => {
           const parts = decodeKnowledgeRef(ref);
@@ -278,10 +302,11 @@ export function registerKnowledgeJobs(
         });
         const scope = sources[0]?.scope;
         if (!scope || sources.some((source) => !source || !source.permissions.evidence || !scopeMatches(source.scope, scope) || !scopeMatches(scope, source.scope))) continue;
-        const { type, statement, condition, validFrom } = candidate;
-        drafts.push({ type, statement, scope, sourceRefs, ...(condition && { condition }), ...(validFrom && { validFrom }) });
+        const { type, statement, condition, validFrom, subject, attribute } = candidate;
+        drafts.push({ type, statement, scope, sourceRefs, fact: { subject, attribute }, ...(condition && { condition }), ...(validFrom && { validFrom }) });
       }
       const paths = new Set(material.map((entry) => entry.sourcePath));
+      const writes = candidateStore().stageCandidates(view, drafts);
       await publishRun(
         name,
         view,
@@ -300,8 +325,12 @@ export function registerKnowledgeJobs(
           }
         },
         { candidateRoots: accepted.map(({ rootEvidenceIds }) => rootEvidenceIds), rejected },
-        candidateStore().stageCandidates(view, drafts),
+        writes,
       );
+      if (writes.length) {
+        const next = control()?.read(planKey("consolidate"));
+        if (next?.intent === "enabled") control()?.wake(next, 0);
+      }
     } catch (error) {
       if (ctx.signal.aborted || !ctx.isCurrent() || (error instanceof KnowledgeModelError && error.reason === "cancelled")) return "skipped";
       return "failed";
@@ -330,18 +359,21 @@ export function registerKnowledgeJobs(
   function project(row: PlanOccurrence): Job | undefined {
     const name = stageOf(row.plan.planId);
     if (!name) return;
-    const saved = readKnowledgeRecord(catalog.writer.snapshot(), resultPath(row.occurrenceId), resultRecord)?.data;
+    const snapshot = catalog.writer.snapshot();
+    const saved = readKnowledgeRecord(snapshot, resultPath(row.occurrenceId), resultRecord)?.data;
+    const processed = maintenance.work.result(snapshot, row.occurrenceId);
     const input = run.input.safeParse(row.frozenInput?.input);
-    const state = saved?.state ?? ({ scheduled: "pending", accepted: "pending", running: "running", completed: "no-op", cancelled: "cancelled", failed: "dead-letter", blocked: "blocked", unknown: "retry" } as const)[row.state];
+    const state = processed?.state ?? saved?.state ?? ({ scheduled: "pending", accepted: "pending", running: "running", completed: "no-op", cancelled: "cancelled", failed: "dead-letter", blocked: "blocked", unknown: "retry" } as const)[row.state];
     const sourceId = input.success && input.data.sourceIds?.length === 1 ? input.data.sourceIds[0] : undefined;
     return {
       jobId: row.occurrenceId.replace(/^periodic-/, "job-"),
       occurrenceId: row.occurrenceId,
-      stage: name,
+      stage: name === "consolidate" && input.success ? input.data.stage : name,
       state,
-      ...(row.state === "failed" && name !== "index" && { reason: "MODEL_UNAVAILABLE" as const }),
+      ...(processed && { maintenance: processed.maintenance }),
+      ...(!processed && row.state === "failed" && name !== "index" && { reason: "MODEL_UNAVAILABLE" as const }),
       ...(sourceId && { sourceId }),
-      updatedAt: saved?.updatedAt ?? row.acceptedAt ?? "1970-01-01T00:00:00Z",
+      updatedAt: processed?.updatedAt ?? saved?.updatedAt ?? row.acceptedAt ?? "1970-01-01T00:00:00Z",
     };
   }
 
@@ -359,7 +391,7 @@ export function registerKnowledgeJobs(
         .filter((row) => {
           const requested = run.input.safeParse(row.frozenInput?.input);
           return (
-            (!input.stage || stageOf(row.plan.planId) === input.stage) &&
+            (!input.stage || (requested.success ? requested.data.stage : stageOf(row.plan.planId)) === input.stage) &&
             (!input.sourceId || (requested.success && requested.data.sourceIds?.includes(input.sourceId))) &&
             (!input.scope || (requested.success && !!requested.data.scope && scopeMatches(requested.data.scope, input.scope)))
           );
@@ -387,11 +419,13 @@ export function registerKnowledgeJobs(
       const scheduler = control();
       if (!scheduler) return { ...receipt, state: "blocked", reason: "scheduler-unavailable" };
       const selected = stage.safeParse(input.stage);
-      if (!selected.success) return { ...receipt, state: "blocked", reason: "stage-unavailable" };
+      const maintenanceRequest = maintenanceStage.safeParse(input.stage);
+      const plan = selected.success ? selected.data : maintenanceRequest.success ? "consolidate" : undefined;
+      if (!plan) return { ...receipt, state: "blocked", reason: "stage-unavailable" };
       await scheduler.importSource("notes");
-      const known = scheduler.read(planKey(selected.data));
+      const known = scheduler.read(planKey(plan));
       if (!known || known.intent === "deleted") return { ...receipt, state: "blocked", reason: "plan-unavailable" };
-      if (selected.data !== "index" && !model.configured()) return { ...receipt, state: "blocked", reason: "model-unconfigured" };
+      if (plan !== "index" && !model.configured()) return { ...receipt, state: "blocked", reason: "model-unconfigured" };
       const admitted = await scheduler.runManual(known, ctx.intentKey ?? ctx.idempotencyKey ?? ctx.requestId, JSON.parse(JSON.stringify(input)), ctx.signal);
       return { ...receipt, state: "pending", runId: admitted.occurrenceId.replace(/^periodic-/, "job-"), occurrenceId: admitted.occurrenceId };
     }),
