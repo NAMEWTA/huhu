@@ -111,7 +111,7 @@ export function registerKnowledgeJobs(
         continue;
       }
       const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
-      if (dirty.some(({ key }) => !seen.has(key)) || needsInitialIndex(name)) scheduler.wake(current, 0);
+      if (dirty.some(({ key }) => !seen.has(key)) || needsInitialIndex(name) || (name === "extract" && ingestion.hasPendingSweep(view))) scheduler.wake(current, 0);
     }
   };
   const model = registerKnowledgeModel(api, host, lifetime, async () => {
@@ -199,7 +199,10 @@ export function registerKnowledgeJobs(
     if (name === "consolidate" && operation.success && (operation.data !== "consolidate" || maintenance.hasRows(input))) {
       return maintenance.run(operation.data, input, ctx, limits(input.budget));
     }
-    if (name === "extract" && !manual && model.configured()) await ingestion.prepareSources(input.scope, ctx.signal, ctx.occurrenceId);
+    if (name === "extract" && !manual && model.configured()) {
+      const more = await ingestion.prepareSources(input.scope, ctx.signal, ctx.occurrenceId);
+      if (more) ctx.wake(1_000);
+    }
     if (!ctx.isCurrent()) return "skipped";
     let view = catalog.writer.snapshot();
     if (name === "extract" && !catalog.managedRoots(view).memory

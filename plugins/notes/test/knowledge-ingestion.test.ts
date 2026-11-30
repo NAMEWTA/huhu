@@ -344,3 +344,56 @@ test("selected text is captured with a stable source while a binary attachment r
   expect(f.catalog.source(image.sourceId)).toMatchObject({ kind: "attachment", format: "image", coverage: { state: "raw-only" } });
   await expect(capture(image)).resolves.toMatchObject({ state: "not-accepted", status: "partial", reasons: ["parser-unavailable"] });
 });
+
+test("automatic ingestion resumes after eight eligible sources across restart and polls finished sources on the next sweep", async () => {
+  const base = createNativeHistoryConsumerFixture().sources[0]!;
+  const visited: string[] = [];
+  let entries = 1;
+  const f = fixture({
+    async read({ source }, authorize) {
+      expect(await authorize(source)).toBe(true);
+      visited.push(source.sourceId);
+      const fragments: NativeHistoryWindow["fragments"] = Array.from({ length: entries }, (_, i) => ({
+        eventId: hash(source.sourceId + i), byteOffset: i * 100,
+        nativeEventId: source.sourceId + "-" + i, parentEventId: null,
+        role: "user", quote: "Synthetic history statement " + i, at: fixtureTime,
+      }));
+      return { source, state: "exact", fragments, cursor: null, omissions: [] };
+    },
+  });
+  for (let i = 0; i < 3; i++) {
+    const path = "auto-note-" + i + ".md";
+    f.put(path, "ordinary Vault document");
+    await f.ingestion.configure(request(), configureInput({
+      registration: { kind: "vault", path }, expectedRevision: "r0", permissions: grant, admission: "auto",
+    }));
+  }
+  const sources: { sourceId: string; nativeId: string }[] = [];
+  for (let i = 0; i < 10; i++) {
+    const target = { ...base, nativeSessionId: "auto-session-" + i, sourceId: hash("native-id-" + i), sourceRevision: hash("revision-" + i) };
+    const row = await f.ingestion.configure(request(), configureInput({
+      registration: { kind: "session", target }, expectedRevision: "r0", permissions: grant, retain: true, admission: "auto",
+    }));
+    sources.push({ sourceId: row.sourceId, nativeId: target.sourceId });
+  }
+  sources.sort((left, right) => left.sourceId.localeCompare(right.sourceId));
+  for (const { sourceId } of sources.slice(0, 8)) {
+    await f.ingestion.ingest(request(), { sourceId, expectedRevision: f.catalog.source(sourceId)!.sourceRevision });
+  }
+  visited.length = 0;
+  expect(await f.ingestion.prepareSources(undefined, request().signal, "sweep-1")).toBe(true);
+  expect(visited).toEqual(sources.slice(0, 8).map(({ nativeId }) => nativeId));
+  const reopenedCatalog = knowledgeFixture(f.root).catalog;
+  const reopen = f.connect(reopenedCatalog);
+  expect(reopen.ingestion.hasPendingSweep(reopenedCatalog.writer.snapshot())).toBe(true);
+  expect(await reopen.ingestion.prepareSources(undefined, request().signal, "sweep-2")).toBe(false);
+  expect(reopen.ingestion.hasPendingSweep(reopenedCatalog.writer.snapshot())).toBe(false);
+  expect(visited).toEqual(sources.map(({ nativeId }) => nativeId));
+  const list = reopen.ingestion.list(request(), contracts["knowledge.sources.list"].input.parse({}));
+  for (const { sourceId } of sources) expect(list.find((source) => source.sourceId === sourceId)?.checkpoint?.byteOffset).toBe(0);
+
+  entries = 2;
+  expect(await reopen.ingestion.prepareSources(undefined, request().signal, "sweep-3")).toBe(true);
+  const next = reopen.ingestion.list(request(), contracts["knowledge.sources.list"].input.parse({}));
+  expect(next.find((source) => source.sourceId === sources[0]!.sourceId)?.checkpoint?.byteOffset).toBe(100);
+});

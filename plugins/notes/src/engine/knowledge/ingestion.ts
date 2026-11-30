@@ -14,13 +14,13 @@ import {
 } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { knowledgeRecordStep, type KnowledgeCatalog } from "./catalog.js";
+import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { inspectEvidence } from "./evidence-filter.js";
 import { IngestionConfig, configAt, configPath, fragmentAt, fragmentId, fragmentPaths, fragmentRef, publishFragment, sourceRecordPath, type IngestedFragment } from "./ingestion-store.js";
 import type { ExtractionMaterial } from "./admission.js";
 import { scopeMatches } from "./memory.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
-import type { KnowledgeSnapshot } from "./publication.js";
+import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 import type { KnowledgeScope } from "@huhu/contracts";
 
 type Configure = KnowledgeCapabilityInput<"knowledge.sources.configure">;
@@ -33,6 +33,13 @@ const denied = () => errors.notFound("资料不存在或不可访问");
 const digest = (value: unknown) => hashKnowledgeBytes(JSON.stringify(value));
 const time = (value: string | null | undefined) => KnowledgeInstant.safeParse(value).data ?? "1970-01-01T00:00:00Z";
 const runResult = z.array(TaskRunSummarySchema);
+const automaticSweep = z.strictObject({ after: z.string().nullable() });
+
+function automaticSweepKey(scope?: KnowledgeScope) {
+  return digest(Object.entries(scope ?? {}).sort(([left], [right]) => left.localeCompare(right)));
+}
+
+const automaticSweepPath = (key: string) => `${KNOWLEDGE_DIR}/ingestion/sweeps/${key}.json`;
 
 export function nativeIdentity(source: NativeHistorySource) {
   return [source.vaultId, source.coreId, source.machineId, source.provider, source.profileId, source.nativeSessionId];
@@ -348,16 +355,50 @@ export class KnowledgeIngestion {
     );
   }
 
+  hasPendingSweep(view: KnowledgeSnapshot, scope?: KnowledgeScope) {
+    return !!readKnowledgeRecord(view, automaticSweepPath(automaticSweepKey(scope)), automaticSweep)?.data.after;
+  }
+
   async prepareSources(scope: KnowledgeScope | undefined, signal: AbortSignal, occurrenceId: string) {
     const view = this.catalog.writer.snapshot();
-    for (const source of this.catalog
-      .sources(view)
-      .filter((entry) => scopeMatches(entry.scope, scope) && configAt(view, entry.sourceId)?.data.admission === "auto" && this.mayExtract(entry, view, true))
-      .slice(0, 8)) {
+    const key = automaticSweepKey(scope);
+    const path = automaticSweepPath(key);
+    const sweep = readKnowledgeRecord(view, path, automaticSweep);
+    const after = sweep?.data.after ?? null;
+    const eligible = this.catalog.sources(view).filter((source) => {
       const config = configAt(view, source.sourceId)?.data;
-      if (!config?.target && !config?.run) continue;
-      await this.ingest({ caller: "desktop", signal, requestId: `${occurrenceId}:${source.sourceId}` }, { sourceId: source.sourceId, expectedRevision: source.sourceRevision });
+      return config?.admission === "auto" && !!(config.target || config.run)
+        && scopeMatches(source.scope, scope) && this.mayExtract(source, view, true);
+    }).sort((left, right) => left.sourceId.localeCompare(right.sourceId));
+
+    const remaining = after ? eligible.filter(({ sourceId }) => sourceId.localeCompare(after) > 0) : eligible;
+    const pending = remaining.length ? remaining : eligible;
+    const batch = pending.slice(0, 8);
+    for (const source of batch) {
+      signal.throwIfAborted();
+      try {
+        await this.ingest({ caller: "desktop", signal, requestId: `${occurrenceId}:${source.sourceId}` }, { sourceId: source.sourceId, expectedRevision: source.sourceRevision });
+      } catch (error) {
+        signal.throwIfAborted();
+        if (!isHuhuError(error) || !["NOT_FOUND", "PERMISSION_DENIED", "VERSION_CONFLICT"].includes(error.code)) throw error;
+      }
     }
+
+    // A later occurrence continues in ID order. Ending a sweep permits subsequent polling for appended history.
+    const more = pending.length > batch.length;
+    const next = more ? batch.at(-1)!.sourceId : null;
+    if (next !== after) {
+      const current = this.catalog.writer.snapshot();
+      if (current.read(path)?.version !== sweep?.version) throw errors.versionConflict(String(current.commitSeq));
+      await this.catalog.writer.commit({
+        expectedCommitSeq: current.commitSeq,
+        intentKey: `automatic-sweep:${key}:${occurrenceId}`,
+        fingerprint: digest([after, next]),
+        writes: [knowledgeRecordStep(path, { after: next }, sweep?.version ?? null)],
+        fence: () => signal.throwIfAborted(),
+      });
+    }
+    return more;
   }
 
   async extractMaterial(source: KnowledgeSource, view: KnowledgeSnapshot, signal: AbortSignal): Promise<ExtractionMaterial[]> {
