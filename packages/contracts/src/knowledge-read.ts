@@ -3,7 +3,7 @@ import {
   KNOWLEDGE_LIMITS, KNOWLEDGE_INITIAL_TEXT_FORMATS,
   KnowledgeAdmission, KnowledgeCollectionVersion, KnowledgeEpistemic, KnowledgeEpochs,
   KnowledgeEvidenceLink, KnowledgeFormat, KnowledgeHash, KnowledgeId, KnowledgeInstant,
-  KnowledgeOrigin, KnowledgePurpose, KnowledgeRef, KnowledgeRefKind, KnowledgeRevisionId,
+  KnowledgeMemoryType, KnowledgeOrigin, KnowledgePurpose, KnowledgeRef, KnowledgeRefKind, KnowledgeRevisionId, KnowledgeVaultPath,
   KnowledgeScope, KnowledgeSequence, KnowledgeTime,
 } from "./knowledge.js";
 
@@ -63,6 +63,8 @@ export const KnowledgeReadItem = z.strictObject({
   contentKind: KnowledgeRefKind,
   revision: KnowledgeRevisionId,
   title: z.string(),
+  path: KnowledgeVaultPath.optional(),
+  memoryType: KnowledgeMemoryType.optional(),
   ref: KnowledgeRef,
   sourceRefs: z.array(KnowledgeRef),
   claimIds: z.array(KnowledgeId),

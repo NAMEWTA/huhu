@@ -277,3 +277,10 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 
 [r16-notebook]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/distill_documents_into_knowledge_wiki.ipynb
 [r16-utils]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/utilities.py
+
+### #18 统一读取与手动记忆（M4）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [Hermes 有界威胁规则](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/tools/threat_patterns.py) | 采用有限宽度的注入、隐形字符和凭据检测，在 [memory.ts](../../plugins/notes/src/engine/knowledge/memory.ts) 共享保存、召回与核心读取边界。M5 接续摄入规则。 |
+| [Huhu 原型记住与审核](https://github.com/NAMEWTA/huhu/tree/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype) | 知识库在保留左侧文件树和编辑器会话的前提下接入记忆视图，复用 U01 表格/对话框与 U02 日期控件。入口见 [KnowledgeMemory.tsx](../../plugins/notes/src/ui/KnowledgeMemory.tsx)，验收见 [unified-recall.spec.ts](../../tests/e2e/knowledge/unified-recall.spec.ts)。 |

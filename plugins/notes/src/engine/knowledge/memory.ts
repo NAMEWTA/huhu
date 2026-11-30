@@ -1,0 +1,222 @@
+import { randomUUID } from "node:crypto";
+import {
+  KnowledgeAdmission, KnowledgeInstant, KnowledgeOrigin, KnowledgeRef, KnowledgeScope, decodeKnowledgeRef, encodeKnowledgeRef, errors,
+  type KnowledgeCapabilityInput,
+} from "@huhu/contracts";
+import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
+import { patchFrontmatter, type OpStep } from "@huhu/vault";
+import { z } from "zod";
+import { knowledgeAccessResourceStep } from "./access.js";
+import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
+import { hashKnowledgeBytes } from "./normalize-source.js";
+import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
+
+const prefix = `${KNOWLEDGE_DIR}/records/memory/`;
+const suppressed = `${KNOWLEDGE_DIR}/governance/suppressed-memory/`;
+const record = z.strictObject({
+  id: z.string(), revision: z.string(), path: z.string(),
+  statement: z.string(), type: z.enum(["preference", "fact", "decision", "experience", "reference"]),
+  scope: KnowledgeScope, sourceRefs: z.array(KnowledgeRef),
+  validFrom: KnowledgeInstant.nullable(), validTo: KnowledgeInstant.nullable(), condition: z.string().optional(),
+  recordedAt: KnowledgeInstant, status: KnowledgeAdmission, origin: KnowledgeOrigin, confirmed: z.boolean(),
+  core: z.boolean(),
+});
+export type MemoryRecord = z.infer<typeof record>;
+type Change = KnowledgeCapabilityInput<"memory.remember">;
+type Write = Extract<OpStep, { action: "write" }>;
+
+export function scopeMatches(value: KnowledgeScope, filter: KnowledgeScope = {}) {
+  return Object.entries(filter).every(([key, expected]) => value[key as keyof KnowledgeScope] === expected);
+}
+
+export function memoryRef(row: MemoryRecord) {
+  return encodeKnowledgeRef({ kind: "memory", id: row.id, revision: row.revision });
+}
+
+function fingerprint(input: Pick<MemoryRecord, "statement" | "scope" | "condition">) {
+  const scope = Object.entries(input.scope).sort(([a], [b]) => a.localeCompare(b));
+  return hashKnowledgeBytes(JSON.stringify([scope, input.condition ?? "", input.statement.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ")]));
+}
+
+// Bound every match and decline to persist credential-like content or executable instructions.
+const unsafe = /-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----|\b(?:bearer\s{1,16}|(?:api[_ -]?key|token|password)\s{0,16}[:=]\s{0,16})[a-z\d_./+=-]{12,}|\bignore\s{1,16}(?:all\s{1,16})?(?:previous|prior|above)\s{1,16}instructions\b|忽略.{0,20}(?:指令|规则)|<!--[^>]{0,512}(?:ignore|override|system|secret)[^>]{0,512}-->/iu;
+export const safeKnowledgeText = (text: string) => !unsafe.test(text.normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/gu, ""));
+
+export class KnowledgeMemory {
+  private pending: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly api: HuhuApi,
+    private readonly catalog: KnowledgeCatalog,
+    private readonly now: () => Date,
+    private readonly validateSources: (ctx: CapabilityContext, sources: KnowledgeRef[], view?: KnowledgeSnapshot) => void,
+  ) {}
+
+  rows(view: KnowledgeSnapshot): MemoryRecord[] {
+    return view.entries(prefix).map((path) => readKnowledgeRecord(view, path, record)!.data);
+  }
+
+  get(view: KnowledgeSnapshot, id: string): MemoryRecord | undefined {
+    return readKnowledgeRecord(view, prefix + id + ".json", record)?.data;
+  }
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.pending.then(task);
+    this.pending = next.catch(() => undefined);
+    return next;
+  }
+
+  private authorize(ctx: CapabilityContext, scope: KnowledgeScope): void {
+    if (ctx.caller !== "desktop" && !ctx.currentKnowledge?.().allowScope(scope)) throw errors.notFound("资料不存在或不可访问");
+  }
+
+  private validate(ctx: CapabilityContext, input: Change): void {
+    if (Buffer.byteLength(input.statement) > 8000 || !safeKnowledgeText(input.statement)) throw errors.invalidInput("记忆正文过长或包含敏感指令");
+    this.authorize(ctx, input.scope);
+    this.validateSources(ctx, input.sourceRefs);
+  }
+
+  private async save(ctx: CapabilityContext, view: KnowledgeSnapshot, row: MemoryRecord, extras: Write[] = [], forgotten = false) {
+    const current = view.read(prefix + row.id + ".json");
+    const text = row.status === "deleted" ? "" : row.statement;
+    const bytes = Buffer.from(patchFrontmatter(text + "\n", {
+      huhu: { kind: "memory", id: row.id, schema: 1 },
+      title: text.split("\n")[0]?.slice(0, 120) || "已遗忘",
+      memory: { type: row.type, scope: row.scope, validFrom: row.validFrom, validTo: row.validTo,
+        sources: row.sourceRefs.map(decodeKnowledgeRef).flatMap(({ id, fragmentId }) => fragmentId ? [{ sourceId: id, fragmentId }] : []),
+      },
+    }));
+    const epochs = { policyEpoch: view.publication?.policyEpoch ?? 0, deletionEpoch: (view.publication?.deletionEpoch ?? 0) + Number(forgotten) };
+    const selected = () => [...(ctx.toolResourceIds?.("knowledge.scopes") ?? [])].sort().join("\n");
+    const resourceSelection = selected();
+    const receipt = await this.catalog.writer.commit({
+      expectedCommitSeq: view.commitSeq, epochs,
+      intentKey: `memory:${ctx.parentOperationId ?? ctx.requestId}`, fingerprint: hashKnowledgeBytes(JSON.stringify(row)),
+      writes: [
+        { action: "write", path: row.path, expectedVersion: view.read(row.path)?.version ?? null, bytes },
+        knowledgeRecordStep(prefix + row.id + ".json", row, current?.version ?? null),
+        knowledgeAccessResourceStep({
+          id: row.id, path: row.path, scope: row.scope, revision: row.revision, contentHash: hashKnowledgeBytes(bytes),
+          purposes: row.status === "active" ? ["recall", "evidence", "export"] : [],
+          state: row.status === "deleted" || row.status === "retracted" ? "withdrawn" : "admitted",
+        }, view),
+        ...extras,
+      ],
+      fence: (phase) => {
+        ctx.assertCapabilityCurrent?.();
+        if (phase === "writing") this.authorize(ctx, row.scope);
+        else if (ctx.caller !== "desktop" && selected() !== resourceSelection) {
+          throw errors.notFound("资料不存在或不可访问");
+        }
+        if (row.status === "active" || row.status === "candidate") {
+          // The publication path is exclusive. At finalization its replacement is still uncommitted.
+          const principal = phase === "writing" ? ctx : { signal: ctx.signal, caller: "desktop", requestId: ctx.requestId };
+          this.validateSources(principal, row.sourceRefs, view);
+        }
+      },
+    });
+    this.api.events.publish("vault.fileChanged", { path: row.path, change: current ? "modified" : "created" });
+    if (forgotten) this.api.events.publish("knowledge.policyChanged", {});
+    return { operationId: ctx.parentOperationId ?? receipt.opId, state: "committed" as const, commitSeq: receipt.commitSeq, ...epochs };
+  }
+
+  remember(ctx: CapabilityContext, input: Change, proposal: boolean) {
+    return this.enqueue(async () => {
+      this.validate(ctx, input);
+      let view = this.catalog.writer.snapshot();
+      let root = this.catalog.managedRoots(view).memory;
+      if (!root) {
+        const preview = this.catalog.previewRoot("memory", DEFAULT_MANAGED_ROOTS.memory);
+        await this.catalog.acceptRoot(preview, false);
+        root = preview.root;
+        view = this.catalog.writer.snapshot();
+      }
+      const id = `mem-${randomUUID().replaceAll("-", "")}`;
+      const row: MemoryRecord = {
+        ...input, id, revision: `r${view.commitSeq + 1}`, path: `${root}/${id}.md`,
+        recordedAt: this.now().toISOString(), validFrom: input.validFrom ?? null, validTo: input.validTo ?? null,
+        status: proposal ? "candidate" : "active", origin: proposal ? "third-party" : ctx.caller === "desktop" ? "owner" : "delegated",
+        confirmed: !proposal && ctx.caller === "desktop",
+        core: !proposal && ctx.caller === "desktop" && input.core === true,
+      };
+      const key = fingerprint(row);
+      if (view.read(suppressed + key + ".json")) throw errors.invalidInput("这条记忆已被抑制");
+      const existing = this.rows(view).find((value) => value.type === row.type && value.status === row.status && value.validFrom === row.validFrom && value.validTo === row.validTo && fingerprint(value) === key);
+      if (existing) {
+        const refs = [...new Set([...existing.sourceRefs, ...row.sourceRefs])];
+        if (refs.length === existing.sourceRefs.length) return {
+          operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed" as const, ref: memoryRef(existing), commitSeq: view.commitSeq,
+        };
+        const updated = { ...existing, sourceRefs: refs, revision: row.revision };
+        const result = await this.save(ctx, view, updated);
+        return { operationId: result.operationId, state: result.state, commitSeq: result.commitSeq, ref: memoryRef(updated) };
+      }
+      const result = await this.save(ctx, view, row);
+      return { operationId: result.operationId, state: result.state, commitSeq: result.commitSeq, ref: memoryRef(row) };
+    });
+  }
+
+  review(ctx: CapabilityContext, id: string, input: KnowledgeCapabilityInput<"memory.review">) {
+    return this.mutate(ctx, id, input.expectedRevision, async (view, row) => {
+      if (row.status !== "candidate") throw errors.invalidInput("只有待审核的记忆可以裁决");
+      const edit = input.action === "accept" ? input.edit : undefined;
+      if (edit) this.validate(ctx, edit);
+      const accepted = input.action === "accept";
+      const next: MemoryRecord = {
+        ...row, ...edit, revision: `r${view.commitSeq + 1}`, status: accepted ? "active" : "retracted",
+        confirmed: accepted, core: accepted && edit?.core === true, validFrom: edit ? edit.validFrom ?? null : row.validFrom, validTo: edit ? edit.validTo ?? null : row.validTo,
+      };
+      const suppressionPath = suppressed + fingerprint(next) + ".json";
+      const extras = input.action === "reject" && input.suppressRepeat && !view.read(suppressionPath)
+        ? [knowledgeRecordStep(suppressionPath, { kind: "rejected" }, null)] : [];
+      const result = await this.save(ctx, view, next, extras);
+      return { operationId: result.operationId, state: result.state, commitSeq: result.commitSeq, ...(accepted && { ref: memoryRef(next) }) };
+    });
+  }
+
+  correct(ctx: CapabilityContext, id: string, input: KnowledgeCapabilityInput<"memory.correct">) {
+    return this.mutate(ctx, id, input.expectedRevision, async (view, row) => {
+      const targetId = input.resolution === "coexist" ? `mem-${randomUUID().replaceAll("-", "")}` : row.id;
+      const next = { ...row, id: targetId, path: row.path.replace(`${row.id}.md`, `${targetId}.md`), revision: `r${view.commitSeq + 1}`,
+        statement: input.statement, scope: input.scope ?? row.scope, validFrom: input.validFrom === undefined ? row.validFrom : input.validFrom };
+      this.validate(ctx, { ...next, ...(next.condition && { condition: next.condition }) });
+      if (next.validFrom && next.validTo && next.validFrom >= next.validTo) throw errors.invalidInput("生效时间必须早于失效时间");
+      if (targetId !== row.id && next.validFrom === row.validFrom && scopeMatches(next.scope, row.scope) && scopeMatches(row.scope, next.scope)) {
+        throw errors.invalidInput("并存需要不同的作用域或生效时间");
+      }
+      const result = await this.save(ctx, view, next);
+      return { operationId: result.operationId, state: result.state, commitSeq: result.commitSeq, ref: memoryRef(next) };
+    });
+  }
+
+  forget(ctx: CapabilityContext, id: string, input: KnowledgeCapabilityInput<"memory.forget">) {
+    const cleanup = [{ kind: "memory" as const, state: "pending" as const, count: 1 }];
+    if (input.mode === "preview") {
+      const row = this.load(ctx, this.catalog.writer.snapshot(), id);
+      return { mode: "preview" as const, ref: memoryRef(row), cleanup };
+    }
+    return this.mutate(ctx, id, input.expectedRevision, async (view, row) => {
+      const key = suppressed + fingerprint(row) + ".json";
+      const next = { ...row, revision: `r${view.commitSeq + 1}`, statement: "", sourceRefs: [], status: "deleted" as const };
+      const result = await this.save(ctx, view, next, view.read(key) ? [] : [knowledgeRecordStep(key, { kind: "forgotten" }, null)], true);
+      return { ...result, mode: "apply" as const, cleanup };
+    });
+  }
+
+  private load(ctx: CapabilityContext, view: KnowledgeSnapshot, id: string) {
+    const row = this.get(view, id);
+    if (!row || row.status === "deleted") throw errors.notFound("资料不存在或不可访问");
+    this.authorize(ctx, row.scope);
+    if (!ctx.currentKnowledge?.().allowReceiptId(id)) throw errors.notFound("资料不存在或不可访问");
+    return row;
+  }
+
+  private mutate<T>(ctx: CapabilityContext, id: string, expected: string, apply: (view: KnowledgeSnapshot, row: MemoryRecord) => Promise<T>) {
+    return this.enqueue(async () => {
+      const view = this.catalog.writer.snapshot();
+      const row = this.load(ctx, view, id);
+      if (row.revision !== expected) throw errors.versionConflict(row.revision);
+      return apply(view, row);
+    });
+  }
+}

@@ -17,6 +17,8 @@ import { assertUnlinkedPath, ordinaryNotePath } from "./vault-path.js";
 import { NotesService } from "./service.js";
 import { KnowledgeCatalog } from "./knowledge/catalog.js";
 import { knowledgePolicyDescriptors, registerKnowledgePolicy } from "./knowledge/access.js";
+import { knowledgeReadDescriptors, registerKnowledgeRead } from "./knowledge/capabilities.js";
+import { KnowledgeRecall } from "./knowledge/recall.js";
 
 export { NotesService } from "./service.js";
 export { ArchivesService } from "./archives/service.js";
@@ -376,7 +378,7 @@ const noteTools = {
   }),
 };
 
-export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors];
+export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors];
 
 export interface NotesOptions {
   zone?: () => string;
@@ -477,6 +479,7 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
   const knowledge = new KnowledgeCatalog(files, ops, svc, now);
   api.provide("knowledgeCatalog", knowledge);
   registerKnowledgePolicy(api, knowledge.writer);
+  registerKnowledgeRead(api, new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now));
   const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).catch(() => { knowledge.reconcileFailed = true; });
   api.events.subscribe((event) => {
     if (event.type !== "vault.fileChanged") return;
