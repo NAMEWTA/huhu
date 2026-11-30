@@ -59,6 +59,7 @@ import { registerScp } from "./scp-capabilities.js";
 import { registerPrivilegedFiles } from "./privileged-file-capabilities.js";
 import { registerSshWorkspacePanes } from "./workspace-pane-capability.js";
 import { registerClientUploads } from "./client-uploads.js";
+import { ForwardPlans, forwardPlanObject } from "./forward-plans.js";
 import * as sftp from "./sftp.js";
 
 export { sshCapabilityDescriptors } from "./capabilities.js";
@@ -178,15 +179,19 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
     false,
     execJobs && new TransferRecovery(path.join(execJobs.runtimeDir, "ssh-transfer-recovery.json"), execJobs.vaultInstance),
   );
-  const forwarding = new ForwardRuns(forwardRules, manager, (id) => api.events.publish("entity.changed", { kind: "ssh-forward-run", id, op: "updated" }));
+  const forwarding = new ForwardRuns(forwardRules, manager, (id) => {
+    api.events.publish("entity.changed", { kind: "ssh-forward-run", id, op: "updated" });
+    if (forwarding.list().some(({ ruleId, state }) => ruleId === id && state === "interrupted")) forwardPlans.wake(id);
+  });
+  const forwardPlans = new ForwardPlans(api, forwardRules, forwarding);
   const publicForwarding = new PublicForwarding(api.vault.files, forwardRules, publicProbes, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-forward-run", id, op: "updated" }));
   const monitorPlans = new MonitorPlans(api);
   const monitors = new Monitors(monitorPanels, manager, monitorPlans);
   const samplerLifetime = new AbortController();
   api.provide(periodicPlanSourceService("ssh"), {
     signal: samplerLifetime.signal,
-    availability: ({ source }) => monitors.availability(source.object.id),
-    run: ({ source }, context) => monitors.sampleDashboard(source.object.id, context),
+    availability: (plan) => (plan.source.object.kind === forwardPlanObject ? forwardPlans.availability(plan) : monitors.availability(plan.source.object.id)),
+    run: (plan, context) => (plan.source.object.kind === forwardPlanObject ? forwardPlans.run(plan, context) : monitors.sampleDashboard(plan.source.object.id, context)),
     suspend: () => monitors.suspendPlans(),
   } satisfies PeriodicPlanSource);
   const publicMonitors = new PublicMonitors(monitorPanels, manager, publicProbes, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-external-monitor", id, op: "updated" }));
@@ -462,28 +467,24 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
       });
     }),
   );
-  const desktopForwarding = ({ caller }: CapabilityContext) => {
-    if (isWorkbenchCaller(caller) && caller !== "desktop") throw errors.permissionDenied("SSH 转发工作台");
-    return caller === "desktop";
-  };
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.forwardRunsList, (context) => (desktopForwarding(context) ? [...forwarding.list(), ...publicForwarding.workbenchList()] : publicForwarding.list(context))));
+  api.defineCapability(bindCapability(sshCapabilityDescriptors.forwardRunsList, (context) => (isWorkbenchCaller(context.caller) ? [...forwarding.list(), ...publicForwarding.workbenchList()] : publicForwarding.list(context))));
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.forwardRunsStart, (context, input) => {
-      if (desktopForwarding(context)) return forwarding.start(input, context.signal);
+      if (isWorkbenchCaller(context.caller)) return forwarding.start(input, context.signal);
       if (!("attemptId" in input)) throw errors.invalidInput("外部 SSH 转发需要本主体连接和意图");
       return publicForwarding.start(context, input);
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.forwardRunsResume, (context, input) => {
-      if (desktopForwarding(context)) return forwarding.start(input, context.signal, true);
+      if (isWorkbenchCaller(context.caller)) return forwarding.start(input, context.signal, true);
       if (!("attemptId" in input)) throw errors.invalidInput("恢复外部 SSH 转发需要原运行、新连接和意图");
       return publicForwarding.start(context, input, true);
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.forwardRunsStop, (context, input) => {
-      if (desktopForwarding(context)) return "runId" in input ? publicForwarding.stopWorkbench(input.runId) : forwarding.stop(input, context.signal);
+      if (isWorkbenchCaller(context.caller)) return "runId" in input ? publicForwarding.stopWorkbench(input.runId) : forwarding.stop(input, context.signal);
       if (!("intentKey" in input)) throw errors.invalidInput("停止外部 SSH 转发需要原运行、规则修订和意图");
       return publicForwarding.stop(context, input);
     }),

@@ -5,6 +5,12 @@ export const FORWARD_BIND = "127.0.0.1";
 export const ForwardMode = z.enum(["local", "remote", "socks5", "http-connect"]);
 export type ForwardMode = z.infer<typeof ForwardMode>;
 export const ForwardPort = z.number().int().min(1).max(65535);
+const ListenPort = z
+  .number()
+  .int()
+  .min(0)
+  .max(65535)
+  .refine((port) => port === 0 || port >= 1024, "监听端口须为 0 或 1024–65535");
 export const ForwardDestination = z.strictObject({
   host: z.union([z.ipv4(), z.ipv6(), z.hostname()]),
   port: ForwardPort,
@@ -13,7 +19,7 @@ export type ForwardDestination = z.infer<typeof ForwardDestination>;
 const options = {
   name: z.string().trim().min(1).max(80),
   hostId: z.string().min(1).max(128),
-  listenPort: ForwardPort.min(1024),
+  listenPort: ListenPort,
   resume: z.boolean(),
   relay: z.enum(["ssh", "shell"]).optional(),
 };
@@ -38,7 +44,7 @@ export type ForwardRule = z.infer<typeof ForwardRule>;
 export const forwardLabels: Record<ForwardMode, string> = { local: "Local", remote: "Remote", socks5: "SOCKS5", "http-connect": "HTTP CONNECT" };
 const ForwardListenerView = z.discriminatedUnion("device", [
   z.strictObject({ device: z.literal("local"), host: z.literal(FORWARD_BIND), port: ForwardPort }),
-  z.strictObject({ device: z.literal("remote"), requestedHost: z.literal(FORWARD_BIND), requestedPort: ForwardPort, binding: z.literal("server-policy-unknown") }),
+  z.strictObject({ device: z.literal("remote"), requestedHost: z.literal(FORWARD_BIND), requestedPort: ListenPort, port: ForwardPort, binding: z.literal("server-policy-unknown") }),
 ]);
 export type ForwardListenerView = z.infer<typeof ForwardListenerView>;
 

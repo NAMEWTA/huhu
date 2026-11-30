@@ -38,6 +38,7 @@
       "ssh.fileSessions.search",
       "ssh.forwarding.rules.delete",
       "ssh.forwarding.rules.list",
+      "ssh.forwarding.plan.configure",
       "ssh.forwarding.rules.save",
       "ssh.forwarding.runs.list",
       "ssh.forwarding.runs.resume",

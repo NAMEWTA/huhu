@@ -770,8 +770,8 @@ export class SshManager {
     }
   }
 
-  async acquireForward(hostId: string, boundTarget: string, signal: AbortSignal, notify: ForwardOwner): Promise<ForwardLease> {
-    return this.acquireTransport("forward", hostId, signal, notify, boundTarget);
+  async acquireForward(hostId: string, boundTarget: string, signal: AbortSignal, notify: ForwardOwner, originalRoute?: string): Promise<ForwardLease> {
+    return this.acquireTransport("forward", hostId, signal, notify, boundTarget, originalRoute);
   }
 
   async acquireMonitor(hostId: string, signal: AbortSignal, notify: ForwardOwner): Promise<MonitorConnection> {
@@ -810,11 +810,12 @@ export class SshManager {
     return connection.target;
   }
 
-  private async acquireTransport(scope: "forward" | "monitor", hostId: string, signal: AbortSignal, notify: ForwardOwner, boundTarget?: string): Promise<ForwardLease> {
+  private async acquireTransport(scope: "forward" | "monitor", hostId: string, signal: AbortSignal, notify: ForwardOwner, boundTarget?: string, originalRoute?: string): Promise<ForwardLease> {
     const chain = this.route(hostId, await this.d.hosts.list());
     const stale = () => new HuhuError("VERSION_CONFLICT", scope === "forward" ? "转发规则所绑定的主机、账户或跳板配置已变更" : "监控的主机、账户或跳板配置已变更");
     if (boundTarget && workspaceTarget(chain) !== boundTarget) throw stale();
     const identity = this.routeIdentity(chain);
+    if (originalRoute && identity !== originalRoute) throw new HuhuError("VERSION_CONFLICT", "原隧道的 SSH 路由或出口已变更，请在规则中核对后重新启动");
     const validate = async () => {
       if (this.routeIdentity(this.route(hostId, await this.d.hosts.list())) !== identity) throw stale();
       signal.throwIfAborted();

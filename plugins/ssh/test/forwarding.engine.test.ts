@@ -1,9 +1,12 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
+import type { PlanSummary } from "@huhu/contracts";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { EngineClient } from "../../../packages/workbench/src/engine-client/client.js";
@@ -11,6 +14,7 @@ import { FORWARD_BIND, type ForwardRule, type ForwardRun, type SaveForward } fro
 import type { ConnectionStatus, HostKeyPrompt } from "../src/shared/trust.js";
 import { startFakeSsh, type FakeSshOptions } from "./fake-server.js";
 import { localPosixRelayShell } from "./shell-relay-fixture.js";
+import { startWorkbenchTopology } from "./workbench-topology.js";
 
 async function api(vaultPath: string, desktopUserData: string, create: boolean) {
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create });
@@ -191,7 +195,7 @@ test("four forwarding configurations persist by revision without opening a socke
     await expect(live.client.call("ssh.hosts.remove", { hostId: host.hostId, expectedRevision: host.revision }, { write: true })).rejects.toThrow(/转发规则引用/);
     const cli = new EngineClient({ ...live.client.endpoint, token: engine.cliToken });
     await expect(cli.call("ssh.forwarding.rules.list")).rejects.toMatchObject({ code: "CAPABILITY_NOT_EXPOSED" });
-    expect(await engine.dispatcher.call("web:synthetic", { capability: "ssh.forwarding.rules.list", requestId: "forwarding-test", input: {} })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    expect(await engine.dispatcher.call("web:synthetic", { capability: "ssh.forwarding.rules.list", requestId: "forwarding-test", input: {} })).toMatchObject({ ok: true, data: expect.arrayContaining([modified]) });
     await engine.shutdown();
     const reopened = await api(vault, userData, false);
     engine = reopened.engine;
@@ -293,7 +297,7 @@ test("all four modes forward real TCP, publish after acknowledgement and share o
     expect((await findRun(client, remote))?.listener).toBeUndefined();
     (await f.socket(remote.listenPort)).destroy();
     releaseBind();
-    expect((await state(client, remote, "running")).listener).toEqual({ device: "remote", requestedHost: FORWARD_BIND, requestedPort: remote.listenPort, binding: "server-policy-unknown" });
+    expect((await state(client, remote, "running")).listener).toEqual({ device: "remote", requestedHost: FORWARD_BIND, requestedPort: remote.listenPort, port: remote.listenPort, binding: "server-policy-unknown" });
     await command(client, "start", http);
     await state(client, http, "running");
     for (const rule of [local, socks, http]) {
@@ -322,6 +326,19 @@ test("all four modes forward real TCP, publish after acknowledgement and share o
     for (const rule of [local, remote, socks, http]) {
       expect(await findRun(client, rule)).toMatchObject({ connection: { id: first.connection!.id, kind: "dedicated", holders: 4 }, active: 1, accepted: 1, uploaded: payload.length, downloaded: payload.length });
     }
+    for (const socket of [localSocket, remoteSocket, socksSocket, httpSocket]) socket.setTimeout(0);
+
+    const oversized = await f.socket(http.listenPort);
+    oversized.write(`CONNECT ${FORWARD_BIND}:${destination.port} HTTP/1.1\r\nX-Fixture: ${"x".repeat(8192)}\r\n\r\n`);
+    const rejected = Buffer.from("HTTP/1.1 431");
+    expect(await read(oversized, rejected.length)).toEqual(rejected);
+    oversized.destroy();
+    const incomplete = await f.socket(socks.listenPort);
+    incomplete.setTimeout(0);
+    const closed = once(incomplete, "close", { signal: AbortSignal.timeout(13_000) });
+    incomplete.write(Buffer.from([5]));
+    await closed;
+    await vi.waitFor(async () => expect(await findRun(client, socks)).toMatchObject({ state: "running", active: 1, accepted: 1, lastError: "SOCKS5 握手未完成" }));
 
     expect(await command(client, "stop", local)).toMatchObject({ state: "stopped", active: 0 });
     await expect(f.socket(local.listenPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
@@ -445,6 +462,193 @@ test("a jump failure releases the listener, explicit resume opens a fresh route 
     expect((await state(client, rule, "failed")).message).toContain("绑定");
     expect(jump.server.conns).toHaveLength(2);
     await expect(f.socket(rule.listenPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
+  } finally {
+    await f.close();
+  }
+});
+
+test.skipIf(process.platform === "win32")("four auto listeners use the isolated A B C D route, exchange TCP bytes and release assigned ports", { timeout: 25000 }, async () => {
+  const f = await networkFixture();
+  const directory = await mkdtemp(path.join(tmpdir(), "huhu-forward-exit-"));
+  const exitSocket = path.join(directory, "echo");
+  const exit = net.createServer((socket) => socket.pipe(socket));
+  const allowedHosts = new Set(["127.0.0.1", "fixture-exit.invalid", "0:0:0:0:0:0:0:1", "::1"]);
+  const topology = await startWorkbenchTopology({
+    D: { remoteForwarding: true, directTcpSocket: (host, port) => (allowedHosts.has(host) && port === 8088 ? exitSocket : undefined) },
+  });
+  try {
+    await new Promise<void>((resolve, reject) => exit.listen(exitSocket, resolve).once("error", reject));
+    const localDestination = { host: FORWARD_BIND, port: 8088 };
+    const engineDestination = await f.echo();
+    const { client } = f;
+    let hostId: string | undefined;
+    for (const node of topology.nodes) {
+      const saved = await client.call<{ hostId: string }>(
+        "ssh.hosts.configure",
+        {
+          name: node.name,
+          host: node.host,
+          port: node.port,
+          user: node.user,
+          authKind: "password",
+          expectedRevision: null,
+          jumpHostIds: hostId ? [hostId] : [],
+          credentials: [{ purpose: "password", action: "replace", value: node.password }],
+        },
+        { write: true },
+      );
+      hostId = saved.hostId;
+    }
+    const common = { hostId: hostId!, listenPort: 0, resume: false };
+    const local = await save(client, { ...common, name: "Auto local", mode: "local", target: localDestination });
+    const remote = await save(client, { ...common, name: "Auto remote", mode: "remote", target: engineDestination });
+    const socks = await save(client, { ...common, name: "Auto socks", mode: "socks5" });
+    const http = await save(client, { ...common, name: "Auto HTTP", mode: "http-connect" });
+    expect(topology.nodes.map(({ server }) => server.conns.length)).toEqual([0, 0, 0, 0]);
+    const initial = await command(client, "start", local);
+    for (const [hop, node] of topology.nodes.entries()) {
+      const gated = await state(client, local, "waiting");
+      expect(gated.prompt).toMatchObject({ hop, fingerprint: node.server.fingerprint });
+      await trust(client, gated.prompt!);
+    }
+    const actual = new Map<string, number>();
+    const localReady = await state(client, local, "running");
+    actual.set(local.id, localReady.listener!.port);
+    expect(await command(client, "start", local)).toMatchObject({ id: initial.id });
+    for (const rule of [remote, socks, http]) {
+      await command(client, "start", rule);
+      const run = await state(client, rule, "running");
+      expect(run.listener?.port).toBeGreaterThan(1023);
+      if (rule.mode === "remote") expect(run.listener).toMatchObject({ requestedPort: 0, device: "remote", binding: "server-policy-unknown" });
+      actual.set(rule.id, run.listener!.port);
+    }
+    const payload = Buffer.alloc(512 * 1024, 190);
+    await echo(await f.socket(actual.get(local.id)!), payload);
+    await echo(await f.socket(actual.get(remote.id)!), payload);
+
+    const domain = Buffer.from("fixture-exit.invalid");
+    const domainRequest = Buffer.concat([Buffer.from([5, 1, 0, 3, domain.length]), domain, Buffer.from([31, 152])]);
+    const ipv6 = Buffer.alloc(16);
+    ipv6[15] = 1;
+    const ipv6Request = Buffer.concat([Buffer.from([5, 1, 0, 4]), ipv6, Buffer.from([31, 152])]);
+    for (const connectRequest of [domainRequest, ipv6Request]) {
+      const socket = await f.socket(actual.get(socks.id)!);
+      socket.write(Buffer.from([5]));
+      socket.write(Buffer.from([1, 0]));
+      expect(await read(socket, 2)).toEqual(Buffer.from([5, 0]));
+      socket.write(Buffer.concat([connectRequest, payload]));
+      expect((await read(socket, 10))[1]).toBe(0);
+      expect((await read(socket, payload.length)).equals(payload)).toBe(true);
+    }
+    const denied = await f.socket(actual.get(socks.id)!);
+    denied.write(Buffer.from([5, 1, 2]));
+    expect(await read(denied, 2)).toEqual(Buffer.from([5, 255]));
+
+    const clientSocket = await f.socket(actual.get(http.id)!);
+    clientSocket.write("CONNECT fixture-exit.invalid:8088");
+    clientSocket.write(Buffer.concat([Buffer.from(" HTTP/1.1\r\nHost: fixture-exit.invalid:8088\r\n\r\n"), payload]));
+    const ready = Buffer.from("HTTP/1.1 200 Connection Established\r\n\r\n");
+    expect(await read(clientSocket, ready.length)).toEqual(ready);
+    expect((await read(clientSocket, payload.length)).equals(payload)).toBe(true);
+    expect(topology.nodes.map(({ server }) => server.conns.length)).toEqual([1, 1, 1, 1]);
+    expect(topology.forwards.slice(0, 3).map(({ from }) => from)).toEqual(["A", "B", "C"]);
+    expect(topology.forwards.slice(3).every(({ from, allowed }) => from === "D" && allowed)).toBe(true);
+
+    for (const rule of [local, remote, socks, http]) {
+      expect(await command(client, "stop", rule)).toMatchObject({ state: "stopped", active: 0 });
+      await expect(f.socket(actual.get(rule.id)!)).rejects.toMatchObject({ code: "ECONNREFUSED" });
+    }
+    await vi.waitFor(() => expect(topology.nodes.map(({ server }) => server.closed())).toEqual([1, 1, 1, 1]));
+  } finally {
+    await f.close();
+    await topology.close();
+    if (exit.listening) await close(exit);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("cancelling Remote before the assigned port is acknowledged waits for unforward", { timeout: 15000 }, async () => {
+  const f = await networkFixture();
+  let permit!: () => void;
+  let requested!: (port: number) => void;
+  const released = new Promise<void>((resolve) => {
+    permit = resolve;
+  });
+  const portAssigned = new Promise<number>((resolve) => {
+    requested = resolve;
+  });
+  try {
+    const { hostId } = await f.host({
+      remoteForwarding: true,
+      waitRemoteBind(port) {
+        requested(port);
+        return released;
+      },
+    });
+    const target = await f.echo();
+    const rule = await save(f.client, { hostId, mode: "remote", name: "Delayed auto bind", listenPort: 0, resume: true, target });
+    await command(f.client, "start", rule);
+    await trust(f.client, (await state(f.client, rule, "waiting")).prompt!);
+    const port = await portAssigned;
+    expect(port).toBeGreaterThan(1023);
+    expect(await findRun(f.client, rule)).toMatchObject({ state: "starting" });
+    expect((await findRun(f.client, rule))?.listener).toBeUndefined();
+    const stopping = command(f.client, "stop", rule);
+    await state(f.client, rule, "stopping");
+    permit();
+    expect(await stopping).toMatchObject({ state: "stopped" });
+    await expect(f.socket(port)).rejects.toMatchObject({ code: "ECONNREFUSED" });
+    await expect(command(f.client, "resume", rule)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  } finally {
+    permit();
+    await f.close();
+  }
+});
+
+test("a tunnel recovery plan is managed by Automations without starting an idle rule", { timeout: 15000 }, async () => {
+  const f = await networkFixture();
+  try {
+    const { hostId, server } = await f.host();
+    const target = await f.echo();
+    const rule = await save(f.client, { hostId, mode: "local", name: "Scheduled fixture", listenPort: 0, resume: true, target });
+    const plans = async () => (await f.client.call<{ plans: PlanSummary[] }>("automations.plans.list")).plans;
+    const configure = (expectedRevision: string) => f.client.call<PlanSummary>("ssh.forwarding.plan.configure", { id: rule.id, expectedRevision, everySeconds: 30 }, { write: true });
+    const configured = await configure(rule.revision);
+    expect(configured).toMatchObject({
+      title: "SSH 隧道恢复 · Scheduled fixture",
+      intent: "enabled",
+      availability: { state: "blocked", reason: "connection-unavailable" },
+      trigger: { kind: "interval", every: 30, unit: "seconds" },
+    });
+    expect(await plans()).toContainEqual(expect.objectContaining({ planId: configured.planId }));
+    expect(server.conns).toHaveLength(0);
+    async function update(plan: PlanSummary, change: object) {
+      const intentId = randomUUID();
+      const result = await f.client.call<{ outcome: string; plan: PlanSummary }>(
+        "automations.plans.submit",
+        {
+          planId: plan.planId,
+          expectedRevision: plan.revision,
+          intentId,
+          ...change,
+        },
+        { write: true, intentKey: intentId },
+      );
+      expect(result.outcome).toBe("completed");
+      return result.plan;
+    }
+    const slower = await update(configured, { change: "reschedule", trigger: { kind: "interval", every: 75, unit: "seconds" } });
+    expect(slower.trigger).toMatchObject({ every: 75 });
+    const paused = await update(slower, { change: "set-intent", intent: "paused" });
+    expect(paused.intent).toBe("paused");
+    const updatedRule = await save(f.client, { ...{ hostId, target, listenPort: 0, resume: true }, mode: "local", name: "New revision", previous: rev(rule) });
+    expect((await plans()).find((plan) => plan.planId === configured.planId)?.availability).toMatchObject({ state: "blocked", reason: "target-unavailable" });
+    const rebound = await configure(updatedRule.revision);
+    expect(rebound).toMatchObject({ planId: configured.planId, intent: "paused", trigger: { every: 30 } });
+    const deleted = await update(rebound, { change: "delete" });
+    expect(deleted.intent).toBe("deleted");
+    expect(server.conns).toHaveLength(0);
+    expect(await findRun(f.client, rule)).toBeUndefined();
   } finally {
     await f.close();
   }

@@ -1899,7 +1899,7 @@ test.each(["cli", "mcp"] as const)("%s owns fixed, dynamic and acknowledged remo
       acknowledgeRemote();
     }
     const reversed = data(await starting) as ForwardRun;
-    expect(reversed.listener).toEqual({ device: "remote", requestedHost: "127.0.0.1", requestedPort: remotePort, binding: "server-policy-unknown" });
+    expect(reversed.listener).toEqual({ device: "remote", requestedHost: "127.0.0.1", requestedPort: remotePort, port: remotePort, binding: "server-policy-unknown" });
     started.push(reversed.id);
     const reverseSocket = createConnection(remotePort, "127.0.0.1");
     try {

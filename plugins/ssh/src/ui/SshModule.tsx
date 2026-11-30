@@ -1,6 +1,6 @@
 import { Badge, Button, DataTable, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented, TabStrip, stripTabId } from "@huhu/ui";
 import { Activity, ArrowRight, Cable, FileUp, Fingerprint, Folder, KeyRound, LockKeyhole, Monitor, Network, Play, Plus, Server, ShieldCheck, Terminal, TextCursorInput, Unplug, X } from "lucide-react";
-import { createRequestId, host as desktopHost, queryKey, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
+import { createRequestId, host as desktopHost, queryKey, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { DirectoryView } from "../engine/directory-schema.js";
@@ -150,6 +150,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       setMonitorPanelId(source.source.object.id);
       setMonitoring(true);
     }
+    if (source?.source.object.kind === "ssh-forward-recovery") setForwarding(true);
   }, [active, desktop, engine.vaultId]);
   useEffect(() => {
     if (recoveredHostId) setSel((current) => current ?? recoveredHostId);
@@ -464,6 +465,14 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       <ForwardingPanel
         hosts={hosts.data ?? []}
         onBack={() => setForwarding(false)}
+        onPlan={
+          desktop && onNavigate
+            ? (planId) => {
+                writeAutomationPlanLink(engine.vaultId, planId);
+                onNavigate("automations");
+              }
+            : undefined
+        }
         onReview={(prompt) => {
           setForwarding(false);
           openReview(prompt);
@@ -548,7 +557,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               独立文件会话
             </Button>
           )}
-          {desktop && !hiddenNavigation.includes("forwarding") && (
+          {!hiddenNavigation.includes("forwarding") && (
             <Button variant="ghost" onClick={() => setForwarding(true)}>
               端口转发
             </Button>
