@@ -19,6 +19,7 @@ import { KnowledgeCatalog } from "./knowledge/catalog.js";
 import { knowledgePolicyDescriptors, registerKnowledgePolicy } from "./knowledge/access.js";
 import { knowledgeReadDescriptors, registerKnowledgeRead } from "./knowledge/capabilities.js";
 import { KnowledgeRecall } from "./knowledge/recall.js";
+import { KnowledgeSearchIndex } from "./knowledge/search-index.js";
 import { knowledgeJobDescriptors, registerKnowledgeJobs } from "./knowledge/jobs.js";
 import { knowledgeModelDescriptors, type KnowledgeModelHost } from "./knowledge/model-settings.js";
 
@@ -485,9 +486,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   const knowledge = new KnowledgeCatalog(files, ops, svc, now, () => wakeKnowledgePlans?.());
   api.provide("knowledgeCatalog", knowledge);
   registerKnowledgePolicy(api, knowledge.writer);
-  const jobs = registerKnowledgeJobs(api, knowledge, lifetime.signal, opts.credentialHost);
+  const jobs = registerKnowledgeJobs(api, knowledge, lifetime.signal, opts.credentialHost,
+    (input, occurrence) => recall.rebuildScheduledIndex(input, occurrence),
+    () => hybrid.status().generation === 0,
+  );
   wakeKnowledgePlans = jobs.wakeDirty;
-  registerKnowledgeRead(api, new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured));
+  const hybrid = new KnowledgeSearchIndex(jobs.model, lifetime.signal);
+  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid);
+  api.provide("knowledgeSearchIndex", hybrid);
+  registerKnowledgeRead(api, recall);
   const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).then(jobs.wakeDirty).catch(() => { knowledge.reconcileFailed = true; });
   api.events.subscribe((event) => {
     if (event.type === "plugin.stateChanged" && event.payload && "id" in event.payload && event.payload.id === "automations") {

@@ -16,5 +16,7 @@ exports.default = async function beforePack(context) {
     const script = path.resolve(context.packager.projectDir, "../../native/agent-pty/build.sh");
     execFileSync("bash", [script], { stdio: "inherit" });
   }
+  const vector = path.resolve(context.packager.projectDir, "../../scripts/fetch-knowledge-vector.mjs");
+  execFileSync(process.execPath, [vector, target], { windowsHide: true, stdio: "inherit" });
   if (!existsSync(bin)) throw new Error(`缺少 Herdr Core：${bin}。先运行 node scripts/fetch-herdr.mjs --target ${target}`);
 };

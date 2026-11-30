@@ -25,6 +25,9 @@ extraResources:
   - from: resources/herdr/${platform}-${arch}
     to: herdr/${platform}-${arch}
     filter: ["**/*"]
+  - from: resources/knowledge-vector/${platform}-${arch}
+    to: knowledge-vector/${platform}-${arch}
+    filter: ["vec0.*"]
   - from: resources/demo-vault
     to: demo-vault
   - from: ../../examples/plugins

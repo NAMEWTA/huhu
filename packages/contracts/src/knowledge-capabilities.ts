@@ -8,7 +8,7 @@ import {
 import {
   KnowledgeBudget, KnowledgeContextCheckInput, KnowledgeContextCheckOutput, KnowledgeContextGetInput,
   KnowledgeContextGetOutput, KnowledgeCoverage, KnowledgeDescribeInput, KnowledgeDescribeOutput,
-  KnowledgeFreshness, KnowledgeIndexStatus, KnowledgeQueryLimit, KnowledgeReadInput,
+  KnowledgeFreshness, KnowledgeIndexRun, KnowledgeIndexStatus, KnowledgeQueryLimit, KnowledgeReadInput,
   KnowledgeReadOutput, KnowledgeSearchInput, KnowledgeSearchOutput,
 } from "./knowledge-read.js";
 
@@ -231,8 +231,11 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
   "knowledge.jobs.cancel": { input: z.strictObject({ jobId: KnowledgeId }), output: operationReceipt },
   "knowledge.index.status": { input: z.strictObject({ scope }), output: KnowledgeIndexStatus },
   "knowledge.index.rebuild": {
-    input: z.strictObject({ scope, targetSpace: z.string().min(1).optional(), budget }),
-    output: operationReceipt,
+    input: z.union([
+      z.strictObject({ scope, targetSpace: z.string().min(1).optional(), budget }),
+      z.strictObject({ cancelOperationId: z.string().min(1) }),
+    ]),
+    output: KnowledgeIndexRun,
   },
   "memory.skills.propose": {
     input: z.strictObject({ experienceRef: KnowledgeRef, title: z.string().min(1), draft: z.string().min(1) }),

@@ -76,7 +76,11 @@ function limits(budget: JobRequest["budget"]): KnowledgeModelBudget {
   };
 }
 
-export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, lifetime: AbortSignal, host?: KnowledgeModelHost) {
+export function registerKnowledgeJobs(
+  api: HuhuApi, catalog: KnowledgeCatalog, lifetime: AbortSignal, host: KnowledgeModelHost | undefined,
+  rebuildIndex: (input: JobRequest, occurrence: PeriodicRunContext) => Promise<"committed" | "cancelled" | "failed" | "running">,
+  needsVectorIndex: () => boolean,
+) {
   const control = () => api.service<PeriodicPlanControl>(PERIODIC_PLANS_SERVICE);
   let queue: Promise<unknown> = Promise.resolve();
   const wakeDirty = () => {
@@ -89,7 +93,7 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
       const current = scheduler.read(planKey(name));
       if (!current || current.intent !== "enabled") continue;
       const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
-      if (dirty.some(({ key }) => !seen.has(key))) scheduler.wake(current, 0);
+      if (dirty.some(({ key }) => !seen.has(key)) || needsInitialIndex(name)) scheduler.wake(current, 0);
     }
   };
   const model = registerKnowledgeModel(api, host, lifetime, async () => {
@@ -104,6 +108,8 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     }
     for (const name of stage.options) api.events.publish("entity.changed", { kind: "periodic-plan", id: planKey(name), sourcePlugin: "notes", op: "updated" });
   });
+
+  const needsInitialIndex = (name: Stage) => name === "index" && !!model.embeddingConfig() && needsVectorIndex();
 
   function publishRun(
     name: Stage,
@@ -150,7 +156,7 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     const config = model.stamp();
     const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
     const dirty = view.pendingWork().filter(({ key }) => !seen.has(key));
-    if (!manual && !dirty.length) return;
+    if (!manual && !dirty.length && !needsInitialIndex(name)) return;
     if (name === "index") {
       if (api.vault.index.indexing) return "skipped";
       const abort = () => api.vault.index.cancel();
@@ -160,9 +166,14 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
       } finally {
         ctx.signal.removeEventListener("abort", abort);
       }
+      if (model.embeddingConfig()) {
+        const index = await rebuildIndex(input, ctx);
+        if (index === "failed") throw new Error("知识混合索引重建失败");
+        if (index !== "committed" || !ctx.isCurrent()) return "skipped";
+      }
       await publishRun(
         name,
-        view,
+        catalog.writer.snapshot(),
         ctx,
         dirty.map(({ key }) => key),
         undefined,
