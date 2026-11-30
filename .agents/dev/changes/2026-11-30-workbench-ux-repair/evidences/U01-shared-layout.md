@@ -50,3 +50,22 @@
 - 125% 用例的失败日志只给出组合谓词为 false，无法区分列位置与滚动高度。失败版本的任务表单在正文列还包含标签、截止日期、项目和最早派遣时间。当前分支的 U04 提交 `60091ec3` 已引入共享双栏表单，分配正文与元数据，并将派遣时间收在代理任务分支。新断言分别报告双栏位置和内部滚动量，继续验证完整必填项、底栏、提交校验和按 Esc 返回焦点，并在 720×800 同缩放下检查单栏。
 - 持锁运行 `volta run --node 24.22.1 pnpm --filter @huhu/workbench run typecheck`，0 错误。持锁运行 `volta run --node 24.22.1 pnpm exec vitest run packages/workbench/test/ui-store.test.ts`，9 项通过。输出在 `temp/dev/2026-11-30-workbench-ux-repair/U01-shared-layout/sidebar-typecheck.log` 和 `sidebar-ui-store.log`。
 - Linux 实际几何复验待 Lead 运行 `tests/e2e/knowledge/layout-tab-menu.spec.ts`，可先用 `-g 'U01 工作台 12 个标签|U01 1280×800'` 复查两例。
+
+### 第三批 Linux E2E 回归修复
+
+- 状态 — 实施完成，待 Lead 验收。
+- 提交 — `b582733771758f6887f7ed9505017dd3b788dd07`（`fix(ui): correct shared tab accessibility ownership (U01)`）。
+- 边界来自现有 `TabStrip` 和 Radix roving focus。模块及文档标签条通过带名称的 `tablist` 和 `aria-owns` 关联标签，关闭按钮在无障碍树中仍是独立按钮。键盘关闭确认由同一个组件处理。定向用例对标签所有权运行 axe 的 `aria-required-children` 和 `aria-required-parent`，同时核对关闭确认、取消和焦点。
+- Lead 基线为 `main@ae25366e`（Linux、xvfb）。[原始日志与 trace](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead)
+
+以下命令在同一个共享锁的保护下串行执行，每次只运行一个测试文件或一个包的类型检查。
+
+- `volta run --node 24.22.1 pnpm exec vitest run packages/ui/test/shared-layout.test.tsx` · 3 项通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/vitest-ui-shared-layout.log)
+- `volta run --node 24.22.1 pnpm --filter @huhu/ui run typecheck` · 退出码 0。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/typecheck-ui.log)
+
+Lead 复跑以下用例。
+
+- `tests/e2e/a11y.spec.ts` · axe：每个模块主页面没有 serious / critical 违规。
+- `tests/e2e/a11y.spec.ts` · axe：知识库打开两篇笔记后（文档标签条 + 编辑器 + 详情面板）。
+
+Windows/macOS 和发布包未验证（用户自测）。
