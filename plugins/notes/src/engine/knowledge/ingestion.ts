@@ -16,10 +16,11 @@ import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { inspectEvidence } from "./evidence-filter.js";
-import { IngestionConfig, configAt, configPath, fragmentAt, fragmentId, fragmentPaths, fragmentRef, publishFragment, sourceRecordPath, type IngestedFragment } from "./ingestion-store.js";
+import { IngestionConfig, configAt, configPath, fragmentAt, fragmentId, fragmentPaths, fragmentRef, publishFragment, sourceRecordPath, suppressedFragment, type IngestedFragment } from "./ingestion-store.js";
 import type { ExtractionMaterial } from "./admission.js";
 import { scopeMatches } from "./memory.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
+import { knowledgeIsolated } from "./tombstones.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 import type { KnowledgeScope } from "@huhu/contracts";
 
@@ -53,7 +54,7 @@ export function nativeEvent(fragment: NativeHistoryWindow["fragments"][number], 
     role: fragment.role,
     text: fragment.quote,
     anchor: { kind: "message", messageId: fragment.eventId },
-    kind: "message",
+    kind: fragment.role === "tool" ? "tool-receipt" : "message",
     byteOffset: fragment.byteOffset,
     ...(fragment.nativeEventId && { lineage: fragment.nativeEventId }),
     ...(fragment.parentEventId && { parentEventId: fragment.parentEventId }),
@@ -206,6 +207,7 @@ export class KnowledgeIngestion {
 
   async ingest(ctx: CapabilityContext, input: Ingest): Promise<IngestResult> {
     const view = this.catalog.writer.snapshot();
+    if (knowledgeIsolated(view)) throw denied();
     const source = this.catalog.source(input.sourceId, view);
     const config = configAt(view, input.sourceId);
     if (!source || !config) throw denied();
@@ -287,7 +289,9 @@ export class KnowledgeIngestion {
       const receiptPath = `${configPath(source.sourceId).slice(0, -5)}/seen/${key}.json`;
       if (seen.has(key) || (!config.data.target && view.read(receiptPath))) continue;
       seen.add(key);
-      if (fragment) {
+      const forbidden = fragment && suppressedFragment(view, fragment);
+      if (forbidden) reasons.add("forgotten-fragment");
+      if (fragment && !forbidden) {
         accepted++;
         if (config.data.retain) writes.push(publishFragment(source, fragment, event.byteOffset ?? Math.max(0, Date.parse(event.at))));
       } else rejected++;
@@ -409,7 +413,7 @@ export class KnowledgeIngestion {
         .slice(-40)
         .flatMap((path) => {
           const fragment = fragmentAt(view, path);
-          if (!fragment || fragment.sourceGeneration !== source.sourceGeneration || hashKnowledgeBytes(fragment.text) !== fragment.quoteHash) return [];
+          if (!fragment || fragment.sourceGeneration !== source.sourceGeneration || hashKnowledgeBytes(fragment.text) !== fragment.quoteHash || suppressedFragment(view, fragment)) return [];
           return [{ ref: fragmentRef(fragment), text: fragment.text, rootEvidenceIds: fragment.rootEvidenceIds }];
         });
     if (!config.target) return [];
@@ -418,7 +422,7 @@ export class KnowledgeIngestion {
     const owner = nativeIdentity(config.target).slice(0, -1).map(String);
     return page.fragments.flatMap((raw) => {
       const fragment = fragmentFrom(source, nativeEvent(raw, source.sourceRevision), owner, true).fragment;
-      return fragment ? [{ ref: fragmentRef(fragment), text: fragment.text, rootEvidenceIds: fragment.rootEvidenceIds }] : [];
+      return fragment && !suppressedFragment(view, fragment) ? [{ ref: fragmentRef(fragment), text: fragment.text, rootEvidenceIds: fragment.rootEvidenceIds }] : [];
     });
   }
 

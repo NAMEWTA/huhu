@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { KNOWLEDGE_LIMITS, errors, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import { z } from "zod";
-import { configAt, fragmentAt, fragmentPaths, fragmentRef, type IngestedFragment } from "./ingestion-store.js";
+import { configAt, fragmentAt, fragmentPaths, fragmentRef, suppressedFragment, type IngestedFragment } from "./ingestion-store.js";
 import { fragmentFrom, nativeEvent, nativeIdentity, type KnowledgeIngestion } from "./ingestion.js";
 import { scopeMatches } from "./memory.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -115,7 +115,8 @@ export class KnowledgeSessions {
       messages.push(row);
       return true;
     };
-    const matches = (row: IngestedFragment) => !options.query || row.text.normalize("NFKC").toLowerCase().includes(options.query);
+    const matches = (row: IngestedFragment) => !suppressedFragment(view, row)
+      && (!options.query || row.text.normalize("NFKC").toLowerCase().includes(options.query));
     if (retained.length && (!config?.target || config.complete)) {
       let start = position.index;
       if (options.anchor && !position.index) {
@@ -147,10 +148,8 @@ export class KnowledgeSessions {
       const result = await this.ingestion.nativePage(ctx, source, config, purpose, position.native);
       if (!result || result.state === "missing" || result.state === "changed") return { status: "missingSource" as const, messages };
       const owner = nativeIdentity(config.target).slice(0, -1).map(String);
-      const fragments = result.fragments.flatMap((raw) => {
-        const fragment = fragmentFrom(source, nativeEvent(raw, source.sourceRevision), owner, true).fragment;
-        return fragment ? [fragment] : [];
-      });
+      const normalized = result.fragments.map((raw) => fragmentFrom(source, nativeEvent(raw, source.sourceRevision), owner, true));
+      const fragments = normalized.flatMap(({ fragment }) => fragment ? [fragment] : []);
       const anchor = options.anchor ? fragments.findIndex((row) => row.eventId === options.anchor || row.fragmentId === options.anchor) : undefined;
       let index = position.skip ?? position.index;
       const searchingAnchor = anchor !== undefined && anchor < 0;
@@ -164,7 +163,7 @@ export class KnowledgeSessions {
         }
       }
       if (!next && result.cursor) next = { index: 0, native: result.cursor };
-      status = result.state === "partial" || fragments.length < result.fragments.length || searchingAnchor ? "partial" : next ? "truncated" : "exact";
+      status = result.state === "partial" || normalized.some(({ reason }) => reason) || searchingAnchor ? "partial" : next ? "truncated" : "exact";
       if (searchingAnchor && !next) status = "missingSource";
     } else {
       status = source.coverage.state === "extracted" && !config?.retain ? "missingSource" : "partial";
