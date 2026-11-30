@@ -119,3 +119,18 @@ Huhu 使用锁定的 TypeScript SDK 1.32.2。下表的主验收握手为 `2025-1
 | 发送后断线、结果未知 | 使用原来源的任务或结果记录核实副作用。重新连接只恢复目录和连接，需避免重复执行已经送达的外部操作。 |
 
 生产源码、上游映射、测试来源与许可证见 [MCP 来源台账](upstream/ledger.md#mcp-聚合来源与合同12-p0) 与 [第三方声明](../THIRD_PARTY_NOTICES.md)。
+
+## 知识读取与增强上下文
+
+先在能力网关开放需要的工具，再为该主体授予知识范围与用途。基础流程是 `knowledge.describe`、有限 `knowledge.context.get`、`knowledge.search`、`knowledge.read`，最后按准确引用核读关键证据。回答带上引用、证据日期、已知冲突。结果标记过期或 partial 时说明缺口，在授权内回查原文。普通 CLI 与 MCP 逐次核验当前权限，CLI 可在 MCP 关闭时调用。
+
+从已有依赖的仓库检出运行 [Node 示例](../apps/cli/examples/knowledge-context.mjs)。示例的 CLI 模式调用已安装的 `huhu`，也可用 `HUHU_CLI` 指定可执行文件。MCP 模式使用真实 SDK 的 Streamable HTTP 传输。调用需要开放 `knowledge.describe`、`knowledge.context.get`、`knowledge.context.check`，提供可选查询时还需要 `knowledge.search`、`knowledge.read` 与相应证据权限。
+
+```sh
+HUHU_VAULT_PATH="$vault" node apps/cli/examples/knowledge-context.mjs cli
+node apps/cli/examples/knowledge-context.mjs mcp "项目 A 当前采用什么方案？"
+```
+
+MCP 模式从环境读取 `HUHU_MCP_URL` 与 `HUHU_MCP_TOKEN`。接入增强模式时，把模型请求放在示例的 `forModel` 回调中。回调前校验 `snapshotId`、`policyEpoch` 和 `deletionEpoch`。快照失效或过期会先清理派生的工具消息与摘要，再重取和校验；断线或切换主体时调用 `disconnect()`，重连后用新连接调用 `bind()`。自动重连也应重新绑定。已发送的模型请求可能继续运行。示例丢弃在本地失效后才完成的旧响应。外部模型日志、工具历史与导出的离线文件由持有者管理。
+
+普通 MCP 客户端通过工具目录使用能力。`huhu://knowledge/core` 与 `knowledge-bootstrap` 只在对应工具可见时提供有限上下文；受控 Task 只使用已委派的工具。Huhu 的接入使用 MCP 或 CLI。
