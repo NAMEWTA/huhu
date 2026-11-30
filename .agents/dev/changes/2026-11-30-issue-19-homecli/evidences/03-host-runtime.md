@@ -4,7 +4,7 @@
 
 ## 实施记录
 
-**实施完成，待 Lead 验收。** 代码提交 `70387544d02409dd0288b5b51844c1a3d8c5fc65`，打包入口清理见同票据证据提交。
+**实施完成，待 Lead 验收。** 代码提交 `70387544d02409dd0288b5b51844c1a3d8c5fc65`。桌面打包入口 `fd7471b5adf9e5a93a11819eeee827545fc2d5c6`，首次启动等待和更新回归 `ac9a736605024c590191a0fb3a7c41065b401e30`。
 
 - Engine 按显式 `HUHU_HOMECLI_HC_BIN`、Engine PATH、各平台常见安装目录、限时登录 PATH 查找。校验 `hc <semver>`，跳过同名假程序。显式路径错误给出修复字段。使用宿主二进制及实际 daemon 的各自版本，代次、方法和特性在握手核对。借用 Core 保留独立生命周期。 [herdr-app 宿主发现及更新](https://github.com/herdrdev/herdr-app/blob/7cefd73be2560d98ebe758cd2e9019ca22e611b1/src/core_bin.rs)
 - 打开 Vault、目录和只读诊断、冷导出走现有连接或已保存文件。用户进入工作台或启动操作时，已有 HC 离线可用。缺失时检查官方稳定版元数据，按平台运行官方用户级安装器。宿主用户级可续租锁协调两个 Engine，取锁后重新发现。重试从当前安装开始，取消结束本次安装器进程。更新走官方 `hc update --json`，包管理器安装指向对应更新入口。启动原请求的等待时限覆盖安装、启动和握手。 [官方稳定版元数据](https://releases.herdr.dev/core/latest.json) · [Unix 安装器](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/distribution/install.sh) · [Windows 安装器](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/distribution/install.ps1)
@@ -23,3 +23,5 @@
 | `pnpm --filter <包> run typecheck` | `@huhu/vault`、`@huhu/herdr-client`、`@huhu/plugin-agent-cli`、`@huhu/engine`、`@huhu/desktop` 和 `@huhu/cli` 均通过，0 错误。 |
 
 Lead 的安装与制品入口为「打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell 会话」。候选启动入口检查包内资源。E2E 由 Lead 执行。Windows/macOS、真实远程 SSH/密钥及 release 打包 **未验证（用户自测）**。 [packaged.spec.ts](../../../../../tests/e2e/packaged/packaged.spec.ts)
+
+最终包级检查使用已提交的 SSH 与共享 UI 基线 `869650d58cc3837c79113d36e3f51919dfefcf21`，以隔离同检出的后续票未提交源码。读取记录及 0 错误日志位于运行附件的 `peer-typecheck-baseline/reads-complete.log` 与 `candidate-types-*.log`。
