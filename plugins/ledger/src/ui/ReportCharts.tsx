@@ -1,4 +1,4 @@
-import { Button } from "@huhu/ui";
+import { Button, Card } from "@huhu/ui";
 import type { RecordFilters } from "../shared/entries.js";
 import type { ReportView } from "../shared/reports.js";
 import { LedgerChart, ReportTable } from "./LedgerChart.js";
@@ -17,58 +17,67 @@ const periodLabel = ({ from, to }: Period) => (from === to ? from : from.slice(0
 const periodRange = ({ from, to }: Period) => ({ from, to });
 
 export function DistributionChart<T extends { label: string; amountMinor: string }>({ id, title, currency, entries, open }: { id: string; title: string; currency: string; entries: T[]; open(entry: T): void }) {
-  if (!entries.length) return null;
   return (
-    <div className="ledger-chart-section">
-      <h4>{title}</h4>
-      <LedgerChart
-        id={id}
-        build={(theme) =>
-          pieOption(
-            theme,
-            currency,
-            entries.map(({ label: name, amountMinor }) => ({ name, amountMinor })),
-          )
-        }
-        onSelect={({ dataIndex }) => {
-          const entry = entries[dataIndex];
-          if (entry) open(entry);
-        }}
-      />
-      <details>
-        <summary>{title}数据</summary>
-        <ReportTable title={title}>
-          <thead>
-            <tr>
-              <th scope="col">项目</th>
-              <th scope="col">金额</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry, index) => (
-              <tr key={index}>
-                <th scope="row">
-                  <Button variant="ghost" onClick={() => open(entry)}>
-                    {entry.label}
-                  </Button>
-                </th>
-                <td>{displayMoney(entry.amountMinor, currency)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </ReportTable>
-      </details>
-    </div>
+    <Card title={title}>
+      {entries.length ? (
+        <div className="ledger-chart-section">
+          <LedgerChart
+            id={id}
+            build={(theme) =>
+              pieOption(
+                theme,
+                currency,
+                entries.map(({ label: name, amountMinor }) => ({ name, amountMinor })),
+              )
+            }
+            onSelect={({ dataIndex }) => {
+              const entry = entries[dataIndex];
+              if (entry) open(entry);
+            }}
+          />
+          <details>
+            <summary>{title}数据</summary>
+            <ReportTable title={title}>
+              <thead>
+                <tr>
+                  <th scope="col">项目</th>
+                  <th scope="col">金额</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((entry, index) => (
+                  <tr key={index}>
+                    <th scope="row">
+                      <Button variant="ghost" onClick={() => open(entry)}>
+                        {entry.label}
+                      </Button>
+                    </th>
+                    <td>{displayMoney(entry.amountMinor, currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </ReportTable>
+          </details>
+        </div>
+      ) : (
+        <p className="ledger-card-empty">暂无分类数据。</p>
+      )}
+    </Card>
   );
 }
 
 export function CategoryTrend({ id, currency, categories, periods, open }: { id: string; currency: string; categories: Category[]; periods: CategoryPeriod[]; open(category: Category, period: Period): void }) {
-  if (!categories.length) return null;
+  if (!categories.length)
+    return (
+      <Card title="分类趋势">
+        <p className="ledger-card-empty">暂无分类趋势数据。</p>
+      </Card>
+    );
   const keys = periods.map(periodLabel);
   const indexed = periods.map(({ categories }) => new Map(categories.map((row) => [row.id, row.amountMinor])));
   const series = categories.map(({ id, label: name }) => ({ name, amounts: indexed.map((period) => period.get(id) ?? "0") }));
   return (
-    <div className="ledger-chart-section">
+    <Card title="分类趋势">
       <LedgerChart
         id={id}
         build={(theme) => cartesianOption(theme, currency, keys, series, "bar")}
@@ -105,7 +114,7 @@ export function CategoryTrend({ id, currency, categories, periods, open }: { id:
           </tbody>
         </ReportTable>
       </details>
-    </div>
+    </Card>
   );
 }
 
@@ -180,8 +189,7 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
   };
   return (
     <div className="ledger-chart-grid">
-      <section className="ledger-chart-section">
-        <h4>账户余额变化</h4>
+      <Card title="账户余额变化">
         <LedgerChart
           id="account-balances"
           build={(theme) =>
@@ -224,9 +232,8 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
             </tbody>
           </ReportTable>
         </details>
-      </section>
-      <section className="ledger-chart-section">
-        <h4>资产净值趋势</h4>
+      </Card>
+      <Card title="资产净值趋势">
         <LedgerChart
           id="net-worth"
           build={(theme) => cartesianOption(theme, currency, dates, [{ name: "资产净值", amounts: charts.netWorth.map(({ amountMinor }) => amountMinor), color: theme.accent, area: true }], "line")}
@@ -259,7 +266,7 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
             </tbody>
           </ReportTable>
         </details>
-      </section>
+      </Card>
     </div>
   );
 }
@@ -267,8 +274,7 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
 export function HealthChart({ id, title, metrics }: { id: string; title: string; metrics: Charts["health"] }) {
   const available = metrics.filter(({ score }) => score !== null).length;
   return (
-    <section className="ledger-chart-section">
-      <h4>{title}</h4>
+    <Card title={title}>
       {available === 0 && <p>数据不足</p>}
       {available >= 3 && <LedgerChart id={id} build={(theme) => radarOption(theme, metrics)} />}
       <details open={available > 0}>
@@ -292,6 +298,6 @@ export function HealthChart({ id, title, metrics }: { id: string; title: string;
           </tbody>
         </ReportTable>
       </details>
-    </section>
+    </Card>
   );
 }

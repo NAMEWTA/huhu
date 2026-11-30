@@ -1,5 +1,5 @@
 import { ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
-import { Button, CalendarDateField, DataTable, Dialog, Select } from "@huhu/ui";
+import { Button, CalendarDateRangeField, Card, ChoiceSwitch, DataTable, Dialog, Select, type DateRange } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -8,6 +8,8 @@ import type { Book } from "../shared/books.js";
 import type { AccountsView, BatchPreview, InputBatch, RecordFilters, RecordsPage, RecordView } from "../shared/entries.js";
 import type { CsvResult } from "../shared/imports.js";
 import { defaultCards, type ReportCards } from "../shared/reports.js";
+import { LedgerLayout } from "./LedgerLayout.js";
+import { LedgerMoneySummary, ledgerDatePresets } from "./presentation.js";
 import { FinancialNotesButton } from "./FinancialNotes.js";
 import { ImportWizard } from "./ImportWizard.js";
 import { OverviewActivityCards, OverviewReportCharts, type CycleTarget } from "./OverviewActivity.js";
@@ -42,6 +44,9 @@ export function RecordsSection({
 }) {
   const [filters, setFilters] = useState<RecordFilters>({});
   const [page, setPage] = useState(1);
+  const [dates, setDates] = useState<DateRange | null>(null);
+  const [onlyOffset, setOnlyOffset] = useState(false);
+  const includeOffset = filters.offset !== false;
   const [formVersion, setFormVersion] = useState(0);
   const records = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters, page, pageSize });
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
@@ -73,26 +78,22 @@ export function RecordsSection({
     setLocalError(undefined);
     const form = new FormData(event.currentTarget);
     const value = (name: string) => fieldValue(form, name);
-    const from = value("from");
-    const to = value("to");
     const type = value("type") as RecordFilters["type"];
     const currency = value("currency") as RecordFilters["currency"];
     const min = value("min");
     const max = value("max");
     try {
-      if (from && to && from > to) throw new Error("开始日期须早于或等于结束日期");
       if ((min || max) && !currency) throw new Error("筛选金额时请选择对应币种");
       const minMinor = min ? ledgerDecimalToMinor(min, currency!) : undefined;
       const maxMinor = max ? ledgerDecimalToMinor(max, currency!) : undefined;
       if (minMinor && maxMinor && BigInt(minMinor) > BigInt(maxMinor)) throw new Error("最小金额须小于或等于最大金额");
       setFilters({
-        ...(from && { from }),
-        ...(to && { to }),
+        ...dates,
         ...(type && { type }),
         ...(currency && { currency }),
         ...(minMinor && { minMinor }),
         ...(maxMinor && { maxMinor }),
-        ...(value("offset") && { offset: value("offset") === "yes" }),
+        ...(!includeOffset ? { offset: false } : onlyOffset ? { offset: true } : {}),
         ...Object.fromEntries(["query", "accountId", "toAccountId", "categoryId", "tagId", "payee", "memo"].flatMap((name) => (value(name) ? [[name, value(name)]] : []))),
       });
       setSelection([]);
@@ -100,6 +101,15 @@ export function RecordsSection({
     } catch (error) {
       setLocalError(error instanceof Error ? error.message : "请检查筛选条件");
     }
+  }
+
+  function changeSelection(keys: ReadonlySet<string>) {
+    if (!data) return;
+    setSelection((previous) => {
+      const kept = previous.filter(({ record }) => keys.has(record.id));
+      const keptIds = new Set(kept.map(({ record }) => record.id));
+      return [...kept, ...data.rows.filter(({ record }) => keys.has(record.id) && !keptIds.has(record.id))];
+    });
   }
 
   function openBatch(kind: "update" | "delete") {
@@ -145,9 +155,7 @@ export function RecordsSection({
     if (preview) setBatch({ input, preview });
   }
 
-  if (accounts.isPending) return <p role="status">正在读取资金账户…</p>;
-  if (accounts.isError) return <p role="alert">{accounts.error.message}</p>;
-  if (!view) return null;
+  if (!view) return <LedgerLayout title="流水">{accounts.error ? <p role="alert">{accounts.error.message}</p> : <p role="status">正在读取资金账户…</p>}</LedgerLayout>;
   const currencyOptions = [...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency)])];
   const optionAccounts = view.accounts.map(({ id, name }) => (
     <option key={id} value={id}>
@@ -163,33 +171,63 @@ export function RecordsSection({
         </option>
       ));
 
+  const bulkActions =
+    selection.length > 0 && !locked ? (
+      <>
+        <Button onClick={() => openBatch("update")}>批量编辑 {selection.length} 笔</Button>
+        <Button variant="danger" onClick={() => openBatch("delete")}>
+          批量删除 {selection.length} 笔
+        </Button>
+        <Button onClick={() => setSelection([])}>取消选择</Button>
+      </>
+    ) : null;
+
   return (
-    <section className="hu-stack" aria-label="流水">
-      <div className="hu-toolbar">
-        <h2>流水</h2>
-        <Button disabled={locked} onClick={() => setImportOpen(true)}>
-          导入账单
-        </Button>
-        <Button disabled={action.working} onClick={() => void exportSelection()}>
-          导出筛选 CSV
-        </Button>
-        <Button disabled={locked} onClick={() => setReconciliation({ mode: "merge" })}>
-          去重
-        </Button>
-        <Button disabled={locked} onClick={() => setReconciliation({ mode: "offset" })}>
-          查找平账
-        </Button>
+    <LedgerLayout
+      title="流水"
+      actions={
         <Button icon={Plus} variant="primary" disabled={locked || !view.accounts.some(({ status }) => status === "active")} onClick={() => setEditor({ book: view.book })}>
           记一笔
         </Button>
-      </div>
+      }
+      toolbarStart={
+        <>
+          <Button disabled={locked} onClick={() => setImportOpen(true)}>
+            导入账单
+          </Button>
+          <Button disabled={action.working} onClick={() => void exportSelection()}>
+            导出筛选 CSV
+          </Button>
+          <Button disabled={locked} onClick={() => setReconciliation({ mode: "merge" })}>
+            去重
+          </Button>
+          <Button disabled={locked} onClick={() => setReconciliation({ mode: "offset" })}>
+            查找平账
+          </Button>
+        </>
+      }
+      toolbarEnd={
+        <div className="ledger-option">
+          <ChoiceSwitch
+            label="包含已平账流水"
+            checked={includeOffset}
+            onChange={(checked) => {
+              if (!checked) setOnlyOffset(false);
+              setFilters(({ offset: _offset, ...remaining }) => (checked ? remaining : { ...remaining, offset: false }));
+              setPage(1);
+              setSelection([]);
+            }}
+          />
+          <span aria-hidden>包含已平账流水</span>
+        </div>
+      }
+    >
       <form key={formVersion} className="hu-stack" aria-label="筛选流水" onSubmit={applyFilters}>
         <div className="hu-toolbar">
           <LedgerField label="搜索流水">
             <input type="search" name="query" maxLength={500} />
           </LedgerField>
-          <CalendarDateField label="从" showLabel timeZone={book.timeZone} name="from" />
-          <CalendarDateField label="至" showLabel timeZone={book.timeZone} name="to" />
+          <CalendarDateRangeField label="流水期间" showLabel timeZone={book.timeZone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />
           <LedgerField label="类型">
             <Select name="type">
               <option value="">全部类型</option>
@@ -200,16 +238,16 @@ export function RecordsSection({
               ))}
             </Select>
           </LedgerField>
+          <LedgerField label="账户">
+            <Select name="accountId">
+              <option value="">全部</option>
+              {optionAccounts}
+            </Select>
+          </LedgerField>
         </div>
         <details>
           <summary>更多筛选</summary>
           <div className="hu-toolbar">
-            <LedgerField label="账户">
-              <Select name="accountId">
-                <option value="">全部</option>
-                {optionAccounts}
-              </Select>
-            </LedgerField>
             <LedgerField label="转入账户">
               <Select name="toAccountId">
                 <option value="">全部</option>
@@ -236,13 +274,10 @@ export function RecordsSection({
                 {dictionaryOptions("tag")}
               </Select>
             </LedgerField>
-            <LedgerField label="平账状态">
-              <Select name="offset">
-                <option value="">全部</option>
-                <option value="yes">已平账</option>
-                <option value="no">未平账</option>
-              </Select>
-            </LedgerField>
+            <label className="ledger-option">
+              <input type="checkbox" checked={onlyOffset} disabled={!includeOffset} onChange={(event) => setOnlyOffset(event.currentTarget.checked)} />
+              只看已平账流水
+            </label>
             <LedgerField label="最小金额">
               <input name="min" inputMode="decimal" />
             </LedgerField>
@@ -263,6 +298,8 @@ export function RecordsSection({
             onClick={() => {
               setFilters({});
               setFormVersion(formVersion + 1);
+              setDates(null);
+              setOnlyOffset(false);
               setPage(1);
               setLocalError(undefined);
               setSelection([]);
@@ -283,14 +320,6 @@ export function RecordsSection({
             <div className="hu-toolbar">
               <h3>流水明细</h3>
               <p role="status">{data.total} 笔</p>
-              {selection.length > 0 && !locked && (
-                <>
-                  <Button onClick={() => openBatch("update")}>批量编辑 {selection.length} 笔</Button>
-                  <Button variant="danger" onClick={() => openBatch("delete")}>
-                    批量删除 {selection.length} 笔
-                  </Button>
-                </>
-              )}
             </div>
             {data.totals.length > 0 && (
               <ul aria-label="筛选汇总">
@@ -307,21 +336,16 @@ export function RecordsSection({
               label="流水明细"
               rows={data.rows}
               rowKey={(row) => row.record.id}
-              empty={<p>没有匹配的流水。</p>}
-              columns={[
-                {
-                  id: "select",
-                  header: "选择",
-                  cell: (row) => (
-                    <input
-                      type="checkbox"
-                      aria-label={`选择 ${row.title}`}
-                      disabled={locked}
-                      checked={selection.some(({ record }) => record.id === row.record.id)}
-                      onChange={(event) => setSelection(event.currentTarget.checked ? [...selection, row] : selection.filter(({ record }) => record.id !== row.record.id))}
-                    />
-                  ),
+              empty={<p>{Object.keys(filters).length ? "没有匹配的流水。" : "还没有流水。"}</p>}
+              {...(!locked && {
+                selection: {
+                  keys: new Set(selection.map(({ record }) => record.id)),
+                  onChange: changeSelection,
+                  actions: bulkActions,
                 },
+              })}
+              toolbar={bulkActions && <div className="hu-toolbar">{bulkActions}</div>}
+              columns={[
                 {
                   id: "title",
                   header: "事项",
@@ -343,7 +367,7 @@ export function RecordsSection({
                     return record.type === "transfer" ? name(record.fromAccountId) + " → " + name(record.toAccountId) : name(record.accountId);
                   },
                 },
-                { id: "amount", header: "金额", cell: ({ record }) => amount(record) },
+                { id: "amount", header: "金额", compact: true, className: "ledger-amount", cell: ({ record }) => amount(record) },
                 {
                   id: "actions",
                   header: "操作",
@@ -462,7 +486,7 @@ export function RecordsSection({
           </form>
         </Dialog>
       )}
-    </section>
+    </LedgerLayout>
   );
 }
 
@@ -486,24 +510,11 @@ function LinkedRecord({ book, recordId, close }: { book: Book; recordId: string;
 
 const cardLabels = { summary: "本月汇总", recent: "最近流水", balances: "账户余额" };
 
-export function Overview({
-  book,
-  readOnly,
-  openResource,
-  onSection,
-  onRecord,
-  onCycle,
-}: {
-  book: Book;
-  readOnly: boolean;
-  openResource(path: string): void;
-  onSection(section: string): void;
-  onRecord(): void;
-  onCycle(target: CycleTarget): void;
-}) {
+export function Overview({ book, readOnly, openResource, onSection, onCycle }: { book: Book; readOnly: boolean; openResource(path: string): void; onSection(section: string): void; onCycle(target: CycleTarget): void }) {
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
   const prefs = useCapability<{ revision: string; cards: ReportCards }>("ledger.reports.preferences", { bookId: book.id });
   const action = useLedgerAction();
+  const [recordBook, setRecordBook] = useState<Book>();
   const [draft, setDraft] = useState<{ revision: string; cards: ReportCards } | null>(null);
   const cards = prefs.data?.cards ?? defaultCards;
   const open = book.status === "active" && !readOnly;
@@ -532,79 +543,81 @@ export function Overview({
     if (updated) setDraft(null);
   }
   return (
-    <section className="hu-stack" aria-label="账本总览">
-      <div className="hu-toolbar">
-        <h2>{book.name}</h2>
-        <Button icon={Plus} variant="primary" disabled={!open} onClick={onRecord}>
+    <LedgerLayout
+      title={book.name}
+      label="账本总览"
+      actions={
+        <Button icon={Plus} variant="primary" disabled={!open || !accounts.data?.accounts.some(({ status }) => status === "active")} onClick={() => setRecordBook(accounts.data?.book)}>
           记一笔
         </Button>
-        <FinancialNotesButton book={book} owner={{ kind: "book" }} title={book.name} readOnly={readOnly} openResource={openResource} />
-        {open && prefs.data ? (
-          <Button
-            onClick={() => {
-              action.clearError();
-              setDraft(structuredClone(prefs.data!));
-            }}
-          >
-            调整总览卡片
-          </Button>
-        ) : null}
-      </div>
-      <p>
-        默认币种 {book.defaultCurrency} · 业务时区 {book.timeZone}
-        {book.status === "archived" ? " · 已归档" : ""}
-      </p>
+      }
+      toolbarStart={
+        <>
+          <FinancialNotesButton book={book} owner={{ kind: "book" }} title={book.name} readOnly={readOnly} openResource={openResource} />
+          {open && prefs.data ? (
+            <Button
+              onClick={() => {
+                action.clearError();
+                setDraft(structuredClone(prefs.data!));
+              }}
+            >
+              调整总览卡片
+            </Button>
+          ) : null}
+        </>
+      }
+      toolbarEnd={
+        <span className="muted">
+          {book.defaultCurrency} · {book.timeZone}
+          {book.status === "archived" ? " · 已归档" : ""}
+        </span>
+      }
+    >
       {accounts.error || records.error || prefs.error ? <p role="alert">{accounts.error?.message ?? records.error?.message ?? prefs.error?.message}</p> : null}
-      {cards
-        .filter(({ visible }) => visible)
-        .map(({ id }) => (
-          <section key={id} className="hu-stack">
-            <div className="hu-toolbar">
-              <h3>{cardLabels[id]}</h3>
-              <Button onClick={() => onSection(id === "summary" ? "reports" : id === "recent" ? "records" : "accounts")}>{id === "summary" ? "查看报表" : id === "recent" ? "全部流水" : "管理账户"}</Button>
-            </div>
-            {id === "summary" && records.data ? (
-              records.data.totals.length ? (
-                records.data.totals.map((total) => (
-                  <dl key={total.currency} aria-label={total.currency + " 本月汇总"}>
-                    <dt>本月收入</dt>
-                    <dd>{displayMoney(total.incomeMinor, total.currency)}</dd>
-                    <dt>本月支出</dt>
-                    <dd>{displayMoney(total.expenseMinor, total.currency)}</dd>
-                    <dt>本月净收入</dt>
-                    <dd>{displayMoney(total.netMinor, total.currency)}</dd>
-                  </dl>
-                ))
-              ) : (
-                <p>本月暂无收支。</p>
-              )
-            ) : null}
-            {id === "summary" && day ? <OverviewReportCharts book={book} today={day} /> : null}
-            {id === "recent" && records.data ? (
-              records.data.rows.length ? (
-                <ul>
-                  {records.data.rows.map((row) => (
-                    <li key={row.record.id}>
-                      {row.title} · {amount(row.record)}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>本月还没有流水。</p>
-              )
-            ) : null}
-            {id === "balances" && accounts.data ? (
-              <ul>
-                {accounts.data.accounts.map((account) => (
-                  <li key={account.id}>
-                    {account.name} · {displayMoney(account.balanceMinor, account.currency)}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
+      {cards.some(({ id, visible }) => id === "summary" && visible) &&
+        records.data &&
+        (records.data.totals.length ? (
+          records.data.totals.map((total) => <LedgerMoneySummary key={total.currency} label="本月" {...total} />)
+        ) : (
+          <LedgerMoneySummary label="本月" currency={book.defaultCurrency} incomeMinor="0" expenseMinor="0" netMinor="0" />
         ))}
+      <div className="ledger-chart-grid">
+        {cards
+          .filter(({ visible }) => visible)
+          .flatMap(({ id }) => {
+            if (id === "summary") return day ? [<OverviewReportCharts key={id} book={book} today={day} openReports={() => onSection("reports")} />] : [];
+            return [
+              <Card key={id} title={cardLabels[id]} actions={<Button onClick={() => onSection(id === "recent" ? "records" : "accounts")}>{id === "recent" ? "全部流水" : "管理账户"}</Button>}>
+                {id === "recent" && records.data ? (
+                  records.data.rows.length ? (
+                    <dl className="ledger-money-list">
+                      {records.data.rows.map(({ record, title }) => (
+                        <div key={record.id}>
+                          <dt>{title}</dt>
+                          <dd className="ledger-amount">{amount(record)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <p>本月还没有流水。</p>
+                  )
+                ) : null}
+                {id === "balances" && accounts.data && (
+                  <dl className="ledger-money-list">
+                    {accounts.data.accounts.map((account) => (
+                      <div key={account.id}>
+                        <dt>{account.name}</dt>
+                        <dd className="ledger-amount">{displayMoney(account.balanceMinor, account.currency)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </Card>,
+            ];
+          })}
+      </div>
       <OverviewActivityCards book={book} openBudgets={() => onSection("budgets")} openCycles={onCycle} />
+      {recordBook && accounts.data && <RecordEditor book={recordBook} view={accounts.data} onClose={() => setRecordBook(undefined)} />}
       {draft ? (
         <Dialog
           open
@@ -643,6 +656,6 @@ export function Overview({
           </ul>
         </Dialog>
       ) : null}
-    </section>
+    </LedgerLayout>
   );
 }
