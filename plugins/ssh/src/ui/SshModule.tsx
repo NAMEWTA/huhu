@@ -20,7 +20,7 @@ import { HostRecordActionDialog } from "./HostRecordActionDialog.js";
 import { KnownHostsPanel } from "./KnownHostsPanel.js";
 import { AuthenticationDialog } from "./AuthenticationDialog.js";
 import { KeyLibraryPanel } from "./KeyLibraryPanel.js";
-import { authAvailability, authLabels, isManagedHost, type Host, type ManagedHost } from "./host-record.js";
+import { authAvailability, authLabels, type ManagedHost } from "./host-record.js";
 import { WorkspaceLibrary } from "./WorkspaceLibrary.js";
 import { ForwardingPanel } from "./ForwardingPanel.js";
 import { MonitorDashboard } from "./MonitorDashboard.js";
@@ -81,7 +81,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const qc = useQueryClient();
   const desktop = Boolean(desktopHost());
   const { fileOpenMode, hiddenNavigation } = useDevicePreferences();
-  const hosts = useCapability<Host[]>("ssh.hosts.list", {});
+  const hosts = useCapability<ManagedHost[]>("ssh.hosts.list", {});
   const directory = useCapability<z.output<typeof DirectoryView>>("ssh.hosts.directory", {});
   const connections = useCapability<ConnectionStatus[]>(CONNECTIONS, {});
   const refetchConnections = connections.refetch;
@@ -124,7 +124,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const recoveredHostId = connections.data?.find((status) => (status.state === "waiting" || status.state === "auth-waiting") && !status.workspace && !status.purpose)?.hostId;
   const host = (hosts.data ?? []).find((h) => h.id === (sel ?? recoveredHostId)) ?? hosts.data?.[0] ?? null;
   const execResult = result?.hostId === host?.id ? result : null;
-  const outbound = useCapability<OutboundProxySummary>("ssh.outboundProxies.preview", host ? { hostId: host.id } : {}, { enabled: Boolean(host && isManagedHost(host)) });
+  const outbound = useCapability<OutboundProxySummary>("ssh.outboundProxies.preview", host ? { hostId: host.id } : {}, { enabled: Boolean(host) });
   const shells = useCapability<Shell[]>("ssh.shells.list", host ? { hostId: host.id } : {});
   const jobs = useCapability<{ jobId: string; state: string }[]>("ssh.jobs.list", host ? { hostId: host.id } : {});
   const ownShells = shells.data?.filter(({ source, id }) => source !== "external" && !closedShellTabs.has(id)) ?? [];
@@ -173,7 +173,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
 
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-  async function connect(h: Pick<Host, "id">) {
+  async function connect(h: Pick<ManagedHost, "id">) {
     setConnectError(null);
     setRequestHost(h.id);
     setSel(h.id);
@@ -319,7 +319,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const audit = useCapability<{ at: string; action: string; hostId: string; result?: string; detail?: string }[]>("ssh.audit.list", { limit: 100 });
   const searchTerms = hostSearchTerms(query);
   const shown = (hosts.data ?? []).filter((h) => matchesHostSearch(h, searchTerms));
-  let nextRoute: Host[] = [];
+  let nextRoute: ManagedHost[] = [];
   if (host) {
     try {
       nextRoute = routeForHost(new Map(hosts.data?.map((item) => [item.id, item])), host.id).slice(0, -1);
@@ -327,7 +327,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       // The route editor displays missing or invalid configuration separately from the last connection.
     }
   }
-  async function disconnect(h: Host, attemptId?: string) {
+  async function disconnect(h: ManagedHost, attemptId?: string) {
     setConnectError(null);
     try {
       await engine.call("ssh.disconnect", { hostId: h.id, ...(attemptId && { attemptId }) }, { write: true });
@@ -348,7 +348,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     }
     showFileView(true);
   }
-  async function openHostFiles(h: Host) {
+  async function openHostFiles(h: ManagedHost) {
     if (openingFiles) return;
     setSel(h.id);
     setTab("overview");
@@ -480,7 +480,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       />,
     );
   if (showDirectory) {
-    function openFromDirectory(h: Host) {
+    function openFromDirectory(h: ManagedHost) {
       setSel(h.id);
       setActiveShell(null);
       setResult(null);
@@ -603,7 +603,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               {byHost.get(h.id)?.state === "waiting" ? <Badge tone="warning">待核对</Badge> : null}
               {byHost.get(h.id)?.state === "auth-waiting" ? <Badge tone="warning">待认证</Badge> : null}
               {byHost.get(h.id)?.state === "key-changed" ? <Badge tone="danger">密钥变化</Badge> : null}
-              {!isManagedHost(h) && <Badge tone="warning">需要修复</Badge>}
               <span className={`hu-execution-status-dot ${byHost.get(h.id)?.state === "connected" ? "connected" : "disconnected"}`} aria-label={byHost.get(h.id)?.state === "connected" ? t.connected : t.notConnected} />
             </button>
           ))}
@@ -661,7 +660,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               ) : null}
               {host &&
                 tab === "overview" &&
-                isManagedHost(host) &&
                 (openingFiles ? (
                   <>
                     {openingFileSession && dismissed && <Button onClick={() => setDismissed(null)}>继续打开文件</Button>}
@@ -708,7 +706,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 ) : connecting ? (
                   <Button onClick={() => void disconnect(host)}>{reconnect ? "取消自动重连" : "取消连接"}</Button>
                 ) : (
-                  <Button variant="primary" icon={Cable} disabled={!isManagedHost(host)} onClick={() => void connect(host)}>
+                  <Button variant="primary" icon={Cable} onClick={() => void connect(host)}>
                     {t.connect}
                   </Button>
                 )
@@ -933,22 +931,20 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 <span>会话策略</span>
                 <code>独立 PTY / Exec · 用户断开后撤销租约</code>
               </div>
-              {isManagedHost(host) ? (
-                <div className="row">
-                  <span className="hu-flex-fill" />
-                  <Button data-testid="ssh-host-edit" onClick={() => setHostAction({ kind: "edit", host })}>
-                    编辑主机
-                  </Button>
-                  {desktop ? (
-                    <>
-                      <Button onClick={() => setHostAction({ kind: "copy", host })}>复制主机</Button>
-                      <Button variant="danger" onClick={() => setHostAction({ kind: "remove", host })}>
-                        删除主机
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
-              ) : null}
+              <div className="row">
+                <span className="hu-flex-fill" />
+                <Button data-testid="ssh-host-edit" onClick={() => setHostAction({ kind: "edit", host })}>
+                  编辑主机
+                </Button>
+                {desktop ? (
+                  <>
+                    <Button onClick={() => setHostAction({ kind: "copy", host })}>复制主机</Button>
+                    <Button variant="danger" onClick={() => setHostAction({ kind: "remove", host })}>
+                      删除主机
+                    </Button>
+                  </>
+                ) : null}
+              </div>
             </section>
           </div>
         ) : host && tab === "exec" ? (

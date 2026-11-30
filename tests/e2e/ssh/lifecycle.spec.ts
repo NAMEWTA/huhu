@@ -1,4 +1,5 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -128,6 +129,32 @@ test("H12.1 Engine 异常退出释放转发并留下唯一传输终态，原工�
     }
   } finally {
     await server.close();
+  }
+});
+
+test("H12.1 旧主机保留原件且不会显示在 SSH 工作台", async () => {
+  const hostId = "legacy-candidate-host";
+  const oldName = "仅存在于旧 SSH 数据";
+  const oldFile = path.join(".huhu", "ssh", "hosts", `${hostId}.json`);
+  const original = JSON.stringify({ id: hostId, name: oldName, host: "legacy.invalid", user: "fixture", auth: { kind: "password", secretRef: "safe://synthetic-legacy" } });
+  const { page, vault, close } = await openApp({}, (root) => {
+    const file = path.join(root, oldFile);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, original);
+  });
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
+    const workbench = page.getByTestId("ssh-module");
+    await expect(workbench.getByRole("button", { name: "新增主机", exact: true }).first()).toBeVisible();
+    await expect(workbench.getByText(oldName, { exact: true })).toHaveCount(0);
+    await expect(workbench.getByText("需要修复", { exact: true })).toHaveCount(0);
+    expect(await desktopCall(page, "ssh.hosts.list")).toEqual([]);
+    await expect(desktopCall(page, "ssh.connect", { hostId })).rejects.toThrow("NOT_FOUND");
+    await expect(desktopCall(page, "ssh.sftp.list", { hostId })).rejects.toThrow("INVALID_INPUT");
+    expect(await readFile(path.join(vault, oldFile), "utf8")).toBe(original);
+  } finally {
+    await close();
   }
 });
 

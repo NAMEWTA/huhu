@@ -6,7 +6,7 @@ import { SshHostProfile } from "../auth-profile.js";
 import { importFormats, MAX_BYTES } from "../../shared/host-import.js";
 import { importIssueCodes, MAX_RECORDS, type ImportIssue } from "./input.js";
 import { hostEndpoint, hostName, previewHostImport } from "./preview.js";
-import type { HostConfigurations, HostRecord, SshCredentialHost } from "../host-configurations.js";
+import type { HostConfigurations, ManagedHost, SshCredentialHost } from "../host-configurations.js";
 import type { HostDirectory } from "../directory.js";
 import { type HostIntents, withIntentSeal } from "../host-intents.js";
 import { externalSshOwner, visibleSshRoutes } from "../public-resources.js";
@@ -100,7 +100,7 @@ export const hostImportConfirmDescriptor = defineCapabilityDescriptor({
 
 const publicIssue = ({ code, location }: ImportIssue) => ({ code, ...(location && { location }) });
 
-function plan(input: Confirm, current: HostRecord[], external = false) {
+function plan(input: Confirm, current: ManagedHost[], external = false) {
   const choices = new Set(input.selected.map(({ index }) => index));
   if (choices.size !== input.selected.length) throw errors.invalidInput("同一行只可选择一次");
   const original = new Map(parseSource(input.source, []).rows.map((row) => [row.index, row]));

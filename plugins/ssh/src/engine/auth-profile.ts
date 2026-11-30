@@ -19,13 +19,6 @@ export const SshHostProfile = z.object({
   keepaliveCountMax: z.int().min(0).max(1000).optional(),
 });
 export type SshHostProfile = z.infer<typeof SshHostProfile>;
-const LegacyProfile = { ...SshHostProfile.shape, jumpHostIds: z.array(z.string()).default([]) };
-const legacyAuthKind = z.enum(["key", "password", "agent"]);
-export const LegacyHostRecord = z.object({ ...LegacyProfile, id: z.string(), auth: z.object({ kind: legacyAuthKind }) });
-export const LegacyHostView = LegacyHostRecord.extend({
-  auth: z.object({ kind: legacyAuthKind, source: z.literal("legacy") }),
-  repairRequired: z.literal(true),
-});
 
 const CredentialPatch = z.discriminatedUnion("action", [
   z.strictObject({ purpose: Purpose, action: z.literal("keep") }),

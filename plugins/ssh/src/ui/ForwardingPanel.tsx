@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { FORWARD_BIND, ForwardMode, SaveForward, forwardLabels, type ForwardRule, type ForwardRun } from "../shared/forwarding.js";
 import type { HostKeyPrompt } from "../shared/trust.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
-import type { Host } from "./host-record.js";
+import type { ManagedHost } from "./host-record.js";
 
 const RULES = "ssh.forwarding.rules.list";
 const RUNS = "ssh.forwarding.runs.list";
@@ -53,7 +53,7 @@ function RunningState({ run }: { run?: ForwardRun | undefined }) {
   );
 }
 
-function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { previous?: ForwardRule; hosts: Host[]; active: boolean; busy: boolean; error: string; cancel(): void; save(draft: SaveForward): void }) {
+function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { previous?: ForwardRule; hosts: ManagedHost[]; active: boolean; busy: boolean; error: string; cancel(): void; save(draft: SaveForward): void }) {
   const [mode, setMode] = useState<ForwardMode>(previous?.mode ?? "local");
   const [automatic, setAutomatic] = useState(previous?.listenPort === 0);
   const [validation, setValidation] = useState("");
@@ -186,7 +186,7 @@ function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { pr
   );
 }
 
-export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: Host[]; onBack(): void; onReview(prompt: HostKeyPrompt): void; onPlan?: ((planId: string) => void) | undefined }) {
+export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: ManagedHost[]; onBack(): void; onReview(prompt: HostKeyPrompt): void; onPlan?: ((planId: string) => void) | undefined }) {
   const engine = useEngine();
   const rules = useCapability<ForwardRule[]>(RULES, {});
   const runs = useCapability<ForwardRun[]>(RUNS, {});

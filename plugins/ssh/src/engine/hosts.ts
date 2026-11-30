@@ -1,11 +1,6 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
 import { errors } from "@huhu/contracts";
-import type { z } from "zod";
-import { LegacyHostRecord, type LegacyHostView, type SshHostProfile } from "./auth-profile.js";
+import type { SshHostProfile } from "./auth-profile.js";
 import { validateConfiguredRoutes } from "../shared/route.js";
-
-export type LegacyHost = z.infer<typeof LegacyHostView>;
 
 export function validateHost<T extends SshHostProfile>(input: T, id: string, all: (Pick<SshHostProfile, "jumpHostIds"> & { id: string })[]): T {
   if (!input.name.trim()) throw errors.invalidInput("显示名称必填");
@@ -19,24 +14,4 @@ export function validateHost<T extends SshHostProfile>(input: T, id: string, all
   graph.set(id, { id, jumpHostIds: input.jumpHostIds });
   validateConfiguredRoutes(graph, new Set([id]));
   return { ...input, name: input.name.trim(), host: input.host.trim(), user: input.user.trim() };
-}
-
-/** 只读旧主机位置。保留原文件，仅返回需要修复的脱敏目录条目。 */
-export class HostStore {
-  constructor(private readonly dir: string) {}
-
-  list(): LegacyHost[] {
-    if (!existsSync(this.dir)) return [];
-    return readdirSync(this.dir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && /^[a-zA-Z0-9_-]+\.json$/.test(entry.name))
-      .flatMap(({ name: f }): LegacyHost[] => {
-        try {
-          const host = LegacyHostRecord.parse(JSON.parse(readFileSync(path.join(this.dir, f), "utf8")) as unknown);
-          return `${host.id}.json` === f ? [{ ...host, auth: { kind: host.auth.kind, source: "legacy" }, repairRequired: true }] : [];
-        } catch {
-          return [];
-        }
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
 }

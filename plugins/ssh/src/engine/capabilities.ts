@@ -1,7 +1,7 @@
 import { defineCapabilityDescriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { ConnectionStatus, KnownHostKey } from "../shared/trust.js";
-import { ConfigureHost, CopyHost, HostAuthSummary, HostMutationBinding, HostRevision, LegacyHostView, ManagedHostView, PublicHostMutation } from "./auth-profile.js";
+import { ConfigureHost, CopyHost, HostAuthSummary, HostMutationBinding, HostRevision, ManagedHostView, PublicHostMutation } from "./auth-profile.js";
 import { DirectoryMutationRequest, DirectoryQuery, DirectoryView, PublicDirectoryMutation } from "./directory-schema.js";
 import { hostImportConfirmDescriptor, hostImportPreviewDescriptor } from "./import/capability.js";
 import { sshAuthenticationDescriptor } from "./authentication-capability.js";
@@ -82,8 +82,6 @@ export const WorkspaceTemplateReceipt = z.strictObject({ id: WorkspaceTemplate.s
 export const MonitorPanelReceipt = MonitorPanel.pick({ id: true, revision: true });
 const desktopHost = { ...ssh, desktopOnly: true, scope: "admin", risk: "high" } as const;
 const hostBinding = HostMutationBinding.partial().shape;
-const LegacySftpHost = z.object({ hostId: z.string(), fileSessionId: z.never().optional() });
-const fileTarget = <T extends z.ZodRawShape>(shape: T) => z.union([FileSessionId.extend(shape), LegacySftpHost.extend(shape)]);
 const Size = z.object({ size: z.number() });
 
 export const sshCapabilityDescriptors = {
@@ -786,7 +784,7 @@ export const sshCapabilityDescriptors = {
     scope: "read",
     risk: "normal",
     input: z.object({}),
-    output: z.array(z.union([ManagedHostView, LegacyHostView, PublicHostView])),
+    output: z.array(z.union([ManagedHostView, PublicHostView])),
   }),
   hostsConfigure: defineCapabilityDescriptor({
     ...desktopHost,
@@ -1110,7 +1108,7 @@ export const sshCapabilityDescriptors = {
     description: "列出已连接主机上的指定目录，省略路径时列出登录目录。",
     scope: "read",
     risk: "normal",
-    input: fileTarget({ path: z.string().default("") }),
+    input: FileSessionId.extend({ path: z.string().default("") }),
     output: FileDirectory,
   }),
   sftpRead: defineCapabilityDescriptor({
@@ -1120,7 +1118,7 @@ export const sshCapabilityDescriptors = {
     description: "读取已连接主机上的文本文件，返回正文和大小。",
     scope: "read",
     risk: "high",
-    input: fileTarget({ path: z.string() }),
+    input: FileSessionId.extend({ path: z.string() }),
     output: z.object({ text: z.string(), size: z.number() }),
   }),
   sftpWrite: defineCapabilityDescriptor({
@@ -1131,7 +1129,7 @@ export const sshCapabilityDescriptors = {
     scope: "write",
     risk: "high",
     idempotency: "handler",
-    input: fileTarget({ path: z.string(), text: z.string().max(2 * 1024 * 1024), overwrite: z.boolean().default(false), expectedRevision: TargetRevision.optional(), ...FileIntentFields }),
+    input: FileSessionId.extend({ path: z.string(), text: z.string().max(2 * 1024 * 1024), overwrite: z.boolean().default(false), expectedRevision: TargetRevision.optional(), ...FileIntentFields }),
     output: Size,
   }),
   sftpUpload: defineCapabilityDescriptor({
@@ -1143,7 +1141,7 @@ export const sshCapabilityDescriptors = {
     risk: "high",
     timeoutMs: 30 * 60_000,
     idempotency: "handler",
-    input: z.union([UploadBytes, fileTarget({ localPath: z.string(), remotePath: z.string(), overwrite: z.boolean().default(false) })]),
+    input: z.union([UploadBytes, FileSessionId.extend({ localPath: z.string(), remotePath: z.string(), overwrite: z.boolean().default(false) })]),
     output: Size,
   }),
   sftpDownload: defineCapabilityDescriptor({
@@ -1154,18 +1152,18 @@ export const sshCapabilityDescriptors = {
     scope: "execute",
     risk: "high",
     timeoutMs: 30 * 60_000,
-    input: z.union([DownloadBytes, fileTarget({ remotePath: z.string(), localPath: z.string(), overwrite: z.boolean().default(false) })]),
+    input: z.union([DownloadBytes, FileSessionId.extend({ remotePath: z.string(), localPath: z.string(), overwrite: z.boolean().default(false) })]),
     output: z.union([DownloadPage, Size]),
   }),
   sftpCancel: defineCapabilityDescriptor({
     ...resource,
     name: "ssh.sftp.cancel",
     title: "取消文件传输",
-    description: "取消指定主机当前的上传或下载。",
+    description: "取消原文件会话的上传或下载。",
     scope: "execute",
     risk: "high",
     idempotency: "handler",
-    input: z.union([TransferHandle.extend(FileIntentFields), fileTarget({})]),
+    input: z.union([TransferHandle.extend(FileIntentFields), FileSessionId]),
     output: z.object({ cancelled: z.boolean() }),
   }),
   sftpMkdir: defineCapabilityDescriptor({
@@ -1176,7 +1174,7 @@ export const sshCapabilityDescriptors = {
     scope: "write",
     risk: "normal",
     idempotency: "handler",
-    input: fileTarget({ path: z.string(), ...FileIntentFields }),
+    input: FileSessionId.extend({ path: z.string(), ...FileIntentFields }),
     output: Ok,
   }),
   sftpRename: defineCapabilityDescriptor({
@@ -1187,7 +1185,7 @@ export const sshCapabilityDescriptors = {
     scope: "write",
     risk: "high",
     idempotency: "handler",
-    input: fileTarget({ from: z.string(), to: z.string(), overwrite: z.boolean().default(false), expectedRevision: TargetRevision.optional(), expectedDestinationRevision: TargetRevision.optional(), ...FileIntentFields }),
+    input: FileSessionId.extend({ from: z.string(), to: z.string(), overwrite: z.boolean().default(false), expectedRevision: TargetRevision.optional(), expectedDestinationRevision: TargetRevision.optional(), ...FileIntentFields }),
     output: Ok,
   }),
   sftpDelete: defineCapabilityDescriptor({
@@ -1198,7 +1196,7 @@ export const sshCapabilityDescriptors = {
     scope: "write",
     risk: "high",
     idempotency: "handler",
-    input: fileTarget({ path: z.string(), expectedRevision: TargetRevision.optional(), ...FileIntentFields }),
+    input: FileSessionId.extend({ path: z.string(), expectedRevision: TargetRevision.optional(), ...FileIntentFields }),
     output: Ok,
   }),
   shellsOpen: defineCapabilityDescriptor({

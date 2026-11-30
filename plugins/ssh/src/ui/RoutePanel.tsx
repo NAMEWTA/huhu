@@ -5,7 +5,7 @@ import type { ConfigureHost } from "../engine/auth-profile.js";
 import type { EditHostRoutes, HostRouteEditResult, HostRouteImpact } from "../engine/route-edits.js";
 import { maxRouteEditTargets } from "../shared/route.js";
 import { routeForHost } from "../shared/route.js";
-import { isManagedHost, type Host, type ManagedHost } from "./host-record.js";
+import { type ManagedHost } from "./host-record.js";
 import { ConfigSyncPanel } from "./ConfigSyncPanel.js";
 import { OutboundProxyPanel } from "./OutboundProxyPanel.js";
 import { DeviceProxyCommand } from "./DeviceProxyCommand.js";
@@ -25,12 +25,11 @@ function routeDescription(hosts: Map<string, ManagedHost>, host: ManagedHost): s
   }
 }
 
-function matchesHost(host: Host, query: string) {
+function matchesHost(host: ManagedHost, query: string) {
   return `${host.name} ${host.user}@${host.host}`.toLowerCase().includes(query.trim().toLowerCase());
 }
 
-function jumpIssue(graph: ReadonlyMap<string, ManagedHost>, candidate: Host, targets: ReadonlySet<string>) {
-  if (!isManagedHost(candidate)) return "旧式主机需要修复";
+function jumpIssue(graph: ReadonlyMap<string, ManagedHost>, candidate: ManagedHost, targets: ReadonlySet<string>) {
   if (targets.has(candidate.id)) return "目标不能用自身作为跳板";
   try {
     if (routeForHost(graph, candidate.id).some(({ id }) => targets.has(id))) return "会形成循环";
@@ -46,7 +45,7 @@ export function RoutePanel({
   onBack,
   onChanged,
 }: {
-  hosts: readonly Host[];
+  hosts: readonly ManagedHost[];
   connections: ConnectionStatus[];
   defaultTargets?: readonly string[] | undefined;
   onBack(): void;
@@ -63,23 +62,17 @@ export function RoutePanel({
   const [draftRelays, setDraftRelays] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState(() => {
     const targets = new Set(defaultTargets);
-    return new Map(
-      hosts
-        .filter(isManagedHost)
-        .filter(({ id }) => targets.has(id))
-        .map(({ id, name, revision }) => [id, { name, revision }]),
-    );
+    return new Map(hosts.filter(({ id }) => targets.has(id)).map(({ id, name, revision }) => [id, { name, revision }]));
   });
   const [jumpQuery, setJumpQuery] = useState("");
   const [batchJump, setBatchJump] = useState("");
   const [ifExists, setIfExists] = useState<"skip" | "replace">("skip");
   const [feedback, setFeedback] = useState<{ error: boolean; text: string; items?: { id: string; text: string }[] }>();
   const [confirmation, setConfirmation] = useState<{ impact: HostRouteImpact; confirm(): void }>();
-  const managed = hosts.filter(isManagedHost);
   const knownIds = new Set(hosts.map(({ id }) => id));
-  const byId = new Map(managed.map((host) => [host.id, host]));
-  const configuredEdges = new Map(managed.map((host) => [host.id, { ...host, routeDisabled: undefined }]));
-  const visible = managed.filter((host) => matchesHost(host, query));
+  const byId = new Map(hosts.map((host) => [host.id, host]));
+  const configuredEdges = new Map(hosts.map((host) => [host.id, { ...host, routeDisabled: undefined }]));
+  const visible = hosts.filter((host) => matchesHost(host, query));
   const groups = new Map<string, ManagedHost[]>();
   for (const host of visible) {
     const group = groupByJump ? (host.jumpHostIds[0] ?? "") : "";
@@ -189,8 +182,8 @@ export function RoutePanel({
     }
   }
 
-  if (sync) return <ConfigSyncPanel hosts={managed} onBack={() => setSync(false)} onChanged={onChanged} />;
-  if (sharing) return <ProxySharePanel hosts={managed} connections={connections} onBack={() => setSharing(false)} />;
+  if (sync) return <ConfigSyncPanel hosts={hosts} onBack={() => setSync(false)} onChanged={onChanged} />;
+  if (sharing) return <ProxySharePanel hosts={hosts} connections={connections} onBack={() => setSharing(false)} />;
   return (
     <section className="hu-view-content">
       {confirmation && (

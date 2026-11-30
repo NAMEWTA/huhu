@@ -3,14 +3,14 @@ import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { KnownHostAuthorities, KnownHostAuthority } from "../shared/trust.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
-import { isManagedHost, type Host, type ManagedHost } from "./host-record.js";
+import { type ManagedHost } from "./host-record.js";
 
 type Change = { kind: "add"; revision: string | null; hosts: ManagedHost[] } | { kind: "remove"; revision: string | null; authority: KnownHostAuthority };
 
 export function HostAuthoritiesPanel() {
   const engine = useEngine();
   const trust = useCapability<KnownHostAuthorities>("ssh.knownHosts.authorities.list", {});
-  const hosts = useCapability<Host[]>("ssh.hosts.list", {});
+  const hosts = useCapability<ManagedHost[]>("ssh.hosts.list", {});
   const heading = useId();
   const form = useId();
   const hostField = useId();
@@ -21,7 +21,7 @@ export function HostAuthoritiesPanel() {
   const [change, setChange] = useState<Change>();
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
-  const managed = (hosts.data ?? []).filter(isManagedHost);
+  const managed = hosts.data ?? [];
 
   function edit(pending: Change) {
     setChange(pending);

@@ -12,7 +12,6 @@ import { registerSshConfigSync } from "./config-sync.js";
 import { HostDirectory } from "./directory.js";
 import { PublicDirectoryMutation } from "./directory-schema.js";
 import { registerSshDraft } from "./draft-connection.js";
-import { HostStore } from "./hosts.js";
 import { registerHostAuthorities } from "./host-authorities.js";
 import { HostConfigurations, hostPackageFile, type SshCredentialHost } from "./host-configurations.js";
 import { HostIntents, sealCredentialPatches } from "./host-intents.js";
@@ -64,7 +63,6 @@ import { ForwardPlans, forwardPlanObject } from "./forward-plans.js";
 import * as sftp from "./sftp.js";
 
 export { sshCapabilityDescriptors } from "./capabilities.js";
-export { HostStore } from "./hosts.js";
 export { SshManager } from "./manager.js";
 
 export function hasSavedSshHosts(files: HuhuApi["vault"]["files"], ids: readonly string[]): boolean {
@@ -83,7 +81,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   const root = path.join(api.vault.stateDir, "ssh");
   const relativeState = path.relative(api.vault.files.root, root);
   const stateInVault = !path.isAbsolute(relativeState) && relativeState !== ".." && !relativeState.startsWith(`..${path.sep}`);
-  const hosts = new HostConfigurations(new HostStore(path.join(root, "hosts")), credentialHost);
+  const hosts = new HostConfigurations(credentialHost);
   const directory = new HostDirectory(hosts, api.vault.files);
   const visibleHosts = (context: CapabilityContext) => readPortableHosts(api.vault.files, selectedSshHosts(context)).sort((left, right) => left.name.localeCompare(right.name));
   const templates = new WorkspaceTemplates(api.vault.files, hosts);
@@ -1059,26 +1057,22 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
       );
     }),
   );
-  const ownedFileId = ({ fileSessionId }: { fileSessionId?: string | undefined }) => {
-    if (!fileSessionId) throw errors.invalidInput("外部 SFTP 操作需要本主体的文件会话");
-    return fileSessionId;
-  };
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpList, (context, input) => {
       if (isWorkbenchCaller(context.caller)) return manager.sftpList(files.source(input), input.path, context.signal);
-      return publicFiles.withSftp(context, ownedFileId(input), (channel) => sftp.list(channel, input.path));
+      return publicFiles.withSftp(context, input.fileSessionId, (channel) => sftp.list(channel, input.path));
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpRead, (context, input) => {
       if (isWorkbenchCaller(context.caller)) return manager.sftpRead(files.source(input), input.path);
-      return publicFiles.withSftp(context, ownedFileId(input), (channel, signal) => sftp.readText(channel, input.path, signal));
+      return publicFiles.withSftp(context, input.fileSessionId, (channel, signal) => sftp.readText(channel, input.path, signal));
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpWrite, (context, input) => {
       if (isWorkbenchCaller(context.caller)) return manager.sftpWrite(files.source(input), input.path, input.text, input.overwrite);
-      return publicFiles.write(context, "ssh.sftp.write", { ...input, fileSessionId: ownedFileId(input) }, input.path, Buffer.from(input.text, "utf8"));
+      return publicFiles.write(context, "ssh.sftp.write", input, input.path, Buffer.from(input.text, "utf8"));
     }),
   );
   api.defineCapability(
@@ -1114,8 +1108,8 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpMkdir, async (context, input) => {
       if (!isWorkbenchCaller(context.caller)) {
-        const fileSessionId = ownedFileId(input);
-        return publicFiles.mutate(context, "ssh.sftp.mkdir", { ...input, fileSessionId }, { path: input.path }, sshCapabilityDescriptors.sftpMkdir.output, async (assertCurrent) => {
+        const { fileSessionId } = input;
+        return publicFiles.mutate(context, "ssh.sftp.mkdir", input, { path: input.path }, sshCapabilityDescriptors.sftpMkdir.output, async (assertCurrent) => {
           await publicFiles.withSftp(context, fileSessionId, (channel) => sftp.mkdir(channel, input.path, assertCurrent));
           return { ok: true as const };
         });
@@ -1127,10 +1121,10 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpRename, async (context, input) => {
       if (!isWorkbenchCaller(context.caller)) {
-        const fileSessionId = ownedFileId(input);
+        const { fileSessionId } = input;
         const { from, to, overwrite, expectedRevision, expectedDestinationRevision } = input;
         if (!expectedRevision || (overwrite && !expectedDestinationRevision)) throw errors.invalidInput("外部重命名需要原文件修订，覆盖时还需提供目标修订");
-        return publicFiles.mutate(context, "ssh.sftp.rename", { ...input, fileSessionId }, { from, to, overwrite, expectedRevision, expectedDestinationRevision }, sshCapabilityDescriptors.sftpRename.output, async (assertCurrent) => {
+        return publicFiles.mutate(context, "ssh.sftp.rename", input, { from, to, overwrite, expectedRevision, expectedDestinationRevision }, sshCapabilityDescriptors.sftpRename.output, async (assertCurrent) => {
           await publicFiles.withSftp(context, fileSessionId, async (channel) => {
             await assertEntryRevision(channel, from, expectedRevision);
             if (expectedDestinationRevision) await assertEntryRevision(channel, to, expectedDestinationRevision);
@@ -1146,10 +1140,10 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpDelete, async (context, input) => {
       if (!isWorkbenchCaller(context.caller)) {
-        const fileSessionId = ownedFileId(input);
+        const { fileSessionId } = input;
         const { path, expectedRevision } = input;
         if (!expectedRevision) throw errors.invalidInput("外部删除需要原文件修订");
-        return publicFiles.mutate(context, "ssh.sftp.delete", { ...input, fileSessionId }, { path, expectedRevision }, sshCapabilityDescriptors.sftpDelete.output, async (assertCurrent) => {
+        return publicFiles.mutate(context, "ssh.sftp.delete", input, { path, expectedRevision }, sshCapabilityDescriptors.sftpDelete.output, async (assertCurrent) => {
           await publicFiles.withSftp(context, fileSessionId, async (channel) => {
             await assertEntryRevision(channel, path, expectedRevision);
             await sftp.remove(channel, path, assertCurrent);

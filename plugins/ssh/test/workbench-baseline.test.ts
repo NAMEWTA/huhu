@@ -42,11 +42,12 @@ test("the baseline schemas accept the create and challenge fixtures and enforce 
 });
 
 test("SSH distinguishes workbench gates, tool opening and runtime owners", () => {
-  expect(ssh.hostsConfigure).toMatchObject({ desktopOnly: true, exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts" });
+  expect(ssh.hostsConfigure).toMatchObject({ desktopOnly: false, exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts" });
   expect(ssh.connect).toMatchObject({ exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts" });
   expect(ssh.authenticationAnswer).toMatchObject({ exposable: false, defaultExposed: false });
-  expect(ssh.forwardRulesSave).toMatchObject({ desktopOnly: true, exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts" });
-  expect(ssh.forwardRunsStart.desktopOnly).toBeUndefined(); // Its handler, rather than this flag, rejects invited Web.
+  expect(ssh.forwardRulesSave).toMatchObject({ exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts" });
+  expect(ssh.forwardRulesSave.desktopOnly).toBeUndefined();
+  expect(ssh.forwardRunsStart.desktopOnly).toBeUndefined();
 
   const context = { signal: AbortSignal.timeout(1000), requestId: "baseline" };
   const first = externalSshOwner({ ...context, caller: "http", subject: "credential/session-one" });

@@ -9,7 +9,7 @@ import { directoryGroupPath, groupsInScope, hostSearchTerms, matchesHostSearch }
 import { MAX_WORKSPACE_PANES } from "../shared/workspace.js";
 import type { ConnectionStatus } from "../shared/trust.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
-import { isManagedHost, type Host, type ManagedHost } from "./host-record.js";
+import { type ManagedHost } from "./host-record.js";
 
 type Directory = z.output<typeof DirectoryView>;
 type Operation = z.input<typeof DirectoryUpdate>["operation"];
@@ -45,12 +45,12 @@ export function HostDirectory({
   onChanged,
 }: {
   directory: Directory | undefined;
-  hosts: Host[];
+  hosts: ManagedHost[];
   statuses: ReadonlyMap<string, ConnectionStatus>;
   onBack(): void;
-  onOpen(host: Host): void;
-  onConnect(host: Host): void;
-  onFiles(host: Host): void;
+  onOpen(host: ManagedHost): void;
+  onConnect(host: ManagedHost): void;
+  onFiles(host: ManagedHost): void;
   onWorkspace(ids: string[], temporary: boolean): void;
   onRoute?: ((ids: string[]) => void) | undefined;
   onCreate?: (() => void) | undefined;
@@ -90,8 +90,8 @@ export function HostDirectory({
   const selectedPinned = selected.length > 0 && entries.filter(({ hostId }) => checked.has(hostId)).every(({ pinned }) => pinned);
   const visibleIds = new Set(visible.map(({ hostId }) => hostId));
   const hiddenSelected = selected.filter((hostId) => !visibleIds.has(hostId)).length;
-  const selectedManaged = selected.length > 0 && selected.every((hostId) => isManagedHost(hostById.get(hostId)!));
-  const canStart = selectedManaged && selected.length <= MAX_WORKSPACE_PANES;
+  const hasSelection = selected.length > 0;
+  const canStart = hasSelection && selected.length <= MAX_WORKSPACE_PANES;
   const canReorder = directory?.sort === "manual" && terms.length === 0 && !busy;
   const managedGroup = dialog && "groupId" in dialog ? groupById.get(dialog.groupId) : undefined;
   const groupNameField = dialog?.kind === "create-group" || dialog?.kind === "rename-group";
@@ -180,7 +180,7 @@ export function HostDirectory({
 
   function confirmRemoval(ids: string[]) {
     setError("");
-    setRemoving(ids.map((id) => hostById.get(id)).filter((host): host is ManagedHost => !!host && isManagedHost(host)));
+    setRemoving(ids.map((id) => hostById.get(id)).filter((host): host is ManagedHost => host !== undefined));
   }
 
   async function removeHosts() {
@@ -276,12 +276,12 @@ export function HostDirectory({
           从选择建立工作区
         </Button>
         {onRoute ? (
-          <Button disabled={!selectedManaged || selected.length > maxRouteEditTargets} onClick={() => onRoute(selected)}>
+          <Button disabled={!hasSelection || selected.length > maxRouteEditTargets} onClick={() => onRoute(selected)}>
             为所选关联跳板
           </Button>
         ) : null}
         {onHostAction ? (
-          <Button disabled={!selectedManaged || busy} onClick={() => confirmRemoval(selected)}>
+          <Button disabled={!hasSelection || busy} onClick={() => confirmRemoval(selected)}>
             删除所选
           </Button>
         ) : null}
@@ -295,7 +295,6 @@ export function HostDirectory({
             const reconnect = statuses.get(host.id)?.reconnect;
             const openConnection = Boolean(reconnect) || state === "connected" || state === "connecting" || state === "waiting" || state === "auth-waiting" || state === "key-changed";
             const menuIds = checked.has(host.id) ? selected : [host.id];
-            const menuManaged = menuIds.every((id) => isManagedHost(hostById.get(id)!));
             const one = menuIds.length === 1;
             const pin = entries.some(({ hostId, pinned }) => menuIds.includes(hostId) && !pinned);
             const neighbors = canReorder ? visible.filter((candidate) => candidate.groupId === entry.groupId && candidate.pinned === entry.pinned) : [];
@@ -346,7 +345,7 @@ export function HostDirectory({
                   <Button variant="ghost" aria-label={`打开主机详情 ${host.name}`} onClick={() => onOpen(host)}>
                     详情
                   </Button>
-                  {!openConnection && isManagedHost(host) ? (
+                  {!openConnection ? (
                     <Button variant="ghost" aria-label={`连接 ${host.name}`} onClick={() => onConnect(host)}>
                       连接
                     </Button>
@@ -379,10 +378,10 @@ export function HostDirectory({
                         <Button variant="ghost" disabled={!one} onClick={menuAction(() => onOpen(host))}>
                           详情
                         </Button>
-                        <Button variant="ghost" disabled={!one || !isManagedHost(host)} onClick={menuAction(() => onFiles(host))}>
+                        <Button variant="ghost" disabled={!one} onClick={menuAction(() => onFiles(host))}>
                           打开独立文件管理
                         </Button>
-                        <Button variant="ghost" disabled={!menuManaged || menuIds.length > MAX_WORKSPACE_PANES || (one && openConnection)} onClick={menuAction(() => (one ? onConnect(host) : onWorkspace(menuIds, true)))}>
+                        <Button variant="ghost" disabled={menuIds.length > MAX_WORKSPACE_PANES || (one && openConnection)} onClick={menuAction(() => (one ? onConnect(host) : onWorkspace(menuIds, true)))}>
                           连接
                         </Button>
                         <Button variant="ghost" disabled={busy} onClick={menuAction(() => open("move-hosts", menuIds))}>
@@ -397,11 +396,11 @@ export function HostDirectory({
                         >
                           {pin ? "置顶" : "取消置顶"}
                         </Button>
-                        <Button variant="ghost" disabled={!menuManaged || menuIds.length > MAX_WORKSPACE_PANES} onClick={menuAction(() => onWorkspace(menuIds, false))}>
+                        <Button variant="ghost" disabled={menuIds.length > MAX_WORKSPACE_PANES} onClick={menuAction(() => onWorkspace(menuIds, false))}>
                           建立工作区
                         </Button>
                         {onRoute && (
-                          <Button variant="ghost" disabled={!menuManaged || menuIds.length > maxRouteEditTargets} onClick={menuAction(() => onRoute(menuIds))}>
+                          <Button variant="ghost" disabled={menuIds.length > maxRouteEditTargets} onClick={menuAction(() => onRoute(menuIds))}>
                             关联跳板
                           </Button>
                         )}
@@ -415,7 +414,7 @@ export function HostDirectory({
                             </Button>
                           </>
                         )}
-                        {onHostAction && isManagedHost(host) && (
+                        {onHostAction && (
                           <>
                             <Button variant="ghost" disabled={!one} onClick={menuAction(() => onHostAction("edit", host))}>
                               编辑
@@ -423,7 +422,7 @@ export function HostDirectory({
                             <Button variant="ghost" disabled={!one} onClick={menuAction(() => onHostAction("copy", host))}>
                               复制
                             </Button>
-                            <Button variant="ghost" disabled={!menuManaged || busy} onClick={menuAction(() => (one ? onHostAction("remove", host) : confirmRemoval(menuIds)))}>
+                            <Button variant="ghost" disabled={busy} onClick={menuAction(() => (one ? onHostAction("remove", host) : confirmRemoval(menuIds)))}>
                               删除
                             </Button>
                           </>

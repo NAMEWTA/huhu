@@ -277,7 +277,7 @@ engineTest.skipIf(!supportsFixtureAgent())("system ssh-agent signs a desktop loo
   }
 });
 
-engineTest("旧主机仅显示修复标记，跳板及转发均不拨号，旧条目与文件保留", async () => {
+engineTest("旧主机文件不读取、不拨号并保留原件", async () => {
   const live = await fixture();
   const remote = await server({});
   const password = randomUUID();
@@ -292,12 +292,11 @@ engineTest("旧主机仅显示修复标记，跳板及转发均不拨号，旧�
   const original = JSON.stringify(legacy);
   writeFileSync(profile, original);
   const records = await live.client.call("ssh.hosts.list");
-  expect(records).toEqual([expect.objectContaining({ id: legacy.id, repairRequired: true, auth: { kind: "password", source: "legacy" } })]);
-  expect(JSON.stringify(records)).not.toContain(item.id);
+  expect(records).toEqual([]);
   const catalog = await live.client.call<Array<{ name: string }>>("capabilities.list", { includeInactive: true });
   expect(catalog.map(({ name }) => name)).not.toContain("ssh.hosts.save");
   expect(catalog.map(({ name }) => name)).not.toContain("ssh.hosts.delete");
-  await expect(live.client.call("ssh.connect", { hostId: legacy.id }, { write: true })).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
+  await expect(live.client.call("ssh.connect", { hostId: legacy.id }, { write: true })).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(
     live.client.call<Summary>(
       "ssh.hosts.configure",
@@ -313,26 +312,40 @@ engineTest("旧主机仅显示修复标记，跳板及转发均不拨号，旧�
       { write: true },
     ),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
-  const rule = await live.client.call<{ id: string; revision: string }>(
-    "ssh.forwarding.rules.save",
-    {
-      name: "legacy rule",
-      hostId: legacy.id,
-      mode: "local",
-      listenPort: 43190,
-      target: { host: "127.0.0.1", port: remote.port },
-      resume: false,
-    },
-    { write: true },
-  );
-  await live.client.call("ssh.forwarding.runs.start", { id: rule.id, expectedRevision: rule.revision }, { write: true });
-  await vi.waitFor(async () => {
-    expect(await live.client.call("ssh.forwarding.runs.list")).toMatchObject([{ ruleId: rule.id, state: "failed", message: expect.stringContaining("重新配置凭据") }]);
-  });
+  await expect(
+    live.client.call<{ id: string; revision: string }>(
+      "ssh.forwarding.rules.save",
+      {
+        name: "legacy rule",
+        hostId: legacy.id,
+        mode: "local",
+        listenPort: 43190,
+        target: { host: "127.0.0.1", port: remote.port },
+        resume: false,
+      },
+      { write: true },
+    ),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect(remote.conns).toHaveLength(0);
   expect(readFileSync(profile, "utf8")).toBe(original);
   await expect(live.client.call("safe.items.reveal", { id: item.id })).rejects.toMatchObject({ code: "CAPABILITY_NOT_FOUND" });
   expect([readFileSync(item.metadataPath), readFileSync(item.sealedPath)]).toEqual(oldBytes);
+});
+
+engineTest("SFTP 拒绝仅绑定主机的旧请求，绑定原文件会话后可读取", async () => {
+  const { client, engine } = await fixture();
+  const remote = await server({});
+  const { hostId } = await client.call<Summary>(
+    "ssh.hosts.configure",
+    { name: "SFTP fixture", host: "127.0.0.1", port: remote.port, user: "fixture", authKind: "password", expectedRevision: null, credentials: [{ purpose: "password", action: "replace", value: "pw" }] },
+    { write: true },
+  );
+  expect(await connect(client, engine, hostId)).toBe("OK");
+  await expect(client.call("ssh.sftp.list", { hostId })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(remote.sftpChannels()).toEqual({ opened: 0, closed: 0 });
+  const { fileSessionId } = await client.call<{ fileSessionId: string }>("ssh.fileSessions.open", { hostId }, { write: true });
+  await expect(client.call("ssh.sftp.list", { fileSessionId })).resolves.toMatchObject({ path: "/home/test" });
+  await vi.waitFor(() => expect(remote.sftpChannels()).toEqual({ opened: 1, closed: 1 }));
 });
 
 engineTest(

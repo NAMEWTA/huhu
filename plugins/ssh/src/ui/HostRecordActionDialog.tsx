@@ -3,7 +3,7 @@ import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 import type { z } from "zod";
 import type { CopyHost, HostAuthSummary, HostRevision } from "../engine/auth-profile.js";
-import { isManagedHost, type Host, type ManagedHost } from "./host-record.js";
+import { type ManagedHost } from "./host-record.js";
 import { t } from "./i18n.js";
 
 export function HostRecordActionDialog({
@@ -17,7 +17,7 @@ export function HostRecordActionDialog({
 }: {
   action: "copy" | "remove";
   host: ManagedHost;
-  hosts: readonly Host[];
+  hosts: readonly ManagedHost[];
   onClose(): void;
   onApplied(hostId: string | null): Promise<void>;
   onEdit(host: ManagedHost): void;
@@ -122,11 +122,9 @@ export function HostRecordActionDialog({
                 <span>
                   {ref.name} · {ref.host}
                 </span>
-                {isManagedHost(ref) ? (
-                  <Button disabled={busy} onClick={() => onEdit(ref)}>
-                    编辑 {ref.name}
-                  </Button>
-                ) : null}
+                <Button disabled={busy} onClick={() => onEdit(ref)}>
+                  编辑 {ref.name}
+                </Button>
               </li>
             ))}
           </ul>

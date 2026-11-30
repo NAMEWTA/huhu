@@ -9,7 +9,6 @@ import { TestProtection, definition, owner } from "../../../packages/kernel/test
 import { Vault } from "../../../packages/vault/src/index.js";
 import { ConfigureHost } from "../src/engine/auth-profile.js";
 import { HostConfigurations, type ManagedHost } from "../src/engine/host-configurations.js";
-import { HostStore } from "../src/engine/hosts.js";
 import { type EditHostRoutes, maxRouteEditTargets } from "../src/engine/route-edits.js";
 import { routeForHost } from "../src/shared/route.js";
 
@@ -38,7 +37,7 @@ async function setup() {
   const vault = await Vault.open(volume, { create: true });
   cleanups.push(() => vault.close());
   const legacyDir = path.join(vault.stateDir, "ssh", "hosts");
-  const configurations = (instance = "fixture", opened = vault) => new HostConfigurations(new HostStore(legacyDir), { vault: opened, localRoot, localVaultInstanceId: instance, protection });
+  const configurations = (instance = "fixture", opened = vault) => new HostConfigurations({ vault: opened, localRoot, localVaultInstanceId: instance, protection });
   const hosts = configurations();
   function add(name: string, jumpHostId?: string, password?: string, disabled?: boolean) {
     return hosts
