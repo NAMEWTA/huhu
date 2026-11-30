@@ -20,3 +20,7 @@
 - `volta run --node 24.22.1 pnpm exec vitest run plugins/mail/test/ai-settings-engine.test.ts` — 1 通过，覆盖邮件共享传输、凭据、重启和恢复。
 - `volta run --node 24.22.1 pnpm --filter <包名> run typecheck` — `@huhu/contracts`、`@huhu/kernel`、`@huhu/engine`、`@huhu/workbench`、`@huhu/plugin-automations`、`@huhu/plugin-mail`、`@huhu/plugin-notes` 均通过。
 - Lead 运行 [knowledge-plans.spec.ts](../../../../../tests/e2e/knowledge/knowledge-plans.spec.ts) 的 `M07a 暂停的知识整理从知识库运行一次并在自动化中心删除`。实际模型服务、Windows/macOS、release、真实 SSH/密钥及远程 HC 未验证（用户自测）。
+
+### 第二轮审查补充
+
+`b2e932d6` 将唯一合规材料超出默认预算的发生记录为 `blocked / MATERIAL_BUDGET`。记忆面板显示预算原因，超预算时不调用模型，也不推进来源断点。在 Linux 持锁运行 `pnpm exec vitest run plugins/notes/test/knowledge-jobs.engine.test.ts`，3 例通过。9 KiB 量级的来源默认受阻，显式提高预算后模型收到材料并正常提交无候选结果。 [审查记录](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/review/t245-review02.md#L66) · [M8 运行记录](M08-time-forget-restore.md)

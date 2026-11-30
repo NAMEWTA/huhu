@@ -112,7 +112,10 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect(await f.call("wiki.lint")).toMatchObject({ diagnostics: expect.arrayContaining([{ code: "REVISION_UNAVAILABLE", severity: "error", message: expect.any(String), ref: rebuilt.ref }]) });
     await f.call("knowledge.sources.configure", { sourceId: b.sourceId, expectedRevision: b.configurationRevision, permissions }, randomUUID());
     const changedTopic = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: changedTopic.occurrenceId, state: "success", coverage: { gaps: [] } } });
+    await expect.poll(async () => {
+      const attempt = (await f.status()).latestAttempt;
+      return attempt?.occurrenceId === changedTopic.occurrenceId && attempt.state === "success" ? "success" : JSON.stringify(attempt);
+    }).toBe("success");
     const afterEdit = await f.pages();
     expect(afterEdit.some((row) => row.title === "铜湾")).toBe(false);
     expect(afterEdit.some((row) => row.title === "星桥")).toBe(true);

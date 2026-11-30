@@ -52,3 +52,7 @@ CPU 为 Intel i7-12700，8 个逻辑 CPU，约 30 GiB 内存。每问热测 12 �
 
 - [hybrid-search.spec.ts](../../../../../tests/e2e/knowledge/hybrid-search.spec.ts) 中的「M06 真实桌面向量召回限定作用域，来源修订变更后立即排除旧命中」由 Lead 运行。开发版先执行 `node scripts/fetch-knowledge-vector.mjs linux-x64`，然后 `pnpm e2e tests/e2e/knowledge/hybrid-search.spec.ts`。已有 M0 探针对实际 Electron utilityProcess 和 ASAR 外布置提供证据。
 - 未运行 Playwright、全量检查或打包。Windows、macOS、release 包和三平台包内向量及离线词法冒烟标为未验证（用户自测）。正式模型质量与成本 未测试，当前使用回环夹具。Wiki 与其历史覆盖的交叉入口按 M9/M11 验收。
+
+### 第二轮审查补充
+
+`b2e932d6` 修复扫描／排名核查超预算时的新鲜度。返回 `unknown`、`partial / check_budget`，清空 `processedThrough`，命中与顶层保持一致。正常预算仍返回 `current`。在 Linux 持锁运行 `pnpm exec vitest run plugins/notes/test/knowledge-recall.engine.test.ts`，5 例通过。新增 1 ms 预算用例覆盖 `freshness: required`。 [审查记录](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/review/t245-review02.md#L60) · [M8 运行记录](M08-time-forget-restore.md)
