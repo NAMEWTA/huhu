@@ -29,3 +29,9 @@
 ## Lead 验收
 
 **通过**（2026-11-30，Lead t23z）在整合检出 main@261f75b9（Linux，xvfb）运行 `tests/e2e/knowledge/governance.spec.ts`「M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回」通过（日志 temp/dev/2026-11-30-program-workbench-wave/lead/e2e-2-13.log）。资源组 CAS 契约已交 #20 08 与 U08 使用。
+
+## 独立审查补充
+
+- 修复提交 `a14c582d3a8f3c4b5a02fc50df9b375a66390581`。首页的近期笔记与统计转发 MCP 会话身份，Notes 委托继续按真实凭据主体及当前授权读取。
+- 持锁执行 `volta run --node 24.22.1 pnpm exec vitest run plugins/notes/test/knowledge-authorization.engine.test.ts`，2 例通过。真实 MCP HTTP 会话的直接 Notes 读取、两处首页代理结果及撤权后的空结果均已核对。
+- 持锁执行 `volta run --node 24.22.1 pnpm --filter @huhu/engine run typecheck`，通过。复验日志位于主检出 `temp/dev/2026-11-29-issue-18-knowledge-memory/M09a-first-wiki/` 的 `review-m3.log` 与 `engine.typecheck.log`。
