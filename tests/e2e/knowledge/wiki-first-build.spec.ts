@@ -50,7 +50,7 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     await expect(sidebar.getByText("铜湾目前开放。", { exact: true })).toBeVisible();
     await expect(sidebar.getByText(/引用修订 r-/)).toBeVisible();
     await expect(sidebar.getByTestId("readonly-property-panel")).toBeVisible();
-    const pathText = await wiki.locator("article .wiki-path").innerText();
+    const pathText = await wiki.locator("article .notes-wiki-path").innerText();
     const rel = pathText.split(" · ")[0]!;
     await wiki.getByRole("button", { name: "打开笔记编辑" }).click();
     const editor = notes.getByTestId("markdown-editor").locator(".ProseMirror");

@@ -38,7 +38,7 @@ export function KnowledgeReference({ reference, close, choose }: { reference: Kn
   const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale", budget: { maxBytes: 12000 } });
   const item = result.error ? undefined : result.data;
   return (
-    <aside className="knowledge-memory-detail" aria-label="准确版本">
+    <aside className="notes-knowledge-memory-detail" aria-label="准确版本">
       <header>
         <h3>{item?.title ?? "准确版本"}</h3>
         <Button onClick={close}>关闭</Button>
@@ -49,11 +49,11 @@ export function KnowledgeReference({ reference, close, choose }: { reference: Kn
           <p>
             {corpora[item.corpus]} · {item.revision} · {freshness[item.freshness.state]} · {item.time.recordedAt.slice(0, 10)}
           </p>
-          {item.path && <p className="wiki-path">{item.path}</p>}
-          <p className="knowledge-memory-text">{item.content ?? "此版本的正文不可用。"}</p>
+          {item.path && <p className="notes-wiki-path">{item.path}</p>}
+          <p className="notes-knowledge-memory-text">{item.content ?? "此版本的正文不可用。"}</p>
           {item.truncated && <p>仅显示预算内的内容。</p>}
           {!!item.sourceRefs.length && (
-            <div className="knowledge-memory-actions">
+            <div className="notes-knowledge-memory-actions">
               {item.sourceRefs
                 .filter((ref) => ref !== reference)
                 .map((ref, index) => (
@@ -121,11 +121,11 @@ export function KnowledgeSearch({ agent = false, initialQuery, openGateway }: { 
   }
 
   return (
-    <div className="knowledge-memory-grid">
+    <div className="notes-knowledge-memory-grid">
       <div>
         {agent && (
-          <section aria-label="Agent 接入" className="knowledge-notes-section">
-            <div className="knowledge-memory-actions">
+          <section aria-label="Agent 接入" className="notes-knowledge-notes-section">
+            <div className="notes-knowledge-memory-actions">
               {openGateway && <Button onClick={openGateway}>打开能力网关</Button>}
               <Button onClick={() => setDescribing(true)}>诊断当前范围</Button>
               <Button onClick={() => void previewContext()}>试取有限上下文</Button>
@@ -149,7 +149,7 @@ export function KnowledgeSearch({ agent = false, initialQuery, openGateway }: { 
           </section>
         )}
         <form
-          className="knowledge-filters"
+          className="notes-knowledge-filters"
           onSubmit={(event) => {
             event.preventDefault();
             if (!term.trim()) return;
@@ -182,7 +182,7 @@ export function KnowledgeSearch({ agent = false, initialQuery, openGateway }: { 
           {view !== "sessions" && (
             <details>
               <summary>新鲜度与历史时点</summary>
-              <div className="knowledge-fields">
+              <div className="notes-knowledge-fields">
                 <TimeQueryField label="生效时点" value={effective} set={setEffective} />
                 <TimeQueryField label="获知时点" value={known} set={setKnown} />
                 <label>
@@ -211,7 +211,7 @@ export function KnowledgeSearch({ agent = false, initialQuery, openGateway }: { 
               </p>
             )}
             {data.budget.budgetExceeded && <p>已达到读取预算。</p>}
-            <ul className="knowledge-search-results">
+            <ul className="notes-knowledge-search-results">
               {data.hits.map((hit) => (
                 <li key={hit.ref}>
                   <Button variant="ghost" onClick={() => select(hit.ref)}>
@@ -220,7 +220,7 @@ export function KnowledgeSearch({ agent = false, initialQuery, openGateway }: { 
                   <small>
                     {corpora[hit.corpus]} · {freshness[hit.freshness.state]} · {hit.time.validFrom?.slice(0, 10) ?? hit.time.recordedAt.slice(0, 10)} · {hit.rootEvidenceIds.length} 条独立证据
                   </small>
-                  {hit.snippet && <p className="knowledge-memory-text">{hit.snippet}</p>}
+                  {hit.snippet && <p className="notes-knowledge-memory-text">{hit.snippet}</p>}
                 </li>
               ))}
             </ul>
@@ -232,7 +232,7 @@ export function KnowledgeSearch({ agent = false, initialQuery, openGateway }: { 
             <p role="status">
               {sessionStatus[sessions.status]} · {sessions.sessions.length} 个会话
             </p>
-            <ul className="knowledge-search-results">
+            <ul className="notes-knowledge-search-results">
               {sessions.sessions.map((session) => (
                 <li key={session.sourceId}>
                   <h4>
@@ -306,8 +306,8 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   const data = open && !snapshot.error ? snapshot.data : undefined;
   const tokens = data && ("estimatedTokens" in data.tokens ? "估算 " + data.tokens.estimatedTokens : String(data.tokens.tokenCount));
   return (
-    <div className="knowledge-memory-grid">
-      <section aria-label="核心 L0" className="knowledge-notes-section">
+    <div className="notes-knowledge-memory-grid">
+      <section aria-label="核心 L0" className="notes-knowledge-notes-section">
         <div>
           <Button
             onClick={() => {
@@ -328,7 +328,7 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
             <progress value={"estimatedTokens" in data.tokens ? data.tokens.estimatedTokens : data.tokens.tokenCount} max={KNOWLEDGE_LIMITS.coreTokens} aria-label="核心上下文 token 用量" />
             {data.omittedCount > 0 && <p>{data.omittedCount} 条在当前预算之外。</p>}
             {!data.items.length && <EmptyState title="没有可用核心记忆" />}
-            <ul className="knowledge-search-results">
+            <ul className="notes-knowledge-search-results">
               {data.items.map((item) => (
                 <li key={item.ref}>
                   <Button variant="ghost" onClick={() => select(item.ref)}>

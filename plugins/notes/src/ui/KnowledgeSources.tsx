@@ -73,11 +73,11 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
   });
 
   return (
-    <div className={path ? "knowledge-notes-section" : "knowledge-memory-grid"}>
+    <div className={path ? "notes-knowledge-notes-section" : "notes-knowledge-memory-grid"}>
       {!path && (
         <div>
           <KnowledgeVaultPurposes writable={canWrite} />
-          <div className="knowledge-memory-actions">
+          <div className="notes-knowledge-memory-actions">
             {canWrite && (
               <Button
                 onClick={() => {
@@ -119,7 +119,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
       {path && !source && !list.error && list.data && <p>当前文件没有登记用途。</p>}
       {path && list.error && <p role="alert">{list.error.message}</p>}
       {source && (
-        <section className="knowledge-notes-section" aria-label="来源详情">
+        <section className="notes-knowledge-notes-section" aria-label="来源详情">
           {path ? <h4>{coverage[source.coverage.state]}</h4> : <h3>{sourceLabel(source)}</h3>}
           <p>
             {coverage[source.coverage.state]} · {source.sourceRevision}
@@ -145,7 +145,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
           {wikiLinks.length > 0 && (
             <div>
               <h4>引用此来源的 Wiki 页面</h4>
-              <div className="knowledge-memory-actions">
+              <div className="notes-knowledge-memory-actions">
                 {wikiLinks.map((page) => (
                   <Button key={page.ref} onClick={() => setReference(page.ref)}>
                     {page.title}
@@ -154,7 +154,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
               </div>
             </div>
           )}
-          <div className="knowledge-memory-actions">
+          <div className="notes-knowledge-memory-actions">
             {canWrite && <Button onClick={() => edit(true)}>{source.admittedHash !== source.contentHash ? "重新接纳…" : "调整用途…"}</Button>}
             {source.locator.kind === "vault" && (
               <Button
@@ -265,7 +265,7 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
           <legend>允许用途</legend>
           <p id={id + "-effect"}>关闭用途会撤回对应访问，依赖它的 Wiki 或技能可能暂停。</p>
           {KnowledgePurpose.options.map((purpose) => (
-            <label key={purpose} className="wiki-source-option">
+            <label key={purpose} className="notes-wiki-source-option">
               <input type="checkbox" checked={permissions[purpose] === true} aria-describedby={id + "-effect"} onChange={(event) => setPermissions({ ...permissions, [purpose]: event.target.checked })} />
               {purposes[purpose]}
             </label>

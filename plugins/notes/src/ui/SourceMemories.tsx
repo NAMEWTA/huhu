@@ -29,7 +29,7 @@ export function SourceMemories({ path, open }: { path: string; open(ref: Knowled
   const result = useSourceMemories(path, cursor);
   const rows = result.error ? [] : (result.data?.hits ?? []);
   return (
-    <section className="knowledge-notes-section" aria-label="关联记忆">
+    <section className="notes-knowledge-notes-section" aria-label="关联记忆">
       <h4>关联记忆</h4>
       {result.error ? (
         <>

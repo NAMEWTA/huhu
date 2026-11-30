@@ -55,7 +55,8 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
     await desktop("memory.remember", { statement: "Context owner two", type: "decision", scope: other, core: true });
 
     const cliPath = fileURLToPath(new URL("../../../apps/cli/src/bin.ts", import.meta.url));
-    const tsxPath = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
+    const require = createRequire(import.meta.url);
+    const tsxPath = pathToFileURL(require.resolve("tsx")).href;
     const cli = cliKnowledge({ vault: tmp.path, executable: process.execPath, prefix: ["--import", tsxPath, cliPath] });
     const derived = { toolResults: [] as string[], summary: "" };
     let expireOnce: number | undefined;

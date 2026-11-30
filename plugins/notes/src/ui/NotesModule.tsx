@@ -619,7 +619,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
         calendarAvailableDates={dailyDates}
       />
       <div className="notes-main" ref={notesMain}>
-        <div className="knowledge-memory-bar knowledge-views">
+        <div className="notes-knowledge-memory-bar knowledge-views">
           <Segmented<"files" | "wiki" | "memory">
             label="知识库视图"
             value={knowledgeView}
@@ -672,7 +672,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             {...(onNavigate && { openGateway: () => onNavigate("gateway") })}
           />
         )}
-        <div className="knowledge-files-panel" hidden={knowledgeView !== "files"}>
+        <div className="notes-knowledge-files-panel" hidden={knowledgeView !== "files"}>
           <TabStrip
             idBase={documentTabId}
             tabs={shell.tabs.tabs}
