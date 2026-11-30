@@ -177,7 +177,7 @@ function parsePi(lines: string[]): Parsed {
   const [first = "", ...entries] = lines;
   const header = parse(first);
   const cwd = header?.["type"] === "session" ? str(header["cwd"]) : null;
-  const id = cwd && path.isAbsolute(cwd) ? str(header?.["id"]) : null;
+  const id = cwd && (path.isAbsolute(cwd) || path.win32.isAbsolute(cwd)) ? str(header?.["id"]) : null;
   let title: string | null = null;
   if (id) {
     for (const line of entries) {
@@ -192,6 +192,12 @@ function parsePi(lines: string[]): Parsed {
 }
 
 const parsers = { claude: parseClaude, codex: parseCodex, pi: parsePi };
+
+export function nativeHistoryHeader(provider: HistoryEntry["provider"], bytes: Buffer) {
+  const lines = bytes.toString("utf8").split("\n");
+  lines.pop();
+  return parsers[provider](lines.slice(0, HEAD_LINES));
+}
 
 function sourceStamp(stat: BigIntStats) {
   const fileId = stat.isFile() && filesystemIdentity(stat);

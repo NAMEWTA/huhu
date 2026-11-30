@@ -16,6 +16,7 @@ type Run = {
   listener?: ForwardListener;
   offTransport?: () => void;
   lost?: boolean;
+  routeIdentity?: string;
 };
 
 const live = new Set<ForwardRun["state"]>(["starting", "waiting", "running", "stopping", "stop-failed"]);
@@ -73,7 +74,7 @@ export class ForwardRuns {
       if (resume ? !rule.resume || previous?.view.state !== "interrupted" : previous?.view.state === "interrupted") throw errors.invalidInput("请使用当前规则允许的启动或恢复操作");
       if ([...this.runs.values()].filter((run) => live.has(run.view.state)).length >= 32) throw errors.invalidInput("最多允许运行 32 条转发规则");
       const view: ForwardRun = { id: randomUUID(), ruleId: rule.id, revision: rule.revision, state: "starting", ...empty };
-      const run: Run = { view, rule, abort: new AbortController() };
+      const run: Run = { view, rule, abort: new AbortController(), ...(resume && previous?.routeIdentity && { routeIdentity: previous.routeIdentity }) };
       this.runs.set(rule.id, run);
       this.changed(rule.id);
       run.task = this.launch(run);
@@ -87,6 +88,15 @@ export class ForwardRuns {
       const rule = this.rules.require(input);
       return this.stopRule(rule);
     });
+  }
+
+  async resumeScheduled(input: ForwardRevision, signal: AbortSignal) {
+    const opening = await this.start(input, signal, true);
+    const run = this.runs.get(input.id);
+    if (!run || run.view.id !== opening.id) return false;
+    await run.task;
+    signal.throwIfAborted();
+    return this.runs.get(input.id) === run && run.view.state === "running";
   }
 
   dispose() {
@@ -129,12 +139,13 @@ export class ForwardRuns {
       else this.update(run, { state: "starting", prompt: undefined });
     };
     try {
-      const lease = await this.manager.acquireForward(rule.hostId, rule.boundTarget, abort.signal, report);
+      const lease = await this.manager.acquireForward(rule.hostId, rule.boundTarget, abort.signal, report, run.routeIdentity);
       if (abort.signal.aborted) {
         lease.release();
         return;
       }
       run.lease = lease;
+      run.routeIdentity = lease.routeIdentity;
       const disconnected = () => {
         run.lost = true;
         void this.serial(async () => {

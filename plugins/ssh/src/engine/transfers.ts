@@ -27,7 +27,7 @@ type Record = {
   recovered?: boolean;
   controller?: AbortController;
   plan?: Plan;
-  choice?: "replace" | "resume" | "merge";
+  choice?: "replace" | "resume" | "merge" | "keep-both";
   pausedFrom?: "queued" | "running";
   pauseVersion?: number;
   publication?: Publication;
@@ -221,8 +221,8 @@ export class Transfers {
   decide(id: string, choice: z.infer<typeof TransferChoice>): TransferJob {
     const rec = this.lookup(id);
     if (rec.job.state !== "waiting") throw errors.invalidInput("此任务当前无需覆盖确认");
-    if ((rec.job.directory && (choice === "replace" || choice === "resume")) || (!rec.job.directory && choice === "merge")) throw errors.invalidInput("请按项目类型处理冲突");
-    if (choice === "replace" || choice === "resume" || choice === "merge") {
+    if ((rec.job.directory && (choice === "replace" || choice === "resume" || choice === "keep-both")) || (!rec.job.directory && choice === "merge")) throw errors.invalidInput("请按项目类型处理冲突");
+    if (choice === "replace" || choice === "resume" || choice === "merge" || choice === "keep-both") {
       rec.choice = choice;
       this.update(rec, { state: "queued" });
       queueMicrotask(() => this.pump());
@@ -487,14 +487,15 @@ export class Transfers {
   }
 
   private async run(rec: Record, signal: AbortSignal): Promise<void> {
-    const { source, target, transferId } = rec.job;
+    const { source, transferId } = rec.job;
+    let { target } = rec.job;
     const stagedName = `.huhu-transfer-${transferId}.part`;
     let stagedOwned = false;
     try {
       const prepared = await this.withFile(source, signal, (from, readSignal) =>
         this.withFile(target, readSignal, async (to, active) => {
           const sourceSnapshot = await fingerprint(from, active);
-          const targetSnapshot = await fingerprint(to, active);
+          let targetSnapshot = await fingerprint(to, active);
           if (!sourceSnapshot) throw errors.notFound("源文件已移除");
           if (rec.initial && !sameSnapshot(sourceSnapshot, rec.initial)) throw transferChanged("源文件");
           if (rec.plan && (!sameSnapshot(sourceSnapshot, rec.plan.source) || !sameSnapshot(targetSnapshot, rec.plan.target))) {
@@ -504,6 +505,26 @@ export class Transfers {
           if (targetSnapshot && !rec.choice) {
             this.update(rec, { state: "waiting", total: sourceSnapshot.size });
             return;
+          }
+          if (rec.choice === "keep-both") {
+            const segments = target.kind === "remote" ? path.posix : path;
+            const { name, ext } = segments.parse(to.path);
+            let available: TransferFile | undefined;
+            for (let index = 1; index <= 50; index++) {
+              active.throwIfAborted();
+              const candidate = to.sibling(`${name} (${index})${ext}`);
+              if (!(await candidate.stat())) {
+                available = candidate;
+                break;
+              }
+            }
+            if (!available) throw errors.invalidInput("找不到可用的新文件名");
+            to = available;
+            target = { ...target, path: available.path };
+            targetSnapshot = null;
+            rec.plan = { source: sourceSnapshot, target: null };
+            delete rec.choice;
+            this.update(rec, { target });
           }
 
           let input = from.read;

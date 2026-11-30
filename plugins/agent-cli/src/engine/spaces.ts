@@ -6,6 +6,7 @@ import { filesystemIdentity, normalizeRelPath, protectedKindOf } from "@huhu/vau
 import { z } from "zod";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { launchHash } from "./launch-binding.js";
+import { targetPlatform } from "./target-machine.js";
 
 export type { Space } from "../shared/space.js";
 
@@ -19,12 +20,19 @@ const directorySchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("vault") }),
   z.strictObject({ kind: z.literal("relative"), path: z.string() }),
   z.strictObject({ kind: z.literal("external"), bindingId: z.uuid() }),
+  z.strictObject({ kind: z.literal("remote"), bindingId: z.uuid() }),
   z.strictObject({ kind: z.literal("legacy") }),
 ]);
 const portableRecord = z.strictObject({ format: z.literal(2), ...metadata, directory: directorySchema });
 const legacyRecord = z.strictObject({ ...metadata, root: z.string(), machineId: z.string() });
 const recordSchema = z.union([portableRecord, legacyRecord]);
 const localBinding = z.strictObject({ vault: z.string(), vaultStamp: z.string(), spaceId: metadata.id, root: z.string(), rootStamp: z.string() });
+const remoteBinding = z.strictObject({
+  vault: z.string(), vaultStamp: z.string(), spaceId: metadata.id,
+  machineId: z.string().min(1), coreId: z.string().min(1), root: z.string().min(1), os: targetPlatform, arch: z.string(),
+});
+type RemoteBinding = Omit<z.infer<typeof remoteBinding>, "vault" | "vaultStamp" | "spaceId">;
+type RemoteSpace = Space & RemoteBinding;
 type PortableRecord = z.infer<typeof portableRecord>;
 type StoredSpace = z.infer<typeof recordSchema>;
 type Directory = z.infer<typeof directorySchema>;
@@ -163,6 +171,10 @@ export class SpaceStore {
     const pending = (reason: "external" | "legacy" | "missing" | "unsafe"): Space => ({ ...base, root: "", binding: { status: "needs-binding", reason } });
     if (!this.anchorIsCurrent(anchor)) return pending("unsafe");
     if (directory.kind === "legacy") return pending("legacy");
+    if (directory.kind === "remote") {
+      const remote = this.readRemoteBinding(record, directory.bindingId, anchor);
+      return remote ? { ...base, machineId: remote.machineId, root: remote.root, binding: { status: "bound" } } : pending("external");
+    }
     try {
       let root = anchor.root;
       if (directory.kind === "relative") {
@@ -189,10 +201,68 @@ export class SpaceStore {
     return this.project("format" in record ? record : this.migrateRecord(record, this.anchor), this.anchor);
   }
 
-  list(): Space[] {
-    return this.records()
+  private isRemote(record: StoredSpace) {
+    return "format" in record && record.directory.kind === "remote";
+  }
+
+  list(includeRemote = false): Space[] {
+    return this.records().filter((record) => includeRemote || !this.isRemote(record))
       .map((record) => this.view(record))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  listRemote(machineId?: string): Space[] {
+    return this.records().filter((record) => this.isRemote(record)).map((record) => this.view(record))
+      .filter((space) => !machineId || space.machineId === machineId);
+  }
+
+  private readRemoteBinding(record: PortableRecord, id: string, anchor: Anchor) {
+    if (!this.safeDirectory(anchor.bindings)) return undefined;
+    try {
+      const file = path.join(anchor.bindings, `${id}.json`);
+      if (!lstatSync(file).isFile()) return undefined;
+      const binding = remoteBinding.parse(JSON.parse(readFileSync(file, "utf8")));
+      if (binding.spaceId === record.id && binding.vault === anchor.root && binding.vaultStamp === anchor.stamp) return binding;
+    } catch {
+      // A copied Vault receives a portable workspace that can be bound again.
+    }
+  }
+
+  remote(id: string, revision: number): RemoteSpace {
+    const record = this.record(id);
+    if (revision !== record.revision) throw errors.versionConflict(String(record.revision));
+    if (!this.anchor || !("format" in record) || record.directory.kind !== "remote") throw errors.invalidInput("请选择绑定到 HC machine 的工作区");
+    const binding = this.readRemoteBinding(record, record.directory.bindingId, this.anchor);
+    if (!binding) throw new HuhuError("SPACE_INVALID", "工作区的目标机器和目录待绑定");
+    const { machineId, coreId, root, os, arch } = binding;
+    return { ...this.view(record), machineId, coreId, root, os, arch };
+  }
+
+  saveRemote(input: { id?: string; revision?: number; name: string }, remote: RemoteBinding): Space {
+    const anchor = this.anchor;
+    if (!anchor || anchor.readOnly) throw errors.readOnlyVault();
+    if (!input.name.trim()) throw errors.invalidInput("Space 名称必填");
+    const previous = input.id ? this.record(input.id) : undefined;
+    if (previous && (!("format" in previous) || previous.directory.kind !== "remote" || input.revision !== previous.revision))
+      throw errors.versionConflict(String(previous.revision));
+    if (this.listRemote(remote.machineId).some((space) => space.root === remote.root && space.id !== input.id))
+      throw errors.nameConflict("目标机的这个目录已有工作区");
+    const id = previous?.id ?? newId("space");
+    const bindingId = randomUUID();
+    const next: PortableRecord = {
+      format: 2, id, name: input.name.trim(), createdAt: previous?.createdAt ?? this.now().toISOString(),
+      revision: (previous?.revision ?? 0) + 1, directory: { kind: "remote", bindingId },
+    };
+    const binding = remoteBinding.parse({ ...remote, spaceId: id, vault: anchor.root, vaultStamp: anchor.stamp });
+    this.write(path.join(anchor.bindings, `${bindingId}.json`), JSON.stringify(binding));
+    try {
+      this.write(this.file(id), JSON.stringify(next));
+    } catch (error) {
+      this.dropBinding(bindingId);
+      throw error;
+    }
+    if (previous && "format" in previous && previous.directory.kind === "remote") this.dropBinding(previous.directory.bindingId);
+    return this.view(next);
   }
 
   private record(id: string): StoredSpace {
@@ -202,7 +272,9 @@ export class SpaceStore {
   }
 
   get(id: string): Space {
-    return this.view(this.record(id));
+    const record = this.record(id);
+    if (this.isRemote(record)) throw errors.notFound(`本机工作区 ${id} 不存在`);
+    return this.view(record);
   }
 
   private write(destination: string, contents: string) {
@@ -238,6 +310,7 @@ export class SpaceStore {
     }
     if (anchor && target !== null && relativeUnder(anchor.root, root) === null) throw errors.pathOutsideVault(input.root);
     const previous = input.id ? this.record(input.id) : undefined;
+    if (previous && this.isRemote(previous)) throw errors.invalidInput("在目标机工作区中修改此绑定");
     if (previous && input.expectedRevision !== undefined && input.expectedRevision !== previous.revision) throw errors.versionConflict(String(previous.revision));
     if (this.list().some((space) => space.root === root && space.id !== input.id)) throw errors.nameConflict("这个目录已有 Space，请从左侧打开");
     const info = { id: previous?.id ?? newId("space"), name: input.name.trim(), createdAt: previous?.createdAt ?? this.now().toISOString(), revision: (previous?.revision ?? 0) + 1 };
@@ -277,12 +350,23 @@ export class SpaceStore {
   }
 
   delete(id: string): void {
-    if (this.anchor?.readOnly) throw errors.readOnlyVault();
     const record = this.record(id);
+    if (this.isRemote(record)) throw errors.notFound(`本机工作区 ${id} 不存在`);
+    this.deleteRecord(record);
+  }
+
+  deleteRemote(id: string, revision: number): void {
+    this.remote(id, revision);
+    this.deleteRecord(this.record(id));
+  }
+
+  private deleteRecord(record: StoredSpace): void {
+    if (this.anchor?.readOnly) throw errors.readOnlyVault();
+    const { id } = record;
     if (!this.safeDirectory(this.dir)) throw errors.pathOutsideVault(this.dir);
     if (this.anchor && this.safeDirectory(this.anchor.bindings)) rmSync(path.join(this.anchor.bindings, `${id}.dispatch-write.json`), { force: true });
     rmSync(this.file(id), { force: true });
-    if ("format" in record && record.directory.kind === "external") this.dropBinding(record.directory.bindingId);
+    if ("format" in record && (record.directory.kind === "external" || record.directory.kind === "remote")) this.dropBinding(record.directory.bindingId);
   }
 
   /** Default creation and format normalization change configuration only. */

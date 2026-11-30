@@ -43,6 +43,9 @@ function routeRemote(client: Client, port: number, incoming: Incoming): () => vo
 export class ForwardListener {
   private server: net.Server | undefined;
   private remote: "idle" | "pending" | "bound" | "denied" = "idle";
+  private remotePort?: number;
+  private remoteReply?: Promise<void>;
+  private unbinding?: Promise<void>;
   private unroute: (() => void) | undefined;
   private readonly inbound = new Set<Duplex>();
   private readonly streams = new Set<Duplex>();
@@ -68,25 +71,45 @@ export class ForwardListener {
   }
 
   async open(signal: AbortSignal): Promise<ForwardListenerView> {
+    signal.throwIfAborted();
     const { rule } = this;
     if (rule.mode === "remote") {
       const target = rule.target;
-      this.unroute = routeRemote(this.client, rule.listenPort, (accept, reject) => {
-        if (!this.serving || this.inbound.size >= MAX_CONNECTIONS) return reject();
-        const channel = accept();
-        this.track(channel, true);
-        void this.fromRemote(channel, target);
+      const attach = (port: number) =>
+        routeRemote(this.client, port, (accept, reject) => {
+          if (!this.serving || this.inbound.size >= MAX_CONNECTIONS) return reject();
+          const channel = accept();
+          this.track(channel, true);
+          void this.fromRemote(channel, target);
+        });
+      if (rule.listenPort) this.unroute = attach(rule.listenPort);
+      let received!: () => void;
+      this.remoteReply = new Promise<void>((resolve) => {
+        received = resolve;
       });
       this.remote = "pending";
-      await sshRequest<number>(this.client, AbortSignal.any([signal, AbortSignal.timeout(HANDSHAKE_MS)]), (done) => {
-        this.client.forwardIn(FORWARD_BIND, rule.listenPort, (error, port) => {
-          // Protocol-reported denial means no listener was created.
-          this.remote = error?.message === `Unable to bind to ${FORWARD_BIND}:${rule.listenPort}` ? "denied" : error ? "pending" : "bound";
-          done(this.remote === "denied" ? new HuhuError("NAME_CONFLICT", "远端拒绝监听，回环端口可能已占用或服务器禁止转发") : error, port);
-        });
-      });
+      const assigned = await sshRequest<number>(
+        this.client,
+        AbortSignal.any([signal, AbortSignal.timeout(HANDSHAKE_MS)]),
+        (done) => {
+          this.client.forwardIn(FORWARD_BIND, rule.listenPort, (error, port) => {
+            this.remote = error?.message === `Unable to bind to ${FORWARD_BIND}:${rule.listenPort}` ? "denied" : error ? "pending" : "bound";
+            const actual = port || rule.listenPort;
+            if (!error && actual > 0 && actual <= 65535) this.remotePort = actual;
+            received();
+            if (this.remote === "denied") done(new HuhuError("NAME_CONFLICT", "远端拒绝监听。请检查端口占用及服务器的转发策略。"));
+            else if (error) done(error);
+            else if (this.remotePort === undefined) done(new HuhuError("INTERNAL", "服务器未返回有效的远端监听端口"));
+            else done(null, this.remotePort);
+          });
+        },
+        (latePort) => {
+          void this.unbind(latePort).catch(() => undefined);
+        },
+      );
+      if (!this.unroute) this.unroute = attach(assigned);
       // The SSH success reply cannot attest the address selected by the server's bind policy.
-      return { device: "remote", requestedHost: FORWARD_BIND, requestedPort: rule.listenPort, binding: "server-policy-unknown" };
+      return { device: "remote", requestedHost: FORWARD_BIND, requestedPort: rule.listenPort, port: assigned, binding: "server-policy-unknown" };
     }
 
     if (rule.mode === "http-connect") {
@@ -132,15 +155,28 @@ export class ForwardListener {
     for (const stream of this.streams) stream.destroy();
     this.active = 0;
     if (this.server?.listening) await new Promise<void>((resolve) => this.server!.close(() => resolve()));
-    if (this.unroute) {
-      if (!transportLost && this.remote !== "denied" && this.remote !== "idle") {
+    if (!transportLost && this.remoteReply) {
+      if (this.remote === "pending") {
+        const pending = this.remoteReply;
         await sshRequest<void>(this.client, AbortSignal.timeout(HANDSHAKE_MS), (done) => {
-          this.client.unforwardIn(FORWARD_BIND, this.rule.listenPort, (error) => done(error ? new HuhuError("INTERNAL", "未确认远端已释放端口") : undefined));
+          void pending.then(() => done());
         });
       }
-      this.unroute();
-      this.unroute = undefined;
+      if (this.remotePort) await this.unbind(this.remotePort);
+      else if (this.remote !== "denied" && this.remote !== "idle") throw new HuhuError("INTERNAL", "未确认远端已释放端口");
     }
+    this.unroute?.();
+    this.unroute = undefined;
+  }
+
+  private unbind(port: number) {
+    this.unbinding ??= sshRequest<void>(this.client, AbortSignal.timeout(HANDSHAKE_MS), (done) => {
+      this.client.unforwardIn(FORWARD_BIND, port, (error) => done(error ? new HuhuError("INTERNAL", "未确认远端已释放端口") : undefined));
+    }).catch((error: unknown) => {
+      delete this.unbinding;
+      throw error;
+    });
+    return this.unbinding;
   }
 
   private track(stream: Duplex, incoming = false) {

@@ -1,7 +1,7 @@
-import { Badge, Button, DataTable, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented } from "@huhu/ui";
+import { Badge, Button, DataTable, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented, TabStrip, stripTabId } from "@huhu/ui";
 import { Activity, ArrowRight, Cable, FileUp, Fingerprint, Folder, KeyRound, LockKeyhole, Monitor, Network, Play, Plus, Server, ShieldCheck, Terminal, TextCursorInput, Unplug, X } from "lucide-react";
-import { createRequestId, host as desktopHost, queryKey, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { createRequestId, host as desktopHost, queryKey, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { DirectoryView } from "../engine/directory-schema.js";
 import type { OutboundProxySummary } from "../shared/outbound-proxy.js";
@@ -101,6 +101,8 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const [result, setResult] = useState<ExecResult | null>(null);
   const [runningExec, setRunningExec] = useState<{ id: string; hostId: string; stopping: boolean } | null>(null);
   const [activeShell, setActiveShell] = useState<string | null>(null);
+  const [closedShellTabs, setClosedShellTabs] = useState<ReadonlySet<string>>(() => new Set());
+  const shellTabsId = useId();
   const [tab, setTab] = useState<Tab>("overview");
   const [query, setQuery] = useState("");
   const [quickTarget, setQuickTarget] = useState<string>();
@@ -125,7 +127,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const outbound = useCapability<OutboundProxySummary>("ssh.outboundProxies.preview", host ? { hostId: host.id } : {}, { enabled: Boolean(host && isManagedHost(host)) });
   const shells = useCapability<Shell[]>("ssh.shells.list", host ? { hostId: host.id } : {});
   const jobs = useCapability<{ jobId: string; state: string }[]>("ssh.jobs.list", host ? { hostId: host.id } : {});
-  const ownShells = shells.data?.filter(({ source }) => source !== "external") ?? [];
+  const ownShells = shells.data?.filter(({ source, id }) => source !== "external" && !closedShellTabs.has(id)) ?? [];
   const externalShells = shells.data?.filter(({ source }) => source === "external") ?? [];
   const selectedShell = ownShells.find(({ id }) => id === activeShell);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("ssh.") });
@@ -148,6 +150,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       setMonitorPanelId(source.source.object.id);
       setMonitoring(true);
     }
+    if (source?.source.object.kind === "ssh-forward-recovery") setForwarding(true);
   }, [active, desktop, engine.vaultId]);
   useEffect(() => {
     if (recoveredHostId) setSel((current) => current ?? recoveredHostId);
@@ -262,6 +265,24 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     } catch (e) {
       setError(message(e));
     }
+  }
+  async function closeTerminalTabs(ids: readonly string[]) {
+    setError(null);
+    const closed = new Set<string>();
+    for (const id of ids) {
+      try {
+        if (ownShells.some((shell) => shell.id === id && shell.state === "running")) {
+          await engine.call("ssh.shells.close", { id }, { write: true });
+        }
+        closed.add(id);
+      } catch (failure) {
+        setError(message(failure));
+      }
+    }
+    setClosedShellTabs((current) => new Set([...current, ...closed]));
+    setActiveShell((current) => (current && closed.has(current) ? (ownShells.find(({ id }) => !closed.has(id))?.id ?? null) : current));
+    await refresh();
+    return closed.size === ids.length;
   }
   async function cancelJob(jobId: string) {
     setError(null);
@@ -444,6 +465,14 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       <ForwardingPanel
         hosts={hosts.data ?? []}
         onBack={() => setForwarding(false)}
+        onPlan={
+          desktop && onNavigate
+            ? (planId) => {
+                writeAutomationPlanLink(engine.vaultId, planId);
+                onNavigate("automations");
+              }
+            : undefined
+        }
         onReview={(prompt) => {
           setForwarding(false);
           openReview(prompt);
@@ -528,7 +557,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               独立文件会话
             </Button>
           )}
-          {desktop && !hiddenNavigation.includes("forwarding") && (
+          {!hiddenNavigation.includes("forwarding") && (
             <Button variant="ghost" onClick={() => setForwarding(true)}>
               端口转发
             </Button>
@@ -1011,19 +1040,23 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           </div>
         ) : host && tab === "terminal" ? (
           <div className="hu-ssh-console">
-            <div className="hu-ssh-console-bar">
-              <div className="ssh-console-tabs" role="tablist" aria-label={t.shells}>
-                {ownShells.map((s) => (
-                  <button key={s.id} type="button" role="tab" aria-selected={s.id === activeShell} className={s.id === activeShell ? "active" : ""} data-testid="shell-tab" onClick={() => setActiveShell(s.id)}>
-                    <Terminal size={13} aria-hidden /> {s.name} {s.state === "ended" ? "（已结束）" : ""}
-                  </button>
-                ))}
-              </div>
-              <span className="hu-flex-fill" />
-              {openingShell && openingSession && dismissed && <Button onClick={() => setDismissed(null)}>继续打开终端</Button>}
-              {openingShell && <Button onClick={() => openingShell.abort()}>取消打开终端</Button>}
-              <IconButton icon={Plus} label={t.newShell} disabled={!isConn || Boolean(openingShell)} onClick={() => void newShell()} />
-            </div>
+            <TabStrip
+              label={t.shells}
+              idBase={shellTabsId}
+              tabTestId="shell-tab"
+              tabs={ownShells.map(({ id, name, state }) => ({ id, label: state === "ended" ? `${name}（已结束）` : name, icon: <Terminal size={13} aria-hidden />, running: state === "running" }))}
+              activeId={activeShell}
+              onActivate={setActiveShell}
+              onClose={closeTerminalTabs}
+              closeImpact={(tab) => (tab.running ? "结束该终端。文件会话与隧道持续使用各自的连接租约。" : undefined)}
+              actions={
+                <>
+                  {openingShell && openingSession && dismissed && <Button onClick={() => setDismissed(null)}>继续打开终端</Button>}
+                  {openingShell && <Button onClick={() => openingShell.abort()}>取消打开终端</Button>}
+                  <IconButton icon={Plus} label={t.newShell} disabled={!isConn || Boolean(openingShell)} onClick={() => void newShell()} />
+                </>
+              }
+            />
             {externalShells.length ? (
               <section className="hu-card">
                 <div className="ssh-section-heading">
@@ -1045,7 +1078,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               </section>
             ) : null}
             {selectedShell ? (
-              <div className="ssh-console-stage">
+              <div className="ssh-console-stage" role="tabpanel" aria-labelledby={stripTabId(shellTabsId, selectedShell.id)}>
                 <div className="ssh-console-panel" style={{ height: "52vh" }}>
                   <div className="hu-ssh-console-panel-head">
                     <Terminal size={13} aria-hidden />

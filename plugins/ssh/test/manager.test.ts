@@ -202,7 +202,14 @@ describe("连接与主机密钥", () => {
     const secondOrigin = mgr.fileOrigin(host.id, secondShell.id)!;
     expect(firstOrigin.connectionId).not.toBe(secondOrigin.connectionId);
     expect(mgr.monitorPane(host.id, secondShell.id).id).toBe(secondOrigin.connectionId);
-    mgr.closeOwnedConnection(firstSlot);
+    const files = new FileSessions(mgr);
+    closers.push(() => files.dispose());
+    const retained = files.open({ hostId: host.id, shellId: firstShell.id, attached: false });
+    mgr.closeShell(firstShell.id);
+    mgr.releaseOwnedConnection(firstSlot);
+    expect(files.get(retained.fileSessionId)).toMatchObject({ connectionId: firstOrigin.connectionId, state: "ready" });
+    expect(server.closed()).toBe(0);
+    files.close(retained.fileSessionId);
     await expect.poll(() => server.closed()).toBe(1);
     expect(mgr.hasFileConnection(host.id, firstOrigin.connectionId)).toBe(false);
     expect(mgr.hasFileConnection(host.id, secondOrigin.connectionId)).toBe(true);
@@ -799,6 +806,7 @@ function recordingFixture() {
         },
         write: () => undefined,
         resize: () => undefined,
+        setOutputPaused: () => undefined,
       };
     },
   };

@@ -1,7 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import { ChevronDown, List, X } from "lucide-react";
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "./Dialog.js";
 import { invokerOverlayContainer } from "./host-ui.js";
 import { Button, IconButton } from "./ui.js";
@@ -15,6 +15,7 @@ export interface StripTab {
   title?: string;
   icon?: ReactNode;
   kind?: string;
+  groupHeading?: ReactNode;
   /** Only set running when closing the tab will stop the underlying process. */
   running?: boolean;
   dirty?: boolean;
@@ -31,10 +32,12 @@ interface TabStripProps {
   tabs: readonly StripTab[];
   activeId: string | null;
   onActivate(id: string): void | boolean | Promise<boolean>;
-  onClose(ids: readonly string[]): void | boolean | Promise<boolean>;
+  onClose?: ((ids: readonly string[]) => void | boolean | Promise<boolean>) | undefined;
+  orientation?: "horizontal" | "vertical";
+  activateOnFocus?: boolean;
   /** Evaluated at the moment of closing. Return the consequence shown in the shared confirmation. */
   closeImpact?(tab: StripTab): string | undefined | Promise<string | undefined>;
-  extraActions?(tab: StripTab): readonly TabMenuAction[];
+  extraActions?: ((tab: StripTab) => readonly TabMenuAction[]) | undefined;
   actions?: ReactNode;
   className?: string;
   testId?: string;
@@ -66,7 +69,8 @@ function moveMenuFocus(event: KeyboardEvent<HTMLDivElement>) {
   items[next]?.focus();
 }
 
-export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpact, extraActions, actions, className = "", testId, tabTestId, closeLabel, idBase }: TabStripProps) {
+export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientation = "horizontal", activateOnFocus = false, closeImpact, extraActions, actions, className = "", testId, tabTestId, closeLabel, idBase }: TabStripProps) {
+  const vertical = orientation === "vertical";
   const preference = useContext(TabLayoutContext);
   const [localLayout, setLocalLayout] = useState<TabLayout>("single");
   const layout = preference?.layout ?? localLayout;
@@ -92,7 +96,15 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
   function reveal(id: string) {
     const scroll = list.current;
     const tab = tabElement(id)?.parentElement;
-    if (!scroll || !tab || layout === "multi") return;
+    if (!scroll || !tab) return;
+    if (vertical) {
+      const viewport = scroll.getBoundingClientRect();
+      const bounds = tab.getBoundingClientRect();
+      if (bounds.top < viewport.top) scroll.scrollTop += bounds.top - viewport.top;
+      else if (bounds.bottom > viewport.bottom) scroll.scrollTop += bounds.bottom - viewport.bottom;
+      return;
+    }
+    if (layout === "multi") return;
     const viewport = scroll.getBoundingClientRect();
     const bounds = tab.getBoundingClientRect();
     if (bounds.left < viewport.left) scroll.scrollLeft += bounds.left - viewport.left;
@@ -106,7 +118,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
     const more = moreButton.current;
     const reserved = more && more.parentElement ? more.offsetWidth + (parseFloat(getComputedStyle(more.parentElement).columnGap) || 0) : 0;
     const next =
-      layout === "single" && scroll.clientWidth && scroll.scrollWidth > scroll.clientWidth + reserved
+      !vertical && layout === "single" && scroll.clientWidth && scroll.scrollWidth > scroll.clientWidth + reserved
         ? Array.from(scroll.querySelectorAll<HTMLButtonElement>("[data-strip-tab]")).flatMap((button) => {
             const bounds = button.parentElement!.getBoundingClientRect();
             return bounds.left < viewport.left - 1 || bounds.right > viewport.right + 1 ? [button.dataset.stripTab!] : [];
@@ -132,11 +144,11 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
     observer.observe(scroll);
     for (const tab of scroll.children) observer.observe(tab);
     return () => observer.disconnect();
-  }, [layout, tabs, activeId, overflowing]);
+  }, [layout, tabs, activeId, overflowing, vertical]);
 
   useEffect(() => {
     const scroll = list.current;
-    if (!scroll || layout !== "single") return;
+    if (!scroll || layout !== "single" || vertical) return;
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || scroll.scrollWidth <= scroll.clientWidth) return;
       const dominant = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
@@ -146,7 +158,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
     };
     scroll.addEventListener("wheel", wheel, { passive: false });
     return () => scroll.removeEventListener("wheel", wheel);
-  }, [layout]);
+  }, [layout, vertical]);
 
   function activate(id: string) {
     const result = onActivate(id);
@@ -164,7 +176,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
     if (closing.current) return;
     closing.current = true;
     try {
-      if ((await onClose(ids)) === false) return;
+      if ((await onClose?.(ids)) === false) return;
       requestAnimationFrame(() => {
         if (trigger.isConnected && !ids.includes(trigger.dataset.stripTab ?? "")) return;
         const selected = list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
@@ -178,7 +190,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
   }
 
   async function requestClose(candidates: readonly string[], trigger: HTMLElement) {
-    if (pending || closing.current) return;
+    if (!onClose || pending || closing.current) return;
     const ids = new Set(candidates);
     const targets = tabs.filter((tab) => ids.has(tab.id));
     const ordered = targets.map((tab) => tab.id);
@@ -225,7 +237,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
   };
   const panel = popup && invokerOverlayContainer(popup.trigger);
   const closeActions =
-    popup && target
+    popup && target && onClose
       ? [
           { label: "关闭", tabs: [target] },
           { label: "关闭其他", tabs: tabs.filter((tab) => tab.id !== target.id) },
@@ -249,68 +261,81 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
   }, [pending, stillPending]);
 
   return (
-    <div className={`hu-tabstrip ${className}`.trimEnd()} data-layout={layout} data-testid={testId}>
-      <RovingFocus.Root asChild orientation="horizontal" loop>
-        <div className="hu-tabstrip-list" ref={list} role="tablist" aria-label={label} onScroll={measure}>
+    <div className={`hu-tabstrip ${className}`.trimEnd()} data-layout={layout} data-orientation={orientation} data-testid={testId}>
+      <RovingFocus.Root asChild orientation={orientation} loop>
+        <div className="hu-tabstrip-list" ref={list} role="tablist" aria-label={label} aria-orientation={orientation} onScroll={measure}>
           {tabs.map((tab) => {
             const selected = tab.id === activeId;
             const contextOpen = popup?.kind === "context" && popup.tabId === tab.id;
+            const hasMenu = Boolean(onClose || extraActions?.(tab).length);
             return (
-              <div
-                key={tab.id}
-                className="hu-tabstrip-item"
-                role="presentation"
-                data-selected={selected || undefined}
-                data-tab-kind={tab.kind}
-                onMouseDown={(event) => {
-                  if (event.button === 1) event.preventDefault();
-                }}
-                onAuxClick={(event) => {
-                  if (event.button !== 1) return;
-                  event.preventDefault();
-                  const trigger = tabElement(tab.id);
-                  if (trigger) void requestClose([tab.id], trigger);
-                }}
-              >
-                <RovingFocus.Item asChild active={selected}>
-                  <button
-                    id={idBase ? stripTabId(idBase, tab.id) : undefined}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    aria-label={tab.label}
-                    aria-keyshortcuts="Delete Shift+F10"
-                    aria-haspopup="menu"
-                    aria-expanded={contextOpen}
-                    title={tab.title ?? tab.label}
-                    data-strip-tab={tab.id}
-                    data-testid={tabTestId}
-                    onClick={() => {
-                      if (!selected) activate(tab.id);
-                    }}
-                    onFocus={() => reveal(tab.id)}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      openPopup({ kind: "context", trigger: event.currentTarget, tabId: tab.id, point: new DOMRect(event.clientX, event.clientY) });
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Delete") {
+              <Fragment key={tab.id}>
+                {vertical && tab.groupHeading && (
+                  <div className="hu-tabstrip-group" aria-hidden="true">
+                    {tab.groupHeading}
+                  </div>
+                )}
+                <div
+                  className="hu-tabstrip-item"
+                  role="presentation"
+                  data-selected={selected || undefined}
+                  data-tab-kind={tab.kind}
+                  onMouseDown={(event) => {
+                    if (event.button === 1) event.preventDefault();
+                  }}
+                  onAuxClick={(event) => {
+                    if (event.button !== 1) return;
+                    event.preventDefault();
+                    const trigger = tabElement(tab.id);
+                    if (trigger) void requestClose([tab.id], trigger);
+                  }}
+                >
+                  <RovingFocus.Item asChild active={selected}>
+                    <button
+                      id={idBase ? stripTabId(idBase, tab.id) : undefined}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      aria-label={tab.label}
+                      aria-keyshortcuts={onClose ? "Delete Shift+F10" : hasMenu ? "Shift+F10" : undefined}
+                      aria-haspopup={hasMenu ? "menu" : undefined}
+                      aria-expanded={hasMenu ? contextOpen : undefined}
+                      title={tab.title ?? tab.label}
+                      data-strip-tab={tab.id}
+                      data-testid={tabTestId}
+                      onClick={() => {
+                        if (!selected) activate(tab.id);
+                      }}
+                      onFocus={() => {
+                        reveal(tab.id);
+                        if (activateOnFocus && !selected) activate(tab.id);
+                      }}
+                      onContextMenu={(event) => {
+                        if (!hasMenu) return;
                         event.preventDefault();
-                        void requestClose([tab.id], event.currentTarget);
-                      }
-                      if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
-                        event.preventDefault();
-                        openPopup({ kind: "context", trigger: event.currentTarget, tabId: tab.id });
-                      }
-                    }}
-                  >
-                    {tab.icon}
-                    <span>{tab.label}</span>
-                    {tab.running || tab.dirty ? <span className="hu-tabstrip-status" role="img" aria-label={tab.running ? "运行中" : "有未保存的更改"} /> : null}
-                  </button>
-                </RovingFocus.Item>
-                <IconButton icon={X} size={12} className="hu-tabstrip-close" label={closeLabel?.(tab) ?? `关闭 ${tab.label}`} tabIndex={-1} onClick={(event) => void requestClose([tab.id], tabElement(tab.id) ?? event.currentTarget)} />
-              </div>
+                        openPopup({ kind: "context", trigger: event.currentTarget, tabId: tab.id, point: new DOMRect(event.clientX, event.clientY) });
+                      }}
+                      onKeyDown={(event) => {
+                        if (onClose && event.key === "Delete") {
+                          event.preventDefault();
+                          void requestClose([tab.id], event.currentTarget);
+                        }
+                        if (hasMenu && (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey))) {
+                          event.preventDefault();
+                          openPopup({ kind: "context", trigger: event.currentTarget, tabId: tab.id });
+                        }
+                      }}
+                    >
+                      {tab.icon}
+                      <span>{tab.label}</span>
+                      {tab.running || tab.dirty ? <span className="hu-tabstrip-status" role="img" aria-label={tab.running ? "运行中" : "有未保存的更改"} /> : null}
+                    </button>
+                  </RovingFocus.Item>
+                  {onClose && (
+                    <IconButton icon={X} size={12} className="hu-tabstrip-close" label={closeLabel?.(tab) ?? `关闭 ${tab.label}`} tabIndex={-1} onClick={(event) => void requestClose([tab.id], tabElement(tab.id) ?? event.currentTarget)} />
+                  )}
+                </div>
+              </Fragment>
             );
           })}
         </div>
@@ -330,7 +355,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, closeImpa
             {hidden.length}
           </Button>
         ) : null}
-        <IconButton ref={layoutButton} icon={List} label="标签排列" aria-haspopup="menu" aria-expanded={popup?.kind === "layout"} onClick={(event) => openPopup({ kind: "layout", trigger: event.currentTarget })} />
+        {!vertical && <IconButton ref={layoutButton} icon={List} label="标签排列" aria-haspopup="menu" aria-expanded={popup?.kind === "layout"} onClick={(event) => openPopup({ kind: "layout", trigger: event.currentTarget })} />}
         {actions}
       </div>
       {popup && panel ? (

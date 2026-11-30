@@ -3,10 +3,13 @@ import { fileColumnLimits } from "./device-preferences.js";
 
 type Drag = { pointer: number; x: number; width: number; direction: number };
 const { min, max } = fileColumnLimits;
-const clamp = (width: number) => Math.max(min, Math.min(max, Math.round(width)));
 
-export function FileColumnResize({ label, width, preview, save }: { label: string; width: number; preview(width?: number): void; save(width: number): void }) {
+export function FileColumnResize({ label, width, preview, save, panelSide }: { label: string; width: number; preview(width?: number): void; save(width: number): void; panelSide?: "left" | "right" }) {
   const drag = useRef<Drag>(undefined);
+  const lower = panelSide ? 280 : min;
+  const upper = panelSide ? 640 : max;
+  const clamp = (value: number) => Math.max(lower, Math.min(upper, Math.round(value)));
+  const direction = (element: HTMLElement) => (getComputedStyle(element).direction === "rtl" ? -1 : 1) * (panelSide === "right" ? -1 : 1);
   function clear() {
     if (!drag.current) return;
     drag.current = undefined;
@@ -14,13 +17,13 @@ export function FileColumnResize({ label, width, preview, save }: { label: strin
   }
   return (
     <span
-      className="ssh-file-col-resizer"
+      className={panelSide ? "ssh-workspace-file-resizer" : "ssh-file-col-resizer"}
       role="separator"
       tabIndex={0}
-      aria-label={`调整“${label}”列宽`}
+      aria-label={panelSide ? `调整${label}宽度` : `调整“${label}”列宽`}
       aria-orientation="vertical"
-      aria-valuemin={min}
-      aria-valuemax={max}
+      aria-valuemin={lower}
+      aria-valuemax={upper}
       aria-valuenow={width}
       aria-valuetext={`${width} 像素`}
       onPointerDown={(event) => {
@@ -28,7 +31,7 @@ export function FileColumnResize({ label, width, preview, save }: { label: strin
         event.preventDefault();
         event.currentTarget.focus({ preventScroll: true });
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { pointer: event.pointerId, x: event.clientX, width, direction: getComputedStyle(event.currentTarget).direction === "rtl" ? -1 : 1 };
+        drag.current = { pointer: event.pointerId, x: event.clientX, width, direction: direction(event.currentTarget) };
       }}
       onPointerMove={(event) => {
         const start = drag.current;
@@ -53,8 +56,8 @@ export function FileColumnResize({ label, width, preview, save }: { label: strin
           return;
         }
         if (drag.current) return;
-        const step = (event.shiftKey ? 40 : 8) * (getComputedStyle(event.currentTarget).direction === "rtl" ? -1 : 1);
-        const targets: Record<string, number> = { ArrowLeft: width - step, ArrowRight: width + step, Home: min, End: max };
+        const step = (event.shiftKey ? 40 : 8) * direction(event.currentTarget);
+        const targets: Record<string, number> = { ArrowLeft: width - step, ArrowRight: width + step, Home: lower, End: upper };
         if (!Object.hasOwn(targets, event.key)) return;
         const target = clamp(targets[event.key]!);
         event.preventDefault();

@@ -562,7 +562,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard }: ModuleProps) 
           <Plus size={14} aria-hidden />
           新建 Space
         </button>
-        <HcMachinesDialog desktop={Boolean(host())} />
+        <HcMachinesDialog desktop={Boolean(host())} localSpaces={availableSpaces} onLocalSpace={selectSpace} />
         <HcRuntimeStatus desktop={Boolean(host())} />
         <div className="hu-v9-core-note" data-testid="core-status">
           <span className="shell-status-dot" />

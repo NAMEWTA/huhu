@@ -11,6 +11,8 @@ type Claim = { socket: WebSocket; resize(): void };
 type Member = { source: WebSocket; claim?: Claim };
 type Handoff = { id: string; size: number; members: Map<string, Member>; expiry: ReturnType<typeof setTimeout> };
 const maxBufferedOutput = 4 * 1024 * 1024;
+const outputHighWater = 512 * 1024;
+const outputLowWater = 128 * 1024;
 const size = (point: number, min: number, max: number) => Math.min(max, Math.max(min, point));
 const message = (socket: WebSocket, payload: object) => {
   if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
@@ -22,6 +24,13 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
   const handoffs = new Map<string, Handoff>();
   const prepared = new Map<string, Handoff>();
   const active = new Map<WebSocket, Handoff>();
+  const outputRoles = new Map<WebSocket, (controls: boolean) => void>();
+  let nextOutputGeneration = 0;
+
+  function mode(socket: WebSocket, value: "control" | "observe" | "control-free") {
+    outputRoles.get(socket)?.(value === "control");
+    message(socket, { type: "mode", mode: value });
+  }
 
   function clearHandoff(group: Handoff) {
     clearTimeout(group.expiry);
@@ -34,10 +43,10 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
     controllers.delete(shell);
     if (origin && origin.readyState === origin.OPEN) {
       controllers.set(shell, origin);
-      message(origin, { type: "mode", mode: "control" });
+      mode(origin, "control");
     } else {
       const next = [...(waiting.get(shell) ?? [])].find((candidate) => candidate.readyState === candidate.OPEN);
-      if (next) message(next, { type: "mode", mode: "control-free" });
+      if (next) mode(next, "control-free");
     }
   }
 
@@ -55,16 +64,37 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
     const holder = controllers.get(shellId);
     const controls = !request.observe && (!holder || holder.readyState !== holder.OPEN);
     let overflowed = false;
+    let controlling = controls;
+    let generation = 0;
+    let sent = 0;
+    let acknowledged = 0;
+    let paused = false;
+    const updateBackpressure = () => {
+      const pending = sent - acknowledged;
+      const next = controlling && (paused ? pending > outputLowWater : pending >= outputHighWater);
+      if (next === paused) return;
+      paused = next;
+      attachment?.setOutputPaused(paused);
+    };
+    const resetWindow = (canPause: boolean) => {
+      controlling = canPause;
+      generation = ++nextOutputGeneration;
+      message(socket, { type: "output-window", generation, position: sent });
+    };
+    resetWindow(controls);
     const attachment = attachShell(shellId, {
+      onGap: () => message(socket, { type: "output-gap" }),
       onData: (data) => {
         if (overflowed || socket.readyState !== socket.OPEN) return;
-        if (socket.bufferedAmount + data.length > maxBufferedOutput) {
+        if (Math.max(socket.bufferedAmount, sent - acknowledged) + data.length > maxBufferedOutput) {
           overflowed = true;
           // Replay may call onData before attachShell returns its detach handle.
           queueMicrotask(() => socket.terminate());
           return;
         }
+        sent += data.length;
         socket.send(data, { binary: true });
+        if (controlling && !paused && sent - acknowledged >= outputHighWater) queueMicrotask(updateBackpressure);
       },
       onEnd: () => {
         if (controllers.get(shellId) === socket) controllers.delete(shellId);
@@ -80,12 +110,16 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
       attachment.detach();
       return true;
     }
+    outputRoles.set(socket, (canPause) => {
+      resetWindow(canPause);
+      updateBackpressure();
+    });
     if (controls) {
       controllers.set(shellId, socket);
-      message(socket, { type: "mode", mode: "control" });
+      mode(socket, "control");
       attachment.resize(size(request.cols, 1, 500), size(request.rows, 1, 300));
     } else if (!request.observe) {
-      message(socket, { type: "mode", mode: "observe" });
+      mode(socket, "observe");
       const views = waiting.get(shellId) ?? new Set<WebSocket>();
       views.add(socket);
       waiting.set(shellId, views);
@@ -102,8 +136,16 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
         return;
       }
       try {
-        const event = JSON.parse(String(data)) as { type?: string; cols?: number; rows?: number; id?: string; members?: number };
+        const event = JSON.parse(String(data)) as { type?: string; cols?: number; rows?: number; id?: string; members?: number; generation?: number; position?: number };
         const { cols, rows } = event;
+        if (event.type === "output-ack") {
+          const { position } = event;
+          if (event.generation === generation && position !== undefined && Number.isSafeInteger(position) && position > acknowledged && position <= sent) {
+            acknowledged = position;
+            updateBackpressure();
+          }
+          return;
+        }
         if (request.allowHandoff && event.type === "prepare-handoff" && source === socket && HandoffId.safeParse(event.id).success) {
           const id = event.id!;
           const count = event.members ?? 1;
@@ -143,8 +185,8 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
             active.set(claim!.socket, group);
           }
           for (const [, { source: origin, claim }] of members) {
-            message(origin, { type: "mode", mode: "observe" });
-            message(claim!.socket, { type: "mode", mode: "control" });
+            mode(origin, "observe");
+            mode(claim!.socket, "control");
             if (group.size === 1) claim!.resize();
           }
           return;
@@ -158,6 +200,8 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
       }
     });
     socket.once("close", () => {
+      outputRoles.delete(socket);
+      controlling = false;
       attachment.detach();
       const pending = prepared.get(shellId);
       const member = pending?.members.get(shellId);

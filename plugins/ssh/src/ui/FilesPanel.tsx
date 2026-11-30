@@ -12,6 +12,8 @@ import { useFileBatch } from "./FileBatch.js";
 import { ArchiveTools } from "./ArchiveTools.js";
 import { ScpDownloadPanel } from "./ScpDownloadPanel.js";
 import { SudoFiles } from "./SudoFiles.js";
+import { ClientFileUpload } from "./ClientFileUpload.js";
+import { downloadClientFile } from "./client-file-download.js";
 import { t } from "./i18n.js";
 import { saveDevicePreferences, useDevicePreferences } from "./device-preferences.js";
 import { shownFileEntries } from "./file-preferences.js";
@@ -47,6 +49,7 @@ export function FilesPanel({
   followDirectory?: boolean;
 }) {
   const engine = useEngine();
+  const desktop = Boolean(bridge().pickOpenPath);
   const preferences = useDevicePreferences();
   const [cwd, setCwd] = useState("");
   const [entries, setEntries] = useState<FileEntry[] | null>(null);
@@ -559,6 +562,13 @@ export function FilesPanel({
                   aria-label={`${t.files.download} ${e.name}`}
                   disabled={!ready}
                   onClick={() => {
+                    if (!desktop) {
+                      void downloadClientFile(engine, session, join(cwd, e.name), e.name, e.size).catch((failure: unknown) => {
+                        if (failure instanceof DOMException && failure.name === "AbortError") return;
+                        setError(failure instanceof Error ? failure.message : "浏览器下载失败。");
+                      });
+                      return;
+                    }
                     const directory = queuedTransfers ? preferences.downloadDirectory : "";
                     const separator = /^[A-Za-z]:/u.test(directory) ? "\\" : "/";
                     setField(directory && e.name !== "." && e.name !== ".." && !/[\\/]/u.test(e.name) ? directory.replace(/[\\/]+$/u, "") + separator + e.name : "");
@@ -627,41 +637,51 @@ export function FilesPanel({
           {t.files.newFolder}
         </Button>
       </form>
-      <form
-        className="hu-form"
-        onSubmit={(ev) => {
-          ev.preventDefault();
-          const name = upFrom.split(/[\\/]/).pop() ?? "";
-          if (queuedTransfers) {
-            void enqueue({ source: { kind: "local", path: upFrom.trim() }, target: { kind: "remote", path: join(cwd, name), fileSessionId } }, () => setUpFrom(""));
-            return;
-          }
-          void attempt(
-            name,
-            (o) => call("ssh.sftp.upload", { localPath: upFrom.trim(), remotePath: join(cwd, name), overwrite: o }),
-            () => setUpFrom(""),
-          );
-        }}
-      >
-        <input className="hu-input" aria-label={t.files.uploadFrom} data-testid="files-upload-from" placeholder={t.files.uploadFrom} value={upFrom} onChange={(ev) => setUpFrom(ev.target.value)} />
-        {bridge().pickOpenPath ? (
-          <Button
-            type="button"
-            onClick={() =>
-              void bridge()
-                .pickOpenPath?.("file")
-                .then((p) => {
-                  if (p) setUpFrom(p);
-                })
+      {desktop ? (
+        <form
+          className="hu-form"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            const name = upFrom.split(/[\\/]/).pop() ?? "";
+            if (queuedTransfers) {
+              void enqueue({ source: { kind: "local", path: upFrom.trim() }, target: { kind: "remote", path: join(cwd, name), fileSessionId } }, () => setUpFrom(""));
+              return;
             }
-          >
-            {t.files.choose}
+            void attempt(
+              name,
+              (o) => call("ssh.sftp.upload", { localPath: upFrom.trim(), remotePath: join(cwd, name), overwrite: o }),
+              () => setUpFrom(""),
+            );
+          }}
+        >
+          <input className="hu-input" aria-label={t.files.uploadFrom} data-testid="files-upload-from" placeholder={t.files.uploadFrom} value={upFrom} onChange={(ev) => setUpFrom(ev.target.value)} />
+          {bridge().pickOpenPath ? (
+            <Button
+              type="button"
+              onClick={() =>
+                void bridge()
+                  .pickOpenPath?.("file")
+                  .then((p) => {
+                    if (p) setUpFrom(p);
+                  })
+              }
+            >
+              {t.files.choose}
+            </Button>
+          ) : null}
+          <Button type="submit" variant="primary" disabled={!ready || !upFrom.trim() || busy} data-testid="files-upload-go">
+            {t.files.uploadTo}
           </Button>
-        ) : null}
-        <Button type="submit" variant="primary" disabled={!ready || !upFrom.trim() || busy} data-testid="files-upload-go">
-          {t.files.uploadTo}
-        </Button>
-      </form>
+        </form>
+      ) : ready && cwd.startsWith("/") ? (
+        <ClientFileUpload
+          session={session}
+          directory={cwd}
+          onUploaded={async () => {
+            await load(cwd);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

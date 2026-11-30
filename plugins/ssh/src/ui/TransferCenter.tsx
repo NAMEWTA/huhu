@@ -17,7 +17,7 @@ const labels: Record<TransferJob["state"], string> = {
   cancelled: "已取消",
   skipped: "已跳过",
 };
-const describe = (entry: TransferOrigin) => (entry.kind === "remote" ? `${entry.session.name} · ${entry.session.user}@${entry.session.host}:${entry.session.port}` : "本机");
+const describe = (entry: TransferOrigin) => (entry.kind === "remote" ? `${entry.session.name} · ${entry.session.user}@${entry.session.host}:${entry.session.port}` : "Engine 本机");
 const leaf = (entry: TransferOrigin) => entry.path.split(/[\\/]/).at(-1);
 const batchLabels = { active: "处理中", completed: "全部完成", partial: "部分完成", failed: "未完成" };
 
@@ -193,6 +193,9 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
                 </Button>
               ) : (
                 <>
+                  <Button disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "keep-both" }, () => select(undefined))}>
+                    保留两者
+                  </Button>
                   <Button disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "resume" }, () => select(undefined))}>
                     校验后续传
                   </Button>

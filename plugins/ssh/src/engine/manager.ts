@@ -82,6 +82,8 @@ interface Conn {
   route: ConnectionHop[];
   reconnected: boolean;
   recovery?: WorkspaceRecovery;
+  fileHolders?: number;
+  ownerReleased?: true;
 }
 type WorkspaceRecovery = {
   reopen(route: string, signal: AbortSignal): Promise<void>;
@@ -150,6 +152,7 @@ interface ShellRec extends ShellInfo {
   directory?: ShellDirectory;
   buffer: Buffer[];
   bufferSize: number;
+  replayTruncated?: true;
   viewers: Set<(b: Buffer) => void>;
   closers: Set<() => void>;
 }
@@ -767,8 +770,8 @@ export class SshManager {
     }
   }
 
-  async acquireForward(hostId: string, boundTarget: string, signal: AbortSignal, notify: ForwardOwner): Promise<ForwardLease> {
-    return this.acquireTransport("forward", hostId, signal, notify, boundTarget);
+  async acquireForward(hostId: string, boundTarget: string, signal: AbortSignal, notify: ForwardOwner, originalRoute?: string): Promise<ForwardLease> {
+    return this.acquireTransport("forward", hostId, signal, notify, boundTarget, originalRoute);
   }
 
   async acquireMonitor(hostId: string, signal: AbortSignal, notify: ForwardOwner): Promise<MonitorConnection> {
@@ -807,11 +810,12 @@ export class SshManager {
     return connection.target;
   }
 
-  private async acquireTransport(scope: "forward" | "monitor", hostId: string, signal: AbortSignal, notify: ForwardOwner, boundTarget?: string): Promise<ForwardLease> {
+  private async acquireTransport(scope: "forward" | "monitor", hostId: string, signal: AbortSignal, notify: ForwardOwner, boundTarget?: string, originalRoute?: string): Promise<ForwardLease> {
     const chain = this.route(hostId, await this.d.hosts.list());
     const stale = () => new HuhuError("VERSION_CONFLICT", scope === "forward" ? "转发规则所绑定的主机、账户或跳板配置已变更" : "监控的主机、账户或跳板配置已变更");
     if (boundTarget && workspaceTarget(chain) !== boundTarget) throw stale();
     const identity = this.routeIdentity(chain);
+    if (originalRoute && identity !== originalRoute) throw new HuhuError("VERSION_CONFLICT", "原隧道的 SSH 路由或出口已变更，请在规则中核对后重新启动");
     const validate = async () => {
       if (this.routeIdentity(this.route(hostId, await this.d.hosts.list())) !== identity) throw stale();
       signal.throwIfAborted();
@@ -1254,9 +1258,14 @@ export class SshManager {
     if (onEnd) rec.closers.add(onEnd);
     channel.on("data", (b: Buffer) => {
       rec.directory?.output(b);
-      rec.buffer.push(b);
-      rec.bufferSize += b.length;
-      while (rec.bufferSize > SHELL_BUFFER && rec.buffer.length > 1) rec.bufferSize -= (rec.buffer.shift() as Buffer).length;
+      const recent = b.length > SHELL_BUFFER ? b.subarray(-SHELL_BUFFER) : b;
+      if (recent !== b) rec.replayTruncated = true;
+      rec.buffer.push(recent);
+      rec.bufferSize += recent.length;
+      while (rec.bufferSize > SHELL_BUFFER) {
+        rec.bufferSize -= rec.buffer.shift()!.length;
+        rec.replayTruncated = true;
+      }
       for (const v of rec.viewers) v(b);
     });
     channel.on("close", () => {
@@ -1304,26 +1313,38 @@ export class SshManager {
     return true;
   }
   /** 绑定一个查看者（WebSocket）：先回放最近输出，再接实时输出。返回 detach 函数；不会关闭 channel。 */
-  attachShell(id: string, view: { onData(b: Buffer): void; onEnd(): void }, replay = true): { write(b: Buffer): void; resize(cols: number, rows: number): void; detach(): void } | null {
+  attachShell(id: string, view: { onData(b: Buffer): void; onEnd(): void; onGap?(): void }, replay = true) {
     const s = this.shells.get(id);
     if (!s) return null;
-    if (replay) for (const b of s.buffer) view.onData(b);
+    if (replay) {
+      if (s.replayTruncated) view.onGap?.();
+      for (const b of s.buffer) view.onData(b);
+    }
     s.viewers.add(view.onData);
     s.closers.add(view.onEnd);
     if (s.state === "ended") queueMicrotask(view.onEnd);
+    let paused = false;
+    const setOutputPaused = (next: boolean) => {
+      if (paused === next || s.state !== "running") return;
+      paused = next;
+      if (paused) s.channel.pause();
+      else s.channel.resume();
+    };
     return {
-      write: (b) => {
+      write: (b: Buffer) => {
         if (s.state === "running") {
           s.directory?.input(b);
           s.channel.write(b);
         }
       },
-      resize: (cols, rows) => {
+      resize: (cols: number, rows: number) => {
         if (s.state === "running") s.channel.setWindow(rows, cols, 0, 0);
       },
+      setOutputPaused,
       detach: () => {
         s.viewers.delete(view.onData);
         s.closers.delete(view.onEnd);
+        setOutputPaused(false);
       },
     };
   }
@@ -1370,9 +1391,30 @@ export class SshManager {
     }
   }
 
+  retainFileConnection(hostId: string, connectionId: string): () => void {
+    const connection = this.findConnection(hostId, connectionId);
+    if (!connection || connection.slot === hostId) return () => undefined;
+    connection.fileHolders = (connection.fileHolders ?? 0) + 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      connection.fileHolders!--;
+      if (connection.fileHolders === 0 && connection.ownerReleased && this.conns.get(connection.slot) === connection) this.closeOwnedConnection(connection.slot);
+    };
+  }
+
+  releaseOwnedConnection(slot: string): void {
+    const connection = this.conns.get(slot);
+    if (!connection?.fileHolders) return this.closeOwnedConnection(slot);
+    connection.ownerReleased = true;
+    delete connection.recovery;
+    this.cancelReconnect(slot);
+  }
+
   async openFileConnection(hostId: string, signal: AbortSignal) {
     const slot = newId("cap");
-    const close = () => this.closeOwnedConnection(slot);
+    const close = () => this.releaseOwnedConnection(slot);
     try {
       const { connection } = await this.begin(hostId, signal, true, undefined, undefined, undefined, { slot, purpose: "files" }).promise;
       signal.throwIfAborted();
@@ -1389,7 +1431,7 @@ export class SshManager {
     try {
       const { connection } = await this.begin(hostId, signal, true, undefined, undefined, undefined, { slot, purpose: "shell" }).promise;
       signal.throwIfAborted();
-      const shell = await this.openShell(hostId, size, connection, () => this.closeOwnedConnection(slot));
+      const shell = await this.openShell(hostId, size, connection, () => this.releaseOwnedConnection(slot));
       if (signal.aborted) {
         this.closeShell(shell.id);
         signal.throwIfAborted();

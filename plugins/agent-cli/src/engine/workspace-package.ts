@@ -6,6 +6,7 @@ import { machineId, type Vault, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { leaves, SpaceLayoutSchema, WORKSPACE_DOCUMENT, WorkspaceDocumentSchema, type Pane, type SpaceLayout } from "../shared/workspace-layout.js";
 import { SpaceStore } from "./spaces.js";
+import { readAcceptedTargetLayout, targetDocument, targetLayoutDocument } from "./target-workspaces.js";
 
 export const workspacePackagePath = ".huhu/agent-cli/workspace-layout.snapshot.json";
 const catalog = ".huhu/agent-cli/spaces";
@@ -45,7 +46,7 @@ export function readWorkspacePackage(files: VaultFiles) {
 }
 
 function catalogSpaces(files: VaultFiles) {
-  return new SpaceStore(files.abs(catalog), machineId(), undefined, { vaultRoot: files.root, readOnly: true }).list();
+  return new SpaceStore(files.abs(catalog), machineId(), undefined, { vaultRoot: files.root, readOnly: true });
 }
 
 export function validateWorkspacePackage(files: VaultFiles, restored: ReadonlyMap<string, string>) {
@@ -54,7 +55,7 @@ export function validateWorkspacePackage(files: VaultFiles, restored: ReadonlyMa
   }
   if (!restored.has(workspacePackagePath)) return;
   const snapshot = readWorkspacePackage(files);
-  const spaces = new Set(catalogSpaces(files).map(({ id }) => id));
+  const spaces = new Set(catalogSpaces(files).list(true).map(({ id }) => id));
   if (!snapshot || Object.keys(snapshot).some((id) => !spaces.has(id) || !restored.has(`${catalog}/${id}.json`))) throw errors.invalidInput("工作区布局快照引用了数据包中不存在的 Space");
 }
 
@@ -78,9 +79,7 @@ function readColdWorkspace(files: VaultFiles, options: ReturnType<typeof agentCo
     if (files.exists(`${documentPath}.bad`)) throw unavailable();
     return undefined;
   }
-  const records = z.record(z.string(), z.unknown()).parse(JSON.parse(persisted.bytes.toString("utf8")));
-  const record = records[WORKSPACE_DOCUMENT];
-  return record === undefined ? undefined : parseDocument(record);
+  return z.record(z.string(), z.unknown()).parse(JSON.parse(persisted.bytes.toString("utf8")));
 }
 
 export async function workspacePackageSnapshot(vault: Pick<Vault, "id" | "files">, signal: AbortSignal, existing?: HerdrCore) {
@@ -89,11 +88,27 @@ export async function workspacePackageSnapshot(vault: Pick<Vault, "id" | "files"
   try {
     const client = await core.peek(signal);
     if (client === null) throw unavailable();
-    const accepted = client === "absent" ? await readColdWorkspace(vault.files, options, signal) : await readWorkspaceDocument(client, signal);
+    const cold = client === "absent" ? readColdWorkspace(vault.files, options, signal) : undefined;
+    const localDoc = cold?.[WORKSPACE_DOCUMENT];
+    const accepted = client === "absent" ? (localDoc ? parseDocument(localDoc) : undefined) : await readWorkspaceDocument(client, signal);
     signal.throwIfAborted();
-    const layouts = accepted?.version ? accepted.value.spaces : readWorkspacePackage(vault.files);
-    if (!layouts) return undefined;
-    const spaces = Object.fromEntries(catalogSpaces(vault.files).flatMap(({ id }) => (layouts[id] ? [[id, projectLayout(layouts[id])]] : [])));
+    const store = catalogSpaces(vault.files);
+    const layouts = { ...readWorkspacePackage(vault.files), ...accepted?.value.spaces };
+    const bound = store.listRemote().filter(({ binding }) => binding?.status === "bound");
+    const hello = bound.length && client !== "absent" ? await client.call<{ core: { id: string } }>("hello", { generation: 1 }, signal) : undefined;
+    for (const space of bound) {
+      const remote = store.remote(space.id, space.revision);
+      const document = targetDocument(vault.id, remote.machineId, remote.coreId, space.id, remote.root);
+      const cached = readAcceptedTargetLayout(vault.files, options.machineId, document);
+      const known = cached?.document === document ? cached : undefined;
+      const persisted = cold?.[document];
+      const current = client !== "absent" && hello?.core?.id === remote.coreId
+        ? targetLayoutDocument.parse(await client.call("doc.get", { name: document }, signal))
+        : persisted === undefined ? undefined : targetLayoutDocument.parse(persisted);
+      if (current && current.version >= (known?.revision ?? 0) && current.value) layouts[space.id] = current.value;
+      else if (known) layouts[space.id] = known.layout;
+    }
+    const spaces = Object.fromEntries(store.list(true).flatMap(({ id }) => (layouts[id] ? [[id, projectLayout(layouts[id])]] : [])));
     const spaceIds = Object.keys(spaces);
     if (!spaceIds.length) return undefined;
     const bytes = Buffer.from(JSON.stringify(portable.parse({ format: 1, spaces })) + "\n");

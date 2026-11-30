@@ -99,27 +99,32 @@ export function readTranscript(provider: HistoryEntry["provider"], file: string 
   }
   const visible = provider === "pi" ? piBranch(records) : { entries: records, incomplete: false };
   const messages: TranscriptMessage[] = [];
-  for (const r of visible.entries) {
-    let role: "user" | "assistant" | null = null;
-    let body = "";
-    if (provider === "claude") {
-      if ((r["type"] !== "user" && r["type"] !== "assistant") || r["isMeta"] === true || r["isSidechain"] === true) continue;
-      role = r["type"];
-      body = blocksText(obj(r["message"])?.["content"], ["text"]);
-    } else if (provider === "codex") {
-      const p = obj(r["payload"]);
-      if (r["type"] !== "response_item" || !p || p["type"] !== "message" || (p["role"] !== "user" && p["role"] !== "assistant")) continue;
-      role = p["role"];
-      body = blocksText(p["content"], ["input_text", "output_text", "text"]);
-    } else {
-      const message = obj(r["message"]);
-      if (r["type"] !== "message" || (message?.["role"] !== "user" && message?.["role"] !== "assistant")) continue;
-      role = message["role"];
-      body = blocksText(message["content"], ["text"]);
-    }
-    if (!role || !meaningful(body)) continue;
-    messages.push({ role, text: body.length > MAX_TEXT ? `${body.slice(0, MAX_TEXT)}…` : body, at: str(r["timestamp"]) });
+  for (const row of visible.entries) {
+    const message = historyMessage(provider, row);
+    if (message) messages.push({ ...message, text: message.text.length > MAX_TEXT ? `${message.text.slice(0, MAX_TEXT)}…` : message.text });
   }
   const truncated = cut || visible.incomplete || messages.length > MAX_MESSAGES;
   return { messages: messages.slice(-MAX_MESSAGES), truncated };
+}
+
+export function historyMessage(provider: HistoryEntry["provider"], r: Record<string, unknown>): TranscriptMessage | undefined {
+  let role: "user" | "assistant" | null = null;
+  let body = "";
+  if (provider === "claude") {
+    if ((r["type"] !== "user" && r["type"] !== "assistant") || r["isMeta"] === true || r["isSidechain"] === true) return undefined;
+    role = r["type"];
+    body = blocksText(obj(r["message"])?.["content"], ["text"]);
+  } else if (provider === "codex") {
+    const p = obj(r["payload"]);
+    if (r["type"] !== "response_item" || !p || p["type"] !== "message" || (p["role"] !== "user" && p["role"] !== "assistant")) return undefined;
+    role = p["role"];
+    body = blocksText(p["content"], ["input_text", "output_text", "text"]);
+  } else {
+    const message = obj(r["message"]);
+    if (r["type"] !== "message" || (message?.["role"] !== "user" && message?.["role"] !== "assistant")) return undefined;
+    role = message["role"];
+    body = blocksText(message["content"], ["text"]);
+  }
+  if (!role || !meaningful(body)) return undefined;
+  return { role, text: body, at: str(r["timestamp"]) };
 }

@@ -258,7 +258,7 @@ export class WorkspaceRuns {
     const shell = live.panes.get(paneId)?.sessionId;
     live.panes.delete(paneId);
     if (shell) this.manager.closeShell(shell);
-    if (binding && binding.slot !== binding.hostId) this.manager.closeOwnedConnection(binding.slot);
+    if (binding && binding.slot !== binding.hostId) this.manager.releaseOwnedConnection(binding.slot);
   }
 
   private view(run: SavedRun): WorkspaceRun {

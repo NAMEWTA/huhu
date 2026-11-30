@@ -136,8 +136,8 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
           for (const listener of listeners.values()) listener.close();
         });
         client.on("request", (accept, reject, name, info) => {
-          if ((name !== "tcpip-forward" && name !== "cancel-tcpip-forward") || info.bindAddr !== "127.0.0.1" || info.bindPort < 1024) return reject?.();
-          const port = info.bindPort;
+          if ((name !== "tcpip-forward" && name !== "cancel-tcpip-forward") || info.bindAddr !== "127.0.0.1" || (info.bindPort !== 0 && info.bindPort < 1024)) return reject?.();
+          let port = info.bindPort;
           if (name === "cancel-tcpip-forward") {
             const listener = listeners.get(port);
             if (!listener || o.denyRemoteStop?.()) return reject?.();
@@ -145,7 +145,7 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
             listener.close(() => accept?.());
             return;
           }
-          if (listeners.has(port)) return reject?.();
+          if (port && listeners.has(port)) return reject?.();
           const listener = net.createServer((socket) => {
             sockets.add(socket);
             socket.on("error", () => socket.destroy());
@@ -162,7 +162,7 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
               socket.pipe(channel).pipe(socket);
             });
           });
-          listeners.set(port, listener);
+          if (port) listeners.set(port, listener);
           listener.once("error", () => {
             listeners.delete(port);
             if (connected) reject?.();
@@ -172,17 +172,24 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
               listener.close();
               return;
             }
+            const bound = listener.address();
+            if (!bound || typeof bound === "string") return reject?.();
+            port = bound.port;
+            listeners.set(port, listener);
+            const acknowledge = () => accept?.(info.bindPort === 0 ? port : undefined);
             const wait = o.waitRemoteBind?.(port);
             if (wait)
               void wait.then(
                 () => {
-                  if (connected) accept?.();
+                  if (connected) acknowledge();
                 },
                 () => {
+                  listeners.delete(port);
+                  listener.close();
                   if (connected) reject?.();
                 },
               );
-            else accept?.();
+            else acknowledge();
           });
         });
       }
