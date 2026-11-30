@@ -36,3 +36,9 @@
 - `tests/e2e/knowledge/session-flush.spec.ts` · 「C06 手动保存模式：关闭标签留下全文草稿，显式重开后可以恢复」与「C06 设置返回：notes.draft.save / notes.read 在途的新输入留在编辑器和草稿」。
 - Linux E2E、卡片与表格密度同原型截图对照、两栏对话框与标签栏视觉验收，以及 #20 05、#19 08 接入联验均待运行。
 - Windows/macOS、真实 SSH 主机与密钥、真实远程 HC machine、release 打包均未验证（用户自测）。
+
+### L10 财务笔记标签回归
+
+- Lead 在整合版 `6ac07fe2` 的失败日志里记录到「财务采购说明.md」已打开，定位到的按钮为 `role="tab"`、`aria-selected="true"`。同一断言仍要求 `aria-current="true"`，因此失败。已确认原型和现有标签面板使用 tab / tabpanel 关系。原件为 `temp/dev/2026-11-30-program-workbench-wave/lead/e2e-1-5.log` 第 13–34 行。
+- `dc711db25d4348a848c2d9d5d696f3ce1b94263d` 更新 L10 普通笔记、档案笔记与期间复盘的活跃标签断言，也更新外壳「文档标签条：打开多篇笔记各有一个标签，点标签切换，关闭标签后切到相邻的一篇」。两处都以 tab 角色限定匹配，并检查 `aria-selected`。
+- Linux E2E 回归待 Lead 运行 `tests/e2e/workflows/ledger.spec.ts`「L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账和预览复盘」及上述 `tests/e2e/shell.spec.ts` 用例。
