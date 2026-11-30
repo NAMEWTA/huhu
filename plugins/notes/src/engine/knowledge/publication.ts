@@ -24,7 +24,7 @@ const Receipt = z.strictObject({
 type Receipt = z.infer<typeof Receipt>;
 export const KnowledgeWorkIntent = z.strictObject({
   key: z.string().min(1),
-  kind: z.enum(["reconcile", "index", "wiki"]),
+  kind: z.enum(["reconcile", "index", "wiki", "extract"]),
   path: KnowledgeVaultPath,
   status: z.literal("pending"),
 });

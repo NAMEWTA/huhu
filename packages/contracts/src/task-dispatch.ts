@@ -69,6 +69,7 @@ export const TaskRunSummarySchema = z.object({
   finishedAt: z.string().nullable(),
   model: z.string().nullable(),
   questions: z.number(),
+  executionInput: TaskDispatchInputIdentitySchema.extend({ dispatchId: Id, attempt: TaskRunAttemptSchema }).optional(),
   parentRunId: z.string().optional(),
   result: z.strictObject({ kind: z.enum(["result", "failed", "no_update"]), delivery: z.enum(["pending", "delivered", "target_missing"]), receiptId: z.string().optional() }).optional(),
 });

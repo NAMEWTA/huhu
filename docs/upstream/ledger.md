@@ -285,6 +285,13 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [Hermes 有界威胁规则](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/tools/threat_patterns.py) | 采用有限宽度的注入、隐形字符和凭据检测，在 [memory.ts](../../plugins/notes/src/engine/knowledge/memory.ts) 共享保存、召回与核心读取边界。M5 接续摄入规则。 |
 | [Huhu 原型记住与审核](https://github.com/NAMEWTA/huhu/tree/9779354c80abc791e6908f9213cff149252d6a40/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype) | 知识库在保留左侧文件树和编辑器会话的前提下接入记忆视图，复用 U01 表格/对话框与 U02 日期控件。入口见 [KnowledgeMemory.tsx](../../plugins/notes/src/ui/KnowledgeMemory.tsx)，验收见 [unified-recall.spec.ts](../../tests/e2e/knowledge/unified-recall.spec.ts)。 |
 
+### #18 历史证据与异步准入（M5）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [Hermes session_search_tool.py](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/tools/session_search_tool.py) | 采用发现、滚动、会话内搜索、锚点读取和浏览的查询形态及有界返回。Notes 使用 #19 05 的 NativeHistoryReader 和按来源绑定的游标，在 [sessions.ts](../../plugins/notes/src/engine/knowledge/sessions.ts) 直接返回获准原句。 |
+| [Hermes threat_patterns.py](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/tools/threat_patterns.py) | 在 [evidence-filter.ts](../../plugins/notes/src/engine/knowledge/evidence-filter.ts) 复用有限范围的检测方法，将凭据、注入和召回回声分开处理。来源精确授权、原句核验和候选写入复用 Notes 登记与原子发布。 |
+
 ### #18 知识计划与模型调用（M7a）
 
 | 固定来源 | Huhu 适配与验证 |

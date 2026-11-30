@@ -16,6 +16,8 @@ import { MAX_ATTACH_BYTES } from "../shared/attachments.js";
 import { assertUnlinkedPath, ordinaryNotePath } from "./vault-path.js";
 import { NotesService } from "./service.js";
 import { KnowledgeCatalog } from "./knowledge/catalog.js";
+import { KnowledgeIngestion } from "./knowledge/ingestion.js";
+import { knowledgeIngestionDescriptors, registerKnowledgeIngestion } from "./knowledge/ingestion-capabilities.js";
 import { knowledgePolicyDescriptors, registerKnowledgePolicy } from "./knowledge/access.js";
 import { knowledgeReadDescriptors, registerKnowledgeRead } from "./knowledge/capabilities.js";
 import { KnowledgeRecall } from "./knowledge/recall.js";
@@ -381,7 +383,7 @@ const noteTools = {
   }),
 };
 
-export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors, ...knowledgeJobDescriptors, ...knowledgeModelDescriptors];
+export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors, ...knowledgeReadDescriptors, ...knowledgeIngestionDescriptors, ...knowledgeJobDescriptors, ...knowledgeModelDescriptors];
 
 export interface NotesOptions {
   zone?: () => string;
@@ -486,9 +488,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   const knowledge = new KnowledgeCatalog(files, ops, svc, now, () => wakeKnowledgePlans?.());
   api.provide("knowledgeCatalog", knowledge);
   registerKnowledgePolicy(api, knowledge.writer);
+  const ingestion = new KnowledgeIngestion(api, knowledge, now, () => wakeKnowledgePlans?.());
+  registerKnowledgeIngestion(api, ingestion);
   const jobs = registerKnowledgeJobs(api, knowledge, lifetime.signal, opts.credentialHost,
     (input, occurrence) => recall.rebuildScheduledIndex(input, occurrence),
-    () => hybrid.status().generation === 0,
+    () => hybrid.status().generation === 0, ingestion, () => recall.memory,
   );
   wakeKnowledgePlans = jobs.wakeDirty;
   const hybrid = new KnowledgeSearchIndex(jobs.model, lifetime.signal);

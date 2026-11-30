@@ -78,6 +78,11 @@ export function knowledgeAccessState(
     policyEpoch: view.publication.policyEpoch, deletionEpoch: view.publication.deletionEpoch,
     roots: notesEnabled ? roots : [...new Set([...roots, ...Object.values(DEFAULT_MANAGED_ROOTS)])],
     paths, grants: notesEnabled ? policy.grants : [],
+    scopedSources: sources.filter(({ locator }) => locator.kind !== "vault").map((source) => ({
+      id: source.sourceId, scope: source.scope,
+      purposes: notesEnabled && source.admittedHash === source.contentHash
+        ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose]) : [],
+    })),
   };
 }
 

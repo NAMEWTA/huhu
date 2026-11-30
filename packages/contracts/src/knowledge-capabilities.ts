@@ -3,7 +3,7 @@ import {
   KNOWLEDGE_LIMITS, KnowledgeAnchor, KnowledgeEpochs, KnowledgeHash, KnowledgeId,
   KnowledgeInstant, KnowledgeMemoryType, KnowledgePurpose, KnowledgeReason, KnowledgeRef,
   KnowledgeRevisionId, KnowledgeScope, KnowledgeSequence, KnowledgeSessionIdentity,
-  KnowledgeSource, KnowledgeSourcePermissions, KnowledgeValidTimeFields,
+  KnowledgeSource, KnowledgeSourcePermissions, KnowledgeValidTimeFields, KnowledgeVaultPath,
 } from "./knowledge.js";
 import {
   KnowledgeBudget, KnowledgeContextCheckInput, KnowledgeContextCheckOutput, KnowledgeContextGetInput,
@@ -11,6 +11,7 @@ import {
   KnowledgeFreshness, KnowledgeIndexRun, KnowledgeIndexStatus, KnowledgeQueryLimit, KnowledgeReadInput,
   KnowledgeReadOutput, KnowledgeSearchInput, KnowledgeSearchOutput,
 } from "./knowledge-read.js";
+import { NativeHistorySource } from "./native-history.js";
 
 const cursor = z.string().min(1).optional();
 const expectedRevision = KnowledgeRevisionId;
@@ -41,9 +42,24 @@ const sessionMessage = z.strictObject({
   text: z.string(),
   ref: KnowledgeRef,
   inheritedFrom: KnowledgeRef.optional(),
+  parentEventId: z.string().min(1).optional(),
 });
 const sessionStatus = z.enum(["exact", "partial", "truncated", "missingSource"]);
 const sessionSelector = z.strictObject({ sourceId, sessionId: z.string().min(1).optional(), cursor, budget });
+const retention = z.boolean().default(false);
+const admissionMode = z.enum(["explicit_only", "auto"]).default("explicit_only");
+const sourceRegistration = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("session"), target: NativeHistorySource }),
+  z.strictObject({ kind: z.literal("vault"), path: KnowledgeVaultPath }),
+  z.strictObject({ kind: z.literal("external"), producerId: z.string().min(1).max(256), externalId: z.string().min(1).max(256) }),
+  z.strictObject({ kind: z.literal("run"), taskId: z.string().min(1).max(256), runId: z.string().min(1).max(256), attemptId: z.string().min(1).max(256).describe("任务派遣 ID") }),
+]);
+const ingestMessage = sessionMessage.omit({ ref: true, inheritedFrom: true, parentEventId: true }).extend({
+  anchor: KnowledgeAnchor,
+  sourceRevision: KnowledgeRevisionId,
+  kind: z.enum(["message", "tool-receipt", "reasoning", "system", "recall", "automation", "subagent"]).default("message"),
+  inheritedEventId: z.string().min(1).max(256).optional(),
+});
 const memoryChange = z.strictObject({
   statement: z.string().trim().min(1),
   type: KnowledgeMemoryType,
@@ -152,22 +168,26 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
   },
   "knowledge.sources.list": {
     input: z.strictObject({ scope, cursor, limit: KnowledgeQueryLimit }),
-    output: z.strictObject({ sources: z.array(KnowledgeSource), nextCursor: cursor }),
+    output: z.strictObject({ sources: z.array(KnowledgeSource.extend({
+      configurationRevision: expectedRevision,
+      retain: z.boolean(),
+      admission: admissionMode,
+      checkpoint: sourceCheckpoint.optional(),
+    })), nextCursor: cursor }),
   },
   "knowledge.sources.configure": {
-    input: z.strictObject({ sourceId, expectedRevision, permissions: KnowledgeSourcePermissions }),
-    output: operationReceipt,
+    input: z.strictObject({ sourceId: sourceId.optional(), expectedRevision, permissions: KnowledgeSourcePermissions,
+      registration: sourceRegistration.optional(), scope, retain: retention, admission: admissionMode }),
+    output: operationReceipt.extend({ sourceId, configurationRevision: expectedRevision }),
   },
   "knowledge.sources.ingest": {
     input: z.strictObject({
       sourceId,
       expectedRevision,
-      events: z.array(sessionMessage.omit({ ref: true, inheritedFrom: true }).extend({
-        anchor: KnowledgeAnchor,
-        sourceRevision: KnowledgeRevisionId,
-      })).min(1),
+      events: z.array(ingestMessage).min(1).max(40).optional(),
     }),
-    output: operationReceipt.extend({ accepted: KnowledgeSequence, rejected: KnowledgeSequence, checkpoint: sourceCheckpoint.optional() }),
+    output: operationReceipt.extend({ accepted: KnowledgeSequence, rejected: KnowledgeSequence, checkpoint: sourceCheckpoint.optional(),
+      status: sessionStatus, reasons: z.array(z.string()), more: z.boolean() }),
   },
   "knowledge.cite": {
     input: z.union([

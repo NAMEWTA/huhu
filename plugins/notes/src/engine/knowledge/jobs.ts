@@ -4,6 +4,7 @@ import {
   KnowledgeCandidateBatch,
   PERIODIC_PLANS_SERVICE,
   encodeKnowledgeRef,
+  decodeKnowledgeRef,
   errors,
   periodicPlanSourceService,
   type KnowledgeCapabilityInput,
@@ -16,8 +17,11 @@ import {
 } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor as describe, durableExternal, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
-import { safeKnowledgeText, scopeMatches } from "./memory.js";
+import { verifyCandidates, type ExtractionMaterial } from "./admission.js";
+import type { KnowledgeIngestion } from "./ingestion.js";
+import { retainedFragment, sourceRecordPath } from "./ingestion-store.js";
+import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
+import { safeKnowledgeText, scopeMatches, type KnowledgeMemory } from "./memory.js";
 import { KnowledgeModelError, type KnowledgeModelBudget } from "./model.js";
 import { registerKnowledgeModel, type KnowledgeModelHost } from "./model-settings.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -59,7 +63,11 @@ export const knowledgeJobDescriptors = [list, read, run, cancel, plan];
 
 const checkpoint = z.array(z.string());
 const resultSummary = z.strictObject({ state: z.enum(["committed", "no-op"]), count: z.int().nonnegative(), updatedAt: z.iso.datetime() });
-const resultRecord = resultSummary.extend({ candidates: KnowledgeCandidateBatch.shape.candidates.optional() });
+const resultRecord = resultSummary.extend({
+  candidates: KnowledgeCandidateBatch.shape.candidates.optional(),
+  candidateRoots: z.array(z.array(z.string())).optional(),
+  rejected: z.array(z.string()).optional(),
+});
 
 function limits(budget: JobRequest["budget"]): KnowledgeModelBudget {
   const total = Math.min(24000, budget?.maxTokens ?? 16000);
@@ -80,6 +88,8 @@ export function registerKnowledgeJobs(
   api: HuhuApi, catalog: KnowledgeCatalog, lifetime: AbortSignal, host: KnowledgeModelHost | undefined,
   rebuildIndex: (input: JobRequest, occurrence: PeriodicRunContext) => Promise<"committed" | "cancelled" | "failed" | "running">,
   needsVectorIndex: () => boolean,
+  ingestion: KnowledgeIngestion,
+  candidateStore: () => KnowledgeMemory,
 ) {
   const control = () => api.service<PeriodicPlanControl>(PERIODIC_PLANS_SERVICE);
   let queue: Promise<unknown> = Promise.resolve();
@@ -120,6 +130,8 @@ export function registerKnowledgeJobs(
     didWork: boolean,
     config: string | null,
     verify?: () => void,
+    admission?: { candidateRoots: string[][]; rejected: string[] },
+    candidateWrites: ReturnType<KnowledgeMemory["stageCandidates"]> = [],
   ) {
     const checkpointFile = checkpointPath(name);
     const known = readKnowledgeRecord(view, checkpointFile, checkpoint);
@@ -128,12 +140,13 @@ export function registerKnowledgeJobs(
       count: candidates?.length ?? 0,
       updatedAt: new Date().toISOString(),
       ...(candidates && { candidates }),
+      ...admission,
     });
     return catalog.writer.commit({
       expectedCommitSeq: view.commitSeq,
       intentKey: "job:" + ctx.occurrenceId,
       fingerprint: hashKnowledgeBytes(JSON.stringify([name, ctx.occurrenceId])),
-      writes: [knowledgeRecordStep(resultPath(ctx.occurrenceId), results, null), ...(handled.length ? [knowledgeRecordStep(checkpointFile, [...new Set([...(known?.data ?? []), ...handled])], known?.version ?? null)] : [])],
+      writes: [...candidateWrites, knowledgeRecordStep(resultPath(ctx.occurrenceId), results, null), ...(handled.length ? [knowledgeRecordStep(checkpointFile, [...new Set([...(known?.data ?? []), ...handled])], known?.version ?? null)] : [])],
       fence: () => {
         ctx.signal.throwIfAborted();
         if (!ctx.isCurrent() || (name !== "index" && model.stamp() !== config)) throw errors.permissionDenied("知识发生已取消或配置已变化");
@@ -152,7 +165,15 @@ export function registerKnowledgeJobs(
     if (!name || !ctx.isCurrent()) return "skipped";
     const manual = ctx.manualInput !== undefined;
     const input = ctx.manualInput ? run.input.parse(ctx.manualInput) : ({ stage: name } satisfies JobRequest);
-    const view = catalog.writer.snapshot();
+    if (name === "extract" && !manual && model.configured()) await ingestion.prepareSources(input.scope, ctx.signal, ctx.occurrenceId);
+    if (!ctx.isCurrent()) return "skipped";
+    let view = catalog.writer.snapshot();
+    if (name === "extract" && !catalog.managedRoots(view).memory
+      && catalog.sources(view).some((source) => ingestion.mayExtract(source, view, manual) && scopeMatches(source.scope, input.scope))) {
+      await catalog.acceptRoot(catalog.previewRoot("memory", DEFAULT_MANAGED_ROOTS.memory), false);
+      view = catalog.writer.snapshot();
+    }
+    if (!ctx.isCurrent()) return "skipped";
     const config = model.stamp();
     const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
     const dirty = view.pendingWork().filter(({ key }) => !seen.has(key));
@@ -191,13 +212,22 @@ export function registerKnowledgeJobs(
           source.admittedHash === source.contentHash &&
           scopeMatches(source.scope, input.scope) &&
           (!input.sourceIds || input.sourceIds.includes(source.sourceId)) &&
-          (manual || (source.locator.kind === "vault" && dirty.some(({ path }) => source.locator.kind === "vault" && path === source.locator.path))),
+          (manual || (ingestion.mayExtract(source, view, false) && dirty.some(({ path }) => path === (source.locator.kind === "vault" ? source.locator.path : sourceRecordPath(source.sourceId))))),
       );
-    const material: { ref: string; text: string; path?: string; version?: string }[] = [];
+    const material: (ExtractionMaterial & { path?: string; version?: string; sourcePath: string })[] = [];
     const maxTextBytes = Math.min(10000, Math.floor(limits(input.budget).maxInputTokens / 2));
     let textBytes = 0;
     for (const source of eligible.slice(0, 8)) {
       if (!ctx.isCurrent()) return "skipped";
+      if (source.locator.kind !== "vault") {
+        for (const fragment of await ingestion.extractMaterial(source, view, ctx.signal)) {
+          const bytes = Buffer.byteLength(fragment.text);
+          if (!safeKnowledgeText(fragment.text) || textBytes + bytes > maxTextBytes) continue;
+          textBytes += bytes;
+          material.push({ ...fragment, sourcePath: sourceRecordPath(source.sourceId) });
+        }
+        continue;
+      }
       const text = await catalog.readRevision(source.sourceId, source.sourceRevision, view).catch(() => undefined);
       if (!text || !safeKnowledgeText(text) || textBytes + Buffer.byteLength(text) > maxTextBytes) continue;
       const sourcePath = source.locator.kind === "vault" ? source.locator.path : undefined;
@@ -206,7 +236,9 @@ export function registerKnowledgeJobs(
       const version = file && hashKnowledgeBytes(file.bytes) === source.contentHash && file.version;
       if (sourcePath && !version) continue;
       textBytes += Buffer.byteLength(text);
-      material.push({ ref: encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision }), text, ...(sourcePath && version && { path: sourcePath, version }) });
+      const fragmentId = `frag-${hashKnowledgeBytes(JSON.stringify([source.sourceId, source.sourceRevision]))}`;
+      const ref = encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision, fragmentId });
+      material.push({ ref, text, rootEvidenceIds: [`evd-${hashKnowledgeBytes(ref)}`], sourcePath: sourcePath!, ...(version && { path: sourcePath!, version }) });
     }
     if (!material.length) {
       if (manual) await publishRun(name, view, ctx, [], undefined, false, config);
@@ -224,17 +256,29 @@ export function registerKnowledgeJobs(
         ),
       );
       if (!ctx.isCurrent()) return "skipped";
-      if (candidates.some((candidate) => candidate.evidence.some((evidence) => !material.some((item) => item.ref === evidence.ref && item.text.includes(evidence.quote))))) {
-        return "failed";
+      const { accepted, rejected } = verifyCandidates(candidates, material);
+      const drafts: Parameters<KnowledgeMemory["stageCandidates"]>[1][number][] = [];
+      for (const { candidate } of accepted) {
+        if (name !== "extract") break;
+        const sourceRefs = candidate.evidence.map(({ ref }) => ref);
+        const sources = sourceRefs.map((ref) => {
+          const parts = decodeKnowledgeRef(ref);
+          const source = catalog.source(parts.id, view);
+          if (source?.locator.kind === "vault" || (source && parts.fragmentId && retainedFragment(view, source, parts.fragmentId))) return source;
+        });
+        const scope = sources[0]?.scope;
+        if (!scope || sources.some((source) => !source || !source.permissions.evidence || !scopeMatches(source.scope, scope) || !scopeMatches(scope, source.scope))) continue;
+        const { type, statement, condition, validFrom } = candidate;
+        drafts.push({ type, statement, scope, sourceRefs, ...(condition && { condition }), ...(validFrom && { validFrom }) });
       }
-      const paths = new Set(material.map((entry) => entry.path));
+      const paths = new Set(material.map((entry) => entry.sourcePath));
       await publishRun(
         name,
         view,
         ctx,
         dirty.filter(({ path }) => paths.has(path)).map(({ key }) => key),
-        candidates,
-        candidates.length > 0,
+        accepted.map(({ candidate }) => candidate),
+        accepted.length > 0,
         config,
         () => {
           for (const item of material) {
@@ -245,6 +289,8 @@ export function registerKnowledgeJobs(
             }
           }
         },
+        { candidateRoots: accepted.map(({ rootEvidenceIds }) => rootEvidenceIds), rejected },
+        candidateStore().stageCandidates(view, drafts),
       );
     } catch (error) {
       if (ctx.signal.aborted || !ctx.isCurrent() || (error instanceof KnowledgeModelError && error.reason === "cancelled")) return "skipped";

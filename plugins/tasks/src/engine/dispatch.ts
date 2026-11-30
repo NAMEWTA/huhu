@@ -555,6 +555,10 @@ export class TaskDispatch {
           finishedAt: outcome ? outcome.finishedAt : stop?.status === "stopped" ? stop.updatedAt : finishedAt,
           model: snapshot.execution.model,
           questions: open.filter(({ reply }) => !reply).length,
+          executionInput: {
+            dispatchId: receipt.dispatchId, attempt: receipt.attempt,
+            inputRevision: snapshot.inputRevision, inputHash: snapshot.inputHash,
+          },
           ...(receipt.parentRunId && { parentRunId: receipt.parentRunId }),
           ...(outcome && "result" in outcome && { result: outcome.result }),
         },

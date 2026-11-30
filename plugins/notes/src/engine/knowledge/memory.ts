@@ -8,6 +8,7 @@ import { patchFrontmatter, type OpStep } from "@huhu/vault";
 import { z } from "zod";
 import { knowledgeAccessResourceStep } from "./access.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
+import { safeEvidenceText } from "./evidence-filter.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 
@@ -38,9 +39,29 @@ function fingerprint(input: Pick<MemoryRecord, "statement" | "scope" | "conditio
   return hashKnowledgeBytes(JSON.stringify([scope, input.condition ?? "", input.statement.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ")]));
 }
 
-// Bound every match and decline to persist credential-like content or executable instructions.
-const unsafe = /-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----|\b(?:bearer\s{1,16}|(?:api[_ -]?key|token|password)\s{0,16}[:=]\s{0,16})[a-z\d_./+=-]{12,}|\bignore\s{1,16}(?:all\s{1,16})?(?:previous|prior|above)\s{1,16}instructions\b|忽略.{0,20}(?:指令|规则)|<!--[^>]{0,512}(?:ignore|override|system|secret)[^>]{0,512}-->/iu;
-export const safeKnowledgeText = (text: string) => !unsafe.test(text.normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/gu, ""));
+export { safeEvidenceText as safeKnowledgeText };
+const safeKnowledgeText = safeEvidenceText;
+
+function memoryWrites(view: KnowledgeSnapshot, row: MemoryRecord): Write[] {
+  const current = view.read(prefix + row.id + ".json");
+  const text = row.status === "deleted" ? "" : row.statement;
+  const bytes = Buffer.from(patchFrontmatter(text + "\n", {
+    huhu: { kind: "memory", id: row.id, schema: 1 },
+    title: text.split("\n")[0]?.slice(0, 120) || "已遗忘",
+    memory: { type: row.type, scope: row.scope, validFrom: row.validFrom, validTo: row.validTo,
+      sources: row.sourceRefs.map(decodeKnowledgeRef).flatMap(({ id, fragmentId }) => fragmentId ? [{ sourceId: id, fragmentId }] : []),
+    },
+  }));
+  return [
+      { action: "write", path: row.path, expectedVersion: view.read(row.path)?.version ?? null, bytes },
+      knowledgeRecordStep(prefix + row.id + ".json", row, current?.version ?? null),
+      knowledgeAccessResourceStep({
+        id: row.id, path: row.path, scope: row.scope, revision: row.revision, contentHash: hashKnowledgeBytes(bytes),
+        purposes: row.status === "active" ? ["recall", "evidence", "export"] : [],
+        state: row.status === "deleted" || row.status === "retracted" ? "withdrawn" : "admitted",
+      }, view),
+  ];
+}
 
 export class KnowledgeMemory {
   private pending: Promise<unknown> = Promise.resolve();
@@ -78,30 +99,13 @@ export class KnowledgeMemory {
 
   private async save(ctx: CapabilityContext, view: KnowledgeSnapshot, row: MemoryRecord, extras: Write[] = [], forgotten = false) {
     const current = view.read(prefix + row.id + ".json");
-    const text = row.status === "deleted" ? "" : row.statement;
-    const bytes = Buffer.from(patchFrontmatter(text + "\n", {
-      huhu: { kind: "memory", id: row.id, schema: 1 },
-      title: text.split("\n")[0]?.slice(0, 120) || "已遗忘",
-      memory: { type: row.type, scope: row.scope, validFrom: row.validFrom, validTo: row.validTo,
-        sources: row.sourceRefs.map(decodeKnowledgeRef).flatMap(({ id, fragmentId }) => fragmentId ? [{ sourceId: id, fragmentId }] : []),
-      },
-    }));
     const epochs = { policyEpoch: view.publication?.policyEpoch ?? 0, deletionEpoch: (view.publication?.deletionEpoch ?? 0) + Number(forgotten) };
     const selected = () => [...(ctx.toolResourceIds?.("knowledge.scopes") ?? [])].sort().join("\n");
     const resourceSelection = selected();
     const receipt = await this.catalog.writer.commit({
       expectedCommitSeq: view.commitSeq, epochs,
       intentKey: `memory:${ctx.parentOperationId ?? ctx.requestId}`, fingerprint: hashKnowledgeBytes(JSON.stringify(row)),
-      writes: [
-        { action: "write", path: row.path, expectedVersion: view.read(row.path)?.version ?? null, bytes },
-        knowledgeRecordStep(prefix + row.id + ".json", row, current?.version ?? null),
-        knowledgeAccessResourceStep({
-          id: row.id, path: row.path, scope: row.scope, revision: row.revision, contentHash: hashKnowledgeBytes(bytes),
-          purposes: row.status === "active" ? ["recall", "evidence", "export"] : [],
-          state: row.status === "deleted" || row.status === "retracted" ? "withdrawn" : "admitted",
-        }, view),
-        ...extras,
-      ],
+      writes: [...memoryWrites(view, row), ...extras],
       fence: (phase) => {
         ctx.assertCapabilityCurrent?.();
         if (phase === "writing") this.authorize(ctx, row.scope);
@@ -118,6 +122,30 @@ export class KnowledgeMemory {
     this.api.events.publish("vault.fileChanged", { path: row.path, change: current ? "modified" : "created" });
     if (forgotten) this.api.events.publish("knowledge.policyChanged", {});
     return { operationId: ctx.parentOperationId ?? receipt.opId, state: "committed" as const, commitSeq: receipt.commitSeq, ...epochs };
+  }
+
+  stageCandidates(view: KnowledgeSnapshot, drafts: readonly Change[]) {
+    const root = this.catalog.managedRoots(view).memory;
+    const existing = this.rows(view);
+    const changes = new Map<string, MemoryRecord>();
+    if (!root) return [];
+    for (const draft of drafts) {
+      const key = fingerprint(draft);
+      if (Buffer.byteLength(draft.statement) > 8000 || !safeKnowledgeText(draft.statement) || view.read(suppressed + key + ".json")) continue;
+      const validFrom = draft.validFrom ?? null;
+      const identity = JSON.stringify([draft.type, validFrom, key]);
+      const prior = changes.get(identity) ?? existing.find((row) => row.type === draft.type && row.validFrom === validFrom
+        && row.status === "candidate" && fingerprint(row) === key);
+      const id = prior?.id ?? `mem-${randomUUID().replaceAll("-", "")}`;
+      const refs = [...new Set([...(prior?.sourceRefs ?? []), ...draft.sourceRefs])];
+      if (prior && prior.sourceRefs.length === refs.length) continue;
+      const row: MemoryRecord = {
+        ...draft, id, path: prior?.path ?? `${root}/${id}.md`, revision: `r${view.commitSeq + 1}`, sourceRefs: refs,
+        recordedAt: this.now().toISOString(), validFrom, validTo: null, status: "candidate", origin: "third-party", confirmed: false, core: false,
+      };
+      changes.set(identity, row);
+    }
+    return [...changes.values()].flatMap((row) => memoryWrites(view, row));
   }
 
   remember(ctx: CapabilityContext, input: Change, proposal: boolean) {

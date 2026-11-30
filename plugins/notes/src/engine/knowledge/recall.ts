@@ -14,6 +14,7 @@ import { assertUnlinkedPath } from "../vault-path.js";
 import { knowledgeAccessState } from "./access.js";
 import type { KnowledgeCatalog } from "./catalog.js";
 import { KnowledgeMemory, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
+import { configAt, fragmentRef, retainedFragment } from "./ingestion-store.js";
 import { hashKnowledgeBytes, knowledgeSourceTags } from "./normalize-source.js";
 import type { KnowledgeSnapshot } from "./publication.js";
 import { rankKnowledge, vectorKeys, type SearchDocument } from "./search.js";
@@ -202,6 +203,30 @@ export class KnowledgeRecall {
   }
 
   private raw(ctx: CapabilityContext, view: KnowledgeSnapshot, ref: ReturnType<typeof refParts>) {
+    if (ref.kind === "evidence" && ref.fragmentId) {
+      const source = this.catalog.source(ref.id, view);
+      if (source && (source.locator.kind !== "vault" || configAt(view, source.sourceId))) {
+        if (!source.permissions.evidence || source.admittedHash !== source.contentHash || !this.permitted(ctx, source.scope, "evidence")
+          || (source.locator.kind === "vault" && ctx.currentKnowledge?.().allowPath(source.locator.path, "evidence") === false)) throw known();
+        const fragment = retainedFragment(view, source, ref.fragmentId);
+        if (!fragment && source.locator.kind === "vault") return this.rawVault(ctx, view, ref);
+        if (!fragment || (ref.revision && source.sourceRevision !== ref.revision)) throw unavailable();
+        const evidenceRef = fragmentRef(fragment);
+        const item: KnowledgeReadItem = {
+          id: source.sourceId, revision: source.sourceRevision, corpus: "raw", contentKind: "evidence", title: "来源原句",
+          ref: evidenceRef, sourceRefs: [evidenceRef], claimIds: [], rootEvidenceIds: fragment.rootEvidenceIds,
+          evidence: [{ ref: evidenceRef, relation: "supports" }], evidenceStatus: "verified",
+          trust: { origin: "third-party", status: "active", epistemic: "observed", confirmed: false, independentRoots: fragment.rootEvidenceIds.length },
+          time: { recordedAt: fragment.at, validFrom: null, validTo: null }, applicability: { scope: source.scope },
+          ...this.itemMeta(view),
+        };
+        return { item, content: fragment.text };
+      }
+    }
+    return this.rawVault(ctx, view, ref);
+  }
+
+  private rawVault(ctx: CapabilityContext, view: KnowledgeSnapshot, ref: ReturnType<typeof refParts>) {
     const sources = this.byPath(view);
     const allow = this.rawFilter(ctx, view, sources, undefined, ref.kind === "evidence" ? "evidence" : "recall");
     const rel = [...sources].find(([, source]) => source.sourceId === ref.id)?.[0] ?? this.api.vault.index.entries()
