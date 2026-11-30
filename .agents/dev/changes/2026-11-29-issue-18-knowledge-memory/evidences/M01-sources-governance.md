@@ -25,6 +25,7 @@
 - 沿用 Vault 遍历、Notes 身份、精确内容 hash、原文规范化和持久发布。经规则接纳的既有文件及 watcher 新文件进入同一目录与解析覆盖；跳过保护目录、受管派生目录、软链接与硬链接。复用项目实现及用户已确认的来源设置原型，未新移植上游。
 - 在共享锁内逐文件执行 `volta run --node 24.22.1 pnpm exec vitest run <文件>`。目录 Engine、Catalog、摄取、授权 Engine、Kernel 各通过 2、4、10、2、3 例。同一锁内对 `@huhu/contracts`、`@huhu/kernel`、`@huhu/plugin-notes` 运行 `pnpm --filter <包名> run typecheck`，均退出 0。原始记录见本票 M11 附件目录的 `task08-*.log`。
 - 待 Lead 运行 `tests/e2e/knowledge/vault-purpose.spec.ts`「M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP」。 本轮未运行 Electron / 邀请 Web E2E、构建、打包或全量套件。Windows/macOS、真实 SSH／密钥和真实远程 HC 未验证（用户自测）。
+- 补交 `fbc71cf6`。手动摄取只写回原始记录的覆盖和断点，目录用途仍在读取时计算。复测恢复继承、摄取和撤回的连续旅程，目录 Engine 2 例、摄取 10 例、Notes 类型检查均通过。
 
 ## Lead 验收
 
