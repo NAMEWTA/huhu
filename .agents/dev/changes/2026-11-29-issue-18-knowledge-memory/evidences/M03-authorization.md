@@ -25,3 +25,7 @@
 
 - 由 Lead 运行 [governance.spec.ts](../../../../../tests/e2e/knowledge/governance.spec.ts) 的 `M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回`。该用例使用两个真实邀请浏览器会话、Linux Electron、CLI 和真实 MCP 工具调用。跨入口签收归 M11，受控历史与 Git 发布、墓碑传播与物理清理归 M8。
 - 未运行构建、打包与全仓套件。Windows/macOS、release、真实 SSH/密钥及远程 HC 未验证（用户自测）。
+
+## Lead 验收
+
+**通过**（2026-11-30，Lead t23z）在整合检出 main@261f75b9（Linux，xvfb）运行 `tests/e2e/knowledge/governance.spec.ts`「M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回」通过（日志 temp/dev/2026-11-30-program-workbench-wave/lead/e2e-2-13.log）。资源组 CAS 契约已交 #20 08 与 U08 使用。
