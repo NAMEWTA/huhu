@@ -39,3 +39,7 @@ SSH 使用自己的 ssh2 远程连接及终端桥。Desktop 专用远程快速�
 - Lead 定向 E2E 为 `tests/e2e/ssh/independent-runtime.spec.ts` 的「SSH 工作台在 Agent 停用时运行有界 Exec 并显示未知终态」。`tests/e2e/ssh/workbench-baseline.spec.ts` 的「SSH Engine 从空配置逐跳连接四个隔离夹具并回收连接」已同步新输出结构。
 - 完整无 HC 的四隧道、CLI/MCP 组合矩阵与实际 RSS 对照归 10 的整体验收。
 - 真实 SSH、密钥、真实远程机器、Windows/macOS 与 release 打包为**未验证（用户自测）**。
+
+## Lead 验收
+
+**通过**（2026-11-30，Lead t23z）在整合检出 main@261f75b9 运行 `tests/e2e/ssh/independent-runtime.spec.ts` 与 `tests/e2e/ssh/workbench-baseline.spec.ts` 均通过（e2e-2-14、e2e-2-15）。本机 Shell 已移除，已解除 #19 03 删除随包 HC 的前置。真实 SSH 主机为未验证（用户自测）。
