@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const SpaceBindingSchema = z.discriminatedUnion("status", [z.strictObject({ status: z.literal("bound") }), z.strictObject({ status: z.literal("needs-binding"), reason: z.enum(["external", "legacy", "missing", "unsafe"]) })]);
+export const SpaceBindingSchema = z.discriminatedUnion("status", [z.strictObject({ status: z.literal("bound") }), z.strictObject({ status: z.literal("needs-binding"), reason: z.enum(["external", "missing", "unsafe"]) })]);
 
 export const SpaceSchema = z.object({
   id: z.string(),

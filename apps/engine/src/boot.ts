@@ -243,6 +243,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     withSnapshot: async (read, signal, desktop, includeAttachments) => {
       const activeAgent = desktop && plugins.isEnabled("agent-cli") ? getService<{ core: HerdrCore }>("agentCli") : undefined;
       const workspace = desktop ? await agentCli.workspacePackageSnapshot(vault, signal, activeAgent?.core) : undefined;
+      const spaceCatalog = desktop ? agentCli.workspacePackageCatalog(vault.files) : new Map<string, Buffer>();
       return ledger.withLedgerSnapshot(vault.files, () =>
         safe.withSafePackageSnapshot(vault.files, (safeFiles) =>
           mail.withMailSnapshot(vault.files, () => {
@@ -251,6 +252,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
             const ledgerSelection = desktop ? ledger.ledgerPackageSelection(vault.files, includeAttachments) : undefined;
             const computedFiles = new Map(ledgerSelection?.computedFiles);
             if (workspace) computedFiles.set(agentCli.workspacePackagePath, workspace.bytes);
+            for (const [file, bytes] of spaceCatalog) computedFiles.set(file, bytes);
             const definitions = [mail.mailAccountPackageFile(vault.files), ...ssh.sshPortablePackageFiles(vault.files)];
             return read(signal, {
               computedFiles,
@@ -258,6 +260,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
               includeFile(relative) {
                 const normalized = relative.toLowerCase();
                 if (normalized === agentCli.workspacePackagePath) return relative === normalized && workspace !== undefined;
+                if (normalized.startsWith(`${agentCli.workspaceSpaceDirectory}/`)) return spaceCatalog.has(relative);
                 if (normalized.startsWith(".huhu/safe/")) return safeFiles.has(relative);
                 if (ledgerSelection?.includeFile(relative) === false) return false;
                 return mailSelection.includeFile(relative);

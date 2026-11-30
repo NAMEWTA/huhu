@@ -124,3 +124,32 @@ test.runIf(process.platform === "linux" && process.env["HUHU_TEST_OFFICIAL_HC_IN
     await f.dispose();
   }
 }, 120_000);
+
+test.skipIf(process.platform !== "linux")("update waits for a different preparation intent and runs the official command once", async () => {
+  const f = await fixture();
+  try {
+    let finishInstall: () => void = () => undefined;
+    const blocked = new Promise<void>((resolve) => { finishInstall = resolve; });
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async (url) => String(url).endsWith("latest.json")
+      ? Response.json({ version: "0.1.22", generation: 1 })
+      : new Response("# official installer fixture"));
+    const run = vi.fn(async (_program: string, args: string[]) => {
+      if (args[0] === "update") await f.writeHc(f.bin, "hc 0.1.23");
+      else {
+        await blocked;
+        await f.writeHc();
+      }
+    });
+    const runtime = new HcHostRuntime(undefined, new AbortController().signal, f.host, fetch, run);
+    const core = new HerdrCore({ bin: path.join(f.bin, "hc"), vaultId: "fixture-vault", machineId: "fixture-machine", runtimeDir: f.host.home });
+    const preparing = runtime.prepare();
+    await expect.poll(() => runtime.phase).toBe("install");
+    const updates = [runtime.update(core), runtime.update(core)];
+    expect(run).toHaveBeenCalledTimes(1);
+    finishInstall();
+    expect(await preparing).toMatchObject({ version: "0.1.22" });
+    await expect(Promise.all(updates)).resolves.toMatchObject([{ version: "0.1.23" }, { version: "0.1.23" }]);
+    expect(run.mock.calls.filter(([, args]) => args[0] === "update")).toHaveLength(1);
+    expect(run.mock.calls.at(-1)?.[1]).toEqual(["update", "--json"]);
+  } finally { await f.dispose(); }
+});

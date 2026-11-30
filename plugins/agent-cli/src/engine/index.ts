@@ -68,7 +68,7 @@ export { AgentDetector } from "./detect.js";
 export { resolveAgentLaunch } from "./launch.js";
 export { AgentSettingsStore } from "./settings.js";
 export { SpaceStore } from "./spaces.js";
-export { validateWorkspacePackage, workspacePackagePath, workspacePackageSnapshot } from "./workspace-package.js";
+export { validateWorkspacePackage, workspacePackageCatalog, workspacePackagePath, workspacePackageSnapshot, workspaceSpaceDirectory } from "./workspace-package.js";
 export { AgentDispatchTargetInfoSchema, AgentDispatchResponseSchema } from "./dispatch-capabilities.js";
 export { DispatchInput as AgentDispatchInputSchema, DispatchTarget as AgentDispatchTargetSchema } from "./dispatch-store.js";
 export { NativeStop as AgentNativeStopInputSchema, NativeStopStatus as AgentNativeStopStatusSchema } from "./native-stop.js";

@@ -518,3 +518,36 @@ test.skipIf(!coreBinary)(
   },
   60_000,
 );
+
+test("停用 Agent 后冷导出剔除不合法的 Space 数据，保留有效目录绑定及源文件", async () => {
+  const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-filter-")));
+  const source = path.join(fixture, "source");
+  const archive = path.join(fixture, "snapshot.zip");
+  mkdirSync(source);
+  const listen = vi.spyOn(kernel, "startEngineServer").mockResolvedValue({ port: 0, close: async () => {} } as kernel.RunningServer);
+  const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue("absent");
+  const ensure = vi.spyOn(HerdrCore.prototype, "ensure").mockRejectedValue(new Error("cold export started Core"));
+  let engine: RunningEngine | undefined;
+  try {
+    engine = await boot({ vaultPath: source, create: true });
+    const call = (capability: string, input: unknown) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const row = ".huhu/agent-cli/spaces/space-unrecognized.json";
+    const original = JSON.stringify({ id: "space-unrecognized", name: "Unsupported", createdAt: "2026-11-30", revision: 1, root: "/private/absolute", machineId: "private-machine" });
+    writeFileSync(path.join(source, row), original);
+    const listing = await call("agent.spaces.list", {});
+    assert(listing.ok && Array.isArray(listing.data));
+    expect(listing.data.map((entry) => entry.id)).not.toContain("space-unrecognized");
+    expect((await call("plugins.setEnabled", { id: "agent-cli", enabled: false })).ok).toBe(true);
+    const result = await call("vault.exportPackage", { dest: archive });
+    assert(result.ok, JSON.stringify(result));
+    const contents = unzipSync(readFileSync(archive));
+    expect(contents[row]).toBeUndefined();
+    expect(Object.keys(contents).filter((file) => file.startsWith(".huhu/agent-cli/spaces/") && file.endsWith(".json"))).toHaveLength(1);
+    expect(readFileSync(path.join(source, row), "utf8")).toBe(original);
+    expect(ensure).not.toHaveBeenCalled();
+  } finally {
+    await engine?.shutdown();
+    [listen, peek, ensure].forEach((mock) => mock.mockRestore());
+    rmSync(fixture, { recursive: true, force: true });
+  }
+});
