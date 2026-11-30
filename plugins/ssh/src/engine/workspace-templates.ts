@@ -3,7 +3,7 @@ import { errors, HuhuError } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { layoutProblem, WorkspaceDraft, WorkspaceName, WorkspaceTemplate } from "../shared/workspace.js";
-import type { HostConfigurations, HostRecord } from "./host-configurations.js";
+import type { HostConfigurations, ManagedHost } from "./host-configurations.js";
 import { routeForHost, workspaceTarget } from "./workspace-target.js";
 
 const FILE = ".huhu/ssh/workspace-templates.json";
@@ -65,7 +65,7 @@ export class WorkspaceTemplates {
       this.checkRevision(previous, input.previous);
       const problem = layoutProblem(input.panes, input.layout);
       if (problem) throw errors.invalidInput(problem);
-      const hosts = new Map<string, HostRecord>(authorizedTargets ? [] : (await this.hosts.list()).map((host) => [host.id, host]));
+      const hosts = new Map<string, ManagedHost>(authorizedTargets ? [] : (await this.hosts.list()).map((host) => [host.id, host]));
       const previousPanes = new Map(previous?.panes.map((pane) => [pane.hostId, pane]));
       const rebound = new Set(input.rebindHostIds);
       const panes = input.panes.map((pane) => {

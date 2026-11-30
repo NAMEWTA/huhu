@@ -1,10 +1,8 @@
 import type { z } from "zod";
 import { purposes, type AuthKind, type Purpose } from "../shared/host-auth.js";
-import type { LegacyHostView, ManagedHostView } from "../engine/auth-profile.js";
+import type { ManagedHostView } from "../engine/auth-profile.js";
 
-export type ManagedHost = z.output<typeof ManagedHostView>;
-export type Host = ManagedHost | z.output<typeof LegacyHostView>;
-export const isManagedHost = (host: Host): host is ManagedHost => "revision" in host;
+export type Host = z.output<typeof ManagedHostView>;
 
 export const authLabels: Record<AuthKind, string> = {
   password: "密码",
@@ -20,7 +18,7 @@ export const credentialLabels: Record<Purpose, string> = {
   identityFile: "身份文件路径",
 };
 
-const credentialStates: Record<ManagedHost["authState"][string], string> = {
+const credentialStates: Record<Host["authState"][string], string> = {
   unconfigured: "未配置",
   configured: "已配置",
   "temporarily-unavailable": "暂不可用",
@@ -29,12 +27,11 @@ const credentialStates: Record<ManagedHost["authState"][string], string> = {
 };
 
 export function authAvailability(host: Host): string {
-  if (!isManagedHost(host)) return "旧式主机需要修复。请在 SSH 主机配置中重新配置本机凭据。";
   if (host.auth.kind === "agent") return "连接时检查本机 SSH Agent";
   if (host.keyId) return host.configured ? "密钥库中的私钥 · 本机可用" : "密钥库中的私钥 · 本机不可用";
   return purposes[host.auth.kind].map((purpose) => `${credentialLabels[purpose]}：${credentialState(host, purpose)}`).join(" · ");
 }
 
-export function credentialState(host: ManagedHost | null, purpose: Purpose): string {
+export function credentialState(host: Host | null, purpose: Purpose): string {
   return credentialStates[host?.authState[purpose] ?? "unconfigured"];
 }

@@ -10,14 +10,13 @@ import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { exportPackage, importPackage } from "../../../packages/vault/src/package/package.js";
 import { CapabilityError, EngineClient } from "../../../packages/workbench/src/engine-client/client.js";
-import { writeLegacyItem } from "../../safe/test/legacy-fixture.js";
 import { startFakeSsh } from "./fake-server.js";
 import { makePuttyKey, startFixtureAgent, supportsFixtureAgent } from "./key-auth-fixture.js";
 import type { ConnectionStatus } from "../src/shared/trust.js";
 import { prepareSshPrivateKey } from "../src/engine/putty-key.js";
 
 type Summary = { hostId: string; revision: string; authKind: string; configured: boolean; authState: Record<string, string> };
-type HostRow = { id: string; revision?: string; authState?: Record<string, string> };
+type HostRow = { id: string; revision: string; authState: Record<string, string> };
 const roots: string[] = [];
 const engines: Array<{ engine: RunningEngine; client: EngineClient }> = [];
 const servers: Awaited<ReturnType<typeof startFakeSsh>>[] = [];
@@ -84,7 +83,7 @@ afterEach(async () => {
       try {
         const rows = await client.call<HostRow[]>("ssh.hosts.list").catch(() => []);
         for (const host of rows) {
-          if (host.revision) await client.call("ssh.hosts.remove", { hostId: host.id, expectedRevision: host.revision });
+          await client.call("ssh.hosts.remove", { hostId: host.id, expectedRevision: host.revision });
         }
       } finally {
         await engine.shutdown();
@@ -270,62 +269,29 @@ engineTest.skipIf(!supportsFixtureAgent())("system ssh-agent signs a desktop loo
   }
 });
 
-engineTest("旧主机仅显示修复标记，跳板及转发均不拨号，旧条目与文件保留", async () => {
+engineTest("SSH 主机目录只读取现行配置，旧主机文件原样保留", async () => {
   const live = await fixture();
-  const remote = await server({});
-  const password = randomUUID();
-  const vaultPassword = randomUUID();
-  await live.client.call("safe.setup", { password: vaultPassword }, { write: true });
-  const item = await writeLegacyItem(live.vaultPath, { masterPassword: vaultPassword, value: password, type: "password", allowedModules: ["ssh"] });
-  const oldBytes = [readFileSync(item.metadataPath), readFileSync(item.sealedPath)];
   const folder = path.join(live.vaultPath, ".huhu", "ssh", "hosts");
   mkdirSync(folder, { recursive: true });
-  const legacy = { id: "host-legacy-test", name: "legacy loopback", host: "127.0.0.1", port: remote.port, user: "fixture", auth: { kind: "password", secretRef: `safe://${item.id}` } };
-  const profile = path.join(folder, `${legacy.id}.json`);
-  const original = JSON.stringify(legacy);
+  const retired = { id: "host-retired", name: "旧主机", host: "127.0.0.1", user: "fixture", auth: { kind: "password" } };
+  const profile = path.join(folder, `${retired.id}.json`);
+  const original = JSON.stringify(retired);
   writeFileSync(profile, original);
-  const records = await live.client.call("ssh.hosts.list");
-  expect(records).toEqual([expect.objectContaining({ id: legacy.id, repairRequired: true, auth: { kind: "password", source: "legacy" } })]);
-  expect(JSON.stringify(records)).not.toContain(item.id);
-  const catalog = await live.client.call<Array<{ name: string }>>("capabilities.list", { includeInactive: true });
-  expect(catalog.map(({ name }) => name)).not.toContain("ssh.hosts.save");
-  expect(catalog.map(({ name }) => name)).not.toContain("ssh.hosts.delete");
-  await expect(live.client.call("ssh.connect", { hostId: legacy.id }, { write: true })).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
-  await expect(
-    live.client.call<Summary>(
-      "ssh.hosts.configure",
-      {
-        name: "owner behind legacy jump",
-        host: "127.0.0.1",
-        port: remote.port,
-        user: "fixture",
-        authKind: "agent",
-        jumpHostIds: [legacy.id],
-        expectedRevision: null,
-      },
-      { write: true },
-    ),
-  ).rejects.toMatchObject({ code: "NOT_FOUND" });
-  const rule = await live.client.call<{ id: string; revision: string }>(
-    "ssh.forwarding.rules.save",
+  const current = await live.client.call<Summary>(
+    "ssh.hosts.configure",
     {
-      name: "legacy rule",
-      hostId: legacy.id,
-      mode: "local",
-      listenPort: 43190,
-      target: { host: "127.0.0.1", port: remote.port },
-      resume: false,
+      name: "现行配置",
+      host: "127.0.0.1",
+      user: "fixture",
+      authKind: "agent",
+      expectedRevision: null,
     },
     { write: true },
   );
-  await live.client.call("ssh.forwarding.runs.start", { id: rule.id, expectedRevision: rule.revision }, { write: true });
-  await vi.waitFor(async () => {
-    expect(await live.client.call("ssh.forwarding.runs.list")).toMatchObject([{ ruleId: rule.id, state: "failed", message: expect.stringContaining("重新配置凭据") }]);
-  });
-  expect(remote.conns).toHaveLength(0);
+
+  expect(await live.client.call("ssh.hosts.list")).toEqual([expect.objectContaining({ id: current.hostId, revision: current.revision })]);
+  await expect(live.client.call("ssh.connect", { hostId: retired.id }, { write: true })).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect(readFileSync(profile, "utf8")).toBe(original);
-  await expect(live.client.call("safe.items.reveal", { id: item.id })).rejects.toMatchObject({ code: "CAPABILITY_NOT_FOUND" });
-  expect([readFileSync(item.metadataPath), readFileSync(item.sealedPath)]).toEqual(oldBytes);
 });
 
 engineTest(

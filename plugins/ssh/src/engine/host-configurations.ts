@@ -8,7 +8,7 @@ import ssh2, { type ConnectConfig } from "ssh2";
 import { prepareSshPrivateKey } from "./putty-key.js";
 import type { z } from "zod";
 import { HostDefinition, OwnedHostId, type ConfigureHost, type CopyHost, type HostRevision, type ManagedHostView, type SshHostProfile } from "./auth-profile.js";
-import { validateHost, type HostStore, type LegacyHost } from "./hosts.js";
+import { validateHost } from "./hosts.js";
 import { readIdentityCertificate } from "./identity-certificate.js";
 import { KeyLibrary } from "./key-library.js";
 import { requireOutboundProfile } from "./outbound-proxies.js";
@@ -18,7 +18,6 @@ import { routeForHost } from "../shared/route.js";
 
 export type SshCredentialHost = Pick<CredentialOwner<HostDefinition>, "vault" | "localRoot" | "localVaultInstanceId" | "protection">;
 export type ManagedHost = z.infer<typeof ManagedHostView> & { configId: string };
-export type HostRecord = LegacyHost | ManagedHost;
 export type ConnectionAuth = Pick<ConnectConfig, "password" | "privateKey" | "passphrase" | "agent"> & { publicKeyCertificate?: string };
 
 type StoredHost = CredentialSummary & { definition: HostDefinition };
@@ -130,10 +129,7 @@ export class HostConfigurations {
   private readonly vaultFiles: SshCredentialHost["vault"]["files"] | undefined;
   private tail: Promise<unknown> = Promise.resolve();
 
-  constructor(
-    private readonly legacy: HostStore,
-    host?: SshCredentialHost,
-  ) {
+  constructor(host?: SshCredentialHost) {
     this.keys = new KeyLibrary(host);
     this.vaultFiles = host?.vault.files;
     if (host) {
@@ -161,11 +157,10 @@ export class HostConfigurations {
     return this.owner;
   }
 
-  async list(): Promise<HostRecord[]> {
+  async list(): Promise<ManagedHost[]> {
     const managed = (await this.owner?.list().catch(translate)) ?? [];
-    const legacy = this.legacy.list().filter((host) => !OwnedHostId.safeParse(host.id).success);
     const keys = managed.some(({ definition }) => definition.keyId) ? new Map((await this.keys.list()).map(({ id, available }) => [id, available])) : undefined;
-    return [...legacy, ...managed.map((host) => asHost(host, keys))].sort((left, right) => left.name.localeCompare(right.name));
+    return managed.map((host) => asHost(host, keys)).sort((left, right) => left.name.localeCompare(right.name));
   }
 
   async listKeys(): Promise<SshKeySummary[]> {
@@ -293,7 +288,7 @@ export class HostConfigurations {
     });
   }
 
-  importProfiles(prepare: (hosts: HostRecord[]) => ImportRow[], signal: AbortSignal, assertCurrent?: () => void): Promise<ImportRow[]> {
+  importProfiles(prepare: (hosts: ManagedHost[]) => ImportRow[], signal: AbortSignal, assertCurrent?: () => void): Promise<ImportRow[]> {
     return this.mutate(async () => {
       const owner = this.credentials();
       const current = await this.list();
@@ -325,7 +320,11 @@ export class HostConfigurations {
       const from = this.checkRevision(input.hostId, input.expectedRevision, existing)!;
       const entityId = `host-owned-${randomUUID().replaceAll("-", "")}`;
       const { keyId: _keyId, ...source } = from.definition;
-      const definition = validateHost({ ...source, name: input.name, configId: randomUUID() }, entityId, [...this.legacy.list(), ...existing.map((host) => asHost(host))]);
+      const definition = validateHost(
+        { ...source, name: input.name, configId: randomUUID() },
+        entityId,
+        existing.map((host) => asHost(host)),
+      );
       const actions = purposes[definition.authKind].map((purpose) => ({ purpose, action: "keep" as const }));
       assertCurrent?.();
       return summary(await owner.save({ entityId, expectedRevision: null, definition, actions, signal, ...routeCommitGuard(assertCurrent) }), definition.authKind);

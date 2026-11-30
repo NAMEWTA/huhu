@@ -1,7 +1,7 @@
 import { defineCapabilityDescriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { ConnectionStatus, KnownHostKey } from "../shared/trust.js";
-import { ConfigureHost, CopyHost, HostAuthSummary, HostMutationBinding, HostRevision, LegacyHostView, ManagedHostView, PublicHostMutation } from "./auth-profile.js";
+import { ConfigureHost, CopyHost, HostAuthSummary, HostMutationBinding, HostRevision, ManagedHostView, PublicHostMutation } from "./auth-profile.js";
 import { DirectoryMutationRequest, DirectoryQuery, DirectoryView, PublicDirectoryMutation } from "./directory-schema.js";
 import { hostImportConfirmDescriptor, hostImportPreviewDescriptor } from "./import/capability.js";
 import { sshAuthenticationDescriptor } from "./authentication-capability.js";
@@ -786,7 +786,7 @@ export const sshCapabilityDescriptors = {
     scope: "read",
     risk: "normal",
     input: z.object({}),
-    output: z.array(z.union([ManagedHostView, LegacyHostView, PublicHostView])),
+    output: z.array(z.union([ManagedHostView, PublicHostView])),
   }),
   hostsConfigure: defineCapabilityDescriptor({
     ...desktopHost,

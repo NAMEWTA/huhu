@@ -12,7 +12,6 @@ import { registerSshConfigSync } from "./config-sync.js";
 import { HostDirectory } from "./directory.js";
 import { PublicDirectoryMutation } from "./directory-schema.js";
 import { registerSshDraft } from "./draft-connection.js";
-import { HostStore } from "./hosts.js";
 import { registerHostAuthorities } from "./host-authorities.js";
 import { HostConfigurations, hostPackageFile, type SshCredentialHost } from "./host-configurations.js";
 import { HostIntents, sealCredentialPatches } from "./host-intents.js";
@@ -63,7 +62,6 @@ import { ForwardPlans, forwardPlanObject } from "./forward-plans.js";
 import * as sftp from "./sftp.js";
 
 export { sshCapabilityDescriptors } from "./capabilities.js";
-export { HostStore } from "./hosts.js";
 export { SshManager } from "./manager.js";
 
 export function hasSavedSshHosts(files: HuhuApi["vault"]["files"], ids: readonly string[]): boolean {
@@ -82,7 +80,7 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
   const root = path.join(api.vault.stateDir, "ssh");
   const relativeState = path.relative(api.vault.files.root, root);
   const stateInVault = !path.isAbsolute(relativeState) && relativeState !== ".." && !relativeState.startsWith(`..${path.sep}`);
-  const hosts = new HostConfigurations(new HostStore(path.join(root, "hosts")), credentialHost);
+  const hosts = new HostConfigurations(credentialHost);
   const directory = new HostDirectory(hosts, api.vault.files);
   const visibleHosts = (context: CapabilityContext) => readPortableHosts(api.vault.files, selectedSshHosts(context)).sort((left, right) => left.name.localeCompare(right.name));
   const templates = new WorkspaceTemplates(api.vault.files, hosts);

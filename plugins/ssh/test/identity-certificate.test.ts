@@ -11,7 +11,6 @@ import { Vault } from "../../../packages/vault/src/index.js";
 import { ConfigureHost } from "../src/engine/auth-profile.js";
 import { testSshDraft } from "../src/engine/draft-connection.js";
 import { HostConfigurations, type ManagedHost } from "../src/engine/host-configurations.js";
-import { HostStore } from "../src/engine/hosts.js";
 import { SshManager } from "../src/engine/manager.js";
 import { fingerprintSha256 } from "../src/engine/known-hosts.js";
 
@@ -93,7 +92,7 @@ async function setup(options: { passphrase?: string; ed25519?: boolean; port?: n
   for (const directory of [volume, localRoot, backend]) mkdirSync(directory);
   const vault = await Vault.open(volume, { create: true });
   cleanups.push(() => vault.close());
-  const hosts = new HostConfigurations(new HostStore(path.join(vault.stateDir, "ssh", "hosts")), {
+  const hosts = new HostConfigurations({
     vault,
     localRoot,
     localVaultInstanceId: "certificate-fixture",

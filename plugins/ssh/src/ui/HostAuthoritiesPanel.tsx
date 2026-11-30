@@ -3,9 +3,9 @@ import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { KnownHostAuthorities, KnownHostAuthority } from "../shared/trust.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
-import { isManagedHost, type Host, type ManagedHost } from "./host-record.js";
+import { type Host } from "./host-record.js";
 
-type Change = { kind: "add"; revision: string | null; hosts: ManagedHost[] } | { kind: "remove"; revision: string | null; authority: KnownHostAuthority };
+type Change = { kind: "add"; revision: string | null; hosts: Host[] } | { kind: "remove"; revision: string | null; authority: KnownHostAuthority };
 
 export function HostAuthoritiesPanel() {
   const engine = useEngine();
@@ -21,7 +21,7 @@ export function HostAuthoritiesPanel() {
   const [change, setChange] = useState<Change>();
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
-  const managed = (hosts.data ?? []).filter(isManagedHost);
+  const configuredHosts = hosts.data ?? [];
 
   function edit(pending: Change) {
     setChange(pending);
@@ -70,8 +70,8 @@ export function HostAuthoritiesPanel() {
     <section className="hu-card hu-stack" aria-labelledby={heading}>
       <div className="ssh-workspace-controls">
         <h3 id={heading}>主机证书 CA</h3>
-        {trust.data && managed.length > 0 && (
-          <Button type="button" disabled={saving} onClick={() => edit({ kind: "add", revision: trust.data!.revision, hosts: managed })}>
+        {trust.data && configuredHosts.length > 0 && (
+          <Button type="button" disabled={saving} onClick={() => edit({ kind: "add", revision: trust.data!.revision, hosts: configuredHosts })}>
             批准 CA
           </Button>
         )}
