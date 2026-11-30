@@ -29,7 +29,7 @@ assert.equal(nodeImage.sha256, "ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62
 assert.equal(pi.sha256, "e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774");
 
 require(path.join(root, "node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/cjs/index.cjs"));
-const { HerdrCore } = require(path.join(root, "plugins/agent-cli/src/engine/herdr-core.ts"));
+const { HerdrCore } = require(path.join(root, "plugins/homecli/src/engine/herdr-core.ts"));
 const { attachTerminal } = require(path.join(root, "packages/herdr-client/src/index.ts"));
 const scratch = fs.realpathSync.native(os.tmpdir());
 const tmp = fs.mkdtempSync(path.join(scratch, "huhu-agent-pty-proof-"));

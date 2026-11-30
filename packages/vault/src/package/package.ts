@@ -28,13 +28,18 @@ export const PackageKnowledgeRestore = z.strictObject({
   state: z.enum(["merged", "isolated"]), deletionEpoch: z.int().nonnegative(), warning: z.string().optional(),
 });
 export type PreparePackageStaging = (files: VaultFiles, vaultId: string) => z.infer<typeof PackageKnowledgeRestore> | undefined;
-// Retired plugin data may contain device paths and credentials.
-const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "gateways.json", "agent-cli"]);
+const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "gateways.json"]);
+const HOMECLI_LOCAL_STATE = new Set(["sessions", "launch-requests", "dispatches", "dispatch-input-intents", "dispatch-stop-intents"]);
 const IGNORED_ROOT = new Set([".git", "node_modules", ".agents"]);
 
 function localState(relative: string): boolean {
   const [root, directory, detail] = relative.toLowerCase().split("/");
-  return root === HUHU_DIR && (EXCLUDED_HUHU.has(directory ?? "") || (directory === "history" && detail !== undefined && detail !== "managed-versions") || (directory === "homecli" && (detail === "sessions" || detail === "launch-requests")));
+  if (root !== HUHU_DIR) return false;
+  // Skip the retired namespace without opening files that can contain machine paths or credentials.
+  if (directory === "agent-cli") return true;
+  return EXCLUDED_HUHU.has(directory ?? "") ||
+    (directory === "history" && detail !== undefined && detail !== "managed-versions") ||
+    (directory === "homecli" && HOMECLI_LOCAL_STATE.has(detail ?? ""));
 }
 
 function collect(root: string, includeAttachments: boolean, includeFile?: (relative: string) => boolean): string[] {

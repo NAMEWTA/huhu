@@ -89,12 +89,15 @@ describe("数据包", () => {
     const portable = [
       ".huhu/history/managed-versions/fixture.json",
       ".huhu/homecli/spaces/space-fixture.json",
+      ".huhu/homecli/workspace-layout.snapshot.json",
     ];
     const local = [
       ".huhu/history/local/fixture.json",
       ".huhu/homecli/sessions/session-fixture.json",
       ".huhu/homecli/launch-requests/request-fixture.json",
-      ".huhu/agent-cli/fixture.json",
+      ".huhu/homecli/dispatches/dispatch-fixture.json",
+      ".huhu/homecli/dispatch-input-intents/input-fixture.json",
+      ".huhu/homecli/dispatch-stop-intents/stop-fixture.json",
     ];
     for (const relative of [...portable, ...local]) {
       const target = path.join(root, relative);

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import type { NativeHistoryRow, NativeHistoryWindow } from "../../../packages/contracts/src/native-history.js";
@@ -9,7 +9,7 @@ import type { Space } from "../../../plugins/homecli/src/shared/space.js";
 import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { isolatedCore, localCoreRelay } from "../../../scripts/homecli-isolated-core.mjs";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
-import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
+import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { desktopCall } from "../ssh/workbench.js";
@@ -50,7 +50,8 @@ async function processIdentity(core: Core, address: string) {
 test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区分同名历史", async ({}, info) => {
   test.skip(process.platform !== "linux", "Loopback HC fixture uses Unix sockets");
   test.setTimeout(120_000);
-  const binary = realpathSync(process.env["HUHU_HOMECLI_HC_BIN"] ?? path.join(process.env["HOME"] ?? "", ".local/bin/hc"));
+  const binary = await candidateHostHc();
+  if (!binary) throw new Error("请为双机验收准备宿主官方 HC");
   const fixture = mkdtempSync("/tmp/hc19-e2e-");
   const project = path.join(fixture, "project");
   mkdirSync(project);

@@ -8,7 +8,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { openCandidateDesktop, withFixtureCleanup } from "../helpers/candidate-desktop.js";
-import { disposeCandidate } from "../helpers/candidate-package.js";
+import { candidatePackage, disposeCandidate } from "../helpers/candidate-package.js";
 import { openApp } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -107,7 +107,9 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
     await call(desktop.page, "gateway.update", { capability, exposed: true });
     const { token } = await call<{ token: string }>(desktop.page, "gateway.tokens.create", { name: "homecli cutover" });
     await call(desktop.page, "gateway.mcp.update", { enabled: true });
-    const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
+    const cli = packaged
+      ? path.join((await candidatePackage()).resources, "cli", "cli.mjs")
+      : path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
     const invokeCli = async (...args: string[]) => {
       const { stdout } = await promisify(execFile)(process.execPath, [cli, ...args, "--vault", desktop.vault, "--json"]);
       return JSON.parse(stdout);
@@ -115,7 +117,7 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
     expect(await invokeCli("capabilities", "list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ name: capability })]) });
     const spaces = expect.arrayContaining([expect.objectContaining({ id, name: "共用工作区" })]);
     expect(await invokeCli("call", capability, "--input-json", "{}")).toMatchObject({ ok: true, data: spaces });
-    const resolve = createRequire(cli).resolve;
+    const resolve = createRequire(new URL("../../../packages/kernel/package.json", import.meta.url)).resolve;
     const { Client } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/index.js")).href);
     const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/streamableHttp.js")).href);
     const client = new Client({ name: "homecli-cutover", version: "1" });
