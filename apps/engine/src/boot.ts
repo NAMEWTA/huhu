@@ -20,6 +20,8 @@ import {
   EventLog,
   describeEvent,
   ExposureStore,
+  KnowledgeAccessGate,
+  toolResourceIds,
   ExternalPlugins,
   GatewayTokens,
   MCP_SOURCES_SERVICE,
@@ -285,6 +287,9 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const serverRef: { current?: RunningServer } = {};
   const gatewayAudit = new GatewayAudit(path.join(runtime, "gateway-audit.ndjson"));
   const exposure = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  const knowledgeWriter = new notes.KnowledgeWriter(vault.files, operations);
+  const loadKnowledge = () => notes.knowledgeAccessState(vault.files, knowledgeWriter, plugins.isEnabled("notes"));
+  const knowledgeAccess = new KnowledgeAccessGate(vault.root, loadKnowledge, () => toolResourceIds(exposure.snapshot(), "knowledge.scopes"));
   plugins.register(
     createMcpSourcePlugin({
       vaultInstance: mcpVaultInstance,
@@ -448,7 +453,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       handler: async (hc) => {
         const ask = async <T>(cap: string, input: unknown, fallback: T): Promise<T> => {
           if (!plugins.isEnabled(cap.split(".")[0] === "inbox" ? "inbox" : (cap.split(".")[0] as string))) return fallback; // 对应插件停用：该卡片为空，不报错
-          const r = await dispatcherRef.current?.call(hc.caller as never, { capability: cap, input, requestId: "home" }); // 以调用者本人的身份取数：外部入口看不到未对其开放的数据
+          const r = await dispatcherRef.current?.call(hc.caller as never, { capability: cap, input, requestId: "home" }, hc.signal, hc.subject ?? hc.caller);
           return r?.ok ? (r.data as T) : fallback;
         };
         const open = await ask<{ id: string }[]>("tasks.list", { status: ["not_started", "in_progress"] }, []);
@@ -516,7 +521,10 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       snapshot: () => exposure.snapshot(),
       setMany: (changes, revision, assertCatalog, resources) => exposure.setMany(changes, revision, assertCatalog, resources),
       setPluginEnabled: (id, v) => (external.has(id) ? external.setEnabled(id, v) : exposure.setPluginEnabled(id, v)),
-      publishPolicyChange: () => events.publish("entity.changed", { kind: "tool-access", id: "policy", op: "updated" }),
+      publishPolicyChange: () => {
+        events.publish("entity.changed", { kind: "tool-access", id: "policy", op: "updated" });
+        if (knowledgeAccess.guard({ caller: "desktop", subject: "desktop" }).active) events.publish("knowledge.policyChanged", {});
+      },
     },
     {
       tokens: gatewayTokens,
@@ -533,7 +541,17 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         },
       },
       audit: gatewayAudit,
-      hasSavedSshHosts: (ids) => ssh.hasSavedSshHosts(vault.files, ids),
+      resourceValidators: {
+        "ssh.hosts": (ids) => ssh.hasSavedSshHosts(vault.files, ids),
+        "knowledge.scopes": (ids) => {
+          try {
+            const known = new Set(loadKnowledge().grants.map(({ scope }) => scope.scopeId));
+            return ids.every((id) => known.has(id));
+          } catch {
+            return false;
+          }
+        },
+      },
     },
   );
   plugins.register({
@@ -614,6 +632,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   plugins.shouldEnable = (id) => (external.has(id) ? external.shouldEnable(id) : exposure.pluginEnabled(id));
   const real = new Dispatcher({
     registry,
+    knowledgeAccess,
     audit: gatewayAudit,
     idempotency: new IdempotencyStore(path.join(runtime, "idempotency.ndjson")),
     ...(!vault.files.readOnly &&

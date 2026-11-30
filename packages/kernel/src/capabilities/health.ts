@@ -1,4 +1,4 @@
-import { isWorkbenchCaller } from "@huhu/contracts";
+import { errors, isWorkbenchCaller } from "@huhu/contracts";
 import { z } from "zod";
 import type { EventLog } from "../event-log.js";
 import type { PluginManager } from "../plugin-manager.js";
@@ -91,9 +91,9 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
     defaultExposed: false,
     input: z.object({}),
     output: z.object({ overall: z.enum(["ok", "warning", "error"]), checks: z.array(CheckDto) }),
-    handler: async ({ caller }) => {
+    handler: async ({ caller, knowledge }) => {
       const result = await runHealth(d);
-      return isWorkbenchCaller(caller) ? result : { ...result, checks: publicChecks(result.checks) };
+      return isWorkbenchCaller(caller) && !knowledge?.deniesBulk ? result : { ...result, checks: publicChecks(result.checks) };
     },
   });
   const off2 = d.events
@@ -106,8 +106,8 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
         defaultExposed: false,
         input: z.object({ limit: z.number().int().min(1).max(1000).optional(), module: z.string().optional(), query: z.string().optional() }),
         output: z.object({ events: z.array(z.object({ id: z.string(), time: z.string(), module: z.string(), message: z.string(), tone: z.enum(["success", "error", "neutral"]) })), modules: z.array(z.string()) }),
-        handler: ({ caller }, i) =>
-          isWorkbenchCaller(caller) ? { events: d.events!.list(i), modules: d.events!.modules() } : { events: publicEvents(d.events!, i), modules: d.events!.modules().filter((module) => diagnosticModules.has(module)) },
+        handler: ({ caller, knowledge }, i) => knowledge?.deniesBulk ? { events: [], modules: [] }
+          : isWorkbenchCaller(caller) ? { events: d.events!.list(i), modules: d.events!.modules() } : { events: publicEvents(d.events!, i), modules: d.events!.modules().filter((module) => diagnosticModules.has(module)) },
       })
     : () => undefined;
   // 诊断包：只含版本 / 模块状态 / 检查结果 / 事件记录（事件里是面向用户的一行描述），由引擎生成，不含笔记正文与凭据值
@@ -127,7 +127,8 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
       checks: z.array(CheckDto),
       events: z.array(z.object({ time: z.string(), module: z.string(), message: z.string(), tone: z.string() })),
     }),
-    handler: async ({ caller }, { module }) => {
+    handler: async ({ caller, knowledge }, { module }) => {
+      if (knowledge?.deniesBulk) throw errors.permissionDenied("当前资料范围需要专用诊断导出");
       const workbench = isWorkbenchCaller(caller);
       const r = await runHealth(d);
       const events = !d.events ? [] : workbench ? d.events.list({ limit: 500, module }) : publicEvents(d.events, { limit: 500, module });

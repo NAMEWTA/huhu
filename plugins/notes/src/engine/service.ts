@@ -674,14 +674,14 @@ export class NotesService {
   }
 
   /** 编辑器保存：必须带 expectedVersion，冲突时返回 VERSION_CONFLICT。 */
-  async save(rel: string, text: string, expectedVersion: string): Promise<{ version: string; previous: { text: string; version: string }; noteIndex?: NoteIndexDelta }> {
+  async save(rel: string, text: string, expectedVersion: string, beforeCommit?: () => void): Promise<{ version: string; previous: { text: string; version: string }; noteIndex?: NoteIndexDelta }> {
     const norm = normalizeRelPath(rel);
     const file = this.d.files.read(norm);
     if (!file) throw errors.notFound(`文件不存在：${rel}`);
     const previous = { text: requireUtf8(file.bytes), version: file.version };
     if (file.bytes.includes(0)) throw errors.invalidInput("不能把二进制文件当作文本覆盖");
     if (textViewerLimit(norm) === HTML_LIMIT && Buffer.byteLength(text, "utf8") > HTML_LIMIT) throw errors.invalidInput("HTML 正文超过 8 MiB，请缩小内容后重试保存");
-    const r = await this.d.files.write(norm, Buffer.from(text), { expectedVersion });
+    const r = await this.d.files.write(norm, Buffer.from(text), { expectedVersion, ...(beforeCommit && { beforeCommit }) });
     const index = this.d.index;
     const before = index.treeRevision;
     const previousEntry = index.entry(norm);

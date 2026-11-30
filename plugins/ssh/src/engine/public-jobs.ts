@@ -132,7 +132,7 @@ export class PublicExecJobs {
     if (earlier) {
       const replay = this.receipts.claim(receiptOwner, capability, intentKey, input);
       if (replay.mismatch) throw errors.idempotencyMismatch();
-      if (earlier.resources) assertSshHosts(context, earlier.resources["ssh.hosts"]);
+      if (earlier.resources?.["ssh.hosts"]) assertSshHosts(context, earlier.resources["ssh.hosts"]);
       else readBoundRoute(this.files, context, input);
       this.assertNotRevoked(earlier, this.jobs.get(earlier.operationId));
       return { jobId: earlier.operationId };
@@ -384,12 +384,12 @@ export class PublicExecJobs {
     }
     const receipt = this.receipts.lookup(receiptOwner, { operationId: jobId });
     if (!receipt || receipt.capability !== capability) throw errors.notFound("SSH 作业");
-    if (receipt.resources) assertSshHosts(context, receipt.resources["ssh.hosts"]);
+    if (receipt.resources?.["ssh.hosts"]) assertSshHosts(context, receipt.resources["ssh.hosts"]);
     this.assertNotRevoked(receipt);
     if (receipt.phase !== "accepted" && receipt.result.ok) {
       const terminal = lifecycle.safeParse(receipt.result.data);
       if (terminal.success) {
-        if (!receipt.resources) readBoundRoute(this.files, context, terminal.data);
+        if (!receipt.resources?.["ssh.hosts"]) readBoundRoute(this.files, context, terminal.data);
         return { status: terminal.data };
       }
     }

@@ -117,10 +117,10 @@ export class OperationLog {
     }
   }
 
-  list(): OpRecord[] {
+  list(prefix = ""): OpRecord[] {
     if (!existsSync(this.dir)) return [];
     return readdirSync(this.dir)
-      .filter((f) => f.endsWith(".json"))
+      .filter((f) => f.startsWith(prefix) && f.endsWith(".json"))
       .map((f) => JSON.parse(readFileSync(path.join(this.dir, f), "utf8")) as OpRecord);
   }
 

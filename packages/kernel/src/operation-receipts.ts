@@ -4,9 +4,10 @@ import path from "node:path";
 import { CapabilityResultSchema, HuhuError, ToolAccessResourcesSchema, type CapabilityResult, type ToolAccessResources } from "@huhu/contracts";
 import { z } from "zod";
 import { canonicalJson } from "./idempotency.js";
+import { KnowledgeBindingSchema, type KnowledgeBinding } from "./knowledge-access.js";
 
 const Hash = z.string().regex(/^[a-f0-9]{64}$/);
-const Identity = z.strictObject({ operationId: z.uuidv4(), key: Hash, input: Hash, owner: z.string(), capability: z.string(), resources: ToolAccessResourcesSchema.optional() });
+const Identity = z.strictObject({ operationId: z.uuidv4(), key: Hash, input: Hash, owner: z.string(), capability: z.string(), resources: ToolAccessResourcesSchema.optional(), knowledge: KnowledgeBindingSchema.optional() });
 const Finished = z.enum(["completed", "failed", "invalid-output", "unknown", "paused"]);
 const Entry = z.discriminatedUnion("phase", [Identity.extend({ phase: z.literal("accepted") }), Identity.extend({ phase: Finished, result: CapabilityResultSchema })]);
 type Entry = z.infer<typeof Entry>;
@@ -38,6 +39,7 @@ export class OperationReceipts {
   private transition(old: Entry, item: Entry): boolean {
     if (old.operationId !== item.operationId || old.owner !== item.owner || old.input !== item.input || old.capability !== item.capability) return false;
     if (canonicalJson(old.resources ?? null) !== canonicalJson(item.resources ?? null)) return false;
+    if (canonicalJson(old.knowledge ?? null) !== canonicalJson(item.knowledge ?? null)) return false;
     return old.phase === "accepted" ? item.phase !== "accepted" : old.phase === "paused" && item.phase === "accepted";
   }
 
@@ -71,13 +73,13 @@ export class OperationReceipts {
     }
   }
 
-  claim(owner: string, capability: string, intentKey: string, input: unknown, resources?: ToolAccessResources) {
+  claim(owner: string, capability: string, intentKey: string, input: unknown, resources?: ToolAccessResources, knowledge?: KnowledgeBinding) {
     const key = hash([owner, capability, intentKey]);
     const inputDigest = hash(input);
     const existing = this.byKey.get(key);
     if (existing) return { entry: existing, mismatch: existing.input !== inputDigest, fresh: false };
     if (this.damaged) throw this.unavailable();
-    const accepted: Accepted = { operationId: randomUUID(), key, input: inputDigest, owner, capability, phase: "accepted", ...(resources && { resources }) };
+    const accepted: Accepted = { operationId: randomUUID(), key, input: inputDigest, owner, capability, phase: "accepted", ...(resources && { resources }), ...(knowledge && { knowledge }) };
     this.append(accepted);
     return { entry: accepted, mismatch: false, fresh: true };
   }

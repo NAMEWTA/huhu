@@ -326,7 +326,7 @@ export class VaultIndex {
     return selected.map((path) => this.tree.get(path)!);
   }
 
-  query(term: string, opts: { kind?: string; limit?: number } = {}): { indexing: boolean; hits: SearchHit[] } {
+  query(term: string, opts: { kind?: string; limit?: number; allow?: (path: string) => boolean } = {}): { indexing: boolean; hits: SearchHit[] } {
     return { indexing: this._indexing, hits: this.search.query(term, opts) };
   }
 
@@ -356,9 +356,12 @@ export class VaultIndex {
   }
 
   /** 全部标签及出现的笔记数（标签云用）。 */
-  allTags(): { tag: string; count: number }[] {
+  allTags(allow?: (path: string) => boolean): { tag: string; count: number }[] {
     const m = new Map<string, number>();
-    for (const n of this.notes.values()) for (const t of new Set(n.tags)) m.set(t, (m.get(t) ?? 0) + 1);
+    for (const n of this.notes.values()) {
+      if (allow && !allow(n.path)) continue;
+      for (const t of new Set(n.tags)) m.set(t, (m.get(t) ?? 0) + 1);
+    }
     return [...m.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }
 
@@ -366,9 +369,9 @@ export class VaultIndex {
     return this.notes.get(rel)?.tags ?? [];
   }
 
-  counts(): Record<string, number> {
+  counts(allow?: (path: string) => boolean): Record<string, number> {
     let files = 0;
-    for (const e of this.tree.values()) if (e.type === "file") files++;
-    return { files, notes: this.notes.size };
+    for (const e of this.tree.values()) if (e.type === "file" && (!allow || allow(e.path))) files++;
+    return { files, notes: allow ? [...this.notes.keys()].filter(allow).length : this.notes.size };
   }
 }

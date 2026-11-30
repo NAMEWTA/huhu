@@ -25,6 +25,7 @@ export const EVENT_PAYLOADS = {
   }),
   /** 目录（含空目录）被创建 / 删除 / 改名：资源目录（vault.list）据此失效。 */
   "vault.dirChanged": z.object({ path: z.string() }),
+  "knowledge.policyChanged": z.object({}),
   "entity.changed": z.object({
     kind: z.string(),
     id: z.string(),

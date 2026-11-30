@@ -30,6 +30,8 @@
       "comments.relocate",
       "comments.update",
       "folders.create",
+      "knowledge.policy.read",
+      "knowledge.policy.update",
       "notes.attach",
       "notes.backlinks",
       "notes.convertEncoding",
@@ -57,6 +59,6 @@
       "notes.textEncoding",
       "notes.trash"
     ],
-    "fileKinds": []
+    "fileKinds": ["memory", "wiki"]
   }
 }

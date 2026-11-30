@@ -2749,3 +2749,26 @@ describe("F19 引擎连接代次", () => {
     end();
   });
 });
+
+test("browser revocation clears the loaded body and checkpoint before a draft can reopen", async () => {
+  const draft = browserDraftFixture();
+  const engine = new FakeEngine({ "a.md": "authorized source" });
+  const session = mk(engine, "a.md", { browserDraft: draft, autosave: () => false });
+  await session.load();
+  session.setText("retained browser draft");
+  session.checkpointForBrowser();
+  expect(draft.read()?.text).toBe("retained browser draft");
+  engine.failRead = Object.assign(new Error("资料不存在或不可访问"), { code: "NOT_FOUND" });
+  session.revalidateBrowserAccess();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(session.getSnapshot().loaded).toBe(false);
+  expect(session.currentText()).toBe("");
+  expect(draft.read()).toBeNull();
+  session.checkpointForBrowser();
+  expect(draft.read()).toBeNull();
+  const reopened = mk(engine, "a.md", { browserDraft: draft });
+  expect(await reopened.load()).toBe(false);
+  expect(reopened.currentText()).toBe("");
+});

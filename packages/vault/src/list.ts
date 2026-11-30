@@ -7,6 +7,7 @@ export interface ListDirOptions {
   cursor?: string | undefined;
   limit?: number | undefined;
   includeProtected?: boolean | undefined;
+  allow?: (path: string) => boolean;
 }
 
 const rank = (e: VaultListEntry) => (e.kind === "dir" ? 0 : 1);
@@ -49,6 +50,7 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
   const all: VaultListEntry[] = [];
   for (const ent of readdirSync(abs, { withFileTypes: true })) {
     const childRel = rel === "" ? ent.name : `${rel}/${ent.name}`;
+    if (opts.allow && !opts.allow(childRel)) continue;
     let prot = dirProtected ?? protectedKindOf(childRel);
     if (prot && !includeProtected) continue;
     const p = path.join(abs, ent.name);

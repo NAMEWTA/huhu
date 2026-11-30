@@ -51,6 +51,12 @@ export class DocumentSessionRegistry {
     return this.connections.get(vaultId) === generation;
   }
 
+  revalidateBrowserAccess(vaultId: string): void {
+    for (const { session } of this.map.values()) {
+      if (session.id.vaultId === vaultId) session.revalidateBrowserAccess();
+    }
+  }
+
   private static key(vaultId: string, path: string): string {
     return `${vaultId}\u0000${path}`;
   }

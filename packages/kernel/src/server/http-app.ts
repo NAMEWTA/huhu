@@ -119,6 +119,7 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
   });
   const streams = attachWorkbenchStreams(server, {
     events: d.events,
+    filterEvent: (caller, event) => d.dispatcher.filterKnowledgeEvent(caller, event),
     ...(d.terminal ? { terminal: d.terminal } : {}),
     bearerProtocol: true,
     authorize: (req) => {

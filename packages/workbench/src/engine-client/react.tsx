@@ -66,6 +66,11 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
         for (const l of listeners) l(e);
       },
       onResync: () => {
+        if (endpoint.browserSessionId) {
+          qc.removeQueries({ predicate: ({ queryKey: [id, capability] }) => id === vaultId && typeof capability === "string" && /^(?:notes|vault|archives|knowledge|memory|wiki)\./.test(capability) });
+          const event = { id: "knowledge-resync", vaultId, at: new Date().toISOString(), type: "knowledge.policyChanged", payload: {} } as const;
+          for (const l of listeners) l(event);
+        }
         if (refreshes) void invalidateVaultQueries(qc, vaultId, refreshes.signal);
       },
       onState: (state) => {

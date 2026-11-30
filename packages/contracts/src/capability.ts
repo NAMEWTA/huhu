@@ -67,12 +67,10 @@ export type CapabilityAvailability = (typeof CAPABILITY_AVAILABILITIES)[number];
 
 const ToolAccessChoicesSchema = z.record(z.string().min(1), z.boolean());
 const ToolAccessRevisionSchema = z.int().nonnegative();
-export const ToolAccessResourcesSchema = z.strictObject({
-  "ssh.hosts": z
-    .array(z.string().min(1).max(128))
-    .max(1000)
-    .refine((ids) => new Set(ids).size === ids.length),
-});
+export const TOOL_ACCESS_RESOURCE_GROUPS = ["ssh.hosts", "knowledge.scopes"] as const;
+const ToolAccessResourceIds = z.array(z.string().min(1).max(128)).max(1000).refine((ids) => new Set(ids).size === ids.length);
+/** A supplied group's IDs replace that group's selection. Omitted groups are untouched. */
+export const ToolAccessResourcesSchema = z.partialRecord(z.enum(TOOL_ACCESS_RESOURCE_GROUPS), ToolAccessResourceIds);
 export type ToolAccessResources = z.infer<typeof ToolAccessResourcesSchema>;
 export const ToolAccessFileSchema = z.strictObject({
   formatVersion: z.literal(1),

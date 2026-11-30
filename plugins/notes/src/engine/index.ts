@@ -16,11 +16,14 @@ import { MAX_ATTACH_BYTES } from "../shared/attachments.js";
 import { assertUnlinkedPath, ordinaryNotePath } from "./vault-path.js";
 import { NotesService } from "./service.js";
 import { KnowledgeCatalog } from "./knowledge/catalog.js";
+import { knowledgePolicyDescriptors, registerKnowledgePolicy } from "./knowledge/access.js";
 
 export { NotesService } from "./service.js";
 export { ArchivesService } from "./archives/service.js";
 export { CommentsService } from "./comments/service.js";
 export { KnowledgeCatalog } from "./knowledge/catalog.js";
+export { knowledgeAccessState, knowledgeAccessResourceStep } from "./knowledge/access.js";
+export { KnowledgeWriter } from "./knowledge/publication.js";
 
 const publicTool = { plugin: "notes", risk: "normal", exposable: true, defaultExposed: false } as const;
 const Path = z.object({ path: z.string().min(1) });
@@ -395,7 +398,7 @@ const noteTools = {
   }),
 };
 
-export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors)];
+export const notesCapabilityDescriptors = [...Object.values(noteTools), ...Object.values(archiveCapabilityDescriptors), ...knowledgePolicyDescriptors];
 
 export interface NotesOptions {
   zone?: () => string;
@@ -439,6 +442,7 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
   };
   const trashEntry = (c: CapabilityContext, trashId: string) => {
     const meta = api.vault.trash.list().find((entry) => entry.trashId === trashId);
+    if (c.knowledge && (!meta || !c.knowledge.allowPath(meta.originalPath, "recall", true))) throw errors.notFound("资料不存在或不可访问");
     if (!workbench(c)) {
       if (!meta) throw errors.notFound("回收站条目不存在");
       writePath(c, meta.originalPath);
@@ -447,8 +451,9 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
   };
   const draftName = (rel: string) => `note-${createHash("sha1").update(rel).digest("hex").slice(0, 16)}.json`;
   const draftFile = (name: string) => path.join(api.vault.stateDir, "drafts", name);
+  const sharedDraft = (c: CapabilityContext) => workbench(c) && (!c.knowledge || c.caller === "desktop");
   const draftFor = (c: CapabilityContext, rel: string) => {
-    if (workbench(c)) return draftName(rel);
+    if (sharedDraft(c)) return draftName(rel);
     const current = statSync(files.abs(rel), { bigint: true, throwIfNoEntry: false });
     if (!current?.isFile()) throw errors.notFound(rel);
     const note = svc.noteId(rel) ?? JSON.stringify([rel, String(current.dev), String(current.ino), String(current.birthtimeNs)]);
@@ -502,6 +507,7 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
   });
   const knowledge = new KnowledgeCatalog(files, ops, svc, now);
   api.provide("knowledgeCatalog", knowledge);
+  registerKnowledgePolicy(api, knowledge.writer);
   const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).catch(() => { knowledge.reconcileFailed = true; });
   api.events.subscribe((event) => {
     if (event.type !== "vault.fileChanged") return;
@@ -568,7 +574,7 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
   api.defineCapability(
     bind(noteTools.save, async (c, i) => {
       writePath(c, i.path);
-      const r = await svc.save(i.path, i.text, i.expectedVersion);
+      const r = await svc.save(i.path, i.text, i.expectedVersion, c.assertCapabilityCurrent);
       api.service<{ saved(path: string, bytes: Uint8Array): void }>("versioningHistory")?.saved(i.path, Buffer.from(i.text));
       const source = r.previous.version === i.expectedVersion ? r.previous : undefined;
       await migrated;
@@ -699,7 +705,7 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
     }),
   );
   api.defineCapability(bind(noteTools.folders, () => svc.folders()));
-  api.defineCapability(bind(noteTools.tags, () => svc.tags()));
+  api.defineCapability(bind(noteTools.tags, (c) => c.knowledge ? api.vault.index.allTags(c.knowledge.allowPath) : svc.tags()));
   api.defineCapability(
     bind(noteTools.foldersCreate, async (c, i) => {
       await svc.createFolder(writePath(c, i.path));
@@ -740,14 +746,14 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
     bind(noteTools.draftGet, (c, i) => {
       const rel = writePath(c, i.path);
       const name = draftFor(c, rel);
-      if (!workbench(c)) {
+      if (!sharedDraft(c)) {
         noteVersion(rel);
         assertUnlinkedPath(files, `.huhu/drafts/${name}`);
       }
-      const saved = readDraft(rel, name, !workbench(c));
+      const saved = readDraft(rel, name, !sharedDraft(c));
       if (!saved) return null;
       const { recordId: _recordId, ...draft } = saved.draft;
-      return workbench(c) && !i.withVersion ? draft : { ...draft, version: saved.version };
+      return sharedDraft(c) && !i.withVersion ? draft : { ...draft, version: saved.version };
     }),
   );
   api.defineCapability(
@@ -763,10 +769,11 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
           savedAt: now().toISOString(),
           outcome: i.outcome,
           // 同一毫秒内内容也相同的两次保存仍是不同的恢复记录。
-          ...(workbench(c) ? { recordId: randomUUID() } : {}),
+          ...(sharedDraft(c) ? { recordId: randomUUID() } : {}),
         }),
       );
-      if (workbench(c)) {
+      c.assertCapabilityCurrent?.();
+      if (sharedDraft(c)) {
         const f = draftFile(name);
         mkdirSync(path.dirname(f), { recursive: true });
         writeFileSync(f, data);
@@ -776,7 +783,7 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
         assertUnlinkedPath(files, destination);
         const version = files.currentVersion(destination);
         checkVersion(c, i.expectedDraftVersion, version);
-        await files.write(destination, data, { expectedVersion: version });
+        await files.write(destination, data, { expectedVersion: version, ...(c.assertCapabilityCurrent && { beforeCommit: c.assertCapabilityCurrent }) });
       }
       return { ok: true as const, ...(i.withVersion ? { version: versionOf(data) } : {}) };
     }),
@@ -785,14 +792,15 @@ export function apply(_ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Not
     bind(noteTools.draftDiscard, (c, i) => {
       const rel = writePath(c, i.path);
       const name = draftFor(c, rel);
-      if (!workbench(c)) {
+      if (!sharedDraft(c)) {
         files.assertWritable();
         noteVersion(rel);
         assertUnlinkedPath(files, `.huhu/drafts/${name}`);
       }
-      if (!workbench(c) || i.expectedVersion !== undefined) {
-        checkVersion(c, i.expectedVersion, readDraft(rel, name, !workbench(c))?.version ?? null);
+      if (!sharedDraft(c) || i.expectedVersion !== undefined) {
+        checkVersion(c, i.expectedVersion, readDraft(rel, name, !sharedDraft(c))?.version ?? null);
       }
+      c.assertCapabilityCurrent?.();
       rmSync(draftFile(name), { force: true });
       return { ok: true as const };
     }),

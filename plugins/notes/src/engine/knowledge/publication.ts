@@ -110,6 +110,12 @@ export class KnowledgeWriter {
     }
   }
 
+  pendingPaths(): string[] {
+    return this.operations.list("knowledge-")
+      .filter((op) => op.kind === COMMIT_KIND && (op.state === "prepared" || op.state === "needs_attention"))
+      .flatMap((op) => op.steps.map(({ path }) => path).filter((path) => !path.startsWith(`${KNOWLEDGE_DIR}/`)));
+  }
+
   private hasCommitted(raw: NonNullable<ReturnType<KnowledgeWriter["readPublication"]>>): boolean {
     const { commitSeq, opId } = raw.publication;
     const proof = this.files.read(proofPath(commitSeq));

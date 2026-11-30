@@ -102,6 +102,7 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
       handler: async (c, i) => {
         if (isWorkbenchCaller(c.caller) && c.caller !== "desktop") throw errors.permissionDenied("数据包导出");
         const external = c.caller !== "desktop";
+        if (!external && c.knowledge && !c.knowledge.canBackUp) throw errors.permissionDenied("请先核对知识发布与清理状态");
         c.signal.throwIfAborted();
         let dest: string;
         if (external && i.packageId && !i.dest) dest = path.join(packageDirectory(c.caller, c.subject, true), `${i.packageId}.zip`);
@@ -117,9 +118,18 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
             includeAttachments: i.includeAttachments,
             signal,
             ...selection,
+            verifyFiles: (files) => {
+              selection?.verifyFiles?.(files);
+              const current = c.currentKnowledge?.();
+              if (current?.active && (current.stamp !== c.knowledge?.stamp || (!external && !current.canBackUp)
+                || (external && files.some(({ path }) => !current.allowPath(path, "export"))))) {
+                throw errors.permissionDenied("导出期间知识授权发生变化");
+              }
+            },
             ...(external && {
               includeFile: (relative: string) => {
                 if (selection?.includeFile?.(relative) === false) return false;
+                if (c.knowledge && !c.knowledge.allowPath(relative, "export")) return false;
                 if (!protectedKindOf(relative) || selection?.externalFiles?.has(relative)) return true;
                 const state = relative.toLowerCase();
                 return state === ".huhu/vault.json" || state.startsWith(".huhu/home/") || state.startsWith(".huhu/guide/") || (!!selection && (state.startsWith(".huhu/safe/") || state.startsWith(".huhu/mail/")));

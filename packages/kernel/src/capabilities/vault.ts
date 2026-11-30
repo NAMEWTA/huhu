@@ -101,12 +101,12 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       }),
       exposable: true,
       defaultExposed: false,
-      handler: (_context, { includeVersions }) => ({
+      handler: (context, { includeVersions }) => ({
         id: vault.id,
         name: vault.currentInfo().name,
         readOnly: vault.readOnly,
         formatVersion: vault.info.formatVersion,
-        counts: index.counts(),
+        counts: index.counts(context.knowledge?.allowPath),
         indexing: index.indexing,
         ...(includeVersions && { indexGeneration, version: infoVersion() }),
       }),
@@ -156,7 +156,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       output: z.array(VaultIndexEntrySchema),
       exposable: true,
       defaultExposed: false,
-      handler: (_c, i) => index.entries(i.prefix),
+      handler: (c, i) => index.entries(i.prefix).filter((entry) => c.knowledge?.allowPath(entry.path) ?? true),
     }),
     registerKernelCapability(registry, {
       name: "vault.indexSnapshot",
@@ -166,7 +166,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       output: VaultIndexSnapshotSchema,
       exposable: false,
       defaultExposed: false,
-      handler: () => ({ revision: index.treeRevision, entries: index.entries() }),
+      handler: (c) => ({ revision: c.knowledge && c.caller !== "desktop" ? 0 : index.treeRevision, entries: index.entries().filter((entry) => c.knowledge?.allowPath(entry.path) ?? true) }),
     }),
     registerKernelCapability(registry, {
       name: "vault.list",
@@ -179,7 +179,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       defaultExposed: false,
       handler: (c, i) => {
         if (!isWorkbenchCaller(c.caller) && i.includeProtected) throw errors.invalidInput("外部入口不能列出受保护目录");
-        return listDir(vault.root, i.dir, { cursor: i.cursor, limit: i.limit, includeProtected: i.includeProtected });
+        return listDir(vault.root, i.dir, { cursor: i.cursor, limit: i.limit, includeProtected: i.includeProtected, ...(c.knowledge && { allow: c.knowledge.allowPath }) });
       },
     }),
     registerKernelCapability(registry, {
@@ -206,17 +206,18 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       output: z.object({ files: z.array(z.object({ path: z.string(), domain: z.string(), size: z.number(), mtimeMs: z.number() })), truncated: z.boolean() }),
       exposable: true,
       defaultExposed: false,
-      handler: ({ caller }) => {
+      handler: ({ caller, knowledge }) => {
         const files: { path: string; domain: string; size: number; mtimeMs: number }[] = [];
         const workbench = isWorkbenchCaller(caller);
         for (const e of index.entries()) {
           if (e.type !== "file" || !MANAGED_EXT.has(path.extname(e.path).toLowerCase()) || (!workbench && protectedKindOf(e.path))) continue;
+          if (knowledge && !knowledge.allowPath(e.path)) continue;
           files.push({ path: e.path, domain: domainOf(e.path), size: e.size, mtimeMs: e.mtimeMs });
         }
         if (workbench) {
           const state: { path: string; size: number; mtimeMs: number }[] = [];
           walkState(vault.root, ".huhu", state);
-          for (const f of state) files.push({ ...f, domain: domainOf(f.path) });
+          for (const f of state) if (!knowledge || knowledge.allowPath(f.path)) files.push({ ...f, domain: domainOf(f.path) });
         }
         files.sort((a, b) => a.path.localeCompare(b.path));
         return { files: files.slice(0, MAX_MANAGED), truncated: files.length > MAX_MANAGED };
@@ -232,10 +233,11 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       exposable: true,
       defaultExposed: false,
       // 未完成操作：写到一半的多文件操作（prepared）与需要人工处理的（needs_attention）；用于数据页与“关闭前备份”
-      handler: ({ caller }, { opIds }) =>
+      handler: ({ caller, knowledge }, { opIds }) =>
         new OperationLog(vault.files, path.join(vault.stateDir, "operations"))
           .list()
           .filter((o) => o.state === "prepared" || o.state === "needs_attention")
+          .filter((o) => !knowledge || o.steps.every(({ path, from }) => knowledge.allowPath(path) && (!from || knowledge.allowPath(from))))
           .filter((o) => (!opIds || opIds.includes(o.opId)) && (isWorkbenchCaller(caller) || publicOperationKinds.has(o.kind)))
           .map((o) => ({ opId: o.opId, kind: o.kind, state: o.state, createdAt: o.createdAt, attention: isWorkbenchCaller(caller) ? (o.attention ?? []) : [] })),
     }),
@@ -247,8 +249,8 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       output: z.object({ indexing: z.boolean(), hits: z.array(z.object({ path: z.string(), kind: z.string(), id: z.string().optional(), title: z.string(), score: z.number(), archive: z.boolean() })) }),
       exposable: true,
       defaultExposed: false,
-      handler: (_c, i) => {
-        const r = index.query(i.query, { limit: i.limit, ...(i.kind ? { kind: i.kind } : {}) });
+      handler: (c, i) => {
+        const r = index.query(i.query, { limit: i.limit, ...(i.kind ? { kind: i.kind } : {}), ...(c.knowledge?.deniesBulk && { allow: c.knowledge.allowPath }) });
         return { ...r, hits: r.hits.map((h) => ({ ...h, archive: h.path.startsWith("Archives/") })) }; // 档案是普通笔记，另加标记供命令面板分组
       },
     }),

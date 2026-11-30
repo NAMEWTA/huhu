@@ -1,5 +1,6 @@
 import { HuhuError, type CapabilityRisk, type CapabilityScope, type McpSessionIdentity, type ToolAccessResources } from "@huhu/contracts";
 import type { z } from "zod";
+import type { KnowledgeAccessGate } from "../knowledge-access.js";
 
 export interface CapabilityContext {
   /** 客户端断开或用户取消时触发。 */
@@ -12,6 +13,8 @@ export interface CapabilityContext {
   toolResourceIds?(group: keyof ToolAccessResources): readonly string[];
   /** Recheck this invocation against the live tool and plugin policy before committing work. */
   assertCapabilityCurrent?(): void;
+  knowledge?: ReturnType<KnowledgeAccessGate["guard"]>;
+  currentKnowledge?(): ReturnType<KnowledgeAccessGate["guard"]>;
   requestId: string;
   idempotencyKey?: string;
   intentKey?: string;

@@ -18,3 +18,4 @@ export * from "./mcp-routing.js";
 export * from "./knowledge.js";
 export * from "./knowledge-read.js";
 export * from "./knowledge-capabilities.js";
+export * from "./knowledge-access.js";

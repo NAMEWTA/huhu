@@ -166,6 +166,8 @@ export class DocumentSession {
   private onSaved: (() => void) | undefined;
   private readonly browserDraft: BrowserNoteDraft | undefined;
   private browserCheckpoint: { content: SessionDraft; version: string } | undefined;
+  private browserAccessCurrent = true;
+  private browserAccessCheck = 0;
 
   private text = "";
   private version = "";
@@ -347,7 +349,7 @@ export class DocumentSession {
   }
 
   private storeBrowserCheckpoint(): void {
-    if (!this.browserDraft || !this.loaded || this.disposed) return;
+    if (!this.browserDraft || !this.browserAccessCurrent || !this.loaded || this.disposed) return;
     const saved = this.browserCheckpoint;
     try {
       if (!this.activeFileWrite && !this.hasUnsavedText()) {
@@ -402,6 +404,7 @@ export class DocumentSession {
     this.format = detectTextFormat(file.text);
     this.state = "saved";
     this.loaded = true;
+    this.browserAccessCurrent = true;
     this.draftVersionForBuffer = undefined;
     this.revision++;
   }
@@ -430,13 +433,15 @@ export class DocumentSession {
       let draft: (SessionDraft & { version?: string }) | null;
       let draftError: string | null = null;
       try {
+        const loadFile = this.request<NoteFile>("notes.read", { path: this.id.path });
+        const loadDraft = () => this.readDraft().catch((error: unknown) => {
+          if (expectedRevision !== undefined || discardEdits) throw error;
+          draftError = `读取草稿失败：${error instanceof Error ? error.message : String(error)}`;
+          return null;
+        });
         [file, draft] = await Promise.all([
-          this.request<NoteFile>("notes.read", { path: this.id.path }),
-          this.readDraft().catch((error: unknown) => {
-            if (expectedRevision !== undefined || discardEdits) throw error;
-            draftError = `读取草稿失败：${error instanceof Error ? error.message : String(error)}`;
-            return null;
-          }),
+          loadFile,
+          this.browserDraft ? loadFile.then(loadDraft) : loadDraft(),
         ]);
         if (!canAdopt()) return false;
         if (expectedRevision !== undefined || (!discardEdits && this.loaded && file.text !== this.text)) {
@@ -449,6 +454,7 @@ export class DocumentSession {
         if (expectedRevision !== undefined && (!canUseDraft() || expectedRevision !== this.revision || draft?.text !== this.text)) return false;
       } catch (error) {
         if (!canAdopt()) return false;
+        if (this.clearDeniedBrowserDraft(error)) return false;
         if (diskRevision !== this.diskRevision) {
           await this.activeFileWrite?.reconciliation;
           continue;
@@ -893,6 +899,7 @@ export class DocumentSession {
       if (!this.hasUnsavedText()) return false;
       try {
         if (this.browserDraft) {
+          if (!this.browserAccessCurrent) return false;
           const content = this.currentDraft();
           const version = this.browserDraft.write(content);
           this.browserCheckpoint = { content, version };
@@ -1045,6 +1052,45 @@ export class DocumentSession {
   }
 
   /** 收到磁盘变更通知后刷新干净缓冲，或先复读磁盘确认冲突。 */
+  revalidateBrowserAccess(): void {
+    if (!this.browserDraft || this.disposed || !this.connection) return;
+    const check = ++this.browserAccessCheck;
+    this.loadSeq++;
+    this.browserAccessCurrent = false;
+    void this.request<NoteFile>("notes.read", { path: this.id.path }).then(() => {
+      if (check === this.browserAccessCheck) this.browserAccessCurrent = true;
+    }, (error: unknown) => {
+      if (check === this.browserAccessCheck) this.clearDeniedBrowserDraft(error);
+    });
+  }
+
+  private clearDeniedBrowserDraft(error: unknown): boolean {
+    if (!this.browserDraft || !(error instanceof Error) || error.message !== "资料不存在或不可访问") return false;
+    this.browserAccessCheck++;
+    this.browserAccessCurrent = false;
+    this.baselineGeneration++;
+    this.clearAutosave();
+    try {
+      const saved = this.browserDraft.read();
+      if (saved) this.browserDraft.discard(saved.version);
+    } catch {
+      // Storage may already be unavailable for this origin.
+    }
+    this.browserCheckpoint = undefined;
+    this.draftVersionForBuffer = undefined;
+    this.draft = null;
+    this.text = "";
+    this.savedText = null;
+    this.version = "";
+    this.savedVersion = "";
+    this.lateWriteConflict = null;
+    this.interruptedWrite = null;
+    this.loaded = false;
+    this.state = "saved";
+    this.setError(error.message);
+    return true;
+  }
+
   notifyExternalChange(change?: string, writeId?: string): void {
     if (this.disposed || !this.connection || this.reconnecting) return;
     if (change === "deleted") {

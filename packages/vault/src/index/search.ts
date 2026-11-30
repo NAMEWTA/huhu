@@ -109,7 +109,21 @@ export class SearchIndex {
     return Number(pages) * Number(pageSize);
   }
 
-  query(term: string, opts: { kind?: string; limit?: number } = {}): SearchHit[] {
+  query(term: string, opts: { kind?: string; limit?: number; allow?: (path: string) => boolean } = {}): SearchHit[] {
+    if (opts.allow) {
+      const selected = new SearchIndex();
+      try {
+        const insert = selected.db.prepare("INSERT INTO docs(path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        for (const row of this.db.prepare("SELECT path, kind, title, entity_id, ftitle, fbody, ftags, fpath FROM docs").iterate()) {
+          if (typeof row.path !== "string" || !opts.allow(row.path)) continue;
+          insert.run(row.path, row.kind ?? null, row.title ?? null, row.entity_id ?? null, row.ftitle ?? null, row.fbody ?? null, row.ftags ?? null, row.fpath ?? null);
+        }
+        const { allow: _allow, ...query } = opts;
+        return selected.query(term, query);
+      } finally {
+        selected.close();
+      }
+    }
     const toks = [...new Set(tokenize(term))];
     if (toks.length === 0) return [];
     // 每个词：双引号包住（词里的双引号翻倍），加 * 表示前缀；词之间是 AND

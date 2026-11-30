@@ -437,6 +437,7 @@ export class VaultSync {
   }
 
   private async network(config: SyncConfig, auth: NetworkAuth | null, signal: AbortSignal, source?: string, tool = false): Promise<void> {
+    if (existsSync(path.join(this.root, ".huhu", "knowledge"))) throw errors.permissionDenied("知识授权已启用，当前 Git 同步需要受控导出");
     const args = (remote: string) =>
       source ? ["push", "--quiet", "--no-follow-tags", "--recurse-submodules=no", remote, `${source}:refs/heads/${config.branch}`] : ["fetch", "--quiet", "--prune", remote, "+refs/heads/*:refs/remotes/origin/*"];
     if (!auth) {
