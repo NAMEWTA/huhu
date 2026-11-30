@@ -132,14 +132,23 @@ for (const zoom of [1, 1.25]) {
 
       await trigger.press("Enter");
       await name.fill("键盘 Agent 任务");
-      await editor.getByTestId("task-type").press("ArrowDown");
+      const taskType = editor.getByTestId("task-type");
+      const chooseLastOption = async (select: typeof taskType) => {
+        await select.press("Space");
+        await page.keyboard.press("End");
+        await page.keyboard.press("Enter");
+      };
+      await chooseLastOption(taskType);
+      await expect(taskType).toHaveValue("agent");
       const space = editor.getByRole("combobox", { name: "工作目录（Space）" });
       const cli = editor.getByRole("combobox", { name: "任务Agent CLI" });
       await expect(editor.getByTestId("task-available-at")).toBeInViewport();
-      await expect(space.getByRole("option")).not.toHaveCount(1);
-      await space.press("ArrowDown");
-      await expect(cli.getByRole("option", { name: "Codex" })).toBeAttached();
-      await cli.press("ArrowDown");
+      await expect(space.locator('option[value]:not([value=""])').first()).toBeAttached();
+      await chooseLastOption(space);
+      await expect(space).not.toHaveValue("");
+      await expect(cli.locator('option[value="codex"]')).toBeAttached();
+      await chooseLastOption(cli);
+      await expect(cli).toHaveValue("codex");
       await expect(space).toBeInViewport();
       await expect(cli).toBeInViewport();
       await expect(save).toBeInViewport();
@@ -148,7 +157,12 @@ for (const zoom of [1, 1.25]) {
       await expect(editor).toBeHidden();
       await expect
         .poll(() => call<TaskDto[]>(page, "tasks.list", { category: "all" }))
-        .toEqual(expect.arrayContaining([expect.objectContaining({ title: "键盘个人待办", type: "human" }), expect.objectContaining({ title: "键盘 Agent 任务", type: "agent", execution: expect.objectContaining({ provider: "codex" }) })]));
+        .toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ title: "键盘个人待办", type: "human" }),
+            expect.objectContaining({ title: "键盘 Agent 任务", type: "agent", status: "not_started", execution: expect.objectContaining({ provider: "codex" }) }),
+          ]),
+        );
     } finally {
       await close();
     }

@@ -476,11 +476,28 @@
     text-overflow: ellipsis;
   }
   .tasks-task-main {
+    container: task-list / inline-size;
     display: flex;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
     flex: 1;
+  }
+  @container task-list (max-width: 360px) {
+    .tasks-task-row {
+      flex-wrap: wrap;
+      column-gap: var(--space-1);
+    }
+    .tasks-task-name {
+      min-inline-size: 2rem;
+    }
+    .tasks-row-meta {
+      order: 1;
+      flex: 0 0 calc(100% - 3.5rem);
+      max-inline-size: none;
+      margin-inline-start: 3.5rem;
+      padding-block-end: var(--space-1);
+    }
   }
   .tasks-task-detail {
     display: flex;

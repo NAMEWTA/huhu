@@ -3238,13 +3238,18 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 项�
     await page.getByTestId("task-save").click();
     await expect(page.getByTestId("task-row")).toHaveCount(2);
 
-    // Agent 执行需要 Space 与 CLI；保存不会启动 Agent
+    // 缺少 Space 和 CLI 时，Agent 表单保留输入并聚焦首个无效字段。
     await page.getByTestId("task-new").click();
     await editor.getByLabel("任务名称").fill("让 Agent 整理");
     await editor.getByTestId("task-type").selectOption("agent");
-    await expect(editor.getByTestId("task-agent-fields")).toContainText("任务保存后不会立即启动Agent");
+    const spaceField = editor.getByRole("combobox", { name: "工作目录（Space）" });
+    const cliField = editor.getByRole("combobox", { name: "任务Agent CLI" });
+    await expect(spaceField).toBeVisible();
+    await expect(cliField).toBeVisible();
     await page.getByTestId("task-save").click();
-    await expect(editor.getByRole("alert").first()).toContainText("Agent 执行需要选择");
+    await expect(spaceField).toHaveAccessibleDescription("Agent 执行需要选择 Space");
+    await expect(cliField).toHaveAccessibleDescription("Agent 执行需要选择 CLI");
+    await expect(spaceField).toBeFocused();
     await editor.getByRole("button", { name: "取消" }).click();
     await editor.getByRole("button", { name: "放弃修改" }).click(); // 有未保存的修改：先确认放弃
     await expect(editor).toHaveCount(0);
