@@ -103,3 +103,26 @@ flock /home/wta/projects/huhu/temp/dev/verify.lock \
 | 8 | U09 W1 S1 SSH 工作台 |
 
 完整用例名以 `<宽>×<高> DPR <倍率> <light 或 dark> text <100 或 200>%` 收尾。单跑窄窗深色大字时可在组名前缀后加正则 `.*800×600 DPR 1 dark text 200%`。
+
+### Linux 矩阵失败修复（task17）
+
+- 状态 — 实施完成，待 Lead 验收。工作分支 `wave/ux`，同步到 `main@1d35470f` 后实施，代码提交 `76a32e6c83abeaf6a837d434627561dba0fbf851`。
+- 基线 — Lead 的 `main@ee2be0d7` 桌面开发构建以 `xvfb 2880×1620` 运行 8 组共 144 格。第 1–4、7、8 组各失败 18 格，第 5、6 组各失败 4 格。第 5 组控制台的总超时在 trace 中定位到与其他组一致的 `#root` 横向边界失败。[第 1–6 组首错](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/u09-fails-1-6.txt) · [第 7–8 组首错](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/u09-fails-7-8.txt) · [trace 摘录](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task17-lead-root-errors.log)
+
+| 范围 | 根因与修复 |
+| --- | --- |
+| 全组窄窗 | Electron 的窗口下限为 960px，矩阵只用 CDP 把渲染器压到 800px。原生标题栏仍提供大窗口的可用区，造成 `#root` 多出 367px。桌面窗口现允许 800px，矩阵先调整并断言实际内容区，再设置 DPR 和字号。保留所有原有横向边界断言。Windows 原生标题栏 smoke 用例从 `getMinimumSize()` 读取候选的实际下限。 |
+| 1 知识库 | 排列菜单选中“多行”后焦点回到工具按钮。旧测试向后续内容区继续按 Tab，未到达工具按钮上一个区段中的选中标签。现在先断言菜单焦点回归，再用 Shift+Tab 验证选中标签可达、可见、可操作。 |
+| 2 任务与日期 | 旧走法在日历返回后把焦点移回名称域，再从名称穿越整个表单找保存，trace 到达 80 步上限。现在在初始聚焦时输入名称，用 Tab 打开日历，关日历后从已断言聚焦的日期按钮继续到保存。切换 Agent 类型会修改草稿，补验放弃确认及关闭后焦点。 |
+| 3 账本 | `CalendarDateField` 已复用 React Aria。必填字段生成隐藏的 autofill 日期输入，带 `aria-hidden` 容器、`tabindex=-1` 和空 `form`，旧选择器将它计入业务控件。仅豁免该组件生成的节点并保留日历交互和其余原生日期元素检查。 |
+| 4 邮件 | 双倍字号时固定联系人栏中的添加按钮内容超出可用空间。空态使用安全居中，按钮按栏宽收缩换行。窄布局通过“切换邮箱”打开账号栏。引用回复预填草稿，补验“丢弃草稿？”确认、表单关闭和焦点回到引用回复。 |
+| 5 自动化、6 扩展与网关 | 本轮首错均落在公共窄窗边界。现有时刻、表单、权限、目录与标签断言继续覆盖原场景。 |
+| 7 homecli | 第一次启动后的焦点交给终端，xterm 在目标处消耗 Tab 和 F6 事件。工作台在捕获阶段处理现有 F6/Shift+F6 区域切换，终端继续接收 Tab。矩阵验证终端拿到焦点，再通过 F6 回到功能栏并开启第二个终端。 |
+| 8 SSH | 选择“工作区”会卸载 `ssh-module`，旧 locator 仍在主机页内找运行。矩阵先建回环运行，再从“工作区”列表打开并核对运行 ID，接续主机指纹确认、就绪和共享标签行为。 |
+
+- 复用 — 沿用 `WindowTitleBar` 原生覆盖区、工作台 F6 区域循环、共享标签栏/表单、React Aria 分段日期、邮件与 SSH 回环夹具。无新增依赖或复刻来源。[前端指南检索](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task17-mwg-search.log) · [指南原文](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task17-mwg-retrieve.log)
+- 定向单测 — `pnpm exec vitest run packages/workbench/test/region-cycle.test.ts`，4 项通过，包含目标控件会截断事件时的 F6 路径。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task17-region-cycle-vitest.log)
+- 类型与样式 — `pnpm --filter @huhu/desktop run typecheck`、`pnpm --filter @huhu/workbench run typecheck`、`pnpm --filter @huhu/plugin-mail run typecheck`，均退出 0。Linux 矩阵与 Windows 标题栏 spec 分别复用桌面 `env.d.ts` 做定向 `tsc --noEmit`，均退出 0。Windows 检查的临时配置记录了 `@huhu/contracts` 的路径解析。改动文件的 Oxfmt、Oxlint、Stylelint 和 `git diff --check` 通过。[验证目录](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate)
+- 几何夹具 — 在共享锁下，用 Chromium 153 加载候选 CSS 和隔离 DOM。800px 下模拟旧标题栏 1167px、实际 800px 窗对应标题栏 687px，`#root` 溢出由 367px 变为 0。邮件 208px 空态栏在双倍字号下按钮可见比例由 79.5% 变为 100%，`scrollWidth` 由 287px 降至 `clientWidth` 206px，仍能用 Tab 聚焦。此处测 DOM 几何和焦点，原生 Electron 窗口复跑由 Lead 进行。[探针日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task17-layout-probe.log)
+- 源码走查 — 相关模块未命中直接写入的原生日期输入类型，知识库和 Vault 生产源码未命中旧回收站与正文标签解析标识。制品内容与安装包入口待 Lead 核查。[源码检查](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/task17-source-audit.log)
+- Lead 验收 — 用含本提交的同一 Linux 桌面开发构建，按上面的 8 组用例名前缀串行复跑 `tests/e2e/workflows/ux-matrix.spec.ts`。窄窗先抽跑 `800×600 DPR 1 dark text 200%` 检查公共边界和各组后续交互，再完成矩阵与截图对照。本轮未执行 Electron E2E、截图对照、Linux 安装包与生产制品检查。Windows/macOS、真实 SSH 主机与密钥、真实远程 HC machine、发布打包及原生系统缩放未验证（用户自测）。Windows 标题栏回归入口为 `tests/e2e/window-chrome.spec.ts` 的 `launch and workbench share one native caption at minimum size with a long Vault name`。
