@@ -458,7 +458,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await engineReady(page);
       await navigate(page, "邮件");
       await page.getByRole("button", { name: "发件箱", exact: true }).click();
-      await page.getByRole("button", { name: /部分送达的邮件/ }).click();
+      await page.getByRole("complementary", { name: "投递记录列表" }).getByRole("button", { name: "部分送达的邮件 · 部分接受", exact: true }).click();
       await expect(page.getByText(messageId, { exact: true })).toBeVisible();
       const results = page.getByRole("list", { name: "收件人投递结果" });
       await expect(results.getByRole("listitem")).toHaveText(["accepted@example.test · 服务端已接受", "failed@example.test · 明确未投递"]);

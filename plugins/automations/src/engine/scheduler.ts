@@ -1,5 +1,5 @@
 import { Cron } from "croner";
-import { missedRun } from "../shared/cron.js";
+import { intervalMinutes, missedRun, nextIntervalAt } from "../shared/cron.js";
 
 export interface ScheduledRule {
   id: string;
@@ -20,9 +20,9 @@ export interface SchedulerDeps {
   now(): Date;
 }
 
-type ScheduledJob = { rule: ScheduledRule; cron: Cron };
+type ScheduledJob = { rule: ScheduledRule; stop(): void };
 
-/** 每条启用规则一个 Croner 作业，同一规则的实时触发和补跑共用并发保护。 */
+/** 每条启用规则一个作业，同一规则的实时触发和补跑共用并发保护。 */
 export class Scheduler {
   private jobs = new Map<string, ScheduledJob>();
   private running = new Set<string>();
@@ -38,7 +38,7 @@ export class Scheduler {
         enabled.delete(id);
         continue;
       }
-      job.cron.stop();
+      job.stop();
       this.jobs.delete(id);
     }
     const now = this.d.now();
@@ -47,13 +47,38 @@ export class Scheduler {
       const edited = r.updatedAt ? Date.parse(r.updatedAt) : Number.NaN;
       const baseline = last && Number.isFinite(edited) && edited > last.getTime() ? new Date(edited) : last;
       const missed = missedRun(r.cron, r.zone, baseline, now, r.missedRunGraceMinutes);
-      const cron = new Cron(r.cron, { timezone: r.zone, protect: true }, (self) => {
-        const at = self.currentRun();
-        if (at && this.jobs.get(r.id)?.cron === self) return this.activate(r.id, at);
-      });
-      this.jobs.set(r.id, { rule: { ...r }, cron });
+      this.jobs.set(r.id, this.install(r));
       if (missed) void this.activate(r.id, missed);
     }
+  }
+
+  private install(rule: ScheduledRule): ScheduledJob {
+    const minutes = intervalMinutes(rule.cron);
+    const current = () => this.jobs.get(rule.id) === job;
+    let stop: () => void;
+    if (minutes === null) {
+      const cron = new Cron(rule.cron, { timezone: rule.zone, protect: true }, (self) => {
+        const at = self.currentRun();
+        if (at && current()) return this.activate(rule.id, at);
+      });
+      stop = () => cron.stop();
+    } else {
+      const duration = minutes * 60_000;
+      let timer: ReturnType<typeof setTimeout>;
+      const arm = (from: number) => {
+        const at = nextIntervalAt(duration, from);
+        timer = setTimeout(() => {
+          if (!current()) return;
+          const now = this.d.now().getTime();
+          arm(now);
+          if (now >= at) void this.activate(rule.id, new Date(at));
+        }, at - from);
+      };
+      arm(this.d.now().getTime());
+      stop = () => clearTimeout(timer);
+    }
+    const job = { rule: { ...rule }, stop };
+    return job;
   }
 
   private async activate(id: string, at: Date): Promise<void> {
@@ -73,7 +98,7 @@ export class Scheduler {
   }
 
   stop(): void {
-    for (const j of this.jobs.values()) j.cron.stop();
+    for (const j of this.jobs.values()) j.stop();
     this.jobs.clear();
   }
 }

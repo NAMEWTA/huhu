@@ -10,7 +10,6 @@ import { TestProtection } from "../../../packages/kernel/test/fixtures/credentia
 import { ConfigureHost } from "../src/engine/auth-profile.js";
 import { testSshDraft } from "../src/engine/draft-connection.js";
 import { HostConfigurations } from "../src/engine/host-configurations.js";
-import { HostStore } from "../src/engine/hosts.js";
 import { KnownHosts, knownHostRouteScope } from "../src/engine/known-hosts.js";
 import { SshManager } from "../src/engine/manager.js";
 import { appendPane, MAX_WORKSPACE_PANES, paneCount, removePaneAt, WorkspaceLayout, type SplitTree } from "../src/shared/workspace.js";
@@ -82,7 +81,7 @@ async function setup() {
   mkdirSync(localRoot);
   const vault = await Vault.open(volume, { create: true });
   cleanups.push(() => vault.close());
-  const hosts = new HostConfigurations(new HostStore(path.join(vault.stateDir, "ssh", "hosts")), { vault, localRoot, localVaultInstanceId: "fixture", protection: new TestProtection(localRoot) });
+  const hosts = new HostConfigurations({ vault, localRoot, localVaultInstanceId: "fixture", protection: new TestProtection(localRoot) });
   const knownHostsFile = path.join(root, "known_hosts");
   const manager = new SshManager({ hosts, knownHostsFile, auditDir: path.join(root, "audit"), now: () => new Date(), withManagedAuth: (host, connect) => hosts.withAuthentication(host, connect), publish: () => undefined });
   cleanups.push(() => manager.disposeAll());
@@ -259,7 +258,7 @@ test("同步可用 OpenSSH 路径重新配置本机身份文件，同时保留�
   );
   const device = path.join(root, "replacement-device");
   mkdirSync(device);
-  const restoredHosts = new HostConfigurations(new HostStore(path.join(vault.stateDir, "ssh", "hosts")), {
+  const restoredHosts = new HostConfigurations({
     vault,
     localRoot: device,
     localVaultInstanceId: "fixture-restored",

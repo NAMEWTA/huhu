@@ -611,7 +611,9 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await calendarTrigger(availableAt).click();
     const calendar = editor.getByRole("dialog", { name: "选择最早派遣时间" });
     await expect(calendar.getByRole("radio")).toHaveCount(2);
-    await calendar.getByRole("radio", { name: /较晚.*UTC-05:00/ }).check();
+    const later = calendar.getByRole("radio", { name: /较晚.*UTC-05:00/ });
+    await calendar.locator("label").filter({ hasText: /较晚.*UTC-05:00/ }).click();
+    await expect(later).toBeChecked();
     await calendar.getByRole("button", { name: "完成" }).click();
     await editor.getByTestId("task-save").click();
     await expect(editor).toBeHidden();

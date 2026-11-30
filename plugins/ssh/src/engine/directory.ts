@@ -4,7 +4,7 @@ import type { HuhuApi } from "@huhu/kernel";
 import type { z } from "zod";
 import { groupsInScope, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
 import { DirectoryState, type DirectoryQuery, type DirectoryUpdate, type DirectoryView } from "./directory-schema.js";
-import type { HostRecord } from "./host-configurations.js";
+import type { ManagedHost } from "./host-configurations.js";
 
 type State = z.infer<typeof DirectoryState>;
 type Group = State["groups"][number];
@@ -43,11 +43,11 @@ function validateGroupTree(groups: ReadonlyMap<string, Group>) {
   }
 }
 
-function compareHosts(a: HostRecord, b: HostRecord): number {
+function compareHosts(a: ManagedHost, b: ManagedHost): number {
   return a.name.localeCompare(b.name) || a.user.localeCompare(b.user) || a.host.localeCompare(b.host) || a.port - b.port || a.id.localeCompare(b.id);
 }
 
-function projectDirectory(state: State, hosts: HostRecord[], query: Query): View {
+function projectDirectory(state: State, hosts: ManagedHost[], query: Query): View {
   const placements = new Map(state.placements.map((placement) => [placement.hostId, placement]));
   const ranks = new Map(state.manualOrder.map((id, index) => [id, index]));
   const words = hostSearchTerms(query.query ?? "");
@@ -89,10 +89,10 @@ function projectDirectory(state: State, hosts: HostRecord[], query: Query): View
   };
 }
 
-function applyOperation(state: State, hosts: HostRecord[], operation: Update["operation"]): State {
+function applyOperation(state: State, hosts: ManagedHost[], operation: Update["operation"]): State {
   const liveHostIds = new Set(hosts.map((host) => host.id));
   const groups = new Map(state.groups.map((group) => [group.groupId, group]));
-  // Only live HostStore records occupy a group.
+  // Only configured hosts occupy a group.
   const placements = new Map(state.placements.filter((placement) => liveHostIds.has(placement.hostId)).map((placement) => [placement.hostId, placement]));
   let manualOrder = state.manualOrder.filter((id) => liveHostIds.has(id));
   let sort = state.sort;
@@ -166,7 +166,7 @@ function applyOperation(state: State, hosts: HostRecord[], operation: Update["op
 
 export class HostDirectory {
   constructor(
-    private readonly hosts: { list(): HostRecord[] | Promise<HostRecord[]> },
+    private readonly hosts: { list(): ManagedHost[] | Promise<ManagedHost[]> },
     private readonly files: HuhuApi["vault"]["files"],
   ) {}
 
@@ -198,7 +198,7 @@ export class HostDirectory {
     return { state, fileVersion: file.version };
   }
 
-  async list(query: Query, visibleHosts?: HostRecord[]): Promise<View> {
+  async list(query: Query, visibleHosts?: ManagedHost[]): Promise<View> {
     const { state } = this.readState();
     if (!visibleHosts) return projectDirectory(state, await this.hosts.list(), query);
     const groups = visibleGroups(state, new Set(visibleHosts.map(({ id }) => id)));

@@ -9,7 +9,7 @@ import type { ConnectionHop, ConnectionStatus, HostKeyPrompt, KnownHostAuthority
 import * as sftp from "./sftp.js";
 import { KnownHosts, fingerprintSha256, knownHostRouteScope, type TrustBlock } from "./known-hosts.js";
 import { OPENSSH_ED25519_CERT } from "./host-certificate.js";
-import { agentAuth, type ConnectionAuth, type HostRecord, type ManagedHost } from "./host-configurations.js";
+import { agentAuth, type ConnectionAuth, type ManagedHost } from "./host-configurations.js";
 import { connectionIdentity, routeForHost, workspaceTarget } from "./workspace-target.js";
 import type { DirectoryFollowState, FileOrigin } from "../shared/files.js";
 import { openIntegratedShell, type ShellDirectory } from "./shell-directory.js";
@@ -54,7 +54,7 @@ const auditOwner = (vaultInstance: string, owner: string) =>
     .digest("hex");
 
 export interface SshDeps {
-  hosts: { list(): HostRecord[] | Promise<HostRecord[]> };
+  hosts: { list(): ManagedHost[] | Promise<ManagedHost[]> };
   knownHostsFile: string;
   knownHostsFiles?: HuhuApi["vault"]["files"];
   auditDir: string;
@@ -160,7 +160,7 @@ const SHELL_BUFFER = 64 * 1024;
 const quickHostId = (id: string) => `host-quick-${id}`;
 const isQuickHost = (hostId: string) => hostId.startsWith("host-quick-");
 
-const describeHost = ({ id, name, host, port }: HostRecord) => ({ id, name, host, port });
+const describeHost = ({ id, name, host, port }: ManagedHost) => ({ id, name, host, port });
 
 /** SSH 密钥类型名取自公钥 blob 的第一个字符串。 */
 export function keyTypeOf(key: Buffer): string {
@@ -274,7 +274,7 @@ export class SshManager {
     return this.known.authorities();
   }
 
-  addHostAuthority(host: Pick<HostRecord, "host" | "port">, publicKey: string, revision: string | null, signal: AbortSignal) {
+  addHostAuthority(host: Pick<ManagedHost, "host" | "port">, publicKey: string, revision: string | null, signal: AbortSignal) {
     return this.known.addAuthority(host.host, host.port, publicKey, revision, signal);
   }
 
@@ -387,12 +387,8 @@ export class SshManager {
     return { attemptId: id, ready };
   }
 
-  private route(hostId: string, hosts: readonly HostRecord[]): ManagedHost[] {
-    const chain = routeForHost(new Map(hosts.map((host) => [host.id, host])), hostId);
-    return chain.map((host, hop) => {
-      if (!("revision" in host)) throw new HuhuError("SSH_AUTH_FAILED", `第 ${hop + 1} 跳的 SSH 主机需要在模块中重新配置凭据`, { details: { reason: "legacy-host-needs-repair", hop } });
-      return host;
-    });
+  private route(hostId: string, hosts: readonly ManagedHost[]): ManagedHost[] {
+    return routeForHost(new Map(hosts.map((host) => [host.id, host])), hostId);
   }
 
   private routeIdentity(chain: readonly ManagedHost[], outbound = this.d.outbound?.resolve(chain.at(-1)!)): string {
@@ -910,8 +906,8 @@ export class SshManager {
 
   private connectHop(
     client: Client,
-    h: HostRecord,
-    target: HostRecord,
+    h: ManagedHost,
+    target: ManagedHost,
     hop: number,
     attempt: Attempt,
     auth: ConnectionAuth,

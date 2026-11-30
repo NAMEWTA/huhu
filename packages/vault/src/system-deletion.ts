@@ -81,12 +81,16 @@ export class SystemDeletion {
         }
         if (item.revision !== revision) throw errors.versionConflict(item.revision);
         rmSync(item.absolute, { recursive: item.directory });
+        this.files.receipts.recordRemoval(relative);
         this.pending.delete(token);
         return { status: "removed", path: relative, disposition: "deleted" };
       }
 
       const moved = await this.moveToTrash({ path: relative, revision: item.revision });
-      if (moved) return { status: "removed", path: relative, disposition: "trash" };
+      if (moved) {
+        this.files.receipts.recordRemoval(relative);
+        return { status: "removed", path: relative, disposition: "trash" };
+      }
 
       const current = inspectSystemDeletion(this.files.root, relative);
       if (current.revision !== item.revision) throw errors.versionConflict(current.revision);

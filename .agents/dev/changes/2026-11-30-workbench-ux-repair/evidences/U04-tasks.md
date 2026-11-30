@@ -32,3 +32,24 @@
 - `tests/e2e/a11y.spec.ts` · 「键盘：不碰鼠标新建笔记、新建任务并用空格勾选」。`tests/e2e/perf.spec.ts` · 「任务列表 1,000 行滚动：没有超过 50 ms 的长任务」的跨行焦点按新勾选入口定位。
 - `tests/e2e/workflows/task-journey.spec.ts` 中三处详情状态交互改点击同一个「已完成」菜单项。T7.2 AU13 用例可用于 Linux 回归，安装包相关路径随发布验收。
 - Linux E2E 与原型视觉对照尚未运行。Windows/macOS、真实 SSH、密钥、真实远程 HC machine 和 release 打包未验证（用户自测）。
+
+### 第三批 Linux E2E 回归修复
+
+- 状态 — 实施完成，待 Lead 验收。
+- 提交 — `94ea0c90a696563093196a10610b1a9e8e026769`（`fix(tasks): keep narrow task rows operable (U04)`）。
+- 任务列表按容器可用宽度把元数据排到第二行，给长标题保留点击空间。紧凑对话框的 E2E 核对必填字段错误和首个焦点。100% 与 125% 的 E2E 使用实际键盘打开和提交选择器，确认选择落地及保存后任务仍未启动。
+- Lead 基线为 `main@ae25366e`（Linux、xvfb）。[原始日志与 trace](/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead)
+
+以下命令在同一个共享锁的保护下串行执行，每次只运行一个测试文件或一个包的类型检查。
+
+- `volta run --node 24.22.1 pnpm exec vitest run plugins/tasks/test/ui-shared.test.ts` · 9 项通过。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/vitest-tasks-ui-shared.log)
+- `volta run --node 24.22.1 pnpm --filter @huhu/plugin-tasks run typecheck` · 退出码 0。[日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U09-windows-candidate/typecheck-tasks.log)
+
+Lead 复跑以下用例。
+
+- `tests/e2e/shell.spec.ts` · 任务界面：分类计数、搜索、新建对话框（截止日 / 项目 / Agent 执行）、列表 / 看板 / 月历、详情面板、编辑与删除。
+- `tests/e2e/workflows/tasks-layout.spec.ts` · U04 1280×800 100% 个人待办和 Agent 双栏键盘创建。
+- `tests/e2e/workflows/tasks-layout.spec.ts` · U04 1280×800 125% 个人待办和 Agent 双栏键盘创建。
+- `tests/e2e/workflows/workbench-pages.spec.ts` · UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，保存后可重新打开。
+
+Windows/macOS 和发布包未验证（用户自测）。
