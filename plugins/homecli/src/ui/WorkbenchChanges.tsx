@@ -1,6 +1,6 @@
 import { Button, Dialog, Field } from "@huhu/ui";
 import { useCapability, useEngine } from "@huhu/workbench";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Space } from "../shared/space.js";
 
 type Status = { files: { path: string; state: string }[]; revision: string; branch: string };
@@ -8,6 +8,7 @@ type Confirmation = { status: Status; message: string; paths: string[] };
 
 export function WorkbenchChanges({ space, remote, writable }: { space: Space; remote: boolean; writable: boolean }) {
   const engine = useEngine();
+  const messageId = useId();
   const scope = { spaceId: space.id, spaceRevision: space.revision };
   const keys = remote ? (["homecli.workspaces.changes", "homecli.workspaces.diff", "homecli.workspaces.commit"] as const) : (["homecli.workspaces.local.changes", "homecli.workspaces.local.diff", "homecli.workspaces.local.commit"] as const);
   const changes = useCapability<Status>(keys[0], scope);
@@ -68,8 +69,8 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
             setConfirm({ status: changes.data, message: message.trim(), paths: changes.data.files.map(({ path }) => path) });
           }}
         >
-          <Field label="提交说明">
-            <input value={message} onChange={(event) => setMessage(event.target.value)} maxLength={2048} required />
+          <Field label="提交说明" htmlFor={messageId}>
+            <input id={messageId} name="message" value={message} onChange={(event) => setMessage(event.target.value)} maxLength={2048} required />
           </Field>
           <Button type="submit" disabled={!message.trim() || !changes.data.files.length || changes.isFetching}>
             提交…
