@@ -99,7 +99,10 @@ test.each(["disable", "shutdown"] as const)(
       await release.promise;
       return derive(password, kdf);
     });
-    const unlocking = call(engine, "safe.unlock", { password: PASSWORD });
+    const unlockId = randomUUID();
+    // Engine shutdown 会通过 closeHttp 主动回收未完成的 HTTP 连接；shutdown 分支经同一 Dispatcher 观察 scrypt 解除后的 SAFE_LOCKED 拒绝结果。
+    const unlocking =
+      action === "shutdown" ? engine.dispatcher.call("desktop", { capability: "safe.unlock", input: { password: PASSWORD }, requestId: unlockId, idempotencyKey: unlockId }) : call(engine, "safe.unlock", { password: PASSWORD });
     await entered.promise;
     let shutdown: Promise<void> | undefined;
     try {
