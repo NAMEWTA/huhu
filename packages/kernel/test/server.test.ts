@@ -38,6 +38,66 @@ const call = (base: string, token: string | null, body: unknown, headers: Record
   fetch(`${base}/api/v1/call`, { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
 const REQ = { capability: "vault.info", input: {}, requestId: "r1" };
 
+test("关闭 Engine 时回收待完成的 HTTP 读取和工作台事件连接", async () => {
+  const { base, port, tokens, registry, server } = await boot();
+  const token = tokens.issue("desktop");
+  const controller = new AbortController();
+  let arrived = false;
+  let cancelled = false;
+  registry.register(
+    defineCapability({
+      name: "fixture.pending-read",
+      plugin: "kernel",
+      scope: "read",
+      exposable: false,
+      defaultExposed: false,
+      input: z.object({}),
+      output: z.null(),
+      handler: ({ signal }) => {
+        arrived = true;
+        return new Promise<null>((resolve) => {
+          signal.addEventListener(
+            "abort",
+            () => {
+              cancelled = true;
+              resolve(null);
+            },
+            { once: true },
+          );
+        });
+      },
+    }),
+  );
+  const events = new WebSocket(`ws://127.0.0.1:${port}/ws/events`, [`bearer.${token}`]);
+  let closing: Promise<void> | undefined;
+  try {
+    await once(events, "open");
+    const eventsClosed = once(events, "close");
+    const request = fetch(`${base}/api/v1/call`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ capability: "fixture.pending-read", input: {}, requestId: "pending-read" }),
+      signal: controller.signal,
+    }).then(
+      () => "response",
+      () => "disconnected",
+    );
+    await expect.poll(() => arrived).toBe(true);
+    let closed = false;
+    closing = server.close().then(() => {
+      closed = true;
+    });
+    await expect.poll(() => closed, { timeout: 1_000 }).toBe(true);
+    expect(await request).toBe("disconnected");
+    await expect.poll(() => cancelled).toBe(true);
+    await eventsClosed;
+  } finally {
+    controller.abort();
+    events.terminate();
+    await closing;
+  }
+});
+
 test("MCP 运行时主体跟随会话撤销和过期，调用取消保留会话", async () => {
   let service = new AbortController();
   const { base, tokens, registry, server } = await boot({ service: () => service.signal, choices: { "fixture.session": true, "fixture.pending": true } });

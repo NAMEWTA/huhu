@@ -401,7 +401,10 @@ async function closeTerminalPerfDesktop(launch: Promise<ElectronApplication>, va
     });
     const pids = timing.enginePid === null ? [desktopPid] : [desktopPid, timing.enginePid];
     await expect.poll(() => pids.filter(fixtureProcessRunning), { timeout: 3_000, message: "终端性能夹具的 Electron 与 Engine 已退出" }).toEqual([]);
-    if (timing.enginePid !== null) timing.engineDescriptorRemoved = !existsSync(descriptor);
+    if (timing.enginePid !== null) {
+      timing.engineDescriptorRemoved = !existsSync(descriptor);
+      expect(timing.engineDescriptorRemoved, "Engine 应在正常停机时移除端点描述符").toBe(true);
+    }
   } catch (error) {
     if (!operationSettled) timing.closeDeadlineAt = Date.now();
     timing.closeError = error instanceof Error ? error.message : String(error);
