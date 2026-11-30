@@ -9,11 +9,12 @@ import { parseFrontmatter, patchFrontmatter, replaceBody, type OpStep } from "@h
 import { z } from "zod";
 import { GeneratedEnd, GeneratedStart, generatedBlocks, wikiPage, PREFIX as WIKI } from "../wiki/store.js";
 import { knowledgeAccessResourceStep } from "./access.js";
-import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
+import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
+import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { fragmentAt } from "./ingestion-store.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
-import { TOMBSTONES, MemoryTombstone, containsFingerprint, contentFingerprint, deniesFragment, deniesRef } from "./tombstones.js";
+import { TOMBSTONES, MemoryTombstone, containsFingerprint, contentFingerprint, deniesFragment, deniesRef, tombstones } from "./tombstones.js";
 
 type Write = Extract<OpStep, { action: "write" }>;
 type Version = { id: string; path: string; statement: string; scope: KnowledgeScope; sourceRefs: KnowledgeRef[] };
@@ -241,12 +242,19 @@ export class KnowledgeForget {
     for (const rel of affectedPaths) {
       if (derivedRoots.some((root) => rel.startsWith(root + "/")) && !writes.some(({ path }) => path === rel)) removes.add(rel);
     }
-    for (const rel of view.entries("Memory/Core/")) {
-      const file = view.read(rel);
-      if (file && affected(file.bytes.toString("utf8"))) {
-        removes.add(rel);
-        affectedPaths.add(rel);
-      }
+    const coreRoot = roots.core ?? DEFAULT_MANAGED_ROOTS.core;
+    const deniedCoreIds = new Set([...affectedIds, ...tombstones(view).flatMap(({ entities }) => entities)]);
+    const sharedIndexes: string[] = [];
+    for (const rel of view.entries(coreRoot + "/")) {
+      if (!isCoreIndex(rel, coreRoot)) continue;
+      const file = this.api.vault.files.read(rel);
+      if (!file) continue;
+      const text = file.bytes.toString("utf8");
+      const kept = pruneCoreReferences(text, deniedCoreIds);
+      if (kept === text) continue;
+      writes.push({ action: "write", path: rel, bytes: Buffer.from(kept), expectedVersion: file.version });
+      sharedIndexes.push(rel);
+      logical.set(rel, "snapshot");
     }
     const draftsDir = ".huhu/drafts";
     const drafts = this.api.vault.files.exists(draftsDir)
@@ -272,7 +280,7 @@ export class KnowledgeForget {
     for (const [, category] of logical) counts.set(category, (counts.get(category) ?? 0) + 1);
     const intent = cleanupIntent.parse({
       cleanupId: `cleanup-${randomUUID().replaceAll("-", "")}`, deletionEpoch, scope: target.scope,
-      logical: [...new Set([...logical.keys(), ...removes, ...affectedPaths])], paths: [...affectedPaths], sources: [...new Set(sources)],
+      logical: [...new Set([...logical.keys(), ...removes, ...affectedPaths])], paths: [...affectedPaths], sources: [...new Set([...sources, ...sharedIndexes])],
       entities: [...new Set([...affectedIds, ...sourceIds])], content,
       cleanup: [
         ...[...counts].map(([kind, count]) => ({ kind, state: "pending", count })),
@@ -343,14 +351,18 @@ export class KnowledgeForget {
     const failed = new Set<Step["kind"]>();
     const entities = new Set(intent.entities);
     const paths = new Set(intent.paths);
+    const sources = new Set(intent.sources);
     this.signal.throwIfAborted();
     try { this.purgeProjection(entities); } catch { failed.add("index"); }
     try {
-      await this.history({ ids: entities, paths, sources: new Set(intent.sources), sensitive: (text) => containsFingerprint(text, intent.content) });
+      await this.history({
+        ids: entities, paths, sources,
+        sensitive: (text) => containsFingerprint(text, intent.content) || pruneCoreReferences(text, entities) !== text,
+      });
     } catch { failed.add("shadow-history"); }
     this.signal.throwIfAborted();
     try {
-      await this.catalog.writer.purgeVersions(new Set(intent.logical), paths);
+      await this.catalog.writer.purgeVersions(new Set(intent.logical), new Set([...paths, ...intent.logical.filter((rel) => sources.has(rel))]));
     } catch {
       for (const { kind } of intent.cleanup) if (kind !== "index" && kind !== "shadow-history" && kind !== "sync") failed.add(kind);
     }

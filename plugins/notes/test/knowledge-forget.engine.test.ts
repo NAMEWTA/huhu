@@ -3,8 +3,11 @@ import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, KnowledgeCapabilityName, KnowledgeCapabilityOutput } from "@huhu/contracts";
-import { importPackage } from "@huhu/vault";
+import { OperationLog, VaultFiles, importPackage } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
+import { coreIndexText } from "../src/engine/knowledge/core-navigation.js";
+import { hashKnowledgeBytes } from "../src/engine/knowledge/normalize-source.js";
+import { writeSkillDraft } from "../src/engine/knowledge/skill-drafts.js";
 import { KnowledgeWriter } from "../src/engine/knowledge/publication.js";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 
@@ -173,3 +176,54 @@ test("restoring a forgotten managed file via the system-delete port keeps the or
     await engine.shutdown();
   }
 }, 20_000);
+
+test("forgetting removes unreviewed skill bytes and only the affected row of the shared Core index", async () => {
+  using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-core-skill-"));
+  const vault = path.join(tmp.path, "vault");
+  mkdirSync(vault);
+  writeFileSync(path.join(vault, "Source.md"), "The procedure has a verified first step.\n");
+  const engine = await boot({ vaultPath: vault, create: true });
+  const k = knowledge(engine);
+  const call = invoke(engine);
+  try {
+    const source = (await k("knowledge.search", { view: "raw", query: "Source.md" })).hits[0]!;
+    const one = await k("memory.remember", { type: "fact", scope: {}, core: true,
+      statement: "The first step was checked", sourceRefs: [source.ref] });
+    const two = await k("memory.remember", { type: "fact", scope: {}, core: true, statement: "An independent core entry" });
+    const item = await k("knowledge.read", { ref: one.ref });
+    const files = new VaultFiles(vault);
+    const writer = new KnowledgeWriter(files, new OperationLog(files, path.join(vault, ".huhu", "operations")));
+    const before = writer.snapshot();
+    const index = "Memory/Core/" + hashKnowledgeBytes("fixture").slice(0, 24) + "/index.md";
+    const draft = writeSkillDraft(before, "SkillDrafts", {}, "task-fixture", {
+      title: "Unreviewed procedure", description: "Reusable verification", steps: ["Do the synthetic fixture step 64cb7"], refs: [source.ref], roots: source.rootEvidenceIds,
+    });
+    const skillPath = draft[0]!.path;
+    const savedIndex = coreIndexText([one.ref!, two.ref!]) + "\nIndependent annotation.\n";
+    await writer.commit({
+      expectedCommitSeq: before.commitSeq, intentKey: "fixture-core-and-unreviewed-skill", fingerprint: hashKnowledgeBytes(savedIndex),
+      writes: [...draft, { action: "write", path: index, expectedVersion: null, bytes: Buffer.from(savedIndex) }],
+    });
+    expect(existsSync(path.join(vault, skillPath))).toBe(true);
+    expect(writer.snapshot().entries(".huhu/knowledge/governance/resources/").some((rel) => rel.includes("skill-"))).toBe(false);
+    const checkpoint = success(await call<{ id: string }>("history.checkpoint", { path: index, title: "Earlier Core navigation" }));
+    const zipPath = path.join(tmp.path, "old.zip");
+    success(await call("vault.exportPackage", { dest: zipPath }));
+    const gone = await k("memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision });
+    if (gone.mode !== "apply") throw new Error("missing deletion receipt");
+    expect(readFileSync(path.join(vault, index), "utf8")).toBe(coreIndexText([two.ref!]) + "\nIndependent annotation.\n");
+    expect(existsSync(path.join(vault, skillPath))).toBe(false);
+    expect(await call("history.read", { path: index, entryId: checkpoint.id })).toMatchObject({ ok: false });
+    await expect.poll(async () => (await k("memory.cleanup.read", { cleanupId: gone.cleanupId })).cleanup, { timeout: 10_000 }).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "skill", state: "cleared" }),
+      expect.objectContaining({ kind: "snapshot", state: "cleared" }),
+    ]));
+    const targetDir = path.join(tmp.path, "restored");
+    success(await call("vault.importPackage", { zipPath, targetDir }));
+    expect(readFileSync(path.join(targetDir, index), "utf8")).toContain(two.ref!);
+    expect(readFileSync(path.join(targetDir, index), "utf8")).not.toContain(item.ref);
+    expect(existsSync(path.join(targetDir, skillPath))).toBe(false);
+  } finally {
+    await engine.shutdown();
+  }
+}, 25_000);

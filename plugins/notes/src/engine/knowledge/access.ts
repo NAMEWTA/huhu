@@ -7,6 +7,7 @@ import { bindCapability, defineCapabilityDescriptor, durableExternal, type HuhuA
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
+import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { containsFingerprint, knowledgeIsolated, RESTORE_ISOLATION, tombstones } from "./tombstones.js";
 import { KNOWLEDGE_DIR, KnowledgeWriter, type KnowledgeSnapshot } from "./publication.js";
@@ -211,8 +212,12 @@ export function managedKnowledgeHistory(writer: KnowledgeWriter) {
     },
     permits(path: string, bytes: Uint8Array) {
       const view = writer.snapshot();
-      const content = tombstones(view).filter((row) => row.sourcePaths.includes(path)).flatMap((row) => row.content);
-      return !containsFingerprint(Buffer.from(bytes).toString("utf8"), content);
+      const deleted = tombstones(view);
+      const text = Buffer.from(bytes).toString("utf8");
+      const content = deleted.filter((row) => row.sourcePaths.includes(path)).flatMap((row) => row.content);
+      const coreRoot = readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data.core ?? DEFAULT_MANAGED_ROOTS.core;
+      return !containsFingerprint(text, content) && (!isCoreIndex(path, coreRoot)
+        || pruneCoreReferences(text, new Set(deleted.flatMap(({ entities }) => entities))) === text);
     },
   };
 }

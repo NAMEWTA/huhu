@@ -4,7 +4,8 @@ import path from "node:path";
 import { KnowledgeAccessResource, KnowledgePublication, KnowledgePublicationManifest, KnowledgeSource, errors } from "@huhu/contracts";
 import { OperationLog, replaceBody, type VaultFiles } from "@huhu/vault";
 import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../wiki/store.js";
-import { readKnowledgeRecord } from "./catalog.js";
+import { DEFAULT_MANAGED_ROOTS, readKnowledgeRecord } from "./catalog.js";
+import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, KnowledgeWriter, PUBLICATION_PATH } from "./publication.js";
 import { RESTORE_ISOLATION, TOMBSTONES, containsFingerprint, deniesRef, knowledgeIsolated, tombstones, type MemoryTombstone } from "./tombstones.js";
@@ -117,6 +118,9 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
   const opId = "knowledge-" + randomUUID();
   const generation = KNOWLEDGE_DIR + "/generations/" + opId;
   const dir = mkdtempSync(path.join(staged.root, ".knowledge-restore-"));
+  const storedRoots = incoming.read(rootsPath);
+  const coreRoot = (storedRoots && (json(storedRoots.bytes) as Record<string, string>)["core"]) || DEFAULT_MANAGED_ROOTS.core;
+  const deniedCoreIds = new Set(selectors.flatMap(({ entities }) => entities));
   const output = new Map<string, KnowledgePublicationManifest["files"][number]>();
   const add = (logicalPath: string, file: Uint8Array) => {
     const relative = logicalPath.startsWith(KNOWLEDGE_DIR + "/") ? generation + logicalPath.slice(KNOWLEDGE_DIR.length) : logicalPath;
@@ -132,6 +136,10 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
       if (relative.startsWith(sourcePrefix)) {
         const source = KnowledgeSource.parse(json(currentFile.bytes));
         add(relative, bytes({ ...source, admittedHash: null, permissions: {} }));
+        continue;
+      }
+      if (!internal && isCoreIndex(relative, coreRoot)) {
+        add(relative, Buffer.from(pruneCoreReferences(currentFile.bytes.toString("utf8"), deniedCoreIds)));
         continue;
       }
       const typed = relative.endsWith(".json") ? json(currentFile.bytes) : currentFile.bytes.toString("utf8");
