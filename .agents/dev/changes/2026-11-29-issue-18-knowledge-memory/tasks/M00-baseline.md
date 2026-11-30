@@ -2,6 +2,8 @@
 
 把本规格与 11/30 决定落成可编码的合同：Source/Revision/Evidence/Claim/Scope/Publication，统一读 DTO，`knowledge.*`、`memory.*`、`wiki.*` 的实际能力名，`ref@revision` 编码，错误 reason，freshness 与 coverage 字段，支持格式与覆盖状态，§11.1.1 的初值。把 Anthropic knowledge-wiki@4a4224bd 的 schema、三份 prompt、notebook 常量和 utilities 函数登记进台账，并标出目标文件。另做两个技术探针：utilityProcess 载入向量扩展，影子历史按路径清除。
 
+从[批次调度](../../2026-11-30-program-workbench-wave/program.md)领票。[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#知识库)已提供冻结源码和上游版本。基线票负责核对采用部分、Huhu 落点及真实测量条件。
+
 - 规格定位：§0、§3、§5、§9.3、§11.1.1、§12.2 第 11 条、§16、§19、§20 M0、§22。行为与验收以[正式规格](../spec.md)为准。
 - 责任范围：合同、复刻台账、评测基线与两个探针。直接依赖：无，可先开展。
 - 对应验收：A57、A58（探针部分）、A59、K24（冻结语料与对照口径）。跨入口最终签收归 M11。

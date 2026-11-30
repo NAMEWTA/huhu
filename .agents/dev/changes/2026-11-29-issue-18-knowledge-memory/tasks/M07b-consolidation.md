@@ -6,6 +6,8 @@
 - 责任范围：记忆的持续整理。直接依赖：[M5 历史与异步准入](M05-evidence-ingestion.md)、[M7a 知识计划与有界模型调用](M07a-knowledge-plans.md)。
 - 对应验收：A43、A44、A49，并回归 A14、A16。跨入口最终签收归 M11。
 
+[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#知识库)
+
 ## 实施入口
 
 [index.ts](../../../../../plugins/notes/src/engine/index.ts) · [periodic-occurrences.ts](../../../../../plugins/automations/src/engine/periodic-occurrences.ts) · [ai-transport.ts](../../../../../plugins/mail/src/engine/ai-transport.ts)

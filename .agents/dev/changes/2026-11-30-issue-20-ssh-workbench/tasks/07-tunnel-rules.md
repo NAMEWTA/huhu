@@ -8,6 +8,8 @@
 
 当前实现可从以下位置查阅。[规则](../../../../../plugins/ssh/src/engine/forward-rules.ts) · [运行实例](../../../../../plugins/ssh/src/engine/forward-runs.ts) · [监听](../../../../../plugins/ssh/src/engine/forward-listener.ts) · [配置界面](../../../../../plugins/ssh/src/ui/ForwardingPanel.tsx)。
 
+[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#ssh-工作台)
+
 ## 验收
 
 - [ ] Local、Remote、SOCKS5、HTTP CONNECT 在约定方向交换可核对的测试内容。对比监听成功与目的服务不可达。验证随机/固定端口、冲突、服务器拒绝、请求地址与服务端确认端口的显示。

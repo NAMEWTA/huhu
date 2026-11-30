@@ -3,7 +3,7 @@
 实现共同 Writer：内容、治理、工作意图和 publication 清单在一次可恢复的提交中生效。包括 CAS、dirty/outbox、租约 fence 和崩溃恢复。复用 Vault 的条件写、路径队列和 OperationLog，SQLite 只是投影。
 
 - 规格定位：§5、§8、§14.4、§16.3。行为与验收以[正式规格](../spec.md)为准。
-- 责任范围：可恢复发布与工作意图。本票只写隔离夹具。直接依赖：[M1 来源与共同治理](M01-sources-governance.md)。
+- 责任范围：可恢复发布与工作意图。本票实现生产逻辑，仅在隔离 Vault 夹具上验证写入。直接依赖：[M1 来源与共同治理](M01-sources-governance.md)。
 - 对应验收：A02、A03、A04、A05、A08、A09、A10、K13、K20。跨入口最终签收归 M11。
 
 ## 实施入口

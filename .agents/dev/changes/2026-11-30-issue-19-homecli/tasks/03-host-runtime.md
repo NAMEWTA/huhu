@@ -3,8 +3,8 @@
 用户从首个启动意图直接进入终端。已有 HC 的机器可离线使用，缺少 HC 的宿主自动准备一次，并能从失败恢复。
 
 - **规格范围**　P2，规格 §1–2，来源 §4、§11、§13.1。[本地规格](../spec.md) · [原 Issue](../source/issue-19.md)
-- **直接依赖**　[02 连接已装 HC 并添加真实远程机器](02-remote-transport.md) 提供可用的握手、lease 和继续原启动意图的入口。
-- **实施范围**　宿主发现、用户级安装、版本/更新互斥、桌面注入、根脚本与 CI/包配置。若 #20-02 尚未移除 SSH 自带的本机 Shell，本票在同一提交让它改用宿主 HC 解析并保留独立 lease，不让删除随包 HC 影响 SSH。[合入顺序](../decisions.md#合入顺序与跨单接口)
+- **直接依赖**　[02 连接已装 HC 并添加真实远程机器](02-remote-transport.md) 提供可用的握手、lease 和继续原启动意图的入口。发现与安装可先行，删除随包链须已整合 [#20 02](../../2026-11-30-issue-20-ssh-workbench/tasks/02-independent-runtime.md) 的 SSH 私有本机 Shell 移除结果。
+- **实施范围**　宿主发现、用户级安装、版本/更新互斥、桌面注入、根脚本及 CI/包配置。本票仅删除已无 SSH 消费者的分发链。
 
 当前实现可从以下位置查阅。[可执行路径](../../../../../packages/herdr-client/src/executable.ts) · [监督器](../../../../../apps/desktop/src/main/engine-supervisor.ts) · [下载器](../../../../../scripts/fetch-herdr.mjs) · [打包](../../../../../apps/desktop/electron-builder.yml) · [预览工作流](../../../../../.github/workflows/preview-platforms.yml)。
 

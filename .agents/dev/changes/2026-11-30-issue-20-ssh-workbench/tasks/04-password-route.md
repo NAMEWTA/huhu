@@ -8,6 +8,8 @@
 
 当前实现可从以下位置查阅。[草稿连接](../../../../../plugins/ssh/src/engine/draft-connection.ts) · [管理器](../../../../../plugins/ssh/src/engine/manager.ts) · [路由编辑](../../../../../plugins/ssh/src/engine/route-edits.ts) · [已知主机](../../../../../plugins/ssh/src/engine/known-hosts.ts) · [快连 UI](../../../../../plugins/ssh/src/ui/QuickConnectionDialog.tsx)。
 
+[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#ssh-工作台)
+
 ## 验收
 
 - [ ] 分别测试、保存、保存并连接。空密码保持密码模式。改名保留已存秘密，清空/替换/仅本次输入各不相混。Safe 锁定/停用仍可用，凭据存储失败可区分。

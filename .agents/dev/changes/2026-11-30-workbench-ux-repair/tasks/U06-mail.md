@@ -3,10 +3,12 @@
 把邮件首页换成 one-mail 的三栏邮箱工作区，写信、搜索、账户添加沿用其交互，Engine 能力不变。
 
 - **规格范围**　规格 §6，审计 M1，决定 U-5、Q1。[规格](../spec.md) · [审计](../audit.md) · [决定](../decisions.md)
-- **直接依赖**　U00 的原型确认；U01。
+- **直接依赖**　[U01 的共享骨架](U01-shared-layout.md)。U00 的本页版本已确认。
 - **实施范围**　`plugins/mail/src/ui` 界面层；删除被替代的页签式首页与相关样式。
 
 当前实现与参考：[MailModule](../../../../../plugins/mail/src/ui/MailModule.tsx#L45) · [one-mail 邮箱工作区](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/features/mailbox/mailbox-workspace/mailbox-workspace-view.tsx)。
+
+[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#工作台界面)
 
 ## 验收
 
@@ -16,6 +18,6 @@
 
 ## 验证入口
 
-定向单测；邮件 E2E 由 Lead 运行。不做兼容：被替换的旧实现、样式与测试在同一提交删除。
+实施者逐文件运行受影响的定向单测，现有入口为[邮件分栏保存](../../../../../plugins/mail/test/pane-save.test.tsx)。Lead 串行运行[两个账号与窄屏返回焦点](../../../../../tests/e2e/workflows/mail.spec.ts)。在同一封邮件走完阅读、回复草稿、重开与焦点恢复。
 
 [本票验收报告](../evidences/U06-mail.md)

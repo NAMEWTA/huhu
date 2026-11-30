@@ -1,6 +1,6 @@
 # #19 homecli 决策记录
 
-2026-11-30（台北）按 Issue §0–15 和 main `06684d78` 整理。同日用户追加了一项决定，它推翻了 Issue §6.2–6.3 的远程接入设计，见下面第一节。“合入顺序”是根据另两个 Issue 拟定的安排。[需求与固定来源](source/issue-19.md) · [用户补充原文](../2026-11-30-workbench-ux-repair/source/feedback-2026-11-30.md) · [规格](spec.md)
+2026-11-30（台北）按 Issue §0–15 和 main `06684d78` 整理。同日用户追加了一项决定，它推翻了 Issue §6.2–6.3 的远程接入设计，见下面第一节。跨 Change 的合入顺序现由[批次调度](../2026-11-30-program-workbench-wave/program.md)维护。[需求与固定来源](source/issue-19.md) · [用户补充原文](../2026-11-30-workbench-ux-repair/source/feedback-2026-11-30.md) · [规格](spec.md)
 
 ## 2026-11-30 用户决定：homecli 远程机器与 SSH 插件分开
 
@@ -30,13 +30,13 @@
 | 运行身份包含 machine、Core 与代次。视图仅引用它 | 重名目录、裸 `t3` 和同一 native session 字符串均可出现在不同机器。以 tab 或显示名为键会让输入和历史串机。HC 的完整地址形如 `box/t3`。 | 本机加两台远端用相同目录/ID，切换、重连后逐一核对目标、输入所有权、历史和布局。[目标工作区](tasks/04-target-workspaces.md) |
 | 远程机器只来自 HC machine，与 SSH 插件无关 | 见上一节。连接、登录恢复、更新和保活状态都以 HC 报告为准，Huhu 只展示和发起官方命令。 | 隔离环境中用 `~/.ssh/config` Host、`user@host:port` 和 `--via` 三种方式各加一台机器。在 SSH 插件停用、SSH 插件里没有任何主机的条件下走通。[HC 连接票](tasks/02-remote-transport.md) · [机器维护](tasks/04-target-workspaces.md) |
 | herdr-app 定行为和版式，沿用 Huhu 的递归布局和 TerminalView | 用户 2026-11-30 再次要求“按 herdr-app 等相关的复刻复制照抄就行，不要有太多想法”，并给出 herdr-app 侧栏与主区截图作为目标。用户依赖 settle、park、keep 与关闭的不同后果，只改样式或固定网格无法签收。 | 原型与上游同状态截图逐区对照，真实终端操作及进程身份共同核对。[原型票](tasks/07-workbench-prototype.md) · [工作台分栏](tasks/08-terminal-canvas.md) · [工作台其他入口](tasks/09-workbench-tools.md) |
-| 一次切换为 homecli。多端共用描述符、领域服务与原生回执 | 双写、旧命令别名及第二套历史扫描会产生不同的权限和数据解释。已有记录需可恢复或显示需重绑。 | 查 package、注册、Task、自动化、公开目录、旧意图与导出，并验证禁用与重连。[切换票](tasks/10-cutover.md) |
+| 一次切换为 homecli。多端共用描述符、领域服务与原生回执 | 双写、旧命令别名及第二套历史扫描会产生不同的权限和数据解释。切换前排空在途 attempt，切换后用新配置重新绑定，保全用户项目和外部程序的原生历史。 | 查 package、注册、Task、自动化、公开目录、旧意图与导出，并验证禁用与重连。[切换票](tasks/10-cutover.md) |
 
 ## 合入顺序与跨单接口
 
-- **与 #20 只剩一个接触点：Engine 装配里 SSH 自带的本机 Shell。** 当前 `boot.ts` 为 SSH 单独装配了一个 `huhu-ssh-local` HerdrCore，它和 Agent CLI 用的是同一份随包 HC。[当前装配](../../../../apps/engine/src/boot.ts) · [SSH 本机 PTY](../../../../plugins/ssh/src/engine/local-pty-herdr.ts) #20 的 02 票会把这个本机 Shell 从 SSH 移除。建议 #20-02 先合入，之后 #19-03 删除随包 HC 时不会影响 SSH。若 #19-03 先到，它在同一提交里让 SSH 的这个消费者改用宿主 HC 解析，并保留其独立 lease，等 #20-02 落地时一并删除。两种顺序的共同判据：停用 homecli 且机器上没有 HC 时，SSH 的远程连接、传输和转发完整可用；停用 SSH 时，homecli 的本机与远程机器完整可用。[#20 的边界决定](../2026-11-30-issue-20-ssh-workbench/decisions.md)
+- **本机 Shell 的退出顺序。** [Engine 装配](../../../../apps/engine/src/boot.ts)创建 `huhu-ssh-local`，与 Agent CLI 共用随包 HC。[#20 02](../2026-11-30-issue-20-ssh-workbench/tasks/02-independent-runtime.md) 先移除该消费者并验证无 HC 时 SSH 远程可用。#19 03 在该产物已进整合检出后删除下载器、资源注入与随包程序。宿主发现和安装器可以先开发。
 - **历史服务。** 05 是按 machine 区分的原生来源服务的写入方。#18 M5 负责取得授权、提取证据、审核和持久化断点。两方可先按同一份分页样例验合同，只有真实组合验证依赖提供方。交付检查给两台机器相同 session ID 和不同正文，撤销一条来源后应只读到仍被允许的修订。[05 历史票](tasks/05-native-history.md) · [#18 M5](../2026-11-29-issue-18-knowledge-memory/tasks/M05-evidence-ingestion.md)
-- **共享终端组件。** `packages/ui` 的 TerminalView 由 #19 与 #20 共用。改动按候选逐笔整合，共同回归输入、IME、控制权与尺寸。HC 的 attach/credit 与 SSH channel 的 ACK 是两条独立协议，不做共用的桥。[共享终端](../../../../packages/ui/src/components/TerminalView.tsx)
+- **共享终端组件。** #19 08 负责 [TerminalView](../../../../packages/ui/src/components/TerminalView.tsx) 的公共输入、IME、焦点与尺寸接口，#20 05 在 SSH 视图内消费。两套协议各归插件。提交共享改动时 Lead 串行复验两个消费者。
 - **共享 UI 原语。** [界面修复 Change](../2026-11-30-workbench-ux-repair/spec.md) 交付的日期时间组件、页面与对话框版式规则同样适用于 homecli。07 原型直接使用它们，不另做一套。
 
 ## 首批要取得的证据

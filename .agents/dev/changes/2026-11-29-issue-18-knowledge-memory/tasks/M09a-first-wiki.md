@@ -1,10 +1,12 @@
 # M9a 首条 Wiki 闭环
 
-复刻 Anthropic 的四阶段编译：Plan/Normalize → Extractor → Resolver → Analyzer → Organizer → Validate/Publish。在 `Wiki/<scope>/` 下生成 `_schema.md`、`_index.md`、`entities/`、`topics/`、`relations/`、`metrics/`、`open_questions/` 与 `USAGE.md`，页面带 §14.1 的元数据。依赖采用页级加 collectionId/corpusEpoch/membershipRulesRevision，新来源保守重审；staging 加 CAS，由 Organizer 单写发布；authored 与 generated 块分开，override 做三方比较。实现 `wiki.compile/status/lint/diff/restore`、`view=wiki`、freshness `required/allow_stale`。从少量 md/txt 起步，不依赖向量和全量会话导入。界面：Wiki 首页、Wiki 页面、构建状态与来源侧栏。
+复刻 Anthropic 的四阶段编译：Plan/Normalize → Extractor → Resolver → Analyzer → Organizer → Validate/Publish。在 `Wiki/<scope>/` 下生成 `_schema.md`、`_index.md`、`entities/`、`topics/`、`relations/`、`metrics/`、`open_questions/` 与 `USAGE.md`，页面带 §14.1 的元数据。依赖采用页级加 collectionId/corpusEpoch/membershipRulesRevision，新来源保守重审；staging 加 CAS，由 Organizer 单写发布；authored 与 generated 块分开，override 做三方比较。实现首批 `wiki.compile/status/lint/diff`、`view=wiki`、freshness `required/allow_stale`。从少量 md/txt 起步，不依赖向量和全量会话导入。界面：Wiki 首页、Wiki 页面、构建状态与来源侧栏。
 
 - 规格定位：§3、§9.4、§14、§16.1 wiki.*、§18、§20 M7a+M9a，U12–U15。行为与验收以[正式规格](../spec.md)为准。
-- 责任范围：Wiki 编译、发布与首批界面。直接依赖：[M7a 知识计划与有界模型调用](M07a-knowledge-plans.md)。界面部分以 #18 原型的 Wiki 区块确认为准。
-- 对应验收：A45、A46、A47、A48、K08、K09、K10、K11、K12、K14、K15、K16、K18、K21；U12–U15 首次成立。跨入口最终签收归 M11。
+- 责任范围：Wiki 编译、发布与首批界面。直接依赖：[M7a 知识计划与有界模型调用](M07a-knowledge-plans.md)。界面使用 U01 原语及已确认的 Wiki 区块，来源侧栏消费 U03 的属性面板。
+- 对应验收：A45、A46、A47、A48、K08、K09、K10、K11、K12、K14、K15、K16、K18、K21。A48 本票核对版本与缺源，回滚由 M9b 验收；U12–U15 首次成立。跨入口最终签收归 M11。
+
+[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#知识库)
 
 ## 实施入口
 

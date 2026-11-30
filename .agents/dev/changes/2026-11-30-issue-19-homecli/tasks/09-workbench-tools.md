@@ -8,6 +8,8 @@
 
 当前实现可从以下位置查阅。[历史面板](../../../../../plugins/agent-cli/src/ui/history/HistoryPanel.tsx) · [变更视图](../../../../../plugins/agent-cli/src/ui/ReviewPanel.tsx) · [文件视图](../../../../../plugins/agent-cli/src/ui/WorkspaceFilesDialog.tsx) · [新建菜单](../../../../../plugins/agent-cli/src/ui/LaunchMenu.tsx)。
 
+[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#homecli)
+
 ## 验收
 
 - [ ] 验证 Agent 父子树、pin/已读与 unknown，临时 Peek/正式 pane/park 往返。在有同名历史的两台机器中，从树、搜索与历史入口均定位同一选中对象。

@@ -8,6 +8,8 @@
 
 当前实现可从以下位置查阅。[文件会话](../../../../../plugins/ssh/src/engine/file-sessions.ts) · [公开文件](../../../../../plugins/ssh/src/engine/public-files.ts) · [传输恢复](../../../../../plugins/ssh/src/engine/transfer-recovery.ts) · [文件编辑](../../../../../plugins/ssh/src/ui/RemoteTextEditor.tsx) · [传输中心](../../../../../plugins/ssh/src/ui/TransferCenter.tsx)。
 
+[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#ssh-工作台)
+
 ## 验收
 
 - [ ] 从所选终端与独立视图做列表、过滤、多选、权限和常用文件操作。递归传零字节、二进制、中文/空格路径，用摘要查同一目标。符号链接不逃出所选范围。

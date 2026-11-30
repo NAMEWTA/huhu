@@ -2,9 +2,11 @@
 
 可操作原型让用户试走首次进入、远端故障、分栏、历史和关闭会话，并确认每个按钮会影响哪些进程。
 
+本票的[原型版本与用户确认](../prototype-review.md)已落实，继续核对 01 的领域合同及同状态参考画面。验收进度见文末原报告。
+
 - **规格范围**　P4 体验前置，规格 §1、§3–4，来源 §7–8。[本地规格](../spec.md) · [原 Issue](../source/issue-19.md)
 - **直接依赖**　[01 冻结目标身份、功能对照和测量基线](01-baseline.md) 提供上游动作清单、用户旅程和对象/关闭契约。
-- **实施范围**　后续产物归本 Change 的 prototype/ 与 prototype-review.md。原型使用 Huhu 设计系统和模拟状态。此票负责体验证据。
+- **实施范围**　已有产物见本 Change 的 prototype/ 与 prototype-review.md。原型使用 Huhu 设计系统和模拟状态。此票负责体验证据。
 
 当前实现可从以下位置查阅。[当前主界面](../../../../../plugins/agent-cli/src/ui/AgentCliModule.tsx) · [布局画布](../../../../../plugins/agent-cli/src/ui/WorkspaceCanvas.tsx) · [项目视觉规范](../../../../../.agents/dev/notes/context/design-system.md)。
 

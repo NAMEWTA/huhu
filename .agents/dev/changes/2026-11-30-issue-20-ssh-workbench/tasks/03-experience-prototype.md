@@ -2,9 +2,11 @@
 
 让用户在真实模块宽度下试走密码登录、逐跳信任、打开文件及设定转发方向，确认哪些动作保留当前终端。
 
+本票的[原型版本与用户确认](../prototype-review.md)已落实，继续核对 01 的领域合同及同状态参考画面。验收进度见文末原报告。
+
 - **规格范围**　S0/S3 体验前置，规格 §1、§3–5，服务 C05、C06 和获邀 Web。[本地规格](../spec.md) · [原 Issue](../source/issue-20.md)
 - **直接依赖**　[01 冻结能力合同、来源和四节点基线](01-baseline.md) 提供 Termix 与 Huhu 来源映射、端点/状态矩阵。
-- **实施范围**　未来将可操作原型存放于本 Change 的 prototype/，将版本、覆盖和确认写在 prototype-review.md。原型覆盖授权设置、主机与连接状态，使用模拟数据。
+- **实施范围**　本票维护[原型](../prototype/index.html)和[版本走查](../prototype-review.md)，补齐同状态对照。原型覆盖授权设置、主机与连接状态，使用模拟数据。
 
 当前实现可从以下位置查阅。[主导航](../../../../../plugins/ssh/src/ui/SshModule.tsx) · [主机表单](../../../../../plugins/ssh/src/ui/HostEditorDialog.tsx) · [文件面板](../../../../../plugins/ssh/src/ui/FileWorkspace.tsx) · [转发面板](../../../../../plugins/ssh/src/ui/ForwardingPanel.tsx) · [项目设计系统](../../../../../.agents/dev/notes/context/design-system.md)。
 
@@ -17,6 +19,6 @@
 
 ## 验证入口
 
-用后续原型版本及用户操作记录判定可见交互。协议、真实网络及性能各自留给对应实施票。[Termix 上游及官方图](../source/issue-20.md)
+按已确认版本及走查记录核对可见交互，补齐上游同状态渲染。协议、真实网络及性能各自留给对应实施票。[Termix 上游及官方图](../source/issue-20.md)
 
 [本票验收报告](../evidences/03-experience-prototype.md)

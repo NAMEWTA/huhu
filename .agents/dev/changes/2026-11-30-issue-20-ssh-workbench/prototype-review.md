@@ -4,7 +4,7 @@
 
 - 原型入口：`prototype/index.html`，双击以 `file://` 打开，无构建、无 CDN。演示控制在页面顶栏右侧的“◇ 演示”折叠面板里，与业务界面分开。
 - 本次需求：[简报](brief.md) · [决策记录](decisions.md)（含“2026-11-30 用户截图反馈：信息架构”与“不做兼容”）· [规格 §1–5](spec.md) · [03 票](tasks/03-experience-prototype.md) · [用户截图 14](../2026-11-30-workbench-ux-repair/source/screenshots/14-ssh-module.png)。
-- 版本与指纹：未提交。目录指纹（`node .agents/skills/dev-prototype/scripts/fingerprint.mjs prototype`，20 个文件，含 `kit/`）：`a7800215388f39a066267b9b4eb296635472b4635786f0e1c493bc1e4a3de5f1`。提交后应在这里补固定提交。（2026-11-30 Lead 复制界面修复最终 kit，kit 指纹 `4f8bf797…`：含标签栏 `Kit.tabStrip` 与弹层定位修复）
+- 资源版本为 Huhu `9779354c`，原型目录共 20 个文件。SHA-256 为 `a7800215388f39a066267b9b4eb296635472b4635786f0e1c493bc1e4a3de5f1`。
 - 继承来源：主题与 token 来自 `kit/themes.generated.css`、`kit/tokens.css`、`kit/base.css`（取自 `packages/ui`，未改）。对话框、数据表、开关、多选筛选、日期、菜单、toast 全部使用界面修复原型的 `kit/primitives.{css,js}`（已按 Lead 通知重新复制两次，目前是第三次修复后的版本）。外壳（顶栏、功能栏、状态栏）只作上下文，取自已归档的[桌面外壳原型](../../archive/changes/implemented/feature_2026-11-19-issue-3-desktop-shell/prototype/workbench.css)。
 - Termix（Apache-2.0，固定提交 `c43f799d`、Plugin-File-Manager `5ce2d165`、Plugin-Tunnels `9e5bad65`，已浅克隆到 `temp/sources/`）：读了主机树构建（`src/ui/sidebar/build-host-tree.ts`：文件夹分组、最近、状态点）、分栏预设（`src/ui/shell/split/split-presets.ts`）、同名冲突对话框（`NameConflictDialog.tsx`：取消/覆盖/跳过/保留两者 + 对剩余项应用）、隧道表单（`TunnelForm.tsx`：类型选择、绑定地址、端口、自动启动）。结构和交互按这些复刻，视觉用 Huhu token。**没有**运行 Termix 取同状态截图，见“未覆盖”。
 - 模拟内容：所有主机、指纹、口令、文件、传输速率、隧道端口都是确定性虚构数据；终端只认少数演示命令；没有任何网络调用。真实 SSH 行为（逐跳握手、sshd 的 GatewayPorts、SFTP 能力、PTY 的 vim/top/IME、性能）仍由 S0/S2/S4 等票验证，不能由本原型证明。
@@ -42,7 +42,7 @@
 | 断线 | 演示面板“模拟断线” | 终端输入禁用、页签与徽标变为已断开、传输标中断、隧道停止；“重新连接”不重放命令 | 重新连接回到逐跳流程 | `H.simulateDrop`、`H.reconnect` | — |
 | 隧道：四种类型 | 面板“隧道”，或主机页“隧道规则” | Local / Remote / SOCKS5 / HTTP CONNECT；默认 127.0.0.1；右栏说明“监听在 Engine 本机”或“监听在目标主机”；保存后“未启动”；启动 → 启动中 → 已监听并显示实际端口（自动分配会写明端口） | 保存 0.0.0.0 时警示；表单校验；规则运行中编辑只能“停止并保存”，保存后需显式再启动；删除带撤销 | `tunnels.js` `openRuleDialog`、`start`、`stop`、`where`、`listenAt` | 实际 bind/forwardIn、可达证明由 07 票 |
 | 端口冲突与服务器拒绝 | 演示步骤 9；Remote 选低位端口 | 固定 8080 → “端口被占用：Engine 本机进程”，给“改用自动分配端口并启动”；Remote <1024 → 服务器拒绝；Remote 绑 0.0.0.0 → 提示服务器实际绑定 127.0.0.1 | 失败不留下监听；探测按钮给出“目标可达”记录 | `BUSY_PORTS`、`tun-auto`、`tun-probe` | 同上 |
-| 授权（设置页） | 设置 → 授权，演示步骤 11 | “使用选定主机”与“Vault SSH 配置管理权”两张表分开，另有“各主体的实际权限”总览（仅有使用权的旧身份明示“不能创建主机或改端点”）；“授予授权”对话框含类型、主体、主机多选、到期日（`Kit.dateField`） | 撤销前确认，撤销后 toast 带“撤销”可恢复 | `settings.js` `PAGE.grants`、`openGrantDialog`、`grant-revoke` | 资源组比较/CAS 与旧策略读取在 08 票/M3 |
+| 授权（设置页） | 设置 → 授权，演示步骤 11 | “使用选定主机”与“Vault SSH 配置管理权”两张表分开，另有“各主体的实际权限”总览（仅有使用权的旧身份明示“不能创建主机或改端点”）；“授予授权”对话框含类型、主体、主机多选、到期日（`Kit.dateField`） | 撤销前确认，撤销后 toast 带“撤销”可恢复 | `settings.js` `PAGE.grants`、`openGrantDialog`、`grant-revoke` | M3 提供通用组比较/CAS，08 验证现行 SSH 授权模型 |
 | 已知主机 / 跳板路由 / 密钥 / 会话日志 / 快捷命令 / 导入 | 设置各页 | 已知主机删除（确认+撤销）；路由总览可跳到编辑；会话日志用 `Kit.dateField` 区间过滤；密钥、快捷命令可增删；导入粘贴 ssh config 生成主机（ProxyJump 只取首个） | 空态、校验错误就地显示 | `settings.js` `PAGE.*`、`import-run` | 导入格式、录制、监控增强不在本原型内 |
 | 主题与明暗 | 演示面板 | claude/apple/notion/vercel × 浅/深均可切换 | — | `ssh.css` 只引用 token；见截图 `85-*`、`86-*` | — |
 | 窄屏 | 窗口 800×600 或演示面板“窄屏预览” | 侧栏改为抽屉（按钮“主机目录”，Esc/点外部关闭）；文件面板改为抽屉；会话栏两行不裁切；编辑器对话框内容区滚动、底栏固定 | — | `@container ssh`、`@container work`、`.ssh-sidetoggle` | 高缩放与获邀 Web 的宿主差异未实测 |
@@ -65,31 +65,24 @@
 
 ### 未执行的检查与工具限制
 
-- **没有产出 Termix 同状态渲染与 Huhu 的并排对照**（03 票验收之一）。Termix 需要完整应用与账户，本机资源门槛下没有启动；复刻依据是读源码的结构与交互，不是像素对照。需要时由 Lead 另行安排。
+- **没有产出 Termix 同状态渲染与 Huhu 的并排对照**（03 票验收之一）。Termix 需要完整应用与账户，本机资源门槛下没有启动；复刻依据是读源码的结构与交互，不是像素对照。由 Lead 在 [03 同状态对照](tasks/03-experience-prototype.md) 留证。
 - 没有与[用户截图 14](../2026-11-30-workbench-ux-repair/source/screenshots/14-ssh-module.png) 并排截图；对照点见“导航”一行与[决策记录](decisions.md)的信息架构表，逐项已落实。
 - 没有在获邀 Web、高缩放、触摸设备上检查；没有测真实 IME、PTY、性能。
 - 没有覆盖：数据库/MCP 客户端的外部入口旅程（09 票）、监控增强、会话录制、工作区模板编辑、Automations 里的长期隧道计划。授权页只演示两类授权的查看、授予、撤销，不演示“策略资源组合并”。
-- 一些旧入口（Exec 作业、独立“端口转发/监控”视图）没有单独入口：Exec 属终端能力，转发在会话面板和主机页，监控留给后续增强。需要用户确认这个取舍。
+- 一些旧入口（Exec 作业、独立“端口转发/监控”视图）没有单独入口：Exec 属终端能力，转发在会话面板和主机页，监控留给后续增强。用户已确认该导航版本。现有监控能力在 [10 候选验收](tasks/10-candidate.md) 回归。
 
 ## 用户反馈与确认
 
-尚未获得本版本的用户确认。仅在收到真实反馈后替换这句话，并记录其实际范围。
-
-- 用户反馈来源、时间和原话或忠实摘要：
-- 用户实际看到的入口、完整资源版本及场景：
-- 明确认可的范围：
-- 要求修改或仍未认可的范围：
-- 已有确认可复用的依据（如适用）：
+2026-11-30（台北），本次实施前审查会话逐份列出提交与版本，用户答复“四份均作为实施基线”。本 Change 采用 Huhu `9779354c` 的[原型入口](prototype/index.html)，完整 SHA-256 为 `a7800215388f39a066267b9b4eb296635472b4635786f0e1c493bc1e4a3de5f1`。确认范围为主机与草稿测试、四节点路由、逐跳挑战、终端与文件分栏、传输、隧道与授权设置的已演示交互。本页记录的模拟行为、未覆盖项与实机验收继续由实施票验证。
 
 ## 修订与交接
 
 - 本次是首版，没有旧确认。修改原型后必须重算指纹并标明影响的场景。
-- 请用户重点确认的可见效果：① 侧栏只留主机目录，其余进设置页/命令面板；② 编辑主机时右栏的链与“⋯”菜单、共用跳板的影响预览；③ 连接页签里的逐跳进度与三类弹窗（首次信任、指纹变化、OTP）；④ 终端分栏 + 右侧文件/隧道面板（而不是页签）；⑤ 传输中心与冲突对话框；⑥ 授权设置两张表。
 - spec/plan/tasks 引用：[规格 §1–5](spec.md)、[03 票](tasks/03-experience-prototype.md)、[05 终端](tasks/05-terminal-workspace.md)、[06 文件](tasks/06-file-transfers.md)、[07 隧道](tasks/07-tunnel-rules.md)、[08 授权](tasks/08-management-grants.md)、[04 密码与多跳](tasks/04-password-route.md)。
 - 实施与验收应打开：`prototype/index.html`，按演示步骤 1–11 走一遍；源码入口：`hostform.js`（编辑与路由）、`connect.js`（连接状态机）、`session.js`（工作区）、`files.js`、`tunnels.js`、`settings.js`、`side.js`。
 - 真实后端仍需验证：逐跳握手与信任、口令存储与释放、revision/CAS、终端与文件的租约、SFTP 能力与续传、隧道监听与回收、授权资源组、性能与跨平台。
-- 下一步：交 Lead 转用户确认；确认前不要启动依赖这些体验决定的实施（05/06/07 的界面部分）。
+- 03 复核 01 的状态合同并补 Termix 与截图 14 同状态对照，04–08 按各票的运行时、共享组件与授权前置实施。
 
 ## Lead 补记（2026-11-30）
 
-用户在界面修复原型里追加了共享标签栏（[界面修复规格 §2.6](../2026-11-30-workbench-ux-repair/spec.md)）：右键菜单为关闭、关闭其他、关闭左侧、关闭右侧、全部关闭，标签栏右端切换“单行收起 / 多行换行”。本原型已复制含 `Kit.tabStrip` 的最终 kit，但自身的标签栏尚未改用它；实现时本 Change 的标签栏按 §2.6 使用同一原语，确认本原型时这一部分以界面修复原型为准。
+用户在界面修复原型里追加了共享标签栏（[界面修复规格 §2.6](../2026-11-30-workbench-ux-repair/spec.md)）：右键菜单为关闭、关闭其他、关闭左侧、关闭右侧、全部关闭，标签栏右端切换“单行收起 / 多行换行”。本原型已复制含 `Kit.tabStrip` 的最终 kit，但自身的标签栏尚未改用它；实现时本 Change 的标签栏按 §2.6 使用同一原语，共享标签栏以已确认的界面修复原型为准。

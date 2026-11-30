@@ -2,6 +2,8 @@
 
 用户选定主机和项目后，能直接在那个目录打开 Shell 或 Agent，切换工作区后找回同一进程，也能从 CLI、MCP 和 Task 定位同一次运行。产品名、插件 ID 和公共能力族统一为 `homecli`。下列条款以 2026-11-29 的 Issue 为依据。旧实现、固定源码及本轮静态核对见[需求简报](brief.md) · [完整来源 §0–15](source/issue-19.md)。
 
+由[批次调度](../2026-11-30-program-workbench-wave/program.md)统一派发、分配共享文件并组织同一候选的验收。界面采用用户确认的[原型 4a87fc9c](prototype-review.md)。[复刻源码与绝对路径](../2026-11-30-program-workbench-wave/sources.md#homecli)列出可直接读取的本机文件及对应上游固定提交。
+
 ## 1. 首次使用与宿主维护
 
 | 条件与动作 | 用户和调用者应观察到的结果 |
@@ -23,7 +25,7 @@ Issue 冻结的首个验证目标为 HC 0.1.22 / generation 1。实施时核验�
 
 ## 3. 远程工作与来源归属
 
-1. 远程机器就是 HC machine，按 herdr-app 的方式管理，与 SSH 插件无关（2026-11-30 用户决定，见[决策记录](decisions.md#2026-11-30-用户决定homecli-远程机器与-ssh-插件分开)）。添加对话框接受 HC 支持的全部写法：`~/.ssh/config` 里的 Host（对话框列出这些 Host 供选择）、`user@host`、`user@host:port`、`ssh://` 形式，以及高级选项 `--via` 命令、`--session`、`--temp`。机器列表来自 `machine.list`。每台机器显示名称、连接状态（connected / needs_login / needs_update / 离线及 HC 给出的原因）、OS/架构和 logout 保活状态，保活状态分可保活、不能保活、未知三种。登录恢复、更新、重命名、移除都调用官方命令，执行前说明会在目标机上发生什么。
+1. 远程机器就是 HC machine，按 herdr-app 的方式管理，与 SSH 插件无关（2026-11-30 用户决定，见[决策记录](decisions.md#2026-11-30-用户决定homecli-远程机器与-ssh-插件分开)）。添加对话框接受 HC 支持的全部写法：`~/.ssh/config` 里的 Host（对话框列出这些 Host 供选择）、`user@host`、`user@host:port`、`ssh://` 形式，以及高级选项 `--via` 命令、`--session`、`--temp`。机器列表来自 `machine.list`。每台机器显示名称、连接状态（connected / needs_login / needs_update / 离线及 HC 给出的原因）、OS/架构和 logout 保活状态，保活状态分可保活、不能保活、未知三种。需要人工应答的登录用可见的 `hc machine login`，连接的协议方法为 `machine.connect`。更新用官方 `hc machine update`；重命名与移除分别对应 `machine.rename`、`machine.rm`。执行前说明目标机上的后果。[固定协议方法](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/schema/hc.openrpc.json) · [CLI 命令映射](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/crates/herdr-core/src/cli.rs)
 2. 需要口令、验证码或首次主机密钥确认时，homecli 在一个可见的终端分栏里运行 `hc machine add` 或 `hc machine login`，用户在终端里完成交互，结束后机器列表自动刷新。Windows 只支持密钥或 ssh-agent，界面直接说明这一限制。用户自填的 `--via` 命令必须原样传递 stdin/stdout、不交互。Windows 上 `--via` 按 CommandLineToArgvW 拆分且不经 shell，Unix 上是一行 sh。界面校验后原样交给 HC，打包后的入口须分平台实测。宿主没有 OpenSSH 客户端时，显示依赖状态和安装指引。
 3. CLI 探测、启动目录、文件预览、Git diff/提交、worktree 与原生历史在目标机完成，远端 I/O 只走 HC 的 `exec --on`、`file --on` 与终端，不调用 SSH 插件的 SFTP 或 exec。移除机器只忘记连接。远端的同名目录和 CLI 不可用时，反馈指向该机。不在本机补跑。远端重启后核对进程/代次。
 4. Codex、Claude、Pi 的历史分别带 provider/profile、host、原生会话、代次、谱系与有界游标。支持的恢复与分支操作按目标能力开启。由公开服务向 #18 提供被授权来源的证据窗口，显示 exact/partial/缺源等状态。Task 的原生受理/完成证据独立于 TUI 能否打开。[HC machine 契约](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/docs/machines.md) · [#18 历史消费者](../2026-11-29-issue-18-knowledge-memory/tasks/M05-evidence-ingestion.md)
@@ -41,7 +43,7 @@ Issue 冻结的首个验证目标为 HC 0.1.22 / generation 1。实施时核验�
 | 辅助栏 | Files / Changes 按需打开，历史从 Agents 区的历史图标进入。 | 右侧常驻“会话历史”栏，带范围、提供方两个下拉和三个筛选页签，空态“正在扫描会话历史…”占满整栏。 |
 | 状态栏 | 一行：当前机器、agent 数、`Ctrl+Shift+P commands`。 | 两行说明文字分散在底部两侧。 |
 
-上表是 07 原型的逐区对照基准。原型与实现都按 herdr-app 固定提交的实际渲染照搬结构、顺序、密度和空态写法，只把文字换成中文并接入 Huhu 主题变量。偏离上游的地方须在原型确认记录中逐条写明理由。
+生产实现从复刻索引所列 `defaults/mods/`、`defaults/frame/` 直接复制或转译工作区树、命令、关闭处理与布局，接入 Huhu 的工作台状态、TerminalView 与宿主接口。07 逐区对照上表范围。原型与实现都按 herdr-app 固定提交的实际渲染照搬结构、顺序、密度和空态写法，只把文字换成中文并接入 Huhu 主题变量。偏离上游的地方须在原型确认记录中逐条写明理由。
 
 | 工作台入口 | 可演示的行为 |
 | --- | --- |

@@ -4,7 +4,7 @@
 
 ## 调查基线
 
-2026-11-30（台北）读取 `NAMEWTA/huhu#19`，作者 NAMEWTA，状态 OPEN，0 条评论。创建与最后更新时间均为 2026-11-29 23:38:49（台北）。已读取完整正文，文内引用按对应固定提交保留。本地与远端 main 同为 `06684d78`，版本为 `0.0.3-rc.1`。旧 #4 已归档，其工作区和分栏可作为回归基线。[当前提交](https://github.com/NAMEWTA/huhu/commit/06684d786d9ea84bffbb6814eb4a1f385dc46d5a) · [#4 归档计划](../../archive/changes/implemented/feature_2026-11-19-issue-4-agent-cli/plan.md)
+2026-11-30（台北）读取 `NAMEWTA/huhu#19`，作者 NAMEWTA，状态 OPEN，0 条评论。创建与最后更新时间均为 2026-11-29 23:38:49（台北）。已读取完整正文，文内引用按对应固定提交保留。初次调查时，本地与远端 main 同为 `06684d78`，版本为 `0.0.3-rc.1`。旧 #4 已归档，其工作区和分栏可作为回归基线。[调查提交](https://github.com/NAMEWTA/huhu/commit/06684d786d9ea84bffbb6814eb4a1f385dc46d5a) · [#4 归档计划](../../archive/changes/implemented/feature_2026-11-19-issue-4-agent-cli/plan.md)
 
 | 从哪里进入 | 当前代码能证实的行为 | 要补足的结果 |
 | --- | --- | --- |

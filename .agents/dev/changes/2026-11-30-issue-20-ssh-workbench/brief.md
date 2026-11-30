@@ -2,7 +2,7 @@
 
 用户希望在同一个工作区输入账号密码、经多级跳板打开目标终端，在旁边传文件，或让已授权的 CLI/MCP 客户端完成同一条流程。现有 SSH 已经由 TypeScript 和 ssh2 执行。此次重构要解决的是密码入口、逐跳反馈、文件和隧道的对象归属，以及外部客户端从空配置开始操作时的权限断点。[Issue 原文](source/issue-20.md) · [对象、时间与讨论](source/issue-20.json)
 
-2026-11-30（台北）读取 `NAMEWTA/huhu#20`，作者 NAMEWTA，状态 OPEN，0 条评论。创建与最后更新时间均为 2026-11-29 23:42:30（台北）。本地与远端 main 同为 `06684d78`。#7 已交付的分栏、SFTP、转发与主机信任是当前基础，验收时区分既有行为、本次改动和本次实测。[当前提交](https://github.com/NAMEWTA/huhu/commit/06684d786d9ea84bffbb6814eb4a1f385dc46d5a) · [SSH 模块记录](../../notes/context/ssh.md) · [#7 归档](../../archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/plan.md)
+2026-11-30（台北）读取 `NAMEWTA/huhu#20`，作者 NAMEWTA，状态 OPEN，0 条评论。创建与最后更新时间均为 2026-11-29 23:42:30（台北）。初次调查时，本地与远端 main 同为 `06684d78`。#7 已交付的分栏、SFTP、转发与主机信任是当前基础，验收时区分既有行为、本次改动和本次实测。[调查提交](https://github.com/NAMEWTA/huhu/commit/06684d786d9ea84bffbb6814eb4a1f385dc46d5a) · [SSH 模块记录](../../notes/context/ssh.md) · [#7 归档](../../archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/plan.md)
 
 | 现场问题 | 在当前代码看到了什么 | 本次验收需要补的证据 |
 | --- | --- | --- |

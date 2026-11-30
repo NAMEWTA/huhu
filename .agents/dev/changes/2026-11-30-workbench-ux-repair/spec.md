@@ -2,12 +2,14 @@
 
 用户在 Huhu 里新建、筛选、修改、删除东西时，各模块的页面骨架、卡片、表单、列表和日期控件长得一样、用法一样，常用操作一步可达，不用拖动滚动条找按钮。下列条款按[审计](audit.md)的问题编号组织，依据见[批注原文](source/feedback-2026-11-30.md)与[决定](decisions.md)。
 
-**总约束。** 产品尚未发布，所有修改直接替换旧实现：删除旧组件、旧能力、旧样式和对应测试，不保留别名、迁移器、双路径或旧格式读取（用户 2026-11-30 明确要求）。可见布局以 U01 确认的原型版本为准。
+由[批次调度](../2026-11-30-program-workbench-wave/program.md)统一派发、分配共享文件并组织同一候选的验收。界面采用用户确认的[原型 4f8bf797](prototype-review.md)。[复刻源码与绝对路径](../2026-11-30-program-workbench-wave/sources.md#工作台界面)列出可直接读取的本机文件及对应上游固定提交。
+
+**总约束。** 产品尚未发布，所有修改直接替换旧实现：删除旧组件、旧能力、旧样式和对应测试，不保留别名、迁移器、双路径或旧格式读取（用户 2026-11-30 明确要求）。可见布局以 U00 已确认的原型版本为准。
 
 ## 1. 验收的公共条件
 
 - Windows 11 x64 安装包，100%、125%、150% 缩放，1280×800 与 1920×1080 窗口，浅色与深色各一轮；另检查 800×600 窄窗与 200% 文字放大下内容不被裁切、主操作可达。
-- 每张截图都在同一数据下与 U01 原型和参考项目同状态截图并排对照。截图原件归 `temp/dev/2026-11-30-workbench-ux-repair/`，不入库。
+- 每张截图都在同一数据下与 U00 原型和参考项目同状态截图并排对照。截图原件归 `temp/dev/2026-11-30-workbench-ux-repair/`，不入库。
 - 键盘可走完每条旅程，焦点可见；对话框关闭后焦点回到触发控件。
 
 ## 2. 共享原语（`packages/ui`）
@@ -43,7 +45,7 @@
 
 - 带时区的值在字段下方以小字显示时区（如“Asia/Taipei”）。遇到夏令时重复时刻时，弹层让用户在“较早 / 较晚”之间选择，写入 `disambiguation`。不存在的时刻提示改选，不静默挪动。
 - 所有段与弹层控件同高、同圆角、同边框，与 `Select`、文本输入框一致。
-- 替换共享 `DateInput`、`DateCalendar`、`DateTimePicker` 的全部 6 个调用方和 16 处原生输入，删除旧组件。lint 禁止模块内直接写 `type="date" | "time" | "datetime-local" | "month"`。
+- 替换共享 `DateInput`、`DateCalendar`、`DateTimePicker` 的全部 6 个调用文件（9 处调用）和 15 处原生输入，删除旧组件。lint 禁止模块内直接写 `type="date" | "time" | "datetime-local" | "month"`。
 
 ### 2.6 标签栏
 
@@ -62,14 +64,14 @@
 | 编号 | 行为 |
 | --- | --- |
 | K1 | 侧栏从“文件资源管理器”标题开始，不再有 Vault 切换块。Vault 只从顶栏切换。 |
-| K2 | 删除文件或文件夹时，确认框说明“将移到系统回收站”。确认后由系统回收站接收，列表立即移除该项。系统拒收时，第二个确认框写明“无法放入回收站，将永久删除 <路径>”。分类页签不再有“回收站”。`notes.trash`、`notes.restore`、`notes.deletePermanent`、Vault `Trash` 类与 `.huhu/notes/trashed-identities.json` 一并删除。Tasks、Inbox 的删除同样改走系统回收站（决定 Q2 的默认做法）。CLI/MCP 的删除能力返回实际去向（`trash` 或 `deleted`）。 |
+| K2 | 删除文件或文件夹时，确认框说明“将移到系统回收站”。确认后由系统回收站接收，列表立即移除该项。系统拒收时，第二个确认框写明“无法放入回收站，将永久删除 <路径>”。分类页签不再有“回收站”。`notes.trash`、`notes.restore`、`notes.deletePermanent`、Vault `Trash` 类与 `.huhu/notes/trashed-identities.json` 一并删除。Tasks、Inbox 的删除同样改走系统回收站（决定 Q2）。Desktop 与获邀 Web 通过宿主接口请求 Engine 所在设备处理。CLI/MCP 遇到系统拒收时先返回需确认的路径与修订；经调用者明确确认并复核当前授权、路径和修订后才可永久删除。仅成功时返回实际去向（`trash` 或 `deleted`）。 |
 | K3 | 富文本与阅读模式下，正文上方显示“笔记属性”面板：每行一个键，左侧是类型图标和键名，右侧是值；数组值显示为标签块；点击值就地编辑，“＋ 添加笔记属性”新增一行。没有 frontmatter 时只显示“＋ 添加笔记属性”这一行。源码模式直接显示 YAML 原文。属性面板与正文共用同一 `Y.Text`。右侧检查器不再重复显示属性。受 #18 管理的文件中，`huhu:`、`memory:` 键只读。 |
 | K4 | 标签只取 frontmatter `tags`，可以是字符串数组或单个字符串，忽略非字符串项。正文 `#xx` 是普通文本：编辑器不渲染成标签块，搜索不按标签索引。标签视图：“全部标签”列出所有带标签的笔记，每行显示文件名和它的标签；点选某个标签只列该标签的笔记；没有任何带标签的笔记时显示空态，并说明“在笔记属性里添加 tags”。示例 Vault 的 `#入门 #示例` 改为 frontmatter。 |
 
 ## 4. 任务
 
 - **列表（T1、T2）。** 行首是圆形勾选框，点一下完成，再点一下重开。完成后在原位置显示删除线，并出现 5 秒的“撤销”提示，期满后归入“已完成”分组。“进行中”通过行内状态图标的菜单设置，菜单只列三种状态。行内依次是：勾选、状态图标、标题（弹性宽度）、截止日期、类型、项目/标签，元数据靠右紧排，空值不占位。分组行跨整行显示“名称 · 数量”，可折叠；空分组只占一行。行高 36px。
-- **新建/编辑对话框（F1）。** 按 §2.3 版式：主栏放名称和内容，侧栏放截止日期、项目、标签、执行方式、最早派遣时间。agent 任务的工作区、CLI、模型放在侧栏中“执行方式”之下，选“个人待办”时不出现。
+- **新建/编辑对话框（F1）。** 按 §2.3 版式：主栏放名称和内容，侧栏放截止日期、项目、标签、执行方式。Agent 任务的最早派遣时间、工作区、CLI、模型放在侧栏中“执行方式”之下，选“个人待办”时不出现。
 
 ## 5. 账本（L1、L2）
 
@@ -82,7 +84,7 @@
 
 ## 6. 邮件（M1）
 
-按 one-mail 的邮箱工作区直接移植（决定 U-5；按 Q1 裁定可复制源码，改为 Huhu 规范）：左栏是账户和文件夹，中栏是会话列表（发件人、主题、摘要、时间、未读标记），右栏是阅读区；写信在独立面板或窗口中打开；全局搜索使用对话框。没有邮箱时，三栏骨架保留，中栏显示“添加第一个邮箱”空态和主按钮。参考源文件：[mailbox-workspace-view](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/features/mailbox/mailbox-workspace/mailbox-workspace-view.tsx) · [conversation-workspace](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/conversations/conversation-workspace/index.tsx) · [conversation-pane](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/conversations/conversation-workspace/conversation-pane.tsx) · [account-list](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/account/account-list.tsx) · [add-account-dialog](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/account/add-account-dialog.tsx) · [mail-composer](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/mail/mail-composer/index.tsx) · [global-search-dialog](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/conversations/conversation-workspace/global-search-dialog.tsx)。现有 Mail 的 Engine 能力、AI 助手、Outbox 与同步设置保持不变，只换界面层。one-mail 有、Huhu Engine 尚不支持的功能，在原型中标“不在本次范围”，不做假入口。
+按 one-mail 的邮箱工作区直接移植（决定 U-5；按 Q1 裁定可复制源码，改为 Huhu 规范）：左栏是账户和文件夹，中栏是会话列表（发件人、主题、摘要、时间、未读标记），右栏是阅读区；写信在工作台对话框中打开；全局搜索使用对话框。没有邮箱时，三栏骨架保留，中栏显示“添加第一个邮箱”空态和主按钮。参考源文件：[mailbox-workspace-view](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/features/mailbox/mailbox-workspace/mailbox-workspace-view.tsx) · [conversation-workspace](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/conversations/conversation-workspace/index.tsx) · [conversation-pane](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/conversations/conversation-workspace/conversation-pane.tsx) · [account-list](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/account/account-list.tsx) · [add-account-dialog](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/account/add-account-dialog.tsx) · [mail-composer](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/mail/mail-composer/index.tsx) · [global-search-dialog](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/components/conversations/conversation-workspace/global-search-dialog.tsx)。现有 Mail 的 Engine 能力、AI 助手、Outbox 与同步设置保持不变，只换界面层。one-mail 有、Huhu Engine 尚不支持的功能，在原型中标“不在本次范围”，不做假入口。
 
 ## 7. 自动化（F2）
 
@@ -98,8 +100,8 @@
 
 - **发现外部扩展**：卡片按 §2.2 排版，参考 MCPHub `MarketServerCard`：标题行是名称加版本，下面依次是发布者、两行以内的描述，分类标签与权限分两行并用不同样式（权限用代码样式并带“权限”前缀），右下角是安装按钮或“已安装”徽标。
 - **能力目录**：一张 §2.4 数据表，列为能力名称、来源、说明、开放状态（开关）。工具栏是搜索框，加上“来源”“状态”两个可多选筛选（下拉内带复选框，已选项以标签显示在工具栏中，可单独移除）。点击开关立即开放或关闭，失败时恢复原状并提示。勾选多行后，工具栏原位出现“开放所选 / 关闭所选 / 取消选择”。“允许外部工具访问的 SSH 主机”作为来源为 SSH 的能力的行内详情或独立分区，不再与目录混排。批量策略（按来源全部开放等）收进“更多”菜单，执行前弹出影响预览。参考 MCPHub [ServerToolConfig](https://github.com/samanhappy/mcphub/blob/f4aad3de1857385b234887bb46f81fbc2fbf8816/frontend/src/components/ServerToolConfig.tsx) 与 [ToolCard](https://github.com/samanhappy/mcphub/blob/f4aad3de1857385b234887bb46f81fbc2fbf8816/frontend/src/components/ui/ToolCard.tsx)。
-- 网关策略的保存语义不变：按资源组比较、按 revision 交换，与 #18 M3、#20 08 共用（见各自决策）。
+- 现有保存只比较 `ssh.hosts`。U08 接入 #18 M3 的按组补丁及 revision CAS，只提交用户本次修改的项；空选择明确清空该组。#20 08 提供 SSH 专用面板。
 
 ## 9. 完成判据
 
-审计表中每个 ID 都在 Windows 安装包上按 §1 条件复验，有原型对照截图和键盘走查记录。全仓不再有原生日期输入、Huhu 回收站代码和正文标签解析。#19、#20 的原型与实现引用本规格的共享原语。未实测的平台和缩放比例在报告中标“未验证”。
+审计表中每个 ID 都在 Windows 安装包上按 §1 条件复验，有原型对照截图和键盘走查记录。生产模块完成日期输入替换，清除 Huhu 私有回收站和正文标签解析；在产品源码与制品中核对。#19、#20 的原型与实现引用本规格的共享原语。未实测的平台和缩放比例在报告中标“未验证”。

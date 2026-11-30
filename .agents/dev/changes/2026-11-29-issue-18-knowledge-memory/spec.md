@@ -2,9 +2,11 @@
 
 **目标：Huhu 的整个知识库既是用户自己的笔记与文件库，也是外部 Agent 可发现、可检索、可核验、可持续使用的知识服务。** 用户照常记录原始材料；Huhu 在其上维护 Wiki 和长期记忆；任何获准的 Harness 经同一 MCP 或 CLI 读取原文、当前知识及历史依据。
 
+由[批次调度](../2026-11-30-program-workbench-wave/program.md)统一派发、分配共享文件并组织同一候选的验收。界面采用用户确认的[原型 a6d49fdd](prototype-review.md)。[复刻源码与绝对路径](../2026-11-30-program-workbench-wave/sources.md#知识库)列出可直接读取的本机文件及对应上游固定提交。
+
 > **2026-11-30 方案修订，产品功能待实施。** 本文对照 [Huhu main@aa5c2c19][h1]、现行 #18 与 [11/30 接手决定][decisions]，并核验 [Anthropic Knowledge Wiki@4a4224bd][kw]。本文明确要求复制、复刻其 schema、提示词、流程和可移植函数，再适配 Huhu；不把上游教程包装成现成的增量知识平台。
 >
-> 本地 `spec.md` 于 2026-11-30 与 Issue 正文同步（快照 `source/issue-18-20261130T063431Z.md`，GitHub `updatedAt` 2026-11-30T04:28:22Z），`plan.md` 与 `tasks/` 已按 §20、§21 重排。与正文的差异只有本段、§19 末行和 §23 末句，见 `source/issue-18.json`。[11/29 完整规格/来源/72 项验收快照][prior]保留作历史依据。**与旧稿冲突时以本规格和 11/30 用户决定为准**。不把旧规格、旧 PR 或本次源码阅读记为功能已验收。
+> 本地 `spec.md` 于 2026-11-30 与 Issue 正文同步（快照 `source/issue-18-20261130T063431Z.md`，GitHub `updatedAt` 2026-11-30T04:28:22Z），`plan.md` 与 `tasks/` 已按 §20、§21 重排。本地调度、基线与条款的差异见[来源元数据](source/issue-18.json)。[11/29 完整规格/来源/72 项验收快照][prior]保留作历史依据。**与旧稿冲突时以本规格和 11/30 用户决定为准**。不把旧规格、旧 PR 或本次源码阅读记为功能已验收。
 
 本次主要调整：从“给记忆加 Wiki”提升为“整个知识库的一套来源与证据底座、原文/Wiki/记忆三种读取方式”；新增完整 Wiki 编译流程、来源新增/修改/删除后的更新规则、统一 Agent 接入合同与分期路径。原稿显式记忆、权限、时序、遗忘、恢复、Skills、混合检索要求继续保留，A01–A72 沿用编号并校正已有决定，新增 K 系列验收。
 
@@ -35,7 +37,7 @@
 |[watcher][watcher]批量报告增删改和改名；[snapshot][h16]忽略 `.huhu/.agents`，小文件短 hash 用于改名配对|复用事件，另取完整内容 hash 作来源修订；可靠性依靠耐久工作意图、读时核验和 Automations 对账|
 |[SemanticRepository][h9]按 [KINDS][h10]根目录平铺扫描；任意 `huhu.kind` 会影响普通 Notes 投影|Memory 可复用平铺仓储；嵌套 Wiki 需显式 typed traversal/路径映射；同时补树、反链、搜索 ID 和编辑器路由|
 |[文件条件写][h5]、[路径队列][h6]、[OperationLog][h7]与[Vault锁][h8]|复用单文件原子写及多步恢复；补知识领域提交清单、来源代次、工作意图及最后发布前校验，不能假定 MD/JSON/SQLite 已有共同事务|
-|[Dispatcher][h17]、[主体契约][h18]、[开放策略][h19]、[能力描述符][h38]|现有能力开放不等于来源/用途/修订授权。资源组当前主要是 `ssh.hosts`；与 #20 共建按组比较、CAS 和保留未改组|
+|[Dispatcher][h17]、[主体契约][h18]、[开放策略][h19]、[能力描述符][h38]|现有能力开放不等于来源/用途/修订授权。资源组当前主要是 `ssh.hosts`；M3 提供通用按组比较、合并与 revision CAS，#20 08 通过该接口更新 SSH 组|
 |[MCP][h21]已有 tools/resources/templates/prompts；[CLI][h23]通过 [call][h24]调同一静态能力；[MCP文档][h22]还说明动态上游聚合|知识库能力直接注册 Notes。保留现有网关；补实际工具说明、知识资源和引导提示的发现与取值；不用另建 server 或 CLI|
 |[周期计划][h25]与[来源登记][h26]已有 mail/versioning/ssh/ledger；[合同][h27]有 manual 发生类型|Notes 尚未接入；wake 是内存提示，不能代替持久 dirty；补暂停计划的手动发生和恢复追补|
 |[原生历史扫描][h28]与[预览][h29]区分 Codex/Claude/Pi，但预览截尾 4 MiB/200 条/单条 8,000 字符|通过 #19 的 [homecli 历史端口][history19]增加有界流式证据；来源身份含 Core/HC machine/profile/session，不借用 SSH hostId|
@@ -800,7 +802,7 @@ Harness主动接入，不安装Hook或修改配置（§0第10点）。Agent Guid
 |M0 基线/合同/复刻冻结|同步本正文与11/30决定；冻结来源→目标、统一读 DTO、支持格式/覆盖与评测集；做实际 utilityProcess 向量可行性和历史清理技术探针|原件/Wiki/Memory 角色明确；实际代码与目标区分；新能力未实现不写已支持；原生风险记录不阻塞纯词法闭环|
 |M1 来源与共同治理|复用 note identity，新增 source revision/证据/Claim、受管根、scope 与耐久记录；Memory 平铺、Wiki typed traversal|原件原地，文件碰撞保全、稳定引用、根证据不重复；无兼容链|
 |M2 提交与恢复|共同 Writer、CAS、publication、dirty/outbox、fence、崩溃恢复|并发不丢内容、已提交即可按版本读、任务不丢、重建不改治理|
-|M3 授权与撤回底线|全部原始/派生入口共用 gate；当前删除/撤权先失效；与 #20 共建资源组更新|普通文件/索引/回执/事件/导出无绕过，才能接真实 Vault/外部客户端|
+|M3 授权与撤回底线|全部原始/派生入口共用 gate；当前删除/撤权先失效；由 M3 提供通用分组保存，#20 接入 SSH 组|普通文件/索引/回执/事件/导出无绕过，才能接真实 Vault/外部客户端|
 |M4 统一读与手动记忆|knowledge.describe/search/read/context、raw/auto、FTS、memory.remember/correct/forget；复用 UI/CLI/MCP|无模型也能完成原文检索、来源打开、显式记忆及跨会话使用；工具描述可用|
 |M7a + M9a 首条 Wiki 闭环|在 M1–M4 上接 Notes 周期来源/手动发生与有界模型；按 Anthropic 四阶段编译少量 MD/txt；页级依赖、集合epoch/新源最小保守重审、staging/CAS、引用/人工块/过期 fallback|U12–U15 首次成立；源变更/删除先失效，旧任务不能发布；不依赖向量与全量会话导入|
 |M5 历史与异步准入|接 #19 homecli 公共流式历史；source/session checkpoint、候选、回声/秘密过滤；更多文档 adapter 按支持声明扩展|长历史/双机身份/半行/轮转正确；来源覆盖可见，不以预览冒充证据|

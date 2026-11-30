@@ -206,3 +206,14 @@ SOFTWARE.
 
 - R-43 至 R-45 的 ORCA 文件和 R-46 至 R-51 与 R-71 的 OK vendor 文件按固定上游路径查询[逐文件清单与重放命令](../../.agents/dev/archive/changes/implemented/feature_2026-11-14-knowledge-ok-parity/verification/source-file-catalog.md)。
 - 初始依赖闭包保留在[归档 closure-manifest.json](ok-parity/closure-manifest.json)。R-50 另见归档的 [vendor 测试结果](../../.agents/dev/archive/changes/implemented/feature_2026-11-14-knowledge-ok-parity/verification/vendor-test-results.md)。
+
+## 工作台第二波待移植来源
+
+2026-11-30 的四个 Change 共用一份[固定源码索引](../../.agents/dev/changes/2026-11-30-program-workbench-wave/sources.md)。下表登记已选来源与目标，各票在实际移植后补上准确的目标文件、采用方式、差异及验收证据。既有 R 编号仍表示前述已经落地的工作。
+
+| 实施范围 | 首选上游与固定文件 | Huhu 目标与实施票 |
+| --- | --- | --- |
+| 统一知识库、持续 Wiki 与长期记忆 | [Knowledge Wiki notebook](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/distill_documents_into_knowledge_wiki.ipynb) · [Organizer](https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/prompts/organizer_system.md) | Notes 的编译、校验发布与只读查询，Automations 的有界发生。M0 冻结 R16-a–i 的映射，M7a/M9a 打通首条 Wiki 链。[其余固定来源与落点](../../.agents/dev/changes/2026-11-30-program-workbench-wave/sources.md#知识库) |
+| homecli 的本地、远端和工作台 | [herdr-app Spaces](https://github.com/herdrdev/herdr-app/blob/7cefd73be2560d98ebe758cd2e9019ca22e611b1/defaults/mods/spaces/main.js) · [HC OpenRPC](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/schema/hc.openrpc.json) | 现有 Agent 插件、herdr-client 和 TerminalView。01/02/03 核对发现与传输，07–09 按官方工作台布局、动作与关闭语义移植，10 一次切名。[源码与落点](../../.agents/dev/changes/2026-11-30-program-workbench-wave/sources.md#homecli) |
+| SSH 连接、分栏、终端、文件、隧道 | [Termix 跳板链](https://github.com/Termix-SSH/Termix/blob/c43f799d72db2253b24568cc581cf95b8a7a18c3/src/backend/hosts/jump-host-chain.ts) · [文件工作区](https://github.com/Termix-SSH/Plugin-File-Manager/blob/5ce2d165cf0b80b85b1b7cbf26c8e26d01447acf/src/frontend/FileManager.tsx) | SSH 插件的主机、工作区、FileSessions 和转发。03–07 复刻 Termix 与三个插件，对接既有 ssh2 连接及资源释放。[R01–R12 文件与落点](../../.agents/dev/changes/2026-11-30-program-workbench-wave/sources.md#ssh-工作台) |
+| 日期、任务行、账本、邮件、扩展与网关 | [React Aria DatePicker](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/react-aria-components/src/DatePicker.tsx) · [one-mail 三栏工作区](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/features/mailbox/mailbox-workspace/mailbox-workspace-view.tsx) | U02–U06、U08 复用 React Aria、已引入的 Open Knowledge、Super Productivity、HomiBook、one-mail 和 MCPHub，接入现有模块。U01/U07 以 Huhu 自身组件为起点。[各页文件与落点](../../.agents/dev/changes/2026-11-30-program-workbench-wave/sources.md#工作台界面) |

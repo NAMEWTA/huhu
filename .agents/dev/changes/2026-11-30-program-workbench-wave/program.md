@@ -1,74 +1,60 @@
-# 工作台第二波：#18、#19、#20 与界面修复的批次计划
+# 工作台第二波实施调度
 
-一起交付四个 Change：统一知识库（#18）、homecli（#19）、SSH 工作台（#20）、工作台界面修复。终点：全部在本机实现并通过验证，合入 `main` 并推送。发布另按用户授权执行，届时仍通过 CI 产出 Windows、macOS、Linux 三个平台的安装包。整批可观察的结果：用户在同一个安装包里，用统一的界面原语完成知识库与记忆、本机和远程 Agent 工作区、SSH 运维和各业务模块的日常操作。各项的界面与用户确认的原型一致，homecli 与 SSH 插件互不依赖。
+本批次统一调度知识库、homecli、SSH 工作台和工作台界面修复。Lead 在同一整合版本交付四项功能、验证跨模块旅程，再按批次原定终点合入并推送 `main`。发布另行授权；发布时 CI 产出 Windows x64、macOS arm64、Linux x64 三个平台的安装包。
 
 ## 当前接续点
 
-2026-11-30：四个 Change 的规格、决策和任务票已提交（`aa5c2c19`）。同日用户改写 Issue #18 为统一知识库架构，#18 的 spec、plan 与票据已同步（M7、M9 拆为 a/b，第一可用切片为 M0–M4 加 M7a、M9a）。当前处于 A 阶段：四份原型均已交付并经 Lead 浏览器走查，等待用户确认（用户追加的共享标签栏已进入界面修复规格 §2.6 与原型）。接下来：取得用户对具体版本的确认；同时可以启动不依赖原型的基线票（#18 M0、#19 01、#20 01）。
+2026-11-30，用户确认 Huhu `9779354c80abc791e6908f9213cff149252d6a40` 的“四份均作为实施基线”。进度已进入实施派发阶段。四份原型的完整指纹、确认范围和模拟边界见下表。产品票均须按实际结果签收。[实施前审查](review.md) · [本机复刻源码](sources.md)
 
-## 成员
-
-| Change | 权威记录 | 交付 |
-| --- | --- | --- |
-| [#18 统一知识库](../2026-11-29-issue-18-knowledge-memory/plan.md) | spec、decisions、M0–M11（M7、M9 各分 a/b） | 原始资料来源与证据底座，原文 / Wiki / 记忆三种读取，Wiki 四阶段编译与增量更新，准入、整理、遗忘、Skills 草案，统一 `knowledge.*` MCP/CLI 契约 |
-| [#19 homecli](../2026-11-30-issue-19-homecli/plan.md) | spec、decisions、01–11 | 宿主 HC、HC machine 远程、herdr-app 式工作台、一次改名 |
-| [#20 SSH 工作台](../2026-11-30-issue-20-ssh-workbench/plan.md) | spec、decisions、01–10 | 密码优先、逐跳认证、终端与 SFTP、四类隧道、多端授权 |
-| [界面修复](../2026-11-30-workbench-ux-repair/plan.md) | audit、spec、decisions、U00–U09 | 共享原语、日期组件、知识库、任务、账本、邮件、自动化、扩展与网关 |
-
-所有成员遵守根 `AGENTS.md` 的“不做任何兼容”和“复制复刻不受许可证限制”。
-
-## 原型（A 阶段，原型先行）
-
-| Change | 原型入口 | 覆盖 | 状态 |
+| 成员与票数 | 规格与片内调度 | 已确认的界面基线 | 交付结果 |
 | --- | --- | --- | --- |
-| 界面修复 | `../2026-11-30-workbench-ux-repair/prototype/index.html` | 共享原语（页面骨架、卡片、表单对话框、数据表、日期组件、开关、多选筛选）与 U03–U08 的全部页面 | 已交付，Lead 走查通过（修了日历弹层定位，新增共享标签栏），指纹 `4f8bf797…`，待用户确认 |
-| #19 | `../2026-11-30-issue-19-homecli/prototype/index.html` | herdr-app 式侧栏、主区、Agents、Files/Changes、添加机器与终端内登录、分栏与关闭后果 | 已交付，Lead 走查通过，指纹 `4a87fc9c…`，待用户确认 |
-| #20 | `../2026-11-30-issue-20-ssh-workbench/prototype/index.html` | 重排后的导航、密码主机与草稿测试、四跳链与逐跳认证、终端加文件分栏、传输、四类隧道、管理授权 | 已交付，Lead 走查通过（修了动态口令说明行），指纹 `a7800215…`，待用户确认 |
-| #18 | `../2026-11-29-issue-18-knowledge-memory/prototype/index.html` | 知识库“全部资料 / Wiki / 记忆”、来源侧栏与格式覆盖、Wiki 首页与页面（Current picture、人工/生成块、三方 diff、过期与立即更新）、构建 manifest 与四阶段进度、分类搜索与 freshness、记住与审核、来源用途设置、遗忘与系统回收站还原、Agent 接入诊断 | 已交付，Lead 走查通过（修了构建状态的 partial 语义），指纹 `a6d49fdd…`，待用户确认 |
+| #18 知识库 · 14 | [规格](../2026-11-29-issue-18-knowledge-memory/spec.md) · [M0–M11 含两组 a/b](../2026-11-29-issue-18-knowledge-memory/plan.md) | [a6d49fdd](../2026-11-29-issue-18-knowledge-memory/prototype-review.md) | 原件、Wiki 和长期记忆共用来源修订与证据。CLI、MCP 通过 `knowledge.*` 检索、读页并回到原文。 |
+| #19 homecli · 11 | [规格](../2026-11-30-issue-19-homecli/spec.md) · [01–11](../2026-11-30-issue-19-homecli/plan.md) | [4a87fc9c](../2026-11-30-issue-19-homecli/prototype-review.md) | 在本机或所选 HC machine 上准备、启动、恢复 Agent，工作台按 herdr-app 移植。 |
+| #20 SSH 工作台 · 10 | [规格](../2026-11-30-issue-20-ssh-workbench/spec.md) · [01–10](../2026-11-30-issue-20-ssh-workbench/plan.md) | [a7800215](../2026-11-30-issue-20-ssh-workbench/prototype-review.md) | 密码与逐跳认证、Termix 式终端和文件分栏、四类隧道、按主体授予管理权。 |
+| 工作台界面修复 · 10 | [规格](../2026-11-30-workbench-ux-repair/spec.md) · [U00–U09](../2026-11-30-workbench-ux-repair/plan.md) | [4f8bf797](../2026-11-30-workbench-ux-repair/prototype-review.md) | 标签栏、日期、表单、表格、属性与系统回收站，及任务、账本、邮件、自动化、扩展和网关页面。 |
 
-共享原语以界面修复原型的 `kit/` 为唯一来源，另三份原型复制同一版本，不各自发明日期框、对话框或表格。每份原型的走查与确认记在各自的 `prototype-review.md`。只有用户对具体版本、具体范围的明确认可才算确认。依赖某块界面的实现票，要等那一块确认后才开始。
+**第一批可领的工作。** 以下六项已有各自所需的输入。Lead 优先排能交出共享组件和解除跨单阻塞的票，按下节额度发放。任务的代码前置与取证前置分别列明。
 
-## 顺序与依据
-
-| 阶段 | 现在或何时可做 | 等待的产物与核实位置 |
+| 实施入口 | 第一份产物 | 后续可用者 |
 | --- | --- | --- |
-| A 原型与基线 | 四份原型；#18 M0、#19 01、#20 01 基线；界面修复 U00 的 Windows 基线（需要 Windows 机器，见缺口） | 无前置 |
-| B 底座 | 界面修复 U01（骨架、卡片、表单、数据表）与 U02（日期组件）；#20 02（SSH 移除本机 Shell、有界 Exec）；#19 02（连接 HC 并添加 machine）；#18 M1→M2→M3（隔离夹具） | U01/U02 等用户确认对应的原型区块；其余只等本 Change 的基线票 |
-| C 功能 | 界面修复 U03–U08；#19 03–06，再 08–09；#20 04–08；#18 先 M4→M7a→M9a（第一可用切片），再 M5、M7b、M8、M9b、M6、M10 | 见下方跨 Change 依赖 |
-| D 切换与外部入口 | #19 10 改名切换；#20 09 CLI/MCP/邀请 Web；#18 M5 切到 homecli 名称 | #19 10 需要 03/06/09；#20 09 需要 05–08 |
-| E 组合验收 | 同一候选版本上跑 #18 M11、#19 11、#20 10、界面修复 U09，再跑下方组合场景 | 全部成员的 D 阶段完成 |
+| [#18 M0](../2026-11-29-issue-18-knowledge-memory/tasks/M00-baseline.md) | 统一读写合同、Wiki 源到目标映射、隔离测试语料与探针记录 | M1 可依来源/治理合同推进。向量探针的测量限制记入 M6。 |
+| [#20 01](../2026-11-30-issue-20-ssh-workbench/tasks/01-baseline.md) | 主机/租约/策略样例、四节点拓扑与同条件测量基线 | 02 移除 SSH 私有本机 Shell。03 对已确认界面补上游实机对照。 |
+| [#19 01](../2026-11-30-issue-19-homecli/tasks/01-baseline.md) | HC 方法矩阵、双机身份、关闭后果及源码映射 | 02 验宿主 HC 与远端接入，07 将矩阵与已确认原型对齐。 |
+| [U01](../2026-11-30-workbench-ux-repair/tasks/U01-shared-layout.md) | 在 `packages/ui` 交付骨架、表单、表格、标签栏和 lint | 各模块按所用原语接入。 |
+| [U02](../2026-11-30-workbench-ux-repair/tasks/U02-date-time.md) | 统一日期组件、替换原生输入与共享调用点 | U04、U05、U07 及各模块日期表单。 |
+| [U00 剩余取证](../2026-11-30-workbench-ux-repair/evidences/U00-baseline-prototype.md) | Lead 用原版本留存 Windows 基线及参考项目同状态渲染，巡检未覆盖入口 | 为对应界面对照及 U09 签收提供原件。U01/U02 已取得所需原型。 |
 
-### 跨 Change 依赖
+## 资源与派发
 
-| 消费方的动作 | 需要的产物 | 提供方 | 解除条件 |
-| --- | --- | --- | --- |
-| #19 08/09、#20 05–08 的界面，#18 M4、M9a、M11 的界面，界面修复 U03–U08 | 共享原语与日期组件 | 界面修复 U01、U02 | 两票合入 `main` 且 lint 规则已生效。建议它们先于其他界面票合入，避免返工。 |
-| #19 03 删除随包 HC | SSH 不再依赖随包 HC | #20 02 | #20 02 已合入；或 #19 03 在同一提交让 SSH 本机 Shell 改用宿主 HC，等 #20 02 再删除（[#19 决策](../2026-11-30-issue-19-homecli/decisions.md#合入顺序与跨单接口)） |
-| #18 M3、#20 08、界面修复 U08 | 网关按资源组比较、合并与 CAS 保存 | 先实施的那一方落下通用部分 | 通用部分合入后，另两方在其上实现；用两种保存顺序加一次过期 revision 验证（[#18 决策](../2026-11-29-issue-18-knowledge-memory/decisions.md)） |
-| #18 M5 真实联调 | 按 machine 区分的原生历史分页端口 | #19 05 | 合同与分页样例先行，M5 可先实现；真实两机联调等 #19 05 合入 |
-| #18 M5/M10 的能力名 | `homecli.*` 名称 | #19 10 | #19 10 的同一提交里一并改 #18 的引用，不留别名 |
-| #18 M1 标签索引、M8 恢复场景、M4/M9a/M11 界面 | 系统回收站、YAML 标签、顶部属性面板 | 界面修复 U03 | U03 合入后 M8 用“系统回收站还原”验证；M1 的合同与索引可先行 |
-| #19 08 与 #20 05 | 共享 `TerminalView` | 两单共用 | 改动逐笔整合，不并行改同一文件；共同回归输入、IME、控制权与尺寸 |
+每次由同一 Lead 核对本机 `hc ls`、所有 CLI 进程树及其 cwd、`git worktree list --porcelain`，同时检查 `MemAvailable`、任务各级父 cgroup 的剩余量以及仓库、产物、依赖缓存、临时卷的空间和 inode。将其他 Huhu 会话一并计数。四个成员共用最多 7 个 Agent CLI（含 Lead）、4 个 worktree（含主检出）、1 个验证或重负载名额。多张票就绪时逐批开工。原型历史 worker 不代表本轮可分配名额。[项目指令](../../../../AGENTS.md) · [容量与实测方法](../../context/environment.md) · [实施角色](../../context/team/huhu-development.md)
 
-没有互相等待的闭环。homecli 与 SSH 插件之间只有上表第二行和共享 TerminalView 两处接触。
+- worker、worktree、单个定向单测启动前，系统和有限父 cgroup 各余至少 12 GiB。E2E、开发服务器、批量安装、构建、打包、全仓检查前各余至少 20 GiB。每卷至少余 40 GiB，磁盘使用率至多 85%，inode 至多 90%。运行中按项目的 6 GiB、OOM 与磁盘停机条件处置。
+- 实施者逐一运行受影响的单测文件，编写对应 E2E，并把 spec 与用例名交 Lead。Lead 串行运行定向 E2E、视觉对照与打包。本批次各成员共用同一验收检出。最终全量前回收已交付 worker，各完整套件在同一候选集中跑一次。Vitest 至多 3 个 worker，Playwright 1 个，全仓类型检查由 Lead 逐包串行执行。
+- 界面票开始改 HTML、CSS 或客户端 TS/JS 前，在拟改组件上执行项目指南的 `search` 和 `retrieve`。本机锁定 Electron 44.9.1，实读 Chromium 152.0.7977.167，桌面按该运行时核对，Web 按 Baseline Widely available；桌面能力走 `window.huhuHost`，共享组件走宿主接口。[前端指南](../../../skills/zh-modern-web-guidance/SKILL.md)
+- 每张票的实施与验收写回成员原票和完全同名的 `evidences/*.md`。Lead 每次更新本页接续点时核对前置产物、整合提交与下一批写入范围。候选全量、外部平台与真实服务的缺口写“未验证”。回收本任务的临时 worker、终端及额外检出后复查资源。
 
-## 资源与当前派发
+## 跨 Change 的写入归属与解除条件
 
-执行主机 `wta-ubuntu`，预算以[环境记录](../../context/environment.md)为准：同时最多 6 个 worker、4 个 worktree（含主检出）、同机 1 项重负载。四个成员共用这份预算，由 Lead 统一分配。
+| 提供方与产物 | 消费方何时使用 | Lead 核对 |
+| --- | --- | --- |
+| U01 维护共享骨架、标签栏、表格、表单及工作台/Notes 标签接入。U02 维护日期控件和现有日期调用点 | #19 08 接入 homecli 标签，#20 05 接入 SSH 标签并删除各自旧菜单。M4、M9a、U03–U08 及 #19/#20 的具体页面使用相应组件。日期仅约束实际使用它的部分 | 同一组件版本已在整合检出可用。U01、U02 若触及同一导出或 lint 注册，由 Lead 顺序整合。#19/#20 标签的菜单和溢出采用界面修复原型 §2.6。 |
+| [#20 02](../2026-11-30-issue-20-ssh-workbench/tasks/02-independent-runtime.md) 移除 Engine 的 `huhu-ssh-local` 与 SSH 私有本机入口 | [#19 03](../2026-11-30-issue-19-homecli/tasks/03-host-runtime.md) 可先写宿主发现与安装，移除随包 HC 须先收到 #20 02 的产物 | SSH 在缺 HC 且停用 homecli 时仍可远程工作；随后由 #19 删除下载器、锁、包内资源及注入。用户全局 Core、原生历史及 Agent 仍用的 PTY 均有明确所有者。 |
+| [#18 M3](../2026-11-29-issue-18-knowledge-memory/tasks/M03-authorization.md) 维护通用资源组补丁、合并、校验及全策略 revision CAS | [#20 08](../2026-11-30-issue-20-ssh-workbench/tasks/08-management-grants.md) 写 SSH 组、守卫和专用面板。[U08](../2026-11-30-workbench-ux-repair/tasks/U08-extensions-gateway.md) 写目录、筛选、批量操作与面板插槽。各自可先用当前契约的夹具 | 新策略交错保存两种顺序，过期写返回冲突，重读重试后其他组完好。只改资源也递增 revision。 |
+| [#19 05](../2026-11-30-issue-19-homecli/tasks/05-native-history.md) 提供按 machine/Core、provider/profile、原生 session 与来源修订分页的历史端口 | #18 M5 用相同合同样例先实现；真实双机读窗等 05。#19 10 在一次改名提交中更新当时所有 M5/M10 调用方，后到的票直接使用新名 | 两台机器同名会话返回不同原句，撤销一条来源即无法续读其游标。 |
+| [U03](../2026-11-30-workbench-ux-repair/tasks/U03-knowledge.md) 维护生产 YAML 标签解析/索引、顶部属性面板与系统删除通道 | #18 M1/M2 可先在隔离夹具落实来源/提交。M9a 接入属性面板；M8 用系统回收站还原验证墓碑，M11 做整合 | 受管字段只读，字符串或字符串数组可作标签；外部还原不放宽授权，不复活遗忘内容。 |
+| [#19 08](../2026-11-30-issue-19-homecli/tasks/08-terminal-canvas.md) 维护 `packages/ui` 的 TerminalView 公共变更 | #20 05 使用现有组件先接 SSH，遇到公共输入、IME、焦点、尺寸需求，由 #19 08 统一修改；两插件各自维护传输协议 | 用 HC attach 和 SSH channel 分别回归控制者、观察者、输入、尺寸；关闭视图后核对各自的真实运行对象。 |
 
-- **A 阶段派发。** 4 个前端 worker 各做一份原型（Claude Code `claude-sonnet-5-5`，`high`，按[团队文件](../../context/team/huhu-development.md)）。它们分别写入各自 Change 的 `prototype/` 目录，在主检出中工作，不需要额外 worktree，也不占重负载名额。Lead 负责浏览器走查和提交。
-- **A 阶段实际派发（2026-11-30 10:40 起）。** Herdr Core 终端 `t23s`（界面修复 + kit）、`t23t`（#19）、`t23v`（#20）、`t23w`（#18），均为 Claude Code 2.1.332 Sonnet 5.5 high。任务文件在 `temp/dev/2026-11-30-prototypes/herdr/`。启动时 `MemAvailable` 23.4 GiB。
-- **B 阶段起。** 每个实施 worker 在自己的 worktree 中工作，最多 3 个额外检出同时存在。`pnpm install`、E2E、构建都占唯一的重负载名额，由 Lead 串行排队。启动重负载前若 `MemAvailable` < 20 GiB，先回收已交付的空闲 worker。
+#18 首条可用路径是 M0 → M1 → M2 → M3 → M4 → M7a → M9a。M5、M6 自 M4 分支，M7b 需 M5 和 M7a，M8 需 M7b 和 M9a，随后 M9b 与 M10 按成员计划推进。#19 从 02 分出宿主运行时与目标工作区，05/06 各自交付历史与回执，08/09 接工作台，10 一次切名。#20 从 04 的四节点连接分出 05/06/07，08 交付管理授权，09 接上真实客户端。U03–U08 各自按所需共享组件领票。
 
-## 整体验收
+## 组合验收
 
-在同一候选版本上验证以下组合场景，结果引用各成员的报告：
+候选由 Lead 统一冻结。在四个成员同一份候选上，分别登记 [M11](../2026-11-29-issue-18-knowledge-memory/tasks/M11-workbench-release.md)、[#19 11](../2026-11-30-issue-19-homecli/tasks/11-candidate.md)、[#20 10](../2026-11-30-issue-20-ssh-workbench/tasks/10-candidate.md)、[U09](../2026-11-30-workbench-ux-repair/tasks/U09-windows-candidate.md) 的结果，共用已取得的制品、截图和运行记录。
 
-1. 停用 SSH 插件，在 homecli 添加两台远程机器、开 Agent、断线重挂、查历史。再停用 homecli，在 SSH 中经四跳登录、传文件、开隧道。两边互不影响。
-2. 在 homecli 产生的两台机器同名会话中，#18 只摄取获准的原句；撤销一条来源后不再读取。外部 Agent 经现有 MCP 完成 describe → auto search → read Wiki → 打开准确证据，与 CLI 得到相同版本。
-3. 知识库删除一条受管记忆文件，从系统回收站还原后，墓碑仍阻止它复活；属性面板中的 `huhu:`、`memory:` 只读；标签只来自 YAML。
-4. 网关能力目录、SSH 主机授权、记忆资源组三处交替保存，任何一处都不覆盖另两处的设置。
-5. 任务、自动化、账本、邮件、SSH、homecli、知识库中的日期输入、对话框和数据表都是同一套组件。
-6. Windows x64 安装包按界面修复规格 §1 的缩放与主题矩阵复验；macOS arm64 与 Linux x64 抽查。
+1. 停用 SSH 插件后，用 homecli 添加两台 HC machine、开 Agent、断线重挂并查历史。再在停用 homecli、缺 HC 的环境，用 SSH 经 A/B/C 登录 D，传输文件并验证隧道收发与回收。
+2. 在两台 machine 创建同名会话，知识库只摄取获准片段。撤销一条来源后，从现有 MCP 发现能力、自动检索、读 Wiki、打开准确修订，与普通 CLI 对照并复核撤权。
+3. 遗忘受管记忆、从系统回收站还原文件，检查墓碑、查询、Wiki 和导出。知识库标签只来自 YAML，属性面板对受管字段只读。
+4. 从网关能力目录、SSH 主机授权、知识资源组三处交替保存，覆盖并发冲突、重试和重开 Vault。
+5. 在使用相应控件的页面对照日期、表格、表单、标签和关闭后果。复制上游界面的票提供相同状态、主题、视口的上游与 Huhu 实际渲染，原型模拟只用于界面对齐。
+6. Windows 11 x64 安装包覆盖 100/125/150%、明暗主题、1280×800 与 1920×1080，另查 800×600 窄窗与 200% 文字放大。macOS arm64 与 Linux x64 按成员矩阵取证。Windows 使用可交互设备或具备实际缩放能力的 runner，记录 OS、制品与缩放；缺少该环境时相应格保持未验证。
 
-**已知缺口。** 本机是 Linux，Windows 实测需要用户的 Windows 机器，或 CI 的 Windows runner 加截图。U00 与 U09 的 Windows 部分届时再定执行方式。
+整批原件存入 `temp/dev/2026-11-30-program-workbench-wave/`。成员验收与组合场景全部有结果且达到交付终点后才写批次 `evidence.md`，引用成员报告。实施前的文档审查结论见 [review.md](review.md)。

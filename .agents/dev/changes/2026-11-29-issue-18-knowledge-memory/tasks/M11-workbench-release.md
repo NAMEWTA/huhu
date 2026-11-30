@@ -3,7 +3,7 @@
 各阶段已随里程碑交付必要界面，本票整合主题、窄窗、中文输入、Web/Electron 与三平台安装包，更新文档与台账，删除被替代的链路。Lead 在同一候选版本签收全部旅程与验收。
 
 - 规格定位：§2、§17–§23。行为与验收以[正式规格](../spec.md)为准。
-- 责任范围：Lead 集成；前端按团队角色实施。直接依赖：M0–M10 全部。
+- 责任范围：Lead 集成；前端按团队角色实施。M0–M10 全部整合后签收，最后汇入的分支为 [M6 混合检索](M06-hybrid-search.md)、[M9b Wiki 维护](M09b-wiki-maintenance.md)、[M10 Skills](M10-skills-clients.md)。跨模块验证使用 [U03 的属性、标签与系统删除](../../2026-11-30-workbench-ux-repair/tasks/U03-knowledge.md) 以及 [#19 10 的正式能力名](../../2026-11-30-issue-19-homecli/tasks/10-cutover.md)。
 - 对应验收：A01、A55、A56、A57、A58、A59、A60、A68、K23、K24；U01–U15 全部。跨入口最终签收归 M11。
 
 ## 实施入口

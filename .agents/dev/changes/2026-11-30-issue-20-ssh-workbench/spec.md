@@ -2,6 +2,10 @@
 
 在 Huhu Engine 只能直达 A 的环境中，用户能经 A、B、C 登录 D，打开终端、执行作业、收发文件、使用端口转发。桌面、获邀 Web、CLI 和 MCP 按各自主体使用同一配置、路由与授权。Issue §16 的 A01–G07 是逐项验收依据，分组及实施归属见[计划](plan.md) · [Issue 原文](source/issue-20.md)。
 
+由[批次调度](../2026-11-30-program-workbench-wave/program.md)统一派发、分配共享文件并组织同一候选的验收。界面采用用户确认的[原型 a7800215](prototype-review.md)。[复刻源码与绝对路径](../2026-11-30-program-workbench-wave/sources.md#ssh-工作台)列出可直接读取的本机文件及对应上游固定提交。
+
+按 [复刻源码与绝对路径](../2026-11-30-program-workbench-wave/sources.md#ssh-工作台) 中的固定文件，将 Termix 的主机树、逐跳状态、分栏、冲突处理和隧道表单移植到 Huhu SSH。Huhu 现有 `SshManager`、TS/ssh2 连接、SFTP 与转发服务继续负责实际操作，具体复刻范围按各票写入来源台账。
+
 ## 1. 从密码登录到逐跳连接
 
 | 情景 | 应看到的结果 |
@@ -48,7 +52,7 @@
 
 ## 5. 授权与外部入口
 
-保留现有“使用选定主机”的范围。新增可查看、可撤销、明确授予某主体的 Vault SSH 配置管理范围，结合工具开放、Task 委派、整条路由和当前策略分别判定。新对象尚无 ID 时用管理授权判断。新 ID/revision 返回后，同一主体可继续管理，其他主体和旧令牌不随之扩大。管理权不会代替逐跳信任或设备文件许可。策略按资源组更新、按 revision 比较并交换，保存 SSH 时须保留 #18 的资源组。[统一授权](../../../../packages/kernel/src/exposure.ts) · [#18 的授权票](../2026-11-29-issue-18-knowledge-memory/tasks/M03-authorization.md)
+保留现有“使用选定主机”的范围。新增可查看、可撤销、明确授予某主体的 Vault SSH 配置管理范围，结合工具开放、Task 委派、整条路由和当前策略分别判定。新对象尚无 ID 时用管理授权判断。新 ID/revision 返回后，同一主体可继续管理，其他主体和旧令牌不随之扩大。管理权不会代替逐跳信任或设备文件许可。策略按资源组更新、按 revision 比较并交换，由 #18 M3 提供通用保存接口，#20 08 注册 SSH 的使用与管理资源。遗漏的组保留原值，显式清空只作用于本组。[统一授权](../../../../packages/kernel/src/exposure.ts) · [#18 的授权票](../2026-11-29-issue-18-knowledge-memory/tasks/M03-authorization.md)
 
 | 用户动作 | 共用领域入口及返回 |
 | --- | --- |

@@ -1,10 +1,12 @@
 # M9b Wiki 规模与维护
 
-在首条闭环之上扩展到全库规模：更细的新主题路由与依赖优化、批量 finalize、缺口与冲突面板、版本与 rollback、full rebuild 的 shadow generation。Wiki 默认参与 Vault Git 同步，按导出许可剔除或阻止受限托管块（§12.2 第 12 条）。块级依赖按实际收益加入。
+在首条闭环之上扩展到全库规模：更细的新主题路由与依赖优化、批量 finalize、缺口与冲突面板、版本历史与 `wiki.restore` 的新发布、full rebuild 的 shadow generation。Wiki 默认参与 Vault Git 同步，按导出许可剔除或阻止受限托管块（§12.2 第 12 条）。块级依赖按实际收益加入。
 
 - 规格定位：§12.2 第 11–12 条、§14.3–§14.6、§18。行为与验收以[正式规格](../spec.md)为准。
 - 责任范围：Wiki 规模、维护与同步。直接依赖：[M8 时序、遗忘与恢复完善](M08-time-forget-restore.md)、[M9a 首条 Wiki 闭环](M09a-first-wiki.md)。
 - 对应验收：A45（规模）、A48（回滚）、A66、A72，回归 K10、K11。跨入口最终签收归 M11。
+
+[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#知识库)
 
 ## 实施入口
 

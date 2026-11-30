@@ -3,10 +3,12 @@
 把任务列表改成勾选完成、紧凑分组的待办列表，并让新建/编辑任务在一屏内完成。
 
 - **规格范围**　规格 §4，审计 T1、T2、F1。[规格](../spec.md) · [审计](../audit.md) · [决定](../decisions.md)
-- **直接依赖**　U01 的数据表与表单对话框；U02 的日期组件。
+- **直接依赖**　[U01](U01-shared-layout.md) 的共享表单/列表及 [U02](U02-date-time.md) 的日期组件。本页原型已确认。
 - **实施范围**　`plugins/tasks/src/ui` 的列表、看板中的状态控件、编辑对话框与样式；删除 `StatusSelect` 原生下拉。
 
 当前实现与参考：[TaskViews](../../../../../plugins/tasks/src/ui/TaskViews.tsx#L21) · [tasks.css](../../../../../plugins/tasks/src/ui/tasks.css#L25) · [TaskEditor](../../../../../plugins/tasks/src/ui/TaskEditor.tsx) · [Super Productivity task](https://github.com/johannesjo/super-productivity/blob/718aed4ce834705deb990a51e70785a87f2f3d76/src/app/features/tasks/task/task.component.html)。
+
+[复刻源码与绝对路径](../../2026-11-30-program-workbench-wave/sources.md#工作台界面)
 
 ## 验收
 
@@ -16,6 +18,6 @@
 
 ## 验证入口
 
-定向单测；任务 E2E 由 Lead 运行。不做兼容：被替换的旧实现、样式与测试在同一提交删除。
+实施者逐文件运行受影响的定向单测，现有入口为[任务筛选与分组](../../../../../plugins/tasks/test/ui-shared.test.ts)。Lead 串行运行[UX05 任务编辑](../../../../../tests/e2e/workflows/workbench-pages.spec.ts)。补勾选完成、撤销以及宽度和缩放下的创建流程。
 
 [本票验收报告](../evidences/U04-tasks.md)

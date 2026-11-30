@@ -1,9 +1,9 @@
 # M4 统一读与手动记忆
 
-实现 `knowledge.describe/search/read/context.get/check/cite`，先支持 `view=raw|memory|auto` 与 FTS 原文检索；`memory.remember/propose/review/correct/forget` 的基本状态迁移。把描述符的 title/description 贯通 discovery DTO 与 MCP `tools/list`，注册 `huhu://knowledge/*` 资源与 `knowledge-bootstrap` 提示。CLI 用同一个 `huhu call`。界面随本票交付：知识库的“全部资料 / 记忆”视图、全局搜索按类型区分的结果、记住与审核。
+实现 `knowledge.describe`、`knowledge.search`、`knowledge.read`、`knowledge.context.get/check` 与 `knowledge.cite`，先支持 `view=raw|memory|auto` 与 FTS 原文检索；`memory.remember/propose/review/correct/forget` 的基本状态迁移。把描述符的 title/description 贯通 discovery DTO 与 MCP `tools/list`，注册 `huhu://knowledge/*` 资源与 `knowledge-bootstrap` 提示。CLI 用同一个 `huhu call`。界面随本票交付：知识库的“全部资料 / 记忆”视图、全局搜索按类型区分的结果、记住与审核。
 
 - 规格定位：§2 U01/U04/U05/U12、§6–§9、§16、§18。行为与验收以[正式规格](../spec.md)为准。
-- 责任范围：Notes 统一读写与协议注册，含本阶段界面。直接依赖：[M3 授权与撤回底线](M03-authorization.md)。界面部分另等界面修复 U01、U02 合入，并以 #18 原型对应区块的用户确认为准。
+- 责任范围：Notes 统一读写与协议注册，含本阶段界面。直接依赖：[M3 授权与撤回底线](M03-authorization.md)。界面采用已确认的[原型](../prototype-review.md)，使用 U01 的表格/对话框。本票实际含日期控件的界面还需 U02。
 - 对应验收：A01、A12、A16、A17、A18、A53、A62、A64、A65、K03、K05、K06、K07。跨入口最终签收归 M11。
 
 ## 实施入口

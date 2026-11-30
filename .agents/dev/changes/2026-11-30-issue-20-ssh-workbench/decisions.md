@@ -1,6 +1,6 @@
 # #20 SSH 工作台决策记录
 
-2026-11-30（台北）核对 Issue、当前实现与已归档 #7。产品决定来自原文 §0–16。跨 Issue 的合入安排为本次规划建议。性能值与界面确认须在实施阶段取得。[来源](source/issue-20.md) · [现状](brief.md) · [规格](spec.md)
+2026-11-30（台北）核对 Issue、当前实现与已归档 #7。产品决定来自原文 §0–16。跨 Issue 的合入顺序已纳入[统一调度](../2026-11-30-program-workbench-wave/program.md)。用户已确认[界面基线](prototype-review.md)，性能值按 01 与 10 的相同条件测量。[来源](source/issue-20.md) · [现状](brief.md) · [规格](spec.md)
 
 | 采用的决定 | 为什么以及修改了什么 | 验收归属 |
 | --- | --- | --- |
@@ -20,11 +20,11 @@
 
 **与 homecli 分开（2026-11-30 用户决定）。** 用户明确：homecli 的远程机器（herdr-app 式、以 Agent CLI 为中心）与 SSH 插件（运维服务）是两个东西，两条线并行推进。SSH 不向 homecli 提供主机、凭据、信任或连接，也不为它开 relay 端口。homecli 不读取 SSH 的任何数据。[#19 的同一决定](../2026-11-30-issue-19-homecli/decisions.md#2026-11-30-用户决定homecli-远程机器与-ssh-插件分开)
 
-**本机入口。** 两单唯一的接触点是 SSH 自带的本机 Shell：`boot.ts` 为它单独装配的 `huhu-ssh-local` HerdrCore 用的是随包 HC。#20 §4.1 要求移除它，02 票负责。建议 02 先于 #19-03（删除随包 HC）合入。若 #19-03 先到，它在同一提交让该消费者改用宿主 HC 解析，02 再一并删除。两种顺序的共同判据：停用 homecli 且机器上没有 HC 时，SSH 的远程连接、传输和转发完整可用。若已有公共入口可引用，可提供导航，否则直接移出专属菜单。两份规格均不要求新建通用终端平台。[当前装配](../../../../apps/engine/src/boot.ts)
+**本机入口。** [02](tasks/02-independent-runtime.md) 移除 SSH 自带的本机 Shell、专用 `huhu-ssh-local` 装配与入口，保全 Agent 在用的 PTY。[#19 03](../2026-11-30-issue-19-homecli/tasks/03-host-runtime.md) 据此删除随包 HC。两边在各自插件停用场景回归。[当前装配](../../../../apps/engine/src/boot.ts)
 
-**授权资源组。** 建议 M3 负责通用按组比较、合并、CAS 与旧策略读取，08 负责 SSH 使用权/管理权与对应管理 UI。若 08 先实施，在同一共享改动落下 M3 所需的通用部分。只要该契约可用，后续均可独立开发。整合时用旧文件、两种编辑顺序及过期 revision，验证记忆授权和 SSH 选择都保留。[#18 决策](../2026-11-29-issue-18-knowledge-memory/decisions.md) · [当前设置 UI](../../../../packages/workbench/src/gateway/SshHostGrants.tsx)
+**授权资源组。** [#18 M3](../2026-11-29-issue-18-knowledge-memory/tasks/M03-authorization.md) 提供当前 schema 的通用按组比较、合并及 CAS。08 唯一负责 SSH 组的守卫与授权面板，U08 负责目录布局及挂载。用全新策略、只选主机、管理授权、两个保存顺序和一次过期 revision 核对结果。本次替换旧策略格式，用户可重新配置。[当前设置 UI](../../../../packages/workbench/src/gateway/SshHostGrants.tsx)
 
-**共享终端组件。** `packages/ui` 的 TerminalView 与 #19 共用，改动按候选逐笔整合，共同回归输入、IME、控制权与尺寸。SSH channel 的 ACK 与 HC 的 attach/credit 是两条独立协议。
+**共享终端组件。** #19 08 维护 TerminalView 的公共输入、IME、焦点与尺寸，05 维护 SSH 适配器与 channel ACK。两插件共用界面修复 U01 的标签栏，05 接入 SSH 工作区。
 
 ## 2026-11-30 用户截图反馈：信息架构
 
@@ -38,7 +38,7 @@
 | 主区再用 6 个页签（连接概览/交互终端/Exec/文件/审计/已知主机）切换，未连接时也全部显示 | L660–L665 | 连接后才出现会话相关页签。终端与文件按规格 §3 放在同一工作区分栏，不再拆成页签 |
 | “本地终端”入口 | L575 | 随 02 票移除 |
 
-03 原型按上表重排，再交用户确认。
+03 已按上表重排，用户确认的版本与实际待补对照见[原型记录](prototype-review.md)。
 
 ## 待实施验证
 

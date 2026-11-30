@@ -4,7 +4,7 @@
 
 - **规格范围**　P1，规格 §2–3，来源 §5、§6.1、§6.3 中关于 `--via` 的约束、§13.2。按 2026-11-30 用户决定，来源 §6.2 的 SSH 插件主机来源和 §6.3 的 relay 不再实施。[本地规格](../spec.md) · [决策](../decisions.md#2026-11-30-用户决定homecli-远程机器与-ssh-插件分开) · [原 Issue](../source/issue-19.md)
 - **直接依赖**　[01 冻结目标身份、功能对照和测量基线](01-baseline.md) 提供 machine/Core 与所有权样例、协商矩阵。
-- **实施范围**　@huhu/herdr-client 的连接与帧、Engine 装配，以及发起 `machine.add/list/login/update/rm` 的服务端口。不触碰 `plugins/ssh`。
+- **实施范围**　@huhu/herdr-client 的连接与帧、Engine 装配，以及适配固定协议中的 `machine.add/list/connect/rename/rm`。需要人工应答时启动可见的 `hc machine add/login` 终端，更新调用官方 `hc machine update`。[固定协议方法](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/schema/hc.openrpc.json) · [CLI 命令映射](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/crates/herdr-core/src/cli.rs)。不触碰 `plugins/ssh`。
 
 当前实现可从以下位置查阅。[client](../../../../../packages/herdr-client/src/client.ts) · [帧解码](../../../../../packages/herdr-client/src/frames.ts) · [现有 CLI](../../../../../apps/cli/src/main.ts)。上游行为参考：[HC machines 文档](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/docs/machines.md) · [machine 命令](https://github.com/herdrdev/herdr-core/blob/c0a21b938794657b4a1a02325d220c349630ef8d/docs/commands.md#hc-machine-add) · [herdr-app 机器状态与提示](https://github.com/herdrdev/herdr-app/blob/7cefd73be2560d98ebe758cd2e9019ca22e611b1/src/window.rs#L2215-L2227)。
 

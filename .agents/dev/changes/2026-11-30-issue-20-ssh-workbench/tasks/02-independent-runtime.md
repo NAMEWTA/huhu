@@ -4,7 +4,7 @@
 
 - **规格范围**　S1，规格 §2，主验 A01、F05、G01。[本地规格](../spec.md) · [原 Issue](../source/issue-20.md)
 - **直接依赖**　[01 冻结能力合同、来源和四节点基线](01-baseline.md) 提供连接身份、资源归属、输出及未知结果合同。
-- **实施范围**　Engine SSH 装配、远程连接/租约、Exec 与作业输出。查清本机入口、descriptor 与消费方再移除。保留其他模块的本机 PTY。
+- **实施范围**　Engine SSH 装配、远程连接/租约、Exec 与作业输出。查清本机入口、descriptor 与消费方再移除。保留其他模块的本机 PTY。把无 HC、停用 homecli 的结果交给 #19 03，随后由 #19 删除随包链。
 
 当前实现可从以下位置查阅。[装配](../../../../../apps/engine/src/boot.ts) · [本机 PTY](../../../../../plugins/ssh/src/engine/local-pty-herdr.ts) · [SshManager](../../../../../plugins/ssh/src/engine/manager.ts) · [ExecOutput](../../../../../plugins/ssh/src/engine/job-output.ts) · [公开作业](../../../../../plugins/ssh/src/engine/public-jobs.ts)。
 
