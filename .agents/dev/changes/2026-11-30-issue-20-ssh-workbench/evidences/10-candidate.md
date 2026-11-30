@@ -182,3 +182,18 @@ volta run --node 24.22.1 node scripts/measure-ssh-workbench.mjs --compare "$base
 | 正式 RSS、输入、吞吐和重复回收 | Lead 采集基线和候选。fake 结果用于核对驱动。 |
 | 真实主机、真实密钥、OpenSSH 四节点网络、真实远程机器、物理异机文件系统 | 未验证（用户自测）。 |
 | Windows、macOS，以及 Linux x64、Windows x64、macOS arm64 release 安装包 | 未验证（用户自测）。 |
+
+### 第三轮审查复核（task07）
+
+实施提交 `7d1baf0448eaec173c2b9b615d7914bece32e9fd`。并发阶段沿用 SSH 插件的 `socks` 客户端，终端实际收到至少 4096 字节负载后，向 Engine 的 SOCKS5 监听发送 CONNECT，经 D 把 32 字节随机挑战送达夹具服务。夹具回应 `HUHU-PROBE:` 加挑战原文后关闭连接。采样器逐字节核对 43 字节回执，记录请求和回执的 SHA-256，并要求回执早于终端结束标记。回环端口启停仍使用原 TCP 监听检查。
+
+在基线与候选的采样 JSON 加同一 `forwardTarget` 对象，含 D 可达的 `host` 和 `port`。专用应答端读满 32 字节后回送上述前缀和原文，再关闭连接。保持同一端点和相同路由条件，`--compare` 会比较配置条件并列出两侧探针结果。
+
+Linux 四跳 fake 验证目标只由 D 映射到 Unix socket，核对目的端收到的挑战、两份摘要和压力窗口中的回执。1 次试跑中回执在终端送出结束标记前返回，样本只用于确认脚本可用。
+
+- `HUHU_SSH_PERF_TEST_LOG=<采样 JSON 路径> pnpm exec vitest run plugins/ssh/test/candidate-perf.engine.test.ts`，1 通过。[review03-perf-final.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-perf-final.log)
+- `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[review03-ssh-typecheck.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-ssh-typecheck.log)
+
+原脚本只报告监听端口，新增断言在修复前失败。[review03-perf-red.log](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-perf-red.log) · [包含 32 字节载荷和 43 字节回执的采样](/home/wta/projects/huhu/temp/dev/2026-11-30-issue-20-ssh-workbench/09-client-journey/review03-perf-final.json)
+
+同一候选的正式延迟、吞吐、RSS 和真实 OpenSSH 四节点网络仍待采集。真实 SSH、Windows/macOS 和发布包为未验证（用户自测）。
