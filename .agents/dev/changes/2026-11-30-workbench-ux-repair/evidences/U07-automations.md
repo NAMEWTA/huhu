@@ -43,3 +43,25 @@
 
 - Linux 真实桌面的一屏布局、获邀 Web 窄屏、实际保存和改期交互、参考截图对照由 Lead 验收。实施者未启动 E2E。
 - Windows/macOS、真实 SSH 主机和密钥、真实远程 HC machine 与 release 打包，未验证（用户自测）。
+
+### task07 第二轮审查修复
+
+实施完成，待 Lead 验收。修复提交 `48dd9c7b8a1e6182742efd5a3b2fde41a98877bf`。
+
+按确认原型接受 1 至 1440 的整数分钟。90 分钟保存为 `@every 90m`，重开仍显示 90。以 Unix UTC 起点固定间隔边界，Engine 的预览、实时触发和重启补跑共用该边界，跨夏令时保持 90 分钟。可准确用五字段表达的原预设继续使用 Croner，时区仍用于界面展示。
+
+原型使用已确认的分钟输入。生产端复用现行规则表单、Croner、Scheduler 与计划预览。 [U07 复用台账](../../../../../docs/upstream/ledger.md#u07-自动化与提醒表单)
+
+命令使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1` 前缀，逐文件和逐包串行运行。
+
+- `pnpm exec vitest run plugins/automations/test/cron-presets.test.ts`，13 项通过。[task07-green-schedule.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-schedule.log)
+- `pnpm exec vitest run plugins/automations/test/scheduler.test.ts`，13 项通过。[task07-green-scheduler.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-scheduler.log)
+- `pnpm --filter @huhu/plugin-automations run typecheck`，0 错误。[task07-type-automations.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-type-automations.log)
+- 合并基线上的新增回归复现问题。[task07-red-schedule.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-red-schedule.log) · [task07-red-scheduler.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-red-scheduler.log)
+
+Lead 复跑以下 Playwright 用例。
+
+- `tests/e2e/workflows/automation-forms.spec.ts` · U07 保存 90 分钟间隔，预览与重开规则一致
+- `tests/e2e/workflows/automation-forms.spec.ts` · U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘要与保存计划一致
+
+未运行 Linux Playwright、截图、构建、打包和全量套件。Windows、macOS、真实 SSH 主机和密钥、真实远程 HC machine 及 release 打包未验证（用户自测）。

@@ -39,3 +39,25 @@
 ### Modern Web Guidance
 
 - 我给隧道编辑器的模式、端口和目标保留可见标签，并用原生字段组说明监听方和目的地。依据 forms 指南的 “use visible labels” 和 “use <fieldset> and <legend>”。
+
+### task07 第二轮审查修复
+
+实施完成，待 Lead 验收。修复提交 `5f6cac6b67d67bb858b440b36b78f90f28c135cf`。
+
+自动恢复独立把发生信号接入新实例，覆盖获取 SSH 租约、监听握手和发布前路由校验。取消时回收租约和监听，规则回到可恢复的中断状态。监听启用前解除发生信号与实例生命周期的关联。回归也核对旧请求取消时手动恢复和已交接监听可继续。
+
+复用 Automations 的发生信号以及 ForwardRuns 的监听和租约清理。 [发生执行入口](../../../../../plugins/ssh/src/engine/forward-plans.ts)
+
+命令使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock volta run --node 24.22.1` 前缀，逐文件和逐包串行运行。
+
+- `pnpm exec vitest run plugins/ssh/test/forward-runs.test.ts`，5 项通过。[task07-green-forward.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-forward.log)
+- `pnpm exec vitest run plugins/automations/test/periodic-plans.test.ts`，1 项通过。[task07-green-periodic.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-periodic.log)
+- `pnpm exec vitest run plugins/ssh/test/forwarding.engine.test.ts -t 'Automations manages a tunnel plan'`，1 项通过。[task07-green-forward-engine.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-green-forward-engine.log)
+- `pnpm --filter @huhu/plugin-ssh run typecheck`，0 错误。[task07-type-ssh.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-type-ssh.log)
+- 合并基线上的新增回归复现问题。[task07-red-forward.log](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U07-automations/task07-red-forward.log)
+
+Lead 复跑以下 Playwright 用例。
+
+- `tests/e2e/ssh/forwarding.spec.ts` · A10 Workbench forwards bytes in all four modes and releases each loopback listener
+
+未运行 Linux Playwright、截图、构建、打包和全量套件。Windows、macOS、真实 SSH 主机和密钥、真实远程 HC machine 及 release 打包未验证（用户自测）。
