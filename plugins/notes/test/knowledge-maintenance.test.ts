@@ -79,6 +79,36 @@ test("failures leave the input pending through retry and publish dead letter wit
   expect(await work.claim(snapshot(), "job", "repeat", 10_000, 500, () => true)).toBeUndefined();
 });
 
+test("daily budget waits survive three rollovers without consuming a failed attempt", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-budget-"));
+  const { catalog } = knowledgeFixture(dir.path);
+  let clock = now;
+  const work = new MaintenanceWork(catalog.writer, () => clock);
+  const view = () => catalog.writer.snapshot();
+  const current = () => true;
+  const unused = { calls: 0, chargedTokens: 0 };
+  const failed = await work.claim(view(), "batch", "first-failure", 500, 300, current);
+  await work.settle(failed!, "retry", { calls: 1, chargedTokens: 30 }, [], [], current, "timeout");
+  clock += 60_000;
+  for (let day = 0; day < 3; day++) {
+    const consumer = await work.claim(view(), "consumer-" + day, "consumer-" + day, 500, 450, current);
+    await work.settle(consumer!, "committed", { calls: 1, chargedTokens: 450 }, [], [], current);
+    const lease = await work.claim(view(), "batch", "budget-wait-" + day, 500, 300, current);
+    expect(lease?.usage.maxTokens).toBeLessThan(100);
+    const blocked = await work.settle(lease!, "blocked", unused, [], [], current, "daily-budget");
+    expect(blocked).toMatchObject({ state: "blocked", maintenance: { reason: "daily-budget", attempt: 1, usage: { calls: 0, chargedTokens: 0 } } });
+    const retryAt = Date.parse(blocked!.maintenance.retryAt!);
+    clock = retryAt - 1;
+    expect(await work.claim(view(), "batch", "early", 500, 300, current)).toBeUndefined();
+    clock = retryAt;
+  }
+  const resumed = await work.claim(view(), "batch", "resumed", 500, 300, current);
+  expect(resumed?.work.attempt).toBe(2);
+  expect(resumed?.usage).toMatchObject({ dayTokens: 0, maxTokens: 300 });
+  await work.settle(resumed!, "committed", { calls: 1, chargedTokens: 50 }, [], [], current);
+  expect(work.state(view(), "batch")?.state).toBe("done");
+});
+
 test("consolidation keeps an existing fact active pending a replacement decision and protects a locked note", () => {
   const prior = row("a");
   const candidate = row("b", { statement: "项目使用 GTK4", confirmed: false, origin: "third-party", status: "candidate" });
