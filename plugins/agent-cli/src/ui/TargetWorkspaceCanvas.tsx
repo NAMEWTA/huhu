@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
-import { Button, IconButton, TabStrip, TerminalView, stripTabId, type TerminalControl } from "@huhu/ui";
+import { Button, IconButton, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
 import { createRequestId, host, useEngine } from "@huhu/workbench";
 import type { MachineTerminalView } from "../shared/machines.js";
 import { leaves, movePane, replacePane, sessionPlacement, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
+import { ScopedTerminal } from "./ScopedTerminal.js";
 import { WorkspaceCanvas, type WorkspaceSession } from "./WorkspaceCanvas.js";
 import { WorkspaceCloseDialog, type ClosePreview, type CloseSelection } from "./WorkspaceCloseDialog.js";
 
@@ -18,13 +19,16 @@ function openLink(url: string) {
   else window.open(url, "_blank", "noopener,noreferrer");
 }
 
-export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connected }: {
+export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connected, requestedSession, onOpenLink, toolbar }: {
   scope: Scope;
   view: WorkspaceView;
   onView(view: WorkspaceView): void;
   onHide(): void;
   cli: { provider: string; path: string | null }[];
   connected: boolean;
+  requestedSession?: { id: string; request: string } | undefined;
+  onOpenLink?(link: string): void;
+  toolbar?: ReactNode;
 }) {
   const engine = useEngine();
   const idBase = useId();
@@ -151,6 +155,19 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
     setFocusTarget(location.leaf);
   }
 
+  useEffect(() => {
+    if (!requestedSession) return;
+    const location = sessionPlacement(view.layout, requestedSession.id);
+    if (location) {
+      select(location.tab);
+      setFocus((items) => ({ ...items, [location.tab]: location.leaf }));
+      setFocusTarget(location.leaf);
+    } else {
+      const terminal = parked.find(({ id }) => id === requestedSession.id);
+      if (terminal) setParkPreview(terminal);
+    }
+  }, [requestedSession, parked]);
+
   function chooseLaunch(position: WorkspaceTarget, from: HTMLElement) {
     launchTrigger.current = from;
     setLaunchPosition(position);
@@ -274,6 +291,7 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
           </details>}
           <IconButton icon={Plus} label="新建目标标签" disabled={!editable} onClick={(event) => { setParkPreview(undefined); chooseLaunch({ kind: "tab" }, event.currentTarget); }} />
           <Button disabled={!editable || !view.layout.tabs.length} onClick={(event) => requestClose({ kind: "space" }, event.currentTarget)}>关闭工作区视图</Button>
+          {toolbar}
         </>}
       />
     </div>
@@ -288,12 +306,12 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
         <Button onClick={() => setParkPreview(undefined)}>关闭预览</Button>
         <Button disabled={!editable || !controls[parkPreview.id]?.canInput} onClick={keep}>保留到工作区</Button>
       </div>
-      <TerminalView baseUrl={engine.endpoint.baseUrl} token={engine.endpoint.token} sessionId={parkPreview.id} ariaLabel={parkPreview.label}
-        scrollbackSearch onOpenLink={openLink} onTerminalControl={(control) => rememberControl(parkPreview.id, control)} />
+      <ScopedTerminal workspace={{ id: spaceId, revision: spaceRevision }} baseUrl={engine.endpoint.baseUrl} token={engine.endpoint.token} sessionId={parkPreview.id} ariaLabel={parkPreview.label}
+        scrollbackSearch onOpenLink={onOpenLink ?? openLink} onTerminalControl={(control) => rememberControl(parkPreview.id, control)} />
     </div>}
     {activePane && <div className="agent-workspace-panel agent-target-terminal" id={`${idBase}-panel`} role="tabpanel"
       aria-labelledby={stripTabId(idBase, activePane.id)} hidden={!!parkPreview || !tab}>
-      <WorkspaceCanvas pane={activePane.pane} visible={!!tab && !parkPreview} active={active?.id ?? null} zoom={leaves(activePane.pane).some(({ id }) => id === zoom) ? zoom : null} cached={cached}
+      <WorkspaceCanvas workspace={{ id: spaceId, revision: spaceRevision }} pane={activePane.pane} visible={!!tab && !parkPreview} active={active?.id ?? null} zoom={leaves(activePane.pane).some(({ id }) => id === zoom) ? zoom : null} cached={cached}
         retained={moving?.pane ?? null} sessions={sessions} endpoint={engine.endpoint}
         editable={editable} launchable={editable} showReview={false}
         onFocus={(leaf) => { if (tab) setFocus((items) => ({ ...items, [tab.id]: leaf })); }}
@@ -317,7 +335,7 @@ export function TargetWorkspaceCanvas({ scope, view, onView, onHide, cli, connec
         onZoom={(id) => { if (tab) setZoom((items) => ({ ...items, [tab.id]: zoom === id ? null : id })); }}
         onClose={(leaf, from) => { if (tab) requestClose({ kind: "pane", tab: tab.id, leaf }, from); }}
         onPark={park}
-        onOpenLink={openLink}
+        onOpenLink={onOpenLink ?? openLink}
         canControl={(id) => {
           const leaf = leaves(activePane.pane).find((item) => item.id === id);
           return !!(leaf?.sessionId && controls[leaf.sessionId]?.canInput);

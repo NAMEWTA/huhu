@@ -1,4 +1,4 @@
-import { Button } from "@huhu/ui";
+import { Button, Dialog } from "@huhu/ui";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { FolderOpen, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
@@ -13,6 +13,7 @@ export function WorkspaceWorktrees({ space, onSpace }: { space: Space; onSpace(s
   const [branch, setBranch] = useState("");
   const [destination, setDestination] = useState("");
   const [pending, setPending] = useState(false);
+  const [removal, setRemoval] = useState<{ root: string; dirty: string[]; unpushed: string[]; revision: string }>();
   const [error, setError] = useState<string | null>(null);
 
   async function perform(input: { root: string } | { dir: string; branch: string }) {
@@ -48,7 +49,7 @@ export function WorkspaceWorktrees({ space, onSpace }: { space: Space; onSpace(s
       </div>
       {listing.isError ? <p role="alert">{listing.error.message}</p> : null}
       {listing.isFetching && !listing.data ? <p role="status">正在读取 Git worktree…</p> : null}
-      {listing.data?.worktrees.map((tree) => (
+      {listing.data?.worktrees.map((tree, index) => (
         <div className="row" key={tree.root}>
           <div className="hu-flex-fill">
             <strong>{tree.branch ?? "分离 HEAD"}</strong>
@@ -60,6 +61,11 @@ export function WorkspaceWorktrees({ space, onSpace }: { space: Space; onSpace(s
           <Button disabled={pending || listing.isError || tree.availability !== "available"} onClick={() => void perform({ root: tree.root })}>
             打开工作区
           </Button>
+          {index > 0 && tree.root !== space.root && tree.availability === "available" ? <Button disabled={pending} onClick={() => {
+            setError(null);
+            void engine.call<NonNullable<typeof removal>>("agent.workbench.worktreeRemoval", { ...source, root: tree.root }).then(setRemoval,
+              (cause: Error) => setError(cause.message));
+          }}>移除…</Button> : null}
         </div>
       ))}
       {listing.data ? (
@@ -85,7 +91,22 @@ export function WorkspaceWorktrees({ space, onSpace }: { space: Space; onSpace(s
           </Button>
         </form>
       ) : null}
-      {error ? <p role="alert">{error}</p> : null}
+      {error && !removal ? <p role="alert">{error}</p> : null}
+      {removal ? <Dialog open title="移除本机 worktree？" error={error} onClose={() => { if (!pending) setRemoval(undefined); }} actions={<>
+        <Button disabled={pending} onClick={() => setRemoval(undefined)}>取消</Button>
+        <Button variant="danger" disabled={pending || removal.dirty.length > 0} onClick={() => {
+          setError(null);
+          setPending(true);
+          void engine.call("agent.workbench.removeWorktree", { ...source, root: removal.root, revision: removal.revision }, { write: true }).then(
+            () => { setRemoval(undefined); void listing.refetch(); },
+            (cause: Error) => setError(cause.message),
+          ).finally(() => setPending(false));
+        }}>移除 worktree</Button>
+      </>}>
+        <p>{removal.root} · 分支保留</p>
+        {removal.unpushed.length > 0 ? <><strong>未推送提交</strong><ul>{removal.unpushed.map((commit) => <li key={commit}>{commit}</li>)}</ul></> : null}
+        {removal.dirty.length > 0 ? <><p>请先提交或移走下列文件。</p><ul>{removal.dirty.map((file) => <li key={file}>{file}</li>)}</ul></> : null}
+      </Dialog> : null}
     </section>
   );
 }

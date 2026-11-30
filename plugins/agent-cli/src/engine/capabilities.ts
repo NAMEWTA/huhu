@@ -7,6 +7,10 @@ import { agentEnvironmentDescriptors } from "./launch-environment.js";
 import { publicAgentTool } from "./tool-access.js";
 import { agentWorkspaceFileDescriptors } from "./workspace-files.js";
 import { agentWorkspaceLayoutDescriptors } from "./workspace-layout.js";
+import { workbenchAgentDescriptors } from "./workbench-agents.js";
+import { workbenchChangeDescriptors } from "./workbench-changes.js";
+import { workbenchTemplateDescriptors } from "./workbench-templates.js";
+import { workbenchTransferDescriptor } from "./workbench-transfer.js";
 import { agentWorkspaceWorktreeDescriptors } from "./workspace-worktrees.js";
 import { targetWorkspaceDescriptors } from "./target-workspace-capabilities.js";
 import { nativeHistoryDescriptors } from "./history/history-capabilities.js";
@@ -520,6 +524,10 @@ export const agentToolDescriptors = [
   ...Object.values(agentWorkspaceLayoutDescriptors),
   ...Object.values(agentWorkspaceFileDescriptors),
   ...Object.values(agentWorkspaceWorktreeDescriptors),
+  ...Object.values(workbenchAgentDescriptors),
+  ...Object.values(workbenchChangeDescriptors),
+  ...workbenchTemplateDescriptors,
+  workbenchTransferDescriptor,
   ...Object.values(machineDescriptors),
   ...Object.values(runtimeDescriptors),
   ...Object.values(targetWorkspaceDescriptors),

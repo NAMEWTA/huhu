@@ -198,6 +198,13 @@ export class HcMachines {
       { on: row.id, ...(cwd && { cwd }), ...params }, { cwd, program, kind: "workspace" }, controlled);
   }
 
+  async launchLocalTemplate(cwd: string, id: string, template: string, signal?: AbortSignal) {
+    const current = await this.ready(signal);
+    const { templates } = await current.client.call<{ templates: { name: string; error?: string }[] }>("templates.list", {}, current.signal);
+    if (!templates.some(({ name, error }) => name === template && !error)) throw errors.notFound("所选目标的 HC 模板不可用");
+    return this.run(current, id, template, null, { argv: [template], cwd }, { cwd, template });
+  }
+
   private async maintenance(current: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, args: string[], target?: string) {
     const executable = this.core.executable() ?? await this.core.prepareExecutable();
     return this.run(current, id, label, null, { argv: [executable, ...args], env: this.core.commandEnvironment() }, { args, target });

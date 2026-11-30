@@ -19,7 +19,10 @@ const terminalId = () => `hc-terminal-${createRequestId()}`;
 const select = ({ id, name }: MachineStatus) => ({ id, name });
 const stateLabel: Record<string, string> = { connected: "已连接", connecting: "连接中", needs_login: "需要登录", needs_update: "需要更新", unreachable: "离线" };
 
-export function HcMachinesDialog({ desktop, localSpaces, onLocalSpace }: { desktop: boolean; localSpaces: Space[]; onLocalSpace(id: string): void }) {
+export function HcMachinesDialog({ desktop, localSpaces, onLocalSpace, requestedMachine, onChanged }: {
+  desktop: boolean; localSpaces: Space[]; onLocalSpace(id: string): void;
+  requestedMachine?: { id: string; request: string } | undefined; onChanged?(): void;
+}) {
   const engine = useEngine();
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<MachineList>();
@@ -35,6 +38,11 @@ export function HcMachinesDialog({ desktop, localSpaces, onLocalSpace }: { deskt
   const [attachVersion, setAttachVersion] = useState(0);
   const [lost, setLost] = useState(false);
   const aliases = useId();
+  useEffect(() => {
+    if (!desktop || !requestedMachine) return;
+    setWorkspaceMachine(requestedMachine.id);
+    setOpen(true);
+  }, [desktop, requestedMachine]);
 
   useEffect(() => {
     if (!open) return;
@@ -65,6 +73,7 @@ export function HcMachinesDialog({ desktop, localSpaces, onLocalSpace }: { deskt
     try {
       await work();
       setSnapshot(await engine.call<MachineList>("homecli.machines.list", {}));
+      onChanged?.();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -145,8 +154,8 @@ export function HcMachinesDialog({ desktop, localSpaces, onLocalSpace }: { deskt
           setOptions(await engine.call<Options>("homecli.machines.options", {}));
           await engine.call("homecli.machines.open", {}, { write: true });
         });
-      }}>HC 机器</Button>
-      <Dialog open={open} title="HC 机器" wide error={error} onClose={() => setOpen(false)}>
+      }} aria-label="添加机器（HC 机器）">添加机器</Button>
+      <Dialog open={open} title="HC 机器" wide error={error} onClose={() => { setOpen(false); onChanged?.(); }}>
         {snapshot ? <p>Engine 主机 · {snapshot.engineHost}</p> : null}
         {snapshot?.core ? <p>{snapshot.core.host} · HC {snapshot.core.version} · {snapshot.ownership === "borrowed" ? "借用 Core" : "受管 Core"}</p> : null}
         {localSpaces.length ? <ul aria-label="本机工作区">

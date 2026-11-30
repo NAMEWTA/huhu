@@ -175,6 +175,13 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     await expect(worktree).toBeVisible();
     await worktree.getByRole("button", { name: "移除", exact: true }).click();
     await removal.getByRole("checkbox", { name: /确认移除该目录/ }).check();
+    core.write("host-box", "linked/dirty.txt", "same file saved after confirmation\n");
+    await removal.getByRole("button", { name: "确认移除", exact: true }).click();
+    await expect(removal.getByRole("alert")).toBeVisible();
+    await removal.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(worktree).toBeVisible();
+    await worktree.getByRole("button", { name: "移除", exact: true }).click();
+    await removal.getByRole("checkbox", { name: /确认移除该目录/ }).check();
     await removal.getByRole("button", { name: "确认移除", exact: true }).click();
     await expect(worktree).toHaveCount(0);
   } finally {
@@ -279,4 +286,51 @@ test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端
   } finally {
     try { await app?.close(); } finally { await core.close(); }
   }
+});
+
+test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定位原终端", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    for (const name of ["box", "lab"]) {
+      await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+      const space = await desktopCall<{ id: string; revision: number }>(page, "homecli.workspaces.save", { machineId: `host-${name}`, name: `项目 ${name}`, directory: "/srv/app" });
+      await desktopCall(page, "homecli.workspaces.launch", { spaceId: space.id, spaceRevision: space.revision, provider: "shell", id: id() });
+      const origin = core.terminals.get(`${name}/t3`)!;
+      Object.assign(origin, { title: "同名 Agent", status: { state: "blocked", app: "codex" }, status_ms: 1_796_024_100_000 });
+      const child = { ...origin, address: `${name}/t9`, pid: 4890, created_ms: origin.created_ms + 100, labels: {} };
+      Object.assign(child, { parent: origin.address, title: "原 Agent 的子项", status: { state: "working", app: "pi" } });
+      core.terminals.set(child.address, child);
+    }
+    await page.getByRole("button", { name: "Agent CLI", exact: true }).first().click();
+    await expect(page.getByRole("complementary", { name: "会话历史", exact: true })).toHaveCount(0);
+    for (const name of ["box", "lab"]) {
+      await page.getByRole("button", { name: `项目 ${name}`, exact: true }).click();
+      await page.getByRole("button", { name: "Files", exact: true }).click();
+      const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
+      await files.getByRole("button", { name: "readme.txt", exact: true }).click();
+      await expect(files.getByLabel("所选文件")).toContainText(`host-${name} content`);
+      await files.getByRole("button", { name: "关闭 工作区文件" }).click();
+      const agents = page.getByRole("region", { name: "Agents", exact: true });
+      await expect(agents.getByRole("button", { name: /^同名 Agent/ })).toHaveAttribute("title", new RegExp(`${name}/t3`));
+      await agents.getByRole("button", { name: /原 Agent 的子项/ }).click();
+      const peek = page.getByRole("region", { name: "Peek", exact: true });
+      await expect(peek.getByLabel("只读终端屏幕")).toContainText(`${name}/t9`);
+      await peek.getByRole("button", { name: "固定", exact: true }).click();
+      await expect(peek.getByRole("button", { name: "取消固定", exact: true })).toBeEnabled();
+      await peek.getByRole("button", { name: "关闭 Peek" }).click();
+      await page.getByRole("button", { name: "搜索工作区或 Agent" }).click();
+      const search = page.getByRole("dialog", { name: "转到工作区或 Agent" });
+      await search.getByRole("searchbox").fill("同名 Agent");
+      await search.getByRole("button", { name: new RegExp(`${name}/t3`) }).click();
+      await expect(page.getByRole("region", { name: "目标终端画布" }).getByRole("tabpanel")).toBeVisible();
+    }
+    await page.setViewportSize({ width: 800, height: 600 });
+    const active = page.getByRole("region", { name: "项目 lab", exact: true });
+    await active.getByRole("button", { name: "Files", exact: true }).click();
+    await page.getByRole("button", { name: "关闭 工作区文件" }).click();
+    await expect(active.getByRole("tabpanel").getByRole("application")).toBeVisible();
+  } finally { try { await app?.close(); } finally { await core.close(); } }
 });

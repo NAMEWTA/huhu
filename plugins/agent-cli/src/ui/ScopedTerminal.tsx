@@ -1,0 +1,169 @@
+import { Button, TerminalView, type TerminalControl, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
+import { useEngine } from "@huhu/workbench";
+import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+export type TerminalWorkspace = { id: string; revision: number };
+
+export function quoteTerminalPath(path: string, shell: "posix" | "powershell") {
+  if (!path || /\p{Cc}/u.test(path)) return undefined;
+  return "'" + path.replaceAll("'", shell === "powershell" ? "''" : "'\\''") + "' ";
+}
+
+function encoded(bytes: Uint8Array) {
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += 8192) chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)));
+  return btoa(chunks.join(""));
+}
+
+export function ScopedTerminal({ workspace, ...props }: TerminalViewProps & { workspace?: TerminalWorkspace | undefined }) {
+  return workspace ? <ControlledScopedTerminal workspace={workspace} {...props} /> : <TerminalView {...props} />;
+}
+
+function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: TerminalViewProps & { workspace: TerminalWorkspace }) {
+  const engine = useEngine();
+  const preferences = useTerminalPreferences();
+  const display = useMemo(() => terminalDisplay(preferences), [preferences]);
+  const input = useRef<TerminalInput | undefined>(undefined);
+  const control = useRef<TerminalControl | undefined>(undefined);
+  const [feedback, setFeedback] = useState<string>();
+  const busy = useRef(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; selection: string }>();
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setMenu(undefined);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [menu]);
+  const setInput = useCallback((next: TerminalInput | undefined) => {
+    input.current = next;
+  }, []);
+
+  async function receive(files: File[]) {
+    if (busy.current) return;
+    const authority = control.current;
+    const send = input.current;
+    if (!authority?.canInput || !send) {
+      setFeedback("当前终端处于观察模式。");
+      return;
+    }
+    busy.current = true;
+    const paths: string[] = [];
+    const failures: string[] = [];
+    for (const file of files.slice(0, 8)) {
+      if (control.current?.id !== authority.id || input.current !== send) break;
+      try {
+        if (file.size > 3 * 1024 * 1024) throw new Error("文件超过 3 MiB");
+        const result = await engine.call<{ path: string; shell: "posix" | "powershell" }>(
+          "agent.workbench.terminalFile",
+          {
+            spaceId: workspace.id,
+            spaceRevision: workspace.revision,
+            sessionId: props.sessionId,
+            controlId: authority.id,
+            name: file.name || "clipboard.png",
+            data: encoded(new Uint8Array(await file.arrayBuffer())),
+          },
+          { write: true },
+        );
+        const path = quoteTerminalPath(result.path, result.shell);
+        if (!path) throw new Error("目标路径包含控制字符");
+        paths.push(path);
+      } catch (cause) {
+        failures.push(`${file.name || "剪贴板"} · ${cause instanceof Error ? cause.message : String(cause)}`);
+      }
+    }
+    busy.current = false;
+    const sent = paths.length > 0 && control.current?.id === authority.id && input.current === send && send(paths.join(""), false) === "sent";
+    setFeedback([sent ? `已插入 ${paths.length} 个目标路径` : paths.length ? "文件已送达，原终端当前无法输入。" : "", ...failures, ...(files.length > 8 ? ["每次最多处理 8 个文件。"] : [])].filter(Boolean).join(" · "));
+  }
+
+  return (
+    <div
+      className="agent-scoped-terminal"
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.files.length) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const directory = [...event.dataTransfer.items].some((item) => item.webkitGetAsEntry?.()?.isDirectory);
+        if (directory) setFeedback("请拖入文件。暂不支持复制目录。");
+        else void receive([...event.dataTransfer.files]);
+      }}
+      onPasteCapture={(event) => {
+        if (!event.clipboardData.files.length || event.clipboardData.getData("text/plain")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void receive([...event.clipboardData.files]);
+      }}
+    >
+      <TerminalView
+        {...props}
+        displayOptions={display}
+        {...(preferences.bell && { onBell: () => setFeedback("终端响铃") })}
+        referenceLinks
+        onContextRequest={setMenu}
+        onTerminalInput={setInput}
+        onTerminalControl={(next) => {
+          control.current = next;
+          onTerminalControl?.(next);
+        }}
+      />
+      {menu && (
+        <div
+          ref={menuRef}
+          role="group"
+          aria-label="终端操作"
+          className="agent-terminal-context"
+          style={{ left: Math.max(0, Math.min(menu.x, window.innerWidth - 174)), top: Math.max(0, Math.min(menu.y, window.innerHeight - 92)) }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setMenu(undefined);
+              event.stopPropagation();
+            }
+          }}
+        >
+          <Button
+            disabled={!menu.selection}
+            onClick={() => {
+              void navigator.clipboard?.writeText(menu.selection).catch(() => setFeedback("无法写入剪贴板。"));
+              setMenu(undefined);
+            }}
+          >
+            复制选区
+          </Button>
+          <Button
+            disabled={!control.current?.canInput}
+            onClick={() => {
+              const original = input.current;
+              setMenu(undefined);
+              if (!navigator.clipboard?.readText) {
+                setFeedback("请使用终端的系统粘贴快捷键。");
+                return;
+              }
+              void navigator.clipboard
+                .readText()
+                .then((text) => {
+                  if (original !== input.current || original?.(text, false) !== "sent") setFeedback("粘贴未送达。");
+                })
+                .catch(() => setFeedback("请使用终端的系统粘贴快捷键。"));
+            }}
+          >
+            粘贴文本
+          </Button>
+        </div>
+      )}
+      {feedback && (
+        <p className="agent-terminal-transfer-status" role="status">
+          {feedback}
+        </p>
+      )}
+    </div>
+  );
+}

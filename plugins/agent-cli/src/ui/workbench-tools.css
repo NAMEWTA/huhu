@@ -1,0 +1,275 @@
+@layer modules {
+  .agent-workbench-root {
+    container: agent-workbench / inline-size;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .agent-workbench-root > .hu-module-layout.agent-layout {
+    --agent-sidebar-width: 14.5rem;
+    display: grid;
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    grid-template-columns: var(--agent-sidebar-width) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .agent-workbench-root > .hu-module-layout.agent-layout.agent-sidebar-hidden {
+    --agent-sidebar-width: 0rem;
+  }
+
+  .agent-workbench-root > .agent-layout.agent-aux-open {
+    grid-template-columns: var(--agent-sidebar-width) minmax(0, 1fr) minmax(16rem, 22rem);
+  }
+
+  .agent-workbench-root .hu-v9-session-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .agent-workbench-root .agent-spaces {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    border-inline-end: 1px solid var(--line);
+  }
+
+  .agent-workbench-root .agent-spaces[hidden],
+  .agent-workbench-root [hidden] {
+    display: none;
+  }
+
+  .agent-tools-sidebar-scroll {
+    display: grid;
+    grid-template-rows: minmax(6rem, 1fr) minmax(6rem, 1fr);
+    min-height: 0;
+    flex: 1;
+  }
+
+  .agent-tools-section {
+    padding: 0.375rem;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .agent-tools-section-head {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.25rem 0.375rem;
+  }
+
+  .agent-tools-section-head :is(strong, code):first-child {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .agent-tools-tree,
+  .agent-tools-command-list {
+    display: grid;
+    list-style: none;
+    padding: 0;
+    margin: 0.25rem 0;
+    min-width: 0;
+  }
+
+  .agent-tools-tree-children {
+    margin-inline-start: 1rem;
+  }
+  .agent-tools-tree-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .agent-tools-tree-row > svg {
+    flex: none;
+  }
+
+  .agent-tools-item {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    text-align: start;
+    gap: 0.375rem;
+    padding: 0.25rem 0.375rem;
+    min-width: 0;
+    min-height: 1.75rem;
+    inline-size: 100%;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    border-radius: var(--radius-button-primary);
+  }
+
+  .agent-tools-item > svg {
+    flex: none;
+  }
+  .agent-tools-item > :is(span, strong) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .agent-tools-item > small,
+  .agent-tools-muted {
+    color: var(--muted);
+  }
+  .agent-tools-item:hover,
+  .agent-tools-item[aria-pressed="true"],
+  .agent-tools-item[aria-current],
+  .agent-tools-item[data-agent-command-active="true"] {
+    background: var(--muted-bg);
+  }
+
+  .agent-tools-command-list {
+    max-height: 55dvh;
+    overflow: auto;
+  }
+
+  .agent-workbench-auxiliary {
+    grid-column: 3;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--panel);
+    border-inline-start: 1px solid var(--line);
+    z-index: 2;
+  }
+
+  .agent-tools-scroll {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 0.375rem;
+  }
+
+  .agent-tools-panel-section,
+  .agent-tools-worktree {
+    display: grid;
+    min-width: 0;
+    gap: 0.375rem;
+  }
+  .agent-tools-panel-section :is(pre, code, h3),
+  .agent-tools-worktree code {
+    overflow-wrap: anywhere;
+  }
+  .agent-tools-panel-section pre,
+  .agent-tools-peek pre {
+    overflow: auto;
+    margin: 0;
+    max-height: 20rem;
+    white-space: pre-wrap;
+  }
+  .agent-main-tools {
+    flex: none;
+  }
+  .agent-tools-peek {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.375rem;
+    border: 1px solid var(--line);
+    min-height: 0;
+  }
+
+  .agent-workbench-root .agent-workbench-footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 1.5rem;
+    padding-inline: 0.5rem;
+    gap: 0.5rem;
+    border-block-start: 1px solid var(--line);
+    color: var(--muted);
+  }
+
+  .agent-scoped-terminal {
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+  .agent-terminal-transfer-status {
+    position: absolute;
+    inset: auto 0.25rem 0.25rem;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    background: var(--panel);
+    color: var(--text);
+    pointer-events: none;
+  }
+
+  @container agent-workbench (max-width: 67rem) {
+    .agent-workbench-root > .agent-layout.agent-aux-open {
+      grid-template-columns: var(--agent-sidebar-width) minmax(0, 1fr);
+    }
+    .agent-workbench-auxiliary {
+      position: absolute;
+      inset: 0 0 0 auto;
+      inline-size: min(22rem, 86%);
+      box-shadow: var(--shadow-popover);
+    }
+  }
+
+  @container agent-workbench (max-width: 40rem) {
+    .agent-workbench-root > .hu-module-layout.agent-layout:not(.agent-sidebar-hidden) {
+      --agent-sidebar-width: 10rem;
+    }
+  }
+}
+
+@layer modules {
+  .agent-workbench-root .agent-tools-peek {
+    position: absolute;
+    inset: auto auto 1.75rem calc(var(--agent-sidebar-width) + 0.5rem);
+    z-index: 3;
+    inline-size: min(29rem, 80%);
+    max-block-size: 75%;
+    overflow: auto;
+    background: var(--panel);
+  }
+  .agent-workbench-root .agent-workbench-template {
+    min-height: 50vh;
+  }
+}
+
+@layer modules {
+  .agent-terminal-context {
+    position: fixed;
+    z-index: 8;
+    display: grid;
+    gap: 0.125rem;
+    padding: 0.25rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+}
+
+@layer modules {
+  .agent-history-transcript {
+    display: grid;
+    gap: 0.625rem;
+    max-height: 55dvh;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

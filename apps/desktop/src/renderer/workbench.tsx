@@ -3,7 +3,7 @@ import "@huhu/workbench/shell.css";
 import { appearanceController, EmptyState } from "@huhu/ui";
 import { contributions as agentGuideUi } from "@huhu/plugin-agent-guide/ui";
 import { contributions as automationsUi, InboxScheduleDialog, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
-import { contributions as agentCliUi } from "@huhu/plugin-agent-cli/ui";
+import { createAgentCliContributions } from "@huhu/plugin-agent-cli/ui";
 import { contributions as inboxUi, requestOpenCapture } from "@huhu/plugin-inbox/ui";
 import { createLedgerContributions } from "@huhu/plugin-ledger/ui";
 import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
@@ -173,7 +173,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
     );
     r.register(createMailContributions(() => ui.getState().openModule("mail")));
     r.register(safeUi);
-    r.register(agentCliUi);
+    r.register(createAgentCliContributions(() => ui.getState().openModule("agent-cli")));
     r.register(automationsUi);
     r.register(sshUi);
     r.register(versioningUi);

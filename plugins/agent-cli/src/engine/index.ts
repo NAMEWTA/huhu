@@ -53,6 +53,10 @@ import { InteractiveEnvironment } from "./interactive-environment.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
 import { registerWorkspaceWorktrees } from "./workspace-worktrees.js";
+import { registerWorkbenchAgents } from "./workbench-agents.js";
+import { registerWorkbenchChanges } from "./workbench-changes.js";
+import { registerWorkbenchTemplates } from "./workbench-templates.js";
+import { registerWorkbenchTransfer } from "./workbench-transfer.js";
 import { HcHostRuntime } from "./hc-host-runtime.js";
 import { TargetWorkspaces } from "./target-workspaces.js";
 import { registerTargetWorkspaces } from "./target-workspace-capabilities.js";
@@ -107,6 +111,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
   spaces.ensureDefault(root); // 首次进入：默认以 Vault 根为目录的 Space
   registerWorkspaceFiles(api, spaces);
   registerWorkspaceWorktrees(api, spaces);
+  registerWorkbenchChanges(api, spaces);
   const settingsStore = new AgentSettingsStore(path.join(api.vault.stateDir, "agent-cli", "agents.json"));
   const codex = opts.codexDispatch && new CodexDispatch(opts.codexDispatch, () => settingsStore.get());
   const detector = new AgentDetector({ settings: () => settingsStore.get() });
@@ -595,6 +600,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: AgentCliOptions = {}): {
   const historyProjection = new HistoryProjection(lifetime.signal);
   const nativeHistory = new NativeHistory(historyFiles({ core, spaces, projection: historyProjection, vaultId, env: historyScanEnvironment, ...(opts.history?.home && { home: opts.history.home }) }));
   registerNativeHistory(api, nativeHistory, core, spaces, machines, targetWorkspaces, pins);
+  registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces);
+  registerWorkbenchTemplates(api, spaces, core, machines);
+  registerWorkbenchTransfer(api, sessions, spaces, core, machines, targetWorkspaces);
   const historyRoots = (i: z.infer<typeof HistoryScope>) => {
     const sp = spaceOf(i.spaceId);
     return i.allSpaces

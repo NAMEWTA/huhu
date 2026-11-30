@@ -3,7 +3,7 @@ import { Terminal, type ILinkHandler, type ITerminalOptions } from "@xterm/xterm
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPEARANCE_CHANGED } from "../theme.js";
 import { shortcutPasteError, type ShortcutPasteError } from "./terminal-paste.js";
-import { searchTerminal, terminalHttpUrl, terminalLinks } from "./terminal-content.js";
+import { searchTerminal, terminalHttpUrl, terminalLinks, terminalReference } from "./terminal-content.js";
 import type { TerminalHighlightPattern } from "./terminal-highlight-patterns.js";
 import { observeTerminalHighlights } from "./terminal-highlights.js";
 
@@ -11,7 +11,7 @@ import { observeTerminalHighlights } from "./terminal-highlights.js";
 export type TerminalInput = ((text: string, enter: boolean) => "sent" | "unavailable" | ShortcutPasteError) & { sendKeys?(keys: string): void };
 export type TerminalControl = { id: string; canInput: boolean };
 export type PrepareTerminalHandoff = (id: string, members?: number) => Promise<boolean>;
-type DisplayOptions = Pick<ITerminalOptions, "cursorBlink" | "cursorStyle" | "lineHeight" | "scrollback" | "wordSeparator" | "scrollOnUserInput" | "rightClickSelectsWord">;
+type DisplayOptions = Pick<ITerminalOptions, "cursorBlink" | "cursorStyle" | "lineHeight" | "scrollback" | "wordSeparator" | "scrollOnUserInput" | "rightClickSelectsWord" | "fontFamily" | "fontSize" | "fontWeight" | "letterSpacing">;
 const defaultDisplayOptions = { cursorBlink: true, cursorStyle: "block", lineHeight: 1, scrollback: 5000, scrollOnUserInput: true } satisfies DisplayOptions;
 
 export interface TerminalViewProps {
@@ -28,6 +28,8 @@ export interface TerminalViewProps {
   displayOptions?: DisplayOptions;
   scrollbackSearch?: boolean;
   onOpenLink?(url: string): void;
+  referenceLinks?: boolean;
+  onContextRequest?(event: { x: number; y: number; selection: string }): void;
   linkActivation?: boolean;
   /** 程序结束或连接断开时通知宿主。 */
   onExit?(reason: string): void;
@@ -71,6 +73,8 @@ export function TerminalView({
   displayOptions,
   scrollbackSearch = false,
   onOpenLink,
+  referenceLinks = false,
+  onContextRequest,
   linkActivation = true,
   onExit,
   onTerminalInput,
@@ -98,6 +102,10 @@ export function TerminalView({
   const searchInput = useRef<HTMLInputElement>(null);
   const openLink = useRef(onOpenLink);
   openLink.current = onOpenLink;
+  const references = useRef(referenceLinks);
+  references.current = referenceLinks;
+  const contextRequest = useRef(onContextRequest);
+  contextRequest.current = onContextRequest;
   const linksEnabled = useRef(linkActivation);
   linksEnabled.current = linkActivation;
   const visibleView = useRef(visible);
@@ -142,14 +150,14 @@ export function TerminalView({
     const linkHandler = {
       activate(event: MouseEvent, text: string) {
         if (!linksEnabled.current || (!event.ctrlKey && !event.metaKey)) return;
-        const url = terminalHttpUrl(text);
+        const url = terminalHttpUrl(text) ?? (references.current ? terminalReference(text) : undefined);
         if (!url) return;
         event.preventDefault();
         openLink.current?.(url);
       },
       hover(_event: MouseEvent, text: string) {
         if (!linksEnabled.current) return;
-        const url = terminalHttpUrl(text);
+        const url = terminalHttpUrl(text) ?? (references.current ? terminalReference(text) : undefined);
         if (url) el.title = `${url}（Ctrl 或 ⌘ 加点击打开）`;
       },
       leave() {
@@ -161,6 +169,13 @@ export function TerminalView({
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(el);
+    const showContext = (event: MouseEvent) => {
+      if (!visibleView.current || !contextRequest.current || (!event.shiftKey && term.modes.mouseTrackingMode !== "none")) return;
+      event.preventDefault();
+      const bounds = el.getBoundingClientRect();
+      contextRequest.current({ x: event.clientX || bounds.left, y: event.clientY || bounds.top, selection: term.getSelection() });
+    };
+    el.addEventListener("contextmenu", showContext);
     const bell = term.onBell(() => bellNotice.current?.());
     const selection = term.onSelectionChange(() => {
       const selected = clipboardSelection.current && term.getSelection();
@@ -172,7 +187,7 @@ export function TerminalView({
       ? term.registerLinkProvider({
           provideLinks(row, callback) {
             if (!linksEnabled.current) return callback(undefined);
-            const result = terminalLinks(term.buffer.active, term.cols, row - 1);
+            const result = terminalLinks(term.buffer.active, term.cols, row - 1, references.current);
             callback(
               result.map(({ range, text }) => ({
                 range: { start: { x: range.start.x + 1, y: range.start.y + 1 }, end: { x: range.end.x, y: range.end.y + 1 } },
@@ -391,14 +406,14 @@ export function TerminalView({
     };
     fitVisibleView.current = scheduleFit;
     applyDisplay.current = (options) => {
-      term.options = { ...defaultDisplayOptions, ...options };
+      term.options = { ...readTheme(el), fontWeight: "normal", letterSpacing: 0, ...defaultDisplayOptions, ...options };
       scheduleFit();
     };
     const restyle = () => {
       const next = readTheme(el);
       term.options.theme = next.theme;
-      term.options.fontFamily = next.fontFamily;
-      term.options.fontSize = next.fontSize;
+      term.options.fontFamily = currentDisplay.current?.fontFamily ?? next.fontFamily;
+      term.options.fontSize = currentDisplay.current?.fontSize ?? next.fontSize;
       scheduleFit();
       highlights?.schedule();
     };
@@ -426,6 +441,7 @@ export function TerminalView({
       selection.dispose();
       bell.dispose();
       links?.dispose();
+      el.removeEventListener("contextmenu", showContext);
       el.removeAttribute("title");
       revokeInput();
       setControl();

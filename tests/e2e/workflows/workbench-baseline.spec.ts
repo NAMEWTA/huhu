@@ -989,8 +989,8 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
         });
       });
       await showAgent(page);
-      const history = page.getByTestId("agent-history-toggle");
-      if ((await history.getAttribute("aria-expanded")) === "true") await history.click();
+      const history = page.getByRole("complementary", { name: "会话历史", exact: true });
+      if (await history.isVisible()) await history.getByRole("button", { name: "关闭 会话历史" }).click();
       await page.getByRole("button", { name: "新终端", exact: true }).click();
       const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
       const terminal = pane.getByTestId("terminal-view");
@@ -1259,8 +1259,8 @@ while IFS= read -r line; do :; done
       info,
       async (page, name) => {
         await showAgent(page);
-        const history = page.getByTestId("agent-history-toggle");
-        if ((await history.getAttribute("aria-expanded")) === "true") await history.click();
+        const history = page.getByRole("complementary", { name: "会话历史", exact: true });
+        if (await history.isVisible()) await history.getByRole("button", { name: "关闭 会话历史" }).click();
         await page.setViewportSize({ width: 690, height: 525 });
         const trigger = page.getByRole("button", { name: "新终端", exact: true }).first();
         await trigger.focus();

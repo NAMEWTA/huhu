@@ -1,3 +1,4 @@
+import { openAgentHistory } from "./helpers/homecli-tools.js";
 import { expectTime, fillDate, fillTime } from "./helpers/date-fields.js";
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -1287,6 +1288,7 @@ test("Agent CLI 历史：列出 Space 目录下 Claude 与 Codex 的原生历史
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "Agent CLI" }).first().click();
     await expect(page.getByTestId("agent-cli-module")).toBeVisible();
+    await openAgentHistory(page);
     await expect(page.getByTestId("history-item")).toHaveCount(2, { timeout: 10_000 });
     await expect(page.getByTestId("history-title").filter({ hasText: "梳理发布清单" })).toBeVisible();
     await expect(page.getByTestId("history-title").filter({ hasText: "修复登录页" })).toBeVisible();
@@ -1341,6 +1343,7 @@ test("Agent CLI 历史：Codex 和 Pi 在大量其他 Space 记录中分页并�
   let browser: Browser | undefined;
   async function checkHistory(page: Page) {
     await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await openAgentHistory(page);
     await expect(page.getByRole("heading", { name: "共 52 条记录，显示第 1–50 条" })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("history-item")).toHaveCount(50);
     await page.getByRole("group", { name: "历史分页" }).getByRole("button", { name: "下一页" }).click();
@@ -1498,6 +1501,7 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
     expect(space).toBeDefined();
     await call("agent.spaces.save", { id: space!.id, name: space!.name, root: cwd, expectedRevision: space!.revision });
     await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await openAgentHistory(page);
     const confirm = page.getByTestId("history-launch");
     const historyRow = (title: string) => page.getByTestId("history-item").filter({ hasText: title });
     const search = page.getByRole("searchbox", { name: "搜索会话历史" });
@@ -1526,7 +1530,7 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
       const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id)!;
       await page.getByTestId("history-item").getByTestId("history-locate").click();
       await expect(page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${restored.id}"]`))).toHaveAttribute("data-active", "true");
-      await page.getByTestId("agent-history-toggle").click();
+      await openAgentHistory(page);
       await expect(search).toBeVisible();
       await search.clear();
     }
@@ -1581,6 +1585,7 @@ test("Agent CLI 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space �
     const set = await call("agent.settings.update", { expectedRevision: 0, defaultAgent: null, agents: { pi: { command: piCommand, args: ["--no-extensions", "--no-tools"] } } });
     expect(set.ok, set.error?.message).toBe(true);
     await page.getByRole("button", { name: "Agent CLI" }).first().click();
+    await openAgentHistory(page);
     const originSpace = page.getByTestId("agent-space-item").first();
     const originName = await originSpace.locator("strong").textContent();
     const entries = page.getByTestId("history-item");

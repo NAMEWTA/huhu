@@ -37,6 +37,10 @@ export async function startHcTargetWorkspaces() {
       runGit(id, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     }
     const fake = await startHcMachineCore(({ method, params }) => {
+      if (method === "terminal.read") {
+        const address = String(params.terminal);
+        return { result: { text: `原终端屏幕 ${address}`, complete: true, how: "screen" } };
+      }
       if (method !== "machine.exec" && method !== "file.read") return undefined;
       const id = String(params.on);
       if (!hostIds.some((candidate) => candidate === id)) return { error: { kind: "unavailable", message: "fixture requires an explicit target machine" } };

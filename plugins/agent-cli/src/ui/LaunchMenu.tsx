@@ -26,6 +26,8 @@ export function LaunchMenu({
   onLaunch,
   onOpenSettings,
   onOpenEnvironment,
+  templates,
+  onTemplate,
   onClose,
 }: {
   trigger: HTMLButtonElement;
@@ -35,6 +37,8 @@ export function LaunchMenu({
   onOpenSettings(): void;
   onOpenEnvironment?: (() => void) | undefined;
   onClose(restoreFocus?: boolean): void;
+  templates?: { name: string; description: string; error?: string }[] | undefined;
+  onTemplate?(name: string): void;
 }) {
   const [provider, setProvider] = useState<AgentCatalogEntry["id"] | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -143,6 +147,8 @@ export function LaunchMenu({
                   </button>
                 );
               })}
+              {onTemplate && templates?.map(({ name, description, error }) => <button type="button" key={name} className="agent-launch-menu-row"
+                title={error ?? description} disabled={!!error} onClick={() => onTemplate(name)}>模板 · {name}</button>)}
               {onOpenEnvironment ? (
                 <button type="button" className="agent-launch-menu-row" onClick={onOpenEnvironment}>
                   使用启动环境…

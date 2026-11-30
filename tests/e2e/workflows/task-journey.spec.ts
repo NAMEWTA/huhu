@@ -1,3 +1,4 @@
+import { openAgentHistory } from "../helpers/homecli-tools.js";
 import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -1167,8 +1168,7 @@ esac
 
     await agent();
     await page.getByTestId("agent-space-item").filter({ hasText: homeSpace!.name }).click();
-    const toggleHistory = page.getByTestId("agent-history-toggle");
-    if (!(await page.getByTestId("agent-history").isVisible())) await toggleHistory.click();
+    await openAgentHistory(page);
     const history = page.getByTestId("history-item").filter({ hasText: "W8 原历史" });
     await history.getByTestId("history-resume").click();
     await page.getByTestId("history-launch").getByRole("button", { name: "恢复会话" }).click();

@@ -1,5 +1,6 @@
 import { Button, Dialog } from "@huhu/ui";
-import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import type { NativeHistoryRow, NativeHistorySource, NativeHistoryWindow } from "@huhu/contracts";
+import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Eye, History, Pin, Search } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n.js";
@@ -33,27 +34,41 @@ interface Transcript {
   truncated: boolean;
 }
 
-function TranscriptDialog({ spaceId, allSpaces, entry, forkBlocked, onClose, actions }: { spaceId: string; allSpaces: boolean; entry: Entry; forkBlocked: string | null; onClose: () => void; actions: ReactNode }) {
-  const transcript = useCapability<Transcript>("agent.history.read", { spaceId, allSpaces, ...reference(entry) });
+type HistorySpace = { id: string; name?: string; root?: string; machineId?: string; revision?: number };
+
+function TranscriptDialog({ space, allSpaces, entry, forkBlocked, onClose, actions }: { space: HistorySpace; allSpaces: boolean; entry: Entry; forkBlocked: string | null; onClose: () => void; actions: ReactNode }) {
+  const nativeScope = host() && !allSpaces && space.machineId && space.revision
+    ? { machineId: space.machineId, spaceId: space.id, spaceRevision: space.revision, provider: entry.provider } : undefined;
+  const transcript = useCapability<Transcript>("agent.history.read", { spaceId: space.id, allSpaces, ...reference(entry) }, { enabled: !nativeScope });
+  const catalog = useCapability<{ entries: (NativeHistoryRow & { pinned: boolean })[] }>("homecli.history.list", nativeScope, { enabled: !!nativeScope });
+  const [cursor, setCursor] = useState<string>();
+  const sources = catalog.data?.entries.filter(({ nativeSessionId, sourceRevision, cwd }) => nativeSessionId === entry.nativeSessionId && sourceRevision === entry.revision && cwd === entry.cwd) ?? [];
+  let source: NativeHistorySource | undefined;
+  if (sources.length === 1) {
+    const { title: _title, cwd: _cwd, updatedAt: _updatedAt, pinned: _pinned, ...selected } = sources[0]!;
+    source = selected;
+  }
+  const native = useCapability<NativeHistoryWindow>("homecli.history.read", { source, ...(cursor && { cursor }) }, { enabled: !!source });
+  const messages = nativeScope ? native.data?.fragments.map(({ role, quote, at }) => ({ role, text: quote, at })) : transcript.data?.messages;
+  const failure = nativeScope ? catalog.error ?? native.error : transcript.error;
   return (
-    <Dialog open title={entry.title} description="只读的对话记录（用户与助手的文字；不含工具调用）。" testId="history-transcript" onClose={onClose} actions={actions}>
+    <Dialog open title={entry.title} description="原生会话的只读记录。" testId="history-transcript" onClose={onClose} actions={actions}>
       {forkBlocked ? <p id={`history-fork-reason-${entry.historyId}`}>{forkBlocked}</p> : null}
-      {transcript.isError ? (
-        <div role="alert" className="hu-callout danger">
-          <p>{transcript.error instanceof Error ? transcript.error.message : String(transcript.error)}</p>
-        </div>
-      ) : null}
-      {!transcript.data && !transcript.isError ? <p className="agent-small-empty">…</p> : null}
-      {transcript.data?.truncated ? <p className="agent-small-empty">只显示可读取的最近一段对话。</p> : null}
-      <div style={{ display: "grid", gap: 10, maxHeight: "55vh", overflow: "auto" }}>
-        {(transcript.data?.messages ?? []).map((m, i) => (
-          <div key={i} data-testid="transcript-message" data-role={m.role} style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-            <strong>{m.role === "user" ? "你" : "助手"}</strong>
-            <div>{m.text}</div>
+      {failure ? <p role="alert" className="hu-callout danger">{failure.message}</p> : null}
+      {nativeScope && catalog.isSuccess && !source ? <p role="status">原生来源已变化或不在当前结果中，请重新查询。</p> : null}
+      {native.data?.state === "missing" || native.data?.state === "changed" ? <p role="status">原生来源已变化，请重新查询。</p> : null}
+      {native.data?.state === "partial" || transcript.data?.truncated ? <p role="status">超出上限或无法解读的记录已省略。</p> : null}
+      {(nativeScope ? catalog.isFetching || native.isFetching : transcript.isFetching) ? <p role="status">正在读取原句…</p> : null}
+      <div className="agent-history-transcript">
+        {messages?.map((message, index) => (
+          <div key={native.data?.fragments[index]?.eventId ?? index} data-testid="transcript-message" data-role={message.role}>
+            <strong>{message.role === "user" ? "你" : message.role === "tool" ? "工具回执" : "助手"}</strong>
+            <div>{message.text}</div>
           </div>
         ))}
-        {transcript.data && transcript.data.messages.length === 0 ? <p className="agent-small-empty">这次会话没有可显示的文字内容。</p> : null}
+        {messages?.length === 0 ? <p>没有可显示的文字内容。</p> : null}
       </div>
+      {native.data?.cursor ? <Button onClick={() => setCursor(native.data!.cursor!)} disabled={native.isFetching}>下一页原句</Button> : null}
     </Dialog>
   );
 }
@@ -65,7 +80,7 @@ export function HistoryPanel({
   planLaunch,
   onLocate,
 }: {
-  space: { id: string; name?: string; root?: string };
+  space: HistorySpace;
   writable: boolean;
   canLaunch: boolean;
   planLaunch: (selection: HistorySelection, action: HistoryAction) => LaunchPlan | null;
@@ -297,7 +312,7 @@ export function HistoryPanel({
       <div className="agent-history-footnote">{t.history.note}</div>
       {viewing && viewingStatus ? (
         <TranscriptDialog
-          spaceId={space.id}
+          space={space}
           allSpaces={allSpaces}
           entry={viewing}
           forkBlocked={viewingStatus.forkBlocked}

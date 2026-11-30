@@ -1,8 +1,9 @@
-import { Button, EmptyState, IconButton, TerminalView, type TerminalControl } from "@huhu/ui";
+import { Button, EmptyState, IconButton, type TerminalControl } from "@huhu/ui";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize, Minimize, Move, Plus, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
 import { t } from "./i18n.js";
+import { ScopedTerminal, type TerminalWorkspace } from "./ScopedTerminal.js";
 
 export interface WorkspaceSession {
   id: string;
@@ -109,6 +110,7 @@ interface CanvasProps {
   cached?: PaneLeaf[];
   sessions: WorkspaceSession[];
   endpoint: { baseUrl: string; token?: string | undefined };
+  workspace?: TerminalWorkspace | undefined;
   editable: boolean;
   launchable: boolean;
   showReview: boolean;
@@ -140,6 +142,7 @@ export function WorkspaceCanvas({
   cached,
   sessions,
   endpoint,
+  workspace,
   editable,
   launchable,
   showReview,
@@ -371,8 +374,9 @@ export function WorkspaceCanvas({
               </div>}
               <div className="agent-workspace-pane-body">
                 {session?.state === "running" ? (
-                  <TerminalView
+                  <ScopedTerminal
                     key={session.id}
+                    workspace={workspace}
                     baseUrl={endpoint.baseUrl}
                     token={endpoint.token}
                     sessionId={session.id}

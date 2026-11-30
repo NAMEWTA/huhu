@@ -241,52 +241,8 @@
     font-size: 11px;
     font-weight: 500;
   }
-  .agent-create-space {
-    margin: 12px;
-    background: transparent;
-    border: 1px dashed var(--line-strong);
-    border-radius: 7px;
-    min-height: 33px;
-    display: flex;
-    gap: 7px;
-    justify-content: center;
-    align-items: center;
-  }
-  .agent-create-space,
-  :is(.agent-layout, .agent-launcher) .agent-create-space {
-    font-size: 12px;
-  }
-  .agent-space-header {
-    height: 50px;
-    border-bottom: 1px solid var(--line);
-    padding: 0 17px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-  .agent-space-header > div {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-  }
-  .agent-space-header strong {
-    font-size: 13px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 550;
-  }
-  .agent-cwd {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 12px;
-    color: var(--muted);
-  }
+
+
   .hu-module-layout.agent-layout:not(.agent-history-open) {
     grid-template-columns: minmax(105px, min(22%, 224px)) minmax(0, 1fr);
   }
@@ -586,39 +542,6 @@
     color: var(--muted);
     text-align: center;
     font-size: 12px;
-  }
-  @media (max-width: 1199px) {
-    .agent-cwd {
-      display: none;
-    }
-    .hu-v9-core-note > span:last-child {
-      display: none;
-    }
-  }
-  @media (max-width: 999px) {
-    .agent-space-header {
-      padding: 0 12px;
-    }
-    .agent-main-footer > span:last-child {
-      display: none;
-    }
-  }
-  @media (max-width: 760px) {
-    .agent-history {
-      display: none;
-    }
-  }
-  @media (max-width: 760px) {
-    .agent-layout.agent-history-open > .agent-history {
-      display: flex;
-      position: absolute;
-      z-index: 30;
-      right: 0;
-      top: 0;
-      bottom: 0;
-      width: 278px;
-      box-shadow: -15px 0 40px color-mix(in srgb, var(--shadow-ink) 8%, transparent);
-    }
   }
   .agent-history-space small {
     display: block;

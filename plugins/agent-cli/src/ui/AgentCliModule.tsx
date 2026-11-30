@@ -1,7 +1,7 @@
 import { LaunchMenu, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
 import { Badge, Button, Dialog, EmptyState, Field, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
-import { Archive, ChevronDown, ChevronRight, Folder, FolderOpen, History, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Folder, FolderOpen, GitBranch, PanelLeft, Plus, Search, Settings, Trash2, X } from "lucide-react";
 import {
   AutomationPlanLink,
   CapabilityError,
@@ -25,12 +25,23 @@ import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
 import { HcMachinesDialog } from "./HcMachinesDialog.js";
 import { ProtectedLaunchDialog } from "./ProtectedLaunchDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
-import { WorkspaceFilesDialog } from "./WorkspaceFilesDialog.js";
+import { WorkspaceFilesPanel } from "./WorkspaceFilesPanel.js";
+import { AgentPeek, WorkbenchAgentTree, useAgentTree, type AgentSelection } from "./WorkbenchAgentTree.js";
+import { onWorkbenchCommand } from "./workbench-command.js";
+import { WorkbenchAuxiliary, WorkbenchPalette, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
+import { WorkbenchChanges } from "./WorkbenchChanges.js";
+import { TargetWorkspaceCanvas } from "./TargetWorkspaceCanvas.js";
+import { TargetHistory } from "./TargetHistory.js";
+import { ScopedTerminal } from "./ScopedTerminal.js";
+import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
+import type { WorkbenchAgent } from "../shared/workbench-agents.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
 import { WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
 import {
   leaves,
+  emptyLayout,
+  SpaceLayoutSchema,
   movePane,
   moveTab,
   replacePane,
@@ -86,8 +97,6 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
   const spaces = useCapability<Space[]>("agent.spaces.list", {});
   const [spaceId, setSpaceId] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
-  const [collapsedSpaces, setCollapsedSpaces] = useState<ReadonlySet<string>>(() => new Set());
-  const treeId = useId();
   const tabsId = useId();
   const closeTrigger = useRef<HTMLElement | null>(null);
   const closeWaiting = useRef(false);
@@ -111,9 +120,24 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
   const [spaceForm, setSpaceForm] = useState<{ id?: string; revision?: number; name: string; folder: string } | null>(null);
   const [spaceDelete, setSpaceDelete] = useState<Space | null>(null);
   const [spaceError, setSpaceError] = useState<string | null>(null);
-  const [showHistory, setShowHistory] = useState(true); // 原型：会话历史在桌面宽度下常驻右侧
-  const [showFiles, setShowFiles] = useState(false);
-  const [filesDestination, setFilesDestination] = useState<Space | null>(null);
+  const [aux, setAux] = useState<"files" | "history" | "changes" | null>(null);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [remoteId, setRemoteId] = useState<string | null>(null);
+  const [machinePicker, setMachinePicker] = useState<{ id: string; request: string }>();
+  const [agentPeek, setAgentPeek] = useState<AgentSelection | null>(null);
+  const [remoteFocus, setRemoteFocus] = useState<{ id: string; request: string }>();
+  const [palette, setPalette] = useState<"commands" | "search" | null>(null);
+  const [searchAgents, setSearchAgents] = useState<AgentSelection[]>([]);
+  const [templateId, setTemplate] = useState<MachineTerminalView>();
+  const [presetStatus, setPresetStatus] = useState<string>();
+  const [fileLink, setFileLink] = useState<{ path: string; line?: number; request: string }>();
+  useEffect(() => {
+    if (!workspaceActive) return;
+    return onWorkbenchCommand((command) => {
+      if (command === "search" || command === "commands") setPalette(command);
+      else setAux(command);
+    });
+  }, [workspaceActive]);
   const [showReview, setShowReview] = useState(false);
   const [terminalControls, setTerminalControls] = useState(() => new Map<string, TerminalControl>());
   const [error, setError] = useState<string | null>(null);
@@ -128,15 +152,47 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
   const agentSettings = useCapability<{ settings: AgentSettingsFile }>("agent.settings.get", {});
   const core = useCapability<{ state: string; version: string | null }>("agent.core.status", {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("agent.") });
+  const desktop = Boolean(host());
+  const hosts = useCapability<{ engineHost: string; machines: MachineStatus[] }>("homecli.machines.list", {}, { enabled: workspaceActive });
+  const remoteSpaces = useCapability<Space[]>("homecli.workspaces.list", {}, { enabled: desktop && workspaceActive });
+  const remote = remoteSpaces.data?.find(({ id }) => id === remoteId);
+  const machine = hosts.data?.machines.find(({ id }) => id === remote?.machineId);
+  const scope = { spaceId: remote?.id, spaceRevision: remote?.revision };
+  const targetView = useCapability<WorkspaceView>("homecli.layout.get", scope, { enabled: !!remote && spaceCanLaunch(remote) });
+  const targetCli = useCapability<{ provider: string; path: string | null }[]>("homecli.workspaces.cli", scope, { enabled: !!remote && machine?.state === "connected" });
+  const toolSpace = remote ?? space;
+  const agentTree = useAgentTree(toolSpace, workspaceActive && !sidebarHidden);
+  const templates = useCapability<{ name: string; description: string; error?: string }[]>("agent.workbench.templates", { spaceId: toolSpace?.id, spaceRevision: toolSpace?.revision }, { enabled: !!toolSpace && desktop && (palette === "commands" || !!menu) });
   useEffect(() => {
-    if (showFiles || !filesDestination) return;
-    ++navigation.current;
-    setSpaceId(filesDestination.id);
-    setActive(null);
-    setMoveSource(null);
-    setFilesDestination(null);
-    void qc.invalidateQueries({ predicate: (query) => query.queryKey[0] === engine.vaultId && String(query.queryKey[1]).startsWith("agent.") });
-  }, [engine.vaultId, filesDestination, qc, showFiles]);
+    if (palette !== "search") return;
+    const controller = new AbortController();
+    setSearchAgents([]);
+    const candidates = [...(spaces.data ?? []), ...(remoteSpaces.data ?? [])].filter((entry) => entry.id !== toolSpace?.id).slice(0, 12);
+    void Promise.all(candidates.map(async (space) => {
+      try {
+        const agents = await engine.call<WorkbenchAgent[]>("agent.workbench.agents", { spaceId: space.id, spaceRevision: space.revision }, { signal: controller.signal });
+        return agents.map((agent) => ({ space, agent }));
+      } catch { return []; }
+    })).then((results) => {
+      if (!controller.signal.aborted) setSearchAgents(results.flat());
+    });
+    return () => controller.abort();
+  }, [engine, palette, spaces.data, remoteSpaces.data, toolSpace?.id]);
+
+  useEffect(() => {
+    if (!workspaceActive) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || !(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== "p" && event.key.toLowerCase() !== "n") return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      if (event.key.toLowerCase() === "p") setPalette("commands");
+      else if (remote && machine) setMachinePicker({ id: machine.id, request: createRequestId() });
+      else setSpaceForm({ name: "", folder: "" });
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [workspaceActive, remote, machine]);
   const view = workspace.data;
   const recovery = space ? recoveries[space.id] : null;
   const inSpace = space ? selections[space.id] : null;
@@ -210,6 +266,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
       onOpenAgentSessionRequest((request) => {
         if (request.vaultId !== engine.vaultId) return;
         ++navigation.current;
+        setRemoteId(null);
         setRequestedSession(request);
         setSpaceId(request.spaceId);
         setMenu(null);
@@ -335,7 +392,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
     ++navigation.current;
     setRequestedSession({ spaceId: result.spaceId, sessionId: result.sessionId, exact: result });
     setSpaceId(result.spaceId);
-    setShowHistory(false);
+    setAux(null);
     setMenu(null);
     setMoveSource(null);
     setError(null);
@@ -349,7 +406,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "t") return;
+      if (e.defaultPrevented || e.isComposing || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "t") return;
       if (e.target instanceof Element && e.target.closest(".xterm")) return;
       e.preventDefault();
       newShell.current();
@@ -573,17 +630,10 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
     settle(result);
   }
 
-  function expandSpace(id: string, expanded: boolean) {
-    setCollapsedSpaces((previous) => {
-      if (previous.has(id) !== expanded) return previous;
-      const next = new Set(previous);
-      if (expanded) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
   function selectSpace(id: string) {
+    setRemoteId(null);
+    setAgentPeek(null);
+    setFileLink(undefined);
     ++navigation.current;
     setHiddenSpaces((prior) => new Set([...prior].filter((space) => space !== id)));
     setSpaceId(id);
@@ -594,7 +644,6 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
     setShowReview(false);
     dismissMenu(false);
     setError(null);
-    expandSpace(id, true);
   }
 
   function openExisting(session: Session) {
@@ -609,7 +658,6 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
     cancelClose();
     dismissMenu(false);
     setError(null);
-    expandSpace(session.spaceId, true);
     setActive(session.id);
     const placement = sessionPlacement(view.layout, session.id);
     if (placement) {
@@ -693,98 +741,192 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
     }) };
   }
 
+  function selectTarget(space: Space) {
+    setRemoteId(space.id);
+    setAgentPeek(null);
+    setFileLink(undefined);
+    setRemoteFocus(undefined);
+  }
+
+  function chooseAgent(agent: WorkbenchAgent, selectedSpace = toolSpace) {
+    if (!selectedSpace) return;
+    if (selectedSpace.id !== toolSpace?.id) {
+      if (availableSpaces.some(({ id }) => id === selectedSpace.id)) selectSpace(selectedSpace.id);
+      else selectTarget(selectedSpace);
+    }
+    if (selectedSpace.id === toolSpace?.id && agent.sessionId) {
+      if (!remote && view && sessionPlacement(view.layout, agent.sessionId)) {
+        const session = allSessions.find(({ id }) => id === agent.sessionId);
+        if (session) { openExisting(session); return; }
+      } else if (remote && targetView.data && sessionPlacement(targetView.data.layout, agent.sessionId)) {
+        setRemoteFocus({ id: agent.sessionId, request: createRequestId() });
+        return;
+      }
+    }
+    setAgentPeek({ agent, space: selectedSpace });
+  }
+
+  async function launchTemplate(name: string) {
+    if (!toolSpace) return;
+    try {
+      setTemplate(await engine.call<MachineTerminalView>("agent.workbench.launchTemplate", { spaceId: toolSpace.id, spaceRevision: toolSpace.revision, template: name, id: `hc-terminal-${createRequestId()}` }, { write: true }));
+      setMenu(null);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+  }
+
+  function presets(action: "save" | "load" | "reset") {
+    const current = remote ? targetView.data : view;
+    if (!current?.writable || !toolSpace) return;
+    try {
+      if (action === "save") {
+        storePreset(engine.vaultId, toolSpace.id, current.layout);
+        setPresetStatus("已克隆当前布局到本设备。");
+        return;
+      }
+      const saved = action === "load" ? SpaceLayoutSchema.parse(readPreset(engine.vaultId, toolSpace.id)) : emptyLayout(toolSpace.id);
+      if (remote) void engine.call("homecli.layout.save", { spaceId: remote.id, spaceRevision: remote.revision, baseVersion: current.version, layout: saved }, { write: true }).then(
+        () => { void targetView.refetch(); }, (failure: Error) => setPresetStatus(failure.message),
+      );
+      else void edit(current, saved);
+    } catch { setPresetStatus("没有可用的本机布局预设。"); }
+  }
+
+  function terminalLink(value: string) {
+    const address = /^(?:[\w.-]+\/)?t[0-9a-z]+$/u.test(value) ? value : null;
+    if (address) {
+      const prefix = machine ? `${machine.name}/` : "";
+      const exact = address.includes("/") ? address : prefix + address;
+      const agent = agentTree.data?.find((entry) => entry.address === exact);
+      if (agent) chooseAgent(agent);
+      else setError("所选机器上找不到该终端地址。");
+      return;
+    }
+    const file = /^(?:file:\/\/|(?:[A-Za-z]:)?[/\\]|\.\/|[\w.\p{L}-]+[/\\])/u.test(value);
+    if (!toolSpace || !file) { if (/^https?:\/\//iu.test(value)) openTerminalLink(value); return; }
+    let relative = value;
+    try {
+      if (value.startsWith("file://")) {
+        const url = new URL(value);
+        if (url.hostname && url.hostname !== machine?.name && url.hostname !== "localhost") {
+          setError("文件链接属于另一台机器。");
+          return;
+        }
+        relative = decodeURIComponent(url.pathname).replace(/^\/(?=[a-z]:\/)/iu, "");
+      }
+    } catch { setError("文件链接格式无效。"); return; }
+    const location = /^(.*?):(\d+)(?::\d+)?$/u.exec(relative);
+    relative = location?.[1] ?? relative;
+    const root = toolSpace.root.replaceAll("\\", "/").replace(/\/$/u, "");
+    relative = relative.replaceAll("\\", "/");
+    if (relative.startsWith(root + "/")) relative = relative.slice(root.length + 1);
+    else if (relative.startsWith("./")) relative = relative.slice(2);
+    if (!relative || relative.split("/").some((part) => !part || part === "." || part === "..") || /[\p{Cc}:]/u.test(relative)) {
+      setError("文件链接超出当前工作区。");
+      return;
+    }
+    setFileLink({ path: relative, ...(location && { line: Number(location[2]) }), request: createRequestId() });
+    setAux("files");
+  }
+
+  const treeSelection = agentPeek && agentPeek.space.id === toolSpace?.id ? {
+    space: toolSpace, agent: agentTree.data?.find(({ id }) => id === agentPeek.agent.id) ?? agentPeek.agent,
+  } : null;
+  const quickActions: WorkbenchCommand[] = [
+    { id: "new-space", label: "新建 Space", run: () => remote && machine ? setMachinePicker({ id: machine.id, request: createRequestId() }) : setSpaceForm({ name: "", folder: "" }) },
+    ...(toolSpace ? [
+      { id: "files", label: "工作区文件", run: () => setAux("files") },
+      { id: "changes", label: "工作区变更", run: () => setAux("changes") },
+      { id: "history", label: "会话历史", run: () => setAux("history") },
+      { id: "close-aux", label: "收起辅助栏", run: () => setAux(null) },
+      { id: "preset-save", label: "克隆当前布局为预设", run: () => presets("save") },
+      { id: "preset-load", label: "切换到已保存布局", run: () => presets("load") },
+      { id: "preset-reset", label: "复位当前布局", run: () => presets("reset") },
+    ] : []),
+    ...(!remote && editable ? [{ id: "shell", label: "新建 Shell", run: () => newShell.current() }] : []),
+    { id: "sidebar", label: sidebarHidden ? "显示侧栏" : "收起侧栏", run: () => setSidebarHidden(!sidebarHidden) },
+    { id: "settings", label: "智能体与 HC 设置", run: () => onNavigate?.("settings", "agent-cli") },
+    { id: "appearance", label: "字体、颜色和主题", run: () => onNavigate?.("settings", "appearance") },
+    { id: "notifications", label: "终端与任务通知", run: () => onNavigate?.("health", "notifications") },
+    ...(templates.data ?? []).filter(({ error }) => !error).map(({ name, description }) => ({ id: `template:${name}`, label: `模板 · ${name}`, detail: description, run: () => void launchTemplate(name) })),
+  ];
+  const searchActions: WorkbenchCommand[] = [
+    ...visibleSpaces.map((item) => ({ id: item.id, label: item.name, detail: `本机 · ${item.root}`, run: () => selectSpace(item.id) })),
+    ...(remoteSpaces.data ?? []).map((item) => ({ id: item.id, label: item.name, detail: `${hosts.data?.machines.find(({ id }) => id === item.machineId)?.name ?? item.machineId} · ${item.root}`, run: () => selectTarget(item) })),
+    ...(agentTree.data ?? []).map((agent) => ({ id: agent.id, label: agent.title, detail: [machine?.name ?? "本机", toolSpace?.name, agent.address].filter(Boolean).join(" · "), run: () => chooseAgent(agent) })),
+    ...searchAgents.map(({ space, agent }) => ({ id: agent.id, label: agent.title, detail: [hosts.data?.machines.find(({ id }) => id === space.machineId)?.name ?? "本机", space.name, agent.address].filter(Boolean).join(" · "), run: () => chooseAgent(agent, space) })),
+    ...quickActions.filter(({ id }) => id === "history"),
+  ];
+  const mainTools = <div className="agent-tools-section-head agent-main-tools">
+    {sidebarHidden ? <IconButton icon={PanelLeft} label="显示侧栏" onClick={() => setSidebarHidden(false)} /> : null}
+    <span className="hu-flex-fill" />
+    <Button icon={Folder} disabled={!spaceCanLaunch(toolSpace)} aria-expanded={aux === "files"} onClick={() => { setFileLink(undefined); setAux(aux === "files" ? null : "files"); }}>Files</Button>
+    <Button icon={GitBranch} disabled={!spaceCanLaunch(toolSpace)} aria-expanded={aux === "changes"} onClick={() => setAux(aux === "changes" ? null : "changes")}>Changes</Button>
+  </div>;
+  const footer = <footer className="agent-workbench-footer" data-testid="core-status">
+    <small>{machine?.name ?? hosts.data?.engineHost ?? "本机"} · {agentTree.data?.length ?? 0} Agents {core.data?.version ? `· HC ${core.data.version}` : ""}</small>
+    <Button onClick={() => setPalette("commands")}>Ctrl+Shift+P 命令</Button>
+  </footer>;
+
   return (
-    <div className={`hu-module-layout agent-layout${showHistory && boundSpace ? " agent-history-open" : ""}`} data-testid="agent-cli-module">
-      <aside className="agent-spaces" aria-label={t.spaces}>
-        <div className="agent-sidebar-head">
-          <span>Spaces</span>
-          <span className="row">
-            {space ? <IconButton icon={Pencil} label="编辑 Space" data-testid="space-edit" onClick={() => setSpaceForm({ id: space.id, revision: space.revision, name: space.name, folder: space.root })} /> : null}
-            {space ? <IconButton icon={Archive} label="隐藏 Space" onClick={() => hideSpace(space.id)} /> : null}
-            {space ? <IconButton icon={X} label="关闭 Space" disabled={!editable} onClick={(event) => void requestClose({ kind: "space" }, event.currentTarget)} /> : null}
-            <IconButton icon={Plus} label="新建 Space" onClick={() => setSpaceForm({ name: "", folder: "" })} />
-          </span>
-        </div>
-        <div className="agent-space-list">
-          {visibleSpaces.map((owner) => {
-            const expanded = !collapsedSpaces.has(owner.id);
-            const groupId = `${treeId}-${owner.id}`;
-            const group = sessionsBySpace.get(owner.id) ?? [];
-            return (
-              <section key={owner.id}>
-                <div className="agent-space-row">
-                  <IconButton icon={expanded ? ChevronDown : ChevronRight} label={`${expanded ? "收起" : "展开"} ${owner.name}`} aria-expanded={expanded} aria-controls={groupId} onClick={() => expandSpace(owner.id, !expanded)} />
-                  <button type="button" className="agent-space-item" data-testid="agent-space-item" data-space-id={owner.id} aria-pressed={space?.id === owner.id} title={owner.root || undefined} onClick={() => selectSpace(owner.id)}>
-                    <Folder size={15} aria-hidden />
-                    <span>{owner.name}</span>
-                  </button>
-                </div>
-                <div id={groupId} className="agent-space-sessions" role="group" aria-label={`${owner.name} 会话`} hidden={!expanded}>
-                  {group.map((session) => (
-                    <button
-                      key={session.id}
-                      type="button"
-                      data-testid="space-session"
-                      data-session-id={session.id}
-                      title={session.name}
-                      aria-current={session.id === currentSession ? "true" : undefined}
-                      onClick={() => openExisting(session)}
-                    >
-                      <AgentIcon id={session.provider} name={session.name} />
-                      <span className="agent-session-name">{session.name}</span>
-                      {stateBadge(session)}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-        {hiddenSpaces.size > 0 && <details className="agent-hidden-spaces">
-          <summary>已隐藏 {hiddenSpaces.size}</summary>
-          {availableSpaces.filter(({ id }) => hiddenSpaces.has(id)).map((entry) => <Button key={entry.id} onClick={() => selectSpace(entry.id)}>{entry.name}</Button>)}
-        </details>}
-        <button type="button" className="agent-create-space" data-testid="space-new" onClick={() => setSpaceForm({ name: "", folder: "" })}>
-          <Plus size={14} aria-hidden />
-          新建 Space
-        </button>
-        <HcMachinesDialog desktop={Boolean(host())} localSpaces={availableSpaces} onLocalSpace={selectSpace} />
-        <HcRuntimeStatus desktop={Boolean(host())} />
-        <div className="hu-v9-core-note" data-testid="core-status">
-          <span className="shell-status-dot" />
-          {t.coreStatus} · {core.data?.state === "connected" ? `${core.data.version} ${t.connected}` : core.data?.state === "idle" ? "未启动" : t.unavailable}
-        </div>
-      </aside>
-      <section className="hu-v9-session-main">
-        <header className="agent-space-header">
-          <div>
-            <FolderOpen size={16} aria-hidden />
-            <strong>{space?.name ?? t.title}</strong>
-            <span className="agent-cwd">{space?.root || "先选择一个工作目录"}</span>
-          </div>
-          <IconButton icon={Folder} label="工作区文件" disabled={!boundSpace} onClick={() => setShowFiles(true)} />
-          <IconButton
-            icon={History}
-            label={showHistory && boundSpace ? t.history.close : t.history.open}
-            aria-expanded={showHistory && boundSpace}
-            data-testid="agent-history-toggle"
-            disabled={!boundSpace}
-            onClick={() => setShowHistory((open) => !open)}
-          />
+    <div className="agent-workbench-root">
+    <div className={`hu-module-layout agent-layout${aux && toolSpace ? " agent-aux-open" : ""}${sidebarHidden ? " agent-sidebar-hidden" : ""}`} data-testid="agent-cli-module">
+      <aside className="agent-spaces" aria-label={t.spaces} hidden={sidebarHidden}>
+        <header className="agent-tools-section-head">
+          <strong>{t.title}</strong>
+          <IconButton icon={Search} label="搜索工作区或 Agent" onClick={() => setPalette("search")} />
+          <IconButton icon={PanelLeft} label="收起侧栏" onClick={() => setSidebarHidden(true)} />
         </header>
-        {space && boundSpace ? (
-          <WorkspaceFilesDialog
-            key={space.id}
-            space={space}
-            open={showFiles}
-            writable={view?.writable === true}
-            onClose={() => setShowFiles(false)}
-            onSpace={(opened) => {
-              setShowFiles(false);
-              setFilesDestination(opened);
-            }}
-          />
-        ) : null}
+        <div className="agent-tools-sidebar-scroll">
+          <section className="agent-tools-section" aria-label="Spaces">
+            <strong>Spaces</strong>
+            <details open>
+              <summary>本机</summary>
+              <ul className="agent-tools-tree">{visibleSpaces.map((item) => <li key={item.id} className="agent-tools-tree-row">
+                <button type="button" className="agent-tools-item" data-testid="agent-space-item" data-space-id={item.id} aria-pressed={!remote && space?.id === item.id} title={item.root} onClick={() => selectSpace(item.id)}>
+                  <Folder size={14} aria-hidden /><strong>{item.name}</strong>
+                </button>
+                {!remote && space?.id === item.id ? <details>
+                  <summary aria-label={`${item.name} 的操作`}>⋯</summary>
+                  <Button data-testid="space-edit" onClick={() => setSpaceForm({ id: item.id, revision: item.revision, name: item.name, folder: item.root })}>编辑 Space</Button>
+                  <Button onClick={() => hideSpace(item.id)}>隐藏 Space</Button>
+                  <Button disabled={!editable} onClick={(event) => void requestClose({ kind: "space" }, event.currentTarget)}>关闭 Space</Button>
+                </details> : null}
+              </li>)}</ul>
+              <Button icon={Plus} data-testid="space-new" onClick={() => setSpaceForm({ name: "", folder: "" })}>新建 Space</Button>
+            </details>
+            {hosts.data?.machines.map((row) => <details open key={row.id}>
+              <summary>{row.name} · <small>{row.state === "connected" ? "已连接" : row.state === "needs_login" ? "待登录" : "离线"}</small></summary>
+              <ul className="agent-tools-tree">{remoteSpaces.data?.filter(({ machineId }) => machineId === row.id).map((item) => <li key={item.id}>
+                <button type="button" className="agent-tools-item" aria-pressed={remote?.id === item.id} onClick={() => selectTarget(item)}>
+                  <Folder size={14} aria-hidden /><span>{item.name}</span>
+                </button>
+              </li>)}</ul>
+              {desktop ? <Button icon={Plus} onClick={() => setMachinePicker({ id: row.id, request: createRequestId() })}>在这里新建 Space</Button> : null}
+            </details>)}
+            {hiddenSpaces.size > 0 && <details><summary>已隐藏 {hiddenSpaces.size}</summary>
+              {availableSpaces.filter(({ id }) => hiddenSpaces.has(id)).map((item) => <Button key={item.id} onClick={() => selectSpace(item.id)}>{item.name}</Button>)}
+            </details>}
+          </section>
+          <WorkbenchAgentTree data={agentTree} selected={treeSelection?.agent.id ?? currentSession ?? null} onOpen={chooseAgent} onPeek={(agent) => { if (toolSpace) setAgentPeek({ space: toolSpace, agent }); }} historyOpen={aux === "history"} onHistory={() => setAux(aux === "history" ? null : "history")} />
+        </div>
+        <footer className="agent-tools-section-head">
+          <IconButton icon={Settings} label="设置" onClick={() => onNavigate?.("settings", "agent-cli")} />
+          <HcMachinesDialog desktop={desktop} localSpaces={availableSpaces} onLocalSpace={selectSpace} requestedMachine={machinePicker} onChanged={() => { void hosts.refetch(); void remoteSpaces.refetch(); }} />
+        </footer>
+        <HcRuntimeStatus desktop={desktop} />
+      </aside>
+      {remote ? <section className="hu-v9-session-main" aria-label={remote.name}>
+        {!targetView.data && mainTools}
+        {error || presetStatus ? <p role="status">{error ?? presetStatus}</p> : null}
+        {targetView.isError ? <p role="alert">{targetView.error.message}</p> : null}
+        {targetView.data ? <TargetWorkspaceCanvas key={remote.id} scope={{ spaceId: remote.id, spaceRevision: remote.revision }}
+          view={targetView.data} cli={targetCli.data ?? []} connected={machine?.state === "connected"}
+          onView={(next) => qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", scope), next)}
+          onHide={() => setRemoteId(null)} requestedSession={remoteFocus} onOpenLink={terminalLink} toolbar={mainTools} /> :
+          <SpaceDirectoryNotice space={remote} onBind={machine ? () => setMachinePicker({ id: machine.id, request: createRequestId() }) : undefined} />}
+        {footer}
+      </section> : <section className="hu-v9-session-main">
+        {presetStatus ? <p role="status">{presetStatus}</p> : null}
         {space ? <SpaceDirectoryNotice space={space} onBind={view?.writable ? () => setSpaceForm({ id: space.id, revision: space.revision, name: space.name, folder: "" }) : undefined} /> : null}
         {error ? (
           <div role="alert" className="hu-callout danger">
@@ -846,6 +988,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
                     if (menu?.trigger === event.currentTarget) dismissMenu();
                     else setMenu(startTarget(currentLeaf && !currentLeaf.sessionId && currentPaneTarget ? currentPaneTarget : { kind: "tab" }, event));
                   }} />
+                {mainTools}
               </>
             }
           />
@@ -856,6 +999,8 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
             key={menu.id}
             trigger={menu.trigger}
             detected={detected.data ?? []}
+            templates={templates.data}
+            onTemplate={(name) => void launchTemplate(name)}
             settings={agentSettings.data?.settings ?? emptyAgentSettings()}
             onLaunch={(provider, options) => void launch(menu, provider, options)}
             onOpenEnvironment={
@@ -936,14 +1081,15 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
             </div>
             {preview.state === "running" ? (
               <div className="agent-workspace-pane-body">
-                <TerminalView
+                <ScopedTerminal
                   key={preview.id}
+                  workspace={space ?? undefined}
                   baseUrl={engine.endpoint.baseUrl}
                   token={engine.endpoint.token}
                   sessionId={preview.id}
                   visible={workspaceActive}
                   scrollbackSearch
-                  onOpenLink={openTerminalLink}
+                  onOpenLink={terminalLink}
                   ariaLabel={t.terminalLabel}
                   onTerminalControl={(control) => updateTerminalControl(`preview:${preview.id}`, control)}
                 />
@@ -964,6 +1110,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
             cached={cached}
             sessions={list}
             endpoint={engine.endpoint}
+            workspace={space ?? undefined}
             editable={editable}
             launchable={boundSpace}
             showReview={showReview && active === currentLeaf?.sessionId}
@@ -995,7 +1142,7 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
             onClose={(leafId, trigger) => void requestClose({ kind: "pane", tab: tab.id, leaf: leafId }, trigger)}
             onPark={parkPane}
             canControl={(leafId) => terminalControls.get(leafId)?.canInput === true}
-            onOpenLink={openTerminalLink}
+            onOpenLink={terminalLink}
             onZoom={(leaf) => {
               const current = openLeaves.find(({ id }) => id === leaf);
               if (!current) return;
@@ -1032,7 +1179,8 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
           {notice && <span role="status">{notice}</span>}
 
         </footer>
-      </section>
+        {footer}
+      </section>}
       {closing && closing.navigation === navigation.current ? (
         <WorkspaceCloseDialog
           kind={closing.request.selection.kind}
@@ -1153,18 +1301,34 @@ export function AgentCliModule({ onNavigate, registerLeaveGuard, active: workspa
           <p className="hu-hint-text">当前 Space 新建的每个 CLI 都使用这个目录。</p>
         </Dialog>
       ) : null}
-      {showHistory && boundSpace && space ? (
-        <aside className="agent-history" aria-label="当前 Space 会话历史">
-          <HistoryPanel
-            key={space.id} // 切换 Space 时历史面板重新挂载：搜索框与筛选被清空（ACC-AG-05）
-            space={space}
-            writable={Boolean(view?.writable)}
-            canLaunch={editable}
-            planLaunch={planHistory}
-            onLocate={locateHistory}
-          />
-        </aside>
-      ) : null}
+      {treeSelection && <AgentPeek selection={treeSelection} writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)}
+        onClose={() => setAgentPeek(null)} {...(treeSelection.agent.sessionId && { onKeep: () => {
+          const id = treeSelection.agent.sessionId!;
+          if (remote) setRemoteFocus({ id, request: createRequestId() });
+          else {
+            const session = allSessions.find((entry) => entry.id === id && entry.spaceId === treeSelection.space.id);
+            if (session) openExisting(session);
+          }
+          setAgentPeek(null);
+        } })} />}
+      {aux && toolSpace ? <WorkbenchAuxiliary title={aux === "history" ? "会话历史" : aux === "files" ? "工作区文件" : "工作区变更"} onClose={() => setAux(null)}>
+        {aux === "files" ? <WorkspaceFilesPanel key={`${toolSpace.id}:${fileLink?.request ?? ""}`} space={toolSpace} remote={!!remote}
+          writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)}
+          {...(fileLink && { initialPath: fileLink })} onSpace={(opened) => {
+            setAux(null);
+            if (remote) { setRemoteId(opened.id); void remoteSpaces.refetch(); }
+            else { selectSpace(opened.id); void refresh(); }
+          }} /> : aux === "changes" ? <WorkbenchChanges key={toolSpace.id} space={toolSpace} remote={!!remote}
+          writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)} /> :
+          remote ? <TargetHistory key={remote.id} target={{ machineId: remote.machineId, spaceId: remote.id, spaceRevision: remote.revision }} onTerminal={setTemplate} /> :
+          <HistoryPanel key={toolSpace.id} space={toolSpace} writable={Boolean(view?.writable)} canLaunch={editable} planLaunch={planHistory} onLocate={locateHistory} />}
+      </WorkbenchAuxiliary> : null}
+      {palette ? <WorkbenchPalette key={palette} mode={palette} actions={palette === "commands" ? quickActions : searchActions} onClose={() => setPalette(null)} /> : null}
+      {templateId && <Dialog open wide title={`${templateId.label} · ${templateId.address}`} onClose={() => setTemplate(undefined)}>
+        <div className="agent-workbench-template"><TerminalView baseUrl={engine.endpoint.baseUrl} token={engine.endpoint.token} sessionId={templateId.id} ariaLabel="目标终端" scrollbackSearch onOpenLink={terminalLink} /></div>
+      </Dialog>}
+
+    </div>
     </div>
   );
 }

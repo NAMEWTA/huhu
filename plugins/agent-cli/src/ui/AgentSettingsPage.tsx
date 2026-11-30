@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, ExternalLink, RefreshCw, X } from "lucide-re
 import { useEffect, useState } from "react";
 import { AGENT_CATALOG, entryOf, isEnabled, renderCommandLine, type AgentCatalogEntry, type AgentSettingsEntry, type AgentSettingsFile } from "../shared/index.js";
 import { AgentIcon } from "./AgentIcon.js";
+import { TerminalPreferences } from "./TerminalPreferences.js";
 import { AgentEnvironmentSettings } from "./AgentEnvironmentSettings.js";
 
 interface Detected {
@@ -28,7 +29,7 @@ const VIA: Record<string, string> = { path: "PATH", installDir: "安装目录", 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 
 /** 智能体设置页（agent-cli 插件）：检测结果、每个智能体的启用 / 默认 / 命令 / 模型 / Effort / 参数 / 环境，以及完整命令行预览。复刻 Orca 的“已安装”区。 */
-export function AgentSettingsPage() {
+export function AgentSettingsPage({ onNavigate }: { onNavigate?(module: string, section?: string): void }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const loaded = useCapability<{ settings: AgentSettingsFile; warning?: string }>("agent.settings.get", {});
@@ -153,6 +154,7 @@ export function AgentSettingsPage() {
           ))}
         </div>
       </section>
+      <TerminalPreferences {...(onNavigate && { onNavigate })} />
       <AgentEnvironmentSettings />
     </div>
   );

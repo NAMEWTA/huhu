@@ -2293,11 +2293,13 @@ test("Agent CLI：Space 可以编辑（改名）与删除（只删配置，不�
     await page.getByLabel("工作目录").fill(dir);
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("agent-space-item").filter({ hasText: "旧名字" })).toBeVisible();
+    await page.locator('summary[aria-label$=" 的操作"]').click();
     await page.getByTestId("space-edit").click();
     await page.getByLabel("Space 名称").fill("新名字");
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("agent-space-item").filter({ hasText: "新名字" })).toBeVisible();
     await expect(page.getByTestId("agent-space-item").filter({ hasText: "旧名字" })).toHaveCount(0);
+    await page.locator('summary[aria-label$=" 的操作"]').click();
     await page.getByTestId("space-edit").click();
     await page.getByTestId("space-delete").click();
     await page.getByTestId("space-delete-confirm").click();
