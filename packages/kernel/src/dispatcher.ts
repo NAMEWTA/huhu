@@ -136,6 +136,10 @@ export class Dispatcher {
     if (!knowledge || !knowledgeSurface(capability)) return result;
     const guard = knowledge.guard(actor);
     if (!guard.active) return result;
+    if (result.ok && capability === "notes.delete" && actor.caller === "desktop" && actor.subject === "desktop" && binding?.managedDelete) {
+      const receipt = result.data as { status?: string; path?: string };
+      if (receipt.status === "removed" && receipt.path === binding.paths[0]) return result;
+    }
     try {
       guard.assert(binding);
       if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data) };
@@ -496,7 +500,7 @@ export class Dispatcher {
       if (outer.aborted) return this.cancelled(parentOperationId);
       knowledge?.assert(binding);
       const data = await Promise.race([Promise.resolve(def.handler(context, input)), timeout]);
-      const domainReceipt = /^(?:memory\.(?:remember|propose|review|correct|forget)|knowledge\.jobs\.(?:run|cancel)|knowledge\.sources\.(?:configure|ingest)|knowledge\.cite)$/.test(def.name);
+      const domainReceipt = /^(?:memory\.(?:remember|propose|review|correct|forget)|knowledge\.jobs\.(?:run|cancel)|knowledge\.sources\.(?:configure|ingest)|knowledge\.cite|knowledge\.restore\.approve)$/.test(def.name);
       if (knowledge && knowledgeSurface(def.name) && !domainReceipt && this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp) {
         return this.fail(errors.notFound("资料不存在或不可访问"));
       }

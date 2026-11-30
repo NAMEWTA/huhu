@@ -7,6 +7,7 @@ import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
 import type { SearchDocument } from "../knowledge/search.js";
 import type { WikiPages } from "../../shared/wiki.js";
+import { deniesFragment, knowledgeIsolated, tombstones } from "../knowledge/tombstones.js";
 import { evidenceRef } from "./pipeline.js";
 import { evidenceAuthority, generatedBlocks, pageRef, PREFIX, type WikiPage, type WikiPublication, type WikiStore } from "./store.js";
 
@@ -27,7 +28,7 @@ export class WikiReader {
   }
 
   private visible(ctx: CapabilityContext, view: KnowledgeSnapshot, page: WikiPage, build: WikiPublication) {
-    if (!this.visibleScope(ctx, page.scope) || build.deletionEpoch !== (view.publication?.deletionEpoch ?? 0)
+    if (knowledgeIsolated(view) || tombstones(view).some(({ entities, deletionEpoch }) => entities.includes(page.id) && build.deletionEpoch < deletionEpoch) || !this.visibleScope(ctx, page.scope) || build.deletionEpoch !== (view.publication?.deletionEpoch ?? 0)
       || page.authoredEpoch !== undefined && page.authoredEpoch !== (view.publication?.deletionEpoch ?? 0)
       || !build.pageIds.includes(page.id)) return false;
     const gate = ctx.currentKnowledge?.();
@@ -69,7 +70,7 @@ export class WikiReader {
       if (corpus.signature !== build.signature || corpus.rules !== build.rules) return { ...since, state: "stale", reason: "corpus_changed" };
       return since;
     } catch {
-      return { ...since, state: "unknown", reason: performance.now() >= deadline ? "check_budget" : "source_unreachable" };
+      return { ...since, state: "unknown", processedThrough: null, reason: performance.now() >= deadline ? "check_budget" : "source_unreachable" };
     }
   }
 
@@ -126,7 +127,7 @@ export class WikiReader {
     for (const build of this.store.builds(view)) {
       if (collectionId && collectionId !== build.collection.collectionId || !scopeMatches(build.scope, input.scope) || !this.buildVisible(ctx, view, build)) continue;
       if (collectionId) scope = build.scope;
-      if (performance.now() >= deadline) return { documents, scope, freshness: { ...freshness, state: "unknown", reason: "check_budget" } as Freshness, coverage, partial: true };
+      if (performance.now() >= deadline) return { documents, scope, freshness: { ...freshness, state: "unknown", processedThrough: null, reason: "check_budget" } as Freshness, coverage, partial: true };
       const checked = this.freshness(view, build, deadline);
       if (freshness.state === "missing" || checked.state !== "current") {
         freshness = checked;
@@ -162,32 +163,49 @@ export class WikiReader {
     return { item: this.item(row, freshness), content: row.retained };
   }
 
-  async evidence(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target) {
+  assertEvidence(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target) {
     const record = readKnowledgeRecord(view, KNOWLEDGE_DIR + "/records/evidence/" + target.id + ".json", KnowledgeEvidence)?.data;
-    if (!record || record.anchor.kind !== "bytes") return;
+    if (!record || record.anchor.kind !== "bytes") throw absent();
     const authority = readKnowledgeRecord(view, PREFIX.evidence + target.id + ".json", evidenceAuthority)?.data;
-    if (!authority) return;
-    if (authority.deletionEpoch !== (view.publication?.deletionEpoch ?? 0)) throw absent();
+    if (!authority || knowledgeIsolated(view) || tombstones(view).some((row) => deniesFragment(row, record.sourceId, record.fragmentId, record.quoteHash))) throw absent();
+    if (authority.deletionEpoch > (view.publication?.deletionEpoch ?? 0)) throw absent();
     const source = this.store.sourceAvailable(view, record.sourceId, authority.scope);
     const gate = ctx.currentKnowledge?.();
     if (!source || source.locator.kind !== "vault" || !source.permissions.evidence
       || (ctx.caller !== "desktop" && gate?.allowId(record.sourceId, "evidence") !== true)
       || target.revision && record.sourceRevision !== target.revision || target.fragmentId && record.fragmentId !== target.fragmentId) throw absent();
-    const raw = await this.store.catalog.readRevision(record.sourceId, record.sourceRevision, view);
-    const quote = Buffer.from(raw).subarray(record.anchor.range.start, record.anchor.range.end);
-    if (hashKnowledgeBytes(quote) !== record.quoteHash) {
-      throw new HuhuError("NOT_FOUND", "找不到指定的来源修订", { details: { reason: "REVISION_UNAVAILABLE" } });
-    }
-    if (this.view().commitSeq !== view.commitSeq || ctx.caller !== "desktop" && ctx.currentKnowledge?.().allowId(record.sourceId, "evidence") !== true) throw absent();
+    return { record, range: record.anchor.range, source, sourcePath: source.locator.path };
+  }
+
+  evidenceItem(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target) {
+    if (!view.read(PREFIX.evidence + target.id + ".json")) return;
+    return this.projectEvidence(view, this.assertEvidence(ctx, view, target));
+  }
+
+  private projectEvidence(view: KnowledgeSnapshot, { record, source, sourcePath }: ReturnType<WikiReader["assertEvidence"]>) {
     const ref = encodeKnowledgeRef({ kind: "evidence", id: record.evidenceId, revision: record.sourceRevision, fragmentId: record.fragmentId });
     const sourceRef = encodeKnowledgeRef({ kind: "source", id: record.sourceId, revision: record.sourceRevision });
     const item: KnowledgeReadItem = {
-      id: record.evidenceId, corpus: "wiki", contentKind: "evidence", revision: record.sourceRevision, ref, title: source.locator.path.split("/").at(-1)!,
+      id: record.evidenceId, corpus: "wiki", contentKind: "evidence", revision: record.sourceRevision, ref, title: sourcePath.split("/").at(-1)!,
       sourceRefs: [sourceRef], claimIds: [], rootEvidenceIds: record.rootEvidenceIds, evidence: [{ ref: sourceRef, relation: "supports" }], evidenceStatus: "verified",
       freshness: { state: source.sourceRevision === record.sourceRevision ? "current" : "stale", checkedAt: record.observedAt, manifestRevision: null, processedThrough: view.commitSeq },
       coverage: { state: "complete" }, trust: { origin: "observed", status: "active", epistemic: "observed", confirmed: false, independentRoots: record.rootEvidenceIds.length },
       time: { validFrom: null, validTo: null, recordedAt: record.observedAt }, applicability: { scope: source.scope },
     };
+    return item;
+  }
+
+  async evidence(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target) {
+    const known = view.read(PREFIX.evidence + target.id + ".json");
+    if (!known) return;
+    const { record, range, source, sourcePath } = this.assertEvidence(ctx, view, target);
+    const raw = await this.store.catalog.readRevision(record.sourceId, record.sourceRevision, view);
+    const quote = Buffer.from(raw).subarray(range.start, range.end);
+    if (hashKnowledgeBytes(quote) !== record.quoteHash) {
+      throw new HuhuError("NOT_FOUND", "找不到指定的来源修订", { details: { reason: "REVISION_UNAVAILABLE" } });
+    }
+    if (this.view().commitSeq !== view.commitSeq || ctx.caller !== "desktop" && ctx.currentKnowledge?.().allowId(record.sourceId, "evidence") !== true) throw absent();
+    const item = this.projectEvidence(view, { record, range, source, sourcePath });
     const parsed = parseFrontmatter(raw);
     const yaml = parsed.doc.yaml;
     const sourceProperties = yaml && Buffer.byteLength(yaml) <= 3500 && safeKnowledgeText(yaml) ? {

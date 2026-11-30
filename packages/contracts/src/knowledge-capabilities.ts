@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  KNOWLEDGE_LIMITS, KnowledgeAnchor, KnowledgeEpochs, KnowledgeHash, KnowledgeId,
+  KNOWLEDGE_LIMITS, KnowledgeAdmission, KnowledgeAnchor, KnowledgeEpochs, KnowledgeHash, KnowledgeId,
   KnowledgeInstant, KnowledgeMemoryType, KnowledgePurpose, KnowledgeReason, KnowledgeRef,
   KnowledgeRevisionId, KnowledgeScope, KnowledgeSequence, KnowledgeSessionIdentity,
   KnowledgeSource, KnowledgeSourcePermissions, KnowledgeValidTimeFields, KnowledgeVaultPath,
@@ -84,6 +84,11 @@ const cleanup = z.strictObject({
   reason: z.string().min(1).optional(),
 });
 
+const cleanupStatus = z.strictObject({ cleanupId: KnowledgeId, deletionEpoch: KnowledgeSequence, cleanup: z.array(cleanup) });
+const memoryTimeline = z.strictObject({
+  ref: KnowledgeRef, status: KnowledgeAdmission, recordedAt: KnowledgeInstant, supersededAt: KnowledgeInstant.nullable(),
+  validFrom: KnowledgeInstant.nullable(), validTo: KnowledgeInstant.nullable(),
+});
 const wikiSelector = z.strictObject({ scope, collectionId: z.string().min(1).optional(), pageId: KnowledgeId.optional(), budget });
 const wikiBuild = z.strictObject({
   buildId: KnowledgeId,
@@ -208,6 +213,13 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     output: operationReceipt.extend({ accepted: KnowledgeSequence, rejected: KnowledgeSequence, checkpoint: sourceCheckpoint.optional(),
       status: sessionStatus, reasons: z.array(z.string()), more: z.boolean() }),
   },
+  "knowledge.restore.status": {
+    input: z.strictObject({}), output: z.strictObject({ isolated: z.boolean(), deletionEpoch: KnowledgeSequence }),
+  },
+  "knowledge.restore.approve": {
+    input: z.strictObject({ expectedDeletionEpoch: KnowledgeSequence }),
+    output: operationReceipt,
+  },
   "knowledge.cite": {
     input: z.union([
       z.strictObject({ queryId: KnowledgeId, refs: z.array(KnowledgeRef).min(1) }),
@@ -238,9 +250,13 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     input: forgetInput,
     output: z.discriminatedUnion("mode", [
       z.strictObject({ mode: z.literal("preview"), ref: KnowledgeRef, cleanup: z.array(cleanup) }),
-      operationReceipt.extend({ mode: z.literal("apply"), ...KnowledgeEpochs.shape, cleanup: z.array(cleanup) }),
+      operationReceipt.extend({ mode: z.literal("apply"), ...KnowledgeEpochs.shape, cleanupId: KnowledgeId, cleanup: z.array(cleanup) }),
     ]),
   },
+  "memory.timeline": { input: z.strictObject({ ref: KnowledgeRef }), output: z.array(memoryTimeline) },
+  "memory.cleanup.list": { input: z.strictObject({}), output: z.array(cleanupStatus) },
+  "memory.cleanup.read": { input: z.strictObject({ cleanupId: KnowledgeId }), output: cleanupStatus },
+  "memory.cleanup.retry": { input: z.strictObject({ cleanupId: KnowledgeId }), output: cleanupStatus },
   "wiki.compile": {
     input: wikiSelector.extend({ sourceIds: z.array(sourceId).optional(), mode: z.enum(["incremental", "rebuild"]).default("incremental") }),
     output: occurrenceReceipt,

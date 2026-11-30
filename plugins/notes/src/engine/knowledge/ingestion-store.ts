@@ -2,6 +2,7 @@ import { KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, KnowledgeEvidence, Knowled
 import { z } from "zod";
 import { knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
+import { containsFingerprint, deniesFragment, tombstones } from "./tombstones.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 
 const journal = `${KNOWLEDGE_DIR}/ingestion`;
@@ -40,11 +41,16 @@ export function fragmentId(sourceId: string, eventId: string) {
   return `frag-${hashKnowledgeBytes(JSON.stringify([sourceId, eventId]))}`;
 }
 
+export function suppressedFragment(view: KnowledgeSnapshot, value: IngestedFragment) {
+  return tombstones(view).some((row) => deniesFragment(row, value.sourceId, value.fragmentId, value.quoteHash)
+    || containsFingerprint(value.text, row.content));
+}
+
 export function retainedFragment(view: KnowledgeSnapshot, source: KnowledgeSource, id: string) {
   if (!configAt(view, source.sourceId)?.data.retain) return;
   const record = fragmentPaths(view, source).find((entry) => entry.endsWith(`-${id}.json`));
   const fragment = record && fragmentAt(view, record);
-  if (fragment && fragment.sourceGeneration === source.sourceGeneration && hashKnowledgeBytes(fragment.text) === fragment.quoteHash) return fragment;
+  if (fragment && fragment.sourceGeneration === source.sourceGeneration && hashKnowledgeBytes(fragment.text) === fragment.quoteHash && !suppressedFragment(view, fragment)) return fragment;
 }
 
 export function publishFragment(source: KnowledgeSource, fragment: IngestedFragment, order: number) {

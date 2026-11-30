@@ -315,6 +315,13 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [sqlite-vec](https://github.com/asg017/sqlite-vec/tree/04d28bd21773981e2d266bbf6aa4efbd011eb4f6) · [发布构件](https://github.com/asg017/sqlite-vec/releases/tag/v0.1.10-alpha.4) | 固定三平台构件和 SHA-256，打包复制到 ASAR 外。向量按模型配置代次隔离。扩展不可用时在许可子集内用有界精确余弦。 |
 | [WeKnora 的 OpenCC 字典副本](https://github.com/Tencent/WeKnora/tree/a33076802b6932168a515c6e3ee0332d7b55e7e4/internal/textconv/data) | 使用 `TSPhrases` 与 `TSCharacters` 的首选值，长词优先。字典沿用 [Apache-2.0 声明](https://github.com/Tencent/WeKnora/blob/a33076802b6932168a515c6e3ee0332d7b55e7e4/licenses/OpenCC-Apache-2.0.txt)。仅在词法比较中归一化，原文片段与引用保留原字形。 |
 
+### #18 时序、遗忘与恢复（M8）
+
+| 固定来源 | Huhu 适配与验证 |
+| --- | --- |
+| [Huhu M0 受管历史探针](https://github.com/NAMEWTA/huhu/blob/7ccc2c7a4f7b5524438c622732a34581d9e570ea/plugins/versioning/test/knowledge-history-probe.test.ts) | [managed-history.ts](../../plugins/versioning/src/engine/managed-history.ts) 以稳定实体 ID 归档。[shadow-cleanup.ts](../../plugins/versioning/src/engine/shadow-cleanup.ts) 沿用隔离 index 重写受影响的旧影子历史、更新 HEAD 与回收不可达对象。 |
+| [Huhu U03 系统删除](https://github.com/NAMEWTA/huhu/blob/ba00b91244f352a0746e088bf1948703bffee959/packages/vault/src/system-deletion.ts) | 保留系统回收站通道。[forget.ts](../../plugins/notes/src/engine/knowledge/forget.ts) 以原子墓碑控制后续读取，配合 [Linux Playwright spec](../../tests/e2e/knowledge/memory-lifecycle.spec.ts) 验证外部还原。 |
+
 ### #18 首条 Wiki 闭环（M9a）
 
 | 固定来源 | Huhu 适配与验证 |

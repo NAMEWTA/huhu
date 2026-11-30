@@ -35,6 +35,7 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   const engine = useEngine();
   const plan = useCapability<Plan>("knowledge.jobs.plan", { stage: "consolidate" });
   const jobs = useCapability<Jobs>("knowledge.jobs.list", { stage: "consolidate", limit: 1 });
+  const extraction = useCapability<Jobs>("knowledge.jobs.list", { stage: "extract", limit: 1 });
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: [engine.vaultId, "knowledge.jobs.list"] });
   useEngineEvents((event) => {
@@ -91,6 +92,7 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
       <p role="status">{latest && (latest.state !== "pending" && latest.state !== "running") ? jobStates[latest.state] : status}</p>
       {usage && <p>本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens</p>}
       {reason && <p>{jobReasons[reason] ?? reason}</p>}
+      {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p role="status">提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}
       {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}
       {edit && <ModelSettings close={() => setEdit(false)} />}
     </div>

@@ -24,12 +24,16 @@ const ManifestSchema = z.object({
 export type PackageManifest = z.infer<typeof ManifestSchema>;
 export type ValidatePackageStaging = (files: VaultFiles, restored: ReadonlyMap<string, string>) => void;
 
-const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "history", "gateways.json"]);
+export const PackageKnowledgeRestore = z.strictObject({
+  state: z.enum(["merged", "isolated"]), deletionEpoch: z.int().nonnegative(), warning: z.string().optional(),
+});
+export type PreparePackageStaging = (files: VaultFiles, vaultId: string) => z.infer<typeof PackageKnowledgeRestore> | undefined;
+const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "gateways.json"]);
 const IGNORED_ROOT = new Set([".git", "node_modules", ".agents"]);
 
 function localState(relative: string): boolean {
   const [root, directory, detail] = relative.toLowerCase().split("/");
-  return root === HUHU_DIR && (EXCLUDED_HUHU.has(directory ?? "") || (directory === "agent-cli" && (detail === "sessions" || detail === "launch-requests")));
+  return root === HUHU_DIR && (EXCLUDED_HUHU.has(directory ?? "") || (directory === "history" && detail !== undefined && detail !== "managed-versions") || (directory === "agent-cli" && (detail === "sessions" || detail === "launch-requests")));
 }
 
 function collect(root: string, includeAttachments: boolean, includeFile?: (relative: string) => boolean): string[] {
@@ -142,7 +146,7 @@ function reject(msg: string): never {
  * 导入数据包到空目录 `targetRoot`：先完整校验，再解压到临时目录，最后移动；任何失败都不留文件。
  * 目标已含同 id 的 Vault 时生成新 id（`existingVaultIds`）。
  */
-export function importPackage(zipPath: string, targetRoot: string, opts: { existingVaultIds?: string[]; regenerateId?: boolean; validateStaging?: ValidatePackageStaging } = {}): { vaultId: string; files: number } {
+export function importPackage(zipPath: string, targetRoot: string, opts: { existingVaultIds?: string[]; regenerateId?: boolean; validateStaging?: ValidatePackageStaging; prepareStaging?: PreparePackageStaging } = {}): { vaultId: string; files: number; knowledge?: z.infer<typeof PackageKnowledgeRestore> } {
   const target = lstatSync(targetRoot, { throwIfNoEntry: false });
   if (target && (!target.isDirectory() || readdirSync(targetRoot).length > 0)) reject("目标目录必须为空");
   const zipBytes = readFileSync(zipPath);
@@ -196,13 +200,14 @@ export function importPackage(zipPath: string, targetRoot: string, opts: { exist
     const vjPath = path.join(tmp, HUHU_DIR, "vault.json");
     const vj = VaultJsonSchema.parse(JSON.parse(readFileSync(vjPath, "utf8")));
     opts.validateStaging?.(new VaultFiles(tmp, undefined, true), new Map(restorable.map(({ path, sha256 }) => [path, sha256])));
+    const knowledge = opts.prepareStaging?.(new VaultFiles(tmp), vj.id);
     if (opts.regenerateId || opts.existingVaultIds?.includes(vj.id)) {
       vj.id = newVaultId();
       writeFileSync(vjPath, JSON.stringify(vj, null, 2) + "\n");
     }
     if (target) rmdirSync(targetRoot);
     renameNoReplace(tmp, targetRoot, targetRoot);
-    return { vaultId: vj.id, files: restorable.length };
+    return { vaultId: vj.id, files: restorable.length, ...(knowledge && { knowledge }) };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

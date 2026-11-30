@@ -136,6 +136,32 @@ test("hybrid search crosses the engine boundary with scope, model permission and
     if (revoked.ok) expect(revoked.data.hits).toEqual([]);
     else expect(revoked.error.code).toBe("NOT_FOUND");
 
+    const source = success(await invoke("knowledge.search", { query: "星港", view: "raw", scope })).hits[0]!;
+    const saved = success(await invoke("memory.remember", { statement: "服務搬遷計畫屬於星港。", type: "fact", scope, sourceRefs: [source.ref] }));
+    const memory = success(await invoke("knowledge.read", { ref: saved.ref }));
+    const beforeForget = Promise.withResolvers<void>();
+    const finishEmbedding = Promise.withResolvers<void>();
+    hold = { started: beforeForget.resolve, release: finishEmbedding.promise };
+    const rebuilding = invoke("knowledge.index.rebuild", { scope });
+    await beforeForget.promise;
+    try {
+      const deletion = success(await invoke("memory.forget", { mode: "apply", ref: saved.ref, expectedRevision: memory.revision }));
+      expect(deletion.mode).toBe("apply");
+      if (deletion.mode !== "apply") throw new Error("missing cleanup receipt");
+      await expect.poll(async () => success(await invoke("memory.cleanup.read", { cleanupId: deletion.cleanupId })).cleanup)
+        .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "index", state: "cleared" })]));
+    } finally {
+      hold = undefined;
+      finishEmbedding.resolve();
+    }
+    const stopped = await rebuilding;
+    if (stopped.ok) expect(stopped.data.state).toBe("cancelled");
+    else expect(stopped.error.code).toBe("NOT_FOUND");
+    const after = success(await invoke("knowledge.index.status", { scope }));
+    expect(after.rebuild?.state).toBe("cancelled");
+    expect(after.generation).toBeGreaterThan(2);
+    expect(success(await invoke("knowledge.search", { view: "auto", query: "星港", scope })).hits).toEqual([]);
+
     fixture.put("allowed.md", "源文已经修改。");
     expect(success(await invoke("knowledge.search", input)).hits).toEqual([]);
     success(await request("knowledge.model.configure", {

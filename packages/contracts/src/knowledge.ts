@@ -195,6 +195,7 @@ export const KnowledgeReason = z.enum([
   "SNAPSHOT_INVALIDATED",
   "INDEX_NOT_READY",
   "MODEL_UNAVAILABLE",
+  "MATERIAL_BUDGET",
   "WIKI_STALE",
   "COVERAGE_INCOMPLETE",
 ]);

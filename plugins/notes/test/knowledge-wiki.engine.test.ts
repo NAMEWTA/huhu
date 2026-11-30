@@ -112,7 +112,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect(await f.call("wiki.lint")).toMatchObject({ diagnostics: expect.arrayContaining([{ code: "REVISION_UNAVAILABLE", severity: "error", message: expect.any(String), ref: rebuilt.ref }]) });
     await f.call("knowledge.sources.configure", { sourceId: b.sourceId, expectedRevision: b.configurationRevision, permissions }, randomUUID());
     const changedTopic = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: changedTopic.occurrenceId, state: "success" } });
+    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: changedTopic.occurrenceId, state: "success", coverage: { gaps: [] } } });
     const afterEdit = await f.pages();
     expect(afterEdit.some((row) => row.title === "铜湾")).toBe(false);
     expect(afterEdit.some((row) => row.title === "星桥")).toBe(true);
@@ -217,3 +217,47 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     }
   } finally { release?.(); await f.close(); }
 }, 50_000);
+
+test("forgetting an exact Wiki passage preserves authored prose and rechecks the other passage in the same document", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-forget-"));
+  const f = await fixture(dir.path);
+  try {
+    const phrase = "铜湾目前开放。";
+    f.write("Shared.md", phrase + "\n南港目前开放。\n");
+    await f.register("Shared.md");
+    await f.configure();
+    const first = await f.compile();
+    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: first.occurrenceId, state: "success" } });
+    const pages = await f.pages();
+    const forgottenPage = pages.find((row) => row.title === "铜湾")!;
+    const independentPage = pages.find((row) => row.title === "南港")!;
+    const file = await f.call<{ text: string; version: string }>("notes.read", { path: forgottenPage.path });
+    await f.call("notes.save", { path: forgottenPage.path, text: file.text + "\n人工注释保留。\n", expectedVersion: file.version });
+
+    const saved = await f.call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
+      statement: "铜湾开放是当前安排。", type: "fact", scope: {}, sourceRefs: forgottenPage.sourceRefs,
+    });
+    const memory = await f.call<Read>("knowledge.read", { ref: saved.ref });
+    expect(memory.sourceRefs).toEqual(forgottenPage.sourceRefs);
+    const deletion = await f.call<KnowledgeCapabilityOutput<"memory.forget">>("memory.forget", {
+      mode: "apply", ref: memory.ref, expectedRevision: memory.revision,
+    });
+    if (deletion.mode !== "apply") throw new Error("missing deletion receipt");
+    await expect.poll(async () => (await f.call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", {
+      cleanupId: deletion.cleanupId,
+    })).cleanup.some(({ state }) => state === "pending")).toBe(false);
+    expect(await f.invoke("knowledge.read", { ref: forgottenPage.sourceRefs[0] })).toMatchObject({ ok: false });
+    expect((await f.call<Read>("knowledge.read", { ref: independentPage.sourceRefs[0] })).content).toBe("南港目前开放。");
+    const retained = readFileSync(path.join(f.vault, forgottenPage.path), "utf8");
+    expect(retained).toContain("人工注释保留。");
+    expect(retained).not.toContain(phrase);
+    expect(readFileSync(path.join(f.vault, "Shared.md"), "utf8")).toContain(phrase);
+    const zip = path.join(dir.path, "wiki-backup.zip");
+    const targetDir = path.join(dir.path, "restored");
+    await f.call("vault.exportPackage", { dest: zip });
+    await f.call("vault.importPackage", { zipPath: zip, targetDir });
+    const restored = readFileSync(path.join(targetDir, forgottenPage.path), "utf8");
+    expect(restored).toContain("人工注释保留。");
+    expect(restored).not.toContain(phrase);
+  } finally { await f.close(); }
+}, 30_000);

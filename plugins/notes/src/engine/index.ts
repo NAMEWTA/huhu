@@ -15,6 +15,7 @@ import { archiveCapabilityDescriptors, registerArchiveCapabilities } from "./arc
 import { MAX_ATTACH_BYTES } from "../shared/attachments.js";
 import { assertUnlinkedPath, ordinaryNotePath } from "./vault-path.js";
 import { NotesService } from "./service.js";
+import { KnowledgeForget, type HistoryCleanup } from "./knowledge/forget.js";
 import { KnowledgeCatalog } from "./knowledge/catalog.js";
 import { KnowledgeIngestion } from "./knowledge/ingestion.js";
 import { knowledgeIngestionDescriptors, registerKnowledgeIngestion } from "./knowledge/ingestion-capabilities.js";
@@ -33,6 +34,8 @@ export { CommentsService } from "./comments/service.js";
 export { KnowledgeCatalog } from "./knowledge/catalog.js";
 export { knowledgeAccessState, knowledgeAccessResourceStep } from "./knowledge/access.js";
 export { KnowledgeWriter } from "./knowledge/publication.js";
+export { managedKnowledgeHistory } from "./knowledge/access.js";
+export { knowledgePackageSelection, prepareKnowledgeRestore } from "./knowledge/package.js";
 
 const publicTool = { plugin: "notes", risk: "normal", exposable: true, defaultExposed: false } as const;
 const Path = z.object({ path: z.string().min(1) });
@@ -500,10 +503,18 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   const hybrid = new KnowledgeSearchIndex(jobs.model, lifetime.signal);
   const wiki = new WikiReader(jobs.wiki.store);
   registerWiki(api, jobs.wiki, wiki);
-  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid, wiki);
+  const forgetter = new KnowledgeForget(api, knowledge, (ids) => recall.invalidateForgotten(ids), async (selection) => {
+    const service = api.service<{ purge: HistoryCleanup }>("versioningHistory");
+    if (service) await service.purge(selection);
+    else if (files.exists(".huhu/history")) throw errors.pluginDisabled("versioning");
+  }, lifetime.signal);
+  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid, wiki, forgetter);
   api.provide("knowledgeSearchIndex", hybrid);
-  registerKnowledgeRead(api, recall);
-  const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).then(jobs.wakeDirty).catch(() => { knowledge.reconcileFailed = true; });
+  registerKnowledgeRead(api, recall, forgetter);
+  const knowledgeReady = knowledge.writer.recoverReceipt().then(() => knowledge.reconcile()).then(() => {
+    forgetter.resume();
+    jobs.wakeDirty();
+  }).catch(() => { knowledge.reconcileFailed = true; });
   api.events.subscribe((event) => {
     if (event.type === "plugin.stateChanged" && event.payload && "id" in event.payload && event.payload.id === "automations") {
       void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);

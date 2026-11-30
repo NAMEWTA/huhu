@@ -240,6 +240,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       return r.data;
     },
   });
+  const knowledgeWriter = new notes.KnowledgeWriter(vault.files, operations);
   registerPackageCapabilities(registry, vault, {
     withSnapshot: async (read, signal, desktop, includeAttachments) => {
       const activeAgent = desktop && plugins.isEnabled("agent-cli") ? getService<{ core: HerdrCore }>("agentCli") : undefined;
@@ -249,6 +250,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
           mail.withMailSnapshot(vault.files, () => {
             signal.throwIfAborted();
             const mailSelection = mail.mailPackageSelection(vault.files);
+            const knowledgeSelection = notes.knowledgePackageSelection(vault.files, knowledgeWriter, desktop);
             const ledgerSelection = desktop ? ledger.ledgerPackageSelection(vault.files, includeAttachments) : undefined;
             const computedFiles = new Map(ledgerSelection?.computedFiles);
             if (workspace) computedFiles.set(agentCli.workspacePackagePath, workspace.bytes);
@@ -260,7 +262,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
                 const normalized = relative.toLowerCase();
                 if (normalized === agentCli.workspacePackagePath) return relative === normalized && workspace !== undefined;
                 if (normalized.startsWith(".huhu/safe/")) return safeFiles.has(relative);
-                if (ledgerSelection?.includeFile(relative) === false) return false;
+                if (ledgerSelection?.includeFile(relative) === false || !knowledgeSelection.includeFile(relative)) return false;
                 return mailSelection.includeFile(relative);
               },
               verifyFiles(files) {
@@ -274,6 +276,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
                 for (const [path, expected] of safeFiles) {
                   if (written.get(path) !== expected) throw new HuhuError("VERSION_CONFLICT", "备份所需的保险箱文件已变化或未完整收录，请重新核对后导出");
                 }
+                knowledgeSelection.verifyFiles(written);
                 mailSelection.verifyFiles(written);
                 ledgerSelection?.verifyFiles(written);
               },
@@ -281,6 +284,9 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
           }),
         ),
       );
+    },
+    prepareStaging(files, originalId) {
+      return notes.prepareKnowledgeRestore(files, knowledgeWriter, originalId === vault.id);
     },
     validateStaging(files, restored) {
       safe.validateSafePackage(files);
@@ -300,7 +306,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const serverRef: { current?: RunningServer } = {};
   const gatewayAudit = new GatewayAudit(path.join(runtime, "gateway-audit.ndjson"));
   const exposure = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
-  const knowledgeWriter = new notes.KnowledgeWriter(vault.files, operations);
   const loadKnowledge = () => notes.knowledgeAccessState(vault.files, knowledgeWriter, plugins.isEnabled("notes"));
   const knowledgeAccess = new KnowledgeAccessGate(vault.root, loadKnowledge, () => toolResourceIds(exposure.snapshot(), "knowledge.scopes"));
   plugins.register(
@@ -613,6 +618,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     apply: (ctx, api) =>
       void versioning.apply(ctx, api, {
         safeSnapshots: safe.safeGitSnapshots(api.vault.files),
+        managedHistory: notes.managedKnowledgeHistory(knowledgeWriter),
         notifyHistoryFailure: (id, title) => {
           notifications.create({ title, module: "versioning", body: "请检查本机 Git 和存储。保留的版本会自动重试，也可重新启用「版本与同步」后重试。" }, id);
         },

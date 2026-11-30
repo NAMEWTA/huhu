@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { VaultGit } from "../src/engine/repo.js";
-import { VaultSync, classify } from "../src/engine/sync.js";
+import { DEFAULT_SYNC, VaultSync, classify } from "../src/engine/sync.js";
 
 // Windows 上每次 git 调用都要几百毫秒，一个用例里有几十次：默认的 5 秒不够
 vi.setConfig({ testTimeout: 60_000 });
@@ -49,6 +49,12 @@ async function twoVaults() {
 }
 
 describe("纳入范围（ACC-VS-06）", () => {
+  test("default sync exclusions keep private managed knowledge local and retain ordinary Wiki paths", () => {
+    for (const file of ["Memories/a.md", "Evidence/a.md", "Memory/Core/scope/index.md", "SkillDrafts/id/SKILL.md"]) {
+      expect(classify(file, DEFAULT_SYNC.exclude).include, file).toBe(false);
+    }
+    expect(classify("Wiki/page.md", DEFAULT_SYNC.exclude).include).toBe(true);
+  });
   test("Markdown/附件与白名单内的 .huhu 文件纳入；runtime/cache/drafts/operations/claims/history 跳过", () => {
     for (const p of ["笔记/a.md", "img/x.png", ".huhu/vault.json", ".huhu/settings.json", ".huhu/notes/identities.json", ".huhu/ssh/known_hosts"]) expect(classify(p, []).include, p).toBe(true);
     for (const p of [

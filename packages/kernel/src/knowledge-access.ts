@@ -16,6 +16,7 @@ export type KnowledgePathRule = {
   current?: () => boolean;
   /** Authored edits on a governed Wiki file remain visible to its local owner. */
   ownerEditable?: boolean;
+  externalRestricted?: () => boolean;
 };
 
 export interface KnowledgeAccessState {
@@ -30,11 +31,13 @@ export interface KnowledgeAccessState {
   grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
 }
 export type KnowledgeActor = { caller: string; subject: string; session?: McpSessionIdentity | undefined };
-export type KnowledgeBinding = { paths: string[]; ids: string[]; purpose: Purpose; subtree: boolean; whole: boolean; wikiEdit?: true | undefined; stamp?: string | undefined };
+export type KnowledgeBinding = { paths: string[]; ids: string[]; purpose: Purpose; subtree: boolean; whole: boolean; wikiEdit?: true | undefined; managedDelete?: true | undefined; managedHistory?: true | undefined; stamp?: string | undefined };
 export const KnowledgeBindingSchema = z.strictObject({
   paths: z.array(z.string()), ids: z.array(z.string()), purpose: KnowledgePurpose,
   subtree: z.boolean(), whole: z.boolean(),
   wikiEdit: z.literal(true).optional(),
+  managedDelete: z.literal(true).optional(),
+  managedHistory: z.literal(true).optional(),
   stamp: z.string().optional(),
 });
 
@@ -62,7 +65,7 @@ export function knowledgeSurface(capability: string): boolean {
 export function bindKnowledgeResources(capability: string, input: unknown, write = false): KnowledgeBinding | undefined {
   if (!knowledgeSurface(capability)) return;
   const data = object(input) ?? {};
-  const paths = PATH_KEYS.flatMap((key) => typeof data[key] === "string" && data[key] && !(key === "dir" && data[key] === ".") ? [data[key] as string] : []);
+  const paths = PATH_KEYS.flatMap((key) => !(capability === "vault.importPackage" && key === "targetDir") && typeof data[key] === "string" && data[key] && !(key === "dir" && data[key] === ".") ? [data[key] as string] : []);
   if (Array.isArray(data.paths)) paths.push(...data.paths.filter((value): value is string => typeof value === "string" && !!value));
   const sourceWrite = capability === "knowledge.sources.configure" || capability === "knowledge.sources.ingest";
   const ids = (sourceWrite ? ID_KEYS.filter((key) => key !== "sourceId") : ID_KEYS).flatMap((key) => {
@@ -71,13 +74,15 @@ export function bindKnowledgeResources(capability: string, input: unknown, write
   });
   const history = capability.startsWith("history.");
   const whole = /^(?:git|sync|conflicts)\./.test(capability)
-    || /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$|vault\.importPackage$)/.test(capability);
+    || /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$)/.test(capability);
   const ref = KnowledgeRef.safeParse(data.ref).data;
   const evidenceRead = capability === "knowledge.sessions.read" || (capability === "knowledge.read"
     && (ref ? decodeKnowledgeRef(ref).kind === "evidence" : object(data.ref)?.kind === "evidence"));
   const purpose = capability === "vault.exportPackage" ? "export" : history || evidenceRead ? "evidence" : "recall";
   return { paths, ids, purpose, subtree: (write && !capability.startsWith("notes.draft.")) || history, whole,
-    ...(capability === "notes.save" && { wikiEdit: true as const }) };
+    ...(capability === "notes.save" && { wikiEdit: true as const }),
+    ...(capability === "notes.delete" && { managedDelete: true as const }),
+    ...(/^history\.(timeline|read|checkpoint)$/.test(capability) && { managedHistory: true as const }) };
 }
 
 /** Kernel consumes authority through this port even when the producing plugin is disabled. */
@@ -113,7 +118,7 @@ export class KnowledgeAccessGate {
     const visibleRule = (rule: KnowledgePathRule, purpose: Purpose) => {
       if (!state.available || rule.state !== "admitted" || (!(owner && rule.ownerEditable) && rule.current?.() === false)) return false;
       if (owner) return true;
-      return rule.purposes.includes(purpose) && allowScope(rule.scope, purpose);
+      return rule.externalRestricted?.() !== true && rule.purposes.includes(purpose) && allowScope(rule.scope, purpose);
     };
     const aliases = (relative: string) => {
       const normalized = normalizeRelPath(relative);
@@ -167,13 +172,14 @@ export class KnowledgeAccessGate {
         && rule.current?.() !== false && allowScope(rule.scope)),
       allowPath,
       allowId,
-      canBackUp: state.available && owner && rules.every(({ rule }) => visibleRule(rule, "export")),
+      canBackUp: state.available && owner,
       assert: (binding: KnowledgeBinding | undefined) => {
         if (!binding || !state.active) return;
         if ((binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) || (binding.whole && (!state.available || roots.length > 0 || rules.length > 0))
           || binding.paths.some((rel) => {
-            const editableWiki = binding.wikiEdit && owner && aliases(rel).some((key) => rules.some((entry) => entry.key === key && entry.rule.ownerEditable));
-            return !allowPath(rel, binding.purpose, binding.subtree && !editableWiki);
+            const exactOwnerAction = owner && (binding.wikiEdit || binding.managedDelete || binding.managedHistory) && aliases(rel).some((key) =>
+              rules.some((entry) => entry.key === key && (binding.wikiEdit && entry.rule.ownerEditable || (binding.managedDelete || binding.managedHistory) && entry.rule.state === "admitted")));
+            return !allowPath(rel, binding.purpose, binding.subtree && !exactOwnerAction);
           })
           || binding.ids.some((id) => !allowId(id, binding.purpose))) throw denied();
       },

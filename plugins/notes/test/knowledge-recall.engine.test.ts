@@ -168,3 +168,22 @@ test("knowledge.read applies budget and continuation to the requested Markdown s
     await engine.shutdown();
   }
 }, 20_000);
+
+test("required search freshness becomes unknown when the source check exhausts its budget", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-check-budget-"));
+  for (let index = 0; index < 32; index++) writeFileSync(path.join(directory.path, `Check-${index}.md`), "# Budget coverage\nCheck canary.");
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  try {
+    const call = (budget: { maxMs: number }) => engine.dispatcher.call("desktop", {
+      capability: "knowledge.search", requestId: randomUUID(), input: { view: "raw", query: "canary", freshness: "required", budget },
+    }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<"knowledge.search">>>;
+    expect(success(await call({ maxMs: 1000 })).freshness.state).toBe("current");
+    const limited = success(await call({ maxMs: 1 }));
+    expect(limited.freshness).toMatchObject({ state: "unknown", reason: "check_budget", processedThrough: null });
+    expect(limited.coverage).toMatchObject({ state: "partial", reason: "check_budget" });
+    expect(limited.index.partial).toBe(true);
+    expect(limited.hits.every(({ freshness }) => freshness.state === "unknown")).toBe(true);
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);

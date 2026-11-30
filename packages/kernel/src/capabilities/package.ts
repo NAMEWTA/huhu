@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, lstatSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { errors, isWorkbenchCaller } from "@huhu/contracts";
-import { directoryInstance, exportPackage, importPackage, protectedKindOf, type ValidatePackageStaging, type Vault } from "@huhu/vault";
+import { directoryInstance, exportPackage, importPackage, PackageKnowledgeRestore, protectedKindOf, type PreparePackageStaging, type ValidatePackageStaging, type Vault } from "@huhu/vault";
 import { z } from "zod";
 import type { CapabilityRegistry } from "./define.js";
 import { durableExternal, registerKernelCapability } from "./system.js";
@@ -53,6 +53,7 @@ type ExportSelection = Pick<NonNullable<Parameters<typeof exportPackage>[2]>, "c
 type PackageOptions = {
   withSnapshot?: <T>(read: (signal: AbortSignal, selection?: ExportSelection) => Promise<T>, signal: AbortSignal, desktop: boolean, includeAttachments: boolean) => Promise<T>;
   validateStaging?: ValidatePackageStaging;
+  prepareStaging?: PreparePackageStaging;
 };
 const packageId = z.uuidv4();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -72,7 +73,7 @@ function privateChild(parent: string, name: string, create: boolean): string {
   return child;
 }
 
-export function registerPackageCapabilities(registry: CapabilityRegistry, vault: Vault, { withSnapshot, validateStaging }: PackageOptions = {}): () => void {
+export function registerPackageCapabilities(registry: CapabilityRegistry, vault: Vault, { withSnapshot, validateStaging, prepareStaging }: PackageOptions = {}): () => void {
   const publicTool = { plugin: "kernel", exposable: true, defaultExposed: false, desktopOnly: true } as const;
   const exporting = new Set<string>();
   function packageDirectory(caller: string, subject: string | undefined, create: boolean): string {
@@ -97,12 +98,13 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
       risk: "high",
       ...durableExternal,
       timeoutMs: 30 * 60_000,
-      input: z.strictObject({ dest: z.string().min(1).optional(), packageId: packageId.optional(), includeAttachments: z.boolean().default(true) }),
+      input: z.strictObject({ dest: z.string().min(1).optional(), packageId: packageId.optional(), includeAttachments: z.boolean().default(true), purpose: z.enum(["backup", "share"]).default("backup") }),
       output: z.object({ path: z.string(), size: z.number(), sha256: z.string(), files: z.number(), vaultId: z.string() }),
       handler: async (c, i) => {
         if (isWorkbenchCaller(c.caller) && c.caller !== "desktop") throw errors.permissionDenied("数据包导出");
         const external = c.caller !== "desktop";
-        if (!external && c.knowledge && !c.knowledge.canBackUp) throw errors.permissionDenied("请先核对知识发布与清理状态");
+        const backup = !external && i.purpose === "backup";
+        if (backup && c.knowledge && !c.knowledge.canBackUp) throw errors.permissionDenied("请先核对知识发布与清理状态");
         c.signal.throwIfAborted();
         let dest: string;
         if (external && i.packageId && !i.dest) dest = path.join(packageDirectory(c.caller, c.subject, true), `${i.packageId}.zip`);
@@ -121,7 +123,7 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
             verifyFiles: (files) => {
               selection?.verifyFiles?.(files);
               const current = c.currentKnowledge?.();
-              if (current?.active && (current.stamp !== c.knowledge?.stamp || (!external && !current.canBackUp)
+              if (current?.active && (current.stamp !== c.knowledge?.stamp || (backup && !current.canBackUp)
                 || (external && files.some(({ path }) => !current.allowPath(path, "export"))))) {
                 throw errors.permissionDenied("导出期间知识授权发生变化");
               }
@@ -138,7 +140,7 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
           });
         exporting.add(dest);
         try {
-          const m = await (withSnapshot ? withSnapshot(build, c.signal, !external, i.includeAttachments) : build(c.signal));
+          const m = await (withSnapshot ? withSnapshot(build, c.signal, backup, i.includeAttachments) : build(c.signal));
           return { path: dest, size: statSync(dest).size, sha256: await sha256File(dest), files: m.files.length, vaultId: m.vaultId };
         } finally {
           exporting.delete(dest);
@@ -153,7 +155,7 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
       ...durableExternal,
       timeoutMs: 30 * 60_000,
       input: z.strictObject({ zipPath: z.string().min(1).optional(), targetDir: z.string().min(1).optional(), packageId: packageId.optional(), restoreId: packageId.optional(), expectedSha256: sha256.optional() }),
-      output: z.object({ vaultId: z.string(), files: z.number(), targetDir: z.string() }),
+      output: z.object({ vaultId: z.string(), files: z.number(), targetDir: z.string(), knowledge: PackageKnowledgeRestore.optional() }),
       handler: async (c, i) => {
         if (isWorkbenchCaller(c.caller) && c.caller !== "desktop") throw errors.permissionDenied("数据包导入");
         const external = c.caller !== "desktop";
@@ -180,8 +182,8 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
         const root = realpathSync(vault.root);
         const target = realish(targetDir);
         if (within(root, target) || within(target, root)) throw errors.invalidInput("目标目录不能在当前 Vault 里面，也不能包含它");
-        const r = importPackage(zipPath, targetDir, { regenerateId: true, ...(validateStaging && { validateStaging }) });
-        return { vaultId: r.vaultId, files: r.files, targetDir };
+        const r = importPackage(zipPath, targetDir, { regenerateId: true, ...(validateStaging && { validateStaging }), ...(prepareStaging && { prepareStaging }) });
+        return { ...r, targetDir };
       },
     }),
   ];

@@ -64,7 +64,10 @@ case "$1" in
 esac
 `;
 
-export const DEFAULT_SYNC: SyncConfig = { remote: "", branch: "main", mode: "off", pullIntervalSec: 30, pushIntervalSec: 60, exclude: [] };
+export const DEFAULT_SYNC: SyncConfig = {
+  remote: "", branch: "main", mode: "off", pullIntervalSec: 30, pushIntervalSec: 60,
+  exclude: ["/Memories/", "/Evidence/", "/Memory/Core/", "/SkillDrafts/"],
+};
 
 /** `.huhu/` 下默认纳入同步的路径（其余一律跳过：runtime/cache/ui/history/drafts/operations/claims 等）。 */
 const HUHU_INCLUDE = ["vault.json", "settings.json", "plugins.json", "notes/", "home/", "agent-cli/spaces/", "ssh/hosts/", "ssh/known_hosts", "automations/scripts.json"]; // sync/config.json 含本机的远端与分支设置，不随同步传播（两台设备各自配置）

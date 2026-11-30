@@ -13,6 +13,7 @@ import { knowledgeRecordStep, type KnowledgeCatalog } from "../knowledge/catalog
 import type { registerKnowledgeModel } from "../knowledge/model-settings.js";
 import { KnowledgeModelError, type KnowledgeModelBudget } from "../knowledge/model.js";
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "../knowledge/normalize-source.js";
+import { deniesAdmission, knowledgeIsolated } from "../knowledge/tombstones.js";
 import { KNOWLEDGE_DIR } from "../knowledge/publication.js";
 import { PAGE_TYPES, WIKI_STAGE_VERSION, asEvidence, evidenceRef, extractWikiSource, mergeFacts, organizeWiki, WikiStageError, type WikiExtraction } from "./pipeline.js";
 import { PREFIX, WikiStore, pageId, wikiBuildSummary, type WikiBuildSummary, type WikiPage, type WikiPublication } from "./store.js";
@@ -88,7 +89,10 @@ export class WikiCompiler {
     });
     try {
       this.control(ctx);
+      await this.catalog.waitForReconciliation();
+      this.control(ctx);
       let view = this.catalog.writer.snapshot();
+      if (knowledgeIsolated(view)) return "skipped";
       if (!this.model.configured()) {
         await this.store.recordAttempt(collectionId, update("blocked", "MODEL_UNAVAILABLE"));
         return "failed";
@@ -162,6 +166,8 @@ export class WikiCompiler {
                 return { gap: { ref, reason: "派生材料等待独立来源核对" }, skipped: true as const };
               }
               const parsed = await extractWikiSource(provider, { source, body }, ctx.signal);
+              parsed.facts = parsed.facts.filter((fact) => !deniesAdmission(view, fact.statement, fact.evidence.map(evidenceRef)));
+              parsed.questions = parsed.questions.filter((question) => !deniesAdmission(view, question.question, []));
               return { parsed, cacheKey };
             } catch (error) {
               this.control(ctx);
