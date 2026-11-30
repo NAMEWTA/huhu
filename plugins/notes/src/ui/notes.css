@@ -1602,3 +1602,10 @@
     }
   }
 }
+
+.notes-editor-body mark.huhu-remembered-passage {
+  background: var(--accent-soft);
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}

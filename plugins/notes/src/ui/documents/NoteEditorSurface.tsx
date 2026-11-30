@@ -1,3 +1,4 @@
+import type { KnowledgePassage } from "@huhu/contracts";
 import type { VaultReadRangeOutput } from "@huhu/contracts";
 import {
   OkRoot,
@@ -38,6 +39,7 @@ export interface NoteEditorSurfaceProps {
   retainSession(): () => void;
   mode: EditorViewMode;
   persistedPropertySource: string;
+  rememberedPassages?: readonly KnowledgePassage[] | undefined;
   onRevealSource(): void;
   notes: readonly SurfaceNoteRef[];
   /** 编辑器内点击 wiki-link / 内部链接：交给笔记模块打开 */
@@ -280,6 +282,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         retainSession={props.retainSession}
         mode={props.mode}
         persistedPropertySource={props.persistedPropertySource}
+        rememberedPassages={props.rememberedPassages}
         assetActions={assetActions}
         onPort={props.onPort}
         onRevealSource={props.onRevealSource}

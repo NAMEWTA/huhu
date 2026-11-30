@@ -17,7 +17,7 @@ import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 import { TOMBSTONES, MemoryTombstone, containsFingerprint, contentFingerprint, deniesFragment, deniesRef, tombstones } from "./tombstones.js";
 
 type Write = Extract<OpStep, { action: "write" }>;
-type Version = { id: string; path: string; statement: string; scope: KnowledgeScope; sourceRefs: KnowledgeRef[] };
+type Version = { id: string; path: string; statement: string; scope: KnowledgeScope; sourceRefs: KnowledgeRef[]; passages?: readonly { exact: string }[] | undefined };
 const kind = z.enum(["source", "revision", "evidence", "claim", "index", "wiki", "memory", "skill", "shadow-history", "sync", "snapshot", "backup"]);
 const step = z.strictObject({
   kind, state: z.enum(["pending", "cleared", "failed", "outside-control"]), count: z.int().nonnegative(), reason: z.string().optional(),
@@ -83,7 +83,10 @@ export class KnowledgeForget {
       const digest = contentFingerprint(text);
       if (digest) fingerprints.set(digest.digest, digest);
     };
-    for (const { statement } of revisions) suppressText(statement);
+    for (const { statement, passages } of revisions) {
+      suppressText(statement);
+      for (const { exact } of passages ?? []) suppressText(exact);
+    }
     const refs = [...new Set(revisions.flatMap(({ sourceRefs }) => sourceRefs))];
     const evidence = view.entries(evidencePrefix).flatMap((rel) => {
       const row = readKnowledgeRecord(view, rel, KnowledgeEvidence)?.data;

@@ -515,7 +515,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     if (service) await service.purge(selection);
     else if (files.exists(".huhu/history")) throw errors.pluginDisabled("versioning");
   }, lifetime.signal);
-  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid, wiki, forgetter);
+  const recall = new KnowledgeRecall(api, knowledge, (rel) => svc.noteId(rel), now, jobs.configured, hybrid, wiki, forgetter, (rel) => svc.ensureId(rel));
   api.provide("knowledgeSearchIndex", hybrid);
   registerKnowledgeRead(api, recall, forgetter);
   registerKnowledgeSkills(api, new KnowledgeSkills(api, knowledge, recall.memory,

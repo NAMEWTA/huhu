@@ -122,10 +122,20 @@ export const KnowledgeDescribeOutput = z.strictObject({
   ...KnowledgeEpochs.shape,
 });
 
+export const KnowledgePassage = z.strictObject({
+  exact: z.string().min(1).max(8000),
+  prefix: z.string().max(96),
+  suffix: z.string().max(96),
+  start: z.int().nonnegative(),
+  end: z.int().positive(),
+});
+export type KnowledgePassage = z.infer<typeof KnowledgePassage>;
+
 export const KnowledgeSearchInput = z.strictObject({
   query: z.string().trim().min(1).max(KNOWLEDGE_LIMITS.responseChars),
   collectionId: z.string().min(1).optional(),
   view: KnowledgeView.default("auto"),
+  sourcePath: KnowledgeVaultPath.optional(),
   scope: KnowledgeScope.optional(),
   validAt: KnowledgeInstant.optional(),
   knownAt: KnowledgeInstant.optional(),
@@ -133,11 +143,15 @@ export const KnowledgeSearchInput = z.strictObject({
   limit: KnowledgeQueryLimit,
   budget: KnowledgeBudget.optional(),
   cursor: z.string().min(1).optional(),
-});
+}).refine(({ sourcePath, view }) => sourcePath === undefined || view === "memory", "sourcePath requires the memory view");
 export const KnowledgeSearchOutput = z.strictObject({
   queryId: KnowledgeId,
   hits: z.array(KnowledgeReadItem.extend({
     snippet: z.string().optional(),
+    sourcePassages: z.array(z.discriminatedUnion("state", [
+      z.strictObject({ state: z.literal("located"), passage: KnowledgePassage }),
+      z.strictObject({ state: z.literal("unavailable") }),
+    ])).optional(),
     relevance: z.strictObject({ rank: z.int().positive(), lanes: z.array(z.enum(["exact", "fts", "vector"])) }),
   })),
   budget: KnowledgeBudgetUsage,

@@ -233,8 +233,9 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const flushForComments = (): Promise<boolean> => (flushRef.current ? flushRef.current() : Promise.resolve(true));
   const rememberFromEditor = async () => {
     setRememberError("");
-    const text = editorPort?.getSelection()?.text.trim() ?? "";
-    if (!text || !selected) {
+    const selection = editorPort?.getSourceSelection();
+    const text = selection?.quote.trim();
+    if (!text || !selection || !selected) {
       setRememberDraft({ text: "" });
       return;
     }
@@ -246,7 +247,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
       }
       const current = activeTabRef.current;
       if (vaultRef.current === vaultId && current && tabFilePath(current) === selected) {
-        setRememberDraft({ text, sourcePath: selected });
+        setRememberDraft({ text, sourcePath: selected, selection });
       }
     } catch (failure) {
       setRememberError(failure instanceof Error ? failure.message : String(failure));

@@ -24,6 +24,7 @@ import { KnowledgeSearchIndex } from "./search-index.js";
 import { type KnowledgeForget } from "./forget.js";
 import { deniesFragment, deniesRef, redactSource, tombstones, vaultSourceFragment } from "./tombstones.js";
 import { readMarkdownSection } from "./read-section.js";
+import { locatePassage, rememberPassage } from "./source-passages.js";
 import type { WikiReader } from "../wiki/read.js";
 
 type Purpose = KnowledgeCapabilityInput<"knowledge.context.get">["purpose"];
@@ -56,7 +57,7 @@ export class KnowledgeRecall {
   private readonly cursorKey = randomUUID();
   private readonly volatile = new Map<string, { start: number; used: Charge }>();
 
-  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date, private readonly modelConfigured: () => boolean, readonly hybrid: KnowledgeSearchIndex, private readonly wiki: WikiReader, forgetter: KnowledgeForget) {
+  constructor(private readonly api: HuhuApi, private readonly catalog: KnowledgeCatalog, private readonly noteId: (path: string) => string | undefined | null, private readonly now: () => Date, private readonly modelConfigured: () => boolean, readonly hybrid: KnowledgeSearchIndex, private readonly wiki: WikiReader, forgetter: KnowledgeForget, private readonly ensureNoteId: (path: string) => Promise<string>) {
     this.memory = new KnowledgeMemory(api, catalog, now, (ctx, refs, view = this.catalog.writer.snapshot()) => {
       for (const ref of refs) {
         const target = refParts(ref);
@@ -70,6 +71,31 @@ export class KnowledgeRecall {
         }
       }
     }, forgetter);
+  }
+
+  async remember(ctx: CapabilityContext, { sourceSelection, ...input }: KnowledgeCapabilityInput<"memory.remember">) {
+    if (!sourceSelection) return this.memory.remember(ctx, input, false);
+    if (ctx.caller !== "desktop" || !input.sourceRefs.includes(sourceSelection.ref)) throw known();
+    const target = refParts(sourceSelection.ref);
+    if (target.kind !== "source") throw errors.invalidInput("请选择原文的准确修订");
+    const view = this.catalog.writer.snapshot();
+    const original = this.raw(ctx, view, target);
+    const rel = original.item.path;
+    if (original.item.ref !== sourceSelection.ref || !rel || !this.sourcePathAllowed(ctx, view, rel, this.byPath(view))) throw known();
+    // Offsets belong to the original document. A redacted projection may shift them.
+    if (!("redacted" in original) || original.redacted) throw errors.invalidInput("当前来源含已隔离内容，无法记录正文选区");
+    const passage = rememberPassage(original.content, sourceSelection);
+    if (!this.noteId(rel)) {
+      await this.ensureNoteId(rel);
+      const current = this.catalog.writer.snapshot();
+      const sources = this.byPath(current);
+      const updated = this.rawFile(current, rel, sources.get(rel));
+      if (!updated || updated.item.revision !== original.item.revision || updated.redacted
+        || !this.sourcePathAllowed(ctx, current, rel, sources)) throw unavailable();
+      input.sourceRefs = input.sourceRefs.map((ref) => ref === passage.ref ? updated.item.ref : ref);
+      passage.ref = updated.item.ref;
+    }
+    return this.memory.remember(ctx, input, false, passage);
   }
 
   invalidateForgotten(entities: ReadonlySet<string>) {
@@ -226,7 +252,22 @@ export class KnowledgeRecall {
       time: { recordedAt: source?.observedAt ?? "1970-01-01T00:00:00Z", validFrom: null, validTo: null },
       applicability: { scope: source?.scope ?? {} }, ...this.itemMeta(view),
     };
-    return { item, content: projection };
+    return { item, content: projection, redacted: projection !== text };
+  }
+
+  private sourcePathAllowed(ctx: CapabilityContext, view: KnowledgeSnapshot, rel: string, paths: Map<string, KnowledgeSource>) {
+    const source = paths.get(rel);
+    const allowed = this.rawFilter(ctx, view, paths, undefined, "recall")(rel)
+      && this.rawFilter(ctx, view, paths, undefined, "evidence")(rel)
+      && (!source || source.permissions.recall === true && source.permissions.evidence === true);
+    if (!allowed) return false;
+    try {
+      assertUnlinkedPath(this.api.vault.files, rel);
+      return true;
+    } catch (failure) {
+      if (failure instanceof HuhuError) return false;
+      throw failure;
+    }
   }
 
   private raw(ctx: CapabilityContext, view: KnowledgeSnapshot, ref: ReturnType<typeof refParts>) {
@@ -317,13 +358,20 @@ export class KnowledgeRecall {
 
   private async searchDocuments(
     ctx: CapabilityContext, view: KnowledgeSnapshot,
-    input: Pick<KnowledgeCapabilityInput<"knowledge.search">, "scope" | "validAt" | "knownAt" | "collectionId" | "view">,
+    input: Pick<KnowledgeCapabilityInput<"knowledge.search">, "scope" | "validAt" | "knownAt" | "collectionId" | "view" | "sourcePath">,
     deadline: number, signal = ctx.signal, onlyModel = false,
   ) {
     const { scope, validAt, knownAt, collectionId, view: requested } = input;
     const documents: SearchDocument[] = [];
     if ((collectionId && collectionId !== "vault") || requested === "wiki") return { documents, partial: false };
     const paths = this.byPath(view);
+    const sourcePath = input.sourcePath;
+    const source = sourcePath === undefined ? undefined : paths.get(sourcePath);
+    const original = sourcePath !== undefined && this.sourcePathAllowed(ctx, view, sourcePath, paths)
+      ? this.rawFile(view, sourcePath, source) : undefined;
+    if (sourcePath !== undefined && !original) return { documents, partial: false };
+    const fallbackSourceId = sourcePath ? "note-" + hashKnowledgeBytes(sourcePath) : undefined;
+    const sourceTombstones = original ? tombstones(view) : [];
     const space = this.hybrid.space();
     if (onlyModel && !space) return { documents, partial: false };
     const modelSources = space ? this.modelSources(view) : new Map<string, KnowledgeSource>();
@@ -359,9 +407,26 @@ export class KnowledgeRecall {
           return source?.locator.kind === "vault" && gate?.allowPath(source.locator.path, "model") !== false;
         });
         if (onlyModel && (!canEmbed || !canQueryModel)) continue;
+        let sourcePassages: KnowledgeCapabilityOutput<"knowledge.search">["hits"][number]["sourcePassages"];
+        if (original && sourcePath) {
+          const id = original.item.id;
+          const related = new Set(row.sourceRefs.filter((ref) => {
+            if (sourceTombstones.some((tombstone) => deniesRef(tombstone, ref))) return false;
+            const target = refParts(ref);
+            if (target.id === id || target.kind === "source" && target.id === fallbackSourceId && target.revision === original.item.revision) return true;
+            if (target.kind !== "evidence" || !target.id.startsWith("evd-")) return false;
+            try { return this.wiki.assertEvidence(ctx, view, target).sourcePath === sourcePath; }
+            catch (failure) { if (failure instanceof HuhuError) return false; throw failure; }
+          }));
+          if (!related.size) continue;
+          sourcePassages = (row.passages ?? []).filter(({ ref }) => related.has(ref)).map((anchor) =>
+            original.redacted ? { state: "unavailable" as const }
+              : locatePassage(original.content, anchor, anchor.ref === original.item.ref));
+        }
         const item = this.memoryItem(ctx, view, row);
         if ((canEmbed || ctx.caller !== "desktop") && item.evidenceStatus === "partial") continue;
-        add({ item, body: row.statement, tags: Object.values(row.scope).join(" "), canEmbed, canQueryModel });
+        add({ item: sourcePassages ? { ...item, sourcePassages } : item, body: row.statement,
+          tags: Object.values(row.scope).join(" "), canEmbed, canQueryModel });
       }
     }
     if (requested !== "memory") {

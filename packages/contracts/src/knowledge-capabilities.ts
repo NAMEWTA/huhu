@@ -234,7 +234,20 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     ]),
     output: operationReceipt,
   },
-  "memory.remember": { input: memoryChange, output: operationReceipt },
+  "memory.remember": {
+    input: memoryChange.safeExtend({
+      sourceSelection: z.strictObject({
+        ref: KnowledgeRef,
+        quote: z.string().min(1).max(8000),
+        prefix: z.string().max(96).optional(),
+        suffix: z.string().max(96).optional(),
+        start: z.int().nonnegative().optional(),
+        end: z.int().positive().optional(),
+      }).refine(({ start, end }) => start === undefined ? end === undefined : end !== undefined && end > start,
+        "selection offsets must form a nonempty range").optional(),
+    }),
+    output: operationReceipt,
+  },
   "memory.propose": { input: memoryChange, output: operationReceipt },
   "memory.correct": {
     input: target.extend({

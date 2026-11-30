@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import type { WikiPages } from "../shared/wiki.js";
 import { KnowledgeReference } from "./KnowledgeSearch.js";
 import { KnowledgeVaultPurposes, knowledgePurposeLabels as purposes } from "./KnowledgeVaultPurposes.js";
+import { SourceMemories } from "./SourceMemories.js";
 
 type SourceList = KnowledgeCapabilityOutput<"knowledge.sources.list">;
 type Source = SourceList["sources"][number];
@@ -48,6 +49,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
   const wiki = useCapability<WikiPages>("wiki.pages", { scope: source?.scope, sourceId: source?.sourceId }, {
     enabled: source?.locator.kind === "vault",
   });
+  const memoryPath = path ?? (source?.locator.kind === "vault" ? source.locator.path : undefined);
   const wikiLinks = source?.locator.kind === "vault" && !wiki.error ? wiki.data?.pages ?? [] : [];
 
   function refresh() {
@@ -164,6 +166,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
         </section>
       )}
       {path && canWrite && !source && !list.error && list.data && <Button onClick={() => edit(true)}>为当前文件登记用途…</Button>}
+      {memoryPath && <SourceMemories key={memoryPath} path={memoryPath} open={setReference} />}
       {readError && <p role="alert">{readError}</p>}
       {reference && <KnowledgeReference key={reference} reference={reference} close={() => setReference(undefined)} choose={setReference} />}
       {editing && (

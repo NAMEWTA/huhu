@@ -1,6 +1,6 @@
 // `@huhu/editor/rich` 的公开类型面（手写）：消费者（plugins/*）用严格的工作区 tsconfig 检查，
 // 不应穿过去检查 vendor 源码（vendor 走 tsconfig.vendor.json，OP-D15）。实现见 ./index.ts，改动需同步。
-import type { EditorPort } from "@huhu/contracts";
+import type { EditorPort, KnowledgePassage } from "@huhu/contracts";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
 export type EditorViewMode = "rich" | "source" | "read";
@@ -13,6 +13,7 @@ export interface OutlineHeading {
 }
 
 export interface RichEditorPort extends EditorPort {
+  getSourceSelection(): { quote: string; prefix: string; suffix: string; start?: number; end?: number } | null;
   prepareModeChange?(next: EditorViewMode): void;
   gotoLine(line: number): void;
   getOutline(source: string): OutlineHeading[];
@@ -46,6 +47,7 @@ export interface RichMarkdownEditorProps {
   placeholder?: string;
   properties?: boolean;
   persistedPropertySource?: string;
+  rememberedPassages?: readonly KnowledgePassage[] | undefined;
   readOnlyPropertyKeys?: readonly string[];
   ariaLabel?: string;
   fontSize?: number;
