@@ -1,6 +1,6 @@
 # GitHub 预览版交付
 
-仓库为 NAMEWTA/huhu，代码直接交付 main。当前预览版为 [v0.0.3-rc.1](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3-rc.1)，[发布记录](releases/2026-11-29-0.0.3-rc.1.md)。
+仓库为 NAMEWTA/huhu，代码直接交付 main。当前预览版为 [v0.0.4-rc.2](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.4-rc.2)，[发布记录](releases/2026-12-01-0.0.4-rc.2.md)。
 
 沿用根目录 `pnpm build`，再由 `apps/desktop` 的 electron-builder 生成制品。脚本 `scripts/accept-linux-candidate.sh` 绑定源码提交、制品哈希和固定 provider，按模式串行验证。分别记录 GitHub CI 和本机验收结果。
 
@@ -14,8 +14,8 @@
 
 ```sh
 gh workflow run preview-platforms.yml --repo NAMEWTA/huhu --ref main \
-  -f release_tag=v0.0.3-rc.1 \
-  -f source_commit=da6c0ba49056c13b95604779d37711d710c3f130
+  -f release_tag=v0.0.4-rc.2 \
+  -f source_commit=377519b3be889eab76b4560abb3983671d1293e6
 ```
 
 工作流核对输入标签、标签指向的提交、checkout、包版本和 runner 架构，补包后再核对 GitHub 附件。两平台的包内验收均通过时才向同一个公开预发布补附件并合并 `SHA256SUMS.txt`。使用 GitHub Release API 核对附件状态、大小和 SHA-256，同时确认 Linux 原件摘要一致。标签触发的 release 与补包按标签互斥排队，完整 CI 独立运行。
