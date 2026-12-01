@@ -57,7 +57,7 @@ function SpaceRow({ space, selected, remote, online, needsAttention, writable, a
             {branch && <small title={branch}>{branch}</small>}
             {ahead ? <small className="homecli-git-ahead">↑{ahead}</small> : null}
             {behind ? <small className="homecli-git-behind">↓{behind}</small> : null}
-            {needsAttention ? <i className="homecli-status-dot" data-state="action" aria-label="需要处理" /> : null}
+            {needsAttention ? <span role="img" className="homecli-status-dot" data-state="action" aria-label="需要处理" /> : null}
           </button>
         )}
       >
@@ -234,7 +234,7 @@ export function WorkbenchSpaces({
                   </span>
                 )}
                 <IconButton icon={Plus} size={13} label={`在 ${name} 新建 Space`} className="homecli-chrome-button" disabled={!writable || (!!machine && (!desktop || !connected))} onClick={() => onNew(machine)} />
-                <i className="homecli-status-dot" data-state={connected ? "connected" : undefined} aria-label={connected ? "已连接" : "未连接"} />
+                <span role="img" className="homecli-status-dot" data-state={connected ? "connected" : undefined} aria-label={connected ? "已连接" : "未连接"} />
                 <IconButton icon={open ? ChevronDown : ChevronRight} size={13} label={open ? `收起 ${name}` : `展开 ${name}`} className="homecli-chrome-button" onClick={toggle} aria-expanded={open} />
               </header>
               {open ? (

@@ -537,13 +537,20 @@ test("discovered attachment verifies Core, machine, generation and scope before 
     const row = { pid: 7120, created_ms: 1_796_024_000_000, state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/app" };
     fake.terminals.set("t8", { ...row, address: "t8", argv: ["bash"] });
     fake.terminals.set("box/t23z", { ...row, address: "box/t23z", title: "外部 Pi", status: { app: "pi", state: "blocked" } });
-    fake.terminals.set("box/t99", { ...row, address: "box/t99", labels: { "huhu.vault": "other-vault" } });
+    fake.terminals.set("box/t99", { ...row, address: "box/t99", cwd: "/srv/secret", title: "其他 Vault 的私密会话", labels: { "huhu.vault": "other-vault", "huhu.session": "foreign-session" } });
+    fake.terminals.set("t97", { ...row, address: "t97", cwd: "/srv/foreign-local", title: "其他 Vault 的本机会话", argv: ["bash"], labels: { "huhu.vault": "other-vault", "huhu.session": "foreign-local" } });
+    fake.terminals.set("box/t98", { ...row, address: "box/t98", labels: { "huhu.vault": "fixture-vault" } });
     const caller = { caller: "desktop", signal: new AbortController().signal } as never;
     const live = (await capabilities.get("homecli.sessions.live")!.handler(caller, {})) as LiveTerminals;
     const attach = (agentId: string) => capabilities.get("homecli.sessions.attach")!.handler(caller, { agentId }) as Promise<{ sessionId: string }>;
     const external = live.agents.find(({ address }) => address === "box/t23z")!;
     await expect(attach("box/t23z")).rejects.toBeDefined();
-    await expect(attach(live.agents.find(({ address }) => address === "box/t99")!.id)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    // 其他 Vault 的受控终端不进入当前 Vault 的 Agent 列表，也不产生派生 Space（标题、地址、目录均不外泄）。
+    expect(live.agents.map(({ address }) => address)).not.toEqual(expect.arrayContaining(["box/t99"]));
+    expect(live.agents.some(({ address, title, cwd }) => ["box/t99", "t97"].includes(address ?? "") || title.includes("其他 Vault") || cwd === "/srv/secret" || cwd === "/srv/foreign-local")).toBe(false);
+    expect(live.spaces.some(({ root }) => root === "/srv/secret" || root === "/srv/foreign-local")).toBe(false);
+    // 当前 Vault 自己的受控终端仍被发现，但外部附着拒绝受控进程。
+    await expect(attach(live.agents.find(({ address }) => address === "box/t98")!.id)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
     const { sessionId } = await attach(external.id);
     expect(await attach(external.id)).toEqual({ sessionId });
     const local = await attach(live.agents.find(({ address }) => address === "t8")!.id);
@@ -569,6 +576,8 @@ test("discovered attachment verifies Core, machine, generation and scope before 
     fake.terminals.get("box/t23z")!.pid++;
     await expect(machines.terminal(sessionId)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     await expect(attach(external.id)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    // 进程代次变化后的列表核对会回收旧的外部附着记录，旧会话 ID 不再能被桥接复用，必须重新附着。
+    await expect(machines.terminal(sessionId)).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
     expect(fake.calls.some(({ method }) => ["terminal.run", "terminal.kill", "terminal.label", "terminal.keep"].includes(method))).toBe(false);
   } finally {
     await f.close();

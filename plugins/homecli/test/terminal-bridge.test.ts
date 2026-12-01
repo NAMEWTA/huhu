@@ -1,11 +1,11 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, test, vi } from "vitest";
 
-const attaches: { cols: number; rows: number; observe: boolean; writes: Buffer[]; resizes: [number, number][]; emit(bytes: Buffer): void }[] = [];
+const attaches: { cols: number; rows: number; observe: boolean; writes: Buffer[]; resizes: [number, number][]; emit(bytes: Buffer): void; end(reason: unknown): void }[] = [];
 vi.mock("@huhu/herdr-client", () => ({
   attachTerminal: async (_e: unknown, o: { cols: number; rows: number; observe: boolean }) => {
     let data: ((bytes: Buffer) => void) | undefined;
-    let closed: ((reason: null) => void) | undefined;
+    let closed: ((reason: unknown) => void) | undefined;
     let open = true;
     const rec = {
       cols: o.cols,
@@ -15,6 +15,11 @@ vi.mock("@huhu/herdr-client", () => ({
       resizes: [] as [number, number][],
       emit: (bytes: Buffer) => {
         if (open) data?.(bytes);
+      },
+      end: (reason: unknown) => {
+        if (!open) return;
+        open = false;
+        closed?.(reason);
       },
     };
     attaches.push(rec);
@@ -47,10 +52,12 @@ class FakeWs extends EventEmitter {
   readyState = 1;
   bufferedAmount = 0;
   sent: (string | Buffer)[] = [];
+  closes: { code?: number; reason?: string }[] = [];
   send(d: string | Buffer) {
     this.sent.push(d);
   }
-  close() {
+  close(code?: number, reason?: string) {
+    this.closes.push({ ...(code !== undefined && { code }), ...(reason !== undefined && { reason }) });
     this.readyState = 3;
     this.emit("close");
   }
@@ -125,4 +132,30 @@ test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入",
   expect(machines.terminal.mock.calls).toHaveLength(2);
   expect(attaches[1]!.writes).toEqual([]);
   next.close();
+});
+
+describe("Core 传输丢失与进程退出的区分", () => {
+  const managed = () =>
+    createTerminalBridge({
+      sessions: { list: () => [{ id: "s1", terminalId: "t1" }], terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
+      core: { ensure: async () => undefined, endpoint: {} } as never,
+    });
+
+  test("本机已管理会话在 Core 传输断开时按异常断开关闭，不发送 closed（视图保留重新附着）", async () => {
+    attaches.length = 0;
+    const ws = new FakeWs();
+    await managed()("s1", ws as never, { cols: 80, rows: 24, observe: false });
+    attaches[0]!.end(null);
+    expect(ws.closes).toEqual([{ code: 1011, reason: "Core transport disconnected" }]);
+    expect(ws.sent.some((frame) => typeof frame === "string" && frame.includes('"closed"'))).toBe(false);
+  });
+
+  test("本机已管理会话的进程退出仍发送 closed 与退出原因", async () => {
+    attaches.length = 0;
+    const ws = new FakeWs();
+    await managed()("s1", ws as never, { cols: 80, rows: 24, observe: false });
+    attaches[0]!.end({ reason: "exited", exit_code: 0 });
+    expect(ws.sent).toContain(JSON.stringify({ type: "closed", reason: { reason: "exited", exit_code: 0 } }));
+    expect(ws.closes).toEqual([{ code: 1000, reason: "terminal closed" }]);
+  });
 });

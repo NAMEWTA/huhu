@@ -63,6 +63,13 @@ type AgentRoot = {
   location?: Pick<WorkbenchAgent, "machine" | "machineId" | "spaceId" | "offline">;
 };
 type DerivedBinding = { space: DerivedSpace; coreId: string };
+const maxOpenedSpaces = 32;
+
+/** 带 huhu.vault 标签的终端只属于该 Vault；没有标签的是外部终端，仍可被当前 Vault 发现。 */
+export function ownsTerminal(terminal: Pick<Terminal, "labels">, vaultId: string): boolean {
+  const owner = terminal.labels?.["huhu.vault"];
+  return owner === undefined || owner === vaultId;
+}
 
 function agentKey(identity: [string, string], machineId: string | null, binding: NonNullable<ReturnType<typeof processBinding>>) {
   return launchHash([identity, machineId, binding.address.split("/").at(-1), binding.pid, binding.createdMs]);
@@ -213,7 +220,8 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
     }
     const coreId = listing.core.id;
     const { terminals } = await client.call<{ terminals: Facts[] }>("terminal.list", {}, signal);
-    const live = new Map(terminals.filter((terminal) => terminal.state === "live" && processBinding(terminal)).map((terminal) => [terminal.address, terminal]));
+    // 同一 Core 可同时运行其他 Vault 的受控终端：在构造 Agent 树与派生 Space 之前整体排除，其标题、地址和目录都不进入当前 Vault 的投影。
+    const live = new Map(terminals.filter((terminal) => terminal.state === "live" && processBinding(terminal) && ownsTerminal(terminal, api.vault.vaultId)).map((terminal) => [terminal.address, terminal]));
     const machineByName = new Map(listing.machines.map((row) => [row.name, row]));
     const machineById = new Map(listing.machines.map((row) => [row.id, row]));
     const localOs = targetPlatform.parse(listing.local.os);
@@ -334,6 +342,13 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       }
     }
     signal.throwIfAborted();
+    // 终端结束或消失后回收：外部附着记录与已确认目录只为仍在列表中的进程保留。
+    machines.pruneAttachments(
+      coreId,
+      rows.flatMap(({ terminal }) => processBinding(terminal) ?? []),
+    );
+    const present = new Set(rows.map(({ agent }) => agent.id));
+    for (const agentId of confirmedDirectories.keys()) if (!present.has(agentId)) confirmedDirectories.delete(agentId);
     previous = { coreId, rows };
     currentSpaces = derived;
     return { rows, snapshot: { coreId, agents: rows.map(({ agent }) => agent), spaces: [...derived.values()].map(({ space }) => space) } };
@@ -350,7 +365,15 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       const binding = row && processBinding(row.terminal);
       if (!row || !binding) throw errors.versionConflict("原终端已结束或进程代次已变化");
       const derived = row.agent.spaceId && currentSpaces.get(row.agent.spaceId);
-      if (derived) openedSpaces.set(agentId, derived);
+      if (derived) {
+        openedSpaces.delete(agentId);
+        openedSpaces.set(agentId, derived);
+        // 进程结束后视图仍可保存，故不按列表回收；只限制累积数量，淘汰最早打开的。
+        for (const oldest of openedSpaces.keys()) {
+          if (openedSpaces.size <= maxOpenedSpaces) break;
+          openedSpaces.delete(oldest);
+        }
+      }
       if (row.agent.sessionId) return { sessionId: row.agent.sessionId };
       const terminal = await machines.attachDiscovered(coreId, row.agent.machineId ?? null, binding, row.agent.title, signal);
       return { sessionId: terminal.id };
@@ -367,6 +390,7 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       if (!directory) throw errors.invalidInput("请选择工作目录");
       const saved = space.machineId ? await targets.save({ name: input.name, machineId: space.machineId, directory }, signal, coreId) : spaces.save({ name: input.name, root: directory }, true);
       if (!space.root) confirmedDirectories.set(input.agentId, saved.id);
+      openedSpaces.delete(input.agentId); // 已保存为常用 Space，之后按已保存目录匹配，不再需要派生记录
       return saved;
     }),
   );
