@@ -94,8 +94,11 @@ textarea::placeholder {
   color: var(--faint);
   opacity: 1;
 }
-select {
-  padding-right: 25px;
+/* 25px 给原生下拉箭头留位；customizable select 的箭头由 ::picker-icon 排版（view-etc.css），不套用。 */
+@supports not (appearance: base-select) {
+  select {
+    padding-inline-end: 25px;
+  }
 }
 a {
   color: var(--info-text);

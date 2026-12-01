@@ -156,7 +156,7 @@ test("launch and workbench share one native caption at minimum size with a long 
   }
 });
 
-test("four themes and system mode send root colors to the native caption and canvas", async () => {
+test("four themes and system mode keep the native caption transparent and send root symbol and canvas colors", async () => {
   const { app, page, close } = await openApp();
   try {
     await ready(page);
@@ -164,7 +164,7 @@ test("four themes and system mode send root colors to the native caption and can
     const currentColors = () =>
       page.evaluate(() => {
         const css = getComputedStyle(document.documentElement);
-        return { color: css.getPropertyValue("--sidebar").trim(), symbolColor: css.getPropertyValue("--text").trim(), canvas: css.getPropertyValue("--bg").trim(), height: window.huhuHost.windowChrome!.height };
+        return { color: "#00000000", symbolColor: css.getPropertyValue("--text").trim(), canvas: css.getPropertyValue("--bg").trim(), height: window.huhuHost.windowChrome!.height };
       });
     const nativeColors = () =>
       app.evaluate(({ BrowserWindow }, id) => {
@@ -183,6 +183,7 @@ test("four themes and system mode send root colors to the native caption and can
         await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
         const colors = await currentColors();
         await expect.poll(nativeColors).toEqual(colors);
+        const sidebarToken = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sidebar").trim());
         const sidebar = await titlebar(page).evaluate((element) => {
           const style = getComputedStyle(element).backgroundColor;
           const nums = style.match(/\d+/g)!.map(Number);
@@ -194,7 +195,8 @@ test("four themes and system mode send root colors to the native caption and can
               .join("")
           );
         });
-        expect(sidebar).toBe(colors.color);
+        // 底色由页面顶栏绘制，原生叠层保持透明。
+        expect(sidebar).toBe(sidebarToken);
       }
     }
     await page.getByRole("tablist", { name: "明暗模式", exact: true }).getByRole("tab", { name: "跟随系统", exact: true }).click();

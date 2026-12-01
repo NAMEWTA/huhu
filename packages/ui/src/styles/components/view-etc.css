@@ -181,6 +181,7 @@
 }
 
 .hu-date-month-picker {
+  flex: 1;
   min-inline-size: 0;
   inline-size: auto;
   min-block-size: 28px;
@@ -394,12 +395,32 @@
   max-inline-size: 100%;
   color-scheme: inherit;
 }
+/* Customizable select（Chromium 135+）：关闭态是 inline-flex，文字与箭头在块向居中，箭头占位由 ::picker-icon 自带，不再叠加原生分支的 25px 右留白。
+   不支持时保持原生 select 与 core.css 的右留白。依据 modern-web-guidance branded-select-styling；结构取自已确认原型 782f1908 的 proto-ui.css。 */
 @supports (appearance: base-select) {
-  .hu-select,
-  .hu-select::picker(select) {
+  select:where(:not([multiple], [size], [class~="ok-root"] *)),
+  select:where(:not([multiple], [size], [class~="ok-root"] *))::picker(select) {
     appearance: base-select;
   }
-  .hu-select::picker(select) {
+  select:where(:not([multiple], [size], [class~="ok-root"] *)) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding-block: 0;
+    padding-inline: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  select:where(:not([multiple], [size], [class~="ok-root"] *))::picker-icon {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-start: auto;
+    flex: none;
+    color: var(--muted);
+    line-height: 1;
+  }
+  select:where(:not([multiple], [size], [class~="ok-root"] *))::picker(select) {
     max-inline-size: calc(100vi - 16px);
     max-block-size: min(280px, 55dvh);
     overflow-y: auto;
@@ -411,20 +432,20 @@
     border-radius: var(--radius-control);
     box-shadow: var(--shadow-popover);
   }
-  .hu-select option {
+  select:where(:not([multiple], [size], [class~="ok-root"] *)) option {
     min-block-size: 30px;
     padding: 4px 8px;
     border-radius: var(--radius-control);
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .hu-select option:checked {
+  select:where(:not([multiple], [size], [class~="ok-root"] *)) option:checked {
     background: var(--accent-soft);
   }
-  .hu-select option:is(:hover, :focus-visible):not(:disabled) {
+  select:where(:not([multiple], [size], [class~="ok-root"] *)) option:is(:hover, :focus-visible):not(:disabled) {
     background: var(--muted-bg);
   }
-  .hu-select option:disabled {
+  select:where(:not([multiple], [size], [class~="ok-root"] *)) option:disabled {
     color: var(--muted);
   }
 }
