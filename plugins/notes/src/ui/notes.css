@@ -1433,7 +1433,7 @@
     overflow-wrap: normal;
   }
   /* 笔记视图不出现整栏横向滚动条：滚动容器的 overflow 是编辑器内联样式，只能压住横向轴；代码块与表格仍在各自容器内横向滚动。 */
-  [data-editor-mode] [data-testid="editor-scroll-container"] {
+  [data-editor-mode] [data-testid="editor-scroll-container"]:where(.ok-root *) {
     /* stylelint-disable-next-line declaration-no-important -- 覆盖编辑器内联的 overflow: auto */
     overflow-x: hidden !important;
   }

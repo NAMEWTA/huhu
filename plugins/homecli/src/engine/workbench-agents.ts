@@ -152,8 +152,8 @@ function project(identity: [string, string], roots: AgentRoot[], terminals: Map<
 export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService, spaces: SpaceStore, core: HerdrCore, machines: HcMachines, targets: TargetWorkspaces, localLayout?: WorkspaceLayoutService) {
   const openedSpaces = new Map<string, DerivedBinding>();
   const confirmedDirectories = new Map<string, string>();
-  /** 已保存的派生 Space 回执（agentId + 派生 id → 持久 Space id），响应丢失后的原参数重试据此幂等返回。 */
-  const savedReceipts = new Map<string, string>();
+  /** 已保存的派生 Space 回执（agentId + 派生 id → 持久 Space id 及提交参数），原参数重试据此幂等返回。 */
+  const savedReceipts = new Map<string, { spaceId: string; name: string; directory: string | null }>();
   let currentSpaces = new Map<string, DerivedBinding>();
   let previous: { coreId: string; rows: Row[] } | undefined;
 
@@ -222,7 +222,8 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
     }
     const coreId = listing.core.id;
     const { terminals } = await client.call<{ terminals: Facts[] }>("terminal.list", {}, signal);
-    // 同一 Core 可同时运行其他 Vault 的受控终端：在构造 Agent 树与派生 Space 之前整体排除，其标题、地址和目录都不进入当前 Vault 的投影。
+    // 同一 Core 可同时运行其他 Vault 的受控终端：记录已明确拒绝的进程，构造 Agent 树、派生 Space 及缺失复核时均直接排除。
+    const rejected = new Set(terminals.filter((terminal) => terminal.state === "live" && !ownsTerminal(terminal, api.vault.vaultId)).map((terminal) => terminal.address));
     const live = new Map(terminals.filter((terminal) => terminal.state === "live" && processBinding(terminal) && ownsTerminal(terminal, api.vault.vaultId)).map((terminal) => [terminal.address, terminal]));
     const machineByName = new Map(listing.machines.map((row) => [row.name, row]));
     const machineById = new Map(listing.machines.map((row) => [row.id, row]));
@@ -318,7 +319,8 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       // Core's aggregate list can omit a timed-out relay. Confirm an absent remote terminal before dropping it.
       const missing = previous.rows.filter(({ agent }) => {
         const machine = agent.machineId && machineById.get(agent.machineId);
-        return machine && !discovered.has(agent.id) && (machine.state !== "connected" || !live.has(`${machine.name}/${agent.address?.split("/").at(-1)}`));
+        const address = machine ? `${machine.name}/${agent.address?.split("/").at(-1)}` : null;
+        return machine && address && !rejected.has(address) && !discovered.has(agent.id) && (machine.state !== "connected" || !live.has(address));
       });
       const retained = await Promise.all(
         missing.map(async (row) => {
@@ -388,8 +390,11 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       const receiptKey = `${input.agentId}\u0000${input.id}`;
       const receipt = savedReceipts.get(receiptKey);
       if (receipt) {
-        const existing = [...spaces.list(), ...spaces.listRemote()].find(({ id }) => id === receipt);
-        if (existing) return existing;
+        const existing = [...spaces.list(), ...spaces.listRemote()].find(({ id }) => id === receipt.spaceId);
+        if (existing) {
+          if (receipt.name === input.name && (input.directory === undefined || receipt.directory === input.directory)) return existing;
+          throw errors.versionConflict(`已保存为常用 Space「${existing.name}」`);
+        }
         savedReceipts.delete(receiptKey);
       }
       const opened = openedSpaces.get(input.agentId);
@@ -402,7 +407,7 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       if (!space.root) confirmedDirectories.set(input.agentId, saved.id);
       openedSpaces.delete(input.agentId); // 已保存为常用 Space，之后按已保存目录匹配，不再需要派生记录
       savedReceipts.delete(receiptKey);
-      savedReceipts.set(receiptKey, saved.id);
+      savedReceipts.set(receiptKey, { spaceId: saved.id, name: input.name, directory });
       for (const oldest of savedReceipts.keys()) {
         if (savedReceipts.size <= maxOpenedSpaces) break;
         savedReceipts.delete(oldest);

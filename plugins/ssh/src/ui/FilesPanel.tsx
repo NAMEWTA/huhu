@@ -112,6 +112,8 @@ export function FilesPanel({
     onSftpReady?.(ready && entries !== null);
   }, [onSftpReady, ready, entries]);
   const { shellId } = session;
+  const activeShellId = useRef(shellId);
+  activeShellId.current = shellId;
   // 附属文件会话可以改绑观察的 Shell：只采用当前 Shell 的目录状态，改绑后重新开始跟随。
   const shellDirectory = observed && observed.shellId === shellId ? observed.state : undefined;
   const canFollow = followDirectory && !!shellId && !!(globalThis as { huhuHost?: HostBridge }).huhuHost;
@@ -148,12 +150,16 @@ export function FilesPanel({
       setError(null);
       try {
         const opts = { write: true, signal: active.signal };
-        const prepared = reverse?.state === "ready" ? await engine.call<PreparedFileDirectory>("ssh.fileSessions.prepareDirectory", { fileSessionId, path: dir, revision: reverse.revision }, opts) : undefined;
+        const expectedShellId = activeShellId.current;
+        const prepared =
+          reverse?.state === "ready"
+            ? await engine.call<PreparedFileDirectory>("ssh.fileSessions.prepareDirectory", { fileSessionId, path: dir, revision: reverse.revision, ...(expectedShellId && { shellId: expectedShellId }) }, opts)
+            : undefined;
         const r = prepared ?? (await engine.call<FileDirectory>("ssh.sftp.list", { fileSessionId, path: dir }, opts));
         if (active.signal.aborted) return undefined;
         let followResult: "applied" | "skipped" | "unknown" = prepared && !prepared.skipped ? "applied" : "skipped";
         if (reverse) {
-          if (prepared?.follow && mayFollowFile.current) {
+          if (prepared?.follow && mayFollowFile.current && activeShellId.current === expectedShellId) {
             try {
               const result = await engine.call<{ applied: boolean }>("ssh.fileSessions.commitDirectory", { fileSessionId, follow: prepared.follow }, opts);
               followResult = result.applied ? "applied" : "skipped";

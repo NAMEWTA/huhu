@@ -106,7 +106,7 @@ let container: HTMLElement;
 let root: ReturnType<typeof createRoot>;
 
 function render() {
-  act(() => root.render(<TasksModule />));
+  act(() => root.render(<TasksModule section={undefined} onSection={vi.fn()} />));
 }
 
 beforeEach(() => {

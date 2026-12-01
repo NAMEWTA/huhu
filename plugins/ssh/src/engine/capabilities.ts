@@ -1029,7 +1029,7 @@ export const sshCapabilityDescriptors = {
     description: "通过原 SFTP 会话确认目录和原 Shell 的提示符修订。外部文件会话须在打开时绑定本主体的 Shell。",
     scope: "execute",
     risk: "normal",
-    input: FileSessionId.extend({ path: z.union([RemoteFilePath, z.literal("")]), revision: DirectoryFollowState.shape.revision }),
+    input: FileSessionId.extend({ path: z.union([RemoteFilePath, z.literal("")]), revision: DirectoryFollowState.shape.revision, shellId: z.string().min(1).optional() }),
     output: PreparedFileDirectory,
   }),
   fileSessionsCommitDirectory: defineCapabilityDescriptor({

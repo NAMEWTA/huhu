@@ -212,16 +212,18 @@ export class FileSessions {
     return binding.detached ? { state: "unsupported", revision: 0 } : this.manager.directoryState(binding.session);
   }
 
-  async prepareDirectory(id: string, path: string, revision: number, signal: AbortSignal): Promise<PreparedFileDirectory> {
+  async prepareDirectory(id: string, path: string, revision: number, signal: AbortSignal, expectedShellId?: string): Promise<PreparedFileDirectory> {
     const binding = this.lookup(id);
+    const initialShellId = binding.session.shellId;
+    const shellMatches = () => (!expectedShellId || binding.session.shellId === expectedShellId) && binding.session.shellId === initialShellId;
     const navigation: Navigation = {};
-    binding.navigation = navigation;
+    if (shellMatches()) binding.navigation = navigation;
     const before = this.directoryState(id);
     const directory = await this.manager.withSftp(this.source({ fileSessionId: id }), "list", path, (channel) => list(channel, path), { signal });
     signal.throwIfAborted();
     binding.controller.signal.throwIfAborted();
     const now = this.directoryState(id);
-    if (before.state !== "ready" || before.revision !== revision || now.state !== "ready" || now.revision !== revision || binding.navigation !== navigation) {
+    if (!shellMatches() || before.state !== "ready" || before.revision !== revision || now.state !== "ready" || now.revision !== revision || binding.navigation !== navigation) {
       return { ...directory, skipped: true };
     }
     if (now.cwd === directory.path) return { ...directory, skipped: false };

@@ -1020,8 +1020,8 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
     ),
   );
   api.defineCapability(
-    bindCapability(sshCapabilityDescriptors.fileSessionsPrepareDirectory, (context, { fileSessionId, path, revision }) => {
-      const prepare = (sessions: FileSessions) => sessions.prepareDirectory(fileSessionId, path, revision, context.signal);
+    bindCapability(sshCapabilityDescriptors.fileSessionsPrepareDirectory, (context, { fileSessionId, path, revision, shellId }) => {
+      const prepare = (sessions: FileSessions) => sessions.prepareDirectory(fileSessionId, path, revision, context.signal, shellId);
       return isWorkbenchCaller(context.caller) ? prepare(files) : publicFiles.use(context, fileSessionId, prepare);
     }),
   );
