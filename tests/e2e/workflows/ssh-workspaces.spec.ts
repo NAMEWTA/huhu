@@ -471,7 +471,8 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
       await page.keyboard.type(command);
       await page.keyboard.press("Enter");
     };
-    await expect.poll(() => shellOutput, { timeout: 10_000 }).toContain("fixture> ");
+    await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    // Zsh can emit the directory integration frame before printing its prompt on a pipe.
     await expect(files.getByText("Shell 已确认空闲")).toBeVisible();
     await expect(files.getByTestId("files-path")).toHaveText(remoteHome);
     await files.getByRole("button", { name: "更多", exact: true }).click();
@@ -679,7 +680,7 @@ test("H4.2 临时运行独立信任和认证，重挂与重连保留分栏归属
     const hostB = await configureLoopback(page, "回环乙", serverB.port, password);
     const hostC = await configureLoopback(page, "拒绝认证", serverC.port, password);
     await page.getByRole("button", { name: "主机", exact: true }).click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: "临时启动", exact: true }).click();
     const draft = page.getByRole("dialog", { name: "临时启动工作区" });
     await draft.getByLabel("工作区名称").fill("回环试运行");
@@ -699,7 +700,7 @@ test("H4.2 临时运行独立信任和认证，重挂与重连保留分栏归属
     expect(trustKey).toContain("SHA256:");
     expect(rejectedAuth).not.toContain("password");
     await page.getByRole("button", { name: "主机", exact: true }).click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /回环试运行.*代次 1/ }).click();
     await expect(pane.locator("code")).toHaveText(trustKey);
     await pane.getByRole("button", { name: "信任并连接" }).click();
@@ -725,7 +726,7 @@ test("H4.2 临时运行独立信任和认证，重挂与重连保留分栏归属
     await run.getByRole("tab", { name: "回环乙" }).click();
     await expect(pane).toHaveAttribute("data-session-id", sessionB);
     await page.getByRole("button", { name: "主机", exact: true }).click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /回环试运行.*代次 1/ }).click();
     await expect(pane).toHaveAttribute("data-session-id", sessionA);
     expect(inputs).toEqual(["echo huhu-workspace-fixture\r"]);
@@ -1471,7 +1472,7 @@ async function dragFileBatch(page: Page, handle: Locator, evidence: { geometry?:
   const trace = await handle.evaluateHandle((source) => {
     const doc = source.ownerDocument;
     const local = source.closest(".ssh-file-columns")?.querySelector<HTMLElement>('[data-file-batch-side="local"]');
-    const scroller = source.closest(".hu-scroll");
+    const scroller = source.closest(".ssh-file-list");
     if (!local || !scroller) throw new Error("未找到同一文件会话的本机栏和滚动容器");
     const events: unknown[] = [];
     const geometry = () => ({
@@ -1860,7 +1861,8 @@ test("H7.3 ZIP 探测报告本机支持状态，支持时验证原设备的归�
     expect(support.data.remote).toMatchObject({ zip: false, reason: expect.stringContaining("没有开启 SFTP") });
     await fileMore(panel.getByTestId("files-panel"), "远端 ZIP 归档…");
     const unsupported = panel.getByRole("region", { name: "远端归档能力" });
-    await expect(unsupported).toContainText("ZIP 不可用");
+    await expect(unsupported.getByRole("status")).toContainText("ZIP 不可用");
+    await expect(unsupported.getByRole("status")).toContainText("没有开启 SFTP");
     await expect(unsupported.getByRole("button", { name: "生成 ZIP" })).toBeDisabled();
   } finally {
     await fixture.close();

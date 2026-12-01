@@ -262,6 +262,11 @@
     font-family: var(--font-mono);
   }
 
+  /* 地址栏只有 4px 的上下余量，外扩的焦点环会被抽屉的裁切容器截掉：环画在输入框内侧。 */
+  .ssh-address-edit > input:focus-visible {
+    outline-offset: -2px;
+  }
+
   .ssh-files .ssh-toolbar {
     gap: 2px;
     min-block-size: 33px;
@@ -443,8 +448,18 @@
   }
 
   .ssh-files-compact .ssh-file-table :is(td, th) {
-    padding: 2px 4px;
+    padding: 1px 4px;
     border-block-end: 1px solid var(--line);
+  }
+
+  /* 抽屉行高约 28px：行末菜单按钮与名称按钮都收到 24px。 */
+  .ssh-files-compact .ssh-file-table .ssh-file-name {
+    min-block-size: 24px;
+  }
+
+  .ssh-files-compact .ssh-file-table td:last-child .ssh-tool-button {
+    inline-size: 24px;
+    block-size: 24px;
   }
 
   .ssh-files-compact .ssh-file-table th {
@@ -480,6 +495,19 @@
 
   .ssh-file-table tbody tr:hover {
     background: var(--muted-bg);
+  }
+
+  .ssh-file-table tbody tr[data-selected="true"] {
+    background: var(--accent-soft);
+  }
+
+  .ssh-file-select-header {
+    text-align: center;
+  }
+
+  .ssh-file-select-header > input {
+    margin: 0;
+    vertical-align: middle;
   }
 
   .ssh-file-table td:last-child .ssh-tool-button {

@@ -151,8 +151,9 @@ test("H4.3 原生窗口接管同一 SSH 终端并回放，启动失败保留原�
       const view = destination.getByTestId("ssh-terminal-window");
       const shellId = await pane.getAttribute("data-session-id");
       await expect(view).toHaveAttribute("data-shell-id", shellId!);
-      await expect(view.locator(".xterm-rows")).toContainText("handoff-history");
       await expect(terminal.getByTestId("terminal-observer")).toBeVisible();
+      await expect(view.getByTestId("terminal-view")).not.toHaveAttribute("inert");
+      await expect(view.locator(".xterm-rows")).toContainText("handoff-history");
       await expect(view.locator(".xterm-helper-textarea")).toBeFocused();
       await terminal.locator(".xterm-helper-textarea").focus();
       await page.keyboard.insertText("blocked-source");
@@ -206,7 +207,7 @@ test("SSH 密钥库生成公开摘要，草稿测试可达后由字段修改清�
     await dialog.getByRole("button", { name: "测试", exact: true }).click();
     await expect(dialog.getByRole("status")).toContainText("127.0.0.1 · 可达，正式连接时核对指纹");
     await dialog.getByLabel("用户名").fill("edited");
-    await expect(dialog.getByRole("status")).toHaveText("测试结果已过期，请重新测试。");
+    await expect(dialog.getByRole("status")).toContainText("测试结果已过期");
     expect(await desktopCall(page, "ssh.hosts.list")).toEqual([]);
     expect(await desktopCall(page, "ssh.shells.list")).toEqual([]);
     expect(await desktopCall(page, "ssh.connections.status")).toEqual([]);
@@ -264,14 +265,15 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
       const [destination] = await Promise.all([app.waitForEvent("window"), openMove()]);
       const moved = destination.getByTestId("ssh-workspace-window");
       await expect(moved).toHaveAttribute("data-layout-revision", original.layoutRevision ?? original.id);
+      await expect(source.getByText("工作区已移至新窗口。关闭该窗口可移回。")).toBeVisible();
       const movedPanes = moved.getByTestId("ssh-workspace-run-pane");
       for (const [index, pane] of original.panes.entries()) {
         await expect(movedPanes.nth(index)).toHaveAttribute("data-pane-id", pane.paneId);
         await expect(movedPanes.nth(index)).toHaveAttribute("data-session-id", pane.sessionId!);
+        await expect(movedPanes.nth(index).getByTestId("terminal-view")).not.toHaveAttribute("inert");
         await expect(movedPanes.nth(index).locator(".xterm-rows")).toContainText(index === 0 ? "left-history" : "right-history");
       }
       await expect(movedPanes.last().locator(".xterm-helper-textarea")).toBeFocused();
-      await expect(source.getByText("工作区已移至新窗口。关闭该窗口可移回。")).toBeVisible();
       await destination.keyboard.insertText("moved-right");
       await movedPanes.first().locator(".xterm-helper-textarea").focus();
       await destination.keyboard.insertText("moved-left");

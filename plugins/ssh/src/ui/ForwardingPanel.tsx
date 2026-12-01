@@ -117,7 +117,7 @@ function RuleEditor({
         </>
       }
     >
-      <form id={id} className="hu-stack" onSubmit={submit}>
+      <form id={id} className="hu-stack ssh-forward-form" onSubmit={submit}>
         <label className="hu-stack">
           规则名称
           <input className="hu-input" name="name" defaultValue={previous?.name} maxLength={80} required />

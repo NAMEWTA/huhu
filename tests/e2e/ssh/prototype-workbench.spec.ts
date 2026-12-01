@@ -179,6 +179,11 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await files.getByRole("checkbox", { name: "选择 item-00.txt" }).check();
     const batch = files.getByRole("toolbar", { name: "已选文件" });
     await expect(batch).toContainText("已选 1 项");
+    const selectAll = files.getByRole("checkbox", { name: "选择全部可见文件" });
+    await expect(selectAll).toHaveJSProperty("indeterminate", true);
+    await selectAll.check();
+    await expect(batch).toContainText("已选 15 项");
+    await expect(files.getByTestId("files-row").filter({ hasText: "item-00.txt" })).toHaveAttribute("data-selected", "true");
     await batch.getByRole("button", { name: "清除选择", exact: true }).click();
     await expect(batch).toHaveCount(0);
 
@@ -197,6 +202,31 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await expect(files.getByTestId("files-path")).toHaveText("/home/test");
     // 底栏的传输中心入口仍然可用。
     await expect(panel.getByRole("button", { name: "传输中心", exact: true })).toBeVisible();
+
+    const terminal = module.getByTestId("terminal-view");
+    const scrollbackSearch = terminal.getByRole("button", { name: "查找终端回滚", exact: true });
+    const move = module.getByRole("button", { name: "将终端移至新窗口", exact: true });
+    await expect(scrollbackSearch).toBeVisible();
+    await expect(move).toBeVisible();
+    const output = await terminal.getByRole("application").boundingBox();
+    for (const control of [scrollbackSearch, move]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(output!.y);
+    }
+
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(900, 800));
+    const panelToggle = module.getByRole("button", { name: "面板", exact: true });
+    await expect(panelToggle).toHaveAttribute("aria-expanded", "false");
+    await panelToggle.click();
+    await more.press("ArrowDown");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 800));
+    await panelToggle.click();
 
     // 独立文件页签沿用同一地址栏与工具栏。
     await fileMore(files, "在新页签打开独立文件视图");

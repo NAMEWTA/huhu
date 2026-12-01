@@ -1,12 +1,13 @@
-import { Button, PageHead, type PrepareTerminalHandoff, type TerminalViewProps } from "@huhu/ui";
+import { Button, IconButton, PageHead, type PrepareTerminalHandoff, type TerminalViewProps } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
-import { useState } from "react";
+import { ExternalLink } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import type { SshTerminalWindowHost, SshTerminalWindowTarget } from "../shared/terminal-window.js";
 import { SshTerminal } from "./SshTerminal.js";
 
 export const terminalHost = () => host() as (SshTerminalWindowHost & ReturnType<typeof host>) | undefined;
 
-export function MovableSshTerminal({ name, visible = true, disabled = false, ...props }: TerminalViewProps & { name: string; visible?: boolean; disabled?: boolean }) {
+export function MovableSshTerminal({ name, visible = true, disabled = false, toolbar, ...props }: TerminalViewProps & { name: string; visible?: boolean; disabled?: boolean; toolbar?: (move: ReactNode) => ReactNode }) {
   const engine = useEngine();
   const open = terminalHost()?.openSshTerminalWindow;
   const [prepare, setPrepare] = useState<PrepareTerminalHandoff>();
@@ -28,13 +29,22 @@ export function MovableSshTerminal({ name, visible = true, disabled = false, ...
     }
   }
 
+  const moveLabel = "将终端移至新窗口";
+  const moveIcon = visible ? (
+    open ? (
+      <IconButton icon={ExternalLink} label={moveLabel} disabled={!prepare || moving || props.observe || disabled} onClick={() => void move()} />
+    ) : (
+      <IconButton icon={ExternalLink} label="Web 端暂不支持将终端移至新窗口。" disabled />
+    )
+  ) : null;
   return (
     <div className="ssh-movable-terminal">
-      {visible && (
+      {toolbar?.(moveIcon)}
+      {!toolbar && visible && (
         <div className="ssh-workspace-controls">
           {open ? (
             <Button type="button" disabled={!prepare || moving || props.observe || disabled} onClick={() => void move()}>
-              将终端移至新窗口
+              {moveLabel}
             </Button>
           ) : (
             <small>Web 端暂不支持将终端移至新窗口。</small>
@@ -44,6 +54,7 @@ export function MovableSshTerminal({ name, visible = true, disabled = false, ...
       {error && visible && <p role="alert">{error}</p>}
       <SshTerminal
         {...props}
+        visible={visible}
         {...(open && {
           onTerminalHandoff: (next) => {
             setPrepare(() => next);
@@ -57,6 +68,7 @@ export function MovableSshTerminal({ name, visible = true, disabled = false, ...
 
 export function SshTerminalWindow({ target }: { target: SshTerminalWindowTarget }) {
   const { endpoint } = useEngine();
+  const [ready, setReady] = useState(false);
   return (
     <main className="ssh-movable-terminal ssh-terminal-native-window" data-testid="ssh-terminal-window" data-shell-id={target.shellId}>
       <PageHead title={target.name} />
@@ -65,10 +77,14 @@ export function SshTerminalWindow({ target }: { target: SshTerminalWindowTarget 
         baseUrl={endpoint.baseUrl}
         token={endpoint.token}
         ariaLabel={`${target.name} 终端`}
+        attachWhenHidden
+        visible={ready}
+        focusRequest={target.handoffId}
         handoffId={target.handoffId}
         onHandoffControl={() =>
           void terminalHost()
             ?.readySshTerminalWindow(target.handoffId)
+            .then(() => setReady(true))
             .catch(() => undefined)
         }
       />

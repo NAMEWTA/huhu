@@ -12,6 +12,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 };
 
 const call = vi.fn(async (capability: string) => {
+  if (capability === "ssh.fileSessions.directory") return { state: "unsupported", revision: 0 };
   if (capability === "ssh.sftp.list") {
     return {
       path: "/home/test",
@@ -110,9 +111,17 @@ test("勾选文件后在列表原位出现批量栏，清除后收起；属性�
   await act(async () => pick.click());
   const batch = panel.querySelector("[role='toolbar'][aria-label='已选文件']")!;
   expect(batch.textContent).toContain("已选 1 项");
+  const selectAll = panel.querySelector<HTMLInputElement>("thead input[type='checkbox']")!;
+  expect(selectAll.indeterminate).toBe(true);
+  expect(pick.closest("tr")?.getAttribute("data-selected")).toBe("true");
+  await act(async () => selectAll.click());
+  expect(batch.textContent).toContain("已选 3 项");
+  expect(selectAll.checked).toBe(true);
+  expect(selectAll.indeterminate).toBe(false);
   expect(batch.compareDocumentPosition(panel.querySelector(".ssh-file-list")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await act(async () => batch.querySelector<HTMLButtonElement>("button[aria-label='清除选择']")!.click());
   expect(panel.querySelector("[aria-label='已选文件']")).toBeNull();
+  expect(selectAll.checked).toBe(false);
 
   const rowMenu = panel.querySelector<HTMLElement>("[role='menu'][aria-label='操作 notes.txt']")!;
   expect([...rowMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual(["编辑", "下载", "—", "属性", "重命名", "—", "删除"]);
@@ -149,6 +158,7 @@ test("终端与目录跟随：已连接抽屉传入活动 Shell 后可用，单�
   const store = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (name: string) => store.get(name) ?? null, setItem: (name: string, value: string) => void store.set(name, value), removeItem: (name: string) => void store.delete(name) });
   const panel = await render({ session: { ...session, shellId: "shell" }, followDirectory: true });
+  expect(panel.querySelector(".ssh-files-notices")).toBeNull();
   const follow = () => [...panel.querySelectorAll<HTMLButtonElement>("[role='menuitemcheckbox']")].find((item) => itemLabel(item) === "终端与目录跟随")!;
   const more = panel.querySelector<HTMLButtonElement>("button[aria-label='更多']")!;
   // 默认偏好只有「Shell → 文件」一个方向，菜单显示混合态而不是未勾选。

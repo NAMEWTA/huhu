@@ -204,7 +204,17 @@ describe("连接与主机密钥", () => {
     expect(mgr.monitorPane(host.id, secondShell.id).id).toBe(secondOrigin.connectionId);
     const files = new FileSessions(mgr);
     closers.push(() => files.dispose());
+    const attached = files.open({ hostId: host.id, shellId: firstShell.id, attached: true });
+    const sibling = await mgr.openWorkspaceShell(pane, signal, () => undefined, firstSlot);
+    const sourceBefore = files.source(attached);
+    expect(files.bindShell(attached.fileSessionId, sibling.id)).toEqual({ ...attached, shellId: sibling.id });
+    expect(files.source(attached).signal).toBe(sourceBefore.signal);
+    expect(() => files.bindShell(attached.fileSessionId, secondShell.id)).toThrow("该 Shell 不在此文件会话的连接上");
+    expect(files.get(attached.fileSessionId).shellId).toBe(sibling.id);
+    files.close(attached.fileSessionId);
+    mgr.closeShell(sibling.id);
     const retained = files.open({ hostId: host.id, shellId: firstShell.id, attached: false });
+    expect(() => files.bindShell(retained.fileSessionId, secondShell.id)).toThrow("只有分栏附属文件会话可以改绑 Shell");
     mgr.closeShell(firstShell.id);
     mgr.releaseOwnedConnection(firstSlot);
     expect(files.get(retained.fileSessionId)).toMatchObject({ connectionId: firstOrigin.connectionId, state: "ready" });

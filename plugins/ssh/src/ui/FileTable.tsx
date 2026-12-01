@@ -18,6 +18,10 @@ const utilityWidths = { selection: 72, actions: 42 };
 /** 抽屉紧凑版：名称列占剩余宽度，只保留大小与修改时间，列宽不可调。 */
 const compactWidths: Record<FileColumn, number> = { name: 0, size: 64, mtime: 104, mode: 0 };
 const compactTime = (mtime: number) => new Date(mtime).toLocaleString(undefined, { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+/** 完整列保留年份，但去掉秒与上下午标记，避免固定宽度的修改时间列被截断。 */
+const fullTime = (mtime: number) => new Date(mtime).toLocaleString(undefined, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+/** 并排双栏：名称列占剩余宽度，不显示权限列，默认不出现横向滚动；用户拖动过的列宽仍然生效。 */
+const fitWidths: Record<FileColumn, number> = { ...fileColumnDefaults, size: 72, mtime: 128 };
 
 export function FileTable({
   caption,
@@ -28,6 +32,7 @@ export function FileTable({
   disabled,
   selection,
   compact = false,
+  fit = false,
 }: {
   caption: string;
   entries: FileEntry[];
@@ -37,17 +42,21 @@ export function FileTable({
   disabled?: boolean;
   selection?: FileBatchSelection | undefined;
   compact?: boolean;
+  fit?: boolean;
 }) {
   const captionId = useId();
   const { fileSort, hiddenFileColumns, fileColumnWidths } = useDevicePreferences();
-  const shown = columns.filter(({ key }) => key === "name" || (!hiddenFileColumns.includes(key) && !(compact && key === "mode")));
+  const shown = columns.filter(({ key }) => key === "name" || (!hiddenFileColumns.includes(key) && !((compact || fit) && key === "mode")));
   const [override, setSort] = useState<{ key: FileColumn; desc: boolean }>();
   const [preview, setPreview] = useState<{ key: FileColumn; width: number }>();
   const [error, setError] = useState("");
-  const widthFor = (key: FileColumn) => (compact ? compactWidths[key] : ((preview?.key === key ? preview.width : undefined) ?? fileColumnWidths[key] ?? fileColumnDefaults[key]));
+  const widthFor = (key: FileColumn) => (compact ? compactWidths[key] : ((preview?.key === key ? preview.width : undefined) ?? fileColumnWidths[key] ?? (fit ? fitWidths[key] : fileColumnDefaults[key])));
+  /** 并排双栏里没有被拖动过的名称列不设宽度，由表格分配剩余空间。 */
+  const flexible = (key: FileColumn) => key === "name" && (compact || (fit && preview?.key !== "name" && fileColumnWidths.name === undefined));
   const selectionWidth = selection?.handle && !compact ? utilityWidths.selection : 34;
   const actionWidth = utilityWidths.actions;
   const tableWidth = shown.reduce((total, { key }) => total + widthFor(key), 0) + (selection ? selectionWidth : 0) + (actions ? actionWidth : 0);
+  const tableStyle = compact ? undefined : fit ? { inlineSize: "100%" } : { inlineSize: tableWidth };
   function persist(update: () => void) {
     try {
       update();
@@ -57,6 +66,9 @@ export function FileTable({
     }
   }
   const sort = override ?? { key: fileSort === "modified" ? "mtime" : fileSort, desc: fileSort !== "name" };
+  const selectableNames = entries.filter(({ type }) => type === "file" || type === "dir").map(({ name }) => name);
+  const selected = new Set(selection?.names);
+  const selectedCount = selectableNames.filter((name) => selected.has(name)).length;
   const sorted = [...entries].sort((left, right) => {
     const { key, desc } = sort;
     const result = key === "name" || key === "mode" ? left[key].localeCompare(right[key]) : left[key] - right[key];
@@ -71,22 +83,32 @@ export function FileTable({
       )}
       {error && <p role="alert">{error}</p>}
       <div className="ssh-file-table" role="region" aria-labelledby={captionId} tabIndex={0}>
-        <table style={compact ? undefined : { inlineSize: tableWidth }}>
+        <table style={tableStyle}>
           <caption id={captionId} className="ssh-visually-hidden">
             {caption}
           </caption>
           <colgroup>
             {selection && <col style={{ inlineSize: selectionWidth }} />}
             {shown.map(({ key }) => (
-              <col key={key} {...(key === "name" && compact ? {} : { style: { inlineSize: widthFor(key) } })} />
+              <col key={key} {...(flexible(key) ? {} : { style: { inlineSize: widthFor(key) } })} />
             ))}
             {actions && <col style={{ inlineSize: actionWidth }} />}
           </colgroup>
           <thead>
             <tr>
               {selection && (
-                <th scope="col" aria-label="选择">
-                  {compact ? null : "选择"}
+                <th scope="col" aria-label="选择" className="ssh-file-select-header">
+                  <input
+                    type="checkbox"
+                    aria-label="选择全部可见文件"
+                    title="全选"
+                    checked={selectableNames.length > 0 && selectedCount === selectableNames.length}
+                    ref={(element) => {
+                      if (element) element.indeterminate = selectedCount > 0 && selectedCount < selectableNames.length;
+                    }}
+                    disabled={selection.disabled || selectableNames.length === 0}
+                    onChange={(event) => selection.setAll(event.target.checked ? selectableNames : [])}
+                  />
                 </th>
               )}
               {shown.map(({ key, label }) => (
@@ -111,6 +133,7 @@ export function FileTable({
                 <tr
                   key={entry.name}
                   data-testid="files-row"
+                  data-selected={selectable && selected.has(entry.name) ? "true" : undefined}
                   onContextMenu={(event) => {
                     const menu = event.currentTarget.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]:not(:disabled)');
                     if (!menu || (event.target as HTMLElement).closest("[popover]")) return;
@@ -122,7 +145,7 @@ export function FileTable({
                     <td>
                       {selectable && (
                         <div className="ssh-file-selection">
-                          <input type="checkbox" aria-label={`选择 ${entry.name}`} checked={selection.names.includes(entry.name)} disabled={selection.disabled} onChange={() => selection.toggle(entry.name)} />
+                          <input type="checkbox" aria-label={`选择 ${entry.name}`} checked={selected.has(entry.name)} disabled={selection.disabled} onChange={() => selection.toggle(entry.name)} />
                           {selection.handle && (
                             <span aria-hidden="true" className="ssh-file-drag-handle" data-testid="ssh-file-drag-handle" data-drag-enabled={selection.canDrag} {...selection.handle(entry.name)}>
                               <GripVertical size={14} />
@@ -143,8 +166,8 @@ export function FileTable({
                     )}
                   </td>
                   {!hiddenFileColumns.includes("size") && <td className="ssh-file-value">{entry.type === "dir" ? "—" : fmtSize(entry.size)}</td>}
-                  {!hiddenFileColumns.includes("mtime") && <td className="ssh-file-value">{entry.mtime ? (compact ? compactTime(entry.mtime) : new Date(entry.mtime).toLocaleString()) : ""}</td>}
-                  {!hiddenFileColumns.includes("mode") && !compact && (
+                  {!hiddenFileColumns.includes("mtime") && <td className="ssh-file-value">{entry.mtime ? (compact ? compactTime(entry.mtime) : fit ? fullTime(entry.mtime) : new Date(entry.mtime).toLocaleString()) : ""}</td>}
+                  {!hiddenFileColumns.includes("mode") && !compact && !fit && (
                     <td className="ssh-file-value">
                       <code>{entry.mode}</code>
                     </td>

@@ -21,6 +21,8 @@ export type FileBatchSelection = {
   disabled: boolean;
   canDrag?: boolean;
   toggle: (name: string) => void;
+  /** 表头全选框：用给定名称整体替换当前选择。 */
+  setAll: (names: string[]) => void;
   clear?: () => void;
   handle?: (name: string) => {
     onPointerDown: (event: HandleEvent) => void;
@@ -171,6 +173,7 @@ export function useFileBatch(side: Side, directory: string, entries: FileEntry[]
       disabled: disabled || batch.busy,
       canDrag: !blocked,
       toggle: (name: string) => setSelection({ directory, names: names.includes(name) ? names.filter((entry) => entry !== name) : [...names, name] }),
+      setAll: (all: string[]) => setSelection({ directory, names: all }),
       clear: () => setSelection({ directory, names: [] }),
       handle: (file: string) => ({
         onPointerDown: (event: HandleEvent) => {

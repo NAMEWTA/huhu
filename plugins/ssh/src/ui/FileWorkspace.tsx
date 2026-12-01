@@ -1,7 +1,7 @@
 import { Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
 import { ArrowLeftRight, Archive, Bookmark, ExternalLink, FolderOpen, X, ArrowLeft, ArrowRight, ArrowUp, Search } from "lucide-react";
 import { host, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sshFileWindowUrl } from "../shared/file-window.js";
 import type { FileDirectory, FileSession } from "../shared/files.js";
 import { FilesPanel } from "./FilesPanel.js";
@@ -51,15 +51,23 @@ export function AttachedFiles({
   const [session, setSession] = useState<FileSession>();
   const [error, setError] = useState("");
   const [opening, setOpening] = useState(false);
+  const [binding, setBinding] = useState(false);
+  // 文件会话随组件（即连接代次）存活：活动分栏的 Shell 只经 ref 交给打开请求，切换分栏不会关闭或重建会话。
+  const observedShell = useRef(shellId);
+  observedShell.current = shellId;
+  const bindQueue = useRef(Promise.resolve());
+  const boundShell = useRef<{ id: string; shellId: string | undefined }>(undefined);
   useEffect(() => {
     let closed = false;
     let id: string | undefined;
     const close = (fileSessionId: string) => void engine.call("ssh.fileSessions.close", { fileSessionId, attached: true }, { write: true }).catch(() => undefined);
-    void engine.call<FileSession>("ssh.fileSessions.open", { hostId, ...(shellId ? { shellId } : {}), attached: true }, { write: true }).then(
+    const shell = observedShell.current;
+    void engine.call<FileSession>("ssh.fileSessions.open", { hostId, ...(shell ? { shellId: shell } : {}), attached: true }, { write: true }).then(
       (value) => {
         if (closed) close(value.fileSessionId);
         else {
           id = value.fileSessionId;
+          boundShell.current = { id, shellId: value.shellId };
           setSession(value);
         }
       },
@@ -71,7 +79,30 @@ export function AttachedFiles({
       closed = true;
       if (id) close(id);
     };
-  }, [engine, hostId, shellId]);
+  }, [engine, hostId]);
+
+  // 活动分栏改变时只更新目录跟随观察的 Shell。
+  const sessionId = session?.fileSessionId;
+  useEffect(() => {
+    if (!host() || !followDirectory || !sessionId || !shellId) return;
+    let stale = false;
+    setBinding(true);
+    bindQueue.current = bindQueue.current
+      .then(async () => {
+        const origin = boundShell.current;
+        if (stale || origin?.id !== sessionId || origin.shellId === shellId) return;
+        const next = await engine.call<FileSession>("ssh.fileSessions.bindShell", { fileSessionId: sessionId, shellId }, { write: true });
+        if (boundShell.current === origin) origin.shellId = next.shellId;
+        setSession((current) => (current?.fileSessionId === next.fileSessionId ? { ...current, shellId: next.shellId } : current));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!stale) setBinding(false);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [engine, followDirectory, sessionId, shellId]);
 
   useEngineEvents((event) => {
     if (event.type === "ssh.connectionChanged" && "hostId" in event.payload && event.payload.hostId === hostId && "state" in event.payload && event.payload.state === "disconnected") {
@@ -106,7 +137,7 @@ export function AttachedFiles({
           title={title}
           compact={compact}
           onSftpReady={onSftpReady}
-          followDirectory={followDirectory}
+          followDirectory={followDirectory && !binding && session.shellId === shellId}
           openStandalone={{ label: compact ? "在新页签打开独立文件视图" : "打开独立双栏", busy: opening, disabled: session.state !== "ready", run: () => void openIndependent() }}
         />
       ) : (
@@ -261,7 +292,7 @@ export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { ac
 
   const path = focus?.id === selectedId ? focus : location?.id === selectedId ? location : undefined;
   const remoteFirst = reverse ? !remoteOnLeft : remoteOnLeft;
-  const panes = current && current.source !== "external" ? [<LocalFiles key="local" id={selectedId} />, <FilesPanel key="remote" session={current} focus={path} />] : [];
+  const panes = current && current.source !== "external" ? [<LocalFiles key="local" id={selectedId} />, <FilesPanel key="remote" session={current} focus={path} fit />] : [];
   if (remoteFirst) panes.reverse();
   return (
     <section className="ssh-independent-view" aria-label="独立文件视图" data-testid="ssh-file-workspace">

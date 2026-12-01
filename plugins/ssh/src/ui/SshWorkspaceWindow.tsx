@@ -19,6 +19,7 @@ function MovedWorkspace({ run, target }: { run: WorkspaceRun; target: SshWorkspa
   const { endpoint } = useEngine();
   const { tabs } = useDevicePreferences();
   const [active, setActive] = useState(target.focusedPaneId);
+  const [ready, setReady] = useState(false);
   const controlled = useRef(new Set<string>());
   const announced = useRef(false);
   const desktop = terminalHost();
@@ -50,7 +51,7 @@ function MovedWorkspace({ run, target }: { run: WorkspaceRun; target: SshWorkspa
         onActive={setActive}
         onSwap={() => undefined}
         onResize={async () => undefined}
-        render={(pane) => (
+        render={(pane, visible) => (
           <article className="ssh-workspace-run-pane" data-testid="ssh-workspace-run-pane" data-pane-id={pane.paneId} data-session-id={pane.sessionId} aria-label={pane.label}>
             <header>
               <strong>{pane.label}</strong>
@@ -62,13 +63,18 @@ function MovedWorkspace({ run, target }: { run: WorkspaceRun; target: SshWorkspa
                 token={endpoint.token}
                 ariaLabel={`${pane.label} 终端`}
                 attachWhenHidden
+                visible={ready && visible}
+                focusOnHandoff={false}
                 handoffId={target.handoffId}
-                focusOnHandoff={pane.paneId === target.focusedPaneId}
+                {...(pane.paneId === target.focusedPaneId && { focusRequest: target.handoffId })}
                 onHandoffControl={() => {
                   controlled.current.add(pane.paneId);
                   if (announced.current || controlled.current.size !== run.panes.length) return;
                   announced.current = true;
-                  void desktop?.readySshTerminalWindow(target.handoffId).catch(() => undefined);
+                  void desktop
+                    ?.readySshTerminalWindow(target.handoffId)
+                    .then(() => setReady(true))
+                    .catch(() => undefined);
                 }}
                 onExit={() => {
                   controlled.current.delete(pane.paneId);

@@ -193,6 +193,19 @@ export class FileSessions {
     return true;
   }
 
+  /** 附属文件会话随连接代次存活；切换活动分栏只改目录跟随观察的 Shell，不关闭也不重建会话。 */
+  bindShell(id: string, shellId: string): FileSession {
+    const binding = this.lookup(id);
+    if (binding.detached || binding.owned) throw errors.invalidInput("只有分栏附属文件会话可以改绑 Shell");
+    const { hostId, connectionId } = binding.session;
+    if (this.manager.fileOrigin(hostId, shellId)?.connectionId !== connectionId) throw errors.invalidInput("该 Shell 不在此文件会话的连接上");
+    if (binding.session.shellId !== shellId) {
+      binding.session = { ...binding.session, shellId };
+      delete binding.navigation;
+    }
+    return this.get(id);
+  }
+
   directoryState(id: string): DirectoryFollowState {
     const binding = this.lookup(id);
     if (binding.owned?.directory) return binding.owned.directory.state();

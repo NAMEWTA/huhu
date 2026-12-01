@@ -330,3 +330,33 @@ test("无 Popover API：点选条目先收起、回焦触发器再执行动作�
   await act(async () => void key(items()[0]!, "Tab"));
   expect(menu.hasAttribute("data-open")).toBe(false);
 });
+
+test("无 Popover API：鼠标打开后焦点从触发器移到菜单之外（Tab / Shift+Tab）即收起；移进菜单本身不收起", async () => {
+  withoutPopover();
+  const outside = document.createElement("button");
+  document.body.append(outside);
+  try {
+    const { trigger, menu, items } = await renderMenu(menuEntries());
+    const leave = (from: Element, to: Element | null) => from.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: to }));
+    await act(async () => trigger.click());
+    expect(menu.getAttribute("data-open")).toBe("true");
+    // 焦点移到菜单条目：仍在菜单系统里。
+    await act(async () => void leave(trigger, items()[0]!));
+    expect(menu.getAttribute("data-open")).toBe("true");
+    // 焦点离开文档时也收起。
+    await act(async () => void leave(trigger, null));
+    expect(menu.hasAttribute("data-open")).toBe(false);
+    // Tab 离开触发器到页面其他控件。
+    await act(async () => trigger.click());
+    await act(async () => void key(trigger, "Tab"));
+    expect(menu.hasAttribute("data-open")).toBe(false);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    // 重新打开后 Shift+Tab 从菜单条目回到菜单外的控件同样收起。
+    await act(async () => trigger.click());
+    expect(menu.getAttribute("data-open")).toBe("true");
+    await act(async () => void leave(items()[0]!, outside));
+    expect(menu.hasAttribute("data-open")).toBe(false);
+  } finally {
+    outside.remove();
+  }
+});

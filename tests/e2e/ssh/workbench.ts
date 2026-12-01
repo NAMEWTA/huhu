@@ -79,8 +79,9 @@ export async function fileMore(files: Locator, name: string, kind: "menuitem" | 
 
 /** 行末「操作 <文件名>」菜单：点选属性、编辑、下载、重命名、删除等条目。 */
 export async function fileRowAction(files: Locator, file: string, action: string) {
-  await files.getByRole("button", { name: `操作 ${file}`, exact: true }).click();
-  await files.getByRole("menuitem", { name: action, exact: true }).click();
+  const name = `操作 ${file}`;
+  await files.getByRole("button", { name, exact: true }).click();
+  await files.getByRole("menu", { name, exact: true }).getByRole("menuitem", { name: action, exact: true }).click();
 }
 
 /** 文件面板地址栏：切换为单行完整路径并跳转（Enter）。 */
