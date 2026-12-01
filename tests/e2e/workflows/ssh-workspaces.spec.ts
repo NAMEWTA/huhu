@@ -416,6 +416,7 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
       const child = spawn(shell!, [...startupFlags, "-c", command], {
         cwd: home,
         env: shellEnv,
+        detached: process.platform !== "win32",
         windowsHide: true,
       });
       shellClosed = new Promise((resolve) => child.once("close", () => resolve()));

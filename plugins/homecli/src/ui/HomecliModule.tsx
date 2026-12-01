@@ -834,7 +834,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   function openSpace(item: Space | DerivedSpace) {
     const agent = lastLive(item);
-    if (agent) chooseAgent(agent, item);
+    if (agent) chooseAgent(agent, item, true);
     else if ("revision" in item) selectWorkbenchSpace(item);
   }
 
@@ -853,7 +853,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       });
   }
 
-  function chooseAgent(agent: WorkbenchAgent, owner: Space | DerivedSpace | null = [...allSpaces, ...derivedSpaces].find(({ id }) => id === agent.spaceId) ?? toolSpace) {
+  function chooseAgent(agent: WorkbenchAgent, owner: Space | DerivedSpace | null = [...allSpaces, ...derivedSpaces].find(({ id }) => id === agent.spaceId) ?? toolSpace, fromSpace = false) {
     if (!owner) return;
     if (!desktop && !agent.sessionId) {
       setError("此终端需要在桌面工作台附着。");
@@ -877,7 +877,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       request,
       coreId: liveAgents.data?.coreId ?? null,
       connection: createRequestId(),
-      ...("revision" in owner ? { resolvingLayout: !!agent.sessionId } : { derivedId: owner.id }),
+      ...(fromSpace && { fromSpace: true }),
+      ...("revision" in owner ? { resolvingLayout: !!agent.sessionId || fromSpace } : { derivedId: owner.id }),
       ...(!desktop && agent.sessionId && { sessionId: agent.sessionId }),
     };
     setLiveTerminal(selection);
@@ -885,12 +886,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }
 
   useEffect(() => {
-    if (!liveTerminal?.resolvingLayout || !liveTerminal.agent.sessionId || toolSpace?.id !== liveTerminal.owner.id) return;
+    if (!liveTerminal?.resolvingLayout || toolSpace?.id !== liveTerminal.owner.id) return;
     const query = remote ? targetView : workspace;
     if (!query.data && !query.isError) return;
     const sessionId = liveTerminal.agent.sessionId;
-    const location = query.data && sessionPlacement(query.data.layout, sessionId);
-    if (location) {
+    const location = sessionId && query.data ? sessionPlacement(query.data.layout, sessionId) : null;
+    if (location && sessionId) {
       clearLiveTerminal();
       if (remote) setRemoteFocus({ id: sessionId, request: liveTerminal.request });
       else {
@@ -898,6 +899,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         tabFocus(location.tab, location.leaf, sessionId);
         setLivePaneFocus({ leaf: location.leaf, request: liveTerminal.request });
       }
+      return;
+    }
+    // 点击已保存 Space 时，若该 Space 本身已有已保存布局分栏，优先展示原工作区布局，不被后台收起或未入布局的外部终端顶掉。
+    if (liveTerminal.fromSpace && query.data && query.data.layout.tabs.length > 0) {
+      clearLiveTerminal();
       return;
     }
     const selection = { ...liveTerminal, resolvingLayout: false };

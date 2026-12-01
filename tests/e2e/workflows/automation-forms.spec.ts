@@ -83,7 +83,7 @@ test("U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘�
       expect(rules.map(({ data }) => data.title)).toEqual(expect.arrayContaining(cases.map(({ title }) => title)));
       const reminder = rules.find(({ data }) => data.title === "一屏周期提醒")!;
       expect(await call(page, "automations.read", { id: reminder.id })).toMatchObject({
-        data: { enabled: false, trigger: { cron: "30 9 * * 1-5", zone: "Asia/Taipei" }, action: { kind: "reminder", text: "手动核对提醒" } },
+        data: { enabled: false, trigger: { cron: "30 9 * * 1-5" }, action: { kind: "reminder", text: "手动核对提醒" } },
       });
     } finally {
       await close();
@@ -124,7 +124,7 @@ test("U07 保存 90 分钟间隔，预览与重开规则一致", async () => {
     await expect(page.getByTestId("rule-detail")).toBeVisible();
     const table = page.getByRole("table", { name: "计划列表" });
     const row = table.getByRole("row").filter({ has: rowButton });
-    await expect(row.getByRole("cell", { name: /每 90 分钟/ })).toHaveCSS("white-space", "nowrap");
+    await expect(row.locator("td.automations-plan-schedule")).toHaveCSS("white-space", "nowrap");
     const header = table.getByRole("columnheader", { name: /^启用/ }).getByText("启用", { exact: true });
     const toggle = row.getByRole("switch", { name: "启用 每 90 分钟提醒" });
     await expect

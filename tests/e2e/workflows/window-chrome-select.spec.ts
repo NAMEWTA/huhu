@@ -201,6 +201,7 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     await expect(page.locator(".hu-date-navigation select.hu-date-month-picker")).toBeHidden();
     await expect(due.locator('[data-segment="year"]')).toHaveAttribute("aria-valuenow", String(shownYear));
     await page.keyboard.press("Escape");
+    await editor.getByRole("button", { name: "放弃修改", exact: true }).click();
     await expect(editor).toBeHidden();
 
     // Notes 窄容器（<=330px）的 44px 模式选择器：在同一容器查询下实测盒坐标，而不是只看宽容器下的普通选择框。
@@ -230,10 +231,10 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     expect(narrow.insetTop).toBe(narrow.insetBottom);
     if (supported) expect(narrow.alignItems).toBe("center");
 
-    // 原生回退路径：同一类名的选择框在表单中键盘改值、聚焦、提交。
+    // 原生回退路径：强制回退到 appearance: auto，核对同一类名的选择框在表单中键盘改值、聚焦、提交。
     const submitted = await page.evaluate(() => {
       const form = document.createElement("form");
-      form.innerHTML = '<select class="hu-select" name="mode" aria-label="回退检查"><option value="a">甲</option><option value="b">乙</option><option value="c">丙</option></select>';
+      form.innerHTML = '<select class="hu-select" style="appearance: auto" name="mode" aria-label="回退检查"><option value="a">甲</option><option value="b">乙</option><option value="c">丙</option></select>';
       document.body.append(form);
       const select = form.querySelector("select")!;
       select.focus();

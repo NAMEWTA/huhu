@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink, sshSessionPanel } from "./workbench.js";
+import { browserBinary, desktopCall, fileRowAction, localWebLink, sshSessionPanel } from "./workbench.js";
 
 test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原件", async () => {
   test.skip(!browserBinary, "需要 Playwright Chromium");
@@ -77,8 +77,7 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
 
     await upload.getByRole("button", { name: "关闭", exact: true }).click();
     async function download() {
-      await files.getByRole("button", { name: `${label} 的操作`, exact: true }).click();
-      await web.getByRole("button", { name: "下载", exact: true }).click();
+      await fileRowAction(files, label, "下载");
     }
     const downloading = web.waitForEvent("download");
     await download();

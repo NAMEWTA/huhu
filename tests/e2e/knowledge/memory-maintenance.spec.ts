@@ -59,9 +59,13 @@ test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项"
     const notes = page.getByTestId("notes-module");
     await notes.getByText("记忆", { exact: true }).first().click();
     await notes.getByRole("button", { name: "立即整理", exact: true }).click();
-    await expect(notes.getByRole("status").filter({ hasText: "整理完成，记忆无需改动" })).toBeVisible();
-    await expect(notes.getByText("本次 40 / 4000 tokens · 1 次调用 · 今日 40 / 4000 tokens")).toBeVisible();
-    await expect(notes.getByText("人工锁定或编辑的记忆已保留")).toBeVisible();
+    const historyTrigger = notes.getByRole("button", { name: "整理记录", exact: true });
+    await expect(historyTrigger).toBeVisible();
+    await historyTrigger.click();
+    const history = page.getByLabel("整理记录", { exact: true });
+    await expect(history.getByText("整理完成，记忆无需改动", { exact: true })).toBeVisible();
+    await expect(history.getByText("本次 40 / 4000 tokens · 1 次调用 · 今日 40 / 4000 tokens")).toBeVisible();
+    await expect(history.getByText("人工锁定或编辑的记忆已保留")).toBeVisible();
     expect(await call(page, "knowledge.read", { ref: saved.ref })).toMatchObject({ content: statement, ref: saved.ref });
     expect(await call(page, "knowledge.context.get", {})).toMatchObject({ items: [{ ref: saved.ref }] });
   } finally {

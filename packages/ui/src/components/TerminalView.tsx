@@ -442,6 +442,9 @@ export function TerminalView({
     document.fonts.addEventListener("loadingdone", scheduleFit);
     void document.fonts.ready.then(scheduleFit);
     watchResolution();
+    // Staged native popout windows start hidden (show: false), where Chromium suspends rAF until shown.
+    // Connect immediately when attachWhenHidden is requested so handoff control can complete and reveal the window.
+    if (attachWhenHidden && !ws && (!visibleView.current || !el.clientWidth || !el.clientHeight)) connect();
     return () => {
       disposed = true;
       applyDisplay.current = undefined;

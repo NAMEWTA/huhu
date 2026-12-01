@@ -1370,7 +1370,7 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
       await expect(nav).toHaveAttribute("aria-current", "page");
       await expect(ledger.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
       const select = ledger.getByRole("combobox", { name: "当前账本" });
-      await expect(select).toBeDisabled();
+      await expect(select).toHaveCount(0);
       await expect(ledger.getByRole("button", { name: "新建账本", exact: true })).toBeEnabled();
       if (id === "backups") {
         await expect(ledger.getByRole("button", { name: "预览恢复", exact: true })).toBeEnabled();
@@ -1420,7 +1420,9 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
     const reportsTrend = ledger.getByRole("article").filter({ has: page.getByRole("heading", { name: "收支趋势", exact: true }) });
     await expect(reportsTrend).toContainText("所选期间没有流水。");
     await page.getByTestId("ledger-nav-books").click();
-    await expect(ledger.getByRole("article").filter({ hasText: "结构检查账本" })).toContainText("Asia/Taipei");
+    const bookCard = ledger.getByRole("article").filter({ hasText: "结构检查账本" });
+    await expect(bookCard).toContainText("TWD");
+    await expect(bookCard).not.toContainText("业务时区");
     await page.getByTestId("ledger-nav-backups").click();
     await expect(ledger.getByRole("article").filter({ hasText: "备份与恢复" }).getByRole("button", { name: "准备当前快照" })).toBeEnabled();
   } finally {

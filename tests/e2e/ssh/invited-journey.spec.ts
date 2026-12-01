@@ -75,9 +75,10 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
     await rule.getByLabel("自动分配监听端口").check();
     await rule.getByRole("button", { name: "保存规则" }).click();
     const row = web.getByTestId("ssh-forward-rule").filter({ hasText: "获邀 Web 监听" });
-    await row.getByRole("button", { name: "启动", exact: true }).click();
+    const toggle = row.getByRole("switch", { name: "获邀 Web 监听 启用转发", exact: true });
+    await toggle.click();
     await expect(row).toContainText(/Engine 实际绑定 127\.0\.0\.1:[1-9]/);
-    await row.getByRole("button", { name: "停止", exact: true }).click();
+    await toggle.click();
     await expect(row.getByRole("status")).toHaveText("已停止");
   } finally {
     await browser?.close();

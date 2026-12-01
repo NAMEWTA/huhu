@@ -146,7 +146,7 @@ test("H12.1 旧主机保留原件且不会显示在 SSH 工作台", async () => 
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     const workbench = page.getByTestId("ssh-module");
-    await expect(workbench.getByRole("button", { name: "新增主机", exact: true }).first()).toBeVisible();
+    await expect(workbench.getByRole("button", { name: "新建主机", exact: true }).first()).toBeVisible();
     await expect(workbench.getByText(oldName, { exact: true })).toHaveCount(0);
     await expect(workbench.getByText("需要修复", { exact: true })).toHaveCount(0);
     expect(await desktopCall(page, "ssh.hosts.list")).toEqual([]);

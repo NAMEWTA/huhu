@@ -46,8 +46,8 @@ const panelTabs: { value: PanelTab; label: string }[] = [
   { value: "transfers", label: "传输" },
 ];
 
-/** 主动取消与认证失败、端口不通都以 failed 状态到达：取消只在消息里体现，界面不把它当连接故障呈现。 */
-export const connectionCancelled = (status: ConnectionStatus | undefined) => status?.state === "failed" && status.message.includes("已取消");
+/** 主动取消与认证失败、端口不通都以 failed 状态到达：取消只在消息里体现，拒绝主机指纹仍按安全警告呈现。 */
+export const connectionCancelled = (status: ConnectionStatus | undefined) => status?.state === "failed" && status.message.includes("已取消") && !status.message.includes("拒绝");
 
 export function ConnectionProgress({ host, hosts, status, pending, actions }: { host: Host; hosts: readonly Host[]; status: ConnectionStatus | undefined; pending: boolean; actions: ReactNode }) {
   const { chain, error: routeError } = resolveRoute(hosts, host.id);

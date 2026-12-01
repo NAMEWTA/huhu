@@ -2616,7 +2616,9 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
     await other.click();
     await expect(source).toBeHidden();
     const targetId = await panes.first().getAttribute("data-pane-id");
-    await panes.first().getByRole("button", { name: "向左移动" }).focus();
+    await panes.first().getByRole("button", { name: "分栏更多操作" }).click();
+    const moveLeft = page.getByRole("button", { name: "向左移动", exact: true });
+    await moveLeft.focus();
     await page.keyboard.press("Enter");
     await expect(source).toBeVisible();
     expect(await terminal?.evaluate((element) => element.isConnected)).toBe(true);

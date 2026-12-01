@@ -14,6 +14,7 @@ export type LiveTerminalSelection = {
   connection: string;
   sessionId?: string | undefined;
   resolvingLayout?: boolean | undefined;
+  fromSpace?: boolean | undefined;
   error?: string | undefined;
 };
 

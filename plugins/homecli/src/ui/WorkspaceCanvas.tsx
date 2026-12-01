@@ -397,8 +397,9 @@ export function WorkspaceCanvas({
                                 // The launch menu is tethered to a persistent pane control.
                                 const pane = host.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(leaf.id)}"]`);
                                 const anchor = pane?.querySelector<HTMLButtonElement>('[data-testid="workspace-split-right"]');
-                                close();
-                                if (anchor) onRequest(anchor, leaf.id, id);
+                                close(() => {
+                                  if (anchor) onRequest(anchor, leaf.id, id);
+                                });
                               }}
                             >
                               {retained ? label.replace("分栏", "移动") : label}

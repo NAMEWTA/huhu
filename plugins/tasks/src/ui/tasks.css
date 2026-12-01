@@ -426,6 +426,9 @@
     .tasks-editor {
       max-height: calc(100dvh - 2 * var(--space-2));
     }
+    .tasks-editor > :is(.hu-modal-head, .hu-modal-footer) {
+      padding-block: var(--space-1);
+    }
     .tasks-editor .hu-modal-body {
       padding-block: var(--space-2);
     }
@@ -434,6 +437,9 @@
     }
     .tasks-editor :is(.hu-form-aside, .tasks-execution-fields) {
       row-gap: var(--space-1);
+    }
+    .tasks-editor .hu-field {
+      gap: 2px;
     }
     .tasks-editor .hu-form-grid .hu-field-label {
       margin-block-end: 0;

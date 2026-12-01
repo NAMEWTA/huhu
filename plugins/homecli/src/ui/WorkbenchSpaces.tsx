@@ -49,7 +49,7 @@ function SpaceRow({ space, selected, remote, online, needsAttention, writable, a
             {linked ? (
               <GitBranch aria-hidden size={14} />
             ) : (
-              <i className="homecli-space-avatar" data-color={color}>
+              <i className="homecli-space-avatar" data-color={color} aria-hidden>
                 {letter}
               </i>
             )}
