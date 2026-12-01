@@ -1,7 +1,7 @@
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import type { PlanSummary, PlanWrite, PlanWriteResult } from "@huhu/contracts";
-import { Badge, Button, Dialog, EmptyState, Field, IconButton, Select } from "@huhu/ui";
+import { Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, IconButton, SearchBox, Select } from "@huhu/ui";
 import {
   readAutomationPlanLink,
   requestAutomationSource,
@@ -15,7 +15,7 @@ import {
   useQueryClient,
   type ModuleProps,
 } from "@huhu/workbench";
-import { ArrowLeft, ArrowUpRight, Ellipsis, Layers, Pause, Pencil, Play, Plus, RefreshCw, Workflow } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Ellipsis, Layers, Pencil, Play, Plus, RefreshCw, Workflow } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ObservationConfiguration } from "../engine/observations.js";
 import { planSourceName, planStates } from "../shared/plan-directory.js";
@@ -293,7 +293,6 @@ export function PlanDirectory({
       <div className="automations-plan-heading">
         <h1>计划</h1>
         <div className="row">
-          <AutomaticRunControl />
           <IconButton icon={RefreshCw} label="刷新目录" disabled={plans.isFetching} onClick={() => void refresh()} />
           <Button icon={Layers} disabled={!canCreate && !canObserve} onClick={() => openSheet({ kind: "templates" })}>
             从模板新建
@@ -306,126 +305,135 @@ export function PlanDirectory({
           </Button>
         </div>
       </div>
-      {vault.data?.readOnly ? <p role="status">当前 Vault 为只读。</p> : null}
-      {plans.error ? (
-        <p role="alert" className="hu-field-error">
-          {plans.error.message}
-        </p>
-      ) : null}
-      {error && !sheet ? (
-        <p role="alert" className="hu-field-error">
-          {error}
-        </p>
-      ) : null}
+      {vault.data?.readOnly ? <Banner>当前 Vault 为只读。</Banner> : null}
+      {plans.error ? <Banner tone="danger">{plans.error.message}</Banner> : null}
+      {error && !sheet ? <Banner tone="danger">{error}</Banner> : null}
       {write && !sheet ? (
         <Button disabled={busy} onClick={() => void submit(write)}>
           核对原变更
         </Button>
       ) : null}
+      <div className="automations-plan-filters">
+        <SearchBox className="automations-plan-search" inputRef={searchRef} label="搜索计划" placeholder="搜索名称、来源或目标…" maxLength={256} value={filter.query} onChange={(query) => filterBy({ ...filter, query })} />
+        <Select aria-label="来源" value={filter.plugin} onChange={(e) => filterBy({ ...filter, plugin: e.target.value })}>
+          <option value="">全部来源</option>
+          {sourceOptions.map((source) => (
+            <option key={source} value={source}>
+              {planSourceName(source)}
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="动作" value={filter.action} onChange={(e) => filterBy({ ...filter, action: e.target.value })}>
+          <option value="">全部动作</option>
+          {Object.entries(actionOptions).map(([action, title]) => (
+            <option key={action} value={action}>
+              {title}
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="状态" value={filter.state} onChange={(e) => filterBy({ ...filter, state: e.target.value as Filter["state"] })}>
+          <option value="">全部状态</option>
+          {planStates.map((state) => (
+            <option key={state} value={state}>
+              {stateNames[state]}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="排序"
+          value={filter.order}
+          onChange={(e) => {
+            setCursors([]);
+            setFilter({ ...filter, order: e.target.value as Filter["order"] });
+          }}
+        >
+          <option value="recent">最近修改</option>
+          <option value="title">名称</option>
+          <option value="next">下次执行</option>
+        </Select>
+        {filtersActive ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              filterBy(initialFilter);
+              searchRef.current?.focus();
+            }}
+          >
+            清除筛选
+          </Button>
+        ) : null}
+        <AutomaticRunControl compact />
+      </div>
       <div className={`automations-plan-columns${selected ? " automations-plan-has-detail" : ""}`}>
         <section className="automations-plan-list-panel" aria-label="计划目录">
-          <div className="automations-plan-filters">
-            <Field label="搜索计划">
-              <input ref={searchRef} type="search" aria-label="搜索计划" placeholder="名称、来源或目标" maxLength={256} value={filter.query} onChange={(e) => filterBy({ ...filter, query: e.target.value })} />
-            </Field>
-            <Field label="来源">
-              <Select aria-label="来源" value={filter.plugin} onChange={(e) => filterBy({ ...filter, plugin: e.target.value })}>
-                <option value="">全部来源</option>
-                {sourceOptions.map((source) => (
-                  <option key={source} value={source}>
-                    {planSourceName(source)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="动作">
-              <Select aria-label="动作" value={filter.action} onChange={(e) => filterBy({ ...filter, action: e.target.value })}>
-                <option value="">全部动作</option>
-                {Object.entries(actionOptions).map(([action, title]) => (
-                  <option key={action} value={action}>
-                    {title}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="状态">
-              <Select aria-label="状态" value={filter.state} onChange={(e) => filterBy({ ...filter, state: e.target.value as Filter["state"] })}>
-                <option value="">全部状态</option>
-                {planStates.map((state) => (
-                  <option key={state} value={state}>
-                    {stateNames[state]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="排序">
-              <Select
-                aria-label="排序"
-                value={filter.order}
-                onChange={(e) => {
-                  setCursors([]);
-                  setFilter({ ...filter, order: e.target.value as Filter["order"] });
-                }}
-              >
-                <option value="recent">最近修改</option>
-                <option value="title">名称</option>
-                <option value="next">下次执行</option>
-              </Select>
-            </Field>
-            {filtersActive ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  filterBy(initialFilter);
-                  searchRef.current?.focus();
-                }}
-              >
-                清除筛选
-              </Button>
-            ) : null}
-          </div>
-          <p className="automations-plan-page-status" role="status">
-            {plans.isPending ? "正在读取计划…" : plans.data ? `第 ${cursors.length + 1} 页 · ${rows.length} 项` : ""}
-          </p>
-          <ul className="automations-plan-rows">
-            {rows.map((plan) => (
-              <li key={plan.planId} data-plan-id={plan.planId} className={selected === plan.planId ? "automations-plan-row-selected" : ""}>
-                <button
-                  type="button"
-                  className="automations-plan-row-main"
-                  data-testid="rule-row"
-                  aria-label={`打开自动化 ${plan.title}`}
-                  aria-current={selected === plan.planId ? "true" : undefined}
-                  onClick={(e) => {
-                    origin.current = e.currentTarget;
-                    scrollBeforeDetail.current = e.currentTarget.closest("main")?.scrollTop ?? 0;
-                    focusDetail.current = plan.planId !== selected;
-                    select(plan.planId);
-                  }}
-                >
-                  <strong>{plan.title}</strong>
-                  <span>
-                    <PlanBadges plan={plan} /> {plan.needsAttention ? <Badge tone="warning">子运行待处理</Badge> : null} <small>{planSourceName(plan.source.plugin)}</small>
-                  </span>
-                  <span>{plan.action.summary}</span>
-                  <small>{plan.businessSchedule?.label ?? describeTrigger(plan.trigger)}</small>
-                  <small>
-                    下次 {plan.nextAt ? formatMoment(plan.nextAt, planZone(plan)) : "未安排"} · {recentLabel(plan)}
-                  </small>
-                </button>
-                <div className="automations-plan-row-actions">
-                  <IconButton
-                    icon={plan.intent === "enabled" ? Pause : Play}
-                    label={`${plan.intent === "enabled" ? "暂停" : "启用"} ${plan.title}`}
-                    disabled={busy || write !== null || !plan.actions.includes(plan.intent === "enabled" ? "pause" : "resume")}
-                    onClick={() => toggle(plan)}
-                  />
-                  <IconButton icon={Ellipsis} label={`更多操作 · ${plan.title}`} onClick={() => openSheet({ kind: "menu", plan })} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          {!plans.isPending && !plans.isError && !rows.length ? <EmptyState icon={Workflow} title={allEmpty ? "尚无计划" : "没有匹配的计划"} hint={allEmpty ? "可新建计划，或从模板开始。" : "调整筛选条件或返回上一页。"} /> : null}
+          <DataTable
+            label="计划列表"
+            rows={rows}
+            loading={plans.isPending}
+            rowKey={(plan) => plan.planId}
+            rowAttrs={(plan) => ({ "data-plan-id": plan.planId })}
+            selectedKey={selected}
+            empty={!plans.isError ? <EmptyState icon={Workflow} title={allEmpty ? "尚无计划" : "没有匹配的计划"} hint={allEmpty ? "可新建计划，或从模板开始。" : "调整筛选条件或返回上一页。"} /> : "暂时无法读取计划"}
+            columns={[
+              {
+                id: "title",
+                header: "规则",
+                cell: (plan) => (
+                  <button
+                    type="button"
+                    className="automations-plan-row-main"
+                    data-testid="rule-row"
+                    aria-label={`打开自动化 ${plan.title}`}
+                    aria-current={selected === plan.planId ? "true" : undefined}
+                    onClick={(event) => {
+                      origin.current = event.currentTarget;
+                      scrollBeforeDetail.current = event.currentTarget.closest("main")?.scrollTop ?? 0;
+                      focusDetail.current = plan.planId !== selected;
+                      select(plan.planId);
+                    }}
+                  >
+                    <strong title={plan.title}>{plan.title}</strong>
+                    <PlanBadges plan={plan} />
+                    {plan.needsAttention ? <Badge tone="warning">子运行待处理</Badge> : null}
+                  </button>
+                ),
+              },
+              {
+                id: "schedule",
+                header: "何时",
+                cell: (plan) => <span title={plan.nextAt ? `下次 ${formatMoment(plan.nextAt, planZone(plan))}` : undefined}>{plan.businessSchedule?.label ?? describeTrigger(plan.trigger)}</span>,
+              },
+              {
+                id: "action",
+                header: "动作",
+                cell: (plan) => <Badge>{plan.action.summary}</Badge>,
+              },
+              {
+                id: "last",
+                header: "上次运行",
+                cell: (plan) =>
+                  plan.lastOccurrence ? (
+                    <span data-occurrence-state={plan.lastOccurrence.state}>
+                      <time dateTime={plan.lastOccurrence.at}>{formatMoment(plan.lastOccurrence.at, planZone(plan))}</time> · {occurrenceLabel[plan.lastOccurrence.state]}
+                    </span>
+                  ) : (
+                    "—"
+                  ),
+              },
+              {
+                id: "enabled",
+                header: "启用",
+                width: 100,
+                compact: true,
+                cell: (plan) => (
+                  <div className="automations-plan-row-actions">
+                    <ChoiceSwitch checked={plan.intent === "enabled"} label={`启用 ${plan.title}`} disabled={busy || write !== null || !plan.actions.includes(plan.intent === "enabled" ? "pause" : "resume")} onChange={() => toggle(plan)} />
+                    <IconButton icon={Ellipsis} label={`更多操作 · ${plan.title}`} onClick={() => openSheet({ kind: "menu", plan })} />
+                  </div>
+                ),
+              },
+            ]}
+          />
           <div className="row">
             {cursor ? <Button onClick={() => setCursors((prev) => prev.slice(0, -1))}>上一页</Button> : null}
             {plans.data?.nextCursor ? <Button onClick={() => setCursors([...cursors, plans.data!.nextCursor!])}>下一页</Button> : null}

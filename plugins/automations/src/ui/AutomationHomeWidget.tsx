@@ -1,5 +1,6 @@
 import { Button } from "@huhu/ui";
 import { useCapability, useEngine, writeAutomationPlanLink } from "@huhu/workbench";
+import { ArrowRight } from "lucide-react";
 import type { PlanHomeSummary } from "../shared/plan-directory.js";
 import { planSourceName } from "../shared/plan-directory.js";
 import { formatMoment, planZone } from "./plan-presentation.js";
@@ -11,7 +12,7 @@ export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) 
 
   return (
     <>
-      <div aria-busy={summary.isPending}>
+      <div className="automations-home-widget-summary" aria-busy={summary.isPending}>
         {summary.isError ? (
           <>
             <p role="alert">无法读取计划摘要</p>
@@ -42,7 +43,9 @@ export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) 
           <p>正在读取计划摘要…</p>
         )}
       </div>
-      <Button onClick={() => onNavigate("automations")}>打开自动化</Button>
+      <button type="button" className="hu-card-footer-link" onClick={() => onNavigate("automations")}>
+        打开自动化 <ArrowRight size={14} aria-hidden />
+      </button>
     </>
   );
 }

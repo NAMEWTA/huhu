@@ -9,7 +9,7 @@ export function InboxHomeWidget({ onNavigate }: ComponentProps<HomeWidgetContrib
   const engine = useEngine();
   const pending = useCapability<Pick<Capture, "id" | "title" | "source">[]>("inbox.list", { status: "pending" });
   return (
-    <div data-testid="card-inbox-list">
+    <div className="inbox-home-widget" data-testid="card-inbox-list">
       {pending.isError || !pending.data ? (
         <WidgetReadStatus failed={pending.isError} retry={() => void pending.refetch()} />
       ) : (

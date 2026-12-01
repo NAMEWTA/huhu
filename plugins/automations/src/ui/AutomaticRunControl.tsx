@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Badge, Banner, Button, Dialog, IconButton } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { planIntentId } from "./PlanScheduleControls.js";
 type State = { paused: boolean; revision: string; writable: boolean };
 type Change = { paused: boolean; expectedRevision: string; key: string };
 
-export function AutomaticRunControl() {
+export function AutomaticRunControl({ compact = false }: { compact?: boolean }) {
   const engine = useEngine();
   const cache = useQueryClient();
   const state = useCapability<State>("automations.plans.automationState", {});
@@ -17,6 +17,13 @@ export function AutomaticRunControl() {
   const submitting = useRef(false);
   const label = state.data?.paused ? "恢复自动运行" : "暂停自动运行";
   const confirmLabel = change?.paused ? "暂停自动运行" : "恢复自动运行";
+  const Icon = state.data?.paused ? Play : Pause;
+
+  function requestChange() {
+    if (!state.data?.writable) return;
+    setError("");
+    setChange({ paused: !state.data.paused, expectedRevision: state.data.revision, key: planIntentId() });
+  }
 
   async function submit(input: Change) {
     if (submitting.current) return;
@@ -36,23 +43,23 @@ export function AutomaticRunControl() {
   }
 
   return (
-    <div className="hu-stack" data-testid="automatic-run-control">
-      {state.error ? <p role="alert">{state.error.message}</p> : null}
+    <div className="automations-run-control" data-testid="automatic-run-control">
+      {state.error ? <Banner tone="danger">{state.error.message}</Banner> : null}
       {state.data ? (
         <>
-          <span role="status">{state.data.paused ? "自动运行已全局暂停" : "自动运行已开启"}</span>
+          {!compact || state.data.paused ? (
+            <span role="status">
+              <Badge tone={state.data.paused ? "warning" : "success"}>{state.data.paused ? "自动运行已全局暂停" : "自动运行已开启"}</Badge>
+            </span>
+          ) : null}
           {state.data.writable ? (
-            <Button
-              variant="ghost"
-              icon={state.data.paused ? Play : Pause}
-              disabled={busy}
-              onClick={() => {
-                setError("");
-                setChange({ paused: !state.data!.paused, expectedRevision: state.data!.revision, key: planIntentId() });
-              }}
-            >
-              {label}
-            </Button>
+            compact ? (
+              <IconButton icon={Icon} label={label} disabled={busy} onClick={requestChange} />
+            ) : (
+              <Button icon={Icon} disabled={busy} onClick={requestChange}>
+                {label}
+              </Button>
+            )
           ) : null}
         </>
       ) : null}
@@ -75,7 +82,7 @@ export function AutomaticRunControl() {
           }
         >
           <p>各计划的启用设置会保留。手动运行与已经发出的动作可以继续。</p>
-          {error ? <p role="alert">{error}</p> : null}
+          {error ? <Banner tone="danger">{error}</Banner> : null}
         </Dialog>
       ) : null}
     </div>

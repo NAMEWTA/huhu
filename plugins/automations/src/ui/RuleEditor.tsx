@@ -458,6 +458,7 @@ export function RuleEditor({
                 <>
                   <DateTimeField
                     label="窗口开始"
+                    showLabel
                     disabled={busy || waiting}
                     field={{ kind: "instant", value: windowStart }}
                     onChange={(field) => {
@@ -469,6 +470,7 @@ export function RuleEditor({
                   />
                   <DateTimeField
                     label="窗口结束"
+                    showLabel
                     disabled={busy || waiting}
                     field={{ kind: "instant", value: windowEnd }}
                     onChange={(field) => {
