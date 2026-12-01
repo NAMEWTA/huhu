@@ -1,0 +1,21 @@
+terminal_address	task	status
+t24w	task01.md	done
+t24x	task01.md	done
+t24y	task01.md	done
+t24z	task01.md	done
+t250	task01.md	done
+t251	task03.md	done
+t252	task01.md	done
+t253	task01.md	done
+t254	task01.md	done
+t255	task01.md	done
+t256	task01.md	done
+t25f	task01.md	blocked
+t25g	task01.md	done
+t25h	task01.md	blocked
+t25j	task01.md	done
+t25k	task01.md	done
+t25n	pi-final-b1	visual-final-signoff	main@10e28897	/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t25n/task01.md	/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/pi-reviews-final/final-b1.md
+t25p	pi-final-b2	visual-final-signoff	main@10e28897	/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t25p/task01.md	/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/pi-reviews-final/final-b2.md
+t25q	pi-final-b3	visual-final-signoff	main@10e28897	/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t25q/task01.md	/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/pi-reviews-final/final-b3.md
+t25r	pi-final-b4	visual-final-signoff	main@10e28897	/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t25r/task01.md	/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/pi-reviews-final/final-b4.md
