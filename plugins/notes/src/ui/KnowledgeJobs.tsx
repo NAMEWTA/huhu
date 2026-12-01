@@ -81,10 +81,10 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   }
 
   return (
-    <div className="knowledge-head-actions">
+    <div className="notes-kn-head-actions">
       {active && openAutomations ? (
         <Button
-          className="knowledge-plan"
+          className="notes-kn-plan"
           icon={ArrowUpRight}
           onClick={() => {
             writeAutomationPlanLink(engine.vaultId, active.planId);
@@ -94,14 +94,14 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
           {active.availability.state === "blocked" ? "整理：计划受阻" : active.intent === "paused" ? "整理：计划已暂停" : "整理：计划运行中"}
         </Button>
       ) : (
-        <span className="knowledge-plan">{plan.isLoading ? "读取整理计划…" : plan.data?.schedulerAvailable ? "未配置整理计划" : "自动化中心不可用"}</span>
+        <span className="notes-kn-plan">{plan.isLoading ? "读取整理计划…" : plan.data?.schedulerAvailable ? "未配置整理计划" : "自动化中心不可用"}</span>
       )}
       {writable && (
         <>
-          <Button className="knowledge-plan" icon={RefreshCw} loading={busy} disabled={!active || active.availability.state === "blocked"} onClick={() => void run()}>
+          <Button className="notes-kn-plan" icon={RefreshCw} loading={busy} disabled={!active || active.availability.state === "blocked"} onClick={() => void run()}>
             立即整理
           </Button>
-          <Button className="knowledge-plan" icon={Settings2} onClick={() => setEdit(true)}>
+          <Button className="notes-kn-plan" icon={Settings2} onClick={() => setEdit(true)}>
             模型设置
           </Button>
         </>
@@ -109,12 +109,12 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
       {(status || latest || active?.availability.detail || extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET") && (
         <Popover.Root>
           <Popover.Trigger asChild>
-            <Button className="knowledge-plan" icon={History}>
+            <Button className="notes-kn-plan" icon={History}>
               整理记录
             </Button>
           </Popover.Trigger>
           <Popover.Portal>
-            <Popover.Content className="knowledge-filter-content" align="end" sideOffset={4} collisionPadding={12} aria-label="整理记录">
+            <Popover.Content className="notes-kn-filter-content" align="end" sideOffset={4} collisionPadding={12} aria-label="整理记录">
               {active?.availability.detail && <p>{active.availability.detail}</p>}
               {latest && <p>{jobStates[latest.state]}</p>}
               {usage && (
@@ -130,7 +130,7 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
         </Popover.Root>
       )}
       {status && (
-        <span role="status" className="knowledge-visually-hidden">
+        <span role="status" className="notes-kn-visually-hidden">
           {status}
         </span>
       )}

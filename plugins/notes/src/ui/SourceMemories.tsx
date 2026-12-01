@@ -42,7 +42,7 @@ export function SourceMemories({ path, open }: { path: string; open(ref: Knowled
       ) : (
         <>
           {!rows.length && <p>{result.data?.coverage.state === "complete" ? "没有关联记忆。" : "当前覆盖范围内没有找到关联记忆。"}</p>}
-          <ul className="knowledge-source-memories">
+          <ul className="notes-kn-source-memories">
             {rows.map((row) => (
               <li key={row.ref}>
                 <Button variant="ghost" aria-label={row.title} onClick={() => open(row.ref)}>

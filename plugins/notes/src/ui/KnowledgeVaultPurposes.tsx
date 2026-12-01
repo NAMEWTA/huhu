@@ -44,17 +44,17 @@ export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
   const rows = rules ? [rules.find((rule) => rule.path === null) ?? vaultRule, ...rules.filter((rule) => rule.path !== null)] : [];
   return (
     <section className="notes-knowledge-notes-section" aria-label="资料范围与用途">
-      <div className="knowledge-toolbar">
+      <div className="notes-kn-toolbar">
         <h3>资料范围与用途</h3>
         {writable && data && (
-          <div className="knowledge-toolbar-end">
+          <div className="notes-kn-toolbar-end">
             <Button onClick={() => setEditing({ revision: data.revision })}>添加目录用途…</Button>
           </div>
         )}
       </div>
-      <p className="knowledge-meta">范围只包含当前 Vault。文件明确设置的用途优先。关闭一项目录用途后，继承该用途的下级目录与文件会立即停止使用。</p>
+      <p className="notes-kn-meta">范围只包含当前 Vault。文件明确设置的用途优先。关闭一项目录用途后，继承该用途的下级目录与文件会立即停止使用。</p>
       {policy.error && <p role="alert">{policy.error.message}</p>}
-      <div className="knowledge-table-card">
+      <div className="notes-kn-table-card">
         <DataTable
           label="资料范围与用途"
           rows={rows}
@@ -137,7 +137,7 @@ function VaultPurposeForm({ rule, revision, close, saved }: { rule?: KnowledgeVa
     >
       <form
         id={id}
-        className="knowledge-stack"
+        className="notes-kn-stack"
         onSubmit={(event) => {
           event.preventDefault();
           void save();

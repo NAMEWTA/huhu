@@ -99,9 +99,9 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
     <div className={path ? "notes-knowledge-notes-section" : "notes-wiki-content"}>
       {!path && (
         <>
-          <div className="knowledge-toolbar">
+          <div className="notes-kn-toolbar">
             <h2>来源</h2>
-            <div className="knowledge-toolbar-end">
+            <div className="notes-kn-toolbar-end">
               <Button icon={RefreshCw} onClick={refresh}>
                 刷新来源
               </Button>
@@ -121,10 +121,10 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
             </div>
           </div>
           <KnowledgeVaultPurposes writable={canWrite} />
-          <section className="knowledge-stack">
+          <section className="notes-kn-stack">
             <h3>解析覆盖</h3>
             {list.error && <Banner tone="danger">{list.error.message}</Banner>}
-            <div className="knowledge-table-card">
+            <div className="notes-kn-table-card">
               <DataTable
                 label="解析覆盖"
                 rows={files}
@@ -139,10 +139,10 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
               />
             </div>
           </section>
-          <section className="knowledge-stack">
+          <section className="notes-kn-stack">
             <h3>会话来源</h3>
             {sessions.length ? (
-              <div className="knowledge-table-card">
+              <div className="notes-kn-table-card">
                 <DataTable<SessionSource>
                   label="会话来源"
                   density="compact"
@@ -197,7 +197,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
             )}
           </section>
           {(cursor || list.data?.nextCursor) && (
-            <div className="knowledge-toolbar">
+            <div className="notes-kn-toolbar">
               {cursor && (
                 <Button
                   onClick={() => {
@@ -225,13 +225,13 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
       {path && !source && !list.error && list.data && <p>当前文件没有登记用途。</p>}
       {path && list.error && <p role="alert">{list.error.message}</p>}
       {source && (
-        <section className="knowledge-card" aria-label="来源详情">
+        <section className="notes-kn-card" aria-label="来源详情">
           <h3>{path ? "当前来源版本" : sourceLabel(source)}</h3>
           <div className="notes-knowledge-memory-actions">
             <Badge tone={coverageTone[source.coverage.state]}>{coverage[source.coverage.state]}</Badge>
             <code>{source.sourceRevision}</code>
           </div>
-          <dl className="knowledge-facts">
+          <dl className="notes-kn-facts">
             <dt>内容 hash</dt>
             <dd>
               <code>{source.contentHash}</code>
@@ -261,7 +261,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
           {wikiLinks.length > 0 && (
             <div>
               <h4>引用此来源的 Wiki 页面</h4>
-              <div className="knowledge-stack">
+              <div className="notes-kn-stack">
                 {wikiLinks.map((page) => (
                   <Button key={page.ref} onClick={() => setReference(page.ref)}>
                     {page.title}
@@ -390,11 +390,11 @@ function SourceForm({ path, source, change, close, saved }: { path?: string | un
               <input id={id + "-path"} required className="hu-input" value={file} onChange={(event) => setFile(event.target.value)} />
             </Field>
           )}
-          <fieldset className="knowledge-stack">
+          <fieldset className="notes-kn-stack">
             <legend>允许用途</legend>
             <p id={id + "-effect"}>关闭用途会撤回对应访问，依赖它的 Wiki 或技能可能暂停。</p>
             {KnowledgePurpose.options.map((purpose) => (
-              <label key={purpose} className="knowledge-switch-row">
+              <label key={purpose} className="notes-kn-switch-row">
                 <input
                   type="checkbox"
                   checked={permissions[purpose] === true}
@@ -413,7 +413,7 @@ function SourceForm({ path, source, change, close, saved }: { path?: string | un
             </Select>
           </Field>
           {source && (source.locator.kind === "session" || source.locator.kind === "external") && (
-            <label className="knowledge-switch-row">
+            <label className="notes-kn-switch-row">
               <input type="checkbox" checked={retain} onChange={(event) => setRetain(event.target.checked)} /> 留存获准片段
             </label>
           )}
@@ -421,7 +421,7 @@ function SourceForm({ path, source, change, close, saved }: { path?: string | un
       }
       aside={
         source && (
-          <section className="knowledge-card">
+          <section className="notes-kn-card">
             <h3>用途变更预览</h3>
             {revoked.length ? (
               <>
@@ -434,7 +434,7 @@ function SourceForm({ path, source, change, close, saved }: { path?: string | un
                 <p>依赖这些用途的候选、证据、Wiki 结论或 Skills 将按来源授权重新核对。</p>
               </>
             ) : (
-              <p className="knowledge-meta">未关闭已启用的用途。</p>
+              <p className="notes-kn-meta">未关闭已启用的用途。</p>
             )}
             {source.retain && !retain && <p>关闭留存会影响离线时读取来源片段。</p>}
           </section>

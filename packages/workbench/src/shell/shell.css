@@ -2311,6 +2311,10 @@
     }
   }
   .shell-theme-option {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
     min-inline-size: 0;
     border: 1px solid var(--line);
     border-radius: 9px;

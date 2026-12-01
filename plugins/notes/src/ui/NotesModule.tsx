@@ -582,7 +582,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   };
   const attachmentInspector = (
     <Button
-      className="knowledge-attachment-details"
+      className="notes-kn-attachment-details"
       icon={PanelRight}
       aria-expanded={inspector}
       aria-controls={inspector ? inspectorId : undefined}
@@ -689,8 +689,8 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
         calendarAvailableDates={dailyDates}
       />
       <div className="notes-main" ref={notesMain}>
-        <header className="knowledge-head">
-          <KnowledgeTabs
+        <header className="notes-kn-head">
+          <KnowledgeTabs<typeof knowledgeView>
             label="知识库视图"
             value={knowledgeView}
             tabs={[
@@ -701,7 +701,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             onChange={setKnowledgeView}
           />
           {knowledgeView === "files" && writable && vault.data?.readOnly === false && (
-            <Button className="knowledge-plan" icon={Brain} loading={rememberPending} onPointerDown={(event) => event.preventDefault()} onClick={() => void rememberFromEditor()}>
+            <Button className="notes-kn-plan" icon={Brain} loading={rememberPending} onPointerDown={(event) => event.preventDefault()} onClick={() => void rememberFromEditor()}>
               {hasSourceSelection ? "记住所选" : "记住…"}
             </Button>
           )}

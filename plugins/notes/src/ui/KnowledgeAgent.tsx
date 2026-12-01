@@ -57,14 +57,14 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
 
   return (
     <div className="notes-wiki-content">
-      <div className="knowledge-two-columns">
-        <section className="knowledge-card">
+      <div className="notes-kn-two-columns">
+        <section className="notes-kn-card">
           <h3>
             <Server size={15} aria-hidden /> MCP
           </h3>
           <div className="notes-knowledge-memory-actions">
             <Badge tone={status?.mcp.enabled ? "success" : "neutral"}>{status ? (status.mcp.enabled ? "服务已开启" : "服务未开启") : "状态不可用"}</Badge>
-            {status && <span className="knowledge-meta">{status.tokens} 个客户端凭据</span>}
+            {status && <span className="notes-kn-meta">{status.tokens} 个客户端凭据</span>}
           </div>
           {status?.mcp.url && <code>{status.mcp.url}</code>}
           {status?.mcp.restartRequired && <p>端口变更等待引擎重启。</p>}
@@ -74,21 +74,21 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             </Button>
           )}
         </section>
-        <section className="knowledge-card">
+        <section className="notes-kn-card">
           <h3>
             <Terminal size={15} aria-hidden /> CLI
           </h3>
           <code>huhu call knowledge.describe --json</code>
           <code>huhu capabilities list --vault "$HUHU_VAULT_PATH" --json</code>
-          <p className="knowledge-meta">CLI 使用同一能力和来源授权，可独立于 MCP 服务运行。</p>
+          <p className="notes-kn-meta">CLI 使用同一能力和来源授权，可独立于 MCP 服务运行。</p>
         </section>
       </div>
-      <section className="knowledge-stack">
+      <section className="notes-kn-stack">
         <h3>当前开放的能力</h3>
         {(error || catalog.error || gateway.error) && <Banner tone="danger">{error || catalog.error?.message || gateway.error?.message}</Banner>}
         {status?.toolAccess.state === "error" && <Banner tone="warning">{status.toolAccess.message}</Banner>}
         {tools.length || catalog.isLoading ? (
-          <div className="knowledge-table-card">
+          <div className="notes-kn-table-card">
             <DataTable
               label="知识能力开放"
               density="compact"
@@ -112,7 +112,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
                         onChange={(value) => void toggle(tool.name, value)}
                       />
                     ) : (
-                      <span className="knowledge-meta">{tool.selected ? "已选" : "—"}</span>
+                      <span className="notes-kn-meta">{tool.selected ? "已选" : "—"}</span>
                     ),
                 },
               ]}
@@ -122,9 +122,9 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
           !catalog.error && <EmptyState title="没有可见的知识能力" />
         )}
       </section>
-      <section className="knowledge-card">
+      <section className="notes-kn-card">
         <h3>最小用例</h3>
-        <ol className="knowledge-trial">
+        <ol className="notes-kn-trial">
           <li>
             <strong>发现获准范围</strong>
             <Button
@@ -160,7 +160,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
           <li>
             <strong>检索原文、Wiki 和记忆</strong>
             <form
-              className="knowledge-toolbar"
+              className="notes-kn-toolbar"
               aria-label="试运行知识检索"
               onSubmit={(event) => {
                 event.preventDefault();

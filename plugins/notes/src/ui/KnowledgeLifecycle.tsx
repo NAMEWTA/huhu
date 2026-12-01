@@ -24,7 +24,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 function CleanupSteps({ steps }: { steps: Cleanup["cleanup"] }) {
   return (
-    <div className="knowledge-table-card">
+    <div className="notes-kn-table-card">
       <DataTable
         label="清理范围"
         density="compact"
@@ -120,9 +120,9 @@ export function ForgetMemory({ item, close, forgotten, sourceAction }: { item: K
         </>
       }
     >
-      <div className="knowledge-stack">
-        <fieldset className="knowledge-stack">
-          <legend className="knowledge-visually-hidden">操作对象</legend>
+      <div className="notes-kn-stack">
+        <fieldset className="notes-kn-stack">
+          <legend className="notes-kn-visually-hidden">操作对象</legend>
           {(
             [
               ["forget", "遗忘这条知识", "记忆和历史修订立即失效，来源文件及会话原件保留。"],
@@ -130,11 +130,11 @@ export function ForgetMemory({ item, close, forgotten, sourceAction }: { item: K
               ["delete", "删除原文件", "在文件删除对话框确认移到系统回收站。"],
             ] as const
           ).map(([value, label, hint]) => (
-            <label key={value} className="knowledge-choice" data-selected={mode === value || undefined}>
+            <label key={value} className="notes-kn-choice" data-selected={mode === value || undefined}>
               <input type="radio" name={modeName} checked={mode === value} disabled={busy || (value !== "forget" && !sourceRefs.length)} onChange={() => setMode(value)} />
               <span>
                 <strong>{label}</strong>
-                <span className="knowledge-meta">{hint}</span>
+                <span className="notes-kn-meta">{hint}</span>
               </span>
             </label>
           ))}
@@ -142,15 +142,15 @@ export function ForgetMemory({ item, close, forgotten, sourceAction }: { item: K
         {mode === "forget" ? (
           <>
             <Banner tone="danger">遗忘会立即阻断读取和再提取，并清理本地派生副本。此操作不能撤销。</Banner>
-            <section className="knowledge-stack">
+            <section className="notes-kn-stack">
               <h3>立即失效</h3>
               <p>当前记忆、历史、检索和相关派生内容在提交成功时同步阻断。</p>
             </section>
-            <section className="knowledge-stack">
+            <section className="notes-kn-stack">
               <h3>后台清理</h3>
               {preview ? <CleanupSteps steps={preview.cleanup} /> : !error && <p role="status">正在核对清理范围…</p>}
             </section>
-            <section className="knowledge-stack">
+            <section className="notes-kn-stack">
               <h3>外部副本</h3>
               <p>外部备份、已发送内容与第三方日志由副本持有方管理。</p>
             </section>
@@ -200,12 +200,12 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
         </ul>
       )}
       {current && (
-        <div className="knowledge-card">
+        <div className="notes-kn-card">
           <Badge tone="danger">墓碑</Badge>
           <h3>遗忘清理</h3>
           <p role="status">已阻断读取 · 删除代次 {current.deletionEpoch}</p>
           <CleanupSteps steps={current.cleanup} />
-          <p className="knowledge-meta">外部备份、已发送内容与第三方日志仍由副本持有方管理。</p>
+          <p className="notes-kn-meta">外部备份、已发送内容与第三方日志仍由副本持有方管理。</p>
           {current.cleanup.some(({ state }) => state === "pending" || state === "failed") && (
             <Button
               onClick={() => {
@@ -242,7 +242,7 @@ export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef;
     .filter((row) => (!row.validFrom || Date.parse(row.validFrom) <= at) && (!row.validTo || at < Date.parse(row.validTo)) && Date.parse(row.recordedAt) <= knownAt && (!row.supersededAt || knownAt < Date.parse(row.supersededAt)))
     .sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt))[0];
   return (
-    <div className="knowledge-stack">
+    <div className="notes-kn-stack">
       <div className="notes-knowledge-fields">
         <TimeQueryField label="生效时点" value={effective} set={setEffective} />
         <TimeQueryField label="获知时点" value={known} set={setKnown} />
@@ -252,17 +252,17 @@ export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef;
         const start = offset(row.validFrom ? Date.parse(row.validFrom) : first);
         const end = offset(row.validTo ? Date.parse(row.validTo) : last);
         return (
-          <section className="knowledge-card" key={row.ref} data-picture={row.ref === answer?.ref || undefined}>
+          <section className="notes-kn-card" key={row.ref} data-picture={row.ref === answer?.ref || undefined}>
             <Button variant="ghost" onClick={() => select(row.ref)}>
               {decodeKnowledgeRef(row.ref).revision} · 获知于 {timestamp(row.recordedAt)}
             </Button>
-            <div className="knowledge-timeline-range" aria-hidden>
+            <div className="notes-kn-timeline-range" aria-hidden>
               <span style={{ marginInlineStart: start + "%", inlineSize: Math.max(1, end - start) + "%" }} />
             </div>
-            <p className="knowledge-meta">
+            <p className="notes-kn-meta">
               有效 {row.validFrom ? timestamp(row.validFrom) : "未指定"} 至 {row.validTo ? timestamp(row.validTo) : "未设结束"}
             </p>
-            {row.supersededAt && <p className="knowledge-meta">被替代于 {timestamp(row.supersededAt)}</p>}
+            {row.supersededAt && <p className="notes-kn-meta">被替代于 {timestamp(row.supersededAt)}</p>}
           </section>
         );
       })}
@@ -307,7 +307,7 @@ export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
     }
   };
   return (
-    <div className="knowledge-toolbar knowledge-notice-bar">
+    <div className="notes-kn-toolbar notes-kn-notice-bar">
       <p role="status">恢复的知识已隔离。无法证明旧备份含有后续全部删除记录。</p>
       <Button onClick={() => setConfirm(true)}>核对恢复治理</Button>
       {confirm && (

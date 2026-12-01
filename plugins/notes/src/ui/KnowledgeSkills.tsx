@@ -106,11 +106,11 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
   });
   const list = useCapability<List>("memory.skills.list", { limit: 20, ...(cursor && { cursor }) });
   return (
-    <div className="knowledge-split" data-detail={!!selected || undefined}>
-      <div ref={listRef} className="knowledge-list" data-covered={!!selected || undefined}>
-        <div className="knowledge-toolbar">
+    <div className="notes-kn-split" data-detail={!!selected || undefined}>
+      <div ref={listRef} className="notes-kn-list" data-covered={!!selected || undefined}>
+        <div className="notes-kn-toolbar">
           <h3>Skills 草案</h3>
-          <div className="knowledge-toolbar-end">
+          <div className="notes-kn-toolbar-end">
             <Button icon={RefreshCw} onClick={refresh}>
               刷新技能
             </Button>
@@ -242,26 +242,26 @@ function SkillDetails({ skillId, entry, writable, close }: { skillId: string; en
 
   if (!row)
     return (
-      <aside className="knowledge-drawer" aria-label="技能审核详情">
-        <header className="knowledge-detail-head">
+      <aside className="notes-kn-drawer" aria-label="技能审核详情">
+        <header className="notes-kn-detail-head">
           <IconButton icon={X} label="关闭技能详情" onClick={close} />
         </header>
         <p role={details.error ? "alert" : "status"}>{details.error ? errorMessage(details.error) : "加载技能…"}</p>
       </aside>
     );
   return (
-    <aside aria-label="技能审核详情" className="knowledge-drawer">
-      <header className="knowledge-detail-head">
-        <IconButton icon={X} label="关闭技能详情" className="knowledge-detail-close" onClick={close} />
+    <aside aria-label="技能审核详情" className="notes-kn-drawer">
+      <header className="notes-kn-detail-head">
+        <IconButton icon={X} label="关闭技能详情" className="notes-kn-detail-close" onClick={close} />
         <h3>{row.title}</h3>
         <div className="notes-knowledge-memory-actions">
           <Badge tone={row.state === "approved" ? "success" : "warning"}>{states[row.state]}</Badge>
-          <span className="knowledge-meta">
+          <span className="notes-kn-meta">
             {row.revision} · {row.scope.projectId ?? row.scope.scopeId ?? "Vault"}
           </span>
         </div>
       </header>
-      <div className="knowledge-drawer-body knowledge-stack">
+      <div className="notes-kn-drawer-body notes-kn-stack">
         {row.reason && <Banner>{reasons[row.reason]}</Banner>}
         {reviewDraft && (
           <p>
@@ -298,7 +298,7 @@ function SkillDetails({ skillId, entry, writable, close }: { skillId: string; en
         )}
         {details.error && !reviewDraft && <p role="alert">{errorMessage(details.error)}</p>}
         {writable && reviewDraft && (
-          <section className="knowledge-card">
+          <section className="notes-kn-card">
             <h4>敏感信息与结构检查</h4>
             {!reviewDraft.diagnostics.includes("sensitive-data") && <p>自动检查未发现常见凭据格式。批准前请核对私人内容。</p>}
             {reviewDraft.diagnostics.map((item) => (
@@ -307,7 +307,7 @@ function SkillDetails({ skillId, entry, writable, close }: { skillId: string; en
           </section>
         )}
         {reviewDraft?.content && (
-          <section className="knowledge-card knowledge-wiki-block">
+          <section className="notes-kn-card notes-kn-wiki-block">
             <h4>工作副本预览</h4>
             <Suspense fallback={<p role="status">读取工作副本…</p>}>
               <DraftPreview id={id + "-draft"} value={reviewDraft.content} />
@@ -352,7 +352,7 @@ function SkillDetails({ skillId, entry, writable, close }: { skillId: string; en
         {notice && <p role="status">{notice}</p>}
         {error && <Banner tone="danger">{error}</Banner>}
       </div>
-      <footer className="knowledge-drawer-footer">
+      <footer className="notes-kn-drawer-footer">
         {writable && reviewDraft && (
           <>
             <Button form={id} type="submit" disabled={busy || !changed}>

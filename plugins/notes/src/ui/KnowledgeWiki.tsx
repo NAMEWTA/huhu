@@ -1,5 +1,5 @@
 import { decodeKnowledgeRef, type EventPayload, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, IconButton, Select, type DataTableColumn } from "@huhu/ui";
+import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
 import { BookOpen, Home, Layers, RefreshCw } from "lucide-react";
 import { lazy, Suspense, useId, useRef, useState } from "react";
@@ -152,10 +152,10 @@ export function KnowledgeWiki({
   };
 
   return (
-    <section className="knowledge-wiki" role="tabpanel" aria-label="Wiki">
-      <div className="knowledge-toolbar knowledge-wiki-summary">
+    <section className="notes-kn-wiki" role="tabpanel" aria-label="Wiki">
+      <div className="notes-kn-toolbar notes-kn-wiki-summary">
         <strong>Wiki</strong>
-        <span className="knowledge-meta">{pages.length} 页</span>
+        <span className="notes-kn-meta">{pages.length} 页</span>
         {lastCoverage?.coverage.state === "partial" ? (
           <Badge tone="warning">{coverage}</Badge>
         ) : pages.length > 0 && !pending && latest?.coverage.state === "complete" ? (
@@ -165,13 +165,13 @@ export function KnowledgeWiki({
         )}
         {conflicts > 0 && <Badge tone="danger">{conflicts} 冲突</Badge>}
         {gaps > 0 && <Badge>{gaps} 缺口</Badge>}
-        {successful && <span className="knowledge-meta">最后成功构建 {timestamp(successful.freshness.checkedAt)}</span>}
+        {successful && <span className="notes-kn-meta">最后成功构建 {timestamp(successful.freshness.checkedAt)}</span>}
         {latest && (
-          <span className="knowledge-meta">
+          <span className="notes-kn-meta">
             最近尝试 <BuildBadge build={latest} /> {timestamp(latest.freshness.checkedAt)}
           </span>
         )}
-        <div className="knowledge-toolbar-end">
+        <div className="notes-kn-toolbar-end">
           <Button
             icon={Layers}
             onClick={() => {
@@ -188,8 +188,8 @@ export function KnowledgeWiki({
           )}
         </div>
       </div>
-      <div className="knowledge-wiki-layout">
-        <nav className="knowledge-wiki-nav" aria-label="Wiki 目录">
+      <div className="notes-kn-wiki-layout">
+        <nav className="notes-kn-wiki-nav" aria-label="Wiki 目录">
           <button type="button" aria-current={view === "home" && !current ? "page" : undefined} onClick={() => focusPage(null)}>
             <Home size={14} aria-hidden /> 首页 _index
           </button>
@@ -225,7 +225,7 @@ export function KnowledgeWiki({
           {(status.error || catalog.error) && <Banner tone="danger">{message(status.error ?? catalog.error)}</Banner>}
           {view === "build" ? (
             <>
-              <header className="knowledge-stack">
+              <header className="notes-kn-stack">
                 <div className="notes-knowledge-memory-actions">
                   <Badge tone="violet">compile</Badge>
                   <Badge>{project.trim() || "当前 Vault"}</Badge>
@@ -234,7 +234,7 @@ export function KnowledgeWiki({
               </header>
               <WikiBuildTimes successful={successful} latest={latest} />
               {latest ? (
-                <section className="knowledge-card">
+                <section className="notes-kn-card">
                   <div className="notes-knowledge-memory-actions">
                     <BuildBadge build={latest} />
                     <code>{latest.occurrenceId}</code>
@@ -242,30 +242,30 @@ export function KnowledgeWiki({
                   {latest.coverage.state !== "complete" && <Banner>{latest.reason === "MODEL_UNAVAILABLE" ? "尚未配置知识模型" : `本次构建${states[latest.state]}。最后成功构建 ${timestamp(successful?.freshness.checkedAt)}。`}</Banner>}
                   <WikiStages build={latest} activity={measured} />
                   {measured && (
-                    <p className="knowledge-meta">
+                    <p className="notes-kn-meta">
                       模型用量 {measured.chargedTokens} tokens · {measured.modelCalls} 次调用
                     </p>
                   )}
-                  <dl className="knowledge-metrics">
+                  <dl className="notes-kn-metrics">
                     {[
                       ["期望来源", latest.manifest.expected],
                       ["已处理", latest.manifest.processed],
                       ["失败", latest.manifest.failed],
                       ["跳过", latest.manifest.skipped],
                     ].map(([label, count]) => (
-                      <div key={label} className="knowledge-card">
+                      <div key={label} className="notes-kn-card">
                         <dt>{label}</dt>
                         <dd>{count}</dd>
                       </div>
                     ))}
                   </dl>
                   {latest.work && (
-                    <p className="knowledge-meta">
+                    <p className="notes-kn-meta">
                       本批提取 {latest.work.extracted} · 复用 {latest.work.reused} · 待处理 {latest.work.backlog} · 待核主题批次 {latest.work.pendingTopics} · 重核主题 {latest.work.reviewedTopics}
                     </p>
                   )}
                   {latest.coverage.state !== "complete" && latest.coverage.gaps.length > 0 && (
-                    <section className="knowledge-stack">
+                    <section className="notes-kn-stack">
                       <h3>缺失范围</h3>
                       <ul>
                         {latest.coverage.gaps.map(({ ref, reason }, index) => (
@@ -276,7 +276,7 @@ export function KnowledgeWiki({
                   )}
                 </section>
               ) : (
-                <div className="knowledge-card">
+                <div className="notes-kn-card">
                   <EmptyState icon={BookOpen} title={blocked ? "尚未配置知识模型" : "等待首次构建"} />
                 </div>
               )}
@@ -308,12 +308,12 @@ export function KnowledgeWiki({
                 )}
               </div>
               {buildRows.length > 0 && (
-                <section className="knowledge-card">
+                <section className="notes-kn-card">
                   <h3>构建记录</h3>
                   <DataTable label="Wiki 构建记录" density="compact" columns={buildColumns} rows={buildRows} rowKey={({ id }) => id} />
                 </section>
               )}
-              <section className="knowledge-card">
+              <section className="notes-kn-card">
                 <h3>结构与来源检查</h3>
                 {lint.error && <Banner tone="danger">{message(lint.error)}</Banner>}
                 {lint.data?.diagnostics.length ? (
@@ -341,15 +341,15 @@ export function KnowledgeWiki({
             <WikiArticle key={current.id} page={current} pages={rows} open={open} select={focusPage} writable={writable} />
           ) : (
             <>
-              <header className="knowledge-stack">
+              <header className="notes-kn-stack">
                 <div className="notes-knowledge-memory-actions">
                   <Badge tone="violet">_index.md</Badge>
                   <Badge>受管 · 只读</Badge>
                 </div>
                 <h2>Wiki 首页</h2>
-                <p className="knowledge-meta">按主题浏览，用结论所引的原文修订核对细节。</p>
+                <p className="notes-kn-meta">按主题浏览，用结论所引的原文修订核对细节。</p>
               </header>
-              <dl className="knowledge-metrics">
+              <dl className="notes-kn-metrics">
                 {[
                   ["页面", pages.length],
                   ["待更新", pending],
@@ -357,14 +357,14 @@ export function KnowledgeWiki({
                   ["知识缺口", gaps],
                   ["输入覆盖", coverage],
                 ].map(([label, value]) => (
-                  <div className="knowledge-card" key={label}>
+                  <div className="notes-kn-card" key={label}>
                     <dt>{label}</dt>
                     <dd>{value}</dd>
                   </div>
                 ))}
               </dl>
               {!rows.length && !catalog.isLoading && (
-                <section className="knowledge-card">
+                <section className="notes-kn-card">
                   <EmptyState
                     icon={BookOpen}
                     title={blocked ? "尚未配置知识模型" : latest?.state === "failed" ? "首次构建失败" : "尚未发布 Wiki"}
@@ -373,7 +373,7 @@ export function KnowledgeWiki({
                 </section>
               )}
               {pages.length > 0 && (
-                <section className="knowledge-card">
+                <section className="notes-kn-card">
                   <h3>从哪里开始</h3>
                   <div className="notes-knowledge-memory-actions">
                     {pages
@@ -394,7 +394,7 @@ export function KnowledgeWiki({
                   </div>
                 </section>
               )}
-              <section className="knowledge-card">
+              <section className="notes-kn-card">
                 <h3>最近更新</h3>
                 <WikiBuildTimes successful={successful} latest={latest} />
               </section>
@@ -453,7 +453,7 @@ export function KnowledgeWiki({
             </>
           }
         >
-          <div className="knowledge-stack">
+          <div className="notes-kn-stack">
             <Field label="项目范围" htmlFor={id}>
               <input
                 className="hu-input"
@@ -492,12 +492,12 @@ export function KnowledgeWiki({
               </Button>
             )}
             {writable && (
-              <fieldset className="knowledge-card">
+              <fieldset className="notes-kn-card">
                 <legend>构建范围</legend>
                 {sources.error && <Banner tone="danger">{message(sources.error)}</Banner>}
-                <p className="knowledge-meta">未选择时沿用集合现有范围。</p>
+                <p className="notes-kn-meta">未选择时沿用集合现有范围。</p>
                 {available.map((source) => (
-                  <label key={source.sourceId} className="knowledge-switch-row">
+                  <label key={source.sourceId} className="notes-kn-switch-row">
                     <input type="checkbox" checked={checked.includes(source.sourceId)} onChange={(event) => setChecked(event.target.checked ? [...checked, source.sourceId] : checked.filter((value) => value !== source.sourceId))} />
                     {source.locator.kind === "vault" && source.locator.path}
                   </label>
@@ -529,13 +529,13 @@ export function KnowledgeWiki({
 
 function WikiBuildTimes({ successful, latest }: { successful?: Build | null | undefined; latest?: Build | null | undefined }) {
   return (
-    <div className="knowledge-two-columns">
-      <div className="knowledge-card">
-        <span className="knowledge-meta">最后成功构建</span>
+    <div className="notes-kn-two-columns">
+      <div className="notes-kn-card">
+        <span className="notes-kn-meta">最后成功构建</span>
         <strong>{successful ? timestamp(successful.freshness.checkedAt) : "尚未发布"}</strong>
       </div>
-      <div className="knowledge-card">
-        <span className="knowledge-meta">最近尝试</span>
+      <div className="notes-kn-card">
+        <span className="notes-kn-meta">最近尝试</span>
         <div className="notes-knowledge-memory-actions">
           {latest ? (
             <>
@@ -555,8 +555,8 @@ function WikiStages({ build, activity }: { build: Build; activity?: WikiActivity
   const stages = Object.entries(wikiBuildStageNames);
   const current = stages.findIndex(([key]) => key === activity?.stage);
   return (
-    <div className="knowledge-stack">
-      <ol className="knowledge-stages" aria-label="构建阶段">
+    <div className="notes-kn-stack">
+      <ol className="notes-kn-stages" aria-label="构建阶段">
         {stages.map(([key, stage], index) => (
           <li key={key} data-done={build.state === "success" || (current >= 0 && index < current) || undefined} aria-current={current === index && build.state === "running" ? "step" : undefined}>
             {stage}
@@ -577,9 +577,9 @@ function WikiOverride({ page }: { page: Page }) {
   return (
     <>
       {parts ? (
-        <div className="knowledge-three-columns">
+        <div className="notes-kn-three-columns">
           {["共同底稿", "人工版本", "新生成"].map((label, index) => (
-            <section className="knowledge-card" key={label}>
+            <section className="notes-kn-card" key={label}>
               <h3>{label}</h3>
               <pre className="notes-knowledge-memory-text">{parts[index + 1]}</pre>
             </section>
@@ -588,7 +588,7 @@ function WikiOverride({ page }: { page: Page }) {
       ) : (
         <pre className="notes-knowledge-memory-text">{result.data.diff}</pre>
       )}
-      {result.data.truncated && <p className="knowledge-meta">差异已达到读取预算。</p>}
+      {result.data.truncated && <p className="notes-kn-meta">差异已达到读取预算。</p>}
     </>
   );
 }
@@ -633,8 +633,8 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
     if (target) select(target.id);
   };
   return (
-    <article className="knowledge-stack" aria-label={page.title}>
-      <header className="knowledge-stack">
+    <article className="notes-kn-stack" aria-label={page.title}>
+      <header className="notes-kn-stack">
         <div className="notes-knowledge-memory-actions">
           <Badge tone="blue">{category[page.category]}</Badge>
           <Badge tone={page.freshness.state === "current" ? "success" : "warning"}>{freshness[page.freshness.state]}</Badge>
@@ -645,7 +645,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
         <p className="notes-wiki-path">
           <code>{page.path}</code> · 生成 {timestamp(page.generatedAt)}
         </p>
-        {page.checkedReason && <p className="knowledge-meta">{page.checkedReason}</p>}
+        {page.checkedReason && <p className="notes-kn-meta">{page.checkedReason}</p>}
         {page.freshness.state !== "current" && <Banner>此页需要核对最新来源。最近检查 {timestamp(page.freshness.checkedAt)}。</Banner>}
         {page.override && <Banner>生成区有人工改动，更新预览中可查三方差异。</Banner>}
         <div className="notes-knowledge-memory-actions">
@@ -654,7 +654,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
         </div>
       </header>
       {compare && (
-        <section aria-label="Wiki 版本" className="knowledge-card">
+        <section aria-label="Wiki 版本" className="notes-kn-card">
           <h3>版本历史</h3>
           {versions.error && <p role="alert">{message(versions.error)}</p>}
           {older && (
@@ -716,7 +716,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
             const refs = page.sourceRefs.filter((reference) => section.includes(`[原句](${reference})`));
             const markdown = refs.reduce((body, reference) => body.replaceAll(`[原句](${reference})`, ""), section);
             return (
-              <section key={index} className="knowledge-card knowledge-wiki-block" data-picture={picture || undefined}>
+              <section key={index} className="notes-kn-card notes-kn-wiki-block" data-picture={picture || undefined}>
                 <Badge tone={page.override ? "warning" : "blue"}>{picture ? "Current picture" : page.override ? "人工覆盖" : "生成"}</Badge>
                 <Article id={page.ref + "-" + index} value={picture ? markdown.replace(/^## Current picture\s*/, "") : markdown} pages={pages} onOpenPath={openPage} />
                 {refs.length > 0 && (
@@ -732,14 +732,14 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
             );
           })}
         {authored && (
-          <section className="knowledge-card knowledge-wiki-block" data-authored>
+          <section className="notes-kn-card notes-kn-wiki-block" data-authored>
             <Badge>人工块</Badge>
             <Article id={page.ref + "-authored"} value={authored} pages={pages} onOpenPath={openPage} />
           </section>
         )}
       </Suspense>
       {page.sourceRefs.length > 0 && !generated.some((section) => page.sourceRefs.some((reference) => section.includes(`[原句](${reference})`))) && (
-        <section className="knowledge-card">
+        <section className="notes-kn-card">
           <h3>来源与修订</h3>
           <div className="notes-knowledge-memory-actions">
             {page.sourceRefs.map((reference, index) => (
@@ -777,18 +777,18 @@ function SourcePanel({ reference, close, open }: { reference: KnowledgeRef; clos
         </>
       }
     >
-      <div className="knowledge-stack">
+      <div className="notes-kn-stack">
         <p className="notes-wiki-path">引用修订 {decodeKnowledgeRef(reference).revision}</p>
         {result.error && <p role="alert">{message(result.error)}</p>}
         {properties && (
           <Suspense fallback={null}>
-            <EditorRoot className="ok-root">
+            <EditorRoot>
               <Properties text={properties.text} heading="属性" managedKeys={properties.managedKeys} managedHint="知识系统受管属性" />
             </EditorRoot>
           </Suspense>
         )}
         {item?.freshness.state === "stale" && <p>引用来自旧修订。</p>}
-        {item?.content && <blockquote className="knowledge-quote notes-knowledge-memory-text">{item.content}</blockquote>}
+        {item?.content && <blockquote className="notes-kn-quote notes-knowledge-memory-text">{item.content}</blockquote>}
         {original && source.error && <Banner tone="danger">{message(source.error)}</Banner>}
         {original && !source.error && source.data?.content && <pre className="notes-knowledge-memory-text">{source.data.content}</pre>}
         {original && !source.error && source.data?.path && source.data.freshness.state !== "stale" && <Button onClick={() => open(source.data!.path!, item?.content)}>在来源笔记中定位</Button>}

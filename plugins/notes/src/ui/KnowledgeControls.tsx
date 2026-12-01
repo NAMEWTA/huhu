@@ -33,9 +33,9 @@ export function KnowledgeTabs<T extends string>({
   tabs: readonly { id: T; label: string; icon?: LucideIcon; count?: number | undefined; emphasis?: boolean }[];
 }) {
   return (
-    <div className="knowledge-tabs-scroll">
+    <div className="notes-kn-tabs-scroll">
       <ChoiceSegmented
-        className="knowledge-tabs"
+        className="notes-kn-tabs"
         label={label}
         value={value}
         onChange={(id) => onChange(id as T)}
@@ -45,7 +45,7 @@ export function KnowledgeTabs<T extends string>({
             <>
               {tab.label}
               {count ? (
-                <span className="knowledge-tab-count" data-emphasis={emphasis || undefined}>
+                <span className="notes-kn-tab-count" data-emphasis={emphasis || undefined}>
                   {count}
                 </span>
               ) : null}
@@ -60,13 +60,13 @@ export function KnowledgeTabs<T extends string>({
 export function KnowledgeFilter({ label, active, icon: Icon, children }: { label: string; active?: boolean; icon: LucideIcon; children: ReactNode }) {
   return (
     <Popover.Root>
-      <Popover.Trigger type="button" className="hu-btn knowledge-filter" data-active={active || undefined}>
+      <Popover.Trigger type="button" className="hu-btn notes-kn-filter" data-active={active || undefined}>
         <Icon size={14} aria-hidden />
         {label}
         <ChevronDown size={12} aria-hidden />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="knowledge-filter-content" sideOffset={4} align="start" collisionPadding={12} aria-label={label}>
+        <Popover.Content className="notes-kn-filter-content" sideOffset={4} align="start" collisionPadding={12} aria-label={label}>
           {children}
         </Popover.Content>
       </Popover.Portal>

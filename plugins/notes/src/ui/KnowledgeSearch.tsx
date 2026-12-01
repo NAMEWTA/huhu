@@ -41,7 +41,7 @@ export function KnowledgeReference({ reference, close, choose, open }: { referen
   const item = result.error ? undefined : result.data;
   return (
     <Dialog open wide title={item?.title ?? "准确版本"} ariaLabel="准确版本" onClose={close} actions={<Button onClick={close}>关闭</Button>}>
-      <div className="knowledge-stack">
+      <div className="notes-kn-stack">
         {result.error && <Banner tone="danger">{result.error.message}</Banner>}
         {result.isLoading && <p role="status">正在读取准确版本…</p>}
         {item && (
@@ -50,11 +50,11 @@ export function KnowledgeReference({ reference, close, choose, open }: { referen
               <Badge tone="blue">{corpora[item.corpus]}</Badge>
               <Badge>{freshness[item.freshness.state]}</Badge>
               <code>{item.revision}</code>
-              <span className="knowledge-meta">{item.time.recordedAt.slice(0, 10)}</span>
+              <span className="notes-kn-meta">{item.time.recordedAt.slice(0, 10)}</span>
             </div>
             {item.path && <p className="notes-wiki-path">{item.path}</p>}
-            <blockquote className="knowledge-quote notes-knowledge-memory-text">{item.content ?? "此版本的正文不可用。"}</blockquote>
-            {item.truncated && <p className="knowledge-meta">仅显示预算内的内容。</p>}
+            <blockquote className="notes-kn-quote notes-knowledge-memory-text">{item.content ?? "此版本的正文不可用。"}</blockquote>
+            {item.truncated && <p className="notes-kn-meta">仅显示预算内的内容。</p>}
             <div className="notes-knowledge-memory-actions">
               {open && item.path && item.freshness.state !== "stale" && (
                 <Button icon={ArrowUpRight} onClick={() => open(item.path!)}>
@@ -114,9 +114,9 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
   const next = data?.nextCursor ?? sessions?.nextCursor;
 
   return (
-    <div className="notes-wiki-content knowledge-search">
+    <div className="notes-wiki-content notes-kn-search">
       <form
-        className="knowledge-stack"
+        className="notes-kn-stack"
         aria-label="知识检索"
         onSubmit={(event) => {
           event.preventDefault();
@@ -134,8 +134,8 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
           setActive(request);
         }}
       >
-        <div className="knowledge-search-line">
-          <div className="knowledge-search-input">
+        <div className="notes-kn-search-line">
+          <div className="notes-kn-search-input">
             <Search size={15} aria-hidden />
             <input className="hu-input" id={id + "-term"} aria-label="知识查询" placeholder="检索知识…" type="search" required maxLength={8000} value={term} onChange={(event) => setTerm(event.target.value)} />
           </div>
@@ -143,16 +143,16 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
             检索
           </Button>
         </div>
-        <div className="knowledge-toolbar">
+        <div className="notes-kn-toolbar">
           <KnowledgeFilter label="作用域" icon={Filter} active={!!project.trim()}>
             <Field label="项目" htmlFor={id + "-project"}>
               <input id={id + "-project"} className="hu-input" value={project} onChange={(event) => setProject(event.target.value)} />
             </Field>
           </KnowledgeFilter>
-          <Segmented label="检索视图" value={view} options={views} onChange={setView} />
+          <Segmented<View> label="检索视图" value={view} options={views} onChange={setView} />
           {view !== "sessions" && (
             <>
-              <label className="knowledge-freshness">
+              <label className="notes-kn-freshness">
                 <span>新鲜度</span>
                 <Select value={allowStale ? "allow_stale" : "required"} onChange={(event) => setStale(event.target.value === "allow_stale")}>
                   <option value="required">仅已核对的当前结论</option>
@@ -169,10 +169,10 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
       </form>
       {error && <Banner tone="danger">{error.message}</Banner>}
       {loading && !data && !sessions && (
-        <div className="knowledge-stack" role="status">
-          <span className="knowledge-meta">正在检索授权范围内的候选…</span>
+        <div className="notes-kn-stack" role="status">
+          <span className="notes-kn-meta">正在检索授权范围内的候选…</span>
           {[0, 1, 2].map((item) => (
-            <div className="knowledge-card" key={item}>
+            <div className="notes-kn-card" key={item}>
               <span className="hu-data-table-skeleton" />
               <span className="hu-data-table-skeleton" />
             </div>
@@ -181,7 +181,7 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
       )}
       {data && (
         <>
-          <div className="knowledge-card" role="status">
+          <div className="notes-kn-card" role="status">
             <div className="notes-knowledge-memory-actions">
               <strong>{routes[data.route.reason]}</strong>
               {data.route.used.map((used) => (
@@ -189,9 +189,9 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
                   {corpora[used]}
                 </Badge>
               ))}
-              <span className="knowledge-meta">{data.hits.length} 条命中</span>
+              <span className="notes-kn-meta">{data.hits.length} 条命中</span>
             </div>
-            <p className="knowledge-meta">
+            <p className="notes-kn-meta">
               {[
                 data.coverage.state === "complete" ? "覆盖完整" : gaps[data.coverage.reason],
                 data.index.partial ? "索引待追平" : undefined,
@@ -206,12 +206,12 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
           {data.hits.length ? (
             <ul className="notes-knowledge-search-results">
               {data.hits.map((hit) => (
-                <li className="knowledge-card" key={hit.ref}>
+                <li className="notes-kn-card" key={hit.ref}>
                   <div className="notes-knowledge-memory-actions">
                     <Badge tone="blue">{corpora[hit.corpus]}</Badge>
                     {hit.corpus === "memory" && <MemoryStateBadge item={hit} />}
                     <Badge tone={hit.freshness.state === "current" ? "success" : "warning"}>{freshness[hit.freshness.state]}</Badge>
-                    <span className="knowledge-meta">
+                    <span className="notes-kn-meta">
                       {hit.time.validFrom?.slice(0, 10) ?? hit.time.recordedAt.slice(0, 10)}
                       {hit.time.validTo ? " 至 " + hit.time.validTo.slice(0, 10) : ""} · {hit.rootEvidenceIds.length} 条独立证据
                     </span>
@@ -221,9 +221,9 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
                       {hit.title}
                     </Button>
                   </h3>
-                  {hit.snippet && <blockquote className="knowledge-quote notes-knowledge-memory-text">{hit.snippet}</blockquote>}
+                  {hit.snippet && <blockquote className="notes-kn-quote notes-knowledge-memory-text">{hit.snippet}</blockquote>}
                   <div className="notes-knowledge-memory-actions">
-                    <span className="knowledge-meta">命中依据</span>
+                    <span className="notes-kn-meta">命中依据</span>
                     {hit.relevance.lanes.map((lane) => (
                       <Badge key={lane}>{lanes[lane]}</Badge>
                     ))}
@@ -249,11 +249,11 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
           {sessions.sessions.length ? (
             <ul className="notes-knowledge-search-results">
               {sessions.sessions.map((session) => (
-                <li className="knowledge-card" key={session.sourceId}>
+                <li className="notes-kn-card" key={session.sourceId}>
                   <h3>
                     {session.session.machine} · {session.session.sessionId}
                   </h3>
-                  <p className="knowledge-meta">
+                  <p className="notes-kn-meta">
                     {sessionStatus[session.status]} · {session.updatedAt.slice(0, 10)}
                   </p>
                   {session.hits.map((hit) => (
@@ -344,9 +344,9 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   const tokens = data && ("estimatedTokens" in data.tokens ? "估算 " + data.tokens.estimatedTokens : String(data.tokens.tokenCount));
   return (
     <section aria-label="核心 L0" className="notes-wiki-content">
-      <header className="knowledge-toolbar">
+      <header className="notes-kn-toolbar">
         <h2>核心 L0</h2>
-        <div className="knowledge-toolbar-end">
+        <div className="notes-kn-toolbar-end">
           <Button
             onClick={() => {
               if (open) void snapshot.refetch();
@@ -361,15 +361,15 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
       <p role="status">{notice}</p>
       {data && (
         <>
-          <div className="knowledge-two-columns">
-            <div className="knowledge-card">
+          <div className="notes-kn-two-columns">
+            <div className="notes-kn-card">
               <span>Token 预算</span>
               <strong>
                 {tokens} / {KNOWLEDGE_LIMITS.coreTokens}
               </strong>
               <progress value={"estimatedTokens" in data.tokens ? data.tokens.estimatedTokens : data.tokens.tokenCount} max={KNOWLEDGE_LIMITS.coreTokens} aria-label="核心上下文 token 用量" />
             </div>
-            <div className="knowledge-card">
+            <div className="notes-kn-card">
               <span>字节预算</span>
               <strong>
                 {bytes} / {KNOWLEDGE_LIMITS.coreBytes}
@@ -382,12 +382,12 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
           {!data.items.length && <EmptyState title="没有可用核心记忆" />}
           <ul className="notes-knowledge-search-results">
             {data.items.map((item) => (
-              <li className="knowledge-card" key={item.ref}>
+              <li className="notes-kn-card" key={item.ref}>
                 <Button variant="ghost" onClick={() => select(item.ref)}>
                   {item.title}
                 </Button>
                 {item.summary && item.summary !== item.title && <p>{item.summary}</p>}
-                <p className="knowledge-meta">已确认 · {item.rootEvidenceIds.length} 条独立证据</p>
+                <p className="notes-kn-meta">已确认 · {item.rootEvidenceIds.length} 条独立证据</p>
                 {writable && item.contentKind === "memory" && (
                   <Button disabled={!!busy} loading={busy === item.id} onClick={() => void remove(item)}>
                     移出核心
@@ -396,14 +396,14 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
               </li>
             ))}
           </ul>
-          <section className="knowledge-card">
+          <section className="notes-kn-card">
             <h3>可供整理的条目</h3>
             {writable && candidates.length > 0 && (
               <Button loading={evaluating} onClick={() => void evaluateCore()}>
                 评估晋升
               </Button>
             )}
-            <p className="knowledge-meta">整理计划根据复用情况、来源和预算决定是否晋升。新建记忆时可以指定加入核心。</p>
+            <p className="notes-kn-meta">整理计划根据复用情况、来源和预算决定是否晋升。新建记忆时可以指定加入核心。</p>
             {candidates.length ? (
               <ul>
                 {candidates.map((item) => (

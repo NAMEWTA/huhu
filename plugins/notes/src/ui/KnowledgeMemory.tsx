@@ -120,7 +120,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
               结束日期须晚于起始日期。
             </p>
           )}
-          <div className="knowledge-switch-row">
+          <div className="notes-kn-switch-row">
             <ChoiceSwitch label="加入核心（L0）" checked={core} onChange={setCore} /> 加入核心（L0）
           </div>
         </>
@@ -160,7 +160,7 @@ const columns: DataTableColumn<KnowledgeReadItem>[] = [
     id: "title",
     header: "内容",
     cell: (row) => (
-      <span className="knowledge-truncate" title={row.title}>
+      <span className="notes-kn-truncate" title={row.title}>
         {row.title}
       </span>
     ),
@@ -193,7 +193,7 @@ function reviewColumns(sources: ReadonlyMap<string, Source>): DataTableColumn<Kn
       cell: (row) => {
         const description = describeSource(sourceFor(row, sources), row.sourceRefs.length ? "已引用" : "手动提案");
         return (
-          <span className="knowledge-truncate" title={description}>
+          <span className="notes-kn-truncate" title={description}>
             {description}
           </span>
         );
@@ -317,7 +317,7 @@ export function KnowledgeMemoryPanel({
   const forgottenCount = cleanup.error ? 0 : (cleanup.data?.length ?? 0);
   return (
     <section className="notes-knowledge-memory" role="tabpanel" aria-label="记忆" data-testid="knowledge-memory">
-      <div className="knowledge-subbar">
+      <div className="notes-kn-subbar">
         <KnowledgeTabs<MemoryPage>
           label="记忆功能"
           value={page}
@@ -338,7 +338,7 @@ export function KnowledgeMemoryPanel({
           }}
         />
       </div>
-      <div className="knowledge-panel" role="tabpanel" aria-label={{ list: "记忆", review: "审核队列", search: "检索", core: "核心 L0", skills: "Skills 草案", sources: "来源", agent: "Agent 接入" }[page]}>
+      <div className="notes-kn-panel" role="tabpanel" aria-label={{ list: "记忆", review: "审核队列", search: "检索", core: "核心 L0", skills: "Skills 草案", sources: "来源", agent: "Agent 接入" }[page]}>
         {page === "sources" ? (
           <KnowledgeSources writable={writable} />
         ) : page === "search" ? (
@@ -350,12 +350,12 @@ export function KnowledgeMemoryPanel({
         ) : page === "skills" ? (
           <KnowledgeSkillsPanel writable={writable} selected={skillId} select={setSkillId} />
         ) : (
-          <div className="knowledge-split" data-detail={(!!selection && (reviewing || !showForgotten)) || undefined}>
-            <div ref={listRef} className="knowledge-list" data-covered={(!!selection && (reviewing || !showForgotten)) || undefined}>
-              <div className="knowledge-toolbar">
+          <div className="notes-kn-split" data-detail={(!!selection && (reviewing || !showForgotten)) || undefined}>
+            <div ref={listRef} className="notes-kn-list" data-covered={(!!selection && (reviewing || !showForgotten)) || undefined}>
+              <div className="notes-kn-toolbar">
                 {(!showForgotten || reviewing) && (
                   <>
-                    <div className="knowledge-search-input">
+                    <div className="notes-kn-search-input">
                       <Search size={14} aria-hidden />
                       <input
                         className="hu-input"
@@ -457,8 +457,8 @@ export function KnowledgeMemoryPanel({
                   </>
                 )}
                 {!reviewing && writable && (
-                  <div className="knowledge-toolbar-end">
-                    <div className="knowledge-switch-row">
+                  <div className="notes-kn-toolbar-end">
+                    <div className="notes-kn-switch-row">
                       <ChoiceSwitch
                         checked={showForgotten}
                         label="显示已遗忘"
@@ -506,7 +506,7 @@ export function KnowledgeMemoryPanel({
                     />
                   ) : (
                     !results.error && (
-                      <div className="knowledge-empty">
+                      <div className="notes-kn-empty">
                         <EmptyState
                           icon={Brain}
                           title={reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
@@ -516,12 +516,12 @@ export function KnowledgeMemoryPanel({
                     )
                   )}
                   {results.data?.budget.budgetExceeded && (
-                    <p className="knowledge-meta" role="status">
+                    <p className="notes-kn-meta" role="status">
                       已达到当前读取预算，请缩小搜索范围。
                     </p>
                   )}
                   {(results.data?.nextCursor || cursor) && (
-                    <div className="knowledge-toolbar">
+                    <div className="notes-kn-toolbar">
                       {cursor && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
                       {results.data?.nextCursor && <Button onClick={() => setCursor(results.data?.nextCursor)}>下一页</Button>}
                     </div>
@@ -771,14 +771,14 @@ function MemoryDetails({
 
   return (
     <aside
-      className="knowledge-drawer"
+      className="notes-kn-drawer"
       aria-label={candidate ? "候选详情" : "记忆详情"}
       onKeyDown={(event) => {
         if (event.key === "Escape" && event.currentTarget.contains(event.target as Node) && !event.defaultPrevented && !event.nativeEvent.isComposing && !editing && !forget && !proposingSkill) close();
       }}
     >
-      <header className="knowledge-detail-head">
-        <IconButton ref={closeButton} className="knowledge-detail-close" label="关闭详情" icon={X} onClick={close} />
+      <header className="notes-kn-detail-head">
+        <IconButton ref={closeButton} className="notes-kn-detail-close" label="关闭详情" icon={X} onClick={close} />
         {value && !candidate && (
           <>
             <div className="notes-knowledge-memory-actions">
@@ -787,7 +787,7 @@ function MemoryDetails({
               {core && value.trust.status === "active" && <Badge tone="violet">核心</Badge>}
             </div>
             <h3 className="notes-knowledge-memory-text">{value.content ?? value.title}</h3>
-            <p className="knowledge-meta">
+            <p className="notes-kn-meta">
               <code>
                 {value.id} · {value.revision}
               </code>
@@ -823,18 +823,18 @@ function MemoryDetails({
         )}
       </header>
       {!value ? (
-        <div className="knowledge-drawer-body">
+        <div className="notes-kn-drawer-body">
           <p role={details.error ? "alert" : "status"}>{details.error ? message(details.error) : "加载记忆…"}</p>
         </div>
       ) : candidate ? (
         <>
-          <div className="knowledge-drawer-body knowledge-stack">
-            <section className="knowledge-card">
+          <div className="notes-kn-drawer-body notes-kn-stack">
+            <section className="notes-kn-card">
               <h4>1. 来源原句</h4>
-              {value.sourceRefs[0] ? <MemoryEvidence reference={value.sourceRefs[0]} sourceInfo={sources.get(decodeKnowledgeRef(value.sourceRefs[0]).id)} open={open} /> : <p className="knowledge-meta">没有可读取的来源引用。</p>}
+              {value.sourceRefs[0] ? <MemoryEvidence reference={value.sourceRefs[0]} sourceInfo={sources.get(decodeKnowledgeRef(value.sourceRefs[0]).id)} open={open} /> : <p className="notes-kn-meta">没有可读取的来源引用。</p>}
               {value.evidenceStatus === "partial" && <Banner>部分来源不可读取，请逐条核对后裁决。</Banner>}
             </section>
-            <section className="knowledge-card">
+            <section className="notes-kn-card">
               <h4>2. 候选内容</h4>
               <p className="notes-knowledge-memory-text">{value.content ?? value.title}</p>
               <div className="notes-knowledge-memory-actions">
@@ -842,7 +842,7 @@ function MemoryDetails({
                 <MemoryStateBadge item={value} />
               </div>
             </section>
-            <section className="knowledge-card">
+            <section className="notes-kn-card">
               <h4>3. 与现有记忆差异</h4>
               {replacement ? (
                 <>
@@ -855,13 +855,13 @@ function MemoryDetails({
                   )}
                 </>
               ) : (
-                <p className="knowledge-meta">没有需要替换的现有记忆。</p>
+                <p className="notes-kn-meta">没有需要替换的现有记忆。</p>
               )}
             </section>
             {error && !editing && <Banner tone="danger">{error}</Banner>}
           </div>
           {writable && (
-            <footer className="knowledge-drawer-footer">
+            <footer className="notes-kn-drawer-footer">
               <Button variant="primary" icon={Check} loading={busy} onClick={() => review(replacement ? "replace" : undefined)}>
                 {replacement ? "接纳并更正" : "接纳"}
               </Button>
@@ -879,7 +879,7 @@ function MemoryDetails({
               <Button variant="ghost" disabled={busy} onClick={() => setForget(true)}>
                 遗忘…
               </Button>
-              <label className="knowledge-switch-row">
+              <label className="notes-kn-switch-row">
                 <input type="checkbox" checked={suppress} onChange={(event) => setSuppress(event.target.checked)} /> 阻止重复提案
               </label>
             </footer>
@@ -887,7 +887,7 @@ function MemoryDetails({
         </>
       ) : (
         <>
-          <KnowledgeTabs
+          <KnowledgeTabs<typeof tab>
             label="记忆详情分区"
             value={tab}
             onChange={setTab}
@@ -897,12 +897,12 @@ function MemoryDetails({
               { id: "timeline", label: "时间线" },
             ]}
           />
-          <div className="knowledge-drawer-body knowledge-stack" role="tabpanel" aria-label={{ overview: "概览", evidence: "证据", timeline: "时间线" }[tab]} tabIndex={0}>
+          <div className="notes-kn-drawer-body notes-kn-stack" role="tabpanel" aria-label={{ overview: "概览", evidence: "证据", timeline: "时间线" }[tab]} tabIndex={0}>
             {error && !editing && <Banner tone="danger">{error}</Banner>}
             {tab === "overview" && (
               <>
                 {value.trust.epistemic === "disputed" && <Banner>这条记忆存在争议。</Banner>}
-                <dl className="knowledge-facts">
+                <dl className="notes-kn-facts">
                   <dt>有效时间</dt>
                   <dd>
                     {date(value.time.validFrom)} 至 {value.time.validTo ? date(value.time.validTo) : "未设结束"}
@@ -989,7 +989,7 @@ function MemoryDetails({
                 ))}
               </div>
               {(!candidate || replacement) && (
-                <label className="knowledge-switch-row">
+                <label className="notes-kn-switch-row">
                   <input type="checkbox" checked={coexist} onChange={(event) => setCoexist(event.target.checked)} /> {candidate ? "保留争议" : "保留原结论为并存版本"}
                 </label>
               )}
@@ -1062,7 +1062,7 @@ function MemoryEvidence({ reference, open, memoryId, sourceInfo }: { reference: 
   const passage = !passages.error ? passages.data?.hits.find(({ id }) => id === memoryId)?.sourcePassages?.find(({ state }) => state === "located") : undefined;
   const quote = passage?.state === "located" ? passage.passage.exact : item?.content;
   return (
-    <div className="knowledge-card">
+    <div className="notes-kn-card">
       {source.error ? (
         <Banner>{message(source.error)}</Banner>
       ) : !item ? (
@@ -1073,11 +1073,11 @@ function MemoryEvidence({ reference, open, memoryId, sourceInfo }: { reference: 
             <Badge tone="blue">{item.corpus === "raw" ? "原文" : item.contentKind === "evidence" ? "证据" : item.corpus === "wiki" ? "Wiki" : "记忆"}</Badge>
             {describeSource(sourceInfo, item.path ?? item.title)}
           </div>
-          {sourceInfo?.locator.kind === "session" && <p className="knowledge-meta">会话 {sourceInfo.locator.session.sessionId} · 第三方资料</p>}
-          <p className="knowledge-meta">
+          {sourceInfo?.locator.kind === "session" && <p className="notes-kn-meta">会话 {sourceInfo.locator.session.sessionId} · 第三方资料</p>}
+          <p className="notes-kn-meta">
             <code>{item.revision}</code> · {formatTime(item.time.recordedAt)}
           </p>
-          {quote ? <blockquote className="knowledge-quote notes-knowledge-memory-text">{quote}</blockquote> : <p>当前读取预算内无原句。</p>}
+          {quote ? <blockquote className="notes-kn-quote notes-knowledge-memory-text">{quote}</blockquote> : <p>当前读取预算内无原句。</p>}
           {item.freshness.state === "stale" && <Badge tone="warning">历史原文</Badge>}
           {item.path && item.freshness.state !== "stale" && (
             <Button icon={ArrowUpRight} onClick={() => open(item.path!, passage?.state === "located" ? passage.passage.exact : undefined)}>
