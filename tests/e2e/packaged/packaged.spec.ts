@@ -266,6 +266,7 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
       await run.getByRole("button", { name: "信任并连接", exact: true }).click();
       const pane = run.getByTestId("ssh-workspace-run-pane");
       const terminal = pane.getByTestId("terminal-view");
+      await terminal.scrollIntoViewIfNeeded();
       await expect(terminal.locator(".xterm-rows")).toContainText("packaged-shell-ready");
       await terminal.locator(".xterm-helper-textarea").focus();
       await page.keyboard.insertText(marker);
