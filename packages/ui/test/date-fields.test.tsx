@@ -258,6 +258,41 @@ test("区间组件保留两个日期，方向键编辑结束日期", async () =>
   expect(changed).toHaveBeenLastCalledWith({ from: "2026-12-16", to: "2026-12-19" });
 });
 
+test.each([
+  ["2026-12-16", ["2026-12", "2027-01"]],
+  ["2027-01-10", ["2027-01", "2027-02"]],
+  ["2026-02-03", ["2026-02", "2026-03"]],
+])("双月区间日历从 %s 起两个月网格各自日期完整且不重复", async (from, months) => {
+  await act(() => root.render(<CalendarDateRangeField label="账本期间" value={{ from, to: from }} onChange={() => undefined} />));
+  await act(() => {
+    const trigger = container.querySelector<HTMLButtonElement>("[data-date-trigger]")!;
+    trigger.focus();
+    trigger.click();
+  });
+  const grids = [...document.querySelectorAll<HTMLElement>(".hu-date-months .hu-date-grid")];
+  expect(grids).toHaveLength(2);
+  grids.forEach((grid, index) => {
+    const dates = [...grid.querySelectorAll<HTMLElement>(".hu-date-day:not([data-outside-month])")].map((cell) => cell.getAttribute("data-calendar-date")!);
+    const [year, month] = months[index]!.split("-").map(Number) as [number, number];
+    const expected = Array.from({ length: new Date(Date.UTC(year, month, 0)).getUTCDate() }, (_, day) => `${months[index]}-${String(day + 1).padStart(2, "0")}`);
+    expect(dates).toEqual(expected);
+    // 行数等于该月实际跨越的周数（周一起始），没有多余的周行。
+    const offset = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
+    expect(grid.querySelectorAll("tbody tr")).toHaveLength(Math.ceil((offset + expected.length) / 7));
+  });
+});
+
+test("可清除的区间日历通过弹层清除值并关闭", async () => {
+  const changed = vi.fn();
+  await act(() => root.render(<CalendarDateRangeField label="账本期间" value={{ from: "2026-12-01", to: "2026-12-16" }} onChange={changed} />));
+  await act(() => container.querySelector<HTMLButtonElement>("[data-date-trigger]")!.click());
+  const clear = [...document.querySelectorAll<HTMLButtonElement>(".hu-date-actions button")].find((button) => button.textContent === "清除");
+  expect(clear).toBeDefined();
+  await act(() => clear!.click());
+  expect(changed).toHaveBeenCalledWith(null);
+  expect(document.querySelector(".hu-date-popover")).toBeNull();
+});
+
 test("原生对话框内的月历通过键盘选日，Esc 恢复日期按钮焦点", async () => {
   const changed = vi.fn();
   await act(() =>

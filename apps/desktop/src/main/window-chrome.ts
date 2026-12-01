@@ -12,7 +12,11 @@ const systemPalette = (): Palette => THEMES[DEFAULT_THEME].modes[nativeTheme.sho
 const fields = ["background", "foreground", "canvas"] as const;
 const allowed = Object.values(THEMES).flatMap(({ modes }) => [modes.light.core, modes.dark.core]);
 
-/** 叠层本身透明：底色由页面顶栏（--sidebar）和模态 ::backdrop 在 WebContents 内合成，Main 只更新符号色：聚焦用前景，失焦用次要色。 */
+/**
+ * 叠层本身透明：底色由页面顶栏（--sidebar）和模态 ::backdrop 在 WebContents 内合成，Main 只更新符号色：聚焦用前景，失焦用次要色。
+ * 规格 R1 §2.3：这是一号方案。仅当 Windows 实机证实透明叠层在模态遮罩下出现符号对比度异常时，才启用二号方案
+ * （渲染进程把模态开合经可信 IPC 交给 Main，Main 按模态暗化重算符号色）；实测前不增设模态开关或对应 IPC。
+ */
 function overlay(palette: Palette, focused: boolean) {
   return { color: WINDOW_CHROME_OVERLAY_COLOR, symbolColor: focused ? palette.text : palette.muted, height: WINDOW_CHROME_HEIGHT };
 }

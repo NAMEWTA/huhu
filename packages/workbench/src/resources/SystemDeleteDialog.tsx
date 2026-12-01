@@ -89,7 +89,7 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
       onClose={() => {
         if (!active.current) onClose();
       }}
-      actions={permanent ? [deleteAction, cancelAction] : [cancelAction, deleteAction]}
+      actions={[cancelAction, deleteAction]}
     >
       <ul aria-label="删除路径">
         {remaining.map((entry) => (
@@ -97,6 +97,11 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
         ))}
       </ul>
       {description && <p>{description}</p>}
+      {permanent && (
+        <p role="alert" className="hu-field-error">
+          此操作无法撤销
+        </p>
+      )}
     </Dialog>
   );
 }

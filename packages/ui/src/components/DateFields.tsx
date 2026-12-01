@@ -97,7 +97,7 @@ function ClearDate({ label, anchor, onClear }: { label: string; anchor: RefObjec
   );
 }
 
-function CalendarPopover({ anchor, open, label, children }: { anchor: RefObject<HTMLDivElement | null>; open: boolean; label: string; children: ReactNode }) {
+function CalendarPopover({ anchor, open, label, placement = "bottom end", children }: { anchor: RefObject<HTMLDivElement | null>; open: boolean; label: string; placement?: "bottom end" | "bottom start"; children: ReactNode }) {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     if (!open || !anchor.current) return;
@@ -117,7 +117,7 @@ function CalendarPopover({ anchor, open, label, children }: { anchor: RefObject<
 
   if (!open || !container?.isConnected) return null;
   return (
-    <Popover className="hu-date-popover" triggerRef={anchor} placement="bottom end" shouldFlip containerPadding={8} UNSTABLE_portalContainer={container}>
+    <Popover className="hu-date-popover" triggerRef={anchor} placement={placement} shouldFlip containerPadding={8} UNSTABLE_portalContainer={container}>
       <Dialog className="hu-date-popup" aria-label={label} aria-labelledby="">
         {children}
       </Dialog>
@@ -448,7 +448,8 @@ export function CalendarDateRangeField({ label, value, disabled, readOnly, requi
               <CalendarTrigger label={labels.open} />
             </Group>
             <FieldError className="hu-field-error" />
-            <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
+            {/* 双月弹层约 480px 宽，远宽于触发器：向右展开（start 对齐），不向左压住侧栏；放不下时 React Aria 沿横轴平移。 */}
+            <CalendarPopover anchor={anchor} open={isOpen} label={labels.open} placement="bottom start">
               <div className="hu-date-range-layout">
                 {presets.length > 0 && (
                   <div className="hu-date-presets">

@@ -497,6 +497,9 @@
     min-height: 0;
     flex: 1;
   }
+  .tasks-time-zone-status {
+    padding: var(--space-2) var(--space-4);
+  }
   .tasks-task-main .hu-toolbar-start {
     flex: 1 1 24rem;
   }
