@@ -113,7 +113,7 @@ export function WorkbenchAgentTree({
         {data.isError ? <p role="status">无法核对会话 · {data.error.message}</p> : null}
         {!branches.length && !collapsed ? <p className="homecli-tools-muted">{data.isFetching ? "正在核对 Agent…" : "Agent 启动后会出现在这里。"}</p> : null}
         {[...groups].map(([title, nodes]) => (
-          <div key={title} className="homecli-agent-group">
+          <div key={title}>
             {title ? (
               <div className="homecli-agent-group-label">
                 {title} <small>{nodes.length}</small>

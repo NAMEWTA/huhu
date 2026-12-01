@@ -275,16 +275,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           description="捕获想法，整理为笔记、任务或档案。"
           actions={
             <>
-              {InboxScheduleDialog && canSchedule ? (
-                <Button
-                  onClick={() => {
-                    setScheduleNotice("");
-                    setScheduling(true);
-                  }}
-                >
-                  安排整理提醒
-                </Button>
-              ) : null}
+              {InboxScheduleDialog && canSchedule ? <Button onClick={() => setScheduling(true)}>安排整理提醒</Button> : null}
               <Button icon={Plus} onClick={() => setDialog({ kind: "edit", item: null })}>
                 快速捕获
               </Button>

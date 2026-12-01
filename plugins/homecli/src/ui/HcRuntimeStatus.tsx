@@ -81,7 +81,7 @@ export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop
   const phase = status?.phase ?? "idle";
   const step = phase in progress ? progress[phase as keyof typeof progress] : undefined;
   return (
-    <section className={compact ? "homecli-hc-preparation" : "hu-settings-section hu-card homecli-runtime-card"} aria-label={compact ? "HC 宿主" : "运行时 Herdr Core"} data-testid={compact ? undefined : "homecli-core-row"}>
+    <section className={compact ? "homecli-hc-preparation" : "hu-settings-section hu-card"} aria-label={compact ? "HC 宿主" : "运行时 Herdr Core"} data-testid={compact ? undefined : "homecli-core-row"}>
       {!compact ? (
         <>
           <h2>运行时 Herdr Core</h2>

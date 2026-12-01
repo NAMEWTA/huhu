@@ -147,14 +147,6 @@
   .homecli-workspace-leaf[data-active="true"] {
     border-color: var(--focus);
   }
-  .homecli-pane-drag-handle {
-    cursor: grab;
-    touch-action: none;
-  }
-  .homecli-pane-drag-handle small {
-    margin-inline-start: 6px;
-    color: var(--muted);
-  }
   .homecli-workspace-leaf[data-drop-edge]::after {
     content: attr(data-drop-label);
     position: absolute;
@@ -222,6 +214,8 @@
     flex: 1;
     min-inline-size: 0;
     gap: 5px;
+    cursor: grab;
+    touch-action: none;
   }
   .homecli-pane-drag-handle :is(strong, small) {
     overflow: hidden;
@@ -231,6 +225,7 @@
   .homecli-pane-drag-handle small {
     margin-inline-start: 0;
     font-size: 11px;
+    color: var(--muted);
   }
   .homecli-workspace-pane-header > .hu-badge {
     max-inline-size: 5.5rem;

@@ -361,13 +361,9 @@
   .ssh-tunnel-toolbar {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
     flex-wrap: wrap;
-  }
-
-  .ssh-card-heading,
-  .ssh-tunnel-toolbar {
-    justify-content: space-between;
   }
 
   .ssh-tunnel-toolbar {

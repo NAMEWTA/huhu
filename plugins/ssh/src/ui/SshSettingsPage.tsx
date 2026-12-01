@@ -1,4 +1,5 @@
 import { Button, EmptyState, SearchBox } from "@huhu/ui";
+import { host } from "@huhu/workbench";
 import { useId, useState, type FormEvent } from "react";
 import { deviceDefaults, saveDevicePreferences, terminalScrollbackChoices, useDevicePreferences, type DevicePreferences } from "./device-preferences.js";
 import { canScaleTerminal } from "./SshTerminal.js";

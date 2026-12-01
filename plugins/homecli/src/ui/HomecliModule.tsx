@@ -1121,7 +1121,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 onChanged={() => void hosts.refetch()}
                 actions={{
                   select: selectWorkbenchSpace,
-                  hide: hideSpace,
+                  hide: (item) => hideSpace(item.id),
                   close: (item) => {
                     selectWorkbenchSpace(item);
                     setRequestSpaceClose(item.id);

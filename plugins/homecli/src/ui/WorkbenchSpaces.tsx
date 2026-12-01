@@ -196,7 +196,7 @@ export function WorkbenchSpaces({
   const needs = new Set(agents.filter(({ activity }) => activity === "action").map(({ spaceId }) => spaceId));
   const groups = [{ id: "local", name: "本机", spaces: local, machine: undefined }, ...hosts.map((machine) => ({ id: machine.id, name: machine.name, spaces: target.filter(({ machineId }) => machineId === machine.id), machine }))];
   return (
-    <section className="homecli-tools-section homecli-spaces-section" aria-label="Spaces">
+    <section className="homecli-tools-section" aria-label="Spaces">
       <header className="homecli-tools-section-head">
         <strong>Spaces</strong>
         <IconButton icon={Plus} label="新建 Space" className="homecli-chrome-button" data-testid="space-new" disabled={!writable} onClick={() => onNew()} />
@@ -216,7 +216,7 @@ export function WorkbenchSpaces({
               return result;
             });
           return (
-            <section key={id} className="homecli-machine-group" aria-label={name}>
+            <section key={id} aria-label={name}>
               <header className="homecli-machine-row">
                 <button type="button" className="homecli-machine-name" aria-expanded={open} onClick={toggle}>
                   {machine ? <Server size={13} aria-hidden /> : <Monitor size={13} aria-hidden />}

@@ -99,7 +99,7 @@ test("同一路径和原生会话在两台 HC machine 返回独立原句，撤�
     expect(box!.nativeSessionId).toBe(lab!.nativeSessionId);
     expect(box!.sourceId).not.toBe(lab!.sourceId);
     const allowed = new Set(sources.map(({ sourceId }) => sourceId));
-    const authorize = (source: typeof box) => allowed.has(source!.sourceId);
+    const authorize = (source: { sourceId: string }) => allowed.has(source.sourceId);
     const first = await port.read({ source: box!, limit: 1 }, authorize);
     expect(first.fragments[0]?.quote).toBe("host-box 原句");
     expect((await port.read({ source: lab! }, authorize)).fragments[0]?.quote).toBe("host-lab 原句");

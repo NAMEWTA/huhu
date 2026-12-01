@@ -350,7 +350,7 @@ export function ConnectionWorkspace({
         <aside id={panelId} className="ssh-session-panel" aria-label="文件与隧道" hidden={!panelOpen}>
           {!narrow && <FileColumnResize label="面板" panelSide="right" width={preview ?? width} preview={setPreview} save={setWidth} />}
           <div className="ssh-panel-heading">
-            <Segmented
+            <Segmented<"files" | "tunnels">
               label="右侧面板"
               value={panelTab}
               onChange={setPanelTab}

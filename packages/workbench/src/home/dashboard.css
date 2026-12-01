@@ -47,7 +47,7 @@
     overflow: auto;
   }
 
-  .hu-dashboard-widget .home-widget,
+  .hu-dashboard-widget .shell-home-widget,
   .hu-dashboard-widget .hu-home-task-card,
   .hu-dashboard-widget .hu-dashboard-habits,
   .hu-dashboard-widget .hu-focus-card {
@@ -55,7 +55,7 @@
     flex-direction: column;
   }
 
-  .hu-dashboard-widget :is(.home-widget, .hu-home-task-card, .hu-dashboard-habits) > * {
+  .hu-dashboard-widget :is(.shell-home-widget, .hu-home-task-card, .hu-dashboard-habits) > * {
     flex-shrink: 0;
   }
 
@@ -68,7 +68,7 @@
     margin-block-start: auto;
   }
 
-  .home-widget > .shell-card-head + .hu-card-footer-link:last-child {
+  .shell-home-widget > .shell-card-head + .hu-card-footer-link:last-child {
     border-block-start: 0;
     flex: 1;
   }

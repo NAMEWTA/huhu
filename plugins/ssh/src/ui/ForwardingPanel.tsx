@@ -121,7 +121,7 @@ function RuleEditor({
           <input className="hu-input" name="name" defaultValue={previous?.name} maxLength={80} required />
         </label>
         <Field label="SSH 主机" htmlFor={`${id}-host`}>
-          <select id={`${id}-host`} className="hu-input" name="hostId" defaultValue={previous?.hostId ?? hosts[0]?.id} required>
+          <select id={`${id}-host`} className="hu-input" name="hostId" defaultValue={previous?.hostId ?? hostId ?? hosts[0]?.id} required>
             {hosts.map((host) => (
               <option key={host.id} value={host.id}>
                 {host.name} · {hostEndpoint(host)}

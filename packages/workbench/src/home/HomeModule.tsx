@@ -86,7 +86,7 @@ function HomeDashboard({ ui, registry }: HomeProps) {
     if (!widget) return null;
     const Widget = widget.component;
     return (
-      <section className="hu-panel-frame home-widget" data-testid={`card-${widget.plugin}-${widget.id}`}>
+      <section className="hu-panel-frame shell-home-widget" data-testid={`card-${widget.plugin}-${widget.id}`}>
         <div className="shell-card-head">
           <h2>{instance.title || widget.title}</h2>
         </div>

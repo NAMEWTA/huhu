@@ -94,7 +94,7 @@ export function AttachedFiles({
   }
 
   return (
-    <div className={compact ? "ssh-attached-files" : undefined}>
+    <div>
       {error && <p role="alert">{error}</p>}
       {session ? (
         <FilesPanel
