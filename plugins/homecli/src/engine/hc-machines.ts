@@ -284,6 +284,14 @@ export class HcMachines {
     return this.view(record, { ...binding, address }, terminal);
   }
 
+  /** 外部附着只在进程仍列在当前 Core 时保留；进程结束、Core 更换后回收，重新附着由 homecli.sessions.attach 再建立。 */
+  pruneAttachments(coreId: string, live: readonly ProcessBinding[]) {
+    for (const [id, record] of this.attachments) {
+      const binding = record.binding;
+      if (record.coreId !== coreId || !binding || !live.some((candidate) => sameProcess(candidate, binding))) this.attachments.delete(id);
+    }
+  }
+
   matchesLaunch(id: string, coreId: string, machineId: string | null, terminal: Terminal): boolean {
     const record = this.read(id);
     if (!record?.binding || record.coreId !== coreId || record.machineId !== machineId) return false;

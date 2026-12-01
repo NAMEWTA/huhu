@@ -154,7 +154,7 @@ function AgentRow({ node, selected, spaces, onOpen }: { node: AgentBranch; selec
             <strong>{agent.title}</strong>
             {space || agent.machine ? <small>{[agent.machine ?? "本机", space?.name].filter(Boolean).join(" · ")}</small> : null}
           </span>
-          <i className="homecli-status-dot" data-state={agent.offline ? undefined : agent.activity} aria-label={agent.offline ? "已断开" : label[agent.activity]} />
+          <span role="img" className="homecli-status-dot" data-state={agent.offline ? undefined : agent.activity} aria-label={agent.offline ? "已断开" : label[agent.activity]} />
         </button>
         {children.length > 0 ? (
           <IconButton

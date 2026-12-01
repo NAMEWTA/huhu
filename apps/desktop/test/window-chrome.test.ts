@@ -23,12 +23,15 @@ const colorsOf = ({ sidebar, text, bg }: typeof light) => ({ background: sidebar
 function fakeWindow() {
   return {
     isDestroyed: () => false,
+    isFocused: vi.fn(() => true),
     setTitle: vi.fn(),
     setBackgroundColor: vi.fn(),
     setTitleBarOverlay: vi.fn(),
     on: vi.fn(),
     once: vi.fn(),
-    webContents: { isDestroyed: () => false },
+    isMaximized: () => false,
+    isFullScreen: () => false,
+    webContents: { isDestroyed: () => false, isCrashed: () => false, mainFrame: { url: rendererAddress }, send: vi.fn() },
   };
 }
 
@@ -71,4 +74,42 @@ test.skipIf(process.platform !== "win32" && process.platform !== "linux")("拒�
   expect(() => setColors(trustedEvent(win), { foreground: light.text, canvas: light.bg })).toThrow("invalid window chrome colors");
   expect(() => setColors(trustedEvent(win, "https://example.invalid/index.html"), colorsOf(light))).toThrow("untrusted window chrome sender");
   expect(win.setTitleBarOverlay).not.toHaveBeenCalled();
+});
+
+function listener(win: ReturnType<typeof fakeWindow>, name: string): () => void {
+  const entry = win.on.mock.calls.find(([event]) => event === name);
+  if (!entry) throw new Error(`no ${name} listener`);
+  return entry[1] as () => void;
+}
+
+test.skipIf(process.platform !== "win32" && process.platform !== "linux")("焦点变化重绘符号色：聚焦用主题前景，失焦用同主题的次要色，叠层仍透明", async () => {
+  const chrome = installWindowChrome(rendererAddress);
+  const win = fakeWindow();
+  chrome.attach(win as never);
+  const setColors = mocks.handlers.get(WINDOW_CHROME_COLORS)!;
+  await setColors(trustedEvent(win), colorsOf(dark));
+  win.setTitleBarOverlay.mockClear();
+  listener(win, "blur")();
+  expect(win.setTitleBarOverlay).toHaveBeenLastCalledWith({ color: "#00000000", symbolColor: dark.muted, height: WINDOW_CHROME_HEIGHT });
+  listener(win, "focus")();
+  expect(win.setTitleBarOverlay).toHaveBeenLastCalledWith({ color: "#00000000", symbolColor: dark.text, height: WINDOW_CHROME_HEIGHT });
+  expect(win.setTitleBarOverlay).toHaveBeenCalledTimes(2);
+});
+
+test.skipIf(process.platform !== "win32" && process.platform !== "linux")("失焦窗口换主题仍按失焦符号色重绘，页面重复推送同一调色板不影响焦点重绘", async () => {
+  const chrome = installWindowChrome(rendererAddress);
+  const win = fakeWindow();
+  chrome.attach(win as never);
+  const setColors = mocks.handlers.get(WINDOW_CHROME_COLORS)!;
+  await setColors(trustedEvent(win), colorsOf(light));
+  win.isFocused.mockReturnValue(false);
+  listener(win, "blur")();
+  await setColors(trustedEvent(win), colorsOf(dark));
+  expect(win.setTitleBarOverlay).toHaveBeenLastCalledWith({ color: "#00000000", symbolColor: dark.muted, height: WINDOW_CHROME_HEIGHT });
+  win.setTitleBarOverlay.mockClear();
+  await setColors(trustedEvent(win), colorsOf(dark));
+  expect(win.setTitleBarOverlay).not.toHaveBeenCalled();
+  win.isFocused.mockReturnValue(true);
+  listener(win, "focus")();
+  expect(win.setTitleBarOverlay).toHaveBeenLastCalledWith({ color: "#00000000", symbolColor: dark.text, height: WINDOW_CHROME_HEIGHT });
 });

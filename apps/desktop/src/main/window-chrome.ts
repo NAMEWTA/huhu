@@ -6,30 +6,31 @@ import { WINDOW_CHROME_CHANGED, WINDOW_CHROME_COLORS, WINDOW_CHROME_HEIGHT, WIND
 // Platform and overlay structure adapted from Open Knowledge (GPL-3.0),
 // b2af296a73049ddd47f6d679b36774ecbdd3d19b, packages/desktop/src/main/window-chrome.ts.
 const canSetOverlay = process.platform === "win32" || process.platform === "linux";
-const paletteColors = ({ core }: ThemeDefinition["modes"]["light"]): WindowChromeColors => ({ background: core.sidebar, foreground: core.text, canvas: core.bg });
-const colorsForSystem = () => paletteColors(THEMES[DEFAULT_THEME].modes[nativeTheme.shouldUseDarkColors ? "dark" : "light"]);
+type Palette = ThemeDefinition["modes"]["light"]["core"];
+const paletteColors = (core: Palette): WindowChromeColors => ({ background: core.sidebar, foreground: core.text, canvas: core.bg });
+const systemPalette = (): Palette => THEMES[DEFAULT_THEME].modes[nativeTheme.shouldUseDarkColors ? "dark" : "light"].core;
 const fields = ["background", "foreground", "canvas"] as const;
-const allowed = Object.values(THEMES).flatMap(({ modes }) => [paletteColors(modes.light), paletteColors(modes.dark)]);
+const allowed = Object.values(THEMES).flatMap(({ modes }) => [modes.light.core, modes.dark.core]);
 
-/** 叠层本身透明：底色由页面顶栏（--sidebar）和模态 ::backdrop 在 WebContents 内合成，Main 只更新符号色。 */
-function overlay({ foreground }: WindowChromeColors) {
-  return { color: WINDOW_CHROME_OVERLAY_COLOR, symbolColor: foreground, height: WINDOW_CHROME_HEIGHT };
+/** 叠层本身透明：底色由页面顶栏（--sidebar）和模态 ::backdrop 在 WebContents 内合成，Main 只更新符号色：聚焦用前景，失焦用次要色。 */
+function overlay(palette: Palette, focused: boolean) {
+  return { color: WINDOW_CHROME_OVERLAY_COLOR, symbolColor: focused ? palette.text : palette.muted, height: WINDOW_CHROME_HEIGHT };
 }
 
 export function nativeTitleOptions(): BrowserWindowConstructorOptions {
-  const colors = colorsForSystem();
+  const palette = systemPalette();
   return {
     titleBarStyle: "hidden",
-    backgroundColor: colors.canvas,
+    backgroundColor: palette.bg,
     ...(process.platform === "darwin" ? { trafficLightPosition: { x: 14, y: 12 } } : {}),
-    ...(canSetOverlay ? { titleBarOverlay: overlay(colors) } : {}),
+    ...(canSetOverlay ? { titleBarOverlay: overlay(palette, true) } : {}),
   };
 }
 
-function validColors(value: unknown): value is WindowChromeColors {
-  if (typeof value !== "object" || value === null || Object.keys(value).length !== 3) return false;
+function matchPalette(value: unknown): Palette | undefined {
+  if (typeof value !== "object" || value === null || Object.keys(value).length !== 3) return undefined;
   const colors = value as Record<string, unknown>;
-  return allowed.some((entry) => fields.every((key) => Object.hasOwn(colors, key) && colors[key] === entry[key]));
+  return allowed.find((entry) => fields.every((key) => Object.hasOwn(colors, key) && colors[key] === paletteColors(entry)[key]));
 }
 
 function snapshot(win: BrowserWindow): WindowChromeState {
@@ -38,7 +39,7 @@ function snapshot(win: BrowserWindow): WindowChromeState {
 
 export function installWindowChrome(rendererAddress: string) {
   const renderer = URL.parse(rendererAddress);
-  const attached = new Map<BrowserWindow, WindowChromeColors | undefined>();
+  const attached = new Map<BrowserWindow, { colors: WindowChromeColors; palette: Palette } | undefined>();
   let title = "HUHU";
 
   function trustedDocument(address: string | undefined) {
@@ -53,23 +54,32 @@ export function installWindowChrome(rendererAddress: string) {
     return win;
   }
 
-  function paint(win: BrowserWindow, colors: WindowChromeColors) {
-    win.setBackgroundColor(colors.canvas);
-    if (canSetOverlay) win.setTitleBarOverlay(overlay(colors));
+  const paletteOf = (win: BrowserWindow) => attached.get(win)?.palette ?? systemPalette();
+
+  /** 焦点变化只重绘符号色，与页面主题是否变化无关，因此不经过颜色去重。 */
+  function paintOverlay(win: BrowserWindow, focused: boolean) {
+    if (canSetOverlay && !win.isDestroyed()) win.setTitleBarOverlay(overlay(paletteOf(win), focused));
+  }
+
+  function paint(win: BrowserWindow, palette: Palette) {
+    win.setBackgroundColor(palette.bg);
+    if (canSetOverlay) win.setTitleBarOverlay(overlay(palette, win.isFocused()));
   }
 
   ipcMain.handle(WINDOW_CHROME_STATE, (event) => snapshot(senderWindow(event)));
   ipcMain.handle(WINDOW_CHROME_COLORS, (event, colors: unknown) => {
     const win = senderWindow(event);
-    if (!validColors(colors)) throw new Error("invalid window chrome colors");
-    const previous = attached.get(win);
-    if (previous?.background === colors.background && previous.foreground === colors.foreground && previous.canvas === colors.canvas) return;
-    paint(win, colors);
-    attached.set(win, colors);
+    const palette = matchPalette(colors);
+    if (!palette) throw new Error("invalid window chrome colors");
+    const previous = attached.get(win)?.colors;
+    const next = paletteColors(palette);
+    if (previous?.background === next.background && previous.foreground === next.foreground && previous.canvas === next.canvas) return;
+    attached.set(win, { colors: next, palette });
+    paint(win, palette);
   });
 
   nativeTheme.on("updated", () => {
-    for (const [win, colors] of attached) if (!colors && !win.isDestroyed()) paint(win, colorsForSystem());
+    for (const [win, chosen] of attached) if (!chosen && !win.isDestroyed()) paint(win, systemPalette());
   });
 
   return {
@@ -82,8 +92,14 @@ export function installWindowChrome(rendererAddress: string) {
           win.webContents.send(WINDOW_CHROME_CHANGED, snapshot(win));
         }
       };
-      win.on("focus", publish);
-      win.on("blur", publish);
+      win.on("focus", () => {
+        paintOverlay(win, true);
+        publish();
+      });
+      win.on("blur", () => {
+        paintOverlay(win, false);
+        publish();
+      });
       win.on("maximize", publish);
       win.on("unmaximize", publish);
       win.on("minimize", publish);
@@ -99,7 +115,7 @@ export function installWindowChrome(rendererAddress: string) {
       for (const win of attached.keys()) if (!win.isDestroyed()) win.setTitle(title);
     },
     colors(win: BrowserWindow) {
-      return attached.get(win) ?? colorsForSystem();
+      return attached.get(win)?.colors ?? paletteColors(systemPalette());
     },
     trustedDocument,
   };

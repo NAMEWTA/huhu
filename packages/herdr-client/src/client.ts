@@ -289,6 +289,7 @@ export class HerdrClient {
 
 export interface TerminalStream {
   onData(fn: (b: Buffer) => void): void;
+  /** reason 为 null 表示与 Core 的传输丢失（或 CLOSE 未带原因），不是进程退出；进程退出时带 reason / exit_code。 */
   onClose(fn: (reason: { reason?: string; exit_code?: number | null; signal?: string | null } | null) => void): void;
   write(b: Buffer): void;
   resize(cols: number, rows: number): void;

@@ -173,10 +173,9 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       demoted.set(sessionId, [...(demoted.get(sessionId) ?? []), ws]);
     }
     const releaseControl = () => {
-      demoted.set(
-        sessionId,
-        (demoted.get(sessionId) ?? []).filter((x) => x !== ws),
-      );
+      const remaining = (demoted.get(sessionId) ?? []).filter((x) => x !== ws);
+      if (remaining.length) demoted.set(sessionId, remaining);
+      else demoted.delete(sessionId); // 不留下空数组映射
       if (!lease || controllers.get(sessionId) !== lease) return;
       controllers.delete(sessionId);
       const promoteNext = () => {
@@ -268,7 +267,8 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     });
     t.onClose((reason) => {
       if (ws.readyState === ws.OPEN) {
-        if (hcTerminal && !reason) return ws.close(1011, "Core transport disconnected");
+        // 没有退出原因即 Core 传输丢失（本机受控会话与外部 HC 会话一致）：以异常断开关闭，视图显示断线与「重新附着」，而不是「进程已退出」。
+        if (!reason) return ws.close(1011, "Core transport disconnected");
         ws.send(JSON.stringify({ type: "closed", reason }));
         ws.close(1000, "terminal closed");
       }

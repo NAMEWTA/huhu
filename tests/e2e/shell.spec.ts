@@ -1530,12 +1530,15 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
       }
       expect(childId).not.toBe(original.id);
       await expect.poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === childId)).toMatchObject({ state: "running", cwd });
-      await historyRow(original.title).getByTestId("history-resume").click();
+      // 恢复与定位按钮在所选记录的预览区（history-transcript），不在列表行内；分支后预览仍保持打开。
+      const transcript = page.getByTestId("history-transcript");
+      if (!(await transcript.isVisible())) await historyRow(original.title).getByTestId("history-view").click();
+      await transcript.getByTestId("history-resume").click();
       await confirm.getByLabel("打开位置").selectOption("pane");
       await confirm.getByRole("button", { name: "恢复会话" }).click();
       await expect.poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id)).toMatchObject({ state: "running", cwd });
       const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id)!;
-      await page.getByTestId("history-item").getByTestId("history-locate").click();
+      await transcript.getByTestId("history-locate").click();
       await expect(search).toBeHidden(); // 定位请求完成后才收起历史，分栏可能已经处于选中状态。
       await expect(page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${restored.id}"]`))).toHaveAttribute("data-active", "true");
       await openAgentHistory(page);
@@ -1614,8 +1617,9 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     expect(path.relative(source, fork.parentSession)).toBe("");
     expect(readFileSync(source, "utf8")).toBe(original);
 
-    const originalRow = entries.filter({ hasText: "Pi 原始消息" }).filter({ has: page.getByTestId("history-resume").and(page.locator(":enabled")) });
-    await originalRow.getByTestId("history-resume").click();
+    const originalPreview = page.getByTestId("history-transcript");
+    if (!(await originalPreview.isVisible())) await entry.getByTestId("history-view").click();
+    await originalPreview.getByTestId("history-resume").and(page.locator(":enabled")).click();
     await confirm.getByLabel("打开位置").selectOption("pane");
     await confirm.getByRole("button", { name: "恢复会话" }).click();
     const spaces = await call<{ id: string; name: string; revision: number }[]>("homecli.workspaces.local.list");
@@ -2480,7 +2484,9 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
       await page.getByTestId("launch-shell").click();
       await expect(page.getByTestId("terminal-view")).toHaveCount(count, { timeout: 20_000 });
     };
-    await start(page.getByTestId("workspace-pane-launch"), 1);
+    // 空 Space 不预建空分栏：第一个终端从标签栏的「新终端」创建。
+    const newTerminal = page.getByRole("button", { name: "新终端", exact: true });
+    await start(newTerminal, 1);
     const firstId = (await panes.first().getAttribute("data-pane-id"))!;
     const first = page.locator(`[data-pane-id="${firstId}"]`);
     await expect(first.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
@@ -2536,7 +2542,7 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     await page.getByTestId("space-save").click();
     await expect(spaces.filter({ hasText: "分栏的另一工作区" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("terminal-view")).toHaveCount(0);
-    await start(page.getByTestId("workspace-pane-launch"), 1);
+    await start(newTerminal, 1);
     await spaces.filter({ hasNotText: "分栏的另一工作区" }).click();
     await expect(panes).toHaveCount(6);
     expect(await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id")))).toEqual(idsBefore);
@@ -2586,7 +2592,7 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
       await trigger.click();
       await page.getByTestId("launch-shell").click();
     };
-    await shell(page.getByTestId("workspace-pane-launch"));
+    await shell(page.getByRole("button", { name: "新终端", exact: true })); // 空 Space 没有预建分栏
     await expect(panes.first().getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     const sourceId = (await panes.first().getAttribute("data-pane-id"))!;
     const source = page.locator(`[data-pane-id="${sourceId}"]`);
@@ -2648,7 +2654,11 @@ test("homecli 关窗等分栏保存回执，再打开看到已提交布局", asy
       return route.fulfill({ response: result });
     });
     await page.getByRole("button", { name: "homecli" }).first().click();
+    await page.getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByTestId("launch-shell").click();
+    await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     await page.getByTestId("workspace-pane-close").click();
+    await page.getByRole("button", { name: "收起分栏" }).click();
     await kept.promise;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
     await expect(page.waitForEvent("close", { timeout: 500 })).rejects.toThrow(/Timeout/);
@@ -2679,25 +2689,28 @@ test("homecli 的启动响应丢失后，用原请求找回原终端及目标分
     page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const requests: string[] = [];
+    let placedLeaf: string | undefined;
     await page.route("**/api/v1/call", async (route) => {
       const body = route.request().postDataJSON() as { capability?: string; input?: { requestId?: string } } | null;
       if (body?.capability !== "homecli.sessions.launchInWorkspace" || !body.input?.requestId) return route.continue();
       requests.push(body.input.requestId);
       if (requests.length > 1) return route.continue();
       const original = await route.fetch();
-      expect(await original.json()).toMatchObject({ ok: true, data: { sessionId: expect.any(String), placement: { leaf: expect.any(String) } } });
+      const reply = (await original.json()) as { ok: boolean; data: { sessionId: string; placement: { leaf: string } } };
+      expect(reply).toMatchObject({ ok: true, data: { sessionId: expect.any(String), placement: { leaf: expect.any(String) } } });
+      placedLeaf = reply.data.placement.leaf;
       await route.abort("connectionreset");
     });
     await page.getByRole("button", { name: "homecli" }).first().click();
     const pane = page.getByTestId("workspace-pane");
-    const original = await pane.getAttribute("data-pane-id");
-    await pane.getByTestId("workspace-pane-launch").click();
+    // 空 Space 没有预建分栏：从标签栏发起启动，之后用原请求找回的终端必须落在丢失响应里的那个目标分栏。
+    await page.getByRole("button", { name: "新终端", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("workspace-launch-recovery")).toContainText("待核实", { timeout: 20_000 });
     await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
     await page.getByRole("button", { name: "核对原启动" }).click();
     await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
-    await expect(pane).toHaveAttribute("data-pane-id", original!);
+    await expect(pane).toHaveAttribute("data-pane-id", placedLeaf!);
     await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
     await expect(page.getByTestId("workspace-launch-recovery")).toHaveCount(0);
     expect(requests).toHaveLength(2);
@@ -2761,13 +2774,18 @@ test("homecli 变更审查（ACC-AG-10）：显示工作树差异，在行上加
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await expectHomecliCoreConnected(page);
 
-    await page.getByTestId("homecli-review-toggle").click();
+    // 审查入口在分栏的「更多操作」菜单里，每次点击后菜单自动关闭。
+    const toggleReview = async () => {
+      await page.getByRole("button", { name: "分栏更多操作" }).click();
+      await page.getByTestId("homecli-review-toggle").click();
+    };
+    await toggleReview();
     await expect(page.getByTestId("review-panel")).toContainText("不是 Git 仓库"); // Vault 目录还不是仓库
 
     execFileSync("git", ["-C", vault, "init", "-q", "-b", "main"]);
     writeFileSync(path.join(vault, "审查.md"), "第一行\n第二行\n第三行\n");
-    await page.getByTestId("homecli-review-toggle").click(); // 关闭再打开：重新读取差异
-    await page.getByTestId("homecli-review-toggle").click();
+    await toggleReview(); // 关闭再打开：重新读取差异
+    await toggleReview();
     await expect(page.getByTestId("review-file").filter({ hasText: "审查.md" })).toBeVisible({ timeout: 10_000 });
     await page.getByTestId("review-file").filter({ hasText: "审查.md" }).click();
     await expect(page.getByTestId("diff-line")).toHaveCount(3);
