@@ -3,13 +3,6 @@ import { useCapability } from "@huhu/workbench";
 import { useState } from "react";
 import type { FileDirectory } from "../shared/files.js";
 
-export function directoryAncestors(cwd: string) {
-  if (!cwd.startsWith("/")) return [];
-  const path = ["/"];
-  for (const name of cwd.split("/").filter(Boolean)) path.push(`${path.at(-1)!.replace(/\/$/u, "")}/${name}`);
-  return path;
-}
-
 type Props = { fileSessionId: string; cwd: string; showDotFiles: boolean; openPath(path: string): void };
 
 function Branch({ name, path, ...props }: Props & { name: string; path: string }) {

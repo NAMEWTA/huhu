@@ -91,14 +91,7 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
           <>
             <h3>何时</h3>
             <WorkbenchTimeZoneStatus status={settings} />
-            <ScheduledInstantField
-              label="提醒时间"
-              value={scheduledFor}
-              timeZone={zone}
-              onChange={setScheduledFor}
-              disabled={busy || pending !== null}
-              {...(scheduledFor && !validTime && { error: "请选择未来时刻。" })}
-            />
+            <ScheduledInstantField label="提醒时间" value={scheduledFor} timeZone={zone} onChange={setScheduledFor} disabled={busy || pending !== null} {...(scheduledFor && !validTime && { error: "请选择未来时刻。" })} />
           </>
         }
       />

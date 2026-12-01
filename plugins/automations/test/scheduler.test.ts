@@ -240,14 +240,15 @@ test("00:15 规则切到台北时重建未来触发，重启只补切区后宽�
   const taipei = { ...rule, zone: "Asia/Taipei" };
   const calls: string[] = [];
   let last = prior;
-  const makeScheduler = () => new Scheduler({
-    activate: (_id, instant) => {
-      calls.push(instant.toISOString());
-      last = instant;
-    },
-    lastActivatedFor: () => last,
-    now: () => new Date(),
-  });
+  const makeScheduler = () =>
+    new Scheduler({
+      activate: (_id, instant) => {
+        calls.push(instant.toISOString());
+        last = instant;
+      },
+      lastActivatedFor: () => last,
+      now: () => new Date(),
+    });
   const live = makeScheduler();
   const restarted = makeScheduler();
   try {

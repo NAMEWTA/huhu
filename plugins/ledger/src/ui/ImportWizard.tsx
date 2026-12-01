@@ -209,10 +209,16 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
             <LedgerField label="导入数据来源时区">
               <Select name="zone" required value={sourceZone ?? settings.zone ?? ""} onChange={(event) => setSourceZone(event.currentTarget.value)} disabled={!settings.zone}>
                 {!settings.zone && <option value="" />}
-                {workbenchTimeZoneOptions(settings.zone).map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                {workbenchTimeZoneOptions(settings.zone).map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone}
+                  </option>
+                ))}
               </Select>
             </LedgerField>
-            <Button type="button" variant="ghost" disabled={sourceZone === null} onClick={() => setSourceZone(null)}>跟随全局</Button>
+            <Button type="button" variant="ghost" disabled={sourceZone === null} onClick={() => setSourceZone(null)}>
+              跟随全局
+            </Button>
             <p className="muted">仅用于解释外部无时区原始记录</p>
             <WorkbenchTimeZoneStatus status={settings} />
             <LedgerField label="账单文件">

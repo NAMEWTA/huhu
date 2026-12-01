@@ -31,8 +31,7 @@ function trackOverlay(app: ElectronApplication) {
   });
 }
 
-const overlayUpdates = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) => (BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow & { overlayUpdates?: Electron.TitleBarOverlayOptions[] }).overlayUpdates ?? []);
+const overlayUpdates = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => (BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow & { overlayUpdates?: Electron.TitleBarOverlayOptions[] }).overlayUpdates ?? []);
 
 /** 窗控热区（WCO 之外的右上角）与顶栏、下排标签栏控件的矩形交叠面积。 */
 async function overlapAreas(page: Page) {
@@ -133,7 +132,7 @@ function metrics(select: Locator): Promise<SelectMetrics> {
   });
 }
 
-test("P01 选择框中线、月年导航与原生回退", async ({}, testInfo) => {
+test("P01 选择框中线、月年导航与原生回退", async (_fixtures, testInfo) => {
   const { page, close } = await openApp();
   try {
     await engineReady(page);

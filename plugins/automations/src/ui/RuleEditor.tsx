@@ -139,7 +139,8 @@ export function RuleEditor({
   const graceNumber = Number(grace);
   const valid = Boolean(
     title.trim() &&
-    zone !== null && triggerError === null &&
+    zone !== null &&
+    triggerError === null &&
     actionValid &&
     grace.trim() &&
     Number.isInteger(graceNumber) &&

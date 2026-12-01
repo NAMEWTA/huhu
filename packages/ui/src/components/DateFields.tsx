@@ -245,7 +245,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
   const anchor = useRef<HTMLDivElement>(null);
   const [lastZone, setLastZone] = useState(timeZone ?? null);
   if (timeZone && timeZone !== lastZone) setLastZone(timeZone);
-  const zone = field.kind === "local-date-time" ? field.zone : (timeZone === null ? (lastZone ?? "UTC") : timeZone ?? getLocalTimeZone());
+  const zone = field.kind === "local-date-time" ? field.zone : timeZone === null ? (lastZone ?? "UTC") : (timeZone ?? getLocalTimeZone());
   const source = JSON.stringify(field);
   const [draft, setDraft] = useState<{ source: string; wall: CalendarDateTime } | null>(null);
   const saved = readHostDateTime(field, zone);
@@ -257,10 +257,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
   const overlap = resolved?.kind === "overlap" ? resolved : null;
   const unresolved = pending !== null;
   useLayoutEffect(() => onUnresolvedChange?.(unresolved), [onUnresolvedChange, unresolved]);
-  const error = resolved?.kind === "gap" ? labels.gap
-    : overlap && !occurrence ? labels.overlap
-    : pending && resolved ? (language.startsWith("en") ? "Confirm the time in the current time zone." : "请确认当前时区的时间。")
-    : undefined;
+  const error = resolved?.kind === "gap" ? labels.gap : overlap && !occurrence ? labels.overlap : pending && resolved ? (language.startsWith("en") ? "Confirm the time in the current time zone." : "请确认当前时区的时间。") : undefined;
   const currentDay = today(zone);
   const canClear = clearable && !disabled && !readOnly;
 
@@ -346,10 +343,13 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
                 <Button className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
                   {labels.today}
                 </Button>
-                <Button className="hu-btn" onPress={() => {
-                  if (pending && resolved?.kind === "unique") commit(pending);
-                  state.setOpen(false);
-                }}>
+                <Button
+                  className="hu-btn"
+                  onPress={() => {
+                    if (pending && resolved?.kind === "unique") commit(pending);
+                    state.setOpen(false);
+                  }}
+                >
                   {labels.done}
                 </Button>
               </div>

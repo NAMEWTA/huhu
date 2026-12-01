@@ -108,7 +108,25 @@ export function TaskFollowUp({ task, onNavigate }: { task: TaskDto; onNavigate: 
   );
 }
 
-function FollowUpEditor({ open, settings, title, initial, busy, error, onClose, onSave }: { open: boolean; settings: ReturnType<typeof useWorkbenchTimeZone>; title: string; initial: string | number; busy: boolean; error: string; onClose(): void; onSave(instant: string): void }) {
+function FollowUpEditor({
+  open,
+  settings,
+  title,
+  initial,
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  settings: ReturnType<typeof useWorkbenchTimeZone>;
+  title: string;
+  initial: string | number;
+  busy: boolean;
+  error: string;
+  onClose(): void;
+  onSave(instant: string): void;
+}) {
   const [instant, setInstant] = useState<string | null>(() => (typeof initial === "number" ? new Date(Math.floor(initial / 60_000) * 60_000).toISOString() : initial));
   const [invalid, setInvalid] = useState("");
   const { zone: timeZone } = settings;

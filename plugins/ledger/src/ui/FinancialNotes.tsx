@@ -328,8 +328,24 @@ export function PeriodReview({ book, readOnly, initial, currencies, close, openR
           <fieldset disabled={busy || !!result}>
             <div className="ledger-budget-fields-grid">
               <WorkbenchTimeZoneStatus status={settings} />
-              <CalendarDateField label="复盘开始日期" showLabel {...(settings.zone && { timeZone: settings.zone })} disabled={busy || !!result || !settings.zone} value={fields.from || null} required onChange={(value) => change({ from: value ?? "" })} />
-              <CalendarDateField label="复盘结束日期" showLabel {...(settings.zone && { timeZone: settings.zone })} disabled={busy || !!result || !settings.zone} value={fields.to || null} required onChange={(value) => change({ to: value ?? "" })} />
+              <CalendarDateField
+                label="复盘开始日期"
+                showLabel
+                {...(settings.zone && { timeZone: settings.zone })}
+                disabled={busy || !!result || !settings.zone}
+                value={fields.from || null}
+                required
+                onChange={(value) => change({ from: value ?? "" })}
+              />
+              <CalendarDateField
+                label="复盘结束日期"
+                showLabel
+                {...(settings.zone && { timeZone: settings.zone })}
+                disabled={busy || !!result || !settings.zone}
+                value={fields.to || null}
+                required
+                onChange={(value) => change({ to: value ?? "" })}
+              />
               <LedgerField label="复盘币种">
                 <Select value={fields.currency} onChange={(event) => change({ currency: event.currentTarget.value })}>
                   <option value="">分别汇总所有币种</option>

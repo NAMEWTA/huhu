@@ -712,26 +712,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setError(null);
   }
 
-  function openExisting(session: Session) {
-    if (session.spaceId !== space?.id || !view) {
-      selectSpace(session.spaceId);
-      setRequestedSession({ spaceId: session.spaceId, sessionId: session.id });
-      return;
-    }
-    ++navigation.current;
-    setRequestedSession(null);
-    setShowReview(false);
-    cancelClose();
-    dismissMenu(false);
-    setError(null);
-    setActive(session.id);
-    const placement = sessionPlacement(view.layout, session.id);
-    if (placement) {
-      setSettledTabs((prior) => new Set([...prior].filter((id) => id !== placement.tab)));
-      tabFocus(placement.tab, placement.leaf, session.id, zoom === placement.leaf ? zoom : null);
-    }
-  }
-
   function moveTo(leaf: string, direction: PaneDrop) {
     if (!view || !tab || !moving || writeReceipt.current) return;
     const restoreSource = () => {

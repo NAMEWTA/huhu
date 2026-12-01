@@ -549,7 +549,11 @@ export class AutomationsService {
     }
   }
 
-  private createTerminalRun(rec: ActivationRecord, { runId, terminalLaunch, failure = "", terminalIntent }: { runId?: string; terminalLaunch?: AutomationRunFrontmatter["terminalLaunch"]; failure?: string; terminalIntent?: string } = {}, beforeCommit?: () => void) {
+  private createTerminalRun(
+    rec: ActivationRecord,
+    { runId, terminalLaunch, failure = "", terminalIntent }: { runId?: string; terminalLaunch?: AutomationRunFrontmatter["terminalLaunch"]; failure?: string; terminalIntent?: string } = {},
+    beforeCommit?: () => void,
+  ) {
     const { terminalOwner } = this.d;
     if (!terminalOwner) throw errors.invalidInput("无法确认终端规则的本机归属");
     const { activationId, ruleId, trigger, scheduledFor, startedAt } = rec;

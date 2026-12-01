@@ -126,7 +126,12 @@ export function RuleDraftDialog({ rule, template, onClose, onSaved, registerLeav
         onDirty={() => setDirty(true)}
         busy={busy}
         error={error}
-        notice={<><WorkbenchTimeZoneStatus status={settings} />{conflict}</>}
+        notice={
+          <>
+            <WorkbenchTimeZoneStatus status={settings} />
+            {conflict}
+          </>
+        }
         waiting={pending !== null}
       />
       {confirmation}

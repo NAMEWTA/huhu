@@ -232,10 +232,14 @@ function RestoreDialog({ close, restored }: { close(): void; restored(book: Book
               <input type="file" accept=".zip,application/zip" required disabled={busy} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
             </LedgerField>
             <LedgerField label="导入类型">
-              <Select value={source} disabled={busy} onChange={(event) => {
-                setSource(event.currentTarget.value === "homibook" ? "homibook" : "huhu");
-                setZone(undefined);
-              }}>
+              <Select
+                value={source}
+                disabled={busy}
+                onChange={(event) => {
+                  setSource(event.currentTarget.value === "homibook" ? "homibook" : "huhu");
+                  setZone(undefined);
+                }}
+              >
                 <option value="huhu">Huhu 账本包</option>
                 <option value="homibook">HomiBook</option>
               </Select>
@@ -245,10 +249,16 @@ function RestoreDialog({ close, restored }: { close(): void; restored(book: Book
                 <LedgerField label="导入数据来源时区">
                   <Select value={zoneValue} onChange={(event) => setZone(event.currentTarget.value)} disabled={busy || !settings.zone}>
                     {!settings.zone && <option value="" />}
-                    {workbenchTimeZoneOptions(settings.zone).map((option) => <option key={option} value={option}>{option}</option>)}
+                    {workbenchTimeZoneOptions(settings.zone).map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
                   </Select>
                 </LedgerField>
-                <Button type="button" variant="ghost" disabled={zone === undefined} onClick={() => setZone(undefined)}>跟随全局</Button>
+                <Button type="button" variant="ghost" disabled={zone === undefined} onClick={() => setZone(undefined)}>
+                  跟随全局
+                </Button>
                 <p className="muted">仅用于解释外部无时区原始记录</p>
                 <WorkbenchTimeZoneStatus status={settings} />
               </>
@@ -290,7 +300,8 @@ function RestoreDialog({ close, restored }: { close(): void; restored(book: Book
             <ModuleFields available={preview.modules} selected={modules} onChange={setModules} disabled={busy} />
             <Dependencies modules={modules} />
             <p>
-              来源包含 {preview.counts.accounts} 个账户、{preview.counts.records} 条可恢复流水和 {preview.counts.attachments} 份凭证 · {preview.currency}{preview.sourceTimeZone && ` · ${preview.sourceTimeZone}`}
+              来源包含 {preview.counts.accounts} 个账户、{preview.counts.records} 条可恢复流水和 {preview.counts.attachments} 份凭证 · {preview.currency}
+              {preview.sourceTimeZone && ` · ${preview.sourceTimeZone}`}
             </p>
             {preview.warnings.map((warning) => (
               <p key={warning}>{warning}</p>

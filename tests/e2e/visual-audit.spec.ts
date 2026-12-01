@@ -81,7 +81,7 @@ function limitModuleWidth(page: Page, selector: string) {
 }
 
 function capture(id: string, enter: Surface, setup: Setup = {}) {
-  test(id, async ({}, info) => {
+  test(id, async (_fixtures, info) => {
     const directory = output!;
     mkdirSync(directory, { recursive: true });
     const target = path.join(directory, id + ".app.png");
@@ -95,6 +95,7 @@ function capture(id: string, enter: Surface, setup: Setup = {}) {
     };
     let desktop: Desktop | undefined;
     let surface: Page | undefined;
+    const cleanupErrors: unknown[] = [];
     const useSurface = async (page: Page) => {
       surface = page;
       page.setDefaultTimeout(4_000);
@@ -130,26 +131,25 @@ function capture(id: string, enter: Surface, setup: Setup = {}) {
         info.annotations.push({ type: "visual-audit-no-image", description: "Electron 未返回可截图窗口" });
       }
     } finally {
-      const errors: unknown[] = [];
       try {
         if (surface && surface !== desktop?.page) await surface.close();
       } catch (error) {
-        errors.push(error);
+        cleanupErrors.push(error);
       }
       try {
         await desktop?.close();
       } catch (error) {
-        errors.push(error);
+        cleanupErrors.push(error);
       }
       for (const close of cleanup.reverse()) {
         try {
           await close();
         } catch (error) {
-          errors.push(error);
+          cleanupErrors.push(error);
         }
       }
-      if (errors.length) throw new AggregateError(errors, `${id} 夹具清理失败`);
     }
+    if (cleanupErrors.length) throw new AggregateError(cleanupErrors, `${id} 夹具清理失败`);
   });
 }
 

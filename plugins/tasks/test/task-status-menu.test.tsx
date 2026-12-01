@@ -42,9 +42,7 @@ let root: ReturnType<typeof createRoot>;
 
 async function render(tasks: TaskDto[], pending: string[] = []) {
   await act(async () =>
-    root.render(
-      <TaskTable tasks={tasks} pending={new Set(pending)} selectedId={null} groupStatus={(task) => task.status} today="2026-12-01" loading={false} onStatus={onStatus} onOpen={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />,
-    ),
+    root.render(<TaskTable tasks={tasks} pending={new Set(pending)} selectedId={null} groupStatus={(task) => task.status} today="2026-12-01" loading={false} onStatus={onStatus} onOpen={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />),
   );
 }
 
@@ -125,7 +123,10 @@ test("ArrowUp 聚焦末项，Esc 取消且回到触发器、不写状态", async
 });
 
 test("未开始的 Agent 任务禁用直选「进行中」，个人任务可选", async () => {
-  await render([{ ...base, id: "a1", title: "Agent 任务", type: "agent" }, { ...base, id: "h1", title: "个人任务" }]);
+  await render([
+    { ...base, id: "a1", title: "Agent 任务", type: "agent" },
+    { ...base, id: "h1", title: "个人任务" },
+  ]);
   await act(async () => trigger("a1").click());
   await settle();
   expect(items().find((item) => item.textContent === "进行中")?.disabled).toBe(true);
@@ -138,7 +139,13 @@ test("未开始的 Agent 任务禁用直选「进行中」，个人任务可选"
 });
 
 test("readOnly 与 pending 不能打开菜单，也不写状态", async () => {
-  await render([{ ...base, readOnly: true }, { ...base, id: "p1", title: "写入中" }], ["p1"]);
+  await render(
+    [
+      { ...base, readOnly: true },
+      { ...base, id: "p1", title: "写入中" },
+    ],
+    ["p1"],
+  );
   for (const id of ["t1", "p1"]) {
     trigger(id).focus();
     await act(async () => trigger(id).click());

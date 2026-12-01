@@ -2,7 +2,13 @@ import { useId, useState } from "react";
 import { DateTimeField } from "./DateFields.js";
 
 export function ScheduleSummary({ summary }: { summary: string }) {
-  return <div className="hu-schedule-summary"><p role="status" data-testid="schedule-summary">{summary}</p></div>;
+  return (
+    <div className="hu-schedule-summary">
+      <p role="status" data-testid="schedule-summary">
+        {summary}
+      </p>
+    </div>
+  );
 }
 
 export function describeScheduledInstant(value: string | null, timeZone: string): string {
@@ -53,7 +59,11 @@ export function ScheduledInstantField({ label, value, timeZone, onChange, disabl
       {timeZone && !unresolved ? (
         <>
           <ScheduleSummary summary={describeScheduledInstant(value, timeZone)} />
-          {value ? <p className="muted">下次触发 · <time dateTime={value}>{new Intl.DateTimeFormat("zh-CN", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }).format(new Date(value))} UTC</time></p> : null}
+          {value ? (
+            <p className="muted">
+              下次触发 · <time dateTime={value}>{new Intl.DateTimeFormat("zh-CN", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }).format(new Date(value))} UTC</time>
+            </p>
+          ) : null}
         </>
       ) : null}
     </>

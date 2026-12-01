@@ -266,15 +266,7 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
                         ))}
                       </select>
                     </label>
-                    <CalendarDateField
-                      label="起始日期"
-                      showLabel
-                      {...(zone && { timeZone: zone })}
-                      required
-                      value={startOn || null}
-                      disabled={!writable}
-                      onChange={(value) => setStartOn(value ?? "")}
-                    />
+                    <CalendarDateField label="起始日期" showLabel {...(zone && { timeZone: zone })} required value={startOn || null} disabled={!writable} onChange={(value) => setStartOn(value ?? "")} />
                     {zone ? <p>业务时区 {zone}</p> : null}
                   </>
                 ) : trigger.kind === "cron" && clock ? (

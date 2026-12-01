@@ -13,8 +13,12 @@ export function WorkbenchTimeZoneStatus({ status }: { status: ReturnType<typeof 
   if (!status.error) return <p role="status">正在读取工作台时区…</p>;
   return (
     <div>
-      <p role="alert" className="hu-field-error">无法读取工作台时区。{status.error.message}</p>
-      <Button type="button" onClick={() => void status.retry()}>重试</Button>
+      <p role="alert" className="hu-field-error">
+        无法读取工作台时区。{status.error.message}
+      </p>
+      <Button type="button" onClick={() => void status.retry()}>
+        重试
+      </Button>
     </div>
   );
 }

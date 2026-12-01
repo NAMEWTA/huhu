@@ -64,7 +64,8 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
   const { budgetTotals, recurring, loans } = query.data;
   const next = recurring.nextAt;
   const nextLabel =
-    next && zone &&
+    next &&
+    zone &&
     new Intl.DateTimeFormat("zh-CN", {
       dateStyle: "medium",
       timeStyle: "short",

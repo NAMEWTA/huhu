@@ -20,14 +20,18 @@ export function OccurrenceHistory({ planId, back, onNavigate }: { planId: string
   const pages = pagination?.zone === zone ? pagination.pages : [];
   const setPages = (next: NonNullable<HistoryInput["cursor"]>[]) => setPagination({ zone, pages: next });
   const [selected, setSelected] = useState<HistoryRow | null>(null);
-  const page = useCapability<HistoryPage>("automations.plans.history", {
-    ...(planId && { planId }),
-    ...(filter.source && { source: filter.source }),
-    ...(filter.query && { query: filter.query }),
-    ...(filter.state && { state: filter.state }),
-    ...(filter.day && zone && ledgerBusinessDayRange(filter.day, zone)),
-    cursor: pages.at(-1),
-  }, { enabled: !filter.day || !!zone });
+  const page = useCapability<HistoryPage>(
+    "automations.plans.history",
+    {
+      ...(planId && { planId }),
+      ...(filter.source && { source: filter.source }),
+      ...(filter.query && { query: filter.query }),
+      ...(filter.state && { state: filter.state }),
+      ...(filter.day && zone && ledgerBusinessDayRange(filter.day, zone)),
+      cursor: pages.at(-1),
+    },
+    { enabled: !filter.day || !!zone },
+  );
   function change(patch: Partial<Filter>) {
     setFilter({ ...filter, ...patch });
     setPages([]);

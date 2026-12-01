@@ -185,7 +185,7 @@ export function LedgerRecurringPage({
                     </>
                   ),
                 },
-                { id: "next", header: "下次日期", cell: ({ plan }) => (plan?.nextAt ? `下次或待补 ${(zone ? ledgerBusinessDate(plan.nextAt, zone) : plan.nextAt)}` : "暂无下次") },
+                { id: "next", header: "下次日期", cell: ({ plan }) => (plan?.nextAt ? `下次或待补 ${zone ? ledgerBusinessDate(plan.nextAt, zone) : plan.nextAt}` : "暂无下次") },
                 { id: "state", header: "状态", cell: ({ plan }) => <Badge>{plan?.intent === "enabled" ? "已启用" : plan?.intent === "deleted" ? "已删除" : plan ? "已暂停" : "计划待核对"}</Badge> },
               ]}
               rowActions={({ rule, plan, periods }) => (

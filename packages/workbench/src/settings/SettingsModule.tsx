@@ -192,10 +192,14 @@ export function DateTimePage() {
           <div className="row">
             <Select id={zoneId} data-testid="settings-zone" value={s.dateTime.zone} disabled={pending} onChange={(event) => void changeZone(event.currentTarget.value)}>
               {list.map((zone) => (
-                <option key={zone} value={zone}>{zone}</option>
+                <option key={zone} value={zone}>
+                  {zone}
+                </option>
               ))}
             </Select>
-            <Button variant="ghost" disabled={pending} onClick={() => void changeZone(null)}>{t.settings.resetZone}</Button>
+            <Button variant="ghost" disabled={pending} onClick={() => void changeZone(null)}>
+              {t.settings.resetZone}
+            </Button>
           </div>
         </div>
         <div className="shell-date-format-samples">
