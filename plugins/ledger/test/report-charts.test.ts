@@ -24,23 +24,24 @@ const point = (dataIndex: number, seriesIndex: number, name: string, extras: { p
   ...extras,
 });
 
-test("overview retains two smooth area lines and reads exact amounts beyond safe integer precision", () => {
+test("overview compares adjacent income and expense bars with exact amounts in the tooltip", () => {
   const option = cartesianOption(
     theme,
     "TWD",
     ["2026-01"],
     [
-      { name: "收入", amounts: ["9007199254740993123"], color: theme.income, area: true },
-      { name: "支出", amounts: ["2"], color: theme.expense, area: true },
+      { name: "收入", amounts: ["9007199254740993123"], color: theme.income },
+      { name: "支出", amounts: ["2"], color: theme.expense },
     ],
     "overview",
   );
   expect(option.xAxis).toMatchObject({ type: "category", data: ["2026-01"] });
   expect(option.yAxis).toMatchObject({ type: "value", show: false });
   expect(option.series).toMatchObject([
-    { type: "line", smooth: true, lineStyle: { color: "income" }, areaStyle: { opacity: 0.08 } },
-    { type: "line", smooth: true, data: [0.02], lineStyle: { color: "expense" } },
+    { type: "bar", itemStyle: { color: "income" } },
+    { type: "bar", data: [0.02], itemStyle: { color: "expense" } },
   ]);
+  expect(option.series).not.toContainEqual(expect.objectContaining({ stack: expect.anything() }));
   const body = tooltip(option, [point(0, 0, "2026-01"), point(0, 1, "2026-01")]);
   expect(body).toBeInstanceOf(HTMLElement);
   expect((body as HTMLElement).textContent).toContain("TWD 90071992547409931.23");

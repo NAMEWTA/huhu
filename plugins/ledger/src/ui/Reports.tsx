@@ -1,5 +1,6 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
-import { Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select } from "@huhu/ui";
+import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select } from "@huhu/ui";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCapability } from "@huhu/workbench";
 import { useState } from "react";
 import type { Book } from "../shared/books.js";
@@ -111,7 +112,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
   const recent = row?.days.slice(-10) ?? [];
   return (
     <LedgerLayout
-      title="账本报表"
+      title="报表"
       actions={<Button onClick={() => setReview(true)}>期间复盘</Button>}
       toolbarStart={
         <search aria-label="筛选报表" className="ledger-report-filters">
@@ -137,9 +138,9 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
       }
     >
       {review && <PeriodReview book={book} readOnly={readOnly} initial={{ ...dates, ...scope }} currencies={currencies} close={() => setReview(false)} openResource={openResource} />}
-      {!valid ? <p role="alert">请选择顺序正确且不超过 366 天的期间。</p> : null}
-      {valid && result.isPending ? <p role="status">正在计算报表…</p> : null}
-      {result.error ? <p role="alert">{result.error.message}</p> : null}
+      {!valid ? <Banner tone="danger">请选择顺序正确且不超过 366 天的期间。</Banner> : null}
+      {valid && result.isPending ? <Banner tone="blue">正在计算报表…</Banner> : null}
+      {result.error ? <Banner tone="danger">{result.error.message}</Banner> : null}
       {row ? (
         <>
           <LedgerMoneySummary label="期间" {...row} netMinor={(BigInt(row.incomeMinor) - BigInt(row.expenseMinor)).toString()} />
@@ -292,13 +293,17 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
 export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boolean }) {
   const { today, scope, setScope } = useScope(book);
   const [month, setMonth] = useState(today.slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState(today);
   const [drill, setDrill] = useState<Drill | null>(null);
   const [feedback, setFeedback] = useState("");
   const action = useLedgerAction();
   const dates = calendarMonth(month);
+  const date = selectedDate.startsWith(month) ? selectedDate : dates.from;
   const year = month.slice(0, 4);
   const holiday = useCapability<HolidayData | null>("ledger.calendar.holidays", { bookId: book.id, year });
   const report = useCapability<ReportView>("ledger.reports.query", { bookId: book.id, ...dates, ...scope });
+  const dayFilters: RecordFilters = { from: date, to: date, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) };
+  const records = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters: dayFilters, pageSize: 5 });
   const days = new Map(report.data?.series[0]?.days.map((row) => [row.date, row]));
   const holidays = new Map(holiday.data?.entries.map((row) => [row.date, row]));
   const first = Date.parse(dates.from);
@@ -326,17 +331,13 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
 
   return (
     <LedgerLayout
-      title="账本日历"
+      title="日历"
       toolbarStart={
         <>
-          <Button onClick={() => step(-1)}>上个月</Button>
-          <strong>
-            {month} · {book.timeZone}
-          </strong>
-          <Button onClick={() => step(1)}>下个月</Button>
           <Button
             onClick={() => {
               setMonth(today.slice(0, 7));
+              setSelectedDate(today);
               setFeedback("");
             }}
           >
@@ -347,78 +348,102 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
       }
       toolbarEnd={<OffsetSwitch scope={scope} setScope={setScope} />}
     >
-      {report.error || holiday.error || action.error ? <p role="alert">{report.error?.message ?? holiday.error?.message ?? action.error}</p> : null}
-      {holiday.isPending ? <p role="status">正在读取节假日…</p> : null}
-      {holiday.data === null ? <p role="status">{year} 年节假日未配置</p> : null}
-      {holiday.data ? (
-        <p>
-          {year} 年节假日 · {holiday.data.source}
-        </p>
-      ) : null}
-      {!readOnly && book.status === "active" ? (
-        <LedgerField label="导入离线节假日 JSON">
-          <input
-            type="file"
-            accept=".json,application/json"
-            disabled={action.working}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) void importHolidays(file);
-            }}
-          />
-        </LedgerField>
-      ) : null}
-      {feedback ? <p role="status">{feedback}</p> : null}
-      <Card title={month + " 业务日历"}>
-        <ReportTable title={month + " 业务日历"}>
-          <thead>
-            <tr>
-              {["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map((value) => (
-                <th key={value} scope="col">
-                  {value}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: cells.length / 7 }, (_, i) => (
-              <tr key={i}>
-                {cells.slice(i * 7, i * 7 + 7).map((date, column) => {
-                  const activity = date ? days.get(date) : undefined;
-                  const marking = date ? holidays.get(date) : undefined;
-                  return (
-                    <td key={date ?? column}>
-                      {date ? (
-                        <>
-                          <Button
-                            variant="ghost"
-                            aria-label={date}
-                            onClick={() =>
-                              setDrill({
-                                title: `${date} 流水`,
-                                filters: { from: date, to: date, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) },
-                              })
-                            }
-                          >
-                            {Number(date.slice(-2))}
-                          </Button>
-                          {marking ? (
-                            <small>
-                              {marking.name}
-                              {marking.isWorkday ? " · 工作日" : ""}
-                            </small>
-                          ) : null}
-                          {activity ? <p>{activity.count} 笔</p> : null}
-                        </>
-                      ) : null}
-                    </td>
-                  );
-                })}
+      {report.error || holiday.error || action.error ? <Banner tone="danger">{report.error?.message ?? holiday.error?.message ?? action.error}</Banner> : null}
+      <div className="ledger-calendar-grid">
+        <Card
+          title={month + " 业务日历"}
+          metadata={
+            <div className="ledger-calendar-navigation">
+              <Button icon={ChevronLeft} aria-label="上个月" onClick={() => step(-1)} />
+              <Button icon={ChevronRight} aria-label="下个月" onClick={() => step(1)} />
+            </div>
+          }
+        >
+          <ReportTable title={month + " 业务日历"}>
+            <thead>
+              <tr>
+                {["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map((value) => (
+                  <th key={value} scope="col">
+                    {value}
+                  </th>
+                ))}
               </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: cells.length / 7 }, (_, i) => (
+                <tr key={i}>
+                  {cells.slice(i * 7, i * 7 + 7).map((cellDate, column) => {
+                    const activity = cellDate ? days.get(cellDate) : undefined;
+                    const marking = cellDate ? holidays.get(cellDate) : undefined;
+                    return (
+                      <td key={cellDate ?? column} data-calendar-selected={cellDate === date || undefined}>
+                        {cellDate ? (
+                          <>
+                            <Button variant="ghost" aria-label={cellDate} aria-pressed={cellDate === date} aria-current={cellDate === today ? "date" : undefined} onClick={() => setSelectedDate(cellDate)}>
+                              {Number(cellDate.slice(-2))}
+                            </Button>
+                            {marking ? (
+                              <small>
+                                {marking.name}
+                                {marking.isWorkday ? " · 工作日" : ""}
+                              </small>
+                            ) : null}
+                            {activity ? <p>{activity.count} 笔</p> : null}
+                          </>
+                        ) : null}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </ReportTable>
+        </Card>
+        <Card title={`${date} 流水`} actions={records.data && records.data.total > 0 ? <Button onClick={() => setDrill({ title: `${date} 流水`, filters: dayFilters })}>查看当日完整流水</Button> : null}>
+          {records.isPending ? <Banner tone="blue">正在读取当日流水…</Banner> : null}
+          {records.isError ? <Banner tone="danger">{records.error.message}</Banner> : null}
+          {records.data &&
+            (records.data.rows.length ? (
+              <dl className="ledger-money-list">
+                {records.data.rows.map(({ title, record }) => (
+                  <div key={record.id}>
+                    <dt>{title}</dt>
+                    <dd className="ledger-amount">
+                      {record.type === "transfer" ? `${displayMoney(record.fromAmountMinor, record.fromCurrency)} → ${displayMoney(record.toAmountMinor, record.toCurrency)}` : displayMoney(record.amountMinor, record.currency)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="ledger-card-empty">当日没有流水。</p>
             ))}
-          </tbody>
-        </ReportTable>
+        </Card>
+      </div>
+      <Card title="离线节假日">
+        <div className="hu-stack">
+          {holiday.isPending ? <Banner tone="blue">正在读取节假日…</Banner> : null}
+          {holiday.data === null ? <p className="muted">{year} 年节假日未配置</p> : null}
+          {holiday.data ? (
+            <p className="muted">
+              {year} 年节假日 · {holiday.data.source}
+            </p>
+          ) : null}
+          {!readOnly && book.status === "active" ? (
+            <LedgerField label="导入离线节假日 JSON">
+              <input
+                type="file"
+                accept=".json,application/json"
+                disabled={action.working}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void importHolidays(file);
+                }}
+              />
+            </LedgerField>
+          ) : null}
+          {feedback ? <Banner tone="blue">{feedback}</Banner> : null}
+        </div>
       </Card>
       {drill ? <RecordDrill book={book} drill={drill} close={() => setDrill(null)} /> : null}
     </LedgerLayout>

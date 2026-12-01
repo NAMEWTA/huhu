@@ -1,5 +1,5 @@
 import { LedgerAccount, ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu/contracts";
-import { Button, CalendarDateField, DataTable, Dialog, Select } from "@huhu/ui";
+import { Banner, Button, CalendarDateField, DataTable, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -32,7 +32,7 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
   const [preview, setPreview] = useState<BasePreview>();
   const formId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
-  if (!query.data) return <LedgerLayout title="资金账户">{query.error ? <p role="alert">{query.error.message}</p> : <p role="status">正在读取资金账户…</p>}</LedgerLayout>;
+  if (!query.data) return <LedgerLayout title="账户">{query.error ? <Banner tone="danger">{query.error.message}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}</LedgerLayout>;
   const view = query.data;
   const disabled = readOnly || book.status === "archived" || action.working;
 
@@ -93,14 +93,14 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
 
   return (
     <LedgerLayout
-      title="资金账户"
+      title="账户"
       actions={
         <Button icon={Plus} variant="primary" disabled={disabled} onClick={() => open({ kind: "account", book: view.book })}>
           新增账户
         </Button>
       }
     >
-      {!editor && action.error && <p role="alert">{action.error}</p>}
+      {!editor && action.error && <Banner tone="danger">{action.error}</Banner>}
       <DataTable
         label="资金账户"
         rows={view.accounts}

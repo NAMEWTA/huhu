@@ -1,5 +1,5 @@
 import { ledgerBusinessDate, ledgerDecimalToMinor, type PlanSummary, type PlanWrite, type PlanWriteResult } from "@huhu/contracts";
-import { Badge, Button, CalendarDateField, DataTable, Dialog, Segmented, Select } from "@huhu/ui";
+import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Segmented, Select } from "@huhu/ui";
 import { useCapability, useEngine, useTaskAutomationViews, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
@@ -147,9 +147,9 @@ export function LedgerRecurringPage({
           <h2 ref={headingRef} tabIndex={-1}>
             固定收支
           </h2>
-          {feedback ? <p role="status">{feedback}</p> : null}
-          {result.isPending ? <p role="status">正在读取固定收支…</p> : null}
-          {result.error || (!draft && !deleting && action.error) ? <p role="alert">{result.error?.message ?? action.error}</p> : null}
+          {feedback ? <Banner tone="blue">{feedback}</Banner> : null}
+          {result.isPending ? <Banner tone="blue">正在读取固定收支…</Banner> : null}
+          {result.error || (!draft && !deleting && action.error) ? <Banner tone="danger">{result.error?.message ?? action.error}</Banner> : null}
           {pending && !deleting ? (
             <Button disabled={action.working} onClick={() => void writePlan(pending)}>
               核对原计划操作

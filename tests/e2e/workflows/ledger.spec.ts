@@ -99,8 +99,8 @@ test("L1 独立 Web 工作台建账，桌面打开同一 Vault 的账本", async
     const ledger = await enterLedger(page);
     await ledger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(page, "Web 账本", "资金账户");
-    await expect(ledger.getByRole("heading", { name: "Web 账本" })).toBeVisible();
-    await expect((await enterLedger(desktop)).getByRole("heading", { name: "Web 账本" })).toBeVisible();
+    await expect(ledger.getByRole("combobox", { name: "当前账本" }).locator("option:checked")).toHaveText("Web 账本");
+    await expect((await enterLedger(desktop)).getByRole("combobox", { name: "当前账本" }).locator("option:checked")).toHaveText("Web 账本");
   } finally {
     await browser?.close().catch(() => undefined);
     await app?.close().catch(() => undefined);
@@ -382,6 +382,7 @@ test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡�
     });
     await expect(ledger.getByText("本地节日", { exact: true })).toBeVisible();
     await ledger.getByRole("button", { name: day, exact: true }).click();
+    await ledger.getByRole("button", { name: "查看当日完整流水" }).click();
     await expect(page.getByRole("dialog")).toContainText("账本午夜流水");
     await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
     await page.getByTestId("ledger-nav-reports").click();
@@ -978,7 +979,7 @@ test("L9 桌面全 Vault 包恢复账本并按附件选项清理引用", async (
     restoredApp = await launch(targetDir);
     const restored = await restoredApp.firstWindow();
     await engineReady(restored);
-    await expect((await enterLedger(restored)).getByRole("heading", { name: "完整备份账本" })).toBeVisible();
+    await expect((await enterLedger(restored)).getByRole("combobox", { name: "当前账本" }).locator("option:checked")).toHaveText("完整备份账本");
     expect(await call(restored, "ledger.records.list", { bookId })).toMatchObject({
       total: 1,
       rows: [{ title: "含凭证流水", attachments: [], record: { id: record.id, attachmentIds: [] } }],
@@ -1362,7 +1363,10 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
       ["backups", "导入与恢复"],
     ] as const;
     for (const [id, title] of sections) {
-      await page.getByTestId(`ledger-nav-${id}`).click();
+      const nav = page.getByTestId(`ledger-nav-${id}`);
+      await expect(nav.locator("svg")).toBeVisible();
+      await nav.click();
+      await expect(nav).toHaveAttribute("aria-current", "page");
       await expect(ledger.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
       const select = ledger.getByRole("combobox", { name: "当前账本" });
       await expect(select).toBeDisabled();
@@ -1381,8 +1385,9 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
     const trend = panel.getByRole("article").filter({ has: page.getByRole("heading", { name: "近六个月收支趋势", exact: true }) });
     await expect(trend).toContainText("近六个月暂无流水。");
     const summary = ledger.getByRole("group", { name: "TWD 本月汇总", exact: true });
-    await expect(summary.getByRole("article")).toHaveCount(3);
-    await expect(summary.getByText("TWD 0.00", { exact: true })).toHaveCount(3);
+    await expect(summary.getByRole("article")).toHaveCount(4);
+    await expect(summary.getByRole("heading", { name: "总资产", exact: true })).toBeVisible();
+    await expect(summary.getByText("TWD 0.00", { exact: true })).toHaveCount(4);
     const header = ledger.locator(".hu-page-head").first();
     await expect
       .poll(() =>
@@ -1490,6 +1495,7 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
     await expect(ledger.getByTestId("ledger-chart-overview-trend").locator("canvas").first()).toBeVisible();
     await page.getByTestId("ledger-nav-calendar").click();
     await ledger.getByRole("button", { name: businessDate, exact: true }).click();
+    await ledger.getByRole("button", { name: "查看当日完整流水" }).click();
     const detail = page.getByRole("dialog", { name: `${businessDate} 流水`, exact: true });
     await expect(detail.getByRole("rowheader", { name: "当日材料", exact: true })).toBeVisible();
     await detail.getByRole("button", { name: "关闭", exact: true }).click();

@@ -1,6 +1,6 @@
-import { Button, Card, Dialog, EmptyState, Select } from "@huhu/ui";
+import { Banner, Button, Card, Dialog, EmptyState, Select, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
-import { BookOpen, Plus } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings, Target, Wallet } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Book, BookList, RemovalPreview } from "../shared/books.js";
 import { AccountsSection } from "./Accounts.js";
@@ -17,15 +17,15 @@ import "./ledger.css";
 
 const zones = ["Asia/Taipei", "Asia/Shanghai", "America/New_York", "UTC"];
 const ledgerSections = [
-  { id: "overview", label: "总览" },
-  { id: "records", label: "流水" },
-  { id: "accounts", label: "账户" },
-  { id: "budgets", label: "预算" },
-  { id: "recurring", label: "固定收支与贷款" },
-  { id: "calendar", label: "日历" },
-  { id: "reports", label: "报表" },
-  { id: "books", label: "账本设置" },
-  { id: "backups", label: "导入与恢复" },
+  { id: "overview", label: "总览", icon: <LayoutDashboard size={16} aria-hidden /> },
+  { id: "records", label: "流水", icon: <List size={16} aria-hidden /> },
+  { id: "accounts", label: "账户", icon: <Wallet size={16} aria-hidden /> },
+  { id: "budgets", label: "预算", icon: <Target size={16} aria-hidden /> },
+  { id: "recurring", label: "固定收支与贷款", icon: <Repeat2 size={16} aria-hidden /> },
+  { id: "calendar", label: "日历", icon: <CalendarDays size={16} aria-hidden /> },
+  { id: "reports", label: "报表", icon: <BarChart3 size={16} aria-hidden /> },
+  { id: "books", label: "账本设置", icon: <Settings size={16} aria-hidden /> },
+  { id: "backups", label: "导入与恢复", icon: <Download size={16} aria-hidden /> },
 ];
 type Editor = { mode: "create" } | { mode: "rename"; book: Book } | { mode: "remove"; preview: RemovalPreview };
 
@@ -43,6 +43,7 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
   const { vaultId } = useEngine();
   const quickEntry = useSyncExternalStore(quick.subscribe, quick.get);
   const list = useCapability<BookList>("ledger.books.list", {});
+  const feedback = useWorkbenchFeedback("ledger");
   const { run, working, error, clearError } = useLedgerAction();
   const [ephemeralBook, setEphemeralBook] = useState("");
   const [source, setSource] = useState<{ bookId: string; planId: string }>();
@@ -51,7 +52,6 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
   const cycleHeading = useRef<HTMLHeadingElement>(null);
   const [editor, setEditor] = useState<Editor>();
   const [confirmedName, setConfirmedName] = useState("");
-  const [notice, setNotice] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
   const formId = useId();
   const selectedBookId = source?.bookId ?? (list.data?.readOnly && ephemeralBook ? ephemeralBook : list.data?.activeBookId);
@@ -70,8 +70,8 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
     header.scrollIntoView({ block: "start" });
     setCycleJump(undefined);
   }, [section, target]);
-  if (list.isPending) return <p role="status">正在读取账本…</p>;
-  if (list.isError) return <p role="alert">{list.error.message}</p>;
+  if (list.isPending) return <Banner tone="blue">正在读取账本…</Banner>;
+  if (list.isError) return <Banner tone="danger">{list.error.message}</Banner>;
   const { books, readOnly } = list.data;
   const current = books.find(({ id }) => id === selectedBookId);
   const locked = readOnly || working;
@@ -100,13 +100,13 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
       });
       if (!book) return;
       onSection(quickEntry ? "records" : "overview");
-      setNotice("账本已创建。");
+      feedback("账本已创建。");
     } else if (editor.mode === "rename") {
       if (!(await run("ledger.books.update", { ...version(editor.book), name: form.get("name") }))) return;
-      setNotice("账本已重命名。");
+      feedback("账本已重命名。");
     } else {
       if (!(await run("ledger.books.remove", { ...version(editor.preview.book), confirmedName }))) return;
-      setNotice("账本已删除。");
+      feedback("账本已删除。");
     }
     setEditor(undefined);
   }
@@ -141,15 +141,15 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
   );
   const status = (
     <>
-      {notice && <p role="status">{notice}</p>}
-      {source && !current && <p role="status">原计划的账本已不可用。</p>}
-      {readOnly && <p role="status">当前 Vault 为只读。</p>}
-      {!editor && error && <p role="alert">{error}</p>}
+      {source && !current && <Banner>原计划的账本已不可用。</Banner>}
+      {readOnly && <Banner>当前 Vault 为只读。</Banner>}
+      {!editor && error && <Banner tone="danger">{error}</Banner>}
     </>
   );
 
   return (
     <div className="hu-module-layout" data-testid="ledger-module">
+      <WorkbenchToaster scope="ledger" />
       <LedgerHeader.Provider value={{ controls, status }}>
         {section === "backups" ? (
           <LedgerBackupsSection
@@ -158,7 +158,7 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
             readOnly={readOnly}
             restored={(book) => {
               setSource(undefined);
-              setNotice(`已恢复为新账本「${book.name}」。`);
+              feedback(`已恢复为新账本「${book.name}」。`);
               onSection("overview");
             }}
           />
