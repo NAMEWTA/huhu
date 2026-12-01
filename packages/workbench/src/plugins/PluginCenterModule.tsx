@@ -123,7 +123,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
       <div className="hu-view-content">
         <PageHead
           title={TITLE[section] ?? "插件中心"}
-          description="内置功能随应用交付，外部扩展独立管理。两类插件均使用统一的权限与生命周期。"
+          description={section === "discover" ? "扩展在独立进程里运行，只能调用你授权的 Huhu 能力。卸载默认保留扩展数据。" : "内置功能随应用交付，外部扩展独立管理。两类插件均使用统一的权限与生命周期。"}
           actions={
             <>
               <Button icon={RefreshCw} onClick={() => void refresh()}>

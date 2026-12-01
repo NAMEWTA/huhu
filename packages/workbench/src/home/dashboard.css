@@ -31,11 +31,178 @@
     min-inline-size: 0;
     min-block-size: 0;
     flex-direction: column;
-    overflow: auto;
+    container: dashboard-tile / inline-size;
   }
 
   .hu-dashboard-tile > .hu-dashboard-widget {
+    flex: 1 1 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+
+  .hu-dashboard-widget > :is(.hu-panel-frame, .hu-card) {
+    block-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
+  }
+
+  .hu-dashboard-widget .home-widget,
+  .hu-dashboard-widget .hu-home-task-card,
+  .hu-dashboard-widget .hu-dashboard-habits,
+  .hu-dashboard-widget .hu-focus-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hu-dashboard-widget :is(.home-widget, .hu-home-task-card, .hu-dashboard-habits) > * {
+    flex-shrink: 0;
+  }
+
+  .hu-dashboard-widget .hu-home-task-card,
+  .hu-dashboard-widget .hu-dashboard-habits {
     flex: 1 0 auto;
+  }
+
+  .hu-dashboard-widget .hu-card-footer-link {
+    margin-block-start: auto;
+  }
+
+  .home-widget > .shell-card-head + .hu-card-footer-link:last-child {
+    border-block-start: 0;
+    flex: 1;
+  }
+
+  .hu-dashboard-habits > form {
+    margin-block-start: auto;
+  }
+
+  .hu-dashboard-widget .shell-timer-display {
+    margin-block-start: auto;
+  }
+
+  .hu-dashboard-widget .hu-timer-buttons {
+    margin-block-end: auto;
+  }
+
+  .hu-dashboard-metrics {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-auto-rows: 1fr;
+    block-size: 100%;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+  }
+
+  .hu-dashboard-metrics > button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    padding: var(--space-1) var(--space-3);
+    border-inline-end: 1px solid var(--line);
+    text-align: start;
+  }
+
+  .hu-dashboard-metrics > button:last-child {
+    border-inline-end: 0;
+  }
+
+  .hu-dashboard-metrics > button:hover {
+    background: var(--muted-bg);
+  }
+
+  .hu-dashboard-metrics > button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .hu-dashboard-metrics > button > svg {
+    color: var(--muted);
+    flex: none;
+  }
+
+  .hu-dashboard-metric-value {
+    flex: 1;
+    min-inline-size: 0;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+
+  .hu-dashboard-metric-value > span {
+    display: block;
+  }
+
+  .hu-dashboard-metric-value > strong {
+    color: var(--text);
+    font-size: var(--fs-page);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .hu-dashboard-metric-value small {
+    margin-inline-start: var(--space-1);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    font-weight: 400;
+  }
+
+  @container dashboard-tile (max-width: 620px) {
+    .hu-dashboard-metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-flow: row;
+    }
+
+    .hu-dashboard-metrics:has(> :only-child) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .hu-dashboard-metrics > button {
+      min-block-size: 30px;
+      padding-block: 0;
+    }
+
+    .hu-dashboard-metrics > button:nth-child(even) {
+      border-inline-end: 0;
+    }
+
+    .hu-dashboard-metrics > button:nth-child(n + 3) {
+      border-block-start: 1px solid var(--line);
+    }
+
+    .hu-dashboard-metrics > button > svg:last-child {
+      display: none;
+    }
+
+    .hu-dashboard-metric-value {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-1);
+      justify-content: space-between;
+    }
+
+    .hu-dashboard-metric-value > strong {
+      font-size: var(--fs-body);
+    }
+  }
+
+  @container dashboard-tile (max-width: 350px) {
+    .hu-dashboard-metrics > button > svg {
+      display: none;
+    }
+  }
+
+  .hu-dashboard-canvas[data-dashboard-narrow] .hu-dashboard-widget {
+    flex-basis: auto;
+    grid-template-rows: auto;
+  }
+
+  .hu-dashboard-canvas[data-dashboard-narrow] .hu-dashboard-metrics {
+    min-block-size: 76px;
   }
 
   .hu-dashboard-card-controls {
@@ -44,10 +211,17 @@
     gap: 4px;
     padding: 3px 8px;
     background: var(--panel);
+    border-radius: var(--radius-control);
   }
 
   .hu-dashboard-card-controls > label {
     margin-inline-start: auto;
+  }
+
+  .hu-dashboard-card-controls > .hu-icon-btn {
+    inline-size: 28px;
+    block-size: 28px;
+    min-block-size: 28px;
   }
 
   .hu-dashboard-hidden-name {

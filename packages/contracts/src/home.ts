@@ -246,14 +246,14 @@ export const DashboardRecoveryResultSchema = z.strictObject({ view: DashboardVie
 export type DashboardRecoveryResult = z.infer<typeof DashboardRecoveryResultSchema>;
 
 const emptyWidgetConfig = z.strictObject({});
-function kernelWidget(id: string, title: string, description: string, w: number, h: number, minW = 2) {
+function kernelWidget(id: string, title: string, description: string, w: number, h: number, minW = 2, minH = 2) {
   return defineHomeWidget({
     owner: "kernel",
     id,
     title,
     description,
     defaultSize: { w, h },
-    minSize: { w: minW, h: 2 },
+    minSize: { w: minW, h: minH },
     maxSize: { w: DASHBOARD_COLUMNS, h: 6 },
     maxInstances: 1,
     defaultConfig: {},
@@ -263,7 +263,7 @@ function kernelWidget(id: string, title: string, description: string, w: number,
 }
 
 export const kernelHomeWidgets = {
-  metrics: kernelWidget("metrics", "概览", "查看待办、笔记、捕获与启用规则。", 6, 2, 3),
+  metrics: kernelWidget("metrics", "概览", "查看待办、笔记、捕获与启用规则。", 6, 1, 3, 1),
   focus: kernelWidget("focus", "专注", "开始专注并跟踪计时。", 3, 2),
   habits: kernelWidget("habits", "习惯", "查看和记录今天的习惯。", 3, 2),
   activity: kernelWidget("activity", "最近活动", "查看工作区最近的活动。", 3, 3),
@@ -272,9 +272,9 @@ export const kernelHomeWidgets = {
 export function defaultDashboardBoard(): DashboardBoard {
   const defaults = [
     { instanceId: "default-metrics", widgetType: "widget:kernel:metrics", x: 0, y: 0, ...kernelHomeWidgets.metrics.defaultSize },
-    { instanceId: "default-tasks", widgetType: "widget:tasks:tasks", x: 0, y: 2, w: 3, h: 3 },
-    { instanceId: "default-notes", widgetType: "widget:notes:recent", x: 3, y: 2, w: 3, h: 3 },
-    { instanceId: "default-focus", widgetType: "widget:kernel:focus", x: 0, y: 5, ...kernelHomeWidgets.focus.defaultSize },
+    { instanceId: "default-tasks", widgetType: "widget:tasks:tasks", x: 0, y: 1, w: 3, h: 3 },
+    { instanceId: "default-notes", widgetType: "widget:notes:recent", x: 3, y: 1, w: 3, h: 3 },
+    { instanceId: "default-focus", widgetType: "widget:kernel:focus", x: 0, y: 4, ...kernelHomeWidgets.focus.defaultSize },
   ] as const;
   return {
     schemaVersion: DASHBOARD_SCHEMA_VERSION,

@@ -147,10 +147,11 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
   const summary = useCapability<Summary>("home.summary");
   const data = summary.data;
   if (!data || summary.isError) return <WidgetReadStatus title={title || kernelHomeWidgets.metrics.title} failed={summary.isError} retry={() => void summary.refetch()} />;
-  const metric = (testId: string, icon: ReactNode, tone: string, [label, unit]: readonly [string, string], value: number, target: string) => (
+  if (!Object.values(data.enabled).some(Boolean)) return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
+  const metric = (testId: string, icon: ReactNode, [label, unit]: readonly [string, string], value: number, target: string) => (
     <button type="button" data-testid={testId} onClick={() => onNavigate(target)}>
-      <span className={`shell-metric-icon ${tone}`}>{icon}</span>
-      <div>
+      {icon}
+      <div className="hu-dashboard-metric-value">
         <span>{label}</span>
         <strong>
           {value}
@@ -161,11 +162,11 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
     </button>
   );
   return (
-    <div className="shell-overview-metrics">
-      {data.enabled.tasks ? metric("card-open", <ListTodo size={19} aria-hidden />, "amber", tHome.metrics.tasks, data.tasksOpen, "tasks") : null}
-      {data.enabled.notes ? metric("card-notes", <FileText size={19} aria-hidden />, "violet", tHome.metrics.notes, data.notes, "notes") : null}
-      {data.enabled.inbox ? metric("card-inbox", <Inbox size={19} aria-hidden />, "blue", tHome.metrics.inbox, data.inboxPending, "inbox") : null}
-      {data.enabled.automations ? metric("card-rules", <RefreshCw size={19} aria-hidden />, "green", tHome.metrics.rules, data.rulesEnabled, "automations") : null}
+    <div className="hu-dashboard-metrics">
+      {data.enabled.tasks ? metric("card-open", <ListTodo size={19} aria-hidden />, tHome.metrics.tasks, data.tasksOpen, "tasks") : null}
+      {data.enabled.notes ? metric("card-notes", <FileText size={19} aria-hidden />, tHome.metrics.notes, data.notes, "notes") : null}
+      {data.enabled.inbox ? metric("card-inbox", <Inbox size={19} aria-hidden />, tHome.metrics.inbox, data.inboxPending, "inbox") : null}
+      {data.enabled.automations ? metric("card-rules", <RefreshCw size={19} aria-hidden />, tHome.metrics.rules, data.rulesEnabled, "automations") : null}
     </div>
   );
 }

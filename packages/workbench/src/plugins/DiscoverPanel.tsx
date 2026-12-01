@@ -77,11 +77,10 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
   return (
     <div className="hu-discover" data-testid="plugin-discover">
       {error && !pending ? <Banner tone="danger">{error}</Banner> : null}
-      <div className="row">
-        <div className="hu-flex-fill">
-          <h2>外部扩展</h2>
-          <p className="hu-hint-text">扩展在独立进程里运行，只能通过你授权的权限调用 Huhu 的能力。卸载默认保留扩展数据。</p>
-        </div>
+      <div className="hu-discover-toolbar">
+        <search className="hu-discover-search">
+          <SearchBox value={query} onChange={setQuery} placeholder="搜索扩展" />
+        </search>
         {h ? (
           <>
             <Button
@@ -115,9 +114,6 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
           </>
         ) : null}
       </div>
-      <search className="hu-discover-search">
-        <SearchBox value={query} onChange={setQuery} placeholder="搜索扩展" />
-      </search>
       {examples.isPending && <Banner>正在读取示例扩展…</Banner>}
       {examples.isError && (
         <Banner tone="danger" action={<Button onClick={() => void examples.refetch()}>重试</Button>}>

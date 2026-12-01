@@ -807,11 +807,11 @@ test("首页看板：宽屏拖动与缩放预览保持草稿，退出拖动恢�
     await begin(move);
     await expectGeometry(focus, "x", original.x + stride);
     await page.mouse.up();
-    await expect(board.getByRole("status")).toContainText("专注，第 2 列，第 6 行，3 × 2。");
+    await expect(board.getByRole("status")).toContainText("专注，第 2 列，第 5 行，3 × 2。");
     await begin(resize);
     await expectGeometry(focus, "width", original.width + stride);
     await page.mouse.up();
-    await expect(board.getByRole("status")).toContainText("专注，第 2 列，第 6 行，4 × 2。");
+    await expect(board.getByRole("status")).toContainText("专注，第 2 列，第 5 行，4 × 2。");
     await begin(move);
     await expectGeometry(focus, "x", original.x + stride * 2);
     await page.keyboard.press("Escape");
@@ -825,7 +825,7 @@ test("首页看板：宽屏拖动与缩放预览保持草稿，退出拖动恢�
     expect(existsSync(file)).toBe(false);
     await board.getByTestId("home-dashboard-save").click();
     await expect(board.getByRole("status")).toContainText("布局已保存");
-    expect(JSON.parse(readFileSync(file, "utf8")).layout).toContainEqual({ instanceId: "default-focus", x: 1, y: 5, w: 4, h: 2 });
+    expect(JSON.parse(readFileSync(file, "utf8")).layout).toContainEqual({ instanceId: "default-focus", x: 1, y: 4, w: 4, h: 2 });
   } finally {
     if (!page.isClosed())
       await page
@@ -865,7 +865,7 @@ test("首页看板：跨格停住时预览与松手落点一致", async () => {
     }
     await expect(placeholder).toBeHidden();
     await expect.poll(async () => Math.abs(((await focus.boundingBox())?.x ?? Infinity) - (origin.x + stride))).toBeLessThanOrEqual(2);
-    await expect(board.getByRole("status")).toContainText("专注，第 2 列，第 6 行，3 × 2。");
+    await expect(board.getByRole("status")).toContainText("专注，第 2 列，第 5 行，3 × 2。");
     expect(existsSync(path.join(vault, ".huhu/home/widgets.json"))).toBe(false);
   } finally {
     if (!page.isClosed()) {
@@ -922,12 +922,12 @@ test("首页看板：触摸中断回滚，下一次拖动可保存并在重载�
       await expect(save).toBeDisabled();
       expect(existsSync(file)).toBe(false);
       await drag("touchEnd");
-      await expect(board.getByRole("status")).toContainText("专注，第 2 列，第 6 行，3 × 2。");
+      await expect(board.getByRole("status")).toContainText("专注，第 2 列，第 5 行，3 × 2。");
       await expectX(origin + stride);
       expect(existsSync(file)).toBe(false);
       await save.click();
       await expect(board.getByRole("status")).toContainText("布局已保存");
-      const position = { instanceId: "default-focus", x: 1, y: 5, w: 3, h: 2 };
+      const position = { instanceId: "default-focus", x: 1, y: 4, w: 3, h: 2 };
       expect(JSON.parse(readFileSync(file, "utf8")).layout).toContainEqual(position);
       await page.reload();
       const call = await caller(page);
@@ -1185,7 +1185,7 @@ test("首页看板：预览已知格式的布局修复，核对版本并保全�
     const repaired = JSON.parse(readFileSync(file, "utf8"));
     expect(repaired.revision).not.toBe("invalid-geometry-2");
     expect(repaired.instances).toEqual(original.instances);
-    expect(repaired.layout).toContainEqual({ instanceId: "default-focus", x: 0, y: 5, w: 3, h: 2 });
+    expect(repaired.layout).toContainEqual({ instanceId: "default-focus", x: 0, y: 4, w: 3, h: 2 });
     await page.reload();
     await expect(page.getByTestId("home-customize")).toBeVisible();
     await expect(dashboard.locator('[data-instance-id="default-focus"]')).toBeVisible();

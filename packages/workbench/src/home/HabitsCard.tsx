@@ -32,8 +32,7 @@ export function HabitsCard() {
   if (!habits.data || habits.isError) return <WidgetReadStatus title={tHome.habits.title} failed={habits.isError} retry={() => void habits.refetch()} />;
   const list = habits.data.habits;
   return (
-    <div data-testid="card-habits" aria-label={tHome.habits.title}>
-      <div className="shell-habit-divider" />
+    <div className="hu-dashboard-habits" data-testid="card-habits" aria-label={tHome.habits.title}>
       <div className="shell-habit-title">
         {tHome.focusCard.habits}{" "}
         <span>
