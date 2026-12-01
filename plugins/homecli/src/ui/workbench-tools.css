@@ -619,6 +619,18 @@
   .homecli-hc-preparation {
     padding-inline: 8px;
   }
+  .homecli-commit-message {
+    margin: 0;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--muted-bg);
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-block-size: 8lh;
+    overflow: auto;
+  }
   .homecli-scoped-terminal {
     position: relative;
     height: 100%;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog } from "@huhu/ui";
-import { useEngine } from "@huhu/workbench";
+import { host, useEngine } from "@huhu/workbench";
 
 type Status = {
   host: string;
@@ -11,6 +11,7 @@ type Status = {
   ownership: "owned" | "borrowed" | "shared";
 };
 const progress = { checking: 1, waiting: 1, download: 2, install: 3, handshake: 4 } as const;
+const officialPage = "https://github.com/herdrdev/herdr-core";
 const wording = { checking: "检查宿主", waiting: "等待宿主安装锁", download: "下载官方安装器", install: "运行官方 HC 安装或更新", handshake: "核对 Core 握手" } as const;
 
 export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop: boolean; compact?: boolean; onReady?(): void }) {
@@ -79,6 +80,7 @@ export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop
 
   if (compact && (!status || ready)) return null;
   const phase = status?.phase ?? "idle";
+  const missing = !!status && !status.executable;
   const step = phase in progress ? progress[phase as keyof typeof progress] : undefined;
   return (
     <section className={compact ? "homecli-hc-preparation" : "hu-settings-section hu-card"} aria-label={compact ? "HC 宿主" : "运行时 Herdr Core"} data-testid={compact ? undefined : "homecli-core-row"}>
@@ -117,11 +119,24 @@ export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop
         </div>
       ) : null}
       {error || status?.reason ? <p role="alert">{error ?? status?.reason}</p> : null}
+      {missing && step === undefined ? <p className="homecli-tools-muted">homecli 通过官方 HC 管理本机与远程机器上的终端和 Agent。安装由官方用户级安装器完成，不修改系统目录；已安装且兼容的版本不会再次安装。</p> : null}
       {desktop && step === undefined && (!compact || !ready) ? (
         <div className="row">
-          <Button disabled={busy} onClick={() => void run("prepare")}>
-            重新检测 HC
+          <Button variant={missing ? "primary" : "secondary"} disabled={busy} data-testid={missing ? "homecli-hc-install" : undefined} onClick={() => void run("prepare")}>
+            {missing ? "安装 HC" : "重新检测 HC"}
           </Button>
+          {missing ? (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                const external = host()?.openExternal;
+                if (external) void external(officialPage).catch(() => undefined);
+                else window.open(officialPage, "_blank", "noopener,noreferrer");
+              }}
+            >
+              官方安装说明
+            </Button>
+          ) : null}
           {!compact && status?.ownership !== "borrowed" && status?.daemon ? (
             <Button disabled={busy} data-testid="homecli-core-restart" onClick={() => setConfirm("restart")}>
               重启 Core

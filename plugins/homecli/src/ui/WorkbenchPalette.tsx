@@ -48,6 +48,7 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
         <input
           className="hu-input"
           type="search"
+          placeholder={mode === "commands" ? "输入命令或快捷键…" : "搜索 Space、终端或会话历史…"}
           aria-label={mode === "commands" ? "搜索命令" : "搜索工作区或 Agent"}
           value={query}
           onChange={(event) => {
