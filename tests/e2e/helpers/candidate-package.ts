@@ -94,7 +94,40 @@ export async function confirmCandidate(app: ElectronApplication, page: Page) {
 /** Only display, tooling and the caller's isolated Secret Service cross into a fixture. */
 export function candidateEnvironment(): Record<string, string> {
   const env: Record<string, string> = {};
-  for (const key of ["PATH", "DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "LANG", "LC_ALL", "TZ", "HUHU_CODEX_DISPATCH_BIN"]) {
+  const keys = [
+    "PATH",
+    "DISPLAY",
+    "XAUTHORITY",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "LANG",
+    "LC_ALL",
+    "TZ",
+    "HUHU_CODEX_DISPATCH_BIN",
+    ...(process.platform === "win32"
+      ? [
+          "SystemRoot",
+          "SystemDrive",
+          "WINDIR",
+          "ComSpec",
+          "PATHEXT",
+          "TEMP",
+          "TMP",
+          "ProgramData",
+          "ProgramFiles",
+          "ProgramFiles(x86)",
+          "ProgramW6432",
+          "CommonProgramFiles",
+          "USERNAME",
+          "USERDOMAIN",
+          "OS",
+          "NUMBER_OF_PROCESSORS",
+          "PROCESSOR_ARCHITECTURE",
+          "PROCESSOR_ARCHITEW6432",
+          "PSModulePath",
+        ]
+      : []),
+  ];
+  for (const key of keys) {
     if (process.env[key] !== undefined) env[key] = process.env[key];
   }
   return env;

@@ -39,7 +39,7 @@ async function start(
     // macOS Keychain finds the default keychain through HOME. Tests that save credentials keep the real HOME there.
     HOME: options.systemKeychain && process.platform === "darwin" && process.env["HOME"] ? process.env["HOME"] : path.join(profile, "home"),
     USERPROFILE: path.join(profile, "home"),
-    ...(process.platform === "win32" ? { LOCALAPPDATA: path.join(profile, "localappdata") } : {}),
+    ...(process.platform === "win32" ? { LOCALAPPDATA: path.join(profile, "localappdata"), APPDATA: path.join(profile, "appdata") } : {}),
     XDG_RUNTIME_DIR: path.join(profile, "runtime"),
     XDG_CONFIG_HOME: path.join(profile, "config"),
     XDG_DATA_HOME: path.join(profile, "data"),
@@ -50,7 +50,7 @@ async function start(
     PI_CODING_AGENT_DIR: path.join(profile, "pi"),
     PI_CODING_AGENT_SESSION_DIR: path.join(profile, "pi-sessions"),
   };
-  for (const directory of ["home", "localappdata", "runtime", "config", "data", "state", "cache", "codex", "claude", "pi", "pi-sessions"]) mkdirSync(path.join(profile, directory), { mode: 0o700 });
+  for (const directory of ["home", "localappdata", "appdata", "runtime", "config", "data", "state", "cache", "codex", "claude", "pi", "pi-sessions"]) mkdirSync(path.join(profile, directory), { mode: 0o700 });
   const executablePath = candidateAcceptance ? (await candidatePackage()).executablePath : EXE!;
   const app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${path.join(profile, "desktop")}`], env });
   const page = await app.firstWindow();
