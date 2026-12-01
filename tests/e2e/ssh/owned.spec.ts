@@ -15,7 +15,7 @@ import type { z } from "zod";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { ownedArchiveFixture } from "../../../plugins/ssh/test/owned-archive-fixture.js";
 import { openApp } from "../helpers/launch.js";
-import { desktopCall } from "./workbench.js";
+import { desktopCall, sshSidebar } from "./workbench.js";
 
 const run = promisify(execFile);
 const connect = "ssh.connect";
@@ -154,10 +154,13 @@ for (const entry of ["CLI", "HTTP MCP"]) {
 
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
       const moduleView = page.getByTestId("ssh-module");
-      await moduleView.getByRole("button", { name: /^外部终端回环夹具 / }).click();
+      await (
+        await sshSidebar(page)
+      )
+        .getByRole("button", { name: /^外部终端回环夹具 / })
+        .first()
+        .click();
       await expect(moduleView.getByRole("heading", { name: "外部工具连接" })).toBeVisible();
-      await moduleView.getByRole("tab", { name: "交互终端", exact: true }).click();
-      await expect(moduleView.getByRole("heading", { name: "外部工具终端" })).toBeVisible();
       await moduleView.getByRole("button", { name: new RegExp(firstId) }).click();
       await expect.poll(() => closed).toBe(1);
 

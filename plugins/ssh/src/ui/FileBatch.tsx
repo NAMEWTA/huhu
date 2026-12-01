@@ -19,9 +19,9 @@ type FileDrag = {
 export type FileBatchSelection = {
   names: string[];
   disabled: boolean;
-  canDrag: boolean;
+  canDrag?: boolean;
   toggle: (name: string) => void;
-  handle: (name: string) => {
+  handle?: (name: string) => {
     onPointerDown: (event: HandleEvent) => void;
     onPointerMove: (event: HandleEvent) => void;
     onPointerUp: (event: HandleEvent) => void;

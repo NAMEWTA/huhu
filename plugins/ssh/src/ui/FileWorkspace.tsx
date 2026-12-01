@@ -1,8 +1,8 @@
 import { Button, EmptyState, PageHead } from "@huhu/ui";
 import { host, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useState } from "react";
-import type { FileDirectory, FileSession } from "../shared/files.js";
 import { sshFileWindowUrl } from "../shared/file-window.js";
+import type { FileDirectory, FileSession } from "../shared/files.js";
 import { FilesPanel } from "./FilesPanel.js";
 import { FileTable } from "./FileTable.js";
 import { TransferCenter } from "./TransferCenter.js";
@@ -25,7 +25,25 @@ function source(session: FileSession) {
   return `${session.user}@${session.host.includes(":") ? `[${session.host}]` : session.host}:${session.port}`;
 }
 
-export function AttachedFiles({ hostId, shellId, onOpen, title, followDirectory = false }: { hostId: string; shellId?: string | null; onOpen: (session: FileSession) => void | Promise<void>; title?: string; followDirectory?: boolean }) {
+export function AttachedFiles({
+  hostId,
+  shellId,
+  onOpen,
+  title,
+  followDirectory = false,
+  onSession,
+  onSftpReady,
+  compact = false,
+}: {
+  hostId: string;
+  shellId?: string | null;
+  onOpen: (session: FileSession) => void | Promise<void>;
+  title?: string;
+  followDirectory?: boolean;
+  onSession?: (session: FileSession) => void;
+  onSftpReady?: (ready: boolean) => void;
+  compact?: boolean;
+}) {
   const engine = useEngine();
   const [session, setSession] = useState<FileSession>();
   const [error, setError] = useState("");
@@ -58,6 +76,10 @@ export function AttachedFiles({ hostId, shellId, onOpen, title, followDirectory 
     }
   });
 
+  useEffect(() => {
+    if (session) onSession?.(session);
+  }, [session, onSession]);
+
   async function openIndependent() {
     if (!session || opening) return;
     setOpening(true);
@@ -72,7 +94,7 @@ export function AttachedFiles({ hostId, shellId, onOpen, title, followDirectory 
   }
 
   return (
-    <>
+    <div className={compact ? "ssh-attached-files" : undefined}>
       {error && <p role="alert">{error}</p>}
       {session ? (
         <FilesPanel
@@ -80,17 +102,19 @@ export function AttachedFiles({ hostId, shellId, onOpen, title, followDirectory 
           session={session}
           title={title}
           search
+          compact={compact}
+          onSftpReady={onSftpReady}
           followDirectory={followDirectory}
           toolbar={
             <Button loading={opening} disabled={session.state !== "ready"} onClick={() => void openIndependent()}>
-              打开独立双栏
+              {compact ? "在新页签打开独立文件视图" : "打开独立双栏"}
             </Button>
           }
         />
       ) : (
         !error && <p role="status">正在绑定文件会话…</p>
       )}
-    </>
+    </div>
   );
 }
 
@@ -202,142 +226,80 @@ function LocalFiles({ id }: { id: string }) {
 export function SshFileWindow({ id }: { id: string }) {
   return (
     <div className="ssh-file-window">
-      <FileWorkspace active selectedId={id} seed={null} select={() => undefined} />
+      <FileWorkspace active selectedId={id} seed={null} />
     </div>
   );
 }
 
-export function FileWorkspace({ active, selectedId, seed, select, onBack }: { active: boolean; selectedId: string; seed: FileSession | null; select: (id: string) => void; onBack?: () => void }) {
+export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { active: boolean; selectedId: string; seed: FileSession | null; onClose?: () => void; focus?: { id: string; path: string } | undefined }) {
   const engine = useEngine();
   const { remoteOnLeft } = useDevicePreferences();
   const qc = useQueryClient();
   const sessions = useCapability<FileSession[]>("ssh.fileSessions.list", {});
   const [error, setError] = useState("");
-  const [reversed, setReversed] = useState<Record<string, boolean>>({});
+  const [reverse, setReverse] = useState(false);
   const [transfers, showTransfers] = useState(false);
-  useEffect(() => {
-    if (seed) showTransfers(false);
-  }, [seed]);
-  const [fileFocus, setFileFocus] = useState<{ id: string; path: string }>();
-  const standalone = onBack === undefined;
-  const visibleSessions = sessions.data?.filter((session) => !standalone || session.fileSessionId === selectedId);
-  const current = sessions.data?.find(({ fileSessionId }) => fileSessionId === selectedId) ?? (sessions.isFetching && seed?.fileSessionId === selectedId ? seed : undefined);
+  const [location, setLocation] = useState<{ id: string; path: string }>();
+  const current = sessions.data?.find(({ fileSessionId }) => fileSessionId === selectedId) ?? (seed?.fileSessionId === selectedId && !sessions.isFetchedAfterMount ? seed : undefined);
+  const refresh = () => qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.fileSessions.list"] });
   useEffect(() => {
     if (active) void qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.fileSessions.list"] });
-  }, [active, selectedId, qc, engine.vaultId, seed]);
+  }, [active, qc, engine.vaultId, selectedId, seed]);
   useEngineEvents((event) => {
-    if (event.type === "ssh.connectionChanged" || (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "ssh-external-file-session")) {
-      void qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.fileSessions.list"] });
-    }
+    if (event.type === "ssh.connectionChanged" || (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "ssh-external-file-session")) void refresh();
   });
 
-  async function close(id: string) {
+  async function close() {
     setError("");
     try {
-      await engine.call("ssh.fileSessions.close", { fileSessionId: id }, { write: true });
-      select("");
-      await sessions.refetch();
-    } catch (error) {
-      if (error instanceof Error) setError(error.message);
+      await engine.call("ssh.fileSessions.close", { fileSessionId: selectedId }, { write: true });
+      await refresh();
+      onClose?.();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     }
   }
+
+  const path = focus?.id === selectedId ? focus : location?.id === selectedId ? location : undefined;
+  const remoteFirst = reverse ? !remoteOnLeft : remoteOnLeft;
+  const panes = current && current.source !== "external" ? [<LocalFiles key="local" id={selectedId} />, <FilesPanel key="remote" session={current} focus={path} />] : [];
+  if (remoteFirst) panes.reverse();
   return (
-    <div className="ssh-file-view" hidden={!active}>
-      <div className="hu-module-layout hu-execution-module" data-testid="ssh-file-workspace">
-        {onBack && (
-          <aside className="hu-resource-pane" aria-label="独立文件会话">
-            <div className="hu-resource-head">
-              <Button variant="ghost" onClick={onBack}>
-                返回 SSH
-              </Button>
-              {localPicker() && (
-                <Button variant="ghost" aria-pressed={transfers} onClick={() => showTransfers(true)}>
-                  传输中心
-                </Button>
-              )}
-            </div>
-            <div className="hu-resource-list">
-              {sessions.data?.map((session) => (
-                <button
-                  key={session.fileSessionId}
-                  className="ssh-resource-row"
-                  type="button"
-                  aria-current={!transfers && session.fileSessionId === selectedId}
-                  onClick={() => {
-                    select(session.fileSessionId);
-                    showTransfers(false);
-                  }}
-                >
-                  <strong>{session.name}</strong>
-                  <span>{session.source === "external" ? "外部工具会话" : session.state === "ready" ? "原连接在线" : "原连接已断开"}</span>
-                </button>
-              ))}
-            </div>
-          </aside>
-        )}
-        <main className="hu-view-content">
-          <PageHead title="独立文件会话" />
-          <div className="hu-scroll ssh-pad">
-            {(error || sessions.error) && <p role="alert">{error || sessions.error?.message}</p>}
-            {active && transfers && (
-              <TransferCenter
-                onOrigin={(session) => {
-                  setFileFocus({ id: session.fileSessionId, path: session.transferPath });
-                  select(session.fileSessionId);
-                  showTransfers(false);
-                  void sessions.refetch();
-                }}
-              />
+    <section className="ssh-independent-view" aria-label="独立文件视图" data-testid="ssh-file-workspace">
+      <PageHead title={current ? `文件 · ${current.name}` : "独立文件视图"} actions={!onClose && <Button onClick={() => showTransfers(!transfers)}>传输中心</Button>} />
+      {(error || sessions.error) && <p role="alert">{error || sessions.error?.message}</p>}
+      {transfers && (
+        <TransferCenter
+          onOrigin={(item) => {
+            setLocation({ id: item.fileSessionId, path: item.transferPath });
+            showTransfers(false);
+            void refresh();
+          }}
+        />
+      )}
+      {!transfers && !current && !sessions.isPending && <EmptyState title="原文件会话已结束" />}
+      {current && (
+        <section hidden={transfers} data-file-session-id={selectedId} data-connection-id={current.connectionId} data-testid="ssh-independent-files" aria-label={current.name}>
+          <p>
+            <code>{source(current)}</code> · <span role="status">{current.state === "ready" ? "原连接在线" : "原连接已断开，远端操作已停用"}</span>
+          </p>
+          {current.shellId && (
+            <p>
+              来源 Shell <code>{current.shellId}</code>
+            </p>
+          )}
+          <div className="ssh-workspace-controls">
+            {panes.length > 0 && <Button onClick={() => setReverse(!reverse)}>交换左右位置</Button>}
+            {onClose && !host() && (
+              <a href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: selectedId })} target="_blank" rel="noopener noreferrer">
+                在浏览器新标签页打开
+              </a>
             )}
-            {!transfers && !current && !sessions.isPending && <EmptyState title={standalone ? "原文件会话已结束" : "从已连接的主机或分栏打开独立双栏"} />}
-            {!transfers && current?.source === "external" && (
-              <section>
-                <h2>外部工具文件会话 · {current.name}</h2>
-                <p>
-                  <code>{source(current)}</code>
-                </p>
-                <Button onClick={() => void close(current.fileSessionId)}>关闭外部文件会话</Button>
-              </section>
-            )}
-            {visibleSessions?.map((session) => {
-              if (session.source === "external") return null;
-              const panes = [<LocalFiles key="local" id={session.fileSessionId} />, <FilesPanel key="remote" session={session} focus={fileFocus?.id === session.fileSessionId ? fileFocus : undefined} />];
-              const remoteFirst = reversed[session.fileSessionId] ?? remoteOnLeft;
-              if (remoteFirst) panes.reverse();
-              return (
-                <section
-                  key={session.fileSessionId}
-                  hidden={transfers || session.fileSessionId !== selectedId}
-                  data-file-session-id={session.fileSessionId}
-                  data-connection-id={session.connectionId}
-                  data-testid="ssh-independent-files"
-                  aria-label={session.name}
-                >
-                  <h2>
-                    {session.name} · <code>{source(session)}</code>
-                  </h2>
-                  <p role="status">{session.state === "ready" ? "原连接在线" : "原连接已断开，远端操作已停用"}</p>
-                  {session.shellId && (
-                    <p>
-                      来源 Shell <code>{session.shellId}</code>
-                    </p>
-                  )}
-                  <div className="ssh-workspace-controls">
-                    <Button onClick={() => setReversed((current) => ({ ...current, [session.fileSessionId]: !remoteFirst }))}>交换左右位置</Button>
-                    {!standalone && !host() && session.fileSessionId === selectedId && (
-                      <a href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: session.fileSessionId })} target="_blank" rel="noopener noreferrer">
-                        在浏览器新标签页打开
-                      </a>
-                    )}
-                    <Button onClick={() => void close(session.fileSessionId)}>关闭独立文件视图</Button>
-                  </div>
-                  {localPicker() ? <FileBatchProvider session={session}>{panes}</FileBatchProvider> : <div className="ssh-file-columns">{panes}</div>}
-                </section>
-              );
-            })}
+            <Button onClick={() => void close()}>{current.source === "external" ? "关闭外部文件会话" : "关闭独立文件视图"}</Button>
           </div>
-        </main>
-      </div>
-    </div>
+          {panes.length > 0 && (localPicker() ? <FileBatchProvider session={current}>{panes}</FileBatchProvider> : <div className="ssh-file-columns">{panes}</div>)}
+        </section>
+      )}
+    </section>
   );
 }

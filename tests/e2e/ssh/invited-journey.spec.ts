@@ -2,7 +2,7 @@ import { chromium, expect, test, type Browser } from "@playwright/test";
 import type { ManagedHostView } from "../../../plugins/ssh/src/engine/auth-profile.js";
 import { startWorkbenchTopology } from "../../../plugins/ssh/test/workbench-topology.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSessionPanel, sshSidebar } from "./workbench.js";
 
 test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端文件边界", async () => {
   test.skip(!browserBinary || process.platform === "win32", "需要 Chromium 和隔离的 Unix socket 夹具");
@@ -20,14 +20,17 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
     const ssh = web.getByTestId("ssh-module");
     const form = web.getByTestId("ssh-host-dialog");
     for (const [index, node] of topology.nodes.entries()) {
-      await ssh.getByRole("button", { name: "新增 SSH 主机", exact: true }).click();
+      await (await sshSidebar(web)).getByRole("button", { name: "新建主机", exact: true }).click();
       await form.getByLabel("显示名称").fill(node.name);
       await form.getByLabel("主机名或 IP").fill(node.host);
       await form.getByLabel("端口", { exact: true }).fill(String(node.port));
       await form.getByLabel("用户名").fill(node.user);
       await form.getByLabel("密码", { exact: true }).fill(node.password);
       await expect(form.getByRole("button", { name: "仅内存临时连接" })).toHaveCount(0);
-      if (index > 0) await form.getByLabel("添加跳板").selectOption({ label: topology.nodes[index - 1]!.name + "（" + topology.nodes[index - 1]!.host + "）" });
+      if (index > 0) {
+        await form.getByRole("radio", { name: "经跳板" }).check();
+        await form.getByLabel("添加跳板").selectOption({ label: topology.nodes[index - 1]!.name + " · " + topology.nodes[index - 1]!.host });
+      }
       await form.getByTestId("ssh-host-save").click();
       await expect(form).toBeHidden();
     }
@@ -49,19 +52,20 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
       await review.getByRole("button", { name: "信任并连接", exact: true }).click();
     }
     await expect(ssh.getByRole("button", { name: "断开", exact: true })).toBeVisible();
-    await ssh.getByRole("tab", { name: "交互终端", exact: true }).click();
-    await ssh.getByRole("button", { name: "新建终端", exact: true }).first().click();
     await expect(ssh.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-    await ssh.getByRole("tab", { name: "文件", exact: true }).click();
+    await sshSessionPanel(web, "文件");
     const files = ssh.getByTestId("files-panel");
     await expect(files.getByTestId("files-upload-from")).toHaveCount(0);
     const bytes = Buffer.from([0, 255, 21]);
-    await files.getByLabel("浏览器客户端文件").setInputFiles({ name: "隔离 D.bin", mimeType: "application/octet-stream", buffer: bytes });
-    await files.getByRole("button", { name: "从浏览器上传" }).click();
-    await expect(files.getByText("已发布 1 个文件。", { exact: true })).toBeVisible();
+    await files.getByRole("button", { name: "上传", exact: true }).click();
+    const upload = web.getByRole("dialog", { name: "上传文件", exact: true });
+    await upload.getByLabel("浏览器客户端文件").setInputFiles({ name: "隔离 D.bin", mimeType: "application/octet-stream", buffer: bytes });
+    await upload.getByRole("button", { name: "从浏览器上传" }).click();
+    await expect(upload.getByText("已发布 1 个文件。", { exact: true })).toBeVisible();
+    await upload.getByRole("button", { name: "关闭", exact: true }).click();
     expect(topology.nodes[3]!.server.fs.files.get("/home/test/隔离 D.bin")).toEqual(bytes);
 
-    await ssh.getByRole("button", { name: "端口转发", exact: true }).click();
+    await sshSessionPanel(web, "隧道");
     await web.getByRole("button", { name: "新建规则" }).click();
     const rule = web.getByRole("dialog", { name: "新建转发规则" });
     await rule.getByLabel("规则名称").fill("获邀 Web 监听");

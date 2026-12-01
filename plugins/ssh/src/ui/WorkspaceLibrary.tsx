@@ -90,7 +90,7 @@ export function WorkspaceLibrary({
   seed,
 }: {
   onHosts: () => void;
-  onFiles: (session?: FileSession) => void | Promise<void>;
+  onFiles: (session: FileSession) => void | Promise<void>;
   shown: boolean;
   connections: readonly ConnectionStatus[];
   seed?: { ids: string[]; temporary: boolean } | undefined;
@@ -281,9 +281,6 @@ export function WorkspaceLibrary({
         <div className="hu-resource-head">
           <Button variant="ghost" onClick={onHosts}>
             主机
-          </Button>
-          <Button variant="ghost" onClick={() => onFiles()}>
-            独立文件会话
           </Button>
         </div>
         <div className="hu-resource-list">

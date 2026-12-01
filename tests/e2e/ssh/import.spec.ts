@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, rmTree } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSetting } from "./workbench.js";
 
 const imports = [
   ["openssh", "config", "Host openssh\n HostName openssh.invalid\n User fixture\n Port 2222"],
@@ -33,6 +33,10 @@ const moduleView = (page: Page) => page.getByTestId("ssh-module");
 const hostList = (page: Page) => moduleView(page).getByRole("complementary", { name: "远程连接" });
 const modal = (page: Page) => page.getByTestId("ssh-import-dialog");
 const importButton = (page: Page) => moduleView(page).getByRole("button", { name: "导入主机", exact: true });
+const openImport = async (page: Page) => {
+  await sshSetting(page, "导入");
+  await importButton(page).click();
+};
 const submit = (page: Page) => modal(page).getByRole("button", { name: "导入所选主机" });
 
 async function openSsh(page: Page) {
@@ -42,7 +46,7 @@ async function openSsh(page: Page) {
 }
 
 async function preview(page: Page, format: string, file: string) {
-  await importButton(page).click();
+  await openImport(page);
   await modal(page).getByRole("combobox", { name: "来源格式" }).selectOption(format);
   const chooser = page.waitForEvent("filechooser");
   await modal(page).getByLabel("配置文件").click();
@@ -67,7 +71,7 @@ test("H3.4 OpenSSH 同步预览双向差异并保留命令文本", async () => {
     await app.evaluate(({ dialog }, selected) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [selected] })) as typeof dialog.showOpenDialog;
     }, file);
-    await page.getByRole("button", { name: "跳板路由", exact: true }).click();
+    await sshSetting(page, "跳板路由");
     await page.getByRole("button", { name: "OpenSSH 配置同步", exact: true }).click();
     await page.getByRole("button", { name: "选择配置文件", exact: true }).click();
     await expect(page.getByLabel("配置文件", { exact: true })).toHaveValue(file);
@@ -277,7 +281,7 @@ test("SSH Web 入口可查看已保存主机和分组，导入入口仅出现在
     await expect(web.getByText("Fixtures / Cat", { exact: true })).toBeVisible();
     await imported.click();
     await expect(importButton(tab)).toHaveCount(0);
-    for (const name of ["新增 SSH 主机", "编辑主机"]) {
+    for (const name of ["新建主机", "编辑"]) {
       await expect(web.getByRole("button", { name, exact: true })).toBeVisible();
     }
     for (const name of ["复制主机", "删除主机"]) {

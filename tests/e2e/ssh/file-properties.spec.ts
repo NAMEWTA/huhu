@@ -8,7 +8,7 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { localPosixCommand } from "../../../plugins/ssh/test/shell-relay-fixture.js";
 import { privilegedSftpCommand } from "../../../plugins/ssh/src/engine/privileged-sftp.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSetting, sshTool } from "./workbench.js";
 
 test("A09 desktop transfers a single file in both directions when SFTP is unavailable", async () => {
   test.skip(process.platform !== "linux" || !existsSync("/usr/bin/scp"), "Linux OpenSSH scp is required");
@@ -52,7 +52,7 @@ test("A09 desktop transfers a single file in both directions when SFTP is unavai
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "SCP 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /SCP 工作区.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();
@@ -112,7 +112,7 @@ test("A09 desktop sudo SFTP edits an actual root-owned file and leaves the shell
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "sudo 文件工作区", layout: { kind: "one" }, panes: [{ hostId }] });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /sudo 文件工作区.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();
@@ -176,7 +176,7 @@ test("A09 external editor copies text locally and writes back through the origin
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "外部编辑工作区", layout: { kind: "one" }, panes: [{ hostId }] });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /外部编辑工作区.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();
@@ -231,7 +231,7 @@ test("A08 Linux desktop creates, lists and extracts a ZIP over the bound SFTP co
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "ZIP 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /ZIP 工作区.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();
@@ -286,7 +286,7 @@ test("H6.2 工作台展示实际属性并在原 SFTP 会话中修改、移动和
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "属性验收", layout: { kind: "one" }, panes: [{ hostId }] });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /属性验收.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();
@@ -352,7 +352,7 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "浏览器文件工作区", layout: { kind: "one" }, panes: [{ hostId }] });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /浏览器文件工作区.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();
@@ -367,10 +367,10 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
     await web.goto(link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     await web.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await web.getByTestId("ssh-module").getByRole("button", { name: "独立文件会话", exact: true }).click();
+    await web.keyboard.press("Control+k");
     await web
-      .getByRole("complementary", { name: "独立文件会话" })
-      .getByRole("button", { name: /浏览器文件源/ })
+      .getByRole("dialog", { name: "SSH 命令" })
+      .getByRole("button", { name: /独立文件会话.*浏览器文件源/ })
       .click();
     const independent = web.getByTestId("ssh-independent-files").filter({ visible: true });
     await expect(independent).toHaveAttribute("data-file-session-id", sessionId!);
@@ -434,6 +434,7 @@ test("A07 从未连接主机打开独立文件管理并单独释放原连接", a
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
+    await page.getByTestId("ssh-module").getByRole("button", { name: "更多操作", exact: true }).click();
     await page.getByRole("button", { name: "打开独立文件管理", exact: true }).click();
     await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接" }).click();
     await expect(page.getByText("independent.txt", { exact: true })).toBeVisible();
@@ -462,7 +463,7 @@ test("A07 外置原生文件窗口保留打开时的分栏并在关闭后保留 
     previousPreferences = await page.evaluate((key) => localStorage.getItem(key), preferenceKey);
     const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();
     await ssh.click();
-    await page.getByTestId("ssh-module").getByRole("button", { name: "SSH 设置", exact: true }).click();
+    await sshSetting(page, "设备与连接");
     const settings = page.getByTestId("ssh-settings");
     await settings.getByPlaceholder("搜索 SSH 设置").fill("独立文件窗口");
     const mode = settings.getByLabel("独立文件窗口打开方式");
@@ -493,7 +494,7 @@ test("A07 外置原生文件窗口保留打开时的分栏并在关闭后保留 
       panes: panes.map(({ hostId }) => ({ hostId })),
     });
     await ssh.click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /文件窗口绑定.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();

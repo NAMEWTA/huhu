@@ -5,9 +5,10 @@ import type { HostKeyPrompt } from "../shared/trust.js";
 
 export const hostEndpoint = ({ host, port }: { host: string; port: number }) => `${host.includes(":") ? `[${host}]` : host}:${port}`;
 
-export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh }: { prompt: HostKeyPrompt; changed: boolean; onClose(): void; onReview(): void; onRefresh(): Promise<unknown> }) {
+export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh, onCancel }: { prompt: HostKeyPrompt; changed: boolean; onClose(): void; onReview(): void; onRefresh(): Promise<unknown>; onCancel?: () => void }) {
   const engine = useEngine();
   const answering = useRef(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,6 +36,7 @@ export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh }:
       title={changed ? "主机密钥发生变化" : "首次连接：确认主机身份"}
       description={changed ? "已阻断本次连接。请通过独立渠道核对该跳的主机身份。" : "请通过独立渠道核对服务器指纹，再决定是否信任。"}
       testId="hostkey-dialog"
+      initialFocusRef={cancelRef}
       onClose={() => {
         if (!answering.current) onClose();
       }}
@@ -42,7 +44,7 @@ export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh }:
       actions={
         changed ? (
           <>
-            <Button autoFocus onClick={onClose}>
+            <Button ref={cancelRef} onClick={onClose}>
               关闭提示
             </Button>
             <Button variant="primary" onClick={onReview}>
@@ -51,10 +53,15 @@ export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh }:
           </>
         ) : (
           <>
-            <Button autoFocus disabled={busy} onClick={onClose}>
+            {onCancel && (
+              <Button ref={cancelRef} disabled={busy} onClick={onCancel}>
+                取消连接
+              </Button>
+            )}
+            <Button disabled={busy} onClick={onClose}>
               稍后核对
             </Button>
-            <Button disabled={busy} onClick={() => void answer(false, false)}>
+            <Button {...(!onCancel && { ref: cancelRef })} disabled={busy} onClick={() => void answer(false, false)}>
               拒绝并取消
             </Button>
             <Button disabled={busy} onClick={() => void answer(true, false)}>

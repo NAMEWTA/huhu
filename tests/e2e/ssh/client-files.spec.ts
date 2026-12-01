@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSessionPanel } from "./workbench.js";
 
 test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原件", async () => {
   test.skip(!browserBinary, "需要 Playwright Chromium");
@@ -40,20 +40,23 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
     await web.goto(link);
     await web.getByRole("button", { name: "远程连接", exact: true }).first().click();
     const ssh = web.getByTestId("ssh-module");
-    await ssh.getByRole("tab", { name: "文件", exact: true }).click();
+    await ssh.getByRole("button", { name: "切换到连接", exact: true }).click();
+    await sshSessionPanel(web, "文件");
     const files = ssh.getByTestId("files-panel");
     await expect(files).toBeVisible();
     await expect(files.getByTestId("files-upload-from")).toHaveCount(0);
     const bytes = Buffer.concat([Buffer.alloc(300 * 1024, 252), Buffer.from([0, 255, 2])]);
-    const selected = files.getByLabel("浏览器客户端文件");
+    await files.getByRole("button", { name: "上传", exact: true }).click();
+    const upload = web.getByRole("dialog", { name: "上传文件", exact: true });
+    const selected = upload.getByLabel("浏览器客户端文件");
     const label = "中文 文件.bin";
     const remote = "/home/test/" + label;
     await selected.setInputFiles([
       { name: label, mimeType: "application/octet-stream", buffer: bytes },
       { name: "空文件.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) },
     ]);
-    await files.getByRole("button", { name: "从浏览器上传" }).click();
-    await expect(files.getByText("已发布 2 个文件。", { exact: true })).toBeVisible();
+    await upload.getByRole("button", { name: "从浏览器上传" }).click();
+    await expect(upload.getByText("已发布 2 个文件。", { exact: true })).toBeVisible();
     expect(server.fs.files.get(remote)).toEqual(bytes);
     expect(server.fs.files.get("/home/test/空文件.txt")?.length).toBe(0);
 
@@ -62,18 +65,23 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
       { name: label, mimeType: "application/octet-stream", buffer: replacement },
       { name: "空文件.txt", mimeType: "text/plain", buffer: replacement },
     ]);
-    await files.getByRole("button", { name: "从浏览器上传" }).click();
+    await upload.getByRole("button", { name: "从浏览器上传" }).click();
     const conflict = web.getByRole("dialog", { name: "远端已有同名文件" });
     await conflict.getByLabel("将此操作用于本批次后续的同名文件").check();
     await conflict.getByRole("button", { name: "保留两者" }).click();
-    await expect(files.getByText("已发布 2 个文件。", { exact: true })).toBeVisible();
+    await expect(upload.getByText("已发布 2 个文件。", { exact: true })).toBeVisible();
     expect(server.fs.files.get(remote)).toEqual(bytes);
     expect(server.fs.files.get("/home/test/中文 文件 (1).bin")).toEqual(replacement);
     expect(server.fs.files.get("/home/test/空文件.txt")?.length).toBe(0);
     expect(server.fs.files.get("/home/test/空文件 (1).txt")).toEqual(replacement);
 
+    await upload.getByRole("button", { name: "关闭", exact: true }).click();
+    async function download() {
+      await files.getByRole("button", { name: `${label} 的操作`, exact: true }).click();
+      await web.getByRole("button", { name: "下载", exact: true }).click();
+    }
     const downloading = web.waitForEvent("download");
-    await files.getByRole("button", { name: "下载 " + label, exact: true }).click();
+    await download();
     await expect(files.getByText("已提交浏览器保存", { exact: true })).toBeVisible();
     const downloaded = await downloading;
     expect(downloaded.suggestedFilename()).toBe(label);
@@ -98,13 +106,13 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
       await hold;
       await route.abort().catch(() => undefined);
     });
-    await files.getByRole("button", { name: "下载 " + label, exact: true }).click();
+    await download();
     await expect.poll(() => reads.length).toBe(2);
     const [first, second] = reads;
     expect(second).toMatchObject({ fileSessionId: first!.fileSessionId, transferId: first!.transferId, offset: 256 * 1024 });
     await expect(files.getByRole("progressbar", { name: `${label} 下载进度` })).toHaveAttribute("value", String(256 * 1024));
-    await ssh.getByRole("tab", { name: "连接概览", exact: true }).click();
-    await ssh.getByRole("tab", { name: "文件", exact: true }).click();
+    await sshSessionPanel(web, "隧道");
+    await sshSessionPanel(web, "文件");
     await files.getByRole("button", { name: `取消下载 ${label}` }).click();
     await expect(files.getByText("已取消下载", { exact: true })).toBeVisible();
     expect(cancellations).toMatchObject([{ fileSessionId: first!.fileSessionId, transferId: first!.transferId }]);
@@ -122,7 +130,7 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
       }
       await route.continue();
     });
-    await files.getByRole("button", { name: "下载 " + label, exact: true }).click();
+    await download();
     await expect(files.getByRole("alert").filter({ hasText: "整文件摘要不符" })).toBeVisible();
     expect(modified).toBe(true);
     expect(publications).toBe(0);

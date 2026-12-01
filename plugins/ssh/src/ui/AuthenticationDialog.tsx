@@ -1,19 +1,27 @@
 import { Button, Dialog } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { SshAuthenticationPrompt } from "../shared/trust.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
 
-export function AuthenticationDialog({ prompt, onClose, onAnswered }: { prompt: SshAuthenticationPrompt; onClose(): void; onAnswered(): void | Promise<unknown> }) {
+export function AuthenticationDialog({ prompt, onClose, onAnswered, round }: { prompt: SshAuthenticationPrompt; onClose(): void; onAnswered(): void | Promise<unknown>; round?: number | undefined }) {
   const engine = useEngine();
   const formId = useId();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(Date.now);
+  const remaining = prompt.expiresAt ? Math.max(0, Math.ceil((Date.parse(prompt.expiresAt) - now) / 1000)) : undefined;
+  const expired = remaining === 0;
+  useEffect(() => {
+    if (!prompt.expiresAt || expired) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, [prompt.expiresAt, expired]);
   const [alternate, setAlternate] = useState<"password" | "keyboard-interactive">("password");
 
   async function answer(answers: string[] | null, cancel = false) {
-    if (inFlight.current) return;
+    if (inFlight.current || (expired && !cancel)) return;
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -57,7 +65,7 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered }: { prompt: 
           <Button disabled={busy} onClick={() => void answer(null, true)}>
             取消连接
           </Button>
-          <Button form={formId} type="submit" loading={busy} variant="primary">
+          <Button form={formId} type="submit" loading={busy} disabled={expired} variant="primary">
             提交回答
           </Button>
         </>
@@ -100,9 +108,14 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered }: { prompt: 
         )}
         {prompt.expiresAt && (
           <p>
-            请在 <time dateTime={prompt.expiresAt}>{new Date(prompt.expiresAt).toLocaleTimeString()}</time> 前回答。
+            <span aria-hidden="true">{expired ? "认证提示已过期" : `剩余 ${remaining} 秒`}</span>
+            <time dateTime={prompt.expiresAt} className="ssh-auth-deadline">
+              {new Date(prompt.expiresAt).toLocaleTimeString()} 截止
+            </time>
           </p>
         )}
+        {round && prompt.method !== "password" && <p>第 {round} 轮认证</p>}
+        {expired && <p role="status">认证提示已过期。</p>}
         {error && <p role="alert">{error}</p>}
       </form>
     </Dialog>

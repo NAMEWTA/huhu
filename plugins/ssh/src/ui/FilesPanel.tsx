@@ -1,10 +1,11 @@
-import { Button, EmptyState } from "@huhu/ui";
+import { Button, Dialog, EmptyState } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { DirectoryFollowState, FileDirectory, FileDocument, FileEntry, FileSearch, FileSession, PreparedFileDirectory } from "../shared/files.js";
 import type { TransferRequest } from "../shared/transfers.js";
+import { ActionMenu } from "./HostSidebar.js";
 import { FileTable } from "./FileTable.js";
-import { RemoteTextEditor } from "./RemoteTextEditor.js";
+import { RemoteTextEditor, type TextDraft } from "./RemoteTextEditor.js";
 import { RemoteCopyDialog } from "./RemoteCopyDialog.js";
 import { FilePropertiesDialog } from "./FilePropertiesDialog.js";
 import { CreateFileEntryDialog } from "./CreateFileEntryDialog.js";
@@ -40,6 +41,8 @@ export function FilesPanel({
   search = false,
   focus,
   followDirectory = false,
+  compact = false,
+  onSftpReady,
 }: {
   session: FileSession;
   toolbar?: ReactNode;
@@ -47,6 +50,8 @@ export function FilesPanel({
   search?: boolean;
   focus?: { path: string } | undefined;
   followDirectory?: boolean;
+  compact?: boolean;
+  onSftpReady?: ((ready: boolean) => void) | undefined;
 }) {
   const engine = useEngine();
   const desktop = Boolean(bridge().pickOpenPath);
@@ -60,10 +65,16 @@ export function FilesPanel({
   const [pending, setPending] = useState<Pending | null>(null);
   const [preview, setPreview] = useState<{ name: string; text: string } | null>(null);
   const [document, setDocument] = useState<FileDocument>();
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, TextDraft>>(() => new Map());
   const [copyEntry, setCopyEntry] = useState<{ name: string; path: string }>();
   const [propertyPath, setPropertyPath] = useState<string>();
   const [creating, setCreating] = useState<{ kind: "file" | "link"; directory: string }>();
   const [folder, setFolder] = useState("");
+  const [folderDialog, showFolderDialog] = useState(false);
+  const [uploadDialog, showUploadDialog] = useState(false);
+  const [selection, setSelection] = useState<{ path: string; names: string[] }>();
+  const [removeSelected, setRemoveSelected] = useState<string[]>();
+  const folderForm = useId();
   const [upFrom, setUpFrom] = useState("");
   const [field, setField] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,6 +96,9 @@ export function FilesPanel({
   const initialDirectory = useRef(preferences.initialRemoteDirectory);
   const connected = session.state === "ready";
   const ready = connected && !sftpUnavailable;
+  useEffect(() => {
+    onSftpReady?.(ready && entries !== null);
+  }, [onSftpReady, ready, entries]);
   const canFollow = followDirectory && !!session.shellId && !!(globalThis as { huhuHost?: HostBridge }).huhuHost;
   useLayoutEffect(() => {
     mayFollowFile.current = canFollow && ready && preferences.followFileDirectory;
@@ -95,6 +109,14 @@ export function FilesPanel({
   const shown = shownFileEntries(entries ?? [], filter, preferences);
   const hits = matches?.hits.filter(({ entry, folder }) => preferences.showDotFiles || (!entry.name.startsWith(".") && !folder.split("/").some((part) => part.startsWith(".") && part !== "." && part !== ".."))) ?? [];
   const batch = useFileBatch("remote", cwd, shown, !ready);
+  const selectedNames = selection?.path === cwd ? selection.names.filter((name) => shown.some((entry) => entry.name === name)) : [];
+  const fileSelection = compact
+    ? {
+        names: selectedNames,
+        disabled: !ready || busy,
+        toggle: (name: string) => setSelection({ path: cwd, names: selectedNames.includes(name) ? selectedNames.filter((item) => item !== name) : [...selectedNames, name] }),
+      }
+    : batch.selection;
   const { fileSessionId } = session;
 
   const call = useCallback(<T,>(cap: string, input: Record<string, unknown>) => engine.call<T>(cap, { fileSessionId, ...input }, { write: true }), [engine, fileSessionId]);
@@ -284,10 +306,72 @@ export function FilesPanel({
   }
   const up = cwd.split("/").slice(0, -1).join("/") || "/";
 
-  return (
-    <section data-testid="files-panel" aria-label={title} {...batch.drop}>
-      <h2>{title}</h2>
-      {batch.controls}
+  async function deleteSelected(names: string[]) {
+    setBusy(true);
+    setError(null);
+    const failures: string[] = [];
+    for (const name of names) {
+      try {
+        await call("ssh.sftp.delete", { path: join(cwd, name) });
+      } catch (cause) {
+        failures.push(`${name} · ${cause instanceof Error ? cause.message : String(cause)}`);
+      }
+    }
+    setBusy(false);
+    setRemoveSelected(undefined);
+    setSelection(undefined);
+    await load(cwd);
+    if (failures.length) setError(failures.join("\n"));
+    else setNote(`已删除 ${names.length} 项`);
+  }
+
+  function downloadEntry(entry: FileEntry) {
+    if (!desktop) {
+      void downloads.start(session, join(cwd, entry.name), entry.name, entry.size).catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : "浏览器下载失败。");
+      });
+      return;
+    }
+    const directory = queuedTransfers ? preferences.downloadDirectory : "";
+    const separator = /^[A-Za-z]:/u.test(directory) ? "\\" : "/";
+    setField(directory && entry.name !== "." && entry.name !== ".." && !/[\\/]/u.test(entry.name) ? directory.replace(/[\\/]+$/u, "") + separator + entry.name : "");
+    setPending({ kind: "download", name: entry.name, remote: join(cwd, entry.name) });
+  }
+
+  function fileActions(entry: FileEntry) {
+    const path = join(cwd, entry.name);
+    return [
+      { label: "属性", run: () => setPropertyPath(path) },
+      ...(queuedTransfers && entry.type === "file"
+        ? [
+            {
+              label: "跨 SSH 复制",
+              run: () => {
+                setError(null);
+                setCopyEntry({ name: entry.name, path });
+              },
+            },
+          ]
+        : []),
+      ...(entry.type === "file"
+        ? [
+            { label: "编辑", run: () => void editEntry(entry) },
+            { label: t.files.download, run: () => downloadEntry(entry) },
+          ]
+        : []),
+      {
+        label: t.files.rename,
+        run: () => {
+          setField(entry.name);
+          setPending({ kind: "rename", name: entry.name, from: path });
+        },
+      },
+      { label: t.files.delete, danger: true, run: () => setPending({ kind: "delete", name: entry.name, path }) },
+    ].map((action) => ({ ...action, disabled: !ready }));
+  }
+
+  const fileTools = (
+    <>
       {queuedTransfers ? <ArchiveTools side="remote" directory={cwd} entries={entries ?? []} id={fileSessionId} ready={ready} refresh={() => void load(cwd)} /> : <p>ZIP 归档和本机路径选取可在支持的桌面应用中使用。</p>}
       <div className="ssh-workspace-controls">
         <Button disabled={!ready} onClick={() => void navigate("")}>
@@ -299,12 +383,16 @@ export function FilesPanel({
         <Button disabled={!ready || history.forward.length === 0} onClick={() => void navigate(history.forward.at(-1)!, undefined, "forward")}>
           前进目录
         </Button>
-        <Button disabled={!ready || cwd === "/" || !cwd} onClick={() => void navigate(up)} data-testid="files-up">
-          {t.files.up}
-        </Button>
-        <Button disabled={!connected} onClick={() => void load(cwd)}>
-          {t.files.refresh}
-        </Button>
+        {!compact && (
+          <Button disabled={!ready || cwd === "/" || !cwd} onClick={() => void navigate(up)} data-testid="files-up">
+            {t.files.up}
+          </Button>
+        )}
+        {!compact && (
+          <Button disabled={!connected} onClick={() => void load(cwd)}>
+            {t.files.refresh}
+          </Button>
+        )}
         <Button disabled={!ready || !cwd} onClick={() => setCreating({ kind: "file", directory: cwd })}>
           新建文件
         </Button>
@@ -314,12 +402,14 @@ export function FilesPanel({
         <Button disabled={!ready || !cwd || bookmarks.includes(cwd)} onClick={() => setBookmarks([...bookmarks, cwd])}>
           收藏远端目录
         </Button>
-        {toolbar}
-        <code className="ssh-file-path" data-testid="files-path" aria-label={t.files.path}>
-          {cwd || "…"}
-        </code>
+        {!compact && toolbar}
+        {!compact && (
+          <code className="ssh-file-path" data-testid="files-path" aria-label={t.files.path}>
+            {cwd || "…"}
+          </code>
+        )}
       </div>
-      {preferences.filePathMode === "breadcrumbs" ? (
+      {preferences.filePathMode === "breadcrumbs" && !compact ? (
         <nav className="ssh-workspace-controls ssh-file-address" aria-label="远端路径导航">
           {directoryAncestors(cwd).map((part) => (
             <Button key={part} type="button" disabled={!ready} aria-current={part === cwd ? "location" : undefined} onClick={() => void navigate(part)}>
@@ -361,19 +451,6 @@ export function FilesPanel({
         <p>浏览、编辑和队列传输需要原 SSH 连接提供 SFTP。文件操作沿用当前 SSH 账户权限。</p>
         {connected && session.source !== "external" && bridge().pickOpenPath && <SudoFiles key={fileSessionId} session={session} />}
       </details>
-      {connected && sftpUnavailable && <ScpDownloadPanel fileSessionId={fileSessionId} />}
-      {propertyPath && <FilePropertiesDialog session={session} path={propertyPath} onClose={() => setPropertyPath(undefined)} onSaved={() => void load(cwd)} />}
-      {creating && (
-        <CreateFileEntryDialog
-          session={session}
-          {...creating}
-          onClose={() => setCreating(undefined)}
-          onSaved={() => {
-            setCreating(undefined);
-            void load(cwd);
-          }}
-        />
-      )}
       {bookmarks.length > 0 && (
         <div className="ssh-workspace-controls" aria-label="远端书签">
           {bookmarks.map((dir) => (
@@ -422,6 +499,160 @@ export function FilesPanel({
         <label>
           筛选远端目录 <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} />
         </label>
+      )}
+    </>
+  );
+
+  const folderControls = (
+    <form
+      id={folderForm}
+      className="hu-form"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        void attempt(
+          folder.trim(),
+          () => call("ssh.sftp.mkdir", { path: join(cwd, folder.trim()) }),
+          () => {
+            setFolder("");
+            showFolderDialog(false);
+          },
+        );
+      }}
+    >
+      <input className="hu-input" aria-label={t.files.folderName} data-testid="files-folder" placeholder={t.files.folderName} value={folder} onChange={(ev) => setFolder(ev.target.value)} />
+      <Button type="submit" disabled={!ready || !folder.trim() || folder.includes("/") || busy}>
+        {t.files.newFolder}
+      </Button>
+    </form>
+  );
+  const uploadControls = desktop ? (
+    <form
+      className="hu-form"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        const name = upFrom.split(/[\\/]/).pop() ?? "";
+        if (queuedTransfers) {
+          void enqueue({ source: { kind: "local", path: upFrom.trim() }, target: { kind: "remote", path: join(cwd, name), fileSessionId } }, () => {
+            setUpFrom("");
+            showUploadDialog(false);
+          });
+          return;
+        }
+        void attempt(
+          name,
+          (o) => call("ssh.sftp.upload", { localPath: upFrom.trim(), remotePath: join(cwd, name), overwrite: o }),
+          () => setUpFrom(""),
+        );
+      }}
+    >
+      <input className="hu-input" aria-label={t.files.uploadFrom} data-testid="files-upload-from" placeholder={t.files.uploadFrom} value={upFrom} onChange={(ev) => setUpFrom(ev.target.value)} />
+      {bridge().pickOpenPath ? (
+        <Button
+          type="button"
+          onClick={() =>
+            void bridge()
+              .pickOpenPath?.("file")
+              .then((p) => {
+                if (p) setUpFrom(p);
+              })
+          }
+        >
+          {t.files.choose}
+        </Button>
+      ) : null}
+      <Button type="submit" variant="primary" disabled={!ready || !upFrom.trim() || busy} data-testid="files-upload-go">
+        {t.files.uploadTo}
+      </Button>
+    </form>
+  ) : ready && cwd.startsWith("/") ? (
+    <ClientFileUpload
+      session={session}
+      directory={cwd}
+      onUploaded={async () => {
+        await load(cwd);
+      }}
+    />
+  ) : null;
+
+  return (
+    <section data-testid="files-panel" aria-label={title} className={compact ? "ssh-compact-files" : undefined} {...batch.drop}>
+      {!compact && <h2>{title}</h2>}
+      {batch.controls}
+      {compact && (
+        <>
+          <nav className="ssh-file-breadcrumbs" aria-label="远端路径导航">
+            {directoryAncestors(cwd).map((part) => (
+              <Button key={part} variant="ghost" disabled={!ready} aria-current={part === cwd ? "location" : undefined} onClick={() => void navigate(part)}>
+                {part === "/" ? "/" : part.slice(part.lastIndexOf("/") + 1)}
+              </Button>
+            ))}
+            <code className="ssh-current-file-path" data-testid="files-path">
+              {cwd}
+            </code>
+          </nav>
+          <div className="ssh-workspace-controls ssh-compact-file-toolbar">
+            <Button disabled={!ready || cwd === "/" || !cwd} onClick={() => void navigate(up)} data-testid="files-up">
+              {t.files.up}
+            </Button>
+            <Button
+              disabled={!ready || !cwd}
+              onClick={() => {
+                setError(null);
+                showUploadDialog(true);
+              }}
+            >
+              上传
+            </Button>
+            <Button
+              disabled={!ready || !cwd}
+              onClick={() => {
+                setError(null);
+                showFolderDialog(true);
+              }}
+            >
+              {t.files.newFolder}
+            </Button>
+            <Button disabled={!connected} onClick={() => void load(cwd)}>
+              {t.files.refresh}
+            </Button>
+            {toolbar}
+            <label>
+              <input type="checkbox" checked={preferences.showDotFiles} onChange={(event) => saveDevicePreferences({ showDotFiles: event.currentTarget.checked })} /> 显示隐藏文件
+            </label>
+          </div>
+          {selectedNames.length > 0 && (
+            <div className="ssh-workspace-controls ssh-file-bulk">
+              <span role="status">已选 {selectedNames.length} 项</span>
+              <Button disabled={!ready || busy} variant="danger" onClick={() => setRemoveSelected(selectedNames)}>
+                删除所选
+              </Button>
+              <Button variant="ghost" onClick={() => setSelection(undefined)}>
+                清除选择
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {compact ? (
+        <details className="ssh-file-tools">
+          <summary>更多文件工具</summary>
+          {fileTools}
+        </details>
+      ) : (
+        fileTools
+      )}
+      {connected && sftpUnavailable && <ScpDownloadPanel fileSessionId={fileSessionId} />}
+      {propertyPath && <FilePropertiesDialog session={session} path={propertyPath} onClose={() => setPropertyPath(undefined)} onSaved={() => void load(cwd)} />}
+      {creating && (
+        <CreateFileEntryDialog
+          session={session}
+          {...creating}
+          onClose={() => setCreating(undefined)}
+          onSaved={() => {
+            setCreating(undefined);
+            void load(cwd);
+          }}
+        />
       )}
       {!desktop && currentDownloads.length > 0 && (
         <ul className="ssh-transfer-list" aria-label="浏览器文件下载">
@@ -558,68 +789,23 @@ export function FilesPanel({
       ) : (
         <FileTable
           caption="远端目录项目"
-          selection={batch.selection}
+          selection={fileSelection}
           entries={shown}
           disabled={!ready}
           current={located ?? null}
           onOpen={(entry) => void openEntry(entry)}
-          actions={(e) => (
-            <>
-              <Button disabled={!ready} aria-label={`属性 ${e.name}`} onClick={() => setPropertyPath(join(cwd, e.name))}>
-                属性
-              </Button>
-              {queuedTransfers && e.type === "file" && (
-                <Button
-                  disabled={!ready}
-                  aria-label={`跨 SSH 复制 ${e.name}`}
-                  onClick={() => {
-                    setError(null);
-                    setCopyEntry({ name: e.name, path: join(cwd, e.name) });
-                  }}
-                >
-                  跨 SSH 复制
+          compact={compact}
+          actions={(entry) =>
+            compact ? (
+              <ActionMenu label={`${entry.name} 的操作`} actions={fileActions(entry)} />
+            ) : (
+              fileActions(entry).map(({ label, disabled, danger, run }) => (
+                <Button key={label} aria-label={`${label} ${entry.name}`} disabled={disabled} variant={danger ? "danger" : "secondary"} onClick={run}>
+                  {label}
                 </Button>
-              )}
-              {e.type === "file" && (
-                <Button disabled={!ready} aria-label={`编辑 ${e.name}`} onClick={() => void editEntry(e)}>
-                  编辑
-                </Button>
-              )}
-              {e.type === "file" ? (
-                <Button
-                  aria-label={`${t.files.download} ${e.name}`}
-                  disabled={!ready}
-                  onClick={() => {
-                    if (!desktop) {
-                      void downloads.start(session, join(cwd, e.name), e.name, e.size).catch((failure: unknown) => {
-                        setError(failure instanceof Error ? failure.message : "浏览器下载失败。");
-                      });
-                      return;
-                    }
-                    const directory = queuedTransfers ? preferences.downloadDirectory : "";
-                    const separator = /^[A-Za-z]:/u.test(directory) ? "\\" : "/";
-                    setField(directory && e.name !== "." && e.name !== ".." && !/[\\/]/u.test(e.name) ? directory.replace(/[\\/]+$/u, "") + separator + e.name : "");
-                    setPending({ kind: "download", name: e.name, remote: join(cwd, e.name) });
-                  }}
-                >
-                  {t.files.download}
-                </Button>
-              ) : null}
-              <Button
-                aria-label={`${t.files.rename} ${e.name}`}
-                disabled={!ready}
-                onClick={() => {
-                  setField(e.name);
-                  setPending({ kind: "rename", name: e.name, from: join(cwd, e.name) });
-                }}
-              >
-                {t.files.rename}
-              </Button>
-              <Button variant="danger" disabled={!ready} aria-label={`${t.files.delete} ${e.name}`} onClick={() => setPending({ kind: "delete", name: e.name, path: join(cwd, e.name) })}>
-                {t.files.delete}
-              </Button>
-            </>
-          )}
+              ))
+            )
+          }
         />
       )}
       {preview ? (
@@ -632,7 +818,24 @@ export function FilesPanel({
           </pre>
         </>
       ) : null}
-      {document && <RemoteTextEditor key={document.path} initial={document} session={session} onClose={() => setDocument(undefined)} />}
+      {document && (
+        <RemoteTextEditor
+          key={document.path}
+          initial={document}
+          session={session}
+          restored={drafts.get(document.path)}
+          onClose={() => setDocument(undefined)}
+          onDraft={(draft) => setDrafts((current) => new Map(current).set(document.path, draft))}
+          onSaved={() => {
+            setDrafts((current) => {
+              const next = new Map(current);
+              next.delete(document.path);
+              return next;
+            });
+            void load(cwd);
+          }}
+        />
+      )}
       {copyEntry && (
         <RemoteCopyDialog
           source={session}
@@ -648,67 +851,47 @@ export function FilesPanel({
         />
       )}
 
-      <form
-        className="hu-form"
-        onSubmit={(ev) => {
-          ev.preventDefault();
-          void attempt(
-            folder.trim(),
-            () => call("ssh.sftp.mkdir", { path: join(cwd, folder.trim()) }),
-            () => setFolder(""),
-          );
-        }}
-      >
-        <input className="hu-input" aria-label={t.files.folderName} data-testid="files-folder" placeholder={t.files.folderName} value={folder} onChange={(ev) => setFolder(ev.target.value)} />
-        <Button type="submit" disabled={!ready || !folder.trim() || folder.includes("/") || busy}>
-          {t.files.newFolder}
-        </Button>
-      </form>
-      {desktop ? (
-        <form
-          className="hu-form"
-          onSubmit={(ev) => {
-            ev.preventDefault();
-            const name = upFrom.split(/[\\/]/).pop() ?? "";
-            if (queuedTransfers) {
-              void enqueue({ source: { kind: "local", path: upFrom.trim() }, target: { kind: "remote", path: join(cwd, name), fileSessionId } }, () => setUpFrom(""));
-              return;
-            }
-            void attempt(
-              name,
-              (o) => call("ssh.sftp.upload", { localPath: upFrom.trim(), remotePath: join(cwd, name), overwrite: o }),
-              () => setUpFrom(""),
-            );
+      {!compact && (
+        <>
+          {folderControls}
+          {uploadControls}
+        </>
+      )}
+      {compact && folderDialog && (
+        <Dialog open title={t.files.newFolder} error={error} onClose={() => showFolderDialog(false)}>
+          {folderControls}
+        </Dialog>
+      )}
+      {compact && uploadDialog && (
+        <Dialog open title="上传文件" error={error} onClose={() => showUploadDialog(false)}>
+          {uploadControls}
+        </Dialog>
+      )}
+      {ready && removeSelected && (
+        <Dialog
+          open
+          title={`删除 ${removeSelected.length} 项？`}
+          onClose={() => {
+            if (!busy) setRemoveSelected(undefined);
           }}
+          actions={
+            <>
+              <Button disabled={busy} autoFocus onClick={() => setRemoveSelected(undefined)}>
+                取消
+              </Button>
+              <Button variant="danger" loading={busy} onClick={() => void deleteSelected(removeSelected)}>
+                删除所选
+              </Button>
+            </>
+          }
         >
-          <input className="hu-input" aria-label={t.files.uploadFrom} data-testid="files-upload-from" placeholder={t.files.uploadFrom} value={upFrom} onChange={(ev) => setUpFrom(ev.target.value)} />
-          {bridge().pickOpenPath ? (
-            <Button
-              type="button"
-              onClick={() =>
-                void bridge()
-                  .pickOpenPath?.("file")
-                  .then((p) => {
-                    if (p) setUpFrom(p);
-                  })
-              }
-            >
-              {t.files.choose}
-            </Button>
-          ) : null}
-          <Button type="submit" variant="primary" disabled={!ready || !upFrom.trim() || busy} data-testid="files-upload-go">
-            {t.files.uploadTo}
-          </Button>
-        </form>
-      ) : ready && cwd.startsWith("/") ? (
-        <ClientFileUpload
-          session={session}
-          directory={cwd}
-          onUploaded={async () => {
-            await load(cwd);
-          }}
-        />
-      ) : null}
+          <ul>
+            {removeSelected.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
     </section>
   );
 }

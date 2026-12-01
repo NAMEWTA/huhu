@@ -32,30 +32,22 @@ export function HostDirectory({
   directory,
   hosts,
   statuses,
-  onBack,
   onOpen,
   onConnect,
   onFiles,
   onWorkspace,
   onRoute,
-  onCreate,
-  onImport,
   onHostAction,
-  onQuickConnect,
   onChanged,
 }: {
   directory: Directory | undefined;
   hosts: Host[];
   statuses: ReadonlyMap<string, ConnectionStatus>;
-  onBack(): void;
   onOpen(host: Host): void;
   onConnect(host: Host): void;
   onFiles(host: Host): void;
   onWorkspace(ids: string[], temporary: boolean): void;
   onRoute?: ((ids: string[]) => void) | undefined;
-  onCreate?: (() => void) | undefined;
-  onImport?: (() => void) | undefined;
-  onQuickConnect?: ((endpoint: string) => void) | undefined;
   onHostAction?: ((kind: "edit" | "copy" | "remove", host: Host) => void) | undefined;
   onChanged(): Promise<unknown>;
 }) {
@@ -210,23 +202,9 @@ export function HostDirectory({
 
   return (
     <section className="hu-view-content" aria-label="SSH 主机目录">
-      <PageHead
-        title="主机目录"
-        actions={
-          <>
-            <Button onClick={onBack}>返回主机详情</Button>
-            {onImport ? <Button onClick={onImport}>导入主机</Button> : null}
-            {onCreate ? (
-              <Button variant="primary" onClick={onCreate}>
-                新建主机
-              </Button>
-            ) : null}
-          </>
-        }
-      />
+      <PageHead title="分组管理" />
       <div className="ssh-directory-controls row">
         <SearchBox value={query} onChange={setQuery} placeholder="搜索主机名称、地址、用户或标签…" />
-        {onQuickConnect ? <Button onClick={() => onQuickConnect(query)}>快速连接</Button> : null}
         <Select aria-label="按主机分组筛选" value={scope || group === "" ? group : "all"} onChange={(event) => setGroup(event.target.value)}>
           <option value="all">全部分组</option>
           <option value="">未分组</option>

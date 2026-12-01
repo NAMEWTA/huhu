@@ -15,7 +15,7 @@ import { LINUX_SAMPLE, PLATFORM_COMMAND } from "../../../plugins/ssh/src/engine/
 import { readEngineEndpoint } from "../../../packages/vault/src/engine-endpoint.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { desktopCall } from "./workbench.js";
+import { desktopCall, sshTool } from "./workbench.js";
 
 async function bindLoopback(port = 0) {
   const server = createServer((socket) => socket.destroy());
@@ -115,7 +115,7 @@ test("H12.1 Engine 异常退出释放转发并留下唯一传输终态，原工�
       await expect(call("ssh.transfers.retry", { transferId })).rejects.toThrow("重新发起并核对目标");
 
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-      await page.getByRole("button", { name: "工作区", exact: true }).click();
+      await sshTool(page, "工作区模板");
       await page.getByRole("button", { name: /异常退出原工作区.*代次 1/ }).click();
       await page.getByRole("button", { name: "重连工作区", exact: true }).click();
       const pane = page.getByTestId("ssh-workspace-run-pane");
