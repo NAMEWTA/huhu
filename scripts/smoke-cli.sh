@@ -21,6 +21,24 @@ for _ in $(seq 1 20); do sleep 1; [ -f "$V/.huhu/vault.json" ] && break; done
 [ -f "$V/.huhu/vault.json" ] || { echo "应用没有在 25 秒内创建 Vault（若 TMPDIR 路径过长，Chromium 的单实例套接字会失败，请改用较短的 TMPDIR）" >&2; pkill -f "$V" 2>/dev/null; exit 1; }
 kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null
 pkill -f "$V" 2>/dev/null; sleep 1
+# 只为这个临时 Vault 开放 CLI 冒烟所需的能力。
+node --input-type=module - "$V" <<'NODE' || exit 1
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+const dir = path.join(process.argv[2], ".huhu", "gateway");
+const file = path.join(dir, "tool-access.json");
+let policy;
+try {
+  policy = JSON.parse(readFileSync(file, "utf8"));
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+  policy = { formatVersion: 1, revision: 0, choices: {} };
+}
+policy.choices["vault.info"] = true;
+mkdirSync(dir, { recursive: true });
+writeFileSync(file, JSON.stringify(policy), { mode: 0o600 });
+NODE
 OUT=$("$HUHU" call vault.info --vault "$V" --json) || { echo "huhu call vault.info 失败：$OUT" >&2; exit 1; }
 case "$OUT" in *'"ok": true'*|*'"ok":true'*) echo "命令行冒烟通过：$VER" ;; *) echo "huhu call 返回异常：$OUT" >&2; exit 1 ;; esac
 pkill -f "$V" 2>/dev/null

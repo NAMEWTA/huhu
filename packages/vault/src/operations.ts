@@ -81,6 +81,19 @@ function ownsEntry(absolute: string, identity: string | null | undefined): boole
   return identity.split(":").length === 3 ? entryIdentity(absolute) === identity : fileIdentity(absolute) === identity;
 }
 
+function tunneledReplacementIdentity(retained: RetainedEntry): string | null {
+  if (process.platform !== "win32" || !retained.replacement) return null;
+  const [dev, ino, birth] = retained.replacement.identity.split(":");
+  const originalBirth = retained.originalIdentity.split(":")[2];
+  // NTFS may inherit the destination's former birth time without changing the replacement's file ID.
+  return dev && ino && birth && originalBirth ? `${dev}:${ino}:${originalBirth}` : null;
+}
+
+function ownsReplacement(absolute: string, retained: RetainedEntry, version: string | null): boolean {
+  if (!retained.replacement || (!ownsEntry(absolute, retained.replacement.identity) && !ownsEntry(absolute, tunneledReplacementIdentity(retained)))) return false;
+  return lstatSync(absolute, { throwIfNoEntry: false })?.isFile() === true && versionOf(readFileSync(absolute)) === version;
+}
+
 /**
  * 多文件操作：先写日志与备份，再逐步执行；崩溃后 `recover()` 回滚或标记 needs_attention。
  * 不承诺跨文件原子性，承诺可解释、可恢复、不静默覆盖。
@@ -292,7 +305,14 @@ export class OperationLog {
       renameNoReplace(saved, target, step.path);
       throw new HuhuError("VERSION_CONFLICT", `文件在发布期间被修改：${step.path}`, { details: { path: step.path, currentVersion: this.files.currentVersion(step.path) } });
     }
-    if (replacement) renameNoReplace(replacement.path, target, step.path);
+    if (replacement && retained.replacement) {
+      renameNoReplace(replacement.path, target, step.path);
+      const published = entryIdentity(target);
+      if (published && published !== retained.replacement.identity && published === tunneledReplacementIdentity(retained)) {
+        retained.replacement.identity = published;
+        this.save(op);
+      }
+    }
   }
 
   private checkStepVersion(step: StepRecord): void {
@@ -336,10 +356,10 @@ export class OperationLog {
           const original = path.join(directory, "original");
           if (ownsEntry(original, originalIdentity) && this.matchesVersion(original, s.beforeVersion)) rmSync(original);
           const discarded = path.join(directory, "discarded");
-          if (ownsEntry(discarded, replacement?.identity) && this.matchesVersion(discarded, s.afterVersion)) rmSync(discarded);
+          if (ownsReplacement(discarded, s.retained, s.afterVersion)) rmSync(discarded);
           if (replacement) {
             const unpublished = at(replacement.path);
-            if (ownsEntry(unpublished, replacement.identity)) rmSync(unpublished);
+            if (ownsReplacement(unpublished, s.retained, s.afterVersion)) rmSync(unpublished);
           }
           if (readdirSync(directory).length === 0) rmdirSync(directory);
         }
@@ -380,13 +400,13 @@ export class OperationLog {
     if (replacement) {
       const discarded = path.join(directory, "discarded");
       if (hasTarget) {
-        if (!ownsEntry(target, replacement.identity) || !this.matchesVersion(target, step.afterVersion)) return false;
+        if (!ownsReplacement(target, retained, step.afterVersion)) return false;
         renameNoReplace(target, discarded, step.path);
-        if (!ownsEntry(discarded, replacement.identity) || !this.matchesVersion(discarded, step.afterVersion)) {
+        if (!ownsReplacement(discarded, retained, step.afterVersion)) {
           renameNoReplace(discarded, target, step.path);
           return false;
         }
-      } else if (!ownsEntry(discarded, replacement.identity) && !ownsEntry(this.entryPath(replacement.path), replacement.identity)) {
+      } else if (!ownsReplacement(discarded, retained, step.afterVersion) && !ownsReplacement(this.entryPath(replacement.path), retained, step.afterVersion)) {
         // The missing replacement could have been deleted after publication by another writer.
         return false;
       }

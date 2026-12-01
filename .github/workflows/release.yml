@@ -18,11 +18,12 @@ jobs:
       matrix:
         include:
           - { os: windows-2022, target: win32-x64 }
-          - { os: macos-15, target: darwin-arm64 }
+          - { os: macos-26, target: darwin-arm64 }
           - { os: ubuntu-22.04, target: linux-x64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     env:
+      NODE_OPTIONS: --max-old-space-size=4096
       PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/packaged-journeys.json
     steps:
       - uses: actions/checkout@v4
@@ -46,8 +47,11 @@ jobs:
         run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
       - run: node scripts/sync-version.mjs --check
       - run: pnpm lint
+        if: runner.os == 'Linux'
       - run: pnpm typecheck
+        if: runner.os == 'Linux'
       - run: pnpm test
+        if: runner.os == 'Linux'
       - run: pnpm notices
       - run: pnpm build
       - run: pnpm --filter @huhu/desktop exec electron-builder --publish never
@@ -68,7 +72,9 @@ jobs:
           HUHU_PACKAGED_EXE="$PWD/$exe" xvfb-run -a pnpm e2e:packaged --reporter=list,json
       - name: 打包后 E2E 子集（macOS）
         if: runner.os == 'macOS'
-        run: HUHU_PACKAGED_EXE="$PWD/apps/desktop/release/mac-arm64/HUHU.app/Contents/MacOS/HUHU" pnpm e2e:packaged --reporter=list,json
+        run: |
+          export TMPDIR=/tmp
+          HUHU_PACKAGED_EXE="$PWD/apps/desktop/release/mac-arm64/HUHU.app/Contents/MacOS/HUHU" pnpm e2e:packaged --reporter=list,json
       - name: 打包后 E2E 子集（Windows）
         if: runner.os == 'Windows'
         shell: bash

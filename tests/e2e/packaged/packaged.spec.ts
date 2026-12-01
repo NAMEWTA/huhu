@@ -14,7 +14,7 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { FileDocument, FileSession } from "../../../plugins/ssh/src/shared/files.js";
 import type { ForwardRule, ForwardRun } from "../../../plugins/ssh/src/shared/forwarding.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
-import { desktopCall } from "../ssh/workbench.js";
+import { desktopCall, sshTool } from "../ssh/workbench.js";
 
 /**
  * 打包后的 E2E 子集（release.md §5）：对安装/解包后的可执行文件运行。
@@ -109,6 +109,10 @@ async function start(
           if (!/^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(file)) continue;
           const cli = fixtureCoreCli(core, { ...env, HC_SESSION: "huhu", HC_SOCKET: path.join(env["XDG_RUNTIME_DIR"]!, file) });
           expect(cli("server", "stop").status).toBe(0);
+        }
+        const defaultSocket = path.join(env["XDG_RUNTIME_DIR"]!, "herdr-core", "default.sock");
+        if (existsSync(defaultSocket)) {
+          expect(fixtureCoreCli(core, { ...env, HC_SOCKET: defaultSocket })("server", "stop").status).toBe(0);
         }
       }
       // Windows 上 Herdr Core 等后台进程可能还占着 Vault 里的文件（EPERM）：重试，仍不行就留给系统清理
@@ -255,7 +259,7 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
       });
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
       await call("ssh.workspace.runs.start", { name: "打包 SSH 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
-      await page.getByRole("button", { name: "工作区", exact: true }).click();
+      await sshTool(page, "工作区模板");
       await page.getByRole("button", { name: /打包 SSH 工作区.*代次 1/ }).click();
       const run = page.getByTestId("ssh-workspace-run");
       await expect(run).toContainText(server.fingerprint);
