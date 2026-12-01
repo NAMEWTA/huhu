@@ -4,7 +4,7 @@ import path from "node:path";
 import { errors } from "@huhu/contracts";
 import type { HerdrCore } from "@huhu/herdr-client";
 import type { WorkbenchHistoryRow, WorkbenchHistoryTarget } from "../../shared/native-history.js";
-import { agyTranscriptPath, parseAgyIndex } from "./agy-history.js";
+import { agyTranscriptPaths, isFullAgyTranscript, parseAgyIndex } from "./agy-history.js";
 import { launchHash } from "../launch-binding.js";
 import type { SpaceStore } from "../spaces.js";
 import { assertInside, selectTargetMachine, TargetMachine, targetPath, type TargetPlatform } from "../target-machine.js";
@@ -21,7 +21,7 @@ function identity(value: WorkbenchHistoryTarget): WorkbenchHistoryTarget {
 }
 
 async function remoteCatalog(target: TargetMachine, platform: TargetPlatform, provider: WorkbenchHistoryTarget["provider"], cwd: string, nativeId?: string) {
-  const wanted = provider === "agy" ? "transcript.jsonl" : nativeId ? `*${nativeId}*.jsonl` : "*.jsonl";
+  const wanted = provider === "agy" ? "transcript*.jsonl" : nativeId ? `*${nativeId}*.jsonl` : "*.jsonl";
   const unix = `
 case "$1" in
   codex) profile=\${CODEX_HOME:-"$HOME/.codex"}; set -- "$2" "$profile" sessions archived_sessions ;;
@@ -156,8 +156,9 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
     const index = provider === "agy" ? await remoteRange(host, space.os, space.root, indexPath, 0, firstBytes).catch(() => undefined) : undefined;
     const tail = index && index.size > firstBytes ? await remoteRange(host, space.os, space.root, indexPath, index.size - firstBytes, firstBytes).catch(() => undefined) : index;
     const agy = parseAgyIndex(tail?.stamp === index?.stamp && tail ? tail.data : Buffer.alloc(0), paths);
-    const specific = provider === "agy" && source && isValidNativeId(source.nativeSessionId) ? [agyTranscriptPath(profile, source.nativeSessionId, paths), paths.join(profile, "brain", source.nativeSessionId, "transcript.jsonl")] : [];
-    const candidates = [...new Set([...specific, ...catalog.files])];
+    const specific = provider === "agy" && source && isValidNativeId(source.nativeSessionId) ? agyTranscriptPaths(profile, source.nativeSessionId, paths) : [];
+    const catalogFiles = provider === "agy" ? [...catalog.files].sort((a, b) => Number(isFullAgyTranscript(b, paths)) - Number(isFullAgyTranscript(a, paths))) : catalog.files;
+    const candidates = [...new Set([...specific, ...catalogFiles])];
     const foundAgyIds = new Set<string>();
     for (const file of candidates) {
       signal?.throwIfAborted();
@@ -170,11 +171,14 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
         if (!range) continue;
         const metadata = nativeHistoryHeader(provider, range.data);
         let agyId: string | undefined;
+        let agyPartial = false;
         if (provider === "agy") {
           const [brain, id] = style.relative(profile, canonical).split(style.sep);
-          if (brain !== "brain" || !id || (canonical !== agyTranscriptPath(profile, id, style) && canonical !== style.join(profile, "brain", id, "transcript.jsonl"))) continue;
+          if (brain !== "brain" || !id || !agyTranscriptPaths(profile, id, style).includes(canonical)) continue;
+          if (foundAgyIds.has(id)) continue;
           if (metadata.id && metadata.id !== id) continue;
           agyId = id;
+          agyPartial = !isFullAgyTranscript(canonical, style);
         }
         const nativeSessionId = agyId ?? metadata.id ?? (provider === "claude" ? style.basename(canonical, ".jsonl") : null);
         const summary = agyId ? agy.get(agyId) : undefined;
@@ -196,6 +200,7 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
           title: summary?.title ?? metadata.title ?? "（无标题）",
           updatedAt: summary?.at ?? range.updatedAt,
           cwd,
+          ...(agyPartial && { partial: true }),
         };
         if (agyId) foundAgyIds.add(agyId);
         files.push({

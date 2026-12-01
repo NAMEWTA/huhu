@@ -319,20 +319,29 @@ describe("历史扫描", async () => {
   });
 });
 
-test("Antigravity 的 SQLite 与 JSONL 独立按 Space 读取，损坏的数据库降级到历史索引", async () => {
+test("Antigravity 优先读取 transcript_full.jsonl，仅有压缩日志或索引时标为部分，损坏数据库降级到索引", async () => {
   const home = realpathSync(tmp());
   const first = path.join(home, "Space A");
   const second = path.join(home, "Space B");
   const worktree = path.join(first, "tree");
   const profile = path.join(home, "agy");
-  const transcript = path.join(profile, "brain", "conversation-a", ".system_generated", "logs", "transcript.jsonl");
-  mkdirSync(path.dirname(transcript), { recursive: true });
+  const fullTranscript = path.join(profile, "brain", "conversation-a", ".system_generated", "logs", "transcript_full.jsonl");
+  const compactTranscript = path.join(profile, "brain", "conversation-a", ".system_generated", "logs", "transcript.jsonl");
+  const compactOnly = path.join(profile, "brain", "conversation-c", ".system_generated", "logs", "transcript.jsonl");
+  mkdirSync(path.dirname(fullTranscript), { recursive: true });
+  mkdirSync(path.dirname(compactOnly), { recursive: true });
   mkdirSync(worktree, { recursive: true });
   mkdirSync(second);
-  writeFileSync(transcript, jl({ type: "USER_INPUT", created_at: "2026-12-01T01:00:00Z", content: "测试开始" }, { type: "PLANNER_RESPONSE", created_at: "2026-12-01T01:01:00Z", content: "测试完成", model: "fixture" }));
+  writeFileSync(fullTranscript, jl({ type: "USER_INPUT", created_at: "2026-12-01T01:00:00Z", content: "测试开始" }, { type: "PLANNER_RESPONSE", created_at: "2026-12-01T01:01:00Z", content: "测试完成", model: "fixture" }));
+  writeFileSync(compactTranscript, jl({ type: "USER_INPUT", created_at: "2026-12-01T01:00:00Z", content: "压缩占位" }));
+  writeFileSync(compactOnly, jl({ type: "USER_INPUT", created_at: "2026-12-01T00:30:00Z", content: "仅有压缩日志" }));
   writeFileSync(
     path.join(profile, "history.jsonl"),
-    jl({ conversationId: "conversation-a", workspace: worktree, display: "索引标题", timestamp: 1796086860000 }, { conversationId: "conversation-b", workspace: second, display: "另一 Space", timestamp: 1796086920000 }),
+    jl(
+      { conversationId: "conversation-a", workspace: worktree, display: "索引标题", timestamp: 1796086860000 },
+      { conversationId: "conversation-c", workspace: worktree, display: "压缩会话", timestamp: 1796086800000 },
+      { conversationId: "conversation-b", workspace: second, display: "另一 Space", timestamp: 1796086920000 },
+    ),
   );
   const dbPath = path.join(profile, "conversation_summaries.db");
   const db = new DatabaseSync(dbPath);
@@ -342,8 +351,9 @@ test("Antigravity 的 SQLite 与 JSONL 独立按 Space 读取，损坏的数据�
   const forSpace = (root: string) => scanHistory({ roots: [root], home, env: { ANTIGRAVITY_CLI_HOME: profile }, providers: ["agy"] });
   const a = await forSpace(first);
   const b = await forSpace(second);
-  expect(a.entries).toHaveLength(1);
-  expect(a.entries[0]).toMatchObject({ nativeSessionId: "conversation-a", title: "SQLite 标题", cwd: worktree, partial: false });
+  expect(a.entries).toHaveLength(2);
+  expect(a.entries[0]).toMatchObject({ nativeSessionId: "conversation-a", title: "SQLite 标题", cwd: worktree, partial: false, file: fullTranscript });
+  expect(a.entries[1]).toMatchObject({ nativeSessionId: "conversation-c", title: "压缩会话", cwd: worktree, partial: true, file: compactOnly });
   expect(b.entries).toHaveLength(1);
   expect(b.entries[0]).toMatchObject({ nativeSessionId: "conversation-b", title: "另一 Space", partial: true });
   const original = a.entries[0]!;
@@ -353,5 +363,5 @@ test("Antigravity 的 SQLite 与 JSONL 独立按 Space 读取，损坏的数据�
     ["assistant", "测试完成"],
   ]);
   writeFileSync(dbPath, "broken");
-  expect((await forSpace(first)).entries[0]).toMatchObject({ title: "索引标题", cwd: worktree, partial: false });
+  expect((await forSpace(first)).entries[0]).toMatchObject({ title: "索引标题", cwd: worktree, partial: false, file: fullTranscript });
 });

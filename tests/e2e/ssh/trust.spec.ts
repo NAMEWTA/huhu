@@ -460,7 +460,7 @@ test("SSH 首次指纹可重新打开，拒绝与仅本次信任均不写记录"
     expect(await desktopCall(page, "ssh.hostKey.decide", { attemptId: first.attemptId, hop: first.hop, accept: true })).toEqual({ applied: false });
     expect(authentications).toEqual([]);
     await modal.screenshot({ path: test.info().outputPath("first-fingerprint.png") });
-    await page.keyboard.press("Escape");
+    await modal.getByRole("button", { name: "稍后核对", exact: true }).click();
     await expect(modal).toBeHidden();
     await expect(moduleView(page).getByRole("button", { name: "核对主机指纹", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
@@ -473,6 +473,12 @@ test("SSH 首次指纹可重新打开，拒绝与仅本次信任均不写记录"
     await expect(modal).toBeVisible();
     expect(await promptFor(page, hostId)).toEqual(first);
     expect(authentications).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+    await expect.poll(async () => (await snapshot(page, hostId))?.state).not.toBe("waiting");
+    expect(await approveOld(page, first)).toEqual({ applied: false });
+    await connect(page);
+    await expect(modal).toBeVisible();
     await modal.getByRole("button", { name: "拒绝并取消", exact: true }).click();
     await expect(modal).toBeHidden();
     await expect(moduleView(page).getByRole("alert")).toContainText("第 1 跳 · 直连测试主机 · 已拒绝主机指纹");

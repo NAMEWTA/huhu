@@ -37,3 +37,8 @@
   1. `Agents` 列表不再展示已结束且无法操作的 `hc` 死项。
   2. 会话历史采用类似 Orca 的右侧栏，切换不同 Space 自动展示该 Space 对应的会话历史并支持点击恢复启动，仅适配 `pi`、`codex`、`claude`、`agy` 四个 CLI。
   3. homecli 默认接入用户宿主的全局 `herdr-core`，让用户已有 `hc` 机器与终端与 Huhu 双向可见。
+- 2026-12-01 合并、视觉审计、独立审查与收尾完成：
+  1. 四条实施分支均以 `--no-ff` 双亲合并合入 `main`：`wave2/ux`（`t24c` → `aae880c1`）、`wave2/homecli`（`t24d` → `24072cbe`）、`wave2/ssh`（`t24f` → `9bbc8c12`）、`wave2/knowledge`（`t24g` → `bf55f8f1`），解决全部静态/样式/类型/E2E 集成回归（`34fa219a`、`baf663a2`、`1dc902bc`、`a5bab97a`、`0596dcd6`）。
+  2. Lead 采集 25 张真实渲染截图（`temp/dev/2026-12-01-visual-audit/after/`）逐一对照用户 12 张批注图与四份确认原型，并实机验证连接宿主全局 `herdr-core`（实时展示宿主机运行中 `t23z`、不展示已结束死项、关闭 Huhu 后宿主 Core PID `637683` 保持运行未受影响）。
+  3. 只读独立审查 `t24h`（`codex-review`，`gpt-6.2-sol medium`，见 `t24h/report01.md`）确认共享 Core 生命周期、AGY 只读解析与 `wiki.activity` 暴露隔离均正确，同时指出 5 项阻塞缺陷（homecli 快捷键泄漏、知识库 `catalog.observeFile` 并发重试过时写、AGY 优先读取 `transcript_full.jsonl` 并标注降级、审核队列来源仅取首 20 条分页、SSH `HostKeyDialog` `Escape`/取消连接未中止 `manager` 等待连接）；Lead 已全部修复并复测通过（含 `trust.spec.ts` 11/11、`wiki-first-build.spec.ts` 1/1、`unified-recall.spec.ts` 2/2、`homecli-machines.spec.ts` + `homecli-workbench-tools.spec.ts` 及对应单测与逐包 typecheck）。
+  4. 全部临时 worker（`t24c`/`t24d`/`t24f`/`t24g`/`t24h`）、3 个额外 worktree 及 4 条临时分支均已回收，主检出 `main` 干净，未触碰既有非本任务会话 `t23z` 与宿主全局 `herdr-core`。

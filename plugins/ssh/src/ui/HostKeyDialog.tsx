@@ -38,7 +38,7 @@ export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh, o
       testId="hostkey-dialog"
       initialFocusRef={cancelRef}
       onClose={() => {
-        if (!answering.current) onClose();
+        if (!answering.current) (onCancel ?? onClose)();
       }}
       error={error}
       actions={

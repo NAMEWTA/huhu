@@ -212,8 +212,8 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   useEffect(() => {
     if (!active) return;
     function keys(event: KeyboardEvent) {
-      if (event.isComposing || event.defaultPrevented || root.current?.querySelector("dialog[open]")) return;
-      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "k") {
+      if (event.isComposing || event.keyCode === 229 || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         event.stopPropagation();
         setCommandQuery("");
@@ -896,7 +896,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                   () => refetchConnections(),
                   (cause: unknown) => setError(message(cause)),
                 );
-              } else void disconnect(trust.target.id, trust.attemptId).catch((cause) => setError(message(cause)));
+              } else void disconnect(trust.target.id).catch((cause) => setError(message(cause)));
               setDismissed(trust.promptId);
             },
           })}

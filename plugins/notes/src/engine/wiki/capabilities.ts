@@ -95,7 +95,12 @@ export function registerWiki(api: HuhuApi, compiler: WikiCompiler, reader: WikiR
       return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "pending" as const, runId: run.occurrenceId.replace(/^periodic-/, "job-"), occurrenceId: run.occurrenceId };
     }),
   );
-  api.defineCapability(bindCapability(activity, (_ctx, input) => compiler.activity(input.scope ?? {})));
+  api.defineCapability(
+    bindCapability(activity, (ctx, input) => {
+      if (ctx.caller !== "desktop") throw errors.notFound("资料不存在或不可访问");
+      return compiler.activity(input.scope ?? {});
+    }),
+  );
   api.defineCapability(bindCapability(status, (ctx, input) => reader.status(ctx, input)));
   api.defineCapability(bindCapability(pages, (ctx, input) => reader.pages(ctx, input)));
   api.defineCapability(bindCapability(lint, (ctx, input) => reader.lint(ctx, input)));

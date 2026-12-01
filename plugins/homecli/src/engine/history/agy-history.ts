@@ -82,16 +82,31 @@ export function nativeAgyFile(file: string) {
   }
 }
 
-export function agyTranscriptPath(root: string, id: string, paths = path) {
-  return paths.join(root, "brain", id, ".system_generated", "logs", "transcript.jsonl");
+const fullTranscriptName = "transcript_full.jsonl";
+const compactTranscriptName = "transcript.jsonl";
+
+export function agyTranscriptPaths(root: string, id: string, paths = path) {
+  return [
+    paths.join(root, "brain", id, ".system_generated", "logs", fullTranscriptName),
+    paths.join(root, "brain", id, ".system_generated", "logs", compactTranscriptName),
+    paths.join(root, "brain", id, fullTranscriptName),
+    paths.join(root, "brain", id, compactTranscriptName),
+  ];
+}
+
+export function isFullAgyTranscript(file: string, paths = path) {
+  return paths.basename(file) === fullTranscriptName;
 }
 
 export function agyConversationRoot(file: string, id: string) {
-  const profile = path.dirname(path.dirname(path.dirname(path.dirname(path.dirname(file)))));
-  if (file === agyTranscriptPath(profile, id)) return profile;
-  const directRoot = path.dirname(path.dirname(path.dirname(file)));
-  if (file === path.join(directRoot, "brain", id, "transcript.jsonl")) return directRoot;
-  return /^(conversation_summaries\.db|history\.jsonl)$/u.test(path.basename(file)) ? path.dirname(file) : undefined;
+  const base = path.basename(file);
+  if (base === fullTranscriptName || base === compactTranscriptName) {
+    const logsProfile = path.dirname(path.dirname(path.dirname(path.dirname(path.dirname(file)))));
+    if (file === path.join(logsProfile, "brain", id, ".system_generated", "logs", base)) return logsProfile;
+    const directRoot = path.dirname(path.dirname(path.dirname(file)));
+    if (file === path.join(directRoot, "brain", id, base)) return directRoot;
+  }
+  return /^(conversation_summaries\.db|history\.jsonl)$/u.test(base) ? path.dirname(file) : undefined;
 }
 
 export function agySummaries(root: string, onlyId?: string) {
@@ -130,9 +145,9 @@ export function agySummaries(root: string, onlyId?: string) {
     conversations = [...new Set([...entries.keys(), ...brain])];
   }
   return conversations.flatMap((id) => {
-    const transcript = [agyTranscriptPath(root, id), path.join(root, "brain", id, "transcript.jsonl")].find(nativeAgyFile);
+    const transcript = agyTranscriptPaths(root, id).find(nativeAgyFile);
     const summary = entries.get(id);
     const file = transcript ?? (summary && [db, index].find(nativeAgyFile));
-    return file ? [{ summary: summary ?? { id, directories: [] }, file, partial: !transcript }] : [];
+    return file ? [{ summary: summary ?? { id, directories: [] }, file, partial: !transcript || !isFullAgyTranscript(transcript) }] : [];
   });
 }

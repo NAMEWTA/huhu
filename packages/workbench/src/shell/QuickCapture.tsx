@@ -12,6 +12,7 @@ export function QuickCapture() {
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey) return;
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
         setOpen(true);

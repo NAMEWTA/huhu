@@ -217,6 +217,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (!(key === "k" && !event.shiftKey) && !(event.shiftKey && (key === "p" || key === "n"))) return;
       if (document.querySelector("dialog[open]")) return;
       event.preventDefault();
+      event.stopPropagation();
       if (key === "k") setPalette("search");
       else if (key === "p") setPalette("commands");
       else setSpaceForm({ name: "", folder: "", ...(remote && machine && { machine }) });

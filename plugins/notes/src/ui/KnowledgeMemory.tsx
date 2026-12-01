@@ -233,6 +233,7 @@ export function KnowledgeMemoryPanel({
   open(path: string, locate?: string): void;
   openGateway?(): void;
 }) {
+  const engine = useEngine();
   const id = useId();
   const [page, setPage] = useState<MemoryPage>(searchRequest ? "search" : "list");
   const [showForgotten, setShowForgotten] = useState(false);
@@ -263,8 +264,29 @@ export function KnowledgeMemoryPanel({
   const [cursor, setCursor] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
   const reviewing = page === "review";
-  const sourceList = useCapability<SourceList>("knowledge.sources.list", { limit: 20 }, { enabled: reviewing });
-  const sourceMap = new Map(sourceList.error ? [] : sourceList.data?.sources.map((row) => [row.sourceId, row]));
+  const [reviewSources, setReviewSources] = useState<readonly Source[]>([]);
+  useEffect(() => {
+    if (!reviewing) return;
+    let cancelled = false;
+    void (async () => {
+      const collected: Source[] = [];
+      let next: string | undefined;
+      for (let step = 0; step < 25; step++) {
+        const chunk = await engine.call<SourceList>("knowledge.sources.list", { limit: 20, ...(next && { cursor: next }) });
+        if (cancelled) return;
+        collected.push(...chunk.sources);
+        if (!chunk.nextCursor) break;
+        next = chunk.nextCursor;
+      }
+      if (!cancelled) setReviewSources(collected);
+    })().catch(() => {
+      if (!cancelled) setReviewSources([]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [engine, reviewing]);
+  const sourceMap = new Map(reviewSources.map((row) => [row.sourceId, row]));
   const sessionSources = [...sourceMap.values()].flatMap((row) => (row.locator.kind === "session" ? [row.locator.session] : []));
   const machines = [...new Set(sessionSources.map(({ machine }) => machine))];
   const providers = [...new Set(sessionSources.filter((row) => !machine || row.machine === machine).map(({ provider }) => provider))];
