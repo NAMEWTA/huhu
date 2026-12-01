@@ -2484,6 +2484,11 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
       await page.getByTestId("launch-shell").click();
       await expect(page.getByTestId("terminal-view")).toHaveCount(count, { timeout: 20_000 });
     };
+    // 向上、向左分栏收在该分栏的「分栏更多操作」菜单里（菜单经 Portal 渲染在页面层）。
+    const startFromMenu = async (pane: ReturnType<Page["getByTestId"]>, direction: "up" | "left", count: number) => {
+      await pane.getByRole("button", { name: "分栏更多操作" }).click();
+      await start(page.getByTestId(`workspace-split-${direction}`), count);
+    };
     // 空 Space 不预建空分栏：第一个终端从标签栏的「新终端」创建。
     const newTerminal = page.getByRole("button", { name: "新终端", exact: true });
     await start(newTerminal, 1);
@@ -2527,9 +2532,9 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     await expect(first).toBeVisible();
     await expect(first.locator(".xterm-rows")).not.toContainText("RIGHT-4");
 
-    await start(first.getByTestId("workspace-split-up"), 3);
+    await startFromMenu(first, "up", 3);
     await start(second.getByTestId("workspace-split-down"), 4);
-    await start(panes.last().getByTestId("workspace-split-left"), 5);
+    await startFromMenu(panes.last(), "left", 5);
     await start(panes.first().getByTestId("workspace-split-down"), 6);
     expect(await attached?.evaluate((element) => element.isConnected)).toBe(true);
     const idsBefore = await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id")));
@@ -2606,7 +2611,8 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
     await expect(source.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     const terminal = await source.getByTestId("terminal-view").elementHandle();
     const sessionId = await source.getAttribute("data-session-id");
-    await source.getByTestId("workspace-pane-move").click();
+    await source.getByRole("button", { name: "分栏更多操作" }).click();
+    await page.getByTestId("workspace-pane-move").click();
     await other.click();
     await expect(source).toBeHidden();
     const targetId = await panes.first().getAttribute("data-pane-id");

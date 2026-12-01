@@ -117,6 +117,7 @@ function VaultPurposeForm({ rule, revision, close, saved }: { rule?: KnowledgeVa
 
   return (
     <Dialog
+      className="notes-kn-dialog"
       open
       title={rule ? `编辑用途 · ${ruleLabel(rule)}` : "添加目录用途"}
       error={error || undefined}

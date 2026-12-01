@@ -152,6 +152,8 @@ function project(identity: [string, string], roots: AgentRoot[], terminals: Map<
 export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService, spaces: SpaceStore, core: HerdrCore, machines: HcMachines, targets: TargetWorkspaces, localLayout?: WorkspaceLayoutService) {
   const openedSpaces = new Map<string, DerivedBinding>();
   const confirmedDirectories = new Map<string, string>();
+  /** 已保存的派生 Space 回执（agentId + 派生 id → 持久 Space id），响应丢失后的原参数重试据此幂等返回。 */
+  const savedReceipts = new Map<string, string>();
   let currentSpaces = new Map<string, DerivedBinding>();
   let previous: { coreId: string; rows: Row[] } | undefined;
 
@@ -325,9 +327,10 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
           const address = `${machine.name}/${row.terminal.address.split("/").at(-1)}`;
           try {
             const raw = await client.call<Facts>("terminal.get", { terminal: address }, signal);
+            // 复核取回的最新事实同样要过归属校验：同代次内改为其他 Vault 的进程不再保留旧标题、地址和目录。
             const binding = processBinding(raw);
             const prior = processBinding({ ...row.terminal, address });
-            return raw.state === "live" && binding && prior && sameProcess(binding, prior) ? row : undefined;
+            return raw.state === "live" && ownsTerminal(raw, api.vault.vaultId) && binding && prior && sameProcess(binding, prior) ? row : undefined;
           } catch (error) {
             if (error instanceof HerdrError && error.kind === "not_found") return undefined;
             return row;
@@ -382,6 +385,13 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
   api.defineCapability(
     bindCapability(workbenchAgentDescriptors.save, async ({ signal }, input) => {
       api.vault.files.assertWritable();
+      const receiptKey = `${input.agentId}\u0000${input.id}`;
+      const receipt = savedReceipts.get(receiptKey);
+      if (receipt) {
+        const existing = [...spaces.list(), ...spaces.listRemote()].find(({ id }) => id === receipt);
+        if (existing) return existing;
+        savedReceipts.delete(receiptKey);
+      }
       const opened = openedSpaces.get(input.agentId);
       const binding = opened?.space.id === input.id ? opened : previous?.rows.some(({ agent }) => agent.id === input.agentId && agent.spaceId === input.id) ? currentSpaces.get(input.id) : undefined;
       if (!binding) throw errors.notFound("工作目录需要重新确认");
@@ -391,6 +401,12 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       const saved = space.machineId ? await targets.save({ name: input.name, machineId: space.machineId, directory }, signal, coreId) : spaces.save({ name: input.name, root: directory }, true);
       if (!space.root) confirmedDirectories.set(input.agentId, saved.id);
       openedSpaces.delete(input.agentId); // 已保存为常用 Space，之后按已保存目录匹配，不再需要派生记录
+      savedReceipts.delete(receiptKey);
+      savedReceipts.set(receiptKey, saved.id);
+      for (const oldest of savedReceipts.keys()) {
+        if (savedReceipts.size <= maxOpenedSpaces) break;
+        savedReceipts.delete(oldest);
+      }
       return saved;
     }),
   );

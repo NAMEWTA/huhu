@@ -512,6 +512,9 @@ test("live discovery groups every process by same-machine longest root and saves
     fake.terminals.get("box/t11")!.state = "finished";
     expect((await live()).agents.some(({ address }) => address === "box/t11")).toBe(false);
     expect(spaces.listRemote("host-box")).toContainEqual(writes[0]);
+    // 回执丢失后前端按原参数重试：进程已结束、派生记录已清理，也幂等返回同一个持久 Space，不再要求重新确认目录。
+    expect(await save(discoveredInput)).toEqual(writes[0]);
+    expect(await readdir(catalog(f.root))).toHaveLength(beforeSave + 1);
     const derived = snapshot.spaces.find(({ id }) => id === owner("box/t5"))!;
     fake.terminals.get("box/t5")!.state = "finished";
     expect((await live()).spaces.some(({ id }) => id === derived.id)).toBe(true);
@@ -522,6 +525,31 @@ test("live discovery groups every process by same-machine longest root and saves
     fake.machines.get("box")!.state = "connected";
     expect((await live()).spaces.some(({ id }) => id === derived.id)).toBe(false);
     expect(fake.calls.some(({ method, params }) => method.startsWith("doc.") && params.name === "herdr-app")).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+
+test("同一代次内改为其他 Vault 的远端进程在缺失复核后立即移除", async () => {
+  const f = await workspaceFixture();
+  try {
+    const { workspaces, spaces, core, machines, fake, vault } = f;
+    const { api, capabilities } = capabilityFixture(vault.files, f.root);
+    registerWorkbenchAgents(api, { list: () => [] } as never, spaces, core, machines, workspaces);
+    const caller = { caller: "desktop", signal: new AbortController().signal } as never;
+    const live = () => capabilities.get("homecli.sessions.live")!.handler(caller, {}) as Promise<LiveTerminals>;
+    const row = { pid: 7120, created_ms: 1_796_024_000_000, state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/handover" };
+    fake.terminals.set("box/t40", { ...row, address: "box/t40", title: "交接前的私密标题" });
+    const first = await live();
+    expect(first.agents.some(({ address }) => address === "box/t40")).toBe(true);
+    const shown = first.spaces.some(({ root }) => root === "/srv/handover");
+    expect(shown).toBe(true);
+    // 同一进程代次内归属改为其他 Vault：列表初筛已排除它，terminal.get 复核取回的最新事实也必须通过归属校验。
+    fake.terminals.get("box/t40")!.labels = { "huhu.vault": "other-vault", "huhu.session": "handover" };
+    const after = await live();
+    expect(after.agents.some(({ address, title, cwd }) => address === "box/t40" || title.includes("私密") || cwd === "/srv/handover")).toBe(false);
+    expect(after.spaces.some(({ root }) => root === "/srv/handover")).toBe(false);
+    expect(JSON.stringify(await live())).not.toContain("handover");
   } finally {
     await f.close();
   }

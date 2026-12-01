@@ -1,8 +1,9 @@
 import { decodeKnowledgeRef, type EventPayload, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
 import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
-import { BookOpen, Home, Layers, RefreshCw } from "lucide-react";
+import { BookOpen, Home, Layers, RefreshCw, Settings2 } from "lucide-react";
 import { lazy, Suspense, useId, useRef, useState } from "react";
+import { ModelSettings } from "./KnowledgeJobs.js";
 import { generatedBlocks, wikiBuildStageNames, type WikiActivity, type WikiPages } from "../shared/wiki.js";
 
 const Article = lazy(() => import("@huhu/editor/rich").then((module) => ({ default: module.CompactMarkdownView })));
@@ -64,6 +65,7 @@ export function KnowledgeWiki({
   const [checked, setChecked] = useState<string[]>([]);
   const [queued, setQueued] = useState<string>();
   const [rebuild, setRebuild] = useState(false);
+  const [modelSettings, setModelSettings] = useState(false);
   const cancelRebuild = useRef<HTMLButtonElement>(null);
   const selector = project.trim() ? { scope: { projectId: project.trim() } } : {};
   const status = useCapability<Status>("wiki.status", selector);
@@ -205,6 +207,7 @@ export function KnowledgeWiki({
           </button>
           {groups.map((kind) => {
             const group = pages.filter(({ category: value }) => value === kind);
+            if (!group.length) return null;
             return (
               <section key={kind}>
                 <h3>
@@ -339,6 +342,27 @@ export function KnowledgeWiki({
             </>
           ) : current ? (
             <WikiArticle key={current.id} page={current} pages={rows} open={open} select={focusPage} writable={writable} />
+          ) : !rows.length && !catalog.isLoading && !catalog.error ? (
+            <div className="notes-kn-wiki-empty" data-testid="wiki-empty">
+              <EmptyState
+                icon={BookOpen}
+                title={blocked ? "尚未配置知识模型" : latest?.state === "failed" ? "首次构建失败" : "尚未发布 Wiki"}
+                hint={blocked ? "生成 Wiki 需要先配置知识模型。原件不会被修改。" : "原件都在，只是还没有编译 Wiki 页面。生成不会修改任何原文件。"}
+                action={
+                  writable ? (
+                    blocked ? (
+                      <Button variant="primary" icon={Settings2} onClick={() => setModelSettings(true)}>
+                        配置知识模型
+                      </Button>
+                    ) : (
+                      <Button variant="primary" icon={RefreshCw} loading={busy && !rebuild} disabled={running} onClick={() => void enqueue("incremental")}>
+                        立即生成
+                      </Button>
+                    )
+                  ) : undefined
+                }
+              />
+            </div>
           ) : (
             <>
               <header className="notes-kn-stack">
@@ -363,15 +387,6 @@ export function KnowledgeWiki({
                   </div>
                 ))}
               </dl>
-              {!rows.length && !catalog.isLoading && (
-                <section className="notes-kn-card">
-                  <EmptyState
-                    icon={BookOpen}
-                    title={blocked ? "尚未配置知识模型" : latest?.state === "failed" ? "首次构建失败" : "尚未发布 Wiki"}
-                    hint={blocked ? "在顶栏的模型设置中配置生成模型。" : "在更新预览中选择允许用于编译的来源。"}
-                  />
-                </section>
-              )}
               {pages.length > 0 && (
                 <section className="notes-kn-card">
                   <h3>从哪里开始</h3>
@@ -402,8 +417,10 @@ export function KnowledgeWiki({
           )}
         </div>
       </div>
+      {modelSettings && <ModelSettings close={() => setModelSettings(false)} />}
       {rebuild && (
         <Dialog
+          className="notes-kn-dialog"
           open
           title="完整重建 Wiki"
           initialFocusRef={cancelRebuild}
@@ -430,6 +447,7 @@ export function KnowledgeWiki({
       )}
       {preview && (
         <Dialog
+          className="notes-kn-dialog"
           open
           wide
           title="Wiki 更新预览"
@@ -559,8 +577,12 @@ function WikiStages({ build, activity }: { build: Build; activity?: WikiActivity
       <ol className="notes-kn-stages" aria-label="构建阶段">
         {stages.map(([key, stage], index) => (
           <li key={key} data-done={build.state === "success" || (current >= 0 && index < current) || undefined} aria-current={current === index && build.state === "running" ? "step" : undefined}>
-            {stage}
-            {current === index && build.state !== "success" && build.state !== "no-op" && <Badge tone={build.state === "running" ? "blue" : "warning"}>{states[build.state]}</Badge>}
+            <span>{stage}</span>
+            {build.state === "success" || (current >= 0 && index < current) ? (
+              <span className="notes-kn-stage-state">完成</span>
+            ) : (
+              current === index && build.state !== "no-op" && <Badge tone={build.state === "running" ? "blue" : "warning"}>{states[build.state]}</Badge>
+            )}
           </li>
         ))}
       </ol>
@@ -685,6 +707,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
       )}
       {confirm && older && (
         <Dialog
+          className="notes-kn-dialog"
           open
           title="恢复 Wiki 修订"
           initialFocusRef={cancel}
@@ -765,6 +788,7 @@ function SourcePanel({ reference, close, open }: { reference: KnowledgeRef; clos
   const source = useCapability<Read>("knowledge.read", { ref: sourceRef, freshness: "allow_stale" }, { enabled: original && !!sourceRef });
   return (
     <Dialog
+      className="notes-kn-dialog"
       open
       wide
       title={item?.title ?? "引用来源"}

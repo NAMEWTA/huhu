@@ -86,6 +86,7 @@ export function ForgetMemory({ item, close, forgotten, sourceAction }: { item: K
   }
   return (
     <Dialog
+      className="notes-kn-dialog"
       open
       title="遗忘记忆"
       wide
@@ -312,6 +313,7 @@ export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
       <Button onClick={() => setConfirm(true)}>核对恢复治理</Button>
       {confirm && (
         <Dialog
+          className="notes-kn-dialog"
           open
           title="确认恢复治理"
           initialFocusRef={cancel}

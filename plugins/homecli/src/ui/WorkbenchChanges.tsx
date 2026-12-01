@@ -119,6 +119,9 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
               </li>
             ))}
           </ul>
+          <Field label="提交说明">
+            <pre className="homecli-commit-message">{confirm.message}</pre>
+          </Field>
         </Dialog>
       ) : null}
     </div>
