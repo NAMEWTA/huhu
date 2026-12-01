@@ -1,10 +1,10 @@
 # Huhu 工作台（总体）
 
-初版架构核对于 2026-11-13（`8283c5c`）。桌面与 Web 入口、首页看板、模块凭据和 Graph 通知于 2026-11-23 按 `fc43ceef` 源码核对。
+初版架构核对于 2026-11-13（`8283c5c`）。桌面与 Web 入口、首页看板、模块凭据和 Graph 通知于 2026-11-23 按 `fc43ceef` 源码核对；2026-12-02 按 `0.0.2`（`main@ff0d8ec3`）补入工作台第二波与 v0.0.1 实机修复的关键约束。
 
 ## 这部分负责什么
 
-Huhu 是以本地 Vault（Markdown 为唯一事实来源）为根的桌面工作台：笔记、任务、档案、收件箱、保险箱、SSH、Agent CLI、自动化、版本与同步，外加 CLI 和 MCP 入口。0.0.1 的完整规格、决定和实施记录归档在
+Huhu 是以本地 Vault（Markdown 为唯一事实来源）为根的桌面工作台：统一知识库（原文/Wiki/长期记忆）、任务、档案、收件箱、账本、邮件、保险箱、SSH、homecli、自动化、版本与同步，外加 CLI 和 MCP 入口。0.0.1 的完整规格、决定和实施记录归档在
 [`feature_2026-11-09-huhu-workbench-definition`](../../archive/changes/implemented/feature_2026-11-09-huhu-workbench-definition/README.md)；
 其中 `decisions.md` 是 D-01…D-43 的完整台账（理由与否决做法），下面只列仍会约束后续开发、且容易踩错的部分。
 
@@ -13,6 +13,9 @@ Huhu 是以本地 Vault（Markdown 为唯一事实来源）为根的桌面工作
 | 问题 | 入口 | 需要知道的约束 |
 | --- | --- | --- |
 | 业务调用怎么进来 | [Dispatcher](../../../../packages/kernel/src/dispatcher.ts)、[浏览器共享](../../../../packages/kernel/src/server/web-share.ts)、[桌面入口](../../../../apps/desktop/src/renderer/main.tsx)、[浏览器入口](../../../../apps/desktop/src/web/main.tsx) | 业务走 Engine 能力。桌面通过 `window.huhuHost` preload 调用宿主功能；浏览器入口使用 Web 宿主与已受理的共享会话。CLI/MCP 的工具开放、授权与撤销在引擎中落实。 |
+| 桌面窗口标题栏与窗控（P01） | [window-chrome.ts](../../../../apps/desktop/src/main/window-chrome.ts) | 桌面 `titleBarOverlay` 底色固定透明（`#00000000`），仅随主题与失焦切换 `symbolColor`，防止原生物理遮挡模态遮罩；若用户实机反馈透明叠加对比度或命中异常，按 R1 决策启用二号方案。 |
+| 工作台单一全局时区（P02） | [settings.ts](../../../../packages/contracts/src/settings.ts)（`time.zone`）、[boot.ts](../../../../apps/engine/src/boot.ts) | 全工作台任务、提醒、自动化计划与所有账本业务日动态读取同一 Vault 时区，删除所有分散的规则级/账本级时区设置（仅第三方 CSV 与 HomiBook 导入保留来源时区参数）。 |
+| 知识库/Wiki/长期记忆（#18） | [knowledge-memory.md](knowledge-memory.md) | 原文、Wiki、记忆三层统一经 `knowledge.*`/`memory.*` 提供；仅 YAML `tags` 生效；受管属性只读；删除走系统回收站，遗忘墓碑跨还原持续拦截。 |
 | 插件怎么贡献界面、命令和首页卡片 | `packages/workbench/src/contributions.ts`，各 `plugins/*/src/ui/index.tsx` | `homeWidgets` 卡片 id 形如 `widget:<插件>:<卡片>`；内置卡片仍由首页渲染（D-37）。 |
 | 列表为何不刷新 | `packages/workbench/src/engine-client/query.ts` 的 `ENTITY_CAPS` | 引擎发 `entity.changed`（kind）→ 失效哪些查询前缀由这里映射；新增实体种类必须同时发事件并登记，否则 5 秒 staleTime 内是旧数据 |
 | 版本号 | 根 `package.json` + `scripts/sync-version.mjs --check` | 单一来源；release 工作流要求标签等于该版本，rc 后缀可用（D-32/D-35） |

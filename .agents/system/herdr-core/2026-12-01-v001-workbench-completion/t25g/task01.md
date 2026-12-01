@@ -20,7 +20,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 目标与输入
 
-先读独立复核报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t251/report02.md`（#1 残留、新阻塞 #2）与 `pi` 视觉验收报告 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/pi-reviews/k18-b1.md`、`k18-b2.md`、`h19-b1.md`、`h19-b2.md`、`ux-b1.md`（`ux-knowledge-properties`），并对照原型源码（`/home/wta/projects/huhu/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype/` 与 `2026-11-30-issue-19-homecli/prototype/`）及并排图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/k18-*.pair.png`、`h19-*.pair.png`，在分支 `v001/final-knowledge` 彻底修复以下全部问题：
+先读独立复核报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t251/report02.md`（#1 残留、新阻塞 #2）与 `pi` 视觉验收报告 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/pi-reviews/k18-b1.md`、`k18-b2.md`、`h19-b1.md`、`h19-b2.md`、`ux-b1.md`（`ux-knowledge-properties`），并对照原型源码（`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/prototype/` 与 `2026-11-30-issue-19-homecli/prototype/`）及并排图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/k18-*.pair.png`、`h19-*.pair.png`，在分支 `v001/final-knowledge` 彻底修复以下全部问题：
 
 ### A. #19 homecli 审查阻塞与 E2E/视觉收口（`plugins/homecli/**`、`tests/e2e/shell.spec.ts`）
 1. **`t251` #1 残留（`plugins/homecli/src/engine/workbench-agents.ts:67-72,220-224,313-354`）**：

@@ -11,7 +11,7 @@
 - 当前任务 — task01.md，须与 manifest 一致
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t241/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t241/report01.md
-- 业务票据和验收 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/tasks/U02-date-time.md（验收报告 /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U02-date-time.md，你写“实施记录”部分）
+- 业务票据和验收 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/tasks/U02-date-time.md（验收报告 /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U02-date-time.md，你写“实施记录”部分）
 - Lead 回告方式 — hc send t23z "<回执绝对路径>"
 - 工作目录 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux（分支 wave/ux）
 - 接续依据 — 无

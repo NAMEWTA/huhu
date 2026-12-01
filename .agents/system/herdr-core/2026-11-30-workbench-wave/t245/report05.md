@@ -5,7 +5,7 @@
 - task — task05.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/task05.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/report05.md
-- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U09-windows-candidate.md
+- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U09-windows-candidate.md
 - 执行结果 — done
 
 ## 成果与运行指针
@@ -17,7 +17,7 @@
 - U03 · `d798d548f09dd07f49de233f35c2ce085827f152` · fix(vault): report immediate system trash restoration (U03)
 - U04 · `94ea0c90a696563093196a10610b1a9e8e026769` · fix(tasks): keep narrow task rows operable (U04)
 - U06 · `759503fdd5bec23d3dff891af99eee7660af6426` · fix(mail): keep compose validation and attachments reachable (U06)
-- 验收记录 · `df3c1e97f33b1ff4a73622056d74c35a81d8052c` · 补写 U01、U02、U03、U04、U06 和 U09 的实施记录。[U09 验收记录](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U09-windows-candidate.md)
+- 验收记录 · `df3c1e97f33b1ff4a73622056d74c35a81d8052c` · 补写 U01、U02、U03、U04、U06 和 U09 的实施记录。[U09 验收记录](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U09-windows-candidate.md)
 
 ### Linux 已运行
 

@@ -6,25 +6,25 @@
 
 ## 目标
 
-为全新独立 Change `.agents/dev/changes/2026-12-01-v001-ux-repair/` 编写完整、可执行、可独立验收的规格与计划体系。所有产品取舍已在 2 轮 `dev-grill` 中由用户明确锁定，不得擅自更改决定，也不得写任何业务代码。
+为全新独立 Change `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/` 编写完整、可执行、可独立验收的规格与计划体系。所有产品取舍已在 2 轮 `dev-grill` 中由用户明确锁定，不得擅自更改决定，也不得写任何业务代码。
 
 ## 必读输入（先读再写）
 
 1. `/home/wta/projects/huhu/AGENTS.md`（未发布不做兼容、资源硬限制、测试职责分工、复用优先、`zh-modern-web-guidance`）
-2. `.agents/dev/changes/2026-12-01-v001-ux-repair/source/feedback-2026-12-01.md`
-3. `.agents/dev/changes/2026-12-01-v001-ux-repair/brief.md`
-4. `.agents/dev/changes/2026-12-01-v001-ux-repair/audit.md`
-5. `.agents/dev/changes/2026-12-01-v001-ux-repair/decisions.md`（重点逐条核对 `D01`–`D13` 与 `Q01`–`Q05` 最终答复！）
+2. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/source/feedback-2026-12-01.md`
+3. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/brief.md`
+4. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/audit.md`
+5. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/decisions.md`（重点逐条核对 `D01`–`D13` 与 `Q01`–`Q05` 最终答复！）
 6. `.agents/system/herdr-core/2026-12-01-v001-ux-fixes-change/t24r/report01.md`（含全仓 82 文件 `<Select>`/`<select>` 逐行索引与上游参考固定提交 URL）
 7. `.agents/skills/dev-spec/SKILL.md`、`.agents/skills/dev-plan/SKILL.md`、`.agents/skills/dev-verify/scripts/check-evidence.mjs`
-8. 格式参照：`.agents/dev/changes/2026-11-30-workbench-ux-repair/{spec.md,plan.md,tasks/U01-shared-layout.md}`
+8. 格式参照：`.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/{spec.md,plan.md,tasks/U01-shared-layout.md}`
 
 ## 独占写入范围（严禁越界）
 
 仅可创建/写入以下路径：
-1. `.agents/dev/changes/2026-12-01-v001-ux-repair/spec.md`
-2. `.agents/dev/changes/2026-12-01-v001-ux-repair/plan.md`
-3. `.agents/dev/changes/2026-12-01-v001-ux-repair/tasks/` 下的 7 份实施票：
+1. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md`
+2. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/plan.md`
+3. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/` 下的 7 份实施票：
    - `P00-prototype-confirmation.md`
    - `P01-window-chrome-and-select.md`
    - `P02-unified-global-timezone.md`
@@ -32,7 +32,7 @@
    - `P04-homecli-derived-spaces-live-terminal.md`
    - `P05-ssh-files-and-panels-redesign.md`
    - `P06-linux-candidate-acceptance.md`
-4. `.agents/dev/changes/2026-12-01-v001-ux-repair/evidences/` 下**与 `tasks/` 逐字同名的 7 份 `.md` 占位验收报告**（首段明确标注 `**未验证。**`；**绝不要创建根目录 `evidence.md`**，且 `evidences/` 内不得出现多余文件）。
+4. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/` 下**与 `tasks/` 逐字同名的 7 份 `.md` 占位验收报告**（首段明确标注 `**未验证。**`；**绝不要创建根目录 `evidence.md`**，且 `evidences/` 内不得出现多余文件）。
 
 严禁触碰：`prototype/`（由并行 worker `t24t` 独占）、`prototype-review.md`（由 Lead 浏览器实测后编写）、任何已有旧 Change 目录、任何业务源码或测试文件。
 
@@ -93,7 +93,7 @@
 - `plan.md`：包含总表（`P00`–`P06` 票据链接、直接前置、交付物）、并行归属与共享文件互斥说明、与旧 Change 的边界、实施者与 Lead 验证责任分工。
 - 每份 `tasks/P0x-*.md` 必须包含：一句摘要、规格范围、直接依赖、独占实施范围（具体文件/符号链接）、可勾选验收清单（全部 `- [ ]` 未勾选）、验证入口（区分实施者定向单测与 Lead E2E 用例）、底部指向同名 `evidences/P0x-*.md` 的链接。
 - 每份 `evidences/P0x-*.md` 与 `tasks/P0x-*.md` **文件名完全一致**，首段写 `**未验证。** 本轮仅交付规格、原型与计划文档，待用户确认原型并完成实施后按实施票逐项填报实测证据。` 并链接回对应 `tasks/P0x-*.md`。
-- 完成后只读运行 `node -e 'import("./.agents/skills/dev-verify/scripts/check-evidence.mjs").then(m => console.log(JSON.stringify(m.checkEvidence(".agents/dev/changes/2026-12-01-v001-ux-repair"))))'` 确认 `problems: []`、`count: 7`。
+- 完成后只读运行 `node -e 'import("./.agents/skills/dev-verify/scripts/check-evidence.mjs").then(m => console.log(JSON.stringify(m.checkEvidence(".agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair"))))'` 确认 `problems: []`、`count: 7`。
 
 ## 交付与回执格式
 

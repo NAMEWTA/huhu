@@ -12,7 +12,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 - 当前任务 — `task01.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24g/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24g/report01.md`
-- 业务票据和验收 — `.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/tasks/{M04,M09a,M09b,M10,M11}*.md` 与 `.agents/dev/changes/2026-11-30-workbench-ux-repair/tasks/U03-knowledge.md`（worker 不改 `evidences/`，由 Lead 统一签收）
+- 业务票据和验收 — `.agents/dev/archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/tasks/{M04,M09a,M09b,M10,M11}*.md` 与 `.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/tasks/U03-knowledge.md`（worker 不改 `evidences/`，由 Lead 统一签收）
 - Lead 回告方式 — Lead 为外部 Antigravity 主会话（无 `$HC_TERMINAL_ID`）；完成终稿发布后在终端打印回执绝对路径并停止等待即可
 - 工作目录 — `/home/wta/projects/huhu/.agents/dev/worktree/wave2-knowledge`（分支 `wave2/knowledge`，已合入最新的 `wave2/ux` 日期/表单/共享原语修复）
 - 接续依据 — 无（本主题首轮派发）
@@ -24,9 +24,9 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 - 批注 2：「记忆和 WIKI 都是一样的情况」（指向 `全部资料 | Wiki | 记忆` 顶栏和整个 Wiki 与记忆视图）
 
 请在本 worktree 内，**完整阅读 `#18` 已确认原型的全部源码与参考截图**：
-- `.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype/{app.css,knowledge.js,memory.js,wiki.js,review.js,sources.js,msearch.js,extras.js,agent.js,dialogs.js,ui.js}`
-- `.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/{spec.md,prototype-review.md}`
-- `.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-knowledge.js`（K1–K4）
+- `.agents/dev/archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/prototype/{app.css,knowledge.js,memory.js,wiki.js,review.js,sources.js,msearch.js,extras.js,agent.js,dialogs.js,ui.js}`
+- `.agents/dev/archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/{spec.md,prototype-review.md}`
+- `.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/prototype/app/mod-knowledge.js`（K1–K4）
 - 参考原型截图：`temp/dev/2026-11-30-prototypes/issue-18-knowledge-memory/{j2-1-after-remember.png,j2-2-evidence.png,j3-1-review.png,j4-1-sources.png,j4-3-search.png,j4-5-timeline.png,j5-1-forget-dialog.png,j12-1-wiki-home.png,j12-2-build.png,j12-3-page.png}` 与 `temp/dev/2026-11-30-prototypes/workbench-ux-repair/all-1920-knowledge.png`
 
 **严格按确认原型全面重构 `plugins/notes/src/ui/` 的 Wiki 与记忆界面及样式**，并完整对接现有 `plugins/notes/src/engine/` 后端能力（`knowledge.*`、`notes.*`），不做兼容，彻底清理旧的粗糙/裸 HTML 排版与冗余 CSS：
@@ -69,7 +69,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 读写范围与产物
 
-- 可读范围 — 全仓（重点读取 `.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/{spec.md,prototype-review.md,prototype/**}`、`.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-knowledge.js`、`packages/ui/src/`、`AGENTS.md`）
+- 可读范围 — 全仓（重点读取 `.agents/dev/archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/{spec.md,prototype-review.md,prototype/**}`、`.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/prototype/app/mod-knowledge.js`、`packages/ui/src/`、`AGENTS.md`）
 - 可写业务范围 —
   - `plugins/notes/`
   - `tests/e2e/knowledge/`

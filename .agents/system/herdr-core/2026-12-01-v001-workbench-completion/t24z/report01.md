@@ -5,7 +5,7 @@
 - task — task01.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24z/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24z/report01.md
-- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/evidences/P05-ssh-files-and-panels-redesign.md（Lead 唯一写入，worker 未改）
+- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P05-ssh-files-and-panels-redesign.md（Lead 唯一写入，worker 未改）
 - 执行结果 — done（代码、单测、E2E spec 已提交；E2E、视觉对照、实机项待 Lead / 用户）
 
 ## 成果与运行指针

@@ -1,7 +1,7 @@
 # worker 通用约定（所有 task 适用）
 
 1. **身份与回告。** 你是本机默认 Core 上的 worker。用 `echo $HC_TERMINAL_ID` 核对自身地址与 task 一致。完成或受阻时写回执，并执行 `hc send t23z "<回执绝对路径>"` 回告 Lead。不派发其他 agent，不开子代理。
-2. **先读再写。** 依次读：项目根 `AGENTS.md`、`.agents/skills/dev-huhu-mode/SKILL.md`、[批次调度 program.md](/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-program-workbench-wave/program.md)、所属 Change 的 `spec.md`、`decisions.md`、`plan.md`、本票 `tasks/*.md`、已确认原型 `prototype/` 与 `prototype-review.md`。复刻来源见 `/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-program-workbench-wave/sources.md`；上游源码在主检出的 `/home/wta/projects/huhu/temp/sources/`（各 worktree 内没有 temp/，请用这个绝对路径）。
+2. **先读再写。** 依次读：项目根 `AGENTS.md`、`.agents/skills/dev-huhu-mode/SKILL.md`、[批次调度 program.md](/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-11-30-program-workbench-wave/program.md)、所属 Change 的 `spec.md`、`decisions.md`、`plan.md`、本票 `tasks/*.md`、已确认原型 `prototype/` 与 `prototype-review.md`。复刻来源见 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-11-30-program-workbench-wave/sources.md`；上游源码在主检出的 `/home/wta/projects/huhu/temp/sources/`（各 worktree 内没有 temp/，请用这个绝对路径）。
 3. **复用优先、直接复刻。** 按 AGENTS.md 的复用顺序，先查 Huhu 现有实现，再查 temp/sources 的冻结版本，可直接复制改写（无许可证限制），落地使用 Huhu 的命名、目录、设计系统、宿主接口与能力描述符，在 `docs/upstream/ledger.md` 记录固定提交 URL。
 4. **不做兼容。** 直接替换旧实现，被替换的代码、样式、测试、文档同一提交删除；改名一次切换所有调用方。
 5. **前端。** 改 HTML/CSS/客户端 TS 前，先按 `.agents/skills/zh-modern-web-guidance/SKILL.md` 对拟改组件执行 `search` 与 `retrieve`。桌面按 Electron 44.9.1 / Chromium 152 核对，Web 按 Baseline Widely available。桌面能力走 `window.huhuHost`。

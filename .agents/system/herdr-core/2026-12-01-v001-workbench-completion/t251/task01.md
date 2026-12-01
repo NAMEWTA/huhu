@@ -23,10 +23,10 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 按 `.agents/skills/dev-review/SKILL.md` 对 `main` 上 v001 完整整合改动（`e6d3017e..ff800458`，合并了 `v001/ui`、`v001/timezone`、`v001/remote` 及集成修整）进行**独立只读审查**。
 
 核对依据：
-- 规格：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/spec.md`（§1–§7，R1–R7）
-- 决策：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/decisions.md`（D01–D13）
-- 票据：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/tasks/P01-*.md` 至 `P05-*.md`
-- 已确认原型：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/`（指纹 782f1908）
+- 规格：`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md`（§1–§7，R1–R7）
+- 决策：`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/decisions.md`（D01–D13）
+- 票据：`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P01-*.md` 至 `P05-*.md`
+- 已确认原型：`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/`（指纹 782f1908）
 - 项目规范：根 `/home/wta/projects/huhu/AGENTS.md`（未发布不做兼容、安全边界、宿主接口、Electron/Web 分离）
 - 各实施者回执：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24w/report01.md`、`t24x/report01.md`、`t24y/report01.md`、`t24z/report01.md`
 

@@ -20,7 +20,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 目标与输入
 
-先读独立审查报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t251/report01.md`（重点 #3/#4/#5 与非阻塞 FileAddressBar）、确认原型 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/`（指纹 782f1908：`app/mod-ssh.js`、`app/mod-ssh-files.js`、`app/mod-ssh-panels.js`、`app/ssh.css`、`kit/proto-ui.js`、`kit/proto-ui.css`）以及 Lead 定向 E2E 日志（`/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/e2e-targeted/p05-proto.log`、`p05-props.log`、`p05-rem.log`、`p05-ws.log`），在分支 `v001/fix-ssh` 彻底修复以下全部问题：
+先读独立审查报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t251/report01.md`（重点 #3/#4/#5 与非阻塞 FileAddressBar）、确认原型 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/`（指纹 782f1908：`app/mod-ssh.js`、`app/mod-ssh-files.js`、`app/mod-ssh-panels.js`、`app/ssh.css`、`kit/proto-ui.js`、`kit/proto-ui.css`）以及 Lead 定向 E2E 日志（`/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/e2e-targeted/p05-proto.log`、`p05-props.log`、`p05-rem.log`、`p05-ws.log`），在分支 `v001/fix-ssh` 彻底修复以下全部问题：
 
 1. **审查阻塞 #3（R7 SSH 连接抽屉补齐确认原型的「监控」和「传输」页签）**：
    - 用户明确要求：必须完全按已确认原型实现，不要自行省略交互！

@@ -12,19 +12,19 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 - 当前任务 — `task01.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24f/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24f/report01.md`
-- 业务票据和验收 — `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/tasks/{03,05,06,07,08,10}*.md`（worker 不改 `evidences/`，由 Lead 统一签收）
+- 业务票据和验收 — `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/tasks/{03,05,06,07,08,10}*.md`（worker 不改 `evidences/`，由 Lead 统一签收）
 - Lead 回告方式 — Lead 为外部 Antigravity 主会话（无 `$HC_TERMINAL_ID`）；完成终稿发布后在终端打印回执绝对路径并停止等待即可
 - 工作目录 — `/home/wta/projects/huhu/.agents/dev/worktree/wave2-ssh`（分支 `wave2/ssh`）
 - 接续依据 — 无（本主题首轮派发）
 
 ## 目标与输入
 
-用户在 Windows 实测 `v0.0.4-rc.2` 对 SSH 页面给出截图 11 批注：「你确定整体按我说的改了？」——Lead 核查 `plugins/ssh/src/ui/SshModule.tsx` 和 `1440-远程连接.png`，确认上一轮几乎原封不动保留了旧版（截图 14）的杂乱侧栏（工作区 / 独立文件会话 / 端口转发 / 监控 / SSH 主机 / 快速连接 / 主机目录 / 连接配置 / 本机 SSH 认证 / SSH 设置 / 已知主机 / 密钥 / 跳板路由 / 会话日志 / 快捷命令 / 全部连接审计）和未连接时常驻的 6 个顶栏页签（连接概览 | 交互终端 | Exec | 文件 | 审计 | 已知主机），**完全违背**用户确认的 `#20` 原型 `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype/`（SHA-256 `a7800215`）及 `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/decisions.md` 中的信息架构决定！
+用户在 Windows 实测 `v0.0.4-rc.2` 对 SSH 页面给出截图 11 批注：「你确定整体按我说的改了？」——Lead 核查 `plugins/ssh/src/ui/SshModule.tsx` 和 `1440-远程连接.png`，确认上一轮几乎原封不动保留了旧版（截图 14）的杂乱侧栏（工作区 / 独立文件会话 / 端口转发 / 监控 / SSH 主机 / 快速连接 / 主机目录 / 连接配置 / 本机 SSH 认证 / SSH 设置 / 已知主机 / 密钥 / 跳板路由 / 会话日志 / 快捷命令 / 全部连接审计）和未连接时常驻的 6 个顶栏页签（连接概览 | 交互终端 | Exec | 文件 | 审计 | 已知主机），**完全违背**用户确认的 `#20` 原型 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/prototype/`（SHA-256 `a7800215`）及 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/decisions.md` 中的信息架构决定！
 
 请在本 worktree 内，完整阅读 `#20` 确认原型的全部源码：
-- `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype/{side.js,hostform.js,connect.js,session.js,files.js,tunnels.js,settings.js,app.js,ssh.css}`
-- `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype-review.md`
-- `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/{spec.md,decisions.md}`
+- `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/prototype/{side.js,hostform.js,connect.js,session.js,files.js,tunnels.js,settings.js,app.js,ssh.css}`
+- `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/prototype-review.md`
+- `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/{spec.md,decisions.md}`
 
 并对照参考截图 `temp/dev/2026-11-30-prototypes/issue-20-ssh-workbench/{00-initial.png,01-host-new.png,03-host-jump-d.png,13-session.png,15-split3.png,20-files.png,24-transfer-center.png}`，**彻底重构 `plugins/ssh/src/ui/` 的界面与交互**（直接替换并删除旧布局/旧冗余代码，不做兼容，但完整复用并对接现有已验证通过的 `plugins/ssh/src/engine/` 全部后端能力与协议！）：
 
@@ -78,7 +78,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 读写范围与产物
 
-- 可读范围 — 全仓（重点读取 `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/{spec.md,decisions.md,prototype-review.md,prototype/**}`、`plugins/ssh/src/engine/`、`AGENTS.md`）
+- 可读范围 — 全仓（重点读取 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/{spec.md,decisions.md,prototype-review.md,prototype/**}`、`plugins/ssh/src/engine/`、`AGENTS.md`）
 - 可写业务范围 —
   - `plugins/ssh/`
   - `tests/e2e/ssh/`
@@ -99,7 +99,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 ## worker 执行约定
 
 1. 读 `topic.md` 和 `manifest.tsv`，核对自身 `HC_TERMINAL_ID` 为 `t24f`，确认 `manifest.tsv` 中 `t24f` 指向 `task01.md` 且为 `active`。
-2. 逐文件对照 `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype/` 重建 `plugins/ssh/src/ui/`，确保视觉层次、侧栏结构、主机概览、两栏表单、终端+文件/隧道分栏、设置分页与确认原型高度一致，彻底消除截图 11 中的旧布局残留。
+2. 逐文件对照 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/prototype/` 重建 `plugins/ssh/src/ui/`，确保视觉层次、侧栏结构、主机概览、两栏表单、终端+文件/隧道分栏、设置分页与确认原型高度一致，彻底消除截图 11 中的旧布局残留。
 3. 所有代码改动提交到当前分支 `wave2/ssh`，确保 `git status` 干净，且不留未使用文件/导出。
 4. 按标准回执格式发布终稿至 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24f/report01.md`，列出 commit SHA、改动与删除的文件清单、定向单测命令与结果、建议 Lead 运行的 E2E 用例与视觉验收点、遵循的 `modern-web-guidance` 规则与未运行项。
 5. 发布终稿后在终端输出回执绝对路径并停止等待 Lead 验收。

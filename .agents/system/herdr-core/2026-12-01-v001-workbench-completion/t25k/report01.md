@@ -5,7 +5,7 @@
 - task — task01.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t25k/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t25k/report01.md
-- 业务验收报告 — `.agents/dev/changes/2026-12-01-v001-ux-repair/evidences/P05-ssh-files-and-panels-redesign.md`，由 Lead 写入
+- 业务验收报告 — `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P05-ssh-files-and-panels-redesign.md`，由 Lead 写入
 - 执行结果 — done
 
 ## 成果与运行指针

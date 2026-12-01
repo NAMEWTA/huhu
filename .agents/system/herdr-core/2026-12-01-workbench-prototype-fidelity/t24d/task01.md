@@ -12,14 +12,14 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 - 当前任务 — `task01.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24d/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24d/report01.md`
-- 业务票据和验收 — `.agents/dev/changes/2026-11-30-issue-19-homecli/tasks/{02,03,04,05,07,08,09,10,11}*.md`（worker 不改 `evidences/`，由 Lead 统一签收）
+- 业务票据和验收 — `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-19-homecli/tasks/{02,03,04,05,07,08,09,10,11}*.md`（worker 不改 `evidences/`，由 Lead 统一签收）
 - Lead 回告方式 — Lead 为外部 Antigravity 主会话（无 `$HC_TERMINAL_ID`）；完成终稿发布后在终端打印回执绝对路径并停止等待即可
 - 工作目录 — `/home/wta/projects/huhu/.agents/dev/worktree/wave2-homecli`（分支 `wave2/homecli`）
 - 接续依据 — 无（本主题首轮派发）
 
 ## 目标与输入
 
-用户在 Windows 实测 `v0.0.4-rc.2` 并逐页截图批注（截图 6、7、8、9、10），Lead 核对确认原型 `.agents/dev/changes/2026-11-30-issue-19-homecli/prototype/`（SHA-256 `4a87fc9c`）与实机截图 `1440-homecli.png`，发现 **5 大严重功能与界面偏差**。请在本 worktree 内彻底修复，并干净提交到分支 `wave2/homecli`：
+用户在 Windows 实测 `v0.0.4-rc.2` 并逐页截图批注（截图 6、7、8、9、10），Lead 核对确认原型 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-19-homecli/prototype/`（SHA-256 `4a87fc9c`）与实机截图 `1440-homecli.png`，发现 **5 大严重功能与界面偏差**。请在本 worktree 内彻底修复，并干净提交到分支 `wave2/homecli`：
 
 ### 必须彻底修复的 5 大核心需求
 
@@ -36,7 +36,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
        - **自动化测试完全隔离**：当设置环境变量 `HUHU_HOMECLI_ISOLATED_CORE=1` 或构造 `HerdrCore` 显式传入 `isolated: true` / `borrowedEndpoint` / `socketName` 时，继续使用隔离的临时 socket/config/state 目录。同步更新 `tests/e2e/helpers/launch.ts` 的 `testEnv()` 注入 `HUHU_HOMECLI_ISOLATED_CORE=1`，确保所有 Vitest 与 Playwright E2E 绝不污染开发者宿主的实时 `hc`！
 
 2. **【彻底重建界面 · 用户截图 7、8 + `1440-homecli.png` 对照 `#19` 原型 `01-main-1280.png`】按 `herdr-app` 与 `#19` 确认原型全面重构 `HomecliModule.tsx` & `homecli.css`**
-   - 必须完整阅读 `.agents/dev/changes/2026-11-30-issue-19-homecli/prototype/{view.js,actions.js,term.js,flows.js,homecli.css}` 和 `.agents/dev/changes/2026-11-30-issue-19-homecli/spec.md` §4！
+   - 必须完整阅读 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-19-homecli/prototype/{view.js,actions.js,term.js,flows.js,homecli.css}` 和 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-19-homecli/spec.md` §4！
    - **侧栏彻底对齐 `herdr-app`（删除一切自创旧件）**：
      - 顶部：`homecli` 品牌名 + 搜索按钮（转到 Ctrl+K）+ 收起侧栏按钮（收起后变窄图标栏）。
      - `Spaces` 分区头：标题 `Spaces` 右侧**只有 1 个 `+` 图标按钮**（**彻底删除**底部的 `+ 新建 Space` 边框大按钮！）。
@@ -83,7 +83,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 读写范围与产物
 
-- 可读范围 — 全仓（重点读取 `.agents/dev/changes/2026-11-30-issue-19-homecli/{spec.md,decisions.md,prototype-review.md,prototype/**}`、`temp/sources/herdr-core/crates/herdr-core/src/{paths.rs,platform/unix.rs,platform/windows.rs}`、`temp/sources/herdr-app/defaults/mods/`、`AGENTS.md`）
+- 可读范围 — 全仓（重点读取 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-19-homecli/{spec.md,decisions.md,prototype-review.md,prototype/**}`、`temp/sources/herdr-core/crates/herdr-core/src/{paths.rs,platform/unix.rs,platform/windows.rs}`、`temp/sources/herdr-app/defaults/mods/`、`AGENTS.md`）
 - 可写业务范围 —
   - `packages/herdr-client/`
   - `plugins/homecli/`
@@ -105,7 +105,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 ## worker 执行约定
 
 1. 读 `topic.md` 和 `manifest.tsv`，核对自身 `HC_TERMINAL_ID` 为 `t24d`，确认 `manifest.tsv` 中 `t24d` 指向 `task01.md` 且为 `active`。
-2. 逐文件对照 `.agents/dev/changes/2026-11-30-issue-19-homecli/prototype/{view.js,actions.js,term.js,flows.js,homecli.css}` 落实界面与交互，切忌保留旧工作区拼凑。
+2. 逐文件对照 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-19-homecli/prototype/{view.js,actions.js,term.js,flows.js,homecli.css}` 落实界面与交互，切忌保留旧工作区拼凑。
 3. 所有代码改动提交到当前分支 `wave2/homecli`，确保 `git status` 干净。
 4. 按标准回执格式发布终稿至 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24d/report01.md`，列出 commit SHA、改动文件、定向单测命令与结果、建议 Lead 运行的 E2E 用例与视觉验收点、遵循的 `modern-web-guidance` 规则与未运行项。
 5. 发布终稿后在终端输出回执绝对路径并停止等待 Lead 验收。

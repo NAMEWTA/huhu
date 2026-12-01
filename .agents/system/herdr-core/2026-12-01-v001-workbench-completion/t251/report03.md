@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-**结论：仍有阻塞。** 范围固定为 `e1da6fd4c1acdbbbfb5fd732a1b1c5c39c9b5721..5eaadefcb199b92b013eca1f401d10e79619a70e`，78 个文件，新增 1,799 行、删除 491 行。范围覆盖 `b663c64a`（homecli）、`03aaf643`（任务草稿、窗控说明和共享对话框）、`fce20969`（SSH）、`db8d8e8c`（知识库）、`de596fae`（账本与自动化）、`fda78a39`（邮件）及 `73532800`（视觉夹具），在三个双亲合并中核对。行号按目标提交，其他任务留在工作树的改动不计入。原型与规格文件在该范围无变动。[上一轮回执](report02.md) · [规格 R1–R7](../../../../dev/changes/2026-12-01-v001-ux-repair/spec.md) · [确认原型](../../../../dev/changes/2026-12-01-v001-ux-repair/prototype-review.md) · [t25g](../t25g/report01.md) · [t25j](../t25j/report01.md) · [t25k](../t25k/report01.md)
+**结论：仍有阻塞。** 范围固定为 `e1da6fd4c1acdbbbfb5fd732a1b1c5c39c9b5721..5eaadefcb199b92b013eca1f401d10e79619a70e`，78 个文件，新增 1,799 行、删除 491 行。范围覆盖 `b663c64a`（homecli）、`03aaf643`（任务草稿、窗控说明和共享对话框）、`fce20969`（SSH）、`db8d8e8c`（知识库）、`de596fae`（账本与自动化）、`fda78a39`（邮件）及 `73532800`（视觉夹具），在三个双亲合并中核对。行号按目标提交，其他任务留在工作树的改动不计入。原型与规格文件在该范围无变动。[上一轮回执](report02.md) · [规格 R1–R7](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md) · [确认原型](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype-review.md) · [t25g](../t25g/report01.md) · [t25j](../t25j/report01.md) · [t25k](../t25k/report01.md)
 
 ### 六项阻塞复核
 

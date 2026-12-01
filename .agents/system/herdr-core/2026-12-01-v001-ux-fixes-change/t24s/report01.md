@@ -1,20 +1,20 @@
 # t24s · Task 01 派发回执
 
-已完成新 Change 的规格与计划文档。依据为 2026-12-01 的 9 张反馈图、两轮访谈的最终答复及 `v0.0.1` 基线 `a0ffef81b9f6901e734d7bb8070e0fa46cefee20`。执行者为 `t24s`，派发任务状态为 `done`。[任务原文](task01.md) · [Change 行为规格](../../../../dev/changes/2026-12-01-v001-ux-repair/spec.md) · [实施计划](../../../../dev/changes/2026-12-01-v001-ux-repair/plan.md)
+已完成新 Change 的规格与计划文档。依据为 2026-12-01 的 9 张反馈图、两轮访谈的最终答复及 `v0.0.1` 基线 `a0ffef81b9f6901e734d7bb8070e0fa46cefee20`。执行者为 `t24s`，派发任务状态为 `done`。[任务原文](task01.md) · [Change 行为规格](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md) · [实施计划](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/plan.md)
 
 ## 创建与核对的交付文件
 
-Change 内新增 16 份 Markdown，共 366 行。规格与计划分别为 [spec.md](../../../../dev/changes/2026-12-01-v001-ux-repair/spec.md)（108 行）和 [plan.md](../../../../dev/changes/2026-12-01-v001-ux-repair/plan.md)（41 行）。本派发回执另计 68 行，行数按 `wc -l`。
+Change 内新增 16 份 Markdown，共 366 行。规格与计划分别为 [spec.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md)（108 行）和 [plan.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/plan.md)（41 行）。本派发回执另计 68 行，行数按 `wc -l`。
 
 | 实施票 | 行数 | 完全同名的验收占位报告 | 行数 |
 | --- | ---: | --- | ---: |
-| [tasks/P00-prototype-confirmation.md](../../../../dev/changes/2026-12-01-v001-ux-repair/tasks/P00-prototype-confirmation.md) | 23 | [evidences/P00-prototype-confirmation.md](../../../../dev/changes/2026-12-01-v001-ux-repair/evidences/P00-prototype-confirmation.md) | 5 |
-| [tasks/P01-window-chrome-and-select.md](../../../../dev/changes/2026-12-01-v001-ux-repair/tasks/P01-window-chrome-and-select.md) | 24 | [evidences/P01-window-chrome-and-select.md](../../../../dev/changes/2026-12-01-v001-ux-repair/evidences/P01-window-chrome-and-select.md) | 5 |
-| [tasks/P02-unified-global-timezone.md](../../../../dev/changes/2026-12-01-v001-ux-repair/tasks/P02-unified-global-timezone.md) | 28 | [evidences/P02-unified-global-timezone.md](../../../../dev/changes/2026-12-01-v001-ux-repair/evidences/P02-unified-global-timezone.md) | 5 |
-| [tasks/P03-tasks-single-status-entry.md](../../../../dev/changes/2026-12-01-v001-ux-repair/tasks/P03-tasks-single-status-entry.md) | 21 | [evidences/P03-tasks-single-status-entry.md](../../../../dev/changes/2026-12-01-v001-ux-repair/evidences/P03-tasks-single-status-entry.md) | 5 |
-| [tasks/P04-homecli-derived-spaces-live-terminal.md](../../../../dev/changes/2026-12-01-v001-ux-repair/tasks/P04-homecli-derived-spaces-live-terminal.md) | 28 | [evidences/P04-homecli-derived-spaces-live-terminal.md](../../../../dev/changes/2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md) | 5 |
-| [tasks/P05-ssh-files-and-panels-redesign.md](../../../../dev/changes/2026-12-01-v001-ux-repair/tasks/P05-ssh-files-and-panels-redesign.md) | 25 | [evidences/P05-ssh-files-and-panels-redesign.md](../../../../dev/changes/2026-12-01-v001-ux-repair/evidences/P05-ssh-files-and-panels-redesign.md) | 5 |
-| [tasks/P06-linux-candidate-acceptance.md](../../../../dev/changes/2026-12-01-v001-ux-repair/tasks/P06-linux-candidate-acceptance.md) | 33 | [evidences/P06-linux-candidate-acceptance.md](../../../../dev/changes/2026-12-01-v001-ux-repair/evidences/P06-linux-candidate-acceptance.md) | 5 |
+| [tasks/P00-prototype-confirmation.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P00-prototype-confirmation.md) | 23 | [evidences/P00-prototype-confirmation.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P00-prototype-confirmation.md) | 5 |
+| [tasks/P01-window-chrome-and-select.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P01-window-chrome-and-select.md) | 24 | [evidences/P01-window-chrome-and-select.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P01-window-chrome-and-select.md) | 5 |
+| [tasks/P02-unified-global-timezone.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P02-unified-global-timezone.md) | 28 | [evidences/P02-unified-global-timezone.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P02-unified-global-timezone.md) | 5 |
+| [tasks/P03-tasks-single-status-entry.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P03-tasks-single-status-entry.md) | 21 | [evidences/P03-tasks-single-status-entry.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P03-tasks-single-status-entry.md) | 5 |
+| [tasks/P04-homecli-derived-spaces-live-terminal.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P04-homecli-derived-spaces-live-terminal.md) | 28 | [evidences/P04-homecli-derived-spaces-live-terminal.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md) | 5 |
+| [tasks/P05-ssh-files-and-panels-redesign.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P05-ssh-files-and-panels-redesign.md) | 25 | [evidences/P05-ssh-files-and-panels-redesign.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P05-ssh-files-and-panels-redesign.md) | 5 |
+| [tasks/P06-linux-candidate-acceptance.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P06-linux-candidate-acceptance.md) | 33 | [evidences/P06-linux-candidate-acceptance.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P06-linux-candidate-acceptance.md) | 5 |
 
 ## 决策对照
 
@@ -28,14 +28,14 @@ Change 内新增 16 份 Markdown，共 366 行。规格与计划分别为 [spec.
 | D10、D13 / Q02、Q05 | R6，P04 | 排除 herdr-app 文档读写，最长同机祖先、按 cwd 归组、显式保存、最后退出收起及当前视图收尾。 |
 | D07、D12 / Q04 | R7，P05 | SSH 两种文件入口、ZIP、相邻五面板完整覆盖，默认抽屉列表高度 ≥75%，保留权限和文件操作结果。 |
 
-两处实施细节在规格中给了可复验的判据。R3 以设置成功时刻 T 划分补跑区间，附跨午夜的 UTC 算例。R5/R6 对同根保存项、多活跃终端的默认焦点及缺 cwd 时保存目录给出确定顺序。用户点击指定 Agent 时始终以该进程身份为准。[时区边界](../../../../dev/changes/2026-12-01-v001-ux-repair/spec.md#r3) · [Space 归属](../../../../dev/changes/2026-12-01-v001-ux-repair/spec.md#r6)
+两处实施细节在规格中给了可复验的判据。R3 以设置成功时刻 T 划分补跑区间，附跨午夜的 UTC 算例。R5/R6 对同根保存项、多活跃终端的默认焦点及缺 cwd 时保存目录给出确定顺序。用户点击指定 Agent 时始终以该进程身份为准。[时区边界](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md#r3) · [Space 归属](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md#r6)
 
 ## 只读校验
 
 从仓库根实际运行派发要求的命令，退出码为 0。
 
 ```sh
-node -e 'import("./.agents/skills/dev-verify/scripts/check-evidence.mjs").then(m => console.log(JSON.stringify(m.checkEvidence(".agents/dev/changes/2026-12-01-v001-ux-repair"))))'
+node -e 'import("./.agents/skills/dev-verify/scripts/check-evidence.mjs").then(m => console.log(JSON.stringify(m.checkEvidence(".agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair"))))'
 ```
 
 输出为 `{"count":7,"problems":[]}`。
@@ -50,16 +50,16 @@ node -e 'import("./.agents/skills/dev-verify/scripts/check-evidence.mjs").then(m
 | 输入文件 | 行数 |
 | --- | ---: |
 | [t24s/task01.md](task01.md) / [项目 AGENTS.md](../../../../../AGENTS.md) | 104 / 70 |
-| [source/feedback-2026-12-01.md](../../../../dev/changes/2026-12-01-v001-ux-repair/source/feedback-2026-12-01.md) / [brief.md](../../../../dev/changes/2026-12-01-v001-ux-repair/brief.md) | 36 / 27 |
-| [audit.md](../../../../dev/changes/2026-12-01-v001-ux-repair/audit.md) / [decisions.md](../../../../dev/changes/2026-12-01-v001-ux-repair/decisions.md) | 138 / 112 |
+| [source/feedback-2026-12-01.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/source/feedback-2026-12-01.md) / [brief.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/brief.md) | 36 / 27 |
+| [audit.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/audit.md) / [decisions.md](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/decisions.md) | 138 / 112 |
 | [t24r/report01.md](../t24r/report01.md) | 236 |
 | [dev-spec/SKILL.md](../../../../skills/dev-spec/SKILL.md) / [dev-plan/SKILL.md](../../../../skills/dev-plan/SKILL.md) | 67 / 99 |
 | [check-evidence.mjs](../../../../skills/dev-verify/scripts/check-evidence.mjs) / [前端指南](../../../../skills/zh-modern-web-guidance/SKILL.md) | 53 / 87 |
-| [旧 Change 的 spec.md](../../../../dev/changes/2026-11-30-workbench-ux-repair/spec.md) / [plan.md](../../../../dev/changes/2026-11-30-workbench-ux-repair/plan.md) / [U01 格式参照](../../../../dev/changes/2026-11-30-workbench-ux-repair/tasks/U01-shared-layout.md) | 107 / 34 / 22 |
+| [旧 Change 的 spec.md](../../../../dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/spec.md) / [plan.md](../../../../dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/plan.md) / [U01 格式参照](../../../../dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/tasks/U01-shared-layout.md) | 107 / 34 / 22 |
 
 ## 未运行的验证
 
-本票为文档派发，业务单测、E2E、构建、打包和界面实测均未运行。原型写入归 t24t，浏览器走查与指纹登记归 Lead，用户对版本的确认仍待 P00 留证。Windows/macOS、真实 SSH 主机与密钥、真实远端 hc 机器分别在 P06 留给用户自测。[P00 走查](../../../../dev/changes/2026-12-01-v001-ux-repair/tasks/P00-prototype-confirmation.md) · [P06 实机自测清单](../../../../dev/changes/2026-12-01-v001-ux-repair/tasks/P06-linux-candidate-acceptance.md)
+本票为文档派发，业务单测、E2E、构建、打包和界面实测均未运行。原型写入归 t24t，浏览器走查与指纹登记归 Lead，用户对版本的确认仍待 P00 留证。Windows/macOS、真实 SSH 主机与密钥、真实远端 hc 机器分别在 P06 留给用户自测。[P00 走查](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P00-prototype-confirmation.md) · [P06 实机自测清单](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P06-linux-candidate-acceptance.md)
 
 ### Modern Web Guidance
 

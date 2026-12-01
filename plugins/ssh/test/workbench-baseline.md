@@ -1,6 +1,6 @@
 # SSH 工作台能力与测量基线
 
-源码基线为 Huhu `9cfd322c374bad1cd01dea1a8f464e2f78145c22`。界面行为以用户确认的原型 `a7800215388f39a066267b9b4eb296635472b4635786f0e1c493bc1e4a3de5f1` 为准。后续票共用 [测试夹具](workbench-contract.ts) 和 [原型确认记录](../../../.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype-review.md)。
+源码基线为 Huhu `9cfd322c374bad1cd01dea1a8f464e2f78145c22`。界面行为以用户确认的原型 `a7800215388f39a066267b9b4eb296635472b4635786f0e1c493bc1e4a3de5f1` 为准。后续票共用 [测试夹具](workbench-contract.ts) 和 [原型确认记录](../../../.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/prototype-review.md)。
 
 ## 当前能力与入口
 

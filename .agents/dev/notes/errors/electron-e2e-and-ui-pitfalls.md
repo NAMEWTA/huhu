@@ -1,6 +1,6 @@
 # Electron e2e 与 UI 联动的重复陷阱
 
-核对：2026-11-13，`tests/e2e/**`、`packages/workbench/src`，来源为 0.0.1 实施期间实际踩过的失败。2026-11-29 补入 issue-inventory 全量候选中的失败（按 main `b423453d` 核对提交）。
+核对：2026-11-13，`tests/e2e/**`、`packages/workbench/src`，来源为 0.0.1 实施期间实际踩过的失败。2026-11-29 补入 issue-inventory 全量候选中的失败（`b423453d`）；2026-12-02 补入工作台第二波与 v0.0.1 全量 Linux E2E / 视觉验收中的失败（`10e28897` / `ff0d8ec3`）。
 
 | 现象 | 原因 | 做法 |
 | --- | --- | --- |
@@ -21,3 +21,11 @@
 | SSH 用例偶发报密钥无法解析 | ssh2 生成的加密 Ed25519 密钥偶发不可解析；序列化还会丢前导零 | 用例重生成密钥（`445d3400`）；产品修复见 [SSH](../context/ssh.md) |
 | Linux Zsh 用例泄漏 `huhu-shell.*` 临时目录 | Ubuntu `/etc/zsh/zshrc` 的 compinit 在私有 ZDOTDIR 写 `.zcompdump`，逐个删文件后 `rmdir` 失败 | 退出时整体删除私有目录（`815253a1`） |
 | 新增能力在清单里找不到 | 批量能力只注册在运行时，没写进静态 manifest | 新能力同时在插件静态清单声明（`47a88632`）；清单检查失败时先查这里 |
+| 暂存态（`show: false`）Electron 窗口的终端换窗超时、`.xterm-rows` 为空 | Linux/Xvfb 对隐藏窗口暂停 `requestAnimationFrame`，`TerminalView` 等 `rAF(measure)` 才连 WS 导致不发 `claim-handoff` | 传入 `attachWhenHidden` 时在 `useEffect` 直接 `connect()`，收到控制权回执后再显示窗口、重新测量并聚焦（`10e28897`，H4.3） |
+| 点 Radix `Popover` 菜单项打开另一个 `Popover`，新弹层瞬间消失 | 旧弹层关闭触发 `onCloseAutoFocus` 将焦点还给原触发按钮，触发新弹层的 `onFocusOutside` 立即关掉 | 用 `afterClose` ref 在 `onCloseAutoFocus` 里 `event.preventDefault()` 并 `queueMicrotask` 延后打开目标弹层（`packages/ui/src/components/motion.tsx`、`plugins/homecli/src/ui/WorkbenchMenu.tsx`，`10e28897`） |
+| Linux `xvfb-run` 跑 E2E 读到宿主剪贴板或窗口尺寸异常 | 宿主 Wayland 环境变量 `WAYLAND_DISPLAY` 透传进 Electron，绕过 Xvfb 剪贴板与窗口管理 | Linux E2E 统一用 `env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a ...`（`safe-tags.spec.ts` 实测） |
+| 管道模式拉起交互式 `zsh -li` 卡死且提示符泄漏到测试终端 | 未设置 `detached: true` 时 ZLE 附着到父进程 `/dev/tty` 而非读取管道 stdin | 非 Windows 平台以 `detached: true` 启动测试 shell 并在退出时按进程组清理（`10e28897`，H6.4） |
+| Node 26 跑 Vitest jsdom 用例在 `window.localStorage` 处报错 | Node 26 内置实验性 WebStorage 与 jsdom 冲突 | 运行 Vitest 时加 `NODE_OPTIONS="--no-webstorage"` |
+| Chromium 152 `appearance: base-select` 的布局或键盘断言失败 | flex/grid 子项把 `inline-flex` 块化成 `flex`、`margin-inline-start: auto` 在 `getComputedStyle` 中解析为像素、关闭态 `ArrowDown` 打开菜单而非直接改值 | 核对实际计算像素与交互状态；验证原生回退时显式注入 `appearance: auto` |
+| Playwright 仅用 `testInfo` 时静态检查报错 | Playwright AST 拒绝 `(_fixtures, testInfo)`，oxlint 拒绝空解构 `({}, testInfo)` | 统一写成 `({ browserName: _browserName }, testInfo)` |
+| 菜单项选中态或头像首字母污染无障碍名称（a11y 断言失败） | CSS `::before { content: "✓" }` 与未加 `aria-hidden` 的装饰字符被计入可访问名称 | 装饰性勾号与头像首字母用 `<span aria-hidden="true">`（`da0ac341`、`10e28897`） |

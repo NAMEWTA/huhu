@@ -5,13 +5,13 @@
 - task — task03.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t241/task03.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t241/report03.md
-- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U07-automations.md
+- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U07-automations.md
 - 执行结果 — done
 
 ## 成果与运行指针
 
-- U02 回归修复 — `c71f7018f6870ecd779aa51f74b9f30cd6470a31`，实施记录 `847a2c4375f107c9ae99a394d9722262b533630f`，见 /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U02-date-time.md。DST 缺口保留原生提交阻止并提示，首次焦点落到可编辑日期分段。日期回归夹具修复前 2 个失败，修复后 8 个通过。共享布局 3 项及 `@huhu/ui` 包级类型检查通过。
-- U03 补充回归 — `44750f7197da67c6518912b5b6acbd5fbe36bd0a`，实施记录 `6251b023d7ec5fd7f17c05be4b9eafd9373d960f`，见 /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U03-knowledge.md。属性写入进入文档撤销栈。校正 Vault 目录选择、标签行和回收站夹具。编辑历史 2 项、源码模式撤销 16 项、`@huhu/editor` 包级类型检查及改动 spec 语法通过。
+- U02 回归修复 — `c71f7018f6870ecd779aa51f74b9f30cd6470a31`，实施记录 `847a2c4375f107c9ae99a394d9722262b533630f`，见 /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U02-date-time.md。DST 缺口保留原生提交阻止并提示，首次焦点落到可编辑日期分段。日期回归夹具修复前 2 个失败，修复后 8 个通过。共享布局 3 项及 `@huhu/ui` 包级类型检查通过。
+- U03 补充回归 — `44750f7197da67c6518912b5b6acbd5fbe36bd0a`，实施记录 `6251b023d7ec5fd7f17c05be4b9eafd9373d960f`，见 /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U03-knowledge.md。属性写入进入文档撤销栈。校正 Vault 目录选择、标签行和回收站夹具。编辑历史 2 项、源码模式撤销 16 项、`@huhu/editor` 包级类型检查及改动 spec 语法通过。
 - U07 实现 — `33f5250dcbbae8e63bfddba51ae6a2e5b8fdedbd`，实施记录 `1ae01122c34ab20210f6891f915dae765c4c9d12`。规则、计划改期、任务提醒与跟进使用共享表单。收件箱入口创建周期整理提醒，默认暂停。cron 输入只在自定义预设显示。时区取工作台，摘要和拟保存日程一致。依赖与锁文件无变化。
 
 ### 已运行

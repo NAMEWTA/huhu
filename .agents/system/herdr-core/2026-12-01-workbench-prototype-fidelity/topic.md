@@ -1,6 +1,6 @@
 # 2026-12-01 工作台原型保真与实机缺陷全面修复
 
-由 Lead（Antigravity 主会话）协调，调用全 GPT 开发团队（`.agents/dev/context/team/huhu-development-gpt.md`），按 `.agents/dev/changes/2026-11-30-program-workbench-wave/program.md` 统一调度，对照四份用户已确认原型（Huhu `9779354c`）与 2026-12-01 用户 Windows 实测截图批注（`temp/md.md` + 12 张唯一截图），彻底补齐四个 Change 的原型设计保真度与关键功能缺口。
+由 Lead（Antigravity 主会话）协调，调用全 GPT 开发团队（`.agents/dev/context/team/huhu-development-gpt.md`），按 `.agents/dev/archive/changes/implemented/feature_2026-11-30-program-workbench-wave/program.md` 统一调度，对照四份用户已确认原型（Huhu `9779354c`）与 2026-12-01 用户 Windows 实测截图批注（`temp/md.md` + 12 张唯一截图），彻底补齐四个 Change 的原型设计保真度与关键功能缺口。
 
 ## 目标与验收
 
@@ -25,7 +25,7 @@
 - Core 连接 — 本机默认 `herdr-core` `0.1.22`（`core.id=bf341a064d4a7cf3ad684180ce76bddb`，机器 `wta-ubuntu`，默认 session）
 - 共享根 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity`
 - 目录规则 — `encodeURIComponent(terminal_address)`
-- 协调项目根 — `/home/wta/projects/huhu`（调度文档 `.agents/dev/changes/2026-11-30-program-workbench-wave/program.md`）
+- 协调项目根 — `/home/wta/projects/huhu`（调度文档 `.agents/dev/archive/changes/implemented/feature_2026-11-30-program-workbench-wave/program.md`）
 - 路径及身份核对 — 全部本地 worktree 与主检出共享同一文件系统；每个 worker 启动后以 `hc run --json` 返回的 `address` 建目录并核对 `HC_TERMINAL_ID`。
 
 ## 决定与交接

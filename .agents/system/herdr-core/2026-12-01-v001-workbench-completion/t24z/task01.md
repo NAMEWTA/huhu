@@ -12,7 +12,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 - 当前任务 — task01.md（须与 manifest 一致）
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24z/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24z/report01.md
-- 业务票据和验收 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/tasks/P05-ssh-files-and-panels-redesign.md（`evidences/` 下同名报告由 Lead 唯一写入，worker 不改）
+- 业务票据和验收 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P05-ssh-files-and-panels-redesign.md（`evidences/` 下同名报告由 Lead 唯一写入，worker 不改）
 - Lead 回告方式 — `hc send t24v "<回执绝对路径>"`
 - 工作目录 — /home/wta/projects/huhu/.agents/dev/worktree/v001-remote（分支 v001/remote，与 t24y 共用，只写 plugins/ssh/**）
 - 接续依据 — 无
@@ -20,12 +20,12 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 目标与输入
 
-完成 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/tasks/P05-ssh-files-and-panels-redesign.md`，提交到分支 `v001/remote`。
+完成 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P05-ssh-files-and-panels-redesign.md`，提交到分支 `v001/remote`。
 
 必读输入：
-- 规格 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/spec.md` §1、§7（R7：两个入口、单行地址栏、单行操作栏、更多菜单、弹层定位与键盘、文件列表 ≥75%、相邻五面板、复用依据、回归定位）；决定 D07、D12、Q04；审计 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/audit.md` §7。
-- 已确认原型（指纹 782f1908）：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/index.html#ssh`，源码 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/app/mod-ssh.js`、`mod-ssh-files.js`、`mod-ssh-panels.js`、`ssh.css`；原型实测截图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-ux-repair/prototype-check/09–13-*.png`；用户截图 `source-screenshots/07-ssh-files-drawer.png`。
-- 复刻来源（直接移植结构与交互）：`/home/wta/projects/huhu/temp/sources/` 下 termix 文件管理器（`FileManagerToolbar.tsx` 地址栏）、`netcatty`（`components/sftp/SftpPaneToolbar.tsx`、`SftpBreadcrumb.tsx`）、`electerm`（`src/client/components/sftp/address-bar.jsx`、`list-table-ui.jsx`），以及 #20 已确认原型 `/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype/files.js`、`ssh.css`。
+- 规格 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md` §1、§7（R7：两个入口、单行地址栏、单行操作栏、更多菜单、弹层定位与键盘、文件列表 ≥75%、相邻五面板、复用依据、回归定位）；决定 D07、D12、Q04；审计 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/audit.md` §7。
+- 已确认原型（指纹 782f1908）：`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/index.html#ssh`，源码 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/app/mod-ssh.js`、`mod-ssh-files.js`、`mod-ssh-panels.js`、`ssh.css`；原型实测截图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-ux-repair/prototype-check/09–13-*.png`；用户截图 `source-screenshots/07-ssh-files-drawer.png`。
+- 复刻来源（直接移植结构与交互）：`/home/wta/projects/huhu/temp/sources/` 下 termix 文件管理器（`FileManagerToolbar.tsx` 地址栏）、`netcatty`（`components/sftp/SftpPaneToolbar.tsx`、`SftpBreadcrumb.tsx`）、`electerm`（`src/client/components/sftp/address-bar.jsx`、`list-table-ui.jsx`），以及 #20 已确认原型 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/prototype/files.js`、`ssh.css`。
 - 本检出与 P04（终端 `t24y`，只写 `plugins/homecli/**`）共用。你**只写** `plugins/ssh/**`、`tests/e2e/ssh/**` 及 spec 中列出的其他 SSH 回归 spec 定位修改（`remaining.spec.ts`、`settings.spec.ts` 中仅 SSH 相关用例），只提交自己的路径（`git commit -- <paths>`）。共享工具中网关相关组件如在 `packages/workbench`（如 `SshHostGrants.tsx`）需要改，先告知 Lead。
 
 ## 读写范围与产物

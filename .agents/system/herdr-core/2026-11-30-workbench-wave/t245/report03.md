@@ -5,7 +5,7 @@
 - task — task03.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/task03.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/report03.md
-- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/evidences/08-management-grants.md
+- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/evidences/08-management-grants.md
 - 执行结果 — done
 
 ## 成果与运行指针

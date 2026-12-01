@@ -1,6 +1,6 @@
 # 偏好证据
 
-允许读取的范围：本机 Huhu 项目的 Claude Code 会话（`~/.claude/projects/-home-wta-projects-huhu/`，24 个）与 cwd 属于 Huhu 的 Codex 会话（`~/.codex/sessions/2026/11/`，222 个），2026-11-10 至 11-29。只提取用户消息，去重后用户本人约 90 条（Claude 58 条，Codex 约 34 条）。2026-11-29 首次建立，无上一版。
+允许读取的范围：2026-11-29 首版覆盖本机 Huhu 的 Claude Code 会话（24 个）与 Codex 会话（222 个），2026-11-10 至 11-29。2026-12-02 补充复盘 2026-11-30 至 12-02 的 16 个 Claude Code 会话、27 个 Huhu Codex 会话、13 个 Huhu Pi 会话及 2 个 Antigravity 主会话（`eb1258bb`、`cf2005e3`），详见 [2026-12-02 会话复盘](../../../dev/archive/changes/implemented/process_2026-12-02-session-reflection/evidence.md)。
 
 | 规则候选 | 明确要求或重复观察 | 证据指针（时间 / 会话前 8 位） | 适用范围 | 冲突与处理 | 结果 |
 | --- | --- | --- | --- | --- | --- |
@@ -16,5 +16,9 @@
 | 完成后归档、提交推送、只留 main | 明确要求，5 次 | 11-13 05:03 / 999304dc；11-18 05:50 / afc137f4「只留 main 一个分支」；11-23 03:54 / 01a201f1「远端和近端都清理」；11-24 07:48 / 01a20c52「防止无用的过大的文件加入到仓库」；11-29 14:39 / bccba7fd | 收尾 | 无 | 采用 |
 | Issue 直接改正文、不追加评论 | 明确要求 1 次 | 11-29 05:52 / bccba7fd「不要追加评论，而是直接完整地完善」 | 维护 Issue | 用户要求评论时例外 | 采用 |
 | 只跑改动相关测试，全量放最后 | 明确要求 3 次 | 11-20 09:40、11-22 00:40、00:46 | 开发阶段 | 已写入根 `AGENTS.md` | 不重复 |
-| Codex 启动是否带 `--dangerously-bypass-approvals-and-sandbox` | 用户 11-23 说「必须」，根 `AGENTS.md` 写「不从旧模板继承权限绕过参数」 | 11-23 03:44 / 01a201f1；`system-herdr-core/SKILL.md` 第 33 行 | Codex worker | 2026-11-30 用户裁定：按 `system-herdr-core` 默认跳过审批和沙箱；根 `AGENTS.md` 中相反的旧句已由用户删除 | 采用 |
-| 审查用 astra-low 还是 astra-high | 用户 11-18 说 low，现团队文件为 high | 11-18 08:57 / 01a1eddd | 代码审查 | 团队文件为后写，可能已有意更改 | 待确认 |
+| Codex 启动是否带 `--dangerously-bypass-approvals-and-sandbox` | 用户 11-23 说「必须」，根 `AGENTS.md` 写「不从旧模板继承权限绕过参数」 | 11-23 03:44 / 01a201f1；11-30 02:21 / bccba7fd；`system-herdr-core/SKILL.md` 第 33 行 | Codex worker | 2026-11-30 用户裁定：按 `system-herdr-core` 默认跳过审批和沙箱；根 `AGENTS.md` 中相反的旧句已由用户删除 | 采用 |
+| 审查与架构模型分工 | 用户 11-18 曾说审查用 astra-low；12-01 明确更新团队分工 | 11-18 08:57 / 01a1eddd；12-01 11:14 / Pi `01a23150`「架构方案相关的，就给 Claude Opus 5.5 High…审查 diff 的 review 工作，应该交给 GPT-6.2-sol-high」 | 代码审查与架构设计 | 2026-12-01 已在 `huhu-development.md` 落实，取代旧待确认项 | 采用 |
+| 复制复刻不受许可证限制 | 明确要求 | 11-30 02:21 / bccba7fd「可复制复刻，许可证不需要管，本代码是我安全无任何条件的开发「但是前提是需要符合当前的项目规范」」 | 复刻参考项目 | 已写入根 `AGENTS.md` 与 `dev-huhu-mode`，仍记录固定提交 URL | 采用 |
+| `homecli` 远端与 `ssh` 插件严格分开 | 纠正 2 次 | 11-30 01:39、02:21 / bccba7fd「针对 homecli 的远程 remote ssh 和 ssh 插件是分隔开的…无需同步」 | 远程模块架构 | 无 | 采用 |
+| 新一轮实机反馈单开新 Change | 明确要求 | 12-01 17:43 / Antigravity `eb1258bb` step 1653「先给完整的新的 change 不要在已有的 change 里」 | 发布后实机缺陷修复 | 无 | 采用 |
+| 严守确认原型不自创，并用 `pi` 在 Linux 实机截图终审 | 严重批评后明确要求 | 12-01 10:06 / `eb1258bb` step 415「压根就没有按我 change 里确定的原型设计进行设计」；12-01 20:05 / `cf2005e3` step 0「该复制复刻的就复制复刻，不要有太多自己的关于自定义的一些想法…在验收时，可以使用 `pi openai-magpie/gpt-6.2-sol-low` 尽可能直接在 Linux 上运行截图确认」 | 前端原型落地与验收 | 仅 E2E/溢出矩阵通过不等于 UI 验收通过 | 采用 |

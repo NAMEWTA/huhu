@@ -20,7 +20,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 目标与输入
 
-先读独立复核报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t251/report02.md` 与 `pi` 视觉验收报告 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/pi-reviews/ux-b1.md`、`ux-b2.md`、`ux-b3.md`、`ux-b4.md`、`v001-b1.md`（需要时直接看对应原型源码 `/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/` 和对照图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/*.pair.png`），在分支 `v001/final-core` 一次性彻底修清以下全部缺陷并补充定向单测：
+先读独立复核报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t251/report02.md` 与 `pi` 视觉验收报告 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/pi-reviews/ux-b1.md`、`ux-b2.md`、`ux-b3.md`、`ux-b4.md`、`v001-b1.md`（需要时直接看对应原型源码 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/prototype/` 和对照图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/*.pair.png`），在分支 `v001/final-core` 一次性彻底修清以下全部缺陷并补充定向单测：
 
 ### A. 独立审查阻塞与 P01 E2E
 1. **`t251` #7 回归（`plugins/tasks/src/ui/TasksModule.tsx:19-31,52-65,283-317`）**：
@@ -39,7 +39,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 6. **账本流水表断行与拥挤（`ux-ledger-records`，`plugins/ledger/src/ui/Records.tsx` 与 `ledger.css`）**：
    - 对照 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/ux-ledger-records.pair.png`：日期（`2026-12-01`）、类型、金额、操作按钮折成多行撑高整行。为日期、类型、金额与操作列加 `white-space: nowrap`，收紧筛选区与操作列宽，让每条流水紧凑单行清晰呈现。
 7. **账本「记一笔 / 转账」双栏严重失衡（`ux-ledger-record`、`ux-ledger-transfer`，`plugins/ledger/src/ui/RecordEditor.tsx`）**：
-   - 对照 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/ux-ledger-record.pair.png`、`ux-ledger-transfer.pair.png` 与原型 `/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-ledger.js`：当前左栏堆满 6 项、右栏下半大片空白，且转账模式仍显示分类。按原型重新均衡左右两栏分配，并在转账模式下隐藏不适用的分类字段（核对 `ledger.spec.ts` 断言不破坏）。
+   - 对照 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/ux-ledger-record.pair.png`、`ux-ledger-transfer.pair.png` 与原型 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/prototype/app/mod-ledger.js`：当前左栏堆满 6 项、右栏下半大片空白，且转账模式仍显示分类。按原型重新均衡左右两栏分配，并在转账模式下隐藏不适用的分类字段（核对 `ledger.spec.ts` 断言不破坏）。
 8. **账本账户表、日历与总览精修（`ux-ledger-accounts`、`ux-ledger-calendar`、`ux-ledger-overview`）**：
    - 账户表：金额按千分位格式化（如 `CNY 1,234.56`，核对 `ledger.spec.ts` / 单测数字格式若已有断言请同步核对避免误伤），收紧操作列宽消除列尾大片留白；
    - 日历页：消除重复月份标题，收紧纵向占位使底部链接不被压到边缘；
@@ -47,7 +47,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 9. **自动化规则表头「启用」列错位（`ux-automation-list`，`plugins/automations/src/ui/`）**：
    - 对照 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/ux-automation-list.pair.png`：表头「启用」靠最右落在 `⋯` 菜单上方而非开关上方。为操作列保留独立空表头列（或对齐列宽），使「启用」精准对齐开关列。
 10. **邮件三栏宽度、横向溢出、空态与写信折叠（`ux-mail-empty`、`ux-mail-reading`、`ux-mail-compose`，`plugins/mail/src/ui/`）**：
-    - 对照 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/ux-mail-empty.pair.png`、`ux-mail-reading.pair.png`、`ux-mail-compose.pair.png` 与原型 `/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/app/mod-mail.js`：
+    - 对照 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-workbench-completion/capture/pairs/ux-mail-empty.pair.png`、`ux-mail-reading.pair.png`、`ux-mail-compose.pair.png` 与原型 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/prototype/app/mod-mail.js`：
     - 适当加宽中栏会话列表列宽（避免搜索框被截成 `Q 搜...`）并消除中栏底部横向滚动条（`min-width: 0; overflow-x: hidden`）；
     - 无邮箱空态时右侧不要显示误导性的「选择一段对话」（与原型一致）；
     - 写信弹窗默认收起抄送/密送（提供切换按钮展开，类似原型 `mod-mail.js`），把首屏空间留给正文编辑区（确保 `mail` 相关 E2E 仍能展开填写或直接工作）。

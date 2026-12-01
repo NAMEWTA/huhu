@@ -5,7 +5,7 @@
 - task — task11.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/task11.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/report11.md
-- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U04-tasks.md
+- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U04-tasks.md
 - 执行结果 — done
 
 ## 成果与运行指针
@@ -14,7 +14,7 @@
 - `1308698b101e8bc6d40eb3af92b1f34ae2e16bef` · 同一任务的详情和编辑弹窗改用各自稳定的 React key，修复保存后旧详情叠加、评论引用插件重复注册。T4.1 新增字段描述与保存回执检查，保留 UTC、缺口、清除及 T5.5 自动化断言。Shell 仍断言只有一份任务详情。
 - `4ba299c92adfde1a573bfd39f14d59626dc04cb0` · 短视口为任务弹窗增加垂直空间并收紧标签下边距，保留双栏、键盘选取与无需滚动约束。125% 用例分别核对双栏和纵向溢出量。
 - `803498cf6098e88101d9afa07b8a24764a253663` · UX06 在发件箱模态框内核对每笔原投递的 message ID，随后按 Escape 并等模态框关闭，再跳转下一笔待处理记录。
-- `3aad33393b709253461f3044805b7a35496c4e2b` · 追加 U04 第五批验收记录。[U04 验收记录](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U04-tasks.md)
+- `3aad33393b709253461f3044805b7a35496c4e2b` · 追加 U04 第五批验收记录。[U04 验收记录](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U04-tasks.md)
 - Linux 复核持共享锁、用 Node 24.22.1 串行运行。React/jsdom 夹具 `node /home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-reconcile.cjs` 在旧实现复现双详情，修复后只剩更新的详情。[修复前](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-reconcile-before.log) · [修复后](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-reconcile-after.log)
 - `pnpm exec vitest run plugins/tasks/test/task-status-changes.test.tsx` 通过 5 项，`pnpm exec vitest run packages/ui/test/date-fields.test.tsx` 通过 9 项。后者输出含 React `act` 提示。[任务日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-vitest-task-status.log) · [日期日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-vitest-date-fields.log)
 - `pnpm --filter @huhu/plugin-tasks run typecheck` 退出 0。四个变更的 Playwright spec 通过 TypeScript 语法解析，`git diff --check` 通过。[包级类型日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-typecheck-tasks.log) · [语法日志](/home/wta/projects/huhu/temp/dev/2026-11-30-workbench-ux-repair/U04-tasks/task11-spec-syntax.log)

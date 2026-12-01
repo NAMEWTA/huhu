@@ -21,9 +21,14 @@
 - `!important` 只允许两种：减少动效、覆盖元素的内联样式 / 第三方样式；必须用 `/* stylelint-disable declaration-no-important -- 原因 */` 说明（`reportDescriptionlessDisables` 开启）。
 
 ### 类名
-- 共享组件 `hu-`；工作台 `shell-`；插件用插件前缀（`notes-`、`tasks-`、`automations-`、`inbox-`、`safe-`、`ssh-`、`version-`、`agent-`）；编辑器自有 `editor-`；OK vendor 与 Tailwind 工具类不受前缀规则约束但**只能出现在 `.ok-root` 内**；状态类白名单（`active`、`selected`、`is-*` …）；第三方类（`cm-*`、`xterm*`、`katex*`、`mermaid*`、`[data-sonner-*]`）原样放行。
+- 共享组件 `hu-`；工作台 `shell-`；插件用插件前缀（`notes-`、`tasks-`、`automations-`、`inbox-`、`safe-`、`ssh-`、`version-`、`homecli-`/`agent-`）；编辑器自有 `editor-`；OK vendor 与 Tailwind 工具类不受前缀规则约束但**只能出现在 `.ok-root` 内**；状态类白名单（`active`、`selected`、`is-*` …）；第三方类（`cm-*`、`xterm*`、`katex*`、`mermaid*`、`[data-sonner-*]`）原样放行。
 - 历史类名中不能安全改名的登记在 `scripts/css-class-exceptions.json`（带原因）；跨包共用却定义在某个包里的类登记在 `scripts/css-ownership-exceptions.json`。新增的违规会让 `pnpm lint` 失败。
 - 现有 `hu-` 类名多沿用历史名字（如 `hu-knowledge-resource-footer`），语义命名是后续工作。
+
+### 桌面窗控与原生 Select（2026-12-02 按 `ff0d8ec3` 核对，P01）
+
+- **透明 `titleBarOverlay`**：`apps/desktop/src/main/window-chrome.ts` 将桌面窗控背景设为 `#00000000`，仅按明暗主题与窗口聚焦态调整 `symbolColor`，确保全屏 `Dialog` 遮罩覆盖整个窗口且不出现不透明矩形补丁；浅色主题失焦下对比度与 Windows 原生 DWM 命中纳入用户实机核验，若触发异常按 R1 决策启用二号方案。
+- **可定制 `<select>` 与回退**：Chromium 152 的 `@supports (appearance: base-select)` 规则集中在 `packages/ui/src/styles/components/view-etc.css`，统一垂直居中与图标间距；不支持该特性的浏览器走 `packages/ui/src/styles/components/core.css` 中 `@supports not (appearance: base-select)` 的 25px 原生回退，日期选择器月/年下拉（`DateFields.tsx`）同样复用此契约。改动 `<select>` 样式时须同时核对两端（Electron Chromium 与独立 Web）。
 
 ### 样式守护
 

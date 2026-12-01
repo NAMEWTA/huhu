@@ -6,23 +6,23 @@
 
 ## 目标
 
-为新 Change `.agents/dev/changes/2026-12-01-v001-ux-repair/` 构建一套**离线双击 `file://` 即可运行、零外部 CDN、高保真沿用 Huhu 真实主题与设计系统、可完整交互走查**的 HTML/CSS/JS 确认原型，覆盖 9 张反馈截图对应的全部 7 个问题簇及 SSH 相邻 5 处高优先面板。
+为新 Change `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/` 构建一套**离线双击 `file://` 即可运行、零外部 CDN、高保真沿用 Huhu 真实主题与设计系统、可完整交互走查**的 HTML/CSS/JS 确认原型，覆盖 9 张反馈截图对应的全部 7 个问题簇及 SSH 相邻 5 处高优先面板。
 
 ## 必读输入（先读再写）
 
 1. `/home/wta/projects/huhu/AGENTS.md`（特别注意 `zh-modern-web-guidance` 规则：必须先通过 `pnpx modern-web-guidance@latest search/retrieve` 或阅读已检索规范，确保 HTML/CSS/JS 符合现代 Web 最佳实践与回退策略，并在回执末尾输出 `### Modern Web Guidance` 小节）
 2. `.agents/skills/dev-prototype/SKILL.md` 与 `.agents/skills/dev-prototype/references/change-prototype.md`
-3. `.agents/dev/changes/2026-12-01-v001-ux-repair/source/feedback-2026-12-01.md`
-4. `.agents/dev/changes/2026-12-01-v001-ux-repair/audit.md`
-5. `.agents/dev/changes/2026-12-01-v001-ux-repair/decisions.md`（严格按 `D01`–`D13` 最终决定实现，绝不偏离！）
+3. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/source/feedback-2026-12-01.md`
+4. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/audit.md`
+5. `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/decisions.md`（严格按 `D01`–`D13` 最终决定实现，绝不偏离！）
 6. 风格与 kit 参照：
    - `packages/ui/src/styles/{themes.generated.css,tokens.css,base.css}`（**原样复制**到 `prototype/kit/`，确保 4 套主题 `claude`/`notion`/`apple`/`vercel` + 明暗模式与生产 Huhu 100% 一致）
-   - `.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/index.html` 与 `prototype/kit/primitives.css`（参考外壳排版与 Huhu 视觉气质）
-   - `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype/files.js`（参考 `#20` 已确认文件面板层次）
+   - `.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/prototype/index.html` 与 `prototype/kit/primitives.css`（参考外壳排版与 Huhu 视觉气质）
+   - `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/prototype/files.js`（参考 `#20` 已确认文件面板层次）
 
 ## 独占写入范围（严禁越界）
 
-- 仅可写入：`.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/` 目录下的全部文件（建议组织：`prototype/index.html`、`prototype/kit/{themes.generated.css,tokens.css,base.css,proto-ui.css,proto-ui.js}`、`prototype/app/{app.js,mod-chrome-select.js,mod-timezone-tasks.js,mod-homecli.js,mod-ssh.js}`）。
+- 仅可写入：`.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/` 目录下的全部文件（建议组织：`prototype/index.html`、`prototype/kit/{themes.generated.css,tokens.css,base.css,proto-ui.css,proto-ui.js}`、`prototype/app/{app.js,mod-chrome-select.js,mod-timezone-tasks.js,mod-homecli.js,mod-ssh.js}`）。
 - **严禁触碰**：`spec.md`、`plan.md`、`tasks/`、`evidences/`（由并行 worker `t24s` 独占）、`prototype-review.md`（由 Lead 实测后撰写）、任何业务源码或旧 Change 目录。
 - **严禁运行**：`pnpm build`、`pnpm e2e`、`playwright`、打包或全仓检查（浏览器实测与指纹计算由 Lead 统一在验证锁下串行执行）。
 

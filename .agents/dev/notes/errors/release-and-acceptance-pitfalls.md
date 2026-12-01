@@ -11,6 +11,6 @@
 | macOS 包内用例 `SSH_AUTH_FAILED`，Linux/Windows 通过 | 测试隔离 `HOME`，macOS 按 `HOME` 找默认钥匙串 | 需要凭据的 macOS 用例保留真实 `HOME`；先打出 `details.reason` 和底层错误再判断，不要先猜签名问题（ad-hoc 签名已实测无效） |
 | 标签工作流的 macOS/Windows 打包被 lint 或单测挡住，Release 作业跳过 | `release.yml` 要求三平台全部通过，而 macOS lint、Windows 单测在完整 CI 中仍失败 | Linux 用本机验收的制品发 prerelease，Windows/macOS 用 `preview-platforms.yml` 补包；不要削弱 `release.yml` 门禁 |
 | 包内测试缺陷修好了，但标签上的测试还是旧的 | 补包工作流从标签构建 | 工作流从标签构建安装包，用自身提交中的 `tests/e2e` 跑包内测试，前提是 `package.json`、`pnpm-lock.yaml` 与包内测试配置和标签一致；不移动标签 |
-| 标签工作流的 Linux CLI 冒烟失败 `CAPABILITY_NOT_EXPOSED` | `scripts/smoke-cli.sh` 调用未开放的 `vault.info` | 待修：冒烟脚本先开放所需能力再调用。本机包内验收已按先开放后调用通过 |
+| 标签工作流的 Linux CLI 冒烟失败 `CAPABILITY_NOT_EXPOSED` | `scripts/smoke-cli.sh` 调用未开放的 `vault.info` | 已在 `scripts/smoke-cli.sh` 中先往临时 Vault 的 `.huhu/gateway/tool-access.json` 开放 `vault.info` 再调用；写新冒烟脚本同样要显式开放所需能力 |
 | `gh release create` 上传大文件报 HTTP 408 | 上传连接空闲超时 | 用 API 确认附件是否已存在，再逐个补传；公开前用 Release API 核对每个附件的 `uploaded`、大小和 `digest` |
-| Codex worker 无法建 worktree、装依赖或写记录 | Codex 沙箱中 `.git` 和 `.agents` 是只读挂载，pnpm 打不开 store 锁 | Lead 负责建 worktree、跑候选、写 `.agents` 下的记录；Codex 把草稿写到 `temp/dev/` 后由 Lead 复核放入 |
+| Codex worker 无法建 worktree、装依赖或写记录 | 以 `-s workspace-write` 沙箱启动时 `.git` 和 `.agents` 是只读挂载，pnpm 打不开 store 锁 | 按 `system-herdr-core` 默认带 `--no-daemon --dangerously-bypass-approvals-and-sandbox` 启动（用户 2026-11-30 确认）；若受环境限制仍用沙箱，则由 Lead 负责建 worktree、跑候选与写 `.agents` 记录 |

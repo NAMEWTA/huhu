@@ -5,7 +5,7 @@
 - task — task01.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24y/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24y/report01.md
-- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md
+- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md
 - 执行结果 — done
 
 ## 成果与运行指针

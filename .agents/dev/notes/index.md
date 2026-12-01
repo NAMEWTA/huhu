@@ -8,9 +8,10 @@
 | 样式分层与大规模样式重构的陷阱 | 要动层、`!important`、类名或拆样式文件之前 | [errors/css-layering-and-refactor-pitfalls.md](errors/css-layering-and-refactor-pitfalls.md) |
 | 任务与自动化 | 任务文件、派遣、回执、终端规则、等待人工、统一计划与调度门禁 | [context/tasks-and-automations.md](context/tasks-and-automations.md) |
 | 知识库编辑器（OK 移植：会话、vendor、依赖对齐、样式作用域、查看器） | 改笔记编辑 / 评论 / 文件树 / 查看器、升级或补丁 OK vendor | [context/knowledge-editor.md](context/knowledge-editor.md) |
+| 统一知识库与长期记忆 | 改原文/Wiki/记忆三层读写、混合检索、遗忘墓碑、YAML 标签与知识授权 | [context/knowledge-memory.md](context/knowledge-memory.md) |
 | 知识库编辑器改用 OK 的决定（取代 D-08/D-09/D-31 的编辑器结论、代价与未验证项） | 想换 / 升级编辑器、质疑为何有 Tiptap + Yjs + Tailwind 时 | [decisions/2026-11-15-knowledge-editor-ok.md](decisions/2026-11-15-knowledge-editor-ok.md) |
 | 档案 = 文件夹笔记 | 改档案、笔记双链、demo vault | [context/archives.md](context/archives.md) |
-| 智能体启动与设置 | 启动解析、原生历史、工作区布局、受保护环境 | [context/agent-launch.md](context/agent-launch.md) |
+| Agent 与 homecli | 宿主官方 HC、多机发现、派生 Space 与实时终端、启动解析、原生历史、受保护环境 | [context/agent-launch.md](context/agent-launch.md) |
 | SSH 模块 | 主机认证与凭据、单一 ssh2 执行层、工作区与作业、已知 ssh2/钥匙串坑 | [context/ssh.md](context/ssh.md) |
 | 能力网关与 MCP | `/mcp` 入站、外部 MCP 来源、工具开放与撤权、受控 Task 精确委派 | [context/mcp-gateway.md](context/mcp-gateway.md) |
 | 账本 | 最小单位金额、业务日、固定收支期次、贷款预览确认、HomiBook 来源 | [context/ledger.md](context/ledger.md) |

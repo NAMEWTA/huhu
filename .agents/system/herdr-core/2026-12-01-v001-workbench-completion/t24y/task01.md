@@ -12,7 +12,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 - 当前任务 — task01.md（须与 manifest 一致）
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24y/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24y/report01.md
-- 业务票据和验收 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/tasks/P04-homecli-derived-spaces-live-terminal.md（`evidences/` 下同名报告由 Lead 唯一写入，worker 不改）
+- 业务票据和验收 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P04-homecli-derived-spaces-live-terminal.md（`evidences/` 下同名报告由 Lead 唯一写入，worker 不改）
 - Lead 回告方式 — `hc send t24v "<回执绝对路径>"`
 - 工作目录 — /home/wta/projects/huhu/.agents/dev/worktree/v001-remote（分支 v001/remote，与 t24z 共用，只写 plugins/homecli/**）
 - 接续依据 — 无
@@ -20,12 +20,12 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 目标与输入
 
-完成 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/tasks/P04-homecli-derived-spaces-live-terminal.md`，提交到分支 `v001/remote`。
+完成 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P04-homecli-derived-spaces-live-terminal.md`，提交到分支 `v001/remote`。
 
 必读输入：
-- 规格 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/spec.md` §1、§6（R6 同机归属/派生/保存/消失；R5 两个入口直达交互终端、删除 AgentPeek 与固定/标为已读及对应能力、租约与代次）；决定 D06、D10、D11、D13、Q02、Q03、Q05；审计 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/audit.md` §5、§6。
-- 已确认原型（指纹 782f1908）：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/index.html#homecli`，源码 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/app/mod-homecli.js`；原型实测截图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-ux-repair/prototype-check/07,08-*.png`；用户截图 `source-screenshots/05,06-*.png`。
-- 同时遵循 #19 已确认原型 `/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-issue-19-homecli/prototype/`（`index.html`、`view.js`、`homecli.css`、`term.js`）的整体工作台布局；交互按 herdr-app 复刻：`/home/wta/projects/huhu/temp/sources/herdr-app-latest`（`src/model.rs` 窗格聚焦、`src/hc.rs` 输入路径）与 `herdr-core-latest`（`server.rs` attach 流）。**不读写 herdr-app 的 docs.json。**
+- 规格 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md` §1、§6（R6 同机归属/派生/保存/消失；R5 两个入口直达交互终端、删除 AgentPeek 与固定/标为已读及对应能力、租约与代次）；决定 D06、D10、D11、D13、Q02、Q03、Q05；审计 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/audit.md` §5、§6。
+- 已确认原型（指纹 782f1908）：`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/index.html#homecli`，源码 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/app/mod-homecli.js`；原型实测截图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-ux-repair/prototype-check/07,08-*.png`；用户截图 `source-screenshots/05,06-*.png`。
+- 同时遵循 #19 已确认原型 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-19-homecli/prototype/`（`index.html`、`view.js`、`homecli.css`、`term.js`）的整体工作台布局；交互按 herdr-app 复刻：`/home/wta/projects/huhu/temp/sources/herdr-app-latest`（`src/model.rs` 窗格聚焦、`src/hc.rs` 输入路径）与 `herdr-core-latest`（`server.rs` attach 流）。**不读写 herdr-app 的 docs.json。**
 - 本检出与 P05（终端 `t24z`，只写 `plugins/ssh/**`）共用。你**只写** `plugins/homecli/**`、`tests/e2e/agents/**` 中 homecli 相关 spec 及其单测；需要改 `packages/ui/src/components/TerminalView.tsx` 或 Engine 公共路由时，先在回执/消息中告知 Lead 再改，且只提交自己的路径（`git commit -- <paths>`）。
 
 ## 读写范围与产物

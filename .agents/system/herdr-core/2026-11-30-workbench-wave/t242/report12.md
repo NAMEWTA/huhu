@@ -94,4 +94,4 @@ Lead 安装补丁依赖、重建候选后，持锁运行 `pnpm e2e tests/e2e/kno
 
 ## Lead 最终验收（补记）
 
-**done**（2026-12-01，Lead）。`e18b4ca6`、`38c6612c`、`4a072f52` 均已合入 `main`。`c7-e2e-journey.log`（A02/A03/OP-D11 2/2 passed）与 `c8-e2e-leak200.log`（H06/F10 默认 200 轮 2/2 passed，3.7m）均已通过，详见 [M11 验收报告](../../../../../.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/evidences/M11-workbench-release.md)。回收临时 worker `t242` 及 `wave-knowledge` 检出。
+**done**（2026-12-01，Lead）。`e18b4ca6`、`38c6612c`、`4a072f52` 均已合入 `main`。`c7-e2e-journey.log`（A02/A03/OP-D11 2/2 passed）与 `c8-e2e-leak200.log`（H06/F10 默认 200 轮 2/2 passed，3.7m）均已通过，详见 [M11 验收报告](../../../../dev/archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/evidences/M11-workbench-release.md)。回收临时 worker `t242` 及 `wave-knowledge` 检出。

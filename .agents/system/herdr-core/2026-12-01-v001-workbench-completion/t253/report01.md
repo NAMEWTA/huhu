@@ -16,7 +16,7 @@
 - 源码：`ConnectionWorkspace.tsx`、`FloatingMenu.tsx`、`menus.css`、`FileAddressBar.tsx`、`FileWorkspace.tsx`、`FilesPanel.tsx`、`MonitorSidebar.tsx`、`SshModule.tsx`、`files.css`、`workbench.css`。
 - 单测：新增 `test/connection-drawer.test.tsx`；改 `floating-menu.test.tsx`、`files-panel.test.tsx`、`ssh-panels.test.tsx`。
 - E2E spec：`tests/e2e/ssh/prototype-workbench.spec.ts`、`remaining.spec.ts`、`workbench.ts`、`tests/e2e/workflows/ssh-workspaces.spec.ts`。
-- 来源：确认原型 `.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/`（指纹 782f1908）的 `app/mod-ssh.js` drawerTabs、`app/mod-ssh-files.js` follow-terminal、`kit/proto-ui.js` popup() 与 `kit/proto-ui.css` 回退样式；已写入提交信息。未新增依赖，未碰 `packages/**`、`apps/**`、其他插件、锁文件、`.agents/dev/changes/**`。
+- 来源：确认原型 `.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/`（指纹 782f1908）的 `app/mod-ssh.js` drawerTabs、`app/mod-ssh-files.js` follow-terminal、`kit/proto-ui.js` popup() 与 `kit/proto-ui.css` 回退样式；已写入提交信息。未新增依赖，未碰 `packages/**`、`apps/**`、其他插件、锁文件、`.agents/dev/changes/**`。
 
 ### ② 逐条对照
 

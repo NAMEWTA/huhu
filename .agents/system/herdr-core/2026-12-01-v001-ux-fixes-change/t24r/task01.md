@@ -50,7 +50,7 @@ Lead 发布前填完整，确认各绝对路径在相应执行环境中可达，
      - Huhu 当前为什么在 `ubuntu26` 下只显示 `+ 在这里新建 Space` 而看不到已有运行的 Space？给出准确的机制对比与可选方案。
 
 7. **SSH 右侧文件抽屉 `▼ 更多文件工具` 裸 `<details>` + 超大按钮墙重构，及全仓同类 UI 巡检**（图 6）：
-   - 精读 `plugins/ssh/src/ui/FilesPanel.tsx`、`ArchiveTools.tsx`、`ConnectionWorkspace.tsx`、`ssh.css`、`workbench.css`，对照 `temp/sources/termix-file-manager`、`temp/sources/netcatty`、`temp/sources/electerm` 及本仓 `#20` 确认原型 `.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype/`，完整盘点：
+   - 精读 `plugins/ssh/src/ui/FilesPanel.tsx`、`ArchiveTools.tsx`、`ConnectionWorkspace.tsx`、`ssh.css`、`workbench.css`，对照 `temp/sources/termix-file-manager`、`temp/sources/netcatty`、`temp/sources/electerm` 及本仓 `#20` 确认原型 `.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/prototype/`，完整盘点：
      - `FilesPanel.tsx` 当前有哪些功能动作（路径导航、历史前进/后退/上级/主目录、刷新、显示隐藏、新建文件/文件夹/软链、上传、收藏夹、远端 ZIP 归档、文件后端切换、递归搜索、独立标签打开等），哪些高频应以紧凑图标按钮/面包屑可编辑地址栏呈现，哪些低频应收入「更多（`⋯`）」弹出菜单或独立轻量弹层/工具栏，彻底消除裸 `<details>` 和巨型按钮堆叠。
      - 顺带盘点全仓（重点 SSH 隧道/监控/传输中心、Ledger、Homecli、Notes）中还残存哪些同样难看的裸 `<details>` + 堆叠按钮墙（仅列事实清单与分级，供用户决定本次是否一并纳入）。
 

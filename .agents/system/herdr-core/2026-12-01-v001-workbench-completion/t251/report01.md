@@ -12,7 +12,7 @@
 
 审查固定范围 `e6d3017ed39784ce440da630228a36f7b227f008..ff8004585a49f121f1d043442b48cf4f7c17272e`。183 个文件，新增 7,846 行、删除 2,513 行。关键提交为 P01 `f99c1661`、P02 `e58bdd77`、P03 `dd010ff5`、P04 `00986c19`、P05 `e7e8c972`，另审查三个双亲合并与集成修整。行号按目标提交，工作树里随后出现的 E2E 编辑不计入。本机 `wta-ubuntu`、Core 默认连接、`HC_TERMINAL_ID=t251` 和 manifest 当前任务均已核对。
 
-以规格、决策、P01–P05 票据和四份实施回执为依据。确认原型 21 个文件，重算 SHA-256 为 `782f19089f257d2bd828a138f876c1fb3726eb8c41e4f06eae8e38d0c3934f62`，与确认记录一致。下文涵盖规格与项目规范两轴，并注明证据等级。[R1–R7 规格](../../../../dev/changes/2026-12-01-v001-ux-repair/spec.md) · [D01–D13 决策](../../../../dev/changes/2026-12-01-v001-ux-repair/decisions.md)
+以规格、决策、P01–P05 票据和四份实施回执为依据。确认原型 21 个文件，重算 SHA-256 为 `782f19089f257d2bd828a138f876c1fb3726eb8c41e4f06eae8e38d0c3934f62`，与确认记录一致。下文涵盖规格与项目规范两轴，并注明证据等级。[R1–R7 规格](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md) · [D01–D13 决策](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/decisions.md)
 
 ### 阻塞缺陷
 

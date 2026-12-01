@@ -57,4 +57,4 @@
 
 ## Lead 验收
 
-32 个默认分支检出及逐仓 TSV 已验收。回执中的固定版本数按该表实数为 30 个，另两项 Motty 和 Open Knowledge 已由 Lead 按 Huhu 既有台账补齐固定版。Lead 另补 sqlite-vec、Agent Skills、Basic Memory、OpenViking，并将复核期间变动的六个干净检出快进至 16:16（台北）的远端快照。正式结果、完整文件路径及版本以[源码索引](../../../../dev/changes/2026-11-30-program-workbench-wave/sources.md)及[实施前审查](../../../../dev/changes/2026-11-30-program-workbench-wave/review.md)为准。task01 已签收。
+32 个默认分支检出及逐仓 TSV 已验收。回执中的固定版本数按该表实数为 30 个，另两项 Motty 和 Open Knowledge 已由 Lead 按 Huhu 既有台账补齐固定版。Lead 另补 sqlite-vec、Agent Skills、Basic Memory、OpenViking，并将复核期间变动的六个干净检出快进至 16:16（台北）的远端快照。正式结果、完整文件路径及版本以[源码索引](../../../../dev/archive/changes/implemented/feature_2026-11-30-program-workbench-wave/sources.md)及[实施前审查](../../../../dev/archive/changes/implemented/feature_2026-11-30-program-workbench-wave/review.md)为准。task01 已签收。

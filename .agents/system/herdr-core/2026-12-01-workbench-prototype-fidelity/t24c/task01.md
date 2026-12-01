@@ -12,14 +12,14 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 - 当前任务 — `task01.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24c/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/t24c/report01.md`
-- 业务票据和验收 — `.agents/dev/changes/2026-11-30-workbench-ux-repair/tasks/U01-shared-layout.md`、`U02-date-time.md`、`U04-tasks.md`、`U05-ledger.md`、`U06-mail.md`、`U07-automations.md`、`U08-extensions-gateway.md`（worker 不直接改 `evidences/`，由 Lead 统一签收）
+- 业务票据和验收 — `.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/tasks/U01-shared-layout.md`、`U02-date-time.md`、`U04-tasks.md`、`U05-ledger.md`、`U06-mail.md`、`U07-automations.md`、`U08-extensions-gateway.md`（worker 不直接改 `evidences/`，由 Lead 统一签收）
 - Lead 回告方式 — Lead 为外部 Antigravity 主会话（无 `$HC_TERMINAL_ID`）；完成终稿发布后在终端打印回执绝对路径并停止等待即可
 - 工作目录 — `/home/wta/projects/huhu/.agents/dev/worktree/wave2-ux`（分支 `wave2/ux`）
 - 接续依据 — 无（本主题首轮派发）
 
 ## 目标与输入
 
-用户在 Windows 实测 `v0.0.4-rc.2` 并逐页截图批注，Lead 同步在 Linux 实机截全量模块图对照已确认原型 `.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/`（SHA-256 `4f8bf797`），发现多处严重违背原型与基础布局质量的问题。请在本 worktree 内彻底修复以下全部问题，并把所有改动干净提交到 `wave2/ux` 分支：
+用户在 Windows 实测 `v0.0.4-rc.2` 并逐页截图批注，Lead 同步在 Linux 实机截全量模块图对照已确认原型 `.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/prototype/`（SHA-256 `4f8bf797`），发现多处严重违背原型与基础布局质量的问题。请在本 worktree 内彻底修复以下全部问题，并把所有改动干净提交到 `wave2/ux` 分支：
 
 ### 必须彻底修复的 8 项具体问题
 
@@ -30,7 +30,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 2. **全局日期/区间/时刻组件裁切与标题折行（用户截图 3，`packages/ui/src/components/DateFields.tsx` + `view-etc.css` + `overlays.css`）**
    - 现象：在「新建任务」等 `<dialog>` 对话框中打开截止日期日历弹层时：① 弹层右侧（周六、周日、「清除」按钮）被对话框边界裁切消失；② 日历头部同时渲染 `<CalendarHeading />` 和 `<CalendarMonthPicker />`，把「2026年12月」挤成三行竖排文字并与「十二月」碰撞；③ 其他日期组件（记一笔、报表区间、自动化、记忆/SSH 等）有同样问题。
-   - 必须对照 `.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/kit/primitives.css`（第 245–292 行）和 `primitives.js` 中的 `dateField`，以及 `zh-modern-web-guidance`（`dialog`、`viewport-aware-dropdowns`）：
+   - 必须对照 `.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/prototype/kit/primitives.css`（第 245–292 行）和 `primitives.js` 中的 `dateField`，以及 `zh-modern-web-guidance`（`dialog`、`viewport-aware-dropdowns`）：
      - 弹层使用 top-layer / 正确的挂载与定位，**绝不被 `<dialog>` 的 `overflow: auto/hidden` 裁切**；当在 modal `<dialog>` 内打开时，使用原生 `popover="manual"` 或确保 `<Popover>` 不受对话框内部裁剪（例如放进模态 `<dialog>` 顶层且对话框/容器不裁切，或以 `popover="auto"/"manual"` 提升到 top layer 叠加在 modal dialog 之上并正确管理焦点与 Esc——注意 Esc 只关闭日历弹层，不关闭外层对话框！）；`placement="bottom end"`、`shouldFlip`、`containerPadding={8}`，确保在 1280×800 与 800×600 下完整落在视口内、右缘不越出。
      - 修复 `.hu-date-navigation` 布局：单行不折行（`white-space: nowrap`），不要把 `CalendarHeading` 与 `CalendarMonthPicker` 重复挤在一起（参考原型：`<` `[2026 年 12 月 ▾]` `>` 或清晰单行年+月切换，点击可切月份网格/选择），单月历宽度明确（`min-inline-size: 264px` / 格子 `34px × 32px`），双月区间日历（`DateRangePicker`）两月并排清晰且含左侧快捷项栏（本月/本年/近 30 天等）且宽足够不裁切；今天有圆点标记；底栏「今天」「清除」完整可见。
 
@@ -63,7 +63,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 读写范围与产物
 
-- 可读范围 — 全仓（重点读取 `.agents/dev/changes/2026-11-30-workbench-ux-repair/{spec.md,prototype-review.md,prototype/**}`、`AGENTS.md`、`.agents/skills/zh-modern-web-guidance/SKILL.md`）
+- 可读范围 — 全仓（重点读取 `.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/{spec.md,prototype-review.md,prototype/**}`、`AGENTS.md`、`.agents/skills/zh-modern-web-guidance/SKILL.md`）
 - 可写业务范围 —
   - `packages/contracts/src/home.ts` 及对应单测
   - `packages/ui/`

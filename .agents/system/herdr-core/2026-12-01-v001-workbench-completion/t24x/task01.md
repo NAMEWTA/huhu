@@ -12,7 +12,7 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 - 当前任务 — task01.md（须与 manifest 一致）
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24x/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-01-v001-workbench-completion/t24x/report01.md
-- 业务票据和验收 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/tasks/P02-unified-global-timezone.md（`evidences/` 下同名报告由 Lead 唯一写入，worker 不改）
+- 业务票据和验收 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P02-unified-global-timezone.md（`evidences/` 下同名报告由 Lead 唯一写入，worker 不改）
 - Lead 回告方式 — `hc send t24v "<回执绝对路径>"`
 - 工作目录 — /home/wta/projects/huhu/.agents/dev/worktree/v001-tz（分支 v001/timezone）
 - 接续依据 — 无
@@ -20,12 +20,12 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 
 ## 目标与输入
 
-完成 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/tasks/P02-unified-global-timezone.md`，提交到分支 `v001/timezone`。
+完成 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/tasks/P02-unified-global-timezone.md`，提交到分支 `v001/timezone`。
 
 必读输入：
-- 规格 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/spec.md` §1、§4（R3：唯一来源、三类时间含义、表单、调度切换边界、账本与缓存、仅两处导入例外）；决定 D04、D09 与 Q01（`/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/decisions.md`）；审计 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/audit.md` §3。
-- 已确认原型（指纹 782f1908）：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/index.html#timezone`，源码 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/app/mod-timezone-tasks.js`（`setZone`、`wallTimeCandidates`、账本流水重算、`openBookDialog` 无业务时区、导入来源时区）。原型实测截图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-ux-repair/prototype-check/04,05-*.png`；用户截图 `source-screenshots/03-schedule-timezone.png`、`09-ledger-create-dialog.png`。
-- 写权分工见 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/plan.md`：你负责设置契约、`apps/engine/src/boot.ts` 动态 `settingsZone`、Automations 调度器重建、Ledger 引擎/DTO/UI 时区删除与缓存失效、`ScheduleSummary`/`ScheduledInstantField` 的时区折叠删除、`tw.css` 中 `.hu-schedule-zone`、Tasks 提醒/跟进与 Inbox 提醒的时区回写删除。**不改**选择框 CSS（P01）、任务列表行（P03）、homecli/ssh 插件。
+- 规格 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md` §1、§4（R3：唯一来源、三类时间含义、表单、调度切换边界、账本与缓存、仅两处导入例外）；决定 D04、D09 与 Q01（`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/decisions.md`）；审计 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/audit.md` §3。
+- 已确认原型（指纹 782f1908）：`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/index.html#timezone`，源码 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/app/mod-timezone-tasks.js`（`setZone`、`wallTimeCandidates`、账本流水重算、`openBookDialog` 无业务时区、导入来源时区）。原型实测截图 `/home/wta/projects/huhu/temp/dev/2026-12-01-v001-ux-repair/prototype-check/04,05-*.png`；用户截图 `source-screenshots/03-schedule-timezone.png`、`09-ledger-create-dialog.png`。
+- 写权分工见 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/plan.md`：你负责设置契约、`apps/engine/src/boot.ts` 动态 `settingsZone`、Automations 调度器重建、Ledger 引擎/DTO/UI 时区删除与缓存失效、`ScheduleSummary`/`ScheduledInstantField` 的时区折叠删除、`tw.css` 中 `.hu-schedule-zone`、Tasks 提醒/跟进与 Inbox 提醒的时区回写删除。**不改**选择框 CSS（P01）、任务列表行（P03）、homecli/ssh 插件。
 
 ## 读写范围与产物
 

@@ -23,11 +23,11 @@ Lead 发布前已核对全部绝对路径可达，发布后保留原文件。wor
 用户要求：验收时在 Linux 上实际运行并截图，确认整体产品 UI 与已确认原型一致，不能再出现「UI 未实现」。你负责建立**可重复的同状态截图采集**，供 Lead 运行、供视觉审查者逐对比较。现在用于审计四项旧 Change 的残留缺口，之后用于 v001 实施后的最终验收。
 
 五份确认原型（均可 `file://` 离线打开）：
-1. 工作台界面修复 `/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-workbench-ux-repair/prototype/index.html`（`app/mod-*.js`：showcase、knowledge、tasks、ledger、mail、automations、extensions）及 `prototype-review.md`、`spec.md`。
-2. #19 homecli `/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-issue-19-homecli/prototype/index.html`（`view.js`、`flows.js`、`actions.js`）及其 `prototype-review.md`、`spec.md`。
-3. #20 SSH `/home/wta/projects/huhu/.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/prototype/index.html`（`side.js`、`hostform.js`、`connect.js`、`session.js`、`files.js`、`tunnels.js`、`settings.js`）及其 `prototype-review.md`、`spec.md`。
-4. #18 知识库 `/home/wta/projects/huhu/.agents/dev/changes/2026-11-29-issue-18-knowledge-memory/prototype/index.html`（`knowledge.js`、`wiki.js`、`memory.js`、`review.js`、`search.js`、`msearch.js`、`sources.js`、`agent.js`、`extras.js`、`dialogs.js`）及其 `prototype-review.md`、`spec.md`。
-5. v001 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-01-v001-ux-repair/prototype/index.html`（`#chrome`、`#timezone`、`#tasks`、`#homecli`、`#ssh`）。
+1. 工作台界面修复 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/prototype/index.html`（`app/mod-*.js`：showcase、knowledge、tasks、ledger、mail、automations、extensions）及 `prototype-review.md`、`spec.md`。
+2. #19 homecli `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-19-homecli/prototype/index.html`（`view.js`、`flows.js`、`actions.js`）及其 `prototype-review.md`、`spec.md`。
+3. #20 SSH `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/prototype/index.html`（`side.js`、`hostform.js`、`connect.js`、`session.js`、`files.js`、`tunnels.js`、`settings.js`）及其 `prototype-review.md`、`spec.md`。
+4. #18 知识库 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/prototype/index.html`（`knowledge.js`、`wiki.js`、`memory.js`、`review.js`、`search.js`、`msearch.js`、`sources.js`、`agent.js`、`extras.js`、`dialogs.js`）及其 `prototype-review.md`、`spec.md`。
+5. v001 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype/index.html`（`#chrome`、`#timezone`、`#tasks`、`#homecli`、`#ssh`）。
 
 ## 要交付的三件东西
 

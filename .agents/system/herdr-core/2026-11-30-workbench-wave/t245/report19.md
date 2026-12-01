@@ -5,7 +5,7 @@
 - task — task19.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/task19.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/report19.md
-- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U09-windows-candidate.md
+- 业务验收报告 — /home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U09-windows-candidate.md
 - 执行结果 — done
 
 ## 成果与运行指针
@@ -29,4 +29,4 @@
 
 ## Lead 验收
 
-**done**（2026-12-01，Lead）。已将 `wave/ux`（`906f3b36`、`a0a16eb7`）以双亲提交合入 `main@8cabfe32`，持共享验证锁在 Linux 候选复跑 `tests/e2e/workflows/ux-matrix.spec.ts -g 'U09 L1–L2 D1 D3 S1 账本总览与报表'`，18/18 全部通过（1.8m；日志 `/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/u09d-3.log`）。U09 8 组共 144 格 Linux 矩阵全部通过。详见 [U09 验收报告](../../../../../.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U09-windows-candidate.md)。回收临时 worker `t245` 及 `wave-ux` 检出。
+**done**（2026-12-01，Lead）。已将 `wave/ux`（`906f3b36`、`a0a16eb7`）以双亲提交合入 `main@8cabfe32`，持共享验证锁在 Linux 候选复跑 `tests/e2e/workflows/ux-matrix.spec.ts -g 'U09 L1–L2 D1 D3 S1 账本总览与报表'`，18/18 全部通过（1.8m；日志 `/home/wta/projects/huhu/temp/dev/2026-11-30-program-workbench-wave/lead/u09d-3.log`）。U09 8 组共 144 格 Linux 矩阵全部通过。详见 [U09 验收报告](../../../../dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U09-windows-candidate.md)。回收临时 worker `t245` 及 `wave-ux` 检出。

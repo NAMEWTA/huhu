@@ -5,7 +5,7 @@
 - task — task07.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/task07.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-11-30-workbench-wave/t245/report07.md
-- 业务验收报告 — [U07 自动化分钟间隔](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-workbench-ux-repair/evidences/U07-automations.md) · [04 SSH 主机目录](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/evidences/04-password-route.md) · [05 SSH 工作区标签](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/evidences/05-terminal-workspace.md) · [07 SSH 隧道恢复](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/changes/2026-11-30-issue-20-ssh-workbench/evidences/07-tunnel-rules.md)
+- 业务验收报告 — [U07 自动化分钟间隔](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/bug-fix_2026-11-30-workbench-ux-repair/evidences/U07-automations.md) · [04 SSH 主机目录](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/evidences/04-password-route.md) · [05 SSH 工作区标签](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/evidences/05-terminal-workspace.md) · [07 SSH 隧道恢复](/home/wta/projects/huhu/.agents/dev/worktree/wave-ux/.agents/dev/archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/evidences/07-tunnel-rules.md)
 - 执行结果 — done
 
 ## 成果与运行指针

@@ -2,7 +2,7 @@
 
 ## 目标与验收
 
-- 目标 — 按 [批次调度](../../../dev/changes/2026-11-30-program-workbench-wave/program.md) 完成四个 Change 的全部实施票，整合到 `main` 并推送。
+- 目标 — 按 [批次调度](../../../dev/archive/changes/implemented/feature_2026-11-30-program-workbench-wave/program.md) 完成四个 Change 的全部实施票，整合到 `main` 并推送。
 - 验收 — 各票验收清单在 Linux 整合候选上逐项有真实结果；Lead 串行运行定向 E2E 与最终全量套件。
 - 约束 — 用户 2026-11-30 授权：只做 Linux 验证；不做 Windows/macOS 的 E2E 与视觉验证；不做 release 打包测试；真实 SSH、密钥、真实远程机器的实测不做，留“未验证（用户自测）”。交付范围不因此缩小。项目资源规则以根 `AGENTS.md` 为准。
 

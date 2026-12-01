@@ -1,10 +1,20 @@
-# 智能体启动与设置
+# Agent 与 homecli
 
-2026-11-23 核对 `fc43ceef`。2026-11-13 的启动设置归档仍解释 Vault 内设置和 CLI 检测。原先“启动环境全部经 Herdr 会话环境传入”的说明只适用于普通环境。
+2026-12-02 按 main `ff0d8ec3` 核对（#19 与 v0.0.1 P04 已取代原 `plugins/agent-cli/` 与随包 HC 实现，归档见 [#19](../../archive/changes/implemented/feature_2026-11-30-issue-19-homecli/evidence.md) · [P04](../../archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md)）。
 
-- 产品目录支持 Claude Code、Codex 和 Pi。普通新会话从目录和每 Vault 的 `agent-cli/agents.json` 取默认值，用户参数覆盖目录默认参数。预览与实际启动共用 `resolveAgentLaunch`，预览遮蔽环境值。Claude/Codex 原生历史在无用户参数时省略普通新会话的全权限默认参数，并拒绝覆盖原生身份的设置。 [启动目录](../../../../plugins/agent-cli/src/shared/catalog.ts) · [设置](../../../../plugins/agent-cli/src/engine/settings.ts) · [启动解析](../../../../plugins/agent-cli/src/engine/launch.ts)
-- GUI 启动时的 PATH 不完整，检测会补查安装目录，包括 `~/.local/bin`。设置页可检测 CLI，重启 Core 需确认。 [CLI 探测](../../../../plugins/agent-cli/src/engine/detect.ts) · [设置页](../../../../plugins/agent-cli/src/ui/AgentSettingsPage.tsx)
-- Core 会话与原生历史各有身份。恢复或分支前重新核验原生记录、资料目录及工作目录，Pi 使用确切会话文件。Claude/Codex 绑定原生历史；Codex 另经桌面 helper 确认原生历史操作。收纳当前标签属于工作区布局，导出恢复的布局保留标签与分割，终端叶子去除会话绑定，恢复后再启动本机终端。 [会话能力](../../../../plugins/agent-cli/src/engine/index.ts) · [原生历史](../../../../plugins/agent-cli/src/engine/history/scanner.ts) · [布局包](../../../../plugins/agent-cli/src/engine/workspace-package.ts)
-- 普通环境会进入 Core 启动参数，应按普通配置处理。受保护值由 Agent CLI 或 Automations 各自管理，经审批和本机受保护启动路径交目标进程，缺少支持时报告失败。预览、布局和可恢复的 Core 启动环境只保存其各自所需的信息，受保护值留在专用通道。原先依赖 `terminal.rm` 删除 `restart_env` 的做法属于旧 Safe 引用方案；会话退出清理仍由运行记录驱动。 [交互环境](../../../../plugins/agent-cli/src/engine/interactive-environment.ts) · [会话启动](../../../../plugins/agent-cli/src/engine/sessions.ts) · [受保护启动](../../../../plugins/agent-cli/src/engine/protected-launch.ts)
+## 运行时与边界
 
-现有证据覆盖 Linux 真实 Core、固定包工作区流程、两种 Codex 发行入口的本机协议探针和合成 provider 的桌面历史路径。实际线上 provider 及 Windows/macOS 的安装和凭据后端仍待实机核验。任务派遣和回执见 [任务与自动化](tasks-and-automations.md)。
+- **只用宿主官方 `hc`，彻底移除随包 HC**：插件正式命名为 `plugins/homecli`，不随安装包分发 `herdr-core`，也无内置下载器。工作台默认连接宿主全局 `herdr-core`（让用户本机已有 `hc` 机器与运行中终端双向可见，Huhu 退出时不关闭全局 Core）；E2E 与单测通过显式隔离参数连接独立临时 Core。 [宿主运行时](../../../../plugins/homecli/src/engine/hc-host-runtime.ts) · [多机管理](../../../../plugins/homecli/src/engine/hc-machines.ts)
+- **与 SSH 插件严格独立**：`homecli` 的远端机器管理（按 `hc` 多机与目标机工作区运行 Agent CLI）与 `plugins/ssh`（独立 `ssh2` 主机运维工作台）互不耦合、不同步配置，停用任一方都不影响另一方独立运行。
+- **启动解析与设置**：支持 Claude Code、Codex、Pi 与 AGY 适配；普通新会话从目录和每 Vault 的 `<vault>/.huhu/homecli/agents.json` 取默认值，用户参数覆盖目录默认参数，预览与启动共用 `resolveAgentLaunch` 并遮蔽环境值。GUI PATH 补查常见安装目录（含 `~/.local/bin`）。 [启动目录](../../../../plugins/homecli/src/shared/catalog.ts) · [设置](../../../../plugins/homecli/src/engine/settings.ts) · [启动解析](../../../../plugins/homecli/src/engine/launch.ts) · [探测](../../../../plugins/homecli/src/engine/detect.ts)
+
+## 派生 Space、实时终端与会话历史
+
+- **按机器分组的派生 Space 与实时主区（P04）**：侧栏按 `hc` 机器分组展示 Space（含浮动 `⋯` 菜单），Agents 仅显示可操作的活动/可控会话（不再展示已结束死项），旧 `AgentPeek` 只读预览卡与 `pinned`/`read`/`unread` 实时标记已删除。主区直接承载实时可交互 `TerminalView` 与工作区工具（终端画布、文件、变更、worktree），遵守单输入租约与代次校验；从侧栏或 `⋯` 菜单派生 Space 时保留已保存的多窗格 Space 布局，不让未落格/收纳会话覆盖主布局。 [派生 Space](../../../../plugins/homecli/src/engine/workbench-spaces.ts) · [实时终端](../../../../plugins/homecli/src/ui/LiveWorkspaceTerminal.tsx) · [画布](../../../../plugins/homecli/src/ui/WorkspaceCanvas.tsx) · [终端桥](../../../../plugins/homecli/src/engine/terminal-bridge.ts)
+- **菜单联动与焦点**：通过 `WorkbenchMenu` 的下拉项打开兄弟浮层（如 `LaunchMenu`）时，必须在 `onCloseAutoFocus` 中阻止焦点回退并通过微任务延迟触发后续浮层，否则 Radix Popover 会把刚打开的启动菜单立刻关闭。 [工作台菜单](../../../../plugins/homecli/src/ui/WorkbenchMenu.tsx) · [启动菜单](../../../../plugins/homecli/src/ui/LaunchMenu.tsx)
+- **Space 作用域原生历史**：右侧 Orca 风格「会话历史」栏随当前 Space 自动切换，只读解析 `pi`、`codex`、`claude`、`agy` 四个 provider 并支持点击恢复启动；AGY 优先读取 `transcript_full.jsonl` 并在回退紧凑日志时标注降级。Core 会话与原生历史各自保持独立身份，恢复/分支前重新核验原生文件、资料目录与 cwd。 [原生历史扫描](../../../../plugins/homecli/src/engine/history/scanner.ts) · [目标历史栏](../../../../plugins/homecli/src/ui/TargetHistory.tsx) · [布局包](../../../../plugins/homecli/src/engine/workspace-package.ts)
+- **受保护环境**：普通环境进入 Core 启动参数；受保护值由 homecli 或 Automations 各自管理，经审批走本机受保护启动通道，不进入预览或布局快照。 [交互环境](../../../../plugins/homecli/src/engine/interactive-environment.ts) · [受保护启动](../../../../plugins/homecli/src/engine/protected-launch.ts)
+
+## 验证边界
+
+Linux 候选已验证双隔离 HC、宿主全局 Core 不误关、派生 Space 持久布局、实时 PTY 附着/断线重连、10 MiB 终端吞吐（p95 31.9 ms）与原生历史恢复。三平台安装包、真实远程 HC 机器、真实 OpenSSH 登录与多 pane 正式跨版性能基线留待用户自测。任务派遣和回执见 [任务与自动化](tasks-and-automations.md)。

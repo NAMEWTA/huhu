@@ -1,11 +1,11 @@
 # 2026-12-01 工作台第二波收口：v0.0.1 反馈修复与四项 Change 原型保真复核
 
-由 Lead（Antigravity 主会话，Herdr Core 终端 `t24v`）协调，调用 [Huhu 开发团队（Claude Code + Codex）](../../../dev/context/team/huhu-development.md)，以 [program.md](../../../dev/changes/2026-11-30-program-workbench-wave/program.md) 统一调度。
+由 Lead（Antigravity 主会话，Herdr Core 终端 `t24v`）协调，调用 [Huhu 开发团队（Claude Code + Codex）](../../../dev/context/team/huhu-development.md)，以 [program.md](../../../dev/archive/changes/implemented/feature_2026-11-30-program-workbench-wave/program.md) 统一调度。
 
 ## 目标与验收
 
 - 目标 —
-  1. 实施 `2026-12-01-v001-ux-repair` 的 P01–P05（R1–R7），以已确认原型 `782f1908`（[prototype-review](../../../dev/changes/2026-12-01-v001-ux-repair/prototype-review.md)）为界面与交互基线。
+  1. 实施 `2026-12-01-v001-ux-repair` 的 P01–P05（R1–R7），以已确认原型 `782f1908`（[prototype-review](../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype-review.md)）为界面与交互基线。
   2. 对 `2026-11-30-workbench-ux-repair`（`4f8bf797`）、`2026-11-30-issue-19-homecli`（`4a87fc9c`）、`2026-11-30-issue-20-ssh-workbench`（`a7800215`）、`2026-11-29-issue-18-knowledge-memory`（`a6d49fdd`）四份确认原型与当前 Linux 实际渲染逐页对照，列出仍未实现或偏离的 UI/功能，并修复。
   3. 全部分支解决冲突，以双亲合并回 `main`。
 - 验收 —
@@ -39,4 +39,4 @@
 - 2026-12-01 22:25：第二轮独立 diff 审查（`t251/report01.md`）+ 定向 E2E 全部阻塞项修复并双亲合入 `main@e1da6fd4`。
 - 2026-12-01 23:45：144 组全量原型 vs Linux 实机对照截图经 `pi openai-magpie/gpt-6.2-sol --thinking low` 逐张审查完毕。
 - 2026-12-02 01:05：第三轮终版润色（`v001/final-knowledge`、`v001/final-core`、`v001/final-ssh`；期间 Claude 触达 5h 限额后按团队规范无缝切 GPT 备选接管）全部双亲合入 `main@5eaadefc`，经 `t251/report03.md` 复核收口（`f4a3b0fc`、`e567fa6d`）。
-- 2026-12-02 03:15：全仓 Linux E2E 6 批（590+ 用例）收口修复冻结于 `main@10e28897`；同一候选静态检查、串行 typecheck、build + `check:ok-css`、全量 Vitest（286 文件 / 2878 通过）、全仓 Linux E2E 复验与 43 组修改态 `pi` 视觉终审全部通过；全部 worker、额外 worktree 与子分支已回收，7 份验收证据回填完毕（见 [P06-linux-candidate-acceptance.md](../../../dev/changes/2026-12-01-v001-ux-repair/evidences/P06-linux-candidate-acceptance.md)）。
+- 2026-12-02 03:15：全仓 Linux E2E 6 批（590+ 用例）收口修复冻结于 `main@10e28897`；同一候选静态检查、串行 typecheck、build + `check:ok-css`、全量 Vitest（286 文件 / 2878 通过）、全仓 Linux E2E 复验与 43 组修改态 `pi` 视觉终审全部通过；全部 worker、额外 worktree 与子分支已回收，7 份验收证据回填完毕（见 [P06-linux-candidate-acceptance.md](../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P06-linux-candidate-acceptance.md)）。

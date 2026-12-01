@@ -13,7 +13,7 @@
 
 ## 授权规则
 
-- **调用前要开放**：CLI 与 MCP 只能调用在网关「Tools」中开放的能力，否则 Dispatcher 返回 `CAPABILITY_NOT_EXPOSED`（`packages/kernel/src/dispatcher.ts`）。新装 Vault 中连 `vault.info` 也未开放，README 第 3 步因此要求先开放。`release.yml` 的 `scripts/smoke-cli.sh` 直接调用 `vault.info`，在 0.0.3-rc.1 标签运行中因此失败；修正该脚本前，标签工作流的 Linux CLI 冒烟会继续失败。
+- **调用前要开放**：CLI 与 MCP 只能调用在网关「Tools」中开放的能力，否则 Dispatcher 返回 `CAPABILITY_NOT_EXPOSED`（`packages/kernel/src/dispatcher.ts`）。新装 Vault 中连 `vault.info` 也未开放，README 第 3 步因此要求先开放。`scripts/smoke-cli.sh` 现已在临时 Vault 的 `.huhu/gateway/tool-access.json` 显式开放 `vault.info` 后再调用（已修复 0.0.3-rc.1 标签运行的冒烟失败；下次正式标签发布时随 CI 实测复核）。
 - **撤权在到达上游前生效**：恢复会话的新外部 `tools/call` 在发送前被拒，建立新会话并重新授权后才可调用。目录和每次调用都复核当前授权。
 - **受控 Task 精确委派**（`0cc2f054`）：Task 可保存显式 MCP 授权（内置能力，或固定到 sourceId、配置修订和上游身份的外部工具）。派遣时签发只限本机回环、绑定 Task/Run/attempt 和存活 helper 的 bearer；撤权、修订变化、终止或过期时吊销。
 - **删除来源先预览影响**；缺失的 stdio 程序有独立诊断（`121e0f72`）。

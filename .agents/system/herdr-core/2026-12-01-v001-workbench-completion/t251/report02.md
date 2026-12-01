@@ -12,7 +12,7 @@
 
 **候选结论：仍有阻塞。** 复核范围为 `ff8004585a49f121f1d043442b48cf4f7c17272e..e1da6fd4c1acdbbbfb5fd732a1b1c5c39c9b5721`，40 个文件，新增 1,047 行、删除 199 行。修复提交为 `22d48dfc`（桌面窗控和 P01）、`21cdaf63`（自动化日期和任务分组）、`4e6bb47c`（homecli）与 `da0ac341`（SSH），另有 `1646a500` 调整 Playwright 参数签名。行号以目标提交为准，工作树中其他任务的改动不计入。确认原型文件在该范围没有改动。
 
-基准采用初审、D01–D13、规格 R1–R7、原型 `782f1908` 和两张修复回执。[初审](report01.md) · [规格](../../../../dev/changes/2026-12-01-v001-ux-repair/spec.md) · [原型确认](../../../../dev/changes/2026-12-01-v001-ux-repair/prototype-review.md) · [Core 实施回执](../t252/report01.md) · [SSH 实施回执](../t253/report01.md)
+基准采用初审、D01–D13、规格 R1–R7、原型 `782f1908` 和两张修复回执。[初审](report01.md) · [规格](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/spec.md) · [原型确认](../../../../dev/archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/prototype-review.md) · [Core 实施回执](../t252/report01.md) · [SSH 实施回执](../t253/report01.md)
 
 ### 初审 8 项阻塞复核
 
