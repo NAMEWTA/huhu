@@ -1,4 +1,5 @@
-import { Button, Dialog, type PrepareTerminalHandoff, type TabMenuAction, type TerminalInput } from "@huhu/ui";
+import { Button, Dialog, IconButton, Select, type PrepareTerminalHandoff, type TabMenuAction, type TerminalInput } from "@huhu/ui";
+import { Maximize, Minimize, Settings2 } from "lucide-react";
 import { queryKey, useEngine, useQueryClient } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MAX_WORKSPACE_PANES, splitTree, type ChangeWorkbenchWorkspaceRun, type WorkspaceLayout, type WorkspaceRun, type WorkspaceRunPane } from "../shared/workspace.js";
@@ -9,6 +10,7 @@ import { AttachedFiles } from "./FileWorkspace.js";
 import { FileColumnResize } from "./FileColumnResize.js";
 import type { FileSession } from "../shared/files.js";
 import type { ConnectionStatus } from "../shared/trust.js";
+import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { MonitorSidebar } from "./MonitorSidebar.js";
 import { MovableSshTerminal, terminalHost } from "./SshTerminalWindow.js";
 import { deviceDefaults, saveDevicePreferences, useDevicePreferences, type DevicePreferences } from "./device-preferences.js";
@@ -60,6 +62,8 @@ export function WorkspaceRunView({
   const [renaming, setRenaming] = useState<{ id: string; label: string }>();
   const renameForm = useId();
   const [layoutError, setLayoutError] = useState("");
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [splitting, setSplitting] = useState(false);
   const [deviceNotice, setDeviceNotice] = useState("");
   const [locked, setLocked] = useState<Record<string, boolean>>({});
   const desktop = terminalHost();
@@ -198,6 +202,31 @@ export function WorkspaceRunView({
     ];
   }
   const tree = run.layout.kind === "custom" ? run.layout.tree : undefined;
+  const paneMenu: MenuEntry[] = [
+    ...(activePane
+      ? ([
+          { label: "与前一分栏交换", disabled: saving || activeIndex < 1, run: () => swap(activePane.paneId, run.panes[activeIndex - 1]!.paneId) },
+          { label: "与后一分栏交换", disabled: saving || activeIndex >= run.panes.length - 1, run: () => swap(activePane.paneId, run.panes[activeIndex + 1]!.paneId) },
+          { label: "关闭活动分栏", danger: true, disabled: saving || run.panes.length < 2, run: () => void apply({ action: "close", paneId: activePane.paneId }) },
+        ] satisfies MenuEntry[])
+      : []),
+    ...(tree?.kind === "split"
+      ? ([
+          "separator",
+          { label: "切换分割方向", disabled: saving, run: () => relayout({ kind: "custom", tree: { ...tree, axis: tree.axis === "row" ? "column" : "row" } }) },
+          { label: "缩小首个分区", disabled: saving || tree.firstPercent <= 10, run: () => relayout({ kind: "custom", tree: { ...tree, firstPercent: Math.max(10, tree.firstPercent - 5) } }) },
+          { label: "放大首个分区", disabled: saving || tree.firstPercent >= 90, run: () => relayout({ kind: "custom", tree: { ...tree, firstPercent: Math.min(90, tree.firstPercent + 5) } }) },
+        ] satisfies MenuEntry[])
+      : []),
+    ...(activePane && run.panes.length < MAX_WORKSPACE_PANES && remainingHosts.length > 0 ? (["separator", { label: "分割活动分栏…", run: () => setSplitting(true) }] satisfies MenuEntry[]) : []),
+    ...(run.panes.length > 1
+      ? ([
+          "separator",
+          desktop ? { label: "将工作区移至新窗口", disabled: !canMove || moving || saving, run: () => void moveWorkspace() } : { label: "将工作区移至新窗口（Web 端暂不支持）", disabled: true, run: () => undefined },
+        ] satisfies MenuEntry[])
+      : []),
+    ...(showFiles ? ([{ label: "收起文件面板", run: () => setShowFiles(false) }] satisfies MenuEntry[]) : []),
+  ];
   const visiblePanes = shown && !detached ? run.panes.filter((pane) => (!(maximized || run.layout.kind === "tabs") || pane.paneId === activePane?.paneId) && pane.phase === "ready" && pane.sessionId) : [];
   const targetInputs = visiblePanes.map((pane) => ({ id: pane.paneId, label: pane.label, sessionId: pane.sessionId!, send: locked[pane.paneId] ? undefined : inputs[pane.sessionId!] }));
   const liveBroadcast = currentBroadcastTargets(broadcast, targetInputs);
@@ -231,24 +260,13 @@ export function WorkspaceRunView({
   );
   return (
     <section ref={root} className="ssh-workspace-run" data-testid="ssh-workspace-run" data-run-id={run.id} data-generation={run.generation} data-layout-revision={run.layoutRevision ?? run.id} aria-label="工作区分栏" inert={!shown}>
-      {detached ? (
-        <p role="status">工作区已移至新窗口。关闭该窗口可移回。</p>
-      ) : (
-        run.panes.length > 1 &&
-        (desktop ? (
-          <Button type="button" disabled={!canMove || moving || saving} onClick={() => void moveWorkspace()}>
-            将工作区移至新窗口
-          </Button>
-        ) : (
-          <small>Web 端暂不支持将工作区移至新窗口。</small>
-        ))
-      )}
+      {detached && <p role="status">工作区已移至新窗口。关闭该窗口可移回。</p>}
       <div hidden={detached} inert={moving}>
-        <p>连接代次 {run.generation}</p>
-        <div className="ssh-workspace-controls">
-          <label className="row">
+        <div className="ssh-run-bar">
+          <span className="ssh-run-generation">连接代次 {run.generation}</span>
+          <label className="ssh-run-layout">
             运行布局
-            <select
+            <Select
               value={run.layout.kind}
               disabled={saving}
               onChange={(event) => {
@@ -261,107 +279,16 @@ export function WorkspaceRunView({
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
-          {tree?.kind === "split" && (
-            <>
-              <Button disabled={saving} onClick={() => relayout({ kind: "custom", tree: { ...tree, axis: tree.axis === "row" ? "column" : "row" } })}>
-                切换分割方向
-              </Button>
-              <Button disabled={saving || tree.firstPercent <= 10} onClick={() => relayout({ kind: "custom", tree: { ...tree, firstPercent: Math.max(10, tree.firstPercent - 5) } })}>
-                缩小首个分区
-              </Button>
-              <Button disabled={saving || tree.firstPercent >= 90} onClick={() => relayout({ kind: "custom", tree: { ...tree, firstPercent: Math.min(90, tree.firstPercent + 5) } })}>
-                放大首个分区
-              </Button>
-            </>
-          )}
-          {activePane && (
-            <>
-              <Button onClick={() => setMaximized(!maximized)}>{maximized ? "还原分栏" : "最大化活动分栏"}</Button>
-              <Button disabled={saving || activeIndex < 1} onClick={() => swap(activePane.paneId, run.panes[activeIndex - 1]!.paneId)}>
-                与前一分栏交换
-              </Button>
-              <Button disabled={saving || activeIndex >= run.panes.length - 1} onClick={() => swap(activePane.paneId, run.panes[activeIndex + 1]!.paneId)}>
-                与后一分栏交换
-              </Button>
-              <Button disabled={saving || run.panes.length < 2} onClick={() => void apply({ action: "close", paneId: activePane.paneId })}>
-                关闭活动分栏
-              </Button>
-            </>
-          )}
+          <div className="ssh-run-actions">
+            {activePane && <IconButton className="ssh-tool-button" icon={maximized ? Minimize : Maximize} label={maximized ? "还原分栏" : "最大化活动分栏"} onClick={() => setMaximized(!maximized)} />}
+            <IconButton className="ssh-tool-button" icon={Settings2} label="本机布局偏好…" onClick={() => setPreferencesOpen(true)} />
+            <FloatingMenu label="分栏操作" entries={paneMenu} />
+          </div>
         </div>
-        {activePane && run.panes.length < MAX_WORKSPACE_PANES && remainingHosts.length > 0 && (
-          <div className="ssh-workspace-controls">
-            <label className="row">
-              新分栏主机
-              <select value={remainingHosts.some(({ hostId }) => hostId === splitHost) ? splitHost : ""} disabled={saving || activePane.phase === "reconnect"} onChange={(event) => setSplitHost(event.currentTarget.value)}>
-                <option value="">请选择主机</option>
-                {remainingHosts.map(({ hostId, name }) => (
-                  <option key={hostId} value={hostId}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button type="button" disabled={!canSplit} onClick={() => split("row")}>
-              左右分割活动分栏
-            </Button>
-            <Button type="button" disabled={!canSplit} onClick={() => split("column")}>
-              上下分割活动分栏
-            </Button>
-          </div>
-        )}
         {layoutError && <p role="alert">{layoutError}</p>}
-        <details className="hu-card hu-stack">
-          <summary>本机布局偏好</summary>
-          <div className="ssh-workspace-controls">
-            <label className="hu-field">
-              分栏工具栏位置
-              <select value={paneTools} onChange={(event) => setDeviceLayout({ paneTools: event.currentTarget.value as DevicePreferences["paneTools"] })}>
-                <option value="top">上方</option>
-                <option value="bottom">下方</option>
-                <option value="hidden">隐藏</option>
-              </select>
-            </label>
-            <label className="hu-field">
-              工具栏顺序
-              <select value={paneToolOrder} onChange={(event) => setDeviceLayout({ paneToolOrder: event.currentTarget.value as DevicePreferences["paneToolOrder"] })}>
-                <option value="files-first">文件、监控</option>
-                <option value="monitor-first">监控、文件</option>
-              </select>
-            </label>
-            <label className="hu-field">
-              工具栏尺寸
-              <select value={paneToolSize} onChange={(event) => setDeviceLayout({ paneToolSize: event.currentTarget.value as DevicePreferences["paneToolSize"] })}>
-                <option value="small">小</option>
-                <option value="medium">中</option>
-                <option value="large">大</option>
-              </select>
-            </label>
-            <Button
-              onClick={() =>
-                setDeviceLayout({ paneTools: deviceDefaults.paneTools, paneToolOrder: deviceDefaults.paneToolOrder, paneToolSize: deviceDefaults.paneToolSize, paneToolsMovable: deviceDefaults.paneToolsMovable }, "已恢复工具栏默认布局。")
-              }
-            >
-              恢复工具栏默认布局
-            </Button>
-          </div>
-          <div className="ssh-workspace-controls">
-            <label className="hu-field">
-              工作区标签方向
-              <select value={tabs} onChange={(event) => setDeviceLayout({ tabs: event.currentTarget.value === "left" ? "left" : "top" })}>
-                <option value="top">上方</option>
-                <option value="left">左侧</option>
-              </select>
-            </label>
-            <label className="row">
-              <input type="checkbox" checked={groupVerticalTabs} disabled={tabs !== "left"} onChange={(event) => setDeviceLayout({ groupVerticalTabs: event.currentTarget.checked })} />
-              纵向标签按同目标分组
-            </label>
-          </div>
-        </details>
-        <div role="status">{deviceNotice}</div>
+        {!preferencesOpen && <div role="status">{deviceNotice}</div>}
         {shown && <TerminalActions targets={targetInputs} activeTargetId={activePane?.paneId} onBroadcast={setBroadcast} />}
         {liveBroadcast.length > 0 && (
           <div className="ssh-workspace-controls">
@@ -370,11 +297,6 @@ export function WorkspaceRunView({
               停止键入广播
             </Button>
           </div>
-        )}
-        {showFiles && (
-          <Button type="button" onClick={() => setShowFiles(false)}>
-            收起文件面板
-          </Button>
         )}
         <div className="ssh-workspace-file-layout" data-file-position={attachedFiles ? paneFilePosition : "below"} style={{ "--ssh-file-panel-width": `${fileWidthPreview ?? fileWidth}px` } as CSSProperties}>
           {paneFilePosition === "left" && attachedFiles && (
@@ -518,6 +440,106 @@ export function WorkspaceRunView({
           {paneFilePosition === "right" && attachedFiles && <FileColumnResize label="文件面板" width={fileWidthPreview ?? fileWidth} preview={setFileWidthPreview} save={setFileWidth} panelSide="right" />}
           {paneFilePosition !== "left" && attachedFiles}
         </div>
+        {preferencesOpen && shown && (
+          <Dialog open wide title="本机布局偏好" onClose={() => setPreferencesOpen(false)}>
+            <div className="ssh-run-preferences">
+              <div className="ssh-run-preference-row">
+                <label className="hu-field">
+                  分栏工具栏位置
+                  <Select value={paneTools} onChange={(event) => setDeviceLayout({ paneTools: event.currentTarget.value as DevicePreferences["paneTools"] })}>
+                    <option value="top">上方</option>
+                    <option value="bottom">下方</option>
+                    <option value="hidden">隐藏</option>
+                  </Select>
+                </label>
+                <label className="hu-field">
+                  工具栏顺序
+                  <Select value={paneToolOrder} onChange={(event) => setDeviceLayout({ paneToolOrder: event.currentTarget.value as DevicePreferences["paneToolOrder"] })}>
+                    <option value="files-first">文件、监控</option>
+                    <option value="monitor-first">监控、文件</option>
+                  </Select>
+                </label>
+                <label className="hu-field">
+                  工具栏尺寸
+                  <Select value={paneToolSize} onChange={(event) => setDeviceLayout({ paneToolSize: event.currentTarget.value as DevicePreferences["paneToolSize"] })}>
+                    <option value="small">小</option>
+                    <option value="medium">中</option>
+                    <option value="large">大</option>
+                  </Select>
+                </label>
+              </div>
+              <div className="ssh-run-preference-row">
+                <label className="hu-field">
+                  工作区标签方向
+                  <Select value={tabs} onChange={(event) => setDeviceLayout({ tabs: event.currentTarget.value === "left" ? "left" : "top" })}>
+                    <option value="top">上方</option>
+                    <option value="left">左侧</option>
+                  </Select>
+                </label>
+                <label className="row">
+                  <input type="checkbox" checked={groupVerticalTabs} disabled={tabs !== "left"} onChange={(event) => setDeviceLayout({ groupVerticalTabs: event.currentTarget.checked })} />
+                  纵向标签按同目标分组
+                </label>
+              </div>
+              <div>
+                <Button
+                  onClick={() =>
+                    setDeviceLayout(
+                      { paneTools: deviceDefaults.paneTools, paneToolOrder: deviceDefaults.paneToolOrder, paneToolSize: deviceDefaults.paneToolSize, paneToolsMovable: deviceDefaults.paneToolsMovable },
+                      "已恢复工具栏默认布局。",
+                    )
+                  }
+                >
+                  恢复工具栏默认布局
+                </Button>
+              </div>
+              <div role="status">{deviceNotice}</div>
+            </div>
+          </Dialog>
+        )}
+        {splitting && shown && activePane && (
+          <Dialog
+            open
+            title="分割活动分栏"
+            onClose={() => setSplitting(false)}
+            actions={
+              <>
+                <Button onClick={() => setSplitting(false)}>取消</Button>
+                <Button
+                  disabled={!canSplit}
+                  onClick={() => {
+                    setSplitting(false);
+                    split("row");
+                  }}
+                >
+                  左右分割活动分栏
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={!canSplit}
+                  onClick={() => {
+                    setSplitting(false);
+                    split("column");
+                  }}
+                >
+                  上下分割活动分栏
+                </Button>
+              </>
+            }
+          >
+            <label className="hu-field">
+              新分栏主机
+              <Select value={remainingHosts.some(({ hostId }) => hostId === splitHost) ? splitHost : ""} disabled={saving || activePane.phase === "reconnect"} onChange={(event) => setSplitHost(event.currentTarget.value)}>
+                <option value="">请选择主机</option>
+                {remainingHosts.map(({ hostId, name }) => (
+                  <option key={hostId} value={hostId}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </Dialog>
+        )}
         {renaming && shown && (
           <Dialog
             open

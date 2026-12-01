@@ -1,7 +1,14 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, ToolAccessSnapshot } from "@huhu/contracts";
-import { Button, SearchBox } from "@huhu/ui";
+import { Badge, Button, SearchBox, Segmented } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
 import { useState } from "react";
+
+type SharedTab = "catalog" | "config" | "gateway";
+const sharedTabs: readonly { value: SharedTab; label: string }[] = [
+  { value: "catalog", label: "能力目录" },
+  { value: "config", label: "客户端配置" },
+  { value: "gateway", label: "网关活动" },
+];
 
 type Gateway = { mcp: GatewayMcpStatus; toolAccess: ToolAccessSnapshot };
 type Activity = { at: string; entry: string; capability: string; code: string };
@@ -60,6 +67,7 @@ export function SshSharedTools() {
   const audit = useCapability<Activity[]>("gateway.audit.list", {});
   const [notice, setNotice] = useState<"copied" | "failed">();
   const [filter, setFilter] = useState("");
+  const [tab, setTab] = useState<SharedTab>("catalog");
 
   if (gateway.isError || catalog.isError) return <p role="alert">无法读取公共工具策略或能力目录。</p>;
   if (!gateway.data || !catalog.data) return <p role="status">正在读取能力网关…</p>;
@@ -90,8 +98,11 @@ export function SshSharedTools() {
 
   return (
     <section className="hu-settings-section hu-card" aria-label="SSH 公共工具" data-testid="ssh-shared-tools">
-      <h2>MCP 与共享工具权限</h2>
-      <p>工具选择和服务配置由能力网关管理。CLI 使用同一份工具策略。</p>
+      <header className="ssh-panel-head">
+        <h2>MCP 与共享工具权限</h2>
+        <Badge tone={mcp.enabled ? "success" : "neutral"}>{mcp.enabled ? "MCP 端点已启用" : "MCP 端点已关闭"}</Badge>
+      </header>
+      <p className="muted">工具选择和服务配置由能力网关管理。CLI 使用同一份工具策略。</p>
       {toolAccess.state === "ready" ? (
         <p>
           公共工具策略版本 <strong data-testid="ssh-tool-policy-revision">{toolAccess.revision}</strong>
@@ -99,65 +110,77 @@ export function SshSharedTools() {
       ) : (
         <p role="alert">公共工具策略不可读，外部工具已暂停。</p>
       )}
-      <p>{!active ? "SSH 插件当前不可用。" : !ssh.some(({ exposable }) => exposable) ? "当前没有可开放的 SSH 工具。" : "在能力网关的 MCP 工具目录更改可开放工具的选择。"}</p>
-      <dl aria-label="MCP 服务状态">
+      <p className="muted">{!active ? "SSH 插件当前不可用。" : !ssh.some(({ exposable }) => exposable) ? "当前没有可开放的 SSH 工具。" : "在能力网关的 MCP 工具目录更改可开放工具的选择。"}</p>
+      <dl aria-label="MCP 服务状态" className="ssh-key-details">
         <dt>MCP Streamable HTTP</dt>
         <dd>{mcp.enabled ? "端点已启用，需要服务端令牌" : "端点已关闭"}</dd>
       </dl>
-      <details>
-        <summary>SSH 能力目录（{ssh.length}）</summary>
-        <SearchBox value={filter} onChange={setFilter} placeholder="搜索 SSH 能力" />
-        {groups.size ? (
-          [...groups].map(([category, tools]) => (
-            <div key={category}>
-              <h3>{category}</h3>
-              <ul>
-                {tools.map((tool) => (
-                  <li key={tool.name}>
-                    {tool.title ?? tool.name} <code>{tool.name}</code> · {toolStatus(tool, toolAccess, mcp.enabled)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
-        ) : (
-          <p>没有匹配的 SSH 能力。</p>
-        )}
-      </details>
-      <details>
-        <summary>客户端配置示例</summary>
-        <p>复制后填写服务端令牌。</p>
-        <h3>Streamable HTTP</h3>
-        <pre>{http}</pre>
-        <Button
-          disabled={!mcp.enabled || http === null}
-          onClick={() => {
-            if (http) void copy(http);
-          }}
-        >
-          复制 HTTP 示例
-        </Button>
-        {notice === "copied" && <p role="status">已复制配置示例。</p>}
-        {notice === "failed" && <p role="alert">无法复制配置示例。</p>}
-      </details>
-      <details>
-        <summary>SSH 网关最近活动</summary>
-        {audit.isError ? (
-          <p role="alert">无法读取网关审计。</p>
-        ) : audit.isPending ? (
-          <p role="status">正在读取网关审计…</p>
-        ) : recent.length ? (
-          <ul>
-            {recent.map(({ at, capability, entry, code }, index) => (
-              <li key={`${at}:${capability}:${index}`}>
-                <time dateTime={at}>{new Date(at).toLocaleString()}</time> · {entry} · <code>{capability}</code> · {code}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>当前没有 SSH 网关活动。</p>
-        )}
-      </details>
+      <Segmented<SharedTab> label="共享工具页签" value={tab} options={sharedTabs} onChange={setTab} />
+      {tab === "catalog" && (
+        <section aria-label={`SSH 能力目录（${ssh.length}）`} className="ssh-shared-panel">
+          <SearchBox value={filter} onChange={setFilter} placeholder="搜索 SSH 能力" />
+          {groups.size ? (
+            [...groups].map(([category, tools]) => (
+              <div key={category} className="ssh-capability-group">
+                <h3>{category}</h3>
+                <ul className="ssh-capabilities">
+                  {tools.map((tool) => (
+                    <li key={tool.name}>
+                      <div>
+                        <strong>{tool.title ?? tool.name}</strong> <code>{tool.name}</code>
+                      </div>
+                      <span className="muted">{toolStatus(tool, toolAccess, mcp.enabled)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          ) : (
+            <p>没有匹配的 SSH 能力。</p>
+          )}
+        </section>
+      )}
+      {tab === "config" && (
+        <section aria-label="客户端配置示例" className="ssh-shared-panel">
+          <p>复制后填写服务端令牌。</p>
+          <h3>Streamable HTTP</h3>
+          <pre className="ssh-config">{http}</pre>
+          <div>
+            <Button
+              disabled={!mcp.enabled || http === null}
+              onClick={() => {
+                if (http) void copy(http);
+              }}
+            >
+              复制 HTTP 示例
+            </Button>
+          </div>
+          {notice === "copied" && <p role="status">已复制配置示例。</p>}
+          {notice === "failed" && <p role="alert">无法复制配置示例。</p>}
+        </section>
+      )}
+      {tab === "gateway" && (
+        <section aria-label="SSH 网关最近活动" className="ssh-shared-panel">
+          {audit.isError ? (
+            <p role="alert">无法读取网关审计。</p>
+          ) : audit.isPending ? (
+            <p role="status">正在读取网关审计…</p>
+          ) : recent.length ? (
+            <ul className="ssh-capabilities">
+              {recent.map(({ at, capability, entry, code }, index) => (
+                <li key={`${at}:${capability}:${index}`}>
+                  <div>
+                    <time dateTime={at}>{new Date(at).toLocaleString()}</time> · {entry} · <code>{capability}</code>
+                  </div>
+                  <span className="muted">{code}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>当前没有 SSH 网关活动。</p>
+          )}
+        </section>
+      )}
     </section>
   );
 }

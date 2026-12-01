@@ -1,9 +1,11 @@
-import { Button } from "@huhu/ui";
+import { Button, Dialog, Segmented } from "@huhu/ui";
+import { Activity, Cpu, HardDrive, MemoryStick } from "lucide-react";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
 import { SESSION_INTERVALS, SessionInterval, type MonitorHost, type MonitorSession, type MonitorSessionChange } from "../shared/monitoring.js";
 import type { z } from "zod";
 import type { SshToolWindowHost } from "../shared/tool-window.js";
+import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { MonitorTools } from "./MonitorTools.js";
 
 const phase: Record<MonitorHost["state"], string> = {
@@ -43,15 +45,17 @@ export function useMonitorPoll(enabled: boolean, refresh: () => Promise<unknown>
 const size = (value: number) => (value >= 1024 ** 3 ? `${(value / 1024 ** 3).toFixed(1)} GiB` : `${(value / 1024 ** 2).toFixed(1)} MiB`);
 const time = (at: number) => new Date(at).toLocaleString();
 
-export function MonitorMetrics({ host, details = true }: { host: MonitorHost; details?: boolean }) {
+export function MonitorMetrics({ host, details = true, status = true }: { host: MonitorHost; details?: boolean; status?: boolean }) {
   const sample = host.latest?.sample;
   const unknown = "暂无样本";
   return (
     <div className="hu-stack" data-testid="ssh-monitor-metrics">
-      <p role="status">
-        {phase[host.state]}
-        {host.platform ? ` · ${host.platform === "linux" ? "Linux" : "Windows"}` : ""}
-      </p>
+      {status && (
+        <p role="status">
+          {phase[host.state]}
+          {host.platform ? ` · ${host.platform === "linux" ? "Linux" : "Windows"}` : ""}
+        </p>
+      )}
       {host.message && <p role={host.state === "disconnected" ? "status" : "alert"}>{host.message}</p>}
       {host.interval !== undefined && (
         <p>
@@ -86,8 +90,8 @@ export function MonitorMetrics({ host, details = true }: { host: MonitorHost; de
         </dl>
       )}
       {details && host.platform === "linux" && sample && (
-        <details>
-          <summary>CPU 核心与网络接口</summary>
+        <section className="ssh-monitor-section">
+          <h4>CPU 核心与网络接口</h4>
           <dl className="ssh-key-details">
             <dt>每核 CPU</dt>
             <dd>{sample.cores?.map(({ index, percent }) => `CPU ${index} · ${percent.toFixed(1)}%`).join(" / ") || unknown}</dd>
@@ -106,41 +110,97 @@ export function MonitorMetrics({ host, details = true }: { host: MonitorHost; de
               )}
             </dd>
           </dl>
-        </details>
+        </section>
       )}
       {details && host.history.length > 0 && (
-        <details>
-          <summary>样本历史</summary>
-          <table>
-            <caption>当前连接的采样与空隙</caption>
-            <thead>
-              <tr>
-                <th scope="col">时间</th>
-                <th scope="col">CPU</th>
-                <th scope="col">内存</th>
-              </tr>
-            </thead>
-            <tbody>
-              {host.history
-                .slice()
-                .reverse()
-                .map(({ at, sample }, index) => (
-                  <tr key={`${at}-${index}`}>
-                    <th scope="row">{time(at)}</th>
-                    {sample ? (
-                      <>
-                        <td>{sample.cpu === undefined ? "—" : `${sample.cpu.toFixed(1)}%`}</td>
-                        <td>{sample.memory ? size(sample.memory.total - sample.memory.available) : "—"}</td>
-                      </>
-                    ) : (
-                      <td colSpan={2}>采样空隙</td>
-                    )}
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </details>
+        <section className="ssh-monitor-section">
+          <h4>样本历史</h4>
+          <div className="ssh-monitor-history" role="region" aria-label="样本历史" tabIndex={0}>
+            <table>
+              <caption className="ssh-visually-hidden">当前连接的采样与空隙</caption>
+              <thead>
+                <tr>
+                  <th scope="col">时间</th>
+                  <th scope="col">CPU</th>
+                  <th scope="col">内存</th>
+                </tr>
+              </thead>
+              <tbody>
+                {host.history
+                  .slice()
+                  .reverse()
+                  .map(({ at, sample }, index) => (
+                    <tr key={`${at}-${index}`}>
+                      <th scope="row">{time(at)}</th>
+                      {sample ? (
+                        <>
+                          <td>{sample.cpu === undefined ? "—" : `${sample.cpu.toFixed(1)}%`}</td>
+                          <td>{sample.memory ? size(sample.memory.total - sample.memory.available) : "—"}</td>
+                        </>
+                      ) : (
+                        <td colSpan={2}>采样空隙</td>
+                      )}
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
+    </div>
+  );
+}
+
+const rate = (value: number) => (value >= 1024 ** 2 ? `${(value / 1024 ** 2).toFixed(1)} MiB/s` : value >= 1024 ? `${(value / 1024).toFixed(1)} KiB/s` : `${Math.round(value)} B/s`);
+const SERIES_POINTS = 12;
+
+/** 取最近若干个有样本的历史点，换算成 0–100 的柱高；全为空时没有曲线。 */
+function series(host: MonitorHost, pick: (sample: NonNullable<NonNullable<MonitorHost["latest"]>["sample"]>) => number | undefined): number[] {
+  const values = host.history.flatMap(({ sample }) => (sample ? [pick(sample)] : [])).filter((value): value is number => value !== undefined);
+  const recent = values.slice(-SERIES_POINTS);
+  const top = Math.max(...recent, 1);
+  return recent.map((value) => Math.max(2, Math.round((value / top) * 100)));
+}
+
+/** 紧凑指标卡（CPU / 内存 / 磁盘 / 网络）：当前读数 + 最近样本的小柱图。 */
+function MonitorCards({ host }: { host: MonitorHost }) {
+  const sample = host.latest?.sample;
+  const cards = [
+    { name: "CPU", icon: Cpu, value: sample?.cpu === undefined ? "—" : `${sample.cpu.toFixed(1)}%`, points: series(host, (value) => value.cpu) },
+    {
+      name: "内存",
+      icon: MemoryStick,
+      value: sample?.memory ? `${size(sample.memory.total - sample.memory.available)} / ${size(sample.memory.total)}` : "—",
+      points: series(host, (value) => (value.memory ? ((value.memory.total - value.memory.available) / value.memory.total) * 100 : undefined)),
+    },
+    {
+      name: "磁盘",
+      icon: HardDrive,
+      value: sample?.disk ? `${Math.round(((sample.disk.total - sample.disk.available) / sample.disk.total) * 100)}%` : "—",
+      points: series(host, (value) => (value.disk ? ((value.disk.total - value.disk.available) / value.disk.total) * 100 : undefined)),
+    },
+    {
+      name: "网络",
+      icon: Activity,
+      value: sample?.network ? `↓${rate(sample.network.received)} ↑${rate(sample.network.sent)}` : "—",
+      points: series(host, (value) => (value.network ? value.network.received + value.network.sent : undefined)),
+    },
+  ];
+  return (
+    <div className="ssh-monitor-cards">
+      {cards.map(({ name, icon: Icon, value, points }) => (
+        <article key={name} className="ssh-monitor-card" aria-label={name}>
+          <p className="ssh-monitor-card-name">
+            <Icon size={14} aria-hidden /> {name}
+          </p>
+          <strong>{value}</strong>
+          <div className="ssh-monitor-bars" aria-hidden="true">
+            {points.map((point, index) => (
+              <i key={index} style={{ blockSize: `${point}%` }} />
+            ))}
+          </div>
+        </article>
+      ))}
     </div>
   );
 }
@@ -166,6 +226,7 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
   const [busy, setBusy] = useState(false);
   const [tools, showTools] = useState(false);
   const [sudo, setSudo] = useState(false);
+  const [detail, setDetail] = useState(false);
   const toolHost = (globalThis as { huhuHost?: SshToolWindowHost }).huhuHost;
   const reading = useCapability<MonitorSession>("ssh.monitor.session.get", { id: session?.id ?? "" }, { enabled: Boolean(session && active) });
   useMonitorPoll(Boolean(session && active), reading.refetch);
@@ -202,68 +263,74 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
       setBusy(false);
     }
   }
-  return (
-    <aside className="ssh-monitor-side hu-stack" data-testid="ssh-monitor-sidebar" aria-label="活动分栏监控">
-      <h3>{name} · 监控</h3>
-      <div className="ssh-workspace-controls">
-        <label>
-          停靠位置{" "}
-          <select value={dock} onChange={(event) => onDock(event.target.value === "left" ? "left" : "right")}>
-            <option value="left">左侧</option>
-            <option value="right">右侧</option>
-          </select>
-        </label>
-        <label>
-          采样周期{" "}
-          <select disabled={!current || busy} value={current?.interval ?? 2} onChange={(event) => void change({ action: "interval", interval: SessionInterval.parse(Number(event.target.value)) })}>
-            {SESSION_INTERVALS.map((seconds) => (
-              <option key={seconds} value={seconds}>
-                {seconds} 秒
-              </option>
-            ))}
-          </select>
-        </label>
-        {current?.host.state === "paused" ? (
-          <Button disabled={busy} onClick={() => void change({ action: "continue" })}>
-            继续
-          </Button>
-        ) : (
-          <Button disabled={busy || !current || current.host.state === "disconnected"} onClick={() => void change({ action: "pause" })}>
-            暂停
-          </Button>
-        )}
-        {current && ["denied", "unsupported", "failed"].includes(current.host.state) && (
-          <Button disabled={busy} onClick={() => void change({ action: "retry" })}>
-            重试
-          </Button>
-        )}
-        <Button onClick={onClose}>关闭监控</Button>
-        <Button
-          aria-pressed={sudo}
-          disabled={!current || busy || current.host.state === "disconnected"}
-          onClick={() => {
-            setSession(undefined);
-            setError("");
-            setSudo(!sudo);
-          }}
-        >
-          监控 sudo
-        </Button>
-        {current?.host.state !== "disconnected" && <Button onClick={() => showTools(true)}>服务器工具</Button>}
-        {toolHost?.openSshToolWindow && current?.host.state !== "disconnected" && (
-          <Button
-            onClick={() =>
-              void toolHost.openSshToolWindow({ vaultId: engine.vaultId, hostId, shellId, name }).catch((cause: unknown) => {
+  const disconnected = current?.host.state === "disconnected";
+  const entries: MenuEntry[] = [
+    { label: "停靠在左侧", checked: dock === "left", run: () => onDock("left") },
+    { label: "停靠在右侧", checked: dock === "right", run: () => onDock("right") },
+    "separator",
+    current?.host.state === "paused" ? { label: "继续", disabled: busy, run: () => void change({ action: "continue" }) } : { label: "暂停", disabled: busy || !current || disconnected, run: () => void change({ action: "pause" }) },
+    ...(current && ["denied", "unsupported", "failed"].includes(current.host.state) ? [{ label: "重试", disabled: busy, run: () => void change({ action: "retry" }) }] : []),
+    {
+      label: "监控 sudo",
+      checked: sudo,
+      disabled: !current || busy || disconnected,
+      run: () => {
+        setSession(undefined);
+        setError("");
+        setSudo(!sudo);
+      },
+    },
+    "separator",
+    ...(disconnected ? [] : [{ label: "服务器工具", run: () => showTools(true) }]),
+    ...(toolHost?.openSshToolWindow && !disconnected
+      ? [
+          {
+            label: "在新窗口打开服务器工具",
+            run: () =>
+              void toolHost.openSshToolWindow?.({ vaultId: engine.vaultId, hostId, shellId, name }).catch((cause: unknown) => {
                 setError(cause instanceof Error ? cause.message : "无法打开服务器工具窗口");
-              })
-            }
-          >
-            在新窗口打开服务器工具
-          </Button>
-        )}
-      </div>
+              }),
+          },
+        ]
+      : []),
+    "separator",
+    { label: "关闭监控", run: onClose },
+  ];
+  return (
+    <aside className="ssh-monitor-side ssh-panel-stack" data-testid="ssh-monitor-sidebar" aria-label="活动分栏监控">
+      <header className="ssh-panel-head">
+        <h3>{name} · 监控</h3>
+        <FloatingMenu label="监控操作" entries={entries} />
+      </header>
+      <Segmented<string>
+        label="采样周期"
+        value={String(current?.interval ?? 2)}
+        options={SESSION_INTERVALS.map((seconds) => ({ value: String(seconds), label: `${seconds} 秒` }))}
+        onChange={(value) => {
+          if (!current || busy) return;
+          void change({ action: "interval", interval: SessionInterval.parse(Number(value)) });
+        }}
+      />
       {(error || reading.error) && <p role="alert">{error || reading.error?.message}</p>}
-      {current && <MonitorMetrics host={current.host} />}
+      {current && (
+        <>
+          <p role="status" className="ssh-monitor-state">
+            {phase[current.host.state]}
+            {current.host.platform ? ` · ${current.host.platform === "linux" ? "Linux" : "Windows"}` : ""}
+          </p>
+          <MonitorCards host={current.host} />
+          <div>
+            <Button variant="ghost" onClick={() => setDetail(true)}>
+              详细采样
+            </Button>
+          </div>
+        </>
+      )}
+      {detail && current && (
+        <Dialog open wide title={`详细采样 · ${name}`} onClose={() => setDetail(false)}>
+          <MonitorMetrics host={current.host} status={false} />
+        </Dialog>
+      )}
       {tools && <MonitorTools hostId={hostId} shellId={shellId} name={name} onClose={() => showTools(false)} />}
     </aside>
   );

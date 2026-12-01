@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, st
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, assert, describe, expect, test, vi } from "vitest";
-import { HerdrError, type HerdrClient } from "@huhu/herdr-client";
+import { HerdrError, type CoreHello, type HerdrClient } from "@huhu/herdr-client";
 import { filesystemIdentity } from "@huhu/vault";
 import { HerdrCore } from "../src/engine/herdr-core.js";
 import { AgentDetector } from "../src/engine/detect.js";
@@ -84,6 +84,7 @@ function fakeClient(
         if (mode === "ambiguous" && matches[0]) matches.push({ ...matches[0], address: "ambiguity" });
         return { terminals: matches };
       }
+      if (method === "terminal.get") return terminals.find(({ address }) => address === params.terminal);
       if (method === "terminal.read") return { text: opts.output ?? "" };
       return {};
     },
@@ -128,6 +129,21 @@ const req = (space: { id: string; revision: number }, over: Record<string, unkno
   provider: "shell" as const,
   requestId: `req-${Math.random().toString(36).slice(2)}`,
   ...over,
+});
+
+test("本机分栏附着按启动回执复核 Core 和原进程代次", async () => {
+  const core = fakeClient();
+  const { svc, space } = setup(core.client);
+  const record = await svc.launch(req(space));
+  const proof = svc.terminalAttachment(record);
+  const hello = await core.client.call<CoreHello>("hello", { generation: 1 });
+  await expect(proof.verify(core.client, hello)).resolves.toBeUndefined();
+  expect(() => proof.verifyTerminal(core.terminals[0])).not.toThrow();
+
+  await expect(proof.verify(core.client, { ...hello, core: { ...hello.core, id: "another-core" } })).rejects.toMatchObject({ details: { reason: "core_changed" } });
+  core.terminals[0]!.pid++;
+  await expect(proof.verify(core.client, hello)).rejects.toMatchObject({ details: { reason: "binding_lost" } });
+  expect(() => proof.verifyTerminal(core.terminals[0])).toThrow();
 });
 
 describe("原生历史启动", () => {

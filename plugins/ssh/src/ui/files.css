@@ -16,16 +16,6 @@
     min-inline-size: 0;
   }
 
-  .ssh-file-path {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .ssh-file-address > input {
-    flex: 1 1 10rem;
-    min-inline-size: 0;
-  }
-
   .ssh-file-table {
     overflow-x: auto;
   }
@@ -149,8 +139,355 @@
     overflow-wrap: anywhere;
   }
 
-  .ssh-archive-tools {
-    margin-block: 8px;
+  /* 视觉隐藏但仍在无障碍树与测试钩子中。 */
+  .ssh-visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* 文件面板：地址栏、单行操作栏与列表自上而下，列表占据剩余高度。 */
+  .ssh-files {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+    background: var(--panel);
+  }
+
+  .ssh-files-compact {
+    flex: 1 1 0;
+  }
+
+  .ssh-files-title {
+    margin: 0;
+    padding: 6px 8px 2px;
+    font-size: var(--fs-meta);
+    font-weight: var(--strong-weight);
+    color: var(--muted);
+  }
+
+  .ssh-address,
+  .ssh-files .ssh-toolbar,
+  .ssh-file-search {
+    flex: none;
+    min-block-size: 32px;
+    padding-inline: 6px;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .ssh-address {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .ssh-address-history {
+    display: flex;
+    flex: none;
+    gap: 1px;
+  }
+
+  .ssh-crumbs {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 1px;
+    min-inline-size: 0;
+    block-size: 28px;
+    overflow: hidden;
+  }
+
+  .ssh-crumb {
+    min-inline-size: 0;
+    max-inline-size: 12ch;
+    min-block-size: 24px;
+    padding: 0 3px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .ssh-crumb[aria-current="location"] {
+    flex-shrink: 0;
+    color: var(--text);
+    font-weight: var(--strong-weight);
+  }
+
+  .ssh-crumb:hover:not(:disabled) {
+    background: var(--muted-bg);
+  }
+
+  .ssh-crumb-separator {
+    flex: none;
+    color: var(--faint);
+  }
+
+  .ssh-crumb-fill {
+    flex: 1 1 4px;
+    align-self: stretch;
+    min-inline-size: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: text;
+  }
+
+  .ssh-address-edit {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .ssh-address-edit > input {
+    flex: 1;
+    min-inline-size: 0;
+    block-size: 28px;
+    padding-inline: 6px;
+    font-family: var(--font-mono);
+  }
+
+  .ssh-files .ssh-toolbar {
+    gap: 2px;
+    min-block-size: 33px;
+  }
+
+  .ssh-toolbar-divider {
+    flex: none;
+    inline-size: 1px;
+    block-size: 15px;
+    margin-inline: 3px;
+    background: var(--line-strong, var(--line));
+  }
+
+  .ssh-file-backend {
+    margin-inline-start: auto;
+    padding-inline-end: 3px;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    white-space: nowrap;
+  }
+
+  .ssh-file-search {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-block-size: 31px;
+    background: var(--chrome);
+  }
+
+  .ssh-file-search > input[type="search"] {
+    flex: 1;
+    min-inline-size: 0;
+    block-size: 27px;
+  }
+
+  .ssh-file-recursive {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--fs-meta);
+    white-space: nowrap;
+  }
+
+  .ssh-files .ssh-file-batch {
+    flex: none;
+    flex-wrap: wrap;
+    padding: 2px 6px;
+    background: var(--accent-soft);
+    border-block-end: 1px solid var(--line);
+  }
+
+  .ssh-file-batch-count {
+    margin-inline-end: auto;
+    font-size: var(--fs-meta);
+  }
+
+  .ssh-file-batch .hu-btn {
+    min-block-size: 27px;
+    padding-block: 0;
+  }
+
+  .ssh-files-notices {
+    display: grid;
+    flex: none;
+    gap: 2px;
+    padding: 4px 8px;
+    border-block-end: 1px solid var(--line);
+    font-size: var(--fs-meta);
     overflow-wrap: anywhere;
+  }
+
+  .ssh-files-notices > * {
+    margin: 0;
+  }
+
+  .ssh-files-busy {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ssh-file-list {
+    flex: 1;
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ssh-file-results ul {
+    margin: 0;
+    padding: 4px 8px;
+    list-style: none;
+  }
+
+  .ssh-file-results > p {
+    margin: 0;
+    padding: 6px 8px 0;
+  }
+
+  .ssh-files-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ssh-files-form > input {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
+  }
+
+  .ssh-local-path {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    direction: rtl;
+    text-align: start;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+
+  .ssh-local-filter {
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    min-block-size: 0;
+  }
+
+  .ssh-attached-files[data-compact] {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .ssh-file-session {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding-block: 4px;
+  }
+
+  .ssh-file-session-actions {
+    display: flex;
+    gap: 2px;
+    margin-inline-start: auto;
+  }
+
+  .ssh-archive-body {
+    display: grid;
+    gap: 8px;
+  }
+
+  .ssh-archive-result {
+    max-block-size: 40dvh;
+    overflow: auto;
+  }
+
+  /* 抽屉紧凑版：表格占满宽度，操作列只有一个行末菜单，选中行与悬停行统一。 */
+  .ssh-files-compact .ssh-file-table {
+    overflow-x: hidden;
+  }
+
+  .ssh-files-compact .ssh-file-table table {
+    inline-size: 100%;
+    font-size: var(--fs-meta);
+  }
+
+  .ssh-files-compact .ssh-file-table :is(td, th) {
+    padding: 2px 4px;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .ssh-files-compact .ssh-file-table th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--sidebar);
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .ssh-files-compact .ssh-file-value-header {
+    padding-inline-end: 4px;
+  }
+
+  .ssh-files-compact .ssh-file-value-header .hu-btn {
+    min-block-size: 24px;
+    padding: 0 2px;
+    font-size: var(--fs-meta);
+  }
+
+  .ssh-file-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-block-size: 28px;
+  }
+
+  .ssh-file-name > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ssh-file-table tbody tr:hover {
+    background: var(--muted-bg);
+  }
+
+  .ssh-file-table td:last-child .ssh-tool-button {
+    opacity: 0;
+  }
+
+  .ssh-file-table tr:is(:hover, :focus-within) td:last-child .ssh-tool-button,
+  .ssh-file-table td:last-child .ssh-tool-button[aria-expanded="true"] {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .ssh-file-table td:last-child .ssh-tool-button {
+      opacity: 1;
+    }
   }
 }

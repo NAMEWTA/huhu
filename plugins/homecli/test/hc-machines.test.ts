@@ -5,6 +5,7 @@ import { attachTerminal, HerdrCore } from "@huhu/herdr-client";
 import { Vault } from "@huhu/vault";
 import { expect, test } from "vitest";
 import { HcMachines, machineAddArgs } from "../src/engine/hc-machines.js";
+import { processBinding, type Terminal } from "../src/engine/launch-binding.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { TargetWorkspaces, targetDocument } from "../src/engine/target-workspaces.js";
 import { machineAddInput } from "../src/shared/machines.js";
@@ -280,13 +281,38 @@ test.runIf(process.platform === "linux" && Boolean(realHc))(
           }
           borrowed.dispose();
         }
+        const external = await peerClient.call<{ address: string }>("terminal.run", { argv: ["/bin/sh"], cwd: directory });
+        const address = `box/${external.address}`;
+        const snapshot = await originClient.call<Terminal & { cols: number; rows: number }>("terminal.get", { terminal: address });
+        const externalBinding = processBinding(snapshot)!;
+        await expect(borrowedMachines.attachDiscovered("other-core", target!.id, externalBinding, "外部 Shell")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+        await expect(borrowedMachines.attachDiscovered(binding.coreId, null, externalBinding, "外部 Shell")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+        const discovered = await borrowedMachines.attachDiscovered(binding.coreId, target!.id, externalBinding, "外部 Shell");
+        expect(borrowedMachines.allowsInput(discovered.id)).toBe(true);
+        const verified = await borrowedMachines.terminal(discovered.id);
+        const terminal = await attachTerminal(borrowed.endpoint, { terminal: address, cols: 0, rows: 0, verify: verified.verify, verifyTerminal: verified.verifyTerminal });
+        try {
+          expect(await peerClient.call("terminal.get", { terminal: external.address })).toMatchObject({ cols: snapshot.cols, rows: snapshot.rows });
+          terminal.resize(91, 26);
+          await expect.poll(() => peerClient.call("terminal.get", { terminal: external.address })).toMatchObject({ cols: 91, rows: 26 });
+          let output = "";
+          terminal.onData((bytes) => {
+            output += bytes.toString("utf8");
+          });
+          terminal.write(Buffer.from("printf 'EXTERNAL-%d\\n' $((20+22))\n"));
+          await expect.poll(() => output.includes("EXTERNAL-42")).toBe(true);
+        } finally {
+          terminal.close();
+        }
+        expect(await peerClient.call("terminal.get", { terminal: external.address })).toMatchObject({ state: "live" });
+
         const { readFile } = await import("node:fs/promises");
         const argv = JSON.parse(await readFile(log, "utf8")) as string[];
         expect(argv[0]).toBe(argument);
         expect(argv).toHaveLength(2);
         expect(argv[1]).toContain("connect");
-        const snapshot = await peerClient.call<{ terminals: unknown[] }>("terminal.list", { all: true });
-        expect(snapshot.terminals).toHaveLength(1);
+        const remaining = await peerClient.call<{ terminals: unknown[] }>("terminal.list", { all: true });
+        expect(remaining.terminals).toHaveLength(2);
       } finally {
         borrowed.dispose();
       }

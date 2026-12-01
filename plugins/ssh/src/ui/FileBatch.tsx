@@ -21,6 +21,7 @@ export type FileBatchSelection = {
   disabled: boolean;
   canDrag?: boolean;
   toggle: (name: string) => void;
+  clear?: () => void;
   handle?: (name: string) => {
     onPointerDown: (event: HandleEvent) => void;
     onPointerMove: (event: HandleEvent) => void;
@@ -170,6 +171,7 @@ export function useFileBatch(side: Side, directory: string, entries: FileEntry[]
       disabled: disabled || batch.busy,
       canDrag: !blocked,
       toggle: (name: string) => setSelection({ directory, names: names.includes(name) ? names.filter((entry) => entry !== name) : [...names, name] }),
+      clear: () => setSelection({ directory, names: [] }),
       handle: (file: string) => ({
         onPointerDown: (event: HandleEvent) => {
           if (blocked || !visible.has(file)) return;

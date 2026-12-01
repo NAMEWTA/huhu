@@ -1,4 +1,4 @@
-import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
@@ -10,7 +10,16 @@ import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js"
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar, sshTool } from "./workbench.js";
+import { browserBinary, desktopCall, fileMore, localWebLink, sshSetting, sshSidebar, sshTool } from "./workbench.js";
+
+/** 本机布局偏好在对话框里编辑；改完关闭才能继续操作其后的分栏。 */
+async function withPreferences(page: Page, run: Locator, edit: (dialog: Locator) => Promise<void>) {
+  await run.getByRole("button", { name: "本机布局偏好…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "本机布局偏好" });
+  await edit(dialog);
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
 
 async function openSsh(page: Page) {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -231,7 +240,8 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
       await sshTool(page, "工作区模板");
       await page.getByRole("button", { name: /整组迁移/ }).click();
       const source = page.getByTestId("ssh-workspace-run");
-      const move = source.getByRole("button", { name: "将工作区移至新窗口" });
+      const paneMenu = source.getByRole("button", { name: "分栏操作", exact: true });
+      const move = source.getByRole("menuitem", { name: "将工作区移至新窗口" });
       await expect(move).toBeEnabled();
       const original = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(({ id }) => id === started.id)!;
       const sourcePanes = source.getByTestId("ssh-workspace-run-pane");
@@ -240,7 +250,7 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
         await page.keyboard.insertText(text);
         await expect(sourcePanes.nth(index).locator(".xterm-rows")).toContainText(text);
       }
-      const [destination] = await Promise.all([app.waitForEvent("window"), move.click()]);
+      const [destination] = await Promise.all([app.waitForEvent("window"), paneMenu.click().then(() => move.click())]);
       const moved = destination.getByTestId("ssh-workspace-window");
       await expect(moved).toHaveAttribute("data-layout-revision", original.layoutRevision ?? original.id);
       const movedPanes = moved.getByTestId("ssh-workspace-run-pane");
@@ -331,14 +341,16 @@ test("交换、最大化和关闭 SSH 分栏时，其他分栏保留原会话", 
       await panes.first().getByRole("button", { name: "解除输入锁定", exact: true }).click();
       await expect(leftTarget).toBeEnabled();
     });
-    await run.getByRole("button", { name: "与后一分栏交换" }).click();
+    await run.getByRole("button", { name: "分栏操作", exact: true }).click();
+    await run.getByRole("menuitem", { name: "与后一分栏交换", exact: true }).click();
     await expect(panes.first()).toHaveAttribute("data-session-id", original.panes[1]!.sessionId!);
     await expect(panes.last()).toHaveAttribute("data-session-id", original.panes[0]!.sessionId!);
     await run.getByRole("button", { name: "最大化活动分栏" }).click();
     await expect(panes.first()).toBeHidden();
     await expect(panes.last()).toBeVisible();
     await run.getByRole("button", { name: "还原分栏" }).click();
-    await run.getByRole("button", { name: "关闭活动分栏" }).click();
+    await run.getByRole("button", { name: "分栏操作", exact: true }).click();
+    await run.getByRole("menuitem", { name: "关闭活动分栏", exact: true }).click();
     await expect(run.getByTestId("ssh-workspace-run-pane")).toHaveCount(1);
     await expect(run.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-session-id", original.panes[1]!.sessionId!);
     expect([left.conns.length, right.conns.length]).toEqual([1, 1]);
@@ -697,9 +709,10 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await expect(aliasTab).toHaveAttribute("aria-selected", "true");
     await expect(panes.last().getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     expect(attached()).toEqual(initialAttachments);
-    await run.getByText("本机布局偏好", { exact: true }).click();
-    await run.getByLabel("工作区标签方向").selectOption("left");
-    await run.getByRole("checkbox", { name: "纵向标签按同目标分组" }).check();
+    await withPreferences(page, run, async (dialog) => {
+      await dialog.getByLabel("工作区标签方向").selectOption("left");
+      await dialog.getByRole("checkbox", { name: "纵向标签按同目标分组" }).check();
+    });
     await expect(run.getByTestId("ssh-workspace-tab-group")).toHaveText(`fixture@127.0.0.1:${target.port}`);
     await expect(tablist).toHaveAttribute("aria-orientation", "vertical");
     await expect(tabs).toHaveText(["目标甲", "目标甲别名", "另一目标"]);
@@ -712,11 +725,15 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await expect(aliasTab).toBeFocused();
     await expect(activeSpot).toHaveAttribute("data-workspace-spot", originalPanes[2]!.paneId);
     const aliasToolbar = panes.last().getByTestId("ssh-pane-tools");
-    await run.getByLabel("工具栏顺序").selectOption("monitor-first");
-    await run.getByLabel("工具栏尺寸").selectOption("large");
+    await withPreferences(page, run, async (dialog) => {
+      await dialog.getByLabel("工具栏顺序").selectOption("monitor-first");
+      await dialog.getByLabel("工具栏尺寸").selectOption("large");
+    });
     await expect(aliasToolbar.getByRole("group").getByRole("button")).toHaveText(["分栏监控", "分栏文件"]);
     await expect(aliasToolbar).toHaveAttribute("data-size", "large");
-    await run.getByLabel("分栏工具栏位置").selectOption("hidden");
+    await withPreferences(page, run, async (dialog) => {
+      await dialog.getByLabel("分栏工具栏位置").selectOption("hidden");
+    });
     await expect(run.getByTestId("ssh-pane-tools")).toHaveCount(0);
     expect(attached()).toEqual(initialAttachments);
     expect([target.conns.length, other.conns.length]).toEqual([2, 1]);
@@ -727,13 +744,14 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await page.reload();
     await openSsh(page);
     await showRun();
-    await run.getByText("本机布局偏好", { exact: true }).click();
-    await expect(run.getByLabel("分栏工具栏位置")).toHaveValue("hidden");
-    await expect(run.getByLabel("工具栏顺序")).toHaveValue("monitor-first");
-    await expect(run.getByLabel("工具栏尺寸")).toHaveValue("large");
-    await expect(run.getByLabel("工作区标签方向")).toHaveValue("left");
-    await expect(run.getByRole("checkbox", { name: "纵向标签按同目标分组" })).toBeChecked();
-    await run.getByRole("button", { name: "恢复工具栏默认布局" }).click();
+    await withPreferences(page, run, async (dialog) => {
+      await expect(dialog.getByLabel("分栏工具栏位置")).toHaveValue("hidden");
+      await expect(dialog.getByLabel("工具栏顺序")).toHaveValue("monitor-first");
+      await expect(dialog.getByLabel("工具栏尺寸")).toHaveValue("large");
+      await expect(dialog.getByLabel("工作区标签方向")).toHaveValue("left");
+      await expect(dialog.getByRole("checkbox", { name: "纵向标签按同目标分组" })).toBeChecked();
+      await dialog.getByRole("button", { name: "恢复工具栏默认布局" }).click();
+    });
     await expect(firstToolbar).toHaveAttribute("data-position", "top");
     await expect(firstToolbar).toHaveAttribute("data-size", "small");
     await expect(firstToolbar.getByRole("group").getByRole("button")).toHaveText(["分栏文件", "分栏监控"]);
@@ -743,7 +761,7 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await expect(run.getByRole("checkbox", { name: /目标甲.*无输入控制/ })).toBeDisabled();
     await firstPane.getByRole("button", { name: "解除输入锁定" }).click();
     await firstPane.getByRole("button", { name: "分栏文件" }).click();
-    await run.getByRole("button", { name: "打开独立双栏" }).click();
+    await fileMore(run.getByTestId("files-panel"), "打开独立双栏");
     await expect(run).toBeHidden();
     await expect(run).toHaveAttribute("inert", "");
     const priorInput = inputs.join("");
@@ -822,8 +840,9 @@ test("A06 独立 Web 通过键盘切换 SSH 标签，保留桌面原分栏会话
     await expect(secondTab).toHaveAttribute("aria-selected", "true");
     await expect(leftPanel).toBeHidden();
     await expect(rightPanel.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-session-id", original[1]!.sessionId!);
-    await run.getByText("本机布局偏好", { exact: true }).click();
-    await run.getByLabel("工作区标签方向").selectOption("left");
+    await withPreferences(web, run, async (dialog) => {
+      await dialog.getByLabel("工作区标签方向").selectOption("left");
+    });
     await secondTab.press("ArrowUp");
     await expect(firstTab).toBeFocused();
     await expect(leftPanel.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-session-id", original[0]!.sessionId!);

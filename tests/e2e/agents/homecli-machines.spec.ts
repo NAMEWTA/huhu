@@ -348,11 +348,11 @@ test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定�
         .getByRole("button")
         .and(page.locator(`[title="原 Agent 的子项 · ${name}/t9"]`))
         .click();
-      const peek = page.getByRole("region", { name: "Peek", exact: true });
-      await expect(peek.getByLabel("只读终端屏幕")).toContainText(`${name}/t9`);
-      await peek.getByRole("button", { name: "固定", exact: true }).click();
-      await expect(peek.getByRole("button", { name: "取消固定", exact: true })).toBeEnabled();
-      await peek.getByRole("button", { name: "关闭 Peek" }).click();
+      const terminal = page.getByTestId("homecli-live-terminal");
+      await expect(terminal).toContainText(`${name}/t9`);
+      await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect.poll(() => core.attached.at(-1)).toBe(`${name}/t9`);
+      await page.getByRole("button", { name: "关闭视图（仅断开附着）" }).click();
       await page.keyboard.press("Control+k");
       const search = page.getByRole("dialog", { name: "转到工作区或 Agent" });
       await search.getByRole("searchbox").fill("同名 Agent");
@@ -373,8 +373,14 @@ test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定�
   }
 });
 
-test("homecli 接入宿主模式的测试端点，只展示实时 Agents，关闭窗口保留共享 Core", async () => {
-  const core = await startHcMachineCore();
+test("P04 接入宿主模式的测试端点，关闭视图和窗口保留共享 Core", async () => {
+  const core = await startHcMachineCore(({ method }) =>
+    method === "machine.exec"
+      ? {
+          result: { code: 0, stdout: Buffer.from("Linux x86_64\n").toString("base64"), stderr: "", truncated: false, timed_out: false },
+        }
+      : undefined,
+  );
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     app = await openApp({ HC_SOCKET: core.endpoint, HC_SESSION: "fake-shared", HUHU_HOMECLI_ISOLATED_CORE: "0" });
@@ -394,14 +400,143 @@ test("homecli 接入宿主模式的测试端点，只展示实时 Agents，关�
     await expect(page.getByRole("button", { name: "按 Space 分组", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await agents.getByRole("button", { name: /外部 Pi/ }).click();
-    await expect(workbench.getByRole("region", { name: "Peek" })).toContainText("ubuntu26/t23z");
-    await page.keyboard.press("Escape");
-    await expect(workbench.getByRole("region", { name: "Peek" })).toHaveCount(0);
+    await expect(workbench.getByTestId("homecli-live-terminal")).toContainText("ubuntu26/t23z");
+    await expect.poll(() => core.attached.at(-1)).toBe("ubuntu26/t23z");
+    await workbench.getByRole("button", { name: "关闭视图（仅断开附着）" }).click();
+    await expect(workbench.getByTestId("homecli-live-terminal")).toHaveCount(0);
 
     await app.close();
     app = undefined;
     expect(core.terminals.get("ubuntu26/t23z")?.state).toBe("live");
     expect(core.calls.some(({ method }) => method === "server.stop" || method === "terminal.kill")).toBe(false);
+  } finally {
+    await app?.close();
+    await core.close();
+  }
+});
+
+test("P04 同目录派生保存与最后退出", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    for (const name of ["box", "lab"]) {
+      await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+    }
+    const live = { pid: 7342, created_ms: Date.now(), state: "live", labels: {}, finished_ms: null, exit_code: null };
+    core.terminals.set("box/t3", { ...live, address: "box/t3", title: "外部 Shell 一", cwd: "/srv/app" });
+    core.terminals.set("box/t4", { ...live, address: "box/t4", title: "外部 Shell 二", cwd: "/srv/app/" });
+    core.terminals.set("lab/t3", { ...live, address: "lab/t3", title: "实验机 Shell", cwd: "/srv/app" });
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const machine = (name: string) => page.getByRole("region", { name, exact: true });
+    const box = machine("box").getByTestId("homecli-derived-space");
+    const lab = machine("lab").getByTestId("homecli-derived-space");
+    await expect(box).toHaveCount(1);
+    await expect(lab).toHaveCount(1);
+    await expect(box).toContainText("/srv/app");
+    await expect(box).toContainText("运行中");
+    expect(await desktopCall(page, "homecli.workspaces.list", {})).toEqual([]);
+
+    await box.click();
+    const terminal = page.getByTestId("homecli-live-terminal");
+    await expect(terminal).toContainText("box/t3");
+    await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
+    await expect.poll(() => core.attached.at(-1)).toBe("box/t3");
+
+    core.terminals.get("box/t3")!.state = "finished";
+    await expect(terminal).toContainText("终端已结束");
+    await expect(box).toHaveCount(1);
+    core.terminals.get("box/t4")!.state = "finished";
+    await expect(box).toHaveCount(0);
+    await expect(lab).toHaveCount(1);
+
+    await page.getByRole("button", { name: "保存为常用 Space" }).click();
+    const dialog = page.getByRole("dialog", { name: "保存为常用 Space" });
+    await dialog.getByRole("button", { name: "取消", exact: true }).click();
+    expect(await desktopCall(page, "homecli.workspaces.list", {})).toEqual([]);
+    await page.getByRole("button", { name: "保存为常用 Space" }).click();
+    await dialog.getByLabel("Space 名称").fill("常用项目");
+    await dialog.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(machine("box").getByTestId("homecli-space-item")).toContainText("常用项目");
+    expect(await desktopCall(page, "homecli.workspaces.list", {})).toEqual([expect.objectContaining({ name: "常用项目", machineId: "host-box", root: "/srv/app" })]);
+    await expect(terminal).toContainText("终端已结束");
+  } finally {
+    await app?.close();
+    await core.close();
+  }
+});
+
+test("P04 外部终端交互、租约和代次重连", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
+    const address = "box/t3";
+    const live = { address, title: "原终端", pid: 7342, created_ms: Date.now(), state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/app" };
+    core.terminals.set(address, live);
+    core.terminals.set("t8", { ...live, address: "t8", title: "本机终端", cwd: app.vault });
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const agents = page.getByRole("region", { name: "Agents", exact: true });
+    const terminal = page.getByTestId("homecli-live-terminal");
+    await agents.getByRole("button", { name: /本机终端/ }).click();
+    await expect(terminal).toContainText("t8");
+    await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
+    await page.keyboard.type("local-echo");
+    await expect.poll(() => Buffer.concat(core.input).toString()).toContain("local-echo");
+
+    await agents.getByRole("button", { name: /原终端/ }).click();
+    await expect(terminal).toContainText(address);
+    await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
+    await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
+    await page.keyboard.type("remote-echo");
+    await expect.poll(() => Buffer.concat(core.input).toString()).toContain("remote-echo");
+    const { agents: liveAgents } = await desktopCall<{ agents: { id: string; address: string }[] }>(page, "homecli.sessions.live", {});
+    const { sessionId } = await desktopCall<{ sessionId: string }>(page, "homecli.sessions.attach", { agentId: liveAgents.find((agent) => agent.address === address)!.id });
+    const second = await page.evaluateHandle(async (id) => {
+      const endpoint = await window.huhuHost.engine();
+      const url = new URL(`/ws/terminal/${id}?cols=80&rows=24`, endpoint.baseUrl.replace(/^http/, "ws"));
+      const socket = new WebSocket(url, [`bearer.${endpoint.token}`]);
+      const waitMode = (mode: string) =>
+        new Promise<void>((resolve, reject) => {
+          socket.addEventListener("message", function check(event) {
+            if (typeof event.data !== "string" || JSON.parse(event.data).mode !== mode) return;
+            socket.removeEventListener("message", check);
+            resolve();
+          });
+          socket.addEventListener("error", () => reject(new Error("second terminal socket failed")), { once: true });
+        });
+      await waitMode("observe");
+      return { socket, released: waitMode("control-free") };
+    }, sessionId);
+    await second.evaluate(({ socket }) => socket.send(new TextEncoder().encode("blocked-observer")));
+    await page.getByRole("button", { name: "关闭视图（仅断开附着）" }).click();
+    await second.evaluate(async ({ released, socket }) => {
+      await released;
+      socket.close();
+    });
+    await second.dispose();
+    expect(Buffer.concat(core.input).toString()).not.toContain("blocked-observer");
+    expect(core.terminals.get(address)?.state).toBe("live");
+
+    await agents.getByRole("button", { name: /原终端/ }).click();
+    await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
+    core.dropRelay("box");
+    const reconnect = terminal.getByRole("button", { name: "重新附着" });
+    await expect(reconnect).toBeVisible();
+    await reconnect.click();
+    await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
+
+    core.dropRelay("box");
+    await expect(reconnect).toBeVisible();
+    const before = core.attached.length;
+    core.terminals.set(address, { ...live, pid: live.pid + 1, title: "新进程" });
+    await reconnect.click();
+    await expect(terminal.getByText("终端已结束，可关闭或保存此目录为 Space。")).toBeVisible();
+    expect(core.attached).toHaveLength(before);
+    expect(core.calls.some(({ method }) => method === "terminal.kill" || method === "terminal.run")).toBe(false);
   } finally {
     await app?.close();
     await core.close();

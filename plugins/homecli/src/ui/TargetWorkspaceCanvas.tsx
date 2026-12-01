@@ -35,6 +35,7 @@ export function TargetWorkspaceCanvas({
   cli,
   connected,
   requestedSession,
+  onPaneFocus,
   onOpenLink,
   toolbar,
 }: {
@@ -48,6 +49,7 @@ export function TargetWorkspaceCanvas({
   onReview(): void;
   cli: { provider: string; path: string | null }[];
   connected: boolean;
+  onPaneFocus?(sessionId: string): void;
   requestedSession?: { id: string; request: string } | undefined;
   onOpenLink?(link: string): void;
   toolbar?: ReactNode;
@@ -95,6 +97,7 @@ export function TargetWorkspaceCanvas({
   const tabs = view.layout.tabs.filter(({ id }) => !settledTabs.includes(id));
   const tab = tabs.find(({ id }) => id === tabId) ?? tabs[0];
   const active = tab && (leaves(tab.pane).find(({ id }) => id === focus[tab.id]) ?? leaves(tab.pane)[0]);
+  const requestedPane = requestedSession && sessionPlacement(view.layout, requestedSession.id)?.leaf;
   const zoom = tab ? (zoomByTab[tab.id] ?? null) : null;
   const editable = view.writable && connected && !busy && !closing;
   const version = view.version;
@@ -474,6 +477,7 @@ export function TargetWorkspaceCanvas({
             pane={activePane.pane}
             visible={!!tab && !parkPreview}
             active={active?.id ?? null}
+            terminalFocus={requestedSession && requestedPane ? { leaf: requestedPane, request: requestedSession.request } : undefined}
             zoom={leaves(activePane.pane).some(({ id }) => id === zoom) ? zoom : null}
             cached={cached}
             retained={moving?.pane ?? null}
@@ -482,7 +486,8 @@ export function TargetWorkspaceCanvas({
             editable={editable}
             launchable={editable}
             showReview={false}
-            onFocus={(leaf) => {
+            onFocus={(leaf, sessionId) => {
+              if (sessionId) onPaneFocus?.(sessionId);
               if (tab) setFocus((items) => ({ ...items, [tab.id]: leaf }));
             }}
             onRequest={(trigger, leaf, direction) => {

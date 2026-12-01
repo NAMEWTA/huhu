@@ -9,6 +9,7 @@ import { observeTerminalHighlights } from "./terminal-highlights.js";
 
 /** Input is sent only through the socket currently controlling this terminal. */
 export type TerminalInput = ((text: string, enter: boolean) => "sent" | "unavailable" | ShortcutPasteError) & { sendKeys?(keys: string): void };
+export type TerminalConnectionState = "connecting" | "open" | "ended" | "lost";
 export type TerminalControl = { id: string; canInput: boolean };
 export type PrepareTerminalHandoff = (id: string, members?: number) => Promise<boolean>;
 type DisplayOptions = Pick<ITerminalOptions, "cursorBlink" | "cursorStyle" | "lineHeight" | "scrollback" | "wordSeparator" | "scrollOnUserInput" | "rightClickSelectsWord" | "fontFamily" | "fontSize" | "fontWeight" | "letterSpacing">;
@@ -33,6 +34,9 @@ export interface TerminalViewProps {
   linkActivation?: boolean;
   /** 程序结束或连接断开时通知宿主。 */
   onExit?(reason: string): void;
+  onConnectionStateChange?(state: TerminalConnectionState): void;
+  /** A new request focuses the visible terminal without reconnecting it. */
+  focusRequest?: string;
   /** 桥接器授予输入控制后发布，离开此连接时撤回。 */
   onTerminalInput?(input: TerminalInput | undefined): void;
   /** 当前连接的 Agent 审查控制证明，离开连接时撤回。 */
@@ -77,6 +81,8 @@ export function TerminalView({
   onContextRequest,
   linkActivation = true,
   onExit,
+  onConnectionStateChange,
+  focusRequest,
   onTerminalInput,
   onTerminalControl,
   handoffId,
@@ -92,7 +98,7 @@ export function TerminalView({
   onBell,
 }: TerminalViewProps) {
   const host = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<"connecting" | "open" | "ended" | "lost">("connecting");
+  const [state, setState] = useState<TerminalConnectionState>("connecting");
   const [attempt, setAttempt] = useState(0); // 控制者离开后重新连接以接管输入
   const [demoted, setDemoted] = useState(false); // 另一个视图正在输入：本视图被服务端降级为观察者
   const [searching, setSearching] = useState(false);
@@ -118,6 +124,10 @@ export function TerminalView({
     if (visible) fitVisibleView.current?.();
   }, [visible]);
   const hasLinkHandler = onOpenLink !== undefined;
+  const connectionChanged = useRef(onConnectionStateChange);
+  connectionChanged.current = onConnectionStateChange;
+  useEffect(() => connectionChanged.current?.(state), [state]);
+  const focusTerminal = useRef<() => void>(undefined);
   const exit = useRef(onExit);
   exit.current = onExit;
   const controlChanged = useRef(onTerminalControl);
@@ -169,6 +179,7 @@ export function TerminalView({
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(el);
+    focusTerminal.current = () => term.focus();
     const showContext = (event: MouseEvent) => {
       if (!visibleView.current || !contextRequest.current || (!event.shiftKey && term.modes.mouseTrackingMode !== "none")) return;
       event.preventDefault();
@@ -435,6 +446,7 @@ export function TerminalView({
       disposed = true;
       applyDisplay.current = undefined;
       fitVisibleView.current = undefined;
+      focusTerminal.current = undefined;
       search.current = undefined;
       refreshHighlights.current = undefined;
       highlights?.dispose();
@@ -457,6 +469,9 @@ export function TerminalView({
     };
   }, [baseUrl, token, sessionId, observe, attempt, onTerminalInput, hasLinkHandler, scrollbackSearch, handoffId, attachWhenHidden, acknowledgeOutput, supportsHighlight]);
 
+  useEffect(() => {
+    if (focusRequest && visible) focusTerminal.current?.();
+  }, [focusRequest, visible]);
   useEffect(() => applyDisplay.current?.(displayOptions), [displayOptions]);
   useEffect(() => refreshHighlights.current?.(), [highlightRules]);
   useEffect(() => {

@@ -1,10 +1,10 @@
-import { Button, IconButton } from "@huhu/ui";
+import { Badge, Button, IconButton } from "@huhu/ui";
 import { createRequestId, useCapability, useEngine } from "@huhu/workbench";
 import { ChevronDown, ChevronRight, GitBranch, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
-import type { WorkbenchAgent } from "../shared/workbench-agents.js";
+import type { DerivedSpace, WorkbenchAgent } from "../shared/workbench-agents.js";
 import { machineStateLabel } from "./HcMachinesDialog.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 
@@ -164,6 +164,7 @@ function MachineHelp({ machine, desktop, onTerminal, onChanged }: { machine: Mac
 export function WorkbenchSpaces({
   local,
   target,
+  derived,
   hosts,
   selected,
   hidden,
@@ -174,11 +175,13 @@ export function WorkbenchSpaces({
   writable,
   actions,
   onNew,
+  onDerived,
   onMachineTerminal,
   onChanged,
 }: {
   local: Space[];
   target: Space[];
+  derived: DerivedSpace[];
   hosts: MachineStatus[];
   selected?: string | undefined;
   hidden: ReadonlySet<string>;
@@ -189,6 +192,7 @@ export function WorkbenchSpaces({
   writable: boolean;
   actions: SpaceActions;
   onNew(machine?: MachineStatus): void;
+  onDerived(space: DerivedSpace): void;
   onMachineTerminal(terminal: MachineTerminalView): void;
   onChanged(): void;
 }) {
@@ -205,6 +209,7 @@ export function WorkbenchSpaces({
         {groups.map(({ id, name, spaces, machine }) => {
           const open = !folded.has(id);
           const entries = spaces.filter((space) => !hidden.has(space.id));
+          const discovered = derived.filter(({ machineId }) => machineId === (machine?.id ?? null));
           const tucked = spaces.filter((space) => hidden.has(space.id));
           const connected = machine ? machine.state === "connected" : localConnected;
           const status = machine && !connected ? (machineStateLabel[machine.state] ?? (["incompatible", "hc_missing"].includes(machine.state) ? "需要更新" : "离线")) : undefined;
@@ -239,8 +244,26 @@ export function WorkbenchSpaces({
                     {entries.map((row) => (
                       <SpaceRow key={row.id} space={row} selected={row.id === selected} remote={!!machine} online={!machine || connected} needsAttention={needs.has(row.id)} writable={writable} actions={actions} />
                     ))}
+                    {discovered.map((row) => {
+                      const terminals = agents.filter(({ spaceId }) => spaceId === row.id);
+                      return (
+                        <li key={row.id} className="homecli-space-row">
+                          <button type="button" className="homecli-space-item homecli-derived-space" data-testid="homecli-derived-space" data-space-id={row.id} aria-pressed={row.id === selected} onClick={() => onDerived(row)}>
+                            <i className="homecli-space-avatar" aria-hidden>
+                              {Array.from(row.name)[0]?.toLocaleUpperCase()}
+                            </i>
+                            <span className="homecli-tree-details">
+                              <strong>{row.name}</strong>
+                              <small title={row.root ?? undefined}>{row.root ?? "工作目录待确认"}</small>
+                            </span>
+                            <Badge tone={terminals.some(({ offline }) => !offline) ? "success" : "warning"}>{terminals.some(({ offline }) => !offline) ? "运行中" : "已断开"}</Badge>
+                            <small aria-label={`${terminals.length} 个终端`}>{terminals.length}</small>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
-                  {!entries.length && writable && (!machine || (desktop && connected)) ? (
+                  {!(entries.length + discovered.length) && writable && (!machine || (desktop && connected)) ? (
                     <button type="button" className="homecli-space-create" onClick={() => onNew(machine)}>
                       <Plus size={12} aria-hidden />
                       在这里新建 Space

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameS
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { HuhuError, errors, newId, type ExecutionBinding, type TaskExecutionProfile } from "@huhu/contracts";
-import { HerdrError, type HerdrClient } from "@huhu/herdr-client";
+import { HerdrError, type CoreHello, type HerdrClient } from "@huhu/herdr-client";
 import { claudeHistoryChild, codexHistoryChild, historyProfileKey, isValidNativeId, isWithin, nativeHistoryCandidates, nativeHistorySourceMatches } from "./history/scanner.js";
 import { prepareCodexHistory, readCodexHistoryReceipt, stageCodexHistory, type CodexHistoryReceipt } from "./history/codex-fork.js";
 import { agentById, type AgentId } from "../shared/catalog.js";
@@ -1358,6 +1358,23 @@ export class SessionsService {
       if (!binding || !sameProcess(attempt.binding, binding)) throw this.unknown(session, "binding_lost");
     }
     return { client: snapshot.client, terminal };
+  }
+
+  terminalAttachment(session: SessionRecord, signal?: AbortSignal) {
+    const attempt = session.launchReceipt?.attempt;
+    if (!attempt?.binding || attempt.binding.address !== session.terminalId) throw this.unknown(session, "process_unverified");
+    const expected = attempt.binding;
+    const verifyTerminal = (raw: unknown) => {
+      const terminal = raw && typeof raw === "object" ? this.verifyTerminal(session, raw as Terminal) : null;
+      if (!terminal || !sameProcess(expected, terminal)) throw this.unknown(session, "binding_lost");
+    };
+    return {
+      verify: async (client: HerdrClient, hello: CoreHello) => {
+        if (!sameCore(attempt.core, { id: hello.core.id, generation: hello.generation })) throw this.unknown(session, "core_changed");
+        verifyTerminal(await client.call("terminal.get", { terminal: expected.address }, signal));
+      },
+      verifyTerminal,
+    };
   }
 
   /** Read a single live Core snapshot for a workspace close or placement preview. */

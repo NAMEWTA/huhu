@@ -1,35 +1,43 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Button, Dialog, Select } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useState } from "react";
 import type { ArchiveRequest, ArchiveResult, ArchiveSupport } from "../shared/archives.js";
 import type { FileEntry } from "../shared/files.js";
 
 type Operation = "compress" | "extract";
-type Props = { side: "local" | "remote"; directory: string; entries: FileEntry[]; id: string; ready: boolean; refresh: () => void };
+type Props = { side: "local" | "remote"; directory: string; entries: FileEntry[]; id: string; ready: boolean; refresh: () => void; initial?: string | undefined; onClose(): void };
 
+/** ZIP 归档弹层：由「更多」菜单或批量栏打开，压缩、列出与解压都沿用原文件会话。 */
 export function ArchiveTools(props: Props) {
-  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const device = props.side === "local" ? "本机" : "远端";
   return (
-    <details onToggle={(event) => setOpen(event.currentTarget.open)} className="ssh-archive-tools">
-      <summary>{device} ZIP 归档</summary>
-      {open && <Actions {...props} device={device} />}
-    </details>
+    <Dialog
+      open
+      wide
+      title={`${device} ZIP 归档`}
+      onClose={() => {
+        if (!busy) props.onClose();
+      }}
+    >
+      <Actions {...props} device={device} onBusy={setBusy} />
+    </Dialog>
   );
 }
 
-function Actions({ side, directory, entries, id, ready, refresh, device }: Props & { device: string }) {
+function Actions({ side, directory, entries, id, ready, refresh, device, initial, onBusy }: Props & { device: string; onBusy(busy: boolean): void }) {
   const engine = useEngine();
   const [support, setSupport] = useState<ArchiveSupport>();
   const [supportError, setSupportError] = useState("");
   const options = entries.filter(({ name, type }) => type === "dir" || (type === "file" && name.toLowerCase().endsWith(".zip")));
-  const [name, choose] = useState("");
+  const [name, choose] = useState(initial ?? "");
   const [dialog, setDialog] = useState<Operation>();
   const [output, setOutput] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ArchiveResult>();
   const formId = useId();
+  useEffect(() => onBusy(busy), [busy, onBusy]);
   const active = options.find((entry) => entry.name === name);
   const capability = support?.[side];
   const disabled = !directory || !ready || !capability?.zip || !active || busy;
@@ -84,7 +92,7 @@ function Actions({ side, directory, entries, id, ready, refresh, device }: Props
   }
 
   return (
-    <section aria-label={`${device}归档能力`}>
+    <section aria-label={`${device}归档能力`} className="ssh-archive-body">
       {supportError && <p role="alert">{supportError}</p>}
       <p role="status">{capability && `${capability.zip && ready ? "ZIP 可用" : "ZIP 不可用"} · ${ready ? capability.reason : "原 SSH 连接已断开"}`}</p>
       {support && (
@@ -95,14 +103,14 @@ function Actions({ side, directory, entries, id, ready, refresh, device }: Props
       <div className="ssh-workspace-controls">
         <div className="ssh-workspace-field">
           <label htmlFor={`${formId}-entry`}>归档项目</label>
-          <select id={`${formId}-entry`} value={active?.name ?? ""} disabled={busy} onChange={(event) => choose(event.target.value)}>
+          <Select id={`${formId}-entry`} value={active?.name ?? ""} disabled={busy} onChange={(event) => choose(event.target.value)}>
             <option value="">选择目录或 ZIP 文件</option>
             {options.map(({ name }) => (
               <option value={name} key={name}>
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <Button disabled={disabled || active?.type !== "dir"} onClick={() => confirm("compress")}>
           生成 ZIP
@@ -116,7 +124,7 @@ function Actions({ side, directory, entries, id, ready, refresh, device }: Props
       </div>
       {!dialog && error && <p role="alert">{error}</p>}
       {result && (
-        <section aria-label="ZIP 清单" data-testid="ssh-archive-result">
+        <section aria-label="ZIP 清单" data-testid="ssh-archive-result" className="ssh-archive-result">
           <p role="status">{result.extractedPath ? `已解压至 ${result.extractedPath}` : result.archivePath}</p>
           <p>
             ZIP SHA-256 <code>{result.archiveSha256}</code>

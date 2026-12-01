@@ -6,7 +6,7 @@ import { filesystemIdentity, normalizeRelPath, protectedKindOf } from "@huhu/vau
 import { z } from "zod";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { launchHash } from "./launch-binding.js";
-import { targetPlatform } from "./target-machine.js";
+import { targetPath, targetPlatform } from "./target-machine.js";
 
 export type { Space } from "../shared/space.js";
 
@@ -240,13 +240,17 @@ export class SpaceStore {
     return { ...this.view(record), machineId, coreId, root, os, arch };
   }
 
-  saveRemote(input: { id?: string; revision?: number; name: string }, remote: RemoteBinding): Space {
+  saveRemote(input: { id?: string; revision?: number; name: string }, remote: RemoteBinding, reuseBinding = false): Space {
     const anchor = this.anchor;
     if (anchor.readOnly) throw errors.readOnlyVault();
     if (!input.name.trim()) throw errors.invalidInput("Space 名称必填");
     const previous = input.id ? this.record(input.id) : undefined;
     if (previous && (previous.directory.kind !== "remote" || input.revision !== previous.revision)) throw errors.versionConflict(String(previous.revision));
-    if (this.listRemote(remote.machineId).some((space) => space.root === remote.root && space.id !== input.id)) throw errors.nameConflict("目标机的这个目录已有工作区");
+    const duplicate = this.listRemote(remote.machineId).find((space) => space.id !== input.id && spaceCanLaunch(space) && targetPath(remote.os).relative(space.root, remote.root) === "");
+    if (duplicate) {
+      if (reuseBinding && this.remote(duplicate.id, duplicate.revision).coreId === remote.coreId) return duplicate;
+      throw errors.nameConflict("目标机的这个目录已有工作区");
+    }
     const id = previous?.id ?? newId("space");
     const bindingId = randomUUID();
     const next: PortableRecord = {
@@ -297,7 +301,7 @@ export class SpaceStore {
     }
   }
 
-  save(input: SaveInput): Space {
+  save(input: SaveInput, reuseBinding = false): Space {
     if (this.anchor.readOnly) throw errors.readOnlyVault();
     if (!input.name.trim()) throw errors.invalidInput("Space 名称必填");
     if (!path.isAbsolute(input.root)) throw errors.invalidInput("工作目录必须是绝对路径");
@@ -316,7 +320,11 @@ export class SpaceStore {
     const previous = input.id ? this.record(input.id) : undefined;
     if (previous && this.isRemote(previous)) throw errors.invalidInput("在目标机工作区中修改此绑定");
     if (previous && input.expectedRevision !== undefined && input.expectedRevision !== previous.revision) throw errors.versionConflict(String(previous.revision));
-    if (this.list().some((space) => space.root === root && space.id !== input.id)) throw errors.nameConflict("这个目录已有 Space，请从左侧打开");
+    const duplicate = this.list().find((space) => space.id !== input.id && path.relative(space.root, root) === "" && spaceCanLaunch(space));
+    if (duplicate) {
+      if (reuseBinding) return duplicate;
+      throw errors.nameConflict("这个目录已有 Space，请从左侧打开");
+    }
     const info = { id: previous?.id ?? newId("space"), name: input.name.trim(), createdAt: previous?.createdAt ?? this.now().toISOString(), revision: (previous?.revision ?? 0) + 1 };
     const oldBinding = previous && previous.directory.kind === "external" ? previous.directory.bindingId : undefined;
     const internal = this.withinVault(root, anchor);

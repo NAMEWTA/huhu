@@ -35,9 +35,8 @@ const recordSchema = z.strictObject({
   intent: z.string(),
   binding: bindingSchema.optional(),
   controlled: z.literal(true).optional(),
-  observed: z.literal(true).optional(),
 });
-type MachineRecord = z.infer<typeof recordSchema>;
+type MachineRecord = z.infer<typeof recordSchema> & { external?: true };
 
 const interactiveKinds = new Set(["hc_missing", "incompatible", "needs_login", "auth_failed", "host_key"]);
 const unavailable = (message: string) => new HuhuError("HERDR_UNAVAILABLE", message);
@@ -56,6 +55,7 @@ export function machineAddArgs(input: MachineAddInput): string[] {
 }
 
 export class HcMachines {
+  private readonly attachments = new Map<string, MachineRecord>();
   private readonly platforms = new Map<string, { os: TargetPlatform; arch: string }>();
 
   constructor(
@@ -265,35 +265,34 @@ export class HcMachines {
   }
 
   allowsInput(id: string) {
-    const record = this.read(id);
-    return !!record && this.canControl && !record.controlled && !record.observed;
+    const record = this.attachments.get(id) ?? this.read(id);
+    return !!record && this.canControl && !record.controlled;
   }
 
-  observedId(coreId: string, machineId: string | null, binding: ProcessBinding) {
-    return `hc-terminal-${launchHash([this.scope.vaultId, coreId, machineId, binding.address.split("/").at(-1), binding.createdMs, binding.pid]).slice(0, 32)}`;
-  }
-
-  savedObserver(coreId: string, machineId: string | null, binding: ProcessBinding) {
-    const id = this.observedId(coreId, machineId, binding);
-    return this.read(id)?.observed ? id : null;
-  }
-
-  async observeTerminal(machineId: string | null, binding: ProcessBinding, label: string, signal?: AbortSignal) {
-    const { client, hello, signal: active } = await this.ready(signal);
-    const raw = await client.call<Terminal>("terminal.get", { terminal: binding.address }, active);
-    const proof = processBinding(raw);
-    if (!proof || raw.state !== "live" || !sameProcess(binding, proof)) throw stale();
-    if (machineId === null ? binding.address.includes("/") : !(await this.rows(client, active)).some(({ id, name }) => id === machineId && binding.address.startsWith(`${name}/`))) throw stale();
-    const id = this.observedId(hello.core.id, machineId, binding);
-    const record: MachineRecord = { id, coreId: hello.core.id, machineId, label, intent: id, binding, observed: true };
-    mkdirSync(this.scope.stateDir, { recursive: true, mode: 0o700 });
+  async attachDiscovered(coreId: string, machineId: string | null, binding: ProcessBinding, label: string, signal?: AbortSignal) {
+    const current = await this.client(false, signal);
+    if (!current || current.hello.core.id !== coreId || binding.address.includes("/") !== (machineId !== null)) throw stale();
+    const { client, signal: active } = current;
+    const id = `hc-terminal-${launchHash([this.scope.vaultId, coreId, machineId, binding.address.split("/").at(-1), binding.createdMs, binding.pid]).slice(0, 32)}`;
+    const record: MachineRecord = { id, coreId, machineId, label, intent: id, binding, external: true };
+    const address = await this.address(client, record, active);
+    if (address !== binding.address) throw stale();
+    const { terminal } = this.assertBinding(record, await client.call("terminal.get", { terminal: address }, active), address);
+    if (terminal.state !== "live") throw stale();
     active.throwIfAborted();
+    this.attachments.set(id, record);
+    return this.view(record, { ...binding, address }, terminal);
+  }
+
+  matchesLaunch(id: string, coreId: string, machineId: string | null, terminal: Terminal): boolean {
+    const record = this.read(id);
+    if (!record?.binding || record.coreId !== coreId || record.machineId !== machineId) return false;
     try {
-      writeFileSync(this.file(id), JSON.stringify(record), { flag: "wx", mode: 0o600, flush: true });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST" || !this.read(id)?.observed) throw error;
+      this.assertBinding(record, terminal, terminal.address);
+      return record.binding.address.split("/").at(-1) === terminal.address.split("/").at(-1);
+    } catch {
+      return false;
     }
-    return this.view(record, binding, raw);
   }
 
   private generation(record: MachineRecord) {
@@ -382,7 +381,10 @@ export class HcMachines {
     const terminal = raw as Terminal | null;
     if (!terminal || typeof terminal !== "object") throw unknown();
     const binding = processBinding(terminal);
-    if (!binding || (!record.observed && !Object.entries(this.labels(record.id)).every(([key, value]) => terminal.labels?.[key] === value))) throw unknown();
+    if (!binding) throw unknown();
+    if (record.external) {
+      if (terminal.labels?.["huhu.vault"]) throw errors.permissionDenied("原终端属于受控的 Huhu 会话");
+    } else if (!Object.entries(this.labels(record.id)).every(([key, value]) => terminal.labels?.[key] === value)) throw unknown();
     if (record.binding && (!address || !sameProcess({ ...record.binding, address }, binding))) throw stale();
     return { binding, terminal };
   }
@@ -430,7 +432,7 @@ export class HcMachines {
   }
 
   async terminal(id: string, signal?: AbortSignal) {
-    let record = this.read(id);
+    let record = this.attachments.get(id) ?? this.read(id);
     if (!record) throw unknown();
     const current = await this.client(false, signal);
     if (!current) throw unavailable("原 Core 尚未连接");
@@ -447,7 +449,7 @@ export class HcMachines {
     return {
       view,
       state: terminal.state,
-      identity: { coreId: saved.coreId, machineId: saved.machineId, processGeneration: this.generation(saved)!, pid: binding.pid, controlled: saved.controlled === true, observed: saved.observed === true },
+      identity: { coreId: saved.coreId, machineId: saved.machineId, processGeneration: this.generation(saved)!, pid: binding.pid, controlled: saved.controlled === true, external: saved.external === true },
       verify: async (client: HerdrClient, hello: CoreHello) => {
         if (hello.core.id !== saved.coreId || view.address !== (await this.address(client, saved, current.signal))) throw stale();
         await this.readTerminal(client, saved, current.signal);

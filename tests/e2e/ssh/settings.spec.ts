@@ -10,7 +10,7 @@ import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js"
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar, sshTool } from "./workbench.js";
+import { browserBinary, desktopCall, fileMore, fileRowAction, localWebLink, sshSetting, sshSidebar, sshTool } from "./workbench.js";
 import type { CapabilityCatalogEntry } from "../../../packages/contracts/src/capability.js";
 
 test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效", async () => {
@@ -390,7 +390,6 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await settings.getByLabel("双栏默认将远端放在左侧").check();
     await settings.getByLabel("进入工作区时展开分栏文件").check();
     await settings.getByLabel("显示远端目录树").check();
-    await settings.getByLabel("远端路径栏模式").selectOption("breadcrumbs");
     await settings.getByLabel("附属文件面板位置").selectOption("left");
     await settings.getByLabel("显示权限", { exact: true }).uncheck();
     await settings.getByLabel("默认下载目录").fill("/tmp");
@@ -493,7 +492,7 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await page.mouse.up();
     await expect(nameWidth).toHaveAttribute("aria-valuenow", "240");
     await expect.poll(async () => (await nameHeader.boundingBox())!.width - originalWidth).toBeCloseTo(40);
-    await remoteTable.getByRole("button", { name: "下载 z-large", exact: true }).click();
+    await fileRowAction(run.getByTestId("files-panel"), "z-large", "下载");
     await expect(run.getByTestId("files-save-to")).toHaveValue("/tmp/z-large");
     await run.getByTestId("files-panel").getByRole("button", { name: "取消", exact: true }).click();
 
@@ -507,7 +506,7 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await expect(terminal).toHaveAttribute("data-state", "open");
     await expect(scale).toHaveAttribute("data-font", "system");
     await expect(nameWidth).toHaveAttribute("aria-valuenow", "240");
-    await run.getByRole("button", { name: "打开独立双栏" }).click();
+    await fileMore(run.getByTestId("files-panel"), "打开独立双栏");
     const fileWorkspace = page.getByTestId("ssh-file-workspace");
     const independent = fileWorkspace.getByTestId("ssh-independent-files");
     await expect(independent.locator(".ssh-file-columns > section").first().getByRole("table", { name: "远端目录项目" })).toBeVisible();
@@ -600,7 +599,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     await openSharedTools();
     await expect(revision).toHaveText(String(saved.revision));
     await expect(shared.getByText("端点已启用，需要服务端令牌", { exact: true })).toBeVisible();
-    await shared.getByText("客户端配置示例", { exact: true }).click();
+    await shared.getByRole("tab", { name: "客户端配置", exact: true }).click();
     await shared.getByRole("button", { name: "复制 HTTP 示例" }).click();
     await expect(shared.getByText("已复制配置示例。")).toBeVisible();
     const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
@@ -643,9 +642,8 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     if (!(await shared.isVisible())) await openSharedTools();
-    const audit = shared.locator("details").filter({ has: page.getByText("SSH 网关最近活动", { exact: true }) });
-    await audit.locator("summary").click();
-    await expect(audit.getByText("ssh.hosts.list", { exact: true })).toBeVisible();
+    await shared.getByRole("tab", { name: "网关活动", exact: true }).click();
+    await expect(shared.getByRole("region", { name: "SSH 网关最近活动" }).getByText("ssh.hosts.list", { exact: true })).toBeVisible();
     await desktopCall(page, "gateway.tokens.revoke", { id });
     await desktopCall(page, "ssh.hosts.remove", { hostId, expectedRevision: hostRevision });
     await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false });
@@ -702,7 +700,6 @@ test("SSH host grants are editable from desktop and invited browser workbenches"
       await view.getByRole("button", { name: "远程连接", exact: true }).first().click();
       await sshSetting(view, "授权");
       const section = view.getByTestId("ssh-shared-tools");
-      await section.getByText(/^SSH 能力目录/).click();
       await section.getByRole("textbox", { name: "搜索 SSH 能力" }).fill("ssh.resources.host.get");
       return section;
     };
