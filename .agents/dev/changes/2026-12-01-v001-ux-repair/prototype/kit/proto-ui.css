@@ -1,0 +1,276 @@
+:root {
+  --compact-h: 30px;
+  --hover: color-mix(in oklab, var(--muted-bg) 72%, transparent);
+}
+[hidden] { display: none !important; }
+:where(button, input, select, textarea) { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; opacity: .48; }
+a { color: var(--link); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: var(--fs-page); }
+h2, h3 { font-size: var(--fs-section); }
+small { font-size: var(--fs-meta); }
+input[type="checkbox"], input[type="radio"], progress { accent-color: var(--accent-strong); }
+.hu-icon { flex: none; vertical-align: middle; }
+.muted { color: var(--muted); }
+.meta { color: var(--muted); font-size: var(--fs-meta); }
+.mono { font-family: var(--font-mono); font-size: var(--fs-mono); }
+.ellipsis { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrap { overflow-wrap: anywhere; }
+.sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.inline { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.inline.wrap { flex-wrap: wrap; }
+.inline.spread { justify-content: space-between; }
+.stack { display: grid; align-content: start; gap: 12px; min-inline-size: 0; }
+.surface { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); min-inline-size: 0; }
+.surface-head { padding: 12px 16px; border-block-end: 1px solid var(--line); }
+.surface-body { padding: 16px; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  font-size: var(--fs-meta);
+  border-radius: var(--radius-badge);
+  background: var(--muted-bg);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.badge.success { color: var(--success-text); background: var(--success-bg); }
+.badge.warning { color: var(--warning-text); background: var(--warning-bg); }
+.online-dot { display: inline-block; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--success-text); flex: none; }
+.online-dot.offline { background: var(--warning-text); }
+
+.hu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: var(--control-h);
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  font-size: var(--fs-list);
+  line-height: 1.2;
+  white-space: nowrap;
+  flex: none;
+}
+.hu-btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.hu-btn.compact { min-block-size: var(--compact-h); padding-inline: 8px; font-size: var(--fs-meta); }
+.hu-btn.icon { min-inline-size: 28px; min-block-size: 28px; padding: 0 5px; }
+.hu-btn.primary { background: var(--accent-strong); color: var(--accent-fg); border-color: transparent; border-radius: var(--radius-button-primary); }
+.hu-btn.danger { color: var(--danger-text); }
+.hu-btn.danger.solid { background: var(--danger); color: var(--danger-fg); border-color: transparent; }
+.hu-btn:is([aria-pressed="true"], [aria-expanded="true"]) { color: var(--accent-text); background: var(--accent-soft); }
+.hu-btn:hover:not(:is(:disabled, [aria-disabled="true"])) { background: var(--muted-bg); color: var(--text); }
+.hu-btn.primary:hover { background: var(--accent-pressed); color: var(--accent-fg); }
+.hu-btn.danger.solid:hover { background: var(--danger-text); color: var(--danger-fg); }
+
+.field { display: grid; align-content: start; gap: 5px; min-inline-size: 0; font-size: var(--fs-list); }
+.checkline { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-list); cursor: pointer; }
+.field-error { color: var(--danger-text); font-size: var(--fs-meta); }
+.hu-input, .hu-select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  font-size: var(--fs-list);
+}
+.hu-input[aria-invalid="true"] { border-color: var(--danger); }
+textarea.hu-input { block-size: auto; min-block-size: 90px; padding: 8px 10px; resize: vertical; }
+.hu-select {
+  appearance: auto;
+  padding-inline-end: 22px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.hu-select[data-density="compact"] { block-size: var(--compact-h); }
+.hu-select:disabled { opacity: .55; cursor: not-allowed; }
+@supports (appearance: base-select) {
+  .hu-select, .hu-select::picker(select) { appearance: base-select; }
+  .hu-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding-block: 0;
+    padding-inline: 10px;
+  }
+  .hu-select > button {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: hidden;
+  }
+  .hu-select selectedcontent {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .hu-select::picker-icon {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-start: auto;
+    flex: none;
+    color: var(--muted);
+    line-height: 1;
+  }
+  .hu-select::picker(select) {
+    max-inline-size: min(34rem, calc(100vi - 16px));
+    max-block-size: min(280px, 55dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-popover);
+  }
+  .hu-select option {
+    min-block-size: 30px;
+    padding: 4px 8px;
+    border-radius: var(--radius-control);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .hu-select option:checked { background: var(--accent-soft); }
+  .hu-select option:is(:hover, :focus-visible):not(:disabled) { background: var(--muted-bg); }
+}
+.hu-select:focus-visible, .hu-input:focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-control); background: var(--muted-bg); max-inline-size: 100%; }
+.segmented > button {
+  min-block-size: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+.segmented > button[aria-pressed="true"] { background: var(--panel); color: var(--text); border-color: var(--line); }
+
+.hu-dialog {
+  inline-size: min(480px, calc(100% - 32px));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 64px);
+  overflow: visible;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-dialog, var(--shadow-popover));
+}
+.hu-dialog.wide { inline-size: min(780px, calc(100% - 32px)); }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: var(--overlay-scrim); }
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(100dvh - 64px);
+  border-radius: inherit;
+  overflow: hidden;
+}
+.dialog-head, .dialog-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  flex: none;
+}
+.dialog-head { justify-content: space-between; border-block-end: 1px solid var(--line); }
+.dialog-head h1 { font-family: var(--font-ui); font-size: var(--fs-section); font-weight: var(--strong-weight); }
+.dialog-body { display: grid; align-content: start; gap: 12px; padding: 16px 18px; overflow: auto; overscroll-behavior: contain; }
+.dialog-foot { justify-content: flex-end; border-block-start: 1px solid var(--line); background: var(--sidebar); flex-wrap: wrap; }
+.chrome-comparison { margin-inline-end: auto; color: var(--muted); font-size: var(--fs-meta); }
+
+.hu-popup {
+  position: fixed;
+  inline-size: max-content;
+  min-inline-size: 138px;
+  max-inline-size: min(320px, calc(100vi - 8px));
+  max-block-size: min(380px, calc(100dvh - 8px));
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-popover);
+  background: var(--elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+}
+@supports (position-area: block-end) {
+  .hu-popup {
+    inset: auto;
+    margin: 4px 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+  .hu-popup[data-align="start"] { position-area: block-end span-inline-end; }
+}
+@supports not (position-area: block-end) {
+  .hu-popup { inset: auto; margin: 0; }
+}
+@supports not selector(:popover-open) {
+  .hu-popup { display: none; inset: auto; margin: 0; z-index: var(--z-popover); }
+  .hu-popup.fallback-open { display: block; }
+}
+.hu-menu button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  inline-size: 100%;
+  min-block-size: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-size: var(--fs-list);
+  text-align: start;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.hu-menu button::before { content: ''; inline-size: 14px; flex: none; text-align: center; }
+.hu-menu button[aria-checked="true"]::before { content: '✓' / ''; color: var(--accent-text); }
+.hu-menu button:hover:not(:disabled), .hu-menu button:focus-visible { background: var(--hover); }
+.hu-menu button:focus-visible { outline-offset: -2px; }
+.hu-menu button small { display: block; margin-block-start: 2px; }
+.hu-menu hr { border: 0; border-block-start: 1px solid var(--line); margin: 4px; }
+
+.toast {
+  position: fixed;
+  inset: auto 18px 45px auto;
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--elevated);
+  box-shadow: var(--shadow-popover);
+  max-inline-size: calc(100% - 36px);
+  opacity: 0;
+  pointer-events: none;
+}
+.toast.visible { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .hu-btn { transition: background-color var(--motion-fast), border-color var(--motion-fast); }
+  .toast { transition: opacity var(--motion-fast); }
+}

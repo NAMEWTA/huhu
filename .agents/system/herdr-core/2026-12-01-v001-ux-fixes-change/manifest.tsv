@@ -1,0 +1,4 @@
+terminal_address	task_file	state	notes
+t24r	task01.md	accepted_recycled	v0.0.1 9-screenshot 7-cluster codebase & temp/sources audit accepted by Lead; worker recycled
+t24s	task01.md	accepted_recycled	gpt-6.2-astra max: spec.md, plan.md, tasks/P00..P06, evidences/P00..P06 accepted by Lead; worker recycled
+t24t	task01.md	accepted_recycled	gpt-6.2-sol xhigh: offline interactive prototype/ verified in Playwright (42/42 pass, 0 errors); worker recycled
