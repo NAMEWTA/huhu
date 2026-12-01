@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { desktopCall, sshSetting, sshSidebar } from "./workbench.js";
+import { desktopCall, fileMore, sshSetting, sshSidebar } from "./workbench.js";
 
 test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独立文件保留各自租约", async () => {
   const server = await startFakeSsh({ password: "pw" });
@@ -56,7 +56,7 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     await module.getByRole("button", { name: /关闭 Shell/ }).click();
     await expect(module.getByRole("button", { name: "打开新终端", exact: true })).toBeVisible();
 
-    await files.getByRole("button", { name: "在新页签打开独立文件视图", exact: true }).click();
+    await fileMore(files, "在新页签打开独立文件视图");
     await expect(module.getByTestId("ssh-session-tab")).toHaveCount(2);
     await expect(module.getByTestId("ssh-independent-files")).toContainText("原连接在线");
     await module.getByRole("tab", { name: "保真验收", exact: true }).click();
@@ -64,6 +64,128 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     await module.getByRole("button", { name: "断开", exact: true }).click();
     await module.getByRole("tab", { name: /^文件 · / }).click();
     await expect(module.getByTestId("ssh-independent-files")).toContainText("原连接已断开");
+  } finally {
+    await close();
+    await server.close();
+  }
+});
+
+test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
+  const server = await startFakeSsh({ password: "pw" });
+  for (let index = 0; index < 14; index++) server.fs.files.set(`/home/test/item-${String(index).padStart(2, "0")}.txt`, Buffer.from("x"));
+  server.fs.dirs.add("/home/test/work");
+  const { app, page, close } = await openApp();
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 800));
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await desktopCall(page, "ssh.hosts.configure", {
+      name: "抽屉验收",
+      host: "127.0.0.1",
+      port: server.port,
+      user: "fixture",
+      authKind: "password",
+      expectedRevision: null,
+      credentials: [{ purpose: "password", action: "replace", value: "pw" }],
+    });
+    await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
+    const module = page.getByTestId("ssh-module");
+    await module.getByRole("button", { name: "连接", exact: true }).click();
+    await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接", exact: true }).click();
+    await expect(module.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    const panel = module.getByRole("complementary", { name: "文件与隧道" });
+    const files = panel.getByTestId("files-panel");
+    await expect(files.getByRole("button", { name: "item-00.txt", exact: true })).toBeVisible();
+
+    // 默认态（搜索关闭、未选择、无提示）：列表可滚动视口高度 ÷ 文件面板可见内容区高度 ≥ 75%，抽屉宽 380–420。
+    const separator = panel.getByRole("separator", { name: "调整面板宽度" });
+    const geometry: Record<string, unknown>[] = [];
+    for (const width of [380, 420]) {
+      if (width === 420) await separator.press("Shift+ArrowLeft");
+      await expect(separator).toHaveAttribute("aria-valuenow", String(width));
+      const measured = await files.evaluate((element) => {
+        const list = element.querySelector(".ssh-file-list")!;
+        const visible = (selector: string) => element.querySelector(selector) !== null;
+        return {
+          drawer: element.closest("aside")!.getBoundingClientRect().width,
+          panel: element.clientHeight,
+          list: list.clientHeight,
+          scrolls: list.scrollHeight > list.clientHeight,
+          noise: visible("[role='search']") || visible(".ssh-file-batch") || visible(".ssh-files-notices"),
+        };
+      });
+      expect(measured.drawer).toBeGreaterThanOrEqual(width - 2);
+      expect(measured.drawer).toBeLessThanOrEqual(width + 2);
+      expect(measured.noise).toBe(false);
+      expect(measured.list / measured.panel).toBeGreaterThanOrEqual(0.75);
+      geometry.push({ width, ...measured, ratio: measured.list / measured.panel });
+    }
+    await test.info().attach("p05-drawer-geometry", { body: JSON.stringify(geometry, null, 2), contentType: "application/json" });
+
+    // 单行地址栏与单行工具栏：图标按钮有 aria-label 与 title，28–32px，单一 Tab 入口。
+    const toolbar = files.getByRole("toolbar", { name: "远端文件操作" });
+    for (const name of ["上传", "新建文件夹", "搜索", "书签", "更多"]) {
+      const control = toolbar.getByRole("button", { name, exact: true });
+      await expect(control).toHaveAttribute("title", name);
+      const box = (await control.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(28);
+      expect(box.height).toBeLessThanOrEqual(32);
+      expect(box.width).toBeGreaterThanOrEqual(24);
+    }
+    await expect(toolbar.locator("button[tabindex='0']")).toHaveCount(1);
+    expect(await toolbar.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(40);
+    await expect(files.getByRole("button", { name: "后退", exact: true })).toBeDisabled();
+    await expect(files.getByRole("navigation", { name: "远端路径导航" })).toBeVisible();
+    await expect(files.getByTestId("files-path")).toHaveText("/home/test");
+
+    // 更多菜单：ArrowDown 打开并进入第一项，位于视口内，Esc 关闭并回焦触发器。
+    const more = toolbar.getByRole("button", { name: "更多", exact: true });
+    const menu = files.getByRole("menu", { name: "更多", exact: true });
+    await more.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "新建文件", exact: true })).toBeFocused();
+    const bounds = (await menu.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(1280);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(800);
+    await expect(menu.getByRole("menuitemcheckbox", { name: "显示隐藏文件", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("End");
+    await expect(menu.getByRole("menuitem", { name: "在新页签打开独立文件视图", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(more).toBeFocused();
+
+    // 二级对话框：Esc 关闭后焦点回到触发器。
+    await fileMore(files, "新建符号链接");
+    const link = page.getByRole("dialog", { name: "新建符号链接" });
+    await expect(link).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(link).toBeHidden();
+    await expect(more).toBeFocused();
+
+    // 搜索与地址编辑都在单行内展开，Esc 取消并回到触发器。
+    await toolbar.getByRole("button", { name: "搜索", exact: true }).click();
+    await expect(files.getByRole("search")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(files.getByRole("search")).toHaveCount(0);
+    await expect(toolbar.getByRole("button", { name: "搜索", exact: true })).toBeFocused();
+
+    // 勾选后在列表原位出现批量栏，清除后收起。
+    await files.getByRole("checkbox", { name: "选择 item-00.txt" }).check();
+    const batch = files.getByRole("toolbar", { name: "已选文件" });
+    await expect(batch).toContainText("已选 1 项");
+    await batch.getByRole("button", { name: "清除选择", exact: true }).click();
+    await expect(batch).toHaveCount(0);
+
+    // 独立文件页签沿用同一地址栏与工具栏。
+    await fileMore(files, "在新页签打开独立文件视图");
+    const independent = module.getByTestId("ssh-independent-files").filter({ visible: true });
+    const standalone = independent.getByTestId("files-panel");
+    await expect(standalone.getByRole("toolbar", { name: "远端文件操作" })).toBeVisible();
+    await expect(standalone.getByRole("navigation", { name: "远端路径导航" })).toBeVisible();
+    await expect(standalone.getByRole("button", { name: "item-00.txt", exact: true })).toBeVisible();
+    await expect(standalone.getByRole("menuitem", { name: "在新页签打开独立文件视图" })).toHaveCount(0);
   } finally {
     await close();
     await server.close();

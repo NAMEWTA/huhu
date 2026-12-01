@@ -1,25 +1,29 @@
 import { Button, Dialog, EmptyState } from "@huhu/ui";
+import { Archive, Bookmark, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
 import { CapabilityError, useEngine } from "@huhu/workbench";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DirectoryFollowState, FileDirectory, FileDocument, FileEntry, FileSearch, FileSession, PreparedFileDirectory } from "../shared/files.js";
 import type { TransferRequest } from "../shared/transfers.js";
-import { ActionMenu } from "./HostSidebar.js";
 import { FileTable } from "./FileTable.js";
 import { RemoteTextEditor, type TextDraft } from "./RemoteTextEditor.js";
 import { RemoteCopyDialog } from "./RemoteCopyDialog.js";
 import { FilePropertiesDialog } from "./FilePropertiesDialog.js";
 import { CreateFileEntryDialog } from "./CreateFileEntryDialog.js";
-import { useFileBatch } from "./FileBatch.js";
+import { useFileBatch, type FileBatchSelection } from "./FileBatch.js";
 import { ArchiveTools } from "./ArchiveTools.js";
+import { FileAddressBar } from "./FileAddressBar.js";
+import { FileBackendDialog } from "./FileBackendDialog.js";
+import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
+import { Toolbar } from "./Toolbar.js";
+import { parentDirectory } from "./file-address.js";
 import { ScpDownloadPanel } from "./ScpDownloadPanel.js";
-import { SudoFiles } from "./SudoFiles.js";
 import { ClientFileUpload } from "./ClientFileUpload.js";
 import { browserDownloads } from "./client-file-download.js";
 import { t } from "./i18n.js";
 import { saveDevicePreferences, useDevicePreferences } from "./device-preferences.js";
 import { shownFileEntries } from "./file-preferences.js";
 import { recordDirectoryMove, type DirectoryHistory, type DirectoryMove } from "./file-history.js";
-import { directoryAncestors, FileDirectoryTree } from "./FileDirectoryTree.js";
+import { FileDirectoryTree } from "./FileDirectoryTree.js";
 
 type Pending = { kind: "overwrite"; what: string; retry: () => Promise<void> } | { kind: "delete"; name: string; path: string } | { kind: "download"; name: string; remote: string } | { kind: "rename"; name: string; from: string };
 
@@ -36,18 +40,17 @@ const followStatus = { unsupported: "此 Shell 没有可用的目录集成", bus
 
 export function FilesPanel({
   session,
-  toolbar,
+  openStandalone,
   title = t.files.title,
-  search = false,
   focus,
   followDirectory = false,
   compact = false,
   onSftpReady,
 }: {
   session: FileSession;
-  toolbar?: ReactNode;
+  /** 把当前文件会话打开为独立文件视图；独立文件视图自身不提供。 */
+  openStandalone?: { label: string; busy: boolean; disabled: boolean; run(): void } | undefined;
   title?: string | undefined;
-  search?: boolean;
   focus?: { path: string } | undefined;
   followDirectory?: boolean;
   compact?: boolean;
@@ -74,13 +77,18 @@ export function FilesPanel({
   const [uploadDialog, showUploadDialog] = useState(false);
   const [selection, setSelection] = useState<{ path: string; names: string[] }>();
   const [removeSelected, setRemoveSelected] = useState<string[]>();
-  const folderForm = useId();
   const [upFrom, setUpFrom] = useState("");
   const [field, setField] = useState("");
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<DirectoryHistory<string>>({ back: [], forward: [] });
-  const [pathDraft, setPathDraft] = useState<string>();
-  const pathId = useId();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [recursive, setRecursive] = useState(true);
+  const [archiveOpen, setArchiveOpen] = useState<{ name?: string }>();
+  const [backendOpen, setBackendOpen] = useState(false);
+  const listId = useId();
+  const downloadForm = useId();
+  const renameForm = useId();
+  const searchButton = useRef<HTMLButtonElement>(null);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
@@ -110,13 +118,15 @@ export function FilesPanel({
   const hits = matches?.hits.filter(({ entry, folder }) => preferences.showDotFiles || (!entry.name.startsWith(".") && !folder.split("/").some((part) => part.startsWith(".") && part !== "." && part !== ".."))) ?? [];
   const batch = useFileBatch("remote", cwd, shown, !ready);
   const selectedNames = selection?.path === cwd ? selection.names.filter((name) => shown.some((entry) => entry.name === name)) : [];
-  const fileSelection = compact
-    ? {
-        names: selectedNames,
-        disabled: !ready || busy,
-        toggle: (name: string) => setSelection({ path: cwd, names: selectedNames.includes(name) ? selectedNames.filter((item) => item !== name) : [...selectedNames, name] }),
-      }
-    : batch.selection;
+  const fileSelection =
+    batch.selection ??
+    ({
+      names: selectedNames,
+      disabled: !ready || busy,
+      toggle: (name: string) => setSelection({ path: cwd, names: selectedNames.includes(name) ? selectedNames.filter((item) => item !== name) : [...selectedNames, name] }),
+      clear: () => setSelection(undefined),
+    } satisfies FileBatchSelection);
+  const pickedNames = fileSelection.names;
   const { fileSessionId } = session;
 
   const call = useCallback(<T,>(cap: string, input: Record<string, unknown>) => engine.call<T>(cap, { fileSessionId, ...input }, { write: true }), [engine, fileSessionId]);
@@ -220,15 +230,15 @@ export function FilesPanel({
 
   const reverseNavigation = () => (canFollow && preferences.followFileDirectory ? (shellDirectory ?? { state: "unsupported" as const, revision: 0 }) : undefined);
 
-  async function navigate(dir: string, name?: string, direction: DirectoryMove = "open") {
+  async function navigate(dir: string, name?: string, direction: DirectoryMove = "open"): Promise<boolean> {
     setFollowNotice("");
     setPreview(null);
     const next = await load(dir, reverseNavigation());
-    if (next === undefined) return;
+    if (next === undefined) return false;
     if (cwd && (next !== cwd || direction !== "open")) setHistory((current) => recordDirectoryMove(current, cwd, direction));
-    setPathDraft((current) => (current === pathDraft ? undefined : current));
     setFilter("");
     setLocated(name);
+    return true;
   }
 
   async function find() {
@@ -243,6 +253,15 @@ export function FilesPanel({
     } finally {
       setSearching(false);
     }
+  }
+
+  async function cancelSearch() {
+    if (searching) await engine.call("ssh.fileSessions.cancelSearch", { fileSessionId }, { write: true }).catch(() => undefined);
+    setSearchOpen(false);
+    setQuery("");
+    setFilter("");
+    setMatches(undefined);
+    queueMicrotask(() => searchButton.current?.focus());
   }
 
   /** 执行一个可能因“已存在”而需要确认覆盖的操作。 */
@@ -338,14 +357,17 @@ export function FilesPanel({
     setPending({ kind: "download", name: entry.name, remote: join(cwd, entry.name) });
   }
 
-  function fileActions(entry: FileEntry) {
+  function rowMenu(entry: FileEntry): MenuEntry[] {
     const path = join(cwd, entry.name);
+    const file = entry.type === "file";
     return [
-      { label: "属性", run: () => setPropertyPath(path) },
-      ...(queuedTransfers && entry.type === "file"
+      ...(file ? [{ label: "编辑", run: () => void editEntry(entry), disabled: !ready }] : []),
+      ...(file ? [{ label: t.files.download, run: () => downloadEntry(entry), disabled: !ready }] : []),
+      ...(file && queuedTransfers
         ? [
             {
               label: "跨 SSH 复制",
+              disabled: !ready,
               run: () => {
                 setError(null);
                 setCopyEntry({ name: entry.name, path });
@@ -353,160 +375,63 @@ export function FilesPanel({
             },
           ]
         : []),
-      ...(entry.type === "file"
-        ? [
-            { label: "编辑", run: () => void editEntry(entry) },
-            { label: t.files.download, run: () => downloadEntry(entry) },
-          ]
-        : []),
+      ...(file ? (["separator"] as const) : []),
+      { label: "属性", run: () => setPropertyPath(path), disabled: !ready },
       {
         label: t.files.rename,
+        disabled: !ready,
         run: () => {
           setField(entry.name);
           setPending({ kind: "rename", name: entry.name, from: path });
         },
       },
-      { label: t.files.delete, danger: true, run: () => setPending({ kind: "delete", name: entry.name, path }) },
-    ].map((action) => ({ ...action, disabled: !ready }));
+      "separator",
+      { label: t.files.delete, danger: true, disabled: !ready, run: () => setPending({ kind: "delete", name: entry.name, path }) },
+    ];
   }
 
-  const fileTools = (
-    <>
-      {queuedTransfers ? <ArchiveTools side="remote" directory={cwd} entries={entries ?? []} id={fileSessionId} ready={ready} refresh={() => void load(cwd)} /> : <p>ZIP 归档和本机路径选取可在支持的桌面应用中使用。</p>}
-      <div className="ssh-workspace-controls">
-        <Button disabled={!ready} onClick={() => void navigate("")}>
-          {t.files.home}
-        </Button>
-        <Button disabled={!ready || history.back.length === 0} onClick={() => void navigate(history.back.at(-1)!, undefined, "back")}>
-          返回目录
-        </Button>
-        <Button disabled={!ready || history.forward.length === 0} onClick={() => void navigate(history.forward.at(-1)!, undefined, "forward")}>
-          前进目录
-        </Button>
-        {!compact && (
-          <Button disabled={!ready || cwd === "/" || !cwd} onClick={() => void navigate(up)} data-testid="files-up">
-            {t.files.up}
-          </Button>
-        )}
-        {!compact && (
-          <Button disabled={!connected} onClick={() => void load(cwd)}>
-            {t.files.refresh}
-          </Button>
-        )}
-        <Button disabled={!ready || !cwd} onClick={() => setCreating({ kind: "file", directory: cwd })}>
-          新建文件
-        </Button>
-        <Button disabled={!ready || !cwd} onClick={() => setCreating({ kind: "link", directory: cwd })}>
-          新建符号链接
-        </Button>
-        <Button disabled={!ready || !cwd || bookmarks.includes(cwd)} onClick={() => setBookmarks([...bookmarks, cwd])}>
-          收藏远端目录
-        </Button>
-        {!compact && toolbar}
-        {!compact && (
-          <code className="ssh-file-path" data-testid="files-path" aria-label={t.files.path}>
-            {cwd || "…"}
-          </code>
-        )}
-      </div>
-      {preferences.filePathMode === "breadcrumbs" && !compact ? (
-        <nav className="ssh-workspace-controls ssh-file-address" aria-label="远端路径导航">
-          {directoryAncestors(cwd).map((part) => (
-            <Button key={part} type="button" disabled={!ready} aria-current={part === cwd ? "location" : undefined} onClick={() => void navigate(part)}>
-              {part === "/" ? "根目录" : part.slice(part.lastIndexOf("/") + 1)}
-            </Button>
-          ))}
-        </nav>
-      ) : (
-        <form
-          className="ssh-workspace-controls ssh-file-address"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (ready && pathDraft !== undefined) void navigate(pathDraft);
-          }}
-        >
-          <label htmlFor={pathId}>远端路径</label>
-          <input id={pathId} value={pathDraft ?? cwd} maxLength={4096} disabled={!ready} onChange={(event) => setPathDraft(event.target.value)} />
-          <Button type="submit" disabled={!ready || pathDraft === undefined || !pathDraft.trim()}>
-            转到路径
-          </Button>
-        </form>
-      )}
-      {ready && preferences.showFileTree && <FileDirectoryTree fileSessionId={fileSessionId} cwd={cwd} showDotFiles={preferences.showDotFiles} openPath={(path) => void navigate(path)} />}
-      {session.state === "disconnected" && <p role="status">原连接已断开</p>}
-      {canFollow && (
-        <div className="ssh-workspace-controls" aria-label="目录跟随">
-          <label>
-            <input type="checkbox" checked={preferences.followShellDirectory} onChange={(event) => saveDevicePreferences({ followShellDirectory: event.target.checked })} /> 文件面板跟随 Shell
-          </label>
-          <label>
-            <input type="checkbox" checked={preferences.followFileDirectory} onChange={(event) => saveDevicePreferences({ followFileDirectory: event.target.checked })} /> Shell 跟随文件面板
-          </label>
-          <span>{!ready ? "文件会话不可用" : !preferences.followShellDirectory && !preferences.followFileDirectory ? "跟随已关闭" : followStatus[shellDirectory?.state ?? "unsupported"]}</span>
-          {followNotice && <span role="status">{followNotice}</span>}
-        </div>
-      )}
-      <details>
-        <summary>文件后端</summary>
-        <p>浏览、编辑和队列传输需要原 SSH 连接提供 SFTP。文件操作沿用当前 SSH 账户权限。</p>
-        {connected && session.source !== "external" && bridge().pickOpenPath && <SudoFiles key={fileSessionId} session={session} />}
-      </details>
-      {bookmarks.length > 0 && (
-        <div className="ssh-workspace-controls" aria-label="远端书签">
-          {bookmarks.map((dir) => (
-            <Button disabled={!ready} key={dir} onClick={() => void navigate(dir)}>
-              {dir}
-            </Button>
-          ))}
-        </div>
-      )}
-      {search ? (
-        <>
-          <form
-            className="hu-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void find();
-            }}
-          >
-            <label>
-              递归搜索文件名 <input type="search" maxLength={100} value={query} onChange={(event) => setQuery(event.target.value)} />
-            </label>
-            <Button type="submit" disabled={!ready || !query.trim() || searching}>
-              搜索
-            </Button>
-            {searching && <Button onClick={() => void engine.call("ssh.fileSessions.cancelSearch", { fileSessionId }, { write: true }).catch(() => undefined)}>取消搜索</Button>}
-          </form>
-          {matches && (
-            <section aria-label="文件名搜索结果">
-              <p role="status">
-                {hits.length} 项{matches.limited ? "，已达到搜索上限" : ""}
-                {matches.skipped ? `，跳过 ${matches.skipped} 个目录` : ""}
-              </p>
-              <ul>
-                {hits.map(({ folder, entry }) => (
-                  <li key={join(folder, entry.name)}>
-                    <Button disabled={!ready} onClick={() => void navigate(folder, entry.name)}>
-                      {join(folder, entry.name)}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      ) : (
-        <label>
-          筛选远端目录 <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} />
-        </label>
-      )}
-    </>
-  );
+  const followBoth = preferences.followShellDirectory && preferences.followFileDirectory;
+  const moreEntries: MenuEntry[] = [
+    { label: "新建文件", disabled: !ready || !cwd, run: () => setCreating({ kind: "file", directory: cwd }) },
+    { label: "新建符号链接", disabled: !ready || !cwd, run: () => setCreating({ kind: "link", directory: cwd }) },
+    { label: "回到登录目录", disabled: !ready, run: () => void navigate("") },
+    "separator",
+    { label: "显示隐藏文件", checked: preferences.showDotFiles, run: () => saveDevicePreferences({ showDotFiles: !preferences.showDotFiles }) },
+    { label: "终端与目录跟随", checked: followBoth, disabled: !canFollow, run: () => saveDevicePreferences({ followShellDirectory: !followBoth, followFileDirectory: !followBoth }) },
+    ...(queuedTransfers || (desktop && session.source !== "external")
+      ? ([
+          "separator",
+          ...(queuedTransfers ? [{ label: "远端 ZIP 归档…", disabled: !ready, run: () => setArchiveOpen({}) }] : []),
+          ...(desktop && session.source !== "external" ? [{ label: "文件后端与权限…", disabled: !connected, run: () => setBackendOpen(true) }] : []),
+        ] as MenuEntry[])
+      : []),
+    ...(openStandalone ? ([{ label: openStandalone.label, disabled: openStandalone.disabled || openStandalone.busy, run: openStandalone.run }] satisfies MenuEntry[]) : []),
+  ];
+  if (openStandalone) moreEntries.splice(moreEntries.length - 1, 0, "separator");
+  const bookmarkEntries: MenuEntry[] = [
+    {
+      label: bookmarks.includes(cwd) ? "删除当前目录书签" : "添加当前目录书签",
+      disabled: !ready || !cwd,
+      run: () => setBookmarks(bookmarks.includes(cwd) ? bookmarks.filter((path) => path !== cwd) : [...bookmarks, cwd]),
+    },
+    ...(bookmarks.length ? (["separator", ...bookmarks.map((path) => ({ label: path, disabled: !ready, run: () => void navigate(path) }))] as MenuEntry[]) : []),
+  ];
+
+  const dialogOpen = Boolean(pending || folderDialog || uploadDialog || removeSelected || archiveOpen || backendOpen);
+  const chosen = pickedNames.length === 1 ? entries?.find(({ name }) => name === pickedNames[0]) : undefined;
+  const singleArchiveTarget = chosen?.type === "dir" || (chosen?.type === "file" && chosen.name.toLowerCase().endsWith(".zip"));
+  const hasNotices =
+    busy ||
+    Boolean(note) ||
+    Boolean(followNotice) ||
+    session.state === "disconnected" ||
+    (!desktop && currentDownloads.length > 0) ||
+    (canFollow && (preferences.followShellDirectory || preferences.followFileDirectory)) ||
+    (!dialogOpen && Boolean(error));
 
   const folderControls = (
     <form
-      id={folderForm}
-      className="hu-form"
+      className="ssh-files-form"
       onSubmit={(ev) => {
         ev.preventDefault();
         void attempt(
@@ -519,15 +444,15 @@ export function FilesPanel({
         );
       }}
     >
-      <input className="hu-input" aria-label={t.files.folderName} data-testid="files-folder" placeholder={t.files.folderName} value={folder} onChange={(ev) => setFolder(ev.target.value)} />
-      <Button type="submit" disabled={!ready || !folder.trim() || folder.includes("/") || busy}>
+      <input className="hu-input" aria-label={t.files.folderName} data-testid="files-folder" placeholder={t.files.folderName} value={folder} autoFocus onChange={(ev) => setFolder(ev.target.value)} />
+      <Button type="submit" variant="primary" disabled={!ready || !folder.trim() || folder.includes("/") || busy}>
         {t.files.newFolder}
       </Button>
     </form>
   );
   const uploadControls = desktop ? (
     <form
-      className="hu-form"
+      className="ssh-files-form"
       onSubmit={(ev) => {
         ev.preventDefault();
         const name = upFrom.split(/[\\/]/).pop() ?? "";
@@ -574,74 +499,256 @@ export function FilesPanel({
     />
   ) : null;
 
+  const closePending = () => {
+    if (!busy) setPending(null);
+  };
+
   return (
-    <section data-testid="files-panel" aria-label={title} className={compact ? "ssh-compact-files" : undefined} {...batch.drop}>
-      {!compact && <h2>{title}</h2>}
-      {batch.controls}
-      {compact && (
-        <>
-          <nav className="ssh-file-breadcrumbs" aria-label="远端路径导航">
-            {directoryAncestors(cwd).map((part) => (
-              <Button key={part} variant="ghost" disabled={!ready} aria-current={part === cwd ? "location" : undefined} onClick={() => void navigate(part)}>
-                {part === "/" ? "/" : part.slice(part.lastIndexOf("/") + 1)}
-              </Button>
-            ))}
-            <code className="ssh-current-file-path" data-testid="files-path">
-              {cwd}
-            </code>
-          </nav>
-          <div className="ssh-workspace-controls ssh-compact-file-toolbar">
-            <Button disabled={!ready || cwd === "/" || !cwd} onClick={() => void navigate(up)} data-testid="files-up">
-              {t.files.up}
-            </Button>
-            <Button
-              disabled={!ready || !cwd}
-              onClick={() => {
-                setError(null);
-                showUploadDialog(true);
+    <section data-testid="files-panel" aria-label={title} className={compact ? "ssh-files ssh-files-compact" : "ssh-files"} {...batch.drop}>
+      {!compact && <h2 className="ssh-files-title">{title}</h2>}
+      <FileAddressBar
+        path={cwd}
+        ready={ready}
+        canBack={history.back.length > 0}
+        canForward={history.forward.length > 0}
+        canUp={Boolean(parentDirectory(cwd))}
+        refreshDisabled={!connected}
+        onBack={() => void navigate(history.back.at(-1)!, undefined, "back")}
+        onForward={() => void navigate(history.forward.at(-1)!, undefined, "forward")}
+        onUp={() => void navigate(up)}
+        onRefresh={() => void load(cwd)}
+        onNavigate={(path) => navigate(path)}
+      />
+      <Toolbar label="远端文件操作" controlsId={listId}>
+        <button
+          type="button"
+          className="hu-icon-btn ssh-tool-button"
+          aria-label="上传"
+          title="上传"
+          disabled={!ready || !cwd}
+          onClick={() => {
+            setError(null);
+            showUploadDialog(true);
+          }}
+        >
+          <Upload size={15} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="hu-icon-btn ssh-tool-button"
+          aria-label={t.files.newFolder}
+          title={t.files.newFolder}
+          disabled={!ready || !cwd}
+          onClick={() => {
+            setError(null);
+            showFolderDialog(true);
+          }}
+        >
+          <FolderPlus size={15} aria-hidden />
+        </button>
+        <span className="ssh-toolbar-divider" role="separator" aria-orientation="vertical" />
+        <button
+          ref={searchButton}
+          type="button"
+          className="hu-icon-btn ssh-tool-button"
+          aria-label="搜索"
+          title="搜索"
+          aria-pressed={searchOpen}
+          disabled={!ready}
+          onClick={() => {
+            if (searchOpen) void cancelSearch();
+            else setSearchOpen(true);
+          }}
+        >
+          <Search size={15} aria-hidden />
+        </button>
+        <FloatingMenu label="书签" icon={Bookmark} align="start" disabled={!ready} entries={bookmarkEntries} />
+        <span className="ssh-toolbar-divider" role="separator" aria-orientation="vertical" />
+        <FloatingMenu label="更多" entries={moreEntries} />
+        <span className="ssh-file-backend" title="当前文件后端">
+          {!connected ? "已断开" : sftpUnavailable ? "SFTP 不可用" : "SFTP"}
+        </span>
+      </Toolbar>
+      {searchOpen && (
+        <form
+          className="ssh-file-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (recursive) void find();
+          }}
+        >
+          <Search size={14} aria-hidden />
+          <input
+            type="search"
+            autoFocus
+            maxLength={100}
+            aria-label={recursive ? "递归搜索文件名" : "筛选当前目录"}
+            placeholder={recursive ? "递归搜索文件名，Enter 开始" : "筛选当前目录"}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              if (!recursive) setFilter(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                void cancelSearch();
+              }
+            }}
+          />
+          <label className="ssh-file-recursive">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={recursive}
+              onChange={(event) => {
+                setRecursive(event.target.checked);
+                setMatches(undefined);
+                setFilter(event.target.checked ? "" : query);
               }}
-            >
-              上传
+            />
+            递归
+          </label>
+          {recursive && (
+            <button type="submit" className="hu-icon-btn ssh-tool-button" aria-label="开始搜索" title="开始搜索" disabled={!ready || !query.trim() || searching}>
+              <Search size={14} aria-hidden />
+            </button>
+          )}
+          <button type="button" className="hu-icon-btn ssh-tool-button" aria-label="取消搜索" title="取消搜索" onClick={() => void cancelSearch()}>
+            <X size={14} aria-hidden />
+          </button>
+        </form>
+      )}
+      {pickedNames.length > 0 && (
+        <Toolbar label="已选文件" className="ssh-file-batch">
+          <span role="status" className="ssh-file-batch-count">
+            已选 {pickedNames.length} 项
+          </span>
+          {batch.controls}
+          {queuedTransfers && (
+            <Button variant="ghost" icon={Archive} disabled={!ready || busy || !singleArchiveTarget} onClick={() => setArchiveOpen({ name: pickedNames[0]! })}>
+              归档
             </Button>
-            <Button
-              disabled={!ready || !cwd}
-              onClick={() => {
-                setError(null);
-                showFolderDialog(true);
-              }}
-            >
-              {t.files.newFolder}
-            </Button>
-            <Button disabled={!connected} onClick={() => void load(cwd)}>
-              {t.files.refresh}
-            </Button>
-            {toolbar}
-            <label>
-              <input type="checkbox" checked={preferences.showDotFiles} onChange={(event) => saveDevicePreferences({ showDotFiles: event.currentTarget.checked })} /> 显示隐藏文件
-            </label>
-          </div>
-          {selectedNames.length > 0 && (
-            <div className="ssh-workspace-controls ssh-file-bulk">
-              <span role="status">已选 {selectedNames.length} 项</span>
-              <Button disabled={!ready || busy} variant="danger" onClick={() => setRemoveSelected(selectedNames)}>
-                删除所选
-              </Button>
-              <Button variant="ghost" onClick={() => setSelection(undefined)}>
-                清除选择
+          )}
+          <Button variant="danger" icon={Trash2} disabled={!ready || busy} onClick={() => setRemoveSelected(pickedNames)}>
+            删除
+          </Button>
+          <button type="button" className="hu-icon-btn ssh-tool-button" aria-label="清除选择" title="清除选择" onClick={() => (fileSelection.clear ?? (() => setSelection(undefined)))()}>
+            <X size={14} aria-hidden />
+          </button>
+        </Toolbar>
+      )}
+      {hasNotices && (
+        <div className="ssh-files-notices">
+          {session.state === "disconnected" && <p role="status">原连接已断开</p>}
+          {canFollow && (preferences.followShellDirectory || preferences.followFileDirectory) && (
+            <p className="muted">
+              {!ready ? "文件会话不可用" : followStatus[shellDirectory?.state ?? "unsupported"]}
+              {followNotice && <span role="status"> · {followNotice}</span>}
+            </p>
+          )}
+          {!desktop && currentDownloads.length > 0 && (
+            <ul className="ssh-transfer-list" aria-label="浏览器文件下载">
+              {currentDownloads.map(({ id, name, bytes, size, state, error }) => (
+                <li key={id} className="hu-stack">
+                  <strong>{name}</strong>
+                  {(state === "downloading" || state === "saving" || state === "cancelling") && <progress aria-label={`${name} 下载进度`} max={Math.max(1, size)} value={size === 0 && state === "saving" ? 1 : bytes} />}
+                  {state === "downloading" && (
+                    <span>
+                      {bytes.toLocaleString()} / {size.toLocaleString()} B
+                    </span>
+                  )}
+                  {state === "selecting" && <span role="status">等待选择保存位置</span>}
+                  {state === "saving" && <span role="status">正在保存到浏览器客户端</span>}
+                  {state === "cancelling" && <span role="status">正在取消下载</span>}
+                  {state === "done" && <span role="status">已提交浏览器保存</span>}
+                  {state === "cancelled" && <span role="status">已取消下载</span>}
+                  {state === "failed" && <span role="alert">{error}</span>}
+                  {(state === "selecting" || state === "downloading") && (
+                    <Button onClick={() => downloads.cancel(id)} aria-label={`取消下载 ${name}`}>
+                      取消下载
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {busy ? (
+            <div className="ssh-files-busy" role="status">
+              <span>{t.files.working}</span>
+              <Button onClick={() => void call("ssh.sftp.cancel", {}).catch(() => undefined)} data-testid="files-cancel">
+                {t.files.cancelTransfer}
               </Button>
             </div>
-          )}
-        </>
+          ) : null}
+          {!dialogOpen && error ? (
+            <div role="alert" className="hu-overdue" data-testid="files-error">
+              {error}
+            </div>
+          ) : null}
+          {note ? (
+            <div role="status" data-testid="files-note">
+              {note}
+            </div>
+          ) : null}
+        </div>
       )}
-      {compact ? (
-        <details className="ssh-file-tools">
-          <summary>更多文件工具</summary>
-          {fileTools}
-        </details>
-      ) : (
-        fileTools
-      )}
-      {connected && sftpUnavailable && <ScpDownloadPanel fileSessionId={fileSessionId} />}
+      {ready && preferences.showFileTree && <FileDirectoryTree fileSessionId={fileSessionId} cwd={cwd} showDotFiles={preferences.showDotFiles} openPath={(path) => void navigate(path)} />}
+      <div id={listId} className="ssh-file-list">
+        {connected && sftpUnavailable && <ScpDownloadPanel fileSessionId={fileSessionId} />}
+        {sftpUnavailable ? null : matches && recursive ? (
+          <section aria-label="文件名搜索结果" className="ssh-file-results">
+            <p role="status">
+              {hits.length} 项{matches.limited ? "，已达到搜索上限" : ""}
+              {matches.skipped ? `，跳过 ${matches.skipped} 个目录` : ""}
+            </p>
+            <ul>
+              {hits.map(({ folder, entry }) => (
+                <li key={join(folder, entry.name)}>
+                  <button
+                    type="button"
+                    className="hu-nav-item"
+                    disabled={!ready}
+                    onClick={() => {
+                      setMatches(undefined);
+                      void navigate(folder, entry.name);
+                    }}
+                  >
+                    {join(folder, entry.name)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : entries === null ? (
+          <p role="status">…</p>
+        ) : shown.length === 0 ? (
+          <EmptyState title={t.files.empty} />
+        ) : (
+          <FileTable
+            caption="远端目录项目"
+            selection={fileSelection}
+            entries={shown}
+            disabled={!ready}
+            current={located ?? null}
+            onOpen={(entry) => void openEntry(entry)}
+            compact={compact}
+            actions={(entry) => <FloatingMenu label={`操作 ${entry.name}`} entries={rowMenu(entry)} disabled={!ready} />}
+          />
+        )}
+        {preview ? (
+          <>
+            <h3>
+              {t.files.preview}：{preview.name}
+            </h3>
+            <pre data-testid="files-preview" style={{ maxHeight: "30vh", overflow: "auto" }}>
+              {preview.text}
+            </pre>
+          </>
+        ) : null}
+      </div>
       {propertyPath && <FilePropertiesDialog session={session} path={propertyPath} onClose={() => setPropertyPath(undefined)} onSaved={() => void load(cwd)} />}
       {creating && (
         <CreateFileEntryDialog
@@ -654,169 +761,131 @@ export function FilesPanel({
           }}
         />
       )}
-      {!desktop && currentDownloads.length > 0 && (
-        <ul className="ssh-transfer-list" aria-label="浏览器文件下载">
-          {currentDownloads.map(({ id, name, bytes, size, state, error }) => (
-            <li key={id} className="hu-stack">
-              <strong>{name}</strong>
-              {(state === "downloading" || state === "saving" || state === "cancelling") && <progress aria-label={`${name} 下载进度`} max={Math.max(1, size)} value={size === 0 && state === "saving" ? 1 : bytes} />}
-              {state === "downloading" && (
-                <span>
-                  {bytes.toLocaleString()} / {size.toLocaleString()} B
-                </span>
-              )}
-              {state === "selecting" && <span role="status">等待选择保存位置</span>}
-              {state === "saving" && <span role="status">正在保存到浏览器客户端</span>}
-              {state === "cancelling" && <span role="status">正在取消下载</span>}
-              {state === "done" && <span role="status">已提交浏览器保存</span>}
-              {state === "cancelled" && <span role="status">已取消下载</span>}
-              {state === "failed" && <span role="alert">{error}</span>}
-              {(state === "selecting" || state === "downloading") && (
-                <Button onClick={() => downloads.cancel(id)} aria-label={`取消下载 ${name}`}>
-                  取消下载
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {busy ? (
-        <div className="hu-row" role="status">
-          <span>{t.files.working}</span>
-          <Button onClick={() => void call("ssh.sftp.cancel", {}).catch(() => undefined)} data-testid="files-cancel">
-            {t.files.cancelTransfer}
-          </Button>
-        </div>
-      ) : null}
-      {error ? (
-        <div role="alert" className="hu-overdue" data-testid="files-error">
-          {error}
-        </div>
-      ) : null}
-      {note ? (
-        <div role="status" data-testid="files-note">
-          {note}
-        </div>
-      ) : null}
-
       {ready && pending?.kind === "overwrite" ? (
-        <div role="alertdialog" aria-label={t.files.overwrite(pending.what)} data-testid="files-overwrite">
+        <Dialog
+          open
+          title={t.files.overwrite(pending.what)}
+          testId="files-overwrite"
+          error={error}
+          onClose={closePending}
+          actions={
+            <>
+              <Button onClick={closePending} data-testid="files-overwrite-no">
+                {t.files.cancel}
+              </Button>
+              <Button variant="danger" onClick={() => void pending.retry()} data-testid="files-overwrite-yes">
+                {t.files.overwriteYes}
+              </Button>
+            </>
+          }
+        >
           <p>{t.files.overwrite(pending.what)}</p>
-          <Button variant="danger" onClick={() => void pending.retry()} data-testid="files-overwrite-yes">
-            {t.files.overwriteYes}
-          </Button>
-          <Button onClick={() => setPending(null)} data-testid="files-overwrite-no">
-            {t.files.cancel}
-          </Button>
-        </div>
+        </Dialog>
       ) : null}
       {ready && pending?.kind === "delete" ? (
-        <div role="alertdialog" aria-label={t.files.confirmDelete(pending.name)} data-testid="files-delete-dialog">
-          <p>{t.files.confirmDelete(pending.name)}</p>
-          <Button variant="danger" onClick={() => void attempt(pending.name, () => call("ssh.sftp.delete", { path: pending.path }))} data-testid="files-delete-yes">
-            {t.files.delete}
-          </Button>
-          <Button onClick={() => setPending(null)}>{t.files.cancel}</Button>
-        </div>
+        <Dialog
+          open
+          title={t.files.confirmDelete(pending.name)}
+          testId="files-delete-dialog"
+          error={error}
+          onClose={closePending}
+          actions={
+            <>
+              <Button onClick={closePending}>{t.files.cancel}</Button>
+              <Button variant="danger" onClick={() => void attempt(pending.name, () => call("ssh.sftp.delete", { path: pending.path }))} data-testid="files-delete-yes">
+                {t.files.delete}
+              </Button>
+            </>
+          }
+        >
+          <p>{pending.name}</p>
+        </Dialog>
       ) : null}
       {ready && pending?.kind === "download" ? (
-        <form
-          className="hu-form"
-          onSubmit={(ev) => {
-            ev.preventDefault();
-            const p = pending;
-            if (queuedTransfers) {
-              void enqueue({ source: { kind: "remote", path: p.remote, fileSessionId }, target: { kind: "local", path: field.trim() } }, () => setPending(null));
-              return;
-            }
-            void attempt(
-              p.name,
-              (o) => call("ssh.sftp.download", { remotePath: p.remote, localPath: field.trim(), overwrite: o }),
-              () => setPending(null),
-            );
-          }}
+        <Dialog
+          open
+          title={`${t.files.download} ${pending.name}`}
+          error={error}
+          onClose={closePending}
+          actions={
+            <>
+              <Button type="button" onClick={closePending}>
+                {t.files.cancel}
+              </Button>
+              <Button type="submit" form={downloadForm} variant="primary" disabled={!field.trim() || busy} data-testid="files-download-go">
+                {t.files.download}
+              </Button>
+            </>
+          }
         >
-          <input className="hu-input" aria-label={t.files.saveTo} data-testid="files-save-to" value={field} onChange={(ev) => setField(ev.target.value)} placeholder="/…/" />
-          {bridge().pickSavePath ? (
-            <Button
-              type="button"
-              onClick={() =>
-                void bridge()
-                  .pickSavePath?.(pending.name)
-                  .then((p) => {
-                    if (p) setField(p);
-                  })
+          <form
+            id={downloadForm}
+            className="ssh-files-form"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              const p = pending;
+              if (queuedTransfers) {
+                void enqueue({ source: { kind: "remote", path: p.remote, fileSessionId }, target: { kind: "local", path: field.trim() } }, () => setPending(null));
+                return;
               }
-            >
-              {t.files.choose}
-            </Button>
-          ) : null}
-          <Button type="submit" variant="primary" disabled={!field.trim() || busy} data-testid="files-download-go">
-            {t.files.download}
-          </Button>
-          <Button type="button" onClick={() => setPending(null)}>
-            {t.files.cancel}
-          </Button>
-        </form>
+              void attempt(
+                p.name,
+                (o) => call("ssh.sftp.download", { remotePath: p.remote, localPath: field.trim(), overwrite: o }),
+                () => setPending(null),
+              );
+            }}
+          >
+            <input className="hu-input" aria-label={t.files.saveTo} data-testid="files-save-to" value={field} onChange={(ev) => setField(ev.target.value)} placeholder="/…/" />
+            {bridge().pickSavePath ? (
+              <Button
+                type="button"
+                onClick={() =>
+                  void bridge()
+                    .pickSavePath?.(pending.name)
+                    .then((p) => {
+                      if (p) setField(p);
+                    })
+                }
+              >
+                {t.files.choose}
+              </Button>
+            ) : null}
+          </form>
+        </Dialog>
       ) : null}
       {ready && pending?.kind === "rename" ? (
-        <form
-          className="hu-form"
-          onSubmit={(ev) => {
-            ev.preventDefault();
-            const p = pending;
-            void attempt(
-              field.trim(),
-              (o) => call("ssh.sftp.rename", { from: p.from, to: join(cwd, field.trim()), overwrite: o }),
-              () => setPending(null),
-            );
-          }}
-        >
-          <input className="hu-input" aria-label={t.files.newName} data-testid="files-rename-to" value={field} onChange={(ev) => setField(ev.target.value)} />
-          <Button type="submit" variant="primary" disabled={!field.trim() || field.includes("/") || busy} data-testid="files-rename-go">
-            {t.files.rename}
-          </Button>
-          <Button type="button" onClick={() => setPending(null)}>
-            {t.files.cancel}
-          </Button>
-        </form>
-      ) : null}
-
-      {sftpUnavailable ? null : entries === null ? (
-        <p>…</p>
-      ) : shown.length === 0 ? (
-        <EmptyState title={t.files.empty} />
-      ) : (
-        <FileTable
-          caption="远端目录项目"
-          selection={fileSelection}
-          entries={shown}
-          disabled={!ready}
-          current={located ?? null}
-          onOpen={(entry) => void openEntry(entry)}
-          compact={compact}
-          actions={(entry) =>
-            compact ? (
-              <ActionMenu label={`${entry.name} 的操作`} actions={fileActions(entry)} />
-            ) : (
-              fileActions(entry).map(({ label, disabled, danger, run }) => (
-                <Button key={label} aria-label={`${label} ${entry.name}`} disabled={disabled} variant={danger ? "danger" : "secondary"} onClick={run}>
-                  {label}
-                </Button>
-              ))
-            )
+        <Dialog
+          open
+          title={`${t.files.rename} ${pending.name}`}
+          error={error}
+          onClose={closePending}
+          actions={
+            <>
+              <Button type="button" onClick={closePending}>
+                {t.files.cancel}
+              </Button>
+              <Button type="submit" form={renameForm} variant="primary" disabled={!field.trim() || field.includes("/") || busy} data-testid="files-rename-go">
+                {t.files.rename}
+              </Button>
+            </>
           }
-        />
-      )}
-      {preview ? (
-        <>
-          <h3>
-            {t.files.preview}：{preview.name}
-          </h3>
-          <pre data-testid="files-preview" style={{ maxHeight: "30vh", overflow: "auto" }}>
-            {preview.text}
-          </pre>
-        </>
+        >
+          <form
+            id={renameForm}
+            className="ssh-files-form"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              const p = pending;
+              void attempt(
+                field.trim(),
+                (o) => call("ssh.sftp.rename", { from: p.from, to: join(cwd, field.trim()), overwrite: o }),
+                () => setPending(null),
+              );
+            }}
+          >
+            <input className="hu-input" aria-label={t.files.newName} data-testid="files-rename-to" value={field} autoFocus onChange={(ev) => setField(ev.target.value)} />
+          </form>
+        </Dialog>
       ) : null}
       {document && (
         <RemoteTextEditor
@@ -850,23 +919,20 @@ export function FilesPanel({
           }
         />
       )}
-
-      {!compact && (
-        <>
-          {folderControls}
-          {uploadControls}
-        </>
-      )}
-      {compact && folderDialog && (
+      {folderDialog && (
         <Dialog open title={t.files.newFolder} error={error} onClose={() => showFolderDialog(false)}>
           {folderControls}
         </Dialog>
       )}
-      {compact && uploadDialog && (
+      {uploadDialog && (
         <Dialog open title="上传文件" error={error} onClose={() => showUploadDialog(false)}>
           {uploadControls}
         </Dialog>
       )}
+      {archiveOpen && queuedTransfers && (
+        <ArchiveTools side="remote" directory={cwd} entries={entries ?? []} id={fileSessionId} ready={ready} refresh={() => void load(cwd)} initial={archiveOpen.name} onClose={() => setArchiveOpen(undefined)} />
+      )}
+      {backendOpen && connected && session.source !== "external" && bridge().pickOpenPath && <FileBackendDialog key={fileSessionId} session={session} onClose={() => setBackendOpen(false)} />}
       {ready && removeSelected && (
         <Dialog
           open

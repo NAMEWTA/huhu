@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { GripVertical } from "lucide-react";
+import { FileIcon } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
 import { fileColumnDefaults, saveDevicePreferences, saveFileColumnWidth, useDevicePreferences, type FileColumn } from "./device-preferences.js";
@@ -13,7 +14,10 @@ const columns = [
   { key: "mtime", label: t.files.modified },
   { key: "mode", label: t.files.mode },
 ] as const;
-const utilityWidths = { selection: 72, actions: 220 };
+const utilityWidths = { selection: 72, actions: 42 };
+/** 抽屉紧凑版：名称列占剩余宽度，只保留大小与修改时间，列宽不可调。 */
+const compactWidths: Record<FileColumn, number> = { name: 0, size: 64, mtime: 104, mode: 0 };
+const compactTime = (mtime: number) => new Date(mtime).toLocaleString(undefined, { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 
 export function FileTable({
   caption,
@@ -36,13 +40,13 @@ export function FileTable({
 }) {
   const captionId = useId();
   const { fileSort, hiddenFileColumns, fileColumnWidths } = useDevicePreferences();
-  const shown = columns.filter(({ key }) => key === "name" || !hiddenFileColumns.includes(key));
+  const shown = columns.filter(({ key }) => key === "name" || (!hiddenFileColumns.includes(key) && !(compact && key === "mode")));
   const [override, setSort] = useState<{ key: FileColumn; desc: boolean }>();
   const [preview, setPreview] = useState<{ key: FileColumn; width: number }>();
   const [error, setError] = useState("");
-  const widthFor = (key: FileColumn) => (preview?.key === key ? preview.width : undefined) ?? fileColumnWidths[key] ?? fileColumnDefaults[key];
-  const selectionWidth = selection?.handle ? utilityWidths.selection : 34;
-  const actionWidth = compact ? 42 : utilityWidths.actions;
+  const widthFor = (key: FileColumn) => (compact ? compactWidths[key] : ((preview?.key === key ? preview.width : undefined) ?? fileColumnWidths[key] ?? fileColumnDefaults[key]));
+  const selectionWidth = selection?.handle && !compact ? utilityWidths.selection : 34;
+  const actionWidth = utilityWidths.actions;
   const tableWidth = shown.reduce((total, { key }) => total + widthFor(key), 0) + (selection ? selectionWidth : 0) + (actions ? actionWidth : 0);
   function persist(update: () => void) {
     try {
@@ -60,19 +64,21 @@ export function FileTable({
   });
   return (
     <>
-      {Object.keys(fileColumnWidths).length > 0 && (
+      {!compact && Object.keys(fileColumnWidths).length > 0 && (
         <button type="button" className="hu-btn hu-btn-ghost" onClick={() => persist(() => saveDevicePreferences({ fileColumnWidths: {} }))}>
           恢复默认列宽
         </button>
       )}
       {error && <p role="alert">{error}</p>}
       <div className="ssh-file-table" role="region" aria-labelledby={captionId} tabIndex={0}>
-        <table style={{ inlineSize: tableWidth }}>
-          <caption id={captionId}>{caption}</caption>
+        <table style={compact ? undefined : { inlineSize: tableWidth }}>
+          <caption id={captionId} className="ssh-visually-hidden">
+            {caption}
+          </caption>
           <colgroup>
             {selection && <col style={{ inlineSize: selectionWidth }} />}
             {shown.map(({ key }) => (
-              <col key={key} style={{ inlineSize: widthFor(key) }} />
+              <col key={key} {...(key === "name" && compact ? {} : { style: { inlineSize: widthFor(key) } })} />
             ))}
             {actions && <col style={{ inlineSize: actionWidth }} />}
           </colgroup>
@@ -88,7 +94,7 @@ export function FileTable({
                   <button type="button" className="hu-btn hu-btn-ghost" onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
                     {label} {sort.key === key && <span aria-hidden="true">{sort.desc ? "↓" : "↑"}</span>}
                   </button>
-                  <FileColumnResize label={label} width={widthFor(key)} preview={(width) => setPreview(width === undefined ? undefined : { key, width })} save={(width) => persist(() => saveFileColumnWidth(key, width))} />
+                  {!compact && <FileColumnResize label={label} width={widthFor(key)} preview={(width) => setPreview(width === undefined ? undefined : { key, width })} save={(width) => persist(() => saveFileColumnWidth(key, width))} />}
                 </th>
               ))}
               {actions && (
@@ -102,7 +108,16 @@ export function FileTable({
             {sorted.map((entry) => {
               const selectable = entry.type === "file" || entry.type === "dir";
               return (
-                <tr key={entry.name} data-testid="files-row">
+                <tr
+                  key={entry.name}
+                  data-testid="files-row"
+                  onContextMenu={(event) => {
+                    const menu = event.currentTarget.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]:not(:disabled)');
+                    if (!menu || (event.target as HTMLElement).closest("[popover]")) return;
+                    event.preventDefault();
+                    menu.click();
+                  }}
+                >
                   {selection && (
                     <td>
                       {selectable && (
@@ -119,16 +134,17 @@ export function FileTable({
                   )}
                   <td className="ssh-file-value">
                     {entry.type === "dir" || actions ? (
-                      <button type="button" className="hu-nav-item" disabled={disabled} aria-current={current === entry.name ? "location" : undefined} onClick={() => onOpen(entry)} data-testid="files-open">
-                        {entry.type === "dir" ? `📁 ${entry.name}` : entry.name}
+                      <button type="button" className="hu-nav-item ssh-file-name" disabled={disabled} aria-current={current === entry.name ? "location" : undefined} onClick={() => onOpen(entry)} data-testid="files-open">
+                        <FileIcon name={entry.name} dir={entry.type === "dir"} size={15} />
+                        <span>{entry.name}</span>
                       </button>
                     ) : (
                       entry.name
                     )}
                   </td>
                   {!hiddenFileColumns.includes("size") && <td className="ssh-file-value">{entry.type === "dir" ? "—" : fmtSize(entry.size)}</td>}
-                  {!hiddenFileColumns.includes("mtime") && <td className="ssh-file-value">{entry.mtime ? new Date(entry.mtime).toLocaleString() : ""}</td>}
-                  {!hiddenFileColumns.includes("mode") && (
+                  {!hiddenFileColumns.includes("mtime") && <td className="ssh-file-value">{entry.mtime ? (compact ? compactTime(entry.mtime) : new Date(entry.mtime).toLocaleString()) : ""}</td>}
+                  {!hiddenFileColumns.includes("mode") && !compact && (
                     <td className="ssh-file-value">
                       <code>{entry.mode}</code>
                     </td>

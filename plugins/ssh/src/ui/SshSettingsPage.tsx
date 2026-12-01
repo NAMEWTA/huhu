@@ -42,7 +42,6 @@ const fields = {
   fileOpenMode: "独立文件窗口打开方式",
   showPaneFiles: "进入工作区时展开分栏文件",
   paneFilePosition: "附属文件面板位置",
-  filePathMode: "远端路径栏模式",
   showFileTree: "显示远端目录树",
   hiddenFileColumns: "文件表列显示",
   downloadDirectory: "默认下载目录",
@@ -68,21 +67,7 @@ const keys = {
     "terminalCompletion",
     "terminalBellNotice",
   ],
-  files: [
-    "showDotFiles",
-    "fileSort",
-    "remoteOnLeft",
-    "fileOpenMode",
-    "showPaneFiles",
-    "paneFilePosition",
-    "filePathMode",
-    "showFileTree",
-    "hiddenFileColumns",
-    "downloadDirectory",
-    "initialRemoteDirectory",
-    "followShellDirectory",
-    "followFileDirectory",
-  ],
+  files: ["showDotFiles", "fileSort", "remoteOnLeft", "fileOpenMode", "showPaneFiles", "paneFilePosition", "showFileTree", "hiddenFileColumns", "downloadDirectory", "initialRemoteDirectory", "followShellDirectory", "followFileDirectory"],
   connection: ["defaultAuthKind"],
 } as const satisfies Record<Category, readonly (keyof typeof fields)[]>;
 const startupSearch = "SSH 启动与恢复 启动时自动连接的主机 工作区恢复策略";
@@ -318,15 +303,6 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
             <option value="below">下方</option>
             <option value="left">左侧</option>
             <option value="right">右侧</option>
-          </select>
-        </label>
-      )}
-      {shown("filePathMode") && (
-        <label className="hu-setting-row">
-          {fields.filePathMode}
-          <select value={draft.filePathMode} onChange={(event) => set("filePathMode", event.currentTarget.value === "breadcrumbs" ? "breadcrumbs" : "input")}>
-            <option value="input">输入框</option>
-            <option value="breadcrumbs">路径导航</option>
           </select>
         </label>
       )}

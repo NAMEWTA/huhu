@@ -368,7 +368,7 @@ export function ConnectionWorkspace({
               }}
             />
           </div>
-          <div className="ssh-panel-scroll" hidden={panelTab !== "files"}>
+          <div className="ssh-panel-scroll" data-panel="files" hidden={panelTab !== "files"}>
             {connected ? <AttachedFiles key={status.connectionId ?? status.attemptId} hostId={host.id} onOpen={onFiles} onSession={setFiles} onSftpReady={setSftpReady} compact /> : <EmptyState title="连接已断开，文件操作已停用" />}
           </div>
           <div className="ssh-panel-scroll" hidden={panelTab !== "tunnels"}>

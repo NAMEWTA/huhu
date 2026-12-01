@@ -1,6 +1,8 @@
-import { Button, Dialog, EmptyState } from "@huhu/ui";
+import { Button, Dialog, EmptyState, Segmented } from "@huhu/ui";
+import { Download, Upload } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
+import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import type { TransferJob, TransferLocation, TransferOrigin, TransferQueue } from "../shared/transfers.js";
 
 const labels: Record<TransferJob["state"], string> = {
@@ -21,13 +23,24 @@ const describe = (entry: TransferOrigin) => (entry.kind === "remote" ? `${entry.
 const leaf = (entry: TransferOrigin) => entry.path.split(/[\\/]/).at(-1);
 const batchLabels = { active: "处理中", completed: "全部完成", partial: "部分完成", failed: "未完成" };
 
+const filters = {
+  all: { label: "全部", states: [] as TransferJob["state"][] },
+  active: { label: "进行中", states: ["queued", "checking", "waiting", "running", "paused", "committing", "uncertain", "cancelling"] as TransferJob["state"][] },
+  done: { label: "已完成", states: ["completed", "skipped"] as TransferJob["state"][] },
+  failed: { label: "失败", states: ["failed", "cancelled"] as TransferJob["state"][] },
+};
+type Filter = keyof typeof filters;
+const cancellable: readonly TransferJob["state"][] = ["queued", "checking", "waiting", "running", "paused"];
+const ended: readonly TransferJob["state"][] = ["completed", "failed", "cancelled", "skipped"];
+
 export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocation) => void }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const queue = useCapability<TransferQueue>("ssh.transfers.list");
   const [selection, select] = useState<TransferJob>();
-  const [filter, setFilter] = useState<ReadonlySet<TransferJob["state"]>>(() => new Set());
-  const rows = queue.data?.jobs.filter(({ state }) => !filter.size || filter.has(state)) ?? [];
+  const [detail, setDetail] = useState<TransferJob>();
+  const [filter, setFilter] = useState<Filter>("all");
+  const rows = queue.data?.jobs.filter(({ state }) => filter === "all" || filters[filter].states.includes(state)) ?? [];
   const keepOriginal = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -61,46 +74,48 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
       setError(error instanceof Error ? error.message : String(error));
     }
   }
+  /** 行末唯一主操作：按状态给出下一步，其余动作进入溢出菜单。 */
+  function primary(job: TransferJob, external: boolean) {
+    if (external) return undefined;
+    if (job.state === "waiting") {
+      return {
+        label: "处理冲突",
+        run: () => {
+          select(job);
+          setError("");
+        },
+      };
+    }
+    if (job.state === "queued" || job.state === "running") return { label: "暂停", run: () => void action("ssh.transfers.pause", { transferId: job.transferId }) };
+    if (job.state === "paused") return { label: "继续", run: () => void action("ssh.transfers.resume", { transferId: job.transferId }) };
+    if (job.state === "failed" && job.errorCode !== "VERSION_CONFLICT" && job.errorCode !== "SSH_DISCONNECTED") return { label: "重试原任务", run: () => void action("ssh.transfers.retry", { transferId: job.transferId }) };
+    if (job.state === "uncertain") return { label: "重查提交结果", run: () => void action("ssh.transfers.recheck", { transferId: job.transferId }) };
+    return undefined;
+  }
+  function menu(job: TransferJob, external: boolean): MenuEntry[] {
+    return [
+      { label: "传输详情", run: () => setDetail(job) },
+      ...(external ? [] : [{ label: "返回原文件会话", run: () => void returnOrigin(job.transferId) }]),
+      ...(cancellable.includes(job.state) ? (["separator", { label: "取消传输", danger: true, disabled: saving, run: () => void action("ssh.transfers.cancel", { transferId: job.transferId }) }] as MenuEntry[]) : []),
+    ];
+  }
   return (
-    <section aria-label="传输中心" data-testid="ssh-transfer-center">
-      <div className="ssh-workspace-controls">
-        <details className="ssh-transfer-filter">
-          <summary>状态{filter.size ? `（${filter.size}）` : ""}</summary>
-          <fieldset>
-            <legend>按传输状态筛选</legend>
-            {(Object.keys(labels) as TransferJob["state"][]).map((state) => (
-              <label key={state}>
-                <input
-                  type="checkbox"
-                  checked={filter.has(state)}
-                  onChange={(event) => {
-                    const next = new Set(filter);
-                    if (event.currentTarget.checked) next.add(state);
-                    else next.delete(state);
-                    setFilter(next);
-                  }}
-                />{" "}
-                {labels[state]}
-              </label>
-            ))}
-            <Button variant="ghost" onClick={() => setFilter(new Set())}>
-              清除筛选
-            </Button>
-          </fieldset>
-        </details>
-        <Button disabled={saving || !queue.data?.jobs.some(({ state }) => ["completed", "failed", "cancelled", "skipped"].includes(state))} onClick={() => void action("ssh.transfers.clearHistory", {})}>
+    <section aria-label="传输中心" data-testid="ssh-transfer-center" className="ssh-panel-stack">
+      <header className="ssh-panel-head">
+        <Segmented<Filter> label="传输状态" value={filter} options={(Object.keys(filters) as Filter[]).map((value) => ({ value, label: filters[value].label }))} onChange={setFilter} />
+        <Button variant="ghost" disabled={saving || !queue.data?.jobs.some(({ state }) => ended.includes(state))} onClick={() => void action("ssh.transfers.clearHistory", {})}>
           清理已结束记录
         </Button>
-      </div>
-      {queue.data && <p>{queue.data.canQueue ? `最多 ${queue.data.liveLimit} 个待办，并发 ${queue.data.parallel}` : "队列已满，等待任务结束或取消后可继续加入"}</p>}
-      {!selection && (error || queue.error) && <p role="alert">{error || queue.error?.message}</p>}
+      </header>
+      {queue.data && <p className="muted">{queue.data.canQueue ? `最多 ${queue.data.liveLimit} 个待办，并发 ${queue.data.parallel}` : "队列已满，等待任务结束或取消后可继续加入"}</p>}
+      {!selection && !detail && (error || queue.error) && <p role="alert">{error || queue.error?.message}</p>}
       {queue.data?.jobs.length === 0 && <EmptyState title="暂无传输任务" />}
       {queue.data?.batches.map((batch) => {
         const rows = queue.data?.jobs.filter(({ batchId }) => batchId === batch.batchId) ?? [];
         return (
-          <section key={batch.batchId} data-testid="ssh-transfer-batch" data-batch-id={batch.batchId} data-state={batch.state} id={`batch-${batch.batchId}`}>
+          <section key={batch.batchId} className="ssh-transfer-batch" data-testid="ssh-transfer-batch" data-batch-id={batch.batchId} data-state={batch.state} id={`batch-${batch.batchId}`}>
             <h3>目录与文件批量传输</h3>
-            <p>
+            <p className="muted">
               {describe(batch.source)} <code>{batch.source.path}</code> → {describe(batch.target)} <code>{batch.target.path}</code>
             </p>
             <p role="status">
@@ -118,106 +133,90 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
           </section>
         );
       })}
-      {filter.size > 0 && !rows.length && <EmptyState title="没有匹配的传输任务" />}
-      <div className="ssh-transfer-table" role="region" aria-label="传输任务" tabIndex={0}>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">文件</th>
-              <th scope="col">来源 → 目标</th>
-              <th scope="col">进度</th>
-              <th scope="col">状态</th>
-              <th scope="col">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((job) => {
-              const external = job.source.kind === "remote" && job.source.session.source === "external";
-              return (
-                <tr key={job.transferId} id={`transfer-${job.transferId}`} tabIndex={-1} data-testid="ssh-transfer-row" data-transfer-id={job.transferId} data-batch-id={job.batchId} data-state={job.state}>
-                  <th scope="row">
+      {filter !== "all" && !rows.length && !!queue.data?.jobs.length && <EmptyState title="没有匹配的传输任务" />}
+      <ul className="ssh-rows" aria-label="传输任务">
+        {rows.map((job) => {
+          const external = job.source.kind === "remote" && job.source.session.source === "external";
+          const main = primary(job, external);
+          const download = job.target.kind === "local";
+          const percent = job.total ? Math.min(100, Math.round((job.bytes / job.total) * 100)) : job.state === "completed" ? 100 : 0;
+          return (
+            <li key={job.transferId} id={`transfer-${job.transferId}`} tabIndex={-1} className="ssh-transfer" data-testid="ssh-transfer-row" data-transfer-id={job.transferId} data-batch-id={job.batchId} data-state={job.state}>
+              <div className="ssh-transfer-info">
+                <span className="ssh-transfer-name">
+                  {download ? <Download size={14} aria-hidden /> : <Upload size={14} aria-hidden />}
+                  <strong title={`${leaf(job.source)} → ${leaf(job.target)}`}>
                     {job.directory ? "目录 · " : ""}
                     {external ? "外部工具 · " : ""}
                     {leaf(job.source)} → {leaf(job.target)}
-                  </th>
-                  <td>
-                    {describe(job.source)} <code>{job.source.path}</code> → {describe(job.target)} <code>{job.target.path}</code>
-                  </td>
-                  <td>
-                    {job.total !== null && (
-                      <>
-                        <progress aria-label={`${leaf(job.source)} 的传输进度`} max={job.total || 1} value={job.total === 0 && job.state === "completed" ? 1 : job.bytes} />
-                        <p>
-                          {job.bytes} / {job.total} B
-                        </p>
-                      </>
-                    )}
-                  </td>
-                  <td>
-                    <span role="status">
-                      {labels[job.state]}
-                      {job.state === "running" ? ` · ${Math.round(job.bytesPerSecond)} B/s` : ""}
-                    </span>
-                    {job.message && <p>{job.message}</p>}
-                    {job.recovery && (
-                      <ul>
-                        <li>
-                          暂存位置 <code>{job.recovery.stagingPath}</code>
-                        </li>
-                        {job.recovery.backupPath && (
-                          <li>
-                            备份位置 <code>{job.recovery.backupPath}</code>
-                          </li>
-                        )}
-                      </ul>
-                    )}
-                  </td>
-                  <td>
-                    <div className="ssh-workspace-controls">
-                      {!external && job.state === "waiting" && (
-                        <Button
-                          onClick={() => {
-                            select(job);
-                            setError("");
-                          }}
-                        >
-                          处理冲突
-                        </Button>
-                      )}
-                      {!external && (job.state === "queued" || job.state === "running") && (
-                        <Button disabled={saving} onClick={() => void action("ssh.transfers.pause", { transferId: job.transferId })}>
-                          暂停
-                        </Button>
-                      )}
-                      {!external && job.state === "paused" && (
-                        <Button disabled={saving} onClick={() => void action("ssh.transfers.resume", { transferId: job.transferId })}>
-                          继续
-                        </Button>
-                      )}
-                      {!external && job.state === "failed" && job.errorCode !== "VERSION_CONFLICT" && job.errorCode !== "SSH_DISCONNECTED" && (
-                        <Button disabled={saving} onClick={() => void action("ssh.transfers.retry", { transferId: job.transferId })}>
-                          重试原任务
-                        </Button>
-                      )}
-                      {!external && job.state === "uncertain" && (
-                        <Button disabled={saving} onClick={() => void action("ssh.transfers.recheck", { transferId: job.transferId })}>
-                          重查提交结果
-                        </Button>
-                      )}
-                      {["queued", "checking", "waiting", "running", "paused"].includes(job.state) && (
-                        <Button disabled={saving} onClick={() => void action("ssh.transfers.cancel", { transferId: job.transferId })}>
-                          取消传输
-                        </Button>
-                      )}
-                      {!external && <Button onClick={() => void returnOrigin(job.transferId)}>返回原文件会话</Button>}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                  </strong>
+                </span>
+                <span role="status" className="ssh-transfer-state" data-state={job.state}>
+                  {labels[job.state]}
+                  {job.state === "running" ? ` · ${Math.round(job.bytesPerSecond)} B/s` : ""}
+                </span>
+                {job.message && <span className="muted">{job.message}</span>}
+              </div>
+              {job.total !== null ? (
+                <div className="ssh-transfer-meter">
+                  <progress aria-label={`${leaf(job.source)} 的传输进度`} max={job.total || 1} value={job.total === 0 && job.state === "completed" ? 1 : job.bytes} />
+                  <small>{percent}%</small>
+                </div>
+              ) : (
+                <span />
+              )}
+              {main ? (
+                <Button disabled={saving && main.label !== "处理冲突"} onClick={main.run}>
+                  {main.label}
+                </Button>
+              ) : (
+                <span />
+              )}
+              <FloatingMenu label={`操作 ${leaf(job.source)}`} entries={menu(job, external)} />
+            </li>
+          );
+        })}
+      </ul>
+      {detail && (
+        <Dialog open wide title={`传输详情 · ${leaf(detail.source)}`} onClose={() => setDetail(undefined)}>
+          <dl className="ssh-key-details">
+            <dt>来源</dt>
+            <dd>
+              {describe(detail.source)} <code>{detail.source.path}</code>
+            </dd>
+            <dt>目标</dt>
+            <dd>
+              {describe(detail.target)} <code>{detail.target.path}</code>
+            </dd>
+            <dt>状态</dt>
+            <dd>{labels[detail.state]}</dd>
+            <dt>进度</dt>
+            <dd>{detail.total === null ? "大小未知" : `${detail.bytes} / ${detail.total} B`}</dd>
+            {detail.message && (
+              <>
+                <dt>说明</dt>
+                <dd>{detail.message}</dd>
+              </>
+            )}
+            {detail.recovery && (
+              <>
+                <dt>暂存位置</dt>
+                <dd>
+                  <code>{detail.recovery.stagingPath}</code>
+                </dd>
+                {detail.recovery.backupPath && (
+                  <>
+                    <dt>备份位置</dt>
+                    <dd>
+                      <code>{detail.recovery.backupPath}</code>
+                    </dd>
+                  </>
+                )}
+              </>
+            )}
+          </dl>
+        </Dialog>
+      )}
       {selection && (
         <Dialog
           open

@@ -1,4 +1,4 @@
-import { chromium, expect, type Page } from "@playwright/test";
+import { chromium, expect, type Locator, type Page } from "@playwright/test";
 import type { CapabilityResult } from "@huhu/contracts";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -69,4 +69,29 @@ export async function sshSessionPanel(page: Page, name: "文件" | "隧道") {
   if ((await button.getAttribute("aria-expanded")) === "false") await button.click();
   await workspace.getByRole("tab", { name, exact: true }).click();
   return workspace;
+}
+
+/** 文件面板「⋮ 更多」菜单：打开后点选条目（勾选项用 menuitemcheckbox）。 */
+export async function fileMore(files: Locator, name: string, kind: "menuitem" | "menuitemcheckbox" = "menuitem") {
+  await files.getByRole("button", { name: "更多", exact: true }).click();
+  await files.getByRole(kind, { name, exact: true }).click();
+}
+
+/** 行末「操作 <文件名>」菜单：点选属性、编辑、下载、重命名、删除等条目。 */
+export async function fileRowAction(files: Locator, file: string, action: string) {
+  await files.getByRole("button", { name: `操作 ${file}`, exact: true }).click();
+  await files.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
+/** 文件面板地址栏：切换为单行完整路径并跳转（Enter）。 */
+export async function fileGoto(files: Locator, target: string) {
+  await files.getByTestId("files-edit-path").click();
+  await files.getByRole("textbox", { name: "远端目录路径" }).fill(target);
+  await files.getByRole("textbox", { name: "远端目录路径" }).press("Enter");
+}
+
+/** 传输行末「操作 <文件名>」菜单。 */
+export async function transferAction(row: Locator, name: string) {
+  await row.getByRole("button", { name: /^操作 / }).click();
+  await row.getByRole("menuitem", { name, exact: true }).click();
 }

@@ -2,12 +2,19 @@ import { once } from "node:events";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { sshSetting, sshTool } from "./workbench.js";
 import { openApp } from "../helpers/launch.js";
 import { FORWARD_BIND, forwardLabels, ForwardMode } from "../../../plugins/ssh/src/shared/forwarding.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { localPosixRelayShell } from "../../../plugins/ssh/test/shell-relay-fixture.js";
+
+/** 每条规则只有一个启停开关；其余动作收进行末「操作 <名称>」菜单。 */
+const toggle = (row: Locator) => row.getByRole("switch", { name: /启用转发$/ });
+async function ruleAction(row: Locator, action: string) {
+  await row.getByRole("button", { name: /^操作 / }).click();
+  await row.getByRole("menuitem", { name: action, exact: true }).click();
+}
 
 async function createHost(page: Page, port: number, password: string) {
   const result = await page.evaluate(
@@ -170,8 +177,8 @@ test("P07 Workbench ViaShell confirms a TCP exit and cannot be selected for Remo
     await editor.getByRole("button", { name: "保存规则" }).click();
     const rule = page.getByTestId("ssh-forward-rule").filter({ has: page.getByText("ViaShell 回环", { exact: true }) });
     await expect(rule).toContainText("Local · ViaShell");
-    await rule.getByRole("button", { name: "启动" }).click();
-    await rule.getByRole("button", { name: "核对主机指纹" }).click();
+    await toggle(rule).click();
+    await ruleAction(rule, "核对主机指纹…");
     await page.getByRole("button", { name: "信任并连接" }).click();
     await expect(rule.getByRole("status")).toHaveText("监听中");
     socket = await dial(listenPort);
@@ -179,8 +186,10 @@ test("P07 Workbench ViaShell confirms a TCP exit and cannot be selected for Remo
     socket.write(binary);
     expect(await readExactly(socket, binary.length)).toEqual(binary);
     expect(directAttempts).toBe(0);
-    await rule.getByRole("button", { name: "停止", exact: true }).click();
+    await expect(toggle(rule)).toBeChecked();
+    await toggle(rule).click();
     await expect(rule.getByRole("status")).toHaveText("已停止");
+    await expect(toggle(rule)).not.toBeChecked();
     await expect(dial(listenPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
   } finally {
     socket?.destroy();
@@ -226,7 +235,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
       const row = rules.filter({ has: page.getByText(`测试 ${forwardLabels[mode]}`, { exact: true }) });
       await expect(row.getByRole("status")).toHaveText("已配置");
       if (listenPort !== undefined) await expect(dial(listenPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
-      await row.getByRole("button", { name: "编辑" }).click();
+      await ruleAction(row, "编辑…");
       const editor = page.getByRole("dialog", { name: "编辑转发规则" });
       await expect(editor.getByLabel("转发模式")).toHaveValue(mode);
       if (listenPort === undefined) {
@@ -240,17 +249,17 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
 
     const local = rules.filter({ has: page.getByText("测试 Local", { exact: true }) });
     const localPort = ports.get("local")!;
-    await local.getByRole("button", { name: "启动" }).click();
+    await toggle(local).click();
     await expect(local.getByRole("status")).toHaveText("等待核对主机指纹");
     await expect(dial(localPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
-    await local.getByRole("button", { name: "核对主机指纹" }).click();
+    await ruleAction(local, "核对主机指纹…");
     await page.getByRole("button", { name: "信任并连接" }).click();
     await expect(local.getByRole("status")).toHaveText("监听中");
     await expect(local).toContainText(`实际绑定 ${FORWARD_BIND}:${localPort}`);
     await expect(local).toContainText("专用隧道连接");
     await expect(local).toContainText("监听已建立，尚未确认目的地可达");
     const remote = rules.filter({ has: page.getByText("测试 Remote", { exact: true }) });
-    await remote.getByRole("button", { name: "启动" }).click();
+    await toggle(remote).click();
     await expect(remote.getByRole("status")).toHaveText("服务端已确认");
     await expect(remote).toContainText(`远端请求 ${FORWARD_BIND}:0`);
     const acknowledgement = await remote.getByText(/服务端确认端口/).innerText();
@@ -271,7 +280,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
     }
     await exchange(await connect(remotePort));
     await expect(remote).toContainText(`活动 1 · 累计 1 · 上传 ${bytes.length} B · 下载 ${bytes.length} B`);
-    await remote.getByRole("button", { name: "停止", exact: true }).click();
+    await toggle(remote).click();
     await expect(remote.getByRole("status")).toHaveText("已停止");
     await expect(dial(remotePort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
     await exchange(await connect(localPort));
@@ -279,7 +288,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
 
     const socks = rules.filter({ has: page.getByText("测试 SOCKS5", { exact: true }) });
     const socksPort = ports.get("socks5")!;
-    await socks.getByRole("button", { name: "启动" }).click();
+    await toggle(socks).click();
     await expect(socks.getByRole("status")).toHaveText("监听中");
     const socksSocket = await connect(socksPort);
     socksSocket.write(Buffer.from([5, 1, 0]));
@@ -291,7 +300,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
 
     const http = rules.filter({ has: page.getByText("测试 HTTP CONNECT", { exact: true }) });
     const httpPort = ports.get("http-connect")!;
-    await http.getByRole("button", { name: "启动" }).click();
+    await toggle(http).click();
     await expect(http.getByRole("status")).toHaveText("监听中");
     const httpSocket = await connect(httpPort);
     const authority = `${FORWARD_BIND}:${targetPort}`;
@@ -302,7 +311,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
     await expect(http).toContainText(`上传 ${bytes.length} B · 下载 ${bytes.length} B`);
     expect(ssh.conns).toHaveLength(1);
 
-    await local.getByRole("button", { name: "停止", exact: true }).click();
+    await toggle(local).click();
     await expect(local.getByRole("status")).toHaveText("已停止");
     await expect(dial(localPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
     await exchange(socksSocket);
@@ -311,19 +320,19 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
       [socks, socksPort],
       [http, httpPort],
     ] as const) {
-      await row.getByRole("button", { name: "停止", exact: true }).click();
+      await toggle(row).click();
       await expect(row.getByRole("status")).toHaveText("已停止");
       await expect(dial(listenPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
     }
     await expect.poll(() => ssh.closed()).toBe(1);
-    await local.getByRole("button", { name: "启动", exact: true }).click();
+    await toggle(local).click();
     await expect(local.getByRole("status")).toHaveText("监听中");
     (await dial(localPort)).destroy();
-    await local.getByRole("button", { name: "停止", exact: true }).click();
+    await toggle(local).click();
     await expect(local.getByRole("status")).toHaveText("已停止");
     await expect(dial(localPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
 
-    await local.getByRole("button", { name: "断线恢复计划" }).click();
+    await ruleAction(local, "断线恢复计划…");
     const plan = page.getByTestId("rule-detail");
     await expect(plan.getByRole("heading", { name: "SSH 隧道恢复 · 测试 Local" })).toBeVisible();
     await expect(plan).toContainText("主动停止的规则保持停止");

@@ -1,8 +1,10 @@
-import { Button, Dialog, EmptyState, Field } from "@huhu/ui";
+import { Button, ChoiceSwitch, Dialog, EmptyState, Field } from "@huhu/ui";
+import { Plus } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { FORWARD_BIND, ForwardMode, SaveForward, forwardLabels, type ForwardRule, type ForwardRun } from "../shared/forwarding.js";
 import type { HostKeyPrompt } from "../shared/trust.js";
+import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
 import type { Host } from "./host-record.js";
 
@@ -277,10 +279,11 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
   }
 
   return (
-    <section className="hu-stack" aria-label="端口转发" data-testid="ssh-forwarding">
+    <section className="ssh-panel-stack" aria-label="端口转发" data-testid="ssh-forwarding">
       <div className="ssh-tunnel-toolbar">
         <Button
           variant="primary"
+          icon={Plus}
           disabled={!hosts.length}
           onClick={() => {
             setError("");
@@ -294,60 +297,54 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
       {runs.error && <p role="alert">{runs.error.message}</p>}
       {error && !editor && !deleting && <p role="alert">{error}</p>}
       {visibleRules?.length === 0 && <EmptyState title="尚未保存转发规则" />}
-      <ul className="ssh-transfer-list">
+      <ul className="ssh-rows">
         {visibleRules?.map((rule) => {
           const run = localRuns?.find(({ ruleId, revision }) => ruleId === rule.id && revision === rule.revision);
           const running = active(rule.id);
           const action = running ? "stop" : run?.state === "interrupted" ? "resume" : "start";
-          const label = action === "stop" ? (run?.state === "stop-failed" ? "重查释放" : "停止") : action === "resume" ? "恢复" : run?.state === "failed" ? "重试" : "启动";
+          const stopFailed = run?.state === "stop-failed";
+          const menu: MenuEntry[] = [
+            ...(run?.prompt ? [{ label: "核对主机指纹…", run: () => setReviewId(run.id) }] : []),
+            ...(!!rule.listenPort && run?.state === "failed" && /端口.*占用/.test(run.message ?? "") ? [{ label: "改用自动分配端口并启动", disabled: busy, run: () => void startWithAutomaticPort(rule) }] : []),
+            ...(onPlan && rule.resume ? [{ label: "断线恢复计划…", disabled: busy, run: () => void plan(rule) }] : []),
+            ...(run?.prompt || (onPlan && rule.resume) || (!!rule.listenPort && run?.state === "failed") ? (["separator"] as const) : []),
+            {
+              label: "编辑…",
+              run: () => {
+                setError("");
+                setEditor(rule);
+              },
+            },
+            {
+              label: "删除…",
+              danger: true,
+              run: () => {
+                setError("");
+                setDeleting(rule);
+              },
+            },
+          ];
           return (
-            <li key={rule.id} data-testid="ssh-forward-rule">
-              <strong>{rule.name}</strong>
-              <p>
-                {hosts.find(({ id }) => id === rule.hostId)?.name ?? rule.hostId} · {forwardLabels[rule.mode]}
-                {rule.relay === "shell" ? " · ViaShell" : ""}
-              </p>
-              <p>
-                {rule.mode === "remote" ? "远端申请监听" : "Engine 监听"}{" "}
-                <code>
-                  {FORWARD_BIND}
-                  {rule.listenPort ? `:${rule.listenPort}` : "（自动分配）"}
-                </code>{" "}
-                → {"target" in rule ? `${rule.mode === "remote" ? "本机" : "远端"} ${hostEndpoint(rule.target)}` : "SSH 出口 · 动态目的地"}
-              </p>
-              <RunningState run={run} />
-              <div className="ssh-workspace-controls">
-                <Button disabled={busy || run?.state === "stopping"} onClick={() => void change(`ssh.forwarding.runs.${action}`, { id: rule.id, expectedRevision: rule.revision })}>
-                  {label}
-                </Button>
-                {!!rule.listenPort && run?.state === "failed" && /端口.*占用/.test(run.message ?? "") && (
-                  <Button disabled={busy} onClick={() => void startWithAutomaticPort(rule)}>
-                    改用自动分配端口并启动
-                  </Button>
-                )}
-                {onPlan && rule.resume && (
-                  <Button disabled={busy} onClick={() => void plan(rule)}>
-                    断线恢复计划
-                  </Button>
-                )}
-                {run?.prompt && <Button onClick={() => setReviewId(run.id)}>核对主机指纹</Button>}
-                <Button
-                  onClick={() => {
-                    setError("");
-                    setEditor(rule);
-                  }}
-                >
-                  编辑
-                </Button>
-                <Button
-                  onClick={() => {
-                    setError("");
-                    setDeleting(rule);
-                  }}
-                >
-                  删除
-                </Button>
+            <li key={rule.id} className="ssh-rule" data-testid="ssh-forward-rule">
+              <div className="ssh-rule-name">
+                <strong>{rule.name}</strong>
+                <p className="muted">
+                  {hosts.find(({ id }) => id === rule.hostId)?.name ?? rule.hostId} · {forwardLabels[rule.mode]}
+                  {rule.relay === "shell" ? " · ViaShell" : ""}
+                </p>
+                <p className="muted">
+                  {rule.mode === "remote" ? "远端申请监听" : "Engine 监听"}{" "}
+                  <code>
+                    {FORWARD_BIND}
+                    {rule.listenPort ? `:${rule.listenPort}` : "（自动分配）"}
+                  </code>{" "}
+                  → {"target" in rule ? `${rule.mode === "remote" ? "本机" : "远端"} ${hostEndpoint(rule.target)}` : "SSH 出口 · 动态目的地"}
+                </p>
+                <RunningState run={run} />
               </div>
+              <ChoiceSwitch label={`${rule.name} 启用转发`} checked={running} disabled={busy || run?.state === "stopping"} onChange={() => void change(`ssh.forwarding.runs.${action}`, { id: rule.id, expectedRevision: rule.revision })} />
+              <FloatingMenu label={`操作 ${rule.name}`} entries={menu} />
+              {stopFailed && <span className="ssh-rule-note muted">尚未确认端口释放，再次切换会重查释放。</span>}
             </li>
           );
         })}

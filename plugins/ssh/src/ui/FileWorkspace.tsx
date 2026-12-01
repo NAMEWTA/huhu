@@ -1,4 +1,5 @@
-import { Button, EmptyState, PageHead } from "@huhu/ui";
+import { Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
+import { ArrowLeftRight, Archive, Bookmark, ExternalLink, FolderOpen, X, ArrowLeft, ArrowRight, ArrowUp, Search } from "lucide-react";
 import { host, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useState } from "react";
 import { sshFileWindowUrl } from "../shared/file-window.js";
@@ -8,6 +9,8 @@ import { FileTable } from "./FileTable.js";
 import { TransferCenter } from "./TransferCenter.js";
 import { FileBatchProvider, useFileBatch } from "./FileBatch.js";
 import { ArchiveTools } from "./ArchiveTools.js";
+import { FloatingMenu } from "./FloatingMenu.js";
+import { Toolbar } from "./Toolbar.js";
 import { useDevicePreferences } from "./device-preferences.js";
 import { shownFileEntries } from "./file-preferences.js";
 import { recordDirectoryMove, type DirectoryHistory, type DirectoryMove } from "./file-history.js";
@@ -94,22 +97,17 @@ export function AttachedFiles({
   }
 
   return (
-    <div>
+    <div className="ssh-attached-files" data-compact={compact || undefined}>
       {error && <p role="alert">{error}</p>}
       {session ? (
         <FilesPanel
           key={session.fileSessionId}
           session={session}
           title={title}
-          search
           compact={compact}
           onSftpReady={onSftpReady}
           followDirectory={followDirectory}
-          toolbar={
-            <Button loading={opening} disabled={session.state !== "ready"} onClick={() => void openIndependent()}>
-              {compact ? "在新页签打开独立文件视图" : "打开独立双栏"}
-            </Button>
-          }
+          openStandalone={{ label: compact ? "在新页签打开独立文件视图" : "打开独立双栏", busy: opening, disabled: session.state !== "ready", run: () => void openIndependent() }}
         />
       ) : (
         !error && <p role="status">正在绑定文件会话…</p>
@@ -128,6 +126,7 @@ function LocalFiles({ id }: { id: string }) {
   const [filter, setFilter] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [archive, setArchive] = useState(false);
   const picker = localPicker();
   const shown = shownFileEntries(where?.entries ?? [], filter, preferences);
   const batch = useFileBatch("local", where?.path ?? "", shown, loading);
@@ -152,14 +151,23 @@ function LocalFiles({ id }: { id: string }) {
     }
   }
   return (
-    <section aria-label="本机文件" {...batch.drop}>
-      <h2>本机文件</h2>
-      {batch.controls}
-      {picker && <ArchiveTools side="local" directory={where?.path ?? ""} entries={where?.entries ?? []} id={id} ready refresh={() => void navigate(parts)} />}
+    <section aria-label="本机文件" className="ssh-files" {...batch.drop}>
+      <h2 className="ssh-files-title">本机文件</h2>
       {picker ? (
         <>
-          <div className="ssh-workspace-controls">
-            <Button
+          <div className="ssh-address">
+            <div className="ssh-address-history" role="group" aria-label="本机目录导航">
+              <IconButton className="ssh-tool-button" icon={ArrowLeft} label="后退本机目录" disabled={loading || history.back.length === 0} onClick={() => void navigate(history.back.at(-1)!, undefined, "back")} />
+              <IconButton className="ssh-tool-button" icon={ArrowRight} label="前进本机目录" disabled={loading || history.forward.length === 0} onClick={() => void navigate(history.forward.at(-1)!, undefined, "forward")} />
+              <IconButton className="ssh-tool-button" icon={ArrowUp} label="返回上级" disabled={loading || parts.length === 0} onClick={() => void navigate(parts.slice(0, -1))} />
+            </div>
+            <code className="ssh-local-path" title={where?.path}>
+              {where?.path ?? "未选择本机目录"}
+            </code>
+            <IconButton
+              className="ssh-tool-button"
+              icon={FolderOpen}
+              label="选择本机目录"
               disabled={loading}
               onClick={() =>
                 void picker("directory")
@@ -168,53 +176,44 @@ function LocalFiles({ id }: { id: string }) {
                   })
                   .catch(() => setError("无法打开本机目录选择器"))
               }
-            >
-              选择本机目录
-            </Button>
-            <Button disabled={loading || history.back.length === 0} onClick={() => void navigate(history.back.at(-1)!, undefined, "back")}>
-              返回目录
-            </Button>
-            <Button disabled={loading || history.forward.length === 0} onClick={() => void navigate(history.forward.at(-1)!, undefined, "forward")}>
-              前进目录
-            </Button>
-            <Button disabled={loading || parts.length === 0} onClick={() => void navigate(parts.slice(0, -1))}>
-              返回上级
-            </Button>
-            {where && (
-              <Button disabled={loading || bookmarks.some(({ path }) => path === where.path)} onClick={() => setBookmarks([...bookmarks, { path: where.path, parts }])}>
-                收藏本机目录
-              </Button>
-            )}
+            />
           </div>
+          <Toolbar label="本机文件操作">
+            <label className="ssh-file-search ssh-local-filter">
+              <Search size={14} aria-hidden />
+              <input type="search" aria-label="筛选本机目录" placeholder="筛选本机目录" value={filter} onChange={(event) => setFilter(event.target.value)} />
+            </label>
+            <FloatingMenu
+              label="本机书签"
+              icon={Bookmark}
+              disabled={!where}
+              entries={[
+                {
+                  label: where && bookmarks.some(({ path }) => path === where.path) ? "删除当前目录书签" : "添加当前目录书签",
+                  run: () => where && setBookmarks(bookmarks.some(({ path }) => path === where.path) ? bookmarks.filter(({ path }) => path !== where.path) : [...bookmarks, { path: where.path, parts }]),
+                },
+                ...(bookmarks.length ? (["separator", ...bookmarks.map(({ path, parts }) => ({ label: path, run: () => void navigate(parts) }))] as const) : []),
+              ]}
+            />
+            <IconButton className="ssh-tool-button" icon={Archive} label="本机 ZIP 归档" disabled={!where} onClick={() => setArchive(true)} />
+          </Toolbar>
           {error && <p role="alert">{error}</p>}
-          {where && (
-            <>
-              <p>
-                <code>{where.path}</code>
-              </p>
-              <label>
-                筛选本机目录 <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} />
-              </label>
-              {bookmarks.length > 0 && (
-                <div className="ssh-workspace-controls" aria-label="本机书签">
-                  {bookmarks.map(({ path, parts }) => (
-                    <Button disabled={loading} key={path} onClick={() => void navigate(parts)}>
-                      {path}
-                    </Button>
-                  ))}
-                </div>
-              )}
+          {batch.controls}
+          <div className="ssh-file-list">
+            {where && (
               <FileTable
                 caption="本机目录项目"
                 entries={shown}
                 selection={batch.selection}
                 disabled={loading}
+                compact
                 onOpen={(entry) => {
                   if (entry.type === "dir") void navigate([...parts, entry.name]);
                 }}
               />
-            </>
-          )}
+            )}
+          </div>
+          {archive && <ArchiveTools side="local" directory={where?.path ?? ""} entries={where?.entries ?? []} id={id} ready refresh={() => void navigate(parts)} onClose={() => setArchive(false)} />}
         </>
       ) : (
         <p>系统目录选取可在桌面应用中使用。</p>
@@ -280,23 +279,31 @@ export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { ac
       {!transfers && !current && !sessions.isPending && <EmptyState title="原文件会话已结束" />}
       {current && (
         <section hidden={transfers} data-file-session-id={selectedId} data-connection-id={current.connectionId} data-testid="ssh-independent-files" aria-label={current.name}>
-          <p>
-            <code>{source(current)}</code> · <span role="status">{current.state === "ready" ? "原连接在线" : "原连接已断开，远端操作已停用"}</span>
-          </p>
-          {current.shellId && (
-            <p>
-              来源 Shell <code>{current.shellId}</code>
-            </p>
-          )}
-          <div className="ssh-workspace-controls">
-            {panes.length > 0 && <Button onClick={() => setReverse(!reverse)}>交换左右位置</Button>}
-            {onClose && !host() && (
-              <a href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: selectedId })} target="_blank" rel="noopener noreferrer">
-                在浏览器新标签页打开
-              </a>
+          <header className="ssh-file-session">
+            <code>{source(current)}</code>
+            <span role="status">{current.state === "ready" ? "原连接在线" : "原连接已断开，远端操作已停用"}</span>
+            {current.shellId && (
+              <span className="muted">
+                来源 Shell <code>{current.shellId}</code>
+              </span>
             )}
-            <Button onClick={() => void close()}>{current.source === "external" ? "关闭外部文件会话" : "关闭独立文件视图"}</Button>
-          </div>
+            <div className="ssh-file-session-actions">
+              {panes.length > 0 && <IconButton className="ssh-tool-button" icon={ArrowLeftRight} label="交换左右位置" onClick={() => setReverse(!reverse)} />}
+              {onClose && !host() && (
+                <a
+                  className="hu-icon-btn ssh-tool-button"
+                  href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: selectedId })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="在浏览器新标签页打开"
+                  title="在浏览器新标签页打开"
+                >
+                  <ExternalLink size={15} aria-hidden />
+                </a>
+              )}
+              <IconButton className="ssh-tool-button" icon={X} label={current.source === "external" ? "关闭外部文件会话" : "关闭独立文件视图"} onClick={() => void close()} />
+            </div>
+          </header>
           {panes.length > 0 && (localPicker() ? <FileBatchProvider session={current}>{panes}</FileBatchProvider> : <div className="ssh-file-columns">{panes}</div>)}
         </section>
       )}
