@@ -38,18 +38,27 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     await call(page, "settings.update", { patch: { editor: { autosave: false } } });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const notes = page.getByTestId("notes-module");
-    await notes.getByText("Wiki", { exact: true }).first().click();
-    const wiki = page.getByRole("region", { name: "Wiki", exact: true });
+    await notes.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: /^Wiki/ }).click();
+    const wiki = page.getByRole("tabpanel", { name: "Wiki", exact: true });
     await wiki.getByRole("button", { name: "立即更新" }).click();
     await expect(wiki.getByRole("heading", { name: "构建状态" })).toBeVisible();
     await expect.poll(status).toMatchObject({ lastSuccessful: { manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } } });
-    await wiki.getByText("Wiki 首页", { exact: true }).first().click();
-    await wiki.getByRole("row").filter({ hasText: "铜湾" }).click();
-    await wiki.getByRole("button", { name: /打开来源 1/ }).click();
-    const sidebar = wiki.getByRole("complementary", { name: "引用来源" });
+    const directory = wiki.getByRole("navigation", { name: "Wiki 目录" });
+    await expect(wiki.getByRole("list", { name: "构建阶段" })).toContainText("Validate / Publish");
+    await expect(wiki.getByText(/模型用量 .* tokens/)).toBeVisible();
+    await directory.getByRole("button", { name: "首页 _index" }).click();
+    await expect(wiki.getByRole("heading", { name: "Wiki 首页" })).toBeVisible();
+    await directory.getByRole("button", { name: "铜湾", exact: true }).click();
+    await expect(wiki.getByRole("article", { name: "铜湾" })).toContainText("Current picture");
+    await wiki
+      .getByRole("button", { name: /打开来源 1/ })
+      .first()
+      .click();
+    const sidebar = page.getByRole("dialog", { name: "引用来源" });
     await expect(sidebar.getByText("铜湾目前开放。", { exact: true })).toBeVisible();
     await expect(sidebar.getByText(/引用修订 r-/)).toBeVisible();
     await expect(sidebar.getByTestId("readonly-property-panel")).toBeVisible();
+    await sidebar.getByRole("button", { name: "关闭来源", exact: true }).click();
     const pathText = await wiki.locator("article .notes-wiki-path").innerText();
     const rel = pathText.split(" · ")[0]!;
     await wiki.getByRole("button", { name: "打开笔记编辑" }).click();

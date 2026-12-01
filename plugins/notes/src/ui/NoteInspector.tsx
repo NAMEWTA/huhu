@@ -1,8 +1,7 @@
 import type { OutlineHeading } from "@huhu/editor/rich";
-import { Button, EmptyState, FileIcon, IconButton } from "@huhu/ui";
+import { Button, ChoiceSegmented, EmptyState, FileIcon, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
-import { ChoiceSegmented } from "@huhu/ui";
 import { CommentsHost } from "./comments/CommentsHost.js";
 import { KnowledgeSources } from "./KnowledgeSources.js";
 import { n } from "./i18n.js";
@@ -68,7 +67,7 @@ export function NoteInspector({
       <div className="hu-knowledge-inspector-nav">
         <ChoiceSegmented label="详情分区" value={tab} onChange={(id) => setTab(id as Tab)} items={(Object.keys(labels) as Tab[]).map((id) => ({ id, label: labels[id] }))} />
       </div>
-      <div className="notes-inspector-scroll" aria-label={title}>
+      <div className="notes-inspector-scroll" role="tabpanel" aria-label={title} tabIndex={0}>
         {tab === "outline" ? (
           headings.length ? (
             <div className="notes-outline">

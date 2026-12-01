@@ -7,7 +7,8 @@ import { knowledgeRecordStep } from "../knowledge/catalog.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { deniesAdmission, knowledgeIsolated, tombstones } from "../knowledge/tombstones.js";
 import { evidenceRef } from "./pipeline.js";
-import { generatedBlocks, pageRef, PREFIX, type WikiStore } from "./store.js";
+import { generatedBlocks } from "../../shared/wiki.js";
+import { pageRef, PREFIX, type WikiStore } from "./store.js";
 
 const absent = () => errors.notFound("资料不存在或不可访问");
 

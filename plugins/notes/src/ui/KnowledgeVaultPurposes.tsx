@@ -1,5 +1,5 @@
 import { KnowledgePurpose, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeVaultPurposeRule } from "@huhu/contracts";
-import { Button, DataTable, Dialog, Field, Select, type DataTableColumn } from "@huhu/ui";
+import { Badge, Button, DataTable, Dialog, Field, Select, type DataTableColumn } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 
@@ -22,7 +22,9 @@ const columns: DataTableColumn<KnowledgeVaultPurposeRule>[] = [
   ...KnowledgePurpose.options.map((purpose) => ({
     id: purpose,
     header: knowledgePurposeLabels[purpose],
-    cell: (rule: KnowledgeVaultPurposeRule) => (rule.permissions[purpose] === undefined ? (rule.path === null ? "默认关闭" : "继承") : rule.permissions[purpose] ? "开启" : "关闭"),
+    cell: (rule: KnowledgeVaultPurposeRule) => (
+      <Badge tone={rule.permissions[purpose] ? "success" : "neutral"}>{rule.permissions[purpose] === undefined ? (rule.path === null ? "默认关闭" : "继承") : rule.permissions[purpose] ? "开启" : "关闭"}</Badge>
+    ),
   })),
 ];
 
@@ -42,18 +44,27 @@ export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
   const rows = rules ? [rules.find((rule) => rule.path === null) ?? vaultRule, ...rules.filter((rule) => rule.path !== null)] : [];
   return (
     <section className="notes-knowledge-notes-section" aria-label="资料范围与用途">
-      <h3>资料范围与用途</h3>
-      <p>范围只包含当前 Vault。文件明确设置的用途优先。关闭一项目录用途后，继承该用途的下级目录与文件会立即停止使用。</p>
+      <div className="knowledge-toolbar">
+        <h3>资料范围与用途</h3>
+        {writable && data && (
+          <div className="knowledge-toolbar-end">
+            <Button onClick={() => setEditing({ revision: data.revision })}>添加目录用途…</Button>
+          </div>
+        )}
+      </div>
+      <p className="knowledge-meta">范围只包含当前 Vault。文件明确设置的用途优先。关闭一项目录用途后，继承该用途的下级目录与文件会立即停止使用。</p>
       {policy.error && <p role="alert">{policy.error.message}</p>}
-      <DataTable
-        label="资料范围与用途"
-        rows={rows}
-        rowKey={(rule) => rule.path ?? ""}
-        columns={columns}
-        loading={policy.isLoading}
-        {...(writable && data && { onSelect: (rule: KnowledgeVaultPurposeRule) => setEditing({ rule, revision: data.revision }) })}
-      />
-      {writable && data && <Button onClick={() => setEditing({ revision: data.revision })}>添加目录用途…</Button>}
+      <div className="knowledge-table-card">
+        <DataTable
+          label="资料范围与用途"
+          rows={rows}
+          rowKey={(rule) => rule.path ?? ""}
+          columns={columns}
+          density="compact"
+          loading={policy.isLoading}
+          {...(writable && data && { onSelect: (rule: KnowledgeVaultPurposeRule) => setEditing({ rule, revision: data.revision }) })}
+        />
+      </div>
       {editing && (
         <VaultPurposeForm
           {...editing}
@@ -126,6 +137,7 @@ function VaultPurposeForm({ rule, revision, close, saved }: { rule?: KnowledgeVa
     >
       <form
         id={id}
+        className="knowledge-stack"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -139,7 +151,7 @@ function VaultPurposeForm({ rule, revision, close, saved }: { rule?: KnowledgeVa
         <Field label="授权作用域 ID（可选）" htmlFor={id + "-scope"}>
           <input className="hu-input" id={id + "-scope"} value={scopeId} onChange={(event) => setScopeId(event.target.value)} />
         </Field>
-        <fieldset>
+        <fieldset className="notes-knowledge-fields">
           <legend>用途</legend>
           {KnowledgePurpose.options.map((purpose) => (
             <Field key={purpose} label={knowledgePurposeLabels[purpose]} htmlFor={id + "-" + purpose}>

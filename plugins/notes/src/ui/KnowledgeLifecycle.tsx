@@ -1,7 +1,7 @@
-import type { KnowledgeCapabilityOutput, KnowledgeReadItem, KnowledgeRef } from "@huhu/contracts";
-import { Button, DateTimeField, Dialog } from "@huhu/ui";
+import { decodeKnowledgeRef, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
+import { Badge, Banner, Button, DataTable, DateTimeField, Dialog, EmptyState, Field, Select } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 type Cleanup = KnowledgeCapabilityOutput<"memory.cleanup.read">;
 type Preview = Extract<KnowledgeCapabilityOutput<"memory.forget">, { mode: "preview" }>;
@@ -24,24 +24,45 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 function CleanupSteps({ steps }: { steps: Cleanup["cleanup"] }) {
   return (
-    <ul>
-      {steps.map((step) => (
-        <li key={step.kind}>
-          {categories[step.kind]} · {states[step.state]}
-          {step.count ? `（${step.count}）` : ""}
-          {step.reason ? ` · ${step.reason}` : ""}
-        </li>
-      ))}
-    </ul>
+    <div className="knowledge-table-card">
+      <DataTable
+        label="清理范围"
+        density="compact"
+        rows={steps}
+        rowKey={({ kind }) => kind}
+        columns={[
+          { id: "category", header: "范围", cell: ({ kind }) => categories[kind] },
+          { id: "count", header: "数量", width: 60, cell: ({ count }) => count },
+          {
+            id: "state",
+            header: "状态",
+            width: 124,
+            cell: ({ state, reason }) => (
+              <span title={reason}>
+                <Badge tone={state === "failed" ? "danger" : state === "cleared" ? "success" : "neutral"}>{states[state]}</Badge>
+              </span>
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }
 
-export function ForgetMemory({ item, close, forgotten }: { item: KnowledgeReadItem; close(): void; forgotten(id: string): void }) {
+type SourceAction = (path: string, action: "purposes" | "delete") => void;
+
+export function ForgetMemory({ item, close, forgotten, sourceAction }: { item: KnowledgeReadItem; close(): void; forgotten(id: string): void; sourceAction: SourceAction }) {
   const api = useEngine();
   const cancel = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState<Preview>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const modeName = useId();
+  const [mode, setMode] = useState<"forget" | "purposes" | "delete">("forget");
+  const sourceRefs = item.sourceRefs.filter((ref) => decodeKnowledgeRef(ref).kind === "source");
+  const [selected, setSelected] = useState<string>(sourceRefs[0] ?? "");
+  const source = useCapability<KnowledgeCapabilityOutput<"knowledge.read">>("knowledge.read", { ref: selected }, { enabled: mode !== "forget" && !!selected });
+  const sourcePath = source.error ? undefined : source.data?.path;
   useEffect(() => {
     const abort = new AbortController();
     void api.call<Preview>("memory.forget", { mode: "preview", ref: item.ref }, { write: true, signal: abort.signal }).then(setPreview, (failure) => {
@@ -51,6 +72,7 @@ export function ForgetMemory({ item, close, forgotten }: { item: KnowledgeReadIt
   }, [api, item.ref]);
 
   async function apply() {
+    if (busy || !preview) return;
     setBusy(true);
     setError(null);
     try {
@@ -66,6 +88,7 @@ export function ForgetMemory({ item, close, forgotten }: { item: KnowledgeReadIt
     <Dialog
       open
       title="遗忘记忆"
+      wide
       initialFocusRef={cancel}
       onClose={() => {
         if (!busy) close();
@@ -76,14 +99,79 @@ export function ForgetMemory({ item, close, forgotten }: { item: KnowledgeReadIt
           <Button ref={cancel} disabled={busy} onClick={close}>
             取消
           </Button>
-          <Button variant="danger" loading={busy} disabled={!preview || busy} onClick={() => void apply()}>
-            确认遗忘
-          </Button>
+          {mode === "forget" ? (
+            <Button variant="danger" loading={busy} disabled={!preview || busy} onClick={() => void apply()}>
+              确认遗忘
+            </Button>
+          ) : (
+            <Button
+              variant={mode === "delete" ? "danger" : "primary"}
+              disabled={!sourcePath}
+              onClick={() => {
+                if (sourcePath) {
+                  close();
+                  sourceAction(sourcePath, mode);
+                }
+              }}
+            >
+              {mode === "delete" ? "打开删除确认" : "打开来源用途"}
+            </Button>
+          )}
         </>
       }
     >
-      <p>提交后立即阻断这条记忆、历史版本和相关派生内容，随后清理本地副本。原始笔记与系统回收站里的文件保留在原处。</p>
-      {preview ? <CleanupSteps steps={preview.cleanup} /> : !error && <p role="status">正在核对清理范围…</p>}
+      <div className="knowledge-stack">
+        <fieldset className="knowledge-stack">
+          <legend className="knowledge-visually-hidden">操作对象</legend>
+          {(
+            [
+              ["forget", "遗忘这条知识", "记忆和历史修订立即失效，来源文件及会话原件保留。"],
+              ["purposes", "停止来源用途", "保留记忆，在来源侧栏调整提取和 Wiki 等用途。"],
+              ["delete", "删除原文件", "在文件删除对话框确认移到系统回收站。"],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <label key={value} className="knowledge-choice" data-selected={mode === value || undefined}>
+              <input type="radio" name={modeName} checked={mode === value} disabled={busy || (value !== "forget" && !sourceRefs.length)} onChange={() => setMode(value)} />
+              <span>
+                <strong>{label}</strong>
+                <span className="knowledge-meta">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {mode === "forget" ? (
+          <>
+            <Banner tone="danger">遗忘会立即阻断读取和再提取，并清理本地派生副本。此操作不能撤销。</Banner>
+            <section className="knowledge-stack">
+              <h3>立即失效</h3>
+              <p>当前记忆、历史、检索和相关派生内容在提交成功时同步阻断。</p>
+            </section>
+            <section className="knowledge-stack">
+              <h3>后台清理</h3>
+              {preview ? <CleanupSteps steps={preview.cleanup} /> : !error && <p role="status">正在核对清理范围…</p>}
+            </section>
+            <section className="knowledge-stack">
+              <h3>外部副本</h3>
+              <p>外部备份、已发送内容与第三方日志由副本持有方管理。</p>
+            </section>
+          </>
+        ) : (
+          <>
+            {sourceRefs.length > 1 && (
+              <Field label="来源修订">
+                <Select aria-label="来源修订" value={selected} onChange={(event) => setSelected(event.target.value)}>
+                  {sourceRefs.map((ref, index) => (
+                    <option key={ref} value={ref}>
+                      来源 {index + 1} · {decodeKnowledgeRef(ref).revision.slice(0, 14)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            {source.error ? <Banner>{message(source.error)}</Banner> : source.isLoading ? <p role="status">核对来源文件…</p> : sourcePath ? <p>{sourcePath}</p> : <p>此引用没有可操作的原文件。</p>}
+          </>
+        )}
+      </div>
     </Dialog>
   );
 }
@@ -101,7 +189,7 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
   if (list.error) return <p role="alert">{message(list.error)}</p>;
   return (
     <section aria-label="遗忘记录" className="notes-wiki-content">
-      {!current && !list.isLoading && <p>没有遗忘记录。</p>}
+      {!current && !list.isLoading && <EmptyState title="没有遗忘记录" />}
       {(list.data?.length ?? 0) > 1 && (
         <ul>
           {list.data?.map((report) => (
@@ -112,10 +200,12 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
         </ul>
       )}
       {current && (
-        <div className="notes-knowledge-memory-detail">
+        <div className="knowledge-card">
+          <Badge tone="danger">墓碑</Badge>
           <h3>遗忘清理</h3>
           <p role="status">已阻断读取 · 删除代次 {current.deletionEpoch}</p>
           <CleanupSteps steps={current.cleanup} />
+          <p className="knowledge-meta">外部备份、已发送内容与第三方日志仍由副本持有方管理。</p>
           {current.cleanup.some(({ state }) => state === "pending" || state === "failed") && (
             <Button
               onClick={() => {
@@ -135,24 +225,51 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
 
 export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef; select(ref: KnowledgeRef): void }) {
   const timeline = useCapability<KnowledgeCapabilityOutput<"memory.timeline">>("memory.timeline", { ref: reference });
+  const [effective, setEffective] = useState<string | null>(null);
+  const [known, setKnown] = useState<string | null>(null);
+  if (timeline.error) return <Banner tone="danger">{message(timeline.error)}</Banner>;
+  if (!timeline.data) return <p role="status">正在读取修订…</p>;
+  const rows = timeline.data;
+  const now = new Date().toISOString();
+  const at = Date.parse(effective ?? known ?? now);
+  const knownAt = Date.parse(known ?? now);
+  const bounds = rows.flatMap((row) => [row.validFrom, row.validTo].filter((value): value is string => !!value).map(Date.parse));
+  const day = 24 * 60 * 60 * 1000;
+  const first = Math.min(at, ...bounds) - day;
+  const last = Math.max(at, ...bounds) + day;
+  const offset = (value: number) => ((value - first) * 100) / (last - first);
+  const answer = [...rows]
+    .filter((row) => (!row.validFrom || Date.parse(row.validFrom) <= at) && (!row.validTo || at < Date.parse(row.validTo)) && Date.parse(row.recordedAt) <= knownAt && (!row.supersededAt || knownAt < Date.parse(row.supersededAt)))
+    .sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt))[0];
   return (
-    <details>
-      <summary>时间线</summary>
-      {timeline.error && <p role="alert">{message(timeline.error)}</p>}
-      <ul>
-        {timeline.data?.map((row) => (
-          <li key={row.ref}>
-            <Button onClick={() => select(row.ref)}>获知于 {row.recordedAt}</Button>
-            <p>
-              有效范围 {row.validFrom ?? "未指定"} 至 {row.validTo ?? "未指定"}
-              {row.supersededAt ? ` · 此版本替代于 ${row.supersededAt}` : ""}
+    <div className="knowledge-stack">
+      <div className="notes-knowledge-fields">
+        <TimeQueryField label="生效时点" value={effective} set={setEffective} />
+        <TimeQueryField label="获知时点" value={known} set={setKnown} />
+      </div>
+      {(effective || known) && <Banner tone="blue">{answer ? "匹配修订 " + decodeKnowledgeRef(answer.ref).revision : "此时点没有匹配的修订。"}</Banner>}
+      {rows.map((row) => {
+        const start = offset(row.validFrom ? Date.parse(row.validFrom) : first);
+        const end = offset(row.validTo ? Date.parse(row.validTo) : last);
+        return (
+          <section className="knowledge-card" key={row.ref} data-picture={row.ref === answer?.ref || undefined}>
+            <Button variant="ghost" onClick={() => select(row.ref)}>
+              {decodeKnowledgeRef(row.ref).revision} · 获知于 {timestamp(row.recordedAt)}
+            </Button>
+            <div className="knowledge-timeline-range" aria-hidden>
+              <span style={{ marginInlineStart: start + "%", inlineSize: Math.max(1, end - start) + "%" }} />
+            </div>
+            <p className="knowledge-meta">
+              有效 {row.validFrom ? timestamp(row.validFrom) : "未指定"} 至 {row.validTo ? timestamp(row.validTo) : "未设结束"}
             </p>
-          </li>
-        ))}
-      </ul>
-    </details>
+            {row.supersededAt && <p className="knowledge-meta">被替代于 {timestamp(row.supersededAt)}</p>}
+          </section>
+        );
+      })}
+    </div>
   );
 }
+const timestamp = (value: string) => new Date(value).toLocaleString();
 
 export function TimeQueryField({ label, value, set }: { label: string; value: string | null; set(value: string | null): void }) {
   return (
@@ -190,7 +307,7 @@ export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
     }
   };
   return (
-    <div className="notes-knowledge-memory-bar">
+    <div className="knowledge-toolbar knowledge-notice-bar">
       <p role="status">恢复的知识已隔离。无法证明旧备份含有后续全部删除记录。</p>
       <Button onClick={() => setConfirm(true)}>核对恢复治理</Button>
       {confirm && (

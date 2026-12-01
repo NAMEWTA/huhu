@@ -4,7 +4,8 @@ import { KnowledgeAccessResource, KnowledgeEvidence, KnowledgeRevision, Knowledg
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter, patchFrontmatter, replaceBody, type OpStep } from "@huhu/vault";
 import { z } from "zod";
-import { GeneratedEnd, GeneratedStart, generatedBlocks, wikiPage, PREFIX as WIKI } from "../wiki/store.js";
+import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki.js";
+import { wikiPage, PREFIX as WIKI } from "../wiki/store.js";
 import { knowledgeAccessResourceStep } from "./access.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";

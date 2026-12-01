@@ -17,10 +17,10 @@ import { safeKnowledgeText, scopeMatches } from "../knowledge/memory.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
 import type { SearchDocument } from "../knowledge/search.js";
-import type { WikiPages } from "../../shared/wiki.js";
+import { generatedBlocks, type WikiPages } from "../../shared/wiki.js";
 import { deniesFragment, knowledgeIsolated, tombstones } from "../knowledge/tombstones.js";
 import { evidenceRef } from "./pipeline.js";
-import { evidenceAuthority, generatedBlocks, pageRef, PREFIX, type WikiPage, type WikiPublication, type WikiStore } from "./store.js";
+import { evidenceAuthority, pageRef, PREFIX, type WikiPage, type WikiPublication, type WikiStore } from "./store.js";
 
 const absent = () => errors.notFound("资料不存在或不可访问");
 const missing = { state: "missing", checkedAt: null, manifestRevision: null, processedThrough: null, reason: "never_built" } as const;
@@ -150,6 +150,8 @@ export class WikiReader {
             ...(checks.get(id) && { checkedReason: checks.get(id) }),
             ...(page.history.at(-2) && { previousRevision: page.history.at(-2)!.revision }),
             ...(page.override && { override: true as const }),
+            conflictCount: page.facts.filter(({ check, evidence }) => check === "disputed" || evidence.some(({ relation }) => relation === "contradicts")).length + Number(!!page.override),
+            gapCount: page.category === "open-question" ? page.questions.filter(({ state }) => state !== "resolved").length : 0,
           },
         ];
       }),

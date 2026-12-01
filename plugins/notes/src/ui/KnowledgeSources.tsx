@@ -1,6 +1,7 @@
 import { KnowledgePurpose, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
-import { Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
+import { Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, FormDialog, Select, type BadgeTone, type DataTableColumn } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { Database, Plus, RefreshCw } from "lucide-react";
 import { useId, useState } from "react";
 import type { WikiPages } from "../shared/wiki.js";
 import { KnowledgeReference } from "./KnowledgeSearch.js";
@@ -28,11 +29,16 @@ function sourceLabel(source: Source) {
   return locator.producerId + " · " + locator.externalId;
 }
 
-const columns: DataTableColumn<Source>[] = [
-  { id: "name", header: "来源", cell: (source) => sourceLabel(source) },
-  { id: "coverage", header: "解析覆盖", width: 112, cell: (source) => coverage[source.coverage.state] },
-  { id: "state", header: "授权", width: 112, cell: (source) => (source.admittedHash !== source.contentHash ? "待接纳" : Object.values(source.permissions).some(Boolean) ? "已设用途" : "无开放用途") },
+const coverageTone: Record<KnowledgeSource["coverage"]["state"], BadgeTone> = { "raw-only": "neutral", "text-ready": "blue", "partially-parsed": "warning", extracted: "success", failed: "danger", unsupported: "neutral" };
+const fileColumns: DataTableColumn<Source>[] = [
+  { id: "name", header: "文件", cell: (source) => <code>{sourceLabel(source)}</code> },
+  { id: "coverage", header: "覆盖状态", width: 124, cell: (source) => <Badge tone={coverageTone[source.coverage.state]}>{coverage[source.coverage.state]}</Badge> },
+  { id: "detail", header: "说明", cell: (source) => source.coverage.missing[0]?.reason ?? (source.admittedHash !== source.contentHash ? "待核对与接纳" : "—") },
+  { id: "rev", header: "版本", width: 92, cell: (source) => <code title={source.sourceRevision}>{source.sourceRevision.slice(0, 10)}</code> },
 ];
+const sessionPurposes = { evidence: "读取", retain: "留存", extract: "提取", wiki: "Wiki", model: "模型" } as const;
+type SessionPurpose = keyof typeof sessionPurposes;
+type SessionSource = Source & { locator: Extract<Source["locator"], { kind: "session" }> };
 
 export function KnowledgeSources({ writable, path }: { writable: boolean; path?: string | undefined }) {
   const api = useEngine();
@@ -41,6 +47,8 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
   const [cursor, setCursor] = useState<string>();
   const [selected, setSelected] = useState<string>();
   const [editing, edit] = useState(false);
+  const [sessionChange, setSessionChange] = useState<{ purpose: SessionPurpose; checked: boolean }>();
+  const model = useCapability<{ configured: boolean }>("knowledge.model.read", {}, { enabled: canWrite && !path });
   const [readError, setReadError] = useState("");
   const [reference, setReference] = useState<KnowledgeCapabilityOutput<"knowledge.read">["ref"]>();
   const list = useCapability<SourceList>("knowledge.sources.list", { ...(path && { path }), ...(cursor && { cursor }), limit: path ? 1 : 20 });
@@ -72,72 +80,180 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
     }
   });
 
+  const visible = list.error ? [] : (list.data?.sources ?? []);
+  const files = visible.filter(({ locator }) => locator.kind !== "session");
+  const sessions = visible.filter((row): row is SessionSource => row.locator.kind === "session");
+  const machines = new Map<string, SessionSource[]>();
+  for (const row of sessions) {
+    const { coreId, machine, provider } = row.locator.session;
+    const key = JSON.stringify([coreId, machine, provider]);
+    const group = machines.get(key);
+    if (group) group.push(row);
+    else machines.set(key, [row]);
+  }
+  const selectSource = (row: Source) => {
+    setReference(undefined);
+    setSelected(row.sourceId);
+  };
   return (
-    <div className={path ? "notes-knowledge-notes-section" : "notes-knowledge-memory-grid"}>
+    <div className={path ? "notes-knowledge-notes-section" : "notes-wiki-content"}>
       {!path && (
-        <div>
-          <KnowledgeVaultPurposes writable={canWrite} />
-          <div className="notes-knowledge-memory-actions">
-            {canWrite && (
-              <Button
-                onClick={() => {
-                  setSelected(undefined);
-                  edit(true);
-                }}
-              >
-                登记文件…
+        <>
+          <div className="knowledge-toolbar">
+            <h2>来源</h2>
+            <div className="knowledge-toolbar-end">
+              <Button icon={RefreshCw} onClick={refresh}>
+                刷新来源
               </Button>
-            )}
-            <Button onClick={refresh}>刷新来源</Button>
+              {canWrite && (
+                <Button
+                  icon={Plus}
+                  variant="primary"
+                  onClick={() => {
+                    setSelected(undefined);
+                    setSessionChange(undefined);
+                    edit(true);
+                  }}
+                >
+                  登记文件…
+                </Button>
+              )}
+            </div>
           </div>
-          {list.error && <p role="alert">{list.error.message}</p>}
-          <DataTable
-            label="知识来源"
-            rows={list.error ? [] : (list.data?.sources ?? [])}
-            columns={columns}
-            rowKey={(row) => row.sourceId}
-            loading={list.isLoading}
-            onSelect={(row) => {
-              setReference(undefined);
-              setSelected(row.sourceId);
-            }}
-            selectedKey={selected ?? null}
-            empty={<EmptyState title="没有可见来源" />}
-          />
-          {list.data?.nextCursor && (
-            <Button
-              onClick={() => {
-                setSelected(undefined);
-                setCursor(list.data?.nextCursor);
-              }}
-            >
-              下一页
-            </Button>
+          <KnowledgeVaultPurposes writable={canWrite} />
+          <section className="knowledge-stack">
+            <h3>解析覆盖</h3>
+            {list.error && <Banner tone="danger">{list.error.message}</Banner>}
+            <div className="knowledge-table-card">
+              <DataTable
+                label="解析覆盖"
+                rows={files}
+                columns={fileColumns}
+                rowKey={(row) => row.sourceId}
+                loading={list.isLoading}
+                density="compact"
+                onSelect={selectSource}
+                onOpen={selectSource}
+                selectedKey={selected ?? null}
+                empty={<EmptyState icon={Database} title="没有可见的登记资料" />}
+              />
+            </div>
+          </section>
+          <section className="knowledge-stack">
+            <h3>会话来源</h3>
+            {sessions.length ? (
+              <div className="knowledge-table-card">
+                <DataTable<SessionSource>
+                  label="会话来源"
+                  density="compact"
+                  groups={[...machines].map(([key, rows]) => {
+                    const { machine, provider } = rows[0]!.locator.session;
+                    return {
+                      id: key,
+                      label: (
+                        <>
+                          <Badge>{machine}</Badge> {provider}
+                        </>
+                      ),
+                      rows,
+                    };
+                  })}
+                  columns={[
+                    { id: "session", header: "会话", cell: ({ locator }) => locator.session.sessionId },
+                    ...Object.entries(sessionPurposes).map(([value, label]) => {
+                      const purpose = value as SessionPurpose;
+                      return {
+                        id: purpose,
+                        header: label,
+                        width: 68,
+                        cell: (row: SessionSource) => {
+                          const checked = purpose === "retain" ? row.retain : row.permissions[purpose] === true;
+                          return (
+                            <span onClick={(event) => event.stopPropagation()}>
+                              <ChoiceSwitch
+                                checked={checked}
+                                label={row.locator.session.sessionId + " " + label}
+                                disabled={!canWrite || (purpose === "model" && !checked && !model.data?.configured)}
+                                onChange={(next) => {
+                                  selectSource(row);
+                                  setSessionChange({ purpose, checked: next });
+                                  edit(true);
+                                }}
+                              />
+                            </span>
+                          );
+                        },
+                      };
+                    }),
+                  ]}
+                  rowKey={(row) => row.sourceId}
+                  onSelect={selectSource}
+                  onOpen={selectSource}
+                  selectedKey={selected ?? null}
+                />
+              </div>
+            ) : (
+              !list.isLoading && <EmptyState icon={Database} title="没有可见的会话来源" />
+            )}
+          </section>
+          {(cursor || list.data?.nextCursor) && (
+            <div className="knowledge-toolbar">
+              {cursor && (
+                <Button
+                  onClick={() => {
+                    setSelected(undefined);
+                    setCursor(undefined);
+                  }}
+                >
+                  返回第一页
+                </Button>
+              )}
+              {list.data?.nextCursor && (
+                <Button
+                  onClick={() => {
+                    setSelected(undefined);
+                    setCursor(list.data?.nextCursor);
+                  }}
+                >
+                  下一页
+                </Button>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
       {path && !source && !list.error && list.data && <p>当前文件没有登记用途。</p>}
       {path && list.error && <p role="alert">{list.error.message}</p>}
       {source && (
-        <section className="notes-knowledge-notes-section" aria-label="来源详情">
-          {path ? <h4>{coverage[source.coverage.state]}</h4> : <h3>{sourceLabel(source)}</h3>}
-          <p>
-            {coverage[source.coverage.state]} · {source.sourceRevision}
-          </p>
-          <p>
-            内容 hash <code>{source.contentHash}</code>
-          </p>
-          <p>
-            用途{" "}
-            {KnowledgePurpose.options
-              .filter((purpose) => source.permissions[purpose])
-              .map((purpose) => purposes[purpose])
-              .join("、") || "无"}
-          </p>
-          {source.inheritedFrom !== undefined && <p>继承自 {source.inheritedFrom ?? "整个 Vault"}</p>}
-          <p>
-            范围 {source.scope.projectId ?? source.scope.scopeId ?? "当前 Vault"} · {source.admission === "auto" ? "按用途自动提取" : "仅显式保存"}
-          </p>
+        <section className="knowledge-card" aria-label="来源详情">
+          <h3>{path ? "当前来源版本" : sourceLabel(source)}</h3>
+          <div className="notes-knowledge-memory-actions">
+            <Badge tone={coverageTone[source.coverage.state]}>{coverage[source.coverage.state]}</Badge>
+            <code>{source.sourceRevision}</code>
+          </div>
+          <dl className="knowledge-facts">
+            <dt>内容 hash</dt>
+            <dd>
+              <code>{source.contentHash}</code>
+            </dd>
+            <dt>用途</dt>
+            <dd>
+              {KnowledgePurpose.options
+                .filter((purpose) => source.permissions[purpose])
+                .map((purpose) => purposes[purpose])
+                .join("、") || "无"}
+            </dd>
+            {source.inheritedFrom !== undefined && (
+              <>
+                <dt>继承自</dt>
+                <dd>{source.inheritedFrom ?? "整个 Vault"}</dd>
+              </>
+            )}
+            <dt>范围</dt>
+            <dd>{source.scope.projectId ?? source.scope.scopeId ?? "当前 Vault"}</dd>
+            <dt>记忆准入</dt>
+            <dd>{source.admission === "auto" ? "按用途自动提取" : "仅显式保存"}</dd>
+          </dl>
           {source.admittedHash !== source.contentHash && <p>文件修订已变化，请复核当前内容并重新接纳。</p>}
           {source.coverage.missing.map((gap, index) => (
             <p key={index}>{gap.reason}</p>
@@ -145,7 +261,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
           {wikiLinks.length > 0 && (
             <div>
               <h4>引用此来源的 Wiki 页面</h4>
-              <div className="notes-knowledge-memory-actions">
+              <div className="knowledge-stack">
                 {wikiLinks.map((page) => (
                   <Button key={page.ref} onClick={() => setReference(page.ref)}>
                     {page.title}
@@ -155,7 +271,16 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
             </div>
           )}
           <div className="notes-knowledge-memory-actions">
-            {canWrite && <Button onClick={() => edit(true)}>{source.admittedHash !== source.contentHash ? "重新接纳…" : "调整用途…"}</Button>}
+            {canWrite && (
+              <Button
+                onClick={() => {
+                  setSessionChange(undefined);
+                  edit(true);
+                }}
+              >
+                {source.admittedHash !== source.contentHash ? "重新接纳…" : "调整用途…"}
+              </Button>
+            )}
             {source.locator.kind === "vault" && (
               <Button
                 onClick={() => {
@@ -181,6 +306,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
         <SourceForm
           path={path}
           source={source}
+          change={sessionChange}
           close={() => edit(false)}
           saved={() => {
             edit(false);
@@ -192,13 +318,18 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
   );
 }
 
-function SourceForm({ path, source, close, saved }: { path?: string | undefined; source?: Source | undefined; close(): void; saved(): void }) {
+function SourceForm({ path, source, change, close, saved }: { path?: string | undefined; source?: Source | undefined; change: { purpose: SessionPurpose; checked: boolean } | undefined; close(): void; saved(): void }) {
   const api = useEngine();
   const id = useId();
   const [file, setFile] = useState(path ?? "");
-  const [permissions, setPermissions] = useState<Source["permissions"]>(source?.permissions ?? {});
+  const [permissions, setPermissions] = useState<Source["permissions"]>(() => {
+    if (!change || change.purpose === "retain") return source?.permissions ?? {};
+    return { ...source?.permissions, [change.purpose]: change.checked };
+  });
+  const model = useCapability<{ configured: boolean }>("knowledge.model.read");
+  const revoked = source ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose] && !permissions[purpose]) : [];
   const [admission, setAdmission] = useState(source?.admission ?? "explicit_only");
-  const [retain, setRetain] = useState(source?.retain ?? false);
+  const [retain, setRetain] = useState(change?.purpose === "retain" ? change.checked : (source?.retain ?? false));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -222,14 +353,14 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
       .finally(() => setBusy(false));
   }
   return (
-    <Dialog
+    <FormDialog
       open
       title={source ? "复核来源用途" : "登记知识来源"}
       error={error || undefined}
       onClose={() => {
         if (!busy) close();
       }}
-      actions={
+      actions={(form) => (
         <>
           <Button disabled={busy} onClick={close}>
             取消
@@ -239,50 +370,76 @@ function SourceForm({ path, source, close, saved }: { path?: string | undefined;
               恢复范围继承
             </Button>
           )}
-          <Button variant="primary" form={id} type="submit" loading={busy}>
+          <Button variant="primary" form={form} type="submit" loading={busy}>
             确认保存用途
           </Button>
         </>
-      }
-    >
-      <form
-        id={id}
-        onSubmit={(event) => {
-          event.preventDefault();
-          save(permissions);
-        }}
-      >
-        {source ? (
-          <p>
-            {sourceLabel(source)} · {source.sourceRevision}
-          </p>
-        ) : (
-          <Field label="Vault 内文件路径" htmlFor={id + "-path"}>
-            <input id={id + "-path"} required className="hu-input" value={file} onChange={(event) => setFile(event.target.value)} />
+      )}
+      onSubmit={(event) => {
+        event.preventDefault();
+        save(permissions);
+      }}
+      main={
+        <>
+          {source ? (
+            <p>
+              {sourceLabel(source)} · {source.sourceRevision}
+            </p>
+          ) : (
+            <Field label="Vault 内文件路径" htmlFor={id + "-path"}>
+              <input id={id + "-path"} required className="hu-input" value={file} onChange={(event) => setFile(event.target.value)} />
+            </Field>
+          )}
+          <fieldset className="knowledge-stack">
+            <legend>允许用途</legend>
+            <p id={id + "-effect"}>关闭用途会撤回对应访问，依赖它的 Wiki 或技能可能暂停。</p>
+            {KnowledgePurpose.options.map((purpose) => (
+              <label key={purpose} className="knowledge-switch-row">
+                <input
+                  type="checkbox"
+                  checked={permissions[purpose] === true}
+                  disabled={purpose === "model" && !permissions.model && !model.data?.configured}
+                  aria-describedby={id + "-effect"}
+                  onChange={(event) => setPermissions({ ...permissions, [purpose]: event.target.checked })}
+                />
+                {purposes[purpose]}
+              </label>
+            ))}
+          </fieldset>
+          <Field label="记忆准入" htmlFor={id + "-admission"}>
+            <Select id={id + "-admission"} value={admission} onChange={(event) => setAdmission(event.target.value === "auto" ? "auto" : "explicit_only")}>
+              <option value="explicit_only">仅显式保存</option>
+              <option value="auto">已授权的后台候选</option>
+            </Select>
           </Field>
-        )}
-        <fieldset>
-          <legend>允许用途</legend>
-          <p id={id + "-effect"}>关闭用途会撤回对应访问，依赖它的 Wiki 或技能可能暂停。</p>
-          {KnowledgePurpose.options.map((purpose) => (
-            <label key={purpose} className="notes-wiki-source-option">
-              <input type="checkbox" checked={permissions[purpose] === true} aria-describedby={id + "-effect"} onChange={(event) => setPermissions({ ...permissions, [purpose]: event.target.checked })} />
-              {purposes[purpose]}
+          {source && (source.locator.kind === "session" || source.locator.kind === "external") && (
+            <label className="knowledge-switch-row">
+              <input type="checkbox" checked={retain} onChange={(event) => setRetain(event.target.checked)} /> 留存获准片段
             </label>
-          ))}
-        </fieldset>
-        <Field label="记忆准入" htmlFor={id + "-admission"}>
-          <Select id={id + "-admission"} value={admission} onChange={(event) => setAdmission(event.target.value === "auto" ? "auto" : "explicit_only")}>
-            <option value="explicit_only">仅显式保存</option>
-            <option value="auto">已授权的后台候选</option>
-          </Select>
-        </Field>
-        {source && (source.locator.kind === "session" || source.locator.kind === "external") && (
-          <label>
-            <input type="checkbox" checked={retain} onChange={(event) => setRetain(event.target.checked)} /> 留存获准片段
-          </label>
-        )}
-      </form>
-    </Dialog>
+          )}
+        </>
+      }
+      aside={
+        source && (
+          <section className="knowledge-card">
+            <h3>用途变更预览</h3>
+            {revoked.length ? (
+              <>
+                <Badge tone="warning">即将关闭</Badge>
+                <ul>
+                  {revoked.map((purpose) => (
+                    <li key={purpose}>{purposes[purpose]}</li>
+                  ))}
+                </ul>
+                <p>依赖这些用途的候选、证据、Wiki 结论或 Skills 将按来源授权重新核对。</p>
+              </>
+            ) : (
+              <p className="knowledge-meta">未关闭已启用的用途。</p>
+            )}
+            {source.retain && !retain && <p>关闭留存会影响离线时读取来源片段。</p>}
+          </section>
+        )
+      }
+    />
   );
 }

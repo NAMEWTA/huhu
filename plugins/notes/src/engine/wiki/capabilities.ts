@@ -1,6 +1,6 @@
 import { HuhuError, KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, PERIODIC_PLANS_SERVICE, errors, type PeriodicPlanControl } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, type HuhuApi } from "@huhu/kernel";
-import { wikiPages } from "../../shared/wiki.js";
+import { wikiActivity, wikiPages } from "../../shared/wiki.js";
 import type { WikiCompiler } from "./compiler.js";
 import type { WikiReader } from "./read.js";
 import { restoreWiki } from "./restore.js";
@@ -67,7 +67,16 @@ const restore = descriptor({
   title: "恢复 Wiki 版本",
   description: "重新核对历史生成区的来源与授权，并保留现有人工区，发布新修订。",
 });
-export const wikiDescriptors = [compile, status, pages, lint, diff, history, restore];
+const activity = descriptor({
+  ...tool,
+  ...wikiActivity,
+  name: "wiki.activity",
+  desktopOnly: true,
+  exposable: false,
+  title: "查看 Wiki 构建阶段",
+  description: "读取当前进程的 Wiki 构建阶段、模型调用次数及已计费 token。",
+});
+export const wikiDescriptors = [compile, status, pages, lint, diff, history, restore, activity];
 
 export function registerWiki(api: HuhuApi, compiler: WikiCompiler, reader: WikiReader) {
   api.defineCapability(
@@ -86,6 +95,7 @@ export function registerWiki(api: HuhuApi, compiler: WikiCompiler, reader: WikiR
       return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "pending" as const, runId: run.occurrenceId.replace(/^periodic-/, "job-"), occurrenceId: run.occurrenceId };
     }),
   );
+  api.defineCapability(bindCapability(activity, (_ctx, input) => compiler.activity(input.scope ?? {})));
   api.defineCapability(bindCapability(status, (ctx, input) => reader.status(ctx, input)));
   api.defineCapability(bindCapability(pages, (ctx, input) => reader.pages(ctx, input)));
   api.defineCapability(bindCapability(lint, (ctx, input) => reader.lint(ctx, input)));

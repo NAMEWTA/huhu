@@ -1,9 +1,9 @@
 import { SystemDeleteDialog } from "@huhu/workbench";
-import { Button, Dialog, EmptyState, Segmented, stripTabId } from "@huhu/ui";
-import type { EventPayload, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
+import { Button, Dialog, EmptyState, stripTabId } from "@huhu/ui";
+import type { EventPayload, KnowledgeCapabilityOutput, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
-import { FileText, Folder, Plus } from "lucide-react";
+import { BookOpen, Brain, FileText, Folder, Layers, PanelRight, Plus } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
@@ -30,6 +30,8 @@ import { noteTemplateInput } from "./explorer/filesDeps.js";
 import { KnowledgeMemoryPanel, RememberMemory, type RememberDraft } from "./KnowledgeMemory.js";
 import { KnowledgeWiki } from "./KnowledgeWiki.js";
 import { KnowledgeRestoreNotice } from "./KnowledgeLifecycle.js";
+import { KnowledgeTabs } from "./KnowledgeControls.js";
+import type { WikiPages } from "../shared/wiki.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
@@ -74,18 +76,38 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const [knowledgeView, setKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
   const [wikiPage, setWikiPage] = useState<string | null>(null);
   const [wikiProject, setWikiProject] = useState("");
+  const writable = !engine.endpoint.browserSessionId;
+  const memoryBadges = useCapability<KnowledgeCapabilityOutput<"knowledge.search">>("knowledge.search", { view: "memory", query: "*" });
+  const wikiBadges = useCapability<WikiPages>("wiki.pages", wikiProject.trim() ? { scope: { projectId: wikiProject.trim() } } : {});
+  const pendingMemories = memoryBadges.error ? 0 : (memoryBadges.data?.hits.filter(({ trust }) => trust.status === "candidate").length ?? 0);
+  const wikiNeedsAttention = wikiBadges.error
+    ? 0
+    : (wikiBadges.data?.pages.filter((page) => ["entity", "topic", "relation", "metric", "open-question"].includes(page.category) && (page.freshness.state !== "current" || page.gapCount > 0 || page.conflictCount > 0)).length ?? 0);
   const [rememberDraft, setRememberDraft] = useState<RememberDraft | null>(null);
   const [rememberPending, setRememberPending] = useState(false);
   const [rememberError, setRememberError] = useState("");
+  const [memoryPanelVersion, resetMemoryPanel] = useReducer((value: number) => value + 1, 0);
+  const [sourceLocation, setSourceLocation] = useState<{ path: string; quote: string }>();
+  const completeSourceLocation = useCallback(() => setSourceLocation(undefined), []);
   const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
   const [searchRequest, setSearchRequest] = useState<{ vaultId: string; query: string; sequence: number }>();
   useEffect(() => {
     if (active && takeAutomationSource(vaultId, "notes")) setKnowledgeView("memory");
   }, [active, vaultId]);
   useEngineEvents((event) => {
-    if (event.type === "knowledge.policyChanged") documentSessions.revalidateBrowserAccess(vaultId);
+    if (event.type === "knowledge.policyChanged") {
+      documentSessions.revalidateBrowserAccess(vaultId);
+      void qc.resetQueries({
+        predicate: ({ queryKey: [id, name] }) =>
+          id === vaultId && typeof name === "string" && (["knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.sources.list"].includes(name) || name.startsWith("wiki.") || name.startsWith("memory.skills.")),
+      });
+    }
+    if (event.type === "vault.fileChanged" || event.type === "vault.dirChanged" || (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "wiki-build")) {
+      void qc.invalidateQueries({ queryKey: [vaultId, "wiki.pages"] });
+    }
     if (event.type !== "vault.fileChanged") return;
     const { path, change, from, writeId } = event.payload as EventPayload<"vault.fileChanged">;
+    if (/(?:^|\/)mem-[0-9a-f]{32}\.md$/.test(path)) void qc.invalidateQueries({ queryKey: [vaultId, "knowledge.search"] });
     const removed = change === "deleted" ? path : change === "renamed" ? from : undefined;
     if (removed) {
       const session = documentSessions.get(vaultId, removed);
@@ -231,6 +253,11 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     };
   }, [commentsVisible]);
   const flushForComments = (): Promise<boolean> => (flushRef.current ? flushRef.current() : Promise.resolve(true));
+  const [hasSourceSelection, setHasSourceSelection] = useState(false);
+  useEffect(() => {
+    setHasSourceSelection(false);
+  }, [editorPort, selected, knowledgeView]);
+  const updateSourceSelection = () => setHasSourceSelection(!!editorPort?.getSourceSelection()?.quote.trim());
   const rememberFromEditor = async () => {
     setRememberError("");
     const selection = editorPort?.getSourceSelection();
@@ -447,6 +474,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   };
   /** 文件树 / 标签条的打开：永远是文件标签（Markdown 视图）；档案的 index.md 在这里也是 Markdown（E04）。 */
   const openNote = (path: string, restricted = false) => {
+    setKnowledgeView("files");
     pendingArchive.current = null;
     dispatch({ type: "open", tab: fileTab(vaultRef.current, path, restricted ? "viewer" : "rich") });
     expandTo(path.split("/").slice(0, -1).join("/")); // 展开它所在的文件夹，树里能定位到
@@ -480,6 +508,25 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
 
   /** 链接 / 请求 / 命令面板的打开：档案的 index.md 就是档案记录标签，其余是文件标签。 */
   const openLinked = (path: string): void => (archiveNoteRoute(path) ? openArchive(path) : openNote(path));
+  const openKnowledgePath = (path: string, quote?: string) => {
+    setKnowledgeView("files");
+    if (quote && /\.md$/i.test(path)) {
+      setSourceLocation({ path, quote });
+      openNote(path);
+    } else {
+      setSourceLocation(undefined);
+      openLinked(path);
+    }
+  };
+  const manageKnowledgeSource = (path: string, action: "purposes" | "delete") => {
+    if (action === "delete") setDialog({ kind: "delete", paths: [path] });
+    else {
+      setKnowledgeView("files");
+      openNote(path);
+      setInspectorTab("sources");
+      setInspector(true);
+    }
+  };
   const focusTab = (key: string) => {
     pendingArchive.current = null;
     const next = shell.tabs.tabs.find((x) => tabKey(x) === key);
@@ -524,6 +571,29 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const owningArchive = tab?.kind === "file" ? archiveOfFile(tab.path) : null;
   const archiveIndexOfTab = tab?.kind === "file" && archiveNoteRoute(tab.path) ? tab.path : null;
   const archivesActive = shell.sidebar.context === "archives";
+  const toggleInspector = (trigger: HTMLButtonElement) => {
+    inspectorTrigger.current = trigger;
+    if (inspector) {
+      closeInspector();
+      return;
+    }
+    setInspector(true);
+    requestAnimationFrame(() => document.getElementById(inspectorId)?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')?.focus());
+  };
+  const attachmentInspector = (
+    <Button
+      className="knowledge-attachment-details"
+      icon={PanelRight}
+      aria-expanded={inspector}
+      aria-controls={inspector ? inspectorId : undefined}
+      onClick={(event) => {
+        if (!inspector) setInspectorTab("sources");
+        toggleInspector(event.currentTarget);
+      }}
+    >
+      文档详情
+    </Button>
+  );
   const detail =
     inspector && selected && tab?.kind === "file" && !restrictedFile ? (
       <NoteInspector
@@ -576,7 +646,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
         selected={reveal?.path ?? (tab?.kind === "file" ? tab.path : null)}
         onOpen={openNote}
         onOpenArchives={openArchivesHome}
-        archivesActive={archivesActive && !reveal}
+        archivesActive={archivesActive && !reveal && knowledgeView === "files"}
         archivesPanel={
           <ArchivesSidebar
             expanded={shell.sidebar.views.archives.expanded}
@@ -619,23 +689,24 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
         calendarAvailableDates={dailyDates}
       />
       <div className="notes-main" ref={notesMain}>
-        <div className="notes-knowledge-memory-bar knowledge-views">
-          <Segmented<"files" | "wiki" | "memory">
+        <header className="knowledge-head">
+          <KnowledgeTabs
             label="知识库视图"
             value={knowledgeView}
-            options={[
-              { value: "files", label: "全部资料" },
-              { value: "wiki", label: "Wiki" },
-              { value: "memory", label: "记忆" },
+            tabs={[
+              { id: "files", label: "全部资料", icon: Layers },
+              { id: "wiki", label: "Wiki", icon: BookOpen, count: wikiNeedsAttention },
+              { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
             ]}
             onChange={setKnowledgeView}
           />
-          {knowledgeView === "files" && !engine.endpoint.browserSessionId && vault.data?.readOnly === false && (
-            <Button loading={rememberPending} onClick={() => void rememberFromEditor()}>
-              记住…
+          {knowledgeView === "files" && writable && vault.data?.readOnly === false && (
+            <Button className="knowledge-plan" icon={Brain} loading={rememberPending} onPointerDown={(event) => event.preventDefault()} onClick={() => void rememberFromEditor()}>
+              {hasSourceSelection ? "记住所选" : "记住…"}
             </Button>
           )}
-        </div>
+          {knowledgeView !== "files" && writable && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
+        </header>
         {rememberError && knowledgeView === "files" && (
           <p role="alert" className="hu-field-error">
             {rememberError}
@@ -650,29 +721,25 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             select={setWikiPage}
             project={wikiProject}
             setProject={setWikiProject}
-            open={(rel) => {
-              setKnowledgeView("files");
-              openLinked(rel);
-            }}
+            open={openKnowledgePath}
             {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
           />
         )}
-        {knowledgeView === "memory" && !engine.endpoint.browserSessionId && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         {knowledgeView === "memory" && (
           <KnowledgeMemoryPanel
+            key={memoryPanelVersion}
+            sourceAction={manageKnowledgeSource}
             writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false}
+            pendingCount={pendingMemories}
             selection={memoryRef}
             searchRequest={searchRequest?.vaultId === vaultId ? searchRequest : undefined}
             select={setMemoryRef}
             remember={() => setRememberDraft({ text: "" })}
-            open={(rel) => {
-              setKnowledgeView("files");
-              openLinked(rel);
-            }}
+            open={openKnowledgePath}
             {...(onNavigate && { openGateway: () => onNavigate("gateway") })}
           />
         )}
-        <div className="notes-knowledge-files-panel" hidden={knowledgeView !== "files"}>
+        <div className="notes-knowledge-files-panel" role="tabpanel" aria-label="全部资料" hidden={knowledgeView !== "files"}>
           <TabStrip
             idBase={documentTabId}
             tabs={shell.tabs.tabs}
@@ -729,6 +796,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
               )
             ) : selectedFile?.file ? (
               <>
+                {attachmentInspector}
                 <Suspense fallback={<p role="status">{t.loading}</p>}>
                   <FileViewer ownsCommands={active} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} />
                 </Suspense>
@@ -736,6 +804,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
               </>
             ) : tab?.kind === "file" && (restrictedFile || !/\.md$/i.test(tab.path)) ? (
               <>
+                {!restrictedFile && attachmentInspector}
                 <Suspense fallback={<p role="status">{t.loading}</p>}>
                   <UnindexedFileViewer ownsCommands={active} key={tab.path} path={tab.path} />
                 </Suspense>
@@ -766,15 +835,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
                   inspectorOpen={detail !== null}
                   inspectorId={inspectorId}
                   detail={detail}
-                  onToggleInspector={(trigger) => {
-                    inspectorTrigger.current = trigger;
-                    if (inspector) {
-                      closeInspector();
-                    } else {
-                      setInspector(true);
-                      requestAnimationFrame(() => document.getElementById(inspectorId)?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')?.focus());
-                    }
-                  }}
+                  onToggleInspector={toggleInspector}
                   onToggleFavorite={() => void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })}
                   onOpen={openLinked}
                   onClose={() => closeTab(tabKey(tab))}
@@ -783,6 +844,9 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
                     if (current) setMenu({ note: current, x: r.right, y: r.bottom, actions });
                   }}
                   onText={setDocText}
+                  onSelectionChange={updateSourceSelection}
+                  sourceLocation={sourceLocation?.path === tab.path ? sourceLocation : undefined}
+                  onSourceLocationHandled={completeSourceLocation}
                   registerFlush={registerFlush}
                   registerEditor={setEditorPort}
                   onAddComment={vault.data?.readOnly === false ? addComment : undefined}
@@ -813,6 +877,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
           saved={(ref) => {
             setRememberDraft(null);
             setSearchRequest(undefined);
+            resetMemoryPanel();
             setMemoryRef(ref);
             setKnowledgeView("memory");
             void refresh();

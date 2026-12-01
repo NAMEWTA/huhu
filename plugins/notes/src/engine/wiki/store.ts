@@ -9,6 +9,7 @@ import { scopeMatches } from "../knowledge/memory.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
 import { PAGE_TYPES, WIKI_STAGE_VERSION, evidenceRef, wikiCategories, wikiExtraction, wikiFact, wikiQuestion, type WikiFact, type WikiQuestion } from "./pipeline.js";
+import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki.js";
 import { wikiSchema, wikiUsage } from "./prompts/huhu.js";
 
 const root = `${KNOWLEDGE_DIR}/wiki`;
@@ -22,8 +23,6 @@ export const PREFIX = {
   roots: root + "/roots/",
   evidence: root + "/evidence/",
 };
-export const GeneratedStart = "<!-- huhu:wiki:generated:start -->";
-export const GeneratedEnd = "<!-- huhu:wiki:generated:end -->";
 export const wikiBuildSummary = KNOWLEDGE_CAPABILITY_CONTRACTS["wiki.status"].output.shape.latestAttempt.unwrap();
 export type WikiBuildSummary = z.infer<typeof wikiBuildSummary>;
 const category = z.union([wikiCategories, z.enum(["index", "schema", "usage"])]);
@@ -101,14 +100,6 @@ const slug = (label: string) =>
     .slice(0, 44);
 export function pageId(collection: string, key: string) {
   return "wiki-" + hashKnowledgeBytes(JSON.stringify([collection, key])).slice(0, 40);
-}
-
-export function generatedBlocks(text: string) {
-  const body = parseFrontmatter(text).doc.body;
-  const start = body.indexOf(GeneratedStart);
-  const end = body.indexOf(GeneratedEnd, start + GeneratedStart.length);
-  if (start === -1 || end === -1 || body.indexOf(GeneratedStart, start + 1) !== -1 || body.indexOf(GeneratedEnd, end + 1) !== -1) return;
-  return { before: body.slice(0, start), generated: body.slice(start + GeneratedStart.length, end).replace(/^\r?\n|\r?\n$/g, ""), after: body.slice(end + GeneratedEnd.length) };
 }
 
 export class WikiStore {

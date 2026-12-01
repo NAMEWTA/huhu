@@ -8,7 +8,8 @@ import { KNOWLEDGE_DIR, type KnowledgeWriter } from "../knowledge/publication.js
 import { memoryVaultPurposes, vaultPurposeResolver } from "../knowledge/vault-purpose.js";
 import { containsFingerprint, knowledgeIsolated, tombstones } from "../knowledge/tombstones.js";
 import { SkillDraftRecord, skillDraftPrefix } from "../knowledge/skill-drafts.js";
-import { GeneratedStart, GeneratedEnd, PREFIX, wikiPage } from "./store.js";
+import { GeneratedStart, GeneratedEnd } from "../../shared/wiki.js";
+import { PREFIX, wikiPage } from "./store.js";
 
 const folded = (path: string) => path.normalize("NFC").toLowerCase();
 const textPath = /\.(?:md|markdown|txt)$/i;
