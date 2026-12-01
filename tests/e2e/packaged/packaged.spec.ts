@@ -137,7 +137,7 @@ test("打包后：创建笔记并保存；新建任务并勾选；导出数据�
 
     const out = path.join(mkdtempSync(path.join(tmpdir(), "huhu-pk-out-")), "导出.zip");
     const exp = await s.call("vault.exportPackage", { dest: out });
-    expect(exp.ok).toBe(true);
+    expect(exp.ok, JSON.stringify(exp)).toBe(true);
     expect(existsSync(out)).toBe(true);
     rmSync(path.dirname(out), { recursive: true, force: true });
   } finally {

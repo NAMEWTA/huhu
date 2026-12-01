@@ -1,10 +1,27 @@
 // Fetch the three published sqlite-vec loadable archives pinned by the M0 probe.
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+
+function extractTarFile(archive, wanted) {
+  const tar = gunzipSync(archive);
+  for (let offset = 0; offset + 512 <= tar.length;) {
+    const header = tar.subarray(offset, offset + 512);
+    if (header.every((byte) => byte === 0)) break;
+    const rawName = header.subarray(0, 100).toString("utf8").replace(/\0.*$/u, "");
+    const rawPrefix = header.subarray(345, 500).toString("utf8").replace(/\0.*$/u, "");
+    const fullName = rawPrefix ? `${rawPrefix}/${rawName}` : rawName;
+    const sizeText = header.subarray(124, 136).toString("ascii").replace(/\0.*$/u, "").trim();
+    const size = sizeText ? Number.parseInt(sizeText, 8) : 0;
+    const dataStart = offset + 512;
+    const dataEnd = dataStart + size;
+    if (path.posix.basename(fullName) === wanted) return tar.subarray(dataStart, dataEnd);
+    offset = dataStart + Math.ceil(size / 512) * 512;
+  }
+  throw new Error(`sqlite-vec 归档缺少 ${wanted}`);
+}
 
 const version = "0.1.10-alpha.4";
 const targets = {
@@ -39,17 +56,12 @@ if (!bytes || sha256(bytes) !== expectedSha256) {
   writeFileSync(cache, bytes);
 }
 
-const unpacked = mkdtempSync(path.join(os.tmpdir(), "huhu-knowledge-vector-"));
+const extracted = extractTarFile(bytes, binary);
+mkdirSync(output, { recursive: true });
+const next = path.join(output, `.${binary}.${process.pid}.next`);
 try {
-  execFileSync("tar", ["-xf", cache, "-C", unpacked]);
-  mkdirSync(output, { recursive: true });
-  const next = path.join(output, `.${binary}.${process.pid}.next`);
-  try {
-    writeFileSync(next, readFileSync(path.join(unpacked, binary)), { mode: 0o755 });
-    renameSync(next, path.join(output, binary));
-  } finally {
-    rmSync(next, { force: true });
-  }
+  writeFileSync(next, extracted, { mode: 0o755 });
+  renameSync(next, path.join(output, binary));
 } finally {
-  rmSync(unpacked, { recursive: true, force: true });
+  rmSync(next, { force: true });
 }

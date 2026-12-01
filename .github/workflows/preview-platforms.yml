@@ -91,6 +91,10 @@ jobs:
       - name: Build from the preview tag
         # The workflow dispatch SHA describes the workflow revision. The app embeds the source SHA.
         run: GITHUB_SHA="$SOURCE_COMMIT" pnpm build
+      - name: Use the cross-platform vector archive extractor from the workflow revision
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout "$GITHUB_SHA" -- scripts/fetch-knowledge-vector.mjs
       - run: pnpm --filter @huhu/desktop exec electron-builder --publish never
       - run: node scripts/checksums.mjs apps/desktop/release "$TARGET"
       - name: Verify and record build metadata
