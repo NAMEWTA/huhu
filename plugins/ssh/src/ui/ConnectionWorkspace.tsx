@@ -1,6 +1,6 @@
 import { Badge, Button, EmptyState, IconButton, Segmented } from "@huhu/ui";
 import { ArrowLeftRight, Maximize, Minimize, PanelRight, Plus, Terminal, Unplug, X } from "lucide-react";
-import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { host as desktopHost, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { FileSession } from "../shared/files.js";
 import type { ForwardRun } from "../shared/forwarding.js";
@@ -46,11 +46,15 @@ const panelTabs: { value: PanelTab; label: string }[] = [
   { value: "transfers", label: "传输" },
 ];
 
+/** 主动取消与认证失败、端口不通都以 failed 状态到达：取消只在消息里体现，界面不把它当连接故障呈现。 */
+export const connectionCancelled = (status: ConnectionStatus | undefined) => status?.state === "failed" && status.message.includes("已取消");
+
 export function ConnectionProgress({ host, hosts, status, pending, actions }: { host: Host; hosts: readonly Host[]; status: ConnectionStatus | undefined; pending: boolean; actions: ReactNode }) {
   const { chain, error: routeError } = resolveRoute(hosts, host.id);
   const established = new Map(status?.route?.map((hop) => [hop.id, hop]));
   const display = chain.length ? chain : [host];
   const log = (status?.route ?? []).flatMap((hop, index) => hop.timeline.map(({ at, stage }) => ({ at, stage, name: hop.name, index }))).sort((a, b) => a.at.localeCompare(b.at));
+  const cancelled = connectionCancelled(status);
   const failure = status?.state === "failed" ? status.message : routeError;
   return (
     <div className="ssh-progress">
@@ -58,7 +62,7 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
         <header className="ssh-card-heading">
           <div>
             <h2>
-              {pending ? "正在连接" : failure || status?.state === "key-changed" ? "连接失败" : "已断开"} · {host.name}
+              {pending ? "正在连接" : cancelled ? "已取消" : failure || status?.state === "key-changed" ? "连接失败" : "已断开"} · {host.name}
             </h2>
             <p className="muted">Engine → {display.map(({ name }) => name).join(" → ")}</p>
           </div>
@@ -69,13 +73,13 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
             const hop = established.get(item.id);
             return (
               <li key={item.id}>
-                <span className="ssh-dot" data-tone={hop?.stage === "connected" ? "on" : hop?.stage === "failed" ? "off" : hop ? "busy" : "idle"} />
+                <span className="ssh-dot" data-tone={hop?.stage === "connected" ? "on" : hop?.stage === "failed" ? (cancelled ? "idle" : "off") : hop ? "busy" : "idle"} />
                 <div>
                   <strong>{item.name}</strong>{" "}
                   <code>
                     {item.user}@{hostEndpoint(item)}
                   </code>
-                  <div>{hop ? routeStages[hop.stage] : "等待"}</div>
+                  <div>{hop ? (cancelled && hop.stage === "failed" ? "已取消" : routeStages[hop.stage]) : "等待"}</div>
                 </div>
                 <Badge>{item.id === host.id ? "目标" : `第 ${index + 1} 跳`}</Badge>
               </li>
@@ -83,7 +87,7 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
           })}
         </ol>
         {failure && (
-          <p role="alert" className="hu-callout danger">
+          <p role={cancelled ? "status" : "alert"} className={cancelled ? "hu-callout" : "hu-callout danger"}>
             {status?.state === "failed" && status.server && `第 ${(status.hop ?? 0) + 1} 跳 · ${status.server.name} · `}
             {failure}
           </p>
@@ -108,7 +112,7 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
           <ol className="ssh-connection-log">
             {log.map(({ at, stage, name, index }, row) => (
               <li key={row}>
-                <time dateTime={at}>{new Date(at).toLocaleTimeString()}</time> 第 {index + 1} 跳 · {name} · {routeStages[stage]}
+                <time dateTime={at}>{new Date(at).toLocaleTimeString()}</time> 第 {index + 1} 跳 · {name} · {cancelled && stage === "failed" ? "已取消" : routeStages[stage]}
               </li>
             ))}
           </ol>
@@ -116,6 +120,22 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
       </section>
     </div>
   );
+}
+
+/**
+ * Esc 逐层退出：原生 Popover、回退菜单、模态对话框与正在编辑的输入框先响应，工作区只在它们之外才收抽屉或还原最大化。
+ * 终端自己的隐藏输入框不算：它的 Esc 仍交给工作区的取消最大化与收抽屉。
+ */
+function innerLayerOpen(doc: Document) {
+  let popover = false;
+  try {
+    popover = doc.querySelector(":popover-open") !== null;
+  } catch {
+    // 没有 :popover-open 的浏览器没有原生 Popover，回退菜单由下面的 data-open 判断。
+  }
+  if (popover || doc.querySelector("dialog[open], [data-fallback='true'][data-open='true']")) return true;
+  const focused = doc.activeElement;
+  return (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && !focused.classList.contains("xterm-helper-textarea");
 }
 
 export function ConnectionWorkspace({
@@ -148,6 +168,7 @@ export function ConnectionWorkspace({
   onEdit(): void;
 }) {
   const engine = useEngine();
+  const desktop = Boolean(desktopHost());
   const qc = useQueryClient();
   const endpoint = engine.endpoint;
   const shells = useCapability<Shell[]>("ssh.shells.list", { hostId: host.id });
@@ -254,6 +275,7 @@ export function ConnectionWorkspace({
       data-panel={panelOpen}
       onKeyDownCapture={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        if (innerLayerOpen(event.currentTarget.ownerDocument)) return;
         if (max) {
           maximize(undefined);
           event.preventDefault();
@@ -342,15 +364,26 @@ export function ConnectionWorkspace({
           )}
           {panes.map(({ id, name }) => (
             <section key={id} className="ssh-terminal-pane" aria-label={name} hidden={Boolean(max && max !== id)} data-focused={selected === id} onFocusCapture={() => focus(id)} onPointerDownCapture={() => focus(id)}>
-              <div className="ssh-terminal-heading">
-                <Terminal size={13} aria-hidden />
-                <strong>{name}</strong>
-                <RecordTerminal shellId={id} />
-                {panes.length > 1 && <IconButton icon={ArrowLeftRight} label={`交换 ${name}`} onClick={() => swap(id)} />}
-                <IconButton icon={max === id ? Minimize : Maximize} label={`${max === id ? "还原" : "最大化"} ${name}`} onClick={() => maximize(max === id ? undefined : id)} />
-                <IconButton icon={X} label={`关闭 ${name}`} onClick={() => void closeShell(id)} />
-              </div>
-              <MovableSshTerminal name={name} visible={active && (!max || max === id)} baseUrl={endpoint.baseUrl} token={endpoint.token} sessionId={id} observe={!connected} ariaLabel={t.terminalLabel} />
+              <MovableSshTerminal
+                name={name}
+                visible={active && (!max || max === id)}
+                baseUrl={endpoint.baseUrl}
+                token={endpoint.token}
+                sessionId={id}
+                observe={!connected}
+                ariaLabel={t.terminalLabel}
+                toolbar={(move) => (
+                  <div className="ssh-terminal-heading">
+                    <Terminal size={13} aria-hidden />
+                    <strong>{name}</strong>
+                    <RecordTerminal shellId={id} />
+                    {move}
+                    {panes.length > 1 && <IconButton icon={ArrowLeftRight} label={`交换 ${name}`} onClick={() => swap(id)} />}
+                    <IconButton icon={max === id ? Minimize : Maximize} label={`${max === id ? "还原" : "最大化"} ${name}`} onClick={() => maximize(max === id ? undefined : id)} />
+                    <IconButton icon={X} label={`关闭 ${name}`} onClick={() => void closeShell(id)} />
+                  </div>
+                )}
+              />
             </section>
           ))}
         </div>
@@ -398,13 +431,15 @@ export function ConnectionWorkspace({
               ))}
           </div>
           <div className="ssh-panel-scroll" data-panel="transfers" hidden={panelTab !== "transfers"}>
-            {panelOpen && panelTab === "transfers" && <TransferCenter onOrigin={onTransferOrigin} />}
+            {panelOpen && panelTab === "transfers" && (desktop ? <TransferCenter onOrigin={onTransferOrigin} /> : <EmptyState title="浏览器文件传输" hint="在「文件」页签上传和下载。桌面应用提供传输队列、断点续传和批量传输。" />)}
           </div>
           <footer className="ssh-panel-footer" hidden={panelTab !== "files"}>
             <span>{connected && sftpReady ? "SFTP 子系统可用" : "SFTP 尚未就绪"}</span>
-            <Button variant="ghost" onClick={onTransfers}>
-              传输中心
-            </Button>
+            {desktop && (
+              <Button variant="ghost" onClick={onTransfers}>
+                传输中心
+              </Button>
+            )}
           </footer>
         </aside>
       </div>

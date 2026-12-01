@@ -45,6 +45,7 @@ export function FilesPanel({
   focus,
   followDirectory = false,
   compact = false,
+  fit = false,
   onSftpReady,
 }: {
   session: FileSession;
@@ -54,6 +55,8 @@ export function FilesPanel({
   focus?: { path: string } | undefined;
   followDirectory?: boolean;
   compact?: boolean;
+  /** 并排双栏：文件表按列宽自适应，不出现横向滚动。 */
+  fit?: boolean;
   onSftpReady?: ((ready: boolean) => void) | undefined;
 }) {
   const engine = useEngine();
@@ -96,9 +99,10 @@ export function FilesPanel({
   const [matches, setMatches] = useState<FileSearch>();
   const [located, setLocated] = useState<string>();
   const [sftpUnavailable, setSftpUnavailable] = useState(false);
-  const [shellDirectory, setShellDirectory] = useState<DirectoryFollowState>();
+  const [observed, setObserved] = useState<{ shellId: string | undefined; state: DirectoryFollowState }>();
   const [followNotice, setFollowNotice] = useState("");
   const lastShellCwd = useRef<string>(undefined);
+  const followedShell = useRef<string>(undefined);
   const mayFollowFile = useRef(false);
   const request = useRef<AbortController>(null);
   const initialDirectory = useRef(preferences.initialRemoteDirectory);
@@ -107,7 +111,10 @@ export function FilesPanel({
   useEffect(() => {
     onSftpReady?.(ready && entries !== null);
   }, [onSftpReady, ready, entries]);
-  const canFollow = followDirectory && !!session.shellId && !!(globalThis as { huhuHost?: HostBridge }).huhuHost;
+  const { shellId } = session;
+  // 附属文件会话可以改绑观察的 Shell：只采用当前 Shell 的目录状态，改绑后重新开始跟随。
+  const shellDirectory = observed && observed.shellId === shellId ? observed.state : undefined;
+  const canFollow = followDirectory && !!shellId && !!(globalThis as { huhuHost?: HostBridge }).huhuHost;
   useLayoutEffect(() => {
     mayFollowFile.current = canFollow && ready && preferences.followFileDirectory;
     return () => {
@@ -124,6 +131,7 @@ export function FilesPanel({
       names: selectedNames,
       disabled: !ready || busy,
       toggle: (name: string) => setSelection({ path: cwd, names: selectedNames.includes(name) ? selectedNames.filter((item) => item !== name) : [...selectedNames, name] }),
+      setAll: (names: string[]) => setSelection({ path: cwd, names }),
       clear: () => setSelection(undefined),
     } satisfies FileBatchSelection);
   const pickedNames = fileSelection.names;
@@ -203,9 +211,9 @@ export function FilesPanel({
     async function readDirectory() {
       try {
         const next = await engine.call<DirectoryFollowState>("ssh.fileSessions.directory", { fileSessionId }, { signal: active.signal });
-        if (!active.signal.aborted) setShellDirectory(next);
+        if (!active.signal.aborted) setObserved({ shellId, state: next });
       } catch {
-        if (!active.signal.aborted) setShellDirectory(undefined);
+        if (!active.signal.aborted) setObserved(undefined);
       } finally {
         if (!active.signal.aborted) timer = setTimeout(() => void readDirectory(), 500);
       }
@@ -215,9 +223,13 @@ export function FilesPanel({
       active.abort();
       clearTimeout(timer);
     };
-  }, [canFollow, ready, preferences.followShellDirectory, preferences.followFileDirectory, fileSessionId, engine]);
+  }, [canFollow, ready, preferences.followShellDirectory, preferences.followFileDirectory, fileSessionId, shellId, engine]);
 
   useEffect(() => {
+    if (followedShell.current !== shellId) {
+      followedShell.current = shellId;
+      lastShellCwd.current = undefined;
+    }
     if (!canFollow || !ready || !preferences.followShellDirectory) {
       lastShellCwd.current = undefined;
       return;
@@ -226,7 +238,7 @@ export function FilesPanel({
     if (!dir || lastShellCwd.current === dir || request.current || busy || searching || pending || document || preview || propertyPath || creating || copyEntry) return;
     lastShellCwd.current = dir;
     if (dir !== cwd) void load(dir);
-  }, [canFollow, ready, preferences.followShellDirectory, shellDirectory, cwd, load, busy, searching, pending, document, preview, propertyPath, creating, copyEntry]);
+  }, [canFollow, ready, shellId, preferences.followShellDirectory, shellDirectory, cwd, load, busy, searching, pending, document, preview, propertyPath, creating, copyEntry]);
 
   const reverseNavigation = () => (canFollow && preferences.followFileDirectory ? (shellDirectory ?? { state: "unsupported" as const, revision: 0 }) : undefined);
 
@@ -398,11 +410,18 @@ export function FilesPanel({
     { label: "回到登录目录", disabled: !ready, run: () => void navigate("") },
     "separator",
     { label: "显示隐藏文件", checked: preferences.showDotFiles, run: () => saveDevicePreferences({ showDotFiles: !preferences.showDotFiles }) },
-    { label: "终端与目录跟随", checked: followState, disabled: !canFollow, run: () => saveDevicePreferences({ followShellDirectory: followState !== true, followFileDirectory: followState !== true }) },
+    {
+      label: "终端与目录跟随",
+      checked: followState,
+      disabled: !canFollow,
+      ...(canFollow && shellDirectory?.state === "unsupported" && { title: followStatus.unsupported }),
+      run: () => saveDevicePreferences({ followShellDirectory: followState !== true, followFileDirectory: followState !== true }),
+    },
     ...(queuedTransfers || (desktop && session.source !== "external")
       ? ([
           "separator",
-          ...(queuedTransfers ? [{ label: "远端 ZIP 归档…", disabled: !ready, run: () => setArchiveOpen({}) }] : []),
+          // 能力探测在归档弹层里报告不支持的原因，入口只随连接可用。
+          ...(queuedTransfers ? [{ label: "远端 ZIP 归档…", disabled: !connected, run: () => setArchiveOpen({}) }] : []),
           ...(desktop && session.source !== "external" ? [{ label: "文件后端与权限…", disabled: !connected, run: () => setBackendOpen(true) }] : []),
         ] as MenuEntry[])
       : []),
@@ -421,14 +440,9 @@ export function FilesPanel({
   const dialogOpen = Boolean(pending || folderDialog || uploadDialog || removeSelected || archiveOpen || backendOpen);
   const chosen = pickedNames.length === 1 ? entries?.find(({ name }) => name === pickedNames[0]) : undefined;
   const singleArchiveTarget = chosen?.type === "dir" || (chosen?.type === "file" && chosen.name.toLowerCase().endsWith(".zip"));
-  const hasNotices =
-    busy ||
-    Boolean(note) ||
-    Boolean(followNotice) ||
-    session.state === "disconnected" ||
-    (!desktop && currentDownloads.length > 0) ||
-    (canFollow && (preferences.followShellDirectory || preferences.followFileDirectory)) ||
-    (!dialogOpen && Boolean(error));
+  // 默认态不被动提示「没有目录集成」：该说明放在更多菜单「终端与目录跟随」的 title；用户主动打开了文件→Shell 方向，或 Shell 有可报告的状态时才显示。
+  const showFollowStatus = canFollow && (preferences.followFileDirectory || (preferences.followShellDirectory && ready && shellDirectory !== undefined && shellDirectory.state !== "unsupported"));
+  const hasNotices = busy || Boolean(note) || Boolean(followNotice) || session.state === "disconnected" || (!desktop && currentDownloads.length > 0) || showFollowStatus || (!dialogOpen && Boolean(error));
 
   const folderControls = (
     <form
@@ -644,12 +658,13 @@ export function FilesPanel({
       {hasNotices && (
         <div className="ssh-files-notices">
           {session.state === "disconnected" && <p role="status">原连接已断开</p>}
-          {canFollow && (preferences.followShellDirectory || preferences.followFileDirectory) && (
+          {showFollowStatus && (
             <p className="muted">
               {!ready ? "文件会话不可用" : followStatus[shellDirectory?.state ?? "unsupported"]}
               {followNotice && <span role="status"> · {followNotice}</span>}
             </p>
           )}
+          {!showFollowStatus && followNotice && <p role="status">{followNotice}</p>}
           {!desktop && currentDownloads.length > 0 && (
             <ul className="ssh-transfer-list" aria-label="浏览器文件下载">
               {currentDownloads.map(({ id, name, bytes, size, state, error }) => (
@@ -736,6 +751,7 @@ export function FilesPanel({
             current={located ?? null}
             onOpen={(entry) => void openEntry(entry)}
             compact={compact}
+            fit={fit}
             actions={(entry) => <FloatingMenu label={`操作 ${entry.name}`} entries={rowMenu(entry)} disabled={!ready} />}
           />
         )}
@@ -931,7 +947,7 @@ export function FilesPanel({
         </Dialog>
       )}
       {archiveOpen && queuedTransfers && (
-        <ArchiveTools side="remote" directory={cwd} entries={entries ?? []} id={fileSessionId} ready={ready} refresh={() => void load(cwd)} initial={archiveOpen.name} onClose={() => setArchiveOpen(undefined)} />
+        <ArchiveTools side="remote" directory={cwd} entries={entries ?? []} id={fileSessionId} ready={connected} refresh={() => void load(cwd)} initial={archiveOpen.name} onClose={() => setArchiveOpen(undefined)} />
       )}
       {backendOpen && connected && session.source !== "external" && bridge().pickOpenPath && <FileBackendDialog key={fileSessionId} session={session} onClose={() => setBackendOpen(false)} />}
       {ready && removeSelected && (

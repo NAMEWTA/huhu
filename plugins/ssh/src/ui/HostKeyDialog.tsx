@@ -85,21 +85,29 @@ export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh, o
           <dd>
             {prompt.server.name} · {hostEndpoint(prompt.server)}
           </dd>
-          <dt>服务器指纹</dt>
-          <dd>
-            <code>{prompt.fingerprint}</code> <span className="muted">{prompt.keyType}</span>
-          </dd>
-          {changed ? (
+          {changed ? null : (
             <>
-              <dt>已保存指纹</dt>
+              <dt>服务器指纹</dt>
               <dd>
-                {prompt.recorded.map((fingerprint) => (
-                  <code key={fingerprint}>{fingerprint}</code>
-                ))}
+                <code>{prompt.fingerprint}</code> <span className="muted">{prompt.keyType}</span>
               </dd>
             </>
-          ) : null}
+          )}
         </dl>
+        {changed ? (
+          <div className="ssh-key-compare">
+            <section className="ssh-key-card" aria-label="已保存指纹（原）" data-kind="recorded">
+              <span>已保存指纹（原）</span>
+              {prompt.recorded.map((fingerprint) => (
+                <code key={fingerprint}>{fingerprint}</code>
+              ))}
+            </section>
+            <section className="ssh-key-card" aria-label="服务器指纹（新）" data-kind="new">
+              <span>服务器指纹（新）· {prompt.keyType}</span>
+              <code>{prompt.fingerprint}</code>
+            </section>
+          </div>
+        ) : null}
       </div>
     </Dialog>
   );

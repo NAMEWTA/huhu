@@ -21,6 +21,7 @@
       "ssh.disconnect",
       "ssh.exec.cancel",
       "ssh.exec.run",
+      "ssh.fileSessions.bindShell",
       "ssh.fileSessions.cancelSearch",
       "ssh.fileSessions.changeProperties",
       "ssh.fileSessions.close",

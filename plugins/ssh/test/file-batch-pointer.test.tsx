@@ -97,9 +97,7 @@ function dragFixture() {
 
 test("captured release in the opposite pane submits the selected files once", async () => {
   const { remote, target, pointer } = dragFixture();
-  for (const checkbox of remote.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-    await act(() => checkbox.click());
-  }
+  await act(() => remote.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click());
   hit.mockReturnValue(target.querySelector("caption"));
   await pointer("pointerdown", 10);
   await pointer("pointermove", 11);

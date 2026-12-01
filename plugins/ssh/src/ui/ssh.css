@@ -81,23 +81,47 @@
   .ssh-fingerprint {
     overflow-wrap: anywhere;
   }
-  dialog:modal:has(.ssh-import-body, .ssh-host-form) {
+  /* 指纹变化：旧、新指纹各占一块浅底边框卡片，新指纹用强调边框，便于肉眼逐段比对。 */
+  .ssh-key-compare {
+    display: grid;
+    gap: 8px;
+  }
+  .ssh-key-card {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--muted-bg);
+    overflow-wrap: anywhere;
+  }
+  .ssh-key-card[data-kind="new"] {
+    border-color: var(--danger-text);
+    background: var(--danger-bg);
+  }
+  .ssh-key-card > legend,
+  .ssh-key-card > span {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  dialog:modal:has(.ssh-import-body, .ssh-host-form, .ssh-forward-form) {
     overscroll-behavior: contain;
   }
-  dialog:modal:has(form.ssh-import-body, .ssh-host-form) {
+  dialog:modal:has(form.ssh-import-body, .ssh-host-form, .ssh-forward-form) {
     display: flex;
     flex-direction: column;
     inline-size: min(44rem, calc(100vw - 32px));
     overflow: hidden;
   }
-  dialog:modal:has(form.ssh-import-body, .ssh-host-form) > :is(.hu-modal-head, .hu-modal-footer) {
+  dialog:modal:has(form.ssh-import-body, .ssh-host-form, .ssh-forward-form) > :is(.hu-modal-head, .hu-modal-footer) {
     flex: none;
   }
-  dialog:modal:has(form.ssh-import-body, .ssh-host-form) > .hu-modal-body {
+  dialog:modal:has(form.ssh-import-body, .ssh-host-form, .ssh-forward-form) > .hu-modal-body {
     min-block-size: 0;
     overflow: auto;
   }
-  dialog:has(.ssh-import-body, .ssh-host-form)::backdrop {
+  dialog:has(.ssh-import-body, .ssh-host-form, .ssh-forward-form)::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
   }

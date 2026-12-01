@@ -1009,6 +1009,12 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
     }),
   );
   api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.fileSessionsBindShell, ({ caller }, { fileSessionId, shellId }) => {
+      if (caller !== "desktop") throw errors.permissionDenied("SSH 分栏目录跟随");
+      return files.bindShell(fileSessionId, shellId);
+    }),
+  );
+  api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsDirectory, (context, { fileSessionId }) =>
       isWorkbenchCaller(context.caller) ? files.directoryState(fileSessionId) : publicFiles.use(context, fileSessionId, (owned) => owned.directoryState(fileSessionId)),
     ),

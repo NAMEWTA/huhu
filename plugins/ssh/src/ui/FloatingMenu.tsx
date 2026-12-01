@@ -1,5 +1,5 @@
 import { type LucideIcon, MoreVertical } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import "./menus.css";
 
 export type MenuItem = {
@@ -9,6 +9,8 @@ export type MenuItem = {
   /** 有值即为 menuitemcheckbox，由 aria-checked 呈现状态；"mixed" 表示组合偏好只开了一部分。 */
   checked?: boolean | "mixed";
   danger?: boolean;
+  /** 禁用或状态说明，悬停时显示。 */
+  title?: string;
   testId?: string;
 };
 export type MenuEntry = MenuItem | "separator" | { heading: string };
@@ -180,6 +182,13 @@ export function FloatingMenu({
     current[next]?.focus({ preventScroll: true });
   }
 
+  /** 无原生 Popover 时，焦点离开触发器与菜单（如鼠标打开后按 Tab / Shift+Tab）就收起菜单，避免菜单悬在已离开的焦点之外。 */
+  function leave(event: FocusEvent<HTMLElement>) {
+    if (native || !open) return;
+    const next = event.relatedTarget;
+    if (!(next instanceof Node) || (!menu.current?.contains(next) && !trigger.current?.contains(next))) setOpen(false);
+  }
+
   const target = !native ? {} : invokerCommands() ? { commandfor: id, command: "toggle-popover" } : { popoverTarget: id };
   return (
     <>
@@ -194,11 +203,13 @@ export function FloatingMenu({
         disabled={disabled}
         data-testid={testId}
         {...(target as Record<string, string>)}
+        onBlur={leave}
         onClick={(event) => {
           keyboardOpen.current = event.detail === 0;
           if (!native) setOpen((current) => !current);
         }}
         onKeyDown={(event) => {
+          if (!native && open && event.key === "Tab") setOpen(false);
           if (event.key !== "ArrowDown" || disabled) return;
           event.preventDefault();
           if (open) items()[0]?.focus({ preventScroll: true });
@@ -220,6 +231,7 @@ export function FloatingMenu({
         data-align={align}
         data-fallback={native ? undefined : "true"}
         data-open={!native && open ? "true" : undefined}
+        onBlur={leave}
         onKeyDown={key}
       >
         {entries.map((entry, index) => {
@@ -239,6 +251,7 @@ export function FloatingMenu({
               aria-checked={checkable ? entry.checked : undefined}
               disabled={entry.disabled}
               tabIndex={-1}
+              title={entry.title}
               data-danger={entry.danger || undefined}
               data-testid={entry.testId}
               data-entry={index}

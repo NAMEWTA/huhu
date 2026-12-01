@@ -999,6 +999,17 @@ export const sshCapabilityDescriptors = {
     input: FileSessionId.extend({ searchId: z.uuid().optional(), ...FileIntentFields }),
     output: z.object({ cancelled: z.boolean() }),
   }),
+  fileSessionsBindShell: defineCapabilityDescriptor({
+    ...ssh,
+    desktopOnly: true,
+    name: "ssh.fileSessions.bindShell",
+    title: "改绑分栏附属文件会话的观察 Shell",
+    description: "在不重建文件会话的前提下，把附属文件会话的目录跟随改为观察同一连接上的另一个运行中 Shell。",
+    scope: "execute",
+    risk: "normal",
+    input: FileSessionId.extend({ shellId: z.string().min(1) }),
+    output: FileSession,
+  }),
   fileSessionsDirectory: defineCapabilityDescriptor({
     ...resource,
     desktopOnly: true,

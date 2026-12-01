@@ -45,6 +45,7 @@ test("SSH distinguishes workbench gates, tool opening and runtime owners", () =>
   expect(ssh.hostsConfigure).toMatchObject({ desktopOnly: false, exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts" });
   expect(ssh.connect).toMatchObject({ exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts" });
   expect(ssh.authenticationAnswer).toMatchObject({ exposable: false, defaultExposed: false });
+  expect(ssh.fileSessionsBindShell).toMatchObject({ desktopOnly: true, exposable: false, defaultExposed: false });
   expect(ssh.forwardRulesSave).toMatchObject({ exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts" });
   expect(ssh.forwardRulesSave.desktopOnly).toBeUndefined();
   expect(ssh.forwardRunsStart.desktopOnly).toBeUndefined();

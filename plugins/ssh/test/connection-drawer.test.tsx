@@ -5,7 +5,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TransferLocation } from "../src/shared/transfers.js";
 import type { ConnectionStatus } from "../src/shared/trust.js";
-import { ConnectionWorkspace } from "../src/ui/ConnectionWorkspace.js";
+import { ConnectionWorkspace, connectionCancelled } from "../src/ui/ConnectionWorkspace.js";
 import type { Host } from "../src/ui/host-record.js";
 
 // Reuse the desktop renderer for the component test.
@@ -13,6 +13,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
+const hostState = vi.hoisted(() => ({ desktop: true }));
 const call = vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({}));
 const engine = { call, vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1:1", token: "token" } };
 const data = new Map<string, unknown>();
@@ -23,7 +24,7 @@ vi.mock("@huhu/workbench", () => ({
   useQueryClient: () => queries,
   queryKey: (...parts: unknown[]) => parts,
   useCapability: (name: string) => ({ data: data.get(name), isPending: !data.has(name), isError: false, error: null, refetch: async () => ({}) }),
-  host: () => undefined,
+  host: () => (hostState.desktop ? {} : undefined),
 }));
 // 终端、文件、监控、传输各有自己的单测；这里只核对抽屉如何挂载并传入它们。
 vi.mock("../src/ui/FileWorkspace.js", async () => {
@@ -49,7 +50,9 @@ vi.mock("../src/ui/TransferCenter.js", async () => {
 });
 vi.mock("../src/ui/SshTerminalWindow.js", async () => {
   const { createElement } = await import("react");
-  return { MovableSshTerminal: () => createElement("div", { "data-testid": "terminal-stub" }) };
+  return {
+    MovableSshTerminal: ({ toolbar }: { toolbar: (move: ReactNode) => ReactNode }) => createElement("div", { "data-testid": "terminal-stub" }, toolbar(null), createElement("input", { "data-testid": "terminal-test-input" })),
+  };
 });
 vi.mock("../src/ui/TerminalRecordings.js", () => ({ RecordTerminal: () => null }));
 vi.mock("../src/ui/FileColumnResize.js", () => ({ FileColumnResize: () => null }));
@@ -71,6 +74,7 @@ beforeEach(() => {
     },
   );
   call.mockClear();
+  hostState.desktop = true;
   data.clear();
   data.set("ssh.shells.list", [
     { id: "shell-1", name: "终端 1", state: "running" },
@@ -171,4 +175,86 @@ test("连接断开后监控页签给出说明而不是挂载采样", async () =>
   await choose(drawer, "监控");
   expect(drawer.querySelector("[data-testid='monitor']")).toBeNull();
   expect(drawer.querySelector("[data-panel='monitor']")?.textContent).toContain("连接已断开，监控已停用");
+});
+
+test("独立 Web 的传输页签说明浏览器传输在文件页签进行，不挂载必被拒绝的桌面传输队列", async () => {
+  hostState.desktop = false;
+  const drawer = await render();
+  await choose(drawer, "传输");
+  expect(drawer.querySelector("[data-testid='transfers']")).toBeNull();
+  expect(drawer.querySelector("[data-panel='transfers']")?.textContent).toContain("浏览器文件传输");
+  expect(drawer.querySelector("[data-panel='transfers']")?.textContent).toContain("「文件」页签");
+  expect(drawer.querySelector(".ssh-panel-footer")?.querySelector("button")).toBeNull();
+});
+
+const escape = (target: Element) => {
+  const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event;
+};
+
+/** 窄窗口：抽屉默认收起，点「面板」后以覆盖层展开。 */
+async function openNarrowDrawer() {
+  container.className = "ssh-workbench";
+  const drawer = await render();
+  const toggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "面板")!;
+  await act(async () => toggle.click());
+  expect(drawer.hasAttribute("hidden")).toBe(false);
+  return drawer;
+}
+
+test("窄窗抽屉：没有更内层浮层时 Esc 收起抽屉", async () => {
+  const drawer = await openNarrowDrawer();
+  await act(async () => void escape(container.querySelector("section[aria-label='终端 1']")!));
+  expect(drawer.hasAttribute("hidden")).toBe(true);
+});
+
+test("窄窗抽屉：回退菜单、模态对话框或正在输入时，Esc 留给最内层，不收抽屉也不取消默认行为", async () => {
+  const drawer = await openNarrowDrawer();
+  const layer = (name: "menu" | "dialog") => {
+    const node = document.createElement(name === "menu" ? "div" : "dialog");
+    if (name === "menu") {
+      node.setAttribute("data-fallback", "true");
+      node.setAttribute("data-open", "true");
+    } else node.setAttribute("open", "");
+    container.append(node);
+    return node;
+  };
+  for (const name of ["menu", "dialog"] as const) {
+    const node = layer(name);
+    const event = escape(container.querySelector("section[aria-label='终端 1']")!);
+    expect(drawer.hasAttribute("hidden"), name).toBe(false);
+    expect(event.defaultPrevented, name).toBe(false);
+    node.remove();
+  }
+  const input = container.querySelector<HTMLInputElement>("section[aria-label='终端 1'] [data-testid='terminal-test-input']")!;
+  await act(async () => input.focus());
+  const event = escape(input);
+  expect(drawer.hasAttribute("hidden")).toBe(false);
+  expect(event.defaultPrevented).toBe(false);
+  input.blur();
+  // 外层没有任何浮层后，Esc 又回到收起抽屉。
+  await act(async () => void escape(container.querySelector("section[aria-label='终端 1']")!));
+  expect(drawer.hasAttribute("hidden")).toBe(true);
+});
+
+test("最大化分栏：打开的菜单或对话框先响应 Esc，之后才取消最大化", async () => {
+  await render();
+  const maximize = container.querySelector<HTMLButtonElement>("button[aria-label='最大化 终端 2']")!;
+  await act(async () => maximize.click());
+  expect(container.querySelector("section[aria-label='终端 1']")?.hasAttribute("hidden")).toBe(true);
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("open", "");
+  container.append(dialog);
+  await act(async () => void escape(container.querySelector("section[aria-label='终端 2']")!));
+  expect(container.querySelector("section[aria-label='终端 1']")?.hasAttribute("hidden")).toBe(true);
+  dialog.remove();
+  await act(async () => void escape(container.querySelector("section[aria-label='终端 2']")!));
+  expect(container.querySelector("section[aria-label='终端 1']")?.hasAttribute("hidden")).toBe(false);
+});
+
+test("主动取消连接显示「已取消」而不是连接失败；真正的失败仍是失败", () => {
+  expect(connectionCancelled({ state: "failed", message: "SSH 连接已取消", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(true);
+  expect(connectionCancelled({ state: "failed", message: "认证失败", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(false);
+  expect(connectionCancelled({ state: "connected", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(false);
 });

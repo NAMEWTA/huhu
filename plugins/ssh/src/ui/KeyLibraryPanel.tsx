@@ -1,5 +1,6 @@
 import { Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
+import { KeyRound } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { AddSshKey, SshKeySummary } from "../shared/key-library.js";
 
@@ -142,7 +143,8 @@ export function KeyLibraryPanel() {
       </div>
       <p role="status">{status}</p>
       {(keys.error || (error && !remove)) && <p role="alert">{error || keys.error?.message}</p>}
-      {keys.data?.length === 0 && <EmptyState title="尚无已保存的 SSH 密钥" />}
+      {keys.isPending && <p role="status">正在读取已保存的 SSH 密钥…</p>}
+      {keys.data?.length === 0 && <EmptyState icon={KeyRound} title="尚无已保存的 SSH 密钥" hint="导入已有私钥或生成新的 Ed25519 密钥后，可以在主机配置的认证方式里选择。" />}
       <ul className="hu-stack">
         {keys.data?.map((key) => (
           <li key={key.id} className="hu-stack">
