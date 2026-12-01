@@ -621,7 +621,7 @@ test("邮件空态保留三栏，认证失败保留输入，首个 IMAP 邮箱�
     const empty = page.getByTestId("mail-no-accounts");
     await expect(sidebar).toContainText("还没有邮箱");
     await expect(empty).toBeVisible();
-    await expect(page.getByRole("heading", { name: "选择一段对话" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "还没有可阅读的邮件" })).toBeVisible();
     const first = empty.getByRole("button", { name: "添加第一个邮箱" });
     await first.click();
     const add = page.getByRole("dialog", { name: "添加邮箱" });
@@ -862,7 +862,7 @@ test("邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值"
       const call = await prepare(first.page);
       const { account, contact } = await showMail(first.page);
       await expect(account).toHaveAttribute("aria-valuenow", "260");
-      await expect(contact).toHaveAttribute("aria-valuenow", "208");
+      await expect(contact).toHaveAttribute("aria-valuenow", "336");
       await account.press("End");
       await expect(account).toHaveAttribute("aria-valuenow", "440");
 
@@ -873,7 +873,7 @@ test("邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值"
       await first.page.mouse.down();
       await first.page.mouse.move(x + 200, y, { steps: 4 });
       await expect(contact).toHaveAttribute("aria-valuenow", "360");
-      expect(await call("settings.get")).toMatchObject({ mail: { contactWidth: 208 } });
+      expect(await call("settings.get")).toMatchObject({ mail: { contactWidth: 336 } });
       await first.page.mouse.up();
       const saved = { mail: { accountWidth: 440, contactWidth: 360 } };
       await expect.poll(() => call("settings.get")).toMatchObject(saved);
@@ -892,7 +892,7 @@ test("邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值"
         await prepare(second.page);
         const other = await showMail(second.page);
         await expect(other.account).toHaveAttribute("aria-valuenow", "260");
-        await expect(other.contact).toHaveAttribute("aria-valuenow", "208");
+        await expect(other.contact).toHaveAttribute("aria-valuenow", "336");
       } finally {
         await second.close();
       }
@@ -1118,6 +1118,13 @@ test("邮件草稿保存失败时保留工作区，重试后可切换并继续�
     await mail.click();
     await page.getByRole("button", { name: "写信", exact: true }).click();
     const editor = page.getByRole("form", { name: "写信" });
+    const copies = editor.getByRole("button", { name: "抄送 / 密送" });
+    await expect(copies).toHaveAttribute("aria-expanded", "false");
+    await copies.click();
+    await expect(editor.getByLabel("抄送", { exact: true })).toBeVisible();
+    await expect(editor.getByLabel("密送", { exact: true })).toBeVisible();
+    await copies.click();
+    await expect(editor.getByLabel("抄送", { exact: true })).toBeHidden();
     const subject = editor.getByLabel("主题");
     await subject.fill("切换模块保留这份草稿");
 

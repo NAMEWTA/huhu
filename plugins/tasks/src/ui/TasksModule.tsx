@@ -1,7 +1,7 @@
 import { matchesTags, type TaskDto, type TaskStatus } from "@huhu/contracts";
 import { Banner, Button, EmptyState, IconButton, PageLayout, SearchBox, Segmented, Select, WorkbenchToaster } from "@huhu/ui";
 import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
-import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, List, Plus, Tag, Workflow } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, List, ListTodo, Plus, Tag, Workflow } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { categoryCount, inCategory, weekRange, type TaskCategory } from "../shared/categories.js";
 import { useTaskToday } from "./useTaskToday.js";
@@ -16,10 +16,14 @@ const CATEGORIES: TaskCategory[] = ["all", "today", "tomorrow", "week", "ended"]
 type View = "list" | "board" | "calendar";
 type EditorState = { mode: "new"; due?: string } | { mode: "edit"; task: TaskDto } | null;
 
-/** 「今天」只按工作台全局时区计算：设置未返回或读取失败时不退回浏览器时区，显示读取状态与重试。 */
+/**
+ * 「今天」只按工作台全局时区计算，从不退回浏览器时区。首次读取未完成或失败时只显示读取状态与重试；
+ * 一旦得到过时区，后台刷新失败不再卸载工作台（编辑草稿、提醒草稿与完成撤销窗口都挂在它下面），
+ * 沿用最近一次的全局时区，并在页面内显示重试条。
+ */
 export function TasksModule(props: ModuleProps) {
   const timeZone = useWorkbenchTimeZone();
-  const today = useTaskToday(timeZone.error ? null : timeZone.lastKnownZone);
+  const today = useTaskToday(timeZone.lastKnownZone);
   if (today === null) {
     return (
       <div className="hu-module-layout" data-testid="tasks-module">
@@ -27,10 +31,10 @@ export function TasksModule(props: ModuleProps) {
       </div>
     );
   }
-  return <TasksWorkbench {...props} today={today} />;
+  return <TasksWorkbench {...props} today={today} timeZone={timeZone} />;
 }
 
-function TasksWorkbench({ onNavigate, today }: ModuleProps & { today: string }) {
+function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const { data, isLoading, error } = useCapability<TaskDto[]>("tasks.list", { category: "all" });
@@ -127,6 +131,7 @@ function TasksWorkbench({ onNavigate, today }: ModuleProps & { today: string }) 
   const viewProps = { tasks: visible, pending, selectedId, onStatus: changeStatus, onOpen: open };
   const newTask = () => setEditor({ mode: "new" });
   const editTask = (task: TaskDto) => setEditor({ mode: "edit", task });
+  const noSearchMatches = !isLoading && !error && !failure && query.trim() && visible.length === 0;
   const blank = view !== "calendar" && !isLoading && !error && !failure && !tasks.length;
   return (
     <div className={`hu-module-layout hu-tw-workbench${selected ? " detail-open" : ""}`} data-testid="tasks-module">
@@ -195,6 +200,11 @@ function TasksWorkbench({ onNavigate, today }: ModuleProps & { today: string }) 
         </div>
       </aside>
       <main className="tasks-task-main">
+        {timeZone.error && (
+          <div className="tasks-time-zone-status">
+            <WorkbenchTimeZoneStatus status={timeZone} />
+          </div>
+        )}
         <PageLayout
           title={t.categories[category]}
           metadata={
@@ -247,8 +257,11 @@ function TasksWorkbench({ onNavigate, today }: ModuleProps & { today: string }) 
             />
           }
           empty={
-            blank ? (
+            noSearchMatches ? (
+              <EmptyState title={t.noMatches} />
+            ) : blank ? (
               <EmptyState
+                icon={ListTodo}
                 title={t.empty}
                 hint={t.emptyHint}
                 action={
@@ -263,7 +276,7 @@ function TasksWorkbench({ onNavigate, today }: ModuleProps & { today: string }) 
           {failure ? <Banner tone="danger">{failure}</Banner> : null}
           {error ? <Banner tone="danger">{String(error)}</Banner> : null}
           {view === "list" ? <TaskTable {...viewProps} groupStatus={groupStatus} loading={isLoading} today={today} onStatus={(task, status) => changeStatus(task, status, true)} onEdit={editTask} onDelete={setDeleting} /> : null}
-          {view === "board" && (isLoading ? <p role="status">{t.loading}</p> : visible.length ? <TaskBoard {...viewProps} /> : <EmptyState title={t.noMatches} />)}
+          {view === "board" && (isLoading ? <p role="status">{t.loading}</p> : visible.length ? <TaskBoard {...viewProps} /> : <EmptyState icon={ListTodo} title={t.noMatches} />)}
           {view === "calendar" ? <TaskCalendar tasks={visible} today={today} onOpen={open} /> : null}
         </PageLayout>
       </main>

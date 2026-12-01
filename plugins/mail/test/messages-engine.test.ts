@@ -324,7 +324,7 @@ engineTest("邮件分栏经过现有设置能力分别合并，重开读取同�
     await first("settings.update", { patch: { appearance: { mode: "dark" }, mail: { accountWidth: 320 } } });
     await first("settings.update", { patch: { mail: { contactWidth: 280 } } });
     expect(await openSettings("first-vault")("settings.get")).toMatchObject({ appearance: { mode: "dark" }, mail: { accountWidth: 320, contactWidth: 280 } });
-    expect(await openSettings("second-vault")("settings.get")).toMatchObject({ mail: { accountWidth: 260, contactWidth: 208 } });
+    expect(await openSettings("second-vault")("settings.get")).toMatchObject({ mail: { accountWidth: 260, contactWidth: 336 } });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

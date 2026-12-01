@@ -16,13 +16,28 @@ export const categoryFilter = (id: string | null): RecordFilters => (id ? { cate
 const periodLabel = ({ from, to }: Period) => (from === to ? from : from.slice(0, 7));
 const periodRange = ({ from, to }: Period) => ({ from, to });
 
-export function DistributionChart<T extends { label: string; amountMinor: string }>({ id, title, currency, entries, open }: { id: string; title: string; currency: string; entries: T[]; open(entry: T): void }) {
+export function DistributionChart<T extends { label: string; amountMinor: string }>({
+  id,
+  title,
+  currency,
+  entries,
+  open,
+  compact = false,
+}: {
+  id: string;
+  title: string;
+  currency: string;
+  entries: T[];
+  open(entry: T): void;
+  compact?: boolean;
+}) {
   return (
     <Card title={title}>
       {entries.length ? (
         <div className="ledger-chart-section">
           <LedgerChart
             id={id}
+            compact={compact}
             build={(theme) =>
               pieOption(
                 theme,

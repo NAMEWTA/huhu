@@ -19,8 +19,8 @@
     margin-inline-end: auto;
   }
 
+  /* 列数由 .hu-card-grid 的 auto-fill / minmax(260px, 1fr) 决定（原型同款）；这里只清除列表默认样式。 */
   .hu-discover-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
     margin: 0;
     padding: 0;
     list-style: none;

@@ -40,6 +40,7 @@ export function OverviewReportCharts({ book, today, openReports }: { book: Book;
           <Fragment key={currency}>
             <DistributionChart
               id="overview-spending"
+              compact
               title={`本月支出分类 · ${currency}`}
               currency={currency}
               entries={latest?.categories.filter(({ kind }) => kind === "expense") ?? []}

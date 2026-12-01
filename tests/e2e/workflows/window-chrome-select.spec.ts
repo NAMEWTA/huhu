@@ -190,9 +190,13 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     const yearOf = (select: Locator) => select.evaluate((element) => Number((element as HTMLSelectElement).selectedOptions[0]!.textContent!.match(/\d{4}/)![0]));
     const currentYear = await yearOf(month);
     const lastOption = await month.evaluate((element) => (element as HTMLSelectElement).options[(element as HTMLSelectElement).options.length - 1]!.value);
+    // 月份下拉只列出当前显示年份的 12 个月（React Aria CalendarMonthPicker），跨年只能靠「下个月」按钮：
+    // 先选该年最后一个月，再翻到下一年，与运行日期（含 12 月）无关。
     await month.selectOption(lastOption);
+    expect(await yearOf(month)).toBe(currentYear);
+    await page.locator('.hu-date-navigation button[slot="next"]').click();
     const shownYear = await yearOf(month);
-    expect(shownYear).toBeGreaterThan(currentYear);
+    expect(shownYear).toBe(currentYear + 1);
     await page.locator(".hu-date-day:not([data-outside-month])").nth(9).click();
     await expect(page.locator(".hu-date-navigation select.hu-date-month-picker")).toBeHidden();
     await expect(due.locator('[data-segment="year"]')).toHaveAttribute("aria-valuenow", String(shownYear));

@@ -52,6 +52,30 @@
   .ledger-record-filters input[type="search"] {
     inline-size: min(14rem, 100%);
   }
+  .ledger-record-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: 0;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    list-style: none;
+  }
+  /* 流水表：日期、类型、金额、操作各占一行，不折行撑高；超出宽度由表格滚动区承接。 */
+  .ledger-nowrap {
+    white-space: nowrap;
+  }
+  .ledger-record-title {
+    min-inline-size: 8rem;
+  }
+  .ledger-row-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
+  }
   .ledger-report-filters {
     display: flex;
     flex-wrap: wrap;
@@ -227,11 +251,6 @@
   .ledger-record-form .hu-modal-body {
     padding-block: var(--space-3);
   }
-  @container hu-form (max-width: 670px) {
-    .ledger-record-amount-date {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   .ledger-record-tags {
     display: flex;
     flex-wrap: wrap;
@@ -270,7 +289,7 @@
   }
   .ledger-calendar-grid td {
     min-inline-size: 0;
-    block-size: 58px;
+    block-size: 46px;
     overflow-wrap: anywhere;
     vertical-align: top;
   }
@@ -314,7 +333,7 @@
     overflow: hidden;
   }
   .ledger-chart-compact {
-    block-size: 11rem;
+    block-size: 9.5rem;
   }
   .ledger-chart-table {
     min-inline-size: 0;
@@ -323,6 +342,14 @@
   .ledger-chart-table caption {
     text-align: start;
     color: var(--muted);
+  }
+  .ledger-chart-table caption.ledger-caption-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .ledger-chart-tooltip {
     white-space: normal;

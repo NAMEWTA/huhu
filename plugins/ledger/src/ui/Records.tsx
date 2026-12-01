@@ -240,6 +240,18 @@ export function RecordsSection({
           <CalendarDateRangeField label="流水期间" timeZone={view.zone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />
           <RecordFilterPicker label="类型" options={typeOptions} value={filters.types ?? []} onChange={(types) => changePicked("types", types)} />
           <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={filters.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
+          <Button type="submit">应用筛选</Button>
+          <Button
+            onClick={() => {
+              replaceFilters({});
+              setFormVersion(formVersion + 1);
+              setDates(null);
+              setOnlyOffset(false);
+              setLocalError(undefined);
+            }}
+          >
+            清除筛选
+          </Button>
         </div>
         <details className="hu-form-advanced">
           <summary>更多筛选</summary>
@@ -288,20 +300,6 @@ export function RecordsSection({
             </LedgerField>
           </div>
         </details>
-        <div className="hu-toolbar">
-          <Button type="submit">应用筛选</Button>
-          <Button
-            onClick={() => {
-              replaceFilters({});
-              setFormVersion(formVersion + 1);
-              setDates(null);
-              setOnlyOffset(false);
-              setLocalError(undefined);
-            }}
-          >
-            清除筛选
-          </Button>
-        </div>
       </form>
       {(localError || (!batchAction && action.error)) && <Banner tone="danger">{localError ?? action.error}</Banner>}
       {records.isPending ? (
@@ -316,7 +314,7 @@ export function RecordsSection({
               <p role="status">{data.total} 笔</p>
             </div>
             {data.totals.length > 0 && (
-              <ul aria-label="筛选汇总">
+              <ul className="ledger-record-totals" aria-label="筛选汇总">
                 {data.totals.map((total) => (
                   <li key={total.currency}>
                     {total.currency} · 收入 {displayMoney(total.incomeMinor, total.currency)} · 支出 {displayMoney(total.expenseMinor, total.currency)}
@@ -342,6 +340,7 @@ export function RecordsSection({
                 {
                   id: "title",
                   header: "事项",
+                  className: "ledger-record-title",
                   cell: (row) => (
                     <span>
                       {row.title}
@@ -350,11 +349,12 @@ export function RecordsSection({
                     </span>
                   ),
                 },
-                { id: "date", header: "业务日", cell: (row) => row.businessDate },
-                { id: "type", header: "类型", cell: ({ record }) => recordKinds[record.type] },
+                { id: "date", header: "业务日", className: "ledger-nowrap", cell: (row) => row.businessDate },
+                { id: "type", header: "类型", className: "ledger-nowrap", cell: ({ record }) => recordKinds[record.type] },
                 {
                   id: "account",
                   header: "资金账户",
+                  className: "ledger-nowrap",
                   cell: ({ record }) => {
                     const name = (id: string) => view.accounts.find((row) => row.id === id)?.name ?? "原账户已缺失";
                     return record.type === "transfer" ? name(record.fromAccountId) + " → " + name(record.toAccountId) : name(record.accountId);
@@ -364,8 +364,9 @@ export function RecordsSection({
                 {
                   id: "actions",
                   header: "操作",
+                  compact: true,
                   cell: (row) => (
-                    <div className="hu-toolbar">
+                    <div className="hu-toolbar ledger-row-actions">
                       <Button disabled={locked} aria-label={`编辑 ${row.title}`} onClick={() => setEditor({ book: data.book, row })}>
                         编辑
                       </Button>

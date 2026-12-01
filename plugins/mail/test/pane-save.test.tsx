@@ -123,8 +123,34 @@ it("keeps the account, conversation and reading columns when the Vault has no ma
   await mount({ accounts: [] });
   expect(container.querySelector(".hu-mail-account-sidebar")?.textContent).toContain("还没有邮箱");
   expect(container.querySelector(".hu-mail-conversation-list [data-testid=mail-no-accounts]")?.textContent).toContain("添加第一个邮箱");
-  expect(container.querySelector(".hu-mail-reading-empty")?.textContent).toContain("选择一段对话");
+  const reading = container.querySelector(".hu-mail-reading-empty")?.textContent;
+  expect(reading).toContain("添加邮箱后，在这里阅读和回复邮件");
+  expect(reading).not.toContain("选择一段对话");
   expect(container.querySelector('[aria-label="邮件工作区"]')).toBeNull();
+});
+
+it("collapses Cc and Bcc in the composer until the toggle opens them", async () => {
+  // jsdom 没有模态 <dialog>；以 open 属性代替。
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  await mount();
+  const compose = () => Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "写信")!;
+  await act(async () => compose().click());
+  await waitFor(() => expect(document.querySelector('input[name="to"]')).not.toBeNull());
+  expect(document.querySelector('input[name="cc"]')).toBeNull();
+  expect(document.querySelector('input[name="bcc"]')).toBeNull();
+  const toggle = Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "抄送 / 密送")!;
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => toggle.click());
+  expect(document.querySelector('input[name="cc"]')).not.toBeNull();
+  expect(document.querySelector('input[name="bcc"]')).not.toBeNull();
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
 });
 
 it("persists the first resize once the Vault is confirmed writable", async () => {

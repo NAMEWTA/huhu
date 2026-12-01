@@ -100,7 +100,7 @@ export function RecordDrill({ book, drill, close }: { book: Book; drill: Drill; 
 
 export function LedgerReports({ book, readOnly, openResource }: { book: Book; readOnly: boolean; openResource(path: string): void }) {
   const { today, zone, settings, scope, setScope } = useScope(book);
-  const [selectedDates, setDates] = useState<{ from: string; to: string }>();
+  const [selectedDates, setDates] = useState<{ from: string; to: string } | null>();
   const dates = selectedDates ?? { from: today.slice(0, 7) + "-01", to: today };
   const [drill, setDrill] = useState<Drill | null>(null);
   const [review, setReview] = useState(false);
@@ -121,18 +121,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
       toolbarStart={
         <search aria-label="筛选报表" className="ledger-report-filters">
           <WorkbenchTimeZoneStatus status={settings} />
-          <CalendarDateRangeField
-            label="报表期间"
-            showLabel
-            required
-            timeZone={zone}
-            disabled={!settings.zone}
-            value={dates}
-            onChange={(next) => {
-              if (next) setDates(next);
-            }}
-            presets={ledgerDatePresets(today)}
-          />
+          <CalendarDateRangeField label="报表期间" showLabel timeZone={zone} disabled={!settings.zone} value={selectedDates === null ? null : dates} onChange={setDates} presets={ledgerDatePresets(today)} />
           <ScopeFields scope={scope} setScope={setScope} currencies={currencies} />
         </search>
       }
@@ -369,7 +358,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
             </div>
           }
         >
-          <ReportTable title={month + " 业务日历"}>
+          <ReportTable title={month + " 业务日历"} hideCaption>
             <thead>
               <tr>
                 {["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map((value) => (

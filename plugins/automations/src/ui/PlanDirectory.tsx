@@ -403,6 +403,7 @@ export function PlanDirectory({
               {
                 id: "schedule",
                 header: "何时",
+                className: "automations-plan-schedule",
                 cell: (plan) => <span title={plan.nextAt ? `下次 ${formatMoment(plan.nextAt, zone)}` : undefined}>{plan.businessSchedule?.label ?? describeTrigger(plan.trigger, zone)}</span>,
               },
               {
@@ -425,11 +426,24 @@ export function PlanDirectory({
               {
                 id: "enabled",
                 header: "启用",
-                width: 100,
+                headerContent: <span className="automations-plan-toggle">启用</span>,
+                width: 64,
+                compact: true,
+                cell: (plan) => (
+                  <div className="automations-plan-toggle">
+                    <ChoiceSwitch checked={plan.intent === "enabled"} label={`启用 ${plan.title}`} disabled={busy || write !== null || !plan.actions.includes(plan.intent === "enabled" ? "pause" : "resume")} onChange={() => toggle(plan)} />
+                  </div>
+                ),
+              },
+              {
+                // 菜单按钮自成一列并保留空表头（读屏器仍读到「更多操作」），「启用」才能正对开关。
+                id: "more",
+                header: "更多操作",
+                headerContent: <span className="automations-hidden-header">更多操作</span>,
+                width: 44,
                 compact: true,
                 cell: (plan) => (
                   <div className="automations-plan-row-actions">
-                    <ChoiceSwitch checked={plan.intent === "enabled"} label={`启用 ${plan.title}`} disabled={busy || write !== null || !plan.actions.includes(plan.intent === "enabled" ? "pause" : "resume")} onChange={() => toggle(plan)} />
                     <IconButton icon={Ellipsis} label={`更多操作 · ${plan.title}`} onClick={() => openSheet({ kind: "menu", plan })} />
                   </div>
                 ),

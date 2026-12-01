@@ -16,6 +16,7 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
   const [draftDate, setDraftDate] = useState<string | null>(null);
   const date = draftDate ?? (previous ? ledgerBusinessDate(previous.occurredAt, settings.zone ?? view.zone) : view.businessDate);
   const [type, setType] = useState<RecordKind>(previous?.type ?? "expense");
+  const [category, setCategory] = useState(previous?.categoryId ?? "");
   const lastIntent = useRef<{ body: string; key: string }>(null);
   const source = previous?.type === "transfer" ? previous.fromAccountId : previous?.accountId;
   const currentAmount = previous ? (previous.type === "transfer" ? ledgerMinorToDecimal(previous.fromAmountMinor, previous.fromCurrency) : ledgerMinorToDecimal(previous.amountMinor, previous.currency)) : "";
@@ -27,7 +28,8 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
       const metadata = {
         payee: fieldValue(form, "payee") || null,
         memo: fieldValue(form, "memo") || null,
-        categoryId: fieldValue(form, "category") || null,
+        // 转账不适用分类：界面隐藏该字段，已有转账原值保持不变。
+        categoryId: type === "transfer" ? (previous?.type === "transfer" ? (previous.categoryId ?? null) : null) : category || null,
         tagIds: form.getAll("tag").map(String),
         attachmentIds: previous?.attachmentIds ?? [],
       };
@@ -107,6 +109,39 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
                   ))}
                 </Select>
               </LedgerField>
+              <LedgerField label="金额">
+                <input name="amount" inputMode="decimal" required defaultValue={currentAmount} />
+              </LedgerField>
+              {type === "transfer" && (
+                <LedgerField label="转入实际金额">
+                  <input name="toAmount" inputMode="decimal" defaultValue={previous?.type === "transfer" ? ledgerMinorToDecimal(previous.toAmountMinor, previous.toCurrency) : ""} />
+                </LedgerField>
+              )}
+            </>
+          )}
+          {type !== "transfer" && (
+            <LedgerField label="分类">
+              <Select name="category" value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
+                <option value="">未分类</option>
+                {view.dictionary
+                  .filter((item) => item.kind === "category" && (item.status === "active" || item.id === previous?.categoryId))
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </Select>
+            </LedgerField>
+          )}
+          <LedgerField label="备注">
+            <textarea name="memo" rows={3} maxLength={500} defaultValue={previous?.memo ?? ""} />
+          </LedgerField>
+        </>
+      }
+      aside={
+        <>
+          {!row?.offset && (
+            <>
               <LedgerField label={type === "transfer" ? "转出账户" : "资金账户"}>
                 <Select name="account" required defaultValue={source}>
                   {offered(source).map(({ id, name, currency }) => (
@@ -116,52 +151,26 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
                   ))}
                 </Select>
               </LedgerField>
-              <WorkbenchTimeZoneStatus status={settings} />
-              <div className="hu-field-row ledger-record-amount-date">
-                <LedgerField label="金额">
-                  <input name="amount" inputMode="decimal" required defaultValue={currentAmount} />
-                </LedgerField>
-                <CalendarDateField label="业务日期" showLabel timeZone={settings.zone ?? view.zone} required disabled={!settings.zone} value={date} onChange={setDraftDate} />
-              </div>
               {type === "transfer" && (
-                <>
-                  <LedgerField label="转入账户">
-                    <Select name="to" required defaultValue={oldTo ?? ""}>
-                      <option value="" disabled>
-                        选择转入账户
+                <LedgerField label="转入账户">
+                  <Select name="to" required defaultValue={oldTo ?? ""}>
+                    <option value="" disabled>
+                      选择转入账户
+                    </option>
+                    {offered(oldTo).map(({ id, name, currency }) => (
+                      <option key={id} value={id}>
+                        {name} · {currency}
                       </option>
-                      {offered(oldTo).map(({ id, name, currency }) => (
-                        <option key={id} value={id}>
-                          {name} · {currency}
-                        </option>
-                      ))}
-                    </Select>
-                  </LedgerField>
-                  <LedgerField label="转入实际金额">
-                    <input name="toAmount" inputMode="decimal" defaultValue={previous?.type === "transfer" ? ledgerMinorToDecimal(previous.toAmountMinor, previous.toCurrency) : ""} />
-                  </LedgerField>
-                </>
+                    ))}
+                  </Select>
+                </LedgerField>
               )}
+              <WorkbenchTimeZoneStatus status={settings} />
+              <CalendarDateField label="业务日期" showLabel timeZone={settings.zone ?? view.zone} required disabled={!settings.zone} value={date} onChange={setDraftDate} />
             </>
           )}
-          <LedgerField label="备注">
-            <textarea name="memo" rows={3} maxLength={500} defaultValue={previous?.memo ?? ""} />
-          </LedgerField>
-        </>
-      }
-      aside={
-        <>
-          <LedgerField label="分类">
-            <Select name="category" defaultValue={previous?.categoryId ?? ""}>
-              <option value="">未分类</option>
-              {view.dictionary
-                .filter((item) => item.kind === "category" && (item.status === "active" || item.id === previous?.categoryId))
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-            </Select>
+          <LedgerField label="交易对方">
+            <input name="payee" maxLength={500} defaultValue={previous?.payee ?? ""} />
           </LedgerField>
           {view.dictionary.some(({ kind }) => kind === "tag") && (
             <fieldset className="ledger-record-tags">
@@ -175,9 +184,6 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
                 ))}
             </fieldset>
           )}
-          <LedgerField label="交易对方">
-            <input name="payee" maxLength={500} defaultValue={previous?.payee ?? ""} />
-          </LedgerField>
         </>
       }
     />

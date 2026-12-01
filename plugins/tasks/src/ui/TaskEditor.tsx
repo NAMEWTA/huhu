@@ -2,7 +2,7 @@ import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
 import { Button, CalendarDateField, Combobox, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
-import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { FileText, FolderOpen, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
@@ -127,7 +127,8 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
   const [bodyPort, setBodyPort] = useState<RichEditorPort | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [discard, setDiscard] = useState(false);
-  const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
+  const timeZone = useWorkbenchTimeZone();
+  const zone = timeZone.lastKnownZone;
   const scheduleZone = useMemo(() => {
     if (!zone) return null;
     try {
@@ -200,6 +201,10 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
     setFailure(null);
     try {
       const current = await readDraft();
+      if (current.type === "agent" && current.availableAt && !timeZone.zone) {
+        setFailure("请在工作台时区读取成功后再保存最早派遣时间");
+        return;
+      }
       const bad = validateDraft(current);
       setProblems(bad);
       if (bad.length > 0) {
@@ -351,44 +356,42 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
           </Field>
           {draft.type === "agent" ? (
             <div className="tasks-execution-fields" data-testid="task-agent-fields">
-              <div className="hu-field-row">
-                <Field label={t.editor.space} htmlFor={spaceId} error={err("space")}>
-                  <Select
-                    id={spaceId}
-                    aria-required="true"
-                    aria-invalid={Boolean(err("space"))}
-                    aria-describedby={err("space") ? `${spaceId}-error` : undefined}
-                    value={draft.spaceId ?? ""}
-                    onChange={(event) => chooseSpace(event.target.value || null)}
-                  >
-                    <option value="">{spaces.data?.length === 0 && !remoteSpaces.data?.length ? t.editor.spaceEmpty : t.editor.spaceNone}</option>
-                    {(spaces.data ?? []).map((space) => (
+              <Field label={t.editor.space} htmlFor={spaceId} error={err("space")}>
+                <Select
+                  id={spaceId}
+                  aria-required="true"
+                  aria-invalid={Boolean(err("space"))}
+                  aria-describedby={err("space") ? `${spaceId}-error` : undefined}
+                  value={draft.spaceId ?? ""}
+                  onChange={(event) => chooseSpace(event.target.value || null)}
+                >
+                  <option value="">{spaces.data?.length === 0 && !remoteSpaces.data?.length ? t.editor.spaceEmpty : t.editor.spaceNone}</option>
+                  {(spaces.data ?? []).map((space) => (
+                    <option key={space.id} value={space.id}>
+                      {space.name} · {space.root}
+                    </option>
+                  ))}
+                  {remoteSpaces.data
+                    ?.filter((space) => space.binding?.status !== "needs-binding")
+                    .map((space) => (
                       <option key={space.id} value={space.id}>
-                        {space.name} · {space.root}
+                        {space.name} · {space.machineId} · {space.root}
                       </option>
                     ))}
-                    {remoteSpaces.data
-                      ?.filter((space) => space.binding?.status !== "needs-binding")
-                      .map((space) => (
-                        <option key={space.id} value={space.id}>
-                          {space.name} · {space.machineId} · {space.root}
-                        </option>
-                      ))}
-                  </Select>
-                </Field>
-                {draft.spaceId ? (
-                  <DispatchTargetSelect
-                    field={targetId}
-                    spaceId={draft.spaceId}
-                    target={draft.target}
-                    error={err("target")}
-                    onChange={(target, provider) => {
-                      setProblems((current) => current.filter((problem) => problem !== "target" && problem !== "provider"));
-                      setDraft((current) => (provider ? { ...current, target, provider, model: null, effort: null, fast: false } : { ...current, target }));
-                    }}
-                  />
-                ) : null}
-              </div>
+                </Select>
+              </Field>
+              {draft.spaceId ? (
+                <DispatchTargetSelect
+                  field={targetId}
+                  spaceId={draft.spaceId}
+                  target={draft.target}
+                  error={err("target")}
+                  onChange={(target, provider) => {
+                    setProblems((current) => current.filter((problem) => problem !== "target" && problem !== "provider"));
+                    setDraft((current) => (provider ? { ...current, target, provider, model: null, effort: null, fast: false } : { ...current, target }));
+                  }}
+                />
+              ) : null}
               {newSession ? (
                 <div className="hu-field-row">
                   <Field label={t.editor.cli} htmlFor={providerId} error={err("provider")}>
@@ -425,13 +428,14 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
                   </Field>
                 </div>
               ) : null}
+              <WorkbenchTimeZoneStatus status={timeZone} />
               <DateTimeField
                 label="最早派遣时间"
                 name="availableAt"
                 showLabel
                 field={{ kind: "instant", value: draft.availableAt }}
                 timeZone={scheduleZone}
-                disabled={!scheduleZone}
+                disabled={!timeZone.zone || !scheduleZone}
                 data-testid="task-available-at"
                 onChange={(next) => {
                   if (next.kind === "instant") set("availableAt", next.value);
