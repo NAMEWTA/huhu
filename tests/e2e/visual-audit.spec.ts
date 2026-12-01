@@ -417,7 +417,8 @@ test.describe("已确认工作台修复", () => {
   capture("ux-tasks-status", async ({ page }) => taskStatus(page, false));
   capture("ux-tasks-complete", async ({ page }) => {
     await taskList(page);
-    await tasks(page).getByTestId("task-row").filter({ hasText: taskTitle }).first().getByRole("checkbox").check();
+    await tasks(page).getByTestId("task-row").filter({ hasText: taskTitle }).first().getByTestId("task-status").click();
+    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
     await confirm(button(page, "撤销"));
   });
   capture("ux-tasks-dialog", async ({ page }) => {
@@ -623,7 +624,7 @@ function homeCapture<T extends Awaited<ReturnType<typeof startHcMachineCore>>>(i
 }
 
 async function addMachine(page: Page, name: string) {
-  await call(page, "homecli.machines.add", { id: randomUUID(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+  await call(page, "homecli.machines.add", { id: `hc-terminal-${randomUUID()}`, target: { kind: "via", name, command: "/fixture" }, interactive: false });
 }
 
 async function seedTarget(page: Page, core: Awaited<ReturnType<typeof startHcMachineCore>>, name: string, agent = false) {
@@ -635,7 +636,7 @@ async function seedTarget(page: Page, core: Awaited<ReturnType<typeof startHcMac
   });
   const scope = { spaceId: space.id, spaceRevision: space.revision };
   const layout = await call<WorkspaceView>(page, "homecli.layout.get", scope);
-  await call(page, "homecli.workspaces.launch", { ...scope, baseVersion: layout.version, target: { kind: "tab" }, provider: "shell", id: randomUUID() });
+  await call(page, "homecli.workspaces.launch", { ...scope, baseVersion: layout.version, target: { kind: "tab" }, provider: "shell", id: `hc-terminal-${randomUUID()}` });
   if (agent) {
     const parent = core.terminals.get(`${name}/t3`)!;
     const time = Date.now();
@@ -969,7 +970,7 @@ test.describe("#20 SSH", () => {
       .click();
     const parent = form.getByRole("combobox", { name: /上级/ });
     if (await parent.isVisible()) await parent.selectOption("");
-    await button(form, "保存").click();
+    await button(form, "保存").last().click();
     await confirm(dialog(page, "确认修改共用跳板"));
   });
   for (const state of ["connect-progress", "trust", "otp", "connect-cancel", "hop-offline", "auth-failed"] as const) {
@@ -1320,8 +1321,8 @@ test.describe("#18 知识库", () => {
   capture(
     "k18-restricted",
     async ({ app, page, useSurface }) => {
-      const scope = { scopeId: "scope-visual-audit-a" };
-      const readOnlyScope = { scopeId: "scope-visual-audit-b" };
+      const scope = { scopeId: "scope-visuala" };
+      const readOnlyScope = { scopeId: "scope-visualb" };
       await call(page, "memory.remember", { statement: "桌面发布检查 · 项目 A", type: "fact", scope });
       await call(page, "memory.remember", { statement: "桌面发布检查 · 项目 B", type: "fact", scope: readOnlyScope });
       const invite = await localWebLink(page);
