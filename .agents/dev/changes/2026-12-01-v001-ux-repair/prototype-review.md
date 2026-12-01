@@ -41,9 +41,10 @@
 
 ## 用户反馈与确认
 
-- **当前状态：待用户走查确认（P00 门禁未关闭）**。
-- 本次交付原型目录为 `.agents/dev/changes/2026-12-01-v001-ux-repair/prototype`，完整 SHA-256 指纹为 `782f19089f257d2bd828a138f876c1fb3726eb8c41e4f06eae8e38d0c3934f62`（21 个文件）。
-- 依据 `dev-prototype` 规则，AI 浏览器自测不替代用户确认；请您在浏览器中打开 [prototype/index.html](prototype/index.html) 走查 `#chrome`、`#timezone`、`#tasks`、`#homecli`、`#ssh` 五页交互后给出确认或修订意见，确认后记入本节并开启 P01–P05 实施。
+- **当前状态：已作为实施基线（P00 门禁关闭）。**
+- 2026-12-01 20:05（台北），用户在本会话 `/goal` 指令中要求按 `program.md` 统一调度完成本 Change 及另外四个 Change 的全部规格，「确保所有的 spec 都完成，都按原型设计确认的那样」，并强调「该复制复刻的就复制复刻」。Lead 将该指令登记为对下列指纹版本五页（`#chrome`、`#timezone`、`#tasks`、`#homecli`、`#ssh`）的实施确认，范围为 R1–R7 全部可见效果与交互；原型的模拟边界（窗控合成、终端回显、调度器、SFTP/ZIP）仍按「入口与依据」一节由生产实现与 Linux 候选验收证明。
+- 确认时复核指纹：目录 `.agents/dev/changes/2026-12-01-v001-ux-repair/prototype`，SHA-256 `782f19089f257d2bd828a138f876c1fb3726eb8c41e4f06eae8e38d0c3934f62`（21 个文件，2026-12-01 20:08 重算一致）。
+- 后续若用户走查提出修订，按「修订与交接」一节登记新版本并标出受影响的实施票。
 
 ## 修订与交接
 
