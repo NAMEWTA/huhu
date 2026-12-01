@@ -27,7 +27,9 @@ export interface OptionArgs {
   conflicts: ConflictFlag[];
 }
 
-export type AgentId = "claude" | "codex" | "pi";
+export const agentIds = ["claude", "codex", "pi", "agy"] as const;
+export type AgentId = (typeof agentIds)[number];
+export const AGY_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 export interface AgentCatalogEntry {
   id: AgentId;
@@ -40,7 +42,7 @@ export interface AgentCatalogEntry {
   fullAccessArgs: string[];
   options: { models?: ModelOption[]; model?: OptionArgs; effort?: OptionArgs; fast?: OptionArgs };
   interactive: {
-    prompt: "positional" | "none";
+    prompt: "positional" | "none" | ArgTemplate;
     resume?: { position: "prefix" | "option"; argv: ArgTemplate };
   };
   /** 省略表示不支持 headless。 */
@@ -58,7 +60,7 @@ export interface AgentCatalogEntry {
 }
 
 const EFFORTS_STD = ["low", "medium", "high", "xhigh", "max"];
-const CODEX_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+const CODEX_EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultra"];
 const codexEfforts = (ceiling: string): string[] => CODEX_EFFORTS.slice(0, CODEX_EFFORTS.indexOf(ceiling) + 1);
 
 export const AGENT_CATALOG: readonly AgentCatalogEntry[] = [
@@ -118,11 +120,16 @@ export const AGENT_CATALOG: readonly AgentCatalogEntry[] = [
     fullAccessArgs: ["--dangerously-bypass-approvals-and-sandbox"],
     options: {
       models: [
+        { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", efforts: codexEfforts("ultra"), fast: true },
+        { id: "gpt-6.2-astra", label: "GPT-6.2 Astra", efforts: codexEfforts("ultra"), fast: true },
+        { id: "gpt-6.1-terra", label: "GPT-6.1 Terra", efforts: codexEfforts("ultra"), fast: true },
+        { id: "gpt-6.1-sol", label: "GPT-6.1 Sol", efforts: codexEfforts("ultra"), fast: true },
+        { id: "gpt-6-astra", label: "GPT-6 Astra", efforts: codexEfforts("ultra"), fast: true },
+        { id: "gpt-6-sol", label: "GPT-6 Sol", efforts: codexEfforts("ultra"), fast: true },
+        { id: "gpt-6-luna", label: "GPT-6 Luna", efforts: codexEfforts("max"), fast: true },
         { id: "gpt-5.6-sol", label: "GPT-5.6 Sol", efforts: codexEfforts("ultra"), fast: true },
         { id: "gpt-5.6-terra", label: "GPT-5.6 Terra", efforts: codexEfforts("ultra"), fast: true },
         { id: "gpt-5.6-luna", label: "GPT-5.6 Luna", efforts: codexEfforts("max"), fast: true },
-        { id: "gpt-5.5", label: "GPT-5.5", efforts: codexEfforts("xhigh"), fast: true },
-        { id: "gpt-5.2-codex", label: "GPT-5.2 Codex", efforts: codexEfforts("xhigh"), fast: true },
       ],
       model: {
         argv: ["-m", "{v}"],
@@ -159,6 +166,31 @@ export const AGENT_CATALOG: readonly AgentCatalogEntry[] = [
     fullAccessArgs: [],
     options: {},
     interactive: { prompt: "positional" },
+  },
+  {
+    id: "agy",
+    displayName: "Antigravity (agy)",
+    homepage: "https://antigravity.google/docs/cli",
+    detect: { command: "agy", versionArgs: ["--version"] },
+    launch: { command: "agy" },
+    fullAccessArgs: ["--dangerously-skip-permissions"],
+    options: {
+      model: {
+        argv: ["--model", "{v}"],
+        conflicts: [
+          { match: "flag", value: "--model" },
+          { match: "flag=", value: "--model=" },
+        ],
+      },
+      effort: {
+        argv: ["--effort", "{v}"],
+        conflicts: [
+          { match: "flag", value: "--effort" },
+          { match: "flag=", value: "--effort=" },
+        ],
+      },
+    },
+    interactive: { prompt: ["--prompt-interactive", "{v}"], resume: { position: "option", argv: ["--conversation", "{id}"] } },
   },
 ];
 

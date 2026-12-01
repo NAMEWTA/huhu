@@ -2,6 +2,7 @@ const icons = {
   claude: new URL("./agent-icons/claude.svg", import.meta.url).href,
   codex: new URL("./agent-icons/codex.svg", import.meta.url).href,
   pi: new URL("./agent-icons/pi.svg", import.meta.url).href,
+  agy: new URL("./agent-icons/agy.svg", import.meta.url).href,
   shell: new URL("./agent-icons/shell.svg", import.meta.url).href,
 };
 

@@ -74,6 +74,7 @@ const helpOption = (help: string, flag: string): boolean => help.split(/\r?\n/).
 
 export async function probeHistory(provider: HistoryEntry["provider"], exe: string, env: NodeJS.ProcessEnv, version?: string | null): Promise<NonNullable<DetectInfo["history"]>> {
   if (provider === "pi") return probePiHistory(exe, env);
+  if (provider === "agy") return { resume: helpOption((await probeText(exe, ["--help"], 5000, env)) ?? "", "conversation"), fork: false };
   if (provider === "claude") {
     const help = (await probeText(exe, ["--help"], 5000, env)) ?? "";
     const resume = helpOption(help, "resume");
@@ -189,8 +190,8 @@ export class AgentDetector {
       if (!result.path) return result;
       const effectiveEnv = { ...env, ...catalog[index]?.env, ...entryOf(this.d.settings(), result.id).env };
       const version = await probeVersion(result.path, catalog[index]?.detect.versionArgs, 5000, effectiveEnv);
-      const history = result.id === "claude" || result.id === "codex" || result.id === "pi" ? await probeHistory(result.id, result.path, effectiveEnv, version) : undefined;
-      return { ...result, ...(version && { version }), ...(history && { history: { resume: history.resume, fork: history.fork } }) };
+      const history = await probeHistory(result.id, result.path, effectiveEnv, version);
+      return { ...result, ...(version && { version }), history };
     });
     const pending = Promise.all(checks)
       .then((results) => {

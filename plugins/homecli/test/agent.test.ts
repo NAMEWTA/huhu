@@ -103,7 +103,7 @@ describe("智能体检测", () => {
     const one = det.detect(true);
     const two = det.detect(true);
     expect(det.cached()).toBe(before);
-    settings = settingsWith({ claude: { enabled: false }, codex: { enabled: false }, pi: { enabled: false } });
+    settings = settingsWith({ claude: { enabled: false }, codex: { enabled: false }, pi: { enabled: false }, agy: { enabled: false } });
     det.invalidate();
     const current = det.snapshot();
     expect(await Promise.all([one, two])).toEqual([current, current]);
@@ -146,11 +146,12 @@ describe("智能体检测", () => {
 });
 
 describe("智能体目录（AG-01）", () => {
-  test("三个条目的关键字段", () => {
+  test("四个条目的关键字段", () => {
     expect(AGENT_CATALOG.map((e) => [e.id, e.displayName, e.detect.command, e.fullAccessArgs, e.headless !== undefined])).toEqual([
       ["claude", "Claude Code", "claude", ["--dangerously-skip-permissions"], true],
       ["codex", "Codex", "codex", ["--dangerously-bypass-approvals-and-sandbox"], true],
       ["pi", "Pi", "pi", [], false],
+      ["agy", "Antigravity (agy)", "agy", ["--dangerously-skip-permissions"], false],
     ]);
     expect(AGENT_CATALOG.find((e) => e.id === "claude")?.options.models?.map((m) => [m.id, m.fast, m.efforts.length])).toEqual([
       ["fable", false, 5],
@@ -158,7 +159,11 @@ describe("智能体目录（AG-01）", () => {
       ["sonnet", false, 5],
       ["haiku", false, 0],
     ]);
-    expect(AGENT_CATALOG.find((e) => e.id === "codex")?.options.models?.map((m) => m.id)).toEqual(["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.5", "gpt-5.2-codex"]);
+    expect(
+      AGENT_CATALOG.find((e) => e.id === "codex")
+        ?.options.models?.slice(0, 3)
+        .map((m) => m.id),
+    ).toEqual(["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"]);
   });
   test("没有任何 Agent Teams 残留", () => {
     expect(JSON.stringify(AGENT_CATALOG)).not.toMatch(/agent-teams|AGENT_TEAMS/i);
@@ -168,6 +173,16 @@ describe("智能体目录（AG-01）", () => {
 describe("启动合成 resolveAgentLaunch", () => {
   const det = (id: string, p = `/b/${id}`) => ({ id, displayName: id, installed: true, path: p, headless: true, detectedAt: "x" }) as never;
   const run = (agentId: string, over: Record<string, unknown> = {}, settings = settingsWith()) => resolveAgentLaunch({ settings, detected: det(agentId) }, { agentId, mode: "interactive", ...over } as never);
+
+  test("Antigravity 支持模型、推理档位、交互提示词与按会话 ID 恢复", () => {
+    const profile = path.resolve("fixture-profile");
+    expect(run("agy", { model: "fixture-model", effort: "xhigh", prompt: "打开工作区" }).argv).toEqual(["--model", "fixture-model", "--effort", "xhigh", "--dangerously-skip-permissions", "--prompt-interactive", "打开工作区"]);
+    expect(run("agy", { history: { mode: "resume", nativeId: "fixture-conversation", profile } })).toMatchObject({
+      argv: ["--dangerously-skip-permissions", "--conversation", "fixture-conversation"],
+      env: { ANTIGRAVITY_CLI_HOME: profile },
+    });
+    expect(() => run("agy", { history: { mode: "fork", nativeId: "fixture-conversation", profile } })).toThrow("不支持从历史分支");
+  });
 
   test("Windows 批处理历史资格保留 TOML 引号，并在 resolver 拒绝不可传递字符", () => {
     const nativeId = "11111111-1111-4111-a111-111111111111";

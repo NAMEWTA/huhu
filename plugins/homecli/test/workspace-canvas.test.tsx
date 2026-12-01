@@ -4,7 +4,7 @@ import { URL as FileURL } from "node:url";
 import { act, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Pane, PaneLeaf } from "../src/shared/workspace-layout.js";
-import { WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
+import { hasPane, WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -149,4 +149,10 @@ test("Alt arrows focus a spatial neighbor and Shift Alt arrows request a center 
     input().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
   });
   expect(swap).toHaveBeenCalledWith(original.id, sibling.id);
+});
+
+test("unopened Space hides its empty placeholder while keeping restored panes visible", () => {
+  expect(hasPane({ kind: "leaf", id: "empty", sessionId: null })).toBe(false);
+  expect(hasPane({ kind: "leaf", id: "restored", sessionId: null, unbound: true })).toBe(true);
+  expect(hasPane(original)).toBe(true);
 });

@@ -1,5 +1,5 @@
 import { Button, Dialog, Field } from "@huhu/ui";
-import { useCapability, useEngine } from "@huhu/workbench";
+import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useId, useState } from "react";
 import type { Space } from "../shared/space.js";
 
@@ -8,6 +8,7 @@ type Confirmation = { status: Status; message: string; paths: string[] };
 
 export function WorkbenchChanges({ space, remote, writable }: { space: Space; remote: boolean; writable: boolean }) {
   const engine = useEngine();
+  const qc = useQueryClient();
   const messageId = useId();
   const scope = { spaceId: space.id, spaceRevision: space.revision };
   const keys = remote ? (["homecli.workspaces.changes", "homecli.workspaces.diff", "homecli.workspaces.commit"] as const) : (["homecli.workspaces.local.changes", "homecli.workspaces.local.diff", "homecli.workspaces.local.commit"] as const);
@@ -30,6 +31,7 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
       setMessage("");
       setReceipt(result.commit.slice(0, 10));
       await changes.refetch();
+      void qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && (queryKey[1] === "homecli.workspaces.gitSummary" || queryKey[1] === "homecli.workspaces.local.gitSummary") });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {

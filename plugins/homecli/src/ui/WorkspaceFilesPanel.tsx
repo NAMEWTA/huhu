@@ -11,8 +11,22 @@ type FileView = {
 } & ({ kind: "text"; text: string } | { kind: "unsupported"; reason: "size" | "encoding" });
 type FolderView = { entries: { name: string; path: string; directory: boolean }[]; truncated: boolean };
 
-export function WorkspaceFilesPanel({ space, remote, writable, initialPath, onSpace }: { space: Space; remote: boolean; writable: boolean; initialPath?: { path: string; line?: number }; onSpace(space: Space): void }) {
-  const [worktrees, showWorktrees] = useState(false);
+export function WorkspaceFilesPanel({
+  space,
+  remote,
+  writable,
+  initialPath,
+  initialWorktrees = false,
+  onSpace,
+}: {
+  space: Space;
+  remote: boolean;
+  writable: boolean;
+  initialPath?: { path: string; line?: number };
+  initialWorktrees?: boolean;
+  onSpace(space: Space): void;
+}) {
+  const [worktrees, showWorktrees] = useState(initialWorktrees);
   const [directory, setDirectory] = useState(() => initialPath?.path.split("/").slice(0, -1).join("/") ?? "");
   const [pages, setPages] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(initialPath?.path ?? null);

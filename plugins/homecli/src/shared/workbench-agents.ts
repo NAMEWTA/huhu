@@ -11,10 +11,16 @@ export const WorkbenchAgentSchema = z.object({
   activity: AgentActivity,
   pinned: z.boolean(),
   unread: z.boolean(),
+  machine: z.string().nullable().optional(),
+  machineId: z.string().nullable().optional(),
+  spaceId: z.string().nullable().optional(),
+  cwd: z.string().optional(),
+  createdAt: z.number().optional(),
+  observed: z.boolean().optional(),
 });
 export type WorkbenchAgent = z.infer<typeof WorkbenchAgentSchema>;
 
-const rank: Record<WorkbenchAgent["activity"], number> = { action: 4, waiting: 3, running: 2, unknown: 1, ended: 0 };
+const rank: Record<WorkbenchAgent["activity"], number> = { action: 4, running: 3, waiting: 2, unknown: 1, ended: 0 };
 export type AgentBranch = { agent: WorkbenchAgent; children: AgentBranch[]; priority: number };
 
 export function agentBranches(agents: WorkbenchAgent[], byPriority: boolean): AgentBranch[] {

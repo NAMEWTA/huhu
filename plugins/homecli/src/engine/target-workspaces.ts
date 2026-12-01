@@ -1,3 +1,4 @@
+import { agentById, type AgentId } from "../shared/catalog.js";
 import { worktreeContent } from "./worktree-content.js";
 import { isDeepStrictEqual } from "node:util";
 import { HuhuError, errors } from "@huhu/contracts";
@@ -13,9 +14,11 @@ import { affectedChildren, closeSelection, scopedParent, type CloseEffect, type 
 import type { SpaceStore } from "./spaces.js";
 import { assertInside, selectTargetMachine, TargetMachine, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
 
-import { workbenchGit, workbenchGitStatus } from "./workbench-git.js";
+import { resolveAgentLaunch, type ResolveInput } from "./launch.js";
+import { emptyAgentSettings } from "../shared/settings.js";
+import { workbenchGit, workbenchGitStatus, workbenchGitSummary } from "./workbench-git.js";
 
-const providers = ["codex", "claude", "pi"] as const;
+const providers = ["codex", "claude", "pi", "agy"] as const satisfies readonly AgentId[];
 export const TargetProvider = z.enum(["shell", ...providers]);
 export const targetLayoutDocument = z.strictObject({ version: z.int().nonnegative(), value: SpaceLayoutSchema.nullable() });
 const accepted = z.strictObject({ document: z.string(), revision: z.int().nonnegative(), layout: SpaceLayoutSchema });
@@ -26,7 +29,7 @@ export type TargetSelection = { spaceId: string; spaceRevision: number };
 type TerminalFacts = Awaited<ReturnType<HcMachines["terminal"]>>;
 type LayoutBasis = TargetSelection & { baseVersion: number };
 type CloseRequest = LayoutBasis & z.infer<typeof closePreview>;
-type RemoteRow = Terminal & { status?: { state?: string }; status_ms?: number };
+type RemoteRow = Terminal & { status?: { state?: string; app?: string }; status_ms?: number };
 const parkedLabel = "huhu.workspace.parked";
 const terminalIdLabel = "huhu.hc-terminal";
 
@@ -145,8 +148,8 @@ export class TargetWorkspaces {
   private async detect(target: TargetMachine, os: TargetPlatform, cwd: string) {
     const raw = await target.command(
       os,
-      'for p in codex claude pi; do command -v "$p" || printf "\\n"; done',
-      "foreach($p in @('codex','claude','pi')) { $c=Get-Command $p -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if($c) {$c.Source} else {[Console]::WriteLine('')} }",
+      'for p in codex claude pi agy; do command -v "$p" || printf "\\n"; done',
+      "foreach($p in @('codex','claude','pi','agy')) { $c=Get-Command $p -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if($c) {$c.Source} else {[Console]::WriteLine('')} }",
       [],
       cwd,
     );
@@ -163,7 +166,7 @@ export class TargetWorkspaces {
     return view;
   }
 
-  async launch(input: LayoutBasis & { provider: z.infer<typeof TargetProvider>; id: string; target: WorkspaceTarget }, signal?: AbortSignal) {
+  async launch(input: LayoutBasis & { provider: z.infer<typeof TargetProvider>; id: string; target: WorkspaceTarget; options?: Pick<ResolveInput, "model" | "effort" | "fast" | "prompt"> | undefined }, signal?: AbortSignal) {
     this.files.assertWritable();
     const { space, target } = await this.target(input, signal);
     const current = await this.layout(input, signal);
@@ -175,7 +178,12 @@ export class TargetWorkspaces {
     const selection = { id: space.machineId, name: target.binding.machine.name };
     const executable = input.provider === "shell" ? null : (await this.detect(target, space.os, space.root)).find((row) => row.provider === input.provider)?.path;
     if (input.provider !== "shell" && !executable) throw errors.notFound(`目标机未安装 ${input.provider}`);
-    const terminal = await this.machines.launchTarget(selection, space.root, input.id, executable ?? undefined, signal);
+    const resolved =
+      executable && input.options
+        ? resolveAgentLaunch({ settings: { ...emptyAgentSettings(), agents: { [input.provider]: { args: [] } } }, locatedCommand: executable, platform: space.os }, { agentId: input.provider, mode: "interactive", ...input.options })
+        : undefined;
+    const program = executable ? { argv: [executable, ...(resolved?.argv ?? [])] } : undefined;
+    const terminal = await this.machines.launchProgram(selection, space.root, input.id, program, signal);
     if (!placement) return { terminal, workspace: current };
     try {
       const workspace = await this.publishLayout(input, current.version, placement.layout, signal, terminal.id);
@@ -186,6 +194,17 @@ export class TargetWorkspaces {
       if (sessionPlacement(workspace.layout, terminal.id)) return { terminal, workspace };
       throw new HuhuError("RUN_UNKNOWN", `终端 ${terminal.address} 已启动。刷新布局后可用原请求放置。`, { details: { sessionId: terminal.id } });
     }
+  }
+
+  async attachTerminal(input: LayoutBasis, terminalId: string, position: WorkspaceTarget, signal?: AbortSignal) {
+    const current = await this.atVersion(input, signal);
+    const space = this.spaces.remote(input.spaceId, input.spaceRevision);
+    const terminal = await this.workspaceTerminal(space, terminalId, signal);
+    if (terminal.state !== "live") throw errors.permissionDenied("无法核对所选观察终端");
+    if (sessionPlacement(current.layout, terminalId)) return current;
+    const next = placeSession(current.layout, position, terminalId, terminalId);
+    if (!next || !SpaceLayoutSchema.safeParse(next.layout).success) throw errors.invalidInput("工作区没有可用的分栏");
+    return this.publishLayout(input, current.version, next.layout, signal, terminalId);
   }
 
   private async workspaceTerminal(space: ReturnType<SpaceStore["remote"]>, id: string, signal?: AbortSignal) {
@@ -226,7 +245,12 @@ export class TargetWorkspaces {
         const status = row?.status?.state;
         const attention =
           facts.state === "finished" ? `finished:${facts.identity.processGeneration}` : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? facts.identity.processGeneration}` : undefined;
-        return { ...facts.view, ...(attention && { attention }) };
+        const executable = row?.argv?.[0]
+          ?.split(/[/\\]/u)
+          .at(-1)
+          ?.replace(/\.(exe|cmd|bat)$/iu, "");
+        const provider = row?.status?.app || (executable && agentById(executable)?.id);
+        return { ...facts.view, ...(attention && { attention }), ...(provider && { provider }), ...(row?.cwd && { cwd: row.cwd }) };
       }),
     );
     signal?.throwIfAborted();
@@ -334,6 +358,16 @@ export class TargetWorkspaces {
     return workspace;
   }
 
+  async paneAction(input: TargetSelection & { sessionId: string; controlId: string; operation: { kind: "interrupt" } | { kind: "rename"; name: string } }, signal?: AbortSignal) {
+    this.files.assertWritable();
+    const { space, target } = await this.target(input, signal);
+    const terminal = await this.workspaceTerminal(space, input.sessionId, signal);
+    if (terminal.state !== "live" || !hasRemoteTerminalControl(this.machines, terminal, input.controlId)) throw errors.permissionDenied("请在持有输入控制的分栏中操作");
+    if (input.operation.kind === "rename") this.machines.renameDisplay(input.sessionId, input.operation.name);
+    else await target.binding.client.call("terminal.interrupt", { terminal: terminal.view.address }, signal);
+    return { ok: true as const };
+  }
+
   async parked(input: TargetSelection, signal?: AbortSignal): Promise<MachineTerminalView[]> {
     const { target, space } = await this.target(input, signal, false);
     const document = this.docKey(space);
@@ -432,6 +466,11 @@ export class TargetWorkspaces {
     const git = (argv: string[], stdin?: string) =>
       target.run(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], space.root, 30, stdin);
     return workbenchGit(git, [space.machineId, space.coreId, space.root]);
+  }
+
+  async gitSummary(input: TargetSelection, signal?: AbortSignal) {
+    const { target, space } = await this.target(input, signal);
+    return workbenchGitSummary((argv) => target.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", ...argv], space.root));
   }
 
   async changes(input: TargetSelection, signal?: AbortSignal) {

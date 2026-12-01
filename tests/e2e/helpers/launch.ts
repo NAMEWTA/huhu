@@ -49,12 +49,12 @@ function isolatedHistory(): Record<string, string> {
     return target;
   };
   const pi = dir("pi");
-  return { CLAUDE_CONFIG_DIR: dir("claude"), CODEX_HOME: dir("codex"), PI_CODING_AGENT_DIR: pi, PI_CODING_AGENT_SESSION_DIR: path.join(pi, "sessions") };
+  return { ANTIGRAVITY_CLI_HOME: dir("agy"), CLAUDE_CONFIG_DIR: dir("claude"), CODEX_HOME: dir("codex"), PI_CODING_AGENT_DIR: pi, PI_CODING_AGENT_SESSION_DIR: path.join(pi, "sessions") };
 }
 
 /** 继承的环境之上覆盖隔离的 Agent 历史目录：运行者自己的 CODEX_HOME 等不得让应用扫描真实历史。用例需要的目录经 extraEnv 再覆盖。 */
 export function testEnv(): Record<string, string | undefined> {
-  return { ...process.env, ...isolatedHistory() };
+  return { ...process.env, ...isolatedHistory(), HUHU_HOMECLI_ISOLATED_CORE: "1" };
 }
 
 /** 以临时 Vault 启动桌面应用；返回应用、首个窗口与清理函数。 */

@@ -6,7 +6,6 @@ import path from "node:path";
 import { publicAgentTool } from "./tool-access.js";
 import { z } from "zod";
 import {
-  WORKSPACE_DOCUMENT,
   emptyLayout,
   leaves,
   placeSession,
@@ -117,6 +116,7 @@ export function affectedChildren(root: string, terminals: ReadonlyMap<string, Te
 }
 
 interface WorkspaceDeps {
+  documentName: string;
   core(): Promise<HerdrClient>;
   /** start=false：外部只读调用，不得为读取而启动 Core。 */
   readCore?(start: boolean): Promise<HerdrClient | null>;
@@ -135,7 +135,7 @@ export class WorkspaceLayoutService {
   private async current(spaceId: string, connected?: HerdrClient) {
     this.deps.spaces.get(spaceId);
     const client = connected ?? (await this.deps.core());
-    const accepted = await readWorkspaceDocument(client);
+    const accepted = await readWorkspaceDocument(client, this.deps.documentName);
     const restored = accepted.version === 0 ? this.deps.readRestored?.() : undefined;
     const document = restored ? { ...accepted, value: { ...accepted.value, spaces: restored } } : accepted;
     const layout = document.value.spaces[spaceId];
@@ -184,7 +184,7 @@ export class WorkspaceLayoutService {
     if (Buffer.byteLength(JSON.stringify(content)) > 1024 * 1024) throw errors.invalidInput("工作区布局超过 1 MiB");
     active.throwIfAborted();
     try {
-      saved.parse(await client.call("doc.set", { name: WORKSPACE_DOCUMENT, version: document.version, value: content }));
+      saved.parse(await client.call("doc.set", { name: this.deps.documentName, version: document.version, value: content }));
     } catch (error) {
       const actual = await this.current(spaceId).catch(() => null);
       if (actual?.document.version === document.version + 1 && isDeepStrictEqual(actual.document.value, content)) return actual.view;
@@ -206,6 +206,19 @@ export class WorkspaceLayoutService {
       }
       if (spaceRevision !== undefined) this.deps.spaces.validateForLaunch(spaceId, spaceRevision);
       return this.save(current, layout, active);
+    });
+  }
+
+  observe(spaceId: string, spaceRevision: number, baseVersion: number, terminalId: string, target: WorkspaceTarget, signal: AbortSignal) {
+    return this.operate(signal, async (active) => {
+      this.deps.spaces.validateForLaunch(spaceId, spaceRevision);
+      const current = await this.current(spaceId);
+      const attached = sessionPlacement(current.view.layout, terminalId);
+      if (attached) return current.view;
+      this.checkVersion(current.view, baseVersion);
+      const next = placeSession(current.view.layout, target, terminalId, terminalId);
+      if (!next || !SpaceLayoutSchema.safeParse(next.layout).success) throw errors.invalidInput("工作区没有可用的分栏");
+      return this.save(current, next.layout, active);
     });
   }
 

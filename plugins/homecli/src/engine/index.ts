@@ -46,9 +46,9 @@ import { ExecutionReceipts, pollExecutionReceipts } from "./execution-receipts.j
 import { registerAgentEnvironments, type AgentCredentialHost } from "./launch-environment.js";
 import { ProtectedLaunch } from "./protected-launch.js";
 import { launchHash } from "./launch-binding.js";
-import { sessionPlacement, WORKSPACE_DOCUMENT } from "../shared/workspace-layout.js";
+import { sessionPlacement } from "../shared/workspace-layout.js";
 import { registerWorkspaceLayout } from "./workspace-layout.js";
-import { agentCoreOptions, readWorkspacePackage } from "./workspace-package.js";
+import { agentCoreOptions, readWorkspacePackage, workspaceDocumentName } from "./workspace-package.js";
 import { InteractiveEnvironment } from "./interactive-environment.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
@@ -162,6 +162,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     ...(opts.borrowedCore && { borrowedEndpoint: opts.borrowedCore.endpoint, ...(opts.borrowedCore.session && { session: opts.borrowedCore.session }) }),
     signal: lifetime.signal,
   });
+  const documentName = workspaceDocumentName(core, vaultId);
   const machines = new HcMachines(core, {
     vaultId,
     deviceId: mid,
@@ -243,7 +244,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     sessions,
     ...(opts.waitingBackoffMs ? { backoffMs: opts.waitingBackoffMs } : {}),
     onChanged: publishSessionChanged,
-    document: { name: WORKSPACE_DOCUMENT, changed: () => api.events.publish("entity.changed", { kind: "homecli-workspace", id: WORKSPACE_DOCUMENT, op: "updated" }) },
+    document: { name: documentName, changed: () => api.events.publish("entity.changed", { kind: "homecli-workspace", id: documentName, op: "updated" }) },
     onBlocked: async (sess) => {
       lifetime.signal.throwIfAborted();
       const w = sess.waiting;
@@ -269,6 +270,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   waiting.start();
   ctx.effect(() => () => waiting.stop()); // 停用时关闭订阅连接；重新启用后 apply 再次运行，重连并用快照补齐期间的 blocked
   const workspaceLayout = registerWorkspaceLayout(api, {
+    documentName,
     core: async () => {
       const client = await core.ensure();
       waiting.poke();
@@ -574,7 +576,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
           await core.assertInstance(expectedCoreId, expectedPid);
         }
         signal.throwIfAborted();
-        await core.stop();
+        if (core.ownership === "shared" && caller === "desktop") await core.restartShared();
+        else await core.stop();
         if (external) {
           await core.ensure().catch(() => undefined);
           const current = await core.statusIfRunning(false);
@@ -600,7 +603,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const historyProjection = new HistoryProjection(lifetime.signal);
   const nativeHistory = new NativeHistory(historyFiles({ core, spaces, projection: historyProjection, vaultId, env: historyScanEnvironment, ...(opts.history?.home && { home: opts.history.home }) }));
   registerNativeHistory(api, nativeHistory, core, spaces, machines, targetWorkspaces, pins);
-  registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces);
+  registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces, workspaceLayout);
   registerWorkbenchTemplates(api, spaces, core, machines);
   const terminalFiles = registerWorkbenchTransfer(api, sessions, spaces, core, machines, targetWorkspaces);
   if (!api.vault.files.readOnly)
@@ -630,7 +633,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   function historyScanEnvironment() {
     const settings = settingsStore.get();
     const env = { ...(opts.history?.env ?? process.env) };
-    for (const provider of ["claude", "codex"] as const) {
+    for (const provider of ["claude", "codex", "agy"] as const) {
       const key = historyProfileKey(provider);
       const configured = entryOf(settings, provider).env?.[key];
       if (configured !== undefined) env[key] = configured;
@@ -665,6 +668,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     try {
       if (statSync(entry.cwd).isDirectory()) {
         if (entry.provider === "pi") return null;
+        if (entry.provider === "agy") return candidates || nativeHistorySourceMatches(entry, profile) ? null : "Antigravity 原生会话来源已变化";
         if (!isUuidHistoryId(entry.nativeSessionId)) return "当前记录没有有效的原生会话 UUID，仅可预览";
         const matches = candidates ? candidates.get(entry.nativeSessionId.toLowerCase()) === entry.file : nativeHistorySourceMatches(entry, profile);
         return matches ? null : "原生会话来源已变化、资料目录不可访问或标识不唯一，请重新查询";
@@ -909,10 +913,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       const r = await historyProjection.scan({ ...historyScope(roots, env), ...(i.provider && { providers: [i.provider] }) });
       signal.throwIfAborted();
       const pinned = pins.list(i.spaceId);
-      const available = !external && r.entries.some((entry) => entry.provider === "pi" || isUuidHistoryId(entry.nativeSessionId)) ? await detector.detect() : detector.snapshot();
+      const available = !external && r.entries.some((entry) => entry.provider === "pi" || entry.provider === "agy" || isUuidHistoryId(entry.nativeSessionId)) ? await detector.detect() : detector.snapshot();
       if (JSON.stringify(historyRoots(i)) !== JSON.stringify(roots)) throw errors.notFound("Space 目录已变化，请重新查询历史");
       const targetRoot = spaceOf(i.spaceId).root;
-      const profiles = { claude: nativeHistoryProfile("claude", env, opts.history?.home), codex: nativeHistoryProfile("codex", env, opts.history?.home) };
+      const profiles = { claude: nativeHistoryProfile("claude", env, opts.history?.home), codex: nativeHistoryProfile("codex", env, opts.history?.home), agy: nativeHistoryProfile("agy", env, opts.history?.home) };
       const counts = new Map<string, number>();
       for (const entry of r.entries) counts.set(nativeKey(entry), (counts.get(nativeKey(entry)) ?? 0) + 1);
       const query = i.query.normalize("NFC").toLowerCase();
@@ -950,6 +954,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   api.defineCapability(
     bindCapability(mainAgentDescriptors.historyRead, async (c, i) => {
       const { selected: hit } = await historyReference(c, i);
+      if (hit.provider === "agy" && hit.partial) return { messages: [], truncated: true };
       const transcript = readSelectedHistory(hit.provider, hit.file, hit.nativeSessionId, hit.historyId, (fd) => readTranscript(hit.provider, fd), isAgentTool(c.caller) ? hit.revision : undefined, hit.cwd);
       if (!transcript) throw errors.notFound("历史文件已变化，请重新选择");
       return transcript;

@@ -1,23 +1,66 @@
-import { useState } from "react";
-import type { NativeHistoryProvider, NativeHistoryRow, NativeHistoryWindow } from "@huhu/contracts";
-import { Button } from "@huhu/ui";
-import { createRequestId, useEngine } from "@huhu/workbench";
-import type { MachineTerminalView } from "../shared/machines.js";
+import { useEffect, useRef, useState } from "react";
+import { Badge, Button, IconButton } from "@huhu/ui";
+import { createRequestId, useCapability, useEngine } from "@huhu/workbench";
+import { Pin, PinOff } from "lucide-react";
+import { agentIds, type AgentId } from "../shared/catalog.js";
+import type { WorkbenchHistoryRow, WorkbenchHistoryWindow } from "../shared/native-history.js";
+import type { WorkspaceView } from "../shared/workspace-layout.js";
+import { AgentIcon } from "./AgentIcon.js";
+import { HistoryFilters } from "./history/HistoryFilters.js";
 
-const scopeOf = ({ title: _title, cwd: _cwd, updatedAt: _at, pinned: _pinned, ...source }: NativeHistoryRow & { pinned: boolean }) => source;
+type Row = WorkbenchHistoryRow & { pinned: boolean };
+const sourceOf = ({ title: _title, cwd: _cwd, updatedAt: _at, pinned: _pinned, partial: _partial, ...source }: Row) => source;
 
-export function TargetHistory({ target, onTerminal }: { target: { machineId: string; spaceId: string; spaceRevision: number }; onTerminal(view: MachineTerminalView): void }) {
+export function TargetHistory({
+  target,
+  machine,
+  view,
+  connected,
+  onTerminal,
+}: {
+  target: { machineId: string; spaceId: string; spaceRevision: number };
+  machine: string;
+  view?: WorkspaceView | undefined;
+  connected: boolean;
+  onTerminal(view: WorkspaceView, id: string): void;
+}) {
   const engine = useEngine();
-  const [provider, setProvider] = useState<NativeHistoryProvider>("codex");
+  const { machineId, spaceId, spaceRevision } = target;
+  const [provider, setProvider] = useState<AgentId | "">("");
   const [query, setQuery] = useState("");
-  const [rows, setRows] = useState<(NativeHistoryRow & { pinned: boolean })[]>();
+  const [rows, setRows] = useState<Row[]>();
+  const [catalogError, setCatalogError] = useState<string>();
+  const [reload, setReload] = useState(0);
   const [limited, setLimited] = useState(false);
-  const [selected, setSelected] = useState<NativeHistoryRow & { pinned: boolean }>();
-  const [window, setWindow] = useState<NativeHistoryWindow>();
+  const [selected, setSelected] = useState<string>();
+  const launchRequests = useRef(new Map<string, string>());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const entry = rows?.find(({ sourceId }) => sourceId === selected);
+  const preview = useCapability<WorkbenchHistoryWindow>("homecli.history.read", { source: entry && sourceOf(entry), tail: true }, { enabled: connected && !!entry });
 
-  async function load(action: () => Promise<void>) {
+  useEffect(() => {
+    setRows(undefined);
+    setCatalogError(undefined);
+    setSelected(undefined);
+    setLimited(false);
+    if (!connected) return;
+    const controller = new AbortController();
+    void Promise.allSettled((provider ? [provider] : agentIds).map((id) => engine.call<{ entries: Row[]; limited: boolean }>("homecli.history.list", { machineId, spaceId, spaceRevision, provider: id }, { signal: controller.signal }))).then(
+      (results) => {
+        if (controller.signal.aborted) return;
+        const values = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+        const failure = results.find((result) => result.status === "rejected");
+        if (failure) setCatalogError(failure.reason instanceof Error ? failure.reason.message : String(failure.reason));
+        setLimited(values.some((value) => value.limited));
+        setRows(values.flatMap(({ entries }) => entries).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt)));
+      },
+    );
+    return () => controller.abort();
+  }, [engine, connected, machineId, spaceId, spaceRevision, provider, reload]);
+
+  async function perform(action: () => Promise<void>) {
+    if (busy) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -29,96 +72,83 @@ export function TargetHistory({ target, onTerminal }: { target: { machineId: str
     }
   }
 
-  async function page(row: NonNullable<typeof selected>, cursor?: string) {
-    const result = await engine.call<NativeHistoryWindow>("homecli.history.read", { source: scopeOf(row), ...(cursor && { cursor }) });
-    setWindow(result);
-  }
-
   const needle = query.trim().toLocaleLowerCase();
-  const visible = rows?.filter((row) => `${row.title} ${row.nativeSessionId}`.toLocaleLowerCase().includes(needle));
+  const visible = rows?.filter((row) => `${row.title} ${row.nativeSessionId} ${row.cwd}`.toLocaleLowerCase().includes(needle));
   return (
-    <section aria-label="目标机会话历史" className="homecli-tools-panel-section">
-      <form
-        className="homecli-hc-machine-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void load(async () => {
-            setSelected(undefined);
-            setWindow(undefined);
-            const result = await engine.call<{ entries: NonNullable<typeof rows>; limited: boolean }>("homecli.history.list", { ...target, provider });
-            setRows(result.entries);
-            setLimited(result.limited);
-          });
-        }}
-      >
-        <label className="hu-field">
-          历史提供方
-          <select className="hu-input" value={provider} onChange={(event) => setProvider(event.target.value as NativeHistoryProvider)}>
-            <option value="codex">Codex</option>
-            <option value="claude">Claude</option>
-            <option value="pi">Pi</option>
-          </select>
-        </label>
-        <Button type="submit" disabled={busy}>
-          查询历史
-        </Button>
-      </form>
-      {error ? <p role="alert">{error}</p> : null}
-      {limited ? <p role="status">目标资料目录超过此次查询上限。</p> : null}
-      {rows && (
-        <label>
-          筛选历史 <input type="search" className="hu-input" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
-      )}
-      {visible?.length === 0 ? <p role="status">目标工作区没有找到原生会话。</p> : null}
-      {visible?.length ? (
-        <ul aria-label="原生会话" className="homecli-tools-tree">
-          {visible.map((row) => (
-            <li key={row.sourceId}>
-              <Button
-                disabled={busy}
-                aria-pressed={selected?.sourceId === row.sourceId}
-                onClick={() =>
-                  void load(async () => {
-                    setSelected(row);
-                    setWindow(undefined);
-                    await page(row);
-                  })
-                }
-              >
-                {row.pinned ? "已固定 · " : ""}
-                {row.title} · {row.nativeSessionId}
-              </Button>
-            </li>
-          ))}
-        </ul>
+    <section aria-label="目标机会话历史" data-testid="homecli-history" className="homecli-history-section">
+      <HistoryFilters provider={provider} query={query} onProvider={setProvider} onQuery={setQuery} />
+      {!connected ? <p role="status">{machine} 当前离线。</p> : null}
+      {error || catalogError ? (
+        <div role="alert">
+          <p>{error ?? catalogError}</p>
+          {catalogError && <Button onClick={() => setReload(reload + 1)}>重新查询</Button>}
+        </div>
       ) : null}
-      {selected ? (
-        <section aria-label="原生会话原句">
-          <p>
-            {selected.cwd} · <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString("zh-CN")}</time>
-          </p>
-          <div className="row">
-            <Button
-              disabled={busy}
+      {limited ? <p role="status">目标资料目录超过此次查询上限。</p> : null}
+      {connected && !rows ? <p role="status">正在扫描会话历史…</p> : null}
+      {visible?.length === 0 ? <p role="status">当前 Space 没有匹配的会话。</p> : null}
+      <ul className="homecli-history-rows" aria-busy={connected && !rows}>
+        {visible?.map((row) => (
+          <li key={row.sourceId} data-testid="history-item">
+            <button type="button" className="homecli-history-entry" aria-expanded={selected === row.sourceId} onClick={() => setSelected(selected === row.sourceId ? undefined : row.sourceId)}>
+              <AgentIcon id={row.provider} />
+              <strong data-testid="history-title">
+                {row.pinned ? "已固定 · " : ""}
+                {row.title}
+              </strong>
+              <Badge tone={row.partial ? "warning" : "success"}>{row.partial ? "部分" : "完整"}</Badge>
+              <small title={row.cwd}>
+                {machine} · {row.nativeSessionId} · <time dateTime={row.updatedAt}>{new Date(row.updatedAt).toLocaleString("zh-CN")}</time>
+              </small>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {entry ? (
+        <div className="homecli-history-preview" data-testid="history-transcript">
+          <header className="homecli-tools-section-head">
+            <strong>{entry.title}</strong>
+            <IconButton
+              icon={entry.pinned ? PinOff : Pin}
+              label={entry.pinned ? "取消固定" : "固定会话"}
+              disabled={!view?.writable || busy}
               onClick={() =>
-                void load(async () => {
-                  const pinned = !selected.pinned;
-                  await engine.call("homecli.history.pin", { source: scopeOf(selected), pinned }, { write: true });
-                  setRows((prior) => prior?.map((row) => (row.sourceId === selected.sourceId ? { ...row, pinned } : row)));
-                  setSelected({ ...selected, pinned });
+                void perform(async () => {
+                  const pinned = !entry.pinned;
+                  await engine.call("homecli.history.pin", { source: sourceOf(entry), pinned }, { write: true });
+                  setRows((prior) => prior?.map((row) => (row.sourceId === selected ? { ...row, pinned } : row)));
                 })
               }
-            >
-              {selected.pinned ? "取消固定" : "固定会话"}
-            </Button>
-            {(["resume", "fork"] as const).map((action) => (
+            />
+          </header>
+          <small>{entry.cwd}</small>
+          {preview.isFetching ? <p role="status">正在读取原句…</p> : null}
+          {preview.error ? <p role="alert">{preview.error.message}</p> : null}
+          {preview.data?.state === "changed" || preview.data?.state === "missing" ? <p role="status">来源已变化，请重新查询历史。</p> : null}
+          {preview.data?.state === "partial" ? <p role="status">仅有部分记录可读。</p> : null}
+          <div className="homecli-history-transcript">
+            {preview.data?.fragments.map(({ eventId, quote, role }) => (
+              <div key={eventId} data-testid="transcript-message">
+                <strong>{role === "user" ? "你" : role === "tool" ? "工具回执" : "助手"}</strong>
+                <div>{quote}</div>
+              </div>
+            ))}
+          </div>
+          <div className="homecli-history-actions">
+            {(entry.provider === "agy" ? (["resume"] as const) : (["resume", "fork"] as const)).map((action) => (
               <Button
                 key={action}
-                disabled={busy || !window || window.state === "missing" || window.state === "changed"}
+                variant={action === "resume" ? "primary" : "secondary"}
+                disabled={busy || !view?.writable || !(preview.data?.state === "exact" || preview.data?.state === "partial")}
                 onClick={() =>
-                  void load(async () => {
-                    onTerminal(await engine.call<MachineTerminalView>("homecli.history.launch", { source: scopeOf(selected), action, id: `hc-terminal-${createRequestId()}` }, { write: true }));
+                  void perform(async () => {
+                    if (!view) return;
+                    const key = `${entry.sourceId}:${action}`;
+                    const id = launchRequests.current.get(key) ?? `hc-terminal-${createRequestId()}`;
+                    launchRequests.current.set(key, id);
+                    const result = await engine.call<{ terminal: { id: string }; workspace: WorkspaceView }>("homecli.history.launch", { source: sourceOf(entry), action, id, baseVersion: view.version }, { write: true });
+                    launchRequests.current.delete(key);
+                    onTerminal(result.workspace, result.terminal.id);
                   })
                 }
               >
@@ -126,20 +156,7 @@ export function TargetHistory({ target, onTerminal }: { target: { machineId: str
               </Button>
             ))}
           </div>
-          {window?.state === "changed" || window?.state === "missing" ? <p role="status">来源已变化，请重新查询历史。</p> : null}
-          {window?.state === "partial" ? <p role="status">超出上限或无法解读的记录已省略。</p> : null}
-          {window?.fragments.map(({ eventId, quote, role }) => (
-            <div key={eventId}>
-              <strong>{role === "user" ? "你" : role === "tool" ? "工具回执" : "助手"}</strong>
-              <pre>{quote}</pre>
-            </div>
-          ))}
-          {window?.cursor ? (
-            <Button disabled={busy} onClick={() => void load(() => page(selected, window.cursor!))}>
-              下一页原句
-            </Button>
-          ) : null}
-        </section>
+        </div>
       ) : null}
     </section>
   );

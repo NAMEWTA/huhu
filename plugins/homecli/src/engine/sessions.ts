@@ -588,7 +588,7 @@ export class SessionsService {
       argv = [r.command, ...r.argv];
       env = Object.keys(r.env).length > 0 ? r.env : undefined;
       nativeSessionId = r.nativeSessionId;
-      if (history && (input.provider === "claude" || input.provider === "codex")) {
+      if (history && (input.provider === "claude" || input.provider === "codex" || input.provider === "agy")) {
         if (env?.[historyProfileKey(input.provider)] !== history.profile) throw errors.invalidInput("原生历史资料目录未绑定");
         if (input.provider === "codex") {
           if (!this.d.codexHistoryRuntime || !history.file || !history.profile) throw errors.invalidInput("本机 Codex 历史启动程序不可用");
@@ -602,7 +602,7 @@ export class SessionsService {
 
   private currentHistorySource(input: Pick<LaunchInput, "provider" | "history">, cwd: string, candidates?: ReadonlyMap<string, string | null>): boolean {
     const { provider, history } = input;
-    if (!history?.file || (provider !== "pi" && provider !== "claude" && provider !== "codex")) return false;
+    if (!history?.file || (provider !== "pi" && provider !== "claude" && provider !== "codex" && provider !== "agy")) return false;
     if (provider !== "pi" && (!history.profile || !history.sourceCwd || localDrivePath(history.sourceCwd) !== cwd)) return false;
     const source = { provider, file: history.file, nativeSessionId: history.nativeId, historyId: history.sourceId, revision: history.revision, cwd: history.sourceCwd ?? cwd };
     if (provider === "claude" && history.mode === "fork") {

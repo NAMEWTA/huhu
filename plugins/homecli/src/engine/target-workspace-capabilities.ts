@@ -5,6 +5,7 @@ import { SpaceSchema } from "../shared/space.js";
 import { SpaceLayoutSchema, WorkspaceTargetSchema, WorkspaceViewSchema } from "../shared/workspace-layout.js";
 import { TargetProvider, type TargetWorkspaces } from "./target-workspaces.js";
 
+import { workbenchGitSummarySchema } from "./workbench-changes.js";
 import { closeInput, closePreview, closePreviewOutput, placementInput } from "./workspace-layout.js";
 
 const base = { plugin: "homecli", exposable: false, defaultExposed: false, desktopOnly: true } as const;
@@ -46,7 +47,12 @@ export const targetWorkspaceDescriptors = {
     name: "homecli.workspaces.launch",
     title: "在目标工作区启动",
     description: "在目标工作区放置 Shell 或已探测的 Agent。",
-    input: layoutBasis.extend({ id: machineTerminalId, provider: TargetProvider, target: WorkspaceTargetSchema }),
+    input: layoutBasis.extend({
+      id: machineTerminalId,
+      provider: TargetProvider,
+      target: WorkspaceTargetSchema,
+      options: z.strictObject({ model: z.string().max(128).optional(), effort: z.string().max(32).optional(), fast: z.boolean().optional(), prompt: z.string().max(16_384).optional() }).optional(),
+    }),
     output: z.object({ terminal: machineTerminalView, workspace: WorkspaceViewSchema }),
   }),
   layout: defineCapabilityDescriptor({ ...read, name: "homecli.layout.get", title: "读取目标布局", description: "读取当前 Core 的布局或已接受的断线快照。", input: selection, output: WorkspaceViewSchema }),
@@ -80,7 +86,19 @@ export const targetWorkspaceDescriptors = {
     title: "读取目标分栏状态",
     description: "核对布局内终端和需要处理的状态。",
     input: selection,
-    output: z.array(machineTerminalView.extend({ attention: z.string().optional() })),
+    output: z.array(machineTerminalView.extend({ attention: z.string().optional(), provider: z.string().optional(), cwd: z.string().optional() })),
+  }),
+  paneAction: defineCapabilityDescriptor({
+    ...write,
+    name: "homecli.layout.paneAction",
+    title: "操作目标分栏终端",
+    description: "核对原进程的输入控制权后重命名分栏或中断程序。",
+    input: selection.extend({
+      sessionId: machineTerminalId,
+      controlId: identifier,
+      operation: z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("interrupt") }), z.strictObject({ kind: z.literal("rename"), name: z.string().trim().min(1).max(128) })]),
+    }),
+    output: z.object({ ok: z.literal(true) }),
   }),
   parked: defineCapabilityDescriptor({ ...read, name: "homecli.layout.parked", title: "读取已收起的目标终端", description: "核对同一目标工作区内可放回的原进程。", input: selection, output: z.array(machineTerminalView) }),
   place: defineCapabilityDescriptor({
@@ -100,6 +118,7 @@ export const targetWorkspaceDescriptors = {
     output: z.object({ directory: z.string(), entries: z.array(z.object({ path: z.string(), name: z.string(), directory: z.boolean() })), truncated: z.boolean() }),
   }),
   file: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.file", title: "预览目标文件", description: "用 HC 的 file.read 预览有界文本。", input: selection.extend({ path }), output: file }),
+  summary: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.gitSummary", title: "读取目标分支", description: "读取目标机的分支、上游差异和 worktree 类型。", input: selection, output: workbenchGitSummarySchema }),
   changes: defineCapabilityDescriptor({
     ...read,
     name: "homecli.workspaces.changes",
@@ -156,10 +175,12 @@ export function registerTargetWorkspaces(api: HuhuApi, workspaces: TargetWorkspa
   api.defineCapability(bindCapability(d.previewClose, ({ signal }, input) => workspaces.previewClose(input, signal)));
   api.defineCapability(bindCapability(d.close, ({ signal }, input) => workspaces.close(input, signal)));
   api.defineCapability(bindCapability(d.terminals, ({ signal }, input) => workspaces.terminals(input, signal)));
+  api.defineCapability(bindCapability(d.paneAction, ({ signal }, input) => workspaces.paneAction(input, signal)));
   api.defineCapability(bindCapability(d.parked, ({ signal }, input) => workspaces.parked(input, signal)));
   api.defineCapability(bindCapability(d.place, ({ signal }, input) => workspaces.place(input, signal)));
   api.defineCapability(bindCapability(d.files, ({ signal }, input) => workspaces.filesList(input, input.directory, signal)));
   api.defineCapability(bindCapability(d.file, ({ signal }, input) => workspaces.file(input, input.path, signal)));
+  api.defineCapability(bindCapability(d.summary, ({ signal }, input) => workspaces.gitSummary(input, signal)));
   api.defineCapability(bindCapability(d.changes, ({ signal }, input) => workspaces.changes(input, signal)));
   api.defineCapability(bindCapability(d.diff, ({ signal }, input) => workspaces.diff(input, input.path, input.revision, signal)));
   api.defineCapability(bindCapability(d.commit, ({ signal }, input) => workspaces.commit(input, input.paths, input.message, input.revision, signal)));

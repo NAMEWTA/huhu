@@ -5,7 +5,7 @@ import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/
 import { z } from "zod";
 import { LIMITS, runWorkspaceGit } from "./review.js";
 import type { SpaceStore } from "./spaces.js";
-import { workbenchGit, type WorkbenchGit } from "./workbench-git.js";
+import { workbenchGit, workbenchGitSummary, type WorkbenchGit } from "./workbench-git.js";
 
 const selection = z.strictObject({ spaceId: z.string().min(1).max(128), spaceRevision: z.int().positive() });
 const filePath = z
@@ -13,6 +13,7 @@ const filePath = z
   .min(1)
   .max(4096)
   .regex(/^[^\p{Cc}]+$/u);
+export const workbenchGitSummarySchema = z.object({ branch: z.string(), ahead: z.int().nonnegative(), behind: z.int().nonnegative(), linked: z.boolean() }).nullable();
 const status = z.object({
   files: z.array(z.object({ path: z.string(), state: z.string() })),
   branch: z.string(),
@@ -21,6 +22,7 @@ const status = z.object({
 const read = { plugin: "homecli", scope: "read", risk: "normal", exposable: false, defaultExposed: false } as const;
 
 export const workbenchChangeDescriptors = {
+  summary: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.local.gitSummary", title: "读取工作区分支", description: "读取分支、上游差异和 worktree 类型。", input: selection, output: workbenchGitSummarySchema }),
   status: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.local.changes", title: "工作区变更", description: "读取当前 Git 仓库的分支、文件范围和修订。", input: selection, output: status }),
   diff: defineCapabilityDescriptor({
     ...read,
@@ -53,6 +55,12 @@ export function registerWorkbenchChanges(api: HuhuApi, spaces: SpaceStore) {
     return workbenchGit(git, [root], (name) => !protectedKindOf(name));
   }
 
+  api.defineCapability(
+    bindCapability(workbenchChangeDescriptors.summary, ({ signal }, { spaceId, spaceRevision }) => {
+      const { root } = spaces.validateForLaunch(spaceId, spaceRevision);
+      return workbenchGitSummary((argv) => runWorkspaceGit(root, argv, signal));
+    }),
+  );
   api.defineCapability(bindCapability(workbenchChangeDescriptors.status, async ({ signal }, input) => (await context(input, signal)).status()));
   api.defineCapability(bindCapability(workbenchChangeDescriptors.diff, async ({ signal }, input) => (await context(input, signal)).diff(input.path, input.revision)));
   api.defineCapability(

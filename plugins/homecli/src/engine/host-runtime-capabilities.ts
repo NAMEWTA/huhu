@@ -22,7 +22,7 @@ export const runtimeDescriptors = {
       reason: z.string().optional(),
       executable: z.object({ path: z.string(), version: z.string(), source: z.string(), manager: z.string().nullable() }).nullable(),
       daemon: z.object({ version: z.string(), generation: z.number(), features: z.array(z.string()) }).nullable(),
-      ownership: z.enum(["owned", "borrowed"]),
+      ownership: z.enum(["owned", "borrowed", "shared"]),
     }),
   }),
   prepare: defineCapabilityDescriptor({ ...operation, name: "homecli.runtime.prepare", title: "准备宿主 HC", description: "查找或安装官方 HC 并连接当前 Core。" }),
@@ -42,7 +42,7 @@ export function registerHostRuntime(api: HuhuApi, runtime: HcHostRuntime, core: 
   api.defineCapability(
     bindCapability(d.prepare, async ({ signal }) => {
       api.vault.files.assertWritable();
-      if (core.ownership === "owned" && !runtime.executable) await core.prepareExecutable();
+      if (core.ownership !== "borrowed" && !runtime.executable) await core.prepareExecutable();
       const client = await core.ensure(signal);
       if (runtime.phase !== "ready") await runtime.handshake(client, signal);
       return { ok: true as const };
