@@ -13,7 +13,7 @@ const versionPattern = /^hc (\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)$/u;
 export type HcExecutable = { path: string; version: string; source: "configured" | "path" | "install" | "login"; manager: string | null };
 export type HcPreparation = "idle" | "checking" | "waiting" | "download" | "install" | "handshake" | "ready" | "failed" | "cancelled";
 
-function output(file: string, args: string[], env: NodeJS.ProcessEnv, signal: AbortSignal, timeout = 2_000): Promise<string> {
+function output(file: string, args: string[], env: NodeJS.ProcessEnv, signal: AbortSignal, timeout = 10_000): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(file, args, { env, signal, timeout, windowsHide: true, maxBuffer: 32 * 1024 }, (error, stdout) => {
       if (signal.aborted) reject(signal.reason);
@@ -228,7 +228,7 @@ export class HcHostRuntime {
       delete (env as NodeJS.ProcessEnv)["HERDR_RELEASES_URL"];
       delete (env as NodeJS.ProcessEnv)["HC_SOCKET"];
       delete (env as NodeJS.ProcessEnv)["HC_SESSION"];
-      if (platform === "win32") await this.execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", script], env, signal);
+      if (platform === "win32") await this.execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script], env, signal);
       else await this.execute("/bin/sh", [script], env, signal);
     } finally {
       await rm(temporary, { recursive: true, force: true });

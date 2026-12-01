@@ -79,8 +79,9 @@ export class SpaceStore {
   ) {
     const requested = path.resolve(options.vaultRoot);
     const root = canonicalDirectory(requested);
-    const relative = path.relative(requested, path.resolve(dir));
-    if (!relative || relativeUnder(requested, path.resolve(dir)) === null || !/^[a-z0-9_-]+$/i.test(machineId)) throw errors.invalidInput("Space 存储目录无效");
+    const resolvedDir = path.resolve(dir);
+    const relative = relativeUnder(requested, resolvedDir) ?? relativeUnder(root, resolvedDir);
+    if (!relative || !/^[a-z0-9_-]+$/i.test(machineId)) throw errors.invalidInput("Space 存储目录无效");
     this.dir = path.join(root, relative);
     this.anchor = { requested, root, stamp: directoryStamp(root), bindings: path.join(root, ".huhu", "runtime", machineId, "homecli", "space-bindings"), readOnly: options.readOnly ?? false };
   }

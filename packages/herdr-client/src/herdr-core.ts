@@ -139,7 +139,7 @@ export class HerdrCore {
       const timer = setTimeout(() => {
         p.kill();
         reject(new HuhuError("HERDR_UNAVAILABLE", "启动 Herdr Core 超时"));
-      }, 15_000);
+      }, 30_000);
       p.once("error", (e) => {
         clearTimeout(timer);
         reject(new HuhuError("HERDR_UNAVAILABLE", `启动 Herdr Core 失败：${e.message}`));

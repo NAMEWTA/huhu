@@ -148,3 +148,16 @@ test("恢复后目录联接与相对路径穿越都不能指回仍存在的源 V
   }
   expect(sourceStore.validateForLaunch(relative.id, relative.revision).root).toBe(path.join(source, "projects", "work"));
 });
+
+test("Vault 根目录经符号链接打开时，SpaceStore 接受 VaultFiles.abs 解析后的规范目录", async () => {
+  const { base, source } = await fixture();
+  const alias = path.join(base, "vault-alias");
+  symlinkSync(source, alias, process.platform === "win32" ? "junction" : "dir");
+  const vault = await Vault.open(alias, { create: false });
+  try {
+    const readOnlyStore = new SpaceStore(vault.files.abs(".huhu/homecli/spaces"), "m1", undefined, { vaultRoot: vault.files.root, readOnly: true });
+    expect(readOnlyStore.packageFiles().size).toBe(0);
+  } finally {
+    await vault.close();
+  }
+});

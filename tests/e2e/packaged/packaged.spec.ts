@@ -39,6 +39,7 @@ async function start(
     // macOS Keychain finds the default keychain through HOME. Tests that save credentials keep the real HOME there.
     HOME: options.systemKeychain && process.platform === "darwin" && process.env["HOME"] ? process.env["HOME"] : path.join(profile, "home"),
     USERPROFILE: path.join(profile, "home"),
+    ...(process.platform === "win32" ? { LOCALAPPDATA: path.join(profile, "localappdata") } : {}),
     XDG_RUNTIME_DIR: path.join(profile, "runtime"),
     XDG_CONFIG_HOME: path.join(profile, "config"),
     XDG_DATA_HOME: path.join(profile, "data"),
@@ -49,7 +50,7 @@ async function start(
     PI_CODING_AGENT_DIR: path.join(profile, "pi"),
     PI_CODING_AGENT_SESSION_DIR: path.join(profile, "pi-sessions"),
   };
-  for (const directory of ["home", "runtime", "config", "data", "state", "cache", "codex", "claude", "pi", "pi-sessions"]) mkdirSync(path.join(profile, directory), { mode: 0o700 });
+  for (const directory of ["home", "localappdata", "runtime", "config", "data", "state", "cache", "codex", "claude", "pi", "pi-sessions"]) mkdirSync(path.join(profile, directory), { mode: 0o700 });
   const executablePath = candidateAcceptance ? (await candidatePackage()).executablePath : EXE!;
   const app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${path.join(profile, "desktop")}`], env });
   const page = await app.firstWindow();
@@ -155,6 +156,10 @@ test("打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell
     const space = { data: spaces.data[0] };
     expect(space.data, JSON.stringify(spaces)).toBeTruthy();
     const sess = await s.call("homecli.sessions.launch", { spaceId: space.data.id, spaceRevision: space.data.revision, provider: "shell", requestId: "packaged-shell-1" });
+    if (!sess.ok) {
+      const rtStatus = await s.call("homecli.runtime.status", {});
+      throw new Error(`homecli.sessions.launch failed: ${JSON.stringify(sess)}; runtime.status=${JSON.stringify(rtStatus)}`);
+    }
     expect(sess.ok, JSON.stringify(sess)).toBe(true);
     await expect.poll(async () => (await s.call("homecli.runtime.coreStatus", {})).data?.state, { timeout: 15_000 }).toBe("connected");
     // 终端：经 WebSocket 发送 echo，读到输出（验证宿主 HC 的 PTY 与桥接）

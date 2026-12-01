@@ -797,7 +797,7 @@ export class SessionsService {
       signal?.throwIfAborted();
       core = native ? await waitForNative(() => identifyCore(client), signal) : await identifyCore(client);
       if (native) signal?.throwIfAborted();
-    } catch {
+    } catch (error) {
       if (native && signal?.aborted) {
         const current = this.currentLaunch(session, intent, executionHash);
         if (!current.launchReceipt?.attempt) throw this.nativeCancellation(this.failNativeBeforeStart(current, true));
@@ -805,7 +805,8 @@ export class SessionsService {
       signal?.throwIfAborted();
       const current = this.currentLaunch(session, intent, executionHash);
       if (current.launchReceipt?.attempt) return this.findLaunch(current, signal);
-      throw this.confirmNotCreated(current, receipt, "connect", "连接 Herdr Core 失败，启动请求尚未发送");
+      const cause = error instanceof Error ? error.message : String(error);
+      throw this.confirmNotCreated(current, receipt, "connect", "连接 Herdr Core 失败，启动请求尚未发送", cause);
     }
     signal?.throwIfAborted();
     if (native) return this.launchNative(native, session, receipt, intent, client, core, signal);
@@ -1226,11 +1227,11 @@ export class SessionsService {
     throw this.unknown(updated, updated.launchReceipt?.attempt?.issue ?? "snapshot_unavailable");
   }
 
-  private confirmNotCreated(session: SessionRecord, receipt: LaunchReceipt, stage: "connect" | "run", message: string): HuhuError {
+  private confirmNotCreated(session: SessionRecord, receipt: LaunchReceipt, stage: "connect" | "run", message: string, cause?: string): HuhuError {
     this.secrets.delete(session.id);
     this.save({ ...session, state: "failed", launchReceipt: receipt, error: message });
     return new HuhuError("HERDR_UNAVAILABLE", message, {
-      details: { stage, reason: "confirmed_not_created", requestId: session.requestId, sessionId: session.id },
+      details: { stage, reason: "confirmed_not_created", requestId: session.requestId, sessionId: session.id, ...(cause ? { cause } : {}) },
     });
   }
 
