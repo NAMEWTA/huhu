@@ -62,14 +62,14 @@ test("L1 桌面创建两本账，重开 Vault 后保留选择和删除预览", a
     await ledger.getByRole("button", { name: "新建账本" }).click();
     await createBook(page, "差旅", "钱包");
     await ledger.getByLabel("当前账本").selectOption({ label: "日常记账" });
-    await expect(ledger.getByRole("heading", { name: "日常记账" })).toBeVisible();
+    await expect(ledger.getByLabel("当前账本").locator("option:checked")).toHaveText("日常记账");
     await app.close();
 
     app = await launch(vault);
     page = await app.firstWindow();
     await engineReady(page);
     ledger = await enterLedger(page);
-    await expect(ledger.getByRole("heading", { name: "日常记账" })).toBeVisible();
+    await expect(ledger.getByLabel("当前账本").locator("option:checked")).toHaveText("日常记账");
     await expect(ledger.getByLabel("当前账本").locator("option")).toHaveText(["选择账本", "日常记账", "差旅"]);
     await page.getByRole("button", { name: "账本设置", exact: true }).click();
     await ledger.getByRole("article").filter({ hasText: "差旅" }).getByRole("button", { name: "预览删除" }).click();
@@ -830,7 +830,7 @@ test("L9 独立 Web 导出账本包并预览恢复到新账本", async () => {
     const restoredName = "恢复账本";
     await restore.getByLabel("恢复到新账本").fill(restoredName);
     await restore.getByRole("button", { name: "确认恢复" }).click();
-    await expect(ledger.getByRole("heading", { name: restoredName, exact: true })).toBeVisible();
+    await expect(ledger.getByLabel("当前账本").locator("option:checked")).toHaveText(restoredName);
     const published = await call<BookList>(page, "ledger.books.list", {});
     expect(published.books).toHaveLength(2);
     const restoredBook = published.books.find(({ name }) => name === restoredName);

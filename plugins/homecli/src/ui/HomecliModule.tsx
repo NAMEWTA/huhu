@@ -221,8 +221,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       else if (key === "p") setPalette("commands");
       else setSpaceForm({ name: "", folder: "", ...(remote && machine && { machine }) });
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener("keydown", key, { capture: true });
+    return () => window.removeEventListener("keydown", key, { capture: true });
   }, [workspaceActive, remote, machine]);
   const view = workspace.data;
   const recovery = space ? recoveries[space.id] : null;

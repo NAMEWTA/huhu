@@ -1210,42 +1210,41 @@ test("远程连接：使用模块密码完成指纹确认、Exec、交互终端�
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "远程连接" }).first().click();
-    await page.getByRole("button", { name: "新增 SSH 主机" }).click();
+    const ssh = page.getByTestId("ssh-module");
+    await ssh.getByRole("button", { name: "新建主机" }).first().click();
     const hostDialog = page.getByTestId("ssh-host-dialog");
     await hostDialog.getByLabel("显示名称").fill("测试机");
     await hostDialog.getByLabel("主机名或 IP").fill("127.0.0.1");
     await hostDialog.getByLabel("端口", { exact: true }).fill(String(srv.port));
     await hostDialog.getByLabel("用户名").fill("u");
     await hostDialog.getByLabel("密码", { exact: true }).fill("e2e-ssh-pw");
-    await hostDialog.getByRole("button", { name: "新增主机" }).click();
-    await expect(page.getByRole("button", { name: /测试机/ })).toBeVisible();
+    await hostDialog.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(ssh.getByRole("button", { name: /^测试机 / })).toBeVisible();
 
-    await page.getByRole("button", { name: "连接", exact: true }).click();
+    await ssh.getByRole("button", { name: "连接", exact: true }).click();
     await expect(page.getByTestId("hostkey-dialog")).toContainText("SHA256:");
     await page.getByRole("button", { name: "信任并连接" }).click();
-    await expect(page.getByRole("button", { name: "断开" })).toBeVisible({ timeout: 10_000 });
+    await expect(ssh.getByRole("button", { name: "断开", exact: true })).toBeVisible({ timeout: 10_000 });
     expect(readFileSync(path.join(vault, ".huhu/ssh/known_hosts"), "utf8")).toContain("ssh-ed25519");
 
-    await page.getByRole("tab", { name: "Exec" }).click();
-    await page.getByLabel("命令", { exact: true }).fill("echo 来自远端");
-    await page.getByRole("button", { name: "运行" }).click();
-    await expect(page.getByTestId("exec-output")).toContainText("来自远端");
-    await expect(
-      page
-        .getByTestId("ssh-module")
-        .getByRole("status")
-        .filter({ hasText: /^退出码 0$/ }),
-    ).toBeVisible();
+    await ssh.getByRole("button", { name: "会话操作", exact: true }).click();
+    await page.getByRole("button", { name: "执行远程命令…", exact: true }).click();
+    await ssh.getByRole("textbox", { name: "命令", exact: true }).fill("echo 来自远端");
+    await ssh.getByRole("button", { name: "运行", exact: true }).click();
+    await expect(ssh.getByTestId("exec-output")).toContainText("来自远端");
+    await expect(ssh.getByRole("status").filter({ hasText: /退出码 0/ })).toBeVisible();
+    await page.keyboard.press("Escape");
 
-    await page.getByRole("tab", { name: "交互终端" }).click();
-    await page.getByRole("button", { name: "新建终端" }).first().click();
-    await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 10_000 });
+    await expect(ssh.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 10_000 });
     await page.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("Z"); // 假服务器按收到的每个按键回显 ECHO:<按键>
     await expect(page.locator(".xterm-rows")).toContainText("ECHO:Z", { timeout: 10_000 });
 
     // SFTP 接续当前连接。传输冲突和文件变更由 ssh-workspaces.spec.ts 覆盖。
-    await page.getByRole("tab", { name: "文件" }).click();
+    const workspace = ssh.locator(".ssh-connection-workspace:visible");
+    const panelBtn = workspace.getByRole("button", { name: "面板", exact: true });
+    if ((await panelBtn.getAttribute("aria-expanded")) === "false") await panelBtn.click();
+    await workspace.getByRole("tab", { name: "文件", exact: true }).click();
     srv.fs.files.set("/home/test/说明.txt", Buffer.from("远端说明文件"));
     const files = page.getByTestId("files-panel");
     await files.getByRole("button", { name: "刷新" }).click();
@@ -1256,8 +1255,10 @@ test("远程连接：使用模块密码完成指纹确认、Exec、交互终端�
 
     const local = path.join(vault, "上传.txt");
     writeFileSync(local, "来自本机");
-    await files.getByTestId("files-upload-from").fill(local);
-    await files.getByTestId("files-upload-go").click();
+    await files.getByRole("button", { name: "上传", exact: true }).click();
+    const upload = page.getByRole("dialog", { name: "上传文件", exact: true });
+    await upload.getByTestId("files-upload-from").fill(local);
+    await upload.getByTestId("files-upload-go").click();
     await expect(files.getByTestId("files-note")).toHaveText("已加入传输中心");
     await expect.poll(() => srv.fs.files.get("/home/test/上传.txt")?.toString(), { timeout: 10_000 }).toBe("来自本机");
     await files.getByRole("button", { name: "刷新" }).click();
@@ -1295,7 +1296,9 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
     await expect(page.getByTestId("history-title").filter({ hasText: "梳理发布清单" })).toBeVisible();
     await expect(page.getByTestId("history-title").filter({ hasText: "修复登录页" })).toBeVisible();
     for (const row of await page.getByTestId("history-item").all()) {
-      const resume = row.getByTestId("history-resume");
+      await row.getByTestId("history-view").click();
+      const preview = page.getByTestId("history-transcript");
+      const resume = preview.getByTestId("history-resume");
       await expect(resume).toBeDisabled();
       await expect(resume).toHaveAccessibleDescription(/没有有效的原生会话 UUID，仅可预览/);
     }
@@ -1346,15 +1349,16 @@ test("homecli 历史：Codex 和 Pi 在大量其他 Space 记录中分页并预�
   async function checkHistory(page: Page) {
     await page.getByRole("button", { name: "homecli" }).first().click();
     await openAgentHistory(page);
-    await expect(page.getByRole("heading", { name: "共 52 条记录，显示第 1–50 条" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("status").filter({ hasText: "共 52 条记录，显示第 1–50 条" })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("history-item")).toHaveCount(50);
     await page.getByRole("group", { name: "历史分页" }).getByRole("button", { name: "下一页" }).click();
-    await expect(page.getByRole("heading", { name: "共 52 条记录，显示第 51–52 条" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "共 52 条记录，显示第 51–52 条" })).toBeVisible();
     for (const title of ["Codex 原有记录", "Pi 原有记录"]) {
-      await page.getByRole("button", { name: `查看记录 ${title}`, exact: true }).click();
+      const toggle = page.getByRole("button", { name: `查看记录 ${title}`, exact: true });
+      await toggle.click();
       const dialog = page.getByTestId("history-transcript");
       await expect(dialog.getByTestId("transcript-message")).toContainText(title);
-      await page.keyboard.press("Escape");
+      await toggle.click();
       await expect(dialog).toBeHidden();
     }
   }

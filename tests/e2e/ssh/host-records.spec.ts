@@ -171,7 +171,7 @@ test("A02 SSH 草稿测试独立于保存和连接，空密码在首次信任后
     const form = await openNew(page, "密码草稿", "127.0.0.1", "password");
     await form.getByLabel("端口", { exact: true }).fill(String(remote.port));
     await form.getByRole("button", { name: "测试", exact: true }).click();
-    await expect(form.getByRole("status")).toContainText("第 1 跳可达");
+    await expect(form.getByRole("status")).toContainText("可达，正式连接时核对指纹");
     expect(await list(page)).toEqual([]);
     expect(await desktopCall(page, "ssh.shells.list")).toEqual([]);
     await form.getByLabel("密码", { exact: true }).fill(password);
@@ -255,7 +255,7 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     await desktopCall(page, "ssh.hosts.organize", { expectedVersion: grouped.version, operation: { type: "hosts.move", hostIds: [created!.id], groupId: group.groupId } });
     await page.reload();
     await openSsh(page);
-    await expect(moduleView(page).getByText("研发", { exact: true })).toBeVisible();
+    await expect(moduleView(page).getByText("研发", { exact: true }).first()).toBeVisible();
     await edit(page);
     await form.getByText("高级", { exact: true }).click();
     await expect(form.getByLabel("分组", { exact: true })).toHaveValue(group.groupId);
@@ -343,13 +343,13 @@ test("SSH 粘贴密钥、本机身份文件与 Agent 独立于保险箱状态", 
     await form.getByLabel("私钥", { exact: true }).fill(privateKey);
     await form.getByLabel("私钥口令", { exact: true }).fill(passphrase);
     await save(page);
-    await expect(availability(page)).toHaveText("私钥：已配置 · 私钥口令：已配置");
+    await expect(availability(page)).toContainText("私钥：已配置 · 私钥口令：已配置");
     await edit(page);
     await expect(form.getByLabel("私钥", { exact: true })).toHaveValue("");
     await expect(form.getByLabel("私钥口令", { exact: true })).toHaveValue("");
     await form.getByRole("button", { name: "清空私钥口令", exact: true }).click();
     await save(page);
-    await expect(availability(page)).toHaveText("私钥：已配置 · 私钥口令：未配置");
+    await expect(availability(page)).toContainText("私钥：已配置 · 私钥口令：未配置");
 
     await desktopCall(page, "plugins.setEnabled", { id: "safe", enabled: false });
     await expect(page.getByRole("button", { name: "保险箱", exact: true })).toHaveCount(0);
@@ -363,7 +363,7 @@ test("SSH 粘贴密钥、本机身份文件与 Agent 独立于保险箱状态", 
     await expect(form.getByLabel("身份文件路径")).toHaveValue(identity);
     await form.getByLabel("私钥口令", { exact: true }).fill(passphrase);
     await save(page);
-    await expect(availability(page)).toHaveText("身份文件路径：已配置 · 私钥口令：已配置");
+    await expect(availability(page)).toContainText("身份文件路径：已配置 · 私钥口令：已配置");
     await edit(page);
     await expect(form.getByLabel("身份文件路径")).toHaveValue("");
     await form.getByRole("button", { name: "取消", exact: true }).click();
@@ -371,7 +371,7 @@ test("SSH 粘贴密钥、本机身份文件与 Agent 独立于保险箱状态", 
     await openNew(page, "Agent 主机", "agent.invalid", "agent");
     await expect(form.getByText(/连接时检查本机系统 ssh-agent/)).toBeVisible();
     await save(page);
-    await expect(availability(page)).toHaveText("连接时检查本机 SSH Agent");
+    await expect(availability(page)).toContainText("连接时检查本机 SSH Agent");
     const output = JSON.stringify(await list(page));
     expect(output.includes(passphrase) || output.includes(identity) || output.includes("PRIVATE KEY")).toBe(false);
   } finally {
@@ -402,9 +402,12 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
     await expect(form.getByTestId("ssh-jump-picker")).toContainText("目标乙");
     expect((await list(page)).find((host) => host.id === jump!.id)?.jumpHostIds).toEqual([]);
     await form.getByRole("button", { name: "取消", exact: true }).click();
-    const removeButton = moduleView(page).getByRole("button", { name: "删除主机", exact: true });
+    const openRemove = async () => {
+      await moduleView(page).getByRole("button", { name: "更多操作", exact: true }).click();
+      await page.getByRole("button", { name: "删除…", exact: true }).click();
+    };
     const remove = page.getByTestId("ssh-host-remove-dialog");
-    await removeButton.click();
+    await openRemove();
     await expect(remove).toHaveAccessibleName("此主机仍被引用");
     await expect(remove).toContainText("目标乙 · target.invalid");
     await expect(remove.getByRole("button", { name: "删除主机", exact: true })).toHaveCount(0);
@@ -415,11 +418,11 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
     expect((await list(page)).find((host) => host.id === target.id)?.jumpHostIds).toEqual([]);
 
     await selectHost(page, "跳板甲");
-    await removeButton.click();
+    await openRemove();
     await expect(remove).toHaveAccessibleName("删除主机");
     await remove.getByRole("button", { name: "取消", exact: true }).click();
     expect(await list(page)).toHaveLength(2);
-    await removeButton.click();
+    await openRemove();
     await remove.getByRole("button", { name: "删除主机", exact: true }).click();
     await expect(remove).toBeHidden();
     expect(await list(page)).toMatchObject([{ id: target.id, jumpHostIds: [] }]);

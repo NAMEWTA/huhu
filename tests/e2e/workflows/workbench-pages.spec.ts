@@ -98,7 +98,7 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
     await chooseDate.press("Enter");
     const calendar = dialog.getByRole("dialog", { name: "选择截止日期" });
     await expect(calendar.getByRole("grid")).toBeVisible();
-    await expect(calendar.getByRole("columnheader").last()).toBeInViewport({ ratio: 1 });
+    await expect(calendar.locator("th").last()).toBeInViewport({ ratio: 1 });
     const clear = calendar.getByRole("button", { name: "清除", exact: true });
     await expect(clear).toBeInViewport({ ratio: 1 });
     await expect

@@ -9,6 +9,7 @@ import type { WorkbenchExecResult } from "../shared/exec.js";
 import type { FileSession } from "../shared/files.js";
 import { directoryGroupPath, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
 import type { SshFileWindowHost } from "../shared/file-window.js";
+import type { OutboundProxySummary } from "../shared/outbound-proxy.js";
 import type { WorkspaceRun } from "../shared/workspace.js";
 import type { ConnectionStatus, HostKeyPrompt } from "../shared/trust.js";
 import { Authorizations } from "./Authorizations.js";
@@ -150,6 +151,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const byHost = new Map(connections.data?.filter(({ source, purpose }) => source !== "external" && !purpose).map((entry) => [entry.hostId, entry]));
   const currentTab = tabs.find(({ id }) => id === activeTab);
   const currentHost = hosts.find(({ id }) => id === (openingFiles?.hostId ?? currentTab?.hostId ?? selected)) ?? hosts[0] ?? null;
+  const outbound = useCapability<OutboundProxySummary>("ssh.outboundProxies.preview", currentHost ? { hostId: currentHost.id } : {}, { enabled: Boolean(currentHost) });
   const currentStatus = currentHost ? byHost.get(currentHost.id) : undefined;
   const purpose = openingFiles ? "files" : "shell";
   const purposeStatus = connections.data?.find((status) => status.hostId === currentHost?.id && status.purpose === purpose && ["waiting", "key-changed", "auth-waiting"].includes(status.state));
@@ -237,12 +239,17 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       "ssh-external-connection": CONNECTIONS,
       "ssh-external-shell": "ssh.shells.list",
       "ssh-external-file-session": "ssh.fileSessions.list",
+      "ssh-workspace-run": "ssh.workspace.runs.list",
+      "ssh-outbound-proxy": "ssh.outboundProxies.preview",
       "ssh-exec-job": "ssh.jobs.list",
       "ssh-host-directory": "ssh.hosts.directory",
       "ssh-host": "ssh.hosts.list",
     }[String(event.payload.kind)];
     if (capability) void qc.invalidateQueries({ queryKey: [engine.vaultId, capability] });
-    if (event.payload.kind === "ssh-host") void qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.hosts.directory"] });
+    if (event.payload.kind === "ssh-host") {
+      void qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.hosts.directory"] });
+      void qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.outboundProxies.preview"] });
+    }
   });
 
   function openSetting(page: Setting) {
@@ -754,6 +761,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 hosts={hosts}
                 group={currentHost ? group(currentHost.id) : ""}
                 state={currentStatus?.state}
+                outbound={outbound.data}
                 audit={audit.data ?? []}
                 tunnels={currentHost ? tunnels(currentHost.id) : null}
                 extra={

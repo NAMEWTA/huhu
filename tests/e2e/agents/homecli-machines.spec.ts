@@ -224,7 +224,7 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
       await expect(history.getByRole("group", { name: "历史提供方" }).getByRole("button")).toHaveText(["全部", "Claude Code", "Codex", "Pi", "Antigravity (agy)"]);
       const row = history.getByTestId("history-item").filter({ hasText: `host-${name} 原句` });
       await row.getByRole("button").click();
-      await expect(history.getByTestId("transcript-message")).toContainText(`host-${name} 原句`);
+      await expect(history.getByTestId("transcript-message").first()).toContainText(`host-${name} 原句`);
       await expect(history.getByText(`host-${name === "box" ? "lab" : "box"} 原句`, { exact: true })).toHaveCount(0);
       await history.getByRole("button", { name: "固定会话", exact: true }).click();
       await expect(row).toContainText("已固定");

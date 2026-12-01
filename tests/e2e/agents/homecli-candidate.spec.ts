@@ -132,7 +132,7 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const open = async (name: string) => {
       const spaceName = name + " 项目";
-      await page.getByRole("button", { name: spaceName, exact: true }).click();
+      await page.getByTestId("homecli-space-item").filter({ hasText: spaceName }).click();
       const space = page.getByRole("region", { name: spaceName, exact: true });
       const label = "Agent · " + name;
       await space.getByRole("tab", { name: label, exact: true }).click();

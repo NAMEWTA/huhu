@@ -1,11 +1,18 @@
 import { Badge, Button, EmptyState, PageHead } from "@huhu/ui";
 import { Pencil, Play, Plus, Server } from "lucide-react";
 import type { ReactNode } from "react";
+import type { OutboundProxySummary } from "../shared/outbound-proxy.js";
 import { routeForHost } from "../shared/route.js";
 import type { ConnectionStatus } from "../shared/trust.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
 import { ActionMenu, type HostAction } from "./HostSidebar.js";
 import { authAvailability, authLabels, type Host } from "./host-record.js";
+
+function proxyDescription(proxy: OutboundProxySummary): string {
+  if (proxy.source === "command") return "本机批准的 ProxyCommand";
+  if (proxy.name) return `${proxy.source === "inherit" ? "Vault 默认代理" : "主机指定代理"} ${proxy.name}（${proxy.protocol === "socks5" ? "SOCKS5" : "HTTP CONNECT"}）`;
+  return proxy.source === "inherit" ? "继承 Vault 默认，首段直连" : "按主机设置首段直连";
+}
 
 export type SshAuditEntry = { at: string; action: string; hostId: string; result?: string; detail?: string };
 export type RouteDisplayHost = Pick<Host, "id" | "name" | "host" | "port" | "user" | "jumpHostIds" | "routeDisabled">;
@@ -59,6 +66,7 @@ export function HostOverview({
   hosts,
   group,
   state,
+  outbound,
   audit,
   tunnels,
   extra,
@@ -71,6 +79,7 @@ export function HostOverview({
   hosts: readonly Host[];
   group: string;
   state: ConnectionStatus["state"] | undefined;
+  outbound?: OutboundProxySummary | undefined;
   audit: readonly SshAuditEntry[];
   tunnels: ReactNode;
   extra: ReactNode;
@@ -174,7 +183,10 @@ export function HostOverview({
               {error}
             </p>
           ) : (
-            <RouteChain chain={chain} target={host.id} hosts={hosts} />
+            <>
+              <RouteChain chain={chain} target={host.id} hosts={hosts} />
+              {outbound && (outbound.source === "command" || outbound.name) && <p className="muted">{proxyDescription(outbound)}</p>}
+            </>
           )}
         </section>
         <section className="hu-card ssh-host-card ssh-host-wide">

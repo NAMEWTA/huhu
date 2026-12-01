@@ -259,63 +259,71 @@ export class KnowledgeCatalog {
   }
 
   private async observe(id: string, input: Pick<KnowledgeSource, "kind" | "format" | "scope" | "locator">, observed: NormalizedSource, retain = false): Promise<KnowledgeSource> {
-    const view = this.writer.snapshot();
-    const current = readKnowledgeRecord(view, sourcePath(id), KnowledgeSource);
-    const previous = current?.data;
-    const oldRevision = previous && this.revision(id, previous.sourceRevision, view);
-    const unchanged =
-      previous?.contentHash === observed.contentHash &&
-      previous.parserVersion === observed.coverage.parserVersion &&
-      oldRevision?.normalizedTextHash === observed.normalizedTextHash &&
-      JSON.stringify(previous.coverage) === JSON.stringify(observed.coverage);
-    if (unchanged && JSON.stringify(previous.locator) === JSON.stringify(input.locator)) return previous;
-    const sourceRevision = unchanged ? previous.sourceRevision : `r-${randomUUID()}`;
-    const observedAt = this.now().toISOString();
-    const source = KnowledgeSource.parse({
-      ...input,
-      sourceId: id,
-      sourceGeneration: (previous?.sourceGeneration ?? 0) + Number(!unchanged),
-      locator: input.locator,
-      scope: previous?.scope ?? input.scope,
-      sourceRevision,
-      contentHash: observed.contentHash,
-      parserVersion: observed.coverage.parserVersion,
-      coverage: observed.coverage,
-      admittedHash: previous?.admittedHash ?? null,
-      permissions: previous?.permissions ?? {},
-      observedAt,
-    });
-    const steps: WriteStep[] = [knowledgeRecordStep(sourcePath(id), source, current?.version ?? null)];
-    if (!unchanged) {
-      const retained = retain && observed.text !== undefined;
-      const revision = KnowledgeRevision.parse({
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const view = this.writer.snapshot();
+      const current = readKnowledgeRecord(view, sourcePath(id), KnowledgeSource);
+      const previous = current?.data;
+      const oldRevision = previous && this.revision(id, previous.sourceRevision, view);
+      const unchanged =
+        previous?.contentHash === observed.contentHash &&
+        previous.parserVersion === observed.coverage.parserVersion &&
+        oldRevision?.normalizedTextHash === observed.normalizedTextHash &&
+        JSON.stringify(previous.coverage) === JSON.stringify(observed.coverage);
+      if (unchanged && JSON.stringify(previous.locator) === JSON.stringify(input.locator)) return previous;
+      const sourceRevision = unchanged ? previous.sourceRevision : `r-${randomUUID()}`;
+      const observedAt = this.now().toISOString();
+      const source = KnowledgeSource.parse({
+        ...input,
         sourceId: id,
-        revision: sourceRevision,
-        sourceGeneration: source.sourceGeneration,
+        sourceGeneration: (previous?.sourceGeneration ?? 0) + Number(!unchanged),
+        locator: input.locator,
+        scope: previous?.scope ?? input.scope,
+        sourceRevision,
         contentHash: observed.contentHash,
-        normalizedTextHash: observed.normalizedTextHash,
-        parserVersion: source.parserVersion,
+        parserVersion: observed.coverage.parserVersion,
+        coverage: observed.coverage,
+        admittedHash: previous?.admittedHash ?? null,
+        permissions: previous?.permissions ?? {},
         observedAt,
-        retained,
       });
-      const location = revisionPath(id, sourceRevision);
-      steps.unshift(knowledgeRecordStep(location + ".json", revision, null));
-      if (retained) steps.unshift({ action: "write", path: location + ".txt", bytes: Buffer.from(observed.text!), expectedVersion: null });
+      const steps: WriteStep[] = [knowledgeRecordStep(sourcePath(id), source, current?.version ?? null)];
+      if (!unchanged) {
+        const retained = retain && observed.text !== undefined;
+        const revision = KnowledgeRevision.parse({
+          sourceId: id,
+          revision: sourceRevision,
+          sourceGeneration: source.sourceGeneration,
+          contentHash: observed.contentHash,
+          normalizedTextHash: observed.normalizedTextHash,
+          parserVersion: source.parserVersion,
+          observedAt,
+          retained,
+        });
+        const location = revisionPath(id, sourceRevision);
+        steps.unshift(knowledgeRecordStep(location + ".json", revision, null));
+        if (retained) steps.unshift({ action: "write", path: location + ".txt", bytes: Buffer.from(observed.text!), expectedVersion: null });
+      }
+      const work: KnowledgeWorkIntent[] | undefined =
+        source.locator.kind === "vault"
+          ? [
+              {
+                key: JSON.stringify([source.sourceId, source.sourceRevision, source.locator.path]),
+                kind: "index",
+                path: source.locator.path,
+                status: "pending",
+              },
+            ]
+          : undefined;
+      try {
+        await this.publish(view, steps, "knowledge-source", undefined, work);
+      } catch (error) {
+        if (attempt < 2 && error instanceof HuhuError && error.code === "VERSION_CONFLICT") continue;
+        throw error;
+      }
+      if (work) this.dirty?.();
+      return source;
     }
-    const work: KnowledgeWorkIntent[] | undefined =
-      source.locator.kind === "vault"
-        ? [
-            {
-              key: JSON.stringify([source.sourceId, source.sourceRevision, source.locator.path]),
-              kind: "index",
-              path: source.locator.path,
-              status: "pending",
-            },
-          ]
-        : undefined;
-    await this.publish(view, steps, "knowledge-source", undefined, work);
-    if (work) this.dirty?.();
-    return source;
+    throw errors.versionConflict("r0");
   }
 
   async readRevision(id: string, revision: string, view = this.writer.snapshot()): Promise<string> {

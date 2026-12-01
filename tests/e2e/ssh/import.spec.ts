@@ -131,7 +131,11 @@ test("SSH 文件选择、八种格式映射、写入和重新打开目录", asyn
       }
       await submit(page).click();
       await expect(modal(page)).toBeHidden();
-      await expect(hostList(page).getByRole("button", { name: new RegExp(`fixture@${format}\\.invalid`) })).toBeVisible();
+      await expect(
+        hostList(page)
+          .locator(".ssh-host-select")
+          .filter({ hasText: `${format}.invalid` }),
+      ).toBeVisible();
     }
     const before = await desktopCall<SavedHost[]>(page, "ssh.hosts.list");
     const directory = await desktopCall<Directory>(page, "ssh.hosts.directory");
@@ -143,10 +147,12 @@ test("SSH 文件选择、八种格式映射、写入和重新打开目录", asyn
     await openSsh(page);
     expect(await desktopCall(page, "ssh.hosts.list")).toEqual(before);
     expect(await desktopCall(page, "ssh.hosts.directory")).toEqual(directory);
-    await hostList(page)
-      .getByRole("button", { name: /fixture@windterm\.invalid/ })
-      .click();
-    await expect(moduleView(page).getByText("Fixtures / Wind", { exact: true })).toBeVisible();
+    await hostList(page).locator(".ssh-host-select").filter({ hasText: "windterm.invalid" }).click();
+    await expect(
+      moduleView(page)
+        .getByRole("definition")
+        .filter({ hasText: /^Fixtures \/ Wind$/ }),
+    ).toBeVisible();
     expect(existsSync(path.join(vault, ".huhu", "ssh", "known_hosts"))).toBe(false);
   } finally {
     try {
@@ -230,7 +236,7 @@ test("SSH 取消零写入、过期重新预览、冲突处理和相同主机身�
     expect(readFileSync(directoryFile, "utf8")).toBe("{broken");
     await modal(page).getByRole("button", { name: "关闭", exact: true }).last().click();
     await expect(modal(page)).toBeHidden();
-    await expect(hostList(page).getByRole("button", { name: /Mirror Copy/ })).toBeVisible();
+    await expect(hostList(page).locator(".ssh-host-select").filter({ hasText: "Mirror Copy" })).toBeVisible();
     rmSync(directoryFile);
     await moduleView(page).getByRole("button", { name: "补齐导入分组" }).click();
     await modal(page).getByRole("button", { name: "重试保存分组" }).click();
@@ -244,10 +250,12 @@ test("SSH 取消零写入、过期重新预览、冲突处理和相同主机身�
       const id = pending.find((host) => host.name === name)?.id;
       expect(directory.hosts).toContainEqual(expect.objectContaining({ hostId: id, groupId: group?.groupId }));
     }
-    await hostList(page)
-      .getByRole("button", { name: /Mirror Copy/ })
-      .click();
-    await expect(moduleView(page).getByText("Fixtures / Lab", { exact: true })).toBeVisible();
+    await hostList(page).locator(".ssh-host-select").filter({ hasText: "Mirror Copy" }).click();
+    await expect(
+      moduleView(page)
+        .getByRole("definition")
+        .filter({ hasText: /^Fixtures \/ Lab$/ }),
+    ).toBeVisible();
   } finally {
     try {
       await close();
@@ -276,9 +284,9 @@ test("SSH Web 入口可查看已保存主机和分组，导入入口仅出现在
     await tab.goto(link);
     await nav(tab).click();
     const web = moduleView(tab);
-    const imported = hostList(tab).getByRole("button", { name: /fixture@netcatty\.invalid/ });
+    const imported = hostList(tab).locator(".ssh-host-select").filter({ hasText: "netcatty.invalid" });
     await expect(imported).toBeVisible();
-    await expect(web.getByText("Fixtures / Cat", { exact: true })).toBeVisible();
+    await expect(web.getByRole("definition").filter({ hasText: /^Fixtures \/ Cat$/ })).toBeVisible();
     await imported.click();
     await expect(importButton(tab)).toHaveCount(0);
     for (const name of ["新建主机", "编辑"]) {

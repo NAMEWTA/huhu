@@ -57,11 +57,12 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
     try {
       const preview = await engine.call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources, expectedRevision: draft.revision });
       await engine.call("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision }, { write: true });
+      await query.refetchQueries({ queryKey: [engine.vaultId, "gateway.get"] });
       setDraft(undefined);
     } catch (cause) {
+      await refresh();
       setError(cause instanceof CapabilityError && cause.code === "VERSION_CONFLICT" ? "授权策略已更新，请关闭后重新核对。" : cause instanceof Error ? cause.message : String(cause));
     } finally {
-      await refresh();
       setBusy(false);
     }
   }
@@ -98,13 +99,6 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
               </Button>
             )
           }
-          {...(desktop && {
-            rowActions: (grant: SshManagementGrant) => (
-              <Button variant="ghost" disabled={!writable} onClick={() => open({ kind: "revoke", revision, subject: grant.subject })}>
-                撤销 {subjectName(grant.subject)} 的管理权
-              </Button>
-            ),
-          })}
           rows={grants}
           rowKey={({ subject }) => subject}
           empty="没有配置管理授权。"
@@ -112,6 +106,19 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
             { id: "subject", header: "主体", cell: ({ subject }) => subjectName(subject) },
             { id: "expiry", header: "到期（UTC）", cell: ({ expiresOn }) => expiresOn ?? "长期" },
             { id: "state", header: "状态", cell: (grant) => (!sshManagementGrantActive(grant) ? "已到期" : applicable(grant) ? "有效" : tokens.isPending ? "读取凭据中" : "凭据不可用") },
+            ...(desktop
+              ? [
+                  {
+                    id: "actions",
+                    header: "操作",
+                    cell: (grant: SshManagementGrant) => (
+                      <Button variant="ghost" disabled={!writable} onClick={() => open({ kind: "revoke", revision, subject: grant.subject })}>
+                        撤销 {subjectName(grant.subject)} 的管理权
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       </section>
