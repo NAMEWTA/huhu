@@ -67,9 +67,10 @@ jobs:
       - name: 打包后 E2E 子集（Linux）
         if: runner.os == 'Linux'
         run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-keyring dbus-x11
           exe="$(find apps/desktop/release/linux-unpacked -maxdepth 1 -type f -iname 'huhu' | head -1)"
           test -n "$exe"
-          HUHU_PACKAGED_EXE="$PWD/$exe" xvfb-run -a pnpm e2e:packaged --reporter=list,json
+          HUHU_PACKAGED_EXE="$PWD/$exe" dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e:packaged --reporter=list,json'
       - name: 打包后 E2E 子集（macOS）
         if: runner.os == 'macOS'
         run: |
