@@ -20,8 +20,9 @@ export const machineDescriptors = {
     description: "读取现有 Core 上的机器和连接状态。",
     input: empty,
     output: z.strictObject({
-      ownership: z.enum(["owned", "borrowed"]),
+      ownership: z.enum(["owned", "borrowed", "shared"]),
       engineHost: z.string(),
+      local: z.object({ os: z.string(), arch: z.string(), keepsRunningAfterLogout: z.boolean().nullable() }),
       core: z.strictObject({ id: z.string(), host: z.string(), version: z.string() }).nullable(),
       machines: z.array(machineStatus),
       recent: z.array(machineTerminalView),

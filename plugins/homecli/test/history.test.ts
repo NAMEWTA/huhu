@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
+import { readTranscript } from "../src/engine/history/transcript.js";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { HistoryProjection, isPiHistoryFile, isValidNativeId, nativeHistorySourceMatches, type ScanOptions } from "../src/engine/history/scanner.js";
+import { HistoryProjection, isPiHistoryFile, isValidNativeId, nativeHistorySourceMatches, readSelectedHistory, type ScanOptions } from "../src/engine/history/scanner.js";
 
 const scanHistory = (options: ScanOptions) => new HistoryProjection().scan(options);
 const dirs: string[] = [];
@@ -314,4 +317,41 @@ describe("历史扫描", async () => {
     expect(refreshed.candidates.get("codex")?.get(nativeId)).toBeNull();
     expect(refreshed.entries.find(({ nativeSessionId }) => nativeSessionId === piHeader.id)).toEqual(appended);
   });
+});
+
+test("Antigravity 的 SQLite 与 JSONL 独立按 Space 读取，损坏的数据库降级到历史索引", async () => {
+  const home = realpathSync(tmp());
+  const first = path.join(home, "Space A");
+  const second = path.join(home, "Space B");
+  const worktree = path.join(first, "tree");
+  const profile = path.join(home, "agy");
+  const transcript = path.join(profile, "brain", "conversation-a", ".system_generated", "logs", "transcript.jsonl");
+  mkdirSync(path.dirname(transcript), { recursive: true });
+  mkdirSync(worktree, { recursive: true });
+  mkdirSync(second);
+  writeFileSync(transcript, jl({ type: "USER_INPUT", created_at: "2026-12-01T01:00:00Z", content: "测试开始" }, { type: "PLANNER_RESPONSE", created_at: "2026-12-01T01:01:00Z", content: "测试完成", model: "fixture" }));
+  writeFileSync(
+    path.join(profile, "history.jsonl"),
+    jl({ conversationId: "conversation-a", workspace: worktree, display: "索引标题", timestamp: 1796086860000 }, { conversationId: "conversation-b", workspace: second, display: "另一 Space", timestamp: 1796086920000 }),
+  );
+  const dbPath = path.join(profile, "conversation_summaries.db");
+  const db = new DatabaseSync(dbPath);
+  db.exec("CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT, preview TEXT, last_modified_time TEXT, last_user_input_time TEXT, workspace_uris TEXT)");
+  db.prepare("INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?)").run("conversation-a", "SQLite 标题", "摘要", "2026-12-01T01:01:00Z", "2026-12-01T01:00:00Z", JSON.stringify([pathToFileURL(worktree).href]));
+  db.close();
+  const forSpace = (root: string) => scanHistory({ roots: [root], home, env: { ANTIGRAVITY_CLI_HOME: profile }, providers: ["agy"] });
+  const a = await forSpace(first);
+  const b = await forSpace(second);
+  expect(a.entries).toHaveLength(1);
+  expect(a.entries[0]).toMatchObject({ nativeSessionId: "conversation-a", title: "SQLite 标题", cwd: worktree, partial: false });
+  expect(b.entries).toHaveLength(1);
+  expect(b.entries[0]).toMatchObject({ nativeSessionId: "conversation-b", title: "另一 Space", partial: true });
+  const original = a.entries[0]!;
+  expect(nativeHistorySourceMatches(original, profile)).toBe(true);
+  expect(readSelectedHistory("agy", original.file, original.nativeSessionId, original.historyId, (fd) => readTranscript("agy", fd), original.revision, worktree)?.messages.map(({ role, text }) => [role, text])).toEqual([
+    ["user", "测试开始"],
+    ["assistant", "测试完成"],
+  ]);
+  writeFileSync(dbPath, "broken");
+  expect((await forSpace(first)).entries[0]).toMatchObject({ title: "索引标题", cwd: worktree, partial: false });
 });

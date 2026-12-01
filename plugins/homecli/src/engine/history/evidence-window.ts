@@ -1,30 +1,31 @@
-import { errors, NativeHistoryWindowInput, type NativeHistoryReader, type NativeHistoryRow, type NativeHistorySource, type NativeHistoryTarget, type NativeHistoryWindow } from "@huhu/contracts";
+import { errors } from "@huhu/contracts";
+import { WorkbenchHistoryWindowInput, type WorkbenchHistoryRow, type WorkbenchHistorySource, type WorkbenchHistoryTarget, type WorkbenchHistoryWindow } from "../../shared/native-history.js";
 import { launchHash } from "../launch-binding.js";
 import { historyEvidenceMessage } from "./transcript.js";
 
 export type HistoryFile = {
-  row: NativeHistoryRow;
+  row: WorkbenchHistoryRow;
   file: string;
   profile: string;
   size: number;
   read(offset: number, length: number): Promise<Buffer | undefined>;
 };
-export type HistoryFiles = (target: NativeHistoryTarget, signal?: AbortSignal, source?: NativeHistorySource) => Promise<{ files: HistoryFile[]; limited: boolean }>;
+export type HistoryFiles = (target: WorkbenchHistoryTarget, signal?: AbortSignal, source?: WorkbenchHistorySource) => Promise<{ files: HistoryFile[]; limited: boolean }>;
 
 const pageBytes = 256 * 1024;
 const maxQuoteBytes = 24 * 1024;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const cursorPattern = /^([a-f0-9]{64})\.(\d{1,15})\.([01])$/u;
 
-export class NativeHistory implements NativeHistoryReader {
+export class NativeHistory {
   constructor(private readonly files: HistoryFiles) {}
 
-  async list(target: NativeHistoryTarget, signal?: AbortSignal) {
+  async list(target: WorkbenchHistoryTarget, signal?: AbortSignal) {
     const { files, limited } = await this.files(target, signal);
     return { entries: files.map(({ row }) => row), limited };
   }
 
-  async resolve(source: NativeHistorySource, signal?: AbortSignal) {
+  async resolve(source: WorkbenchHistorySource, signal?: AbortSignal) {
     const { files } = await this.files(source, signal, source);
     const found = files.find(({ row }) => row.sourceId === source.sourceId);
     if (!found) return { state: "missing" as const };
@@ -32,8 +33,8 @@ export class NativeHistory implements NativeHistoryReader {
     return { state: "exact" as const, found };
   }
 
-  async read(input: Parameters<NativeHistoryReader["read"]>[0], authorize: Parameters<NativeHistoryReader["read"]>[1], signal?: AbortSignal): Promise<NativeHistoryWindow> {
-    const { source, cursor, limit = 25 } = NativeHistoryWindowInput.parse(input);
+  async read(input: WorkbenchHistoryWindowInput, authorize: (source: WorkbenchHistorySource) => boolean | Promise<boolean>, signal?: AbortSignal): Promise<WorkbenchHistoryWindow> {
+    const { source, cursor, limit = 25, tail } = WorkbenchHistoryWindowInput.parse(input);
     const permitted = async () => {
       signal?.throwIfAborted();
       if (!(await authorize(source))) throw errors.permissionDenied("原生历史来源授权已撤销");
@@ -45,13 +46,18 @@ export class NativeHistory implements NativeHistoryReader {
     if (cursor !== undefined && page?.[1] !== key) throw errors.invalidInput("游标与选定主机、原生来源或修订不匹配");
     let offset = page ? Number(page[2]) : 0;
     let discarding = page?.[3] === "1";
-    const result: NativeHistoryWindow = { source, state: "exact", fragments: [], cursor: null, omissions: [] };
+    const result: WorkbenchHistoryWindow = { source, state: "exact", fragments: [], cursor: null, omissions: [] };
     const resolved = await this.resolve(source, signal);
     if (resolved.state !== "exact") {
       await permitted();
       return { ...result, state: resolved.state };
     }
     const { found } = resolved;
+    if (found.row.partial) return { ...result, state: "partial" };
+    if (tail && !page && found.size > pageBytes) {
+      offset = found.size - pageBytes;
+      discarding = true;
+    }
     if (offset > found.size) throw errors.invalidInput("游标超出原生来源范围");
     if (offset && !discarding) {
       const boundary = await found.read(offset - 1, 1);
@@ -63,9 +69,9 @@ export class NativeHistory implements NativeHistoryReader {
     const block = await found.read(offset, length);
     await permitted();
     if (!block || block.length !== length) return { ...result, state: "changed" };
-    const omissions = new Set<NativeHistoryWindow["omissions"][number]>();
+    const omissions = new Set<WorkbenchHistoryWindow["omissions"][number]>();
     let start = 0;
-    while (start < block.length && result.fragments.length < limit) {
+    while (start < block.length && (tail || result.fragments.length < limit)) {
       const end = block.indexOf(10, start);
       if (end === -1) {
         const tail = offset + block.length === found.size;
@@ -108,12 +114,13 @@ export class NativeHistory implements NativeHistoryReader {
         result.fragments.push({
           eventId: launchHash([source.sourceId, lineOffset, raw]),
           byteOffset: lineOffset,
-          nativeEventId: eventField(record["uuid"] ?? record["id"]),
+          nativeEventId: eventField(record["uuid"] ?? record["id"] ?? (source.provider === "agy" && Number.isSafeInteger(record["step_index"]) ? String(record["step_index"]) : undefined)),
           parentEventId: eventField(record["parentUuid"] ?? record["parentId"]),
           role: message.role,
           quote,
           at: message.at,
         });
+        if (tail && result.fragments.length > limit) result.fragments.shift();
       } catch {
         omissions.add("unreadable-line");
       }

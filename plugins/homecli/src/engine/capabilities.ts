@@ -1,3 +1,4 @@
+import { agentIds } from "../shared/catalog.js";
 import { defineCapabilityDescriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { AgentSettingsEntry, AgentSettingsFile } from "../shared/settings.js";
@@ -36,7 +37,7 @@ const SettingsOut = z.object({
 const LaunchTarget = z.object({
   spaceId: z.string(),
   spaceRevision: z.number(),
-  provider: z.enum(["claude", "codex", "pi", "shell"]),
+  provider: z.enum([...agentIds, "shell"]),
   model: z.string().optional(),
   effort: z.string().optional(),
   fast: z.boolean().optional(),
@@ -94,7 +95,7 @@ const Id = z.object({ id: z.string() });
 const Ok = z.object({ ok: z.literal(true) });
 export const SessionSelection = z.object({ spaceId: z.string().optional(), spaceRevision: z.int().positive().optional(), generation: z.string().optional(), expectedRevision: z.string().optional() });
 const CoreStatus = z.object({ state: z.string(), version: z.string().nullable(), coreId: z.string().optional(), pid: z.int().positive().optional(), error: z.string().optional() });
-const HistoryProvider = z.enum(["claude", "codex", "pi"]);
+const HistoryProvider = z.enum(agentIds);
 export const HistoryScope = z.object({ spaceId: z.string(), allSpaces: z.boolean().default(false) });
 export const HistoryReference = HistoryScope.extend({
   provider: HistoryProvider,
@@ -115,6 +116,7 @@ const Entry = z.object({
   nativeSessionId: z.string(),
   cwd: z.string(),
   title: z.string(),
+  partial: z.boolean().optional(),
   updatedAt: z.string(),
   active: z.boolean(),
   possiblyActive: z.boolean(),
@@ -229,7 +231,7 @@ export const mainAgentDescriptors = {
     title: "更新 Agent 设置",
     description: "按版本更新 homecli 设置。",
     ...durableExternal,
-    input: z.object({ expectedRevision: z.number(), defaultAgent: z.enum(["claude", "codex", "pi"]).nullable(), agents: z.record(z.string(), AgentSettingsEntry) }),
+    input: z.object({ expectedRevision: z.number(), defaultAgent: z.enum(agentIds).nullable(), agents: z.record(z.string(), AgentSettingsEntry) }),
     output: SettingsOut.shape.settings,
   }),
   launchEnvironmentsPreview: defineCapabilityDescriptor({

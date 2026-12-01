@@ -1,9 +1,15 @@
 import { Button, EmptyState, IconButton, type TerminalControl } from "@huhu/ui";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize, Minimize, Move, Plus, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Maximize, Minimize, Pencil, Plus, Rows2, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
+import { AgentIcon } from "./AgentIcon.js";
+import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { t } from "./i18n.js";
 import { ScopedTerminal, type TerminalWorkspace } from "./ScopedTerminal.js";
+
+export function hasPane(pane: Pane) {
+  return pane.kind === "split" || Boolean(pane.sessionId || pane.unbound);
+}
 
 export interface WorkspaceSession {
   id: string;
@@ -12,6 +18,8 @@ export interface WorkspaceSession {
   name: string;
   state: string;
   terminalId: string | null;
+  cwd?: string;
+  observed?: boolean;
   exitCode?: number | null;
   error?: string;
   waiting?: { active: boolean; n?: number; kind: string | null; msg: string | null };
@@ -117,7 +125,7 @@ interface CanvasProps {
   launchable: boolean;
   showReview: boolean;
   onFocus(id: string, sessionId: string | null): void;
-  onRequest(event: MouseEvent<HTMLButtonElement>, id: string, direction?: SplitDirection): void;
+  onRequest(trigger: HTMLButtonElement, id: string, direction?: SplitDirection): void;
   onMoveStart(leaf: PaneLeaf): void;
   onMoveDrop(id: string, direction: PaneDrop): void;
   onHoverTab?(id: string): void;
@@ -130,6 +138,7 @@ interface CanvasProps {
   onZoom(id: string): void;
   onResize(id: string, ratio: number): void;
   onReview?(id: string): void;
+  onRename?(id: string): void;
   onTerminalControl(leafId: string, control: TerminalControl | undefined): void;
   onInterrupt?(id: string): void;
   status(session: WorkspaceSession): ReactNode;
@@ -162,6 +171,7 @@ export function WorkspaceCanvas({
   onZoom,
   onResize,
   onReview,
+  onRename,
   onTerminalControl,
   onInterrupt,
   status,
@@ -333,59 +343,159 @@ export function WorkspaceCanvas({
               }}
               onPointerDown={() => onFocus(leaf.id, leaf.sessionId)}
             >
-              <div className="homecli-workspace-pane-header">
-                <strong
-                  title={name}
-                  className="homecli-pane-drag-handle"
-                  onPointerDown={(event) => {
-                    if (!editable || !event.isPrimary || event.button !== 0 || !host.current) return;
-                    moving.current = { leaf, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false };
-                    host.current.setPointerCapture(event.pointerId);
-                  }}
-                >
-                  {name}
-                  {session?.terminalId && <small>{session.terminalId}</small>}
-                </strong>
-                {session ? status(session) : null}
-                <span className="hu-flex-fill" />
-                {paneCount > 1 ? <IconButton icon={zoom ? Minimize : Maximize} label={zoom ? "还原分栏" : "放大分栏"} onClick={() => onZoom(leaf.id)} /> : null}
-                <IconButton icon={X} label="关闭分栏" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
-              </div>
-              {(leaf.sessionId || retained) && (
-                <div className="homecli-workspace-pane-controls">
-                  <IconButton icon={Move} label="移动分栏" aria-pressed={isSource} disabled={!editable} data-testid="workspace-pane-move" onClick={() => (isSource ? onMoveCancel() : onMoveStart(leaf))} />
-                  {directions.map(({ id, label, icon }) => (
-                    <IconButton
-                      key={id}
-                      icon={icon}
-                      label={retained ? label.replace("分栏", "移动") : label}
-                      data-testid={`workspace-split-${id}`}
-                      disabled={!editable || isSource || (!retained && !launchable)}
-                      onClick={(e) => onRequest(e, leaf.id, id)}
-                    />
-                  ))}
-                  {retained && !isSource && <Button onClick={() => onMoveDrop(leaf.id, "center")}>交换分栏</Button>}
-                  {session?.state === "running" ? (
-                    <>
-                      {onPark && (
-                        <Button onClick={() => onPark(leaf.id)} disabled={!editable || canControl?.(leaf.id) === false}>
-                          收起到 Agents
-                        </Button>
-                      )}
-                      {onInterrupt && (
-                        <Button onClick={() => onInterrupt(session.id)} disabled={canControl?.(leaf.id) === false}>
-                          {t.interrupt}
-                        </Button>
-                      )}
-                      {onReview && (
-                        <Button aria-expanded={active === leaf.id && showReview} data-testid="homecli-review-toggle" onClick={() => onReview(session.id)}>
-                          {active === leaf.id && showReview ? t.review.close : t.review.open}
-                        </Button>
-                      )}
-                    </>
-                  ) : null}
+              <header
+                className="homecli-workspace-pane-header"
+                onPointerDown={(event) => {
+                  if (!editable || !event.isPrimary || event.button !== 0 || !host.current || (event.target as HTMLElement).closest("button")) return;
+                  moving.current = { leaf, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false };
+                  host.current.setPointerCapture(event.pointerId);
+                }}
+              >
+                <div className="homecli-pane-drag-handle">
+                  <AgentIcon id={session?.provider ?? "shell"} name={name} size={14} />
+                  <strong title={name}>{name}</strong>
+                  {session?.terminalId && <small title={session.cwd}>{[session.cwd?.split(/[/\\]/u).filter(Boolean).at(-1), session.terminalId].filter(Boolean).join(" · ")}</small>}
                 </div>
-              )}
+                {session ? status(session) : null}
+                {session?.observed ? <small title="观察终端">观察</small> : null}
+                {leaf.sessionId ? (
+                  <>
+                    <IconButton
+                      icon={Columns2}
+                      label={retained ? "向右移动" : "向右分栏"}
+                      className="homecli-chrome-button"
+                      data-testid="workspace-split-right"
+                      disabled={!editable || isSource || (!retained && !launchable)}
+                      onClick={(event) => onRequest(event.currentTarget, leaf.id, "right")}
+                    />
+                    <IconButton
+                      icon={Rows2}
+                      label={retained ? "向下移动" : "向下分栏"}
+                      className="homecli-chrome-button"
+                      data-testid="workspace-split-down"
+                      disabled={!editable || isSource || (!retained && !launchable)}
+                      onClick={(event) => onRequest(event.currentTarget, leaf.id, "down")}
+                    />
+                  </>
+                ) : (
+                  <IconButton icon={Plus} label="在此处新建" className="homecli-chrome-button" disabled={!editable || !launchable} data-testid="workspace-pane-launch" onClick={(event) => onRequest(event.currentTarget, leaf.id)} />
+                )}
+                {paneCount > 1 ? <IconButton icon={zoom ? Minimize : Maximize} label={zoom ? "还原分栏" : "放大分栏"} className="homecli-chrome-button" onClick={() => onZoom(leaf.id)} /> : null}
+                {leaf.sessionId || retained ? (
+                  <WorkbenchMenu label="分栏更多操作">
+                    {(close) => (
+                      <>
+                        {directions
+                          .filter(({ id }) => retained || id === "left" || id === "up")
+                          .map(({ id, label, icon }) => (
+                            <Button
+                              key={id}
+                              icon={icon}
+                              data-testid={id === "left" || id === "up" ? `workspace-split-${id}` : undefined}
+                              disabled={!editable || isSource || (!retained && !launchable)}
+                              onClick={() => {
+                                // The launch menu is tethered to a persistent pane control.
+                                const pane = host.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(leaf.id)}"]`);
+                                const anchor = pane?.querySelector<HTMLButtonElement>('[data-testid="workspace-split-right"]');
+                                close();
+                                if (anchor) onRequest(anchor, leaf.id, id);
+                              }}
+                            >
+                              {retained ? label.replace("分栏", "移动") : label}
+                            </Button>
+                          ))}
+                        <Button
+                          disabled={!editable}
+                          data-testid="workspace-pane-move"
+                          onClick={() => {
+                            close();
+                            if (isSource) onMoveCancel();
+                            else onMoveStart(leaf);
+                          }}
+                        >
+                          {isSource ? "取消移动" : "移动分栏"}
+                        </Button>
+                        {retained && !isSource && (
+                          <Button
+                            onClick={() => {
+                              close();
+                              onMoveDrop(leaf.id, "center");
+                            }}
+                          >
+                            交换分栏
+                          </Button>
+                        )}
+                        {!retained && onSwap && paneCount > 1 && (
+                          <Button
+                            disabled={!editable}
+                            onClick={() => {
+                              const adjacent =
+                                neighbor(cells.slice(0, paneCount), leaf.id, "right") ??
+                                neighbor(cells.slice(0, paneCount), leaf.id, "down") ??
+                                neighbor(cells.slice(0, paneCount), leaf.id, "left") ??
+                                neighbor(cells.slice(0, paneCount), leaf.id, "up");
+                              close();
+                              if (adjacent) onSwap(leaf.id, adjacent.id);
+                            }}
+                          >
+                            与相邻分栏交换
+                          </Button>
+                        )}
+                        {session?.state === "running" ? (
+                          <>
+                            {onPark && !session.observed && (
+                              <Button
+                                disabled={!editable || canControl?.(leaf.id) === false}
+                                onClick={() => {
+                                  close();
+                                  onPark(leaf.id);
+                                }}
+                              >
+                                收起到 Agents
+                              </Button>
+                            )}
+                            {onInterrupt && !session.observed && (
+                              <Button
+                                disabled={canControl?.(leaf.id) === false}
+                                onClick={() => {
+                                  close();
+                                  onInterrupt(session.id);
+                                }}
+                              >
+                                {t.interrupt}
+                              </Button>
+                            )}
+                            {onReview && !session.observed && (
+                              <Button
+                                data-testid="homecli-review-toggle"
+                                onClick={() => {
+                                  close();
+                                  onReview(session.id);
+                                }}
+                              >
+                                {active === leaf.id && showReview ? t.review.close : t.review.open}
+                              </Button>
+                            )}
+                            {onRename && !session.observed && (
+                              <Button
+                                icon={Pencil}
+                                disabled={!editable || canControl?.(leaf.id) === false}
+                                onClick={() => {
+                                  close();
+                                  onRename(session.id);
+                                }}
+                              >
+                                重命名
+                              </Button>
+                            )}
+                          </>
+                        ) : null}
+                      </>
+                    )}
+                  </WorkbenchMenu>
+                ) : null}
+                <IconButton icon={X} label="关闭分栏" className="homecli-chrome-button" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
+              </header>
               <div className="homecli-workspace-pane-body">
                 {session?.state === "running" ? (
                   <ScopedTerminal
@@ -402,11 +512,7 @@ export function WorkspaceCanvas({
                   />
                 ) : leaf.sessionId ? (
                   <EmptyState title={session?.state === "exited" ? t.exitedTitle(session.exitCode ?? null) : (session?.error ?? "原会话当前不可用")} />
-                ) : (
-                  <Button icon={Plus} disabled={!editable || !launchable} data-testid="workspace-pane-launch" onClick={(e) => onRequest(e, leaf.id)}>
-                    在此处新建
-                  </Button>
-                )}
+                ) : null}
               </div>
             </section>
           );

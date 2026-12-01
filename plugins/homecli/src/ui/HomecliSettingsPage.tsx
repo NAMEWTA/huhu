@@ -1,8 +1,10 @@
 import { Button, ChoiceSwitch } from "@huhu/ui";
-import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { ChevronDown, ChevronRight, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AGENT_CATALOG, entryOf, isEnabled, renderCommandLine, type AgentCatalogEntry, type AgentSettingsEntry, type AgentSettingsFile } from "../shared/index.js";
+import { HcMachinesDialog } from "./HcMachinesDialog.js";
+import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { TerminalPreferences } from "./TerminalPreferences.js";
 import { AgentEnvironmentSettings } from "./AgentEnvironmentSettings.js";
@@ -34,10 +36,8 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
   const qc = useQueryClient();
   const loaded = useCapability<{ settings: AgentSettingsFile; warning?: string }>("homecli.runtime.settings.get", {});
   const detected = useCapability<Detected[]>("homecli.runtime.catalog.detect", {});
-  const core = useCapability<{ state: string; version: string | null; error?: string }>("homecli.runtime.coreStatus", {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmRestart, setConfirmRestart] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const refetch = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("homecli.") });
 
@@ -71,7 +71,7 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
   const enabledEntries = AGENT_CATALOG.filter((e) => isEnabled(settings, e.id));
 
   return (
-    <div data-testid="homecli-settings">
+    <div className="homecli-settings" data-testid="homecli-settings">
       {error ? (
         <div role="alert" className="hu-field-error">
           {error}
@@ -82,32 +82,10 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
           {loaded.data.warning}
         </div>
       ) : null}
-      <section className="hu-settings-section hu-card" data-testid="homecli-core-row">
-        <div className="row">
-          <div className="hu-flex-fill">
-            <strong>Herdr Core</strong>
-            <p className="hu-hint-text">托管终端的后台进程。</p>
-          </div>
-          <span className="small muted">{core.data?.state === "connected" ? `${core.data.version ?? ""} 已连接` : (core.data?.error ?? "未连接")}</span>
-          {confirmRestart ? (
-            <>
-              <span className="small">运行中的终端会保留。</span>
-              <Button variant="primary" disabled={busy} data-testid="homecli-core-restart-yes" onClick={() => void call("homecli.runtime.coreRestart", {}).then(() => setConfirmRestart(false))}>
-                确认重启
-              </Button>
-              <Button onClick={() => setConfirmRestart(false)}>取消</Button>
-            </>
-          ) : (
-            <Button disabled={busy} data-testid="homecli-core-restart" onClick={() => setConfirmRestart(true)}>
-              重启 Core
-            </Button>
-          )}
-        </div>
-      </section>
       <section className="hu-settings-section hu-card">
         <div className="row">
           <div className="hu-flex-fill">
-            <h2>已安装</h2>
+            <h2>已安装智能体</h2>
             <p className="hu-hint-text" data-testid="homecli-detect-summary">
               {found.length} 个已检测{checkedAt ? ` · 检测于 ${hhmm(checkedAt)}` : ""}
             </p>
@@ -156,6 +134,8 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
       </section>
       <TerminalPreferences {...(onNavigate && { onNavigate })} />
       <AgentEnvironmentSettings />
+      <HcMachinesDialog desktop={Boolean(host())} inline />
+      <HcRuntimeStatus desktop={Boolean(host())} />
     </div>
   );
 }

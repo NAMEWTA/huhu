@@ -60,6 +60,7 @@ function fixture() {
     },
   };
   const service = new WorkspaceLayoutService({
+    documentName: "fixture",
     core: async () => client,
     spaces: { get: () => ({ id: "demo" }) },
     sessions: {

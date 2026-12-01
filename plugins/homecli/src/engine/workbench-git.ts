@@ -158,3 +158,13 @@ export function workbenchGit(git: WorkbenchGit, scope: readonly string[], filter
     },
   };
 }
+
+export async function workbenchGitSummary(git: WorkbenchGit) {
+  const [status, directories] = await Promise.all([git(["status", "--porcelain=v2", "--branch", "--untracked-files=no", "--no-renames"]), git(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"])]);
+  if (status.code !== 0) return null;
+  const words = status.stdout.split(/\r?\n/u);
+  const branch = words.find((line) => line.startsWith("# branch.head "))?.slice(14) ?? "";
+  const counts = /^# branch\.ab \+(\d+) -(\d+)$/mu.exec(status.stdout);
+  const [gitDir, common] = directories.stdout.trim().split(/\r?\n/u);
+  return { branch, ahead: Number(counts?.[1] ?? 0), behind: Number(counts?.[2] ?? 0), linked: directories.code === 0 && !!gitDir && !!common && gitDir !== common };
+}

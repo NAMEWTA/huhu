@@ -2,7 +2,7 @@ import { IconButton, Popover } from "@huhu/ui";
 import { scoreText } from "@huhu/workbench";
 import { ArrowLeft, ChevronLeft, Search, Settings2 } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { AGENT_CATALOG, isEnabled, type AgentCatalogEntry, type AgentSettingsFile } from "../shared/index.js";
+import { AGENT_CATALOG, AGY_EFFORTS, isEnabled, type AgentCatalogEntry, type AgentSettingsFile } from "../shared/index.js";
 import { AgentIcon } from "./AgentIcon.js";
 import type { AgentEnvironmentApproval } from "../engine/interactive-environment.js";
 
@@ -95,6 +95,7 @@ export function LaunchMenu({
           className="homecli-launcher"
           aria-label="启动 Agent"
           data-configuring={Boolean(entry)}
+          data-testid="launch-menu-popover"
           align="end"
           sideOffset={5}
           collisionPadding={8}
@@ -198,7 +199,7 @@ function LaunchConfiguration({ entry, settings, onBack, onLaunch }: { entry: Age
   const [prompt, setPrompt] = useState("");
   const radioGroup = useId();
   const current = models.find(({ id }) => id === model) ?? models.find(({ id }) => id === user?.model);
-  const efforts = entry.options.effort ? (current?.efforts ?? []) : [];
+  const efforts: readonly string[] = entry.id === "agy" ? AGY_EFFORTS : (current?.efforts ?? []);
   const configuredEffort = user?.effort && efforts.includes(user.effort) ? user.effort : undefined;
   const selectedEffort = effort && efforts.includes(effort) ? effort : undefined;
   const canFast = Boolean(entry.options.fast && current?.fast);
@@ -245,6 +246,12 @@ function LaunchConfiguration({ entry, settings, onBack, onLaunch }: { entry: Age
           </div>
         </>
       ) : null}
+      {entry.options.model && !models.length ? (
+        <label className="homecli-launch-field">
+          模型
+          <input type="text" placeholder={user?.model || "使用默认模型"} maxLength={128} value={model ?? ""} onChange={(event) => setModel(event.target.value)} />
+        </label>
+      ) : null}
       {efforts.length > 0 ? (
         <label className="homecli-launch-field">
           推理档位
@@ -264,7 +271,7 @@ function LaunchConfiguration({ entry, settings, onBack, onLaunch }: { entry: Age
           速度：Fast
         </label>
       ) : null}
-      {entry.interactive.prompt === "positional" ? (
+      {entry.interactive.prompt !== "none" ? (
         <label className="homecli-launch-field">
           附加提示词
           <textarea rows={2} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="可选" />
@@ -276,7 +283,7 @@ function LaunchConfiguration({ entry, settings, onBack, onLaunch }: { entry: Age
         data-testid="launch-submenu-start"
         onClick={() =>
           onLaunch({
-            ...(current ? { model: current.id } : {}),
+            ...(current ? { model: current.id } : !models.length && model?.trim() ? { model: model.trim() } : {}),
             ...(selectedEffort ? { effort: selectedEffort } : {}),
             ...(canFast ? { fast: selectedFast } : {}),
             ...(prompt.trim() ? { prompt: prompt.trim() } : {}),

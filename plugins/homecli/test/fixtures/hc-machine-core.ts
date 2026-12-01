@@ -9,6 +9,9 @@ type Rpc = { id: number; method: string; params: Record<string, unknown> };
 type Terminal = {
   address: string;
   pid: number;
+  cwd?: string;
+  argv?: string[];
+  title?: string;
   created_ms: number;
   state: string;
   labels: Record<string, unknown>;
@@ -17,7 +20,7 @@ type Terminal = {
   keep?: boolean;
   parent?: string;
   die_with_parent?: boolean;
-  status?: { state: string };
+  status?: { state: string; app?: string };
   status_ms?: number;
 };
 type Machine = { id: string; name: string; host: string; version: string; state: string; session: string | null; via: boolean; temporary: boolean; keeps_running_after_logout: boolean | null };
@@ -152,7 +155,17 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
           const machine = [...machines.values()].find(({ id }) => id === params.on);
           if (params.on && !machine) return fail("machine_unknown", "unknown machine");
           const address = machine ? `${machine.name}/t${3 + [...terminals.keys()].filter((key) => key.startsWith(`${machine.name}/`)).length}` : `t${terminals.size + 1}`;
-          const record = { address, pid: 4303, created_ms: 1_796_024_000_000, state: "live", labels: params.labels as Record<string, unknown>, finished_ms: null, exit_code: null };
+          const record = {
+            address,
+            pid: 4303,
+            ...(typeof params.cwd === "string" && { cwd: params.cwd }),
+            ...(Array.isArray(params.argv) && { argv: params.argv as string[] }),
+            created_ms: 1_796_024_000_000,
+            state: "live",
+            labels: params.labels as Record<string, unknown>,
+            finished_ms: null,
+            exit_code: null,
+          };
           terminals.set(address, record);
           reply({ address });
           break;

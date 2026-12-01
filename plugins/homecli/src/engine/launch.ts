@@ -1,6 +1,6 @@
 import { HuhuError, errors } from "@huhu/contracts";
 import path from "node:path";
-import { AGENT_CATALOG, type AgentCatalogEntry, type ArgTemplate, type ConflictFlag, type OptionArgs } from "../shared/catalog.js";
+import { AGENT_CATALOG, AGY_EFFORTS, type AgentCatalogEntry, type ArgTemplate, type ConflictFlag, type OptionArgs } from "../shared/catalog.js";
 import { entryOf, isEnabled, type AgentSettingsEntry, type AgentSettingsFile } from "../shared/settings.js";
 import type { DetectInfo } from "./detect.js";
 import { historyProfileKey, isUuidHistoryId, nativeHistoryProfile } from "./history/scanner.js";
@@ -42,7 +42,7 @@ export interface ResolvedLaunch {
 }
 
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-const HISTORY_FLAGS = /^(?:--(?:resume|continue|session|session-id|fork|fork-session|no-session|last|remote|print|mode|help|version|list-models|teleport)(?:=|$)|-[rphv]$|--$)/;
+const HISTORY_FLAGS = /^(?:--(?:resume|continue|conversation|session|session-id|fork|fork-session|no-session|last|remote|print|mode|help|version|list-models|teleport)(?:=|$)|-[rphv]$|--$)/;
 const UUID_HISTORY_FLAGS =
   /^(?:--(?:cd|directory|cwd|worktree|from-pr|bg|background|attach|resume-session-at|remote(?:-[\w-]+)?|app-server(?:-[\w-]+)?|profile(?:-file)?|config-dir|settings|setting-sources|exec|bare|no-session-persistence|name)(?:=|$)|-[CwRrphv])/;
 
@@ -139,6 +139,13 @@ export function resolveAgentLaunch(
     if (entry.id === "pi" && (!history.file || !path.isAbsolute(history.file))) throw errors.invalidInput("Pi 需要确切的历史文件");
     if (entry.id !== "pi" && !entry.interactive.resume) throw errors.invalidInput("此智能体不支持原生历史启动");
     if (history.mode === "fork" && entry.id === "pi" && (!history.forkId || !SAFE_ID.test(history.forkId))) throw errors.invalidInput("Pi 分支标识无效");
+    if (entry.id === "agy") {
+      if (history.mode === "fork") throw errors.invalidInput("Antigravity CLI 不支持从历史分支");
+      if (userArgs.some((arg) => /^(?:-c|-i|--(?:add-dir|project|new-project|remote-agent|prompt-interactive|prompt|settings)(?:=|$))/u.test(arg))) throw errors.invalidInput("当前 Antigravity 参数覆盖了原生历史");
+      if (!history.profile || !path.isAbsolute(history.profile)) throw errors.invalidInput("Antigravity 历史资料目录无效");
+      if (env["ANTIGRAVITY_CLI_HOME"] && nativeHistoryProfile("agy", env) !== history.profile) throw errors.invalidInput("当前 Antigravity 设置使用了不同的原生历史资料目录");
+      env["ANTIGRAVITY_CLI_HOME"] = history.profile;
+    }
     if (uuidProvider) {
       if (!isUuidHistoryId(history.nativeId)) throw errors.invalidInput("原生历史会话 UUID 无效");
       if (!history.profile || !path.isAbsolute(history.profile)) throw errors.invalidInput("原生历史资料目录无效");
@@ -173,7 +180,7 @@ export function resolveAgentLaunch(
     argv.push(...fill(opt.argv, { v: value }));
   };
   apply("模型", entry.options.model, model, true);
-  apply("Effort", entry.options.effort, effort, !known || known.efforts.includes(effort ?? ""));
+  apply("Effort", entry.options.effort, effort, entry.id === "agy" ? AGY_EFFORTS.some((level) => level === effort) : !known || known.efforts.includes(effort ?? ""));
   apply("速度", entry.options.fast, fast ? "fast" : undefined, !known || known.fast);
 
   // 4. 用户参数
@@ -197,7 +204,10 @@ export function resolveAgentLaunch(
   if (nativeSessionId) argv.push("--session-id", nativeSessionId);
   // 7. 位置参数
   argv.push(...tail);
-  if (input.mode === "interactive" && input.prompt && !resumeId && entry.interactive.prompt === "positional") argv.push(input.prompt);
+  if (input.mode === "interactive" && input.prompt && !resumeId) {
+    if (entry.interactive.prompt === "positional") argv.push(input.prompt);
+    if (Array.isArray(entry.interactive.prompt)) argv.push(...fill(entry.interactive.prompt, { v: input.prompt }));
+  }
   if (input.mode === "headless" && headless?.prompt === "stdin-dash") argv.push("-");
   // 8. 末尾可变参数选项
   if (input.mode === "headless" && headless?.trailing) argv.push(...headless.trailing);

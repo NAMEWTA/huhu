@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AgentId } from "./catalog.js";
+import { agentIds, type AgentId } from "./catalog.js";
 
 /** 单个智能体的用户设置。 */
 export const AgentSettingsEntry = z.object({
@@ -19,7 +19,7 @@ export const AgentSettingsFile = z.object({
   schema: z.literal(1),
   /** 条件写用的版本号。 */
   revision: z.number().int().min(0),
-  defaultAgent: z.enum(["claude", "codex", "pi"]).nullable(),
+  defaultAgent: z.enum(agentIds).nullable(),
   agents: z.record(z.string(), AgentSettingsEntry),
 });
 export type AgentSettingsFile = z.infer<typeof AgentSettingsFile>;

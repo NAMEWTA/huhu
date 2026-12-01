@@ -250,7 +250,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const row = fake.terminals.get(second.terminal.address)!;
     row.status = { state: "blocked" };
     row.status_ms = 1796024001000;
-    expect(await workspaces.terminals(input)).toEqual(expect.arrayContaining([{ ...second.terminal, attention: "blocked:1796024001000" }]));
+    expect(await workspaces.terminals(input)).toEqual(expect.arrayContaining([expect.objectContaining({ ...second.terminal, attention: "blocked:1796024001000" })]));
     const firstWs = await attach(first.terminal.id);
     const observer = await attach(first.terminal.id, true);
     const proof = firstWs.control();
@@ -431,5 +431,34 @@ test("远端候选索引与已确认内容不同会拒绝发布且保留其他�
     await expect(workspaces.diff(input, "readme.txt", reviewed.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   } finally {
     await fixture.close();
+  }
+});
+
+test("共享 Core 的 Agents 保留运行中本机和远端 Agent，结束项不显示，keep 只保留观察视图", async () => {
+  const f = await workspaceFixture();
+  try {
+    const { workspaces, spaces, core, machines, fake, vault } = f;
+    const { box } = f;
+    const signal = new AbortController().signal;
+    const { api, capabilities } = capabilityFixture(vault.files, f.root);
+    registerWorkbenchAgents(api, { list: () => [] } as never, spaces, core, machines, workspaces);
+    const row = { pid: 7120, created_ms: 1_796_024_000_000, state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/app" };
+    fake.terminals.set("t8", { ...row, address: "t8", argv: ["/opt/codex"] });
+    fake.terminals.set("box/t23z", { ...row, address: "box/t23z", title: "外部 Pi", status: { app: "pi", state: "blocked" } });
+    fake.terminals.set("box/t10", { ...row, address: "box/t10", title: "已结束", argv: ["agy"], state: "finished", exit_code: 0, finished_ms: row.created_ms + 1 });
+    type Row = { id: string; address: string; machine: string | null; spaceId: string | null; activity: string };
+    const caller = { caller: "desktop", signal } as never;
+    const output = (await capabilities.get("homecli.sessions.live")!.handler(caller, {})) as Row[];
+    expect(output).toHaveLength(2);
+    expect(output).toEqual(expect.arrayContaining([expect.objectContaining({ address: "t8", machine: null, activity: "running" }), expect.objectContaining({ address: "box/t23z", machine: "box", spaceId: box.id, activity: "action" })]));
+    const agent = output.find(({ address }) => address === "box/t23z")!;
+    const shape = { ...scope(box), baseVersion: 0, target: { kind: "tab" }, agentId: agent.id };
+    const kept = (await capabilities.get("homecli.sessions.keepObserved")!.handler(caller, shape)) as Awaited<ReturnType<typeof workspaces.layout>>;
+    const terminalId = kept.layout.tabs.flatMap(({ pane }) => leaves(pane)).find(({ sessionId }) => !!sessionId)?.sessionId;
+    expect(await machines.terminal(terminalId!)).toMatchObject({ view: { address: "box/t23z" }, identity: { observed: true } });
+    expect(machines.allowsInput(terminalId!)).toBe(false);
+    expect(fake.calls.some(({ method }) => ["terminal.run", "terminal.kill", "terminal.label", "terminal.keep"].includes(method))).toBe(false);
+  } finally {
+    await f.close();
   }
 });

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
 import { HerdrCore, type HerdrClient } from "@huhu/herdr-client";
@@ -19,7 +20,14 @@ const portable = z
 
 export function agentCoreOptions(vaultId: string, stateDir: string, bin = process.env["HUHU_HOMECLI_HC_BIN"] ?? "hc") {
   const machine = machineId();
-  return { bin, vaultId, machineId: machine, runtimeDir: path.join(stateDir, "runtime", machine, "herdr") };
+  const env = process.env;
+  const sharedFixture = env["HUHU_HOMECLI_ISOLATED_CORE"] === "0" && Boolean(env["HC_SOCKET"]);
+  const isolated = !sharedFixture && (env["VITEST"] === "true" || env["TEST_WORKER_INDEX"] !== undefined);
+  return { bin, vaultId, machineId: machine, hostGlobal: true, isolated, runtimeDir: path.join(stateDir, "runtime", machine, "herdr") };
+}
+
+export function workspaceDocumentName(core: HerdrCore, vaultId: string) {
+  return core.ownership === "shared" ? `huhu-w-${createHash("sha256").update(vaultId).digest("hex").slice(0, 25)}` : WORKSPACE_DOCUMENT;
 }
 
 function parseDocument(input: unknown) {
@@ -31,8 +39,8 @@ function parseDocument(input: unknown) {
   return { version, value: parsed.data };
 }
 
-export async function readWorkspaceDocument(client: HerdrClient, signal?: AbortSignal) {
-  return parseDocument(await client.call("doc.get", { name: WORKSPACE_DOCUMENT }, signal));
+export async function readWorkspaceDocument(client: HerdrClient, name: string, signal?: AbortSignal) {
+  return parseDocument(await client.call("doc.get", { name }, signal));
 }
 
 export function readWorkspacePackage(files: VaultFiles) {
@@ -83,8 +91,16 @@ function projectLayout({ tabs }: SpaceLayout): SpaceLayout {
 
 const unavailable = () => new HuhuError("HERDR_UNAVAILABLE", "无法核对已保存的工作区布局，请重新导出", { retryable: true });
 
-function readColdWorkspace(files: VaultFiles, options: ReturnType<typeof agentCoreOptions>, signal: AbortSignal) {
+function readColdWorkspace(files: VaultFiles, options: ReturnType<typeof agentCoreOptions>, core: HerdrCore, signal: AbortSignal) {
   signal.throwIfAborted();
+  if (core.ownership === "shared") {
+    try {
+      return z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(core.documentsPath, "utf8")));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" || existsSync(core.documentsPath + ".bad")) throw unavailable();
+      return undefined;
+    }
+  }
   const documentPath = `.huhu/runtime/${options.machineId}/herdr/state/herdr-core/huhu/docs.json`;
   const persisted = files.read(documentPath);
   if (!persisted) {
@@ -100,9 +116,10 @@ export async function workspacePackageSnapshot(vault: Pick<Vault, "id" | "files"
   try {
     const client = await core.peek(signal);
     if (client === null) throw unavailable();
-    const cold = client === "absent" ? readColdWorkspace(vault.files, options, signal) : undefined;
-    const localDoc = cold?.[WORKSPACE_DOCUMENT];
-    const accepted = client === "absent" ? (localDoc ? parseDocument(localDoc) : undefined) : await readWorkspaceDocument(client, signal);
+    const name = workspaceDocumentName(core, vault.id);
+    const cold = client === "absent" ? readColdWorkspace(vault.files, options, core, signal) : undefined;
+    const localDoc = cold?.[name];
+    const accepted = client === "absent" ? (localDoc ? parseDocument(localDoc) : undefined) : await readWorkspaceDocument(client, name, signal);
     signal.throwIfAborted();
     const store = catalogSpaces(vault.files);
     const layouts = { ...readWorkspacePackage(vault.files), ...accepted?.value.spaces };

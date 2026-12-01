@@ -119,6 +119,10 @@ export function historyMessage(provider: HistoryEntry["provider"], r: Record<str
     if (r["type"] !== "response_item" || !p || p["type"] !== "message" || (p["role"] !== "user" && p["role"] !== "assistant")) return undefined;
     role = p["role"];
     body = blocksText(p["content"], ["input_text", "output_text", "text"]);
+  } else if (provider === "agy") {
+    if (r["type"] !== "USER_INPUT" && r["type"] !== "PLANNER_RESPONSE") return undefined;
+    role = r["type"] === "USER_INPUT" ? "user" : "assistant";
+    body = blocksText(r["content"], ["text"]);
   } else {
     const message = obj(r["message"]);
     if (r["type"] !== "message" || (message?.["role"] !== "user" && message?.["role"] !== "assistant")) return undefined;
@@ -126,7 +130,7 @@ export function historyMessage(provider: HistoryEntry["provider"], r: Record<str
     body = blocksText(message["content"], ["text"]);
   }
   if (!role || !meaningful(body)) return undefined;
-  return { role, text: body, at: str(r["timestamp"]) };
+  return { role, text: body, at: str(r["timestamp"] ?? r["created_at"]) };
 }
 
 type EvidenceMessage = TranscriptMessage | { role: "tool"; text: string; at: string | null; unsupported: boolean };
