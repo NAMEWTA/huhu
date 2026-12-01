@@ -390,14 +390,15 @@ export function FilesPanel({
     ];
   }
 
-  const followBoth = preferences.followShellDirectory && preferences.followFileDirectory;
+  // 目录跟随的两个方向各有设备偏好：只开一个方向时菜单显示混合态，点击后两个方向一起打开，再点一起关闭。
+  const followState = preferences.followShellDirectory && preferences.followFileDirectory ? true : preferences.followShellDirectory || preferences.followFileDirectory ? ("mixed" as const) : false;
   const moreEntries: MenuEntry[] = [
     { label: "新建文件", disabled: !ready || !cwd, run: () => setCreating({ kind: "file", directory: cwd }) },
     { label: "新建符号链接", disabled: !ready || !cwd, run: () => setCreating({ kind: "link", directory: cwd }) },
     { label: "回到登录目录", disabled: !ready, run: () => void navigate("") },
     "separator",
     { label: "显示隐藏文件", checked: preferences.showDotFiles, run: () => saveDevicePreferences({ showDotFiles: !preferences.showDotFiles }) },
-    { label: "终端与目录跟随", checked: followBoth, disabled: !canFollow, run: () => saveDevicePreferences({ followShellDirectory: !followBoth, followFileDirectory: !followBoth }) },
+    { label: "终端与目录跟随", checked: followState, disabled: !canFollow, run: () => saveDevicePreferences({ followShellDirectory: followState !== true, followFileDirectory: followState !== true }) },
     ...(queuedTransfers || (desktop && session.source !== "external")
       ? ([
           "separator",

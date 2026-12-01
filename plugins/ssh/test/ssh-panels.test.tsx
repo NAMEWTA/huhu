@@ -191,7 +191,7 @@ test("资源监控：分段周期、指标卡与详细采样弹层；暂停、�
   expect(side.querySelector("[role='status']")?.textContent).toBe("正在采样 · Linux");
   expect(names(side.querySelectorAll("article[aria-label] > strong"))).toEqual(["18.5%", "6.0 GiB / 32.0 GiB", "63%", "↓2.0 KiB/s ↑512 B/s"]);
   expect([...side.querySelectorAll("article[aria-label]")].map((card) => card.getAttribute("aria-label"))).toEqual(["CPU", "内存", "磁盘", "网络"]);
-  expect(names(side.querySelectorAll("[role='menu'] [role^='menuitem']"))).toEqual(["停靠在左侧", "停靠在右侧", "暂停", "监控 sudo", "服务器工具", "关闭监控"]);
+  expect(names(side.querySelectorAll("[role='menu'] [role^='menuitem'] > span:not(.ssh-menu-mark)"))).toEqual(["停靠在左侧", "停靠在右侧", "暂停", "监控 sudo", "服务器工具", "关闭监控"]);
   await click(periods[2]);
   expect(call).toHaveBeenCalledWith("ssh.monitor.session.change", { action: "interval", interval: 5, id: "monitor" }, { write: true });
   await click([...side.querySelectorAll("button")].find((button) => button.textContent === "详细采样"));
@@ -200,4 +200,13 @@ test("资源监控：分段周期、指标卡与详细采样弹层；暂停、�
   expect(detail.textContent).toContain("CPU 0 · 50.0%");
   expect(detail.textContent).toContain("采样空隙");
   expect(detail.querySelector("[role='status']")).toBeNull();
+});
+
+test("资源监控：连接抽屉里的监控页签是固定页签，菜单没有停靠与关闭监控", async () => {
+  const session = { id: "monitor", interval: 2, host: { state: "running", platform: "linux", interval: 2, subscribers: 1, latest: undefined, history: [] } };
+  call.mockImplementation(async (capability: string) => (capability === "ssh.monitor.session.open" ? session : {}));
+  data.set("ssh.monitor.session.get", session);
+  await render(<MonitorSidebar hostId="host" shellId="shell" name="终端" shown />);
+  const side = container.querySelector("[data-testid='ssh-monitor-sidebar']")!;
+  expect(names(side.querySelectorAll("[role='menu'] [role^='menuitem'] > span:not(.ssh-menu-mark)"))).toEqual(["暂停", "监控 sudo", "服务器工具"]);
 });

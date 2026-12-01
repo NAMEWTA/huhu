@@ -11,9 +11,9 @@ import type { TransferBatch, TransferBatchRequest, TransferJob, TransferQueue } 
 import type { ArchiveResult, ArchiveSupport } from "../../../plugins/ssh/src/shared/archives.js";
 import { openApp, root, USER_DATA_ARG } from "../helpers/launch.js";
 import { shellDirectoryProbe } from "../../../plugins/ssh/src/engine/shell-directory.js";
-import { fileMore, fileRowAction, transferAction } from "../ssh/workbench.js";
+import { fileMore, fileRowAction, sshTool, transferAction } from "../ssh/workbench.js";
 
-/** 目录跟随的两个方向各有独立设备偏好；更多菜单里的「终端与目录跟随」同时切换两者。 */
+/** 目录跟随的两个方向各有独立设备偏好；更多菜单里的「终端与目录跟随」只开一个方向时显示混合态，点击后同时切换两者。 */
 async function setFollow(page: Page, follow: { followShellDirectory: boolean; followFileDirectory: boolean }) {
   await page.evaluate((patch) => {
     const key = "huhu.ssh.device-preferences.v1";
@@ -40,7 +40,18 @@ async function sshCall<T>(page: Page, capability: string, input: unknown = {}): 
 async function openWorkspace(page: Page) {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
   await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-  await page.getByRole("button", { name: "工作区", exact: true }).click();
+  await sshTool(page, "工作区模板");
+}
+
+/** 独立文件在 SSH 页签里打开后，回到工作区模板里的同一运行（页签里没有「返回 SSH」按钮）。 */
+async function showRun(page: Page, name: RegExp) {
+  await sshTool(page, "工作区模板");
+  await page.getByRole("button", { name }).click();
+}
+
+/** 传输中心是模态对话框：看完任务后点「完成」才能继续操作页面。 */
+async function closeTransferCenter(page: Page) {
+  await page.getByRole("dialog", { name: "传输中心", exact: true }).getByRole("button", { name: "完成", exact: true }).click();
 }
 
 async function configureLoopback(page: Page, name: string, port: number, password: string) {
@@ -464,7 +475,8 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
     await expect(files.getByText("Shell 已确认空闲")).toBeVisible();
     await expect(files.getByTestId("files-path")).toHaveText(remoteHome);
     await files.getByRole("button", { name: "更多", exact: true }).click();
-    await expect(files.getByRole("menuitemcheckbox", { name: "终端与目录跟随", exact: true })).toHaveAttribute("aria-checked", "false");
+    // 默认偏好只开了 Shell → 文件一个方向：菜单显示混合态，而不是未勾选。
+    await expect(files.getByRole("menuitemcheckbox", { name: "终端与目录跟随", exact: true })).toHaveAttribute("aria-checked", "mixed");
     await page.keyboard.press("Escape");
     await enter("cd manual");
     const sourceFile = files.getByRole("button", { name: "source-marker.txt", exact: true });
@@ -946,12 +958,12 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     await pinned.getByRole("switch", { name: "递归" }).uncheck();
     await pinned.getByLabel("筛选当前目录").fill("no-match");
     await expect(pinned.getByRole("button", { name: "nested-marker.txt", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "返回 SSH" }).click();
+    await showRun(page, /双主机文件绑定.*代次 1/);
     await run.getByRole("tab", { name: "文件源乙", exact: true }).click();
     await sourcePane.getByRole("button", { name: "信任并连接" }).click();
     await expect(attached.getByRole("button", { name: "remote-b.txt", exact: true })).toBeVisible();
     const shellB = (await sourcePane.getAttribute("data-session-id"))!;
-    await page.getByRole("button", { name: "独立文件会话", exact: true }).click();
+    await page.getByRole("tab", { name: /^文件 · 文件源甲/ }).click();
     await expect(independent).toHaveAttribute("data-file-session-id", firstSession);
     await expect(pinned.getByTestId("files-path")).toHaveText("/home/test/subdir-a");
     await expect(independent.getByText(shellA, { exact: true })).toBeVisible();
@@ -965,13 +977,13 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     await expect(pinned.getByRole("button", { name: "刷新目录", exact: true })).toBeDisabled();
     await independent.getByRole("button", { name: "关闭独立文件视图" }).click();
     await expect(independent).toHaveCount(0);
-    await page.getByRole("button", { name: "返回 SSH" }).click();
+    await showRun(page, /双主机文件绑定.*代次 1/);
     await expect(sourcePane).toHaveAttribute("data-session-id", shellB);
     await expect(attached.getByRole("button", { name: "remote-b.txt", exact: true })).toBeVisible();
     await fileMore(attached, "打开独立双栏");
     await expect(independent.getByText(shellB, { exact: true })).toBeVisible();
     await independent.getByRole("button", { name: "关闭独立文件视图" }).click();
-    await page.getByRole("button", { name: "返回 SSH" }).click();
+    await showRun(page, /双主机文件绑定.*代次 1/);
     await expect(sourcePane).toHaveAttribute("data-session-id", shellB);
     expect((await sshCall<{ id: string; state: string }[]>(page, "ssh.shells.list", { hostId: hostB.hostId })).data).toContainEqual(expect.objectContaining({ id: shellB, state: "running" }));
   } finally {
@@ -1138,8 +1150,11 @@ test("H7.1/H7.2 传输中心保留任务和来源，拒绝或确认覆盖后核�
 
     const confirmed = await upload();
     expect(confirmed).not.toBe(rejected);
-    await page.getByRole("button", { name: "返回 SSH" }).click();
-    await page.getByRole("button", { name: "独立文件会话", exact: true }).click();
+    // 离开文件页签再回来，传输任务仍在等待确认。
+    await closeTransferCenter(page);
+    await showRun(page, /验证传输工作区.*代次 1/);
+    await page.getByRole("tab", { name: /^文件 · 传输夹具/ }).click();
+    await openCenter();
     await expect(job(confirmed)).toHaveAttribute("data-state", "waiting");
     await job(confirmed).getByRole("button", { name: "处理冲突" }).click();
     await modal.getByRole("button", { name: "确认覆盖" }).click();
@@ -1256,13 +1271,10 @@ test("H7.2 两个回环端点按前缀续传、暂停和继续，前缀失配保
       return (await selected.getAttribute("data-file-session-id"))!;
     }
     const origin = await createFileView();
-    await page.getByRole("button", { name: "返回 SSH" }).click();
+    await showRun(page, /跨端验证.*代次 1/);
     await run.getByRole("tab", { name: "跨端目标", exact: true }).click();
     const target = await createFileView();
-    await page
-      .getByRole("complementary", { name: "独立文件会话" })
-      .getByRole("button", { name: /跨端源.*原连接在线/ })
-      .click();
+    await page.getByRole("tab", { name: /^文件 · 跨端源/ }).click();
     const rows = page.getByTestId("ssh-transfer-row");
     const rowById = (id: string) => rows.and(page.locator(`[data-transfer-id="${id}"]`));
     async function copy(to: string) {
@@ -1643,10 +1655,8 @@ test("H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃�
     expect(first.fs.files.has("/home/test/tree/nested/excluded.txt")).toBe(false);
     expect(first.fs.files.has("/home/test/tree/escape/outside.txt")).toBe(false);
 
-    await page
-      .getByRole("complementary", { name: "独立文件会话" })
-      .getByRole("button", { name: /批量甲.*原连接在线/ })
-      .click();
+    await closeTransferCenter(page);
+    await page.getByRole("tab", { name: /^文件 · 批量甲/ }).click();
     const pull = page
       .getByTestId("ssh-independent-files")
       .filter({ visible: true })
@@ -1693,7 +1703,8 @@ test("H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃�
     expect(lstatSync(path.join(localRoot, "pull", "remote-link"), { throwIfNoEntry: false })).toBeUndefined();
     expect(readFileSync(path.join(localRoot, "pull", "sub", "pulled.txt")).toString()).toBe("从回环 SFTP 下载");
 
-    await page.getByRole("button", { name: "返回 SSH" }).click();
+    await closeTransferCenter(page);
+    await showRun(page, /批量目录组.*代次 1/);
     await run.getByRole("tab", { name: "批量乙", exact: true }).click();
     const targetId = await openSource();
     const cross = await sshCall<TransferBatch>(page, "ssh.transfers.startBatch", {
@@ -1840,7 +1851,8 @@ test("H7.3 ZIP 探测报告本机支持状态，支持时验证原设备的归�
     expect(extracted.data.entries.find(({ name }) => name === "local-docs/local.txt")?.sha256).toBe(digest(Buffer.from("本机 ZIP 成员")));
     expect(readFileSync(path.join(localRoot, "restored", "local-docs", "local.txt"), "utf8")).toBe("本机 ZIP 成员");
 
-    await page.getByRole("button", { name: "返回 SSH" }).click();
+    await page.getByRole("dialog", { name: "本机 ZIP 归档" }).getByRole("button", { name: "关闭", exact: true }).click();
+    await showRun(page, /归档能力双端.*代次 1/);
     await run.getByRole("tab", { name: "无 SFTP 乙", exact: true }).click();
     const idB = await openBoundFiles();
     const support = await sshCall<ArchiveSupport>(page, "ssh.archives.support", { fileSessionId: idB });

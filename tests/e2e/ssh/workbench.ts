@@ -61,7 +61,7 @@ export async function sshTool(page: Page, name: "工作区模板" | "监控" | "
   await page.getByTestId("ssh-module").getByRole("navigation", { name: "监控与工作区模板" }).getByRole("button", { name, exact: true }).click();
 }
 
-export async function sshSessionPanel(page: Page, name: "文件" | "隧道") {
+export async function sshSessionPanel(page: Page, name: "文件" | "隧道" | "监控" | "传输") {
   const module = page.getByTestId("ssh-module");
   const workspace = module.locator(".ssh-connection-workspace:visible");
   await expect(workspace).toBeVisible();

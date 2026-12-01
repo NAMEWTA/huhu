@@ -204,7 +204,7 @@ test("SSH 密钥库生成公开摘要，草稿测试可达后由字段修改清�
     await dialog.getByLabel("用户名").fill("fixture");
     await dialog.getByLabel("密码", { exact: true }).fill(password);
     await dialog.getByRole("button", { name: "测试", exact: true }).click();
-    await expect(dialog.getByRole("status")).toContainText("第 1 跳可达");
+    await expect(dialog.getByRole("status")).toContainText("127.0.0.1 · 可达，正式连接时核对指纹");
     await dialog.getByLabel("用户名").fill("edited");
     await expect(dialog.getByRole("status")).toHaveText("测试结果已过期，请重新测试。");
     expect(await desktopCall(page, "ssh.hosts.list")).toEqual([]);
@@ -240,9 +240,20 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
       await sshTool(page, "工作区模板");
       await page.getByRole("button", { name: /整组迁移/ }).click();
       const source = page.getByTestId("ssh-workspace-run");
+      // 「将工作区移至新窗口」在分栏操作菜单里：先打开菜单再点选；Esc 收起后焦点回到触发器，不占用终端输入。
       const paneMenu = source.getByRole("button", { name: "分栏操作", exact: true });
       const move = source.getByRole("menuitem", { name: "将工作区移至新窗口" });
-      await expect(move).toBeEnabled();
+      const openMove = async () => {
+        await paneMenu.click();
+        await move.click();
+      };
+      const expectMovable = async () => {
+        await paneMenu.click();
+        await expect(move).toBeEnabled();
+        await page.keyboard.press("Escape");
+        await expect(move).toBeHidden();
+      };
+      await expectMovable();
       const original = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(({ id }) => id === started.id)!;
       const sourcePanes = source.getByTestId("ssh-workspace-run-pane");
       for (const [index, text] of ["left-history", "right-history"].entries()) {
@@ -250,7 +261,7 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
         await page.keyboard.insertText(text);
         await expect(sourcePanes.nth(index).locator(".xterm-rows")).toContainText(text);
       }
-      const [destination] = await Promise.all([app.waitForEvent("window"), paneMenu.click().then(() => move.click())]);
+      const [destination] = await Promise.all([app.waitForEvent("window"), openMove()]);
       const moved = destination.getByTestId("ssh-workspace-window");
       await expect(moved).toHaveAttribute("data-layout-revision", original.layoutRevision ?? original.id);
       const movedPanes = moved.getByTestId("ssh-workspace-run-pane");
@@ -266,16 +277,16 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
       await destination.keyboard.insertText("moved-left");
       await moved.getByRole("button", { name: "将工作区移回" }).click();
       await expect(sourcePanes.first().locator(".xterm-helper-textarea")).toBeFocused();
-      await expect(move).toBeEnabled();
       await page.keyboard.insertText("restored-left");
       await expect.poll(() => keys.map((chunks) => chunks.join(""))).toEqual(["left-historymoved-leftrestored-left", "right-historymoved-right"]);
+      await expectMovable();
 
       const failedShell = original.panes[1]!.sessionId!;
       await page.context().routeWebSocket(
         (url) => url.pathname.endsWith(`/${failedShell}`) && url.searchParams.get("mode") === "observe",
         (socket) => socket.close(),
       );
-      await move.click();
+      await openMove();
       await expect(source.getByRole("alert")).toContainText("原窗口仍可使用", { timeout: 18_000 });
       await sourcePanes.last().locator(".xterm-helper-textarea").focus();
       await page.keyboard.insertText("source-right");
@@ -767,7 +778,8 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     const priorInput = inputs.join("");
     await page.keyboard.type("hidden-workspace-fixture");
     expect(inputs.join("")).toBe(priorInput);
-    await page.getByRole("button", { name: "返回 SSH" }).click();
+    // 独立文件页签没有「返回 SSH」按钮：回到工作区模板里的同一运行即可，分栏会话保持原样。
+    await showRun();
     await expect(run).toBeVisible();
     await expect(firstPane).toHaveAttribute("data-session-id", originalPanes[0]!.sessionId!);
 

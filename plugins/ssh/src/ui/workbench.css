@@ -687,6 +687,12 @@
     padding: 8px 10px;
   }
 
+  /* 连接抽屉的监控页签沿用抽屉自己的内边距，不再套一层运行布局侧栏的边框。 */
+  .ssh-panel-scroll > .ssh-monitor-side {
+    border: 0;
+    padding: 0;
+  }
+
   /* 文件页签：地址栏、操作栏贴边，只有文件列表自己滚动。 */
   .ssh-panel-scroll[data-panel="files"]:not([hidden]) {
     display: flex;
