@@ -239,7 +239,7 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
                   <p>
                     {editor.row.name} · {editor.row.currency}
                   </p>
-                  <CalendarDateField label="生效业务日" showLabel timeZone={book.timeZone} name="day" required defaultValue={view.businessDate} />
+                  <CalendarDateField label="生效业务日" showLabel timeZone={view.zone} name="day" required defaultValue={view.businessDate} />
                   <LedgerField label="日初校准余额">
                     <input name="balance" inputMode="decimal" required defaultValue={ledgerMinorToDecimal(editor.row.balanceMinor, editor.row.currency)} />
                   </LedgerField>
@@ -292,7 +292,7 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
                     <LedgerField label="期初余额">
                       <input name="balance" inputMode="decimal" required defaultValue="0" />
                     </LedgerField>
-                    <CalendarDateField label="期初业务日" showLabel timeZone={book.timeZone} name="day" required defaultValue={view.businessDate} />
+                    <CalendarDateField label="期初业务日" showLabel timeZone={view.zone} name="day" required defaultValue={view.businessDate} />
                   </>
                 )}
               </>

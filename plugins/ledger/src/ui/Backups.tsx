@@ -1,5 +1,5 @@
 import { Card, Button, Dialog, Select } from "@huhu/ui";
-import { useCapability } from "@huhu/workbench";
+import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { backupModuleLabels, backupModules, maxLedgerArchiveBytes, missingBackupModules, type BackupDecision, type BackupModule, type BackupPreview, type ExportedBackup } from "../shared/backups.js";
 import type { Book } from "../shared/books.js";
@@ -56,7 +56,6 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
       {dialog === "export" && book && <ExportDialog book={book} close={close} />}
       {dialog === "restore" && (
         <RestoreDialog
-          timeZone={book?.timeZone}
           close={close}
           restored={(book) => {
             close();
@@ -121,9 +120,10 @@ function ExportDialog({ book, close }: { book: Book; close(): void }) {
   );
 }
 
-function RestoreDialog({ timeZone, close, restored }: { timeZone: string | undefined; close(): void; restored(book: Book): void }) {
+function RestoreDialog({ close, restored }: { close(): void; restored(book: Book): void }) {
   const action = useLedgerAction();
-  const settings = useCapability<{ dateTime: { zone: string } }>("settings.get");
+  const settings = useWorkbenchTimeZone();
+  const [source, setSource] = useState<"huhu" | "homibook">("huhu");
   const [file, setFile] = useState<File>();
   const [zone, setZone] = useState<string>();
   const [revising, setRevising] = useState(false);
@@ -135,14 +135,14 @@ function RestoreDialog({ timeZone, close, restored }: { timeZone: string | undef
   const formId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const inspectPending = useRef(false);
-  const zoneValue = zone ?? timeZone ?? settings.data?.dateTime.zone ?? "";
+  const zoneValue = zone ?? settings.zone ?? "";
   const issues = preview?.issues.filter(({ module }) => modules.includes(module)) ?? [];
   const canConfirm = name.trim() && modules.length > 0 && missingBackupModules(modules).length === 0 && issues.every(({ id }) => Boolean(decisions[id]));
   const confirmStage = preview !== undefined && !revising;
   const busy = inspecting || action.working;
 
   async function inspect(sourceBookId?: string) {
-    if (!file || inspectPending.current) return;
+    if (!file || inspectPending.current || (source === "homibook" && !zoneValue)) return;
     if (file.size > maxLedgerArchiveBytes) {
       action.setError("账本包最大为 5 MiB。");
       return;
@@ -156,7 +156,7 @@ function RestoreDialog({ timeZone, close, restored }: { timeZone: string | undef
         {
           base64,
           ...(sourceBookId && { sourceBookId }),
-          ...(zoneValue && { timeZone: zoneValue }),
+          ...(source === "homibook" && { sourceTimeZone: zoneValue }),
         },
         false,
       );
@@ -219,7 +219,7 @@ function RestoreDialog({ timeZone, close, restored }: { timeZone: string | undef
               核对原恢复
             </Button>
           )}
-          <Button type="submit" form={formId} variant="primary" loading={busy} disabled={confirmStage ? !canConfirm : !file}>
+          <Button type="submit" form={formId} variant="primary" loading={busy} disabled={confirmStage ? !canConfirm : !file || (source === "homibook" && !zoneValue)}>
             {confirmStage ? "确认恢复" : "检查备份"}
           </Button>
         </>
@@ -231,9 +231,28 @@ function RestoreDialog({ timeZone, close, restored }: { timeZone: string | undef
             <LedgerField label="本地账本包">
               <input type="file" accept=".zip,application/zip" required disabled={busy} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
             </LedgerField>
-            <LedgerField label="HomiBook 来源业务时区">
-              <input value={zoneValue} onChange={(event) => setZone(event.currentTarget.value)} placeholder="例如 Asia/Taipei" disabled={busy} />
+            <LedgerField label="导入类型">
+              <Select value={source} disabled={busy} onChange={(event) => {
+                setSource(event.currentTarget.value === "homibook" ? "homibook" : "huhu");
+                setZone(undefined);
+              }}>
+                <option value="huhu">Huhu 账本包</option>
+                <option value="homibook">HomiBook</option>
+              </Select>
             </LedgerField>
+            {source === "homibook" && (
+              <>
+                <LedgerField label="导入数据来源时区">
+                  <Select value={zoneValue} onChange={(event) => setZone(event.currentTarget.value)} disabled={busy || !settings.zone}>
+                    {!settings.zone && <option value="" />}
+                    {workbenchTimeZoneOptions(settings.zone).map((option) => <option key={option} value={option}>{option}</option>)}
+                  </Select>
+                </LedgerField>
+                <Button type="button" variant="ghost" disabled={zone === undefined} onClick={() => setZone(undefined)}>跟随全局</Button>
+                <p className="muted">仅用于解释外部无时区原始记录</p>
+                <WorkbenchTimeZoneStatus status={settings} />
+              </>
+            )}
           </>
         ) : (
           <>
@@ -271,7 +290,7 @@ function RestoreDialog({ timeZone, close, restored }: { timeZone: string | undef
             <ModuleFields available={preview.modules} selected={modules} onChange={setModules} disabled={busy} />
             <Dependencies modules={modules} />
             <p>
-              来源包含 {preview.counts.accounts} 个账户、{preview.counts.records} 条可恢复流水和 {preview.counts.attachments} 份凭证 · {preview.currency} · {preview.timeZone}
+              来源包含 {preview.counts.accounts} 个账户、{preview.counts.records} 条可恢复流水和 {preview.counts.attachments} 份凭证 · {preview.currency}{preview.sourceTimeZone && ` · ${preview.sourceTimeZone}`}
             </p>
             {preview.warnings.map((warning) => (
               <p key={warning}>{warning}</p>

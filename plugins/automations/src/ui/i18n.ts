@@ -32,7 +32,6 @@ export const t = {
   timeRequired: "请选择时刻",
   cronRequired: "请填写 cron 表达式",
   cronInvalid: "cron 表达式无效（5 段：分 时 日 月 周）",
-  zoneInvalid: "不是有效的时区（例如 Asia/Shanghai）",
   upcoming: "接下来三次",
   save: "保存",
   editRule: "编辑规则",

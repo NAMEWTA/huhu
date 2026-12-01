@@ -5,7 +5,7 @@ import { missingBackupModules, type BackupModule } from "../../shared/backups.js
 import { EntryId, maxAttachmentBytes } from "../../shared/entries.js";
 import { loanPeriodId } from "../../shared/loans.js";
 import { recurringPlanId } from "../../shared/recurring.js";
-import { attachmentPath, bookPath, indexPath, indexSchema, ledgerDirectory, ledgerOperations, stateSchema, type BookState } from "../store.js";
+import { attachmentPath, bookPath, indexPath, indexSchema, ledgerDirectory, ledgerOperations, stateSchema, type StoredBookState } from "../store.js";
 
 export const digest = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 export const json = (value: unknown) => Buffer.from(JSON.stringify(value) + "\n");
@@ -17,7 +17,7 @@ function indexById<T extends { id: string }>(rows: readonly T[], label: string) 
   return index;
 }
 
-export function validateBookRelations(state: BookState) {
+export function validateBookRelations(state: StoredBookState) {
   const bookId = state.book.id;
   const accounts = indexById(state.accounts, "账户");
   const records = indexById(state.records, "流水");
@@ -96,7 +96,7 @@ export function requireModules(modules: readonly BackupModule[]) {
   if (missing.length) throw errors.invalidInput("所选备份模块缺少依赖", { missing });
 }
 
-export function selectModules(state: BookState, modules: readonly BackupModule[]): BookState {
+export function selectModules(state: StoredBookState, modules: readonly BackupModule[]): StoredBookState {
   requireModules(modules);
   const has = (module: BackupModule) => modules.includes(module);
   const includeRecords = has("records");
@@ -125,7 +125,7 @@ export function selectModules(state: BookState, modules: readonly BackupModule[]
   };
 }
 
-export function remapBook(source: BookState, sourceAttachments: ReadonlyMap<string, Uint8Array>, name: string) {
+export function remapBook(source: StoredBookState, sourceAttachments: ReadonlyMap<string, Uint8Array>, name: string) {
   const state = structuredClone(source);
   const oldBookId = state.book.id;
   const bookId = randomUUID();
@@ -187,7 +187,7 @@ export function remapBook(source: BookState, sourceAttachments: ReadonlyMap<stri
   return { state, attachments };
 }
 
-export function requireAttachment(bytes: Uint8Array | undefined, metadata: BookState["attachments"][number]) {
+export function requireAttachment(bytes: Uint8Array | undefined, metadata: StoredBookState["attachments"][number]) {
   if (!bytes || bytes.byteLength !== metadata.size || metadata.size > maxAttachmentBytes || digest(bytes) !== metadata.sha256) {
     throw invalid("凭证文件缺失或完整性不符：" + metadata.fileName);
   }

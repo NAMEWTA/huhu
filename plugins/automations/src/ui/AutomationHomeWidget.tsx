@@ -1,12 +1,13 @@
 import { Button } from "@huhu/ui";
-import { useCapability, useEngine, writeAutomationPlanLink } from "@huhu/workbench";
+import { useCapability, useEngine, useWorkbenchTimeZone, writeAutomationPlanLink } from "@huhu/workbench";
 import { ArrowRight } from "lucide-react";
 import type { PlanHomeSummary } from "../shared/plan-directory.js";
 import { planSourceName } from "../shared/plan-directory.js";
-import { formatMoment, planZone } from "./plan-presentation.js";
+import { formatMoment } from "./plan-presentation.js";
 
 export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) => void }) {
   const { vaultId } = useEngine();
+  const { zone } = useWorkbenchTimeZone();
   const summary = useCapability<PlanHomeSummary>("automations.plans.summary");
   const next = summary.data?.next;
 
@@ -33,7 +34,7 @@ export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) 
                 >
                   {next.title}
                 </Button>
-                · {planSourceName(next.source.plugin)} · <time dateTime={next.nextAt}>{formatMoment(next.nextAt, planZone(next))}</time>
+                · {planSourceName(next.source.plugin)} · <time dateTime={next.nextAt}>{formatMoment(next.nextAt, zone)}</time>
               </p>
             ) : (
               <p>暂无待执行的计划</p>

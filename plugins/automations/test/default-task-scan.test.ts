@@ -89,7 +89,7 @@ test("停用插件后，迟到的启动对账不会重新安装 Cron", async () 
 
 test("工作台可以读取规则草稿预览，预览不会创建规则或初始化标记", async () => {
   const { engine, marker: markerFile } = await open();
-  const trigger = { preset: "every15", cron: "*/15 * * * *", zone: "UTC" };
+  const trigger = { preset: "every15", cron: "*/15 * * * *" };
   const result = await call<{ at: string; next: string[] }>(engine, "automations.plans.previewRuleDraft", {
     trigger,
     action: { kind: "agent", input: { source: "tasks", tags: [], maxConcurrent: 1 } },
@@ -129,7 +129,7 @@ test("首次显式启用只创建一条默认规则，重开尊重设置、编�
     data: {
       title: "处理可执行的 Agent 任务",
       enabled: true,
-      trigger: { preset: "every15", cron: "*/15 * * * *", zone: "Asia/Taipei" },
+      trigger: { preset: "every15", cron: "*/15 * * * *" },
       action: { kind: "agent", input: { source: "tasks", tags: [], includeOverdue: true, includeUnscheduled: true, maxConcurrent: 1 } },
       createdAt: fixture.now.toISOString(),
       updatedAt: fixture.now.toISOString(),
@@ -146,7 +146,7 @@ test("首次显式启用只创建一条默认规则，重开尊重设置、编�
   const edited = await call<Rule>(second.engine, "automations.update", {
     id: ruleId,
     expectedVersion: rule!.version,
-    patch: { title: "我的任务扫描", trigger: { preset: "custom", cron: "*/10 * * * *", zone: "Asia/Taipei" } },
+    patch: { title: "我的任务扫描", trigger: { preset: "custom", cron: "*/10 * * * *" } },
     body: "保留我的补充指令",
   });
   expect(edited.path).not.toBe(rule!.path);
@@ -160,11 +160,12 @@ test("首次显式启用只创建一条默认规则，重开尊重设置、编�
   expect(await defaultScan(third.engine, "restore")).toEqual({ ruleId, state: "existing" });
   expect(await read(third.engine)).toEqual(paused);
   expect(readFileSync(path.join(third.root, paused.path))).toEqual(pausedBytes);
-  expect(paused).toMatchObject({ body: "保留我的补充指令", data: { enabled: false, trigger: { cron: "*/10 * * * *", zone: "Asia/Taipei" } } });
+  expect(paused).toMatchObject({ body: "保留我的补充指令", data: { enabled: false, trigger: { cron: "*/10 * * * *" } } });
   const activate = vi.fn();
   fixture.now = at("02:04:00");
   const scheduler = new Scheduler({ activate, lastActivatedFor: () => at("01:10:00"), now: () => fixture.now });
-  const scheduleRule = (row: Rule) => ({ id: row.id, ...row.data.trigger, enabled: row.data.enabled, updatedAt: row.data.updatedAt, missedRunGraceMinutes: row.data.missedRunGraceMinutes });
+  const effective = await call<{ dateTime: { zone: string } }>(third.engine, "settings.get", {});
+  const scheduleRule = (row: Rule) => ({ id: row.id, ...row.data.trigger, zone: effective.dateTime.zone, enabled: row.data.enabled, updatedAt: row.data.updatedAt, missedRunGraceMinutes: row.data.missedRunGraceMinutes });
   try {
     scheduler.sync([scheduleRule(paused)]);
     expect(scheduler.active()).toEqual([]);
@@ -187,7 +188,7 @@ test("首次显式启用只创建一条默认规则，重开尊重设置、编�
     { ruleId, state: "created" },
     { ruleId, state: "existing" },
   ]);
-  expect(await list(fourth.engine)).toMatchObject([{ id: ruleId, body: "", data: { enabled: true, trigger: { cron: "*/15 * * * *", zone: "Europe/Paris" }, updatedAt: fixture.now.toISOString() } }]);
+  expect(await list(fourth.engine)).toMatchObject([{ id: ruleId, body: "", data: { enabled: true, trigger: { cron: "*/15 * * * *" }, updatedAt: fixture.now.toISOString() } }]);
 }, 30_000);
 
 test.each(["marker-only", "rule-written", "delete-before-finalization"] as const)(
@@ -221,7 +222,7 @@ test.each(["marker-only", "rule-written", "delete-before-finalization"] as const
       const result = { ruleId, state: stage === "marker-only" ? "created" : "existing" };
       expect(await defaultScan(reopened.engine)).toEqual(result);
       const rows = await list(reopened.engine);
-      expect(rows).toMatchObject([{ id: ruleId, data: { trigger: { zone: "Pacific/Kiritimati" } } }]);
+      expect(rows).toMatchObject([{ id: ruleId, data: { trigger: { cron: expect.any(String) } } }]);
       if (stage === "rule-written") expect(rows).toEqual(listBefore);
     }
     expect(JSON.parse(marker(reopened.marker))).toMatchObject({ ruleId, state: "initialized" });

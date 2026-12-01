@@ -48,7 +48,7 @@ function chartLoans(state: BookState, currency: Currency, through: string) {
           .filter(({ loanId }) => loanId === id)
           .flatMap(({ number, recordId }) => {
             const occurredAt = businessDates.get(recordId);
-            return occurredAt ? [[number, ledgerBusinessDate(occurredAt, state.book.timeZone)] as const] : [];
+            return occurredAt ? [[number, ledgerBusinessDate(occurredAt, state.zone)] as const] : [];
           }),
       );
       const schedule = loanSchedule(definition).filter(({ paymentMinor }) => paymentMinor !== "0");
@@ -77,7 +77,7 @@ export function report(state: BookState, { from, to, currency, includeOffset, ch
     ]),
   );
   for (const row of filteredRecords(state, { from, to, ...(currency && { currency }), ...(!includeOffset && { offset: false }) })) {
-    const day = ledgerBusinessDate(row.occurredAt, state.book.timeZone);
+    const day = ledgerBusinessDate(row.occurredAt, state.zone);
     const counted = new Set<Currency>();
     for (const { currency: code, amount, column, accountId } of legs(row)) {
       const group = groups.get(code);

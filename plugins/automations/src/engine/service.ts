@@ -225,7 +225,7 @@ export class AutomationsService {
   }
 
   async create(input: { title: string; trigger: RuleData["trigger"]; action: RuleData["action"]; body?: string | undefined; missedRunGraceMinutes?: number | undefined }) {
-    validateSchedule(input.trigger.cron, input.trigger.zone);
+    validateSchedule(input.trigger.cron, this.d.zone());
     if (input.action.kind === "agent" && input.action.input.source === "tasks" && (input.body?.length ?? 0) > TASK_SCAN_INSTRUCTIONS_LIMIT) {
       throw errors.invalidInput("扫描补充指令不能超过 20000 字符");
     }
@@ -250,7 +250,7 @@ export class AutomationsService {
 
   private async updateRule(cur: ReturnType<AutomationsService["rule"]>, patch: RulePatch, body?: string, beforeCommit?: () => void) {
     const { id, version: expectedVersion } = cur;
-    if (patch.trigger) validateSchedule(patch.trigger.cron, patch.trigger.zone);
+    if (patch.trigger) validateSchedule(patch.trigger.cron, this.d.zone());
     const currentAction = cur.data.action;
     const action = patch.action;
     if (action) patch = { ...patch, action: actionForWrite(action) };
@@ -305,9 +305,10 @@ export class AutomationsService {
     signal?.throwIfAborted();
     const now = this.d.now();
     const at = now.toISOString();
-    const next = nextRuns(trigger.cron, trigger.zone, 3, now);
+    const zone = this.d.zone();
+    const next = nextRuns(trigger.cron, zone, 3, now);
     if (action?.kind !== "agent" || action.input.source !== "tasks") return { at, next, tasksDisabled: false, candidates: [], skipped: [] };
-    const { tasksDisabled, candidates, skipped } = await this.classifyTaskScan({ data: { trigger, action: { kind: "agent", input: action.input } }, body }, now, signal);
+    const { tasksDisabled, candidates, skipped } = await this.classifyTaskScan({ data: { action: { kind: "agent", input: action.input } }, body }, now, signal, zone);
     return {
       at,
       next,
@@ -317,7 +318,7 @@ export class AutomationsService {
     };
   }
 
-  async classifyTaskScan(rule: { body: string; data: Pick<TaskScanRule["data"], "trigger" | "action"> }, now: Date, callerSignal?: AbortSignal) {
+  async classifyTaskScan(rule: { body: string; data: Pick<TaskScanRule["data"], "action"> }, now: Date, callerSignal?: AbortSignal, zone = this.d.zone()) {
     const query = this.d.taskQuery();
     const signal = callerSignal ? AbortSignal.any([this.abort.signal, callerSignal]) : this.abort.signal;
     signal.throwIfAborted();
@@ -327,7 +328,7 @@ export class AutomationsService {
     const { candidates, skipped } = classify(
       snapshots.map((task) => this.scanSnapshot(task, query)),
       targets,
-      taskScanFilter(rule.data.action.input, rule.data.trigger.zone, now),
+      taskScanFilter(rule.data.action.input, zone, now),
     );
     const eligible: typeof candidates = [];
     for (const candidate of candidates) {
@@ -446,7 +447,7 @@ export class AutomationsService {
     appendFileSync(path.join(this.d.activationsDir, `${iso(this.d.now()).slice(0, 7)}.ndjson`), JSON.stringify(r) + "\n");
   }
 
-  activateTerminal(ruleId: string, trigger: "schedule" | "manual", scheduledFor: Date | null = null, expectedVersion?: string): Promise<ActivationRecord> {
+  activateTerminal(ruleId: string, trigger: "schedule" | "manual", scheduledFor: Date | null = null, expectedVersion?: string, assertCurrent?: () => void): Promise<ActivationRecord> {
     const rule = this.rule(ruleId);
     if (expectedVersion !== undefined && rule.version !== expectedVersion) throw errors.versionConflict(rule.version);
     const a = rule.data.action;
@@ -454,7 +455,7 @@ export class AutomationsService {
     if (hasLegacyTerminalEnvironment(a)) throw errors.invalidInput("旧规则需要重新配置受保护环境");
     if (trigger === "schedule" && !rule.data.enabled) return Promise.resolve({ activationId: "skipped", ruleId, trigger, scheduledFor: null, startedAt: iso(this.d.now()), summary: { state: "paused" } });
     const slot = scheduledFor ? iso(scheduledFor) : null;
-    if (trigger === "schedule" && slot) return this.activateScheduledTerminal(rule, a, slot);
+    if (trigger === "schedule" && slot) return this.activateScheduledTerminal(rule, a, slot, assertCurrent);
     return this.withRule(ruleId, async () => {
       const rec: ActivationRecord = { activationId: newId("cap").replace("cap", "act"), ruleId, trigger, scheduledFor: slot, startedAt: iso(this.d.now()) };
       this.writeActivation(rec);
@@ -493,7 +494,7 @@ export class AutomationsService {
     }
   }
 
-  private async activateScheduledTerminal(rule: ReturnType<AutomationsService["rule"]>, action: TerminalRuleAction, slot: string): Promise<ActivationRecord> {
+  private async activateScheduledTerminal(rule: ReturnType<AutomationsService["rule"]>, action: TerminalRuleAction, slot: string, assertCurrent?: () => void): Promise<ActivationRecord> {
     const ruleId = rule.id;
     const previous = this.activations().find((row) => row.ruleId === ruleId && row.trigger === "schedule" && row.scheduledFor === slot);
     if (previous) return previous;
@@ -506,7 +507,7 @@ export class AutomationsService {
     }
     return this.withRule(ruleId, async () => {
       const rec: ActivationRecord = { activationId: `act-${occurrence}`, ruleId, trigger: "schedule", scheduledFor: slot, startedAt: iso(this.d.now()) };
-      const reservation = this.reserveTerminalRun(rule, action, rec, runId);
+      const reservation = this.reserveTerminalRun(rule, action, rec, runId, assertCurrent);
       this.pendingTerminalRuns.set(runId, reservation);
       const { run, input, created } = await reservation.finally(() => this.pendingTerminalRuns.delete(runId));
       if (created) {
@@ -519,7 +520,7 @@ export class AutomationsService {
     });
   }
 
-  private async reserveTerminalRun(rule: ReturnType<AutomationsService["rule"]>, action: TerminalRuleAction, rec: ActivationRecord, runId: string): Promise<TerminalReservation> {
+  private async reserveTerminalRun(rule: ReturnType<AutomationsService["rule"]>, action: TerminalRuleAction, rec: ActivationRecord, runId: string, assertCurrent?: () => void): Promise<TerminalReservation> {
     let input: TerminalRuleLaunch | undefined;
     let launch: AutomationRunFrontmatter["terminalLaunch"];
     let failure = "";
@@ -536,7 +537,8 @@ export class AutomationsService {
         if (current.version !== rule.version) throw errors.versionConflict(current.version);
         if (!current.data.enabled) throw errors.invalidInput("定时规则已暂停");
         if (rec.scheduledFor && this.d.allowsSchedule?.(rec.scheduledFor) === false) throw errors.invalidInput("自动运行已暂停或原排期已跳过");
-        return this.createTerminalRun(rec, { runId, ...(launch && { terminalLaunch: launch }), failure });
+        assertCurrent?.();
+        return this.createTerminalRun(rec, { runId, ...(launch && { terminalLaunch: launch }), failure }, assertCurrent);
       });
       return { run, ...(input && { input }), created: true };
     } catch (error) {
@@ -547,7 +549,7 @@ export class AutomationsService {
     }
   }
 
-  private createTerminalRun(rec: ActivationRecord, { runId, terminalLaunch, failure = "", terminalIntent }: { runId?: string; terminalLaunch?: AutomationRunFrontmatter["terminalLaunch"]; failure?: string; terminalIntent?: string } = {}) {
+  private createTerminalRun(rec: ActivationRecord, { runId, terminalLaunch, failure = "", terminalIntent }: { runId?: string; terminalLaunch?: AutomationRunFrontmatter["terminalLaunch"]; failure?: string; terminalIntent?: string } = {}, beforeCommit?: () => void) {
     const { terminalOwner } = this.d;
     if (!terminalOwner) throw errors.invalidInput("无法确认终端规则的本机归属");
     const { activationId, ruleId, trigger, scheduledFor, startedAt } = rec;
@@ -567,6 +569,7 @@ export class AutomationsService {
       },
       failure,
       runId,
+      beforeCommit,
     );
   }
 

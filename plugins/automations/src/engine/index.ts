@@ -261,6 +261,7 @@ export const automationToolDescriptors = {
 
 export interface AutomationsOptions {
   zone?: () => string;
+  zoneChangedAt?: () => string | undefined;
   notify?: AutomationsDeps["notify"];
   reminderNotifications?: ReminderNotifications;
   focusDeadline?: FocusDeadlinePort;
@@ -465,22 +466,24 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   const defaults = new DefaultTaskScan(stateFiles, api.vault.files, api.vault.repo, zone, now, (id) => api.events.publish("entity.changed", { kind: "automation-rule", id, op: "created" }));
   ctx.effect(() => () => defaults.close());
 
-  const activate = async (ruleId: string, at: Date | null): Promise<ActivationRecord | null> => {
+  const activate = async (ruleId: string, at: Date | null, assertCurrent?: () => void): Promise<ActivationRecord | null> => {
     const { action } = svc.rule(ruleId).data;
     if (action.kind === "agent") {
-      const occurrence = at ? await scans.scheduled(ruleId, at) : await scans.invoke(ruleId);
+      const occurrence = at ? await scans.scheduled(ruleId, at, assertCurrent) : await scans.invoke(ruleId);
       return occurrence ? scans.activation(occurrence) : null;
     }
     if (action.kind === "reminder") {
       if (!reminders) throw errors.invalidInput("当前提醒执行服务不可用");
-      return reminders.activate(ruleId, at);
+      return reminders.activate(ruleId, at, assertCurrent);
     }
-    return svc.activateTerminal(ruleId, at ? "schedule" : "manual", at);
+    return svc.activateTerminal(ruleId, at ? "schedule" : "manual", at, undefined, assertCurrent);
   };
   const scheduler = new Scheduler({
-    activate: async (ruleId, at) => {
+    activate: async (ruleId, at, _trigger, isCurrent) => {
       if (!gate.allows(at.toISOString())) return;
-      await activate(ruleId, at);
+      await activate(ruleId, at, () => {
+        if (!isCurrent()) throw errors.invalidInput("原排期已更新");
+      });
     },
     lastActivatedFor: (id) => {
       const last = svc.lastActivatedFor(id);
@@ -500,16 +503,18 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       scheduler.stop();
       return;
     }
+    const currentZone = zone();
     scheduler.sync(
       svc.rules().map((r) => ({
         id: r.id,
         version: r.version,
         enabled: r.data.enabled && !hasLegacyTerminalEnvironment(r.data.action),
         cron: r.data.trigger.cron,
-        zone: r.data.trigger.zone,
+        zone: currentZone,
         missedRunGraceMinutes: r.data.missedRunGraceMinutes,
         updatedAt: r.data.updatedAt,
       })),
+      opts.zoneChangedAt?.(),
     );
   };
   // 能力在启动对账完成后才开始服务；对账失败（例如 Vault 已关闭）只记录，不产生未处理拒绝
@@ -525,7 +530,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   }); // 停用 → 作业全部释放，运行中的脚本/Agent 被终止
   // 服务提交规则（含专用任务扫描工具）或外部编辑规则文件后，增量更新 Cron。
   api.events.subscribe((e) => {
-    const p = e.payload as { path?: string; kind?: string };
+    const p = e.payload as { path?: string; kind?: string; id?: string };
+    if (e.type === "entity.changed" && p.kind === "settings" && p.id === "date-time-zone") {
+      resync();
+      periodic.timeZoneChanged();
+    }
     if ((e.type === "vault.fileChanged" && p.path?.startsWith("Automations/")) || (e.type === "entity.changed" && p.kind === "automation-rule")) resync();
   });
   api.provide("automations", { holdRestoredInput: (taskId: string, inputHash: string) => holdStore.hold(taskId, inputHash), releaseHold: (taskId: string) => holdStore.release(taskId) });
@@ -579,7 +588,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     resync();
     api.events.publish("entity.changed", { kind: "automation-rule", id: "automation-state", op: "updated" });
   };
-  registerPlanCatalogue(api, { rules: svc, followUps, taskReminders, observations, periodic, ...(focus && { focus }), defaults, now, activations, readCronOccurrence, deleteRule, gate, scheduleChanged, reminders });
+  registerPlanCatalogue(api, { rules: svc, followUps, taskReminders, observations, periodic, ...(focus && { focus }), defaults, now, zone, activations, readCronOccurrence, deleteRule, gate, scheduleChanged, reminders });
   const defineRuleTool = <I, O>(descriptor: CapabilityDescriptor<I, O>, handler: CapabilityDefinition<NoInfer<I>, NoInfer<O>>["handler"]) =>
     api.defineCapability(opts.taskScanPrincipalCurrent ? bindCapability(descriptor, handler) : { ...descriptor, handler });
   defineRuleTool(taskScanToolDescriptors.delete, async (c, i) => {

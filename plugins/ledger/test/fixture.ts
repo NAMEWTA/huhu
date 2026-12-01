@@ -8,7 +8,7 @@ import { PeriodicPlans } from "../../automations/src/engine/periodic-plans.js";
 import manifest from "../huhu-plugin.json";
 import { apply, ledgerCapabilityDescriptors } from "../src/engine/index.js";
 
-export async function ledgerEngine(directory: string, readOnly = false, clock?: { now(): number }, options?: { notes?: boolean }) {
+export async function ledgerEngine(directory: string, readOnly = false, clock?: { now(): number }, options?: { notes?: boolean; zone?: () => string; zoneChangedAt?: () => string | undefined }) {
   const vault = await Vault.open(directory, { create: !readOnly, readOnly });
   const registry = new CapabilityRegistry();
   const events = new EventBus(() => vault.id);
@@ -54,7 +54,7 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
     : undefined;
   if (periodic) lifecycle.facade("automations", lifecycle.root).provide(PERIODIC_PLANS_SERVICE, periodic);
   registry.declareDescriptors("ledger", ledgerCapabilityDescriptors);
-  plugins.register({ manifest: PluginManifestSchema.parse(manifest), apply: (ctx, api) => apply(ctx, api, () => dispatcher) });
+  plugins.register({ manifest: PluginManifestSchema.parse(manifest), apply: (ctx, api) => apply(ctx, api, () => dispatcher, options?.zone ?? (() => "Asia/Taipei"), options?.zoneChangedAt) });
   if (options?.notes) {
     await index.build();
     const notes = await import("../../notes/src/engine/index.js");

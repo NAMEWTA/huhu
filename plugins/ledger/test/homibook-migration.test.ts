@@ -35,7 +35,7 @@ test("L9 HomiBook v1 requires explicit decisions for old offsets, missing attach
     );
     entries.set("attachments/existing.txt", Buffer.from("original bytes"));
     const zip = writeBoundedZip(entries, { archiveBytes: 1_000_000, entryBytes: 1_000_000, totalBytes: 1_000_000, entries: 50 });
-    const preview = await engine.call<BackupPreview>("ledger.backups.preview", { base64: Buffer.from(zip).toString("base64"), sourceBookId: "old", timeZone: "Asia/Taipei" });
+    const preview = await engine.call<BackupPreview>("ledger.backups.preview", { base64: Buffer.from(zip).toString("base64"), sourceBookId: "old", sourceTimeZone: "Asia/Taipei" });
     expect(preview.sourceBooks.map(({ id }) => id)).toEqual(["old", "other"]);
     expect(preview.counts).toEqual({ accounts: 1, records: 1, attachments: 1 });
     const offset = preview.issues.find((issue) => issue.choices.includes("retain-offset"))!;
@@ -94,7 +94,7 @@ test("L9 HomiBook portable rules, matched loan periods and unambiguous mappings 
       }).map(([key, value]) => [key, Buffer.from(JSON.stringify(value))]),
     );
     const archive = writeBoundedZip(entries, { archiveBytes: 1_000_000, entryBytes: 1_000_000, totalBytes: 1_000_000, entries: 50 });
-    const preview = await engine.call<BackupPreview>("ledger.backups.preview", { base64: Buffer.from(archive).toString("base64"), timeZone: "UTC" });
+    const preview = await engine.call<BackupPreview>("ledger.backups.preview", { base64: Buffer.from(archive).toString("base64"), sourceTimeZone: "UTC" });
     expect(preview.issues).toMatchObject([{ module: "cycles", row: "无法核对的固定收支", choices: ["skip-row"] }]);
     const book = await engine.call<Book>("ledger.backups.confirm", { previewId: preview.previewId, name: "迁入周期", modules: preview.modules, decisions: { [preview.issues[0]!.id]: "skip-row" } });
     const ref = { bookId: book.id };
@@ -110,6 +110,46 @@ test("L9 HomiBook portable rules, matched loan periods and unambiguous mappings 
       accounts: [account],
     } = await engine.call<AccountsView>("ledger.accounts.list", ref);
     expect(await engine.call("ledger.mappings.list", ref)).toMatchObject({ rules: [{ targetId: account?.id }] });
+  } finally {
+    await engine.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("HomiBook 仅用来源时区解释无偏移量记录，业务日跟随当前工作台", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-homibook-source-zone-"));
+  let zone = "Asia/Taipei";
+  const engine = await ledgerEngine(root, false, undefined, { zone: () => zone });
+  try {
+    const accountBookId = "source";
+    const expense = { accountBookId, type: "EXPENSE", accountId: "bank", amount: 10 };
+    const files = new Map(
+      Object.entries({
+        "manifest.json": { formatVersion: 1, scope: "full", modules: ["accountBook", "account", "record"] },
+        "data/accountBook.json": [{ id: accountBookId, name: "样例" }],
+        "data/account.json": [{ id: "bank", accountBookId, name: "银行", type: "BANK" }],
+        "data/record.json": [
+          { ...expense, id: "local", date: "2026-11-30 16:30:00", remark: "墙钟" },
+          { ...expense, id: "offset", date: "2026-11-30T16:30:00+02:00", remark: "偏移量" },
+        ],
+      }).map(([key, value]) => [key, Buffer.from(JSON.stringify(value))]),
+    );
+    const archive = writeBoundedZip(files, { archiveBytes: 1_000_000, entryBytes: 1_000_000, totalBytes: 1_000_000, entries: 50 });
+    const base64 = Buffer.from(archive).toString("base64");
+    expect(await engine.call("ledger.backups.preview", { base64 })).toMatchObject({ sourceTimeZone: "Asia/Taipei", counts: { records: 2 } });
+    const preview = await engine.call<BackupPreview>("ledger.backups.preview", { base64, sourceTimeZone: "UTC" });
+    expect(preview).toMatchObject({ sourceTimeZone: "UTC", issues: [], counts: { records: 2 } });
+    const { id: bookId } = await engine.call<Book>("ledger.backups.confirm", { previewId: preview.previewId, name: "导入", modules: preview.modules });
+    const rows = async () => (await engine.call<RecordsPage>("ledger.records.list", { bookId })).rows;
+    expect(await rows()).toMatchObject([
+      { businessDate: "2026-12-01", record: { occurredAt: "2026-11-30T16:30:00.000Z" } },
+      { businessDate: "2026-11-30", record: { occurredAt: "2026-11-30T14:30:00.000Z" } },
+    ]);
+    zone = "UTC";
+    expect(await rows()).toMatchObject([
+      { businessDate: "2026-11-30", record: { occurredAt: "2026-11-30T16:30:00.000Z" } },
+      { businessDate: "2026-11-30", record: { occurredAt: "2026-11-30T14:30:00.000Z" } },
+    ]);
   } finally {
     await engine.close();
     rmSync(root, { recursive: true, force: true });

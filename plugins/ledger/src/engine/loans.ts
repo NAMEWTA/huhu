@@ -37,7 +37,7 @@ export function loanList(store: LedgerStore, state: BookState): LoanList {
   for (const { loanId } of state.loanPayments) counts.set(loanId, (counts.get(loanId) ?? 0) + 1);
   return {
     revision: state.book.revision,
-    businessDate: store.businessDate(state.book),
+    businessDate: store.businessDate(state.zone),
     rows: state.loans.map((loan) => ({ ...loan, generated: counts.get(loan.id) ?? 0 })),
   };
 }
@@ -47,7 +47,7 @@ export function previewLoan(store: LedgerStore, state: BookState, input: z.infer
   const { definition } = loan;
   const accountId = input.accountId ?? definition.accountId;
   const accountAvailable = state.accounts.some(({ id, status, currency }) => id === accountId && status === "active" && currency === definition.currency);
-  const through = store.businessDate(state.book);
+  const through = store.businessDate(state.zone);
   const identity = { bookId: state.book.id, expectedRevision: state.book.revision, loanId: loan.id, accountId, through };
   const generated = new Set(state.loanPayments.filter(({ loanId }) => loanId === loan.id).map(({ number }) => number));
   const refs = new Map(state.recordReferences.filter(({ kind }) => kind === "occurrence").map(({ targetId, recordId }) => [targetId, recordId]));
@@ -83,7 +83,7 @@ export async function confirmLoan(store: LedgerStore, context: CapabilityContext
       requireActiveBook(draft);
       const { definition } = loan;
       validateLedgerAccount(draft, accountId, definition.currency);
-      if (through > store.businessDate(draft.book)) throw errors.invalidInput("预览日期已失效，请重新预览");
+      if (through > store.businessDate(draft.zone)) throw errors.invalidInput("预览日期已失效，请重新预览");
       const schedule = loanSchedule(definition);
       const chosen = new Set(selected);
       const periods = schedule.filter(({ number }) => chosen.has(number));
@@ -94,8 +94,8 @@ export async function confirmLoan(store: LedgerStore, context: CapabilityContext
       return periods.map(({ date, number, paymentMinor }) => {
         const paid = prior.get(number);
         if (paid) return paid;
-        const occurredAt = ledgerBusinessDayRange(date, draft.book.timeZone).from;
-        if (ledgerBusinessDate(occurredAt, draft.book.timeZone) !== date) throw errors.invalidInput("还款期次所在的业务日不可入账");
+        const occurredAt = ledgerBusinessDayRange(date, draft.zone).from;
+        if (ledgerBusinessDate(occurredAt, draft.zone) !== date) throw errors.invalidInput("还款期次所在的业务日不可入账");
         const record = saveRecord(
           draft,
           {

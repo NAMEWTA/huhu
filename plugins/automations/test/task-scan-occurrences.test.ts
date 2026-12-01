@@ -107,7 +107,7 @@ vi.mock("../../tasks/src/engine/index.js", async (original) => {
 const engines: RunningEngine[] = [];
 const dirs: string[] = [];
 const at = (value: string) => new Date(`2030-02-01T${value}Z`);
-const trigger = { preset: "every15", cron: "*/15 * * * *", zone: "Asia/Taipei" };
+const trigger = { preset: "every15", cron: "*/15 * * * *" };
 const scanDir = "automations/task-scan-occurrences/";
 
 beforeEach(() => {
@@ -142,6 +142,7 @@ async function start(vaultPath?: string, readOnly = false) {
   fixture.reminders = undefined;
   const engine = await boot({ vaultPath, create, readOnly });
   engines.push(engine);
+  if (create && !readOnly) await invoke(engine, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
   expect(fixture.scans).toBeDefined();
   return { engine, scans: fixture.scans!, reminders: fixture.reminders! };
 }
@@ -1059,7 +1060,7 @@ test("工作台立即运行绑定规则版本，编辑及重开后重传仍投�
   const [occurrence] = first.scans.list();
   expect(occurrence).toMatchObject({ ruleVersion: rule.version, scheduledForUTC: null, items: [{ taskId: task.id, state: "accepted" }] });
 
-  const edited = await invoke<Rule>(engine, "automations.update", { id: rule.id, expectedVersion: rule.version, patch: { trigger: { preset: "custom", cron: "0 9 * * *", zone: "Asia/Taipei" } }, body: "改期后的指令" });
+  const edited = await invoke<Rule>(engine, "automations.update", { id: rule.id, expectedVersion: rule.version, patch: { trigger: { preset: "custom", cron: "0 9 * * *" } }, body: "改期后的指令" });
   expect(edited.data.enabled).toBe(true);
   expect(await invoke(engine, "automations.preview", { id: rule.id, expectedVersion: edited.version })).toMatchObject({ ruleVersion: edited.version, next: expect.arrayContaining([expect.stringMatching(/T01:00:00.000Z$/)]) });
   expect(await call(engine, "automations.update", { id: rule.id, expectedVersion: rule.version, patch: { title: "过期编辑" } })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
@@ -1310,10 +1311,10 @@ test("停用期间撤回未提交的派遣，启用后只补最近一轮且手�
     await scans.scheduled(ruleId, scheduledFor);
   });
   const scheduler = new Scheduler({ activate: callback, lastActivatedFor: (id) => scans.lastScheduledFor(id), now: () => fixture.now });
-  scheduler.sync([{ id: rule.id, ...trigger, ...current.data }]);
+  scheduler.sync([{ id: rule.id, ...trigger, ...current.data, zone: "Asia/Taipei" }]);
   scheduler.stop();
   await Promise.all(callback.mock.results.map((result) => result.value as Promise<void>));
-  expect(callback).toHaveBeenCalledExactlyOnceWith(rule.id, at("03:00:00"), "schedule");
+  expect(callback).toHaveBeenCalledExactlyOnceWith(rule.id, at("03:00:00"), "schedule", expect.any(Function));
   expect(scans.list().find((row) => row.scheduledForUTC === at("03:00:00").toISOString())).toMatchObject({
     ruleVersion: current.version,
     items: expect.arrayContaining([expect.objectContaining({ taskId: task.id, state: "accepted" })]),
@@ -1641,4 +1642,34 @@ test("AW6 AU17 同一计划区分源插件停用和只读，外部只发现批�
     error: { code: "INVALID_INPUT", message: "此能力需要可写的持久操作记录" },
   });
   expect(await read(planId)).toEqual(readonly);
+});
+
+test("切换设置时区改变任务扫描的今天和 00:15 预览，已受理项保持原身份", async () => {
+  fixture.now = new Date("2026-12-01T15:00:00Z");
+  const { engine, scans } = await start();
+  const changeZone = (zone: string) => invoke(engine, "settings.update", { patch: { dateTime: { zone } } });
+  await changeZone("UTC");
+  const draft = await invoke<Rule>(engine, "automations.create", {
+    ...scanDraft("工作台时区跟随扫描"),
+    trigger: { preset: "daily", cron: "15 0 * * *" },
+    action: { kind: "agent", input: { source: "tasks", window: { kind: "today" }, includeUnscheduled: false } },
+  });
+  const rule = await invoke<Rule>(engine, "automations.setEnabled", { id: draft.id, enabled: true, expectedVersion: draft.version });
+  const first = await createTask(engine, "台北 12 月 1 日", [], "2026-12-01T15:30:00Z");
+  const second = await createTask(engine, "台北 12 月 2 日", [], "2026-12-01T16:01:00Z");
+  fixture.now = new Date("2026-12-01T16:30:00Z");
+  const preview = () => invoke(engine, "automations.preview", { id: rule.id, expectedVersion: rule.version });
+  expect(await preview()).toMatchObject({
+    next: ["2026-12-02T00:15:00.000Z", "2026-12-03T00:15:00.000Z", "2026-12-04T00:15:00.000Z"],
+    candidates: expect.arrayContaining([expect.objectContaining({ taskId: first.id }), expect.objectContaining({ taskId: second.id })]),
+  });
+  const accepted = await scans.invoke(rule.id);
+  await changeZone("Asia/Taipei");
+  expect(await preview()).toMatchObject({
+    next: ["2026-12-02T16:15:00.000Z", "2026-12-03T16:15:00.000Z", "2026-12-04T16:15:00.000Z"],
+    skipped: expect.arrayContaining([expect.objectContaining({ taskId: first.id, reason: "outside-window" })]),
+  });
+  expect(scans.list()).toContainEqual(accepted);
+  const plan = await invoke<{ nextAt: string }>(engine, "automations.plans.read", { planId: rule.id });
+  expect(plan.nextAt).toBe("2026-12-02T16:15:00.000Z");
 });

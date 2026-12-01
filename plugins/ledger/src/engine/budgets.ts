@@ -80,7 +80,7 @@ function selectPeriod(state: BookState, { year, month, currency }: z.infer<typeo
     if (definition.type === "fixed") return month ? definition.month === year + "-" + month : definition.month.startsWith(year + "-");
     return (!definition.from || definition.from <= to) && (!definition.to || definition.to >= from);
   });
-  const records = filteredRecords(state, { from, to, currency, offset: false }).flatMap((record) => (record.type === "transfer" ? [] : [{ record, date: ledgerBusinessDate(record.occurredAt, state.book.timeZone) }]));
+  const records = filteredRecords(state, { from, to, currency, offset: false }).flatMap((record) => (record.type === "transfer" ? [] : [{ record, date: ledgerBusinessDate(record.occurredAt, state.zone) }]));
   return { budgets, records, from, to };
 }
 

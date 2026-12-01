@@ -53,7 +53,8 @@ export const stateSchema = z.strictObject({
 });
 
 type BookIndex = z.infer<typeof indexSchema>;
-export type BookState = z.infer<typeof stateSchema>;
+export type StoredBookState = z.infer<typeof stateSchema>;
+export type BookState = StoredBookState & { zone: string };
 type Versioned<T> = { data: T; version: string };
 type IndexSnapshot = { data: BookIndex; version: string | null };
 type Context = Pick<CapabilityContext, "signal" | "assertCapabilityCurrent">;
@@ -80,12 +81,13 @@ export function ledgerOperations(files: VaultFiles) {
 
 export class LedgerStore {
   private readonly operations: OperationLog;
-  private pending?: { index: IndexSnapshot; bookId: string; state: Versioned<BookState> | null };
+  private pending?: { index: IndexSnapshot; bookId: string; state: Versioned<StoredBookState> | null };
   private recoveryRequired = false;
 
   constructor(
     readonly files: VaultFiles,
     private readonly events: Pick<EventBus, "publish">,
+    readonly zone: () => string,
     private readonly now = () => new Date(),
   ) {
     this.operations = ledgerOperations(files);
@@ -130,7 +132,7 @@ export class LedgerStore {
     return current ? { data: indexSchema.parse(JSON.parse(current.bytes.toString("utf8"))), version: current.version } : { data: { format: 1, ids: [], activeBookId: null, restores: {} }, version: null };
   }
 
-  private state(bookId: string): Versioned<BookState> {
+  private state(bookId: string): Versioned<StoredBookState> {
     if (!this.index().data.ids.includes(bookId)) throw errors.notFound("找不到账本");
     if (this.pending?.bookId === bookId && this.pending.state) return this.pending.state;
     const saved = this.files.read(bookPath(bookId));
@@ -141,11 +143,11 @@ export class LedgerStore {
   }
 
   snapshot(bookId: string): BookState {
-    return this.state(bookId).data;
+    return { ...this.state(bookId).data, zone: this.zone() };
   }
 
-  businessDate(book: Book): string {
-    return ledgerBusinessDate(this.now().toISOString(), book.timeZone);
+  businessDate(zone: string): string {
+    return ledgerBusinessDate(this.now().toISOString(), zone);
   }
 
   list(): BookList {
@@ -183,13 +185,13 @@ export class LedgerStore {
     return this.enqueue(context, async () => {
       const index = this.index();
       this.ensureName(input.name);
-      const { defaultCurrency, timeZone, name, firstAccount } = input;
-      const book: Book = { id: randomUUID(), name, defaultCurrency, timeZone, status: "active", schemaVersion: 1, revision: randomUUID() };
+      const { defaultCurrency, name, firstAccount } = input;
+      const book: Book = { id: randomUUID(), name, defaultCurrency, status: "active", schemaVersion: 1, revision: randomUUID() };
       const account = LedgerAccount.parse({ id: randomUUID(), bookId: book.id, name: firstAccount.name, type: firstAccount.type, currency: defaultCurrency, status: "active" });
       const base = LedgerBalanceBase.parse({
         bookId: book.id,
         accountId: account.id,
-        effectiveBusinessDate: ledgerBusinessDate(this.now().toISOString(), timeZone),
+        effectiveBusinessDate: this.businessDate(this.zone()),
         balanceMinor: "0",
         revision: randomUUID(),
       });
@@ -207,7 +209,7 @@ export class LedgerStore {
     return receipt?.owner === owner && index.ids.includes(receipt.bookId) ? this.snapshot(receipt.bookId).book : null;
   }
 
-  restore(context: Context, input: { previewId: string; owner: string; fingerprint: string; name: string }, prepare: () => { state: BookState; attachments: ReadonlyMap<string, Uint8Array> }): Promise<Book> {
+  restore(context: Context, input: { previewId: string; owner: string; fingerprint: string; name: string }, prepare: () => { state: StoredBookState; attachments: ReadonlyMap<string, Uint8Array> }): Promise<Book> {
     return this.enqueue(context, async () => {
       const index = this.index();
       const received = index.data.restores[input.previewId];
@@ -250,11 +252,12 @@ export class LedgerStore {
     return this.enqueue(context, async () => {
       const prior = this.state(bookId);
       this.assertRevision(prior.data.book, expectedRevision);
-      const draft = structuredClone(prior.data);
+      const draft = { ...structuredClone(prior.data), zone: this.zone() };
       draft.book.revision = randomUUID();
       const steps: OpStep[] = [];
       const result = update(draft, steps);
-      const state = stateSchema.parse(draft);
+      const { zone: _zone, ...facts } = draft;
+      const state = stateSchema.parse(facts);
       if (steps.length > 0) {
         await this.transaction(context, "ledger-book-change", [...steps, write(bookPath(bookId), state, prior.version)], { index: this.index(), bookId, state: prior });
       } else {

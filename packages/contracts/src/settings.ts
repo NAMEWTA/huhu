@@ -40,6 +40,7 @@ export const SettingsSchema = z.object({
       zone: z
         .string()
         .refine((z) => {
+          if (/^[+-]/.test(z)) return false;
           try {
             new Intl.DateTimeFormat("en-US", { timeZone: z });
             return true;

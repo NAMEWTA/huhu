@@ -1,6 +1,6 @@
-import type { PlanSummary, Settings, TaskDto } from "@huhu/contracts";
-import { Button, FormDialog, ScheduledInstantField, isScheduleTimeZone } from "@huhu/ui";
-import { AutomationPlanLink, createPlanIntentId, useCapability, useEngine, useTaskAutomationViews, type ModuleProps } from "@huhu/workbench";
+import type { PlanSummary, TaskDto } from "@huhu/contracts";
+import { Button, FormDialog, ScheduledInstantField } from "@huhu/ui";
+import { AutomationPlanLink, createPlanIntentId, useCapability, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useState } from "react";
 
 export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavigate: ModuleProps["onNavigate"] }) {
@@ -8,15 +8,14 @@ export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavig
   const automationViews = useTaskAutomationViews();
   const PlanScheduleControls = automationViews?.PlanScheduleControls;
   const plans = useCapability<{ plans: PlanSummary[] }>("automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: task.id } } });
-  const workbenchZone = useCapability<Settings>("settings.get", {}).data?.dateTime.zone;
-  const [pickedZone, setPickedZone] = useState<string | null>(null);
-  const zone = pickedZone ?? workbenchZone ?? null;
+  const settings = useWorkbenchTimeZone();
+  const { zone } = settings;
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState<{ intentId: string; scheduledFor: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const canSave = scheduledFor !== null && isScheduleTimeZone(zone ?? "");
+  const canSave = scheduledFor !== null && zone !== null;
 
   async function save() {
     if (busy || !scheduledFor || (!pending && !canSave)) return;
@@ -46,9 +45,9 @@ export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavig
           <div key={plan.planId} className="tasks-reminder-read" data-plan-id={plan.planId}>
             <span>{plan.title}</span>
             {plan.trigger.kind === "once" ? (
-              <time dateTime={plan.trigger.scheduledFor}>{new Date(plan.trigger.scheduledFor).toLocaleString()}</time>
+              <time dateTime={plan.trigger.scheduledFor}>{zone ? new Date(plan.trigger.scheduledFor).toLocaleString(undefined, { timeZone: zone }) : plan.trigger.scheduledFor}</time>
             ) : plan.trigger.kind === "cron" ? (
-              <span>{automationViews?.describePlanTrigger(plan.trigger) ?? plan.trigger.zone}</span>
+              <span>{automationViews?.describePlanTrigger(plan.trigger, zone) ?? plan.trigger.expression}</span>
             ) : null}
             <small>{plan.lastOccurrence?.state === "unknown" ? "待核实" : plan.lastOccurrence?.state === "completed" ? "已递送" : plan.intent === "paused" ? "已暂停" : plan.availability.state === "blocked" ? "暂不可用" : "待触发"}</small>
             {PlanScheduleControls ? <PlanScheduleControls plan={plan} changed={() => plans.refetch()} /> : null}
@@ -59,7 +58,6 @@ export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavig
         <Button
           onClick={() => {
             setScheduledFor(null);
-            setPickedZone(null);
             setError("");
             setCreating(true);
           }}
@@ -87,7 +85,8 @@ export function TaskReminderPlans({ task, onNavigate }: { task: TaskDto; onNavig
           aside={
             <>
               <h3>何时</h3>
-              <ScheduledInstantField label="提醒时间" value={scheduledFor} timeZone={zone} onChange={setScheduledFor} onTimeZoneChange={setPickedZone} disabled={busy || pending !== null} />
+              <WorkbenchTimeZoneStatus status={settings} />
+              <ScheduledInstantField label="提醒时间" value={scheduledFor} timeZone={zone} onChange={setScheduledFor} disabled={busy || pending !== null} />
             </>
           }
           onSubmit={(event) => {

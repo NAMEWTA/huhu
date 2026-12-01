@@ -11,6 +11,7 @@ import {
   useDiscoveredCapabilities,
   writeAutomationPlanLink,
   useEngine,
+  useWorkbenchTimeZone,
   useModuleIcons,
   useQueryClient,
   type ModuleProps,
@@ -20,7 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ObservationConfiguration } from "../engine/observations.js";
 import { planSourceName, planStates } from "../shared/plan-directory.js";
 import { ObservationEditor } from "./ObservationEditor.js";
-import { blockedLabel, describeTrigger, formatMoment, occurrenceLabel, planZone } from "./plan-presentation.js";
+import { blockedLabel, describeTrigger, formatMoment, occurrenceLabel } from "./plan-presentation.js";
 import { PlanScheduleControls, planIntentId } from "./PlanScheduleControls.js";
 import { TaskReminderEditor } from "./TaskReminderEditor.js";
 import { RuleDetails } from "./RuleDetails.js";
@@ -92,6 +93,7 @@ export function PlanDirectory({
   requestedPlan: { id: string } | null;
 }) {
   const engine = useEngine();
+  const { zone } = useWorkbenchTimeZone();
   const cache = useQueryClient();
   const discovered = useDiscoveredCapabilities();
   const modules = useModuleIcons();
@@ -401,7 +403,7 @@ export function PlanDirectory({
               {
                 id: "schedule",
                 header: "何时",
-                cell: (plan) => <span title={plan.nextAt ? `下次 ${formatMoment(plan.nextAt, planZone(plan))}` : undefined}>{plan.businessSchedule?.label ?? describeTrigger(plan.trigger)}</span>,
+                cell: (plan) => <span title={plan.nextAt ? `下次 ${formatMoment(plan.nextAt, zone)}` : undefined}>{plan.businessSchedule?.label ?? describeTrigger(plan.trigger, zone)}</span>,
               },
               {
                 id: "action",
@@ -414,7 +416,7 @@ export function PlanDirectory({
                 cell: (plan) =>
                   plan.lastOccurrence ? (
                     <span data-occurrence-state={plan.lastOccurrence.state}>
-                      <time dateTime={plan.lastOccurrence.at}>{formatMoment(plan.lastOccurrence.at, planZone(plan))}</time> · {occurrenceLabel[plan.lastOccurrence.state]}
+                      <time dateTime={plan.lastOccurrence.at}>{formatMoment(plan.lastOccurrence.at, zone)}</time> · {occurrenceLabel[plan.lastOccurrence.state]}
                     </span>
                   ) : (
                     "—"
@@ -695,6 +697,7 @@ function PlanInspector({
   refresh(): Promise<unknown>;
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
 }) {
+  const { zone } = useWorkbenchTimeZone();
   const isRule = plan.action.capability === "automations.runNow";
   const rule = useCapability<EditableRule>("automations.read", { id: plan.planId }, { enabled: isRule });
   return (
@@ -722,7 +725,7 @@ function PlanInspector({
       <div className="automations-plan-facts">
         <div>
           <small>下次执行</small>
-          <strong>{plan.nextAt ? <time dateTime={plan.nextAt}>{formatMoment(plan.nextAt, planZone(plan))}</time> : "未安排"}</strong>
+          <strong>{plan.nextAt ? <time dateTime={plan.nextAt}>{formatMoment(plan.nextAt, zone)}</time> : "未安排"}</strong>
         </div>
         <div>
           <small>最近发生</small>
@@ -749,7 +752,7 @@ function PlanInspector({
       </section>
       <section className="automations-plan-detail-section">
         <h3>何时执行</h3>
-        <p>{plan.businessSchedule?.label ?? describeTrigger(plan.trigger)}</p>
+        <p>{plan.businessSchedule?.label ?? describeTrigger(plan.trigger, zone)}</p>
         {!isRule ? <PlanScheduleControls plan={plan} changed={refresh} scheduleOnly registerLeaveGuard={registerLeaveGuard} /> : null}
       </section>
       <section className="automations-plan-detail-section">

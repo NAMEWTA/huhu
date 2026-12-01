@@ -503,6 +503,8 @@ const NotificationDto = z.object({ id: z.string(), title: z.string(), module: z.
 const notificationIds = z.array(z.string().min(1)).max(1000);
 const revisionHash = z.string().regex(/^[a-f0-9]{64}$/);
 const SettingsView = SettingsSchema.extend({ revision: revisionHash.optional() });
+const SettingsZone = SettingsSchema.shape.dateTime.unwrap().shape.zone.unwrap();
+const ZoneBoundary = z.object({ zoneChangedAt: z.iso.datetime().optional() });
 const ExternalSettingsPatch = z.strictObject({
   appearance: SettingsSchema.shape.appearance.unwrap().strict().partial().optional(),
   editor: SettingsSchema.shape.editor.unwrap().strict().partial().optional(),
@@ -529,17 +531,30 @@ function publicSettings(settings: Settings) {
   return { ...settings, shortcuts: {}, revision: settingsRevision(settings) };
 }
 
+function readSettingsState(settingsFile: string) {
+  let raw: unknown;
+  try {
+    raw = existsSync(settingsFile) ? JSON.parse(readFileSync(settingsFile, "utf8")) : {};
+  } catch {
+    raw = {};
+  }
+  const parsed = SettingsSchema.safeParse(raw);
+  const settings = parsed.success ? parsed.data : SettingsSchema.parse({});
+  const boundary = ZoneBoundary.safeParse(raw);
+  return { settings, zoneChangedAt: boundary.success ? boundary.data.zoneChangedAt : undefined };
+}
+
 /** 读取 settings.json；缺失或损坏时按默认值（原文件保留）。 */
 export function readSettingsFile(settingsFile: string): Settings {
-  try {
-    return SettingsSchema.parse(existsSync(settingsFile) ? JSON.parse(readFileSync(settingsFile, "utf8")) : {});
-  } catch {
-    return SettingsSchema.parse({});
-  }
+  return readSettingsState(settingsFile).settings;
+}
+
+export function readSettingsZoneChangedAt(settingsFile: string): string | undefined {
+  return readSettingsState(settingsFile).zoneChangedAt;
 }
 
 /** Register the per-Vault notification and settings tools. */
-export function registerNotificationAndSettings(registry: CapabilityRegistry, store: NotificationStore, settingsFile: string): () => void {
+export function registerNotificationAndSettings(registry: CapabilityRegistry, store: NotificationStore, settingsFile: string, onSettingsChanged?: (zoneChanged: boolean) => void): () => void {
   const publicTool = { plugin: "kernel", exposable: true, defaultExposed: false } as const;
   const read = (): Settings => readSettingsFile(settingsFile);
   function checkNotificationIds(ids: string[], readOnly = false): void {
@@ -625,14 +640,19 @@ export function registerNotificationAndSettings(registry: CapabilityRegistry, st
       output: SettingsView,
       handler: ({ caller }, i) => {
         const workbench = isWorkbenchCaller(caller);
-        const current = read();
+        const { settings: current, zoneChangedAt } = readSettingsState(settingsFile);
         if (!workbench) {
           const revision = settingsRevision(current);
           if (i.expectedRevision !== revision) throw errors.versionConflict(revision);
           const patch = ExternalSettingsPatch.safeParse(i.patch);
           if (!patch.success || !isDeepStrictEqual(patch.data, i.patch)) throw errors.invalidInput("设置范围或值无效");
         }
+        const dateTime = i.patch["dateTime"];
+        if (dateTime && typeof dateTime === "object" && "zone" in dateTime && dateTime.zone !== null) {
+          if (!SettingsZone.safeParse(dateTime.zone).success) throw errors.invalidInput("请输入有效的 IANA 时区");
+        }
         const next = mergeSettings(current, i.patch);
+        const zoneChanged = current.dateTime.zone !== next.dateTime.zone;
         mkdirSync(path.dirname(settingsFile), { recursive: true });
         // 现有文件无法解析：覆盖前先留一份副本，用户的原始设置不会因一次保存而消失
         if (existsSync(settingsFile)) {
@@ -643,8 +663,10 @@ export function registerNotificationAndSettings(registry: CapabilityRegistry, st
           }
         }
         const tmpFile = `${settingsFile}.${process.pid}.tmp`; // 先写临时文件再改名：读取方永远看不到写到一半的文件
-        writeFileSync(tmpFile, JSON.stringify(next, null, 2));
+        const nextBoundary = zoneChanged ? new Date().toISOString() : zoneChangedAt;
+        writeFileSync(tmpFile, JSON.stringify({ ...next, zoneChangedAt: nextBoundary }, null, 2));
         renameSync(tmpFile, settingsFile);
+        if (!isDeepStrictEqual(current, next)) onSettingsChanged?.(zoneChanged);
         return workbench ? next : publicSettings(next);
       },
     }),

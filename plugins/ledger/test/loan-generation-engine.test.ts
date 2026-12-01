@@ -17,7 +17,6 @@ test("L8 confirmation posts only selected due periods, retries after restart, an
     const book = await engine.call<Book>("ledger.books.create", {
       name: "贷款夹具",
       defaultCurrency: "CNY",
-      timeZone: "Asia/Taipei",
       firstAccount: { name: "银行" },
     });
     const ref = { bookId: book.id };

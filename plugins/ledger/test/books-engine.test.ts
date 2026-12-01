@@ -22,7 +22,7 @@ async function engine(root: string, readOnly = false) {
   return session;
 }
 
-const input = (name: string) => ({ name, defaultCurrency: "TWD", timeZone: "Asia/Taipei", firstAccount: { name: "银行账户" } });
+const input = (name: string) => ({ name, defaultCurrency: "TWD", firstAccount: { name: "银行账户" } });
 const version = (book: Book) => ({ bookId: book.id, expectedRevision: book.revision });
 
 test("books and selection survive reopen and disable; another Vault and read-only writes stay isolated", async () => {

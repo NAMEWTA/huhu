@@ -99,7 +99,7 @@ test("Linux 桌面批准 sh，CLI 和 MCP 配置及运行沿用原请求", async
     ].join("; ");
     const rule = await desktop<{ id: string; version: string }>("automations.create", {
       title,
-      trigger: { preset: "every15", cron: "*/15 * * * *", zone: "UTC" },
+      trigger: { preset: "every15", cron: "*/15 * * * *" },
       action: { kind: "terminal", shell: "sh", command, spaceId: null },
     });
     ruleId = rule.id;

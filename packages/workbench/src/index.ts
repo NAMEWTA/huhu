@@ -9,6 +9,7 @@ export { focusOpenedModule } from "./shell/destination-focus.js";
 export { WindowTitleBar } from "./shell/WindowTitleBar.js";
 export * from "./engine-client/react.js";
 export * from "./settings/SettingsModule.js";
+export * from "./settings/WorkbenchTimeZone.js";
 export * from "./notifications/NotificationBell.js";
 export * from "./notifications/ReminderToasts.js";
 export * from "./plugins/PluginCenterModule.js";

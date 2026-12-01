@@ -236,29 +236,37 @@ interface DateTimeFieldProps extends DateControlProps {
   field: HostDateTime;
   timeZone?: string | null;
   onChange(field: HostDateTime): void;
+  onUnresolvedChange?(value: boolean): void;
 }
 
-export function DateTimeField({ label, showLabel, disabled, readOnly, required, clearable = !required, field, timeZone, onChange, ...props }: DateTimeFieldProps) {
+export function DateTimeField({ label, showLabel, disabled, readOnly, required, clearable = !required, field, timeZone, onChange, onUnresolvedChange, ...props }: DateTimeFieldProps) {
   const language = locale();
   const labels = dateLabels(language, label);
   const anchor = useRef<HTMLDivElement>(null);
-  const zone = field.kind === "local-date-time" ? field.zone : (timeZone ?? getLocalTimeZone());
+  const [lastZone, setLastZone] = useState(timeZone ?? null);
+  if (timeZone && timeZone !== lastZone) setLastZone(timeZone);
+  const zone = field.kind === "local-date-time" ? field.zone : (timeZone === null ? (lastZone ?? "UTC") : timeZone ?? getLocalTimeZone());
   const source = JSON.stringify(field);
-  const [draft, setDraft] = useState<{ source: string; zone: string; wall: CalendarDateTime } | null>(null);
+  const [draft, setDraft] = useState<{ source: string; wall: CalendarDateTime } | null>(null);
   const saved = readHostDateTime(field, zone);
-  const pending = draft?.source === source && draft.zone === zone ? draft.wall : null;
+  const pending = draft?.source === source ? draft.wall : null;
   if (draft && !pending) setDraft(null);
-  const wall = pending ?? saved.wall;
+  const wall = pending ?? (timeZone === null && !lastZone ? null : saved.wall);
   const occurrence = pending ? undefined : saved.occurrence;
   const resolved = wall ? resolveWallTime(wall, zone) : null;
   const overlap = resolved?.kind === "overlap" ? resolved : null;
-  const error = resolved?.kind === "gap" ? labels.gap : overlap && !occurrence ? labels.overlap : undefined;
+  const unresolved = pending !== null;
+  useLayoutEffect(() => onUnresolvedChange?.(unresolved), [onUnresolvedChange, unresolved]);
+  const error = resolved?.kind === "gap" ? labels.gap
+    : overlap && !occurrence ? labels.overlap
+    : pending && resolved ? (language.startsWith("en") ? "Confirm the time in the current time zone." : "请确认当前时区的时间。")
+    : undefined;
   const currentDay = today(zone);
   const canClear = clearable && !disabled && !readOnly;
 
   function commit(next: CalendarDateTime | null, choice?: Occurrence) {
     const updated = writeHostDateTime(field, next, zone, choice);
-    setDraft(next && !updated ? { source, zone, wall: next } : null);
+    setDraft(next && !updated ? { source, wall: next } : null);
     if (updated && updated !== field) onChange(updated);
   }
 
@@ -274,7 +282,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
         hourCycle={24}
         {...(language.startsWith("zh") && { firstDayOfWeek: "mon" as const })}
         shouldCloseOnSelect={false}
-        isDisabled={disabled ?? false}
+        isDisabled={disabled || timeZone === null}
         isReadOnly={readOnly ?? false}
         isRequired={required ?? false}
         {...(error && { isInvalid: true })}
@@ -338,7 +346,10 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
                 <Button className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
                   {labels.today}
                 </Button>
-                <Button className="hu-btn" onPress={() => state.setOpen(false)}>
+                <Button className="hu-btn" onPress={() => {
+                  if (pending && resolved?.kind === "unique") commit(pending);
+                  state.setOpen(false);
+                }}>
                   {labels.done}
                 </Button>
               </div>

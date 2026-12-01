@@ -19,11 +19,11 @@ async function enterLedger(page: Page) {
 }
 
 async function createBook(page: Page, name: string, account: string, currency = "TWD") {
-  const dialog = page.getByRole("dialog", { name: "创建账本" });
+  const dialog = page.getByRole("dialog", { name: "新建账本" });
   await expect(dialog.getByLabel("账本名称")).toBeFocused();
   await dialog.getByLabel("账本名称").fill(name);
   await dialog.getByLabel("默认币种").selectOption(currency);
-  await dialog.getByLabel("业务时区").selectOption("Asia/Taipei");
+  await expect(dialog.getByLabel("业务时区")).toHaveCount(0);
   await dialog.getByLabel("首个资金账户").fill(account);
   await dialog.getByRole("button", { name: "创建账本", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -353,7 +353,7 @@ test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡�
     await ledger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(page, "报表账本", "银行");
     const { activeBookId } = await call<{ activeBookId: string }>(page, "ledger.books.list", {});
-    const accounts = await call<{ book: { id: string; revision: string; timeZone: string }; businessDate: string; accounts: { id: string }[] }>(page, "ledger.accounts.list", { bookId: activeBookId });
+    const accounts = await call<{ book: { id: string; revision: string }; zone: string; businessDate: string; accounts: { id: string }[] }>(page, "ledger.accounts.list", { bookId: activeBookId });
     const day = accounts.businessDate;
     await call(page, "ledger.records.create", {
       bookId: activeBookId,
@@ -365,7 +365,7 @@ test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡�
         currency: "TWD",
         amountMinor: "123",
         accountId: accounts.accounts[0]!.id,
-        occurredAt: ledgerBusinessDayRange(day, accounts.book.timeZone).from,
+        occurredAt: ledgerBusinessDayRange(day, accounts.zone).from,
         categoryId: null,
         tagIds: [],
         payee: null,
@@ -418,9 +418,10 @@ for (const host of ["桌面", "独立 Web"] as const) {
       await desktopLedger.getByRole("button", { name: "创建第一个账本" }).click();
       await createBook(desktop, "图表验收账本", "余额账户");
       const { activeBookId: bookId } = await call<{ activeBookId: string }>(desktop, "ledger.books.list", {});
-      const accounts = () => call<{ book: { revision: string; timeZone: string }; businessDate: string; accounts: { id: string }[] }>(desktop, "ledger.accounts.list", { bookId });
+      const accounts = () => call<{ book: { revision: string }; zone: string; businessDate: string; accounts: { id: string }[] }>(desktop, "ledger.accounts.list", { bookId });
       const {
         book,
+        zone,
         businessDate: day,
         accounts: [account],
       } = await accounts();
@@ -438,7 +439,7 @@ for (const host of ["桌面", "独立 Web"] as const) {
           expectedRevision: (await accounts()).book.revision,
           intentKey: randomUUID(),
           title,
-          record: { type, accountId: account!.id, currency: "TWD", amountMinor, occurredAt: ledgerBusinessDayRange(date, book.timeZone).from, categoryId, tagIds: [], payee: null, memo: null, attachmentIds: [] },
+          record: { type, accountId: account!.id, currency: "TWD", amountMinor, occurredAt: ledgerBusinessDayRange(date, zone).from, categoryId, tagIds: [], payee: null, memo: null, attachmentIds: [] },
         });
       }
       const [budget] = await call<{ id: string }[]>(desktop, "ledger.budgets.saveBatch", {
@@ -1521,7 +1522,7 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
     await railLedger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(desktop, "多选筛选账本", "银行");
     const { activeBookId: bookId } = await call<{ activeBookId: string }>(desktop, "ledger.books.list", {});
-    const read = () => call<{ book: { revision: string; timeZone: string }; businessDate: string; accounts: { id: string }[] }>(desktop, "ledger.accounts.list", { bookId });
+    const read = () => call<{ book: { revision: string }; zone: string; businessDate: string; accounts: { id: string }[] }>(desktop, "ledger.accounts.list", { bookId });
     const first = (await read()).accounts[0]!.id;
     const createAccount = async (name: string, type: "wallet" | "cash") => {
       const { book, businessDate } = await read();
@@ -1537,8 +1538,8 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
     };
     const wallet = await createAccount("钱包", "wallet");
     const cash = await createAccount("现金", "cash");
-    const { businessDate, book } = await read();
-    const common = { occurredAt: ledgerBusinessDayRange(businessDate, book.timeZone).from, payee: null, memo: null, categoryId: null, tagIds: [], attachmentIds: [] };
+    const { businessDate, zone } = await read();
+    const common = { occurredAt: ledgerBusinessDayRange(businessDate, zone).from, payee: null, memo: null, categoryId: null, tagIds: [], attachmentIds: [] };
     const add = async (title: string, record: Partial<LedgerRecord>) => {
       await call(desktop, "ledger.records.create", {
         bookId,
@@ -1601,6 +1602,63 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
     await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toBeVisible();
   } finally {
     await browser?.close().catch(() => undefined);
+    await close();
+  }
+});
+
+test("P02 两本账切区跨月与导入来源", async () => {
+  const { page: desktop, close } = await openApp();
+  let browser: Browser | undefined;
+  try {
+    await engineReady(desktop);
+    const setZone = (zone: string) => call(desktop, "settings.update", { patch: { dateTime: { zone } } });
+    await setZone("UTC");
+    const ids: string[] = [];
+    for (const name of ["个人账本", "家庭日常"]) {
+      const book = await call<{ id: string; revision: string }>(desktop, "ledger.books.create", { name, defaultCurrency: "CNY", firstAccount: { name: "银行" } });
+      const { accounts } = await call<{ accounts: { id: string }[] }>(desktop, "ledger.accounts.list", { bookId: book.id });
+      await call(desktop, "ledger.records.create", {
+        bookId: book.id,
+        expectedRevision: book.revision,
+        intentKey: randomUUID(),
+        title: "订阅续费",
+        record: { type: "expense", accountId: accounts[0]!.id, currency: "CNY", amountMinor: "7800", occurredAt: "2026-11-30T16:30:00Z", categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [] },
+      });
+      ids.push(book.id);
+    }
+
+    const link = await inviteWorkbench(desktop);
+    browser = await chromium.launch();
+    const page = await browser.newPage();
+    await page.goto(link);
+    const ledger = await enterLedger(page);
+    await page.getByTestId("ledger-nav-records").click();
+    const renewal = ledger.getByRole("row").filter({ hasText: "订阅续费" });
+    await expect(renewal).toContainText("2026-11-30");
+
+    await setZone("Asia/Taipei");
+    await expect(renewal).toContainText("2026-12-01");
+    for (const bookId of ids) {
+      await ledger.getByRole("combobox", { name: "当前账本" }).selectOption(bookId);
+      await expect(renewal).toContainText("2026-12-01");
+      const december = await call<RecordsPage>(desktop, "ledger.records.list", { bookId, filters: { from: "2026-12-01", to: "2026-12-31" } });
+      expect(december.rows).toMatchObject([{ businessDate: "2026-12-01", record: { occurredAt: "2026-11-30T16:30:00.000Z", amountMinor: "7800" } }]);
+      expect(await call(desktop, "ledger.records.list", { bookId, filters: { from: "2026-11-01", to: "2026-11-30" } })).toMatchObject({ total: 0 });
+    }
+
+    await ledger.getByRole("button", { name: "导入账单", exact: true }).click();
+    const wizard = page.getByRole("dialog", { name: "导入账单", exact: true });
+    const sourceZone = wizard.getByLabel("导入数据来源时区");
+    await expect(sourceZone).toHaveValue("Asia/Taipei");
+    await sourceZone.selectOption("America/New_York");
+    expect(await call(desktop, "settings.get", {})).toMatchObject({ dateTime: { zone: "Asia/Taipei" } });
+    await wizard.getByRole("button", { name: "跟随全局" }).click();
+    await expect(sourceZone).toHaveValue("Asia/Taipei");
+    await wizard.getByRole("button", { name: "取消导入" }).click();
+    await setZone("UTC");
+    await expect(renewal).toContainText("2026-11-30");
+  } finally {
+    await browser?.close();
     await close();
   }
 });

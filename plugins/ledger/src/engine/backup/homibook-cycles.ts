@@ -5,7 +5,7 @@ import { loanSchedule } from "../../domain/loans.js";
 import type { BackupDecision, BackupModule } from "../../shared/backups.js";
 import { LoanDefinition, loanPeriodId } from "../../shared/loans.js";
 import { RecurringRule, recurringPlanId } from "../../shared/recurring.js";
-import type { BookState } from "../store.js";
+import type { StoredBookState } from "../store.js";
 
 const instant = z.iso.datetime({ offset: true });
 const decimal = z.string().max(65);
@@ -59,14 +59,15 @@ function fixedCadence(cron: string, date: string) {
 }
 
 export function restoreHomibookCycles(
-  state: BookState,
+  state: StoredBookState,
+  timeZone: string,
   rules: Record<string, unknown>[],
   periods: Record<string, unknown>[],
-  accounts: ReadonlyMap<string, BookState["accounts"][number]>,
+  accounts: ReadonlyMap<string, StoredBookState["accounts"][number]>,
   records: ReadonlyMap<string, LedgerRecord>,
   issue: (module: BackupModule, row: string, message: string, choices?: BackupDecision[]) => string,
 ) {
-  const { id: bookId, timeZone } = state.book;
+  const { id: bookId } = state.book;
   const byRule = new Map<string, Record<string, unknown>[]>();
   for (const raw of periods) {
     if (typeof raw.recurringTransactionId !== "string") continue;

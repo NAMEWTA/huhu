@@ -961,7 +961,7 @@ test("首页看板：概览读取失败由卡片重试，近期笔记、专注�
     const call = await caller(page);
     const rule = await call("automations.create", {
       title: "看板独立规则",
-      trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+      trigger: { preset: "custom", cron: "0 0 1 1 *" },
       action: { kind: "reminder", mode: "notification", text: "看板验收", taskId: null },
     });
     expect(rule.ok, JSON.stringify(rule.error)).toBe(true);
@@ -1667,7 +1667,7 @@ test("终端规则在桌面配置和清除受保护环境，Safe 停用后仍可
     const call = await caller(page);
     const rule = await call("automations.create", {
       title: "桌面规则的独立环境",
-      trigger: { preset: "every15", cron: "*/15 * * * *", zone: "UTC" },
+      trigger: { preset: "every15", cron: "*/15 * * * *" },
       action: {
         kind: "terminal",
         command: "if (-not $env:HUHU_RULE_SECRET_STAGED_FIXTURE) { exit 7 }; [Console]::WriteLine('protected-environment-ok'); [Console]::WriteLine($env:HUHU_RULE_SECRET_STAGED_FIXTURE)",

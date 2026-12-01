@@ -1,6 +1,6 @@
-import { ledgerDecimalToMinor, ledgerMinorToDecimal, ledgerSourceTime } from "@huhu/contracts";
+import { ledgerBusinessDate, ledgerDecimalToMinor, ledgerMinorToDecimal, ledgerSourceTime } from "@huhu/contracts";
 import { Button, CalendarDateField, Dialog, FormDialog, Select } from "@huhu/ui";
-import { createRequestId, useCapability } from "@huhu/workbench";
+import { createRequestId, useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
 import { maxAttachmentBytes, type AccountsView, type AttachmentRead, type RecordView } from "../shared/entries.js";
@@ -11,7 +11,10 @@ type RecordKind = keyof typeof recordKinds;
 
 export function RecordEditor({ book, view, row, onClose }: { book: Book; view: AccountsView; row?: RecordView; onClose(): void }) {
   const action = useLedgerAction();
+  const settings = useWorkbenchTimeZone();
   const previous = row?.record;
+  const [draftDate, setDraftDate] = useState<string | null>(null);
+  const date = draftDate ?? (previous ? ledgerBusinessDate(previous.occurredAt, settings.zone ?? view.zone) : view.businessDate);
   const [type, setType] = useState<RecordKind>(previous?.type ?? "expense");
   const lastIntent = useRef<{ body: string; key: string }>(null);
   const source = previous?.type === "transfer" ? previous.fromAccountId : previous?.accountId;
@@ -35,12 +38,13 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
       } else {
         const account = view.accounts.find((entry) => entry.id === fieldValue(form, "account"));
         if (!account) throw new Error("请选择资金账户");
-        const day = fieldValue(form, "date");
-        const local = ledgerSourceTime(day + "T12:00", book.timeZone, book.timeZone);
+        const day = date;
+        if (!settings.zone) return;
+        const local = ledgerSourceTime(day + "T12:00", settings.zone, settings.zone);
         if (local.state !== "ready") throw new Error("该业务日需要明确有效的日期");
         const from = ledgerDecimalToMinor(fieldValue(form, "amount"), account.currency);
         if (BigInt(from) <= 0n) throw new Error("请输入该账户币种可精确表示的正数");
-        const fields = { ...metadata, occurredAt: row?.businessDate === day && previous ? previous.occurredAt : local.occurredAt };
+        const fields = { ...metadata, occurredAt: previous && ledgerBusinessDate(previous.occurredAt, settings.zone) === day ? previous.occurredAt : local.occurredAt };
         if (type === "transfer") {
           const to = view.accounts.find((entry) => entry.id === fieldValue(form, "to"));
           if (!to || to.id === account.id) throw new Error("请选择不同的转出和转入账户");
@@ -80,7 +84,7 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
           <Button disabled={action.working} onClick={onClose}>
             取消
           </Button>
-          <Button form={formId} type="submit" variant="primary" disabled={action.working}>
+          <Button form={formId} type="submit" variant="primary" disabled={action.working || (!row?.offset && !settings.zone)}>
             保存流水
           </Button>
         </>
@@ -112,11 +116,12 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
                   ))}
                 </Select>
               </LedgerField>
+              <WorkbenchTimeZoneStatus status={settings} />
               <div className="hu-field-row ledger-record-amount-date">
                 <LedgerField label="金额">
                   <input name="amount" inputMode="decimal" required defaultValue={currentAmount} />
                 </LedgerField>
-                <CalendarDateField label="业务日期" showLabel timeZone={book.timeZone} name="date" required defaultValue={row?.businessDate ?? view.businessDate} />
+                <CalendarDateField label="业务日期" showLabel timeZone={settings.zone ?? view.zone} required disabled={!settings.zone} value={date} onChange={setDraftDate} />
               </div>
               {type === "transfer" && (
                 <>

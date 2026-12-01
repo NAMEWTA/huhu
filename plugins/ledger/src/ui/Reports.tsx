@@ -1,7 +1,7 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
 import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select } from "@huhu/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCapability } from "@huhu/workbench";
+import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useState } from "react";
 import type { Book } from "../shared/books.js";
 import type { RecordFilters, RecordsPage } from "../shared/entries.js";
@@ -20,9 +20,11 @@ export type Drill = { title: string; filters: RecordFilters };
 const day = 86_400_000;
 
 function useScope(book: Book) {
-  const today = ledgerBusinessDate(new Date().toISOString(), book.timeZone);
+  const settings = useWorkbenchTimeZone();
+  const { lastKnownZone: zone } = settings;
+  const today = zone ? ledgerBusinessDate(new Date().toISOString(), zone) : "";
   const [scope, setScope] = useState<Filter>({ currency: book.defaultCurrency, includeOffset: false });
-  return { today, scope, setScope };
+  return { today, zone, settings, scope, setScope };
 }
 
 function ScopeFields({ scope, setScope, currencies }: { scope: Filter; setScope(scope: Filter): void; currencies: Currency[] }) {
@@ -97,12 +99,13 @@ export function RecordDrill({ book, drill, close }: { book: Book; drill: Drill; 
 }
 
 export function LedgerReports({ book, readOnly, openResource }: { book: Book; readOnly: boolean; openResource(path: string): void }) {
-  const { today, scope, setScope } = useScope(book);
-  const [dates, setDates] = useState({ from: today.slice(0, 7) + "-01", to: today });
+  const { today, zone, settings, scope, setScope } = useScope(book);
+  const [selectedDates, setDates] = useState<{ from: string; to: string }>();
+  const dates = selectedDates ?? { from: today.slice(0, 7) + "-01", to: today };
   const [drill, setDrill] = useState<Drill | null>(null);
   const [review, setReview] = useState(false);
   const input = { bookId: book.id, ...dates, ...scope, chartDetail: true };
-  const valid = ReportQuery.safeParse(input).success;
+  const valid = Boolean(zone) && ReportQuery.safeParse(input).success;
   const result = useCapability<ReportView>("ledger.reports.query", input, { enabled: valid });
   const row = result.data?.series[0];
   const currencies = result.data?.currencies ?? [scope.currency];
@@ -110,17 +113,20 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
   const open = (title: string, extra: RecordFilters = {}) => setDrill({ title, filters: { ...filters, ...extra } });
   const charts = row?.charts;
   const recent = row?.days.slice(-10) ?? [];
+  if (!zone) return <WorkbenchTimeZoneStatus status={settings} />;
   return (
     <LedgerLayout
       title="报表"
       actions={<Button onClick={() => setReview(true)}>期间复盘</Button>}
       toolbarStart={
         <search aria-label="筛选报表" className="ledger-report-filters">
+          <WorkbenchTimeZoneStatus status={settings} />
           <CalendarDateRangeField
             label="报表期间"
             showLabel
             required
-            timeZone={book.timeZone}
+            timeZone={zone}
+            disabled={!settings.zone}
             value={dates}
             onChange={(next) => {
               if (next) setDates(next);
@@ -132,7 +138,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
       }
       toolbarEnd={
         <>
-          <span className="muted">业务时区 {book.timeZone}</span>
+          <span className="muted">业务时区 {zone}</span>
           <OffsetSwitch scope={scope} setScope={setScope} />
         </>
       }
@@ -291,25 +297,29 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
 }
 
 export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boolean }) {
-  const { today, scope, setScope } = useScope(book);
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [selectedDate, setSelectedDate] = useState(today);
+  const { today, zone, settings, scope, setScope } = useScope(book);
+  const [selectedMonth, setMonth] = useState<string>();
+  const [pickedDate, setSelectedDate] = useState<string>();
+  const month = selectedMonth ?? (today ? today.slice(0, 7) : "1970-01");
+  const selectedDate = pickedDate ?? today;
   const [drill, setDrill] = useState<Drill | null>(null);
   const [feedback, setFeedback] = useState("");
   const action = useLedgerAction();
   const dates = calendarMonth(month);
   const date = selectedDate.startsWith(month) ? selectedDate : dates.from;
   const year = month.slice(0, 4);
-  const holiday = useCapability<HolidayData | null>("ledger.calendar.holidays", { bookId: book.id, year });
-  const report = useCapability<ReportView>("ledger.reports.query", { bookId: book.id, ...dates, ...scope });
+  const holiday = useCapability<HolidayData | null>("ledger.calendar.holidays", { bookId: book.id, year }, { enabled: !!zone });
+  const report = useCapability<ReportView>("ledger.reports.query", { bookId: book.id, ...dates, ...scope }, { enabled: !!zone });
   const dayFilters: RecordFilters = { from: date, to: date, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) };
-  const records = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters: dayFilters, pageSize: 5 });
+  const records = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters: dayFilters, pageSize: 5 }, { enabled: !!zone });
   const days = new Map(report.data?.series[0]?.days.map((row) => [row.date, row]));
   const holidays = new Map(holiday.data?.entries.map((row) => [row.date, row]));
   const first = Date.parse(dates.from);
   const before = (new Date(first).getUTCDay() + 6) % 7;
   const count = Number(dates.to.slice(-2));
   const cells = Array.from({ length: Math.ceil((before + count) / 7) * 7 }, (_, i) => (i < before || i >= before + count ? null : new Date(first + (i - before) * day).toISOString().slice(0, 10)));
+
+  if (!zone) return <WorkbenchTimeZoneStatus status={settings} />;
 
   function step(delta: number) {
     const next = new Date(first);

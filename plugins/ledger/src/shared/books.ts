@@ -1,4 +1,4 @@
-import { LedgerAccount, LedgerBook, LedgerCurrency, LedgerTimeZone } from "@huhu/contracts";
+import { LedgerAccount, LedgerBook, LedgerCurrency } from "@huhu/contracts";
 import { z } from "zod";
 
 export const BookId = z.uuidv4();
@@ -9,7 +9,6 @@ export const BookVersion = BookRef.extend({ expectedRevision: z.string().min(1) 
 export const CreateBook = z.strictObject({
   name: BookName,
   defaultCurrency: LedgerCurrency,
-  timeZone: LedgerTimeZone,
   firstAccount: z.object({ name: BookName, type: LedgerAccount.shape.type.default("bank") }),
 });
 

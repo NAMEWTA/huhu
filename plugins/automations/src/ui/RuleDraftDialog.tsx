@@ -1,6 +1,5 @@
-import type { Settings } from "@huhu/contracts";
-import { Button, Dialog } from "@huhu/ui";
-import { CapabilityError, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
+import { Button } from "@huhu/ui";
+import { CapabilityError, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import { planIntentId } from "./PlanScheduleControls.js";
 import { RuleEditor, type EditableRule, type RuleDraft, type RuleTemplate } from "./RuleEditor.js";
@@ -43,12 +42,12 @@ export function RuleDraftDialog({ rule, template, onClose, onSaved, registerLeav
   const submitted = useRef(false);
   const activeElement = globalThis.document?.activeElement;
   const invoker = useRef<HTMLElement | null>(activeElement && activeElement instanceof HTMLElement ? activeElement : null);
-  const settings = useCapability<Settings>("settings.get", {});
-  const zone = rule?.data.trigger.zone ?? settings.data?.dateTime.zone;
+  const settings = useWorkbenchTimeZone();
+  const { zone } = settings;
   const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
 
   async function save(fields: RuleDraft): Promise<boolean> {
-    if (submitted.current || current) return false;
+    if (submitted.current || current || (!pending && !zone)) return false;
     submitted.current = true;
     setBusy(true);
     setError("");
@@ -56,7 +55,7 @@ export function RuleDraftDialog({ rule, template, onClose, onSaved, registerLeav
     const patch = original
       ? {
           ...(fields.title !== original.title && { title: fields.title }),
-          ...((fields.trigger.cron !== original.trigger.cron || fields.trigger.zone !== original.trigger.zone) && { trigger: fields.trigger }),
+          ...(fields.trigger.cron !== original.trigger.cron && { trigger: fields.trigger }),
           ...((original.legacyEnvironment || !unchangedAction(fields.action, original.action)) && { action: fields.action }),
           ...(fields.missedRunGraceMinutes !== (original.missedRunGraceMinutes ?? 30) && { missedRunGraceMinutes: fields.missedRunGraceMinutes }),
         }
@@ -95,7 +94,7 @@ export function RuleDraftDialog({ rule, template, onClose, onSaved, registerLeav
   const conflict = current ? (
     <section className="automations-conflict" aria-label="当前计划版本">
       <p>
-        当前版本「{current.data.title}」· {describeCron(current.data.trigger.cron, current.data.trigger.zone)}
+        当前版本「{current.data.title}」· {describeCron(current.data.trigger.cron, zone)}
       </p>
       <details>
         <summary>查看当前配置</summary>
@@ -115,14 +114,6 @@ export function RuleDraftDialog({ rule, template, onClose, onSaved, registerLeav
       </Button>
     </section>
   ) : null;
-  if (!zone) {
-    return (
-      <Dialog open title="新建自动化" returnFocusRef={invoker} onClose={dismiss} error={settings.error?.message} testId="rule-dialog">
-        {settings.error ? <Button onClick={() => void settings.refetch()}>重试读取工作台设置</Button> : <p role="status">正在读取工作台时区…</p>}
-      </Dialog>
-    );
-  }
-
   return (
     <>
       <RuleEditor
@@ -135,7 +126,7 @@ export function RuleDraftDialog({ rule, template, onClose, onSaved, registerLeav
         onDirty={() => setDirty(true)}
         busy={busy}
         error={error}
-        notice={conflict}
+        notice={<><WorkbenchTimeZoneStatus status={settings} />{conflict}</>}
         waiting={pending !== null}
       />
       {confirmation}

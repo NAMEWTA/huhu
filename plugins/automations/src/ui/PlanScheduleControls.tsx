@@ -1,6 +1,6 @@
-import { LedgerBusinessDate, type CalendarPlanTrigger, type PlanSummary, type PlanTrigger, type PlanWrite, type PlanWriteResult, type Settings } from "@huhu/contracts";
-import { Button, CalendarDateField, FormDialog, ScheduleSummary, ScheduledInstantField, isScheduleTimeZone } from "@huhu/ui";
-import { createPlanIntentId as planIntentId, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
+import { LedgerBusinessDate, type CalendarPlanTrigger, type PlanSummary, type PlanTrigger, type PlanWrite, type PlanWriteResult } from "@huhu/contracts";
+import { Button, CalendarDateField, FormDialog, ScheduleSummary, ScheduledInstantField } from "@huhu/ui";
+import { createPlanIntentId as planIntentId, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import { CronScheduleFields, cronScheduleProblem } from "./CronScheduleFields.js";
 import { cronFor, scheduleDraft, type CronScheduleDraft } from "./cron-presets.js";
@@ -12,7 +12,8 @@ export { planIntentId };
 
 export function PlanScheduleControls({ plan, changed, scheduleOnly = false, registerLeaveGuard }: { plan: PlanSummary; changed(): Promise<unknown>; scheduleOnly?: boolean; registerLeaveGuard?: ModuleProps["registerLeaveGuard"] }) {
   const engine = useEngine();
-  const defaultZone = useCapability<Settings>("settings.get", {}).data?.dateTime.zone;
+  const settings = useWorkbenchTimeZone();
+  const { zone } = settings;
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<PlanWrite | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,8 +26,6 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
   const [every, setEvery] = useState("");
   const [unit, setUnit] = useState<"seconds" | "minutes">("seconds");
   const [clock, setClock] = useState<CronScheduleDraft | null>(null);
-  const [pickedZone, setPickedZone] = useState<string | null>(null);
-  const zone = pickedZone ?? defaultZone ?? null;
   const [startOn, setStartOn] = useState("");
   const [frequency, setFrequency] = useState<CalendarPlanTrigger["frequency"]>("monthly");
 
@@ -78,18 +77,18 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
   const scale = unit === "minutes" ? 60 : 1;
   const seconds = Number(every) * scale;
   const validInterval = Number.isInteger(Number(every)) && seconds >= (bounds?.min ?? 1) && seconds <= (bounds?.max ?? 86_400) && (!bounds || (seconds % bounds.step === 0 && (!bounds.allowed || bounds.allowed.includes(seconds))));
-  const clockProblem = clock && cronScheduleProblem(clock);
+  const clockProblem = clock && cronScheduleProblem(clock, zone);
   const next: PlanTrigger | null =
-    trigger.kind === "once" && scheduledFor && isScheduleTimeZone(zone ?? "")
+    trigger.kind === "once" && scheduledFor && zone !== null
       ? { ...trigger, scheduledFor }
       : trigger.kind === "observe" && Number.isInteger(Number(every)) && Number(every) >= 1 && Number(every) <= 86_400
         ? { ...trigger, everySeconds: Number(every) }
         : trigger.kind === "interval" && validInterval
           ? { ...trigger, every: Number(every), unit }
-          : trigger.kind === "calendar" && LedgerBusinessDate.safeParse(startOn).success
+          : trigger.kind === "calendar" && zone && LedgerBusinessDate.safeParse(startOn).success
             ? { kind: "calendar", startOn, frequency }
-            : trigger.kind === "cron" && clock && !clockProblem
-              ? { ...trigger, expression: cronFor(clock), zone: clock.zone.trim() }
+            : trigger.kind === "cron" && zone && clock && !clockProblem
+              ? { ...trigger, expression: cronFor(clock) }
               : null;
   return (
     <>
@@ -103,7 +102,6 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
               setEditRevision(plan.revision);
               if (trigger.kind === "once") {
                 setScheduledFor(trigger.scheduledFor);
-                setPickedZone(null);
               }
               if (trigger.kind === "observe") setEvery(String(trigger.everySeconds));
               if (trigger.kind === "interval") {
@@ -111,7 +109,7 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
                 setEvery(String(allowed && trigger.unit === "minutes" ? trigger.every * 60 : trigger.every));
                 setUnit(allowed ? "seconds" : trigger.unit);
               }
-              if (trigger.kind === "cron") setClock(scheduleDraft(trigger.expression, trigger.zone));
+              if (trigger.kind === "cron") setClock(scheduleDraft(trigger.expression));
               if (trigger.kind === "calendar") {
                 setStartOn(trigger.startOn);
                 setFrequency(trigger.frequency);
@@ -183,7 +181,7 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
               <p>{plan.title}</p>
               {editing && !busy && !pending && editRevision !== plan.revision && plan.actions.includes("reschedule") ? (
                 <div role="status">
-                  <p>当前排期已更新为 {describeTrigger(plan.trigger)}。表单中的排期已保留。</p>
+                  <p>当前排期已更新为 {describeTrigger(plan.trigger, zone)}。表单中的排期已保留。</p>
                   <Button
                     onClick={() => {
                       setEditRevision(plan.revision);
@@ -200,6 +198,7 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
             aside: (
               <>
                 <h3>何时</h3>
+                {["once", "cron", "calendar"].includes(trigger.kind) && <WorkbenchTimeZoneStatus status={settings} />}
                 {trigger.kind === "once" ? (
                   <ScheduledInstantField
                     label="触发时间"
@@ -209,7 +208,6 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
                       setDirty(true);
                       setScheduledFor(value);
                     }}
-                    onTimeZoneChange={setPickedZone}
                     disabled={!writable}
                   />
                 ) : trigger.kind === "observe" ? (
@@ -271,17 +269,18 @@ export function PlanScheduleControls({ plan, changed, scheduleOnly = false, regi
                     <CalendarDateField
                       label="起始日期"
                       showLabel
-                      {...(plan.businessSchedule && { timeZone: plan.businessSchedule.zone })}
+                      {...(zone && { timeZone: zone })}
                       required
                       value={startOn || null}
                       disabled={!writable}
                       onChange={(value) => setStartOn(value ?? "")}
                     />
-                    <p>业务时区 {plan.businessSchedule?.zone}</p>
+                    {zone ? <p>业务时区 {zone}</p> : null}
                   </>
                 ) : trigger.kind === "cron" && clock ? (
                   <CronScheduleFields
                     value={clock}
+                    zone={zone}
                     problem={clockProblem}
                     disabled={!writable}
                     onChange={(value) => {

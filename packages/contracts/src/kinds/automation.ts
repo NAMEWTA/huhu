@@ -53,7 +53,7 @@ export const AutomationRuleFrontmatterSchema = z.object({
   huhu: HuhuHeaderSchema("automation-rule"),
   title: z.string().min(1),
   enabled: z.boolean().default(false),
-  trigger: z.object({ preset: z.string(), cron: z.string(), zone: z.string() }),
+  trigger: z.strictObject({ preset: z.string(), cron: z.string() }),
   missedRunGraceMinutes: z.number().int().min(0).default(30),
   action: AutomationActionSchema,
   // Distinguishes consecutive edits even when their wall-clock timestamp is identical.

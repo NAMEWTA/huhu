@@ -476,7 +476,6 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
     const { id: bookId } = await call<{ id: string }>(page, "ledger.books.create", {
       name: "能力目录账本",
       defaultCurrency: "TWD",
-      timeZone: "Asia/Taipei",
       firstAccount: { name: "银行" },
     });
     const { accounts } = await call<{ accounts: { id: string }[] }>(page, "ledger.accounts.list", { bookId });

@@ -37,6 +37,7 @@ import {
   type LocalCredentialProtection,
   registerNotificationAndSettings,
   readSettingsFile,
+  readSettingsZoneChangedAt,
   HomeStore,
   registerHomeCapabilities,
   registerPackageCapabilities,
@@ -355,6 +356,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   // 设置里的时区实时生效：每次取“今天”时读取 settings.json（文件很小）
   const settingsFile = path.join(vault.stateDir, "settings.json");
   const settingsZone = () => readSettingsFile(settingsFile).dateTime.zone;
+  const settingsZoneChangedAt = () => readSettingsZoneChangedAt(settingsFile);
   plugins.register({
     manifest: PluginManifestSchema.parse(tasksManifest),
     apply: (ctx, api) => tasks.apply(ctx, api, { zone: settingsZone, ...(dispatchBudget && { dispatchBudget }) }),
@@ -376,7 +378,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(ledgerManifest),
-    apply: (ctx, api) => ledger.apply(ctx, api, () => dispatcherRef.current!),
+    apply: (ctx, api) => ledger.apply(ctx, api, () => dispatcherRef.current!, settingsZone, settingsZoneChangedAt),
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(mailManifest),
@@ -560,7 +562,9 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       return out;
     },
   });
-  registerNotificationAndSettings(registry, notifications, settingsFile);
+  registerNotificationAndSettings(registry, notifications, settingsFile, (zoneChanged) => {
+    events.publish("entity.changed", { kind: "settings", id: zoneChanged ? "date-time-zone" : "settings", op: "updated" });
+  });
   const home = new HomeStore({
     dir: path.join(vault.stateDir, "home"),
     now: () => new Date(),
@@ -623,6 +627,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       void refreshClis().catch(() => undefined);
       automations.apply(ctx, api, {
         zone: settingsZone,
+        zoneChangedAt: settingsZoneChangedAt,
         taskScanPrincipalCurrent: (caller, subject) => (serverRef.current?.hasMcpPrincipal(caller, subject) ?? false) || (caller !== "mcp" && tokens.hasPrincipal(caller, subject)),
         ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
         cliAvailable: (p) =>

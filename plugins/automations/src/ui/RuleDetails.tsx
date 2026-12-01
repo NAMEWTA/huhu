@@ -1,9 +1,10 @@
 import { Button } from "@huhu/ui";
 import { ArrowRight, FileText, Search } from "lucide-react";
-import { host, useCapability } from "@huhu/workbench";
+import { host, useCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { useState } from "react";
 import { type EditableRule } from "./RuleEditor.js";
 import { TerminalEnvironment } from "./TerminalEnvironment.js";
+import { formatMoment } from "./plan-presentation.js";
 import { t } from "./i18n.js";
 
 interface Preview {
@@ -15,6 +16,7 @@ interface Preview {
 const actionLabel = (a: EditableRule["data"]["action"]): string => (a.kind === "agent" ? (a.input.source === "tasks" ? t.kinds.agent_tasks : t.kinds.agent_prompt) : a.kind === "terminal" ? t.kinds.terminal : t.kinds.reminder);
 
 export function RuleDetails({ rule: cur }: { rule: EditableRule }) {
+  const { zone } = useWorkbenchTimeZone();
   const [previewedRevision, setPreviewedRevision] = useState<string | null>(null);
   const preview = previewedRevision === cur.version;
   const query = useCapability<Preview>("automations.preview", { id: cur.id, expectedVersion: cur.version });
@@ -58,7 +60,7 @@ export function RuleDetails({ rule: cur }: { rule: EditableRule }) {
           <TerminalEnvironment key={cur.id} ruleId={cur.id} showExternalApproval={cur.data.action.shell === "powershell" || cur.data.action.shell === "sh"} />
         )
       ) : null}
-      <RuleSchedule next={query.data?.next} zone={cur.data.trigger.zone} />
+      <RuleSchedule next={query.data?.next} zone={zone} />
       <div className="automations-rule-preview-action">
         <Button
           icon={Search}
@@ -77,7 +79,7 @@ export function RuleDetails({ rule: cur }: { rule: EditableRule }) {
           <div className="automations-schedule-preview">
             {query.data.next.map((n) => (
               <time key={n} dateTime={n}>
-                {new Date(n).toLocaleString("zh-CN", { timeZone: cur.data.trigger.zone, hour12: false, timeZoneName: "shortOffset" })}
+                {formatMoment(n, zone)}
               </time>
             ))}
           </div>
@@ -112,13 +114,13 @@ export function RuleDetails({ rule: cur }: { rule: EditableRule }) {
 }
 
 /** 规则详情里常驻的“接下来的激活时间”（原型 SchedulePreview）：只预览，不写日志、不运行。 */
-function RuleSchedule({ next, zone }: { next: string[] | undefined; zone: string }) {
-  if (!next) return null;
-  const fmt = new Intl.DateTimeFormat("sv-SE", { timeZone: zone || undefined, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+function RuleSchedule({ next, zone }: { next: string[] | undefined; zone: string | null }) {
+  if (!next || !zone) return null;
+  const fmt = new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
   return (
     <div className="automations-schedule-preview" data-testid="rule-schedule">
       <strong>接下来的激活时间</strong>
-      <small>{zone || "本地时区"} · 仅预览</small>
+      <small>{zone} · 仅预览</small>
       {next.map((time) => (
         <time key={time} dateTime={time}>
           {fmt.format(new Date(time))}

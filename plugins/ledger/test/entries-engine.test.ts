@@ -32,14 +32,13 @@ async function setup() {
   const book = await engine.call<Book>("ledger.books.create", {
     name: "账本",
     defaultCurrency: "CNY",
-    timeZone: "Asia/Taipei",
     firstAccount: { name: "银行" },
   });
   const view = () => engine.call<AccountsView>("ledger.accounts.list", { bookId: book.id });
   const initial = await view();
   const first = initial.accounts[0]!;
   const day = initial.businessDate;
-  const occurredAt = ledgerBusinessDayRange(day, book.timeZone).from;
+  const occurredAt = ledgerBusinessDayRange(day, "Asia/Taipei").from;
   const base = await engine.call<BasePreview>("ledger.accounts.previewBalance", {
     ...version(initial.book),
     accountId: first.id,

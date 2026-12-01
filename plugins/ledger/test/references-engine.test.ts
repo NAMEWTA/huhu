@@ -26,7 +26,7 @@ async function withNotes(run: (engine: Awaited<ReturnType<typeof ledgerEngine>>)
 }
 
 async function bookFixture({ call }: Pick<Awaited<ReturnType<typeof ledgerEngine>>, "call">) {
-  const book = await call<Book>("ledger.books.create", { name: "日常账本", defaultCurrency: "CNY", timeZone: "Asia/Taipei", firstAccount: { name: "钱包" } });
+  const book = await call<Book>("ledger.books.create", { name: "日常账本", defaultCurrency: "CNY", firstAccount: { name: "钱包" } });
   const ref = { bookId: book.id };
   const accounts = () => call<AccountsView>("ledger.accounts.list", ref);
   const version = async () => ({ ...ref, expectedRevision: (await accounts()).book.revision });

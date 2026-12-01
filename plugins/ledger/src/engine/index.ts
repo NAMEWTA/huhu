@@ -179,12 +179,12 @@ const descriptors = {
 
 export const ledgerCapabilityDescriptors = Object.values(descriptors);
 
-export function apply(ctx: Parameters<PluginEntry["apply"]>[0], api: Parameters<PluginEntry["apply"]>[1], dispatcher: () => Pick<Dispatcher, "call">) {
-  const store = new LedgerStore(api.vault.files, api.events);
+export function apply(ctx: Parameters<PluginEntry["apply"]>[0], api: Parameters<PluginEntry["apply"]>[1], dispatcher: () => Pick<Dispatcher, "call">, zone: () => string, zoneChangedAt?: () => string | undefined) {
+  const store = new LedgerStore(api.vault.files, api.events, zone);
   const imports = new LedgerImports(store);
   const references = new LedgerReferences(dispatcher);
   const lifetime = new AbortController();
-  const recurring = new LedgerRecurring(store, () => api.service<PeriodicPlanControl>(PERIODIC_PLANS_SERVICE), lifetime.signal);
+  const recurring = new LedgerRecurring(store, () => api.service<PeriodicPlanControl>(PERIODIC_PLANS_SERVICE), lifetime.signal, zoneChangedAt);
   const backups = new LedgerBackups(store, (state) => recurring.backupRules(state));
   api.provide(periodicPlanSourceService("ledger"), recurring.source());
   ctx.effect(() => () => {
@@ -228,7 +228,7 @@ export function apply(ctx: Parameters<PluginEntry["apply"]>[0], api: Parameters<
   api.defineCapability(
     bindCapability(descriptors.accounts, async (_context, { bookId }) => {
       const state = await snapshot(bookId);
-      return accountsView(state, store.businessDate(state.book));
+      return accountsView(state, store.businessDate(state.zone));
     }),
   );
   api.defineCapability(bindCapability(descriptors.report, async (_context, input) => report(await snapshot(input.bookId), input)));

@@ -251,7 +251,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64")(
       engine = await boot({ vaultPath, desktopUserData, create: true });
       const rule = await data<{ id: string }>("automations.create", {
         title: "批准名称夹具",
-        trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+        trigger: { preset: "custom", cron: "0 0 1 1 *" },
         action: { kind: "terminal", command: "Write-Output 'fixture'", shell: "powershell", spaceId: null },
       });
       const id = { ruleId: rule.id };
@@ -354,7 +354,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64" || !coreBinar
       engine = await boot({ vaultPath, desktopUserData, create: true });
       const rule = await call<{ id: string }>("automations.create", {
         title: "本机凭据修订竞态夹具",
-        trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+        trigger: { preset: "custom", cron: "0 0 1 1 *" },
         action: { kind: "terminal", command: "if (-not $env:HUHU_RULE_SECRET_LEASE) { exit 7 }; Write-Output 'lease-ok'", shell: "powershell", spaceId: null },
       });
       ruleId = rule.id;
@@ -447,7 +447,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64" || !coreBinar
         "if (-not $env:HUHU_TEST_PROTECTED) { exit 7 }; [Console]::Write('env-received:'); [Console]::Write($env:HUHU_TEST_PROTECTED.Substring(0, 4)); Start-Sleep -Milliseconds 30; [Console]::WriteLine($env:HUHU_TEST_PROTECTED.Substring(4))";
       const rule = await data<{ id: string; version: string }>(source, "automations.create", {
         title: "受保护的测试规则",
-        trigger: { preset: "every15", cron: "*/15 * * * *", zone: "UTC" },
+        trigger: { preset: "every15", cron: "*/15 * * * *" },
         action: { kind: "terminal", command, shell: "powershell", spaceId: null },
       });
       ruleId = rule.id;

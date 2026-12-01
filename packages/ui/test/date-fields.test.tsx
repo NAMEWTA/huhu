@@ -214,8 +214,8 @@ test("先聚焦对话框的日期编辑段，取消时回到打开按钮", async
 test("更改提醒时区重算分段和摘要，保留原 UTC 时刻", async () => {
   const instant = "2026-12-18T01:00:00.000Z";
   const changed = vi.fn();
-  function Reminder({ zone }: { zone: string }) {
-    return <ScheduledInstantField label="提醒时间" value={instant} timeZone={zone} onChange={changed} onTimeZoneChange={() => undefined} />;
+  function Reminder({ zone }: { zone: string | null }) {
+    return <ScheduledInstantField label="提醒时间" value={instant} timeZone={zone} onChange={changed} />;
   }
 
   await act(() => root.render(<Reminder zone={taipei} />));
@@ -223,10 +223,14 @@ test("更改提醒时区重算分段和摘要，保留原 UTC 时刻", async () 
   expect(segment("hour").getAttribute("aria-valuenow")).toBe("9");
   expect(summary.textContent).toContain(taipei);
 
+  await act(() => root.render(<Reminder zone={null} />));
+  expect(segment("hour").getAttribute("aria-valuenow")).toBe("9");
+  expect(container.querySelector('[data-testid="schedule-summary"]')).toBeNull();
+
   await act(() => root.render(<Reminder zone={newYork} />));
   expect(segment("hour").getAttribute("aria-valuenow")).toBe("20");
   expect(segment("day").getAttribute("aria-valuenow")).toBe("17");
-  expect(summary.textContent).toContain(newYork);
+  expect(container.querySelector('[data-testid="schedule-summary"]')?.textContent).toContain(newYork);
   expect(changed).not.toHaveBeenCalled();
 });
 

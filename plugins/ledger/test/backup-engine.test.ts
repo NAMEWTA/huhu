@@ -39,7 +39,6 @@ async function populate(notes = false) {
   const book = await engine.call<Book>("ledger.books.create", {
     name: "原账本",
     defaultCurrency: "CNY",
-    timeZone: "Asia/Taipei",
     firstAccount: { name: "银行" },
   });
   const ref = { bookId: book.id };
@@ -49,7 +48,7 @@ async function populate(notes = false) {
     businessDate,
   } = await accounts();
   const version = async () => ({ ...ref, expectedRevision: (await accounts()).book.revision });
-  const stamp = ledgerBusinessDayRange(businessDate, book.timeZone).from;
+  const stamp = ledgerBusinessDayRange(businessDate, "Asia/Taipei").from;
   const { id: tagId } = await engine.call<{ id: string }>("ledger.dictionaries.save", { ...(await version()), kind: "tag", name: "旅行" });
   const create = async (type: "expense" | "income", title: string, amountMinor: string) =>
     engine.call<LedgerRecord>("ledger.records.create", {

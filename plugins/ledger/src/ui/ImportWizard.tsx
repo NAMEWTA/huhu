@@ -1,5 +1,5 @@
 import { Button, DataTable, Dialog, Select } from "@huhu/ui";
-import { createRequestId } from "@huhu/workbench";
+import { createRequestId, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { AccountsView } from "../shared/entries.js";
 import { maxStatementBytes, type BillSource, type CsvColumns, type ImportPreview, type ImportResult } from "../shared/imports.js";
@@ -21,6 +21,8 @@ const typeLabels = { date: "日期", amount: "金额", type: "方向", account: 
 
 export function ImportWizard({ view, onClose }: { view: AccountsView; onClose(): void }) {
   const action = useLedgerAction();
+  const settings = useWorkbenchTimeZone();
+  const [sourceZone, setSourceZone] = useState<string | null>(null);
   const [source, setSource] = useState<BillSource>("csv");
   const [file, setFile] = useState<File>();
   const [custom, setCustom] = useState(false);
@@ -61,6 +63,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     if (!preview) {
+      if (!settings.zone) return;
       if (!file || file.size === 0 || file.size > maxStatementBytes) {
         action.setError("请选择不超过 4 MiB 的账单");
         return;
@@ -192,6 +195,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
                 value={source}
                 onChange={(event) => {
                   setSource(event.currentTarget.value as BillSource);
+                  setSourceZone(null);
                   setFile(undefined);
                 }}
               >
@@ -202,9 +206,15 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
                 ))}
               </Select>
             </LedgerField>
-            <LedgerField label="来源时区">
-              <input name="zone" required defaultValue={source === "csv" ? book.timeZone : "Asia/Shanghai"} key={source} />
+            <LedgerField label="导入数据来源时区">
+              <Select name="zone" required value={sourceZone ?? settings.zone ?? ""} onChange={(event) => setSourceZone(event.currentTarget.value)} disabled={!settings.zone}>
+                {!settings.zone && <option value="" />}
+                {workbenchTimeZoneOptions(settings.zone).map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+              </Select>
             </LedgerField>
+            <Button type="button" variant="ghost" disabled={sourceZone === null} onClick={() => setSourceZone(null)}>跟随全局</Button>
+            <p className="muted">仅用于解释外部无时区原始记录</p>
+            <WorkbenchTimeZoneStatus status={settings} />
             <LedgerField label="账单文件">
               <input type="file" key={source} accept={source === "wechat" ? ".xlsx" : ".csv,text/csv"} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
             </LedgerField>

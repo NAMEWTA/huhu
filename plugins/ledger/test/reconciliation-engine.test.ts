@@ -27,7 +27,6 @@ async function setup() {
   const book = await engine.call<Book>("ledger.books.create", {
     name: "对账账本",
     defaultCurrency: "CNY",
-    timeZone: "Asia/Taipei",
     firstAccount: { name: "银行" },
   });
   const accounts = () => engine.call<AccountsView>("ledger.accounts.list", { bookId: book.id });
@@ -41,7 +40,7 @@ async function setup() {
     effectiveBusinessDate: today,
     account: { name: "钱包", currency: "CNY", type: "wallet", labels: { accountTypeId: null, bankId: null } },
   });
-  const occurredAt = ledgerBusinessDayRange(today, book.timeZone).from;
+  const occurredAt = ledgerBusinessDayRange(today, "Asia/Taipei").from;
   const version = async () => ({ bookId: book.id, expectedRevision: (await accounts()).book.revision });
   const records = () => engine.call<RecordsPage>("ledger.records.list", { bookId: book.id });
   function input(type: "income" | "expense", accountId: string, amountMinor: string) {
@@ -119,7 +118,7 @@ test("L11 导入、平账、预算、总览、报表与 CSV 共用业务日和�
     bookId,
     fileName: "一条账单.csv",
     source: "csv",
-    sourceTimeZone: f.book.timeZone,
+    sourceTimeZone: "Asia/Taipei",
     base64: Buffer.from(`日期,事项,金额,类型,账户,交易单号\n${businessDate} 00:00:00,报销支出,100.00,支出,银行,upstream-charge\n`).toString("base64"),
   });
   expect(preview.rows[0]).toMatchObject({ businessDate, state: "ready" });

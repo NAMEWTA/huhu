@@ -17,7 +17,7 @@ import { recurringLabels, recurringPlanId, type OpenRecurring, type RecurringLis
 import { anchoredMonthDate } from "../shared/monthly-date.js";
 import { requireActiveBook, validateLedgerAccount } from "./accounts.js";
 import { saveRecord } from "./records.js";
-import type { BookState, LedgerStore } from "./store.js";
+import type { BookState, LedgerStore, StoredBookState } from "./store.js";
 
 type Authorization = Pick<CapabilityContext, "signal" | "assertCapabilityCurrent">;
 type Slot = { periodId: string; date: string; scheduledAt: string };
@@ -38,7 +38,7 @@ function fromDate(rule: RecurringRule, minimum: string): string {
 }
 
 function* pendingDates(rule: RecurringRule, state: BookState, windows: readonly PeriodicEnabledWindow[]) {
-  const zone = state.book.timeZone;
+  const zone = state.zone;
   const completed = new Set(state.recurringPeriods.filter(({ ruleId }) => ruleId === rule.id).map(({ periodId }) => periodId));
   for (const { from, until } of windows) {
     let minimum = ledgerBusinessDate(from, zone);
@@ -78,8 +78,8 @@ function calendar(rule: RecurringRule): CalendarPlanTrigger {
   return { kind: "calendar", frequency: rule.frequency, startOn: rule.startOn };
 }
 
-function scheduleLabel(trigger: CalendarPlanTrigger, zone: string) {
-  return { label: `${recurringLabels[trigger.frequency]} · ${trigger.startOn} 起 · ${zone}`, zone };
+function scheduleLabel(trigger: CalendarPlanTrigger) {
+  return { label: `${recurringLabels[trigger.frequency]} · ${trigger.startOn} 起` };
 }
 
 function applyPeriod(state: BookState, rule: RecurringRule, slot: Slot, occurrenceId: string, previous?: RecurringPeriod) {
@@ -104,6 +104,7 @@ export class LedgerRecurring {
     private readonly store: LedgerStore,
     private readonly control: () => PeriodicPlanControl | undefined,
     private readonly lifetime: AbortSignal,
+    private readonly zoneChangedAt: () => string | undefined = () => undefined,
   ) {}
 
   private find(state: BookState, ruleId: string) {
@@ -132,7 +133,7 @@ export class LedgerRecurring {
       },
       nextDue: (plan, windows) => {
         const { state, rule } = this.binding(plan);
-        return plannedDates(rule, state, windows, plan).next().value?.scheduledAt ?? null;
+        return plannedDates(rule, state, this.currentWindows(windows), plan).next().value?.scheduledAt ?? null;
       },
       calendar: (plan) => calendar(this.binding(plan).rule),
       rescheduleCalendar: (plan, trigger) => {
@@ -140,10 +141,20 @@ export class LedgerRecurring {
         const { state, rule } = this.binding(plan);
         requireActiveBook(state);
         validateLedgerAccount(state, rule.accountId, rule.currency);
-        return scheduleLabel(trigger, state.book.timeZone);
+        return scheduleLabel(trigger);
       },
       run: (plan, context) => this.generate(plan, context),
     };
+  }
+
+  private currentWindows(windows: readonly PeriodicEnabledWindow[]): readonly PeriodicEnabledWindow[] {
+    const boundary = this.zoneChangedAt();
+    if (!boundary) return windows;
+    const from = new Date(Date.parse(boundary) + 1).toISOString();
+    return windows.flatMap((window) => {
+      if (window.until && window.until <= from) return [];
+      return [{ ...window, from: window.from > from ? window.from : from }];
+    });
   }
 
   private config(state: BookState, rule: RecurringRule): PeriodicPlanSpec {
@@ -157,7 +168,7 @@ export class LedgerRecurring {
       everySeconds: 60,
       catchUp: "enabled-windows",
       calendar: schedule,
-      businessSchedule: scheduleLabel(schedule, state.book.timeZone),
+      businessSchedule: scheduleLabel(schedule),
       intent: "paused",
     };
   }
@@ -205,7 +216,7 @@ export class LedgerRecurring {
     return plan?.trigger.kind === "calendar" ? { ...rule, frequency: plan.trigger.frequency, startOn: plan.trigger.startOn } : rule;
   }
 
-  backupRules(state: BookState): RecurringRule[] {
+  backupRules(state: StoredBookState): RecurringRule[] {
     const control = this.control();
     return state.recurring.map((rule) => {
       const trigger = control?.inspect(rule.planId)?.calendar;
@@ -227,7 +238,7 @@ export class LedgerRecurring {
     const windows = control?.enabledWindows(rule.planId) ?? [];
     const pending: Slot[] = [];
     const now = Date.now();
-    for (const slot of plannedDates(rule, state, windows, control?.inspect(rule.planId))) {
+    for (const slot of plannedDates(rule, state, this.currentWindows(windows), control?.inspect(rule.planId))) {
       if (Date.parse(slot.scheduledAt) > now) return { nextDate: slot.date, pending, truncated: false };
       if (pending.length === limit) return { nextDate: slot.date, pending, truncated: true };
       pending.push(slot);
@@ -239,7 +250,7 @@ export class LedgerRecurring {
     const { state, rule } = this.binding(plan);
     const clock = Date.parse(context.observedAt ?? context.scheduledFor);
     const due: Slot[] = [];
-    for (const slot of plannedDates(rule, state, context.enabledWindows ?? [], plan)) {
+    for (const slot of plannedDates(rule, state, this.currentWindows(context.enabledWindows ?? []), plan)) {
       if (due.length === limit || Date.parse(slot.scheduledAt) > clock) break;
       due.push(slot);
     }

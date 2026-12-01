@@ -103,7 +103,7 @@ function apparentKey(record: RecordInput | LedgerRecord, businessDay: string) {
 
 function analyze(state: BookState, plan: Plan): ResolvedLine[] {
   const { source, inputDigest } = plan.preview;
-  const seen = new Set(state.records.map((row) => apparentKey(row, ledgerBusinessDate(row.occurredAt, state.book.timeZone))));
+  const seen = new Set(state.records.map((row) => apparentKey(row, ledgerBusinessDate(row.occurredAt, state.zone))));
   return plan.parsed.map((raw) => {
     const id = hash(canonicalJson([inputDigest, raw.line]));
     const key = sourceKey(raw, source, inputDigest);
@@ -141,7 +141,7 @@ function analyze(state: BookState, plan: Plan): ResolvedLine[] {
     if (edit?.skip || raw.skip) return result("skipped", raw.skip ?? "已选择跳过");
     let date;
     try {
-      date = dateFor(raw.date, plan.timeZone, state.book.timeZone, edit?.disambiguation);
+      date = dateFor(raw.date, plan.timeZone, state.zone, edit?.disambiguation);
     } catch (error) {
       return result("invalid", error instanceof ZodError ? "日期格式不合法" : error instanceof Error ? error.message : "无效日期");
     }

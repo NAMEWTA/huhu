@@ -1119,7 +1119,7 @@ test("统一计划目录通过正式能力管理 Cron 和一次性跟进，重�
   writeFileSync(file, JSON.stringify(original));
   const rule = await call<{ id: string; version: string }>(engine, "automations.create", {
     title: "Cron fixture",
-    trigger: { preset: "hourly", cron: "0 * * * *", zone: "UTC" },
+    trigger: { preset: "hourly", cron: "0 * * * *" },
     action: { kind: "reminder", mode: "notification", text: "目录提醒", taskId: null },
   });
   expect(rule.ok).toBe(true);
@@ -1166,7 +1166,7 @@ test("统一计划目录通过正式能力管理 Cron 和一次性跟进，重�
   expect(await submit(enableCron, randomUUID())).toMatchObject({ outcome: "not-accepted", error: { code: "INVALID_INPUT" } });
   const enabledCron = (await change(enableCron)).plan;
   expect(enabledCron.nextAt).toBe("2026-11-21T11:00:00.000Z");
-  const newCron = (await change({ ...ref(enabledCron), change: "reschedule", trigger: { kind: "cron", expression: "15 * * * *", zone: "UTC" } })).plan;
+  const newCron = (await change({ ...ref(enabledCron), change: "reschedule", trigger: { kind: "cron", expression: "15 * * * *" } })).plan;
   expect(newCron.nextAt).toBe("2026-11-21T10:15:00.000Z");
   const pausedCron = (await change({ ...ref(newCron), change: "set-intent", intent: "paused" })).plan;
   expect(pausedCron.nextAt).toBeNull();

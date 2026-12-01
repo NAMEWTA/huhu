@@ -316,10 +316,9 @@ async function ledger({ page }: Desktop, save: Checkpoint) {
   const empty = module.getByRole("button", { name: "创建第一个账本", exact: true });
   await save("L1-ledger-empty", module, empty);
   await empty.press("Enter");
-  const book = page.getByRole("dialog", { name: "创建账本", exact: true });
+  const book = page.getByRole("dialog", { name: "新建账本", exact: true });
   await book.getByLabel("账本名称").fill("矩阵账本");
   await book.getByLabel("默认币种").selectOption("TWD");
-  await book.getByLabel("业务时区").selectOption("Asia/Taipei");
   await book.getByLabel("首个资金账户").fill("矩阵账户");
   await book.getByRole("button", { name: "创建账本", exact: true }).press("Enter");
   await expect(book).toBeHidden();
