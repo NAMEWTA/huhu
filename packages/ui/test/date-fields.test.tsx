@@ -272,12 +272,16 @@ test("原生对话框内的月历通过键盘选日，Esc 恢复日期按钮焦�
   const popup = host.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(popup.getAttribute("aria-label")).toBe("选择日期");
   expect(popup.querySelectorAll('[role="grid"]')).toHaveLength(1);
+  expect(popup.querySelector(".hu-date-navigation h2")).toBeNull();
+  expect(popup.querySelector<HTMLSelectElement>(".hu-date-navigation select")?.selectedOptions[0]?.textContent).toBe("2026年12月");
   const activeDay = popup.querySelector<HTMLElement>(".hu-date-day[data-focused]")!;
   await press(activeDay, "ArrowRight");
   const nextDay = popup.querySelector<HTMLElement>(".hu-date-day[data-focused]")!;
   expect(nextDay.getAttribute("data-calendar-date")).toBe("2026-12-18");
   await press(nextDay, "Escape");
   expect(host.querySelector('[role="dialog"]')).toBeNull();
+  expect(host.querySelector(".hu-date-layer")).toBeNull();
+  expect(host.open).toBe(true);
   await act(async () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
   });

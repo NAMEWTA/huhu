@@ -5,6 +5,7 @@ interface PageLayoutProps {
   title: string;
   subtitle?: string;
   metadata?: ReactNode;
+  headerControls?: ReactNode;
   actions?: ReactNode;
   toolbarStart?: ReactNode;
   toolbarEnd?: ReactNode;
@@ -13,15 +14,25 @@ interface PageLayoutProps {
   children?: ReactNode;
 }
 
-export function PageLayout({ title, subtitle, metadata, actions, toolbarStart, toolbarEnd, empty, children }: PageLayoutProps) {
+export function PageLayout({ title, subtitle, metadata, headerControls, actions, toolbarStart, toolbarEnd, empty, children }: PageLayoutProps) {
   return (
     <div className="hu-page">
-      <PageHead title={title} {...(subtitle ? { description: subtitle } : {})} actions={actions}>
-        {metadata}
-      </PageHead>
-      {toolbarStart || toolbarEnd ? (
+      {headerControls ? (
+        <header className="hu-page-head">
+          {headerControls}
+          {actions && <div className="hu-page-actions">{actions}</div>}
+        </header>
+      ) : (
+        <PageHead title={title} {...(subtitle ? { description: subtitle } : {})} actions={actions}>
+          {metadata}
+        </PageHead>
+      )}
+      {headerControls || toolbarStart || toolbarEnd ? (
         <div className="hu-toolbar">
-          <div className="hu-toolbar-start">{toolbarStart}</div>
+          <div className="hu-toolbar-start">
+            {headerControls && <h1 className="hu-page-toolbar-title">{title}</h1>}
+            {toolbarStart}
+          </div>
           <div className="hu-toolbar-end">{toolbarEnd}</div>
         </div>
       ) : null}

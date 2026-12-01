@@ -36,7 +36,7 @@
 .ssh-console-input > span {
   color: var(--tag-5);
 }
-.ssh-console-input input {
+.ssh-console-input input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -164,16 +164,6 @@
 .hu-tw-heading > .hu-btn {
   font-size: 12px;
   white-space: nowrap;
-}
-.hu-tw-search input {
-  width: 100%;
-  min-width: 0;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-  font-size: 12px;
 }
 .hu-tw-workbench .hu-tw-completion {
   display: grid;
@@ -303,7 +293,7 @@
   margin: 0;
   min-width: 0;
 }
-.hu-form-grid input:not([type="radio"], [type="checkbox"]),
+.hu-form-grid input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])),
 .hu-form-grid select,
 .hu-form-grid textarea {
   font-size: 12px;
@@ -350,7 +340,7 @@
     margin-left: auto;
   }
 }
-.hu-tw-tag-input input {
+.hu-tw-tag-input input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
   flex: 1;
   min-width: 120px;
   border: 0;

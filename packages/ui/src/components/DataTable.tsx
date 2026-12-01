@@ -5,6 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Re
 export interface DataTableColumn<T> {
   id: string;
   header: string;
+  headerContent?: ReactNode;
   cell(row: T): ReactNode;
   /** Initial width in pixels. Unspecified columns size to their contents. */
   width?: number;
@@ -204,7 +205,7 @@ export function DataTable<T>({
                 const sized = table.getState().columnSizing[header.id] !== undefined || column.width !== undefined;
                 return (
                   <th key={header.id} scope="col" data-compact={column.compact || undefined} style={sized ? { width: header.getSize() } : undefined}>
-                    {column.header}
+                    {column.headerContent ?? column.header}
                     <span
                       className="hu-col-resizer"
                       data-testid="col-resizer"

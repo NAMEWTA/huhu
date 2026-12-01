@@ -61,43 +61,31 @@ button:disabled {
   cursor: not-allowed;
   opacity: 0.43;
 }
-button,
-a,
-input,
-textarea,
-select {
-  outline-offset: 2px;
-}
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid var(--tag-4);
-}
-input,
+input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])),
 textarea,
 select {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--panel);
-  padding: 8px 10px;
+  padding: 0 10px;
   width: 100%;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--control-h);
 }
-input[type="checkbox"] {
-  accent-color: var(--accent);
-  width: 16px;
-  height: 16px;
-  min-height: 16px;
+input:is([type="radio"], [type="checkbox"]) {
+  accent-color: var(--accent-strong);
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
 }
 input[type="range"] {
-  accent-color: var(--accent);
+  accent-color: var(--accent-strong);
   padding: 0;
 }
 textarea {
+  padding: 8px 10px;
   resize: vertical;
   line-height: 1.65;
 }
@@ -242,25 +230,31 @@ pre {
 .hu-search-box {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding-inline: 10px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: var(--panel);
-  padding: 0 9px;
-  min-height: 32px;
-  color: var(--faint);
+  color: var(--muted);
 }
-.hu-search-box input {
+.hu-search-box > svg {
+  flex: none;
+}
+.hu-search-box > input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
+  min-height: calc(var(--control-h) - 2px);
+  padding: 0 4px;
   border: 0;
   background: transparent;
-  outline: none;
-  padding: 5px 0;
-  min-height: 30px;
-  font-size: 12px;
+  color: var(--text);
 }
-.hu-search-box input:focus-visible,
-.hu-app .hu-search-box input:focus-visible {
+.hu-search-box > input:focus-visible {
   outline: none;
+}
+.hu-search-box:has(> input:focus) {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
 }
 .hu-search-box button {
   padding: 0;
@@ -307,15 +301,10 @@ pre {
   min-height: 0;
   overflow: hidden;
 }
-.hu-palette-search input {
+.hu-palette-search > input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
   border: 0;
-  padding: 6px 0;
+  padding: 0 10px;
   background: transparent;
-  outline: 0;
-  min-height: 36px;
-}
-.hu-app .hu-palette-search input:focus-visible {
-  outline: 0;
 }
 .hu-home-content > .hu-page-head {
   padding-top: 29px;
@@ -651,32 +640,6 @@ pre {
   display: flex;
   margin: 9px 0;
 }
-.hu-knowledge-quick-capture {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 11px 12px 11px 16px;
-  margin: 0 30px 27px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--shadow-ink) 1%, transparent);
-  flex-shrink: 0;
-}
-.hu-knowledge-quick-capture input {
-  border: 0;
-  min-width: 0;
-  min-height: 30px;
-  font-size: 12px;
-  flex: 1;
-  padding: 4px 0;
-  background: transparent;
-}
-.hu-knowledge-quick-capture .hu-btn {
-  font-size: 12px;
-  min-height: 30px;
-  padding: 4px 10px;
-}
 .hu-knowledge-inbox-detail-meta > .hu-icon-btn {
   width: 27px;
   height: 27px;
@@ -778,24 +741,6 @@ pre {
 @media (max-width: 620px) {
   .hu-knowledge-document-toolbar > .hu-segmented-alt {
     margin-right: auto;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-quick-capture {
-    margin: 0 17px 20px;
-    padding: 10px;
-    gap: 8px;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-quick-capture input {
-    font-size: 12px;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-quick-capture > .hu-btn {
-    font-size: 12px;
-    padding: 5px 8px;
   }
 }
 @media (max-width: 620px) {
@@ -1201,12 +1146,6 @@ pre {
 .hu-app .hu-segmented-alt button {
   font-size: var(--fs-list);
 }
-.hu-app input:focus-visible,
-.hu-app select:focus-visible,
-.hu-app textarea:focus-visible {
-  outline: 2px solid var(--info);
-  outline-offset: 2px;
-}
 .hu-app .hu-nav-heading .hu-icon-btn {
   min-height: 26px;
   height: 26px;
@@ -1346,16 +1285,11 @@ select {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-input,
-select,
-textarea {
-  border-radius: var(--radius-control);
-}
 :is(input, select, textarea):where(:not([class~="ok-root"] *)) {
   font-size: var(--fs-list);
   line-height: 1.5;
 }
-input[aria-invalid="true"],
+input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))[aria-invalid="true"],
 textarea[aria-invalid="true"],
 select[aria-invalid="true"] {
   border-color: var(--danger);
@@ -1373,19 +1307,6 @@ select[aria-invalid="true"]:focus-visible {
   font-weight: 500;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
-}
-.hu-search-box {
-  min-height: var(--control-h);
-  border-radius: var(--radius-control);
-  background: var(--panel);
-}
-.hu-search-box input {
-  font-size: var(--fs-list);
-  line-height: 20px;
-}
-.hu-search-box:focus-within {
-  border-color: var(--focus);
-  box-shadow: var(--focus-ring);
 }
 .hu-segmented-alt {
   gap: 2px;
@@ -1665,12 +1586,6 @@ button:not(:disabled):active,
 [role="tab"]:active {
   transform: scale(0.97);
 }
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  border-color: var(--focus);
-  box-shadow: var(--focus-ring);
-}
 .hu-page-head,
 .hu-page-head ~ * {
   animation: v9-in var(--motion-base) var(--ease-out) backwards;
@@ -1700,7 +1615,7 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
-.hu-setting-row > input:not([type="range"]):not([type="checkbox"]) {
+.hu-setting-row > input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
   width: 190px;
   flex-shrink: 0;
 }

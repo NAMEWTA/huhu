@@ -257,3 +257,8 @@ dialog.hu-modal::backdrop {
     0 28px 72px -20px color-mix(in srgb, var(--shadow-ink) 32%, transparent),
     0 0 0 1px var(--line);
 }
+.hu-date-popup[role="dialog"] {
+  border-radius: 0;
+  background: var(--panel);
+  box-shadow: none;
+}
