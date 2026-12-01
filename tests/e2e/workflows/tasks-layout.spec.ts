@@ -279,7 +279,7 @@ test("P03 键盘三态与只读行", async () => {
     // 只读行：能读到状态，鼠标与键盘都打不开菜单，也不发写入。
     const locked = readOnly.getByTestId("task-status");
     await expect(locked).toHaveAttribute("aria-disabled", "true");
-    await locked.click();
+    await locked.click({ force: true }); // aria-disabled 的按钮 Playwright 视为不可用，强制点击才能证明它确实不弹菜单
     await locked.press("ArrowDown");
     await locked.press("ArrowUp");
     await expect(page.getByRole("menu")).toHaveCount(0);

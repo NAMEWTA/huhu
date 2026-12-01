@@ -1,8 +1,9 @@
 import type { RecentTaskRun, TaskDto } from "@huhu/contracts";
 import { Badge, Button, Dialog, EmptyState } from "@huhu/ui";
-import { CapabilityError, requestOpenTask, useCapability, useEngine, useTaskAutomationViews } from "@huhu/workbench";
+import { CapabilityError, requestOpenTask, useCapability, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useState } from "react";
 import { t } from "./i18n.js";
+import { formatMoment } from "./plan-presentation.js";
 
 interface TerminalRunRow {
   id: string;
@@ -22,13 +23,15 @@ interface TerminalRunDetail {
 type Selection = { kind: "task"; id: string } | { kind: "terminal"; id: string };
 type Navigate = ((module: string) => void) | undefined;
 
-const fmt = (v: string | null): string => (v ? new Date(v).toLocaleString() : "—");
+/** 运行时间一律按工作台全局时区显示；时区未取得前不退回浏览器时区。 */
+const fmt = (v: string | null, zone: string | null): string => (v && zone ? formatMoment(v, zone) : "—");
 const disabled = (error: Error | null) => error instanceof CapabilityError && error.code === "PLUGIN_DISABLED";
 
 export function RunsPanel({ onNavigate }: { onNavigate?: Navigate }) {
   const tasks = useCapability<RecentTaskRun[]>("tasks.dispatch.recent");
   const terminal = useCapability<TerminalRunRow[]>("automations.runs.list");
   const views = useTaskAutomationViews();
+  const timeZone = useWorkbenchTimeZone();
   const [selection, setSelection] = useState<Selection | null>(null);
   const taskRuns = tasks.error ? [] : (tasks.data ?? []);
   const taskRows = taskRuns.map(({ dispatch, run, title }) => ({
@@ -57,6 +60,7 @@ export function RunsPanel({ onNavigate }: { onNavigate?: Navigate }) {
         </p>
       ) : null}
       {disabled(tasks.error) ? <p role="status">任务插件已停用，暂时无法查看任务运行。</p> : null}
+      <WorkbenchTimeZoneStatus status={timeZone} />
       {rows.length ? (
         <div role="list" aria-label={t.nav.runs}>
           {rows.map((row) => (
@@ -65,7 +69,7 @@ export function RunsPanel({ onNavigate }: { onNavigate?: Navigate }) {
                 {row.title}
               </button>
               <Badge>{row.state}</Badge>
-              <span>{fmt(row.at)}</span>
+              <span>{fmt(row.at, timeZone.zone)}</span>
             </div>
           ))}
         </div>
@@ -115,6 +119,7 @@ function ManagedRun({ row, onNavigate }: { row: RecentTaskRun; onNavigate: Navig
 export function TerminalRun({ id, onNavigate }: { id: string; onNavigate: Navigate }) {
   const detail = useCapability<TerminalRunDetail>("automations.runs.read", { runId: id });
   const engine = useEngine();
+  const { zone } = useWorkbenchTimeZone();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const row = detail.data;
@@ -146,9 +151,9 @@ export function TerminalRun({ id, onNavigate }: { id: string; onNavigate: Naviga
         <dt>{t.runs.status}</dt>
         <dd data-testid="run-state">{t.runs.state[data.state] ?? data.state}</dd>
         <dt>{t.runs.started}</dt>
-        <dd>{fmt(data.startedAt)}</dd>
+        <dd>{fmt(data.startedAt, zone)}</dd>
         <dt>{t.runs.finished}</dt>
-        <dd>{fmt(data.finishedAt)}</dd>
+        <dd>{fmt(data.finishedAt, zone)}</dd>
         {data.exitCode != null ? (
           <>
             <dt>{t.runs.exitCode}</dt>

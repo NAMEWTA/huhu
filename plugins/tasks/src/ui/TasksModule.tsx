@@ -1,6 +1,6 @@
 import { matchesTags, type TaskDto, type TaskStatus } from "@huhu/contracts";
 import { Banner, Button, EmptyState, IconButton, PageLayout, SearchBox, Segmented, Select, WorkbenchToaster } from "@huhu/ui";
-import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, List, Plus, Tag, Workflow } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { categoryCount, inCategory, weekRange, type TaskCategory } from "../shared/categories.js";
@@ -16,11 +16,24 @@ const CATEGORIES: TaskCategory[] = ["all", "today", "tomorrow", "week", "ended"]
 type View = "list" | "board" | "calendar";
 type EditorState = { mode: "new"; due?: string } | { mode: "edit"; task: TaskDto } | null;
 
-export function TasksModule({ onNavigate }: ModuleProps) {
+/** 「今天」只按工作台全局时区计算：设置未返回或读取失败时不退回浏览器时区，显示读取状态与重试。 */
+export function TasksModule(props: ModuleProps) {
+  const timeZone = useWorkbenchTimeZone();
+  const today = useTaskToday(timeZone.error ? null : timeZone.lastKnownZone);
+  if (today === null) {
+    return (
+      <div className="hu-module-layout" data-testid="tasks-module">
+        <WorkbenchTimeZoneStatus status={timeZone} />
+      </div>
+    );
+  }
+  return <TasksWorkbench {...props} today={today} />;
+}
+
+function TasksWorkbench({ onNavigate, today }: ModuleProps & { today: string }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const { data, isLoading, error } = useCapability<TaskDto[]>("tasks.list", { category: "all" });
-  const settings = useCapability<{ dateTime: { zone: string } }>("settings.get", {});
   const vault = useCapability<{ name: string }>("vault.info", {});
   const [category, setCategory] = useState<TaskCategory>("all");
   const [view, setView] = useState<View>(() => {
@@ -50,7 +63,6 @@ export function TasksModule({ onNavigate }: ModuleProps) {
       }),
     [],
   );
-  const today = useTaskToday(settings.data?.dateTime.zone);
   const tasks = useMemo(
     () =>
       (data ?? []).map((task) => {

@@ -24,14 +24,14 @@ export const blockedLabel = {
 
 export const calendarFrequencyLabel = { daily: "每日", weekly: "每周", monthly: "每月" } as const;
 
+/** 日期时间与偏移量分开格式化再用括号连接，避免 zh-CN 把 `GMT+8` 与时分秒粘成 `GMT+812:05:00`。 */
 export function formatMoment(value: string, zone?: string | null): string {
   if (!zone) return value;
   try {
-    return new Date(value).toLocaleString("zh-CN", {
-      timeZone: zone,
-      hour12: false,
-      timeZoneName: "shortOffset",
-    });
+    const instant = new Date(value);
+    const local = new Intl.DateTimeFormat("zh-CN", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(instant);
+    const offset = new Intl.DateTimeFormat("zh-CN", { timeZone: zone, timeZoneName: "shortOffset" }).formatToParts(instant).find(({ type }) => type === "timeZoneName")?.value;
+    return offset ? `${local} (${offset})` : local;
   } catch (failure) {
     if (!(failure instanceof RangeError)) throw failure;
     return `${value} · 时区不可用`;

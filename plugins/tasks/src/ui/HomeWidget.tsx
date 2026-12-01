@@ -25,10 +25,10 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
   const [filter, setFilter] = useState(initialFilter);
   const [completing, setCompleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const today = useTaskToday(settings.data?.dateTime.zone);
+  const today = useTaskToday(settings.isError ? null : settings.data?.dateTime.zone);
   const canComplete = vault.isSuccess && !vault.data.readOnly && capabilities.isSuccess && capabilities.data.some(({ name }) => name === "tasks.setStatus");
-  const matching = tasks.data?.filter((task) => inCategory(task, filter, today)) ?? [];
-  const datePending = filter === "today" && !settings.data;
+  const matching = tasks.data?.filter((task) => filter === "all" || (today !== null && inCategory(task, filter, today))) ?? [];
+  const datePending = filter === "today" && today === null;
 
   async function complete(task: TaskDto) {
     if (!canComplete || completing) return;
