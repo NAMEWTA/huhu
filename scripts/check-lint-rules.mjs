@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { closeSync, copyFileSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,7 +60,7 @@ const cases = [
   { file: "plugins/tasks/src/ui/clock.ts", source: "export const watch = (render: () => void) => setInterval(render, 1_000);" },
 ];
 
-const sandbox = mkdtempSync(path.join(tmpdir(), "huhu-lint-rules-"));
+const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-lint-rules-")));
 try {
   const sandboxConfig = path.join(sandbox, "oxlint.json");
   // The production directory selectors are relative to the config.
