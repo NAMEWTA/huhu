@@ -336,9 +336,14 @@
   .homecli-tools-tree,
   .homecli-tools-command-list {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     list-style: none;
     padding: 0;
     margin: 0.25rem 0;
+    min-width: 0;
+  }
+
+  .homecli-tools-tree > li {
     min-width: 0;
   }
 
@@ -372,10 +377,10 @@
     border-radius: var(--radius-button-primary);
   }
 
-  .homecli-tools-item > svg {
+  .homecli-tools-item > :is(svg, img, .homecli-icon-fallback) {
     flex: none;
   }
-  .homecli-tools-item > :is(span, strong) {
+  .homecli-tools-item > :is(span:not(.homecli-icon-fallback), strong) {
     flex: 1;
     min-width: 0;
     overflow: hidden;

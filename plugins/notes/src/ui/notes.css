@@ -1599,6 +1599,18 @@
     min-inline-size: 0;
   }
 
+  .notes-kn-toolbar > .hu-select,
+  .notes-kn-freshness > .hu-select {
+    inline-size: auto;
+    min-inline-size: 5.5rem;
+    flex: 0 0 auto;
+  }
+
+  .notes-kn-toolbar > .notes-kn-search-input {
+    flex: 1 1 10rem;
+    max-inline-size: 16rem;
+  }
+
   .notes-kn-list > .notes-kn-toolbar,
   .notes-kn-wiki-summary {
     padding: var(--space-2) var(--space-4);
