@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain, nativeTheme, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent } from "electron";
 import type { WindowChromeColors, WindowChromeState } from "@huhu/workbench";
 import { DEFAULT_THEME, THEMES, type ThemeDefinition } from "../../../../packages/ui/src/themes/index.js";
-import { WINDOW_CHROME_CHANGED, WINDOW_CHROME_COLORS, WINDOW_CHROME_HEIGHT, WINDOW_CHROME_STATE } from "../window-chrome-ipc.js";
+import { WINDOW_CHROME_CHANGED, WINDOW_CHROME_COLORS, WINDOW_CHROME_HEIGHT, WINDOW_CHROME_OVERLAY_COLOR, WINDOW_CHROME_STATE } from "../window-chrome-ipc.js";
 
 // Platform and overlay structure adapted from Open Knowledge (GPL-3.0),
 // b2af296a73049ddd47f6d679b36774ecbdd3d19b, packages/desktop/src/main/window-chrome.ts.
@@ -11,8 +11,9 @@ const colorsForSystem = () => paletteColors(THEMES[DEFAULT_THEME].modes[nativeTh
 const fields = ["background", "foreground", "canvas"] as const;
 const allowed = Object.values(THEMES).flatMap(({ modes }) => [paletteColors(modes.light), paletteColors(modes.dark)]);
 
-function overlay({ background, foreground }: WindowChromeColors) {
-  return { color: background, symbolColor: foreground, height: WINDOW_CHROME_HEIGHT };
+/** 叠层本身透明：底色由页面顶栏（--sidebar）和模态 ::backdrop 在 WebContents 内合成，Main 只更新符号色。 */
+function overlay({ foreground }: WindowChromeColors) {
+  return { color: WINDOW_CHROME_OVERLAY_COLOR, symbolColor: foreground, height: WINDOW_CHROME_HEIGHT };
 }
 
 export function nativeTitleOptions(): BrowserWindowConstructorOptions {

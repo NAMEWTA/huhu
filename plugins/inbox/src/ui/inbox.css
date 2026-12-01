@@ -44,7 +44,8 @@
   }
   .hu-knowledge-root .hu-resource-head select {
     font-size: 12px;
-    padding: 6px 8px;
+    padding-block: 0;
+    padding-inline: 8px;
     min-height: 30px;
   }
   .hu-knowledge-root .hu-resource-list {

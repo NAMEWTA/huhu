@@ -94,8 +94,11 @@ textarea::placeholder {
   color: var(--faint);
   opacity: 1;
 }
-select {
-  padding-right: 25px;
+/* 25px 给原生下拉箭头留位；customizable select 的箭头由 ::picker-icon 排版（view-etc.css），不套用。 */
+@supports not (appearance: base-select) {
+  select {
+    padding-inline-end: 25px;
+  }
 }
 a {
   color: var(--info-text);
@@ -611,19 +614,6 @@ pre {
   width: 26px;
   height: 26px;
   min-height: 26px;
-}
-.hu-knowledge-task-check {
-  display: grid;
-  place-items: center;
-  color: var(--faint);
-  flex-shrink: 0;
-  padding: 0;
-  width: 20px;
-  height: 24px;
-  border-radius: 4px;
-}
-.hu-knowledge-task-check:hover {
-  color: var(--text);
 }
 .hu-knowledge-task-name {
   padding: 0;

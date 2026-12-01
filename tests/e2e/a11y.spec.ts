@@ -89,10 +89,11 @@ test("键盘：不碰鼠标新建笔记、新建任务并用空格勾选", async
     await page.getByLabel("任务名称").fill("键盘任务");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("task-row").filter({ hasText: "键盘任务" })).toBeVisible();
-    const check = page.getByTestId("task-row").filter({ hasText: "键盘任务" }).getByRole("checkbox");
-    await check.focus();
+    const status = page.getByTestId("task-row").filter({ hasText: "键盘任务" }).getByTestId("task-status");
+    await status.focus();
     await page.keyboard.press("Space");
-    await expect(check).toBeChecked();
+    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).press("Enter");
+    await expect(status).toHaveAttribute("data-status", "completed");
     await expect.poll(async () => (await import("node:fs")).readdirSync(`${vault}/Tasks`).length).toBe(1);
   } finally {
     await close();

@@ -247,19 +247,19 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   await enter(page, "任务");
   const list = page.getByTestId("task-list");
   const row = list.getByTestId("task-row").filter({ hasText: recordTitle });
-  const check = row.getByRole("checkbox");
   const status = row.getByTestId("task-status");
   await expect(row).toHaveAttribute("data-task-id", id);
-  await save("T1-T2-S1-task-list", list, check, status);
+  await save("T1-T2-S1-task-list", list, status);
   await status.press("ArrowDown");
   const menu = page.getByRole("menu", { name: `任务状态 ${recordTitle}` });
   await expect(menu.getByRole("menuitemradio")).toHaveCount(3);
   await save("T1-task-status", menu);
   await escapeTo(page, menu, status);
-  await check.press("Space");
-  await expect(check).toBeChecked();
+  await status.press("Space");
+  await menu.getByRole("menuitemradio", { name: "已完成", exact: true }).press("Enter");
+  await expect(status).toHaveAttribute("data-status", "completed");
   await page.getByRole("button", { name: "撤销", exact: true }).click();
-  await expect(check).not.toBeChecked();
+  await expect(status).toHaveAttribute("data-status", "not_started");
 
   const trigger = page.getByTestId("task-new");
   await reachWithTab(page, trigger);

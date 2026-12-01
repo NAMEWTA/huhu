@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle, Loader2, Search, X, type LucideIcon } from "lucide-react";
+import { Loader2, Search, X, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode, Ref } from "react";
 
 /** Native select semantics, shared workbench styling for the control and its picker. */
@@ -69,36 +69,6 @@ export function Field({ label, htmlFor, description, error, children }: { label:
         </span>
       ) : null}
     </div>
-  );
-}
-
-export interface CompletionCircleProps {
-  checked: boolean;
-  /** 待 Engine 回执的乐观状态：显示为目标状态但标记 pending。 */
-  pending?: boolean;
-  label: string;
-  onToggle(next: boolean): void;
-}
-
-/** 任务完成圆框：键盘可达，aria-checked 反映当前显示状态。 */
-export function CompletionCircle({ checked, pending = false, label, onToggle }: CompletionCircleProps) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      aria-label={label}
-      aria-busy={pending || undefined}
-      aria-disabled={pending || undefined}
-      data-pending={pending || undefined}
-      className={`hu-knowledge-task-check hu-tw-completion${checked ? " is-completed" : ""}`}
-      onClick={(e) => {
-        e.stopPropagation(); // 圆框在可点击的行 / 卡片里：只勾选，不顺带打开详情
-        if (!pending) onToggle(!checked);
-      }}
-    >
-      {checked ? <CheckCircle2 size={18} aria-hidden /> : <Circle size={18} aria-hidden />}
-    </button>
   );
 }
 
