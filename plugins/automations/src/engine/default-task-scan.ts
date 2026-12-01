@@ -120,7 +120,7 @@ export class DefaultTaskScan {
       {
         title: "处理可执行的 Agent 任务",
         enabled: true,
-        trigger: { preset, cron, zone },
+        trigger: { preset, cron },
         missedRunGraceMinutes: 30,
         action: { kind: "agent", input: { source: "tasks", tags: [], includeOverdue: true, includeUnscheduled: true, maxConcurrent: 1 } },
         createdAt: now,

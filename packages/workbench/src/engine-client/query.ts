@@ -169,6 +169,17 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
     if (parsed.success && parsed.data.entry.path === p["path"] && parsed.data.entry.type === "file") return refreshNoteCommit(qc, vaultId, parsed.data, signal);
   }
   const entityKind = e.type === "entity.changed" ? String(p["kind"]) : "";
+  if (entityKind === "settings") {
+    const prefixes = p["id"] === "date-time-zone" ? ["settings.get", "ledger.", "automations.", "tasks.", "home.", "notes.", "inbox."] : ["settings.get"];
+    const filters: QueryFilters = {
+      predicate: ({ queryKey: [id, capability] }) => id === vaultId && typeof capability === "string" && prefixes.some((prefix) => capability.startsWith(prefix)),
+    };
+    // A pre-change response must not replace results derived from the current zone.
+    const refresh = qc.cancelQueries(filters).then(() => {
+      if (!signal?.aborted) return qc.invalidateQueries(filters);
+    });
+    return waitForRefresh(refresh, signal);
+  }
   const periodic = entityKind === "periodic-plan" || entityKind === "periodic-occurrence";
   if (e.type === "entity.changed") {
     prefixes.push(...(ENTITY_CAPS[entityKind] ?? []));

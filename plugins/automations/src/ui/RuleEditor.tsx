@@ -14,7 +14,7 @@ export interface EditableRule {
   data: {
     title: string;
     enabled: boolean;
-    trigger: { preset: string; cron: string; zone: string };
+    trigger: AutomationRuleFrontmatter["trigger"];
     action: AutomationRuleFrontmatter["action"];
     missedRunGraceMinutes?: number;
     legacyEnvironment?: boolean;
@@ -70,7 +70,7 @@ export function RuleEditor({
 }: {
   rule?: EditableRule;
   template?: RuleTemplate;
-  zone: string;
+  zone: string | null;
   onSave(draft: RuleDraft): Promise<boolean>;
   onDirty(): void;
   onClose(): void;
@@ -86,7 +86,7 @@ export function RuleEditor({
   const [start] = useState(rule);
   const a = start?.data.action;
   const [title, setTitle] = useState(rule?.data.title ?? template?.title ?? "");
-  const [clock, setClock] = useState(() => scheduleDraft(start?.data.trigger.cron ?? template?.cron ?? "*/5 * * * *", start?.data.trigger.zone ?? zone));
+  const [clock, setClock] = useState(() => scheduleDraft(start?.data.trigger.cron ?? template?.cron ?? "*/5 * * * *"));
   const [kind, setKind] = useState<FormKind>(template?.kind ?? formKindOf(a));
   const tasks = useCapability<{ id: string; title: string }[]>("tasks.list", {}, { enabled: kind === "reminder" });
   const prompt0 = a?.kind === "agent" && a.input.source === "prompt" ? a.input : null;
@@ -114,7 +114,7 @@ export function RuleEditor({
   const [replaceLegacy, setReplaceLegacy] = useState(false);
   const titleId = useId();
   const cron = cronFor(clock);
-  const triggerError = cronScheduleProblem(clock);
+  const triggerError = cronScheduleProblem(clock, zone);
   const locked = busy || waiting;
   const found = (providers.data ?? []).filter((p) => p.installed && p.headless);
 
@@ -139,7 +139,7 @@ export function RuleEditor({
   const graceNumber = Number(grace);
   const valid = Boolean(
     title.trim() &&
-    triggerError === null &&
+    zone !== null && triggerError === null &&
     actionValid &&
     grace.trim() &&
     Number.isInteger(graceNumber) &&
@@ -170,12 +170,12 @@ export function RuleEditor({
                 },
               }
             : { kind: "terminal", command: command.trim(), shell, spaceId: spaceId || null };
-    return { title: title.trim(), trigger: { preset: clock.preset, cron, zone: clock.zone.trim() }, action, body: kind.startsWith("agent_") ? prompt : "", missedRunGraceMinutes: graceNumber };
+    return { title: title.trim(), trigger: { preset: clock.preset, cron }, action, body: kind.startsWith("agent_") ? prompt : "", missedRunGraceMinutes: graceNumber };
   };
 
   const { trigger, action, body } = draft();
-  const schedule = useCapability<Pick<Preview, "at" | "next">>("automations.plans.previewRuleDraft", { trigger }, { enabled: triggerError === null });
-  const previewVersion = JSON.stringify([trigger, action, body]);
+  const schedule = useCapability<Pick<Preview, "at" | "next">>("automations.plans.previewRuleDraft", { trigger }, { enabled: zone !== null && triggerError === null });
+  const previewVersion = JSON.stringify([zone, trigger, action, body]);
   const activePreview = useRef<AbortController | null>(null);
   const [preview, setPreview] = useState<{ version: string; status: "loading" | "loaded" | "error"; data?: Preview; error?: string } | null>(null);
   const shownPreview = preview?.version === previewVersion ? preview : null;
@@ -379,6 +379,7 @@ export function RuleEditor({
           <legend>何时</legend>
           <CronScheduleFields
             value={clock}
+            zone={zone}
             problem={triggerError}
             disabled={locked}
             onChange={(next) => {
@@ -386,7 +387,7 @@ export function RuleEditor({
               onDirty();
             }}
           />
-          {triggerError === null ? (
+          {zone !== null && triggerError === null ? (
             <div className="automations-schedule-preview automations-draft-preview" data-testid="rule-upcoming" aria-busy={schedule.isPending || undefined}>
               <strong>{t.upcoming}</strong>
               {schedule.isError ? (
@@ -400,7 +401,7 @@ export function RuleEditor({
               {schedule.data?.next.length === 0 ? <p>当前日程没有后续激活时间。</p> : null}
               {schedule.data?.next.map((x) => (
                 <time key={x} dateTime={x}>
-                  {formatMoment(x, trigger.zone)}
+                  {formatMoment(x, zone)}
                 </time>
               ))}
             </div>
@@ -458,6 +459,7 @@ export function RuleEditor({
                 <>
                   <DateTimeField
                     label="窗口开始"
+                    timeZone={zone}
                     showLabel
                     disabled={busy || waiting}
                     field={{ kind: "instant", value: windowStart }}
@@ -470,6 +472,7 @@ export function RuleEditor({
                   />
                   <DateTimeField
                     label="窗口结束"
+                    timeZone={zone}
                     showLabel
                     disabled={busy || waiting}
                     field={{ kind: "instant", value: windowEnd }}
@@ -501,14 +504,14 @@ export function RuleEditor({
           ) : null}
           {kind === "agent_tasks" ? (
             <section aria-label="候选预览">
-              <Button type="button" disabled={triggerError !== null || !scanValid || shownPreview?.status === "loading"} onClick={() => void previewCandidates()}>
+              <Button type="button" disabled={zone === null || triggerError !== null || !scanValid || shownPreview?.status === "loading"} onClick={() => void previewCandidates()}>
                 预览候选
               </Button>
               {shownPreview?.error ? <p role="alert">{shownPreview.error}</p> : null}
               {shownPreview?.data ? (
                 <>
                   <p role="status">
-                    {formatMoment(shownPreview.data.at, trigger.zone)} · {shownPreview.data.candidates.length} 个候选，{shownPreview.data.skipped.length} 个跳过
+                    {formatMoment(shownPreview.data.at, zone)} · {shownPreview.data.candidates.length} 个候选，{shownPreview.data.skipped.length} 个跳过
                   </p>
                   {shownPreview.data.tasksDisabled ? <p>任务插件当前不可用。</p> : null}
                   <ul>

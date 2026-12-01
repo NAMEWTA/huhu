@@ -66,7 +66,7 @@ function currentBase(bases: Base[], day: string) {
 function balance(state: BookState, row: Account, day: string) {
   const bases = state.bases.filter((base) => base.accountId === row.id);
   const applicable = currentBase(bases, day);
-  const until = Date.parse(ledgerBusinessDayRange(day, state.book.timeZone).until);
+  const until = Date.parse(ledgerBusinessDayRange(day, state.zone).until);
   return {
     bases,
     balanceMinor: applicable
@@ -75,6 +75,7 @@ function balance(state: BookState, row: Account, day: string) {
           row,
           applicable,
           state.records.filter((record) => Date.parse(record.occurredAt) < until),
+          state.zone,
         )
       : "0",
   };
@@ -83,6 +84,7 @@ function balance(state: BookState, row: Account, day: string) {
 export function accountsView(state: BookState, businessDate: string): AccountsView {
   return {
     book: state.book,
+    zone: state.zone,
     businessDate,
     dictionary: state.dictionary,
     accounts: state.accounts.map((row) => ({ ...row, labels: state.accountLabels[row.id] ?? noLabels, ...balance(state, row, businessDate) })),
@@ -102,7 +104,7 @@ export function balanceCheckpoints(state: BookState, dates: string[]) {
   }
   const checkpoints = dates.map((date) => ({
     date,
-    until: Date.parse(ledgerBusinessDayRange(date, state.book.timeZone).until),
+    until: Date.parse(ledgerBusinessDayRange(date, state.zone).until),
     accounts: [] as (Account & { balanceMinor: string })[],
   }));
   for (const account of state.accounts) {
@@ -124,6 +126,7 @@ export function balanceCheckpoints(state: BookState, dates: string[]) {
           account,
           sameBase ? { ...base, balanceMinor } : base,
           records.slice(start, end).map(({ record }) => record),
+          state.zone,
         );
       }
       applied = base;

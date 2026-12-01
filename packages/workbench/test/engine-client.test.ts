@@ -719,3 +719,39 @@ test("F23 5,000 条路径比较旧保存事件组合与增量缓存的查询次�
     qc.clear();
   }
 });
+
+test("时区切换取消当前 Vault 的旧查询，刷新打开的账本与设置", async () => {
+  const qc = new QueryClient();
+  let zone = "UTC";
+  const reportKey = queryKey("vault-a", "ledger.reports.query", { bookId: "personal" });
+  const settingsKey = queryKey("vault-a", "settings.get");
+  const closedBook = queryKey("vault-a", "ledger.accounts.list", { bookId: "family" });
+  const otherVault = queryKey("vault-b", "ledger.accounts.list", { bookId: "family" });
+  const report = watchVersion(qc, reportKey, () => zone);
+  const settings = watchVersion(qc, settingsKey, () => zone);
+  qc.setQueryData(closedBook, zone);
+  qc.setQueryData(otherVault, zone);
+  try {
+    const oldReport = report.observer.refetch();
+    const oldSettings = settings.observer.refetch();
+    zone = "Asia/Taipei";
+    const refresh = invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "settings", id: "date-time-zone", op: "updated" } });
+    expect(report.requests[0]?.signal.aborted).toBe(true);
+    expect(settings.requests[0]?.signal.aborted).toBe(true);
+    await expect.poll(() => [report.requests.length, settings.requests.length]).toEqual([2, 2]);
+    report.requests[1]?.finish();
+    settings.requests[1]?.finish();
+    await refresh;
+    report.requests[0]?.finish();
+    settings.requests[0]?.finish();
+    await Promise.all([oldReport, oldSettings]);
+    expect(qc.getQueryData(reportKey)).toBe("Asia/Taipei");
+    expect(qc.getQueryData(settingsKey)).toBe("Asia/Taipei");
+    expect(qc.getQueryState(closedBook)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(otherVault)?.isInvalidated).toBe(false);
+  } finally {
+    report.stop();
+    settings.stop();
+    qc.clear();
+  }
+});

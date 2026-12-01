@@ -19,7 +19,6 @@ const book = LedgerBook.parse({
   id: "shore",
   name: "北岸账本",
   defaultCurrency: "CNY",
-  timeZone: "Asia/Taipei",
   status: "active",
   schemaVersion: 1,
   revision: "r1",
@@ -63,28 +62,28 @@ describe("ledger domain fixtures", () => {
   ])("rejects unrepresentable amount %s for %s", (decimal, currency) => expect(() => ledgerDecimalToMinor(decimal, currency)).toThrow());
 
   it("uses the explicit source zone, then attributes the instant to the ledger day", () => {
-    expect(ledgerSourceTime("2026-11-24T09:00", "America/Los_Angeles", book.timeZone)).toEqual({
+    expect(ledgerSourceTime("2026-11-24T09:00", "America/Los_Angeles", "Asia/Taipei")).toEqual({
       state: "ready",
       occurredAt: "2026-11-24T17:00:00.000Z",
       businessDate: "2026-11-25",
     });
-    expect(ledgerBusinessDate("2026-11-24T15:59:59.999Z", book.timeZone)).toBe("2026-11-24");
-    expect(ledgerBusinessDate("2026-11-24T16:00:00Z", book.timeZone)).toBe("2026-11-25");
-    expect(ledgerBusinessDate("2026-11-25T00:00:00+08:00", book.timeZone)).toBe("2026-11-25");
+    expect(ledgerBusinessDate("2026-11-24T15:59:59.999Z", "Asia/Taipei")).toBe("2026-11-24");
+    expect(ledgerBusinessDate("2026-11-24T16:00:00Z", "Asia/Taipei")).toBe("2026-11-25");
+    expect(ledgerBusinessDate("2026-11-25T00:00:00+08:00", "Asia/Taipei")).toBe("2026-11-25");
   });
 
   it("leaves gaps and folds for preview resolution", () => {
-    expect(ledgerSourceTime("2026-03-08T02:30", "America/New_York", book.timeZone)).toEqual({ state: "gap" });
-    expect(ledgerSourceTime("2026-11-01T01:30", "America/New_York", book.timeZone)).toEqual({
+    expect(ledgerSourceTime("2026-03-08T02:30", "America/New_York", "Asia/Taipei")).toEqual({ state: "gap" });
+    expect(ledgerSourceTime("2026-11-01T01:30", "America/New_York", "Asia/Taipei")).toEqual({
       state: "ambiguous",
       instants: ["2026-11-01T05:30:00.000Z", "2026-11-01T06:30:00.000Z"],
     });
-    expect(ledgerSourceTime("2026-11-01T01:30:00.123", "America/New_York", book.timeZone, "later")).toMatchObject({
+    expect(ledgerSourceTime("2026-11-01T01:30:00.123", "America/New_York", "Asia/Taipei", "later")).toMatchObject({
       state: "ready",
       occurredAt: "2026-11-01T06:30:00.123Z",
     });
-    expect(() => ledgerSourceTime("2026-02-30T00:00", "UTC", book.timeZone)).toThrow();
-    expect(() => ledgerSourceTime("2026-11-25T00:00", "+08:00", book.timeZone)).toThrow();
+    expect(() => ledgerSourceTime("2026-02-30T00:00", "UTC", "Asia/Taipei")).toThrow();
+    expect(() => ledgerSourceTime("2026-11-25T00:00", "+08:00", "Asia/Taipei")).toThrow();
   });
 
   it("represents local business dates as half-open instant intervals", () => {
@@ -109,9 +108,9 @@ describe("ledger domain fixtures", () => {
     const transfer = LedgerRecord.parse({ ...common, id: "transfer", type: "transfer", fromAccountId: "cash", toAccountId: "yen", fromAmountMinor: "3800", fromCurrency: "CNY", toAmountMinor: "800", toCurrency: "JPY" });
     const legacy = LedgerRecord.parse({ ...transfer, id: "same-account", toAccountId: "cash", toAmountMinor: "3800", toCurrency: "CNY" });
     const yen = LedgerAccount.parse({ ...account, id: "yen", currency: "JPY" });
-    expect(ledgerBalanceFromBase(book, account, base, [old, expense, foreign, transfer, legacy])).toBe("-14825");
-    expect(ledgerBalanceFromBase(book, yen, { ...base, accountId: "yen", balanceMinor: "30" }, [transfer])).toBe("830");
-    expect(() => ledgerBalanceFromBase(book, yen, base, [transfer])).toThrow("余额基准与账本账户不匹配");
+    expect(ledgerBalanceFromBase(book, account, base, [old, expense, foreign, transfer, legacy], "Asia/Taipei")).toBe("-14825");
+    expect(ledgerBalanceFromBase(book, yen, { ...base, accountId: "yen", balanceMinor: "30" }, [transfer], "Asia/Taipei")).toBe("830");
+    expect(() => ledgerBalanceFromBase(book, yen, base, [transfer], "Asia/Taipei")).toThrow("余额基准与账本账户不匹配");
     expect(LedgerRecord.safeParse({ ...transfer, toCurrency: "CNY" }).success).toBe(false);
   });
 

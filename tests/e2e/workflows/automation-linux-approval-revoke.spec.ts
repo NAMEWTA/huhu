@@ -15,7 +15,7 @@ test("Linux 桌面对话框在系统 sh 无法核对时仍可撤销原批准", a
     const command = "printf fixture";
     const rule = await call<{ id: string }>(page, "automations.create", {
       title,
-      trigger: { preset: "every15", cron: "*/15 * * * *", zone: "UTC" },
+      trigger: { preset: "every15", cron: "*/15 * * * *" },
       action: { kind: "terminal", shell: "sh", command, spaceId: null },
     });
     const input = { ruleId: rule.id };

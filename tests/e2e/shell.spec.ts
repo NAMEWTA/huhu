@@ -2121,10 +2121,8 @@ test("设置：时区改变后页面显示该时区的当前日期，非法时�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByTestId("settings-nav-date-time").click();
-    await page.getByTestId("settings-zone").fill("Nowhere/Land");
-    await expect(page.getByTestId("settings-zone-invalid")).toBeVisible();
-    await page.getByTestId("settings-zone").fill("Pacific/Kiritimati");
-    await expect(page.getByTestId("settings-zone-invalid")).toHaveCount(0);
+    await expect(call(page, "settings.update", { patch: { dateTime: { zone: "Nowhere/Land" } } })).rejects.toThrow("IANA");
+    await page.getByTestId("settings-zone").selectOption("Pacific/Kiritimati");
     await expect
       .poll(
         () => {
@@ -2928,7 +2926,7 @@ test("自动化：每分钟规则离线 70 天后补跑，重启保留原计划�
     await engineReady(page);
     const rule = await call<{ id: string; path: string }>(page, "automations.create", {
       title: "每分钟检查",
-      trigger: { preset: "custom", cron: "* * * * *", zone: "UTC" },
+      trigger: { preset: "custom", cron: "* * * * *" },
       action: { kind: "reminder", mode: "notification", text: "恢复定时检查", taskId: null },
     });
     await app.close();

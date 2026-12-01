@@ -5,7 +5,7 @@ import { readBoundedZip, writeBoundedZip } from "@huhu/vault";
 import { z } from "zod";
 import { maxLedgerArchiveBytes, moduleSelection, type BackupIssue, type BackupPreview, type ConfirmBackup, type ExportBackup, type InspectBackup } from "../../shared/backups.js";
 import { BookName } from "../../shared/books.js";
-import { attachmentPath, stateSchema, withLedgerSnapshot, type BookState, type LedgerStore } from "../store.js";
+import { attachmentPath, stateSchema, withLedgerSnapshot, type StoredBookState, type LedgerStore } from "../store.js";
 import { archiveJson } from "./archive-json.js";
 import { inspectHomibook } from "./homibook.js";
 import { digest, json, remapBook, requireAttachment, requireModules, selectModules, validateBookRelations } from "./snapshot.js";
@@ -18,11 +18,12 @@ const manifestSchema = z.strictObject({ format: z.literal("huhu-ledger"), versio
 type FileSet = ReadonlyMap<string, Uint8Array>;
 type Decisions = z.infer<typeof ConfirmBackup>["decisions"];
 export type PreparedBackup = {
-  state: BookState;
+  state: StoredBookState;
   attachments: FileSet;
   issues: BackupIssue[];
   warnings?: string[];
-  resolve?(decisions: Decisions): BookState;
+  sourceTimeZone?: string;
+  resolve?(decisions: Decisions): StoredBookState;
   sourceBooks: BackupPreview["sourceBooks"];
   modules: BackupPreview["modules"];
 };
@@ -54,7 +55,7 @@ export class LedgerBackups {
   private readonly previews = new Map<string, { owner: string; until: number; backup: PreparedBackup }>();
   constructor(
     private readonly store: LedgerStore,
-    private readonly recurringRules: (state: BookState) => BookState["recurring"] = (state) => state.recurring,
+    private readonly recurringRules: (state: StoredBookState) => StoredBookState["recurring"] = (state) => state.recurring,
   ) {}
 
   dispose() {
@@ -65,7 +66,8 @@ export class LedgerBackups {
     const stateAndFiles = await withLedgerSnapshot(this.store.files, () => {
       context.signal.throwIfAborted();
       context.assertCapabilityCurrent?.();
-      const state = selectModules(this.store.snapshot(bookId), modules);
+      const { zone: _zone, ...facts } = this.store.snapshot(bookId);
+      const state = selectModules(facts, modules);
       state.recurring = this.recurringRules(state);
       validateBookRelations(state);
       const files = new Map<string, Uint8Array>([[stateName, json(state)]]);
@@ -92,7 +94,7 @@ export class LedgerBackups {
     const isNative = typeof manifest === "object" && manifest !== null && "format" in manifest && manifest.format === "huhu-ledger";
     let backup: PreparedBackup;
     try {
-      backup = isNative ? nativeBackup(files, manifest) : inspectHomibook(files, manifest, input);
+      backup = isNative ? nativeBackup(files, manifest) : inspectHomibook(files, manifest, input, this.store.zone());
     } catch (failure) {
       if (failure instanceof z.ZodError) throw errors.invalidInput("备份版本、清单或账本字段无效");
       throw failure;
@@ -110,7 +112,7 @@ export class LedgerBackups {
       sourceBookId: isNative ? state.book.id : (backup.sourceBooks.find((book) => book.id === input.sourceBookId)?.id ?? backup.sourceBooks[0]!.id),
       sourceBooks: backup.sourceBooks,
       suggestedName: BookName.parse(state.book.name.slice(0, 90) + " · 恢复"),
-      timeZone: state.book.timeZone,
+      ...(backup.sourceTimeZone && { sourceTimeZone: backup.sourceTimeZone }),
       currency: state.book.defaultCurrency,
       modules: backup.modules,
       counts: { accounts: state.accounts.length, records: state.records.length, attachments: state.attachments.length },

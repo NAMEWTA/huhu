@@ -42,7 +42,7 @@ export const ExportedBackup = z.strictObject({ fileName: z.string(), base64: arc
 export const InspectBackup = z.strictObject({
   base64: archiveBase64,
   sourceBookId: z.string().min(1).max(256).optional(),
-  timeZone: LedgerTimeZone.optional(),
+  sourceTimeZone: LedgerTimeZone.optional(),
 });
 const choice = z.enum(["skip-row", "drop-link", "retain-offset", "clear-offset"]);
 const issue = z.strictObject({
@@ -58,7 +58,7 @@ export const BackupPreview = z.strictObject({
   sourceBookId: z.string(),
   sourceBooks: z.array(z.strictObject({ id: z.string(), name: z.string() })),
   suggestedName: BookName,
-  timeZone: LedgerTimeZone,
+  sourceTimeZone: LedgerTimeZone.optional(),
   currency: LedgerCurrency,
   modules: moduleSelection,
   counts: z.strictObject({ accounts: z.int().nonnegative(), records: z.int().nonnegative(), attachments: z.int().nonnegative() }),

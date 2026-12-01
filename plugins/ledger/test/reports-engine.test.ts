@@ -22,7 +22,6 @@ async function setup() {
   const book = await engine.call<Book>("ledger.books.create", {
     name: "报表夹具",
     defaultCurrency: "CNY",
-    timeZone: "Asia/Taipei",
     firstAccount: { name: "银行" },
   });
   const accounts = () => engine.call<AccountsView>("ledger.accounts.list", { bookId: book.id });
@@ -40,7 +39,7 @@ test("L5 midnight and currency filters agree across daily data, drill-down selec
     effectiveBusinessDate: day,
     account: { name: "美元", type: "bank", currency: "USD", labels: { accountTypeId: null, bankId: null } },
   });
-  const midnight = ledgerBusinessDayRange(day, book.timeZone).from;
+  const midnight = ledgerBusinessDayRange(day, "Asia/Taipei").from;
   const earlier = new Date(Date.parse(midnight) - 1).toISOString();
   for (const [title, accountId, currency, occurredAt, amountMinor, type] of [
     ["前日一毫秒", first.id, "CNY", earlier, "900", "income"],
@@ -118,7 +117,7 @@ test("chart months fill empty periods, isolate currencies and reconcile loan and
       ...(await version()),
       intentKey: randomUUID(),
       title,
-      record: { type, amountMinor, occurredAt: ledgerBusinessDayRange(businessDate, book.timeZone).from, accountId, currency, categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [] },
+      record: { type, amountMinor, occurredAt: ledgerBusinessDayRange(businessDate, "Asia/Taipei").from, accountId, currency, categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [] },
     });
   await add("三月收入", "income", "2000", date);
   await add("五月支出", "expense", "1000", "2026-05-04");
@@ -193,7 +192,7 @@ test("chart months fill empty periods, isolate currencies and reconcile loan and
     intentKey: randomUUID(),
     record: {
       type: "transfer",
-      occurredAt: ledgerBusinessDayRange("2026-05-06", book.timeZone).from,
+      occurredAt: ledgerBusinessDayRange("2026-05-06", "Asia/Taipei").from,
       fromAccountId: bank.id,
       fromCurrency: "CNY",
       fromAmountMinor: "200",
@@ -220,4 +219,56 @@ test("chart months fill empty periods, isolate currencies and reconcile loan and
       ?.charts?.accounts.find(({ id }) => id === foreign.id)
       ?.points.map(({ amountMinor }) => amountMinor),
   ).toEqual(["18700", "18700", "18730"]);
+});
+
+test("两本账在 UTC 和台北之间切换时即时重算月界并保留流水事实", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-ledger-timezone-"));
+  cleanup.push(() => rmSync(root, { recursive: true, force: true }));
+  let zone = "UTC";
+  const engine = await ledgerEngine(root, false, undefined, { zone: () => zone });
+  cleanup.push(engine.close);
+  const occurredAt = "2026-11-30T16:30:00Z";
+  const books = [];
+  for (const name of ["个人", "家庭"]) {
+    const { id: bookId, revision } = await engine.call<Book>("ledger.books.create", {
+      name,
+      defaultCurrency: "CNY",
+      firstAccount: { name: "银行" },
+    });
+    const { id: accountId } = await engine.call<{ id: string }>("ledger.accounts.create", {
+      bookId,
+      expectedRevision: revision,
+      openingMinor: "0",
+      effectiveBusinessDate: "2026-11-01",
+      account: { name: "钱包", type: "cash", currency: "CNY", labels: { accountTypeId: null, bankId: null } },
+    });
+    const view = await engine.call<AccountsView>("ledger.accounts.list", { bookId });
+    const record = await engine.call<{ id: string }>("ledger.records.create", {
+      bookId,
+      expectedRevision: view.book.revision,
+      title: "订阅续费",
+      intentKey: randomUUID(),
+      record: { type: "expense", accountId, currency: "CNY", amountMinor: "7800", occurredAt, categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [] },
+    });
+    books.push({ bookId, recordId: record.id });
+  }
+
+  const november = { from: "2026-11-01", to: "2026-11-30" };
+  const december = { from: "2026-12-01", to: "2026-12-31" };
+  for (const next of ["UTC", "Asia/Taipei", "UTC"]) {
+    zone = next;
+    const taipei = zone === "Asia/Taipei";
+    const [withRecord, empty] = taipei ? [december, november] : [november, december];
+    const date = taipei ? "2026-12-01" : "2026-11-30";
+    for (const { bookId, recordId } of books) {
+      const rows = (filters: { from: string; to: string }) => engine.call<RecordsPage>("ledger.records.list", { bookId, filters });
+      const report = (range: { from: string; to: string }) => engine.call<ReportView>("ledger.reports.query", { bookId, ...range });
+      expect(await rows(withRecord)).toMatchObject({ total: 1, rows: [{ businessDate: date, record: { id: recordId, occurredAt: new Date(occurredAt).toISOString(), amountMinor: "7800" } }] });
+      expect(await rows(empty)).toMatchObject({ total: 0 });
+      expect(await report(withRecord)).toMatchObject({ series: [{ count: 1, expenseMinor: "7800" }] });
+      expect(await report(empty)).toMatchObject({ series: [{ count: 0, expenseMinor: "0" }] });
+      const checkpoint = await report({ from: "2026-11-30", to: "2026-11-30" });
+      expect(checkpoint.series[0]?.balance).toEqual([{ date: "2026-11-30", amountMinor: taipei ? "0" : "-7800" }]);
+    }
+  }
 });

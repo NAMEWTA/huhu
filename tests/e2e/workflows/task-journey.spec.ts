@@ -1,6 +1,6 @@
 import { openAgentHistory } from "../helpers/homecli-tools.js";
 import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
-import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
+import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page, type Route } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
@@ -11,6 +11,7 @@ import type { CapabilityResult, ExecutionReceipt, ExecutionReceiptAck, TaskDto, 
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
+import { patchFrontmatter } from "../../../packages/vault/src/semantic/frontmatter.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { leaves, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
@@ -25,7 +26,7 @@ import { openApp, rmTree, root as desktopRoot } from "../helpers/launch.js";
 
 test.afterAll(disposeCandidate);
 
-type Rule = { id: string; version: string; data: { enabled: boolean; trigger: { preset: string; cron: string; zone: string } } };
+type Rule = { id: string; version: string; data: { enabled: boolean; trigger: { preset: string; cron: string } } };
 type Activation = { activationId: string; ruleId: string; trigger: string; scheduledFor: string | null; summary?: { processed: number; skipped: number } };
 type Call = <T>(capability: string, input?: unknown) => Promise<T>;
 
@@ -51,17 +52,7 @@ function caller(page: Page): Call {
 function schedule(secondsFromNow: number) {
   const at = new Date(Math.ceil((Date.now() + secondsFromNow * 1_000) / 1_000) * 1_000);
   const cron = `${at.getUTCSeconds()} ${at.getUTCMinutes()} ${at.getUTCHours()} * * *`;
-  return { at, trigger: { preset: "custom", cron, zone: "UTC" } };
-}
-
-/** Put this isolated rule's midnight 30–90 seconds ahead using a valid fixed-offset zone. */
-function nextDaySchedule() {
-  const at = new Date(Math.ceil((Date.now() + 30_000) / 60_000) * 60_000);
-  let offset = -(at.getUTCHours() * 60 + at.getUTCMinutes());
-  if (offset < -720) offset += 1440;
-  const zone = `${offset < 0 ? "-" : "+"}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0")}:${String(Math.abs(offset) % 60).padStart(2, "0")}`;
-  const day = (instant: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(instant));
-  return { at, day, trigger: { preset: "custom", cron: "0 0 0 * * *", zone } };
+  return { at, trigger: { preset: "custom", cron } };
 }
 
 async function pauseRules(call: Call) {
@@ -110,6 +101,7 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
     const call = caller(page);
     await pauseRules(call);
     const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+    await call("settings.update", { patch: { dateTime: { zone: "UTC" } } });
     const { at, trigger } = schedule(18);
     const task = await call<TaskDto>("tasks.create", {
       title: "后台派遣的原任务",
@@ -647,7 +639,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
 
     const rule = await call<Rule>("automations.create", {
       title: "保持启用的规则",
-      trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+      trigger: { preset: "custom", cron: "0 0 1 1 *" },
       action: { kind: "reminder", mode: "notification", text: "一次提醒", taskId: null },
     });
     await call("automations.setEnabled", { id: rule.id, enabled: true, expectedVersion: rule.version });
@@ -656,16 +648,32 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await page.getByTestId("rule-edit").click();
     const ruleEditor = page.getByTestId("rule-dialog");
     await expect(ruleEditor).toContainText("保存后保持启用");
-    await ruleEditor.getByText("修改时区", { exact: true }).click();
-    await ruleEditor.getByLabel("时区", { exact: true }).fill("invalid/zone");
-    await expect(ruleEditor.getByTestId("rule-trigger-error")).toBeVisible();
+    await expect(ruleEditor.getByText("修改时区", { exact: true })).toHaveCount(0);
+    const interceptSettings = "**/api/v1/call";
+    const blockSettings = async (route: Route) => {
+      if (route.request().postDataJSON()?.capability === "settings.get") await route.abort();
+      else await route.continue();
+    };
+    const title = ruleEditor.getByLabel("规则名称");
+    await title.fill("设置不可读时保留的草稿");
+    await page.route(interceptSettings, blockSettings);
+    await call("settings.update", { patch: { dateTime: { zone: "Europe/London" } } });
+    await expect(ruleEditor.getByRole("alert").filter({ hasText: "无法读取工作台时区" })).toBeVisible();
+    await expect(ruleEditor.getByTestId("rule-save")).toBeDisabled();
+    await expect(title).toHaveValue("设置不可读时保留的草稿");
+    await page.unroute(interceptSettings, blockSettings);
+    await ruleEditor.getByRole("button", { name: "重试", exact: true }).click();
+    await expect(ruleEditor.getByTestId("schedule-summary")).toContainText("Europe/London");
+    await expect(ruleEditor.getByTestId("rule-upcoming").locator("time").first()).toBeVisible();
+    await title.fill("保持启用的规则");
     const enginePreview = page.waitForResponse((response) => {
       const request = response.request();
       if (!response.url().endsWith("/api/v1/call") || request.method() !== "POST") return false;
       const payload = request.postDataJSON();
-      return payload?.capability === "automations.plans.previewRuleDraft" && payload.input?.trigger?.zone === "Asia/Taipei";
+      return payload?.capability === "automations.plans.previewRuleDraft" && payload.input?.trigger?.cron === "0 0 1 1 *" && !("zone" in payload.input.trigger);
     });
-    await ruleEditor.getByLabel("时区", { exact: true }).fill("Asia/Taipei");
+    await call("settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    await expect(ruleEditor.getByTestId("schedule-summary")).toContainText("Asia/Taipei");
     const { data: draftPreview } = (await (await enginePreview).json()) as { data: { next: string[] } };
     const previewTimes = ruleEditor.getByTestId("rule-upcoming").locator("time");
     await expect(previewTimes).toHaveCount(3);
@@ -674,7 +682,8 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await ruleEditor.getByTestId("rule-save").click();
     await expect(ruleEditor).toBeHidden();
     const saved = await call<Rule>("automations.read", { id: rule.id });
-    expect(saved.data).toMatchObject({ enabled: true, trigger: { zone: "Asia/Taipei" } });
+    expect(saved.data).toMatchObject({ enabled: true, trigger: { cron: "0 0 1 1 *" } });
+    expect(saved.data.trigger).not.toHaveProperty("zone");
     expect(await call("automations.preview", { id: rule.id, expectedVersion: saved.version })).toMatchObject({ next: proposed });
 
     await page.getByTestId("rule-edit").click();
@@ -760,7 +769,10 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       const session = seedRun!.session!;
       expect(session).toBeTruthy();
 
-      const { at, day, trigger } = nextDaySchedule();
+      const zone = "UTC";
+      await call("settings.update", { patch: { dateTime: { zone } } });
+      const { at, trigger } = schedule(33);
+      const day = (instant: string) => new Date(instant).toISOString().slice(0, 10);
       const task = await call<TaskDto>("tasks.create", {
         title: "原生问答任务旅程",
         body: "在回复之前必须使用原生 request_user_input 请求选择，只提供 Circle 和 Square 两个选项。用户选定后，以 TASK-JOURNEY-RESULT 开头给出唯一的最终结果。",
@@ -769,9 +781,12 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
         availableAt: at.toISOString(),
         execution: { spaceId: space!.id, target: { mode: "existing", sessionId: session.id } },
       });
-      const createdDay = day(task.createdAt);
       const scheduledDay = day(at.toISOString());
-      expect(createdDay).toBe(day(new Date(at.getTime() - 86_400_000).toISOString()));
+      const createdAt = new Date(at.getTime() - 86_400_000).toISOString();
+      const taskFile = path.join(vault, task.path);
+      await writeFile(taskFile, patchFrontmatter(await readFile(taskFile, "utf8"), { createdAt }));
+      await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).createdAt).toBe(createdAt);
+      const createdDay = day(createdAt);
       expect(createdDay).not.toBe(scheduledDay);
       const draft = await call<Rule>("automations.create", {
         title: "后台原生问答",
@@ -877,7 +892,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
           sha,
           candidateIdentity,
           receiptRecovery: { pending, firstDroppedAck: held, phases: ["agent-saved", "tasks-empty", "tasks-disabled", "tasks-enabled", "ack-dropped-once", "matching-ack-saved"] },
-          calendar: { zone: trigger.zone, createdAt: task.createdAt, createdDay, scheduledFor: at.toISOString(), scheduledDay },
+          calendar: { zone, createdAt, createdDay, scheduledFor: at.toISOString(), scheduledDay },
           occurrenceId: occurrence!.activationId,
           taskId: task.id,
           runId: run!.runId,
@@ -902,7 +917,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
         const template = await call<Rule>("automations.create", {
           title: "候选包新模板",
           body: "只回复 TEMPLATE-JOURNEY-RESULT",
-          trigger: { preset: "custom", cron: "0 0 0 * * *", zone: "UTC" },
+          trigger: { preset: "custom", cron: "0 0 0 * * *" },
           action: { kind: "agent", input: { source: "prompt", provider: "codex", spaceId: space!.id } },
         });
         const intent = { id: template.id, expectedVersion: template.version, intentId: randomUUID() };
@@ -1630,13 +1645,14 @@ test("停用时已受理的手动和定时运行继续收尾，未受理队列�
           call<TaskDto>("tasks.create", { title, body: title, tags, type: "agent", execution: { spaceId: space!.id, provider: "codex" }, ...(availableAt && { availableAt }) });
         const manual = await create("G1-MANUAL", ["g1-manual"]);
         const timed = await create("G1-SCHEDULED", ["g1-scheduled"]);
+        await call("settings.update", { patch: { dateTime: { zone: "UTC" } } });
         const late = schedule(33);
         const skipped = await create("G1-UNACCEPTED", ["g1-skipped"], late.at.toISOString());
         async function rule(title: string, tags: string[], trigger: ReturnType<typeof schedule>["trigger"]) {
           const draft = await call<Rule>("automations.create", { title, trigger, action: { kind: "agent", input: { source: "tasks", tags, maxConcurrent: 1 } } });
           return call<Rule>("automations.setEnabled", { id: draft.id, enabled: true, expectedVersion: draft.version });
         }
-        const manualRule = await rule("手动受理", ["g1-manual"], { preset: "custom", cron: "0 0 0 1 1 *", zone: "UTC" });
+        const manualRule = await rule("手动受理", ["g1-manual"], { preset: "custom", cron: "0 0 0 1 1 *" });
         await rule("未受理队列", ["g1-skipped"], late.trigger);
         const due = schedule(8);
         const timedRule = await rule("定时受理", ["g1-scheduled"], due.trigger);
@@ -1700,7 +1716,6 @@ test("受控 Task 经公开入口使用 SSH 和账本，撤权后原运行仍可
         ({ id: bookId } = await call<{ id: string }>("ledger.books.create", {
           name: "Task 授权账本",
           defaultCurrency: "TWD",
-          timeZone: "Asia/Taipei",
           firstAccount: { name: "银行" },
         }));
         const resources = { "ssh.hosts": [hostId] };

@@ -28,6 +28,7 @@ export const AccountDetails = LedgerAccount.extend({
 });
 export const AccountsView = z.strictObject({
   book: LedgerBook,
+  zone: z.string(),
   businessDate: LedgerBusinessDate,
   accounts: z.array(AccountDetails),
   dictionary: z.array(DictionaryItem),

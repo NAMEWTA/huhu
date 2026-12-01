@@ -61,7 +61,7 @@ test.skipIf(!process.getuid)("常驻 Engine 在无页面时运行计划，CLI �
 
     const online = new Date(Date.now() + 3_000);
     const cron = [online.getUTCSeconds(), online.getUTCMinutes(), online.getUTCHours(), online.getUTCDate(), online.getUTCMonth() + 1, "*"].join(" ");
-    const rule = await host.call<{ id: string; version: string }>("automations.create", { title: "在线", trigger: { preset: "custom", cron, zone: "UTC" }, action: { kind: "reminder", mode: "notification", text: "在线" } });
+    const rule = await host.call<{ id: string; version: string }>("automations.create", { title: "在线", trigger: { preset: "custom", cron }, action: { kind: "reminder", mode: "notification", text: "在线" } });
     await host.call("automations.setEnabled", { id: rule.id, expectedVersion: rule.version, enabled: true });
     await expect.poll(() => host.call("notifications.list"), { timeout: 7_000 }).toMatchObject([{ title: "在线" }]);
     const addReminder = async (title: string, at: string, enabled = true) => {

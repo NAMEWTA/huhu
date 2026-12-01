@@ -47,7 +47,7 @@ type Item = z.infer<typeof Item>;
 type Stored = { occurrence: Occurrence; version: string };
 type Acceptance = Awaited<ReturnType<TaskRuleDispatch["acceptRule"]>>;
 type ManualIntent = { ruleId: string; expectedVersion: string; intentId: string };
-type ScanTrigger = { ruleId: string; at: string | null };
+type ScanTrigger = { ruleId: string; at: string | null; assertCurrent?: () => void };
 
 function digest(parts: readonly string[]): string {
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
@@ -86,9 +86,9 @@ export class TaskScanOccurrences {
     this.owner = directory && stat.birthtimeNs > 0n ? digest([machineId(), directory, String(stat.birthtimeNs)]) : null;
   }
 
-  scheduled(ruleId: string, scheduledFor: Date): Promise<Occurrence | null> {
+  scheduled(ruleId: string, scheduledFor: Date, assertCurrent?: () => void): Promise<Occurrence | null> {
     const at = scheduledFor.toISOString();
-    return this.run(occurrenceId(ruleId, at), { ruleId, at });
+    return this.run(occurrenceId(ruleId, at), { ruleId, at, ...(assertCurrent && { assertCurrent }) });
   }
 
   async invoke(ruleId: string): Promise<Occurrence> {
@@ -335,13 +335,17 @@ export class TaskScanOccurrences {
       await this.rules.refreshTaskScanTargets();
       stored = await this.rules.withRuleConfiguration(async () => {
         signal.throwIfAborted();
+        trigger.assertCurrent?.();
         const rule = this.rules.rule(trigger.ruleId);
         const now = this.now();
         if (trigger.at && (!this.allowsSchedule(trigger.at) || !rule.data.enabled || Date.parse(trigger.at) <= Date.parse(rule.data.updatedAt))) return null;
         if (trigger.at && Date.parse(trigger.at) > now.getTime()) throw errors.invalidInput("计划派遣时间尚未到达");
         if (this.owner === null) throw errors.invalidInput("无法验证当前 Vault 的本机扫描归属");
         const occurrence = isTaskScanRule(rule) ? await this.freeze(id, rule, trigger.at, now, this.owner, signal) : this.freezeTemplate(id, rule, trigger.at, now, this.owner);
-        return this.persist(occurrence, null, () => signal.throwIfAborted());
+        return this.persist(occurrence, null, () => {
+          signal.throwIfAborted();
+          trigger.assertCurrent?.();
+        });
       });
       if (!stored) return null;
       this.onChanged?.(this.activation(stored.occurrence));

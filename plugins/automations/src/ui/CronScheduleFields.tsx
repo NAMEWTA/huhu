@@ -1,12 +1,12 @@
-import { ClockField, Field, ScheduleSummary, Select, isScheduleTimeZone } from "@huhu/ui";
+import { ClockField, Field, ScheduleSummary, Select } from "@huhu/ui";
 import { useId } from "react";
 import { intervalMinutes, maxIntervalMinutes, validateSchedule } from "../shared/cron.js";
 import { cronFor, describeCron, weekdays, type CronScheduleDraft, type PresetId } from "./cron-presets.js";
 import { t } from "./i18n.js";
 
-type ScheduleProblem = { field: "minutes" | "time" | "weekdays" | "cron" | "zone"; message: string };
+type ScheduleProblem = { field: "minutes" | "time" | "weekdays" | "cron"; message: string };
 
-export function cronScheduleProblem(value: CronScheduleDraft): ScheduleProblem | null {
+export function cronScheduleProblem(value: CronScheduleDraft, zone: string | null): ScheduleProblem | null {
   const expression = cronFor(value);
   if (!expression) {
     if (value.preset === "minutes") return { field: "minutes", message: `请输入 1 至 ${maxIntervalMinutes} 之间的整数分钟。` };
@@ -14,11 +14,9 @@ export function cronScheduleProblem(value: CronScheduleDraft): ScheduleProblem |
     if (!value.time || value.days.length > 0 || value.preset === "daily") return { field: "time", message: t.timeRequired };
     return { field: "weekdays", message: "请选择至少一个执行日。" };
   }
-  if (!value.zone.trim()) return { field: "zone", message: "请输入规则的时区。" };
-  if (!isScheduleTimeZone(value.zone)) return { field: "zone", message: t.zoneInvalid };
   if (value.preset === "custom" && intervalMinutes(expression) !== null) return { field: "cron", message: t.cronInvalid };
   try {
-    validateSchedule(expression, value.zone.trim());
+    if (zone) validateSchedule(expression, zone);
   } catch {
     return { field: "cron", message: t.cronInvalid };
   }
@@ -34,7 +32,7 @@ const presets: Record<PresetId, string> = {
 
 const orderedDays = [1, 2, 3, 4, 5, 6, 0] as const;
 
-export function CronScheduleFields({ value, onChange, problem, disabled }: { value: CronScheduleDraft; onChange(next: CronScheduleDraft): void; problem: ScheduleProblem | null; disabled: boolean }) {
+export function CronScheduleFields({ value, zone, onChange, problem, disabled }: { value: CronScheduleDraft; zone: string | null; onChange(next: CronScheduleDraft): void; problem: ScheduleProblem | null; disabled: boolean }) {
   const id = useId();
   const errorId = `${id}-error`;
   const expression = cronFor(value);
@@ -109,13 +107,7 @@ export function CronScheduleFields({ value, onChange, problem, disabled }: { val
       ) : (
         feedback("cron")
       )}
-      <ScheduleSummary
-        summary={expression && value.zone.trim() ? describeCron(expression, value.zone.trim()) : "请选择激活时间"}
-        timeZone={value.zone}
-        onTimeZoneChange={(zone) => set({ zone })}
-        disabled={disabled}
-        {...(problem?.field === "zone" && { error: problem.message, errorTestId: "rule-trigger-error" })}
-      />
+      <ScheduleSummary summary={expression ? describeCron(expression, zone) : "请选择激活时间"} />
     </>
   );
 }

@@ -13,7 +13,7 @@ interface TaskAutomationViews {
     onNavigate?: ModuleProps["onNavigate"];
   }>;
   taskRunLabel(row: TaskDispatchView, run: TaskRunSummary | null | undefined): string;
-  describePlanTrigger(trigger: PlanTrigger): string;
+  describePlanTrigger(trigger: PlanTrigger, zone?: string | null): string;
   PlanScheduleControls: ComponentType<{
     plan: PlanSummary;
     changed(): Promise<unknown>;

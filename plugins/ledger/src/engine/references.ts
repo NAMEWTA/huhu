@@ -73,7 +73,7 @@ export function draftReview(state: BookState, input: z.infer<typeof ReportQuery>
     "# 账本复盘",
     "",
     `- 账本：${safeMarkdown(state.book.name)}`,
-    `- 期间：${from} 至 ${to}（${state.book.timeZone} 业务日）`,
+    `- 期间：${from} 至 ${to}（${state.zone} 业务日）`,
     `- 币种：${series.map(({ currency }) => currency).join("、")}`,
     `- 统计口径：${input.includeOffset ? "包含平账组与历史排除流水" : "排除平账组与历史排除流水"}。转账单列，币种分别汇总。`,
     "",

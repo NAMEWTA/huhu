@@ -1,6 +1,6 @@
-import type { PlanSummary, Settings } from "@huhu/contracts";
-import { Button, Field, FormDialog, ScheduledInstantField, Select, isScheduleTimeZone } from "@huhu/ui";
-import { useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
+import type { PlanSummary } from "@huhu/contracts";
+import { Button, Field, FormDialog, ScheduledInstantField, Select } from "@huhu/ui";
+import { useCapability, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 import { uncertainPlanWrite } from "./plan-write.js";
 import { useDraftDismissal } from "./use-draft-dismissal.js";
@@ -12,18 +12,17 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
   const engine = useEngine();
   const taskField = useId();
   const tasks = useCapability<{ id: string; title: string; status: string; readOnly: boolean }[]>("tasks.list");
-  const settings = useCapability<Settings>("settings.get", {});
-  const [pickedZone, setPickedZone] = useState<string | null>(null);
-  const zone = pickedZone ?? settings.data?.dateTime.zone ?? null;
+  const settings = useWorkbenchTimeZone();
+  const { zone } = settings;
   const [taskId, setTaskId] = useState("");
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
   const [pending, setPending] = useState<Input | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitted = useRef(false);
-  const { dismiss, confirmation } = useDraftDismissal({ dirty: Boolean(taskId || scheduledFor || pickedZone !== null), locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
+  const { dismiss, confirmation } = useDraftDismissal({ dirty: Boolean(taskId || scheduledFor), locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
   const validTime = scheduledFor !== null && Date.parse(scheduledFor) > Date.now();
-  const canSave = !!taskId && validTime && isScheduleTimeZone(zone ?? "");
+  const canSave = !!taskId && validTime && zone !== null;
 
   async function save() {
     if (submitted.current || !scheduledFor || (!pending && !canSave)) return;
@@ -53,7 +52,7 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
       <FormDialog
         open
         title="一次性任务提醒"
-        error={error || tasks.error?.message || settings.error?.message}
+        error={error || tasks.error?.message}
         onClose={dismiss}
         dismissOnBackdrop
         actions={(formId) => (
@@ -91,12 +90,12 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
         aside={
           <>
             <h3>何时</h3>
+            <WorkbenchTimeZoneStatus status={settings} />
             <ScheduledInstantField
               label="提醒时间"
               value={scheduledFor}
               timeZone={zone}
               onChange={setScheduledFor}
-              onTimeZoneChange={setPickedZone}
               disabled={busy || pending !== null}
               {...(scheduledFor && !validTime && { error: "请选择未来时刻。" })}
             />

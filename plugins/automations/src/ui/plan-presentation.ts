@@ -1,4 +1,4 @@
-import type { PlanSummary, PlanTrigger } from "@huhu/contracts";
+import type { PlanTrigger } from "@huhu/contracts";
 import { describeCron } from "./cron-presets.js";
 
 export const occurrenceLabel = {
@@ -24,10 +24,11 @@ export const blockedLabel = {
 
 export const calendarFrequencyLabel = { daily: "每日", weekly: "每周", monthly: "每月" } as const;
 
-export function formatMoment(value: string, zone?: string): string {
+export function formatMoment(value: string, zone?: string | null): string {
+  if (!zone) return value;
   try {
     return new Date(value).toLocaleString("zh-CN", {
-      ...(zone && { timeZone: zone }),
+      timeZone: zone,
       hour12: false,
       timeZoneName: "shortOffset",
     });
@@ -37,14 +38,10 @@ export function formatMoment(value: string, zone?: string): string {
   }
 }
 
-export function planZone(plan: PlanSummary): string | undefined {
-  return plan.businessSchedule?.zone ?? (plan.trigger.kind === "cron" ? plan.trigger.zone : undefined);
-}
-
-export function describeTrigger(trigger: PlanTrigger): string {
+export function describeTrigger(trigger: PlanTrigger, zone?: string | null): string {
   switch (trigger.kind) {
     case "once":
-      return `一次性 · ${formatMoment(trigger.scheduledFor)}`;
+      return `一次性 · ${formatMoment(trigger.scheduledFor, zone)}`;
     case "interval":
       return `每 ${trigger.every} ${trigger.unit === "minutes" ? "分钟" : "秒"}`;
     case "observe":
@@ -54,6 +51,6 @@ export function describeTrigger(trigger: PlanTrigger): string {
     case "calendar":
       return `${calendarFrequencyLabel[trigger.frequency]} · ${trigger.startOn} 起`;
     case "cron":
-      return describeCron(trigger.expression, trigger.zone);
+      return describeCron(trigger.expression, zone);
   }
 }

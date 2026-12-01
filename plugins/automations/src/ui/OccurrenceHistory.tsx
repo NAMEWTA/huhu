@@ -1,5 +1,6 @@
+import { ledgerBusinessDayRange } from "@huhu/contracts";
 import { Badge, Button, CalendarDateField, Dialog, EmptyState, Select } from "@huhu/ui";
-import { useCapability, type ModuleProps } from "@huhu/workbench";
+import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { History } from "lucide-react";
 import { useState } from "react";
 import { HistoryState, type HistoryInput, type HistoryPage, type HistoryRow } from "../shared/occurrence-history.js";
@@ -11,26 +12,22 @@ import { t } from "./i18n.js";
 type Filter = { source: string; query: string; day: string; state: "" | NonNullable<HistoryInput["state"]> };
 const empty: Filter = { source: "", query: "", day: "", state: "" };
 
-function localDay(day: string) {
-  if (!day) return {};
-  const start = new Date(day + "T00:00:00");
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-  return { from: start.toISOString(), until: end.toISOString() };
-}
-
 export function OccurrenceHistory({ planId, back, onNavigate }: { planId: string | null; back(): void; onNavigate: ModuleProps["onNavigate"] }) {
+  const settings = useWorkbenchTimeZone();
+  const { zone } = settings;
   const [filter, setFilter] = useState(empty);
-  const [pages, setPages] = useState<NonNullable<HistoryInput["cursor"]>[]>([]);
+  const [pagination, setPagination] = useState<{ zone: string | null; pages: NonNullable<HistoryInput["cursor"]>[] }>();
+  const pages = pagination?.zone === zone ? pagination.pages : [];
+  const setPages = (next: NonNullable<HistoryInput["cursor"]>[]) => setPagination({ zone, pages: next });
   const [selected, setSelected] = useState<HistoryRow | null>(null);
   const page = useCapability<HistoryPage>("automations.plans.history", {
     ...(planId && { planId }),
     ...(filter.source && { source: filter.source }),
     ...(filter.query && { query: filter.query }),
     ...(filter.state && { state: filter.state }),
-    ...localDay(filter.day),
+    ...(filter.day && zone && ledgerBusinessDayRange(filter.day, zone)),
     cursor: pages.at(-1),
-  });
+  }, { enabled: !filter.day || !!zone });
   function change(patch: Partial<Filter>) {
     setFilter({ ...filter, ...patch });
     setPages([]);
@@ -72,8 +69,9 @@ export function OccurrenceHistory({ planId, back, onNavigate }: { planId: string
             ))}
           </Select>
         </label>
-        <CalendarDateField label="发生日期" showLabel value={filter.day || null} onChange={(value) => change({ day: value ?? "" })} />
+        <CalendarDateField label="发生日期" showLabel disabled={!zone} {...(zone && { timeZone: zone })} value={filter.day || null} onChange={(value) => change({ day: value ?? "" })} />
       </search>
+      <WorkbenchTimeZoneStatus status={settings} />
       {page.error ? (
         <p role="alert">
           {page.error.message} <Button onClick={() => void page.refetch()}>重新读取</Button>
@@ -87,7 +85,7 @@ export function OccurrenceHistory({ planId, back, onNavigate }: { planId: string
             <Button variant="ghost" aria-haspopup="dialog" onClick={() => setSelected(row)}>
               {row.title}
             </Button>
-            <time dateTime={row.at}>{formatMoment(row.at)}</time>
+            <time dateTime={row.at}>{formatMoment(row.at, zone)}</time>
             <Badge>{row.trigger === "manual" ? "立即运行" : row.trigger === "scheduled" ? "按排期触发" : "来源事件"}</Badge>
             <Badge>{row.counts && row.state === "completed" ? "受理检查结束" : occurrenceLabel[row.state]}</Badge>
             {row.needsAttention ? <Badge tone="warning">子运行待处理</Badge> : null}

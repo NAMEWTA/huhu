@@ -542,7 +542,7 @@ describe("Engine 启动与关闭", () => {
     expect((await call("tasks.create", { title: "手动任务" })).ok).toBe(true);
     const { data: rule } = await call("automations.create", {
       title: "处理 Agent 任务",
-      trigger: { preset: "every5", cron: "*/5 * * * *", zone: "UTC" },
+      trigger: { preset: "every5", cron: "*/5 * * * *" },
       action: { kind: "agent", input: { source: "tasks", includeUnscheduled: true, tags: [], maxConcurrent: 1 } },
     });
     const occurrenceDir = path.join(e.vault.stateDir, "automations", "task-scan-occurrences");
@@ -578,7 +578,7 @@ describe("Engine 启动与关闭", () => {
     const task = data as unknown as { id: string; inputRevision: number; inputHash: string };
     const { data: rule } = await call("automations.create", {
       title: "持久派遣规则",
-      trigger: { preset: "every5", cron: "*/5 * * * *", zone: "UTC" },
+      trigger: { preset: "every5", cron: "*/5 * * * *" },
       action: { kind: "agent", input: { source: "tasks" } },
     });
     const processingKey = `${task.id}:${task.inputRevision}:${task.inputHash}`;
@@ -1143,7 +1143,7 @@ describe("Engine 启动与关闭", () => {
     const repo = new SemanticRepository(e.vault.files, new OperationLog(e.vault.files, path.join(e.vault.stateDir, "operations")));
     const title = "旧终端环境";
     const at = new Date().toISOString();
-    const trigger = { preset: "every15", cron: "*/15 * * * *", zone: "UTC" };
+    const trigger = { preset: "every15", cron: "*/15 * * * *" };
     const action = { kind: "terminal", command: "echo fixture", shell: "default", spaceId: null, envRefs: { SYNTHETIC: "safe://retired-reference" } };
     expect(await call("automations.create", { title, trigger, action })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     const old = await repo.create("automation-rule", { title, trigger, action, enabled: true, createdAt: at, updatedAt: at }, "");
@@ -1260,7 +1260,7 @@ describe("Engine 启动与关闭", () => {
     type R = { ok: boolean; data: unknown; error?: { code: string } };
     const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
     for (const cap of ["automations.create", "automations.update", "automations.setEnabled"]) await call(e.rendererToken, "gateway.update", { capability: cap, exposed: true });
-    const trig = { preset: "custom", cron: "0 9 * * *", zone: "UTC" };
+    const trig = { preset: "custom", cron: "0 9 * * *" };
     const agentTasks = { kind: "agent", input: { source: "tasks", tags: [], maxConcurrent: 1 } };
     const agentPrompt = { kind: "agent", input: { source: "prompt", spaceId: "space-1", provider: "codex" } };
     const terminal = { kind: "terminal", command: "echo hi", shell: "sh" };
@@ -1295,7 +1295,7 @@ describe("Engine 启动与关闭", () => {
     const call = (token: string, capability: string, input: unknown) => post(e, token, { capability, input, requestId: capability, idempotencyKey: `config-${capability}` });
     const created = await call(e.rendererToken, "automations.create", {
       title: "原提醒",
-      trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+      trigger: { preset: "custom", cron: "0 0 1 1 *" },
       action: { kind: "reminder", mode: "notification", text: "fixture" },
     });
     expect(created.ok).toBe(true);
@@ -1518,7 +1518,7 @@ describe("Engine 启动与关闭", () => {
     const created = await configure(engine, "automations.create", {
       title: "整理周报",
       body: "请整理本周的工作记录。",
-      trigger: { preset: "daily", cron: "30 9 * * *", zone: "UTC" },
+      trigger: { preset: "daily", cron: "30 9 * * *" },
       action: { kind: "agent", input: { source: "prompt", spaceId: space!.id, provider: "codex" } },
     });
     expect(created).toMatchObject({ ok: true });
@@ -1538,7 +1538,7 @@ describe("Engine 启动与关闭", () => {
     engines.push(e);
     type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
     const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
-    const trig = { preset: "daily", cron: "30 9 * * *", zone: "UTC" };
+    const trig = { preset: "daily", cron: "30 9 * * *" };
     const created = (await call(e.rendererToken, "automations.create", { title: "每日整理", trigger: trig, action: { kind: "agent", input: { source: "prompt", spaceId: "space-x", provider: "claude" } }, body: "第一版提示词" })).data;
     expect(created.body).toContain("第一版提示词");
     expect(created.data.enabled).toBe(false); // 新建默认暂停

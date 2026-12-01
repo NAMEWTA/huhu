@@ -32,7 +32,7 @@ export type CalendarPlanTrigger = z.infer<typeof CalendarPlanTriggerSchema>;
 export const PlanTriggerSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("once"), scheduledFor: instant }),
   z.strictObject({ kind: z.literal("interval"), every: z.int().positive(), unit: z.enum(["seconds", "minutes"]) }),
-  z.strictObject({ kind: z.literal("cron"), expression: id, zone: id }),
+  z.strictObject({ kind: z.literal("cron"), expression: id }),
   z.strictObject({ kind: z.literal("event"), event: id, object: domainObject }),
   z.strictObject({ kind: z.literal("observe"), query: id, object: domainObject, everySeconds: z.int().positive() }),
   CalendarPlanTriggerSchema,
@@ -53,7 +53,7 @@ const allowedAction = z.enum(["reschedule", "pause", "resume", "delete", "run-no
 const intent = z.enum(["enabled", "paused", "deleted"]);
 const occurrenceState = z.enum(["scheduled", "blocked", "cancelled", "accepted", "running", "completed", "failed", "unknown"]);
 const occurrenceSummary = z.strictObject({ occurrenceId: id, state: occurrenceState, at: instant });
-const businessSchedule = z.strictObject({ label: z.string(), zone: id });
+const businessSchedule = z.strictObject({ label: z.string() });
 
 /** C3/C7 shared projection. The source route and the centre use this same plan identity. */
 export const PlanSummarySchema = PlanRefSchema.extend({

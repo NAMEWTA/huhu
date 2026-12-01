@@ -152,6 +152,21 @@ export class PeriodicPlans implements PeriodicPlanControl {
     }
   }
 
+  private zoneRevision = 0;
+
+  timeZoneChanged(): void {
+    this.zoneRevision++;
+    for (const plan of this.load().store.plans) {
+      if (!plan.catchUp) continue;
+      const job = this.jobs.get(plan.planId);
+      if (!job || job.manual) continue;
+      job.next = NaN;
+      delete job.wakeAt;
+      this.wakeups.delete(plan.planId);
+    }
+    void this.tick().catch(() => undefined);
+  }
+
   private dueAt(job: Job): number {
     return Math.min(job.next, job.wakeAt ?? Infinity);
   }
@@ -504,6 +519,7 @@ export class PeriodicPlans implements PeriodicPlanControl {
   private async run(plan: StoredPlan, job: Job, scheduledFor: string, id: string, manual?: ManualRequest): Promise<void> {
     const { planId, revision, action } = plan;
     const scheduleRevision = this.gate?.view().revision;
+    const zoneRevision = this.zoneRevision;
     const life = () => !this.closed && !job.signal.aborted && this.findSource(plan.source.plugin) === job.source;
     const current = () => {
       if (!life()) return false;
@@ -513,6 +529,7 @@ export class PeriodicPlans implements PeriodicPlanControl {
     };
     const receipt = await this.rules.withRuleConfiguration(() => {
       manual?.signal.throwIfAborted();
+      if (!manual && plan.catchUp && zoneRevision !== this.zoneRevision) return;
       if (!current() || (plan.lastOccurrence && this.files.currentVersion(`${journal}/${id}.json`))) return;
       const acceptedAt = new Date(this.clock.now()).toISOString();
       let row: PlanOccurrence = {

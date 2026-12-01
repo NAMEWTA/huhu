@@ -202,6 +202,7 @@ type CatalogueDeps = {
   focus?: FocusDeadlinePlans;
   defaults: DefaultTaskScan;
   now(): Date;
+  zone(): string;
   activations(): ActivationRecord[];
   readCronOccurrence(id: string): PlanOccurrence | null;
   reminders: ReminderDeliveries | undefined;
@@ -280,11 +281,11 @@ function rulePlan(rule: Rule, api: HuhuApi, deps: CatalogueDeps, now: Date, rece
           : issue
             ? { state: "blocked", reason: "target-unavailable", detail: issueLabels[issue] ?? "请检查执行目标" }
             : { state: "ready" };
-  const { cron: expression, zone } = data.trigger;
+  const { cron: expression } = data.trigger;
   let nextAt: string | null = null;
   if (data.enabled && availability.state === "ready") {
     try {
-      nextAt = nextRuns(expression, zone, 1, now)[0] ?? null;
+      nextAt = nextRuns(expression, deps.zone(), 1, now)[0] ?? null;
     } catch {
       availability = { state: "blocked", reason: "domain-conflict", detail: "定时设置无效" };
     }
@@ -314,7 +315,7 @@ function rulePlan(rule: Rule, api: HuhuApi, deps: CatalogueDeps, now: Date, rece
     action: { capability: "automations.runNow", object, summary: target.kind === "agent-space" ? `${actionSummary} · ${target.id}` : actionSummary },
     intent: data.enabled ? "enabled" : "paused",
     availability,
-    trigger: { kind: "cron", expression, zone },
+    trigger: { kind: "cron", expression },
     nextAt,
     createdAt: asInstant(data.createdAt),
     updatedAt: asInstant(data.updatedAt),
@@ -331,13 +332,13 @@ async function changeRule(rule: Rule, change: PlanWrite, deps: CatalogueDeps, ap
   switch (change.change) {
     case "reschedule": {
       if (change.trigger.kind !== "cron") throw errors.invalidInput("自动化规则需要 Cron 触发设置");
-      const { expression: cron, zone } = change.trigger;
+      const { expression: cron } = change.trigger;
       try {
-        validateSchedule(cron, zone);
+        validateSchedule(cron, deps.zone());
       } catch (error) {
         throw errors.invalidInput(error instanceof Error ? error.message : "定时设置无效");
       }
-      const trigger = { preset: "custom", cron, zone };
+      const trigger = { preset: "custom", cron };
       return summary(await deps.rules.update(planId, expectedRevision, { trigger }, undefined, assertCurrent));
     }
     case "set-intent":

@@ -1,6 +1,6 @@
 import type { PlanEffect, PlanOccurrence, PlanOccurrenceLink, TaskDispatchView, TaskDto, TaskRunSummary } from "@huhu/contracts";
 import { Badge, Button } from "@huhu/ui";
-import { CapabilityError, requestOpenAgentSession, requestOpenTask, useCapability, useEngine, useTaskAutomationViews, type ModuleProps } from "@huhu/workbench";
+import { CapabilityError, requestOpenAgentSession, requestOpenTask, useCapability, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { useState } from "react";
 import { occurrenceLabel, formatMoment } from "./plan-presentation.js";
 import { TerminalRun } from "./RunsPanel.js";
@@ -32,6 +32,7 @@ const mailStatus = {
 };
 
 export function OccurrenceDetail({ id, terminalRunId, onNavigate, expectedPlanId, onOpenPlan }: { id: string; terminalRunId?: string; onNavigate: Navigate; expectedPlanId?: string; onOpenPlan?(): void }) {
+  const { zone } = useWorkbenchTimeZone();
   const occurrence = useCapability<PlanOccurrence | null>("automations.plans.readOccurrence", { occurrenceId: id });
   const historic = useCapability<HistoryPage>("automations.plans.history", { planId: expectedPlanId, occurrenceId: id, limit: 1 }, { enabled: Boolean(expectedPlanId && occurrence.data === null) });
   const terminal = terminalRunId ?? historic.data?.rows[0]?.terminalRunId;
@@ -61,12 +62,12 @@ export function OccurrenceDetail({ id, terminalRunId, onNavigate, expectedPlanId
                 <>
                   <dt>计划时间</dt>
                   <dd>
-                    <time dateTime={scheduled}>{formatMoment(scheduled)}</time>
+                    <time dateTime={scheduled}>{formatMoment(scheduled, zone)}</time>
                   </dd>
                 </>
               ) : null}
               <dt>受理时间</dt>
-              <dd>{row.acceptedAt ? <time dateTime={row.acceptedAt}>{formatMoment(row.acceptedAt)}</time> : "尚未受理"}</dd>
+              <dd>{row.acceptedAt ? <time dateTime={row.acceptedAt}>{formatMoment(row.acceptedAt, zone)}</time> : "尚未受理"}</dd>
               <dt>冻结输入版本</dt>
               <dd>{row.frozenInput?.revision ?? "无"}</dd>
             </dl>

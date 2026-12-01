@@ -87,7 +87,7 @@ export function recordView(store: LedgerStore, state: BookState, record: LedgerR
       const file = statSync(store.files.abs(attachmentPath(state.book.id, entry.id)), { throwIfNoEntry: false });
       return { ...entry, missing: !file?.isFile() || file.size !== entry.size };
     });
-  return { record, title: recordTitle(state, record), businessDate: ledgerBusinessDate(record.occurredAt, state.book.timeZone), offset, legacyOffset: state.legacyOffsetRecordIds.includes(record.id), attachments };
+  return { record, title: recordTitle(state, record), businessDate: ledgerBusinessDate(record.occurredAt, state.zone), offset, legacyOffset: state.legacyOffsetRecordIds.includes(record.id), attachments };
 }
 
 export function legs(row: LedgerRecord): MoneyLeg[] {
@@ -112,9 +112,9 @@ function compareMoney(filters: RecordFilters, accountIds: ReadonlySet<string> | 
 }
 
 export function filteredRecords(state: BookState, filters: RecordFilters) {
-  const { book, records, dictionary } = state;
-  const from = filters.from ? Date.parse(ledgerBusinessDayRange(filters.from, book.timeZone).from) : -Infinity;
-  const until = filters.to ? Date.parse(ledgerBusinessDayRange(filters.to, book.timeZone).until) : Infinity;
+  const { zone, records, dictionary } = state;
+  const from = filters.from ? Date.parse(ledgerBusinessDayRange(filters.from, zone).from) : -Infinity;
+  const until = filters.to ? Date.parse(ledgerBusinessDayRange(filters.to, zone).until) : Infinity;
   const offsetRows = new Set([...offsets(state), ...state.legacyOffsetRecordIds]);
   const types = filters.types && new Set(filters.types);
   const accountIds = filters.accountIds && new Set(filters.accountIds);

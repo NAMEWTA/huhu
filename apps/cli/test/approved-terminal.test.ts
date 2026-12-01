@@ -123,7 +123,7 @@ test.skipIf(!(linux || (process.platform === "win32" && process.arch === "x64"))
       const create = (title: string) =>
         desktop<{ id: string; version: string }>("automations.create", {
           title,
-          trigger: { preset: "every15", cron: "*/15 * * * *", zone: "UTC" },
+          trigger: { preset: "every15", cron: "*/15 * * * *" },
           action: { kind: "terminal", command, shell, spaceId: null },
         });
       const rule = await create("仅用于授权测试");
@@ -166,7 +166,7 @@ test.skipIf(!(linux || (process.platform === "win32" && process.arch === "x64"))
       const space = await desktop<{ id: string; revision: number }>("homecli.workspaces.local.save", { name: "批准目标", root: workspace });
       const isolated = await desktop<{ id: string }>("automations.create", {
         title: "Space 版本测试",
-        trigger: { preset: "every15", cron: "*/15 * * * *", zone: "UTC" },
+        trigger: { preset: "every15", cron: "*/15 * * * *" },
         action: { kind: "terminal", command, shell, spaceId: space.id },
       });
       await approveRule(isolated.id);
@@ -303,7 +303,7 @@ test.skipIf(process.platform === "win32")("POSIX 拒绝向外部批准 default �
     const call = (capability: string, input: unknown) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const created = await call("automations.create", {
       title: "POSIX 授权验证",
-      trigger: { preset: "every15", cron: "*/15 * * * *", zone: "UTC" },
+      trigger: { preset: "every15", cron: "*/15 * * * *" },
       action: { kind: "terminal", command: "false", shell: "default", spaceId: null },
     });
     assert(created.ok);

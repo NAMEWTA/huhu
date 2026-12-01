@@ -78,10 +78,8 @@ export const t = {
     about: { title: "关于与来源", app: "应用", platform: "系统", coreUnavailable: "未启动或不可用", notices: "开源声明", showNotices: "展开查看全部开源声明", noNotices: "没有找到开源声明文件", hostOnly: "版本信息只在桌面应用里可用" },
     dateTime: "日期与时间",
     zone: "时区",
-    zoneNote: "“今天”、日记和任务的今日视图按这个时区计算",
-    zoneInvalid: "不是有效的时区",
     todayIn: (d: string) => `现在这个时区的日期：${d}`,
-    resetZone: "恢复为系统时区",
+    resetZone: "恢复系统时区",
   },
   plugins: {
     title: "插件中心",

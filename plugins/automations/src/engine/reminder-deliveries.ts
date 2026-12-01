@@ -47,6 +47,7 @@ type ReminderTrigger = {
   ruleId: string;
   at: string | null;
   expectedVersion?: string;
+  assertCurrent?: () => void;
   plan?: PlanReminder;
 };
 type Notification = { id: string; title: string; module: string; body?: string; occurrence: PlanOccurrenceLink };
@@ -91,9 +92,9 @@ export class ReminderDeliveries {
     await Promise.allSettled(this.active.values());
   }
 
-  async activate(ruleId: string, scheduled: Date | null): Promise<ActivationRecord | null> {
+  async activate(ruleId: string, scheduled: Date | null, assertCurrent?: () => void): Promise<ActivationRecord | null> {
     const at = scheduled?.toISOString() ?? null;
-    const data = await this.run(at ? scheduledId(ruleId, at) : `rem-${randomUUID()}`, { ruleId, at });
+    const data = await this.run(at ? scheduledId(ruleId, at) : `rem-${randomUUID()}`, { ruleId, at, ...(assertCurrent && { assertCurrent }) });
     return data ? this.view(data) : null;
   }
 
@@ -275,9 +276,9 @@ export class ReminderDeliveries {
     }
   }
 
-  private async save(data: ReminderRecord, expectedVersion: string | null): Promise<Stored> {
+  private async save(data: ReminderRecord, expectedVersion: string | null, beforeCommit?: () => void): Promise<Stored> {
     this.lifetime.signal.throwIfAborted();
-    const { version } = await this.files.write(`${directory}/${data.id}.json`, Buffer.from(JSON.stringify(data) + "\n"), { expectedVersion });
+    const { version } = await this.files.write(`${directory}/${data.id}.json`, Buffer.from(JSON.stringify(data) + "\n"), { expectedVersion, ...(beforeCommit && { beforeCommit }) });
     return { data, version };
   }
 
@@ -406,6 +407,7 @@ export class ReminderDeliveries {
     if (!row && trigger) {
       row = await this.rules.withRuleConfiguration(async () => {
         this.lifetime.signal.throwIfAborted();
+        trigger.assertCurrent?.();
         if (trigger.at && !this.allowsSchedule(trigger.at)) return null;
         if (trigger.plan && trigger.at) {
           const { revision, title, taskId, source, effect } = trigger.plan;
@@ -466,6 +468,7 @@ export class ReminderDeliveries {
             ...(action.taskId && { targetTask: action.taskId }),
           },
           null,
+          trigger.assertCurrent,
         );
       });
       if (!row) return null;

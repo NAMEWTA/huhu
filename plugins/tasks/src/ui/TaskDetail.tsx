@@ -180,7 +180,7 @@ export function TaskDetail({
           </section>
         ) : null}
         <TaskReminderPlans task={task} onNavigate={onNavigate} />
-        {task.type === "agent" ? <TaskFollowUp task={task} zone={zone} onNavigate={onNavigate} /> : null}
+        {task.type === "agent" ? <TaskFollowUp task={task} onNavigate={onNavigate} /> : null}
         <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
         {agent ? <RunRecords task={task} zone={zone} destination={destination} onOpenAgent={onOpenAgent} onNavigate={onNavigate} /> : null}
         <CommentComposer key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} />

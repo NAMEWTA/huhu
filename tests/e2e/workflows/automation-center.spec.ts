@@ -198,7 +198,7 @@ test("AU13 重试原建任务效果，保留通知和任务身份", async ({ bro
     await engineReady(page);
     const rule = await call<{ id: string; version: string }>(page, "automations.create", {
       title,
-      trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+      trigger: { preset: "custom", cron: "0 0 1 1 *" },
       action: { kind: "reminder", mode: "both", text: title },
     });
     const { activationId, summary } = await call<{ activationId: string; summary: { taskId: string } }>(page, "automations.runNow", {
@@ -243,7 +243,7 @@ test("AU18 桌面和获邀 Web 同步显示同一次通知和发生", async ({ b
     }
     const rule = await call<{ id: string; version: string }>(page, "automations.create", {
       title,
-      trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+      trigger: { preset: "custom", cron: "0 0 1 1 *" },
       action: { kind: "reminder", mode: "notification", text: title },
     });
     const { activationId } = await call<{ activationId: string }>(page, "automations.runNow", {
@@ -381,7 +381,7 @@ test("AW3：暂停规则的手动请求断线后从原意图核实", async () =>
     await engineReady(page);
     const rule = await call<Rule>(page, "automations.create", {
       title,
-      trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+      trigger: { preset: "custom", cron: "0 0 1 1 *" },
       action: { kind: "reminder", mode: "notification", text: title },
     });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
@@ -420,7 +420,7 @@ test("AW3：独立 Web 窄容器保留编辑内容和返回焦点", async () => 
     await engineReady(page);
     await call(page, "automations.create", {
       title: "需要在窄容器里完整显示的中文周期提醒名称",
-      trigger: { preset: "custom", cron: "0 9 1 * *", zone: "Asia/Taipei" },
+      trigger: { preset: "custom", cron: "0 9 1 * *" },
       action: { kind: "reminder", mode: "notification", text: "原通知" },
     });
     await call(page, "web.share.start", { mode: "local", port: 0 });
@@ -455,7 +455,7 @@ test("AW5：筛选原发生和逐项效果，重新读取不会再次发送通�
     await engineReady(page);
     const rule = await call<{ id: string; version: string }>(page, "automations.create", {
       title: "检查原通知效果",
-      trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+      trigger: { preset: "custom", cron: "0 0 1 1 *" },
       action: { kind: "reminder", mode: "notification", text: "只发送一次的通知" },
     });
     const occurrence = await call<{ activationId: string }>(page, "automations.runNow", {
@@ -624,13 +624,12 @@ test("同一 Vault 的双端目录列出每个来源并同步修订", async () =
     const { plan: focus } = await call<{ plan: Pick<PlanSummary, "planId" | "revision"> }>(page, "home.focus.update", { action: "start" });
     const cron = await call<{ id: string }>(page, "automations.create", {
       title: "规则提醒",
-      trigger: { preset: "custom", cron: "0 0 1 1 *", zone: "UTC" },
+      trigger: { preset: "custom", cron: "0 0 1 1 *" },
       action: { kind: "reminder", mode: "notification", text: "规则提醒" },
     });
     const book = await call<{ id: string; revision: string }>(page, "ledger.books.create", {
       name: "双端账本",
       defaultCurrency: "TWD",
-      timeZone: "Asia/Taipei",
       firstAccount: { name: "银行", type: "bank" },
     });
     const { accounts, businessDate } = await call<{ accounts: { id: string }[]; businessDate: string }>(page, "ledger.accounts.list", { bookId: book.id });

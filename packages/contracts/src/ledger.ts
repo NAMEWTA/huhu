@@ -101,7 +101,6 @@ export const LedgerBook = z.strictObject({
   id,
   name: z.string().min(1).max(150),
   defaultCurrency: LedgerCurrency,
-  timeZone: LedgerTimeZone,
   status: z.enum(["active", "archived"]),
   schemaVersion: z.literal(1),
   revision,
@@ -243,11 +242,11 @@ export function ledgerBusinessDayRange(date: string, bookZone: string) {
   return { from: firstAtOrAfter(nominal), until: firstAtOrAfter(nominal + day) };
 }
 
-export function ledgerBalanceFromBase(book: z.infer<typeof LedgerBook>, account: z.infer<typeof LedgerAccount>, base: z.infer<typeof LedgerBalanceBase>, records: readonly LedgerRecord[]): string {
+export function ledgerBalanceFromBase(book: z.infer<typeof LedgerBook>, account: z.infer<typeof LedgerAccount>, base: z.infer<typeof LedgerBalanceBase>, records: readonly LedgerRecord[], zone: string): string {
   if (book.id !== account.bookId || base.bookId !== book.id || base.accountId !== account.id) {
     throw errors.invalidInput("余额基准与账本账户不匹配");
   }
-  const clock = localClock(book.timeZone);
+  const clock = localClock(zone);
   let balance = BigInt(base.balanceMinor);
   const change = (currency: string, value: string, sign: bigint) => {
     if (currency !== account.currency) throw errors.invalidInput("流水币种与账户币种不匹配");

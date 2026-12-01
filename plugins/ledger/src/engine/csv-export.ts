@@ -20,7 +20,7 @@ export function exportCsv(state: BookState, filters: RecordFilters) {
     return [
       row.id,
       row.occurredAt,
-      ledgerBusinessDate(row.occurredAt, state.book.timeZone),
+      ledgerBusinessDate(row.occurredAt, state.zone),
       row.type,
       externalCell(recordTitle(state, row)),
       externalCell(accounts.get(account) ?? account),

@@ -73,6 +73,7 @@ function setup(
     spaceState?: "ok" | "missing";
     spaceRevision?: () => number;
     now?: () => Date;
+    zone?: () => string;
   } = {},
 ) {
   const d = mkdtempSync(path.join(tmpdir(), "huhu-au-"));
@@ -141,14 +142,14 @@ function setup(
       notify: (n) => notes.push(n.title),
       publish: (t) => events.push(t),
       now: opts.now ?? (() => new Date("2026-11-10T12:00:00Z")),
-      zone: () => "UTC",
+      zone: opts.zone ?? (() => "UTC"),
     });
     return { repo, svc };
   };
   return { ...open(), open, root, tasks, calls, notes, events, d, sessions };
 }
 
-const every5 = { preset: "every5", cron: "*/5 * * * *", zone: "UTC" };
+const every5 = { preset: "every5", cron: "*/5 * * * *" };
 const terminalAction = { kind: "terminal", command: "echo fixture", shell: "default", spaceId: null } as const;
 const terminalSlot = new Date("2026-11-10T12:00:00Z");
 
@@ -892,7 +893,7 @@ const promptAction = { kind: "agent" as const, input: { source: "prompt" as cons
 describe("规则正文（agent 动作“提示词”输入）", () => {
   test("update 可以改正文；其他动作不接受非空正文；从“提示词”改成别的动作会清空旧提示词；省略 body 保留原文", async () => {
     const { svc } = setup();
-    const r = await svc.create({ title: "整理", trigger: { preset: "daily", cron: "30 9 * * *", zone: "UTC" }, action: promptAction, body: "第一版" });
+    const r = await svc.create({ title: "整理", trigger: { preset: "daily", cron: "30 9 * * *" }, action: promptAction, body: "第一版" });
     expect(r.body).toBe("第一版");
     const r2 = await svc.update(r.id, r.version, { title: "整理2" });
     expect(r2.body).toBe("第一版");
@@ -915,17 +916,18 @@ describe("规则", () => {
   test("新 Vault 没有任何内置规则；规则都可以删除；新建默认暂停；可启停", async () => {
     const { svc } = setup();
     expect(svc.rules()).toEqual([]);
-    const r = await svc.create({ title: "每天提醒", trigger: { preset: "daily9", cron: "0 9 * * *", zone: "UTC" }, action: { kind: "reminder", mode: "notification", text: "喝水", taskId: null } });
+    const r = await svc.create({ title: "每天提醒", trigger: { preset: "daily9", cron: "0 9 * * *" }, action: { kind: "reminder", mode: "notification", text: "喝水", taskId: null } });
     expect(r.data.enabled).toBe(false);
     expect((await svc.setEnabled(r.id, true)).data.enabled).toBe(true);
     await svc.delete(r.id);
     expect(svc.rules()).toEqual([]);
   });
-  test("非法 cron / 时区被拒绝", async () => {
+  test("拒绝非法 cron 和规则级时区参数", async () => {
     const { svc } = setup();
-    const r = await svc.create({ title: "提醒", trigger: every5, action: { kind: "reminder", mode: "notification", text: "x", taskId: null } });
-    await expect(svc.create({ title: "x", trigger: { preset: "custom", cron: "bad", zone: "UTC" }, action: { kind: "reminder", mode: "notification", text: "x", taskId: null } })).rejects.toThrow(/定时设置无效/);
-    await expect(svc.update(r.id, r.version, { trigger: { preset: "custom", cron: "0 9 * * *", zone: "Mars/Base" } })).rejects.toThrow();
+    const action = { kind: "reminder", mode: "notification", text: "x", taskId: null } as const;
+    await expect(svc.create({ title: "非法表达式", trigger: { preset: "custom", cron: "bad" }, action })).rejects.toThrow(/定时设置无效/);
+    const override = { ...every5, zone: "Asia/Taipei" };
+    await expect(svc.create({ title: "规则级时区", trigger: override, action })).rejects.toMatchObject({ code: "INVALID_INPUT" });
   });
 });
 
@@ -991,8 +993,8 @@ describe("agent 动作：任务输入", () => {
       task("tomorrow", { availableAt: "2026-11-11T01:00:00Z", execution: exec(3) }),
       task("unscheduled", { availableAt: null, execution: exec(4) }),
     ];
-    const { svc, d } = setup({ tasks });
-    const trigger = { ...every5, zone: "Asia/Taipei" };
+    const { svc, d } = setup({ tasks, zone: () => "Asia/Taipei" });
+    const trigger = every5;
     const coreInput = { source: "tasks" as const, tags: [], maxConcurrent: 1 };
     const stored = await svc.create({
       title: "台北今天任务",
@@ -1259,8 +1261,8 @@ test("定时终端在原计划点的运行写入前中断，重启从启用时�
   const activate = vi.fn((id: string, at: Date) => restarted.activateTerminal(id, "schedule", at).then(() => undefined));
   const scheduler = new Scheduler({ activate, lastActivatedFor: (id) => restarted.lastActivatedFor(id), now: () => now });
   try {
-    scheduler.sync([{ id: rule.id, enabled: true, cron: every5.cron, zone: every5.zone, missedRunGraceMinutes: 30, updatedAt: rule.data.updatedAt }]);
-    expect(activate).toHaveBeenCalledExactlyOnceWith(rule.id, terminalSlot, "schedule");
+    scheduler.sync([{ id: rule.id, enabled: true, cron: every5.cron, zone: "UTC", missedRunGraceMinutes: 30, updatedAt: rule.data.updatedAt }]);
+    expect(activate).toHaveBeenCalledExactlyOnceWith(rule.id, terminalSlot, "schedule", expect.any(Function));
     await activate.mock.results[0]?.value;
   } finally {
     scheduler.stop();

@@ -1,12 +1,13 @@
-import { Button, ChoiceSwitch, PageHead, appearanceController } from "@huhu/ui";
+import { Button, ChoiceSwitch, PageHead, Select, WorkbenchToaster, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
 import { RangeField } from "./RangeField.js";
 import type { Settings } from "@huhu/contracts";
 import { NotebookPen } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useId, useState } from "react";
 import { useSettingsPages, type ModuleProps } from "../contributions.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
-import { queryKey } from "../engine-client/query.js";
+import { invalidateForEvent } from "../engine-client/query.js";
 import { t } from "../i18n/zh-CN.js";
+import { workbenchTimeZoneOptions } from "./WorkbenchTimeZone.js";
 
 export interface SettingsData {
   s: Settings;
@@ -29,10 +30,12 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
   const qc = useQueryClient();
   const settings = useCapability<Settings>("settings.get", {});
   const [error, setError] = useState<string | null>(null);
+  const feedback = useWorkbenchFeedback("settings");
   if (settings.isError)
     return (
       <div role="alert" className="hu-field-error">
-        {settings.error instanceof Error ? settings.error.message : String(settings.error)}
+        {settings.error.message}
+        <Button onClick={() => void settings.refetch()}>重试</Button>
       </div>
     );
   if (!settings.data) return <p>{t.loading}</p>;
@@ -43,8 +46,9 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
     try {
       const next = await engine.call<Settings>("settings.update", { patch }, { write: true });
       appearanceController().set(next.appearance);
-      qc.setQueryData(queryKey(engine.vaultId, "settings.get"), next);
-      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
+      const zoneChanged = next.dateTime.zone !== s.dateTime.zone;
+      await invalidateForEvent(qc, engine.vaultId, { type: "entity.changed", payload: { kind: "settings", id: zoneChanged ? "date-time-zone" : "settings", op: "updated" } });
+      if (zoneChanged) feedback(`全局时区已设为 ${next.dateTime.zone}，规则预览与账本归集已重算`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -52,6 +56,7 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
 
   return (
     <div className="hu-module-layout" data-testid="settings-module">
+      <WorkbenchToaster scope="settings" />
       <div className="hu-view-content">
         <PageHead title={page?.title ?? "设置"} description="修改立即生效，随当前 Vault 独立保存。" />
         <div className="shell-system-scroll hu-scroll shell-settings-content">
@@ -158,25 +163,17 @@ export function EditorPage() {
   );
 }
 
-function zones(): string[] {
-  try {
-    return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf("timeZone");
-  } catch {
-    return [];
-  }
-}
-
 export function DateTimePage() {
   const { s, update } = useSettingsData();
-  const list = zones();
-  const [draft, setDraft] = useState(s.dateTime.zone);
-  // 与引擎一致：Intl 接受就有效（包含 US/Pacific 这类别名）；列表只用于输入提示
-  const valid = (z: string) => {
+  const zoneId = useId();
+  const [pending, setPending] = useState(false);
+  const list = workbenchTimeZoneOptions(s.dateTime.zone);
+  const changeZone = async (zone: string | null) => {
+    setPending(true);
     try {
-      new Intl.DateTimeFormat("en-US", { timeZone: z });
-      return z.trim() !== "";
-    } catch {
-      return false;
+      await update({ dateTime: { zone } });
+    } finally {
+      setPending(false);
     }
   };
   const today = (z: string) => {
@@ -186,55 +183,26 @@ export function DateTimePage() {
       return "";
     }
   };
-  const systemZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <div data-testid="settings-datetime">
       <section className="hu-settings-section hu-card">
-        <h2>统一日期与时间</h2>
-        <p>绝对时间按所选时区显示；只含日期的值不会跨日转换。</p>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.zone}</strong>
-            <p>{t.settings.zoneNote}</p>
+        <h2>工作台全局时区</h2>
+        <div className="hu-stack">
+          <label htmlFor={zoneId}>{t.settings.zone}</label>
+          <div className="row">
+            <Select id={zoneId} data-testid="settings-zone" value={s.dateTime.zone} disabled={pending} onChange={(event) => void changeZone(event.currentTarget.value)}>
+              {list.map((zone) => (
+                <option key={zone} value={zone}>{zone}</option>
+              ))}
+            </Select>
+            <Button variant="ghost" disabled={pending} onClick={() => void changeZone(null)}>{t.settings.resetZone}</Button>
           </div>
-          <input
-            list="hu-zones"
-            aria-label={t.settings.zone}
-            data-testid="settings-zone"
-            value={draft}
-            aria-invalid={!valid(draft)}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              if (valid(e.target.value) && e.target.value) void update({ dateTime: { zone: e.target.value } });
-            }}
-          />
-          <datalist id="hu-zones">
-            {list.map((z) => (
-              <option key={z} value={z} />
-            ))}
-          </datalist>
         </div>
-        {!valid(draft) ? (
-          <div role="alert" className="hu-field-error" data-testid="settings-zone-invalid">
-            {t.settings.zoneInvalid}
-          </div>
-        ) : null}
         <div className="shell-date-format-samples">
           <div>
             <span>此刻</span>
             <code data-testid="settings-zone-now">{t.settings.todayIn(today(s.dateTime.zone))}</code>
           </div>
-        </div>
-        <div className="row">
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setDraft(systemZone);
-              void update({ dateTime: { zone: systemZone } });
-            }}
-          >
-            {t.settings.resetZone}
-          </Button>
         </div>
       </section>
       <section className="hu-settings-section hu-card">

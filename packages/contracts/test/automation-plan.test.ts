@@ -38,7 +38,7 @@ function example() {
     action: { capability: "automations.runNow", object: rule, summary: "提醒" },
     intent: "paused",
     availability: { state: "ready" },
-    trigger: { kind: "cron", expression: "0 14 * * *", zone: "Asia/Taipei" },
+    trigger: { kind: "cron", expression: "0 14 * * *" },
     createdAt: now,
     updatedAt: now,
     nextAt: null,

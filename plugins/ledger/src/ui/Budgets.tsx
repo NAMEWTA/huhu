@@ -509,8 +509,8 @@ function BudgetFields({ definition, index, period, options, view }: { definition
       <fieldset disabled={type !== "free"} hidden={type !== "free"}>
         <legend>自由预算范围</legend>
         <div className="ledger-budget-fields-grid">
-          <CalendarDateField label="开始日期" showLabel timeZone={view.book.timeZone} name={field("from")} defaultValue={free?.from} />
-          <CalendarDateField label="结束日期" showLabel timeZone={view.book.timeZone} name={field("to")} defaultValue={free?.to} />
+          <CalendarDateField label="开始日期" showLabel timeZone={view.zone} name={field("from")} defaultValue={free?.from} />
+          <CalendarDateField label="结束日期" showLabel timeZone={view.zone} name={field("to")} defaultValue={free?.to} />
         </div>
         <fieldset className="ledger-budget-fields">
           <legend>至少选择一个支出标签</legend>

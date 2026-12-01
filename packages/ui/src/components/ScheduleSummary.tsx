@@ -1,38 +1,8 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { DateTimeField } from "./DateFields.js";
-import { Field } from "./ui.js";
 
-interface ScheduleSummaryProps {
-  summary: string;
-  timeZone?: string;
-  onTimeZoneChange?(zone: string): void;
-  disabled?: boolean;
-  error?: string;
-  errorTestId?: string;
-}
-
-export function ScheduleSummary({ summary, timeZone, onTimeZoneChange, disabled, error, errorTestId }: ScheduleSummaryProps) {
-  const zoneId = useId();
-  return (
-    <div className="hu-schedule-summary">
-      <p role="status" data-testid="schedule-summary">
-        {summary}
-      </p>
-      {onTimeZoneChange ? (
-        <details className="hu-schedule-zone">
-          <summary>修改时区</summary>
-          <Field label="时区" htmlFor={zoneId}>
-            <input id={zoneId} disabled={disabled} value={timeZone ?? ""} aria-invalid={error ? true : undefined} aria-describedby={error ? `${zoneId}-error` : undefined} onChange={(event) => onTimeZoneChange(event.currentTarget.value)} />
-          </Field>
-        </details>
-      ) : null}
-      {error ? (
-        <p id={`${zoneId}-error`} role="alert" className="hu-field-error" data-testid={errorTestId}>
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
+export function ScheduleSummary({ summary }: { summary: string }) {
+  return <div className="hu-schedule-summary"><p role="status" data-testid="schedule-summary">{summary}</p></div>;
 }
 
 export function describeScheduledInstant(value: string | null, timeZone: string): string {
@@ -48,30 +18,17 @@ export function describeScheduledInstant(value: string | null, timeZone: string)
   }
 }
 
-export function isScheduleTimeZone(zone: string): boolean {
-  if (!zone.trim()) return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone.trim() });
-    return true;
-  } catch (failure) {
-    if (!(failure instanceof RangeError)) throw failure;
-    return false;
-  }
-}
-
 interface ScheduledInstantFieldProps {
   label: string;
   value: string | null;
   timeZone: string | null;
   onChange(value: string | null): void;
-  onTimeZoneChange(zone: string): void;
   disabled?: boolean;
   error?: string;
 }
 
-export function ScheduledInstantField({ label, value, timeZone, onChange, onTimeZoneChange, disabled = false, error }: ScheduledInstantFieldProps) {
-  const zone = timeZone?.trim() ?? "";
-  const zoneValid = isScheduleTimeZone(zone);
+export function ScheduledInstantField({ label, value, timeZone, onChange, disabled = false, error }: ScheduledInstantFieldProps) {
+  const [unresolved, setUnresolved] = useState(false);
   const errorId = useId();
   return (
     <>
@@ -79,9 +36,10 @@ export function ScheduledInstantField({ label, value, timeZone, onChange, onTime
         label={label}
         showLabel
         required
-        disabled={disabled || !zoneValid}
+        disabled={disabled || !timeZone}
         field={{ kind: "instant", value }}
-        timeZone={zoneValid ? zone : null}
+        timeZone={timeZone}
+        onUnresolvedChange={setUnresolved}
         {...(error && { "aria-describedby": errorId })}
         onChange={(field) => {
           if (field.kind === "instant") onChange(field.value);
@@ -92,13 +50,12 @@ export function ScheduledInstantField({ label, value, timeZone, onChange, onTime
           {error}
         </p>
       ) : null}
-      <ScheduleSummary
-        summary={timeZone === null ? "正在读取工作台时区…" : describeScheduledInstant(value, zone)}
-        timeZone={timeZone ?? ""}
-        onTimeZoneChange={onTimeZoneChange}
-        disabled={disabled}
-        {...(timeZone !== null && !zoneValid && { error: "请输入有效的时区。" })}
-      />
+      {timeZone && !unresolved ? (
+        <>
+          <ScheduleSummary summary={describeScheduledInstant(value, timeZone)} />
+          {value ? <p className="muted">下次触发 · <time dateTime={value}>{new Intl.DateTimeFormat("zh-CN", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }).format(new Date(value))} UTC</time></p> : null}
+        </>
+      ) : null}
     </>
   );
 }

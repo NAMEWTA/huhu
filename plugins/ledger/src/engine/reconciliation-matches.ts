@@ -47,7 +47,7 @@ export function duplicateCandidates(state: BookState, options: z.infer<typeof Du
   for (const row of filteredRecords(state, options.filters)) {
     if (occupied.has(row.id)) continue;
     const time = Date.parse(row.occurredAt);
-    const timestamp = options.precision === "minute" ? Math.floor(time / 60_000) : options.precision === "second" ? Math.floor(time / 1000) : options.precision === "day" ? ledgerBusinessDate(row.occurredAt, state.book.timeZone) : null;
+    const timestamp = options.precision === "minute" ? Math.floor(time / 60_000) : options.precision === "second" ? Math.floor(time / 1000) : options.precision === "day" ? ledgerBusinessDate(row.occurredAt, state.zone) : null;
     const account = !options.sameAccount ? null : row.type === "transfer" ? [row.fromAccountId, row.toAccountId] : row.accountId;
     const key = canonicalJson([timestamp, monetaryShape(row), account, options.samePayee ? normalize(row.payee) : null]);
     const groups = buckets.get(key) ?? [];

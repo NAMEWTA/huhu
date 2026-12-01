@@ -11,15 +11,14 @@ export interface CronScheduleDraft {
   time: string;
   days: readonly number[];
   custom: string;
-  zone: string;
 }
 
 const workdays = [1, 2, 3, 4, 5] as const;
 const isCronInterval = (value: number) => minuteIntervals.some((minutes) => minutes === value);
 
-export function scheduleDraft(cron: string, zone: string): CronScheduleDraft {
+export function scheduleDraft(cron: string): CronScheduleDraft {
   const custom = cron.trim();
-  const initial: CronScheduleDraft = { preset: "custom", minutes: 5, time: "09:00", days: [1], custom, zone };
+  const initial: CronScheduleDraft = { preset: "custom", minutes: 5, time: "09:00", days: [1], custom };
   const interval = intervalMinutes(custom);
   if (interval !== null) return { ...initial, preset: "minutes", minutes: interval, custom: "" };
   const minuteStep = /^\*\/(\d+) \* \* \* \*$/.exec(custom);
@@ -56,8 +55,8 @@ export function cronFor({ preset, time, custom, days, minutes }: CronScheduleDra
   }
 }
 
-export function describeCron(expression: string, zone: string): string {
-  const { preset, time, minutes, days } = scheduleDraft(expression, zone);
+export function describeCron(expression: string, zone?: string | null): string {
+  const { preset, time, minutes, days } = scheduleDraft(expression);
   const dayList = [...days].sort();
   const schedule =
     preset === "minutes"
@@ -67,5 +66,5 @@ export function describeCron(expression: string, zone: string): string {
         : preset === "weekly"
           ? `${dayList.join(",") === workdays.join(",") ? "每个工作日" : `每周${dayList.map((day) => weekdays[day]?.slice(1)).join("、")}`} ${time}`
           : "按自定义日程";
-  return `${schedule}（${zone}）`;
+  return zone ? `${schedule}（${zone}）` : schedule;
 }

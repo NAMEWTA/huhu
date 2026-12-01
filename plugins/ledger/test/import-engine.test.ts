@@ -27,12 +27,11 @@ const confirm = (preview: ImportPreview, ids = preview.rows.filter(({ state }) =
 async function setup(zone = "Asia/Taipei") {
   const directory = mkdtempSync(path.join(tmpdir(), "huhu-ledger-imports-"));
   cleanup.push(() => rmSync(directory, { recursive: true, force: true }));
-  const engine = await ledgerEngine(directory);
+  const engine = await ledgerEngine(directory, false, undefined, { zone: () => zone });
   cleanup.push(engine.close);
   const book = await engine.call<Book>("ledger.books.create", {
     name: "账单",
     defaultCurrency: "CNY",
-    timeZone: zone,
     firstAccount: { name: "银行" },
   });
   const view = () => engine.call<AccountsView>("ledger.accounts.list", { bookId: book.id });

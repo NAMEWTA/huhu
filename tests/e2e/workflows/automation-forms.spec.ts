@@ -150,7 +150,7 @@ test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实�
       expect.objectContaining({
         title: "收件箱整理提醒",
         intent: "paused",
-        trigger: { kind: "cron", expression: "0 9 * * *", zone: "Asia/Taipei" },
+        trigger: { kind: "cron", expression: "0 9 * * *" },
       }),
     );
 
@@ -165,6 +165,43 @@ test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实�
     await expect(reminder).toBeHidden();
     const taskPlans = await call<{ plans: unknown[] }>(page, "automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: task.id } } });
     expect(taskPlans.plans).toContainEqual(expect.objectContaining({ intent: "paused", trigger: expect.objectContaining({ kind: "once", scheduledFor: "2099-04-10T01:00:00.000Z" }) }));
+  } finally {
+    await close();
+  }
+});
+
+test("P02 设置变更重排未来计划且发生项唯一", async () => {
+  test.setTimeout(75_000);
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const setZone = (zone: string) => call(page, "settings.update", { patch: { dateTime: { zone } } });
+    const cronAt = (date: Date) => `${date.getUTCSeconds()} ${date.getUTCMinutes()} ${date.getUTCHours()} * * *`;
+    await setZone("UTC");
+    const oldSlot = new Date(Math.ceil((Date.now() + 12_000) / 1000) * 1000);
+    const draft = await call<{ id: string; version: string }>(page, "automations.create", {
+      title: "切区验证",
+      trigger: { preset: "custom", cron: cronAt(oldSlot) },
+      action: { kind: "reminder", mode: "notification", text: "切区验证" },
+    });
+    const rule = await call<typeof draft>(page, "automations.setEnabled", { id: draft.id, enabled: true, expectedVersion: draft.version });
+    const preview = () => call<{ next: string[] }>(page, "automations.preview", { id: rule.id });
+    const activations = async () => (await call<{ ruleId: string; scheduledFor: string }[]>(page, "automations.activations", {})).filter(({ ruleId }) => ruleId === rule.id);
+    expect((await preview()).next[0]).toBe(oldSlot.toISOString());
+    await setZone("Asia/Taipei");
+    const nextAt = new Date(oldSlot.getTime() + 16 * 60 * 60_000).toISOString();
+    expect((await preview()).next[0]).toBe(nextAt);
+    expect(await call(page, "automations.plans.read", { planId: rule.id })).toMatchObject({ nextAt });
+    await expect.poll(Date.now, { timeout: 20_000 }).toBeGreaterThan(oldSlot.getTime() + 500);
+    expect(await activations()).toEqual([]);
+
+    const slot = new Date(Math.ceil((Date.now() + 10_000) / 1000) * 1000);
+    const local = new Date(slot.getTime() + 8 * 60 * 60_000);
+    await call(page, "automations.update", { id: rule.id, expectedVersion: rule.version, patch: { trigger: { preset: "custom", cron: cronAt(local) } } });
+    await setZone("Asia/Taipei");
+    await expect.poll(activations, { timeout: 20_000 }).toMatchObject([{ ruleId: rule.id, scheduledFor: slot.toISOString() }]);
+    await setZone("UTC");
+    expect(await activations()).toMatchObject([{ ruleId: rule.id, scheduledFor: slot.toISOString() }]);
   } finally {
     await close();
   }

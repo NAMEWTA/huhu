@@ -106,7 +106,7 @@ describe("Scheduler", () => {
       expect(first.active()).toEqual(["m"]);
       first.stop();
       restarted.sync([saved]);
-      expect(activate).toHaveBeenCalledExactlyOnceWith("m", slot, "schedule");
+      expect(activate).toHaveBeenCalledExactlyOnceWith("m", slot, "schedule", expect.any(Function));
     } finally {
       first.stop();
       restarted.stop();
@@ -226,6 +226,51 @@ test("90 分钟在线触发、重启补跑和预览共用跨夏令时的计划�
     expect(calls).toEqual(expected);
   } finally {
     scheduler.stop();
+    vi.useRealTimers();
+  }
+});
+
+test("00:15 规则切到台北时重建未来触发，重启只补切区后宽限内的最近一次", async () => {
+  vi.useFakeTimers();
+  const boundary = new Date("2026-12-01T16:30:00Z");
+  const firstTaipei = new Date("2026-12-02T16:15:00Z");
+  const prior = new Date("2026-11-30T00:15:00Z");
+  const cron = "15 0 * * *";
+  const rule = { id: "daily", cron, enabled: true, zone: "UTC", missedRunGraceMinutes: 30 };
+  const taipei = { ...rule, zone: "Asia/Taipei" };
+  const calls: string[] = [];
+  let last = prior;
+  const makeScheduler = () => new Scheduler({
+    activate: (_id, instant) => {
+      calls.push(instant.toISOString());
+      last = instant;
+    },
+    lastActivatedFor: () => last,
+    now: () => new Date(),
+  });
+  const live = makeScheduler();
+  const restarted = makeScheduler();
+  try {
+    vi.setSystemTime(new Date("2026-12-01T16:00:00Z"));
+    live.sync([rule]);
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    live.sync([taipei], boundary.toISOString());
+    live.sync([taipei], boundary.toISOString());
+    expect(nextRuns(cron, taipei.zone, 1)).toEqual([firstTaipei.toISOString()]);
+    expect(calls).toEqual([]);
+    await vi.advanceTimersByTimeAsync(Date.parse("2026-12-02T00:15:01Z") - Date.now());
+    expect(calls).toEqual([]);
+    live.stop();
+
+    vi.setSystemTime(new Date(firstTaipei.getTime() + 10 * 60_000));
+    restarted.sync([taipei], boundary.toISOString());
+    expect(calls).toEqual([firstTaipei.toISOString()]);
+    restarted.stop();
+    restarted.sync([taipei], boundary.toISOString());
+    expect(calls).toEqual([firstTaipei.toISOString()]);
+  } finally {
+    live.stop();
+    restarted.stop();
     vi.useRealTimers();
   }
 });

@@ -237,7 +237,7 @@ export function RecordsSection({
       <form key={formVersion} className="ledger-record-filters" aria-label="筛选流水" onSubmit={applyFilters}>
         <div className="hu-toolbar">
           <input type="search" aria-label="搜索流水" placeholder="搜索备注、交易方…" name="query" maxLength={500} />
-          <CalendarDateRangeField label="流水期间" timeZone={book.timeZone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />
+          <CalendarDateRangeField label="流水期间" timeZone={view.zone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />
           <RecordFilterPicker label="类型" options={typeOptions} value={filters.types ?? []} onChange={(types) => changePicked("types", types)} />
           <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={filters.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
         </div>

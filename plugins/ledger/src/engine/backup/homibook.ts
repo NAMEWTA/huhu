@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { errors, LedgerCurrency, LedgerMinorUnits, LedgerRecord, ledgerBusinessDate, ledgerDecimalToMinor, type LedgerRecord as RecordRow } from "@huhu/contracts";
+import { errors, LedgerCurrency, LedgerMinorUnits, LedgerRecord, ledgerBusinessDate, ledgerDecimalToMinor, ledgerSourceTime, type LedgerRecord as RecordRow } from "@huhu/contracts";
 import { z } from "zod";
 import type { BackupDecision, BackupIssue, BackupModule, InspectBackup } from "../../shared/backups.js";
 import { Budget } from "../../shared/budgets.js";
 import { Attachment, maxAttachmentBytes } from "../../shared/entries.js";
 import { ImportMapping } from "../../shared/imports.js";
-import { stateSchema, type BookState } from "../store.js";
+import { stateSchema, type StoredBookState } from "../store.js";
 import { archiveJson } from "./archive-json.js";
 import type { PreparedBackup } from "./index.js";
 import { restoreHomibookCycles } from "./homibook-cycles.js";
@@ -82,7 +82,22 @@ function tags(value: string | undefined) {
   }
 }
 
-export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManifest: unknown, input: z.infer<typeof InspectBackup>): PreparedBackup {
+export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManifest: unknown, input: z.infer<typeof InspectBackup>, timeZone: string): PreparedBackup {
+  const sourceTimeZone = input.sourceTimeZone ?? timeZone;
+  function sourceDates(row: Record<string, unknown>, ...fields: string[]) {
+    const result = { ...row };
+    for (const field of fields) {
+      const value = row[field];
+      if (typeof value !== "string" || instant.safeParse(value).success) continue;
+      try {
+        const parsed = ledgerSourceTime(value.replace(" ", "T"), sourceTimeZone, timeZone);
+        if (parsed.state === "ready") result[field] = parsed.occurredAt;
+      } catch {
+        // The table schema reports malformed timestamps through its existing row diagnostics.
+      }
+    }
+    return result;
+  }
   const { modules: sourceModules } = manifestSchema.parse(rawManifest);
   const recordsIncluded = sourceModules.includes("record");
   const budgetsIncluded = sourceModules.includes("budget");
@@ -93,16 +108,14 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
     .array(bookSchema)
     .min(1)
     .max(200)
-    .parse(rows(files, "accountBook", true));
+    .parse(rows(files, "accountBook", true).map((row) => sourceDates(row, "createdAt")));
   const selected = input.sourceBookId ? sourceBooks.find(({ id }) => id === input.sourceBookId) : sourceBooks[0];
   if (!selected) throw errors.notFound("数据包中没有所选 HomiBook 账本");
-  const timeZone = input.timeZone;
-  if (!timeZone) throw errors.invalidInput("请选择 HomiBook 账本的业务时区");
   const bookId = randomUUID();
-  const state = stateSchema.parse({ book: { id: bookId, name: selected.name.slice(0, 100), status: "active", schemaVersion: 1, revision: randomUUID(), defaultCurrency: "CNY", timeZone }, accounts: [], bases: [], records: [] });
+  const state = stateSchema.parse({ book: { id: bookId, name: selected.name.slice(0, 100), status: "active", schemaVersion: 1, revision: randomUUID(), defaultCurrency: "CNY" }, accounts: [], bases: [], records: [] });
   const issues: BackupIssue[] = [];
   const flags = new Map<string, string>();
-  const accountBySource = new Map<string, BookState["accounts"][number]>();
+  const accountBySource = new Map<string, StoredBookState["accounts"][number]>();
   const initial = new Map<string, { openingMinor: string; date: string }>();
   const recordsBySource = new Map<string, RecordRow>();
   const attachmentBytes = new Map<string, Uint8Array>();
@@ -135,7 +148,7 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
   }
 
   for (const raw of rows(files, "account", true).filter((row) => row.accountBookId === selected.id)) {
-    const parsed = accountSchema.safeParse(raw);
+    const parsed = accountSchema.safeParse(sourceDates(raw, "createdAt", "deletedAt"));
     try {
       if (!parsed.success) throw errors.invalidInput("账户名称、币种或字段无效");
       const row = parsed.data;
@@ -173,7 +186,7 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
   for (const raw of (recordsIncluded ? rows(files, "record", true) : []).filter((row) => row.accountBookId === selected.id)) {
     const label = String(raw.id ?? "流水");
     try {
-      const row = recordSchema.parse(raw);
+      const row = recordSchema.parse(sourceDates(raw, "date", "offsetAt"));
       if (recordsBySource.has(row.id)) throw errors.invalidInput("流水 ID 重复");
       const account = accountBySource.get(row.type === "TRANSFER" ? (row.fromAccountId ?? "") : row.accountId);
       const target = row.type === "TRANSFER" ? accountBySource.get(row.toAccountId ?? "") : undefined;
@@ -218,7 +231,7 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
   adjustments.sort((a, b) => Date.parse(String(a.date)) - Date.parse(String(b.date)));
   for (const raw of adjustments) {
     try {
-      const row = adjustmentSchema.parse(raw);
+      const row = adjustmentSchema.parse(sourceDates(raw, "date"));
       const account = accountBySource.get(row.accountId)!;
       const at = new Date(row.date).toISOString();
       const day = ledgerBusinessDate(at, timeZone);
@@ -232,7 +245,7 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
 
   for (const raw of (budgetsIncluded ? rows(files, "budget", true) : []).filter((row) => row.accountBookId === selected.id)) {
     try {
-      const row = budgetSchema.parse(raw);
+      const row = budgetSchema.parse(sourceDates(raw, "startDate", "endDate"));
       const currency = state.book.defaultCurrency;
       const base = { name: row.name.slice(0, 100), currency, limitMinor: ledgerDecimalToMinor(row.amount, currency) };
       let definition: unknown;
@@ -297,8 +310,11 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
   if (cyclesIncluded)
     restoreHomibookCycles(
       state,
-      rows(files, "recurringTransaction", true).filter((row) => row.accountBookId === selected.id),
-      rows(files, "repaymentPlan", true),
+      timeZone,
+      rows(files, "recurringTransaction", true)
+        .filter((row) => row.accountBookId === selected.id)
+        .map((row) => sourceDates(row, "createdAt", "nextGenerateAt", "lastGeneratedAt", "loanStartDate")),
+      rows(files, "repaymentPlan", true).map((row) => sourceDates(row, "dueDate")),
       accountBySource,
       recordsBySource,
       issue,
@@ -341,6 +357,7 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
   validateBookRelations(state);
   return {
     state,
+    sourceTimeZone,
     attachments: attachmentBytes,
     issues,
     warnings,

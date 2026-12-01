@@ -16,7 +16,6 @@ test("AU16 calendar edits use one plan revision and retain overdue dates from th
     const book = await engine.call<Book>("ledger.books.create", {
       name: "改期账本",
       defaultCurrency: "CNY",
-      timeZone: "Asia/Taipei",
       firstAccount: { name: "账户" },
     });
     const key = { bookId: book.id };
@@ -66,7 +65,6 @@ test("L7 catch-up preserves original business dates, skips disabled windows, and
     const book = await engine.call<Book>("ledger.books.create", {
       name: "固定账本",
       defaultCurrency: "CNY",
-      timeZone: "Asia/Taipei",
       firstAccount: { name: "账户" },
     });
     const key = { bookId: book.id };
@@ -76,7 +74,7 @@ test("L7 catch-up preserves original business dates, skips disabled windows, and
     const rule = { id: randomUUID(), title: "月末订阅", type: "expense", accountId, currency: "CNY", amountMinor: "123", startOn: "2026-01-31", frequency: "monthly", memo: null };
     const create = { ...(await revision()), rule };
     const row = await engine.call<RecurringRow>("ledger.recurring.create", create);
-    expect(row.plan).toMatchObject({ intent: "paused", businessSchedule: { zone: "Asia/Taipei" } });
+    expect(row.plan).toMatchObject({ intent: "paused", businessSchedule: { label: expect.any(String) } });
     expect(await engine.call("ledger.recurring.create", create)).toEqual(row);
     const planId = row.rule.planId;
     const intent = (value: "enabled" | "paused") =>
@@ -155,6 +153,46 @@ test("L7 catch-up preserves original business dates, skips disabled windows, and
     expect(engine.periodic!.read(planId)?.availability).toMatchObject({ state: "blocked", reason: "plugin-disabled" });
     await engine.plugins.enable("ledger");
     expect(await periods()).toHaveLength(3);
+  } finally {
+    await engine.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("固定收支切区后只重建未来期次，已入账发生保留原时间与身份", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-ledger-calendar-zone-"));
+  let now = Date.parse("2026-11-30T12:00:00Z");
+  let zone = "UTC";
+  let boundary: string | undefined;
+  const engine = await ledgerEngine(root, false, { now: () => now }, { zone: () => zone, zoneChangedAt: () => boundary });
+  try {
+    const book = await engine.call<Book>("ledger.books.create", { name: "切区固定收支", defaultCurrency: "CNY", firstAccount: { name: "账户" } });
+    const ref = { bookId: book.id };
+    const { accounts } = await engine.call<AccountsView>("ledger.accounts.list", ref);
+    const rule = { id: randomUUID(), title: "每日支出", type: "expense", accountId: accounts[0]!.id, currency: "CNY", amountMinor: "123", startOn: "2026-12-01", frequency: "daily", memo: null };
+    const { plan } = await engine.call<RecurringRow>("ledger.recurring.create", { ...ref, expectedRevision: book.revision, rule });
+    const periodic = engine.periodic!;
+    const planId = plan!.planId;
+    const enabled = await periodic.change({ change: "set-intent", intent: "enabled", planId, expectedRevision: plan!.revision, intentId: randomUUID() }, new AbortController().signal);
+    const periods = async () => (await engine.call<RecurringList>("ledger.recurring.list", ref)).rows[0]!.periods;
+    now = Date.parse("2026-12-01T00:00:00Z");
+    await periodic.tick();
+    await expect.poll(periods).toHaveLength(1);
+    await expect.poll(() => periodic.read(planId)?.lastOccurrence?.state).toBe("completed");
+    const [accepted] = await periods();
+    await periodic.tick();
+    now = Date.parse("2026-12-01T16:30:00Z");
+    boundary = new Date(now).toISOString();
+    zone = "Asia/Taipei";
+    periodic.timeZoneChanged();
+    await periodic.tick();
+    expect(periodic.read(planId)).toMatchObject({ revision: enabled.revision, nextAt: "2026-12-02T16:00:00.000Z" });
+    now = Date.parse("2026-12-02T00:00:01Z");
+    await periodic.tick();
+    expect(await periods()).toEqual([accepted]);
+    now = Date.parse("2026-12-02T16:00:00Z");
+    await periodic.tick();
+    await expect.poll(periods).toMatchObject([{ date: "2026-12-03", state: "generated", scheduledAt: "2026-12-02T16:00:00.000Z" }, accepted]);
   } finally {
     await engine.close();
     rmSync(root, { recursive: true, force: true });

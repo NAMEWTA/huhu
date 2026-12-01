@@ -1,6 +1,6 @@
 import type { ArchiveDto } from "@huhu/contracts";
 import { Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
-import { useCapability } from "@huhu/workbench";
+import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
@@ -258,6 +258,7 @@ export function PeriodReview({ book, readOnly, initial, currencies, close, openR
   const formId = useId();
   const notes = useNotesState();
   const action = useLedgerAction();
+  const settings = useWorkbenchTimeZone();
   const [fields, setFields] = useState(initial);
   const [draft, setDraft] = useState<z.infer<typeof ReviewDraft> & { query: ReviewQuery }>();
   const [name, setName] = useState("");
@@ -272,6 +273,7 @@ export function PeriodReview({ book, readOnly, initial, currencies, close, openR
   }
   async function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!settings.zone) return;
     const query = ReportQuery.safeParse({ ...fields, bookId: book.id, currency: fields.currency || undefined });
     if (!query.success) {
       action.setError("请选择顺序正确且不超过 366 天的期间。");
@@ -325,8 +327,9 @@ export function PeriodReview({ book, readOnly, initial, currencies, close, openR
         <form className="hu-stack" aria-label="选择复盘期间" onSubmit={preview}>
           <fieldset disabled={busy || !!result}>
             <div className="ledger-budget-fields-grid">
-              <CalendarDateField label="复盘开始日期" showLabel timeZone={book.timeZone} disabled={busy || !!result} value={fields.from || null} required onChange={(value) => change({ from: value ?? "" })} />
-              <CalendarDateField label="复盘结束日期" showLabel timeZone={book.timeZone} disabled={busy || !!result} value={fields.to || null} required onChange={(value) => change({ to: value ?? "" })} />
+              <WorkbenchTimeZoneStatus status={settings} />
+              <CalendarDateField label="复盘开始日期" showLabel {...(settings.zone && { timeZone: settings.zone })} disabled={busy || !!result || !settings.zone} value={fields.from || null} required onChange={(value) => change({ from: value ?? "" })} />
+              <CalendarDateField label="复盘结束日期" showLabel {...(settings.zone && { timeZone: settings.zone })} disabled={busy || !!result || !settings.zone} value={fields.to || null} required onChange={(value) => change({ to: value ?? "" })} />
               <LedgerField label="复盘币种">
                 <Select value={fields.currency} onChange={(event) => change({ currency: event.currentTarget.value })}>
                   <option value="">分别汇总所有币种</option>

@@ -21,7 +21,6 @@ async function setup() {
   const book = await engine.call<Book>("ledger.books.create", {
     name: "预算夹具",
     defaultCurrency: "CNY",
-    timeZone: "Asia/Taipei",
     firstAccount: { name: "银行" },
   });
   const ref = { bookId: book.id };

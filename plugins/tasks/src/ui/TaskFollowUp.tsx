@@ -1,6 +1,6 @@
 import type { TaskDto, TaskFollowUpView as FollowUp } from "@huhu/contracts";
-import { Button, Dialog, FormDialog, ScheduledInstantField, isScheduleTimeZone } from "@huhu/ui";
-import { AutomationPlanLink, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
+import { Button, Dialog, FormDialog, ScheduledInstantField } from "@huhu/ui";
+import { AutomationPlanLink, useCapability, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useState, type FormEvent } from "react";
 
 const stateText: Record<FollowUp["state"], string> = {
@@ -18,10 +18,12 @@ const skipReasons: Record<string, string> = {
   target_unavailable: "原会话当前无法接收跟进。",
 };
 
-export function TaskFollowUp({ task, zone, onNavigate }: { task: TaskDto; zone: string | undefined; onNavigate: ModuleProps["onNavigate"] }) {
+export function TaskFollowUp({ task, onNavigate }: { task: TaskDto; onNavigate: ModuleProps["onNavigate"] }) {
   const engine = useEngine();
+  const settings = useWorkbenchTimeZone();
+  const { zone } = settings;
   const followUp = useCapability<FollowUp | null>("automations.followUps.get", { taskId: task.id });
-  const [editor, setEditor] = useState<{ open: boolean; generation: number; zone: string; initial: string | number } | null>(null);
+  const [editor, setEditor] = useState<{ open: boolean; generation: number; initial: string | number } | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [revision, setRevision] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -29,7 +31,7 @@ export function TaskFollowUp({ task, zone, onNavigate }: { task: TaskDto; zone: 
   const [busy, setBusy] = useState(false);
   const row = followUp.data;
   const canChange = !task.readOnly && !followUp.error && row !== undefined;
-  const canSchedule = canChange && task.status !== "completed" && zone !== undefined;
+  const canSchedule = canChange && task.status !== "completed";
   const active = row?.state === "scheduled" || row?.state === "paused" || row?.state === "needs_confirmation";
 
   function closeEditor() {
@@ -58,9 +60,9 @@ export function TaskFollowUp({ task, zone, onNavigate }: { task: TaskDto; zone: 
     setRevision(row?.revision ?? null);
     setError("");
     setNotice("");
-    if (mode === "edit" && zone) {
+    if (mode === "edit") {
       const initial = (active ? row?.scheduledFor : undefined) ?? Date.now() + 3_600_000;
-      setEditor((current) => ({ open: true, generation: (current?.generation ?? 0) + 1, zone, initial }));
+      setEditor((current) => ({ open: true, generation: (current?.generation ?? 0) + 1, initial }));
     }
     setConfirmCancel(mode === "cancel");
   }
@@ -70,7 +72,7 @@ export function TaskFollowUp({ task, zone, onNavigate }: { task: TaskDto; zone: 
       <h3>一次性跟进</h3>
       {row ? (
         <p>
-          <time dateTime={row.scheduledFor}>{new Date(row.scheduledFor).toLocaleString(undefined, zone ? { timeZone: zone } : {})}</time> · {stateText[row.state]}
+          <time dateTime={row.scheduledFor}>{zone ? new Date(row.scheduledFor).toLocaleString(undefined, { timeZone: zone }) : row.scheduledFor}</time> · {stateText[row.state]}
           {row.reason && skipReasons[row.reason] ? ` · ${skipReasons[row.reason]}` : null}
         </p>
       ) : null}
@@ -82,7 +84,7 @@ export function TaskFollowUp({ task, zone, onNavigate }: { task: TaskDto; zone: 
         {canChange && active ? <Button onClick={() => showDialog("cancel")}>取消跟进</Button> : null}
       </div>
       {editor ? (
-        <FollowUpEditor key={editor.generation} open={editor.open} zone={editor.zone} title={task.title} initial={editor.initial} busy={busy} error={error} onClose={() => !busy && closeEditor()} onSave={(instant) => void save(instant)} />
+        <FollowUpEditor key={editor.generation} open={editor.open} settings={settings} title={task.title} initial={editor.initial} busy={busy} error={error} onClose={() => !busy && closeEditor()} onSave={(instant) => void save(instant)} />
       ) : null}
       <Dialog
         open={confirmCancel}
@@ -106,11 +108,11 @@ export function TaskFollowUp({ task, zone, onNavigate }: { task: TaskDto; zone: 
   );
 }
 
-function FollowUpEditor({ open, zone, title, initial, busy, error, onClose, onSave }: { open: boolean; zone: string; title: string; initial: string | number; busy: boolean; error: string; onClose(): void; onSave(instant: string): void }) {
+function FollowUpEditor({ open, settings, title, initial, busy, error, onClose, onSave }: { open: boolean; settings: ReturnType<typeof useWorkbenchTimeZone>; title: string; initial: string | number; busy: boolean; error: string; onClose(): void; onSave(instant: string): void }) {
   const [instant, setInstant] = useState<string | null>(() => (typeof initial === "number" ? new Date(Math.floor(initial / 60_000) * 60_000).toISOString() : initial));
   const [invalid, setInvalid] = useState("");
-  const [timeZone, setTimeZone] = useState(zone);
-  const zoneValid = isScheduleTimeZone(timeZone);
+  const { zone: timeZone } = settings;
+  const zoneValid = timeZone !== null;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -138,12 +140,12 @@ function FollowUpEditor({ open, zone, title, initial, busy, error, onClose, onSa
       aside={
         <>
           <h3>何时</h3>
+          <WorkbenchTimeZoneStatus status={settings} />
           <ScheduledInstantField
             label="跟进时间"
             disabled={busy}
             value={instant}
             timeZone={timeZone}
-            onTimeZoneChange={setTimeZone}
             error={invalid}
             onChange={(next) => {
               setInstant(next);

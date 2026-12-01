@@ -15,7 +15,6 @@ import { LedgerBackupsSection } from "./Backups.js";
 import { bookVersion as version, currencies, LedgerField, useLedgerAction } from "./primitives.js";
 import "./ledger.css";
 
-const zones = ["Asia/Taipei", "Asia/Shanghai", "America/New_York", "UTC"];
 const ledgerSections = [
   { id: "overview", label: "总览", icon: <LayoutDashboard size={16} aria-hidden /> },
   { id: "records", label: "流水", icon: <List size={16} aria-hidden /> },
@@ -95,7 +94,6 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
       const book = await run<Book>("ledger.books.create", {
         name: form.get("name"),
         defaultCurrency: form.get("currency"),
-        timeZone: form.get("zone"),
         firstAccount: { name: form.get("account") },
       });
       if (!book) return;
@@ -208,8 +206,6 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
                   <dl className="ledger-book-details">
                     <dt>默认币种</dt>
                     <dd>{book.defaultCurrency}</dd>
-                    <dt>业务时区</dt>
-                    <dd>{book.timeZone}</dd>
                     <dt>状态</dt>
                     <dd>{book.status === "archived" ? "已归档" : "使用中"}</dd>
                   </dl>
@@ -279,7 +275,7 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
       {editor && (
         <Dialog
           open
-          title={editor.mode === "create" ? "创建账本" : editor.mode === "rename" ? "重命名账本" : "删除账本"}
+          title={editor.mode === "create" ? "新建账本" : editor.mode === "rename" ? "重命名账本" : "删除账本"}
           onClose={() => {
             if (!working) setEditor(undefined);
           }}
@@ -320,17 +316,9 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
                         ))}
                       </Select>
                     </LedgerField>
-                    <LedgerField label="业务时区">
-                      <Select name="zone" defaultValue="Asia/Taipei">
-                        {zones.map((value) => (
-                          <option key={value}>{value}</option>
-                        ))}
-                      </Select>
-                    </LedgerField>
                     <LedgerField label="首个资金账户">
-                      <input name="account" maxLength={100} required placeholder="例如银行账户" />
+                      <input name="account" maxLength={100} required placeholder="例如银行卡" />
                     </LedgerField>
-                    <p className="small muted">账本始终以保存的业务时区归集日期。</p>
                   </>
                 )}
               </>

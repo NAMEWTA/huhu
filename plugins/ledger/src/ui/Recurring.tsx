@@ -58,6 +58,7 @@ export function LedgerRecurringPage({
   const writable = !readOnly && book.status === "active";
   const formAccounts = accounts.data?.accounts.filter(({ status }) => status === "active") ?? [];
   const day = accounts.data?.businessDate;
+  const zone = accounts.data?.zone;
 
   function center(plan: PlanSummary) {
     if (!onNavigate) return;
@@ -138,7 +139,7 @@ export function LedgerRecurringPage({
           onChange={setCycleTab}
         />
       }
-      toolbarEnd={<span className="muted">{book.timeZone}</span>}
+      toolbarEnd={<span className="muted">{zone}</span>}
     >
       {tab === "loan" ? (
         loans
@@ -184,7 +185,7 @@ export function LedgerRecurringPage({
                     </>
                   ),
                 },
-                { id: "next", header: "下次日期", cell: ({ plan }) => (plan?.nextAt ? `下次或待补 ${ledgerBusinessDate(plan.nextAt, book.timeZone)}` : "暂无下次") },
+                { id: "next", header: "下次日期", cell: ({ plan }) => (plan?.nextAt ? `下次或待补 ${(zone ? ledgerBusinessDate(plan.nextAt, zone) : plan.nextAt)}` : "暂无下次") },
                 { id: "state", header: "状态", cell: ({ plan }) => <Badge>{plan?.intent === "enabled" ? "已启用" : plan?.intent === "deleted" ? "已删除" : plan ? "已暂停" : "计划待核对"}</Badge> },
               ]}
               rowActions={({ rule, plan, periods }) => (
@@ -323,7 +324,7 @@ export function LedgerRecurringPage({
             <LedgerField label="金额">
               <input name="amount" required inputMode="decimal" />
             </LedgerField>
-            <CalendarDateField label="起始业务日" showLabel timeZone={book.timeZone} name="date" required defaultValue={day} />
+            <CalendarDateField label="起始业务日" showLabel {...(zone && { timeZone: zone })} name="date" required defaultValue={day} />
             <LedgerField label="重复周期">
               <Select name="frequency" defaultValue="monthly">
                 {Object.entries(recurringLabels).map(([id, title]) => (
