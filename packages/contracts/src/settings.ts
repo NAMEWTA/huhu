@@ -7,7 +7,7 @@ export const DEFAULT_THEME: ThemeId = "claude";
 
 export const MAIL_PANE_WIDTHS = {
   accountWidth: { min: 220, max: 440, default: 260 },
-  contactWidth: { min: 160, max: 360, default: 208 },
+  contactWidth: { min: 160, max: 360, default: 336 },
 } as const;
 const mailDefaults = { accountWidth: MAIL_PANE_WIDTHS.accountWidth.default, contactWidth: MAIL_PANE_WIDTHS.contactWidth.default };
 

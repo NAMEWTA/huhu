@@ -1,6 +1,7 @@
 import { Banner, Button, Dialog } from "@huhu/ui";
 import type { CapabilityResult } from "@huhu/contracts";
 import { CapabilityError, createRequestId, host, useEngine, type ModuleProps } from "@huhu/workbench";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -79,6 +80,7 @@ export function MailComposer({
   const engine = useEngine();
   const titleId = useId();
   const recipientsId = useId();
+  const copiesId = useId();
   const form = useRef<HTMLFormElement>(null);
   const attachmentsId = useId();
   const senderControl = useRef<HTMLSelectElement>(null);
@@ -112,6 +114,10 @@ export function MailComposer({
   const [discard, setDiscard] = useState<"discard" | "close" | null>(null);
   const [fieldError, setFieldError] = useState<{ name: "to" | "cc" | "bcc" | "subject"; message: string } | null>(null);
   const [link, setLink] = useState<string | null>(null);
+  // 抄送/密送默认收起，把首屏留给正文；已有内容时保持展开且不可收起，避免隐藏仍会发送的收件人。
+  const [copiesOpen, setCopiesOpen] = useState(false);
+  const copiesLocked = Boolean(addresses.cc || addresses.bcc);
+  const copiesVisible = copiesOpen || copiesLocked;
   const setEdited = () => {
     dirtyRef.current = true;
     setDirty(true);
@@ -407,6 +413,34 @@ export function MailComposer({
     }
   }
 
+  function addressField({ key, label }: (typeof addressFields)[number]) {
+    return (
+      <MailField
+        key={key}
+        label={label}
+        {...(fieldError?.name === key && { error: fieldError.message, errorId: `${recipientsId}-error` })}
+        control={(id) => (
+          <input
+            id={id}
+            ref={key === "to" ? recipientControl : undefined}
+            name={key}
+            inputMode="email"
+            aria-invalid={fieldError?.name === key || undefined}
+            aria-describedby={fieldError?.name === key ? `${recipientsId} ${recipientsId}-error` : recipientsId}
+            autoCapitalize="none"
+            spellCheck={false}
+            value={addresses[key]}
+            onChange={(e) => {
+              setAddresses({ ...addresses, [key]: e.target.value });
+              setEdited();
+            }}
+          />
+        )}
+      />
+    );
+  }
+
+  const [primaryAddress, ...copyAddresses] = addressFields;
   const composerTitle = reply ? (reply.mode === "reply-all" ? "回复全部" : "回复邮件") : forward ? "转发邮件" : newTopic ? "新话题" : "写信";
   const formContent = (
     <form
@@ -499,31 +533,20 @@ export function MailComposer({
             <p id={recipientsId} className="hu-mail-help">
               多个邮箱地址用逗号分隔。
             </p>
-            <div className="hu-mail-addresses">
-              {addressFields.map(({ key, label }) => (
-                <MailField
-                  key={key}
-                  label={label}
-                  {...(fieldError?.name === key && { error: fieldError.message, errorId: `${recipientsId}-error` })}
-                  control={(id) => (
-                    <input
-                      id={id}
-                      ref={key === "to" ? recipientControl : undefined}
-                      name={key}
-                      inputMode="email"
-                      aria-invalid={fieldError?.name === key || undefined}
-                      aria-describedby={fieldError?.name === key ? `${recipientsId} ${recipientsId}-error` : recipientsId}
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      value={addresses[key]}
-                      onChange={(e) => {
-                        setAddresses({ ...addresses, [key]: e.target.value });
-                        setEdited();
-                      }}
-                    />
-                  )}
-                />
-              ))}
+            {addressField(primaryAddress)}
+            <Button
+              variant="ghost"
+              icon={copiesVisible ? ChevronDown : ChevronRight}
+              className="hu-mail-copies-toggle"
+              aria-expanded={copiesVisible}
+              aria-controls={copiesId}
+              disabled={copiesLocked}
+              onClick={() => setCopiesOpen(!copiesOpen)}
+            >
+              抄送 / 密送
+            </Button>
+            <div id={copiesId} className="hu-mail-addresses" hidden={!copiesVisible}>
+              {copiesVisible && copyAddresses.map(addressField)}
             </div>
             <MailField
               label="主题"

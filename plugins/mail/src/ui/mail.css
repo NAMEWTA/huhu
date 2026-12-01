@@ -102,6 +102,7 @@
   .hu-mail-timeline {
     flex: 1;
     min-block-size: 0;
+    min-inline-size: 0;
     overflow: auto;
     overscroll-behavior: contain;
   }
@@ -133,6 +134,30 @@
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* 窄栏优先保留搜索文字与写信入口。 */
+  .hu-mail-conversation-list {
+    container: mail-list / inline-size;
+  }
+
+  .hu-mail-conversation-scroll {
+    overflow-x: hidden;
+  }
+
+  @container mail-list (max-width: 300px) {
+    .hu-mail-search-trigger kbd {
+      display: none;
+    }
+  }
+
+  .hu-mail-copies-toggle {
+    justify-self: start;
+    margin-block-end: var(--space-2);
+  }
+
+  .hu-mail-compose-modal .hu-mail-editor [contenteditable] {
+    min-block-size: 12rem;
   }
 
   .hu-mail-search-trigger kbd {
@@ -722,14 +747,10 @@
     min-inline-size: 0;
   }
 
-  .hu-mail-addresses {
+  .hu-mail-addresses:not([hidden]) {
     display: grid;
     gap: 8px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .hu-mail-addresses > :first-child {
-    grid-column: 1 / -1;
   }
 
   .hu-mail-source {

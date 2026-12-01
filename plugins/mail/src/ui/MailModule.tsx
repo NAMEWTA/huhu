@@ -14,7 +14,7 @@ import {
   type ExitParticipant,
   type ModuleProps,
 } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, Folder, Inbox, Mail, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder, Inbox, Mail, MessageCircle, Search } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import type { DraftContent } from "../engine/draft-content.js";
 import type { ConversationMessage, ConversationMessagesPage, ConversationSummary, ConversationsPage, LocatedMessage, MailLocationTarget } from "../engine/conversations.js";
@@ -732,7 +732,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                 )}
               </section>
               <div className="hu-mail-reading-empty">
-                <EmptyState icon={Mail} title="选择一段对话" />
+                <EmptyState icon={MessageCircle} title="还没有可阅读的邮件" hint="添加邮箱后，在这里阅读和回复邮件。" />
               </div>
             </div>
           )}
