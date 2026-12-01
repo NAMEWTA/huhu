@@ -498,7 +498,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const shared = catalogEntries.filter((item) => !isKnowledge(item));
     const knowledge = catalogEntries.filter(isKnowledge);
     expect(shared).toHaveLength(55);
-    expect(knowledge).toHaveLength(47);
+    expect(knowledge).toHaveLength(48);
     expect(
       knowledge
         .filter(({ exposable }) => exposable)
