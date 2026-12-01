@@ -124,7 +124,8 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     expect(file()).toContain("status: not_started");
     expect(file()).toContain("type: human");
 
-    await page.getByTestId("task-row").getByRole("checkbox", { name: "完成任务 写发布说明" }).click();
+    await page.getByTestId("task-row").getByTestId("task-status").click();
+    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
     await expect(page.locator('section[data-group="completed"] [data-testid=task-row]')).toHaveCount(1, { timeout: 10_000 });
     await expect.poll(file).toContain("status: completed");
 

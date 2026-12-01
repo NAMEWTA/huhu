@@ -24,8 +24,6 @@ export const t = {
   completionUndone: "已撤销完成",
   statusFailed: "任务状态保存失败",
   loading: "加载中…",
-  complete: "完成任务",
-  reopen: "重新打开任务",
   agent: "Agent",
   manual: "人工",
   search: "搜索任务",

@@ -165,26 +165,9 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.hu-tw-workbench .hu-tw-completion {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 25px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  flex-shrink: 0;
-}
-.hu-tw-workbench .hu-tw-completion.is-completed {
-  color: var(--success-text);
-}
 .hu-tw-detail-toolbar .hu-icon-btn {
   width: 26px;
   height: 26px;
-}
-.hu-tw-detail-title .hu-tw-completion {
-  margin-top: 2px;
 }
 .hu-tw-detail-title .hu-badge {
   white-space: nowrap;

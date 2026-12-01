@@ -615,19 +615,6 @@ pre {
   height: 26px;
   min-height: 26px;
 }
-.hu-knowledge-task-check {
-  display: grid;
-  place-items: center;
-  color: var(--faint);
-  flex-shrink: 0;
-  padding: 0;
-  width: 20px;
-  height: 24px;
-  border-radius: 4px;
-}
-.hu-knowledge-task-check:hover {
-  color: var(--text);
-}
 .hu-knowledge-task-name {
   padding: 0;
   display: flex;

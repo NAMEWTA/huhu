@@ -1,5 +1,5 @@
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
-import { Badge, CompletionCircle, IconButton, Popover } from "@huhu/ui";
+import { Badge, IconButton, Popover } from "@huhu/ui";
 import { AlertTriangle, Bot, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, Contrast, Folder, Pencil, Trash2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { groupByDue, monthGrid, shiftMonth } from "../shared/calendar.js";
@@ -129,13 +129,6 @@ function TaskRow({
   const meta = task.due || agent || task.project || task.tags.length > 0 || task.references.length > 0;
   return (
     <li className={`tasks-task-row${selected ? " selected" : ""}${complete ? " is-completed" : ""}`} data-task-id={task.id} data-testid="task-row">
-      {task.readOnly ? (
-        <span className="tasks-completion-readonly" role="checkbox" aria-checked={complete} aria-disabled aria-label={t.statusOf(task.title)}>
-          {complete ? <CircleCheck size={18} aria-hidden /> : <CircleDashed size={18} aria-hidden />}
-        </span>
-      ) : (
-        <CompletionCircle checked={complete} pending={pending} label={`${complete ? t.reopen : t.complete} ${task.title}`} onToggle={(checked) => onStatus(task, checked ? "completed" : "not_started")} />
-      )}
       <TaskStatusMenu task={task} pending={pending} onStatus={onStatus} />
       <button type="button" className="tasks-task-name" aria-label={t.openTask(task.title)} title={task.title} onClick={onOpen}>
         <span>{task.title}</span>
