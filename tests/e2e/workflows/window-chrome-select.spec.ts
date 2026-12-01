@@ -109,6 +109,10 @@ interface SelectMetrics {
   iconMarginStart: string;
   height: number;
   midline: number;
+  /** 边框盒内上下两侧到内容盒的真实距离（边框 + 内边距），居中要求二者相等。 */
+  insetTop: number;
+  insetBottom: number;
+  width: number;
 }
 
 /** 共享层的关闭态规则读 computed style；文字与箭头的中线偏差由 Lead 在同倍率截图上量取。 */
@@ -128,6 +132,9 @@ function metrics(select: Locator): Promise<SelectMetrics> {
       iconMarginStart: icon.marginInlineStart,
       height,
       midline: top + height / 2,
+      insetTop: parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop),
+      insetBottom: parseFloat(style.borderBottomWidth) + parseFloat(style.paddingBottom),
+      width: element.getBoundingClientRect().width,
     };
   });
 }
@@ -147,13 +154,19 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     for (const select of dropdowns) {
       const measured = await metrics(select);
       if (supported) {
-        // customizable select：关闭态 inline-flex，块向居中，两向内边距对称，箭头贴末端，不再叠加原生的 25px 右留白。
-        expect(measured, measured.name).toMatchObject({ display: "inline-flex", alignItems: "center", paddingTop: 0, paddingBottom: 0, iconDisplay: "inline-flex", iconMarginStart: "auto" });
+        // customizable select：关闭态 flex 容器（Chromium 152 在 flex/grid 子项内把 inline-flex 化为 flex），块向居中，上下内边距对称，箭头贴末端，不再叠加原生的 25px 右留白。
+        // getComputedStyle 把 margin-inline-start: auto 解析为像素值，故接受 "auto" 或非负像素。
+        expect(measured, measured.name).toMatchObject({ alignItems: "center", paddingTop: 0, paddingBottom: 0 });
+        expect(measured.display, measured.name).toMatch(/^(inline-)?flex$/);
+        expect(measured.iconDisplay, measured.name).toMatch(/^(inline-)?flex$/);
+        expect(measured.iconMarginStart === "auto" || parseFloat(measured.iconMarginStart) >= 0, `${measured.name} 箭头 margin-inline-start=${measured.iconMarginStart}`).toBe(true);
         expect(measured.paddingInlineEnd, measured.name).toBeLessThan(25);
       } else {
         expect(measured.paddingInlineEnd, measured.name).toBe(25);
       }
       expect(measured.height).toBeGreaterThanOrEqual(28);
+      // 盒坐标居中：内容盒在边框盒内上下留白相等，文字与箭头（同在内容盒的块向居中 flex 行）因此落在边框盒中线。
+      expect(measured.insetTop, measured.name).toBe(measured.insetBottom);
     }
     await testInfo.attach("select-closed", { body: await type.screenshot(), contentType: "image/png" });
 
@@ -185,6 +198,33 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     await expect(due.locator('[data-segment="year"]')).toHaveAttribute("aria-valuenow", String(shownYear));
     await page.keyboard.press("Escape");
     await expect(editor).toBeHidden();
+
+    // Notes 窄容器（<=330px）的 44px 模式选择器：在同一容器查询下实测盒坐标，而不是只看宽容器下的普通选择框。
+    const narrow = await page.evaluate(() => {
+      const host = document.createElement("div");
+      host.style.cssText = "container: notes-doc / inline-size; width: 300px; position: fixed; inset-block-start: 8px; inset-inline-start: 8px;";
+      host.innerHTML = '<div class="hu-knowledge-document-toolbar"><select class="notes-toolbar-mode-select" aria-label="窄容器模式"><option>编辑</option><option>预览</option></select></div>';
+      document.body.append(host);
+      const select = host.querySelector("select")!;
+      const style = getComputedStyle(select);
+      const box = select.getBoundingClientRect();
+      const result = {
+        display: style.display,
+        alignItems: style.alignItems,
+        width: box.width,
+        height: box.height,
+        insetTop: parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop),
+        insetBottom: parseFloat(style.borderBottomWidth) + parseFloat(style.paddingBottom),
+        overflowX: select.scrollWidth - select.clientWidth,
+      };
+      host.remove();
+      return result;
+    });
+    expect(narrow.display).not.toBe("none");
+    expect(narrow.width).toBe(44);
+    expect(narrow.height).toBeGreaterThanOrEqual(28);
+    expect(narrow.insetTop).toBe(narrow.insetBottom);
+    if (supported) expect(narrow.alignItems).toBe("center");
 
     // 原生回退路径：同一类名的选择框在表单中键盘改值、聚焦、提交。
     const submitted = await page.evaluate(() => {
