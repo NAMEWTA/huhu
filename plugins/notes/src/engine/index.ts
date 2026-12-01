@@ -31,7 +31,7 @@ import { knowledgeModelDescriptors, type KnowledgeModelHost } from "./knowledge/
 import { registerWiki, wikiDescriptors } from "./wiki/capabilities.js";
 import { WikiReader } from "./wiki/read.js";
 
-export { NotesService } from "./service.js";
+export { NotesService, readConvertedDocumentId } from "./service.js";
 export { ArchivesService } from "./archives/service.js";
 export { CommentsService } from "./comments/service.js";
 export { KnowledgeCatalog } from "./knowledge/catalog.js";

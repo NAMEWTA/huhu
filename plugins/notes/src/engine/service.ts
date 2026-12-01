@@ -8,7 +8,6 @@ import { z } from "zod";
 import { dailyNotePath } from "../shared/daily.js";
 import {
   folderNoteDir,
-  inboxDocumentReceiptPath,
   normalizeRelPath,
   parseFrontmatter,
   readAsset,
@@ -43,8 +42,20 @@ export interface NotesDeps {
 const IDENTITIES = ".huhu/notes/identities.json";
 const FOLDERS = ".huhu/notes/folders.json";
 const FAVORITES = ".huhu/notes/favorites.json";
+const documentReceipt = z.object({ id: z.string(), path: z.string() });
+const conversionIdSchema = z.uuid();
+
+function inboxDocumentReceiptPath(id: string): string {
+  if (!conversionIdSchema.safeParse(id).success) throw errors.invalidInput("无效的收件转换标识");
+  return `.huhu/inbox-conversions/${id}.json`;
+}
+
+export function readConvertedDocumentId(files: VaultFiles, id: string): string | null {
+  const receipt = files.read(inboxDocumentReceiptPath(id));
+  return receipt ? documentReceipt.parse(JSON.parse(receipt.bytes.toString("utf8"))).id : null;
+}
+
 /** 仅文件树视图隐藏的路径规则（目录规则作用于整棵子树）；搜索、`@`、双链、已打开标签不使用（OP-D11）。 */
-const LEGACY_HIDDEN_PATHS = ".huhu/notes/hidden-paths.json";
 interface NotesPreferences {
   hiddenPaths: string[];
 }
@@ -140,20 +151,13 @@ export class NotesService {
   private relativeStatePath(file: string): string {
     return hostPath.relative(this.d.files.root, file).split(hostPath.sep).join("/");
   }
-  /** 优先读新偏好，旧格式在下一次偏好写入（含内部移动）时迁移。 */
   hiddenPaths(): string[] {
-    const file = this.preferencesFile();
-    let raw: unknown;
-    if (existsSync(file)) {
-      try {
-        raw = (JSON.parse(readFileSync(file, "utf8")) as Partial<NotesPreferences>).hiddenPaths;
-      } catch {
-        return [];
-      }
-    } else {
-      raw = this.readJson<unknown>(LEGACY_HIDDEN_PATHS, []);
+    try {
+      const { hiddenPaths } = JSON.parse(readFileSync(this.preferencesFile(), "utf8")) as Partial<NotesPreferences>;
+      return Array.isArray(hiddenPaths) ? hiddenPaths.filter((entry): entry is string => typeof entry === "string") : [];
+    } catch {
+      return [];
     }
-    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
   }
   hiddenPreferences(): { hiddenPaths: string[]; version: string } {
     const hiddenPaths = this.hiddenPaths();

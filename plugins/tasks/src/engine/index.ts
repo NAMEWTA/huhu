@@ -42,7 +42,7 @@ import { GitHubDeliveries, resultDeliveryDescriptors, TaskMailDeliveries } from 
 import { ResponseActor } from "./response-actor.js";
 import { agentDispatchBlocker, TasksService } from "./service.js";
 
-export { TasksService } from "./service.js";
+export { TasksService, readConvertedTaskId } from "./service.js";
 export type { TaskDispatchExecutor } from "./dispatch.js";
 export type { TaskFollowUpDispatch, TaskRuleDispatch, TaskScheduleAdmission } from "@huhu/contracts";
 

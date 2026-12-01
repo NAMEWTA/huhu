@@ -54,6 +54,15 @@ export interface TasksDeps {
 
 const retiredTemplatePath = (id: string) => `.huhu/tasks/retired-templates/${id}.json`;
 
+export function readConvertedTaskId(repo: SemanticRepository, id: string): string | null {
+  try {
+    return repo.read("task", id).id;
+  } catch (error) {
+    if ((error as { code?: string })?.code === "NOT_FOUND") return null;
+    throw error;
+  }
+}
+
 type TaskData = {
   title: string;
   type: "human" | "agent";

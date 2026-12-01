@@ -481,8 +481,8 @@ describe("hiddenPaths（OP-D11：仅文件树隐藏的偏好）", () => {
     expect(svc.hiddenPaths()).toEqual(["a", "b"]);
   });
 
-  test("OP-D11：载入旧只含数组的规则，首次内部改名迁移并保留其余规则", async () => {
-    const { svc, root, rebuild } = await setup({ "d/a.md": "x", "solo.md": "s", ".huhu/notes/hidden-paths.json": '["d", "solo.md"]' });
+  test("OP-D11：从现行偏好读取文件树规则，内部改名只更新对应路径", async () => {
+    const { svc, root, rebuild } = await setup({ "d/a.md": "x", "solo.md": "s", ".huhu/notes/ui-preferences.json": '{"hiddenPaths":["d","solo.md"]}' });
     expect(svc.hiddenPaths()).toEqual(["d", "solo.md"]);
     await svc.rename("solo.md", "renamed");
     expect(JSON.parse(rd(root, ".huhu/notes/ui-preferences.json"))).toEqual({ hiddenPaths: ["d", "renamed.md"] });

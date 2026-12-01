@@ -15,7 +15,7 @@
 - **大文档**：超过 256 Ki 字符（`NoteDocument` 的 `LARGE_DOC_CHARS`）默认以源码模式打开，源码模式只装载 `Y.Text`、富文本表示（解析 + `Y.XmlFragment` + 桥）延后到切换时构建（`lazyRich`）；输入后的桥结算在上次耗时 > 12 ms 时推迟（补丁 P-S3-01～03）。Markdown 笔记上限 16 MiB，其它文本 1 MiB。
 - **`editor-cache` 会驱逐在屏的实例**（超过 10 个挂载）：紧凑变体（`compact-` 前缀）不缓存（补丁 P-S2c-01）。
 - **样式**：`.ok-root` 作用域与 `vendor.ok-*` 子层，见 [design-system.md](design-system.md)。
-- **资源目录**：文件树的数据源是 `vault.list`（逐目录列举，不过滤，受保护目录仅元信息）；`vault.indexEntries`（原 `vault.tree`）是平铺索引条目，给 `@` 候选 / MCP `huhu://notes/recent` / tasks 引用用；`notes.files` 已删除。`hiddenPaths`（`.huhu/notes/hidden-paths.json`，`notes.hidden.get/set`）**只用于文件树视图**，搜索 / `@` / 双链 / 已打开标签 / 评论不使用。
+- **资源目录**：文件树的数据源是 `vault.list`（逐目录列举，不过滤，受保护目录仅元信息）；`vault.indexEntries`（原 `vault.tree`）是平铺索引条目，给 `@` 候选 / MCP `huhu://notes/recent` / tasks 引用用；`notes.files` 已删除。`hiddenPaths`（Vault 的 `stateDir/notes/ui-preferences.json`，`notes.hidden.get/set`）**只用于文件树视图**，搜索 / `@` / 双链 / 已打开标签 / 评论不使用。
 - **标签与侧栏**：`DocTab`（file / archives-home / archive-type / archive-record）与 `shellState` reducer（`plugins/notes/src/ui/tabs/`）；档案 = 文件夹笔记（见 [archives.md](archives.md)），同一 `index.md` 同一会话。
 - **HTML 预览**：`<iframe sandbox="allow-scripts">` + `huhu-preview` 协议（路径守卫 + CSP + nonce 授权表，主进程）。已知未缓解：`<link rel="dns-prefetch">` 可能泄露主机名（`evidence/s7/sp-7.md`）。
 

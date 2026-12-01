@@ -1,4 +1,3 @@
-import { InboxDocumentReceipt, inboxDocumentReceiptPath } from "@huhu/vault";
 import { errors, isWorkbenchCaller, KINDS, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
 import { lstatSync } from "node:fs";
 import path from "node:path";
@@ -6,7 +5,7 @@ import type { CapabilityContext } from "@huhu/kernel";
 import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { InboxService, type CaptureDto, type ConvertTarget } from "./service.js";
+import { InboxService, type CaptureDto, type ConvertTarget, type InboxDeps } from "./service.js";
 
 export { InboxService, sourceFor } from "./service.js";
 
@@ -117,32 +116,21 @@ export const inboxCapabilityDescriptors = {
 
 export interface InboxOptions {
   now?: () => Date;
-  isPluginEnabled?: (id: string) => boolean;
+  isPluginEnabled(id: string): boolean;
+  readTarget: InboxDeps["readTarget"];
 }
 
-export function apply(_ctx: Context, api: HuhuApi, opts: InboxOptions = {}): InboxService {
+export function apply(_ctx: Context, api: HuhuApi, opts: InboxOptions): InboxService {
   const svc = new InboxService({
     repo: api.vault.repo,
     deletion: api.vault.deletion,
     publish: (t, p) => api.events.publish(t, p),
     now: opts.now ?? (() => new Date()),
-    isTargetEnabled: (k) => opts.isPluginEnabled?.(TARGET_PLUGIN[k]) ?? true,
+    isTargetEnabled: (k) => opts.isPluginEnabled(TARGET_PLUGIN[k]),
     createTarget: async (kind, fields, id, captureId, signal) => {
       await api.call(CREATE_CAP[kind], { ...fields, inboxConversionId: id, ...(kind === "task" && { inboxCaptureId: captureId }) }, { idempotencyKey: `inbox-convert-${id}`, ...(signal && { signal }) });
     },
-    readTarget: (kind, id) => {
-      if (kind === "task") {
-        try {
-          return api.vault.repo.read("task", id).id;
-        } catch (error) {
-          if ((error as { code?: string })?.code === "NOT_FOUND") return null;
-          throw error;
-        }
-      }
-      const receipt = api.vault.files.read(inboxDocumentReceiptPath(id));
-      if (!receipt) return null;
-      return InboxDocumentReceipt.parse(JSON.parse(receipt.bytes.toString("utf8"))).id;
-    },
+    readTarget: opts.readTarget,
   });
 
   const trusted = (c: CapabilityContext) => isWorkbenchCaller(c.caller) || (c.caller.startsWith("plugin:") && !c.delegatedBy);

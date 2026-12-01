@@ -374,7 +374,11 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(inboxManifest),
-    apply: (ctx, api) => void inbox.apply(ctx, api, { isPluginEnabled: (id) => plugins.isEnabled(id) }),
+    apply: (ctx, api) =>
+      void inbox.apply(ctx, api, {
+        isPluginEnabled: (id) => plugins.isEnabled(id),
+        readTarget: (kind, id) => (kind === "task" ? tasks.readConvertedTaskId(repo, id) : notes.readConvertedDocumentId(vault.files, id)),
+      }),
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(ledgerManifest),

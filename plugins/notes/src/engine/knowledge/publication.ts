@@ -55,14 +55,14 @@ const jsonBytes = (data: unknown) => Buffer.from(JSON.stringify(data) + "\n");
 const parse = <T>(schema: z.ZodType<T>, bytes: Uint8Array): T => schema.parse(JSON.parse(Buffer.from(bytes).toString("utf8")));
 
 export class KnowledgeSnapshot {
-  private readonly filesByLogicalPath: ReadonlyMap<string, FileEntry>;
+  private readonly filesByLogicalPath = new Map<string, FileEntry>();
 
   constructor(
     private readonly files: VaultFiles,
     readonly publication: KnowledgePublication | null,
     readonly manifest: KnowledgePublicationManifest,
   ) {
-    this.filesByLogicalPath = new Map(manifest.files.map((entry) => [entry.logicalPath, entry]));
+    for (const file of manifest.files) this.filesByLogicalPath.set(file.logicalPath, file);
     if (this.filesByLogicalPath.size !== manifest.files.length) throw publicationPending();
   }
 
@@ -79,7 +79,11 @@ export class KnowledgeSnapshot {
   }
 
   entries(prefix: string): string[] {
-    return this.manifest.files.flatMap((file) => (file.logicalPath.startsWith(prefix) ? [file.logicalPath] : []));
+    const paths: string[] = [];
+    for (const file of this.manifest.files) {
+      if (file.logicalPath.startsWith(prefix)) paths.push(file.logicalPath);
+    }
+    return paths;
   }
 
   pendingWork(): KnowledgeWorkIntent[] {

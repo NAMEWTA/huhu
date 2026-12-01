@@ -1,7 +1,7 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync, type BigIntStats } from "node:fs";
 import path from "node:path";
 import { KINDS } from "@huhu/contracts";
-import { splitDocument, parseFrontmatter } from "../semantic/frontmatter.js";
+import { parseFrontmatter } from "../semantic/frontmatter.js";
 import { isIgnored, takeSnapshot } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
@@ -168,7 +168,7 @@ export class VaultIndex {
       return;
     }
     const fm = parseFrontmatter(text);
-    const body = splitDocument(text).body;
+    const body = fm.doc.body;
     const meta = fm.data["huhu"] as { kind?: unknown; id?: unknown } | undefined;
     const huhuKind = typeof meta?.kind === "string" ? meta.kind : undefined;
     const knowledgeKind = huhuKind === "memory" || huhuKind === "wiki" ? huhuKind : undefined;
