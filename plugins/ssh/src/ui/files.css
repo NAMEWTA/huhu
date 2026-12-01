@@ -410,6 +410,12 @@
     padding-block: 4px;
   }
 
+  .ssh-file-session-title {
+    margin: 0;
+    font-size: var(--fs-list);
+    font-weight: 600;
+  }
+
   .ssh-file-session-actions {
     display: flex;
     gap: 2px;

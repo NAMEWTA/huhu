@@ -4,11 +4,14 @@ import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbe
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { FileSession } from "../shared/files.js";
 import type { ForwardRun } from "../shared/forwarding.js";
+import type { TransferLocation } from "../shared/transfers.js";
 import type { ConnectionHop, ConnectionStatus } from "../shared/trust.js";
 import { MAX_WORKSPACE_PANES } from "../shared/workspace.js";
 import { AttachedFiles } from "./FileWorkspace.js";
 import { FileColumnResize } from "./FileColumnResize.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
+import { MonitorSidebar } from "./MonitorSidebar.js";
+import { TransferCenter } from "./TransferCenter.js";
 import { ActionMenu } from "./HostSidebar.js";
 import { resolveRoute } from "./HostOverview.js";
 import { MovableSshTerminal } from "./SshTerminalWindow.js";
@@ -33,6 +36,15 @@ const routeStages: Record<ConnectionHop["stage"], string> = {
   connected: "已就绪",
   failed: "失败",
 };
+
+/** 连接抽屉的页签顺序取自确认原型 app/mod-ssh.js 的 drawerTabs：文件 | 隧道 | 监控 | 传输。 */
+type PanelTab = "files" | "tunnels" | "monitor" | "transfers";
+const panelTabs: { value: PanelTab; label: string }[] = [
+  { value: "files", label: "文件" },
+  { value: "tunnels", label: "隧道" },
+  { value: "monitor", label: "监控" },
+  { value: "transfers", label: "传输" },
+];
 
 export function ConnectionProgress({ host, hosts, status, pending, actions }: { host: Host; hosts: readonly Host[]; status: ConnectionStatus | undefined; pending: boolean; actions: ReactNode }) {
   const { chain, error: routeError } = resolveRoute(hosts, host.id);
@@ -116,6 +128,7 @@ export function ConnectionWorkspace({
   workspaceShells,
   onFiles,
   onTransfers,
+  onTransferOrigin,
   onExec,
   onOverview,
   onEdit,
@@ -129,6 +142,7 @@ export function ConnectionWorkspace({
   workspaceShells: ReadonlySet<string> | undefined;
   onFiles(session: FileSession): void | Promise<void>;
   onTransfers(): void;
+  onTransferOrigin(location: TransferLocation): void;
   onExec(): void;
   onOverview(): void;
   onEdit(): void;
@@ -143,11 +157,13 @@ export function ConnectionWorkspace({
   const [maximized, maximize] = useState<string>();
   const [direction, setDirection] = useState<"right" | "down">("right");
   const [panel, showPanel] = useState<boolean>();
-  const [panelTab, setPanelTab] = useState<"files" | "tunnels">("files");
+  const [panelTab, setPanelTab] = useState<PanelTab>("files");
   const [width, setWidth] = useState(380);
   const [preview, setPreview] = useState<number>();
   const [files, setFiles] = useState<FileSession>();
   const [sftpReady, setSftpReady] = useState(false);
+  // 先等初始终端就绪再绑定文件会话：附属文件面板按活动终端绑定，少一次无终端会话的先开后关。
+  const [shellReady, setShellReady] = useState(false);
   const [error, setError] = useState("");
   const opening = useRef<AbortController | null>(null);
   const [openingShell, setOpeningShell] = useState<AbortController>();
@@ -206,7 +222,9 @@ export function ConnectionWorkspace({
     const generation = status.connectionId ?? status.attemptId;
     if (initialConnection.current === generation) return;
     initialConnection.current = generation;
-    if (running.length === 0) void openShell();
+    setShellReady(false);
+    if (running.length === 0) void openShell().finally(() => setShellReady(true));
+    else setShellReady(true);
   });
 
   useEffect(() => () => opening.current?.abort(), []);
@@ -347,18 +365,10 @@ export function ConnectionWorkspace({
             }}
           />
         )}
-        <aside id={panelId} className="ssh-session-panel" aria-label="文件与隧道" hidden={!panelOpen}>
+        <aside id={panelId} className="ssh-session-panel" aria-label="SSH 面板" hidden={!panelOpen}>
           {!narrow && <FileColumnResize label="面板" panelSide="right" width={preview ?? width} preview={setPreview} save={setWidth} />}
           <div className="ssh-panel-heading">
-            <Segmented<"files" | "tunnels">
-              label="右侧面板"
-              value={panelTab}
-              onChange={setPanelTab}
-              options={[
-                { value: "files", label: "文件" },
-                { value: "tunnels", label: "隧道" },
-              ]}
-            />
+            <Segmented<PanelTab> label="右侧面板" value={panelTab} onChange={setPanelTab} options={panelTabs} />
             <IconButton
               icon={X}
               label="收起面板"
@@ -369,10 +379,26 @@ export function ConnectionWorkspace({
             />
           </div>
           <div className="ssh-panel-scroll" data-panel="files" hidden={panelTab !== "files"}>
-            {connected ? <AttachedFiles key={status.connectionId ?? status.attemptId} hostId={host.id} onOpen={onFiles} onSession={setFiles} onSftpReady={setSftpReady} compact /> : <EmptyState title="连接已断开，文件操作已停用" />}
+            {connected && shellReady ? (
+              <AttachedFiles key={status.connectionId ?? status.attemptId} hostId={host.id} shellId={selected ?? null} onOpen={onFiles} onSession={setFiles} onSftpReady={setSftpReady} followDirectory compact />
+            ) : (
+              <EmptyState title={connected ? "正在绑定文件会话…" : "连接已断开，文件操作已停用"} />
+            )}
           </div>
           <div className="ssh-panel-scroll" hidden={panelTab !== "tunnels"}>
             {tunnels}
+          </div>
+          <div className="ssh-panel-scroll" data-panel="monitor" hidden={panelTab !== "monitor"}>
+            {panelOpen &&
+              panelTab === "monitor" &&
+              (connected && selected ? (
+                <MonitorSidebar key={selected} hostId={host.id} shellId={selected} name={panes.find(({ id }) => id === selected)?.name ?? host.name} shown={active} />
+              ) : (
+                <EmptyState title={connected ? "没有可监控的终端" : "连接已断开，监控已停用"} />
+              ))}
+          </div>
+          <div className="ssh-panel-scroll" data-panel="transfers" hidden={panelTab !== "transfers"}>
+            {panelOpen && panelTab === "transfers" && <TransferCenter onOrigin={onTransferOrigin} />}
           </div>
           <footer className="ssh-panel-footer" hidden={panelTab !== "files"}>
             <span>{connected && sftpReady ? "SFTP 子系统可用" : "SFTP 尚未就绪"}</span>

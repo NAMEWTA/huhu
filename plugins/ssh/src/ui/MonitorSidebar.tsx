@@ -205,7 +205,8 @@ function MonitorCards({ host }: { host: MonitorHost }) {
   );
 }
 
-type SidebarProps = { hostId: string; shellId: string; name: string; shown: boolean; dock: "left" | "right"; onDock(value: "left" | "right"): void; onClose(): void };
+/** 运行布局里的监控侧栏可左右停靠并关闭；连接抽屉的监控页签是固定页签，不提供这两项。 */
+type SidebarProps = { hostId: string; shellId: string; name: string; shown: boolean; dock?: "left" | "right"; onDock?(value: "left" | "right"): void; onClose?(): void };
 
 export function MonitorSidebar(props: SidebarProps) {
   if (desktopHost()) return <ActiveMonitorSidebar {...props} />;
@@ -213,7 +214,7 @@ export function MonitorSidebar(props: SidebarProps) {
     <aside className="ssh-monitor-side hu-stack" data-testid="ssh-monitor-sidebar" aria-label="活动分栏监控">
       <h3>{props.name} · 监控</h3>
       <p>请在桌面应用中打开分栏监控和服务器工具。此浏览器可查看已启动的监控面板。</p>
-      <Button onClick={props.onClose}>关闭监控</Button>
+      {props.onClose && <Button onClick={props.onClose}>关闭监控</Button>}
     </aside>
   );
 }
@@ -265,9 +266,7 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
   }
   const disconnected = current?.host.state === "disconnected";
   const entries: MenuEntry[] = [
-    { label: "停靠在左侧", checked: dock === "left", run: () => onDock("left") },
-    { label: "停靠在右侧", checked: dock === "right", run: () => onDock("right") },
-    "separator",
+    ...(onDock ? ([{ label: "停靠在左侧", checked: dock === "left", run: () => onDock("left") }, { label: "停靠在右侧", checked: dock === "right", run: () => onDock("right") }, "separator"] as MenuEntry[]) : []),
     current?.host.state === "paused" ? { label: "继续", disabled: busy, run: () => void change({ action: "continue" }) } : { label: "暂停", disabled: busy || !current || disconnected, run: () => void change({ action: "pause" }) },
     ...(current && ["denied", "unsupported", "failed"].includes(current.host.state) ? [{ label: "重试", disabled: busy, run: () => void change({ action: "retry" }) }] : []),
     {
@@ -293,8 +292,7 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
           },
         ]
       : []),
-    "separator",
-    { label: "关闭监控", run: onClose },
+    ...(onClose ? (["separator", { label: "关闭监控", run: onClose }] as MenuEntry[]) : []),
   ];
   return (
     <aside className="ssh-monitor-side ssh-panel-stack" data-testid="ssh-monitor-sidebar" aria-label="活动分栏监控">

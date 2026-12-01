@@ -10,6 +10,7 @@ import type { FileSession } from "../shared/files.js";
 import { directoryGroupPath, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
 import type { SshFileWindowHost } from "../shared/file-window.js";
 import type { OutboundProxySummary } from "../shared/outbound-proxy.js";
+import type { TransferLocation } from "../shared/transfers.js";
 import type { WorkspaceRun } from "../shared/workspace.js";
 import type { ConnectionStatus, HostKeyPrompt } from "../shared/trust.js";
 import { Authorizations } from "./Authorizations.js";
@@ -351,6 +352,13 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     return closed;
   }
 
+  /** 传输中心与连接抽屉的传输页签共用：回到传输任务的原文件会话并定位到传输路径。 */
+  function openTransferOrigin(session: TransferLocation) {
+    setFileFocus({ id: session.fileSessionId, path: session.transferPath });
+    showTransfers(false);
+    void openFiles(session, true);
+  }
+
   async function openFiles(session: FileSession, inTab = false) {
     const bridge = desktopHost() as ReturnType<typeof desktopHost> & SshFileWindowHost;
     if (!inTab && fileOpenMode === "window" && bridge?.openSshFileWindow) {
@@ -589,6 +597,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                   onReconnect={() => void connect(host)}
                   onFiles={(session) => openFiles(session, true)}
                   onTransfers={() => showTransfers(true)}
+                  onTransferOrigin={openTransferOrigin}
                   onOverview={() => {
                     select(host.id);
                     activateTab(null);
@@ -859,13 +868,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
             </Button>
           }
         >
-          <TransferCenter
-            onOrigin={(session) => {
-              setFileFocus({ id: session.fileSessionId, path: session.transferPath });
-              showTransfers(false);
-              void openFiles(session, true);
-            }}
-          />
+          <TransferCenter onOrigin={openTransferOrigin} />
         </Dialog>
       )}
       {desktop && (

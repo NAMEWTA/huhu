@@ -35,7 +35,7 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
 
     const terminal = module.getByTestId("terminal-view");
     await expect(terminal).toHaveAttribute("data-state", "open");
-    const panel = module.getByRole("complementary", { name: "文件与隧道" });
+    const panel = module.getByRole("complementary", { name: "SSH 面板" });
     const files = panel.getByTestId("files-panel");
     const separator = panel.getByRole("separator", { name: "调整面板宽度" });
     await separator.focus();
@@ -92,7 +92,7 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await module.getByRole("button", { name: "连接", exact: true }).click();
     await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接", exact: true }).click();
     await expect(module.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-    const panel = module.getByRole("complementary", { name: "文件与隧道" });
+    const panel = module.getByRole("complementary", { name: "SSH 面板" });
     const files = panel.getByTestId("files-panel");
     await expect(files.getByRole("button", { name: "item-00.txt", exact: true })).toBeVisible();
 
@@ -150,6 +150,10 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(1280);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(800);
     await expect(menu.getByRole("menuitemcheckbox", { name: "显示隐藏文件", exact: true })).toHaveAttribute("aria-checked", "true");
+    // 抽屉绑定了活动 Shell，目录跟随可用；默认偏好只开了 Shell → 文件一个方向，菜单显示混合态而不是未勾选。
+    const follow = menu.getByRole("menuitemcheckbox", { name: "终端与目录跟随", exact: true });
+    await expect(follow).toBeEnabled();
+    await expect(follow).toHaveAttribute("aria-checked", "mixed");
     await page.keyboard.press("End");
     await expect(menu.getByRole("menuitem", { name: "在新页签打开独立文件视图", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
@@ -177,6 +181,22 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await expect(batch).toContainText("已选 1 项");
     await batch.getByRole("button", { name: "清除选择", exact: true }).click();
     await expect(batch).toHaveCount(0);
+
+    // 抽屉四个页签按确认原型排列：文件 | 隧道 | 监控 | 传输；监控与传输复用既有采样控制和传输队列。
+    const drawerTabs = panel.getByRole("tablist", { name: "右侧面板" });
+    await expect(drawerTabs.getByRole("tab")).toHaveText(["文件", "隧道", "监控", "传输"]);
+    await drawerTabs.getByRole("tab", { name: "监控", exact: true }).click();
+    const monitor = panel.getByTestId("ssh-monitor-sidebar");
+    await expect(monitor).toBeVisible();
+    await expect(monitor.getByRole("tablist", { name: "采样周期" })).toBeVisible();
+    await expect(files).toBeHidden();
+    await drawerTabs.getByRole("tab", { name: "传输", exact: true }).click();
+    await expect(panel.getByTestId("ssh-transfer-center")).toBeVisible();
+    await expect(monitor).toHaveCount(0);
+    await drawerTabs.getByRole("tab", { name: "文件", exact: true }).click();
+    await expect(files.getByTestId("files-path")).toHaveText("/home/test");
+    // 底栏的传输中心入口仍然可用。
+    await expect(panel.getByRole("button", { name: "传输中心", exact: true })).toBeVisible();
 
     // 独立文件页签沿用同一地址栏与工具栏。
     await fileMore(files, "在新页签打开独立文件视图");

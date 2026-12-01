@@ -42,6 +42,7 @@ export function FileAddressBar({
   const input = useRef<HTMLInputElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  const refocusInput = useRef(false);
   const parts = crumbs(path);
   const { head, folded, tail } = foldCrumbs(parts);
 
@@ -51,6 +52,14 @@ export function FileAddressBar({
       edit.current?.focus();
     }
   }, [editing]);
+
+  // 请求期间输入框是 disabled 的，失败后要等 busy 清零、输入框重新可用，才能把焦点还给它。
+  useEffect(() => {
+    if (!editing || busy || !refocusInput.current) return;
+    refocusInput.current = false;
+    input.current?.focus();
+    input.current?.select();
+  }, [editing, busy]);
 
   function startEditing() {
     if (!ready) return;
@@ -71,14 +80,11 @@ export function FileAddressBar({
     if (!target || busy) return;
     setBusy(true);
     const moved = await onNavigate(target);
+    if (moved) restoreFocus.current = true;
+    else refocusInput.current = true;
     setBusy(false);
-    if (moved) {
-      restoreFocus.current = true;
-      setEditing(false);
-    } else {
-      setInvalid(true);
-      input.current?.focus();
-    }
+    if (moved) setEditing(false);
+    else setInvalid(true);
   }
 
   const crumb = ({ path: target, name }: { path: string; name: string }) => (

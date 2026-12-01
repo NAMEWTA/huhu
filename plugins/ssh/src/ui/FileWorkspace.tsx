@@ -280,6 +280,7 @@ export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { ac
       {current && (
         <section hidden={transfers} data-file-session-id={selectedId} data-connection-id={current.connectionId} data-testid="ssh-independent-files" aria-label={current.name}>
           <header className="ssh-file-session">
+            <h3 className="ssh-file-session-title">{current.name}</h3>
             <code>{source(current)}</code>
             <span role="status">{current.state === "ready" ? "原连接在线" : "原连接已断开，远端操作已停用"}</span>
             {current.shellId && (
