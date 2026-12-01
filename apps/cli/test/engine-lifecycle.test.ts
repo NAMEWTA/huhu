@@ -59,6 +59,7 @@ test.skipIf(!process.getuid)("常驻 Engine 在无页面时运行计划，CLI �
     expect(await command("stop", other)).toMatchObject({ code: 3, error: expect.stringContaining("不属于所选 Vault") });
     expect(await command("status")).toEqual(duplicates[0]);
 
+    await host.call("settings.update", { patch: { dateTime: { zone: "UTC" } } });
     const online = new Date(Date.now() + 3_000);
     const cron = [online.getUTCSeconds(), online.getUTCMinutes(), online.getUTCHours(), online.getUTCDate(), online.getUTCMonth() + 1, "*"].join(" ");
     const rule = await host.call<{ id: string; version: string }>("automations.create", { title: "在线", trigger: { preset: "custom", cron }, action: { kind: "reminder", mode: "notification", text: "在线" } });

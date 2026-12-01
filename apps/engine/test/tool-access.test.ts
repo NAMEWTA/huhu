@@ -277,7 +277,6 @@ test("L11 账本默认关闭，选择开放后读取和恢复使用实时策略�
         desktop("ledger.books.create", {
           name: "网关账本",
           defaultCurrency: "CNY",
-          timeZone: "Asia/Taipei",
           firstAccount: { name: "钱包" },
         }),
       ),
