@@ -1,5 +1,5 @@
 import { sshManagementGrantActive, type SshManagementGrant, type ToolAccessResources, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Button, CalendarDateField, DataTable, Dialog, Field, Select } from "@huhu/ui";
+import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Field, Select } from "@huhu/ui";
 import { useId, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "../engine-client/react.js";
@@ -71,7 +71,7 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
 
   return (
     <form
-      className="hu-card"
+      className="hu-card hu-gateway-host-grants"
       aria-labelledby={title}
       method="post"
       onSubmit={(event) => {
@@ -79,19 +79,18 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
         void save();
       }}
     >
-      <fieldset className="hu-gateway-grants" disabled={editingBlocked}>
-        <legend id={title}>允许外部工具访问的 SSH 主机</legend>
-        {policy?.state === "ready" ? (
-          <p>
-            已授权 {saved.length} 台{draft ? ` · 选中 ${selected.size} 台` : ""}
-          </p>
-        ) : null}
-        {sshDisabled ? <p role="status">SSH 模块已停用。</p> : hosts.isError ? <p role="alert">无法读取已保存的 SSH 主机。</p> : null}
+      <header className="hu-card-head">
+        <h2 id={title}>允许外部工具访问的 SSH 主机</h2>
+        {policy?.state === "ready" && <Badge tone={saved.length ? "success" : "neutral"}>已授权 {saved.length} 台</Badge>}
+        {draft && <Badge>选中 {selected.size} 台</Badge>}
+      </header>
+      <fieldset className="hu-gateway-grants" aria-labelledby={title} disabled={editingBlocked}>
+        {sshDisabled ? <Banner>SSH 模块已停用。</Banner> : hosts.isError ? <Banner tone="danger">无法读取已保存的 SSH 主机。</Banner> : null}
         {rows.size === 0 && !hosts.isError ? <p>{hosts.isPending ? "正在读取 SSH 主机…" : "没有已保存的 SSH 主机。"}</p> : null}
         {[...rows].map(([id, label]) => (
-          <label className="row" key={id}>
+          <label className="hu-gateway-grant-host" key={id}>
             <input type="checkbox" name="ssh.hosts" value={id} checked={selected.has(id)} disabled={stale} onChange={(event) => choose(id, event.target.checked)} />
-            {label}
+            <span>{label}</span>
           </label>
         ))}
         {rows.size > 0 ? (
@@ -113,8 +112,8 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
           </div>
         ) : null}
       </fieldset>
-      {error || stale ? <p role="alert">{error || "授权策略已变化。请核对当前授权后重新选择。"}</p> : null}
-      <p role="status">{message}</p>
+      {error || stale ? <Banner tone="danger">{error || "授权策略已变化。请核对当前授权后重新选择。"}</Banner> : null}
+      {message && <Banner tone="blue">{message}</Banner>}
     </form>
   );
 }

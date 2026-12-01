@@ -253,7 +253,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                           <div className="hu-nav-heading">
                             <strong>{active.title}</strong>
                           </div>
-                          <div className="shell-section-nav">
+                          <nav className="shell-section-nav" aria-label={`${active.title}导航`}>
                             {sections.map((x, i) => (
                               <Fragment key={x.id}>
                                 {x.group && x.group !== sections[i - 1]?.group ? <div className="shell-section-nav-group">{x.group}</div> : null}
@@ -270,7 +270,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                                 </button>
                               </Fragment>
                             ))}
-                          </div>
+                          </nav>
                           <div className="shell-nav-bottom">{active.description ? <div className="shell-nav-module-description">{active.description}</div> : null}</div>
                         </aside>
                         <div

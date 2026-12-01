@@ -1,5 +1,5 @@
 import { ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
-import { Button, CalendarDateRangeField, Card, ChoiceSwitch, DataTable, Dialog, Select, type DateRange } from "@huhu/ui";
+import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, DataTable, Dialog, Select, type DateRange } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -168,7 +168,7 @@ export function RecordsSection({
     if (preview) setBatch({ input, preview });
   }
 
-  if (!view) return <LedgerLayout title="流水">{accounts.error ? <p role="alert">{accounts.error.message}</p> : <p role="status">正在读取资金账户…</p>}</LedgerLayout>;
+  if (!view) return <LedgerLayout title="流水">{accounts.error ? <Banner tone="danger">{accounts.error.message}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}</LedgerLayout>;
   const currencyOptions = [...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency)])];
   const optionAccounts = view.accounts.map(({ id, name }) => (
     <option key={id} value={id}>
@@ -234,16 +234,14 @@ export function RecordsSection({
         </div>
       }
     >
-      <form key={formVersion} className="hu-stack" aria-label="筛选流水" onSubmit={applyFilters}>
+      <form key={formVersion} className="ledger-record-filters" aria-label="筛选流水" onSubmit={applyFilters}>
         <div className="hu-toolbar">
-          <LedgerField label="搜索流水">
-            <input type="search" name="query" maxLength={500} />
-          </LedgerField>
-          <CalendarDateRangeField label="流水期间" showLabel timeZone={book.timeZone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />
+          <input type="search" aria-label="搜索流水" placeholder="搜索备注、交易方…" name="query" maxLength={500} />
+          <CalendarDateRangeField label="流水期间" timeZone={book.timeZone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />
           <RecordFilterPicker label="类型" options={typeOptions} value={filters.types ?? []} onChange={(types) => changePicked("types", types)} />
           <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={filters.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
         </div>
-        <details>
+        <details className="hu-form-advanced">
           <summary>更多筛选</summary>
           <div className="hu-toolbar">
             <LedgerField label="转入账户">
@@ -305,11 +303,11 @@ export function RecordsSection({
           </Button>
         </div>
       </form>
-      {(localError || (!batchAction && action.error)) && <p role="alert">{localError ?? action.error}</p>}
+      {(localError || (!batchAction && action.error)) && <Banner tone="danger">{localError ?? action.error}</Banner>}
       {records.isPending ? (
-        <p role="status">正在读取流水…</p>
+        <Banner tone="blue">正在读取流水…</Banner>
       ) : records.isError ? (
-        <p role="alert">{records.error.message}</p>
+        <Banner tone="danger">{records.error.message}</Banner>
       ) : (
         data && (
           <>
@@ -340,7 +338,6 @@ export function RecordsSection({
                   actions: bulkActions,
                 },
               })}
-              toolbar={bulkActions && <div className="hu-toolbar">{bulkActions}</div>}
               columns={[
                 {
                   id: "title",
@@ -515,15 +512,23 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
   const cards = prefs.data?.cards ?? defaultCards;
   const open = book.status === "active" && !readOnly;
   const day = accounts.data?.businessDate;
-  const records = useCapability<RecordsPage>(
+  const showSummary = cards.some(({ id, visible }) => id === "summary" && visible);
+  const monthly = useCapability<RecordsPage>(
     "ledger.records.list",
     {
       bookId: book.id,
-      pageSize: 5,
+      pageSize: 1,
       filters: day ? { from: day.slice(0, 7) + "-01", to: day, offset: false } : {},
     },
-    { enabled: !!day && cards.some(({ id, visible }) => visible && id !== "balances") },
+    { enabled: !!day && showSummary },
   );
+  const recent = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, pageSize: 5, filters: { offset: false } }, { enabled: cards.some(({ id, visible }) => id === "recent" && visible) });
+  const assets = new Map<Book["defaultCurrency"], bigint>([[book.defaultCurrency, 0n]]);
+  for (const account of accounts.data?.accounts ?? []) {
+    assets.set(account.currency, (assets.get(account.currency) ?? 0n) + BigInt(account.balanceMinor));
+  }
+  const totals = new Map(monthly.data?.totals.map((total) => [total.currency, total] as const));
+  const overviewCurrencies = new Set([...assets.keys(), ...totals.keys()]);
 
   function move(index: number, delta: number) {
     if (!draft) return;
@@ -540,14 +545,14 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
   }
   return (
     <LedgerLayout
-      title={book.name}
+      title="总览"
       label="账本总览"
       actions={
         <Button icon={Plus} variant="primary" disabled={!open || !accounts.data?.accounts.some(({ status }) => status === "active")} onClick={() => setRecordBook(accounts.data?.book)}>
           记一笔
         </Button>
       }
-      toolbarStart={
+      toolbarEnd={
         <>
           <FinancialNotesButton book={book} owner={{ kind: "book" }} title={book.name} readOnly={readOnly} openResource={openResource} />
           {open && prefs.data ? (
@@ -562,40 +567,46 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
           ) : null}
         </>
       }
-      toolbarEnd={
-        <span className="muted">
-          {book.defaultCurrency} · {book.timeZone}
-          {book.status === "archived" ? " · 已归档" : ""}
-        </span>
-      }
     >
-      {accounts.error || records.error || prefs.error ? <p role="alert">{accounts.error?.message ?? records.error?.message ?? prefs.error?.message}</p> : null}
-      {cards.some(({ id, visible }) => id === "summary" && visible) &&
-        records.data &&
-        (records.data.totals.length ? (
-          records.data.totals.map((total) => <LedgerMoneySummary key={total.currency} label="本月" {...total} />)
-        ) : (
-          <LedgerMoneySummary label="本月" currency={book.defaultCurrency} incomeMinor="0" expenseMinor="0" netMinor="0" />
-        ))}
-      <div className="ledger-chart-grid">
+      {accounts.error || monthly.error || recent.error || prefs.error ? <Banner tone="danger">{accounts.error?.message ?? monthly.error?.message ?? recent.error?.message ?? prefs.error?.message}</Banner> : null}
+      {showSummary &&
+        monthly.data &&
+        accounts.data &&
+        [...overviewCurrencies].map((currency) => {
+          const total = totals.get(currency);
+          return (
+            <LedgerMoneySummary
+              key={currency}
+              label="本月"
+              currency={currency}
+              assetsMinor={(assets.get(currency) ?? 0n).toString()}
+              incomeMinor={total?.incomeMinor ?? "0"}
+              expenseMinor={total?.expenseMinor ?? "0"}
+              netMinor={total?.netMinor ?? "0"}
+            />
+          );
+        })}
+      <div className="ledger-overview-grid">
         {cards
           .filter(({ visible }) => visible)
           .flatMap(({ id }) => {
             if (id === "summary") return day ? [<OverviewReportCharts key={id} book={book} today={day} openReports={() => onSection("reports")} />] : [];
             return [
               <Card key={id} title={cardLabels[id]} actions={<Button onClick={() => onSection(id === "recent" ? "records" : "accounts")}>{id === "recent" ? "全部流水" : "管理账户"}</Button>}>
-                {id === "recent" && records.data ? (
-                  records.data.rows.length ? (
+                {id === "recent" && recent.data ? (
+                  recent.data.rows.length ? (
                     <dl className="ledger-money-list">
-                      {records.data.rows.map(({ record, title }) => (
+                      {recent.data.rows.map(({ record, title, businessDate }) => (
                         <div key={record.id}>
-                          <dt>{title}</dt>
+                          <dt>
+                            <time dateTime={businessDate}>{businessDate.slice(5).replace("-", "/")}</time> {title}
+                          </dt>
                           <dd className="ledger-amount">{amount(record)}</dd>
                         </div>
                       ))}
                     </dl>
                   ) : (
-                    <p>本月还没有流水。</p>
+                    <p className="ledger-card-empty">还没有流水。</p>
                   )
                 ) : null}
                 {id === "balances" && accounts.data && (

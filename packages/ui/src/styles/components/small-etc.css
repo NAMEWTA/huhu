@@ -126,6 +126,11 @@
   align-items: center;
   min-width: 0;
 }
+.hu-page-toolbar-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
 .hu-page-body {
   flex: 1;
   min-height: 0;

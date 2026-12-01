@@ -1,5 +1,5 @@
 import { ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu/contracts";
-import { Button, CalendarDateField, Card, DataTable, Dialog, Select } from "@huhu/ui";
+import { Banner, Button, CalendarDateField, Card, DataTable, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -58,7 +58,7 @@ function BudgetProgress({ budget }: { budget: Progress }) {
 
 export function LedgerBudgets({ book, readOnly, openResource }: { book: Book; readOnly: boolean; openResource(path: string): void }) {
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
-  if (!accounts.data) return <LedgerLayout title="预算">{accounts.error ? <p role="alert">{accounts.error.message}</p> : <p role="status">正在读取预算设置…</p>}</LedgerLayout>;
+  if (!accounts.data) return <LedgerLayout title="预算">{accounts.error ? <Banner tone="danger">{accounts.error.message}</Banner> : <Banner tone="blue">正在读取预算设置…</Banner>}</LedgerLayout>;
   return <BudgetPage book={book} readOnly={readOnly} view={accounts.data} openResource={openResource} />;
 }
 
@@ -154,11 +154,11 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
         </form>
       }
     >
-      {notice && <p role="status">{notice}</p>}
+      {notice && <Banner tone="blue">{notice}</Banner>}
       {isError ? (
-        <p role="alert">{error.message}</p>
+        <Banner tone="danger">{error.message}</Banner>
       ) : !data ? (
-        <p role="status">正在读取预算…</p>
+        <Banner tone="blue">正在读取预算…</Banner>
       ) : (
         <>
           {data.totals.length > 0 && (

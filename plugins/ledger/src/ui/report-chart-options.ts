@@ -55,23 +55,24 @@ function chartNames(labels: string[]) {
 
 export function cartesianOption(theme: ChartTheme, currency: string, categories: string[], series: MoneySeries[], mode: "overview" | "line" | "bar"): EChartsOption {
   const scale = 10 ** (ledgerMinorToDecimal("0", currency).split(".")[1]?.length ?? 0);
-  const bar = mode === "bar";
+  const stacked = mode === "bar";
   const compact = mode === "overview";
+  const bar = stacked || compact;
   const names = chartNames(series.map(({ name }) => name));
   const plotted: (BarSeriesOption | LineSeriesOption)[] = series.map(({ amounts, color, dashed, area }, index) => {
     const data = amounts.map((amount) => Number(amount) / scale);
     const name = names[index]!;
-    if (bar) return { name, type: "bar", stack: "total", data, emphasis: { focus: "series" } };
+    if (bar) return { name, type: "bar", ...(stacked ? { stack: "total" } : { barMaxWidth: 24 }), data, ...(color && { itemStyle: { color } }), emphasis: { focus: "series" } };
     return {
       name,
       type: "line",
       data,
       smooth: true,
       symbol: "circle",
-      symbolSize: compact || categories.length > 12 ? 5 : 7,
+      symbolSize: categories.length > 12 ? 5 : 7,
       lineStyle: { type: dashed ? "dashed" : "solid", width: 2, ...(color && { color }) },
       ...(color && { itemStyle: { color } }),
-      ...(area && { areaStyle: { opacity: compact ? 0.08 : 0.2 } }),
+      ...(area && { areaStyle: { opacity: 0.2 } }),
     };
   });
   return {
@@ -99,7 +100,7 @@ export function cartesianOption(theme: ChartTheme, currency: string, categories:
           return item && amount !== undefined && (!bar || amount !== "0") ? [{ name: item.name, amount }] : [];
         });
         const total = words.reduce((sum, { amount }) => sum + BigInt(amount), 0n).toString();
-        return textTooltip([entries[0]?.name ?? "", ...words.map(({ name, amount }) => `${name} ${displayMoney(amount, currency)}`), ...(bar ? [`合计 ${displayMoney(total, currency)}`] : [])]);
+        return textTooltip([entries[0]?.name ?? "", ...words.map(({ name, amount }) => `${name} ${displayMoney(amount, currency)}`), ...(stacked ? [`合计 ${displayMoney(total, currency)}`] : [])]);
       },
     },
     xAxis: {

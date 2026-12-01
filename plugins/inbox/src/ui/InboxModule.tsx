@@ -2,9 +2,9 @@ import { SystemDeleteDialog } from "@huhu/workbench";
 import type { TaskAttention } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { Badge, Button, CalendarDateField, Dialog, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented, Select } from "@huhu/ui";
+import { Badge, Banner, Button, CalendarDateField, Dialog, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented, Select, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps } from "@huhu/workbench";
-import { Archive, ArrowRight, ArrowUpRight, Check, CircleCheck, FileText, Inbox, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2 } from "lucide-react";
+import { Archive, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleCheck, FileText, Inbox, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { onOpenCaptureRequest } from "./open-capture.js";
@@ -59,13 +59,14 @@ function InboxAttention({ onNavigate }: { onNavigate: ModuleProps["onNavigate"] 
   return (
     <details className="inbox-attention">
       <summary>
-        待处理事项 <span>{taskRows.length + deliveryRows.length}</span>
+        <ChevronRight size={15} aria-hidden />
+        待处理事项 <Badge>{taskRows.length + deliveryRows.length}</Badge>
       </summary>
       {tasks.error || mail.error ? (
-        <p role="status" className="muted small">
+        <div className="inbox-attention-notice" role="status">
           {tasks.error ? "暂时无法查看任务摘要。" : ""}
           {mail.error ? "暂时无法查看投递摘要。" : ""}
-        </p>
+        </div>
       ) : null}
       {taskRows.length || deliveryRows.length ? (
         <ul>
@@ -99,7 +100,7 @@ function InboxAttention({ onNavigate }: { onNavigate: ModuleProps["onNavigate"] 
           ))}
         </ul>
       ) : (
-        <p className="muted small">{tasks.isPending || mail.isPending ? "正在读取待处理事项…" : "暂无待处理任务、问题或待核实投递。"}</p>
+        <div className="inbox-attention-notice">{tasks.isPending || mail.isPending ? "正在读取待处理事项…" : "暂无待处理任务、问题或待核实投递。"}</div>
       )}
     </details>
   );
@@ -114,7 +115,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
   const canSchedule = vault.data?.readOnly === false && capabilities.data?.some(({ name }) => name === "automations.create");
   const [scheduling, setScheduling] = useState(false);
-  const [scheduleNotice, setScheduleNotice] = useState("");
+  const feedback = useWorkbenchFeedback("inbox");
   const engine = useEngine();
   const qc = useQueryClient();
   const [status, setStatus] = useState<Status>("pending");
@@ -290,19 +291,19 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
             </>
           }
         />
-        {scheduleNotice ? <p role="status">{scheduleNotice}</p> : null}
+        <WorkbenchToaster scope="inbox" />
         {scheduling && InboxScheduleDialog ? (
           <InboxScheduleDialog
             registerLeaveGuard={registerLeaveGuard}
             onClose={() => setScheduling(false)}
             onSaved={() => {
               setScheduling(false);
-              setScheduleNotice("收件箱整理提醒已保存，可在自动化中启用。");
+              feedback("收件箱整理提醒已保存，可在自动化中启用。");
             }}
           />
         ) : null}
         <form
-          className="hu-knowledge-quick-capture"
+          className="inbox-quick-capture"
           onSubmit={(e) => {
             e.preventDefault();
             const body = draft.trim();
@@ -315,11 +316,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
             收集
           </Button>
         </form>
-        {error ? (
-          <div role="alert" className="hu-field-error">
-            {error}
-          </div>
-        ) : null}
+        {error ? <Banner tone="danger">{error}</Banner> : null}
         {status === "pending" ? <InboxAttention onNavigate={onNavigate} /> : null}
         {cur ? (
           <article className="inbox-knowledge-inbox-detail">

@@ -1,5 +1,16 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
+  .inbox-home-widget {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .inbox-home-widget > .hu-mini-empty {
+    display: grid;
+    flex: 1 0 auto;
+    place-items: center;
+  }
+
   .hu-knowledge-root {
     position: relative;
     font-size: 13px;
@@ -42,47 +53,96 @@
   .hu-knowledge-root .hu-view-content {
     position: relative;
   }
-  .hu-knowledge-root input[type="checkbox"] {
-    flex-shrink: 0;
-    border-radius: 4px;
-    width: 15px;
-    height: 15px;
-    min-height: 15px;
-    cursor: pointer;
-  }
   .hu-knowledge-root button:focus-visible {
     outline: 2px solid var(--tag-4);
     outline-offset: 2px;
   }
   .inbox-attention {
-    margin-block: 8px 14px;
-    padding: 10px 12px;
+    margin: 0 var(--page-gutter) var(--space-4);
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
-    overflow-wrap: anywhere;
+    background: var(--panel);
   }
   .inbox-attention > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-h);
+    padding-inline: var(--space-3);
+    border-radius: inherit;
     cursor: pointer;
+    font-weight: 600;
   }
-  .inbox-attention > summary span {
-    margin-inline-start: 4px;
+  .inbox-attention > summary::-webkit-details-marker {
+    display: none;
+  }
+  .inbox-attention > summary:hover,
+  .inbox-attention > summary:focus-visible {
+    background: var(--muted-bg);
+  }
+  .inbox-attention > summary:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  .inbox-attention > summary > svg {
     color: var(--muted);
+  }
+  .inbox-attention[open] > summary > svg {
+    transform: rotate(90deg);
+  }
+  .inbox-attention-notice {
+    padding: var(--space-2) var(--space-3);
+    border-block-start: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--fs-meta);
   }
   .inbox-attention ul {
     display: grid;
-    gap: 2px;
+    margin: 0;
     max-block-size: 18rem;
-    padding: 4px;
+    padding: 0;
     overflow: auto;
     list-style: none;
   }
+  .inbox-attention li {
+    border-block-start: 1px solid var(--line);
+  }
   .inbox-attention li > button {
     display: flex;
-    flex-wrap: wrap;
     inline-size: 100%;
+    min-block-size: var(--control-h);
     justify-content: flex-start;
-    white-space: normal;
+    gap: var(--space-2);
+    padding-block: 0;
     text-align: start;
+  }
+  .inbox-attention li > button > span:last-child {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .inbox-quick-capture {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    margin: 0 var(--page-gutter) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+  }
+  .inbox-quick-capture:focus-within:has(> input:focus) {
+    outline: 2px solid var(--focus);
+    outline-offset: -1px;
+  }
+  .inbox-quick-capture > input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
+    flex: 1;
+    min-inline-size: 0;
+    padding: 0 10px;
+    border: 0;
+    background: transparent;
+    outline: none;
   }
   .hu-knowledge-resource-footer {
     display: flex;
@@ -204,8 +264,9 @@
   .inbox-knowledge-inbox-main {
     overflow: auto;
   }
-  .hu-knowledge-quick-capture > svg {
+  .inbox-quick-capture > svg {
     color: var(--faint);
+    flex: none;
   }
   .inbox-knowledge-inbox-detail {
     padding: 28px 30px 38px;
@@ -487,7 +548,7 @@
     }
   }
   @media (max-width: 620px) {
-    .hu-knowledge-quick-capture > svg {
+    .inbox-quick-capture > svg {
       width: 15px;
     }
   }
@@ -753,10 +814,5 @@
     .inbox-knowledge-convert-options > button > p {
       font-size: 12px;
     }
-  }
-}
-@layer components {
-  .hu-knowledge-quick-capture input {
-    font-size: 13px;
   }
 }

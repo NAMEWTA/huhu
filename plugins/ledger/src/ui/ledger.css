@@ -1,19 +1,19 @@
-@layer components {
+@layer modules {
   .ledger-content {
+    container: ledger-page / inline-size;
     display: flex;
     flex: 1;
     min-inline-size: 0;
     min-block-size: 0;
   }
-  .ledger-content .hu-page-head > .hu-flex-fill,
   .ledger-option {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }
-  .ledger-content .hu-page-head > .hu-flex-fill {
-    gap: var(--space-4);
+  .ledger-content .hu-page > .hu-page-head {
+    padding-block: var(--space-3);
   }
   .ledger-content .hu-page-actions {
     flex-wrap: wrap;
@@ -22,12 +22,11 @@
   }
   .ledger-book-controls {
     display: grid;
-    grid-template-columns: minmax(0, clamp(8rem, 19vw, 15rem)) max-content;
+    grid-template-columns: minmax(0, 11.25rem) max-content;
     align-items: center;
     gap: var(--space-2);
     min-inline-size: 0;
     max-inline-size: 100%;
-    order: -1;
   }
   .ledger-book-controls > :is(select, button) {
     block-size: var(--control-h);
@@ -37,6 +36,21 @@
   }
   .ledger-content :is(.hu-toolbar-start, .hu-toolbar-end) {
     max-inline-size: 100%;
+  }
+  .ledger-content .hu-page-body > .hu-stack {
+    min-inline-size: 0;
+  }
+  .ledger-record-filters {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .ledger-record-filters .hu-toolbar {
+    padding: 0;
+    border: 0;
+  }
+  .ledger-record-filters input[type="search"] {
+    inline-size: min(14rem, 100%);
   }
   .ledger-report-filters {
     display: flex;
@@ -51,14 +65,32 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
     gap: var(--space-3);
   }
+  .ledger-summary-grid[data-assets] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ledger-summary-grid .hu-card-body {
+    margin-block-start: var(--space-1);
+  }
+  .ledger-summary-grid .hu-card-head h3 {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    font-weight: 500;
+  }
   .ledger-summary-grid .ledger-amount {
     font-size: var(--fs-page);
     font-weight: 600;
     margin: 0;
   }
+  .ledger-amount[data-tone="income"] {
+    color: var(--success-text);
+  }
+  .ledger-amount[data-tone="expense"] {
+    color: var(--danger-text);
+  }
   .ledger-amount {
     font-variant-numeric: tabular-nums;
     text-align: end;
+    overflow-wrap: anywhere;
   }
   .ledger-money-list,
   .ledger-book-details {
@@ -73,6 +105,21 @@
     display: flex;
     justify-content: space-between;
     gap: var(--space-3);
+    min-block-size: 34px;
+    align-items: center;
+    border-block-end: 1px solid var(--line);
+  }
+  .ledger-money-list > div:last-child {
+    border-block-end: 0;
+  }
+  .ledger-money-list :is(dt, dd) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .ledger-money-list time {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    margin-inline-end: var(--space-2);
   }
   .ledger-money-list dd,
   .ledger-book-details dd {
@@ -200,6 +247,56 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
     gap: 16px;
     min-inline-size: 0;
+  }
+  .ledger-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+  .ledger-calendar-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+  .ledger-calendar-navigation {
+    display: flex;
+    gap: var(--space-1);
+    margin-inline-start: auto;
+  }
+  .ledger-calendar-grid table {
+    table-layout: fixed;
+  }
+  .ledger-calendar-grid td {
+    min-inline-size: 0;
+    block-size: 58px;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+  .ledger-calendar-grid td[data-calendar-selected] {
+    background: var(--accent-soft);
+  }
+  .ledger-calendar-grid td > .hu-btn {
+    min-block-size: 27px;
+    padding: 0 var(--space-2);
+  }
+  .ledger-calendar-grid button[aria-current="date"] {
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+  @container ledger-page (max-width: 760px) {
+    .ledger-summary-grid[data-assets] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ledger-calendar-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @container ledger-page (max-width: 620px) {
+    .ledger-overview-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .ledger-chart-section {
     display: grid;

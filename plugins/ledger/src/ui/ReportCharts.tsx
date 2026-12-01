@@ -138,7 +138,6 @@ export function MonthlyTrend({ id, currency, months, open, compact = false }: { 
       columns.map((column, index) => ({
         ...column,
         color: [theme.income, theme.expense, theme.accent][index]!,
-        area: compact,
         dashed: index === 2,
       })),
       compact ? "overview" : "line",

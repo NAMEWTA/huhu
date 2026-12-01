@@ -1,6 +1,6 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, ToolAccessSnapshot } from "@huhu/contracts";
 import { Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, Popover, SearchBox } from "@huhu/ui";
-import { Activity, ChevronDown, X } from "lucide-react";
+import { Activity, ChevronDown, Filter as FilterIcon, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useEngine, useQueryClient } from "../engine-client/react.js";
@@ -56,8 +56,9 @@ function Filter({ label, options, value, onChange }: { label: string; options: C
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <Button icon={ChevronDown} disabled={!options.length}>
+        <Button icon={FilterIcon} disabled={!options.length}>
           {label}
+          <ChevronDown size={13} aria-hidden />
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -320,7 +321,7 @@ export function ToolPolicyCatalog({
           </Banner>
         )}
         <search className="hu-tool-toolbar" aria-label="筛选能力目录">
-          <SearchBox value={query} onChange={setQuery} placeholder={g.filter} />
+          <SearchBox value={query} onChange={setQuery} label={g.filter} placeholder="搜索能力名称或说明…" />
           <Filter label="来源" options={directory.sources} value={visibleSources} onChange={onSourceFilter} />
           <Filter label="状态" options={states} value={statusFilter} onChange={setStatusFilter} />
           {selectedFilters.map((item) => (
@@ -329,9 +330,12 @@ export function ToolPolicyCatalog({
               <X size={12} aria-hidden />
             </Button>
           ))}
+          <span className="hu-tool-count">
+            {directory.rows.filter((row) => row.selected).length} / {directory.rows.length} 已开放
+          </span>
           <Popover.Root open={moreOpen} onOpenChange={setMoreOpen}>
             <Popover.Trigger asChild>
-              <Button ref={moreTrigger} className="hu-tool-more" icon={ChevronDown}>
+              <Button ref={moreTrigger} icon={ChevronDown}>
                 更多
               </Button>
             </Popover.Trigger>
@@ -363,42 +367,20 @@ export function ToolPolicyCatalog({
             </Popover.Portal>
           </Popover.Root>
         </search>
-        <div className="hu-tool-toolbar hu-tool-selection">
-          <label className="hu-tool-filter-choice">
-            <input
-              type="checkbox"
-              ref={(input) => {
-                if (input) input.indeterminate = matchedCount > 0 && !allMatching;
-              }}
-              disabled={working || !matching.length}
-              checked={allMatching}
-              onChange={(event) =>
-                toggleSelection(
-                  matching.map(({ key }) => key),
-                  event.currentTarget.checked,
-                )
-              }
-            />
-            选择全部匹配项
-          </label>
-          {picked.length > 0 ? (
-            <>
-              <span role="status">选中 {picked.length} 项</span>
-              <Button disabled={working || !openPicked.length} onClick={(event) => void openPreview("开放所选", openPicked, event.currentTarget)}>
-                开放所选
-              </Button>
-              <Button disabled={working || !closePicked.length} onClick={(event) => void openPreview("关闭所选", closePicked, event.currentTarget)}>
-                关闭所选
-              </Button>
-              <Button variant="ghost" disabled={working} onClick={() => setSelection(new Set())}>
-                取消选择
-              </Button>
-            </>
-          ) : null}
-          <span className="hu-tool-count">
-            {directory.rows.filter((row) => row.selected).length} / {directory.rows.length} 已开放
-          </span>
-        </div>
+        {picked.length > 0 ? (
+          <div className="hu-data-table-bulk" role="group" aria-label="批量操作">
+            <span role="status">选中 {picked.length} 项</span>
+            <Button disabled={working || !openPicked.length} onClick={(event) => void openPreview("开放所选", openPicked, event.currentTarget)}>
+              开放所选
+            </Button>
+            <Button disabled={working || !closePicked.length} onClick={(event) => void openPreview("关闭所选", closePicked, event.currentTarget)}>
+              关闭所选
+            </Button>
+            <Button variant="ghost" disabled={working} onClick={() => setSelection(new Set())}>
+              取消选择
+            </Button>
+          </div>
+        ) : null}
         {notice && (
           <Banner
             tone="blue"
@@ -445,7 +427,25 @@ export function ToolPolicyCatalog({
             {
               id: "select",
               header: "选择",
-              width: 64,
+              headerContent: (
+                <input
+                  type="checkbox"
+                  aria-label="选择全部匹配项"
+                  title="选择全部匹配项"
+                  ref={(input) => {
+                    if (input) input.indeterminate = matchedCount > 0 && !allMatching;
+                  }}
+                  disabled={working || !matching.length}
+                  checked={allMatching}
+                  onChange={(event) =>
+                    toggleSelection(
+                      matching.map(({ key }) => key),
+                      event.currentTarget.checked,
+                    )
+                  }
+                />
+              ),
+              width: 42,
               compact: true,
               cell: (row) =>
                 selectable(row) ? <input type="checkbox" aria-label={`选择 ${row.name}`} disabled={working} checked={selection.has(row.key)} onChange={(event) => toggleSelection([row.key], event.currentTarget.checked)} /> : null,

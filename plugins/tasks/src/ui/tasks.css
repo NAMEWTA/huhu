@@ -28,6 +28,9 @@
   }
   .tasks-task-table {
     min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    overflow: hidden;
   }
   .tasks-group-heading {
     margin: 0;
@@ -96,6 +99,7 @@
   .tasks-row-meta {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--space-1);
     max-width: 48%;
     min-width: 0;
@@ -499,6 +503,25 @@
     min-width: 0;
     min-height: 0;
     flex: 1;
+  }
+  .tasks-task-main .hu-toolbar-start {
+    flex: 1 1 24rem;
+  }
+  .tasks-task-main .hu-toolbar-end {
+    margin-inline-start: auto;
+  }
+  .tasks-search {
+    flex: 1 1 9rem;
+    max-inline-size: 15rem;
+  }
+  .tasks-task-main .hu-toolbar-start > .hu-select {
+    inline-size: auto;
+    max-inline-size: min(12rem, 100%);
+  }
+  @container task-list (min-width: 720px) {
+    .tasks-task-main :is(.hu-toolbar, .hu-toolbar-start) {
+      flex-wrap: nowrap;
+    }
   }
   @container task-list (max-width: 360px) {
     .tasks-task-row {

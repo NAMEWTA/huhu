@@ -1,7 +1,7 @@
 import { matchesTags, type TaskDto, type TaskStatus } from "@huhu/contracts";
-import { Banner, Button, EmptyState, IconButton, PageLayout, Segmented, Select, WorkbenchToaster } from "@huhu/ui";
+import { Banner, Button, EmptyState, IconButton, PageLayout, SearchBox, Segmented, Select, WorkbenchToaster } from "@huhu/ui";
 import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
-import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, List, Plus, Search, Tag, Workflow } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, List, Plus, Tag, Workflow } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { categoryCount, inCategory, weekRange, type TaskCategory } from "../shared/categories.js";
 import { useTaskToday } from "./useTaskToday.js";
@@ -34,6 +34,8 @@ export function TasksModule({ onNavigate }: ModuleProps) {
   const [query, setQuery] = useState("");
   const [tagFilter, setTagFilter] = useState<string[]>([]); // 标签筛选：全部匹配；空表示不限
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all");
+  const [typeFilter, setTypeFilter] = useState<TaskDto["type"] | "">("");
+  const [projectFilter, setProjectFilter] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorState>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
@@ -64,7 +66,14 @@ export function TasksModule({ onNavigate }: ModuleProps) {
   }
   const visible = tasks.filter((task) => {
     const status = groupStatus(task);
-    return inCategory({ due: task.due, status }, category, today) && matchesQuery(task, query) && matchesTags(task.tags, tagFilter) && (statusFilter === "all" || status === statusFilter);
+    return (
+      inCategory({ due: task.due, status }, category, today) &&
+      matchesQuery(task, query) &&
+      matchesTags(task.tags, tagFilter) &&
+      (statusFilter === "all" || status === statusFilter) &&
+      (!typeFilter || task.type === typeFilter) &&
+      (!projectFilter || task.project === projectFilter)
+    );
   });
   const allTags = useMemo(() => {
     const count = new Map<string, number>();
@@ -189,16 +198,27 @@ export function TasksModule({ onNavigate }: ModuleProps) {
           }
           toolbarStart={
             <>
-              <div className="hu-tw-search">
-                <Search size={14} aria-hidden />
-                <input aria-label={t.search} placeholder={t.searchPlaceholder} value={query} onChange={(event) => setQuery(event.target.value)} data-testid="task-search" />
-              </div>
+              <SearchBox className="tasks-search" label={t.search} placeholder={t.searchPlaceholder} value={query} onChange={setQuery} data-testid="task-search" />
               <Select aria-label={t.statusFilter} data-testid="task-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as TaskStatus | "all")}>
                 <option value="all">{t.statusAll}</option>
                 <option value="not_started">{t.status.not_started}</option>
                 <option value="in_progress">{t.status.in_progress}</option>
                 <option value="completed">{t.status.completed}</option>
               </Select>
+              <Select aria-label="任务类型" value={typeFilter} onChange={(event) => setTypeFilter(event.currentTarget.value as TaskDto["type"] | "")}>
+                <option value="">全部类型</option>
+                <option value="human">个人待办</option>
+                <option value="agent">Agent 任务</option>
+              </Select>
+              {projects.length > 0 || projectFilter ? (
+                <Select aria-label="项目" value={projectFilter} onChange={(event) => setProjectFilter(event.currentTarget.value)}>
+                  <option value="">全部项目</option>
+                  {projectFilter && !projects.includes(projectFilter) && <option value={projectFilter}>{projectFilter}</option>}
+                  {projects.map((project) => (
+                    <option key={project}>{project}</option>
+                  ))}
+                </Select>
+              ) : null}
             </>
           }
           toolbarEnd={

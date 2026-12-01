@@ -1,6 +1,6 @@
 import { getLocalTimeZone, parseTime, type Time, toCalendarDateTime, toTime, today, type CalendarDate, type CalendarDateTime } from "@internationalized/date";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Button,
   Calendar,
@@ -86,7 +86,6 @@ function ClearDate({ label, anchor, onClear }: { label: string; anchor: RefObjec
     <Button
       slot={null}
       aria-label={label}
-
       className="hu-date-icon"
       onPress={() => {
         anchor.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
@@ -99,11 +98,26 @@ function ClearDate({ label, anchor, onClear }: { label: string; anchor: RefObjec
 }
 
 function CalendarPopover({ anchor, open, label, children }: { anchor: RefObject<HTMLDivElement | null>; open: boolean; label: string; children: ReactNode }) {
-  // A body portal would be inert when the field is inside Huhu's native modal.
-  const container = open && anchor.current ? invokerOverlayContainer(anchor.current) : null;
-  const dialog = container?.closest("dialog[open]");
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!open || !anchor.current) return;
+    const parent = invokerOverlayContainer(anchor.current);
+    if (!parent) return;
+    const layer = parent.ownerDocument.createElement("div");
+    layer.className = "hu-date-layer";
+    parent.append(layer);
+    // Keep the portal inside the native modal's focus scope and above its scroll clipping.
+    if (typeof layer.showPopover === "function") {
+      layer.setAttribute("popover", "manual");
+      layer.showPopover();
+    }
+    setContainer(layer);
+    return () => layer.remove();
+  }, [anchor, open]);
+
+  if (!open || !container?.isConnected) return null;
   return (
-    <Popover className="hu-date-popover" placement="bottom end" containerPadding={8} {...(container && { UNSTABLE_portalContainer: container })} {...(dialog && { boundaryElement: dialog })}>
+    <Popover className="hu-date-popover" triggerRef={anchor} placement="bottom end" shouldFlip containerPadding={8} UNSTABLE_portalContainer={container}>
       <Dialog className="hu-date-popup" aria-label={label} aria-labelledby="">
         {children}
       </Dialog>
@@ -111,29 +125,32 @@ function CalendarPopover({ anchor, open, label, children }: { anchor: RefObject<
   );
 }
 
-function CalendarNavigation({ monthPicker = false }: { monthPicker?: boolean }) {
+function MonthButton({ direction }: { direction: "previous" | "next" }) {
+  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
+  return (
+    <Button slot={direction} className="hu-date-icon">
+      <Icon size={16} aria-hidden />
+    </Button>
+  );
+}
+
+function CalendarNavigation({ language }: { language: string }) {
+  const formatMonth = new Intl.DateTimeFormat(language, { year: "numeric", month: "long", timeZone: "UTC" });
   return (
     <header className="hu-date-navigation">
-      <Button slot="previous" className="hu-date-icon">
-        <ChevronLeft size={16} aria-hidden />
-      </Button>
-      <CalendarHeading />
-      {monthPicker && (
-        <CalendarMonthPicker format="long">
-          {({ "aria-label": label, value, onChange, items }) => (
-            <select aria-label={label} className="hu-date-month-picker" value={value} onChange={(event) => onChange(event.currentTarget.value)}>
-              {items.map(({ id, formatted }) => (
-                <option key={id} value={id}>
-                  {formatted}
-                </option>
-              ))}
-            </select>
-          )}
-        </CalendarMonthPicker>
-      )}
-      <Button slot="next" className="hu-date-icon">
-        <ChevronRight size={16} aria-hidden />
-      </Button>
+      <MonthButton direction="previous" />
+      <CalendarMonthPicker>
+        {({ "aria-label": label, value, onChange, items }) => (
+          <select aria-label={label} className="hu-date-month-picker" value={value} onChange={(event) => onChange(event.currentTarget.value)}>
+            {items.map(({ id, date }) => (
+              <option key={id} value={id}>
+                {formatMonth.format(date.toDate("UTC"))}
+              </option>
+            ))}
+          </select>
+        )}
+      </CalendarMonthPicker>
+      <MonthButton direction="next" />
     </header>
   );
 }
@@ -187,7 +204,7 @@ export function CalendarDateField({ label, showLabel, disabled, readOnly, requir
             <FieldError className="hu-field-error" />
             <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
               <Calendar className="hu-date-calendar">
-                <CalendarNavigation monthPicker />
+                <CalendarNavigation language={language} />
                 <MonthGrid currentDay={currentDay} />
               </Calendar>
               <div className="hu-date-actions">
@@ -279,7 +296,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
             <FieldError className="hu-field-error">{error ? <span role="alert">{error}</span> : undefined}</FieldError>
             <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
               <Calendar className="hu-date-calendar">
-                <CalendarNavigation monthPicker />
+                <CalendarNavigation language={language} />
                 <MonthGrid currentDay={currentDay} />
               </Calendar>
               <AriaTimeField
@@ -421,33 +438,42 @@ export function CalendarDateRangeField({ label, value, disabled, readOnly, requi
             </Group>
             <FieldError className="hu-field-error" />
             <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
-              <RangeCalendar visibleDuration={{ months: 2 }} pageBehavior="single" className="hu-date-range-calendar">
-                <CalendarNavigation />
-                <div className="hu-date-months">
+              <div className="hu-date-range-layout">
+                {presets.length > 0 && (
+                  <div className="hu-date-presets">
+                    {presets.map((preset) => (
+                      <Button
+                        key={preset.label}
+                        className="hu-btn hu-btn-ghost"
+                        onPress={() => {
+                          onChange(preset.value);
+                          state.setOpen(false);
+                        }}
+                      >
+                        {preset.label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+                <RangeCalendar visibleDuration={{ months: 2 }} pageBehavior="single" className="hu-date-months">
                   <section>
-                    <CalendarHeading />
+                    <header className="hu-date-navigation">
+                      <MonthButton direction="previous" />
+                      <CalendarHeading />
+                    </header>
                     <MonthGrid currentDay={currentDay} />
                   </section>
                   <section>
-                    <CalendarHeading offset={{ months: 1 }} />
+                    <header className="hu-date-navigation">
+                      <CalendarHeading offset={{ months: 1 }} />
+                      <MonthButton direction="next" />
+                    </header>
                     <MonthGrid offset={1} currentDay={currentDay} />
                   </section>
-                </div>
-              </RangeCalendar>
+                </RangeCalendar>
+              </div>
               <div className="hu-date-actions">
-                {presets.map((preset) => (
-                  <Button
-                    key={preset.label}
-                    className="hu-btn"
-                    onPress={() => {
-                      onChange(preset.value);
-                      state.setOpen(false);
-                    }}
-                  >
-                    {preset.label}
-                  </Button>
-                ))}
-                {clearable && (
+                {clearable && !disabled && !readOnly && (
                   <Button
                     className="hu-btn"
                     isDisabled={!selected}
@@ -459,6 +485,15 @@ export function CalendarDateRangeField({ label, value, disabled, readOnly, requi
                     {labels.clear}
                   </Button>
                 )}
+                <Button
+                  className="hu-btn"
+                  onPress={() => {
+                    state.setValue({ start: currentDay, end: currentDay });
+                    state.setOpen(false);
+                  }}
+                >
+                  {labels.today}
+                </Button>
               </div>
             </CalendarPopover>
           </>

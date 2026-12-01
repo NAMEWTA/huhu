@@ -22,11 +22,11 @@ export function OverviewReportCharts({ book, today, openReports }: { book: Book;
   if (!series.length)
     return (
       <>
-        <Card title="近六个月收支趋势" actions={<Button onClick={openReports}>查看报表</Button>}>
-          <p className="ledger-card-empty">近六个月暂无流水。</p>
-        </Card>
         <Card title="本月支出分类">
           <p className="ledger-card-empty">本月暂无支出分类。</p>
+        </Card>
+        <Card title="近六个月收支趋势" actions={<Button onClick={openReports}>查看报表</Button>}>
+          <p className="ledger-card-empty">近六个月暂无流水。</p>
         </Card>
       </>
     );
@@ -38,9 +38,6 @@ export function OverviewReportCharts({ book, today, openReports }: { book: Book;
         const open: OpenDrill = (title, filters) => setDrill({ title, filters: { ...filters, currency, offset: false } });
         return (
           <Fragment key={currency}>
-            <Card title={`近六个月收支趋势 · ${currency}`} actions={<Button onClick={openReports}>查看报表</Button>}>
-              <MonthlyTrend id="overview-trend" currency={currency} months={charts.months} open={open} compact />
-            </Card>
             <DistributionChart
               id="overview-spending"
               title={`本月支出分类 · ${currency}`}
@@ -48,6 +45,9 @@ export function OverviewReportCharts({ book, today, openReports }: { book: Book;
               entries={latest?.categories.filter(({ kind }) => kind === "expense") ?? []}
               open={(category) => open(category.label, { from: month + "-01", to: today, types: ["expense"], ...categoryFilter(category.id) })}
             />
+            <Card title={`近六个月收支趋势 · ${currency}`} actions={<Button onClick={openReports}>查看报表</Button>}>
+              <MonthlyTrend id="overview-trend" currency={currency} months={charts.months} open={open} compact />
+            </Card>
           </Fragment>
         );
       })}

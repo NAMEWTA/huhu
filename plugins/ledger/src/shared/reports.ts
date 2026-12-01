@@ -58,8 +58,8 @@ export const ReportCards = z
 export type ReportCards = z.infer<typeof ReportCards>;
 export const defaultCards: ReportCards = [
   { id: "summary", visible: true },
-  { id: "recent", visible: true },
   { id: "balances", visible: true },
+  { id: "recent", visible: true },
 ];
 export const ReportsPreferences = z.strictObject({ revision: z.string(), cards: ReportCards });
 export const SaveReportsPreferences = BookVersion.extend({ cards: ReportCards });

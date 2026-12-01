@@ -14,6 +14,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    padding: 0;
+  }
+
+  .hu-mail-workspace .hu-page > .hu-page-head {
+    padding-block: var(--space-2);
   }
 
   .hu-mail-account-columns,
@@ -29,8 +34,7 @@
 
   .hu-mail-account-columns {
     position: relative;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
+    border-block-start: 1px solid var(--line);
     background: var(--panel);
   }
 
@@ -70,6 +74,8 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
+    min-inline-size: 0;
+    flex-shrink: 0;
   }
 
   .hu-mail-column-head {
@@ -133,6 +139,10 @@
     margin-inline-start: auto;
     color: var(--muted);
     font-size: 0.6875rem;
+  }
+
+  .hu-mail-search-trigger > svg {
+    flex: none;
   }
 
   .hu-mail-reading-column > .hu-mail-reader {
@@ -279,8 +289,8 @@
   }
 
   .hu-mail-account-row[data-selected="true"] {
-    background: var(--sidebar);
-    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
   }
 
   .hu-mail-account-select {
@@ -292,6 +302,13 @@
 
   .hu-mail-account-select > svg {
     flex: none;
+  }
+
+  .hu-mail-account-select > span {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .hu-mail-account-description {
@@ -870,11 +887,11 @@
   @container mail (min-width: 700px) {
     .hu-mail-contact-columns,
     .hu-mail-empty-columns {
-      grid-template-columns: var(--mail-contact-width) 12px minmax(0, 1fr);
+      grid-template-columns: min(var(--mail-contact-width), 55%) 12px minmax(0, 1fr);
     }
 
     .hu-mail-empty-columns {
-      grid-template-columns: var(--mail-contact-width) minmax(0, 1fr);
+      grid-template-columns: min(var(--mail-contact-width), 55%) minmax(0, 1fr);
     }
 
     .hu-mail-empty-columns > .hu-mail-reading-empty {

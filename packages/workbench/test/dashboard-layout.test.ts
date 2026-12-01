@@ -1,3 +1,4 @@
+import { DashboardBoardSchema, defaultDashboardBoard, kernelHomeWidgets } from "@huhu/contracts";
 import { describe, expect, it } from "vitest";
 import { movePlacement, orderPlacements, placementAnnouncement, reorderPlacement, resizePlacement, samePlacement, type Placement } from "../src/home/dashboard-layout.js";
 
@@ -8,6 +9,17 @@ const original = [focus, tasks, activity];
 const limits = { minSize: { w: 2, h: 2 }, maxSize: { w: 6, h: 6 } };
 
 describe("Dashboard grid geometry", () => {
+  it("fits the overview into one row and starts the next default cards immediately below it", () => {
+    const board = DashboardBoardSchema.parse(defaultDashboardBoard());
+    expect(kernelHomeWidgets.metrics.minSize.h).toBe(1);
+    expect(board.layout).toEqual([
+      { instanceId: "default-metrics", x: 0, y: 0, w: 6, h: 1 },
+      { instanceId: "default-tasks", x: 0, y: 1, w: 3, h: 3 },
+      { instanceId: "default-notes", x: 3, y: 1, w: 3, h: 3 },
+      { instanceId: "default-focus", x: 0, y: 4, w: 3, h: 2 },
+    ]);
+  });
+
   it("keeps a moved or resized card in the requested grid cells and shifts the other card", () => {
     const moved = { ...focus, x: 3, y: 2 };
     const resized = { ...focus, w: 6, h: 6 };
