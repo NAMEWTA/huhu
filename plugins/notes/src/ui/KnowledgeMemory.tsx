@@ -391,91 +391,93 @@ export function KnowledgeMemoryPanel({
                         }}
                       />
                     </div>
-                    <Select aria-label="类型" value={kind} onChange={(event) => setKind(event.target.value)}>
-                      <option value="">类型</option>
-                      {Object.entries(types).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </Select>
-                    {reviewing && machines.length > 0 && (
-                      <>
-                        <Select
-                          aria-label="来源机器"
-                          value={machine}
-                          onChange={(event) => {
-                            setMachine(event.target.value);
-                            setProvider("");
-                          }}
-                        >
-                          <option value="">来源机器</option>
-                          {machines.map((name) => (
-                            <option key={name} value={name}>
-                              {name}
-                            </option>
-                          ))}
-                        </Select>
-                        <Select aria-label="Provider" value={provider} onChange={(event) => setProvider(event.target.value)}>
-                          <option value="">Provider</option>
-                          {providers.map((name) => (
-                            <option key={name} value={name}>
-                              {name}
-                            </option>
-                          ))}
-                        </Select>
-                      </>
-                    )}
-                    {!reviewing && (
-                      <>
-                        <Select aria-label="状态" value={state} onChange={(event) => setState(event.target.value)}>
-                          <option value="">状态</option>
-                          {(["active", "disputed", "superseded"] as const).map((value) => (
-                            <option key={value} value={value}>
-                              {memoryStates[value]}
-                            </option>
-                          ))}
-                        </Select>
-                        <KnowledgeFilter label="范围" icon={Filter} active={Object.keys(scope).length > 0}>
-                          {(Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
-                            <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
-                              <input
-                                className="hu-input"
-                                id={id + key}
-                                value={scopeInput[key]}
-                                onChange={(event) => {
-                                  setScope({ ...scopeInput, [key]: event.target.value });
-                                  setCursor(undefined);
-                                }}
-                              />
-                            </Field>
-                          ))}
-                        </KnowledgeFilter>
-                        <Select aria-label="层级" value={layer} onChange={(event) => setLayer(event.target.value)}>
-                          <option value="">层级</option>
-                          <option value="core">核心 L0</option>
-                          <option value="retrievable">可检索</option>
-                        </Select>
-                        <KnowledgeFilter label="时点" icon={Clock3} active={!!(validAt || knownAt)}>
-                          <TimeQueryField
-                            label="生效时点"
-                            value={validAt}
-                            set={(value) => {
-                              setValidAt(value);
-                              setCursor(undefined);
+                    <div className="notes-kn-filters">
+                      <Select aria-label="类型" value={kind} onChange={(event) => setKind(event.target.value)}>
+                        <option value="">类型</option>
+                        {Object.entries(types).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </Select>
+                      {reviewing && machines.length > 0 && (
+                        <>
+                          <Select
+                            aria-label="来源机器"
+                            value={machine}
+                            onChange={(event) => {
+                              setMachine(event.target.value);
+                              setProvider("");
                             }}
-                          />
-                          <TimeQueryField
-                            label="获知时点"
-                            value={knownAt}
-                            set={(value) => {
-                              setKnownAt(value);
-                              setCursor(undefined);
-                            }}
-                          />
-                        </KnowledgeFilter>
-                      </>
-                    )}
+                          >
+                            <option value="">来源机器</option>
+                            {machines.map((name) => (
+                              <option key={name} value={name}>
+                                {name}
+                              </option>
+                            ))}
+                          </Select>
+                          <Select aria-label="Provider" value={provider} onChange={(event) => setProvider(event.target.value)}>
+                            <option value="">Provider</option>
+                            {providers.map((name) => (
+                              <option key={name} value={name}>
+                                {name}
+                              </option>
+                            ))}
+                          </Select>
+                        </>
+                      )}
+                      {!reviewing && (
+                        <>
+                          <Select aria-label="状态" value={state} onChange={(event) => setState(event.target.value)}>
+                            <option value="">状态</option>
+                            {(["active", "disputed", "superseded"] as const).map((value) => (
+                              <option key={value} value={value}>
+                                {memoryStates[value]}
+                              </option>
+                            ))}
+                          </Select>
+                          <KnowledgeFilter label="范围" icon={Filter} active={Object.keys(scope).length > 0}>
+                            {(Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
+                              <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
+                                <input
+                                  className="hu-input"
+                                  id={id + key}
+                                  value={scopeInput[key]}
+                                  onChange={(event) => {
+                                    setScope({ ...scopeInput, [key]: event.target.value });
+                                    setCursor(undefined);
+                                  }}
+                                />
+                              </Field>
+                            ))}
+                          </KnowledgeFilter>
+                          <Select aria-label="层级" value={layer} onChange={(event) => setLayer(event.target.value)}>
+                            <option value="">层级</option>
+                            <option value="core">核心 L0</option>
+                            <option value="retrievable">可检索</option>
+                          </Select>
+                          <KnowledgeFilter label="时点" icon={Clock3} active={!!(validAt || knownAt)}>
+                            <TimeQueryField
+                              label="生效时点"
+                              value={validAt}
+                              set={(value) => {
+                                setValidAt(value);
+                                setCursor(undefined);
+                              }}
+                            />
+                            <TimeQueryField
+                              label="获知时点"
+                              value={knownAt}
+                              set={(value) => {
+                                setKnownAt(value);
+                                setCursor(undefined);
+                              }}
+                            />
+                          </KnowledgeFilter>
+                        </>
+                      )}
+                    </div>
                   </>
                 )}
                 {!reviewing && writable && (
@@ -645,6 +647,7 @@ function BatchReview({ action, rows, close, completed }: { action: "accept" | "r
 
   return (
     <Dialog
+      className="notes-kn-dialog"
       open
       title={"批量" + label + "候选"}
       initialFocusRef={cancel}
@@ -988,13 +991,15 @@ function MemoryDetails({
                 <textarea className="hu-input" id={id + "-draft"} rows={5} required maxLength={8000} value={draft} onChange={(event) => setDraft(event.target.value)} />
               </Field>
               {!candidate && (
-                <>
-                  <Field label="更正原因" htmlFor={id + "-reason"}>
-                    <input id={id + "-reason"} className="hu-input" required value={reason} onChange={(event) => setReason(event.target.value)} />
-                  </Field>
-                  <TimeQueryField label="更正生效时点" value={effective} set={setEffective} />
-                </>
+                <Field label="更正原因" htmlFor={id + "-reason"}>
+                  <input id={id + "-reason"} className="hu-input" required value={reason} onChange={(event) => setReason(event.target.value)} />
+                </Field>
               )}
+            </>
+          }
+          aside={
+            <>
+              {!candidate && <TimeQueryField label="更正生效时点" value={effective} set={setEffective} />}
               <div className="notes-knowledge-fields">
                 {(Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
                   <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
@@ -1015,32 +1020,30 @@ function MemoryDetails({
                   <input type="checkbox" checked={coexist} onChange={(event) => setCoexist(event.target.checked)} /> {candidate ? "保留争议" : "保留原结论为并存版本"}
                 </label>
               )}
+              <section className="notes-knowledge-memory-preview">
+                <h3>当前修订 {value.revision}</h3>
+                <p className="notes-knowledge-memory-text">{value.content ?? value.title}</p>
+                {effective && <p>新版本自 {formatTime(effective)} 生效。</p>}
+                {prior.data?.content && candidate && <pre className="notes-knowledge-memory-text">{diff(prior.data.content, draft) || "正文一致。"}</pre>}
+                {conflict && (
+                  <Button
+                    onClick={() => {
+                      const { id: memoryId, kind } = decodeKnowledgeRef(reference);
+                      void api.call<Details>("knowledge.read", { ref: { id: memoryId, kind } }).then(
+                        (current) => {
+                          setLatest(current);
+                          setConflict(false);
+                          setError(null);
+                        },
+                        (failure) => setError(message(failure)),
+                      );
+                    }}
+                  >
+                    读取新版本并保留草稿
+                  </Button>
+                )}
+              </section>
             </>
-          }
-          aside={
-            <section className="notes-knowledge-memory-preview">
-              <h3>当前修订 {value.revision}</h3>
-              <p className="notes-knowledge-memory-text">{value.content ?? value.title}</p>
-              {effective && <p>新版本自 {formatTime(effective)} 生效。</p>}
-              {prior.data?.content && candidate && <pre className="notes-knowledge-memory-text">{diff(prior.data.content, draft) || "正文一致。"}</pre>}
-              {conflict && (
-                <Button
-                  onClick={() => {
-                    const { id: memoryId, kind } = decodeKnowledgeRef(reference);
-                    void api.call<Details>("knowledge.read", { ref: { id: memoryId, kind } }).then(
-                      (current) => {
-                        setLatest(current);
-                        setConflict(false);
-                        setError(null);
-                      },
-                      (failure) => setError(message(failure)),
-                    );
-                  }}
-                >
-                  读取新版本并保留草稿
-                </Button>
-              )}
-            </section>
           }
         />
       )}

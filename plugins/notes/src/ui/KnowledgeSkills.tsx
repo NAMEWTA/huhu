@@ -54,6 +54,7 @@ export function ProposeSkill({ reference, close, saved }: { reference: Knowledge
   }
   return (
     <Dialog
+      className="notes-kn-dialog"
       open
       title="从经验新建技能草案"
       wide
@@ -405,6 +406,7 @@ function SkillDetails({ skillId, entry, writable, close }: { skillId: string; en
       </footer>
       {confirmation && (
         <Dialog
+          className="notes-kn-dialog"
           open
           title="批准这个内容 hash？"
           onClose={() => setConfirmation(undefined)}

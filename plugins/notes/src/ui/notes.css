@@ -1432,6 +1432,11 @@
   [data-editor-mode] [class~="tiptap-editor-portal-content"] > .ProseMirror:where(.ok-root *) pre {
     overflow-wrap: normal;
   }
+  /* 笔记视图不出现整栏横向滚动条：滚动容器的 overflow 是编辑器内联样式，只能压住横向轴；代码块与表格仍在各自容器内横向滚动。 */
+  [data-editor-mode] [data-testid="editor-scroll-container"] {
+    /* stylelint-disable-next-line declaration-no-important -- 覆盖编辑器内联的 overflow: auto */
+    overflow-x: hidden !important;
+  }
 }
 
 @layer modules {
@@ -1601,6 +1606,7 @@
   }
 
   .notes-kn-toolbar > .hu-select,
+  .notes-kn-filters > .hu-select,
   .notes-kn-freshness > .hu-select {
     inline-size: auto;
     min-inline-size: 5.5rem;
@@ -1610,6 +1616,25 @@
   .notes-kn-toolbar > .notes-kn-search-input {
     flex: 1 1 10rem;
     max-inline-size: 16rem;
+  }
+
+  /* 筛选控件整组换行，抽屉打开时不会把「时点」之类的单个控件孤立到下一行。 */
+  .notes-kn-filters {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .notes-kn-split[data-detail] .notes-kn-toolbar-end {
+    order: 1;
+  }
+
+  .notes-kn-split[data-detail] .notes-kn-filters {
+    order: 2;
+    flex-basis: 100%;
   }
 
   .notes-kn-list > .notes-kn-toolbar,
@@ -1904,17 +1929,34 @@
   .notes-kn-stages {
     display: grid;
     gap: var(--space-1);
-    padding-inline-start: var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
     color: var(--muted);
     inline-size: 100%;
   }
 
   .notes-kn-stages li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
     padding: var(--space-1);
     border-block-end: 1px solid var(--line);
   }
 
-  .notes-kn-stages li[data-done]::marker {
+  .notes-kn-stage-state {
+    flex: none;
+    font-size: var(--fs-meta);
+  }
+
+  .notes-kn-wiki-empty {
+    display: grid;
+    place-items: center;
+    min-block-size: min(24rem, 60dvh);
+  }
+
+  .notes-kn-stages li[data-done] .notes-kn-stage-state {
     color: var(--success-text);
   }
 
@@ -1964,6 +2006,94 @@
   .notes-knowledge-search-results {
     list-style: none;
     padding: 0;
+  }
+
+  .hu-form-aside .notes-knowledge-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .notes-kn-budgets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-4);
+    inline-size: 100%;
+  }
+
+  .notes-kn-budget {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .notes-kn-budget-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-size: var(--fs-meta);
+  }
+
+  .notes-kn-budget progress {
+    inline-size: 100%;
+    block-size: 6px;
+    accent-color: var(--accent);
+  }
+
+  .notes-kn-core-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+
+  .notes-kn-core-list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    min-block-size: 2.25rem;
+  }
+
+  .notes-kn-core-list > li + li {
+    border-block-start: 1px solid var(--line);
+  }
+
+  .notes-kn-core-title.hu-btn {
+    justify-content: start;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-inline: 0;
+  }
+
+  .notes-kn-core-candidates-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  fieldset.notes-kn-stack {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* 头部与底部操作固定，只有正文滚动：窄屏和矮窗口里确认按钮始终在首屏内。 */
+  dialog.hu-modal.notes-kn-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  dialog.hu-modal.notes-kn-dialog > .hu-modal-body {
+    min-block-size: 0;
+    overflow: auto;
   }
 
   .notes-kn-search .notes-kn-toolbar {
@@ -2063,10 +2193,6 @@
 
   .notes-kn-stages li[aria-current] {
     color: var(--text);
-  }
-
-  .notes-kn-stages li .hu-badge {
-    margin-inline-start: var(--space-2);
   }
 
   .notes-kn-visually-hidden {

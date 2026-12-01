@@ -40,7 +40,7 @@ export function KnowledgeReference({ reference, close, choose, open }: { referen
   const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale", budget: { maxBytes: 12000 } });
   const item = result.error ? undefined : result.data;
   return (
-    <Dialog open wide title={item?.title ?? "准确版本"} ariaLabel="准确版本" onClose={close} actions={<Button onClick={close}>关闭</Button>}>
+    <Dialog className="notes-kn-dialog" open wide title={item?.title ?? "准确版本"} ariaLabel="准确版本" onClose={close} actions={<Button onClick={close}>关闭</Button>}>
       <div className="notes-kn-stack">
         {result.error && <Banner tone="danger">{result.error.message}</Banner>}
         {result.isLoading && <p role="status">正在读取准确版本…</p>}
@@ -361,63 +361,69 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
       <p role="status">{notice}</p>
       {data && (
         <>
-          <div className="notes-kn-two-columns">
-            <div className="notes-kn-card">
-              <span>Token 预算</span>
-              <strong>
-                {tokens} / {KNOWLEDGE_LIMITS.coreTokens}
-              </strong>
+          <div className="notes-kn-budgets">
+            <div className="notes-kn-budget">
+              <div className="notes-kn-budget-head">
+                <span>Token 预算</span>
+                <strong>
+                  {tokens} / {KNOWLEDGE_LIMITS.coreTokens}
+                </strong>
+              </div>
               <progress value={"estimatedTokens" in data.tokens ? data.tokens.estimatedTokens : data.tokens.tokenCount} max={KNOWLEDGE_LIMITS.coreTokens} aria-label="核心上下文 token 用量" />
             </div>
-            <div className="notes-kn-card">
-              <span>字节预算</span>
-              <strong>
-                {bytes} / {KNOWLEDGE_LIMITS.coreBytes}
-              </strong>
+            <div className="notes-kn-budget">
+              <div className="notes-kn-budget-head">
+                <span>字节预算</span>
+                <strong>
+                  {bytes} / {KNOWLEDGE_LIMITS.coreBytes}
+                </strong>
+              </div>
               <progress value={bytes} max={KNOWLEDGE_LIMITS.coreBytes} aria-label="核心上下文字节用量" />
             </div>
           </div>
+          <p className="notes-kn-meta">L0 只放高价值、稳定、可信的小摘要；超预算按整条裁剪，不截半条事实。</p>
           <h3>常驻条目</h3>
           {data.omittedCount > 0 && <p>{data.omittedCount} 条在当前预算之外。</p>}
           {!data.items.length && <EmptyState title="没有可用核心记忆" />}
-          <ul className="notes-knowledge-search-results">
-            {data.items.map((item) => (
-              <li className="notes-kn-card" key={item.ref}>
-                <Button variant="ghost" onClick={() => select(item.ref)}>
-                  {item.title}
-                </Button>
-                {item.summary && item.summary !== item.title && <p>{item.summary}</p>}
-                <p className="notes-kn-meta">已确认 · {item.rootEvidenceIds.length} 条独立证据</p>
-                {writable && item.contentKind === "memory" && (
-                  <Button disabled={!!busy} loading={busy === item.id} onClick={() => void remove(item)}>
-                    移出核心
+          {data.items.length > 0 && (
+            <ul className="notes-kn-core-list" aria-label="常驻条目">
+              {data.items.map((item) => (
+                <li key={item.ref}>
+                  <Button variant="ghost" className="notes-kn-core-title" title={item.summary && item.summary !== item.title ? item.summary : item.title} onClick={() => select(item.ref)}>
+                    {item.title}
                   </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-          <section className="notes-kn-card">
-            <h3>可供整理的条目</h3>
+                  <span className="notes-kn-meta">已确认 · {item.rootEvidenceIds.length} 条独立证据</span>
+                  {writable && item.contentKind === "memory" && (
+                    <Button disabled={!!busy} loading={busy === item.id} onClick={() => void remove(item)}>
+                      移出核心
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="notes-kn-core-candidates-head">
+            <h3>可晋升的候选</h3>
             {writable && candidates.length > 0 && (
               <Button loading={evaluating} onClick={() => void evaluateCore()}>
                 评估晋升
               </Button>
             )}
-            <p className="notes-kn-meta">整理计划根据复用情况、来源和预算决定是否晋升。新建记忆时可以指定加入核心。</p>
-            {candidates.length ? (
-              <ul>
-                {candidates.map((item) => (
-                  <li key={item.ref}>
-                    <Button variant="ghost" onClick={() => select(item.ref)}>
-                      {item.title}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>当前范围无已核证据的条目。</p>
-            )}
-          </section>
+          </div>
+          {candidates.length ? (
+            <ul className="notes-kn-core-list" aria-label="可晋升的候选">
+              {candidates.map((item) => (
+                <li key={item.ref}>
+                  <Button variant="ghost" className="notes-kn-core-title" title={item.title} onClick={() => select(item.ref)}>
+                    {item.title}
+                  </Button>
+                  <span className="notes-kn-meta">已确认 · 来源可信 · 预算允许</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="notes-kn-meta">当前范围无已核证据的条目。候选、争议、不可信或系统来源的条目永不自动进入 L0；整理计划根据复用情况、来源和预算决定是否晋升。</p>
+          )}
         </>
       )}
       {selected && <KnowledgeReference key={selected} reference={selected} close={() => select(undefined)} choose={select} />}

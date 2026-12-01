@@ -139,12 +139,12 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   );
 }
 
-function ModelSettings({ close }: { close(): void }) {
+export function ModelSettings({ close }: { close(): void }) {
   const info = useCapability<Model>("knowledge.model.read", {});
   return info.data ? (
     <ModelForm key={info.data.revision} model={info.data} close={close} />
   ) : (
-    <Dialog open title="知识模型设置" onClose={close} error={info.error?.message}>
+    <Dialog className="notes-kn-dialog" open title="知识模型设置" onClose={close} error={info.error?.message}>
       <p role="status">读取配置…</p>
     </Dialog>
   );
@@ -197,6 +197,7 @@ function ModelForm({ model, close }: { model: Model; close(): void }) {
 
   return (
     <Dialog
+      className="notes-kn-dialog"
       open
       title="知识模型设置"
       error={error}
