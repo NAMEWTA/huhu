@@ -15,6 +15,12 @@
 
 **实施进度（Lead 持续更新）。** 2026-12-01 Linux 整合候选初版冻结于 `main@544b6629`（汇总见 [evidence.md](evidence.md)）。随后用户 Windows 实机测试指出多处界面与功能未按 `9779354c` 四份确认原型实现（12 张唯一截图 + `temp/md.md`），Lead 于同日经 Herdr Core 协作根 `.agents/system/herdr-core/2026-12-01-workbench-prototype-fidelity/` 再次调度全 GPT 团队完成四条原型保真重建分支（`wave2/ux`、`wave2/homecli`、`wave2/ssh`、`wave2/knowledge`），全部以双亲合并提交合入 `main`（`aae880c1`、`24072cbe`、`9bbc8c12`、`bf55f8f1`），并完成 25 张 Linux 实机渲染截图逐页视觉对照（`temp/dev/2026-12-01-visual-audit/after/`）及 `gpt-6.2-sol (medium)` 只读独立审查（`t24h`，5 项阻塞缺陷已全部修复并复测通过）。同一 Linux 整合候选上静态检查（lint/knip/format/devevidence/check:ok-css）、逐包串行 typecheck、build、全量 Vitest（282 文件 2794 条活跃用例，其中 2 个直接访问 `localStorage` 的 jsdom 用例在 Node 26 下经 `--no-webstorage` 复验通过）、四批 Linux E2E（187 条可运行用例，不含需外部 `HUHU_CODEX_DISPATCH_BIN` 的单条调度用例）及宿主全局 `herdr-core` 只读联调全部通过。全部临时 worker、额外 worktree 及分支已回收。按用户授权，Windows/macOS E2E、release 安装包、真实 SSH/密钥/远程 HC machine 保留为“未验证（用户自测）”，四项 Change 暂留 `.agents/dev/changes/` 待用户自测确认后归档。
 
+**第三轮收口（2026-12-01 起，Lead 持续更新）。** `v0.0.1` 发布后用户 Windows 实测提出 9 张批注图，另立 [v001 反馈修复](../2026-12-01-v001-ux-repair/plan.md)（P00–P06，确认原型 `782f1908`，用户 2026-12-01 20:05 指令登记为实施确认），并入本批次统一调度。用户同时要求复核四项成员的全部规格与确认原型，按 Linux 实际渲染逐页对照补齐仍未实现的界面。协作根 `.agents/system/herdr-core/2026-12-01-v001-workbench-completion/`，三条分支 `v001/ui`（P01→P03）、`v001/timezone`（P02）、`v001/remote`（P04 homecli 与 P05 SSH 按目录分写），另由采集 worker 建立五份原型与生产同状态截图对照工具（`tests/e2e/visual-audit.spec.ts`），供残留缺口审计与最终验收使用。终点：全部分支双亲合并回 `main`，Linux 整合候选全量验证与截图视觉复核通过；Windows/macOS E2E、release 打包、真实 SSH/密钥/远端 hc 机器留给用户自测。
+
+| 成员与票数 | 规格与片内调度 | 已确认的界面基线 | 交付结果 |
+| --- | --- | --- | --- |
+| v001 反馈修复 · 7 | [规格](../2026-12-01-v001-ux-repair/spec.md) · [P00–P06](../2026-12-01-v001-ux-repair/plan.md) | [782f1908](../2026-12-01-v001-ux-repair/prototype-review.md) | 窗控与模态遮罩、全仓选择框居中、单一全局时区、任务唯一状态入口、homecli 派生 Space 与实时终端、SSH 文件面板与五个相邻面板。 |
+
 **第一批可领的工作。** 以下六项已有各自所需的输入。Lead 优先排能交出共享组件和解除跨单阻塞的票，按下节额度发放。任务的代码前置与取证前置分别列明。
 
 | 实施入口 | 第一份产物 | 后续可用者 |
