@@ -13,18 +13,18 @@ export function useFlushedMode<Mode>(initial: Mode, session: DocumentSession | n
   );
 
   const changeMode = useCallback(
-    (next: Mode) => {
+    async (next: Mode) => {
       const id = ++request.current;
-      if (next === mode) return;
+      if (next === mode) return true;
       if (!session || (flushTarget !== undefined && next !== flushTarget)) {
         setMode(next);
-        return;
+        return true;
       }
-      void session.flush({ untilClean: true }).then((saved) => {
-        if (!saved || request.current !== id) return;
-        prepare?.(next);
-        setMode(next);
-      });
+      const saved = await session.flush({ untilClean: true });
+      if (!saved || request.current !== id) return false;
+      prepare?.(next);
+      setMode(next);
+      return true;
     },
     [flushTarget, mode, prepare, session],
   );

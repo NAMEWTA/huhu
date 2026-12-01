@@ -2,6 +2,7 @@ import type { EventPayload, KnowledgeCapabilityOutput, KnowledgeRef } from "@huh
 import { Button } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useState } from "react";
+import { MemoryTypeBadge } from "./KnowledgeControls.js";
 
 type Search = KnowledgeCapabilityOutput<"knowledge.search">;
 
@@ -41,11 +42,14 @@ export function SourceMemories({ path, open }: { path: string; open(ref: Knowled
       ) : (
         <>
           {!rows.length && <p>{result.data?.coverage.state === "complete" ? "没有关联记忆。" : "当前覆盖范围内没有找到关联记忆。"}</p>}
-          <ul>
+          <ul className="knowledge-source-memories">
             {rows.map((row) => (
               <li key={row.ref}>
-                <Button variant="ghost" onClick={() => open(row.ref)}>
-                  {row.title}
+                <Button variant="ghost" aria-label={row.title} onClick={() => open(row.ref)}>
+                  <span>{row.title}</span>
+                  <span aria-hidden>
+                    <MemoryTypeBadge item={row} />
+                  </span>
                 </Button>
                 {row.sourcePassages?.some(({ state }) => state === "unavailable") && <span>原文选区已无法定位</span>}
               </li>

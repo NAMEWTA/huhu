@@ -196,11 +196,20 @@ export function mergeFacts(extractions: readonly WikiExtraction[]) {
   return [...facts.values()];
 }
 
-export async function organizeWiki(model: KnowledgeModel, facts: WikiFact[], questions: WikiQuestion[], summaries: string[], quote: (edge: WikiFact["evidence"][number]) => string, signal: AbortSignal) {
+export async function organizeWiki(
+  model: KnowledgeModel,
+  facts: WikiFact[],
+  questions: WikiQuestion[],
+  summaries: string[],
+  quote: (edge: WikiFact["evidence"][number]) => string,
+  signal: AbortSignal,
+  report?: (stage: "resolver" | "analyzer" | "organizer") => void,
+) {
   const factIds = new Set(facts.map(({ id }) => id));
   const pending = questions.slice(0, resolverLimit);
   if (pending.length) {
     signal.throwIfAborted();
+    report?.("resolver");
     const output = await model.complete(
       [
         { role: "system", content: resolverPrompt },
@@ -219,6 +228,7 @@ export async function organizeWiki(model: KnowledgeModel, facts: WikiFact[], que
     questions = questions.map((item) => ({ ...item, ...answers.get(item.id) }));
   }
   signal.throwIfAborted();
+  report?.("analyzer");
   const analysis = await model.complete(
     [
       { role: "system", content: analyzerPrompt },
@@ -239,6 +249,7 @@ export async function organizeWiki(model: KnowledgeModel, facts: WikiFact[], que
   const checks = new Map(analysis.findings.map(({ factId, state }) => [factId, state]));
   const keys = [...new Set([...facts.map(({ key }) => key), ...questions.map(({ key }) => key)])];
   signal.throwIfAborted();
+  report?.("organizer");
   const ordered = await model.complete(
     [
       { role: "system", content: organizerPrompt },

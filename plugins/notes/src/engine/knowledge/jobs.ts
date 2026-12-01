@@ -430,11 +430,14 @@ export function registerKnowledgeJobs(
     bindCapability(list, (_ctx, input) => {
       const rows = history()
         .filter((row) => {
+          const name = stageOf(row.plan.planId);
           const requested = run.input.safeParse(row.frozenInput?.input);
+          const wikiRequest = name === "compile" ? contracts["wiki.compile"].input.safeParse(row.frozenInput?.input) : undefined;
+          const filter = requested.success ? requested.data : wikiRequest?.success ? wikiRequest.data : undefined;
           return (
-            (!input.stage || (requested.success ? requested.data.stage : stageOf(row.plan.planId)) === input.stage) &&
-            (!input.sourceId || (requested.success && requested.data.sourceIds?.includes(input.sourceId))) &&
-            (!input.scope || (requested.success && !!requested.data.scope && scopeMatches(requested.data.scope, input.scope)))
+            (!input.stage || (requested.success ? requested.data.stage : name) === input.stage) &&
+            (!input.sourceId || filter?.sourceIds?.includes(input.sourceId)) &&
+            (!input.scope || (!!filter?.scope && scopeMatches(filter.scope, input.scope)))
           );
         })
         .reverse()

@@ -1,8 +1,10 @@
 import { KNOWLEDGE_LIMITS, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { Button, EmptyState, Field, Select } from "@huhu/ui";
-import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState } from "react";
+import { Badge, Banner, Button, Dialog, EmptyState, Field, Segmented, Select } from "@huhu/ui";
+import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { ArrowUpRight, Clock3, Filter, Search } from "lucide-react";
+import { useId, useState } from "react";
 import { TimeQueryField } from "./KnowledgeLifecycle.js";
+import { KnowledgeFilter, MemoryStateBadge } from "./KnowledgeControls.js";
 
 type Search = KnowledgeCapabilityOutput<"knowledge.search">;
 type Session = KnowledgeCapabilityOutput<"knowledge.sessions.search">;
@@ -34,26 +36,31 @@ const gaps = {
 };
 const sessionStatus = { exact: "窗口已核对", partial: "部分片段可用", truncated: "窗口已截断", missingSource: "来源不可达" };
 
-export function KnowledgeReference({ reference, close, choose }: { reference: KnowledgeRef; close(): void; choose(ref: KnowledgeRef): void }) {
+export function KnowledgeReference({ reference, close, choose, open }: { reference: KnowledgeRef; close(): void; choose(ref: KnowledgeRef): void; open?: (path: string, locate?: string) => void }) {
   const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale", budget: { maxBytes: 12000 } });
   const item = result.error ? undefined : result.data;
   return (
-    <aside className="notes-knowledge-memory-detail" aria-label="准确版本">
-      <header>
-        <h3>{item?.title ?? "准确版本"}</h3>
-        <Button onClick={close}>关闭</Button>
-      </header>
-      {result.error && <p role="alert">{result.error.message}</p>}
-      {item && (
-        <>
-          <p>
-            {corpora[item.corpus]} · {item.revision} · {freshness[item.freshness.state]} · {item.time.recordedAt.slice(0, 10)}
-          </p>
-          {item.path && <p className="notes-wiki-path">{item.path}</p>}
-          <p className="notes-knowledge-memory-text">{item.content ?? "此版本的正文不可用。"}</p>
-          {item.truncated && <p>仅显示预算内的内容。</p>}
-          {!!item.sourceRefs.length && (
+    <Dialog open wide title={item?.title ?? "准确版本"} ariaLabel="准确版本" onClose={close} actions={<Button onClick={close}>关闭</Button>}>
+      <div className="knowledge-stack">
+        {result.error && <Banner tone="danger">{result.error.message}</Banner>}
+        {result.isLoading && <p role="status">正在读取准确版本…</p>}
+        {item && (
+          <>
             <div className="notes-knowledge-memory-actions">
+              <Badge tone="blue">{corpora[item.corpus]}</Badge>
+              <Badge>{freshness[item.freshness.state]}</Badge>
+              <code>{item.revision}</code>
+              <span className="knowledge-meta">{item.time.recordedAt.slice(0, 10)}</span>
+            </div>
+            {item.path && <p className="notes-wiki-path">{item.path}</p>}
+            <blockquote className="knowledge-quote notes-knowledge-memory-text">{item.content ?? "此版本的正文不可用。"}</blockquote>
+            {item.truncated && <p className="knowledge-meta">仅显示预算内的内容。</p>}
+            <div className="notes-knowledge-memory-actions">
+              {open && item.path && item.freshness.state !== "stale" && (
+                <Button icon={ArrowUpRight} onClick={() => open(item.path!)}>
+                  打开源文件
+                </Button>
+              )}
               {item.sourceRefs
                 .filter((ref) => ref !== reference)
                 .map((ref, index) => (
@@ -62,14 +69,23 @@ export function KnowledgeReference({ reference, close, choose }: { reference: Kn
                   </Button>
                 ))}
             </div>
-          )}
-        </>
-      )}
-    </aside>
+          </>
+        )}
+      </div>
+    </Dialog>
   );
 }
 
-export function KnowledgeSearch({ agent = false, initialQuery, openGateway }: { agent?: boolean; initialQuery?: string | undefined; openGateway?(): void }) {
+const lanes = { fts: "词法", vector: "向量", exact: "精确命中" };
+const views: { value: View; label: string }[] = [
+  { value: "auto", label: "auto" },
+  { value: "raw", label: "原文" },
+  { value: "wiki", label: "Wiki" },
+  { value: "memory", label: "记忆" },
+  { value: "sessions", label: "会话" },
+];
+
+export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string | undefined; open(path: string, locate?: string): void }) {
   const id = useId();
   const [term, setTerm] = useState(initialQuery ?? "");
   const [view, setView] = useState<View>("auto");
@@ -81,191 +97,189 @@ export function KnowledgeSearch({ agent = false, initialQuery, openGateway }: { 
     initialQuery ? { query: initialQuery, view: "auto", freshness: "required" } : undefined,
   );
   const [selected, select] = useState<KnowledgeRef>();
-  const [describing, setDescribing] = useState(false);
-  const [context, setContext] = useState<KnowledgeCapabilityOutput<"knowledge.context.get">>();
-  const [contextError, setContextError] = useState("");
-  const engine = useEngine();
-  const contextRequest = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => contextRequest.current?.abort(), []);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") {
       select(undefined);
       setActive(undefined);
-      setDescribing(false);
-      contextRequest.current?.abort();
-      setContext(undefined);
     }
   });
-  const describe = useCapability<KnowledgeCapabilityOutput<"knowledge.describe">>("knowledge.describe", {}, { enabled: agent && describing });
-  const normal = useCapability<Search>("knowledge.search", active?.view !== "sessions" ? active : undefined, { enabled: Boolean(active && active.view !== "sessions") });
-  const history = useCapability<Session>("knowledge.sessions.search", active?.view === "sessions" ? { query: active.query, ...(active.scope && { scope: active.scope }), ...(active.cursor && { cursor: active.cursor }) } : undefined, {
+  const normal = useCapability<Search>("knowledge.search", active, { enabled: !!active && active.view !== "sessions" });
+  const history = useCapability<Session>("knowledge.sessions.search", active?.view === "sessions" ? { query: active.query, ...(active.scope && { scope: active.scope }), ...(active.cursor && { cursor: active.cursor }) } : {}, {
     enabled: active?.view === "sessions",
   });
   const data = active && active.view !== "sessions" && !normal.error ? normal.data : undefined;
   const sessions = active?.view === "sessions" && !history.error ? history.data : undefined;
   const error = active?.view === "sessions" ? history.error : active ? normal.error : null;
+  const loading = active && (active.view === "sessions" ? history.isFetching : normal.isFetching);
   const next = data?.nextCursor ?? sessions?.nextCursor;
 
-  async function previewContext() {
-    contextRequest.current?.abort();
-    const request = new AbortController();
-    contextRequest.current = request;
-    setContext(undefined);
-    setContextError("");
-    try {
-      const snapshot = await engine.call<KnowledgeCapabilityOutput<"knowledge.context.get">>("knowledge.context.get", { maxTokens: 512, maxBytes: 4096 }, { signal: request.signal });
-      if (!request.signal.aborted) setContext(snapshot);
-    } catch (failure) {
-      if (!request.signal.aborted) setContextError(failure instanceof Error ? failure.message : String(failure));
-    }
-  }
-
   return (
-    <div className="notes-knowledge-memory-grid">
-      <div>
-        {agent && (
-          <section aria-label="Agent 接入" className="notes-knowledge-notes-section">
-            <div className="notes-knowledge-memory-actions">
-              {openGateway && <Button onClick={openGateway}>打开能力网关</Button>}
-              <Button onClick={() => setDescribing(true)}>诊断当前范围</Button>
-              <Button onClick={() => void previewContext()}>试取有限上下文</Button>
-            </div>
-            <p>
-              CLI 用 <code>huhu --skill</code> 读取指南。MCP 配置、工具开放与令牌在能力网关管理。
-            </p>
-            <p>核对范围 → 取有限上下文 → 检索 → 读命中 → 核对证据</p>
-            {describing && describe.error && <p role="alert">{describe.error.message}</p>}
-            {describing && !describe.error && describe.data && (
-              <p>
-                协议版本 {describe.data.contractVersion} · {describe.data.collections.length} 个可用范围 · 模型 {describe.data.model === "configured" ? "已配置" : "不可用"} · 索引 {describe.data.index.partial ? "待追平" : "已就绪"}
-              </p>
-            )}
-            {contextError && <p role="alert">{contextError}</p>}
-            {context && (
-              <p role="status">
-                已取得 {context.items.length} 条上下文 · 截止 {context.expiresAt}。模型请求前核对快照和授权代次。
-              </p>
-            )}
-          </section>
-        )}
-        <form
-          className="notes-knowledge-filters"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!term.trim()) return;
-            select(undefined);
-            setActive({
-              view,
-              query: term.trim(),
-              ...(project.trim() && { scope: { projectId: project.trim() } }),
-              ...(effective && { validAt: effective }),
-              ...(known && { knownAt: known }),
-              freshness: allowStale ? "allow_stale" : "required",
-            });
-          }}
-        >
-          <Field label="知识查询" htmlFor={id + "-term"}>
-            <input id={id + "-term"} type="search" className="hu-input" required maxLength={8000} value={term} onChange={(event) => setTerm(event.target.value)} />
-          </Field>
-          <Field label="检索视图" htmlFor={id + "-view"}>
-            <Select id={id + "-view"} value={view} onChange={(event) => setView(event.target.value as View)}>
-              <option value="auto">自动</option>
-              <option value="raw">原文</option>
-              <option value="wiki">Wiki</option>
-              <option value="memory">记忆</option>
-              <option value="sessions">会话</option>
-            </Select>
-          </Field>
-          <Field label="项目" htmlFor={id + "-project"}>
-            <input id={id + "-project"} className="hu-input" value={project} onChange={(event) => setProject(event.target.value)} />
-          </Field>
-          {view !== "sessions" && (
-            <details>
-              <summary>新鲜度与历史时点</summary>
-              <div className="notes-knowledge-fields">
-                <TimeQueryField label="生效时点" value={effective} set={setEffective} />
-                <TimeQueryField label="获知时点" value={known} set={setKnown} />
-                <label>
-                  <input type="checkbox" checked={allowStale} onChange={(event) => setStale(event.target.checked)} /> 可查看旧版本
-                </label>
-              </div>
-            </details>
-          )}
+    <div className="notes-wiki-content knowledge-search">
+      <form
+        className="knowledge-stack"
+        aria-label="知识检索"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!term.trim()) return;
+          select(undefined);
+          const request = {
+            view,
+            query: term.trim(),
+            ...(project.trim() && { scope: { projectId: project.trim() } }),
+            ...(view !== "sessions" && effective && { validAt: effective }),
+            ...(view !== "sessions" && known && { knownAt: known }),
+            freshness: allowStale ? ("allow_stale" as const) : ("required" as const),
+          };
+          if (JSON.stringify(request) === JSON.stringify(active)) void (view === "sessions" ? history.refetch() : normal.refetch());
+          setActive(request);
+        }}
+      >
+        <div className="knowledge-search-line">
+          <div className="knowledge-search-input">
+            <Search size={15} aria-hidden />
+            <input className="hu-input" id={id + "-term"} aria-label="知识查询" placeholder="检索知识…" type="search" required maxLength={8000} value={term} onChange={(event) => setTerm(event.target.value)} />
+          </div>
           <Button variant="primary" type="submit">
             检索
           </Button>
-        </form>
-        {error && <p role="alert">{error.message}</p>}
-        {data && (
-          <>
-            <p role="status">
-              {routes[data.route.reason]}
-              {data.route.used.length ? " · " + data.route.used.map((used) => corpora[used]).join(" / ") : ""} · {data.hits.length} 条命中
+        </div>
+        <div className="knowledge-toolbar">
+          <KnowledgeFilter label="作用域" icon={Filter} active={!!project.trim()}>
+            <Field label="项目" htmlFor={id + "-project"}>
+              <input id={id + "-project"} className="hu-input" value={project} onChange={(event) => setProject(event.target.value)} />
+            </Field>
+          </KnowledgeFilter>
+          <Segmented label="检索视图" value={view} options={views} onChange={setView} />
+          {view !== "sessions" && (
+            <>
+              <label className="knowledge-freshness">
+                <span>新鲜度</span>
+                <Select value={allowStale ? "allow_stale" : "required"} onChange={(event) => setStale(event.target.value === "allow_stale")}>
+                  <option value="required">仅已核对的当前结论</option>
+                  <option value="allow_stale">允许过期结论</option>
+                </Select>
+              </label>
+              <KnowledgeFilter label="历史时点" icon={Clock3} active={!!(effective || known)}>
+                <TimeQueryField label="生效时点" value={effective} set={setEffective} />
+                <TimeQueryField label="获知时点" value={known} set={setKnown} />
+              </KnowledgeFilter>
+            </>
+          )}
+        </div>
+      </form>
+      {error && <Banner tone="danger">{error.message}</Banner>}
+      {loading && !data && !sessions && (
+        <div className="knowledge-stack" role="status">
+          <span className="knowledge-meta">正在检索授权范围内的候选…</span>
+          {[0, 1, 2].map((item) => (
+            <div className="knowledge-card" key={item}>
+              <span className="hu-data-table-skeleton" />
+              <span className="hu-data-table-skeleton" />
+            </div>
+          ))}
+        </div>
+      )}
+      {data && (
+        <>
+          <div className="knowledge-card" role="status">
+            <div className="notes-knowledge-memory-actions">
+              <strong>{routes[data.route.reason]}</strong>
+              {data.route.used.map((used) => (
+                <Badge key={used} tone="blue">
+                  {corpora[used]}
+                </Badge>
+              ))}
+              <span className="knowledge-meta">{data.hits.length} 条命中</span>
+            </div>
+            <p className="knowledge-meta">
+              {[
+                data.coverage.state === "complete" ? "覆盖完整" : gaps[data.coverage.reason],
+                data.index.partial ? "索引待追平" : undefined,
+                data.index.vector === "exact-cosine" ? "使用精确余弦计算" : data.index.vector !== "sqlite-vec" ? "使用词法检索" : undefined,
+                data.index.relaxed ? "已放宽匹配" : undefined,
+                data.budget.budgetExceeded ? "已达到读取预算" : undefined,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
-            {data.coverage.state !== "complete" && <p>{gaps[data.coverage.reason]}</p>}
-            {data.index.partial && <p>索引待追平。</p>}
-            {data.index.vector !== "sqlite-vec" && (
-              <p>
-                {data.index.vector === "exact-cosine" ? "使用精确余弦计算" : "使用词法检索"}
-                {data.index.relaxed && " · 已放宽匹配"}
-              </p>
-            )}
-            {data.budget.budgetExceeded && <p>已达到读取预算。</p>}
+          </div>
+          {data.hits.length ? (
             <ul className="notes-knowledge-search-results">
               {data.hits.map((hit) => (
-                <li key={hit.ref}>
-                  <Button variant="ghost" onClick={() => select(hit.ref)}>
-                    {hit.title}
-                  </Button>
-                  <small>
-                    {corpora[hit.corpus]} · {freshness[hit.freshness.state]} · {hit.time.validFrom?.slice(0, 10) ?? hit.time.recordedAt.slice(0, 10)} · {hit.rootEvidenceIds.length} 条独立证据
-                  </small>
-                  {hit.snippet && <p className="notes-knowledge-memory-text">{hit.snippet}</p>}
+                <li className="knowledge-card" key={hit.ref}>
+                  <div className="notes-knowledge-memory-actions">
+                    <Badge tone="blue">{corpora[hit.corpus]}</Badge>
+                    {hit.corpus === "memory" && <MemoryStateBadge item={hit} />}
+                    <Badge tone={hit.freshness.state === "current" ? "success" : "warning"}>{freshness[hit.freshness.state]}</Badge>
+                    <span className="knowledge-meta">
+                      {hit.time.validFrom?.slice(0, 10) ?? hit.time.recordedAt.slice(0, 10)}
+                      {hit.time.validTo ? " 至 " + hit.time.validTo.slice(0, 10) : ""} · {hit.rootEvidenceIds.length} 条独立证据
+                    </span>
+                  </div>
+                  <h3>
+                    <Button variant="ghost" onClick={() => select(hit.ref)}>
+                      {hit.title}
+                    </Button>
+                  </h3>
+                  {hit.snippet && <blockquote className="knowledge-quote notes-knowledge-memory-text">{hit.snippet}</blockquote>}
+                  <div className="notes-knowledge-memory-actions">
+                    <span className="knowledge-meta">命中依据</span>
+                    {hit.relevance.lanes.map((lane) => (
+                      <Badge key={lane}>{lanes[lane]}</Badge>
+                    ))}
+                    {hit.sourceRefs[0] && (
+                      <Button variant="ghost" icon={ArrowUpRight} onClick={() => select(hit.sourceRefs[0])}>
+                        打开证据
+                      </Button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
-            {!data.hits.length && <EmptyState title="没有匹配的知识" />}
-          </>
-        )}
-        {sessions && (
-          <>
-            <p role="status">
-              {sessionStatus[sessions.status]} · {sessions.sessions.length} 个会话
-            </p>
+          ) : (
+            <EmptyState title="没有匹配的知识" />
+          )}
+        </>
+      )}
+      {sessions && (
+        <>
+          <Banner tone="blue">
+            {sessionStatus[sessions.status]} · {sessions.sessions.length} 个会话
+          </Banner>
+          {sessions.sessions.length ? (
             <ul className="notes-knowledge-search-results">
               {sessions.sessions.map((session) => (
-                <li key={session.sourceId}>
-                  <h4>
+                <li className="knowledge-card" key={session.sourceId}>
+                  <h3>
                     {session.session.machine} · {session.session.sessionId}
-                  </h4>
-                  <small>
+                  </h3>
+                  <p className="knowledge-meta">
                     {sessionStatus[session.status]} · {session.updatedAt.slice(0, 10)}
-                  </small>
+                  </p>
                   {session.hits.map((hit) => (
-                    <p key={hit.ref}>
-                      <Button variant="ghost" onClick={() => select(hit.ref)}>
-                        {hit.text}
-                      </Button>
-                    </p>
+                    <Button key={hit.ref} variant="ghost" onClick={() => select(hit.ref)}>
+                      {hit.text}
+                    </Button>
                   ))}
                 </li>
               ))}
             </ul>
-            {!sessions.sessions.length && <EmptyState title="没有可读的匹配会话" />}
-          </>
-        )}
-        {active && next && (
-          <Button
-            onClick={() => {
-              select(undefined);
-              setActive({ ...active, cursor: next });
-            }}
-          >
-            下一页
-          </Button>
-        )}
-      </div>
-      {selected && <KnowledgeReference key={selected} reference={selected} close={() => select(undefined)} choose={select} />}
+          ) : (
+            <EmptyState title="没有可读的匹配会话" />
+          )}
+        </>
+      )}
+      {active && next && (
+        <Button
+          onClick={() => {
+            select(undefined);
+            setActive({ ...active, cursor: next });
+          }}
+        >
+          下一页
+        </Button>
+      )}
+      {selected && <KnowledgeReference key={selected} reference={selected} close={() => select(undefined)} choose={select} open={open} />}
     </div>
   );
 }
@@ -285,6 +299,24 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
     select(undefined);
     void cache.invalidateQueries({ queryKey: [api.vaultId, "knowledge.context.get"], refetchType: "none" });
   });
+  const [evaluating, setEvaluating] = useState(false);
+  async function evaluateCore() {
+    if (evaluating) return;
+    setEvaluating(true);
+    setNotice("");
+    setError("");
+    try {
+      const result = await api.call<KnowledgeCapabilityOutput<"knowledge.jobs.run">>("knowledge.jobs.run", { stage: "promote" }, { write: true, intentKey: createPlanIntentId() });
+      if (result.state === "blocked") {
+        setError({ "scheduler-unavailable": "自动化中心不可用", "model-unconfigured": "尚未配置知识模型", "plan-unavailable": "未配置整理计划", "stage-unavailable": "核心评估当前不可用" }[result.reason]);
+      } else setNotice("已安排核心评估。完成后刷新核心上下文可查看结果。");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setEvaluating(false);
+    }
+  }
+
   async function remove(item: NonNullable<typeof snapshot.data>["items"][number]) {
     setBusy(item.id);
     setError("");
@@ -304,49 +336,91 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   }
 
   const data = open && !snapshot.error ? snapshot.data : undefined;
+  const available = useCapability<Search>("knowledge.search", { view: "memory", query: "*", limit: 20 }, { enabled: !!data });
+  const candidates = available.error
+    ? []
+    : (available.data?.hits.filter((item) => item.trust.status === "active" && item.trust.confirmed && item.trust.epistemic !== "disputed" && item.evidenceStatus === "verified" && !data?.items.some(({ id }) => id === item.id)) ?? []);
+  const bytes = data ? new TextEncoder().encode(data.items.map((item) => JSON.stringify(item)).join("")).length : 0;
   const tokens = data && ("estimatedTokens" in data.tokens ? "估算 " + data.tokens.estimatedTokens : String(data.tokens.tokenCount));
   return (
-    <div className="notes-knowledge-memory-grid">
-      <section aria-label="核心 L0" className="notes-knowledge-notes-section">
-        <div>
+    <section aria-label="核心 L0" className="notes-wiki-content">
+      <header className="knowledge-toolbar">
+        <h2>核心 L0</h2>
+        <div className="knowledge-toolbar-end">
           <Button
             onClick={() => {
+              if (open) void snapshot.refetch();
               setOpen(true);
-              void snapshot.refetch();
             }}
           >
             刷新核心上下文
           </Button>
         </div>
-        {(error || (snapshot.error && open)) && <p role="alert">{error || snapshot.error?.message}</p>}
-        <p role="status">{notice}</p>
-        {data && (
-          <>
-            <p>
-              用量 {tokens} / {KNOWLEDGE_LIMITS.coreTokens} tokens · {data.budget.returnedChars} 字符
-            </p>
-            <progress value={"estimatedTokens" in data.tokens ? data.tokens.estimatedTokens : data.tokens.tokenCount} max={KNOWLEDGE_LIMITS.coreTokens} aria-label="核心上下文 token 用量" />
-            {data.omittedCount > 0 && <p>{data.omittedCount} 条在当前预算之外。</p>}
-            {!data.items.length && <EmptyState title="没有可用核心记忆" />}
-            <ul className="notes-knowledge-search-results">
-              {data.items.map((item) => (
-                <li key={item.ref}>
-                  <Button variant="ghost" onClick={() => select(item.ref)}>
-                    {item.title}
+      </header>
+      {(error || (snapshot.error && open)) && <p role="alert">{error || snapshot.error?.message}</p>}
+      <p role="status">{notice}</p>
+      {data && (
+        <>
+          <div className="knowledge-two-columns">
+            <div className="knowledge-card">
+              <span>Token 预算</span>
+              <strong>
+                {tokens} / {KNOWLEDGE_LIMITS.coreTokens}
+              </strong>
+              <progress value={"estimatedTokens" in data.tokens ? data.tokens.estimatedTokens : data.tokens.tokenCount} max={KNOWLEDGE_LIMITS.coreTokens} aria-label="核心上下文 token 用量" />
+            </div>
+            <div className="knowledge-card">
+              <span>字节预算</span>
+              <strong>
+                {bytes} / {KNOWLEDGE_LIMITS.coreBytes}
+              </strong>
+              <progress value={bytes} max={KNOWLEDGE_LIMITS.coreBytes} aria-label="核心上下文字节用量" />
+            </div>
+          </div>
+          <h3>常驻条目</h3>
+          {data.omittedCount > 0 && <p>{data.omittedCount} 条在当前预算之外。</p>}
+          {!data.items.length && <EmptyState title="没有可用核心记忆" />}
+          <ul className="notes-knowledge-search-results">
+            {data.items.map((item) => (
+              <li className="knowledge-card" key={item.ref}>
+                <Button variant="ghost" onClick={() => select(item.ref)}>
+                  {item.title}
+                </Button>
+                {item.summary && item.summary !== item.title && <p>{item.summary}</p>}
+                <p className="knowledge-meta">已确认 · {item.rootEvidenceIds.length} 条独立证据</p>
+                {writable && item.contentKind === "memory" && (
+                  <Button disabled={!!busy} loading={busy === item.id} onClick={() => void remove(item)}>
+                    移出核心
                   </Button>
-                  {item.summary && <p>{item.summary}</p>}
-                  {writable && item.contentKind === "memory" && (
-                    <Button disabled={!!busy} loading={busy === item.id} onClick={() => void remove(item)}>
-                      移出核心
+                )}
+              </li>
+            ))}
+          </ul>
+          <section className="knowledge-card">
+            <h3>可供整理的条目</h3>
+            {writable && candidates.length > 0 && (
+              <Button loading={evaluating} onClick={() => void evaluateCore()}>
+                评估晋升
+              </Button>
+            )}
+            <p className="knowledge-meta">整理计划根据复用情况、来源和预算决定是否晋升。新建记忆时可以指定加入核心。</p>
+            {candidates.length ? (
+              <ul>
+                {candidates.map((item) => (
+                  <li key={item.ref}>
+                    <Button variant="ghost" onClick={() => select(item.ref)}>
+                      {item.title}
                     </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>当前范围无已核证据的条目。</p>
+            )}
+          </section>
+        </>
+      )}
       {selected && <KnowledgeReference key={selected} reference={selected} close={() => select(undefined)} choose={select} />}
-    </div>
+    </section>
   );
 }

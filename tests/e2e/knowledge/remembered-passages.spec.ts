@@ -22,12 +22,17 @@ test("M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提�
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+End");
     await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe(quote);
-    await page.getByRole("button", { name: "记住…", exact: true }).click();
+    await page.getByRole("button", { name: "记住所选", exact: true }).click();
     const form = page.getByRole("dialog", { name: "记住" });
     await expect(form.getByLabel("记忆内容")).toHaveValue(quote);
     await form.getByLabel("记忆内容").fill("发布准备检查");
     await form.getByRole("button", { name: "写入记忆" }).click();
-    await expect(page.getByRole("heading", { name: "发布准备检查" })).toBeVisible();
+    const drawer = page.getByRole("complementary", { name: "记忆详情" });
+    await expect(drawer.getByRole("heading", { name: "发布准备检查" })).toBeVisible();
+    await drawer.getByRole("tab", { name: /^证据/ }).click();
+    await expect(drawer.getByText(quote, { exact: true })).toBeVisible();
+    await drawer.getByRole("button", { name: "在来源笔记中定位" }).click();
+    await expect(editor).toHaveAttribute("data-editor-mode", "source");
 
     await page.getByRole("tab", { name: "全部资料", exact: true }).click();
     await page.getByRole("button", { name: "关闭 发布任务", exact: true }).click();
@@ -40,7 +45,9 @@ test("M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提�
     await page.getByTestId("note-inspector").getByRole("tab", { name: "来源", exact: true }).click();
     const backlinks = page.getByRole("region", { name: "关联记忆" });
     await backlinks.getByRole("button", { name: "发布准备检查", exact: true }).click();
-    await expect(page.getByRole("complementary", { name: "准确版本" })).toContainText("发布准备检查");
+    const exact = page.getByRole("dialog", { name: "准确版本" });
+    await expect(exact).toContainText("发布准备检查");
+    await exact.getByRole("button", { name: "关闭", exact: true }).last().click();
 
     const first = await call<{ version: string }>(page, "notes.read", { path: name });
     const moved = "当周工作说明\n\n" + text;

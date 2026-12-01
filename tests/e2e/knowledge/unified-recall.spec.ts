@@ -85,6 +85,8 @@ test("M04 知识库保存记忆并在审核队列拒绝候选", async () => {
     await dialog.getByRole("button", { name: "写入记忆" }).click();
     await expect(dialog).toBeHidden();
     const memory = page.getByTestId("knowledge-memory");
+    await expect(memory.locator("details")).toHaveCount(0);
+    await expect(memory.getByRole("table", { name: "记忆列表" }).getByRole("columnheader")).toHaveText(["内容", "类型", "状态"]);
     await expect(memory.getByRole("row").filter({ hasText: statement })).toBeVisible();
     await memory
       .getByText(/审核队列/)

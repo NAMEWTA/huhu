@@ -1,6 +1,7 @@
 import type { EventPayload, KnowledgeCapabilityOutput } from "@huhu/contracts";
-import { Button, Dialog, Field } from "@huhu/ui";
+import { Button, Dialog, Field, Popover } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
+import { ArrowUpRight, History, RefreshCw, Settings2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 type Jobs = KnowledgeCapabilityOutput<"knowledge.jobs.list">;
@@ -80,35 +81,59 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   }
 
   return (
-    <div className="notes-knowledge-memory-bar">
-      <span>{active?.availability.detail ?? (active ? (active.intent === "paused" ? "知识整理已暂停" : "知识整理已启用") : plan.data?.schedulerAvailable ? "没有知识整理计划" : "自动化中心不可用")}</span>
-      <div className="notes-knowledge-memory-actions">
-        {active && openAutomations && (
-          <Button
-            onClick={() => {
-              writeAutomationPlanLink(engine.vaultId, active.planId);
-              openAutomations();
-            }}
-          >
-            打开整理计划
-          </Button>
-        )}
-        <Button loading={busy} disabled={!writable || !active || active.availability.state === "blocked"} onClick={() => void run()}>
-          立即整理
+    <div className="knowledge-head-actions">
+      {active && openAutomations ? (
+        <Button
+          className="knowledge-plan"
+          icon={ArrowUpRight}
+          onClick={() => {
+            writeAutomationPlanLink(engine.vaultId, active.planId);
+            openAutomations();
+          }}
+        >
+          {active.availability.state === "blocked" ? "整理：计划受阻" : active.intent === "paused" ? "整理：计划已暂停" : "整理：计划运行中"}
         </Button>
-        <Button disabled={!writable} onClick={() => setEdit(true)}>
-          模型设置
-        </Button>
-      </div>
-      <p role="status">{latest && latest.state !== "pending" && latest.state !== "running" ? jobStates[latest.state] : status}</p>
-      {usage && (
-        <p>
-          本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
-        </p>
+      ) : (
+        <span className="knowledge-plan">{plan.isLoading ? "读取整理计划…" : plan.data?.schedulerAvailable ? "未配置整理计划" : "自动化中心不可用"}</span>
       )}
-      {reason && <p>{jobReasons[reason] ?? reason}</p>}
-      {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p role="status">提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}
-      {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}
+      {writable && (
+        <>
+          <Button className="knowledge-plan" icon={RefreshCw} loading={busy} disabled={!active || active.availability.state === "blocked"} onClick={() => void run()}>
+            立即整理
+          </Button>
+          <Button className="knowledge-plan" icon={Settings2} onClick={() => setEdit(true)}>
+            模型设置
+          </Button>
+        </>
+      )}
+      {(status || latest || active?.availability.detail || extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET") && (
+        <Popover.Root>
+          <Popover.Trigger asChild>
+            <Button className="knowledge-plan" icon={History}>
+              整理记录
+            </Button>
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content className="knowledge-filter-content" align="end" sideOffset={4} collisionPadding={12} aria-label="整理记录">
+              {active?.availability.detail && <p>{active.availability.detail}</p>}
+              {latest && <p>{jobStates[latest.state]}</p>}
+              {usage && (
+                <p>
+                  本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
+                </p>
+              )}
+              {reason && <p>{jobReasons[reason] ?? reason}</p>}
+              {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p>提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}
+              {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+      )}
+      {status && (
+        <span role="status" className="knowledge-visually-hidden">
+          {status}
+        </span>
+      )}
       {edit && <ModelSettings close={() => setEdit(false)} />}
     </div>
   );

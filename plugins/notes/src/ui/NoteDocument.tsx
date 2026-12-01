@@ -38,6 +38,9 @@ export interface NoteDocumentProps {
   onClose(): void;
   onMenu(anchor: HTMLElement, actions: readonly NoteMenuAction[]): void;
   onText(text: string): void;
+  onSelectionChange(): void;
+  sourceLocation: { quote: string } | undefined;
+  onSourceLocationHandled(): void;
   /** 批注提交前，父级用它将选区对应的正文落盘。 */
   registerFlush(fn: (() => Promise<boolean>) | null): void;
   registerEditor(h: RichEditorPort | null): void;
@@ -88,7 +91,9 @@ export function NoteDocument(props: NoteDocumentProps) {
   const editor = useRef<RichEditorPort | null>(null);
   const prepareModeChange = useCallback((next: Mode) => editor.current?.prepareModeChange?.(VIEW[next]), []);
   const { mode, setMode, changeMode } = useFlushedMode<Mode>("live", session, { prepare: prepareModeChange });
-  const revealSource = useCallback(() => changeMode("source"), [changeMode]);
+  const revealSource = useCallback(() => {
+    void changeMode("source");
+  }, [changeMode]);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -96,7 +101,39 @@ export function NoteDocument(props: NoteDocumentProps) {
   const [diffOf, setDiffOf] = useState<string | null>(null); // 外部修改后的磁盘内容（查看差异对话框）
   const textTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editedText = useRef<string | null>(null); // 编辑器最近一次交给会话的全文：与之不同的文本变化 = 载入 / 合并 / 恢复草稿
-  const { registerFlush, registerEditor, onText } = props;
+  const { registerFlush, registerEditor, onText, sourceLocation, onSourceLocationHandled } = props;
+  const destination = useRef<{ request: NonNullable<NoteDocumentProps["sourceLocation"]>; line: number } | undefined>(undefined);
+  const [locationError, setLocationError] = useState<string>();
+  useEffect(() => {
+    if (!sourceLocation || text === null) return;
+    setLocationError(undefined);
+    const quote = sourceLocation.quote.replace(/\r\n/g, "\n");
+    const normalized = text.replace(/\r\n/g, "\n");
+    const offset = normalized.indexOf(quote);
+    if (offset < 0 || normalized.indexOf(quote, offset + 1) !== -1) {
+      destination.current = undefined;
+      setLocationError("当前文件中无法唯一定位此原句。请查阅引用所绑定的原文修订。");
+      onSourceLocationHandled();
+      return;
+    }
+    const line = normalized.slice(0, offset).split("\n").length;
+    if (mode === "source" && editor.current) {
+      destination.current = undefined;
+      editor.current.gotoLine(line);
+      onSourceLocationHandled();
+      return;
+    }
+    if (destination.current?.request === sourceLocation) return;
+    destination.current = { request: sourceLocation, line };
+    if (mode !== "source") {
+      void changeMode("source").then((changed) => {
+        if (changed || destination.current?.request !== sourceLocation) return;
+        destination.current = undefined;
+        setLocationError("请先处理笔记保存或冲突，再定位来源。");
+        onSourceLocationHandled();
+      });
+    }
+  }, [sourceLocation, text, mode, changeMode, onSourceLocationHandled]);
   /** 立即把全文交给父组件（载入 / 合并 / 恢复草稿等），并取消还在等待的防抖，避免旧文本稍后覆盖新文本。 */
   const pushText = (t: string) => {
     if (textTimer.current) clearTimeout(textTimer.current);
@@ -136,8 +173,17 @@ export function NoteDocument(props: NoteDocumentProps) {
       detachDrainer.current = port && !port.readOnly ? session?.attachDrainer(() => port.flush(), port) : undefined;
       editor.current = port;
       registerEditor(port);
+      if (port && mode === "source" && destination.current) {
+        const target = destination.current;
+        requestAnimationFrame(() => {
+          if (editor.current !== port || destination.current !== target) return;
+          destination.current = undefined;
+          port.gotoLine(target.line);
+          onSourceLocationHandled();
+        });
+      }
     },
-    [registerEditor, session],
+    [registerEditor, session, mode, onSourceLocationHandled],
   );
   useEffect(() => () => registerEditor(null), [registerEditor]);
   const [menuDocument] = useState(createRequestId);
@@ -346,6 +392,7 @@ export function NoteDocument(props: NoteDocumentProps) {
             {n.saveFailed(flushError)}
           </Banner>
         ) : null)}
+      {locationError && <Banner tone="warning">{locationError}</Banner>}
       {vaultReadOnly ? <Banner tone="blue">此 Vault 以只读方式打开，不能编辑或保存文档。</Banner> : null}
       <div className="notes-editor-mode-hint">
         <strong>{n.modes[mode]}</strong>
@@ -358,6 +405,8 @@ export function NoteDocument(props: NoteDocumentProps) {
           className="notes-editor-body"
           data-testid="markdown-editor"
           data-editor-mode={mode}
+          onPointerUp={props.onSelectionChange}
+          onKeyUp={props.onSelectionChange}
           onKeyDownCapture={(e) => {
             // Mod+S 立即保存（捕获阶段：富文本 / 源码编辑器内部不会吞掉它）
             if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {

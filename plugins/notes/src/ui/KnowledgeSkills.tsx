@@ -1,14 +1,15 @@
 import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput, KnowledgeRef } from "@huhu/contracts";
-import { Button, DataTable, Dialog, EmptyState, Field, buildDiffRows, type DataTableColumn } from "@huhu/ui";
+import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, IconButton, buildDiffRows, type DataTableColumn } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
-import { FileText } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { FileText, RefreshCw, X } from "lucide-react";
+import { lazy, Suspense, useId, useMemo, useRef, useState } from "react";
 
 type List = KnowledgeCapabilityOutput<"memory.skills.list">;
 type Skill = List["skills"][number];
 type Read = KnowledgeCapabilityOutput<"memory.skills.read">;
 type Export = KnowledgeCapabilityOutput<"memory.skills.export">;
 type Action = KnowledgeCapabilityInput<"memory.skills.review">["action"];
+const DraftPreview = lazy(() => import("@huhu/editor/rich").then((module) => ({ default: module.CompactMarkdownView })));
 const states: Record<Skill["state"], string> = { draft: "待审核", approved: "已启用", rejected: "已拒绝", suspended: "已停用" };
 const reasons: Record<NonNullable<Skill["reason"]>, string> = {
   "evidence-unavailable": "来源授权、修订或证据已不可用。",
@@ -25,7 +26,7 @@ const diagnosticLabels: Record<Read["diagnostics"][number], string> = {
 };
 const columns: DataTableColumn<Skill>[] = [
   { id: "title", header: "技能", cell: (row) => row.title },
-  { id: "state", header: "状态", width: 96, cell: (row) => states[row.state] },
+  { id: "state", header: "状态", width: 96, cell: (row) => <Badge tone={row.state === "approved" ? "success" : row.state === "draft" ? "warning" : "neutral"}>{states[row.state]}</Badge> },
   { id: "hash", header: "生效 hash", width: 132, cell: (row) => (row.state === "approved" && row.approved ? <code title={row.approved.contentHash}>{row.approved.contentHash.slice(0, 12)}</code> : "—") },
 ];
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -90,10 +91,11 @@ export function ProposeSkill({ reference, close, saved }: { reference: Knowledge
   );
 }
 
-export function KnowledgeSkillsPanel({ writable, selected, select }: { writable: boolean; selected: string | undefined; select(id: string): void }) {
+export function KnowledgeSkillsPanel({ writable, selected, select }: { writable: boolean; selected: string | undefined; select(id: string | undefined): void }) {
   const api = useEngine();
   const cache = useQueryClient();
   const [cursor, setCursor] = useState<string>();
+  const listRef = useRef<HTMLDivElement>(null);
   function refresh() {
     setCursor(undefined);
     void cache.invalidateQueries({ queryKey: [api.vaultId, "memory.skills.list"] });
@@ -104,15 +106,20 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
   });
   const list = useCapability<List>("memory.skills.list", { limit: 20, ...(cursor && { cursor }) });
   return (
-    <div className="notes-knowledge-memory-grid">
-      <div>
-        <div className="notes-knowledge-memory-actions">
-          <Button onClick={refresh}>刷新技能</Button>
+    <div className="knowledge-split" data-detail={!!selected || undefined}>
+      <div ref={listRef} className="knowledge-list" data-covered={!!selected || undefined}>
+        <div className="knowledge-toolbar">
+          <h3>Skills 草案</h3>
+          <div className="knowledge-toolbar-end">
+            <Button icon={RefreshCw} onClick={refresh}>
+              刷新技能
+            </Button>
+          </div>
         </div>
         {list.error && <p role="alert">{errorMessage(list.error)}</p>}
         <DataTable
           label="技能列表"
-          rows={list.data?.skills ?? []}
+          rows={list.error ? [] : (list.data?.skills ?? [])}
           columns={columns}
           rowKey={(row) => row.skillId}
           selectedKey={selected ?? null}
@@ -128,12 +135,24 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
           </div>
         )}
       </div>
-      {selected && <SkillDetails key={selected} skillId={selected} entry={list.data?.skills.find((row) => row.skillId === selected)} writable={writable} />}
+      {selected && (
+        <SkillDetails
+          key={selected}
+          skillId={selected}
+          entry={list.error ? undefined : list.data?.skills.find((row) => row.skillId === selected)}
+          writable={writable}
+          close={() => {
+            const invoker = listRef.current?.querySelector<HTMLElement>("tr[data-selected]");
+            select(undefined);
+            requestAnimationFrame(() => invoker?.focus());
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: Skill | undefined; writable: boolean }) {
+function SkillDetails({ skillId, entry, writable, close }: { skillId: string; entry?: Skill | undefined; writable: boolean; close(): void }) {
   const api = useEngine();
   const cache = useQueryClient();
   const id = useId();
@@ -221,52 +240,81 @@ function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: S
     }
   }
 
-  if (!row) return <p role={details.error ? "alert" : "status"}>{details.error ? errorMessage(details.error) : "加载技能…"}</p>;
+  if (!row)
+    return (
+      <aside className="knowledge-drawer" aria-label="技能审核详情">
+        <header className="knowledge-detail-head">
+          <IconButton icon={X} label="关闭技能详情" onClick={close} />
+        </header>
+        <p role={details.error ? "alert" : "status"}>{details.error ? errorMessage(details.error) : "加载技能…"}</p>
+      </aside>
+    );
   return (
-    <aside aria-label="技能审核详情" className="notes-knowledge-memory-detail">
-      <h3>{row.title}</h3>
-      <p>
-        {states[row.state]} · {row.revision} · {row.scope.projectId ?? row.scope.scopeId ?? "Vault"}
-      </p>
-      {row.reason && <p>{reasons[row.reason]}</p>}
-      {reviewDraft && (
-        <p>
-          当前内容 hash <code title={reviewDraft.contentHash}>{reviewDraft.contentHash.slice(0, 12)}</code>
-        </p>
-      )}
-      {row.approved && (
-        <p>
-          批准版本 {row.approved.revision} · <code title={row.approved.contentHash}>{row.approved.contentHash.slice(0, 12)}</code>
-        </p>
-      )}
-      {reviewDraft && <p>许可证 {reviewDraft.license ?? "未声明"}</p>}
-      {row.sourceRefs.length > 0 && (
+    <aside aria-label="技能审核详情" className="knowledge-drawer">
+      <header className="knowledge-detail-head">
+        <IconButton icon={X} label="关闭技能详情" className="knowledge-detail-close" onClick={close} />
+        <h3>{row.title}</h3>
         <div className="notes-knowledge-memory-actions">
-          {row.sourceRefs.map((ref, index) => (
-            <Button
-              key={ref}
-              onClick={() => {
-                setEvidence(undefined);
-                setError("");
-                void api.call<KnowledgeCapabilityOutput<"knowledge.read">>("knowledge.read", { ref }).then(setEvidence, (failure) => setError(errorMessage(failure)));
-              }}
-            >
-              打开证据 {index + 1}
-            </Button>
-          ))}
+          <Badge tone={row.state === "approved" ? "success" : "warning"}>{states[row.state]}</Badge>
+          <span className="knowledge-meta">
+            {row.revision} · {row.scope.projectId ?? row.scope.scopeId ?? "Vault"}
+          </span>
         </div>
-      )}
-      {evidence && (
-        <div>
-          <h4>{evidence.title}</h4>
-          <p className="notes-knowledge-memory-text">{evidence.content ?? "证据正文不可用。"}</p>
-        </div>
-      )}
-      {details.error && !reviewDraft && <p role="alert">{errorMessage(details.error)}</p>}
-      {writable && reviewDraft && !reviewDraft.diagnostics.includes("sensitive-data") && <p>自动检查未发现常见凭据格式。批准前请核对私人内容。</p>}
-      {writable && reviewDraft?.diagnostics.map((item) => <p key={item}>{diagnosticLabels[item]}</p>)}
-      {reviewDraft?.content &&
-        (writable ? (
+      </header>
+      <div className="knowledge-drawer-body knowledge-stack">
+        {row.reason && <Banner>{reasons[row.reason]}</Banner>}
+        {reviewDraft && (
+          <p>
+            当前内容 hash <code title={reviewDraft.contentHash}>{reviewDraft.contentHash.slice(0, 12)}</code>
+          </p>
+        )}
+        {row.approved && (
+          <p>
+            批准版本 {row.approved.revision} · <code title={row.approved.contentHash}>{row.approved.contentHash.slice(0, 12)}</code>
+          </p>
+        )}
+        {reviewDraft && <p>许可证 {reviewDraft.license ?? "未声明"}</p>}
+        {row.sourceRefs.length > 0 && (
+          <div className="notes-knowledge-memory-actions">
+            {row.sourceRefs.map((ref, index) => (
+              <Button
+                key={ref}
+                onClick={() => {
+                  setEvidence(undefined);
+                  setError("");
+                  void api.call<KnowledgeCapabilityOutput<"knowledge.read">>("knowledge.read", { ref }).then(setEvidence, (failure) => setError(errorMessage(failure)));
+                }}
+              >
+                打开证据 {index + 1}
+              </Button>
+            ))}
+          </div>
+        )}
+        {evidence && (
+          <div>
+            <h4>{evidence.title}</h4>
+            <p className="notes-knowledge-memory-text">{evidence.content ?? "证据正文不可用。"}</p>
+          </div>
+        )}
+        {details.error && !reviewDraft && <p role="alert">{errorMessage(details.error)}</p>}
+        {writable && reviewDraft && (
+          <section className="knowledge-card">
+            <h4>敏感信息与结构检查</h4>
+            {!reviewDraft.diagnostics.includes("sensitive-data") && <p>自动检查未发现常见凭据格式。批准前请核对私人内容。</p>}
+            {reviewDraft.diagnostics.map((item) => (
+              <p key={item}>{diagnosticLabels[item]}</p>
+            ))}
+          </section>
+        )}
+        {reviewDraft?.content && (
+          <section className="knowledge-card knowledge-wiki-block">
+            <h4>工作副本预览</h4>
+            <Suspense fallback={<p role="status">读取工作副本…</p>}>
+              <DraftPreview id={id + "-draft"} value={reviewDraft.content} />
+            </Suspense>
+          </section>
+        )}
+        {reviewDraft?.content && writable && (
           <form
             id={id}
             onSubmit={(event) => {
@@ -294,16 +342,17 @@ function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: S
               />
             </Field>
           </form>
-        ) : (
-          <pre className="notes-knowledge-memory-text">{reviewDraft.content}</pre>
-        ))}
-      {diff !== undefined && (
-        <div>
-          <h4>工作副本相对于批准版的差异</h4>
-          <pre className="notes-knowledge-memory-text">{diff || "内容一致。"}</pre>
-        </div>
-      )}
-      <div className="notes-knowledge-memory-actions">
+        )}
+        {diff !== undefined && (
+          <div>
+            <h4>工作副本相对于批准版的差异</h4>
+            <pre className="notes-knowledge-memory-text">{diff || "内容一致。"}</pre>
+          </div>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {error && <Banner tone="danger">{error}</Banner>}
+      </div>
+      <footer className="knowledge-drawer-footer">
         {writable && reviewDraft && (
           <>
             <Button form={id} type="submit" disabled={busy || !changed}>
@@ -353,7 +402,7 @@ function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: S
             撤销批准
           </Button>
         )}
-      </div>
+      </footer>
       {confirmation && (
         <Dialog
           open
@@ -379,12 +428,6 @@ function SkillDetails({ skillId, entry, writable }: { skillId: string; entry?: S
             <code>{confirmation.contentHash}</code>
           </p>
         </Dialog>
-      )}
-      <p role="status">{notice}</p>
-      {error && (
-        <p role="alert" className="hu-field-error">
-          {error}
-        </p>
       )}
     </aside>
   );

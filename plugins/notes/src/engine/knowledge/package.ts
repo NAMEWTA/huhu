@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync,
 import path from "node:path";
 import { KnowledgeAccessResource, KnowledgePublication, KnowledgePublicationManifest, KnowledgeSource, errors } from "@huhu/contracts";
 import { OperationLog, replaceBody, type VaultFiles } from "@huhu/vault";
-import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../wiki/store.js";
+import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki.js";
 import { DEFAULT_MANAGED_ROOTS, readKnowledgeRecord } from "./catalog.js";
 import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";

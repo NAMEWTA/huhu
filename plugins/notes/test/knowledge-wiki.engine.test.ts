@@ -7,7 +7,7 @@ import { decodeKnowledgeRef, type CapabilityResult, type KnowledgeCapabilityOutp
 import { expect, test } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import type { WikiPages } from "../src/shared/wiki.js";
+import { generatedBlocks, type WikiPages } from "../src/shared/wiki.js";
 import { wikiModel, wikiReply, type WikiModelRequest } from "./fixtures/wiki-model.js";
 
 type Status = KnowledgeCapabilityOutput<"wiki.status">;
@@ -88,12 +88,18 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
       expect(existsSync(path.join(f.vault, "Wiki/vault", entry)), entry).toBe(true);
     }
     const completedCalls = f.provider.calls.length;
+    await expect.poll(() => f.call("wiki.activity")).toMatchObject({ occurrenceId: receipt.occurrenceId, stage: "publish", modelCalls: completedCalls, chargedTokens: expect.any(Number) });
     const page = (await f.pages()).find((row) => row.title === "铜湾")!;
     expect(page.sourceRefs).toHaveLength(2);
+    expect(page).toMatchObject({ conflictCount: 0, gapCount: 0 });
+    expect((await f.pages()).find(({ category }) => category === "open-question")?.gapCount).toBeGreaterThan(0);
     const output = await f.call<Read>("knowledge.read", { ref: page.ref });
     expect(output.rootEvidenceIds).toHaveLength(2);
     expect(output.claimIds).toHaveLength(1);
     expect(output.content).toContain("铜湾目前开放。");
+    const blocks = generatedBlocks(output.content!);
+    expect(blocks?.generated).toContain("## Current picture");
+    expect(blocks?.generated).toContain(page.sourceRefs[0]);
     const passages = await Promise.all(page.sourceRefs.map((ref) => f.call<Read>("knowledge.read", { ref })));
     expect(passages.map(({ content }) => content)).toEqual(["铜湾目前开放。", "铜湾目前开放。"]);
     expect(passages.find(({ title }) => title === "A.md")?.sourceProperties?.text).toContain("category: source-test");

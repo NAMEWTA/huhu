@@ -29,6 +29,8 @@ test("M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔�
       const confirm = page.getByRole("dialog", { name: "遗忘记忆" });
       await expect(confirm.getByRole("button", { name: "取消" })).toBeFocused();
       await expect(confirm.getByRole("button", { name: "确认遗忘" })).toBeEnabled();
+      await expect(confirm.getByRole("heading", { name: "立即失效" })).toBeVisible();
+      await expect(confirm.getByRole("table", { name: "清理范围" })).toBeVisible();
       await confirm.getByRole("button", { name: "取消" }).click();
       await call(page, "notes.delete", { path: item.path });
       const trash = path.join(dataHome, "Trash", "files");
@@ -51,7 +53,7 @@ test("M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔�
       await expect.poll(() => call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { query: marker })).toMatchObject({ hits: [] });
       await expect(call(page, "notes.read", { path: item.path })).rejects.toThrow("NOT_FOUND");
       await page.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: "记忆", exact: true }).click();
-      await page.getByRole("tablist", { name: "记忆功能" }).getByRole("tab", { name: "遗忘记录", exact: true }).click();
+      await page.getByRole("switch", { name: "显示已遗忘" }).click();
       await expect(page.getByText("已阻断读取 · 删除代次 1")).toBeVisible();
       await expect(page.getByText(/外部备份、已发送内容与第三方日志/)).toBeVisible();
     } finally {

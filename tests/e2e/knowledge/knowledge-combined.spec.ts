@@ -146,8 +146,8 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     await expect(memory.getByLabel("知识查询")).toHaveValue("铜湾");
     await expect(memory.getByRole("status").filter({ hasText: "使用现行 Wiki" })).toBeVisible();
     await memory.getByRole("button", { name: "铜湾", exact: true }).first().click();
-    const exact = memory.getByRole("complementary", { name: "准确版本" });
-    await expect(exact.getByText(`Wiki · ${wiki!.revision} ·`)).toBeVisible();
+    const exact = memory.getByRole("dialog", { name: "准确版本" });
+    await expect(exact).toContainText(wiki!.revision);
     await exact.getByRole("button", { name: "打开证据 1" }).click();
     await expect(exact.getByText(statement, { exact: true })).toBeVisible();
   } finally {
@@ -201,7 +201,9 @@ test("M11 组合 3 系统回收站还原后墓碑继续约束查询、Wiki 与�
     const source = page.getByRole("region", { name: "来源详情" });
     await expect(source).toContainText("Wiki 编译");
     await source.getByRole("button", { name: "铜湾", exact: true }).click();
-    await expect(page.getByRole("complementary", { name: "准确版本" })).toContainText(wiki.revision);
+    const exactVersion = page.getByRole("dialog", { name: "准确版本" });
+    await expect(exactVersion).toContainText(wiki.revision);
+    await exactVersion.getByRole("button", { name: "关闭", exact: true }).last().click();
     await page.getByTestId("note-inspector-close").click();
     const memoryPath = memory.path!;
     await treeFolder(page, path.posix.dirname(memoryPath)).click();

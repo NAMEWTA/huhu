@@ -4,11 +4,12 @@ import path from "node:path/posix";
 import { HuhuError, KnowledgeClaim, KnowledgeRef, errors, type KnowledgeCapabilityInput, type KnowledgeScope, type KnowledgeSource, type PeriodicRunContext } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { versionOf, type OpStep } from "@huhu/vault";
+import type { WikiActivity } from "../../shared/wiki.js";
 import { assertUnlinkedPath } from "../vault-path.js";
 import { knowledgeAccessResourceStep } from "../knowledge/access.js";
 import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "../knowledge/catalog.js";
 import type { registerKnowledgeModel } from "../knowledge/model-settings.js";
-import { KnowledgeModelError, type KnowledgeModelBudget } from "../knowledge/model.js";
+import { KnowledgeModelError, type KnowledgeModel, type KnowledgeModelBudget } from "../knowledge/model.js";
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "../knowledge/normalize-source.js";
 import { deniesAdmission, knowledgeIsolated } from "../knowledge/tombstones.js";
 import { KNOWLEDGE_DIR } from "../knowledge/publication.js";
@@ -42,7 +43,8 @@ function bounded(budget: WikiInput["budget"]): KnowledgeModelBudget {
 
 export class WikiCompiler {
   readonly store: WikiStore;
-  private readonly running = new Set<string>();
+  private readonly active = new Map<string, { occurrenceId: string; stage: NonNullable<WikiActivity>["stage"]; model?: KnowledgeModel }>();
+  private readonly recent = new Map<string, NonNullable<WikiActivity>>();
 
   constructor(
     private readonly api: HuhuApi,
@@ -56,6 +58,14 @@ export class WikiCompiler {
     const current = this.store.collectionId(scope);
     if (key && key !== current) throw errors.notFound(editsBlocked);
     return current;
+  }
+
+  activity(scope: KnowledgeScope): WikiActivity {
+    const id = this.collection(scope);
+    const active = this.active.get(id);
+    if (!active) return this.recent.get(id) ?? null;
+    const usage = active.model?.usage();
+    return { occurrenceId: active.occurrenceId, stage: active.stage, modelCalls: usage?.calls ?? 0, chargedTokens: usage?.chargedTokens ?? 0 };
   }
 
   nextBatch(): WikiInput | undefined {
@@ -74,19 +84,31 @@ export class WikiCompiler {
   async run(input: WikiInput, ctx: PeriodicRunContext): Promise<"skipped" | "failed" | void> {
     const scope = input.scope ?? {};
     const collectionId = this.collection(scope, input.collectionId);
-    if (this.running.has(collectionId)) return "skipped";
-    this.running.add(collectionId);
-    const version = buildId();
+    if (this.active.has(collectionId)) return "skipped";
+    const progress: NonNullable<ReturnType<typeof this.active.get>> = { occurrenceId: ctx.occurrenceId, stage: "plan" };
+    this.active.set(collectionId, progress);
+    const setStage = (stage: typeof progress.stage, model?: KnowledgeModel) => {
+      progress.stage = stage;
+      if (model) progress.model = model;
+      this.api.events.publish("entity.changed", { kind: "wiki-activity", id: collectionId, op: "updated" });
+    };
     try {
-      return await this.build(input, scope, collectionId, version, ctx);
+      return await this.build(input, scope, collectionId, buildId(), ctx, setStage);
     } finally {
-      this.running.delete(collectionId);
+      const final = this.activity(scope);
+      if (final) {
+        this.recent.delete(collectionId);
+        this.recent.set(collectionId, final);
+        if (this.recent.size > 64) this.recent.delete(this.recent.keys().next().value!);
+      }
+      this.active.delete(collectionId);
+      this.api.events.publish("entity.changed", { kind: "wiki-activity", id: collectionId, op: "updated" });
     }
   }
 
   async markBlocked(scope: KnowledgeScope, collectionId?: string) {
     const collection = this.collection(scope, collectionId);
-    if (this.running.has(collection)) return;
+    if (this.active.has(collection)) return;
     await this.store.recordAttempt(
       collection,
       wikiBuildSummary.parse({
@@ -107,7 +129,14 @@ export class WikiCompiler {
     );
   }
 
-  private async build(input: WikiInput, scope: KnowledgeScope, collectionId: string, id: string, ctx: PeriodicRunContext): Promise<"skipped" | "failed" | void> {
+  private async build(
+    input: WikiInput,
+    scope: KnowledgeScope,
+    collectionId: string,
+    id: string,
+    ctx: PeriodicRunContext,
+    report: (stage: NonNullable<WikiActivity>["stage"], model?: KnowledgeModel) => void,
+  ): Promise<"skipped" | "failed" | void> {
     const manifest = { expected: 0, processed: 0, failed: 0, skipped: 0 };
     const work = { extracted: 0, reused: 0, backlog: 0, pendingTopics: 0, reviewedTopics: 0 };
     const gaps: Array<{ ref?: KnowledgeRef; reason: string }> = [];
@@ -221,6 +250,7 @@ export class WikiCompiler {
         }
       };
       const result = await this.model.run(bounded(input.budget), ctx.signal, async (provider) => {
+        report("extractor", provider);
         for (let offset = 0; offset < corpus.members.length; offset += 2) {
           this.control(ctx);
           const batch = await Promise.all(
@@ -344,6 +374,7 @@ export class WikiCompiler {
                   return quote.toString("utf8");
                 },
                 ctx.signal,
+                report,
               );
               computed = { facts: result.facts, questions: result.questions, topics: result.order };
               cache.push(this.store.cacheStep(cacheKey, computed));
@@ -398,6 +429,7 @@ export class WikiCompiler {
         return wakeNext ? "skipped" : "failed";
       }
 
+      report("publish");
       const rootPath = path.join(wikiRoot, this.store.scopeFolder(scope));
       assertUnlinkedPath(this.api.vault.files, rootPath);
       const sources = new Map(corpus.members.map((row) => [row.sourceId, row]));
