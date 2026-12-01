@@ -7,7 +7,7 @@ import type { AuthKind } from "../../../plugins/ssh/src/shared/host-auth.js";
 import type { DirectoryView } from "../../../plugins/ssh/src/engine/directory-schema.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar } from "./workbench.js";
 
 type Host = ReturnType<typeof ManagedHostView.parse>;
 type Directory = ReturnType<typeof DirectoryView.parse>;
@@ -15,10 +15,10 @@ type Directory = ReturnType<typeof DirectoryView.parse>;
 const moduleView = (page: Page) => page.getByTestId("ssh-module");
 const dialog = (page: Page) => page.getByTestId("ssh-host-dialog");
 const availability = (page: Page) => moduleView(page).getByTestId("ssh-host-auth-state");
-const selectHost = (page: Page, name: string) =>
-  moduleView(page)
-    .getByRole("complementary")
+const selectHost = async (page: Page, name: string) =>
+  (await sshSidebar(page))
     .getByRole("button", { name: new RegExp(`^${name} `) })
+    .first()
     .click();
 
 async function openSsh(page: Page) {
@@ -28,7 +28,7 @@ async function openSsh(page: Page) {
 }
 
 async function openNew(page: Page, name: string, address: string, authKind: AuthKind) {
-  await moduleView(page).getByRole("button", { name: "新增 SSH 主机", exact: true }).click();
+  await (await sshSidebar(page)).getByRole("button", { name: "新建主机", exact: true }).click();
   const form = dialog(page);
   await form.getByLabel("显示名称").fill(name);
   await form.getByLabel("主机名或 IP").fill(address);
@@ -62,7 +62,7 @@ test("A01 SSH 主机目录在桌面和 Web 按账号标签筛选，网格保留�
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     for (const host of [page, web]) {
       await host.getByRole("button", { name: "远程连接", exact: true }).first().click();
-      await moduleView(host).getByRole("button", { name: "主机目录", exact: true }).click();
+      await sshSetting(host, "分组管理");
       const view = host.getByRole("region", { name: "SSH 主机目录" });
       const rows = view.getByRole("list", { name: "主机", exact: true });
       const search = view.getByRole("textbox", { name: /搜索主机名称/ });
@@ -130,7 +130,7 @@ test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", 
     const alpha = await saveHost("Alpha");
     const beta = await saveHost("Beta");
     const gamma = await saveHost("Gamma", [alpha.hostId]);
-    await moduleView(page).getByRole("button", { name: "主机目录", exact: true }).click();
+    await sshSetting(page, "分组管理");
     const view = page.getByRole("region", { name: "SSH 主机目录" });
     const row = (name: string) => view.getByRole("listitem").filter({ has: page.getByRole("checkbox", { name: `选择 ${name}`, exact: true }) });
     const menu = (name: string) => page.getByRole("dialog", { name: `${name}的操作` });
@@ -170,7 +170,7 @@ test("A02 SSH 草稿测试独立于保存和连接，空密码在首次信任后
     await openSsh(page);
     const form = await openNew(page, "密码草稿", "127.0.0.1", "password");
     await form.getByLabel("端口", { exact: true }).fill(String(remote.port));
-    await form.getByRole("button", { name: "测试连接", exact: true }).click();
+    await form.getByRole("button", { name: "测试", exact: true }).click();
     await expect(form.getByRole("status")).toContainText("第 1 跳可达");
     expect(await list(page)).toEqual([]);
     expect(await desktopCall(page, "ssh.shells.list")).toEqual([]);
@@ -212,10 +212,10 @@ test("B04 B05 更换共享跳板先列出目标、工作区模板和规则", asy
     await selectHost(page, "C");
     await edit(page);
     const form = dialog(page);
-    await expect(form.getByTestId("ssh-route-preview")).toHaveText("Engine → A → B → C");
+    await expect(form.getByTestId("ssh-route-preview").getByRole("listitem").locator("strong")).toHaveText(["Engine", "A", "B", "C"]);
     await form.getByLabel("更换直接跳板", { exact: true }).selectOption(alternative.hostId);
     await form.getByTestId("ssh-host-save").click();
-    const confirm = page.getByRole("dialog", { name: "确认修改 SSH 路由", exact: true });
+    const confirm = page.getByRole("dialog", { name: "确认修改共用跳板", exact: true });
     await expect(confirm).toContainText("当前 · Engine → A → B → C → D");
     await expect(confirm).toContainText("修改后 · Engine → 备用跳板 → C → D");
     await expect(confirm).toContainText("D 的模板");
@@ -257,7 +257,8 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     await openSsh(page);
     await expect(moduleView(page).getByText("研发", { exact: true })).toBeVisible();
     await edit(page);
-    await expect(form.getByText("当前分组：研发")).toBeVisible();
+    await form.getByText("高级", { exact: true }).click();
+    await expect(form.getByLabel("分组", { exact: true })).toHaveValue(group.groupId);
     await expect(form.getByLabel("密码", { exact: true })).toHaveValue("");
     await form.getByLabel("显示名称").fill("界面草稿");
     const { id, revision, auth, authState: _authState, configured: _configured, ...profile } = created!;
@@ -276,12 +277,13 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     await expect(moduleView(page).getByRole("heading", { name: "并发版本" })).toBeVisible();
 
     const copy = page.getByTestId("ssh-host-copy-dialog");
-    await moduleView(page).getByRole("button", { name: "复制主机", exact: true }).click();
+    await moduleView(page).getByRole("button", { name: "更多操作", exact: true }).click();
+    await page.getByRole("button", { name: "复制主机", exact: true }).click();
     await expect(copy.getByLabel("显示名称")).toHaveValue("并发版本 副本");
     await copy.getByLabel("显示名称").fill("独立副本");
     await copy.getByRole("button", { name: "复制主机", exact: true }).click();
     await expect(copy).toBeHidden();
-    await expect(availability(page)).toHaveText("密码：未配置");
+    await expect(availability(page)).toContainText("密码：未配置");
     const hosts = await list(page);
     const copied = hosts.find((host) => host.name === "独立副本");
     expect(copied?.id).not.toBe(id);
@@ -292,21 +294,21 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     await edit(page);
     await form.getByLabel("主机名或 IP").fill("retarget.invalid");
     await save(page);
-    await expect(availability(page)).toHaveText("密码：需要重新配置");
+    await expect(availability(page)).toContainText("密码：需要重新配置");
     await edit(page);
     await form.getByLabel("密码", { exact: true }).fill(randomUUID());
     await save(page);
-    await expect(availability(page)).toHaveText("密码：已配置");
+    await expect(availability(page)).toContainText("密码：已配置");
     await edit(page);
     await form.getByRole("button", { name: "清空密码", exact: true }).click();
     await expect(form.getByLabel("密码", { exact: true })).toBeDisabled();
     await form.getByRole("button", { name: "撤销清空密码", exact: true }).click();
     await save(page);
-    await expect(availability(page)).toHaveText("密码：已配置");
+    await expect(availability(page)).toContainText("密码：已配置");
     await edit(page);
     await form.getByRole("button", { name: "清空密码", exact: true }).click();
     await save(page);
-    await expect(availability(page)).toHaveText("密码：未配置");
+    await expect(availability(page)).toContainText("密码：未配置");
     const final = (await list(page)).find((host) => host.id === id);
     expect(final).toMatchObject({ id, host: "retarget.invalid", port: 2222, tags: ["研发", "验收"], keepaliveIntervalSec: 0, configured: false });
     expect(final).not.toHaveProperty("keepaliveCountMax");
@@ -385,6 +387,7 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
     await save(page);
     const [jump] = await list(page);
     const form = await openNew(page, "目标乙", "target.invalid", "agent");
+    await form.getByRole("radio", { name: "经跳板" }).check();
     await form.getByLabel("添加跳板").selectOption(jump!.id);
     await save(page);
     const target = (await list(page)).find((host) => host.name === "目标乙")!;
@@ -392,10 +395,11 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
 
     await selectHost(page, "跳板甲");
     await edit(page);
+    await form.getByRole("radio", { name: "经跳板" }).check();
     await form.getByLabel("添加跳板").selectOption(target.id);
     await expect(form.getByRole("alert")).toContainText("跳板链不能形成循环");
     await expect(form.getByTestId("ssh-host-save")).toBeDisabled();
-    await expect(form.getByTestId("ssh-jump-item")).toContainText("目标乙");
+    await expect(form.getByTestId("ssh-jump-picker")).toContainText("目标乙");
     expect((await list(page)).find((host) => host.id === jump!.id)?.jumpHostIds).toEqual([]);
     await form.getByRole("button", { name: "取消", exact: true }).click();
     const removeButton = moduleView(page).getByRole("button", { name: "删除主机", exact: true });
@@ -406,7 +410,7 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
     await expect(remove.getByRole("button", { name: "删除主机", exact: true })).toHaveCount(0);
     await remove.screenshot({ path: test.info().outputPath("ssh-references.png") });
     await remove.getByRole("button", { name: "编辑 目标乙" }).click();
-    await form.getByRole("button", { name: "移除跳板", exact: true }).click();
+    await form.getByRole("button", { name: "移除直接跳板", exact: true }).click();
     await save(page);
     expect((await list(page)).find((host) => host.id === target.id)?.jumpHostIds).toEqual([]);
 

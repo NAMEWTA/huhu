@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState, Field, PageHead } from "@huhu/ui";
+import { Button, Dialog, EmptyState, Field } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { FORWARD_BIND, ForwardMode, SaveForward, forwardLabels, type ForwardRule, type ForwardRun } from "../shared/forwarding.js";
@@ -53,7 +53,25 @@ function RunningState({ run }: { run?: ForwardRun | undefined }) {
   );
 }
 
-function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { previous?: ForwardRule; hosts: Host[]; active: boolean; busy: boolean; error: string; cancel(): void; save(draft: SaveForward): void }) {
+function RuleEditor({
+  previous,
+  hosts,
+  hostId,
+  active,
+  busy,
+  error,
+  cancel,
+  save,
+}: {
+  previous?: ForwardRule;
+  hosts: Host[];
+  hostId?: string | undefined;
+  active: boolean;
+  busy: boolean;
+  error: string;
+  cancel(): void;
+  save(draft: SaveForward): void;
+}) {
   const [mode, setMode] = useState<ForwardMode>(previous?.mode ?? "local");
   const [automatic, setAutomatic] = useState(previous?.listenPort === 0);
   const [validation, setValidation] = useState("");
@@ -184,7 +202,7 @@ function RuleEditor({ previous, hosts, active, busy, error, cancel, save }: { pr
   );
 }
 
-export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: Host[]; onBack(): void; onReview(prompt: HostKeyPrompt): void; onPlan?: ((planId: string) => void) | undefined }) {
+export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Host[]; hostId?: string | undefined; onReview(prompt: HostKeyPrompt): void; onPlan?: ((planId: string) => void) | undefined }) {
   const engine = useEngine();
   const rules = useCapability<ForwardRule[]>(RULES, {});
   const runs = useCapability<ForwardRun[]>(RUNS, {});
@@ -193,8 +211,9 @@ export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: Ho
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reviewId, setReviewId] = useState("");
+  const visibleRules = rules.data?.filter((rule) => !hostId || rule.hostId === hostId);
   const localRuns = runs.data?.filter(({ source }) => source !== "external");
-  const externalRuns = runs.data?.filter(({ source }) => source === "external") ?? [];
+  const externalRuns = runs.data?.filter(({ source, ruleId }) => source === "external" && (!hostId || visibleRules?.some(({ id }) => id === ruleId))) ?? [];
   const selected = runs.data?.find(({ id }) => id === reviewId);
   const watching = runs.data?.some(({ state }) => state === "running");
   const refreshRuns = runs.refetch;
@@ -226,6 +245,23 @@ export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: Ho
     }
   }
 
+  async function startWithAutomaticPort(rule: ForwardRule) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { id, revision, boundTarget, ...options } = rule;
+      if (!boundTarget) return;
+      const next = await engine.call<ForwardRule>("ssh.forwarding.rules.save", { ...options, listenPort: 0, previous: { id, expectedRevision: revision } }, { write: true });
+      await engine.call("ssh.forwarding.runs.start", { id: next.id, expectedRevision: next.revision }, { write: true });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+      await Promise.all([rules.refetch(), refreshRuns()]);
+    }
+  }
+
   async function plan(rule: ForwardRule) {
     if (busy || !onPlan) return;
     setBusy(true);
@@ -242,9 +278,7 @@ export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: Ho
 
   return (
     <section className="hu-stack" aria-label="端口转发" data-testid="ssh-forwarding">
-      <PageHead title="端口转发" />
-      <div className="ssh-workspace-controls">
-        <Button onClick={onBack}>返回 SSH</Button>
+      <div className="ssh-tunnel-toolbar">
         <Button
           variant="primary"
           disabled={!hosts.length}
@@ -259,9 +293,9 @@ export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: Ho
       {rules.error && <p role="alert">{rules.error.message}</p>}
       {runs.error && <p role="alert">{runs.error.message}</p>}
       {error && !editor && !deleting && <p role="alert">{error}</p>}
-      {rules.data?.length === 0 && <EmptyState title="尚未保存转发规则" />}
+      {visibleRules?.length === 0 && <EmptyState title="尚未保存转发规则" />}
       <ul className="ssh-transfer-list">
-        {rules.data?.map((rule) => {
+        {visibleRules?.map((rule) => {
           const run = localRuns?.find(({ ruleId, revision }) => ruleId === rule.id && revision === rule.revision);
           const running = active(rule.id);
           const action = running ? "stop" : run?.state === "interrupted" ? "resume" : "start";
@@ -286,6 +320,11 @@ export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: Ho
                 <Button disabled={busy || run?.state === "stopping"} onClick={() => void change(`ssh.forwarding.runs.${action}`, { id: rule.id, expectedRevision: rule.revision })}>
                   {label}
                 </Button>
+                {!!rule.listenPort && run?.state === "failed" && /端口.*占用/.test(run.message ?? "") && (
+                  <Button disabled={busy} onClick={() => void startWithAutomaticPort(rule)}>
+                    改用自动分配端口并启动
+                  </Button>
+                )}
                 {onPlan && rule.resume && (
                   <Button disabled={busy} onClick={() => void plan(rule)}>
                     断线恢复计划
@@ -334,7 +373,8 @@ export function ForwardingPanel({ hosts, onBack, onReview, onPlan }: { hosts: Ho
       {editor && (
         <RuleEditor
           {...(editor !== "new" && { previous: editor })}
-          hosts={hosts}
+          hosts={hostId ? hosts.filter(({ id }) => id === hostId) : hosts}
+          hostId={hostId}
           active={editor !== "new" && active(editor.id)}
           busy={busy}
           error={error}

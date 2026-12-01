@@ -1,19 +1,16 @@
 import { Button, EmptyState, SearchBox } from "@huhu/ui";
-import { host } from "@huhu/workbench";
 import { useId, useState, type FormEvent } from "react";
-import { deviceDefaults, saveDevicePreferences, sshNavigation, terminalScrollbackChoices, useDevicePreferences, type DevicePreferences } from "./device-preferences.js";
+import { deviceDefaults, saveDevicePreferences, terminalScrollbackChoices, useDevicePreferences, type DevicePreferences } from "./device-preferences.js";
 import { canScaleTerminal } from "./SshTerminal.js";
-import { KnownHostsPanel } from "./KnownHostsPanel.js";
 import { SshVaultSettings } from "./SshVaultSettings.js";
-import { SshSharedTools } from "./SshSharedTools.js";
 import { SshStartupSettings } from "./SshStartupSettings.js";
 import { authLabels } from "./host-record.js";
 import { AuthKind } from "../shared/host-auth.js";
 import { TerminalHighlightSettings } from "./TerminalHighlightSettings.js";
 
-const labels = { layout: "通用与布局", terminal: "终端", files: "文件与传输", connection: "连接", sharedTools: "MCP 与共享工具权限" };
+const labels = { layout: "通用与布局", terminal: "终端", files: "文件与传输", connection: "连接" };
 type Category = keyof typeof labels;
-type DeviceCategory = Exclude<Category, "sharedTools">;
+
 const fields = {
   tabs: "工作区标签方向",
   paneTools: "分栏工具栏位置",
@@ -23,7 +20,6 @@ const fields = {
   groupVerticalTabs: "纵向标签按同目标分组",
   collapseVerticalGroups: "默认收起纵向标签组",
   restoreWorkspace: "打开工作区时恢复上次视图",
-  hiddenNavigation: "导航显隐",
   fontSize: "终端字号",
   font: "终端字体",
   terminalLineHeight: "终端行距",
@@ -54,7 +50,7 @@ const fields = {
   followFileDirectory: "Shell 跟随文件面板",
 } satisfies Partial<Record<keyof DevicePreferences, string>>;
 const keys = {
-  layout: ["tabs", "paneTools", "groupVerticalTabs", "collapseVerticalGroups", "paneToolOrder", "paneToolSize", "paneToolsMovable", "restoreWorkspace", "hiddenNavigation"],
+  layout: ["tabs", "paneTools", "groupVerticalTabs", "collapseVerticalGroups", "paneToolOrder", "paneToolSize", "paneToolsMovable", "restoreWorkspace"],
   terminal: [
     "fontSize",
     "font",
@@ -87,8 +83,7 @@ const keys = {
     "followFileDirectory",
   ],
   connection: ["defaultAuthKind"],
-} as const satisfies Record<DeviceCategory, readonly (keyof typeof fields)[]>;
-const navigationSearch = `${fields.hiddenNavigation} ${Object.values(sshNavigation).join(" ")}`;
+} as const satisfies Record<Category, readonly (keyof typeof fields)[]>;
 const startupSearch = "SSH 启动与恢复 启动时自动连接的主机 工作区恢复策略";
 const vaultSearch = {
   files: "并发传输数 SFTP",
@@ -96,7 +91,7 @@ const vaultSearch = {
   terminal: "录制与历史 允许开始新的终端录制 录制历史上限",
 };
 
-function DeviceForm({ category, filter }: { category: DeviceCategory; filter: string }) {
+function DeviceForm({ category, filter }: { category: Category; filter: string }) {
   const headingId = useId();
   const fileOpenModeId = useId();
   const saved = useDevicePreferences();
@@ -193,22 +188,7 @@ function DeviceForm({ category, filter }: { category: DeviceCategory; filter: st
         </label>
       )}
       {shown("restoreWorkspace") && <p>该选项只恢复视图。断开的连接仍需手动重连。</p>}
-      {category === "layout" && (shown("hiddenNavigation") || navigationSearch.includes(filter)) && (
-        <fieldset className="hu-stack">
-          <legend>{fields.hiddenNavigation}</legend>
-          {(Object.keys(sshNavigation) as (keyof typeof sshNavigation)[]).map((key) => (
-            <div className="hu-setting-row" key={key}>
-              <label htmlFor={`${headingId}-navigation-${key}`}>显示{sshNavigation[key]}</label>
-              <input
-                id={`${headingId}-navigation-${key}`}
-                type="checkbox"
-                checked={!draft.hiddenNavigation.includes(key)}
-                onChange={(event) => set("hiddenNavigation", event.currentTarget.checked ? draft.hiddenNavigation.filter((item) => item !== key) : [...draft.hiddenNavigation, key].sort())}
-              />
-            </div>
-          ))}
-        </fieldset>
-      )}
+
       {shown("fontSize") && (
         <label className="hu-setting-row">
           {fields.fontSize}
@@ -441,19 +421,12 @@ export function SshSettingsPage() {
   const [category, select] = useState<Category>("layout");
   const [query, search] = useState("");
   const filter = query.trim().toLowerCase();
-  const matchesDevice = (key: DeviceCategory) => keys[key].some((field) => (field === "hiddenNavigation" ? navigationSearch : fields[field]).toLowerCase().includes(filter));
+  const matchesDevice = (key: Category) => keys[key].some((field) => fields[field].toLowerCase().includes(filter));
   const matchesVault = (key: keyof typeof vaultSearch) => vaultSearch[key].toLowerCase().includes(filter);
   const matchesCategory = (key: Category) => labels[key].toLowerCase().includes(filter);
-  const isDevice = (key: Category): key is DeviceCategory => Object.hasOwn(keys, key);
-  const matchesKnownHosts = filter !== "" && "凭据、已知主机与日志".includes(filter);
   const matchesStartup = startupSearch.toLowerCase().includes(filter);
   const categories = (Object.keys(labels) as Category[]).filter(
-    (key) =>
-      matchesCategory(key) ||
-      (isDevice(key) && matchesDevice(key)) ||
-      ((key === "connection" || key === "files" || key === "terminal") && matchesVault(key)) ||
-      (key === "connection" && matchesStartup) ||
-      (key === "layout" && matchesKnownHosts),
+    (key) => matchesCategory(key) || matchesDevice(key) || ((key === "connection" || key === "files" || key === "terminal") && matchesVault(key)) || (key === "connection" && matchesStartup),
   );
   const selected = categories.includes(category) ? category : categories[0];
   return (
@@ -467,19 +440,11 @@ export function SshSettingsPage() {
         ))}
       </div>
       {!selected && <EmptyState title="没有匹配的 SSH 设置" />}
-      {selected && isDevice(selected) && (matchesCategory(selected) || matchesDevice(selected)) && <DeviceForm key={selected} category={selected} filter={filter} />}
+      {selected && (matchesCategory(selected) || matchesDevice(selected)) && <DeviceForm key={selected} category={selected} filter={filter} />}
       {selected === "connection" && (matchesCategory("connection") || matchesVault("connection")) && <SshVaultSettings section="connection" />}
       {selected === "connection" && (matchesCategory("connection") || matchesStartup) && <SshStartupSettings />}
       {selected === "files" && (labels.files.includes(filter) || matchesVault("files")) && <SshVaultSettings section="transfer" />}
       {selected === "terminal" && (matchesCategory("terminal") || matchesVault("terminal")) && <SshVaultSettings section="recording" />}
-      {selected === "sharedTools" && <SshSharedTools />}
-      {(!filter || matchesKnownHosts) && selected === "layout" && (
-        <details className="hu-card" open={matchesKnownHosts ? true : undefined}>
-          <summary>凭据、已知主机与日志</summary>
-          <p>在远程连接中使用主机编辑器管理凭据，并打开「全部连接审计」或「快捷命令」。</p>
-          <KnownHostsPanel desktop={Boolean(host())} review={null} />
-        </details>
-      )}
     </section>
   );
 }

@@ -41,3 +41,32 @@ export async function desktopCall<T>(page: Page, capability: string, input: unkn
   }
   return response.data;
 }
+
+export async function sshSidebar(page: Page) {
+  const module = page.getByTestId("ssh-module");
+  await expect(module).toBeVisible();
+  const sidebar = module.getByRole("complementary", { name: "远程连接", exact: true });
+  if (!(await sidebar.isVisible())) await module.getByRole("button", { name: "主机目录", exact: true }).click();
+  return sidebar;
+}
+
+export async function sshSetting(page: Page, name: string) {
+  const sidebar = await sshSidebar(page);
+  await sidebar.getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByTestId("ssh-module").getByRole("navigation", { name: "SSH 设置分类" }).getByRole("button", { name, exact: true }).click();
+}
+
+export async function sshTool(page: Page, name: "工作区模板" | "监控" | "隧道恢复") {
+  await sshSetting(page, "监控与工作区模板");
+  await page.getByTestId("ssh-module").getByRole("navigation", { name: "监控与工作区模板" }).getByRole("button", { name, exact: true }).click();
+}
+
+export async function sshSessionPanel(page: Page, name: "文件" | "隧道") {
+  const module = page.getByTestId("ssh-module");
+  const workspace = module.locator(".ssh-connection-workspace:visible");
+  await expect(workspace).toBeVisible();
+  const button = workspace.getByRole("button", { name: "面板", exact: true });
+  if ((await button.getAttribute("aria-expanded")) === "false") await button.click();
+  await workspace.getByRole("tab", { name, exact: true }).click();
+  return workspace;
+}

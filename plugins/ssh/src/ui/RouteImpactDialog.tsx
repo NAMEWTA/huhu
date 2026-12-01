@@ -5,11 +5,11 @@ export function hasSharedRouteImpact(impact: HostRouteImpact, targets: readonly 
   return impact.hosts.some(({ id }) => !targets.some(({ hostId }) => hostId === id)) || impact.templates.length > 0 || impact.rules.length > 0;
 }
 
-export function RouteImpactDialog({ impact, onClose, onConfirm }: { impact: HostRouteImpact; onClose(): void; onConfirm(): void }) {
+export function RouteImpactDialog({ impact, title = "确认修改 SSH 路由", onClose, onConfirm }: { impact: Omit<HostRouteImpact, "revision">; title?: string; onClose(): void; onConfirm(): void }) {
   return (
     <Dialog
       open
-      title="确认修改 SSH 路由"
+      title={title}
       onClose={onClose}
       actions={
         <>

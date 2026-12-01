@@ -1,11 +1,8 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
-  .ssh-file-view:not([hidden]) {
-    display: contents;
-  }
-
   .ssh-file-window {
     height: 100%;
+    display: flex;
   }
 
   .ssh-file-columns {

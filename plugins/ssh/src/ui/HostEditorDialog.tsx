@@ -1,14 +1,20 @@
-import { Button, Field, FormDialog, IconButton } from "@huhu/ui";
-import { CapabilityError, host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
-import { X } from "lucide-react";
+import { Badge, Button, Field, FormDialog, IconButton } from "@huhu/ui";
+import { CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import type { z } from "zod";
 import { purposes, type AuthKind, type Purpose } from "../shared/host-auth.js";
+import type { DirectoryView } from "../engine/directory-schema.js";
+import { directoryGroupPath } from "../shared/host-directory.js";
+import { ActionMenu } from "./HostSidebar.js";
+import { RouteChain, resolveRoute, type RouteDisplayHost } from "./HostOverview.js";
 import type { ConfigureHost, HostAuthSummary } from "../engine/auth-profile.js";
 import { authLabels, credentialLabels, credentialState, type Host } from "./host-record.js";
 import { t } from "./i18n.js";
 import type { SshKeySummary } from "../shared/key-library.js";
 import type { DraftConnectionResult } from "../shared/draft-connection.js";
+import type { ForwardRule } from "../shared/forwarding.js";
+import type { WorkspaceTemplate } from "../shared/workspace.js";
 import type { ProxyProfile } from "../shared/outbound-proxy.js";
 import { routeForHost, validateConfiguredRoutes } from "../shared/route.js";
 import type { EditHostRoutes, HostRouteImpact } from "../engine/route-edits.js";
@@ -27,21 +33,31 @@ function EditorField({ label, children }: { label: string; children: (id: string
 const initialTags = (host: Host | null) => host?.tags.join("，") ?? "";
 
 export function HostEditorDialog({
-  editing,
+  editing: original,
   hosts,
-  group,
+  directory,
+  routeMode = "address",
   onClose,
   onSaved,
   onTemporary,
 }: {
   editing: Host | null;
   hosts: readonly Host[];
-  group: string;
+  directory: z.output<typeof DirectoryView> | undefined;
+  routeMode?: "address" | "parent" | "remove" | "direct";
   onClose(): void;
-  onSaved(hostId: string, connect: boolean): Promise<void>;
+  onSaved(hostId: string, connect: boolean, warning?: string): Promise<void>;
   onTemporary(input: ConfigureHost, password: string | undefined): Promise<void>;
 }) {
+  const [editing, setEditing] = useState(original);
+  const [groupId, setGroupId] = useState(directory?.hosts.find(({ hostId }) => hostId === editing?.id)?.groupId ?? "");
+  const [versionConflict, setVersionConflict] = useState(false);
+  const [visiblePassword, setVisiblePassword] = useState(false);
+  const routeControl = useRef<HTMLInputElement>(null);
+  const directRadio = useId();
+  const passwordRadio = useId();
   const engine = useEngine();
+  const qc = useQueryClient();
   const desktop = Boolean(desktopHost());
   const { defaultAuthKind } = useDevicePreferences();
   const keys = useCapability<SshKeySummary[]>("ssh.keys.list", {}, { enabled: desktop });
@@ -53,15 +69,17 @@ export function HostEditorDialog({
   const [error, setError] = useState<string | null>(null);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [passwordMode, setPasswordMode] = useState<"keep" | "replace" | "clear" | "temporary">(editing ? "keep" : "replace");
-  const [confirmation, setConfirmation] = useState<{ impact: HostRouteImpact; input: ConfigureHost; connect: boolean }>();
-  const [editingHop, setEditingHop] = useState<Host>();
+  const [confirmation, setConfirmation] = useState<{ impact: Omit<HostRouteImpact, "revision">; previewRevision?: string; input: ConfigureHost; connect: boolean }>();
+  const [editingHop, setEditingHop] = useState<{ host: Host; mode: "address" | "parent" | "remove" | "direct" }>();
   const [staleTest, setStaleTest] = useState(false);
   const [authKind, setAuthKind] = useState<AuthKind>(editing?.auth.kind ?? defaultAuthKind);
   const [keyId, setKeyId] = useState(editing?.keyId ?? "");
   const [values, setValues] = useState<Partial<Record<Purpose, string>>>({});
   const [cleared, setCleared] = useState<Partial<Record<Purpose, boolean>>>({});
-  const [jump, setJump] = useState(editing?.jumpHostIds[0] ?? "");
-  const [routeDisabled, setRouteDisabled] = useState(Boolean(editing?.routeDisabled));
+  const [jump, setJump] = useState(routeMode === "remove" ? "" : (editing?.jumpHostIds[0] ?? ""));
+  const [routeDisabled, setRouteDisabled] = useState(Boolean(routeMode === "direct" ? jump : editing?.routeDisabled && jump));
+  const [useJump, setUseJump] = useState(Boolean(jump && !routeDisabled));
+  const [identity, setIdentity] = useState({ name: editing?.name ?? "", host: editing?.host ?? "", port: editing?.port ?? 22, user: editing?.user ?? "" });
   const originalProxy = editing?.outboundProxy?.mode === "profile" ? editing.outboundProxy.profileId : (editing?.outboundProxy?.mode ?? "inherit");
   const draftRun = useRef<AbortController | null>(null);
   const [testing, setTesting] = useState(false);
@@ -72,11 +90,12 @@ export function HostEditorDialog({
   const primaryPurpose = credentialPurposes[0];
   const draftId = editing?.id ?? "draft";
   const routeMap = new Map(hosts.map((host) => [host.id, host]));
-  let route: { id: string; name: string }[] = [];
+  let route: RouteDisplayHost[] = [];
   let routeError: string | undefined;
   try {
-    const candidate: Pick<Host, "id" | "name" | "jumpHostIds" | "routeDisabled"> = { id: draftId, name: editing?.name ?? "当前主机", jumpHostIds: jump ? [jump] : [], ...(routeDisabled && { routeDisabled: true }) };
-    const graph = new Map<string, typeof candidate>(routeMap).set(draftId, candidate);
+    if (useJump && !jump) throw new Error("请选择直接跳板。");
+    const candidate: RouteDisplayHost = { ...identity, id: draftId, name: identity.name || identity.host || "新主机", jumpHostIds: jump ? [jump] : [], ...(routeDisabled && { routeDisabled: true }) };
+    const graph = new Map<string, RouteDisplayHost>(routeMap).set(draftId, candidate);
     validateConfiguredRoutes(graph, new Set([draftId]));
     route = routeForHost(graph, draftId);
   } catch (error) {
@@ -99,7 +118,9 @@ export function HostEditorDialog({
     if (testResult || draftRun.current) setStaleTest(true);
     setError(null);
     setStorageUnavailable(false);
-    clearTest();
+    draftRun.current?.abort();
+    draftRun.current = null;
+    setTesting(false);
   }
 
   function close() {
@@ -116,8 +137,7 @@ export function HostEditorDialog({
       const path = await desktopHost()?.pickOpenPath("file");
       if (path) {
         setValues((current) => ({ ...current, identityFile: path }));
-        setError(null);
-        clearTest();
+        fieldChanged();
       }
     } catch {
       setError("无法打开本机文件选择器，请重试或填写绝对路径。");
@@ -153,7 +173,7 @@ export function HostEditorDialog({
     return {
       ...(editing && { hostId: editing.id }),
       expectedRevision: editing?.revision ?? null,
-      name: text("name"),
+      name: text("name") || text("host"),
       host: text("host"),
       user: text("user"),
       port: Number(text("port")),
@@ -213,7 +233,31 @@ export function HostEditorDialog({
     };
   }
 
-  async function commit(input: ConfigureHost, connect: boolean, previewRevision?: string) {
+  async function previewEndpoint(input: ConfigureHost) {
+    if (!editing || (editing.host === input.host && editing.port === input.port && editing.user === input.user && editing.auth.kind === input.authKind)) return;
+    const affected = hosts.flatMap((target) => {
+      const chain = resolveRoute(hosts, target.id).chain;
+      if (!chain.some(({ id }) => id === editing.id)) return [];
+      return [
+        {
+          id: target.id,
+          name: target.name,
+          before: chain.map((hop) => (hop.id === editing.id ? `${hop.name} (${hop.user}@${hop.host}:${hop.port})` : hop.name)),
+          after: chain.map((hop) => (hop.id === editing.id ? `${input.name} (${input.user}@${input.host}:${input.port})` : hop.name)),
+        },
+      ];
+    });
+    if (!affected.some(({ id }) => id !== editing.id)) return;
+    const targetIds = new Set(affected.map(({ id }) => id));
+    const [templates, rules] = await Promise.all([engine.call<WorkspaceTemplate[]>("ssh.workspace.templates.list", {}), engine.call<ForwardRule[]>("ssh.forwarding.rules.list", {})]);
+    return {
+      hosts: affected,
+      templates: templates.filter(({ panes }) => panes.some(({ hostId }) => targetIds.has(hostId))).map(({ name }) => name),
+      rules: rules.filter(({ hostId }) => targetIds.has(hostId)).map(({ name }) => name),
+    };
+  }
+
+  async function commit(input: ConfigureHost, connect: boolean, accepted?: { previewRevision?: string }) {
     if (working.current) return;
     working.current = true;
     clearTest();
@@ -222,18 +266,36 @@ export function HostEditorDialog({
     setStorageUnavailable(false);
     try {
       const edit = changedRoute(input);
-      if (edit && previewRevision === undefined) {
+      let previewRevision = accepted?.previewRevision;
+      if (edit && !accepted) {
         const impact = await engine.call<HostRouteImpact>("ssh.routes.preview", edit);
         if (hasSharedRouteImpact(impact, edit.targets)) {
-          setConfirmation({ impact, input, connect });
+          setConfirmation({ impact, previewRevision: impact.revision, input, connect });
           return;
         }
         previewRevision = impact.revision;
       }
+      if (!edit && !accepted) {
+        const impact = await previewEndpoint(input);
+        if (impact) {
+          setConfirmation({ impact, input, connect });
+          return;
+        }
+      }
       const result = await engine.call<z.output<typeof HostAuthSummary>>("ssh.hosts.configure", { ...input, ...(previewRevision && { routePreviewRevision: previewRevision }) }, { write: true });
-      await onSaved(result.hostId, connect);
+      let warning: string | undefined;
+      const previousGroup = directory?.hosts.find(({ hostId }) => hostId === result.hostId)?.groupId ?? "";
+      if (directory && groupId !== previousGroup) {
+        try {
+          await engine.call("ssh.hosts.organize", { expectedVersion: directory.version, operation: { type: "hosts.move", hostIds: [result.hostId], groupId: groupId || null } }, { write: true });
+        } catch (cause) {
+          warning = `主机已保存，分组未能更新：${cause instanceof Error ? cause.message : String(cause)}`;
+        }
+      }
+      await onSaved(result.hostId, connect, warning);
     } catch (e) {
       if (e instanceof CapabilityError) {
+        setVersionConflict(e.code === "VERSION_CONFLICT");
         setStorageUnavailable(["protected-storage-unavailable", "local-protection-unavailable", "credential-storage-failed"].includes(String(e.details?.reason)));
         setError(e.code === "VERSION_CONFLICT" ? "主机或引用的配置已更新。当前草稿已保留，请重新核对路由及版本。" : e.message);
       } else setError("无法确认保存结果。请核对主机目录。");
@@ -245,7 +307,7 @@ export function HostEditorDialog({
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (working.current || picking.current || routeError) return;
+    if (working.current || picking.current || routeError || versionConflict) return;
     const input = readDraft(event.currentTarget);
     const connect = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("data-connect") === "true";
     if (connect && authKind === "password" && passwordMode === "temporary") return;
@@ -273,18 +335,38 @@ export function HostEditorDialog({
           {error}
         </p>
       ) : null}
+      {versionConflict && editing && (
+        <Button
+          onClick={async () => {
+            try {
+              const latest = (await engine.call<Host[]>("ssh.hosts.list", {})).find(({ id }) => id === editing.id);
+              if (!latest) {
+                setError("主机已移除，请取消并返回主机目录。");
+                return;
+              }
+              setEditing(latest);
+              setVersionConflict(false);
+              setError(null);
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : String(cause));
+            }
+          }}
+        >
+          读取最新版本并保留草稿
+        </Button>
+      )}
       <fieldset disabled={busy || choosingFile} className="ssh-host-fields">
-        <legend className="hu-field-label">主机配置</legend>
-        <div className="hu-field-grid">
-          <EditorField label={t.hostName}>{(id) => <input id={id} name="name" required defaultValue={editing?.name} />}</EditorField>
-          <EditorField label={t.address}>{(id) => <input id={id} name="host" required defaultValue={editing?.host} />}</EditorField>
-          <EditorField label={t.user}>{(id) => <input id={id} name="user" required defaultValue={editing?.user} />}</EditorField>
-          <EditorField label={t.port}>{(id) => <input id={id} name="port" type="number" min={1} max={65535} required defaultValue={editing?.port ?? 22} />}</EditorField>
+        <EditorField label={t.hostName}>{(id) => <input id={id} name="name" value={identity.name} placeholder="留空则使用地址" onChange={(event) => setIdentity({ ...identity, name: event.currentTarget.value })} />}</EditorField>
+        <div className="ssh-host-endpoint-fields">
+          <EditorField label={t.address}>{(id) => <input id={id} name="host" required value={identity.host} onChange={(event) => setIdentity({ ...identity, host: event.currentTarget.value })} />}</EditorField>
+          <EditorField label={t.port}>
+            {(id) => <input id={id} name="port" type="number" min={1} max={65535} required defaultValue={identity.port} onChange={(event) => setIdentity({ ...identity, port: event.currentTarget.valueAsNumber })} />}
+          </EditorField>
         </div>
-        {group && <p className="hu-hint-text">当前分组：{group}</p>}
+        <EditorField label={t.user}>{(id) => <input id={id} name="user" autoComplete="username" required value={identity.user} onChange={(event) => setIdentity({ ...identity, user: event.currentTarget.value })} />}</EditorField>
       </fieldset>
       <fieldset disabled={busy || choosingFile} className="ssh-host-fields">
-        <legend className="hu-field-label">本机认证</legend>
+        <legend className="hu-field-label">认证</legend>
         <EditorField label="认证方式">
           {(id) => (
             <select
@@ -300,7 +382,7 @@ export function HostEditorDialog({
                 .filter(([kind]) => desktop || kind !== "identity-file" || editing?.auth.kind === kind)
                 .map(([kind, label]) => (
                   <option key={kind} value={kind}>
-                    {label}
+                    {kind === "identity-file" ? "证书 / 本机身份文件" : label}
                   </option>
                 ))}
             </select>
@@ -332,16 +414,23 @@ export function HostEditorDialog({
           </EditorField>
         )}
         {authKind === "password" && (
-          <EditorField label="密码用法">
-            {(id) => (
-              <select id={id} value={passwordMode} onChange={(event) => setPasswordMode(event.currentTarget.value as typeof passwordMode)}>
-                <option value="replace">保存新密码</option>
-                <option value="keep">{editing ? "保留已存密码" : "暂不设置"}</option>
-                {editing && <option value="clear">清空已存密码</option>}
-                {desktop && <option value="temporary">仅本次输入</option>}
-              </select>
-            )}
-          </EditorField>
+          <fieldset className="ssh-password-modes">
+            <legend className="hu-field-label">密码用法</legend>
+            {(
+              [
+                ["keep", editing ? "保留已存密码" : "暂不设置"],
+                ["replace", editing ? "替换为新密码" : "保存密码到受保护存储"],
+                ["clear", "清空已存密码"],
+                ["temporary", "仅本次输入"],
+              ] as const
+            )
+              .filter(([mode]) => (editing || mode !== "clear") && (desktop || mode !== "temporary"))
+              .map(([mode, label]) => (
+                <label key={mode}>
+                  <input type="radio" name={passwordRadio} value={mode} checked={passwordMode === mode} onChange={() => setPasswordMode(mode)} /> {label}
+                </label>
+              ))}
+          </fieldset>
         )}
         {credentialPurposes.map((purpose) => {
           const label = credentialLabels[purpose];
@@ -369,7 +458,10 @@ export function HostEditorDialog({
                     {purpose === "privateKey" ? (
                       <textarea {...props} rows={4} spellCheck={false} />
                     ) : (
-                      <input {...props} type={purpose === "identityFile" ? "text" : "password"} autoComplete={purpose === "identityFile" ? "off" : "new-password"} />
+                      <div className="ssh-secret-field">
+                        <input {...props} type={purpose === "identityFile" || (purpose === "password" && visiblePassword) ? "text" : "password"} autoComplete={purpose === "identityFile" ? "off" : "new-password"} />
+                        {purpose === "password" && <IconButton icon={visiblePassword ? EyeOff : Eye} label={visiblePassword ? "隐藏密码" : "显示密码"} onClick={() => setVisiblePassword(!visiblePassword)} />}
+                      </div>
                     )}
                     <div className="row">
                       <span id={`${id}-state`} className="hu-field-description hu-flex-fill">
@@ -413,104 +505,161 @@ export function HostEditorDialog({
             </EditorField>
           );
         })}
+        {storageUnavailable && (
+          <Button
+            onClick={() => {
+              setValues((current) => ({ ...current, password: "" }));
+              setPasswordMode("keep");
+              fieldChanged();
+            }}
+          >
+            改为暂不设置
+          </Button>
+        )}
         {editing && editing.auth.kind !== authKind ? <p className="hu-hint-text">切换认证方式时，系统会清理旧方式专用的凭据。</p> : null}
       </fieldset>
-      <div role="status">
-        {testing
-          ? "正在测试连接…"
-          : staleTest
-            ? "测试结果已过期，请重新测试。"
-            : testResult?.state === "authenticated"
-              ? "测试成功，已通过认证。"
-              : testResult?.state === "reachable"
-                ? `第 ${testResult.hop + 1} 跳可达，${testResult.reason === "host-key" ? "需要在正式连接时确认指纹" : "等待认证"}。`
-                : testResult?.state === "failed"
-                  ? `${testResult.hop === undefined ? "" : `第 ${testResult.hop + 1} 跳 · `}${testResult.message}`
-                  : ""}
-      </div>
     </div>
   );
   const aside = (
     <fieldset disabled={busy || choosingFile} className="ssh-host-fields" onChange={fieldChanged}>
       <legend className="hu-field-label">路由</legend>
-      <div className="hu-field" data-testid="ssh-jump-picker">
-        {jump ? (
-          <div className="row" data-testid="ssh-jump-item">
-            <span className="hu-flex-fill">跳板：{hosts.find((host) => host.id === jump)?.name ?? jump}</span>
-            <IconButton
-              icon={X}
-              label="移除跳板"
-              onClick={() => {
-                setJump("");
-                setRouteDisabled(false);
-                setError(null);
-                fieldChanged();
-              }}
-            />
-          </div>
-        ) : (
-          <EditorField label="添加跳板">
+      <div className="ssh-route-mode">
+        <label>
+          <input
+            ref={routeControl}
+            name={directRadio}
+            type="radio"
+            checked={!useJump}
+            onChange={() => {
+              setUseJump(false);
+              setRouteDisabled(Boolean(jump));
+            }}
+          />{" "}
+          直连
+        </label>
+        <label>
+          <input
+            name={directRadio}
+            type="radio"
+            checked={useJump}
+            onChange={() => {
+              setUseJump(true);
+              setRouteDisabled(false);
+            }}
+          />{" "}
+          经跳板
+        </label>
+      </div>
+      {useJump && (
+        <div data-testid="ssh-jump-picker">
+          <EditorField label={jump ? "更换直接跳板" : "添加跳板"}>
             {(id) => (
-              <select id={id} value="" onChange={(event) => setJump(event.target.value)}>
-                <option value="">直接连接</option>
+              <select id={id} value={jump} onChange={(event) => setJump(event.currentTarget.value)}>
+                <option value="">选择直接跳板</option>
                 {hosts
-                  .filter((host) => host.id !== editing?.id)
+                  .filter(({ id }) => id !== editing?.id)
                   .map((host) => (
                     <option key={host.id} value={host.id}>
-                      {host.name}（{host.host}）
+                      {host.name} · {host.host}
                     </option>
                   ))}
+                {jump && !routeMap.has(jump) && <option value={jump}>跳板已移除 · {jump}</option>}
               </select>
             )}
           </EditorField>
-        )}
-      </div>
+        </div>
+      )}
       {jump && (
-        <label className="row">
-          <input type="checkbox" checked={!routeDisabled} onChange={(event) => setRouteDisabled(!event.currentTarget.checked)} /> 启用跳板路由
-        </label>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setJump("");
+            setUseJump(false);
+            setRouteDisabled(false);
+            fieldChanged();
+          }}
+        >
+          移除直接跳板
+        </Button>
       )}
-      {jump && !routeDisabled && (
-        <EditorField label="更换直接跳板">
-          {(id) => (
-            <select
-              id={id}
-              value={jump}
-              onChange={(event) => {
-                setJump(event.currentTarget.value);
-                fieldChanged();
-              }}
-            >
-              {hosts
-                .filter((item) => item.id !== editing?.id)
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-            </select>
-          )}
-        </EditorField>
+      {routeDisabled && <p className="muted">已停用跳板路由，下次将直接连接。</p>}
+      {routeError && (
+        <p role="alert" className="hu-callout danger" data-testid="ssh-route-error">
+          {routeError}
+        </p>
       )}
-      {routeDisabled && <p>已停用路由，下次将直接连接。</p>}
-      {routeError ? (
-        <p role="alert">{routeError}</p>
-      ) : (
-        <>
-          <p data-testid="ssh-route-preview">Engine → {route.map(({ name }) => name).join(" → ")}</p>
+      {!routeError && (
+        <div data-testid="ssh-route-preview">
+          <RouteChain
+            chain={route}
+            hosts={hosts}
+            target={draftId}
+            menu={(hop) => {
+              const existing = routeMap.get(hop.id);
+              if (!existing) return null;
+              return (
+                <ActionMenu
+                  label={`${hop.name} 的路由操作`}
+                  actions={[
+                    { label: "编辑地址与账号", run: () => setEditingHop({ host: existing, mode: "address" }) },
+                    { label: "更换上级", run: () => setEditingHop({ host: existing, mode: "parent" }) },
+                    { label: "移除上级", disabled: !existing.jumpHostIds.length, run: () => setEditingHop({ host: existing, mode: "remove" }) },
+                    { label: "改直连", run: () => setEditingHop({ host: existing, mode: "direct" }) },
+                  ]}
+                />
+              );
+            }}
+          />
+        </div>
+      )}
+      <div className="ssh-draft-test" role="status">
+        {testing && <p>正在测试连接…</p>}
+        {staleTest && <Badge tone="warning">测试结果已过期</Badge>}
+        {testResult && (
           <ol>
-            {route.slice(0, -1).map(({ id, name }) => (
-              <li key={id}>
-                {name} <Button onClick={() => setEditingHop(routeMap.get(id))}>编辑跳板 {name}</Button>
-              </li>
-            ))}
+            {route.map((host, i) => {
+              const blocked = testResult.state === "authenticated" ? Infinity : (testResult.hop ?? 0);
+              const state =
+                i < blocked
+                  ? "已就绪"
+                  : i > blocked
+                    ? "未测试"
+                    : testResult.state === "reachable"
+                      ? testResult.reason === "host-key"
+                        ? "可达，正式连接时核对指纹"
+                        : "可达，正式连接时认证"
+                      : testResult.state === "failed"
+                        ? testResult.message
+                        : "已通过认证";
+              return (
+                <li key={host.id}>
+                  {host.name} · {state}
+                </li>
+              );
+            })}
           </ol>
-        </>
-      )}
+        )}
+        {!testing && !testResult && <p className="muted">测试使用当前草稿，完成后关闭测试连接。</p>}
+      </div>
     </fieldset>
   );
   const advanced = (
     <fieldset className="ssh-host-fields" disabled={busy || choosingFile} onChange={fieldChanged}>
+      {directory && (
+        <EditorField label="分组">
+          {(id) => (
+            <select id={id} value={groupId} onChange={(event) => setGroupId(event.currentTarget.value)}>
+              <option value="">未分组</option>
+              {directory.groups.map((entry) => (
+                <option key={entry.groupId} value={entry.groupId}>
+                  {directoryGroupPath(new Map(directory.groups.map((item) => [item.groupId, item])), entry.groupId)}
+                </option>
+              ))}
+            </select>
+          )}
+        </EditorField>
+      )}
+      <EditorField label="终端类型">{(id) => <input id={id} value="xterm-256color" readOnly />}</EditorField>
       <EditorField label="标签">{(id) => <input id={id} name="tags" placeholder="用逗号分隔" defaultValue={initialTags(editing)} />}</EditorField>
       {desktop ? (
         <EditorField label="首段出站代理">
@@ -539,7 +688,9 @@ export function HostEditorDialog({
     <>
       <FormDialog
         open
-        title={editing ? "编辑 SSH 主机" : "新增 SSH 主机"}
+        title={editing ? "编辑主机" : "新建主机"}
+        className="ssh-host-editor"
+        {...(routeMode !== "address" && { initialFocusRef: routeControl })}
         testId="ssh-host-dialog"
         onClose={close}
         onSubmit={save}
@@ -548,25 +699,27 @@ export function HostEditorDialog({
         advanced={advanced}
         actions={(formId) => (
           <>
-            <Button type="button" disabled={busy || choosingFile} onClick={close}>
-              {t.cancel}
-            </Button>
-            {testing ? (
-              <Button onClick={clearTest}>取消测试</Button>
-            ) : desktop ? (
-              <Button type="button" form={formId} disabled={busy || choosingFile || Boolean(routeError)} onClick={(event) => void testDraft(event.currentTarget.form)}>
-                测试连接
-              </Button>
-            ) : null}
+            <div className="ssh-editor-test-action">
+              {testing ? (
+                <Button onClick={clearTest}>取消测试</Button>
+              ) : desktop ? (
+                <Button type="button" form={formId} disabled={busy || choosingFile || Boolean(routeError)} onClick={(event) => void testDraft(event.currentTarget.form)}>
+                  测试
+                </Button>
+              ) : null}
+            </div>
             {canTemporary && (
               <Button type="button" form={formId} disabled={busy || choosingFile || Boolean(routeError)} onClick={(event) => void connectTemporarily(event.currentTarget.form)}>
                 仅内存临时连接
               </Button>
             )}
-            <Button form={formId} type="submit" data-testid="ssh-host-save" loading={busy} disabled={choosingFile || Boolean(routeError)}>
-              {editing ? t.save : t.newHost}
+            <Button type="button" disabled={busy || choosingFile} onClick={close}>
+              {t.cancel}
             </Button>
-            <Button form={formId} type="submit" data-connect="true" variant="primary" loading={busy} disabled={choosingFile || Boolean(routeError) || (authKind === "password" && passwordMode === "temporary")}>
+            <Button form={formId} type="submit" data-testid="ssh-host-save" loading={busy} disabled={choosingFile || Boolean(routeError) || versionConflict}>
+              保存
+            </Button>
+            <Button form={formId} type="submit" data-connect="true" variant="primary" loading={busy} disabled={choosingFile || Boolean(routeError) || versionConflict || (authKind === "password" && passwordMode === "temporary")}>
               保存并连接
             </Button>
           </>
@@ -575,24 +728,26 @@ export function HostEditorDialog({
       {confirmation && (
         <RouteImpactDialog
           impact={confirmation.impact}
+          title="确认修改共用跳板"
           onClose={() => setConfirmation(undefined)}
           onConfirm={() => {
-            const { input, connect, impact } = confirmation;
             setConfirmation(undefined);
-            void commit(input, connect, impact.revision);
+            void commit(confirmation.input, confirmation.connect, confirmation);
           }}
         />
       )}
       {editingHop && (
         <HostEditorDialog
-          editing={editingHop}
+          editing={editingHop.host}
           hosts={hosts}
-          group=""
+          directory={directory}
+          routeMode={editingHop.mode}
           onClose={() => setEditingHop(undefined)}
           onSaved={async (hostId, connect) => {
             setEditingHop(undefined);
             fieldChanged();
             if (connect) await onSaved(hostId, true);
+            else await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.hosts.list"] });
           }}
           onTemporary={onTemporary}
         />

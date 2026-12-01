@@ -5,7 +5,7 @@ import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js"
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSetting, sshTool } from "./workbench.js";
 
 async function openSsh(page: Page) {
   await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -14,7 +14,7 @@ async function openSsh(page: Page) {
 
 async function openShortcuts(page: Page) {
   await openSsh(page);
-  await page.getByRole("button", { name: "快捷命令", exact: true }).click();
+  await sshSetting(page, "快捷命令");
   return page.getByRole("region", { name: "快捷命令库" });
 }
 
@@ -90,7 +90,7 @@ test("快捷文本排序持久化，预览仅向显式选定的可输入分栏�
     await trustHost(page, a.hostId);
     await trustHost(page, b.hostId);
     await trustHost(page, c.hostId);
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /快捷文本验收/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await expect(run).toHaveAttribute("data-run-id", started.id);
@@ -205,7 +205,7 @@ for (const entry of ["桌面", "独立 Web"] as const) {
       }
       async function openRun(target: Page) {
         await openSsh(target);
-        await target.getByRole("button", { name: "工作区", exact: true }).click();
+        await sshTool(target, "工作区模板");
         await target.getByRole("button", { name: /持续键入验收.*代次 1/ }).click();
         return target.getByTestId("ssh-workspace-run");
       }

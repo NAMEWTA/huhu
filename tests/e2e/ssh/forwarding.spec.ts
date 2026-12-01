@@ -3,6 +3,7 @@ import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { sshSetting, sshTool } from "./workbench.js";
 import { openApp } from "../helpers/launch.js";
 import { FORWARD_BIND, forwardLabels, ForwardMode } from "../../../plugins/ssh/src/shared/forwarding.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
@@ -97,7 +98,7 @@ test("H3.5 桌面代理分享复制配置并在测试失败和停止后清除成
     await module.getByRole("button", { name: "连接", exact: true }).click();
     await page.getByRole("button", { name: "信任并连接" }).click();
     await expect(module.getByRole("button", { name: "断开", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "跳板路由", exact: true }).click();
+    await sshSetting(page, "跳板路由");
     await page.getByRole("button", { name: "辅助代理分享", exact: true }).click();
     await page.getByLabel("已连接主机").selectOption({ label: "回环转发夹具" });
     await page.getByLabel("本机代理端口").fill(String(localPort));
@@ -155,7 +156,7 @@ test("P07 Workbench ViaShell confirms a TCP exit and cannot be selected for Remo
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await createHost(page, ssh.port, password);
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "端口转发", exact: true }).click();
+    await sshTool(page, "隧道恢复");
     await page.getByRole("button", { name: "新建规则" }).click();
     const editor = page.getByRole("dialog", { name: "新建转发规则" });
     await editor.getByLabel("转发模式").selectOption("remote");
@@ -201,7 +202,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await createHost(page, ssh.port, password);
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "端口转发", exact: true }).click();
+    await sshTool(page, "隧道恢复");
     const rules = page.getByTestId("ssh-forward-rule");
     const ports = new Map<ForwardMode, number>();
     for (const mode of ForwardMode.options) {

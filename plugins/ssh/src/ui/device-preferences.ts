@@ -9,18 +9,6 @@ export const fileColumnDefaults = { name: 200, size: 88, mtime: 160, mode: 96 };
 export type FileColumn = keyof typeof fileColumnDefaults;
 export const fileColumnLimits = { min: 64, max: 640 };
 const fileColumn = z.enum(["name", "size", "mtime", "mode"]);
-export const sshNavigation = {
-  workspaces: "工作区",
-  files: "独立文件会话",
-  forwarding: "端口转发",
-  monitoring: "监控",
-  keys: "密钥",
-  routes: "跳板路由",
-  recordings: "会话日志",
-  shortcuts: "快捷命令",
-  audit: "全部连接审计",
-} as const;
-const navigationPage = z.enum(Object.keys(sshNavigation) as (keyof typeof sshNavigation)[]);
 export const maxHighlightRules = 16;
 const highlightRule = z
   .object({
@@ -40,7 +28,6 @@ const schema = z.object({
   groupVerticalTabs: z.boolean(),
   collapseVerticalGroups: z.boolean(),
   restoreWorkspace: z.boolean(),
-  hiddenNavigation: z.array(navigationPage),
   fontSize: z.number().int().min(9).max(28),
   font: z.enum(["theme", "jetbrains", "system"]),
   terminalLineHeight: z.enum(["normal", "roomy"]),
@@ -90,7 +77,6 @@ export const deviceDefaults: DevicePreferences = {
   groupVerticalTabs: false,
   collapseVerticalGroups: false,
   restoreWorkspace: false,
-  hiddenNavigation: [],
   fontSize: 13,
   font: "theme",
   terminalLineHeight: "normal",

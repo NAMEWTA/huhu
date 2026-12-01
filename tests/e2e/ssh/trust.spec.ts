@@ -8,19 +8,22 @@ import { startWorkbenchTopology } from "../../../plugins/ssh/test/workbench-topo
 import { relayToLoopback } from "../../../plugins/ssh/test/shell-relay-fixture.js";
 import { makeEncryptedOpenSshKey, makePuttyKey, startFixtureAgent, supportsFixtureAgent } from "../../../plugins/ssh/test/key-auth-fixture.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar } from "./workbench.js";
 
 const moduleView = (page: Page) => page.getByTestId("ssh-module");
 const dialog = (page: Page) => page.getByTestId("hostkey-dialog");
-const connect = (page: Page) => moduleView(page).getByRole("button", { name: "连接", exact: true }).click();
-const selectHost = (page: Page, name: string) =>
+const connect = (page: Page) =>
   moduleView(page)
-    .getByRole("complementary")
+    .getByRole("button", { name: /^(连接|重新连接)$/ })
+    .click();
+const selectHost = async (page: Page, name: string) =>
+  (await sshSidebar(page))
     .getByRole("button", { name: new RegExp(`^${name} `) })
+    .first()
     .click();
 const disconnect = async (page: Page) => {
   await moduleView(page).getByRole("button", { name: "断开", exact: true }).click();
-  await expect(moduleView(page).getByRole("button", { name: "连接", exact: true })).toBeVisible();
+  await expect(moduleView(page).getByRole("button", { name: "重新连接", exact: true })).toBeVisible();
 };
 
 async function openSsh(page: Page) {
@@ -243,7 +246,7 @@ test("A03 desktop approves the first-hop ProxyCommand and revokes its live conne
     );
     await openSsh(page);
     const editProxy = async () => {
-      await moduleView(page).getByRole("button", { name: "跳板路由", exact: true }).click();
+      await sshSetting(page, "跳板路由");
       await page
         .getByRole("article")
         .filter({ has: page.getByRole("checkbox", { name: "代理目标", exact: true }) })
@@ -301,7 +304,7 @@ test("A03 route editor selects ViaShell and authenticates the target over the de
     const jumpId = await fixtureHost(page, "中继跳板", jump.port, password);
     const targetId = await fixtureHost(page, "中继目标", target.port, password, [jumpId]);
     await openSsh(page);
-    await moduleView(page).getByRole("button", { name: "跳板路由", exact: true }).click();
+    await sshSetting(page, "跳板路由");
     const route = page.getByRole("article").filter({ has: page.getByRole("checkbox", { name: "中继目标", exact: true }) });
     await route.getByLabel("中继方式").selectOption("shell");
     await route.getByRole("button", { name: "保存路由", exact: true }).click();
@@ -334,13 +337,10 @@ test("A03 快连空密码在核对指纹后询问，结束时回收临时终端�
   const { page, close } = await openApp();
   try {
     await openSsh(page);
-    await moduleView(page).getByRole("button", { name: "主机目录", exact: true }).click();
-    const directory = page.getByRole("region", { name: "SSH 主机目录" });
+    await (await sshSidebar(page)).getByRole("button", { name: "快速连接", exact: true }).click();
     const address = `fixture@127.0.0.1:${server.port}`;
-    await directory.getByPlaceholder("搜索主机名称、地址、用户或标签…").fill(address);
-    await directory.getByRole("button", { name: "快速连接", exact: true }).click();
     const quick = page.getByRole("dialog", { name: "快速连接", exact: true });
-    await expect(quick.getByLabel("SSH 目标")).toHaveValue(address);
+    await quick.getByLabel("SSH 目标").fill(address);
     await expect(quick.getByLabel("认证方式")).toHaveValue("password");
     await quick.getByLabel("认证方式").selectOption("agent");
     await expect(quick.getByLabel("密码（可选）")).toHaveCount(0);
@@ -369,11 +369,11 @@ test("A03 快连空密码在核对指纹后询问，结束时回收临时终端�
     const pending = page.getByRole("dialog", { name: "输入密码", exact: true });
     await pending.getByLabel("本次连接密码").fill(password);
     await pending.getByRole("button", { name: "提交回答", exact: true }).click();
-    await expect(quick.getByRole("application", { name: "临时 SSH 终端" })).toBeVisible();
+    await expect(moduleView(page).getByRole("application", { name: "临时 SSH 终端" })).toBeVisible();
     expect(await desktopCall(page, "ssh.hosts.list", {})).toEqual([]);
     expect(await desktopCall(page, "ssh.shells.list", {})).toEqual([]);
-    await quick.getByRole("button", { name: "结束临时连接", exact: true }).click();
-    await expect(quick).toBeHidden();
+    await moduleView(page).getByRole("button", { name: "结束临时连接", exact: true }).click();
+    await expect(moduleView(page).getByRole("tablist", { name: "已打开的连接" })).toHaveCount(0);
     await expect.poll(() => server.closed()).toBe(1);
     expect(await known(page)).toEqual([]);
   } finally {
@@ -620,7 +620,7 @@ test("SSH 回环 Web 工作台可核对指纹，已知主机管理写入限桌�
     await dialog(web).getByRole("button", { name: "信任并连接", exact: true }).click();
     await expect(moduleView(web).getByRole("button", { name: "断开", exact: true })).toBeVisible();
     expect(received).toContain("password");
-    await moduleView(web).getByRole("button", { name: "已知主机", exact: true }).click();
+    await sshSetting(web, "已知主机");
     const panel = web.getByTestId("ssh-known-hosts");
     await expect(panel).toContainText(server.fingerprint);
     await expect(panel.getByRole("button", { name: "移除指纹" })).toHaveCount(0);

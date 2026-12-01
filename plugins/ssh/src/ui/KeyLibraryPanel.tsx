@@ -97,7 +97,7 @@ function AddKeyDialog({ action, onClose, save }: { action: AddSshKey["action"]; 
   );
 }
 
-export function KeyLibraryPanel({ onBack }: { onBack(): void }) {
+export function KeyLibraryPanel() {
   const engine = useEngine();
   const keys = useCapability<SshKeySummary[]>("ssh.keys.list", {});
   const [add, setAdd] = useState<AddSshKey["action"]>();
@@ -135,7 +135,7 @@ export function KeyLibraryPanel({ onBack }: { onBack(): void }) {
 
   return (
     <section className="hu-view-content">
-      <PageHead title="SSH 密钥" description="管理保存在本机的 SSH 私钥。身份文件和 SSH Agent 在主机配置中选择。" actions={<Button onClick={onBack}>返回主机</Button>} />
+      <PageHead title="SSH 密钥" description="管理保存在本机的 SSH 私钥。身份文件和 SSH Agent 在主机配置中选择。" />
       <div className="ssh-workspace-controls">
         <Button onClick={() => setAdd("import")}>导入私钥</Button>
         <Button onClick={() => setAdd("generate")}>生成 Ed25519</Button>

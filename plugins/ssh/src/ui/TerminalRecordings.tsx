@@ -212,7 +212,7 @@ function RecordingDetail({ content, refetch }: { content: RecordingContent; refe
   );
 }
 
-export function TerminalRecordingsPanel({ onBack }: { onBack(): void }) {
+export function TerminalRecordingsPanel() {
   const records = useRecordings();
   const [shellId, setShellId] = useState("");
   const [selected, setSelected] = useState("");
@@ -229,7 +229,7 @@ export function TerminalRecordingsPanel({ onBack }: { onBack(): void }) {
   const shells = new Map(records.data?.map((record) => [record.shellId, record.label]));
   return (
     <section className="hu-view-content">
-      <PageHead title="会话日志" description="查看此设备显式录制的 SSH Shell 输出。" actions={<Button onClick={onBack}>返回主机</Button>} />
+      <PageHead title="会话日志" description="查看此设备显式录制的 SSH Shell 输出。" />
       <label className="hu-field">
         Shell 会话
         <select

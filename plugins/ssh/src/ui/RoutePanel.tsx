@@ -38,19 +38,7 @@ function jumpIssue(graph: ReadonlyMap<string, Host>, candidate: Host, targets: R
   }
 }
 
-export function RoutePanel({
-  hosts,
-  connections,
-  defaultTargets = [],
-  onBack,
-  onChanged,
-}: {
-  hosts: readonly Host[];
-  connections: ConnectionStatus[];
-  defaultTargets?: readonly string[] | undefined;
-  onBack(): void;
-  onChanged(): Promise<unknown>;
-}) {
+export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged }: { hosts: readonly Host[]; connections: ConnectionStatus[]; defaultTargets?: readonly string[] | undefined; onChanged(): Promise<unknown> }) {
   const engine = useEngine();
   const [query, setQuery] = useState("");
   const [sync, setSync] = useState(false);
@@ -195,7 +183,7 @@ export function RoutePanel({
           }}
         />
       )}
-      <PageHead title="跳板路由" description="查看目标的完整跳板链，设置直接跳板。" actions={<Button onClick={onBack}>返回主机</Button>} />
+      <PageHead title="跳板路由" description="查看目标的完整跳板链，设置直接跳板。" />
       <div className="ssh-workspace-controls">
         <Button onClick={() => setSync(true)}>OpenSSH 配置同步</Button>
         <Button onClick={() => setSharing(true)}>辅助代理分享</Button>

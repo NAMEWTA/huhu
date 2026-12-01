@@ -1,0 +1,261 @@
+import { Button, IconButton, Popover, SearchBox } from "@huhu/ui";
+import { ChevronDown, ChevronRight, Clock, Command, MoreHorizontal, Play, Plus, Settings, Zap } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { directoryGroupPath, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
+import type { ConnectionStatus } from "../shared/trust.js";
+import type { Host } from "./host-record.js";
+
+type Directory = {
+  groups: readonly { groupId: string; name: string; parentId: string | null }[];
+  hosts: readonly { hostId: string; groupId: string | null }[];
+};
+export type HostAction = { kind: "create" } | { kind: "edit" | "copy" | "remove"; host: Host; route?: boolean };
+type MenuAction = { label: string; run: () => void; danger?: boolean; disabled?: boolean };
+
+export function ActionMenu({ label, actions, children }: { label: string; actions: readonly MenuAction[]; children?: (open: (trigger: HTMLElement) => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const afterClose = useRef<(() => void) | null>(null);
+  const invoker = useRef<HTMLElement | null>(null);
+  const [portal, setPortal] = useState<HTMLElement>();
+  function openMenu(trigger: HTMLElement) {
+    invoker.current = trigger;
+    setPortal(trigger.closest("dialog") ?? undefined);
+    setOpen(true);
+  }
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      {children ? (
+        <Popover.Anchor asChild>{children(openMenu)}</Popover.Anchor>
+      ) : (
+        <Popover.Trigger asChild>
+          <IconButton
+            icon={MoreHorizontal}
+            label={label}
+            onClick={(event) => {
+              invoker.current = event.currentTarget;
+              setPortal(event.currentTarget.closest("dialog") ?? undefined);
+            }}
+          />
+        </Popover.Trigger>
+      )}
+      <Popover.Portal {...(portal && { container: portal })}>
+        <Popover.Content
+          className="ssh-action-menu"
+          align="end"
+          collisionPadding={8}
+          sideOffset={4}
+          aria-label={label}
+          onCloseAutoFocus={(event) => {
+            const run = afterClose.current;
+            afterClose.current = null;
+            if (run || children) {
+              event.preventDefault();
+              if (invoker.current?.isConnected) invoker.current.focus({ preventScroll: true });
+            }
+            if (run) queueMicrotask(run);
+          }}
+        >
+          {actions.map(({ label: item, run, danger, disabled }) => (
+            <Button
+              key={item}
+              variant={danger ? "danger" : "ghost"}
+              disabled={disabled ?? false}
+              onClick={() => {
+                afterClose.current = run;
+                setOpen(false);
+              }}
+            >
+              {item}
+            </Button>
+          ))}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+export function connectionTone(state: ConnectionStatus["state"] | undefined) {
+  switch (state) {
+    case "connected":
+      return "on";
+    case "connecting":
+    case "waiting":
+    case "auth-waiting":
+      return "busy";
+    case "key-changed":
+    case "failed":
+      return "off";
+    default:
+      return "idle";
+  }
+}
+
+export function HostSidebar({
+  hosts,
+  directory,
+  statuses,
+  pending,
+  recent,
+  selected,
+  settings,
+  id,
+  temporary,
+  onSelect,
+  onConnect,
+  onAction,
+  onQuick,
+  onSettings,
+  onCommands,
+}: {
+  hosts: readonly Host[];
+  directory: Directory | undefined;
+  statuses: ReadonlyMap<string, ConnectionStatus>;
+  pending: ReadonlySet<string>;
+  recent: readonly string[];
+  selected: string | undefined;
+  settings: boolean;
+  id: string;
+  temporary: readonly { id: string; name: string; selected: boolean; activate(): void }[];
+  onSelect(host: Host): void;
+  onConnect(host: Host): void;
+  onAction(action: HostAction): void;
+  onQuick(): void;
+  onSettings(): void;
+  onCommands(): void;
+}) {
+  const [query, search] = useState("");
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const terms = hostSearchTerms(query);
+  const groups = new Map(directory?.groups.map((group) => [group.groupId, group]));
+  const placements = new Map(directory?.hosts.map((host) => [host.hostId, host.groupId]));
+  const order = new Map(directory?.hosts.map((host, index) => [host.hostId, index]));
+  const sorted = [...hosts].sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || a.name.localeCompare(b.name));
+  const lists = new Map<string | null, Host[]>();
+  for (const host of sorted) {
+    const groupId = placements.get(host.id) ?? null;
+    const path = directoryGroupPath(groups, groupId);
+    if (!matchesHostSearch({ ...host, tags: [...host.tags, path] }, terms)) continue;
+    const list = lists.get(groupId) ?? [];
+    list.push(host);
+    lists.set(groupId, list);
+  }
+  const recentHosts = recent.map((id) => hosts.find((host) => host.id === id)).filter((host): host is Host => Boolean(host));
+  function hostRow(host: Host) {
+    const tone = pending.has(host.id) ? "busy" : connectionTone(statuses.get(host.id)?.state);
+    const state = { on: "已连接", busy: "连接中", off: "不可达", idle: "未连接" }[tone];
+    return (
+      <li key={host.id} className="ssh-host-row" data-selected={selected === host.id}>
+        <ActionMenu
+          label={`${host.name}的操作`}
+          actions={[
+            { label: "连接", run: () => onConnect(host) },
+            { label: "编辑…", run: () => onAction({ kind: "edit", host }) },
+            { label: "复制主机", run: () => onAction({ kind: "copy", host }) },
+            { label: "删除…", danger: true, run: () => onAction({ kind: "remove", host }) },
+          ]}
+        >
+          {(open) => (
+            <button
+              type="button"
+              className="ssh-host-select"
+              aria-current={selected === host.id}
+              aria-label={`${host.name} ${host.host} · ${state}`}
+              onClick={() => onSelect(host)}
+              onKeyDown={(event) => {
+                if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+                event.preventDefault();
+                open(event.currentTarget);
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                event.currentTarget.focus();
+                open(event.currentTarget);
+              }}
+            >
+              <span className="ssh-dot" data-tone={tone} role="img" aria-label={state} />
+              <strong>{host.name}</strong>
+              <code>{host.host}</code>
+            </button>
+          )}
+        </ActionMenu>
+        <IconButton className="ssh-host-play" icon={Play} label={`连接 ${host.name}`} onClick={() => onConnect(host)} />
+      </li>
+    );
+  }
+  return (
+    <aside id={id} className="ssh-sidebar" aria-label="远程连接">
+      <div className="ssh-sidebar-head">
+        <h2>远程连接</h2>
+        <IconButton icon={Zap} label="快速连接" onClick={onQuick} />
+        <IconButton icon={Plus} label="新建主机" className="ssh-add-host" onClick={() => onAction({ kind: "create" })} />
+      </div>
+      <SearchBox className="ssh-host-search" value={query} onChange={search} placeholder="搜索主机、地址、备注" />
+      <nav className="ssh-host-tree" aria-label="主机目录">
+        {terms.length === 0 && recentHosts.length > 0 && (
+          <section aria-label="最近">
+            <h3 className="ssh-group-head">
+              <Clock size={13} aria-hidden /> 最近
+            </h3>
+            <ul>{recentHosts.slice(0, 5).map(hostRow)}</ul>
+          </section>
+        )}
+        {[...lists].map(([groupId, list]) => {
+          const key = groupId ?? "";
+          const expanded = terms.length > 0 || !collapsed.has(key);
+          const Chevron = expanded ? ChevronDown : ChevronRight;
+          return (
+            <section key={key}>
+              <button
+                type="button"
+                className="ssh-group-head"
+                aria-expanded={expanded}
+                onClick={() =>
+                  setCollapsed((current) => {
+                    const next = new Set(current);
+                    if (next.has(key)) next.delete(key);
+                    else next.add(key);
+                    return next;
+                  })
+                }
+              >
+                <Chevron size={13} aria-hidden />
+                <span>{directoryGroupPath(groups, groupId) || "未分组"}</span>
+                <span className="ssh-group-count">{list.length}</span>
+              </button>
+              {expanded && <ul>{list.map(hostRow)}</ul>}
+            </section>
+          );
+        })}
+        {temporary.length > 0 && terms.length === 0 && (
+          <section aria-label="临时主机">
+            <h3 className="ssh-group-head">临时</h3>
+            <ul>
+              {temporary.map(({ id, name, selected, activate }) => (
+                <li className="ssh-host-row" key={id} data-selected={selected}>
+                  <button type="button" className="ssh-host-select" aria-current={selected} onClick={activate}>
+                    <span className="ssh-dot" data-tone="idle" />
+                    <strong>{name}</strong>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {lists.size === 0 && (terms.length > 0 || temporary.length === 0) && (
+          <div className="ssh-tree-empty">
+            <p>{terms.length ? "没有匹配的主机" : "还没有主机"}</p>
+            {terms.length > 0 && <Button onClick={() => search("")}>清除搜索</Button>}
+          </div>
+        )}
+      </nav>
+      <div className="ssh-sidebar-foot">
+        <Button variant="ghost" icon={Settings} aria-current={settings} onClick={onSettings}>
+          设置
+        </Button>
+        <Button variant="ghost" icon={Command} onClick={onCommands}>
+          命令 <kbd>Ctrl K</kbd>
+        </Button>
+      </div>
+    </aside>
+  );
+}

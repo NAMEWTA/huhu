@@ -23,6 +23,7 @@ export function FileTable({
   current,
   disabled,
   selection,
+  compact = false,
 }: {
   caption: string;
   entries: FileEntry[];
@@ -31,6 +32,7 @@ export function FileTable({
   current?: string | null;
   disabled?: boolean;
   selection?: FileBatchSelection | undefined;
+  compact?: boolean;
 }) {
   const captionId = useId();
   const { fileSort, hiddenFileColumns, fileColumnWidths } = useDevicePreferences();
@@ -39,7 +41,9 @@ export function FileTable({
   const [preview, setPreview] = useState<{ key: FileColumn; width: number }>();
   const [error, setError] = useState("");
   const widthFor = (key: FileColumn) => (preview?.key === key ? preview.width : undefined) ?? fileColumnWidths[key] ?? fileColumnDefaults[key];
-  const tableWidth = shown.reduce((total, { key }) => total + widthFor(key), 0) + (selection ? utilityWidths.selection : 0) + (actions ? utilityWidths.actions : 0);
+  const selectionWidth = selection?.handle ? utilityWidths.selection : 34;
+  const actionWidth = compact ? 42 : utilityWidths.actions;
+  const tableWidth = shown.reduce((total, { key }) => total + widthFor(key), 0) + (selection ? selectionWidth : 0) + (actions ? actionWidth : 0);
   function persist(update: () => void) {
     try {
       update();
@@ -66,15 +70,19 @@ export function FileTable({
         <table style={{ inlineSize: tableWidth }}>
           <caption id={captionId}>{caption}</caption>
           <colgroup>
-            {selection && <col style={{ inlineSize: utilityWidths.selection }} />}
+            {selection && <col style={{ inlineSize: selectionWidth }} />}
             {shown.map(({ key }) => (
               <col key={key} style={{ inlineSize: widthFor(key) }} />
             ))}
-            {actions && <col style={{ inlineSize: utilityWidths.actions }} />}
+            {actions && <col style={{ inlineSize: actionWidth }} />}
           </colgroup>
           <thead>
             <tr>
-              {selection && <th scope="col">选择</th>}
+              {selection && (
+                <th scope="col" aria-label="选择">
+                  {compact ? null : "选择"}
+                </th>
+              )}
               {shown.map(({ key, label }) => (
                 <th className="ssh-file-value-header" key={key} scope="col" aria-label={label} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
                   <button type="button" className="hu-btn hu-btn-ghost" onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
@@ -83,7 +91,11 @@ export function FileTable({
                   <FileColumnResize label={label} width={widthFor(key)} preview={(width) => setPreview(width === undefined ? undefined : { key, width })} save={(width) => persist(() => saveFileColumnWidth(key, width))} />
                 </th>
               ))}
-              {actions && <th scope="col">操作</th>}
+              {actions && (
+                <th scope="col" aria-label="操作">
+                  {compact ? null : "操作"}
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -96,9 +108,11 @@ export function FileTable({
                       {selectable && (
                         <div className="ssh-file-selection">
                           <input type="checkbox" aria-label={`选择 ${entry.name}`} checked={selection.names.includes(entry.name)} disabled={selection.disabled} onChange={() => selection.toggle(entry.name)} />
-                          <span aria-hidden="true" className="ssh-file-drag-handle" data-testid="ssh-file-drag-handle" data-drag-enabled={selection.canDrag} {...selection.handle(entry.name)}>
-                            <GripVertical size={14} />
-                          </span>
+                          {selection.handle && (
+                            <span aria-hidden="true" className="ssh-file-drag-handle" data-testid="ssh-file-drag-handle" data-drag-enabled={selection.canDrag} {...selection.handle(entry.name)}>
+                              <GripVertical size={14} />
+                            </span>
+                          )}
                         </div>
                       )}
                     </td>

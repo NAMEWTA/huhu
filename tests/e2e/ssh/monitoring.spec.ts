@@ -7,7 +7,7 @@ import { CONTAINER_LIST, IMAGE_LIST, PROCESS_LIST } from "../../../plugins/ssh/s
 import type { MonitorPanel } from "../../../plugins/ssh/src/shared/monitoring.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { localPosixCommand } from "../../../plugins/ssh/test/shell-relay-fixture.js";
-import { browserBinary, localWebLink } from "./workbench.js";
+import { browserBinary, localWebLink, sshTool } from "./workbench.js";
 
 async function call<T>(page: Page, capability: string, input: unknown) {
   const result = await page.evaluate(
@@ -71,7 +71,7 @@ test("A11 native server tools keep the original shell and query the actual Docke
       panes: panes.map(({ hostId }) => ({ hostId })),
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /Docker 原生工具.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();
@@ -148,7 +148,7 @@ test("H9.3 原生服务器工具复用原窗口并只取消自身查询", async 
     }
     await call(page, "ssh.workspace.runs.start", { name: "工具窗口归属", layout: { kind: "tabs" }, panes: panes.map(({ hostId }) => ({ hostId })) });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /工具窗口归属.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     const openTools = run.getByRole("button", { name: "在新窗口打开服务器工具", exact: true });
@@ -230,7 +230,7 @@ test("Workbench monitors a saved panel in the background and controls the active
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "监控", exact: true }).click();
+    await sshTool(page, "监控");
     const dashboard = page.getByTestId("ssh-monitor-dashboard");
     await dashboard.getByRole("button", { name: "新建面板" }).click();
     const editor = page.getByRole("dialog", { name: "新建监控面板" });
@@ -260,7 +260,7 @@ test("Workbench monitors a saved panel in the background and controls the active
     await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${plan!.planId}"]`)).toContainText("回环仪表盘");
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await call(page, "ssh.workspace.runs.start", { name: "分栏监控验收", layout: { kind: "tabs" }, panes: [{ hostId }] });
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /分栏监控验收.*代次 1/ }).click();
     const workspace = page.getByTestId("ssh-workspace-run");
     await workspace.getByRole("button", { name: "分栏监控", exact: true }).click();
@@ -358,16 +358,14 @@ test("A11 独立 Web 查看两个主机的桌面采样，采样控制由桌面�
     await web.goto(link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     await web.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    const openMonitoring = web.getByTestId("ssh-module").getByRole("button", { name: "监控", exact: true });
-    await expect(openMonitoring).toBeVisible();
-    await openMonitoring.click();
+    await sshTool(web, "监控");
     const dashboard = web.getByTestId("ssh-monitor-dashboard");
     await expect(dashboard.getByText("未开始", { exact: true })).toHaveCount(2);
     await expect(dashboard.getByRole("button", { name: "开始监控", exact: true })).toHaveCount(0);
     await expect(dashboard.getByRole("button", { name: "新建面板", exact: true })).toHaveCount(0);
 
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByRole("button", { name: "监控", exact: true }).click();
+    await sshTool(page, "监控");
     const desktopDashboard = page.getByTestId("ssh-monitor-dashboard");
     await desktopDashboard.getByRole("button", { name: "开始监控", exact: true }).click();
     for (const [name, percent] of [

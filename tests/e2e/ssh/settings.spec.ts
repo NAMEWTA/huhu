@@ -10,7 +10,7 @@ import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js"
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar, sshTool } from "./workbench.js";
 import type { CapabilityCatalogEntry } from "../../../packages/contracts/src/capability.js";
 
 test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效", async () => {
@@ -50,7 +50,7 @@ test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效"
       await expect.poll(async () => (await view())?.panes[0]?.phase).toBe("ready");
       const shell = (await view())?.panes[0]?.sessionId;
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-      await page.getByTestId("ssh-module").getByRole("button", { name: "SSH 设置", exact: true }).click();
+      await sshSetting(page, "设备与连接");
       const settings = page.getByTestId("ssh-settings");
       await settings.getByPlaceholder("搜索 SSH 设置").fill("工作区恢复策略");
       const policy = settings.getByLabel("工作区恢复策略");
@@ -66,10 +66,10 @@ test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效"
       await defaultAuth.selectOption("agent");
       await settings.getByRole("button", { name: "保存设置", exact: true }).click();
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-      await page.getByRole("button", { name: "新增 SSH 主机", exact: true }).click();
+      await (await sshSidebar(page)).getByRole("button", { name: "新建主机", exact: true }).click();
       await expect(page.getByRole("dialog").getByLabel("认证方式", { exact: true })).toHaveValue("agent");
       await page.keyboard.press("Escape");
-      await page.getByTestId("ssh-module").getByRole("button", { name: "SSH 设置", exact: true }).click();
+      await sshSetting(page, "设备与连接");
       await settings.getByPlaceholder("搜索 SSH 设置").fill("新建主机默认认证方式");
       await settings.getByRole("button", { name: "恢复本类默认", exact: true }).click();
       await settings.getByRole("button", { name: "保存设置", exact: true }).click();
@@ -120,7 +120,7 @@ test("H10.2 非预期断线显示下一次重连并允许取消", async () => {
       const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();
       const module = page.getByTestId("ssh-module");
       await ssh.click();
-      await module.getByRole("button", { name: "SSH 设置", exact: true }).click();
+      await sshSetting(page, "设备与连接");
       const settings = page.getByTestId("ssh-settings");
       await settings.getByPlaceholder("搜索 SSH 设置").fill("自动重连");
       const enabled = settings.getByLabel("断线后自动重连");
@@ -133,7 +133,7 @@ test("H10.2 非预期断线显示下一次重连并允许取消", async () => {
       await settings.getByRole("button", { name: "保存库内设置", exact: true }).click();
       await expect(settings.getByText("已保存到当前库。")).toBeVisible();
       await ssh.click();
-      await module.getByRole("button", { name: "主机目录", exact: true }).click();
+      await sshSetting(page, "分组管理");
       const directory = page.getByRole("region", { name: "SSH 主机目录" });
       await directory.getByRole("button", { name: "打开主机详情 自动重连夹具", exact: true }).click();
       await expect(module.getByRole("heading", { name: "自动重连夹具", exact: true })).toBeVisible();
@@ -192,7 +192,7 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
       await desktopCall(page, "ssh.shortcuts.save", { expectedRevision: null, shortcuts: [{ id: "completion-fixture", name: "回显建议", text: "completion-fixture" }] });
       const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();
       await ssh.click();
-      await page.getByTestId("ssh-module").getByRole("button", { name: "SSH 设置", exact: true }).click();
+      await sshSetting(page, "设备与连接");
       const settings = page.getByTestId("ssh-settings");
       const search = settings.getByPlaceholder("搜索 SSH 设置");
       await search.fill("终端关键词高亮");
@@ -219,7 +219,7 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
       await settings.getByRole("button", { name: "保存设置", exact: true }).click();
       await desktopCall(page, "ssh.workspace.runs.start", { name: "终端显示验证", layout: { kind: "one" }, panes: [{ hostId }] });
       await ssh.click();
-      await page.getByRole("button", { name: "工作区", exact: true }).click();
+      await sshTool(page, "工作区模板");
       await page.getByRole("button", { name: /终端显示验证.*代次 1/ }).click();
       const run = page.getByTestId("ssh-workspace-run");
       await run.getByRole("button", { name: "信任并连接", exact: true }).click();
@@ -241,7 +241,7 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
       await page.getByRole("dialog", { name: "终端命令补全", exact: true }).getByRole("button", { name: "选择 回显建议", exact: true }).click();
       await expect.poll(() => input).toBe("completion-fixture");
       await page.getByTestId("ssh-workspace-library").getByRole("button", { name: "主机", exact: true }).click();
-      await page.getByTestId("ssh-module").getByRole("button", { name: "SSH 设置", exact: true }).click();
+      await sshSetting(page, "设备与连接");
       await search.fill("终端关键词高亮");
       await expect(rule(1).getByLabel("规则内容")).toHaveValue(String.raw`welcome\nrange-\d+`);
       await expect(rule(2).getByLabel("规则内容")).toHaveValue("welcome");
@@ -269,7 +269,7 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
   }
 });
 
-test("A12 SSH navigation and recording settings apply to their own UI and can be restored", async () => {
+test("A12 SSH recording settings apply to the workspace and can be restored", async () => {
   const fixture = await openApp();
   const server = await startFakeSsh();
   const preferenceKey = "huhu.ssh.device-preferences.v1";
@@ -279,27 +279,13 @@ test("A12 SSH navigation and recording settings apply to their own UI and can be
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     previousPreferences = await page.evaluate((key) => localStorage.getItem(key), preferenceKey);
     const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();
-    const module = page.getByTestId("ssh-module");
     const settings = page.getByTestId("ssh-settings");
     const search = settings.getByPlaceholder("搜索 SSH 设置");
     const openSettings = async () => {
       await ssh.click();
-      await module.getByRole("button", { name: "SSH 设置", exact: true }).click();
+      await sshSetting(page, "设备与连接");
     };
     await openSettings();
-    await search.fill("导航显隐");
-    const monitoring = settings.getByLabel("显示监控");
-    await expect(monitoring).toBeChecked();
-    await monitoring.uncheck();
-    await settings.getByRole("button", { name: "保存设置", exact: true }).click();
-    await ssh.click();
-    await expect(module.getByRole("button", { name: "监控", exact: true })).toHaveCount(0);
-    await openSettings();
-    await search.fill("导航显隐");
-    await expect(monitoring).not.toBeChecked();
-    await settings.getByRole("button", { name: "恢复本类默认" }).click();
-    await expect(monitoring).toBeChecked();
-    await settings.getByRole("button", { name: "保存设置", exact: true }).click();
     await search.fill("录制历史上限");
     const enabled = settings.getByLabel("允许开始新的终端录制");
     await expect(enabled).toBeChecked();
@@ -325,8 +311,7 @@ test("A12 SSH navigation and recording settings apply to their own UI and can be
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "录制设置工作区", layout: { kind: "one" }, panes: [{ hostId }] });
     await ssh.click();
-    await expect(module.getByRole("button", { name: "监控", exact: true })).toBeVisible();
-    await module.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /录制设置工作区.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();
@@ -380,8 +365,8 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     });
     const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();
     await ssh.click();
-    const link = page.getByTestId("ssh-module").getByRole("button", { name: "SSH 设置", exact: true });
-    await link.click();
+    const openDeviceSettings = () => sshSetting(page, "设备与连接");
+    await openDeviceSettings();
     const settings = page.getByTestId("ssh-settings");
     await expect(settings).toBeVisible();
     const save = settings.getByRole("button", { name: "保存设置" });
@@ -456,7 +441,7 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await expect(links).not.toBeChecked();
     await desktopCall(page, "ssh.workspace.runs.start", { name: "设备布局验收", layout: { kind: "tabs" }, panes: [{ hostId }] });
     await ssh.click();
-    await page.getByRole("button", { name: "工作区", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /设备布局验收.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接", exact: true }).click();
@@ -516,7 +501,7 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     if (!(await run.isVisible())) {
       await ssh.click();
-      await page.getByRole("button", { name: "工作区", exact: true }).click();
+      await sshTool(page, "工作区模板");
     }
     await expect(run).toHaveAttribute("data-generation", "1");
     await expect(terminal).toHaveAttribute("data-state", "open");
@@ -532,7 +517,7 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await expect(independentWidth).toHaveAttribute("aria-valuenow", "240");
     await remoteFiles.getByRole("button", { name: "恢复默认列宽" }).click();
     await expect(independentWidth).toHaveAttribute("aria-valuenow", "200");
-    await fileWorkspace.getByRole("button", { name: "返回 SSH", exact: true }).click();
+    await sshTool(page, "工作区模板");
     await expect(fileWorkspace).toBeHidden();
     await expect(run).toBeVisible();
     await page.getByTestId("ssh-workspace-library").getByRole("button", { name: "主机", exact: true }).click();
@@ -573,8 +558,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     const host = await desktopCall(page, resource, { hostId });
     const openSharedTools = async () => {
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-      await page.getByTestId("ssh-module").getByRole("button", { name: "SSH 设置", exact: true }).click();
-      await page.getByTestId("ssh-settings").getByRole("button", { name: "MCP 与共享工具权限" }).click();
+      await sshSetting(page, "授权");
       return page.getByTestId("ssh-shared-tools");
     };
     const shared = await openSharedTools();
@@ -716,8 +700,7 @@ test("SSH host grants are editable from desktop and invited browser workbenches"
 
     const shared = async (view: typeof page) => {
       await view.getByRole("button", { name: "远程连接", exact: true }).first().click();
-      await view.getByTestId("ssh-module").getByRole("button", { name: "SSH 设置", exact: true }).click();
-      await view.getByTestId("ssh-settings").getByRole("button", { name: "MCP 与共享工具权限" }).click();
+      await sshSetting(view, "授权");
       const section = view.getByTestId("ssh-shared-tools");
       await section.getByText(/^SSH 能力目录/).click();
       await section.getByRole("textbox", { name: "搜索 SSH 能力" }).fill("ssh.resources.host.get");

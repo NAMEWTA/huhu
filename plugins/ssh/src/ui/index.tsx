@@ -1,4 +1,5 @@
 import "./ssh.css";
+import "./workbench.css";
 import { PluginManifestSchema } from "@huhu/contracts";
 import { defineHomeWidgetContribution, type ModuleContribution, type SettingsPageContribution } from "@huhu/workbench";
 import { Server, Settings } from "lucide-react";
