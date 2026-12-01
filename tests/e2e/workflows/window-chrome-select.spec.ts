@@ -132,7 +132,7 @@ function metrics(select: Locator): Promise<SelectMetrics> {
   });
 }
 
-test("P01 选择框中线、月年导航与原生回退", async (_fixtures, testInfo) => {
+test("P01 选择框中线、月年导航与原生回退", async ({ browserName: _browserName }, testInfo) => {
   const { page, close } = await openApp();
   try {
     await engineReady(page);

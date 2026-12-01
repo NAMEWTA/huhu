@@ -81,7 +81,7 @@ function limitModuleWidth(page: Page, selector: string) {
 }
 
 function capture(id: string, enter: Surface, setup: Setup = {}) {
-  test(id, async (_fixtures, info) => {
+  test(id, async ({ browserName: _browserName }, info) => {
     const directory = output!;
     mkdirSync(directory, { recursive: true });
     const target = path.join(directory, id + ".app.png");
