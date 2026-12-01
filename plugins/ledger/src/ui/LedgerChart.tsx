@@ -62,12 +62,15 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
   );
 }
 
-export function ReportTable({ title, children }: { title: string; children: ReactNode }) {
+/** hideCaption：外层卡片已显示同一标题时，只把标题留给读屏器，避免重复。 */
+export function ReportTable({ title, hideCaption = false, children }: { title: string; hideCaption?: boolean; children: ReactNode }) {
   const caption = useId();
   return (
     <div className="hu-data-table-scroll ledger-chart-table" role="region" aria-labelledby={caption} tabIndex={0}>
       <table className="hu-table">
-        <caption id={caption}>{title}</caption>
+        <caption id={caption} {...(hideCaption && { className: "ledger-caption-hidden" })}>
+          {title}
+        </caption>
         {children}
       </table>
     </div>

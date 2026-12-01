@@ -119,7 +119,21 @@ test("U07 保存 90 分钟间隔，预览与重开规则一致", async () => {
     const rules = await call<{ data: { title: string }; id: string }[]>(page, "automations.list", {});
     const saved = rules.find(({ data }) => data.title === "每 90 分钟提醒")!;
     expect(await call(page, "automations.read", { id: saved.id })).toMatchObject({ data: { trigger: { cron: "@every 90m" } } });
-    await page.getByTestId("rule-row").filter({ hasText: "每 90 分钟提醒" }).click();
+    const rowButton = page.getByTestId("rule-row").filter({ hasText: "每 90 分钟提醒" });
+    await rowButton.click();
+    await expect(page.getByTestId("rule-detail")).toBeVisible();
+    const table = page.getByRole("table", { name: "计划列表" });
+    const row = table.getByRole("row").filter({ has: rowButton });
+    await expect(row.getByRole("cell", { name: /每 90 分钟/ })).toHaveCSS("white-space", "nowrap");
+    const header = table.getByRole("columnheader", { name: /^启用/ }).getByText("启用", { exact: true });
+    const toggle = row.getByRole("switch", { name: "启用 每 90 分钟提醒" });
+    await expect
+      .poll(async () => {
+        const heading = await header.boundingBox();
+        const control = await toggle.boundingBox();
+        return heading && control ? Math.abs(heading.x + heading.width / 2 - control.x - control.width / 2) : Infinity;
+      })
+      .toBeLessThan(2);
     await page.getByTestId("rule-edit").click();
     await expect(interval).toHaveValue("90");
     await expect(summary).toContainText("每 90 分钟");

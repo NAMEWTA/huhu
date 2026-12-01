@@ -111,27 +111,29 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
 
   const controls = (
     <div className="ledger-book-controls">
-      <Select
-        aria-label="当前账本"
-        value={current?.id ?? ""}
-        disabled={working || books.length === 0}
-        onChange={(event) => {
-          const bookId = event.currentTarget.value;
-          setSource(undefined);
-          if (readOnly) setEphemeralBook(bookId);
-          else if (bookId) void run("ledger.books.open", { bookId });
-        }}
-      >
-        <option value="" disabled>
-          选择账本
-        </option>
-        {books.map((book) => (
-          <option key={book.id} value={book.id}>
-            {book.name}
-            {book.status === "archived" ? "（已归档）" : ""}
+      {books.length > 0 ? (
+        <Select
+          aria-label="当前账本"
+          value={current?.id ?? ""}
+          disabled={working}
+          onChange={(event) => {
+            const bookId = event.currentTarget.value;
+            setSource(undefined);
+            if (readOnly) setEphemeralBook(bookId);
+            else if (bookId) void run("ledger.books.open", { bookId });
+          }}
+        >
+          <option value="" disabled>
+            选择账本
           </option>
-        ))}
-      </Select>
+          {books.map((book) => (
+            <option key={book.id} value={book.id}>
+              {book.name}
+              {book.status === "archived" ? "（已归档）" : ""}
+            </option>
+          ))}
+        </Select>
+      ) : null}
       <Button icon={Plus} disabled={locked} onClick={() => edit({ mode: "create" })}>
         新建账本
       </Button>
@@ -167,7 +169,7 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
               <EmptyState
                 icon={BookOpen}
                 title="还没有账本"
-                hint="先建立账本，选择业务时区和第一项资金账户。"
+                hint="账本保存账户、流水、预算与报表。先创建一个，再添加第一项资金账户。"
                 action={
                   <Button icon={Plus} variant="primary" disabled={locked} onClick={() => edit({ mode: "create" })}>
                     创建第一个账本
