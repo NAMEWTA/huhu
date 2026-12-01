@@ -140,6 +140,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
         lease.ws.readyState === lease.ws.OPEN &&
         !d.signal?.aborted &&
         !terminal.identity.controlled &&
+        !terminal.identity.external &&
         d.machines!.allowsInput(terminal.view.id) &&
         controlId === lease.id &&
         lease.remote.view.address === terminal.view.address &&
@@ -227,14 +228,18 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     try {
       remote = hcTerminal ? await d.machines!.terminal(sessionId, d.signal) : undefined;
       if (remote?.view.machineId) lostRelay = relayLost(remote.view.address.split("/")[0]!);
+      const proof = remote ?? d.sessions.terminalAttachment(s!, d.signal);
       if (!remote) await d.core.ensure();
       if (wsClosed) return true;
       t = await attachTerminal(d.core.endpoint, {
         terminal: remote?.view.address ?? s!.terminalId!,
-        cols: opts.cols,
-        rows: opts.rows,
+        // Core treats a zero-sized initial grid as "keep the current PTY size".
+        // Set a real size only after the attached process has passed the generation check.
+        cols: opts.observe ? opts.cols : 0,
+        rows: opts.observe ? opts.rows : 0,
         observe: opts.observe,
-        ...(remote && { verify: remote.verify, verifyTerminal: remote.verifyTerminal }),
+        verify: proof.verify,
+        verifyTerminal: proof.verifyTerminal,
         ...(d.signal && { signal: d.signal }),
         canSend: () => {
           const bufferedAmount = ws.bufferedAmount;
@@ -253,6 +258,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       t.close();
       return true;
     }
+    if (!opts.observe) t.resize(opts.cols, opts.rows);
     t.onData((b) => {
       diagnostic?.received(b);
       if (ws.readyState !== ws.OPEN) return;

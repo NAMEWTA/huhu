@@ -1,0 +1,91 @@
+import { Badge, Button, IconButton, TerminalView, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
+import type { EngineEndpoint } from "@huhu/workbench";
+import { Terminal, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { WorkbenchAgent } from "../shared/workbench-agents.js";
+import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
+
+export type LiveTerminalSelection = {
+  agent: WorkbenchAgent;
+  owner: { id: string; name: string; root: string | null };
+  derivedId?: string | undefined;
+  request: string;
+  coreId: string | null;
+  connection: string;
+  sessionId?: string | undefined;
+  resolvingLayout?: boolean | undefined;
+  error?: string | undefined;
+};
+
+export function LiveWorkspaceTerminal({
+  selection,
+  visible,
+  endpoint,
+  ended,
+  onSave,
+  onClose,
+  onReconnect,
+}: {
+  selection: LiveTerminalSelection;
+  visible: boolean;
+  endpoint: EngineEndpoint;
+  ended: boolean;
+  onSave?: (() => void) | undefined;
+  onClose(): void;
+  onReconnect(): void;
+}) {
+  const [state, setState] = useState<TerminalConnectionState>("connecting");
+  const [control, setControl] = useState<TerminalControl>();
+  const preferences = useTerminalPreferences();
+  const display = useMemo(() => terminalDisplay(preferences), [preferences]);
+  const { agent, owner, sessionId, request, error } = selection;
+  const finished = ended || state === "ended";
+  const disconnected = !finished && (state === "lost" || !!error);
+  const label = finished ? "进程已退出" : disconnected ? "连接已断开" : state !== "open" ? "正在附着" : control?.canInput ? "已附着 · 可交互输入" : "已附着";
+  return (
+    <>
+      <header className="homecli-live-heading">
+        <div>
+          <h2>{owner.name}</h2>
+          <div className="homecli-live-location">
+            <Badge>{agent.machine ?? "本机"}</Badge>
+            <code>{owner.root ?? "工作目录待确认"}</code>
+          </div>
+        </div>
+        <div className="homecli-live-actions">
+          <span role="status">
+            <Badge tone={state === "open" && !finished ? "success" : disconnected ? "warning" : "neutral"}>{label}</Badge>
+          </span>
+          {onSave && <Button onClick={onSave}>保存为常用 Space</Button>}
+          <IconButton icon={X} label="关闭视图（仅断开附着）" onClick={onClose} />
+        </div>
+      </header>
+      <section className="homecli-live-terminal" aria-label="当前终端" data-testid="homecli-live-terminal">
+        <header className="homecli-live-terminal-heading">
+          <Terminal size={14} aria-hidden />
+          <strong>{agent.title}</strong>
+          <span>{agent.address}</span>
+        </header>
+        {finished || disconnected ? (
+          <div className="homecli-live-notice hu-callout">
+            <span>{finished ? `终端已结束，可关闭${selection.derivedId ? "或保存此目录为 Space" : ""}。` : (error ?? `与 ${agent.machine ?? "本机"} 的连接已中断。`)}</span>
+            {disconnected && <Button onClick={onReconnect}>重新附着</Button>}
+          </div>
+        ) : null}
+        {sessionId && (
+          <TerminalView
+            baseUrl={endpoint.baseUrl}
+            token={endpoint.token}
+            sessionId={sessionId}
+            visible={visible && !finished}
+            ariaLabel={`${agent.address ?? agent.title} 终端`}
+            displayOptions={display}
+            focusRequest={request}
+            onConnectionStateChange={setState}
+            onTerminalControl={setControl}
+          />
+        )}
+      </section>
+    </>
+  );
+}

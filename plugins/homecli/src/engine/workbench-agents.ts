@@ -1,24 +1,23 @@
 import { errors } from "@huhu/contracts";
-import type { HerdrClient, HerdrCore } from "@huhu/herdr-client";
+import { HerdrError, type HerdrCore } from "@huhu/herdr-client";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { machineTerminalId } from "../shared/machines.js";
-import { WorkbenchAgentSchema, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { LiveTerminalsSchema, WorkbenchAgentSchema, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { agentById } from "../shared/catalog.js";
-import { leaves, WorkspaceTargetSchema, WorkspaceViewSchema } from "../shared/workspace-layout.js";
+import { leaves, sessionPlacement, type WorkspaceView } from "../shared/workspace-layout.js";
 import type { HcMachines } from "./hc-machines.js";
 import { hasLaunchLabels, launchHash, launchLabels, processBinding, sameProcess, type Terminal } from "./launch-binding.js";
 import type { SessionsService } from "./sessions.js";
 import type { SpaceStore } from "./spaces.js";
-import { selectTargetMachine } from "./target-machine.js";
 import { scopedParent, type WorkspaceLayoutService } from "./workspace-layout.js";
-import { isWithin } from "./history/scanner.js";
-import { targetPath } from "./target-machine.js";
+import { selectTargetMachine, targetPath, targetPlatform, type TargetPlatform } from "./target-machine.js";
+import { SpaceSchema, spaceCanLaunch } from "../shared/space.js";
+import { containsTerminalDirectory, directoryKey, terminalDirectory } from "./workbench-spaces.js";
 import type { TargetWorkspaces } from "./target-workspaces.js";
 
 const scope = z.strictObject({ spaceId: z.string().min(1).max(128), spaceRevision: z.int().positive() });
 const liveSelection = z.strictObject({ agentId: z.string().regex(/^[a-f0-9]{64}$/u) });
-const selected = z.union([scope.extend(liveSelection.shape), liveSelection]);
 const base = { plugin: "homecli", exposable: false, defaultExposed: false, scope: "read", risk: "normal" } as const;
 export const workbenchAgentDescriptors = {
   tree: defineCapabilityDescriptor({ ...base, name: "homecli.sessions.agents", title: "工作区 Agent 树", description: "核对所选工作区的 Agent 和子终端。", input: scope, output: z.array(WorkbenchAgentSchema) }),
@@ -26,38 +25,48 @@ export const workbenchAgentDescriptors = {
     ...base,
     desktopOnly: true,
     name: "homecli.sessions.live",
-    title: "运行中的 Agent",
-    description: "读取当前 Core 与已连接机器上的实时 Agent。",
+    title: "运行中的终端",
+    description: "读取当前 Core 与已连接机器上的活跃终端和所属 Space。",
     input: z.strictObject({}),
-    output: z.array(WorkbenchAgentSchema),
+    output: LiveTerminalsSchema,
   }),
-  keep: defineCapabilityDescriptor({
+  attach: defineCapabilityDescriptor({
+    ...base,
+    desktopOnly: true,
+    name: "homecli.sessions.attach",
+    title: "附着原终端",
+    description: "核对当前 Core、机器和进程代次，取得当前 Vault 的终端连接 ID。",
+    input: liveSelection,
+    output: z.strictObject({ sessionId: z.string() }),
+  }),
+  save: defineCapabilityDescriptor({
     ...base,
     desktopOnly: true,
     scope: "execute",
-    name: "homecli.sessions.keepObserved",
-    title: "将实时 Agent 保留到分栏",
-    description: "以观察视图保留同机运行中的终端。",
-    input: scope.extend({ agentId: liveSelection.shape.agentId, baseVersion: z.int().nonnegative(), target: WorkspaceTargetSchema }),
-    output: WorkspaceViewSchema,
-  }),
-  peek: defineCapabilityDescriptor({ ...base, name: "homecli.sessions.peek", title: "预览当前终端", description: "核对进程代次后读取只读屏幕。", input: selected, output: z.object({ text: z.string() }) }),
-  mark: defineCapabilityDescriptor({
-    ...base,
-    scope: "execute",
-    desktopOnly: true,
-    name: "homecli.sessions.agentMark",
-    title: "固定 Agent 或标为已读",
-    description: "为所选终端保存固定和当前状态的阅读标记。",
-    input: z.union([scope.extend(liveSelection.shape).extend({ action: z.enum(["pin", "unpin", "read"]) }), liveSelection.extend({ action: z.enum(["pin", "unpin", "read"]) })]),
-    output: z.object({}),
+    name: "homecli.workspaces.saveDiscovered",
+    title: "保存为常用 Space",
+    description: "在当前 Vault 保存已发现的终端目录。",
+    input: liveSelection.extend({ id: z.string(), name: z.string().trim().min(1), directory: z.string().min(1).optional() }),
+    output: SpaceSchema,
   }),
 };
 
-type Facts = Terminal & { title?: string; status?: { state?: string; app?: string | null; kind?: string | null }; status_ms?: number | null; turn?: number };
-type Row = { agent: WorkbenchAgent; proof?: { terminal: Facts; change: string } };
-type AgentRoot = { sessionId: string | null; provider: string; title: string; state: string; waiting?: boolean; terminal: Facts | undefined; location?: Pick<WorkbenchAgent, "machine" | "machineId" | "spaceId" | "observed"> };
-type AgentFacts = { client: HerdrClient | undefined; rows: Row[] };
+type Facts = Terminal & { title?: string; status?: { state?: string; app?: string | null } };
+type Row = { agent: WorkbenchAgent; terminal: Facts };
+type AgentRoot = {
+  sessionId: string | null;
+  provider: string;
+  title: string;
+  state: string;
+  waiting?: boolean;
+  terminal: Facts | undefined;
+  location?: Pick<WorkbenchAgent, "machine" | "machineId" | "spaceId" | "offline">;
+};
+type DerivedBinding = { space: DerivedSpace; coreId: string };
+
+function agentKey(identity: [string, string], machineId: string | null, binding: NonNullable<ReturnType<typeof processBinding>>) {
+  return launchHash([identity, machineId, binding.address.split("/").at(-1), binding.pid, binding.createdMs]);
+}
 
 const sameHost = (a: string, b: string) => (a.includes("/") ? a.split("/")[0] : null) === (b.includes("/") ? b.split("/")[0] : null);
 const cleanTitle = (value: string) =>
@@ -74,7 +83,7 @@ function status(terminal: Facts | undefined, state: string, waiting = false): Wo
   return "running";
 }
 
-function project(identity: [string, string], roots: AgentRoot[], terminals: Map<string, Facts>, readLabel: string): Row[] {
+function project(identity: [string, string], roots: AgentRoot[], terminals: Map<string, Facts>): Row[] {
   const anchored = new Map(roots.flatMap((root) => (root.terminal ? [[root.terminal.address, root] as const] : [])));
   const byParent = new Map<string, Facts[]>();
   for (const terminal of terminals.values()) {
@@ -87,12 +96,12 @@ function project(identity: [string, string], roots: AgentRoot[], terminals: Map<
   const rows: Row[] = [];
   const seen = new Set<string>();
   function row(root: AgentRoot, parentId: string | null, depth: number) {
-    if (rows.length >= 200 || root.terminal?.state !== "live" || seen.has(root.terminal.address)) return;
+    if (root.terminal?.state !== "live" || seen.has(root.terminal.address)) return;
     const terminal = root.terminal;
-    const binding = terminal && processBinding(terminal);
-    const id = launchHash([identity, root.sessionId, binding || null]);
+    const binding = processBinding(terminal);
+    if (!binding) return;
+    const id = agentKey(identity, root.location?.machineId ?? null, binding);
     const activity = status(terminal, root.state, root.waiting);
-    const change = launchHash([id, activity, terminal?.status_ms, terminal?.turn, terminal?.finished_ms]);
     const agent: WorkbenchAgent = {
       id,
       sessionId: root.sessionId,
@@ -101,15 +110,12 @@ function project(identity: [string, string], roots: AgentRoot[], terminals: Map<
       provider: root.provider,
       title: cleanTitle(terminal?.title || root.title) || root.title,
       activity,
-      pinned: Boolean(terminal?.labels?.["herdr.pinned"]),
-      unread: (activity === "action" || activity === "waiting") && terminal.labels?.[readLabel] !== change,
       ...root.location,
       ...(terminal.cwd && { cwd: terminal.cwd }),
-      ...(terminal.created_ms && { createdAt: terminal.created_ms }),
     };
-    rows.push({ agent, ...(terminal && binding && { proof: { terminal, change } }) });
-    if (!terminal || depth >= 12) return;
     seen.add(terminal.address);
+    rows.push({ agent, terminal });
+    if (depth >= 12) return;
     for (const child of byParent.get(terminal.address) ?? []) {
       if ((child.created_ms ?? 0) < (terminal.created_ms ?? 0)) continue;
       row(
@@ -119,7 +125,7 @@ function project(identity: [string, string], roots: AgentRoot[], terminals: Map<
           title: child.name || child.address,
           state: child.state ?? "",
           terminal: child,
-          ...(root.location && { location: { ...root.location, observed: false } }),
+          ...(root.location && { location: root.location }),
         },
         id,
         depth + 1,
@@ -137,16 +143,31 @@ function project(identity: [string, string], roots: AgentRoot[], terminals: Map<
 }
 
 export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService, spaces: SpaceStore, core: HerdrCore, machines: HcMachines, targets: TargetWorkspaces, localLayout?: WorkspaceLayoutService) {
-  const readLabel = `huhu.seen.${launchHash([api.vault.vaultId, spaces.machineId]).slice(0, 24)}`;
-  async function facts(input: z.infer<typeof scope>, signal: AbortSignal): Promise<AgentFacts> {
+  const openedSpaces = new Map<string, DerivedBinding>();
+  const confirmedDirectories = new Map<string, string>();
+  let currentSpaces = new Map<string, DerivedBinding>();
+  let previous: { coreId: string; rows: Row[] } | undefined;
+
+  async function facts(input: z.infer<typeof scope>, signal: AbortSignal): Promise<Row[]> {
     const local = spaces.list().find(({ id }) => id === input.spaceId);
     if (local) {
       if (local.revision !== input.spaceRevision) throw errors.versionConflict(String(local.revision));
-      const { rows, client } = await localFacts(input.spaceId);
-      return { client, rows };
+      const { terminals, roots } = await sessions.workspaceTerminalFacts(input.spaceId);
+      const views = [...roots.values()].map(({ record, terminal }) => ({
+        sessionId: record.id,
+        provider: record.provider,
+        title: record.name,
+        state: record.state,
+        waiting: record.waiting?.active ?? false,
+        terminal,
+      }));
+      return project([spaces.machineId, input.spaceId], views, terminals);
     }
     const remote = spaces.remote(input.spaceId, input.spaceRevision);
     const layout = await targets.layout(input, signal);
+    const target = await selectTargetMachine(core, remote.machineId, signal).catch(() => null);
+    signal.throwIfAborted();
+    if (!target || target.coreId !== remote.coreId) return [];
     const ids = new Set(
       layout.layout.tabs.flatMap(({ pane }) =>
         leaves(pane)
@@ -154,53 +175,18 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
           .filter((id): id is string => !!id),
       ),
     );
-    const target = await selectTargetMachine(core, remote.machineId, signal).catch(() => null);
-    signal.throwIfAborted();
-    if (!target || target.coreId !== remote.coreId) {
-      return {
-        client: undefined,
-        rows: project(
-          [remote.machineId, remote.id],
-          [...ids].map((sessionId) => ({ sessionId, provider: "shell", title: "原终端", state: "unknown", terminal: undefined })),
-          new Map(),
-          readLabel,
-        ),
-      };
-    }
-    const { client, machine } = target;
     for (const item of await targets.parked(input, signal)) ids.add(item.id);
-    const reply = await client.call<{ terminals: Facts[] }>("terminal.list", { all: true }, signal);
+    const { client, machine } = target;
+    const reply = await client.call<{ terminals: Facts[] }>("terminal.list", {}, signal);
     const terminals = new Map(reply.terminals.filter(({ address }) => address.startsWith(`${machine.name}/`)).map((terminal) => [terminal.address, terminal]));
     const roots = [];
-    for (const [index, sessionId] of [...ids].slice(0, 48).entries()) {
-      signal.throwIfAborted();
-      const verified = machineTerminalId.safeParse(sessionId).success ? await machines.terminal(sessionId, signal).catch(() => null) : null;
-      const raw = verified && verified.identity.machineId === remote.machineId && verified.identity.coreId === remote.coreId ? terminals.get(verified.view.address) : undefined;
-      let terminal: Facts | undefined;
-      if (raw && verified) {
-        try {
-          verified.verifyTerminal(raw);
-          terminal = raw;
-        } catch {
-          /* An address can have been reused. */
-        }
+    for (const sessionId of ids) {
+      const raw = [...terminals.values()].find((terminal) => terminal.labels?.["huhu.hc-terminal"] === sessionId);
+      if (raw && machines.matchesLaunch(sessionId, remote.coreId, remote.machineId, raw)) {
+        roots.push({ sessionId, provider: providerOf(raw) ?? "shell", title: raw.name ?? raw.address, state: raw.state ?? "unknown", terminal: raw });
       }
-      roots.push({ sessionId, provider: terminal?.status?.app ?? "shell", title: verified?.view.label ?? `原终端 ${index + 1}`, state: terminal?.state ?? "unknown", terminal });
     }
-    return { client, rows: project([remote.machineId, remote.id], roots, terminals, readLabel) };
-  }
-
-  async function localFacts(spaceId: string) {
-    const { client, terminals, roots } = await sessions.workspaceTerminalFacts(spaceId);
-    const views = [...roots.values()].map(({ record, terminal }) => ({
-      sessionId: record.id,
-      provider: record.provider,
-      title: record.name,
-      state: record.state,
-      waiting: record.waiting?.active ?? false,
-      terminal,
-    }));
-    return { client, rows: project([spaces.machineId, spaceId], views, terminals, readLabel) };
+    return project([remote.machineId, remote.id], roots, terminals);
   }
 
   function providerOf(terminal: Facts) {
@@ -218,115 +204,170 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
     return id && agentById(id)?.id;
   }
 
-  async function liveFacts(signal: AbortSignal): Promise<AgentFacts> {
+  async function liveFacts(signal: AbortSignal): Promise<{ snapshot: LiveTerminals; rows: Row[] }> {
     const listing = await machines.list(false, signal, false);
     const client = core.connected;
-    if (!client || !listing.core) return { client: undefined, rows: [] };
+    if (!client || !listing.core) {
+      const rows = (previous?.rows ?? []).map(({ agent, terminal }) => ({ terminal, agent: { ...agent, offline: true } }));
+      return { rows, snapshot: { coreId: null, agents: rows.map(({ agent }) => agent), spaces: [...currentSpaces.values()].map(({ space }) => space) } };
+    }
     const coreId = listing.core.id;
     const { terminals } = await client.call<{ terminals: Facts[] }>("terminal.list", {}, signal);
     const live = new Map(terminals.filter((terminal) => terminal.state === "live" && processBinding(terminal)).map((terminal) => [terminal.address, terminal]));
     const machineByName = new Map(listing.machines.map((row) => [row.name, row]));
-    const local = spaces.list();
-    const remote = spaces.listRemote().filter(({ binding }) => binding?.status === "bound");
+    const machineById = new Map(listing.machines.map((row) => [row.id, row]));
+    const localOs = targetPlatform.parse(listing.local.os);
+    const local = spaces.list().filter(spaceCanLaunch);
+    const remote = spaces
+      .listRemote()
+      .filter(spaceCanLaunch)
+      .map(({ id, revision }) => spaces.remote(id, revision))
+      .filter((space) => space.coreId === coreId);
     const managed = new Map(
       sessions
         .list()
         .filter(({ terminalId }) => terminalId)
-        .map((row) => [row.terminalId, row] as const),
+        .map((row) => [row.terminalId, row]),
     );
+    const platforms = new Map<string, TargetPlatform>();
+    await Promise.all(
+      listing.machines.map(async (machine) => {
+        const known = targetPlatform.safeParse(machine.os);
+        const os = known.success ? known.data : remote.find(({ machineId }) => machineId === machine.id)?.os;
+        if (os) platforms.set(machine.id, os);
+        else if (machine.state === "connected" && [...live.keys()].some((address) => address.startsWith(`${machine.name}/`))) {
+          const platform = await machines.inspect(machine, signal).catch(() => null);
+          if (platform) platforms.set(machine.id, platform.os);
+        }
+      }),
+    );
+    signal.throwIfAborted();
+
+    const layouts = new Map<string, Promise<WorkspaceView | undefined>>();
+    const derived = new Map<string, DerivedBinding>();
     const roots: AgentRoot[] = [];
     for (const terminal of live.values()) {
-      signal.throwIfAborted();
       const binding = processBinding(terminal)!;
       const machine = binding.address.includes("/") ? machineByName.get(binding.address.split("/")[0]!) : null;
-      if (binding.address.includes("/") && !machine) continue;
+      if (binding.address.includes("/") && machine?.state !== "connected") continue;
       const machineId = machine?.id ?? null;
       const record = machine ? undefined : managed.get(binding.address);
       const attempt = record?.launchReceipt?.attempt;
       const current = record && attempt?.binding && attempt.core.id === coreId && sameProcess(attempt.binding, binding) && hasLaunchLabels(terminal, launchLabels(api.vault.vaultId, record)) ? record : undefined;
-      const agent = current && current.provider !== "shell" ? current.provider : providerOf(terminal);
-      if (!agent) continue;
-      const observerId = machines.savedObserver(coreId, machineId, binding);
-      const labelled = terminal.labels?.["huhu.vault"] === api.vault.vaultId ? machineTerminalId.safeParse(terminal.labels["huhu.hc-terminal"]) : null;
-      const id = current?.id ?? (labelled?.success ? labelled.data : observerId);
-      const cwd = terminal.cwd;
-      const candidates = machine
-        ? remote.filter((space) => {
-            if (!cwd || space.machineId !== machine.id) return false;
-            const details = spaces.remote(space.id, space.revision);
-            const paths = targetPath(details.os);
-            if (!paths.isAbsolute(cwd)) return false;
-            const relative = paths.relative(space.root, cwd);
-            return !paths.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${paths.sep}`);
-          })
-        : local.filter((space) => cwd && space.root && isWithin(space.root, cwd));
-      const spaceId = current?.spaceId ?? candidates.sort((a, b) => b.root.length - a.root.length)[0]?.id ?? null;
+      const labelled = machineTerminalId.safeParse(terminal.labels?.["huhu.hc-terminal"]);
+      const sessionId = current?.id ?? (labelled.success && machines.matchesLaunch(labelled.data, coreId, machineId, terminal) ? labelled.data : null);
+      const os = machineId === null ? localOs : platforms.get(machineId);
+      const cwd = os ? terminalDirectory(os, terminal.cwd) : null;
+      const saved = machine ? remote.filter((space) => space.machineId === machine.id) : local;
+      const candidates =
+        os && cwd
+          ? saved
+              .flatMap((space) => {
+                const root = terminalDirectory(os, space.root);
+                return root && containsTerminalDirectory(os, root, cwd) ? [{ space, length: root.length }] : [];
+              })
+              .sort((a, b) => b.length - a.length || a.space.id.localeCompare(b.space.id))
+          : [];
+      const chosenSpace = !cwd ? confirmedDirectories.get(agentKey([coreId, "live"], machineId, binding)) : undefined;
+      let spaceId = candidates[0]?.space.id ?? saved.find(({ id }) => id === chosenSpace)?.id;
+      if (sessionId && candidates[1]?.length === candidates[0]?.length) {
+        for (const { space, length } of candidates) {
+          if (length !== candidates[0]?.length) break;
+          let layout = layouts.get(space.id);
+          if (!layout) {
+            layout = (machine ? targets.layout({ spaceId: space.id, spaceRevision: space.revision }, signal) : (localLayout?.read(space.id, false) ?? Promise.resolve(undefined))).catch(() => undefined);
+            layouts.set(space.id, layout);
+          }
+          const view = await layout;
+          if (view && sessionPlacement(view.layout, sessionId)) {
+            spaceId = space.id;
+            break;
+          }
+        }
+      }
+      if (!spaceId) {
+        spaceId = `discovered-${launchHash([coreId, machineId, cwd && os ? directoryKey(os, cwd) : null]).slice(0, 32)}`;
+        if (!derived.has(spaceId)) {
+          const name = cwd && os ? targetPath(os).basename(cwd) || targetPath(os).parse(cwd).root : (machine?.name ?? "本机");
+          derived.set(spaceId, { coreId, space: { id: spaceId, name, root: cwd, machineId } });
+        }
+      }
       roots.push({
-        sessionId: id,
-        provider: agent,
+        sessionId,
+        provider: current?.provider === "shell" ? (providerOf(terminal) ?? "shell") : (current?.provider ?? providerOf(terminal) ?? "shell"),
         title: current?.name ?? terminal.name ?? terminal.address,
         state: "live",
         waiting: current?.waiting?.active ?? false,
         terminal,
-        location: { machine: machine?.name ?? null, machineId, spaceId, observed: Boolean(observerId) },
+        location: { machine: machine?.name ?? null, machineId, spaceId },
       });
     }
-    return { client, rows: project([coreId, "live"], roots, live, readLabel) };
-  }
-
-  async function checked(input: z.infer<typeof selected>, signal: AbortSignal) {
-    const { rows, client } = await ("spaceId" in input ? facts(input, signal) : liveFacts(signal));
-    const row = rows.find(({ agent }) => agent.id === input.agentId);
-    const proof = row?.proof;
-    if (!client || !proof) throw errors.notFound("原终端已断开或进程代次已改变");
-    const preview = processBinding(proof.terminal);
-    const actual = await client.call<Facts>("terminal.get", { terminal: proof.terminal.address }, signal);
-    const current = processBinding(actual);
-    if (actual.state !== "live" || !current || !preview || !sameProcess(current, preview)) throw errors.versionConflict("原终端已变化");
-    return { client, address: current.address, change: proof.change, binding: current, agent: row!.agent };
-  }
-
-  api.defineCapability(bindCapability(workbenchAgentDescriptors.live, async ({ signal }) => (await liveFacts(signal)).rows.map(({ agent }) => agent)));
-  api.defineCapability(
-    bindCapability(workbenchAgentDescriptors.keep, async ({ signal }, input) => {
-      api.vault.files.assertWritable();
-      const { binding, agent } = await checked({ agentId: input.agentId }, signal);
-      const local = spaces.list().find(({ id }) => id === input.spaceId);
-      if (local) {
-        if (!localLayout || agent.machineId !== null) throw errors.invalidInput("请选择同一台机器上的 Space");
-        spaces.validateForLaunch(input.spaceId, input.spaceRevision);
-        const saved = await machines.observeTerminal(null, binding, agent.title, signal);
-        return localLayout.observe(input.spaceId, input.spaceRevision, input.baseVersion, saved.id, input.target, signal);
-      }
-      const remote = spaces.remote(input.spaceId, input.spaceRevision);
-      if (agent.machineId !== remote.machineId) throw errors.invalidInput("请选择同一台机器上的 Space");
-      const saved = await machines.observeTerminal(remote.machineId, binding, agent.title, signal);
-      return targets.attachTerminal(input, saved.id, input.target, signal);
-    }),
-  );
-  api.defineCapability(bindCapability(workbenchAgentDescriptors.tree, async ({ signal }, input) => (await facts(input, signal)).rows.map(({ agent }) => agent)));
-  api.defineCapability(
-    bindCapability(workbenchAgentDescriptors.peek, async ({ caller, signal }, input) => {
-      if (!("spaceId" in input) && caller !== "desktop") throw errors.permissionDenied("只有桌面端可读取全局 Agent");
-      const { client, address } = await checked(input, signal);
-      const { text } = await client.call<{ text: string }>("terminal.read", { terminal: address, lines: 0 }, signal);
-      await checked(input, signal);
-      return { text: text.slice(-32_000) };
-    }),
-  );
-  api.defineCapability(
-    bindCapability(workbenchAgentDescriptors.mark, async ({ signal }, { action, ...input }) => {
-      api.vault.files.assertWritable();
-      const { client, address, change } = await checked(input, signal);
-      await client.call(
-        "terminal.label",
-        {
-          terminal: address,
-          labels: action === "read" ? { [readLabel]: change } : { "herdr.pinned": action === "pin" ? "true" : "" },
-        },
-        signal,
+    const rows = project([coreId, "live"], roots, live);
+    if (previous?.coreId === coreId) {
+      const discovered = new Set(rows.map(({ agent }) => agent.id));
+      // Core's aggregate list can omit a timed-out relay. Confirm an absent remote terminal before dropping it.
+      const missing = previous.rows.filter(({ agent }) => {
+        const machine = agent.machineId && machineById.get(agent.machineId);
+        return machine && !discovered.has(agent.id) && (machine.state !== "connected" || !live.has(`${machine.name}/${agent.address?.split("/").at(-1)}`));
+      });
+      const retained = await Promise.all(
+        missing.map(async (row) => {
+          const machine = machineById.get(row.agent.machineId!)!;
+          if (machine.state !== "connected") return row;
+          const address = `${machine.name}/${row.terminal.address.split("/").at(-1)}`;
+          try {
+            const raw = await client.call<Facts>("terminal.get", { terminal: address }, signal);
+            const binding = processBinding(raw);
+            const prior = processBinding({ ...row.terminal, address });
+            return raw.state === "live" && binding && prior && sameProcess(binding, prior) ? row : undefined;
+          } catch (error) {
+            if (error instanceof HerdrError && error.kind === "not_found") return undefined;
+            return row;
+          }
+        }),
       );
-      return {};
+      for (const row of retained) {
+        if (!row) continue;
+        const known = row.agent.spaceId && currentSpaces.get(row.agent.spaceId);
+        if (known && !derived.has(known.space.id)) derived.set(known.space.id, known);
+        rows.push({ ...row, agent: { ...row.agent, offline: true } });
+      }
+    }
+    signal.throwIfAborted();
+    previous = { coreId, rows };
+    currentSpaces = derived;
+    return { rows, snapshot: { coreId, agents: rows.map(({ agent }) => agent), spaces: [...derived.values()].map(({ space }) => space) } };
+  }
+
+  api.defineCapability(bindCapability(workbenchAgentDescriptors.tree, async ({ signal }, input) => (await facts(input, signal)).map(({ agent }) => agent)));
+  api.defineCapability(bindCapability(workbenchAgentDescriptors.live, async ({ signal }) => (await liveFacts(signal)).snapshot));
+  api.defineCapability(
+    bindCapability(workbenchAgentDescriptors.attach, async ({ signal }, { agentId }) => {
+      const { snapshot, rows } = await liveFacts(signal);
+      const row = rows.find(({ agent }) => agent.id === agentId);
+      const coreId = snapshot.coreId;
+      if (!coreId || row?.agent.offline) throw errors.notFound("原终端尚未连接");
+      const binding = row && processBinding(row.terminal);
+      if (!row || !binding) throw errors.versionConflict("原终端已结束或进程代次已变化");
+      const derived = row.agent.spaceId && currentSpaces.get(row.agent.spaceId);
+      if (derived) openedSpaces.set(agentId, derived);
+      if (row.agent.sessionId) return { sessionId: row.agent.sessionId };
+      const terminal = await machines.attachDiscovered(coreId, row.agent.machineId ?? null, binding, row.agent.title, signal);
+      return { sessionId: terminal.id };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(workbenchAgentDescriptors.save, async ({ signal }, input) => {
+      api.vault.files.assertWritable();
+      const opened = openedSpaces.get(input.agentId);
+      const binding = opened?.space.id === input.id ? opened : previous?.rows.some(({ agent }) => agent.id === input.agentId && agent.spaceId === input.id) ? currentSpaces.get(input.id) : undefined;
+      if (!binding) throw errors.notFound("工作目录需要重新确认");
+      const { space, coreId } = binding;
+      const directory = space.root ?? input.directory;
+      if (!directory) throw errors.invalidInput("请选择工作目录");
+      const saved = space.machineId ? await targets.save({ name: input.name, machineId: space.machineId, directory }, signal, coreId) : spaces.save({ name: input.name, root: directory }, true);
+      if (!space.root) confirmedDirectories.set(input.agentId, saved.id);
+      return saved;
     }),
   );
 }

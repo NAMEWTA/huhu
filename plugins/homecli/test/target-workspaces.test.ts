@@ -10,6 +10,8 @@ import { HcMachines } from "../src/engine/hc-machines.js";
 import { createTerminalBridge, hasRemoteTerminalControl } from "../src/engine/terminal-bridge.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { readAcceptedTargetLayout, TargetWorkspaces, targetDocument } from "../src/engine/target-workspaces.js";
+import type { LiveTerminals } from "../src/shared/workbench-agents.js";
+import { terminalDirectory, directoryKey, containsTerminalDirectory } from "../src/engine/workbench-spaces.js";
 import { registerWorkbenchAgents } from "../src/engine/workbench-agents.js";
 import { registerWorkbenchTransfer } from "../src/engine/workbench-transfer.js";
 import { readWorkspacePackage, workspacePackagePath, workspacePackageSnapshot } from "../src/engine/workspace-package.js";
@@ -25,8 +27,10 @@ class SocketView extends EventEmitter {
   readyState = 1;
   bufferedAmount = 0;
   messages: { type: string; mode?: string; controlId?: string }[] = [];
+  output: Buffer[] = [];
   send(frame: string | Buffer) {
     if (typeof frame === "string") this.messages.push(JSON.parse(frame));
+    else this.output.push(frame);
   }
   close() {
     if (this.readyState === this.OPEN) {
@@ -434,29 +438,137 @@ test("远端候选索引与已确认内容不同会拒绝发布且保留其他�
   }
 });
 
-test("共享 Core 的 Agents 保留运行中本机和远端 Agent，结束项不显示，keep 只保留观察视图", async () => {
+test("target paths preserve roots, use Windows separators and case, and match whole POSIX segments", () => {
+  expect(terminalDirectory("linux", "/srv/app///")).toBe("/srv/app");
+  expect(terminalDirectory("linux", "/")).toBe("/");
+  expect(terminalDirectory("linux", "relative")).toBeNull();
+  expect(containsTerminalDirectory("linux", "/srv/app", "/srv/apple")).toBe(false);
+  expect(containsTerminalDirectory("linux", "/srv/app", "/srv/APP")).toBe(false);
+  expect(containsTerminalDirectory("linux", "/", "/srv/app")).toBe(true);
+  const win = terminalDirectory("win32", "C:/Users/Huhu/");
+  expect(win).toBe(String.raw`C:\Users\Huhu`);
+  expect(directoryKey("win32", win!)).toBe(String.raw`c:\users\huhu`);
+  expect(terminalDirectory("win32", "C:/")).toBe("C:\\");
+  expect(terminalDirectory("win32", "//Host/Share")).toBe("\\\\Host\\Share\\");
+  expect(containsTerminalDirectory("win32", "c:/Users/HUHU", "C:/users/huhu/project")).toBe(true);
+  expect(terminalDirectory("win32", "\\unknown-volume")).toBeNull();
+});
+
+test("live discovery groups every process by same-machine longest root and saves only on confirmation", async () => {
+  const f = await workspaceFixture();
+  try {
+    const { workspaces, spaces, core, machines, fake, vault, box, lab } = f;
+    const deep = await workspaces.save({ name: "Box nested", machineId: "host-box", directory: "/srv/app/.git" });
+    const local = spaces.save({ name: "Local", root: f.root }, true);
+    const { api, capabilities } = capabilityFixture(vault.files, f.root);
+    registerWorkbenchAgents(api, { list: () => [] } as never, spaces, core, machines, workspaces);
+    const caller = { caller: "desktop", signal: new AbortController().signal } as never;
+    const live = () => capabilities.get("homecli.sessions.live")!.handler(caller, {}) as Promise<LiveTerminals>;
+    const row = { pid: 7120, created_ms: 1_796_024_000_000, state: "live", labels: {}, finished_ms: null, exit_code: null };
+    for (const [address, cwd] of Object.entries({
+      t8: f.root,
+      "box/t3": "/srv/app/",
+      "box/t4": "/srv/app/.git/deep",
+      "lab/t3": "/srv/app/.git/deep",
+      "box/t5": "/srv/apple",
+      "box/t6": "/srv/apple/",
+      "box/t7": "/srv/apple/nested",
+      "lab/t5": "/srv/apple",
+      "box/t8": undefined,
+      "box/t9": "/",
+    })) {
+      fake.terminals.set(address, { ...row, address, ...(cwd && { cwd }) });
+    }
+    fake.terminals.set("box/t10", { ...row, address: "box/t10", cwd: "/srv/ended", state: "finished", exit_code: 0 });
+    fake.terminals.set("box/t11", { ...row, address: "box/t11", cwd: "/srv/temp" });
+    const stored = await readdir(catalog(f.root));
+    const snapshot = await live();
+    const owner = (address: string) => snapshot.agents.find((agent) => agent.address === address)?.spaceId;
+    expect(snapshot.agents).toHaveLength(11);
+    expect(owner("t8")).toBe(local.id);
+    expect(owner("box/t3")).toBe(box.id);
+    expect(owner("box/t4")).toBe(deep.id);
+    expect(owner("lab/t3")).toBe(lab.id);
+    expect(owner("box/t5")).toBe(owner("box/t6"));
+    expect(owner("box/t5")).not.toBe(owner("box/t7"));
+    expect(owner("box/t5")).not.toBe(owner("lab/t5"));
+    expect(snapshot.spaces).toContainEqual({ id: owner("box/t8"), name: "box", root: null, machineId: "host-box" });
+    expect(snapshot.spaces).toContainEqual({ id: owner("box/t9"), name: "/", root: "/", machineId: "host-box" });
+    expect(await readdir(catalog(f.root))).toEqual(stored);
+
+    const save = (input: unknown) => capabilities.get("homecli.workspaces.saveDiscovered")!.handler(caller, input);
+    const agentId = (address: string) => snapshot.agents.find((agent) => agent.address === address)?.id;
+    const unknown = { id: owner("box/t8"), agentId: agentId("box/t8"), name: "Without cwd" };
+    await expect(save(unknown)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    const saved = await save({ ...unknown, name: "Selected", directory: "/srv/app/.git" });
+    expect(saved).toMatchObject({ id: deep.id });
+    expect((await live()).agents.find(({ address }) => address === "box/t8")?.spaceId).toBe(deep.id);
+    const beforeSave = (await readdir(catalog(f.root))).length;
+    const discoveredInput = { id: owner("box/t11"), agentId: agentId("box/t11"), name: "常用 Space" };
+    const writes = await Promise.all([save(discoveredInput), save(discoveredInput)]);
+    expect(writes[0]).toEqual(writes[1]);
+    expect(await readdir(catalog(f.root))).toHaveLength(beforeSave + 1);
+    expect((await live()).agents.find(({ address }) => address === "box/t11")?.spaceId).toBe((writes[0] as { id: string }).id);
+    fake.terminals.get("box/t11")!.state = "finished";
+    expect((await live()).agents.some(({ address }) => address === "box/t11")).toBe(false);
+    expect(spaces.listRemote("host-box")).toContainEqual(writes[0]);
+    const derived = snapshot.spaces.find(({ id }) => id === owner("box/t5"))!;
+    fake.terminals.get("box/t5")!.state = "finished";
+    expect((await live()).spaces.some(({ id }) => id === derived.id)).toBe(true);
+    fake.machines.get("box")!.state = "unreachable";
+    expect((await live()).agents.find(({ address }) => address === "box/t6")?.offline).toBe(true);
+    fake.terminals.get("box/t6")!.state = "finished";
+    expect((await live()).spaces.some(({ id }) => id === derived.id)).toBe(true);
+    fake.machines.get("box")!.state = "connected";
+    expect((await live()).spaces.some(({ id }) => id === derived.id)).toBe(false);
+    expect(fake.calls.some(({ method, params }) => method.startsWith("doc.") && params.name === "herdr-app")).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+
+test("discovered attachment verifies Core, machine, generation and scope before giving the original process input", async () => {
   const f = await workspaceFixture();
   try {
     const { workspaces, spaces, core, machines, fake, vault } = f;
-    const { box } = f;
-    const signal = new AbortController().signal;
     const { api, capabilities } = capabilityFixture(vault.files, f.root);
-    registerWorkbenchAgents(api, { list: () => [] } as never, spaces, core, machines, workspaces);
+    const sessions = { list: () => [] } as never;
+    registerWorkbenchAgents(api, sessions, spaces, core, machines, workspaces);
     const row = { pid: 7120, created_ms: 1_796_024_000_000, state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/app" };
-    fake.terminals.set("t8", { ...row, address: "t8", argv: ["/opt/codex"] });
+    fake.terminals.set("t8", { ...row, address: "t8", argv: ["bash"] });
     fake.terminals.set("box/t23z", { ...row, address: "box/t23z", title: "外部 Pi", status: { app: "pi", state: "blocked" } });
-    fake.terminals.set("box/t10", { ...row, address: "box/t10", title: "已结束", argv: ["agy"], state: "finished", exit_code: 0, finished_ms: row.created_ms + 1 });
-    type Row = { id: string; address: string; machine: string | null; spaceId: string | null; activity: string };
-    const caller = { caller: "desktop", signal } as never;
-    const output = (await capabilities.get("homecli.sessions.live")!.handler(caller, {})) as Row[];
-    expect(output).toHaveLength(2);
-    expect(output).toEqual(expect.arrayContaining([expect.objectContaining({ address: "t8", machine: null, activity: "running" }), expect.objectContaining({ address: "box/t23z", machine: "box", spaceId: box.id, activity: "action" })]));
-    const agent = output.find(({ address }) => address === "box/t23z")!;
-    const shape = { ...scope(box), baseVersion: 0, target: { kind: "tab" }, agentId: agent.id };
-    const kept = (await capabilities.get("homecli.sessions.keepObserved")!.handler(caller, shape)) as Awaited<ReturnType<typeof workspaces.layout>>;
-    const terminalId = kept.layout.tabs.flatMap(({ pane }) => leaves(pane)).find(({ sessionId }) => !!sessionId)?.sessionId;
-    expect(await machines.terminal(terminalId!)).toMatchObject({ view: { address: "box/t23z" }, identity: { observed: true } });
-    expect(machines.allowsInput(terminalId!)).toBe(false);
+    fake.terminals.set("box/t99", { ...row, address: "box/t99", labels: { "huhu.vault": "other-vault" } });
+    const caller = { caller: "desktop", signal: new AbortController().signal } as never;
+    const live = (await capabilities.get("homecli.sessions.live")!.handler(caller, {})) as LiveTerminals;
+    const attach = (agentId: string) => capabilities.get("homecli.sessions.attach")!.handler(caller, { agentId }) as Promise<{ sessionId: string }>;
+    const external = live.agents.find(({ address }) => address === "box/t23z")!;
+    await expect(attach("box/t23z")).rejects.toBeDefined();
+    await expect(attach(live.agents.find(({ address }) => address === "box/t99")!.id)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    const { sessionId } = await attach(external.id);
+    expect(await attach(external.id)).toEqual({ sessionId });
+    const local = await attach(live.agents.find(({ address }) => address === "t8")!.id);
+    expect(local.sessionId).not.toBe(sessionId);
+    expect(await machines.terminal(sessionId)).toMatchObject({ view: { address: "box/t23z" }, identity: { external: true } });
+    const bridge = createTerminalBridge({ sessions, core, machines });
+    const a = new SocketView();
+    const b = new SocketView();
+    const opts = { cols: 80, rows: 25, observe: false };
+    await bridge(sessionId, a as never, opts);
+    await bridge(sessionId, b as never, opts);
+    expect(a.control()).toEqual(expect.any(String));
+    expect(b.messages).toContainEqual({ type: "mode", mode: "observe" });
+    expect(hasRemoteTerminalControl(machines, await machines.terminal(sessionId), a.control())).toBe(false);
+    a.emit("message", Buffer.from("fixture-input"), true);
+    b.emit("message", Buffer.from("not-controller"), true);
+    await vi.waitFor(() => expect(fake.input.map(String)).toEqual(["fixture-input"]));
+    await vi.waitFor(() => expect(Buffer.concat(a.output).toString()).toContain("fixture-input"));
+    a.close();
+    expect(b.messages).toContainEqual({ type: "mode", mode: "control-free" });
+    b.close();
+    expect(fake.terminals.get("box/t23z")?.state).toBe("live");
+    fake.terminals.get("box/t23z")!.pid++;
+    await expect(machines.terminal(sessionId)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(attach(external.id)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(fake.calls.some(({ method }) => ["terminal.run", "terminal.kill", "terminal.label", "terminal.keep"].includes(method))).toBe(false);
   } finally {
     await f.close();

@@ -209,19 +209,6 @@ export class WorkspaceLayoutService {
     });
   }
 
-  observe(spaceId: string, spaceRevision: number, baseVersion: number, terminalId: string, target: WorkspaceTarget, signal: AbortSignal) {
-    return this.operate(signal, async (active) => {
-      this.deps.spaces.validateForLaunch(spaceId, spaceRevision);
-      const current = await this.current(spaceId);
-      const attached = sessionPlacement(current.view.layout, terminalId);
-      if (attached) return current.view;
-      this.checkVersion(current.view, baseVersion);
-      const next = placeSession(current.view.layout, target, terminalId, terminalId);
-      if (!next || !SpaceLayoutSchema.safeParse(next.layout).success) throw errors.invalidInput("工作区没有可用的分栏");
-      return this.save(current, next.layout, active);
-    });
-  }
-
   launch(input: LaunchInput, target: WorkspaceTarget, baseVersion: number, signal: AbortSignal): Promise<WorkspaceLaunchView> {
     return this.operate(signal, async (active) => {
       const { spaceId, requestId } = input;

@@ -57,14 +57,15 @@ export class TargetWorkspaces {
     return this.spaces.listRemote().filter((space) => space.machineId === machineId || space.binding?.status === "needs-binding");
   }
 
-  async save(input: { id?: string; revision?: number; name: string; machineId: string; directory: string }, signal?: AbortSignal) {
+  async save(input: { id?: string; revision?: number; name: string; machineId: string; directory: string }, signal?: AbortSignal, discoveredCoreId?: string) {
     this.files.assertWritable();
     const target = new TargetMachine(await selectTargetMachine(this.core, input.machineId, signal), signal);
+    if (discoveredCoreId && target.binding.coreId !== discoveredCoreId) throw errors.versionConflict("原 Core 已变化，请重新核对目录");
     const { os, arch } = await target.platform();
     this.machines.rememberPlatform(target, { os, arch });
     if (!targetPath(os).isAbsolute(input.directory)) throw errors.invalidInput("请使用目标机上的绝对目录");
     const root = await target.directory(os, input.directory);
-    return this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root, os, arch });
+    return this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root, os, arch }, !!discoveredCoreId);
   }
 
   private async target(input: TargetSelection, signal?: AbortSignal, verifyRoot = true) {
@@ -200,7 +201,7 @@ export class TargetWorkspaces {
     const current = await this.atVersion(input, signal);
     const space = this.spaces.remote(input.spaceId, input.spaceRevision);
     const terminal = await this.workspaceTerminal(space, terminalId, signal);
-    if (terminal.state !== "live") throw errors.permissionDenied("无法核对所选观察终端");
+    if (terminal.state !== "live" || terminal.identity.external) throw errors.permissionDenied("无法将所选终端写入工作区布局");
     if (sessionPlacement(current.layout, terminalId)) return current;
     const next = placeSession(current.layout, position, terminalId, terminalId);
     if (!next || !SpaceLayoutSchema.safeParse(next.layout).success) throw errors.invalidInput("工作区没有可用的分栏");

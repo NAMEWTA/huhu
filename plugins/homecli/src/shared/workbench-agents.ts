@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+export const DerivedSpaceSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  root: z.string().nullable(),
+  machineId: z.string().nullable(),
+});
+export type DerivedSpace = z.infer<typeof DerivedSpaceSchema>;
+
 export const AgentActivity = z.enum(["running", "waiting", "action", "ended", "unknown"]);
 export const WorkbenchAgentSchema = z.object({
   id: z.string(),
@@ -9,16 +17,20 @@ export const WorkbenchAgentSchema = z.object({
   provider: z.string(),
   title: z.string(),
   activity: AgentActivity,
-  pinned: z.boolean(),
-  unread: z.boolean(),
   machine: z.string().nullable().optional(),
   machineId: z.string().nullable().optional(),
   spaceId: z.string().nullable().optional(),
   cwd: z.string().optional(),
-  createdAt: z.number().optional(),
-  observed: z.boolean().optional(),
+  offline: z.boolean().optional(),
 });
 export type WorkbenchAgent = z.infer<typeof WorkbenchAgentSchema>;
+
+export const LiveTerminalsSchema = z.strictObject({
+  coreId: z.string().nullable(),
+  spaces: z.array(DerivedSpaceSchema),
+  agents: z.array(WorkbenchAgentSchema),
+});
+export type LiveTerminals = z.infer<typeof LiveTerminalsSchema>;
 
 const rank: Record<WorkbenchAgent["activity"], number> = { action: 4, running: 3, waiting: 2, unknown: 1, ended: 0 };
 export type AgentBranch = { agent: WorkbenchAgent; children: AgentBranch[]; priority: number };
@@ -37,5 +49,5 @@ export function agentBranches(agents: WorkbenchAgent[], byPriority: boolean): Ag
     return { agent, children, priority: Math.max(rank[agent.activity], ...children.map(({ priority }) => priority)) };
   }
   const roots = (byParent.get(null) ?? []).map((agent) => branch(agent, 0));
-  return roots.sort((a, b) => Number(b.agent.pinned) - Number(a.agent.pinned) || (byPriority ? b.priority - a.priority : a.agent.title.localeCompare(b.agent.title)));
+  return roots.sort((a, b) => (byPriority ? b.priority - a.priority : a.agent.title.localeCompare(b.agent.title)));
 }

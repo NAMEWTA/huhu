@@ -19,7 +19,6 @@ export interface WorkspaceSession {
   state: string;
   terminalId: string | null;
   cwd?: string;
-  observed?: boolean;
   exitCode?: number | null;
   error?: string;
   waiting?: { active: boolean; n?: number; kind: string | null; msg: string | null };
@@ -115,6 +114,7 @@ interface CanvasProps {
   pane: Pane;
   visible?: boolean;
   active: string | null;
+  terminalFocus?: { leaf: string; request: string } | undefined;
   zoom: string | null;
   retained: PaneLeaf | null;
   cached?: PaneLeaf[];
@@ -148,6 +148,7 @@ export function WorkspaceCanvas({
   pane,
   visible = true,
   active,
+  terminalFocus,
   zoom,
   retained,
   cached,
@@ -357,7 +358,6 @@ export function WorkspaceCanvas({
                   {session?.terminalId && <small title={session.cwd}>{[session.cwd?.split(/[/\\]/u).filter(Boolean).at(-1), session.terminalId].filter(Boolean).join(" · ")}</small>}
                 </div>
                 {session ? status(session) : null}
-                {session?.observed ? <small title="观察终端">观察</small> : null}
                 {leaf.sessionId ? (
                   <>
                     <IconButton
@@ -443,7 +443,7 @@ export function WorkspaceCanvas({
                         )}
                         {session?.state === "running" ? (
                           <>
-                            {onPark && !session.observed && (
+                            {onPark && (
                               <Button
                                 disabled={!editable || canControl?.(leaf.id) === false}
                                 onClick={() => {
@@ -454,7 +454,7 @@ export function WorkspaceCanvas({
                                 收起到 Agents
                               </Button>
                             )}
-                            {onInterrupt && !session.observed && (
+                            {onInterrupt && (
                               <Button
                                 disabled={canControl?.(leaf.id) === false}
                                 onClick={() => {
@@ -465,7 +465,7 @@ export function WorkspaceCanvas({
                                 {t.interrupt}
                               </Button>
                             )}
-                            {onReview && !session.observed && (
+                            {onReview && (
                               <Button
                                 data-testid="homecli-review-toggle"
                                 onClick={() => {
@@ -476,7 +476,7 @@ export function WorkspaceCanvas({
                                 {active === leaf.id && showReview ? t.review.close : t.review.open}
                               </Button>
                             )}
-                            {onRename && !session.observed && (
+                            {onRename && (
                               <Button
                                 icon={Pencil}
                                 disabled={!editable || canControl?.(leaf.id) === false}
@@ -504,6 +504,7 @@ export function WorkspaceCanvas({
                     baseUrl={endpoint.baseUrl}
                     token={endpoint.token}
                     sessionId={session.id}
+                    {...(terminalFocus?.leaf === leaf.id && { focusRequest: terminalFocus.request })}
                     visible={visible && !hidden}
                     scrollbackSearch
                     {...(onOpenLink && { onOpenLink })}

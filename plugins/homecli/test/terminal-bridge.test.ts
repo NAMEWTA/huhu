@@ -1,13 +1,15 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, test, vi } from "vitest";
 
-const attaches: { observe: boolean; writes: Buffer[]; resizes: [number, number][]; emit(bytes: Buffer): void }[] = [];
+const attaches: { cols: number; rows: number; observe: boolean; writes: Buffer[]; resizes: [number, number][]; emit(bytes: Buffer): void }[] = [];
 vi.mock("@huhu/herdr-client", () => ({
-  attachTerminal: async (_e: unknown, o: { observe: boolean }) => {
+  attachTerminal: async (_e: unknown, o: { cols: number; rows: number; observe: boolean }) => {
     let data: ((bytes: Buffer) => void) | undefined;
     let closed: ((reason: null) => void) | undefined;
     let open = true;
     const rec = {
+      cols: o.cols,
+      rows: o.rows,
       observe: o.observe,
       writes: [] as Buffer[],
       resizes: [] as [number, number][],
@@ -56,7 +58,10 @@ class FakeWs extends EventEmitter {
 const tick = () => new Promise((r) => setTimeout(r, 10));
 
 describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", () => {
-  const bridge = createTerminalBridge({ sessions: { list: () => [{ id: "s1", terminalId: "t1" }] } as never, core: { ensure: async () => undefined, endpoint: {} } as never });
+  const bridge = createTerminalBridge({
+    sessions: { list: () => [{ id: "s1", terminalId: "t1" }], terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
+    core: { ensure: async () => undefined, endpoint: {} } as never,
+  });
 
   test("第二个视图被降级为观察者：输入与尺寸调整都被忽略，并收到 mode 消息；第一个视图离开后下一个可以接管", async () => {
     attaches.length = 0;
@@ -64,7 +69,11 @@ describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", (
     const b = new FakeWs();
     await bridge("s1", a as never, { cols: 80, rows: 24, observe: false });
     await bridge("s1", b as never, { cols: 100, rows: 30, observe: false });
-    expect(attaches.map((x) => x.observe)).toEqual([false, true]);
+    expect(attaches.map(({ cols, rows, observe }) => ({ cols, rows, observe }))).toEqual([
+      { cols: 0, rows: 0, observe: false },
+      { cols: 100, rows: 30, observe: true },
+    ]);
+    expect(attaches[0]?.resizes).toEqual([[80, 24]]);
     expect(b.sent).toContain(JSON.stringify({ type: "mode", mode: "observe" }));
     a.emit("message", Buffer.from("ls\n"), true);
     b.emit("message", Buffer.from("rm -rf /\n"), true);
@@ -102,6 +111,7 @@ test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入",
     .find(({ mode }) => mode === "control")?.controlId;
   expect(proof).toEqual(expect.any(String));
   expect(hasRemoteTerminalControl(machines as never, remote as never, proof)).toBe(true);
+  expect(hasRemoteTerminalControl(machines as never, { ...remote, identity: { ...remote.identity, external: true } } as never, proof)).toBe(false);
   const notice = Buffer.from("\x18\r\n[line to box lost; reconnecting...]\r\n");
   attaches[0]!.emit(notice.subarray(0, 5));
   expect(ws.readyState).toBe(ws.OPEN);

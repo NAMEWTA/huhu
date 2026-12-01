@@ -8,16 +8,15 @@ import { expect, test } from "vitest";
 import { agentBranches, type WorkbenchAgent } from "../src/shared/workbench-agents.js";
 import { quoteTerminalPath } from "../src/ui/ScopedTerminal.js";
 
-function agent(id: string, activity: WorkbenchAgent["activity"], parentId: string | null = null, pinned = false): WorkbenchAgent {
-  return { id, sessionId: id, parentId, address: id, provider: "shell", title: id, activity, pinned, unread: activity === "action" };
+function agent(id: string, activity: WorkbenchAgent["activity"], parentId: string | null = null): WorkbenchAgent {
+  return { id, sessionId: id, parentId, address: id, provider: "shell", title: id, activity };
 }
 
-test("priority promotes the parent of a blocked child and preserves explicit pins and unknown rows", () => {
-  const rows = [agent("active", "running"), agent("parent", "waiting"), agent("child", "action", "parent"), agent("offline", "unknown", null, true)];
+test("priority promotes the parent of a blocked child and keeps unknown terminals last", () => {
+  const rows = [agent("active", "running"), agent("parent", "waiting"), agent("child", "action", "parent"), agent("offline", "unknown")];
   const tree = agentBranches(rows, true);
-  expect(tree.map(({ agent }) => agent.id)).toEqual(["offline", "parent", "active"]);
-  expect(tree[1]?.children[0]?.agent).toMatchObject({ id: "child", unread: true });
-  expect(tree[0]?.agent).toMatchObject({ activity: "unknown", pinned: true });
+  expect(tree.map(({ agent }) => agent.id)).toEqual(["parent", "active", "offline"]);
+  expect(tree[0]?.children[0]?.agent).toMatchObject({ id: "child", activity: "action" });
 });
 
 test("quotes only a completed path in the target shell and refuses terminal control characters", () => {
