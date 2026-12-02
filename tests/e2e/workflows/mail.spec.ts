@@ -640,13 +640,22 @@ test("邮件空态保留三栏，认证失败保留输入，首个 IMAP 邮箱�
       rejected = true;
       return route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "夹具认证失败", details: { reason: "authentication" } } } });
     });
-    const testConnection = add.getByRole("button", { name: "测试连接并发现文件夹" });
-    await testConnection.click();
+    const step = add.locator('[aria-current="step"]');
+    await expect(step).toHaveText("1/3 账户信息");
+    await add.getByRole("button", { name: "下一步" }).click();
+    await expect(step).toHaveText("2/3 验证连接");
+    await add.getByRole("button", { name: "验证并继续" }).click();
+    await expect(add.getByRole("alert")).toContainText("夹具认证失败");
+    await expect(step).toHaveText("2/3 验证连接");
+    await add.getByRole("button", { name: "上一步" }).click();
+    await expect(step).toHaveText("1/3 账户信息");
     await expect(credential).toHaveAccessibleDescription("夹具认证失败");
     await expect(credential).toBeFocused();
     await expect(credential).toHaveValue("synthetic-loopback-password");
     await expect(email).toHaveValue("first@example.test");
-    await testConnection.click();
+    await add.getByRole("button", { name: "下一步" }).click();
+    await add.getByRole("button", { name: "验证并继续" }).click();
+    await expect(step).toHaveText("3/3 选择文件夹");
     await expect(add.getByText(/IMAP 连接成功/)).toBeVisible();
     await add.getByRole("button", { name: "保存邮箱" }).click();
     await expect(add).toBeHidden();
@@ -666,6 +675,81 @@ test("邮件空态保留三栏，认证失败保留输入，首个 IMAP 邮箱�
     const located = page.getByRole("group", { name: "已定位邮件" });
     await expect(located).toBeFocused();
     await expect(located).toContainText("首封正文");
+  } finally {
+    await close();
+    await imap.close();
+  }
+});
+
+test("添加邮箱三步流程：必填留在第一步，改动连接信息使旧验证失效，取消不留账号，保存只新增一个邮箱", async () => {
+  const imap = await openImapFixture({
+    message: {
+      uid: 1,
+      uidValidity: 42,
+      subject: "三步流程夹具邮件",
+      source: `From: Sender <sender@example.test>\r\nTo: steps@example.test\r\nSubject: 三步流程夹具邮件\r\nDate: ${new Date().toUTCString()}\r\n\r\n三步正文\r\n`,
+    },
+  });
+  const { page, close } = await openApp();
+  try {
+    const call = await desktopMailCalls(page);
+    await call("mail.sync.setInterval", { minutes: 0 });
+    await page.setViewportSize({ width: 1500, height: 950 });
+    await page.getByRole("button", { name: "邮件", exact: true }).first().click();
+    const sidebar = page.getByRole("complementary", { name: "邮箱账号" });
+    const empty = page.getByTestId("mail-no-accounts");
+    const add = page.getByRole("dialog", { name: "添加邮箱" });
+    const step = add.locator('[aria-current="step"]');
+    const next = add.getByRole("button", { name: "下一步" });
+    const verify = add.getByRole("button", { name: "验证并继续" });
+    const fill = async () => {
+      await add.getByLabel("邮箱地址（必填）").fill("steps@example.test");
+      await add.locator('input[name="password"]').fill("synthetic-loopback-password");
+      await add.getByLabel("IMAP 主机").fill("127.0.0.1");
+      await add.getByLabel("IMAP 端口").fill(String(imap.port));
+      await add.getByLabel("IMAP 安全模式").selectOption("none");
+      await add.getByLabel("启用 SMTP 发送").uncheck();
+    };
+
+    await empty.getByRole("button", { name: "添加第一个邮箱" }).click();
+    await expect(step).toHaveText("1/3 账户信息");
+    await next.click();
+    await expect(step).toHaveText("1/3 账户信息");
+    await expect(add.getByLabel("邮箱地址（必填）")).toBeFocused();
+    await fill();
+    await next.click();
+    await expect(step).toHaveText("2/3 验证连接");
+    await verify.click();
+    await expect(step).toHaveText("3/3 选择文件夹");
+    await expect(add.getByRole("checkbox", { name: "INBOX" })).toBeChecked();
+
+    // Editing a connection input after a successful test drops that test.
+    await add.getByRole("button", { name: "上一步" }).click();
+    await add.getByRole("button", { name: "上一步" }).click();
+    await expect(step).toHaveText("1/3 账户信息");
+    await add.getByLabel("显示名称").fill("三步邮箱");
+    await next.click();
+    await expect(step).toHaveText("2/3 验证连接");
+    await expect(verify).toBeVisible();
+    await expect(add.getByRole("button", { name: "保存邮箱" })).toBeDisabled();
+    await verify.click();
+    await expect(step).toHaveText("3/3 选择文件夹");
+
+    // Closing releases the verified setup and leaves no account behind.
+    await add.getByRole("button", { name: "取消" }).click();
+    await expect(add).toBeHidden();
+    await expect(empty).toBeVisible();
+    await expect(sidebar.getByTestId("mail-account-row")).toHaveCount(0);
+
+    await empty.getByRole("button", { name: "添加第一个邮箱" }).click();
+    await fill();
+    await next.click();
+    await verify.click();
+    await expect(step).toHaveText("3/3 选择文件夹");
+    await add.getByRole("button", { name: "保存邮箱" }).dblclick();
+    await expect(add).toBeHidden();
+    await expect(sidebar.getByTestId("mail-account-row")).toHaveCount(1);
+    await expect(sidebar.getByRole("button", { name: "steps@example.test", exact: true })).toBeVisible();
   } finally {
     await close();
     await imap.close();

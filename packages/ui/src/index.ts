@@ -20,3 +20,4 @@ export * from "./components/TabStrip.js";
 export * from "./components/PageLayout.js";
 export * from "./components/FileIcon.js";
 export * from "./components/SortableList.js";
+export * from "./components/StepFlow.js";

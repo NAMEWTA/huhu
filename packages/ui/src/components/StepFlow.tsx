@@ -1,0 +1,85 @@
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useMotionPolicy } from "./motion.js";
+
+export interface StepFlowStep {
+  id: string;
+  label: string;
+}
+
+export interface StepFlowProps {
+  /** 任意步数。顺序即流程顺序。 */
+  steps: readonly StepFlowStep[];
+  /** 当前步的索引。由调用方持有：校验、请求与草稿都归调用方，原语只负责呈现与焦点。 */
+  activeStep: number;
+  /** 每一步的内容。所有步骤都会挂载，离开的步骤保留其中的输入，只是惰性且不可见。 */
+  renderStep(step: StepFlowStep, index: number): ReactNode;
+  /** 切换到某一步后接收焦点的控件。省略时依次取 [data-step-focus]、该步第一个可聚焦控件、该步容器本身。 */
+  focusTarget?(index: number, panel: HTMLElement): HTMLElement | null | undefined;
+  /** 步骤列表的无障碍名称。 */
+  ariaLabel?: string;
+  className?: string;
+}
+
+const FOCUSABLE = 'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), a[href]';
+
+/**
+ * N 步流程的分步条与横向换页。头部的步骤条和各步容器在同一个弹窗正文里，固定的标题与底部操作区由 Dialog 提供，
+ * 所以切换时只有步骤内容横向移动。前进时新步骤从右侧移入，后退时从左侧移入，只动画 transform 与 opacity。
+ * 离开的步骤立即惰性且对读屏隐藏。系统或工作台减少动效时直接到终态。
+ */
+export function StepFlow({ steps, activeStep, renderStep, focusTarget, ariaLabel = "步骤", className = "" }: StepFlowProps) {
+  const { reduced } = useMotionPolicy();
+  const baseId = useId();
+  const panels = useRef<(HTMLDivElement | null)[]>([]);
+  const previous = useRef(activeStep);
+  const current = Math.min(Math.max(activeStep, 0), steps.length - 1);
+
+  useLayoutEffect(() => {
+    if (previous.current === current) return;
+    previous.current = current;
+    const panel = panels.current[current];
+    if (!panel) return;
+    const target = focusTarget?.(current, panel) ?? panel.querySelector<HTMLElement>("[data-step-focus]:not(:disabled)") ?? panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
+    target.focus({ preventScroll: true });
+  }, [current, focusTarget]);
+
+  return (
+    <div className={`hu-step-flow ${className}`.trim()} data-reduced={reduced || undefined}>
+      <ol className="hu-step-flow-steps" aria-label={ariaLabel}>
+        {steps.map((step, index) => (
+          <li key={step.id} className="hu-step-flow-step" data-state={index < current ? "done" : index === current ? "current" : "todo"} aria-current={index === current ? "step" : undefined}>
+            <span className="hu-step-flow-bar" aria-hidden="true" />
+            <span className="hu-step-flow-label">{`${index + 1}/${steps.length} ${step.label}`}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="hu-step-flow-live" aria-live="polite" aria-atomic="true">
+        {`第 ${current + 1} 步，共 ${steps.length} 步：${steps[current]?.label ?? ""}`}
+      </p>
+      <div className="hu-step-flow-viewport">
+        {steps.map((step, index) => {
+          const position = index < current ? "before" : index > current ? "after" : "active";
+          return (
+            <div
+              key={step.id}
+              ref={(element) => {
+                panels.current[index] = element;
+              }}
+              id={`${baseId}-${step.id}`}
+              className="hu-step-flow-panel"
+              role="group"
+              aria-label={`${index + 1}/${steps.length} ${step.label}`}
+              tabIndex={-1}
+              data-position={position}
+              data-step={step.id}
+              aria-hidden={position === "active" ? undefined : true}
+              inert={position !== "active"}
+            >
+              {renderStep(step, index)}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

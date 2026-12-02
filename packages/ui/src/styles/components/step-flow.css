@@ -1,0 +1,97 @@
+/* N 步流程（StepFlow）：分步条 + 横向换页。各步叠在同一格里，容器高度取最高的一步，切换时弹窗不改变大小。 */
+.hu-step-flow {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.hu-step-flow-steps {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hu-step-flow-step {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.hu-step-flow-step[data-state="current"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hu-step-flow-step[data-state="done"] {
+  color: var(--accent-text);
+}
+
+.hu-step-flow-bar {
+  block-size: 3px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.hu-step-flow-step:is([data-state="done"], [data-state="current"]) .hu-step-flow-bar {
+  background: var(--accent);
+}
+
+.hu-step-flow-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hu-step-flow-live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 聚焦环要画在容器外一点，所以只在横向裁剪，并留出 4px。 */
+.hu-step-flow-viewport {
+  display: grid;
+  overflow-x: clip;
+  overflow-clip-margin: 4px;
+  min-inline-size: 0;
+}
+
+.hu-step-flow-panel {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  outline: none;
+  transition:
+    transform var(--motion-move) var(--ease-out),
+    opacity var(--motion-move) var(--ease-out),
+    visibility 0s linear var(--motion-move);
+}
+
+.hu-step-flow-panel[data-position="before"] {
+  transform: translateX(-100%);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.hu-step-flow-panel[data-position="after"] {
+  transform: translateX(100%);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.hu-step-flow-panel[data-position="active"] {
+  transition-delay: 0s;
+}
+
+/* 减少动效：不移动，直接显示当前步。 */
+.hu-step-flow[data-reduced] .hu-step-flow-panel {
+  transition: none;
+}
