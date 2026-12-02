@@ -98,7 +98,6 @@ export function HostSidebar({
   recent,
   selected,
   settings,
-  id,
   temporary,
   onSelect,
   onConnect,
@@ -114,7 +113,6 @@ export function HostSidebar({
   recent: readonly string[];
   selected: string | undefined;
   settings: boolean;
-  id: string;
   temporary: readonly { id: string; name: string; selected: boolean; activate(): void }[];
   onSelect(host: Host): void;
   onConnect(host: Host): void;
@@ -183,7 +181,7 @@ export function HostSidebar({
     );
   }
   return (
-    <aside id={id} className="ssh-sidebar" aria-label="远程连接">
+    <aside className="ssh-sidebar" aria-label="远程连接">
       <div className="ssh-sidebar-head">
         <h2>远程连接</h2>
         <IconButton icon={Zap} label="快速连接" onClick={onQuick} />

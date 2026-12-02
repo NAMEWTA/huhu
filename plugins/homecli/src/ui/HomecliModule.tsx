@@ -105,7 +105,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const closeWaiting = useRef(false);
   const closeResolution = useRef<((result: boolean) => void) | null>(null);
   const focusByTab = useRef(new Map<string, ViewSelection>());
-  const [recentTabs, setRecentTabs] = useState<string[]>([]);
+  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(() => new Set());
   const [settledTabs, setSettledTabs] = useState<ReadonlySet<string>>(() => new Set());
   const settledSignals = useRef(new Map<string, Map<string, number>>());
   const [hiddenSpaces, setHiddenSpaces] = useState<ReadonlySet<string>>(() => new Set());
@@ -121,9 +121,23 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const writeReceipt = useRef<Promise<boolean> | null>(null);
   const navigation = useRef(0);
   const [spaceForm, setSpaceForm] = useState<{ discovered?: { spaceId: string; agentId: string; root: string | null }; id?: string; revision?: number; name: string; folder: string; machine?: MachineStatus } | null>(null);
+  const newSpaceDrafts = useRef(new Map<string | undefined, { name: string; folder: string }>());
+  const openNewSpace = useCallback((machine?: MachineStatus) => {
+    const draft = newSpaceDrafts.current.get(machine?.id) ?? { name: "", folder: "" };
+    setSpaceForm({ ...draft, ...(machine && { machine }) });
+  }, []);
+  function closeSpaceForm() {
+    if (savingSpace.current) return;
+    if (spaceForm && !spaceForm.id && !spaceForm.discovered) {
+      newSpaceDrafts.current.set(spaceForm.machine?.id, { name: spaceForm.name, folder: spaceForm.folder });
+    }
+    setSpaceForm(null);
+    setSpaceError(null);
+  }
   const [requestSpaceClose, setRequestSpaceClose] = useState<string>();
   const [worktreeSpace, setWorktreeSpace] = useState<string>();
   const [renamingPane, setRenamingPane] = useState<{ id: string; name: string }>();
+  const cancelDeleteSpace = useRef<HTMLButtonElement>(null);
   const [spaceDelete, setSpaceDelete] = useState<Space | null>(null);
   const [spaceError, setSpaceError] = useState<string | null>(null);
   const [aux, setAux] = useState<"files" | "history" | "changes" | null>(null);
@@ -228,11 +242,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       event.stopPropagation();
       if (key === "k") setPalette("search");
       else if (key === "p") setPalette("commands");
-      else setSpaceForm({ name: "", folder: "", ...(remote && machine && { machine }) });
+      else openNewSpace(remote ? machine : undefined);
     };
     window.addEventListener("keydown", key, { capture: true });
     return () => window.removeEventListener("keydown", key, { capture: true });
-  }, [workspaceActive, remote, machine]);
+  }, [workspaceActive, remote, machine, openNewSpace]);
   const view = workspace.data;
   const recovery = space ? recoveries[space.id] : null;
   const inSpace = space ? selections[space.id] : null;
@@ -246,16 +260,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
   const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
   const editable = Boolean(view?.writable && !busy && !workspace.isFetching && !workspace.isError);
-  useEffect(() => {
-    if (tab) setRecentTabs((prior) => [tab.id, ...prior.filter((id) => id !== tab.id)].slice(0, 3));
-  }, [tab?.id]);
-  const cached = recentTabs
-    .filter((id) => id !== tab?.id)
-    .flatMap((id) => {
-      const previous = tabOrder.find((entry) => entry.id === id);
-      return previous ? leaves(previous.pane) : [];
-    })
-    .slice(0, 8);
+  if (tab && !visitedTabs.has(tab.id)) setVisitedTabs(new Set([...visitedTabs, tab.id]));
+  const cached = tabOrder.filter(({ id }) => id !== tab?.id && visitedTabs.has(id)).flatMap(({ pane }) => leaves(pane));
 
   useEffect(() => {
     const check = (request: ExitRequest) => {
@@ -1014,7 +1020,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }, [requestSpaceClose, space?.id, remote, editable]);
 
   const quickActions: WorkbenchCommand[] = [
-    { id: "new-space", label: "新建 Space", run: () => (remote && machine ? setSpaceForm({ machine, name: "", folder: "" }) : setSpaceForm({ name: "", folder: "" })) },
+    { id: "new-space", label: "新建 Space", run: () => openNewSpace(remote ? machine : undefined) },
     ...(toolSpace
       ? [
           { id: "files", label: "工作区文件", run: () => setAux("files") },
@@ -1122,7 +1128,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 localKeep={hosts.data?.local?.keepsRunningAfterLogout}
                 desktop={desktop}
                 writable={localWritable}
-                onNew={(machine) => setSpaceForm({ name: "", folder: "", ...(machine && { machine }) })}
+                onNew={openNewSpace}
                 onDerived={openSpace}
                 onMachineTerminal={setTemplate}
                 onChanged={() => void hosts.refetch()}
@@ -1528,19 +1534,27 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           <Dialog
             open
             title={`删除 Space “${spaceDelete.name}”`}
+            initialFocusRef={cancelDeleteSpace}
             description="只删除 Space 配置，不会删除工作目录里的任何文件；已结束会话的历史记录保留。"
             error={spaceError}
             testId="space-delete-dialog"
+            busy={isSavingSpace}
             onClose={() => (setSpaceDelete(null), setSpaceError(null))}
             actions={
               <>
-                <Button onClick={() => (setSpaceDelete(null), setSpaceError(null))}>取消</Button>
+                <Button ref={cancelDeleteSpace} disabled={isSavingSpace} onClick={() => (setSpaceDelete(null), setSpaceError(null))}>
+                  取消
+                </Button>
                 <Button
                   variant="danger"
                   icon={Trash2}
                   data-testid="space-delete-confirm"
+                  loading={isSavingSpace}
                   onClick={() =>
                     void (async () => {
+                      if (savingSpace.current) return;
+                      savingSpace.current = true;
+                      setSavingSpace(true);
                       setSpaceError(null);
                       try {
                         await engine.call("homecli.workspaces.local.delete", { id: spaceDelete.id }, { write: true });
@@ -1572,15 +1586,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           <Dialog
             open
             title={spaceForm.discovered ? "保存为常用 Space" : spaceForm.id ? "编辑 Space" : "新建 Space"}
+            dismissOnBackdrop={!spaceForm.id && !spaceForm.discovered}
+            busy={isSavingSpace}
             description="为 homecli 选择工作目录。这里不会创建或删除磁盘文件。"
             error={spaceError}
             testId="space-dialog"
-            onClose={() => {
-              if (!savingSpace.current) {
-                setSpaceForm(null);
-                setSpaceError(null);
-              }
-            }}
+            onClose={closeSpaceForm}
             actions={
               <>
                 {spaceForm.id && space?.id === spaceForm.id && (
@@ -1595,7 +1606,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     删除 Space 配置
                   </Button>
                 )}
-                <Button disabled={isSavingSpace} onClick={() => (setSpaceForm(null), setSpaceError(null))}>
+                <Button disabled={isSavingSpace} onClick={closeSpaceForm}>
                   取消
                 </Button>
                 <Button
@@ -1647,6 +1658,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                               { name: spaceForm.name.trim(), root: spaceForm.folder.trim(), ...(spaceForm.id && { id: spaceForm.id, expectedRevision: spaceForm.revision ?? 0 }) },
                               { write: true },
                             );
+                        if (!spaceForm.id) newSpaceDrafts.current.delete(spaceForm.machine?.id);
                         setSpaceForm(null);
                         if (spaceForm.machine) selectTarget(created);
                         else selectSpace(created.id);

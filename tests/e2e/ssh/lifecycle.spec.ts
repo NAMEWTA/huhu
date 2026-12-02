@@ -332,3 +332,61 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
     }
   });
 }
+
+test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知抽屉保留原终端", async () => {
+  const server = await startFakeSsh({ password: "pw" });
+  const { app, page, close } = await openApp();
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(830, 740));
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    const { hostId } = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
+      name: "动效回环",
+      host: "127.0.0.1",
+      port: server.port,
+      user: "fixture",
+      authKind: "password",
+      expectedRevision: null,
+      credentials: [{ purpose: "password", action: "replace", value: "pw" }],
+    });
+    await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
+    const ssh = page.getByTestId("ssh-module");
+    const directoryButton = ssh.getByRole("button", { name: "主机目录", exact: true });
+    await directoryButton.click();
+    const slide = page.getByTestId("ssh-sidebar-drawer");
+    await expect(slide).toBeVisible();
+    await slide.getByRole("button", { name: "设置", exact: true }).click();
+    await ssh.getByRole("button", { name: "分组管理", exact: true }).click();
+    const directory = ssh.getByTestId("ssh-directory-detail");
+    await expect(directory).toHaveAttribute("data-layout", "stack");
+    const row = directory.getByRole("button", { name: "打开主机详情 动效回环" });
+    await row.click();
+    await expect(directory).toHaveAttribute("data-detail", "open");
+    await directory.getByRole("button", { name: "返回主机目录" }).click();
+    await expect(row).toBeFocused();
+    await row.click();
+    await directory.getByRole("button", { name: "连接", exact: true }).click();
+    await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接" }).click();
+    const terminal = ssh.getByTestId("terminal-view");
+    await expect(terminal).toHaveAttribute("data-state", "open");
+    const original = await terminal.elementHandle();
+    const shells = () => desktopCall<{ id: string }[]>(page, "ssh.shells.list", { hostId });
+    const before = (await shells()).map(({ id }) => id);
+
+    await ssh.getByRole("button", { name: "面板", exact: true }).click();
+    const panel = ssh.getByRole("complementary", { name: "SSH 面板" });
+    for (const tab of ["隧道", "传输", "文件"]) await panel.getByRole("tab", { name: tab, exact: true }).click();
+    await panel.getByRole("button", { name: "收起面板" }).click();
+    await directoryButton.click();
+    await expect(slide).toBeVisible();
+    await page.getByTestId("bell").evaluate((button: HTMLButtonElement) => button.click());
+    await expect(page.locator("dialog.hu-slide-drawer[open]")).toHaveCount(1);
+    await expect(page.getByTestId("notification-panel")).toBeVisible();
+    await expect(slide).toBeHidden();
+    await page.keyboard.press("Escape");
+    expect(await terminal.evaluate((node, previous) => node === previous, original)).toBe(true);
+    expect((await shells()).map(({ id }) => id)).toEqual(before);
+  } finally {
+    await close();
+    await server.close();
+  }
+});

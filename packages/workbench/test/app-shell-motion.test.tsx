@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AppShell, ContributionRegistry, createUiStore, registerModuleLeaveGuard, type ModuleContribution, type ModuleProps } from "../src/index.js";
+import { AppShell, ContributionRegistry, createUiStore, EngineProvider, registerModuleLeaveGuard, type AppShellProps, type ModuleContribution, type ModuleProps } from "../src/index.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -104,9 +104,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const mount = (props: { onOpenTour?: () => void } = {}) =>
+const mount = ({ vaultId, ...props }: Partial<Pick<AppShellProps, "engineState" | "onOpenTour">> & { vaultId?: string } = {}) =>
   act(async () => {
-    root.render(
+    const shell = (
       <AppShell
         registry={registry}
         ui={ui}
@@ -118,8 +118,9 @@ const mount = (props: { onOpenTour?: () => void } = {}) =>
           </button>
         }
         {...props}
-      />,
+      />
     );
+    root.render(vaultId ? <EngineProvider endpoint={{ baseUrl: "http://terminal-tabs.test", vaultId }}>{shell}</EngineProvider> : shell);
   });
 const surface = () => host.querySelector<HTMLElement>(".shell-page-surface")!;
 const panes = () => Object.fromEntries([...surface().querySelectorAll<HTMLElement>("[data-pane]")].map((pane) => [pane.dataset.pane, pane.dataset.layer]));
@@ -245,6 +246,84 @@ test("退出守卫拒绝时不发生任何转场；Notes 在首页与设置后�
   expect(ui.getState().activeModule).toBe("home");
   expect(panes()).toEqual({ notes: "hidden", home: "active" });
   expect(animations).toHaveLength(0);
+});
+
+test.each([
+  { id: "ssh", title: "SSH", closeWhileLeaving: false },
+  { id: "homecli", title: "HomeCLI", closeWhileLeaving: true },
+])("$title 跨设置和同级标签保留终端，关闭标签立即卸载", async ({ id, title, closeWhileLeaving }) => {
+  registry.register({ modules: [module(id, title, 5), module("safe", "保险箱", 6)] });
+  await mount();
+  const terminal = () => host.querySelector<HTMLInputElement>(`input[aria-label="${id} 输入"]`);
+  expect(terminal()).toBeNull();
+  await click(rail(title));
+  await settle();
+  const original = terminal()!;
+  original.value = "pending command";
+  original.setSelectionRange(0, 7);
+  await click(host.querySelector(`[data-testid="count-${id}"]`)!);
+
+  await click(rail("设置"));
+  expect(panes()[id]).toBe("leaving");
+  await settle();
+  const hiddenPane = original.closest<HTMLElement>("[data-pane]")!;
+  expect(hiddenPane.hidden).toBe(true);
+  expect(hiddenPane.hasAttribute("inert")).toBe(true);
+  expect(terminal()).toBe(original);
+  await click(tab("首页"));
+  await settle();
+  await click(tab(title));
+  await settle();
+  expect(terminal()).toBe(original);
+  expect(original.value).toBe("pending command");
+  expect([original.selectionStart, original.selectionEnd]).toEqual([0, 7]);
+  expect(host.querySelector(`[data-testid="count-${id}"]`)?.textContent).toBe("1");
+
+  await click(rail("保险箱"));
+  await settle();
+  await click(tab(title));
+  expect(panes().safe).toBe("leaving");
+  await settle();
+  expect(panes().safe).toBeUndefined();
+
+  if (closeWhileLeaving) {
+    await click(tab("首页"));
+    expect(panes()[id]).toBe("leaving");
+  }
+  await click(host.querySelector(`button[aria-label="关闭${title}标签"]`)!);
+  expect(ui.getState().openTabs).not.toContain(id);
+  expect(terminal()).toBeNull();
+  expect(original.isConnected).toBe(false);
+  expect(surface().dataset.transition).toBe("peer");
+  await settle();
+  expect(panes()[id]).toBeUndefined();
+  await click(rail(title));
+  await settle();
+  expect(terminal()?.value).toBe("");
+});
+
+test("Vault 更换或引擎失去就绪时立即释放已保留的终端", async () => {
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  registry.register({ modules: [module("ssh", "SSH", 5), module("homecli", "HomeCLI", 6)] });
+  await mount({ vaultId: "old-vault" });
+  await click(rail("SSH"));
+  await settle();
+  await click(rail("HomeCLI"));
+  await settle();
+  await click(rail("设置"));
+  const oldTerminals = [...host.querySelectorAll<HTMLElement>('[data-testid="module-ssh"], [data-testid="module-homecli"]')];
+  expect(oldTerminals).toHaveLength(2);
+  await mount({ vaultId: "new-vault" });
+  expect(oldTerminals.every((terminal) => !terminal.isConnected)).toBe(true);
+  expect(surface().dataset.transition).toBeUndefined();
+  expect(host.querySelector('[data-testid="module-ssh"]')).not.toBeNull();
+  await mount({ vaultId: "new-vault", engineState: "stopped" });
+  expect(host.querySelector('[data-testid="module-ssh"], [data-testid="module-homecli"]')).toBeNull();
 });
 
 test("06 工作台导航：左缘抽屉列出全部模块并标记当前页，Esc 收起并把焦点还给导航按钮", async () => {

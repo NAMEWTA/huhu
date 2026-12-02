@@ -279,7 +279,9 @@ test("独立 Web 工作台可管理 Vault 快捷文本，桌面读取同一版�
 
     await panel.getByRole("button", { name: "编辑 浏览器无副作用夹具", exact: true }).click();
     await edit.getByRole("button", { name: "删除快捷文本", exact: true }).click();
-    await edit.getByRole("button", { name: "确认删除快捷文本", exact: true }).click();
+    const deletion = web.getByRole("dialog", { name: "删除快捷文本「浏览器无副作用夹具」？" });
+    await deletion.getByRole("button", { name: "确认删除快捷文本", exact: true }).click();
+    await expect(deletion).toBeHidden();
     await expect(edit).toBeHidden();
     expect((await read()).shortcuts).toEqual([]);
   } finally {

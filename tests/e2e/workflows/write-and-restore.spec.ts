@@ -65,6 +65,16 @@ test("写作与恢复：批注、版本、恢复，重开后一致", async () =>
     const timeline = await call("history.timeline", { path: note });
     const named = (timeline.data as { id: string; title?: string }[]).find((e) => e.title === "周报初稿");
     expect(named).toBeTruthy();
+    await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
+    const versioning = page.getByTestId("versioning-module");
+    const draft = versioning.getByRole("textbox", { name: "版本名称" });
+    await draft.fill("待写入的检查点");
+    await versioning.getByTestId("versioning-nav-git").click();
+    await expect(versioning.locator('[data-pane="git"][data-layer="active"]')).toBeVisible();
+    await versioning.getByTestId("versioning-nav-sync").click();
+    await expect(versioning.locator('[data-pane="sync"][data-layer="active"]')).toBeVisible();
+    await versioning.getByTestId("versioning-nav-history").click();
+    await expect(draft).toHaveValue("待写入的检查点");
     const now = await call("notes.read", { path: note });
     const restored = await call("history.restore", { path: note, entryId: named!.id, expectedCurrentVersion: now.data.version });
     expect(restored.ok).toBe(true);

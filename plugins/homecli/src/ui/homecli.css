@@ -266,6 +266,10 @@
     min-inline-size: 0;
     font-size: 12px;
   }
+  .homecli-history-section .hu-swipe-track,
+  .homecli-history-section .hu-swipe-panel:not([inert]) {
+    position: relative;
+  }
   .homecli-history-controls {
     display: grid;
     gap: 5px;
@@ -305,23 +309,6 @@
   .homecli-launch-menu-search > svg {
     flex: none;
   }
-  .homecli-history-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .homecli-history-filters > button {
-    border: 1px solid var(--line);
-    background: transparent;
-    padding: 3px 8px;
-    border-radius: var(--radius-badge);
-    color: var(--muted);
-    font-size: 11px;
-  }
-  .homecli-history-filters [aria-pressed="true"] {
-    background: var(--muted-bg);
-    color: var(--text);
-  }
   .homecli-history-rows {
     margin: 0;
     padding: 0;
@@ -359,10 +346,8 @@
     overflow-wrap: anywhere;
   }
   .homecli-history-preview > small,
-  .homecli-history-section > p {
+  .homecli-history-section .hu-swipe-panel > p {
     color: var(--muted);
-  }
-  .homecli-history-section > p {
     padding-inline: 9px;
   }
   .homecli-history-actions {

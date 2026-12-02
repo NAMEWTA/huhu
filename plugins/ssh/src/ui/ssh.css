@@ -4,6 +4,12 @@
     flex-wrap: wrap;
     margin-block-end: 12px;
   }
+  .ssh-directory-lists,
+  .ssh-directory-row-content {
+    display: grid;
+    gap: 6px;
+  }
+
   .ssh-directory-hosts {
     display: grid;
     gap: 12px;
@@ -11,7 +17,7 @@
     padding: 0;
     list-style: none;
   }
-  .ssh-directory-hosts[data-layout="grid"] {
+  .ssh-directory-lists[data-layout="grid"] .ssh-directory-hosts {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   }
   .ssh-directory-host {
@@ -25,11 +31,11 @@
     border-radius: var(--radius-control, 8px);
     overflow-wrap: anywhere;
   }
-  .ssh-directory-hosts[data-layout="grid"] .ssh-directory-host {
+  .ssh-directory-lists[data-layout="grid"] .ssh-directory-hosts .ssh-directory-host {
     align-items: flex-start;
     flex-direction: column;
   }
-  .ssh-directory-host > .row {
+  .ssh-directory-row-content > .row {
     flex-wrap: wrap;
   }
   .ssh-directory-actions {

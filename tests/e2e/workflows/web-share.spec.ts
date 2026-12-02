@@ -260,6 +260,7 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
       return link;
     };
     await share.getByRole("button", { name: "创建邀请" }).click();
+    await page.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
     const a = await readLink();
     const rows = share.getByTestId("web-invitation-row");
     const aId = await rows.first().getAttribute("data-invitation-id");
@@ -267,6 +268,7 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
     await aRow.getByRole("button", { name: "取回链接" }).click();
     expect((await readLink()) === a, "取回同一份邀请").toBe(true);
     await share.getByRole("button", { name: "创建邀请" }).click();
+    await page.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
     const b = await readLink();
     expect(b !== a, "两个邀请应独立").toBe(true);
     await expect(rows).toHaveCount(2);

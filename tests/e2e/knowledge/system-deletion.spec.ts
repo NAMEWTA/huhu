@@ -165,3 +165,104 @@ test("MO03 收件箱行删除：对象版本已变化时保留对象与记录，
     await close();
   }
 });
+
+const archiveRow = (page: Page, name: string) => page.getByTestId("archive-row").filter({ hasText: name });
+const openArchiveRowDelete = async (page: Page, name: string) => {
+  await page.getByRole("button", { name: `${name}的操作`, exact: true }).click();
+  await page.getByRole("button", { name: `删除 ${name}`, exact: true }).click();
+  return page.locator("dialog[open]");
+};
+async function seedContacts(page: Page, names: string[]) {
+  await engineReady(page);
+  await call(page, "archives.types.save", { name: "通讯录", fields: [{ name: "电话", type: "text" }] });
+  for (const name of names) await call(page, "archives.create", { type: "通讯录", name, fields: { 电话: "123" } });
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+  await page.getByTestId("notes-open-archives").click();
+  await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
+  await expect(archiveRow(page, names[0]!)).toBeVisible();
+}
+
+test("MO08 档案记录行删除（13 → 07）：行内「…」进入确认，初始焦点在取消，取消保留，回执后只有该行收起，打开着的记录标签随之关闭", async () => {
+  test.skip(process.platform !== "linux", "此用例核对 Linux 的 XDG Trash 目录");
+  const dataHome = mkdtempSync(path.join(tmpdir(), "huhu-e2e-xdg-"));
+  try {
+    const { page, vault, close } = await openApp({ XDG_DATA_HOME: dataHome });
+    try {
+      await seedContacts(page, ["张三", "李四", "王五"]);
+      // 打开李四：宽屏下记录页在列表右侧，同时存在一个记录标签
+      await archiveRow(page, "李四").click();
+      await expect(page.locator('[data-tab-kind="archive-record"]')).toHaveCount(1);
+      await expect(page.getByTestId("archive-view")).toContainText("李四");
+
+      const dialog = await openArchiveRowDelete(page, "张三");
+      await expect(dialog).toContainText("张三");
+      await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+      await dialog.getByRole("button", { name: "取消" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(archiveRow(page, "张三")).toHaveCount(1);
+      expect(existsSync(path.join(vault, "Archives", "通讯录", "张三", "index.md"))).toBe(true);
+
+      await openArchiveRowDelete(page, "张三");
+      await page.getByTestId("archive-row-delete-confirm").click();
+      await expect(dialog).toBeHidden();
+      await expect(archiveRow(page, "张三")).toHaveCount(0);
+      await expect(archiveRow(page, "李四")).toBeVisible();
+      await expect(archiveRow(page, "王五")).toBeVisible();
+      await expect(page.locator(".hu-swipe-row[data-collapsing]")).toHaveCount(0);
+      expect(existsSync(path.join(vault, "Archives", "通讯录", "张三"))).toBe(false);
+      expect(existsSync(path.join(dataHome, "Trash", "info", "张三.trashinfo"))).toBe(true);
+      // 其余行与已打开的记录页不受影响
+      await expect(page.getByTestId("archive-view")).toContainText("李四");
+
+      // 删除正在打开的那条：行收起后记录标签关闭，右侧回到空状态
+      await openArchiveRowDelete(page, "李四");
+      await page.getByTestId("archive-row-delete-confirm").click();
+      await expect(archiveRow(page, "李四")).toHaveCount(0);
+      await expect(page.locator('[data-tab-kind="archive-record"]')).toHaveCount(0);
+      await expect(page.getByTestId("archive-browser")).toContainText("选择一条档案查看");
+
+      // 减少动效：行立即消失
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await openArchiveRowDelete(page, "王五");
+      await page.getByTestId("archive-row-delete-confirm").click();
+      await expect(archiveRow(page, "王五")).toHaveCount(0);
+    } finally {
+      await close();
+    }
+  } finally {
+    rmTree(dataHome);
+  }
+});
+
+test("MO08 档案记录行删除：系统拒收后仍在确认框内，取消保留记录，二次确认永久删除后才收起", async () => {
+  const { app, page, vault, close } = await openApp();
+  try {
+    await app.evaluate(({ shell }) => {
+      shell.trashItem = async () => {
+        throw new Error("fixture refuses trash");
+      };
+    });
+    await seedContacts(page, ["拒收甲", "拒收乙"]);
+    const dialog = await openArchiveRowDelete(page, "拒收甲");
+    await page.getByTestId("archive-row-delete-confirm").click();
+    await expect(dialog).toContainText("此操作无法撤销");
+    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+    await expect(archiveRow(page, "拒收甲")).toHaveCount(1);
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(archiveRow(page, "拒收甲")).toHaveCount(1);
+    expect(existsSync(path.join(vault, "Archives", "通讯录", "拒收甲", "index.md"))).toBe(true);
+
+    await openArchiveRowDelete(page, "拒收甲");
+    await page.getByTestId("archive-row-delete-confirm").click();
+    await expect(dialog).toContainText("此操作无法撤销");
+    await dialog.getByRole("button", { name: "永久删除", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(archiveRow(page, "拒收甲")).toHaveCount(0);
+    await expect(archiveRow(page, "拒收乙")).toBeVisible();
+    expect(existsSync(path.join(vault, "Archives", "通讯录", "拒收甲"))).toBe(false);
+  } finally {
+    await close();
+  }
+});

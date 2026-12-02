@@ -54,6 +54,7 @@
     background: var(--panel);
     color: var(--text);
   }
+  .version-surface,
   .version-body {
     display: flex;
     min-height: 0;

@@ -1,6 +1,6 @@
-import { Button, Dialog, PageHead, SearchBox, Select } from "@huhu/ui";
+import { Button, Dialog, PageHead, SearchBox, Select, SortableControls, SortableList } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { z } from "zod";
 import type { DirectoryView } from "../engine/directory-schema.js";
 import { directoryGroupPath, groupsInScope, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
@@ -119,6 +119,7 @@ export function WorkspaceLibrary({
         rebindHostIds: [],
       },
   );
+  const cancelDelete = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState<WorkspaceTemplate>();
   const [hostToAdd, chooseHost] = useState("");
   const [hostSearch, setHostSearch] = useState("");
@@ -163,12 +164,6 @@ export function WorkspaceLibrary({
   function changePanes(panes: WorkspacePane[], tree?: SplitTree) {
     if (!draft) return;
     setDraft({ ...draft, panes, layout: tree ? { kind: "custom", tree } : draft.layout });
-  }
-
-  function move(panes: WorkspacePane[], index: number, offset: number) {
-    const next = [...panes];
-    [next[index], next[index + offset]] = [next[index + offset]!, next[index]!];
-    changePanes(next);
   }
 
   async function save() {
@@ -503,48 +498,54 @@ export function WorkspaceLibrary({
                 {draft.panes.length} / {MAX_WORKSPACE_PANES}
               </span>
             </div>
-            <ol aria-label="主机顺序" className="ssh-workspace-selected">
-              {draft.panes.map((pane, index) => (
-                <li key={pane.hostId}>
-                  <div className="ssh-workspace-controls">
-                    <strong>{name(pane.hostId)}</strong>
-                    <button type="button" disabled={index === 0} aria-label={`上移 ${name(pane.hostId)}`} onClick={() => move(draft.panes, index, -1)}>
-                      上移
-                    </button>
-                    <button type="button" disabled={index === draft.panes.length - 1} aria-label={`下移 ${name(pane.hostId)}`} onClick={() => move(draft.panes, index, 1)}>
-                      下移
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`移除 ${name(pane.hostId)}`}
-                      onClick={() => {
-                        const tree = draft.layout.kind === "custom" ? removePaneAt(draft.layout.tree, index) : undefined;
-                        changePanes(
-                          draft.panes.filter((_, i) => i !== index),
-                          tree,
-                        );
-                      }}
-                    >
-                      移除
-                    </button>
-                  </div>
-                  <label>
-                    登录命令（可选）
-                    <input maxLength={2048} value={pane.loginCommand ?? ""} onChange={(event) => changePanes(draft.panes.map((row, i) => (i === index ? { ...row, loginCommand: event.target.value } : row)))} />
-                  </label>
-                  {draft.previous?.panes.some(({ hostId }) => hostId === pane.hostId) && hosts.some(({ hostId }) => hostId === pane.hostId) && (
-                    <label className="ssh-workspace-rebind">
-                      <input
-                        type="checkbox"
-                        checked={draft.rebindHostIds.includes(pane.hostId)}
-                        onChange={(event) => setDraft({ ...draft, rebindHostIds: event.target.checked ? [...draft.rebindHostIds, pane.hostId] : draft.rebindHostIds.filter((id) => id !== pane.hostId) })}
-                      />
-                      重新绑定当前连接目标
+            <SortableList
+              as="ol"
+              aria-label="主机顺序"
+              className="ssh-workspace-selected"
+              items={draft.panes}
+              getId={(pane) => pane.hostId}
+              getLabel={(pane) => name(pane.hostId)}
+              disabled={busy}
+              onReorder={(ids) => changePanes(ids.map((id) => draft.panes.find(({ hostId }) => hostId === id)!))}
+              renderItem={(pane, controls) => {
+                const index = draft.panes.indexOf(pane);
+                return (
+                  <>
+                    <div className="ssh-workspace-controls">
+                      <strong>{name(pane.hostId)}</strong>
+                      <SortableControls controls={controls} label={` ${name(pane.hostId)}`} />
+                      <button
+                        type="button"
+                        aria-label={`移除 ${name(pane.hostId)}`}
+                        onClick={() => {
+                          const tree = draft.layout.kind === "custom" ? removePaneAt(draft.layout.tree, index) : undefined;
+                          changePanes(
+                            draft.panes.filter((_, i) => i !== index),
+                            tree,
+                          );
+                        }}
+                      >
+                        移除
+                      </button>
+                    </div>
+                    <label>
+                      登录命令（可选）
+                      <input maxLength={2048} value={pane.loginCommand ?? ""} onChange={(event) => changePanes(draft.panes.map((row, i) => (i === index ? { ...row, loginCommand: event.target.value } : row)))} />
                     </label>
-                  )}
-                </li>
-              ))}
-            </ol>
+                    {draft.previous?.panes.some(({ hostId }) => hostId === pane.hostId) && hosts.some(({ hostId }) => hostId === pane.hostId) && (
+                      <label className="ssh-workspace-rebind">
+                        <input
+                          type="checkbox"
+                          checked={draft.rebindHostIds.includes(pane.hostId)}
+                          onChange={(event) => setDraft({ ...draft, rebindHostIds: event.target.checked ? [...draft.rebindHostIds, pane.hostId] : draft.rebindHostIds.filter((id) => id !== pane.hostId) })}
+                        />
+                        重新绑定当前连接目标
+                      </label>
+                    )}
+                  </>
+                );
+              }}
+            />
             <div className="ssh-workspace-field">
               <label htmlFor={`${formId}-layout`}>布局</label>
               <select
@@ -575,13 +576,15 @@ export function WorkspaceLibrary({
         <Dialog
           open
           title="删除工作区模板"
+          initialFocusRef={cancelDelete}
+          busy={busy}
           error={error}
           onClose={() => {
             if (!busy) setDeleting(undefined);
           }}
           actions={
             <>
-              <Button onClick={() => setDeleting(undefined)} disabled={busy}>
+              <Button ref={cancelDelete} onClick={() => setDeleting(undefined)} disabled={busy}>
                 取消
               </Button>
               <Button variant="danger" onClick={() => void remove()} disabled={busy}>

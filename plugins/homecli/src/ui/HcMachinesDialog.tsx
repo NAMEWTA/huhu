@@ -15,6 +15,7 @@ type MachineList = {
 };
 type Options = { aliases: string[]; sshAvailable: boolean; platform: string };
 type AddResult = { kind: "added" } | { kind: "requires-terminal"; reason: string } | { kind: "terminal"; terminal: MachineTerminalView };
+const emptyMachineDraft = { sshTarget: "", name: "", session: "", temporary: false };
 
 const terminalId = () => `hc-terminal-${createRequestId()}`;
 const select = ({ id, name }: MachineStatus) => ({ id, name });
@@ -38,10 +39,13 @@ export function HcMachinesDialog({
   const [snapshot, setSnapshot] = useState<MachineList>();
   const [options, setOptions] = useState<Options>();
   const [kind, setKind] = useState<"ssh" | "via">("ssh");
+  const [draft, setDraft] = useState(emptyMachineDraft);
+  const [command, setCommand] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [interactive, setInteractive] = useState<{ target: MachineAddInput; id: string }>();
+  const cancelRemove = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState<{ action: "rename" | "remove" | "update" | "shell"; machine: MachineStatus; id: string }>();
   const [workspaceMachine, setWorkspaceMachine] = useState<string>();
   const [terminal, setTerminal] = useState<MachineTerminalView>();
@@ -115,9 +119,21 @@ export function HcMachinesDialog({
         setError(result.reason);
       } else {
         setInteractive(undefined);
+        setDraft(emptyMachineDraft);
+        setCommand("");
+        setKind("ssh");
         if (result.kind === "terminal") show(result.terminal);
       }
     });
+  }
+
+  function closeMachines() {
+    if (pending.current) return;
+    setOpen(false);
+    setCommand("");
+    setInteractive(undefined);
+    setError(undefined);
+    onChanged?.();
   }
 
   function submitAdd(event: FormEvent<HTMLFormElement>) {
@@ -266,8 +282,8 @@ export function HcMachinesDialog({
                     <Button
                       disabled={busy}
                       onClick={() => {
+                        setError(undefined);
                         setSelection({ machine, action: "remove", id: terminalId() });
-                        setOpen(true);
                       }}
                     >
                       移除
@@ -315,16 +331,7 @@ export function HcMachinesDialog({
       ) : (
         addButton
       )}
-      <Dialog
-        open={open}
-        title="HC 机器"
-        wide
-        error={error}
-        onClose={() => {
-          setOpen(false);
-          onChanged?.();
-        }}
-      >
+      <Dialog open={open} title="HC 机器" wide dismissOnBackdrop={desktop && !workspaceMachine && !selection} busy={busy} error={error} onClose={closeMachines}>
         {!inline ? table : null}
         {activeMachine ? (
           <TargetWorkspacePanel
@@ -333,13 +340,12 @@ export function HcMachinesDialog({
             {...(onSpace && {
               onSpace: (space: Space) => {
                 onSpace(space);
-                setOpen(false);
-                onChanged?.();
+                closeMachines();
               },
             })}
           />
         ) : null}
-        {selection ? (
+        {selection && selection.action !== "remove" ? (
           <form className="homecli-hc-machine-form" aria-label={`${selection.machine.name} 的操作`} onSubmit={submitSelection}>
             {selection.action === "shell" ? (
               <label className="hu-field">
@@ -354,7 +360,6 @@ export function HcMachinesDialog({
               </label>
             ) : null}
             {selection.action === "update" ? <p>将在 {selection.machine.name} 上复制并更新 HC，现有终端由 HC 保留。</p> : null}
-            {selection.action === "remove" ? <p>将从当前 Core 移除 {selection.machine.name} 的连接条目，远端终端仍继续运行。</p> : null}
             <div className="row">
               <Button onClick={() => setSelection(undefined)}>取消</Button>
               <Button type="submit" disabled={busy}>
@@ -378,7 +383,20 @@ export function HcMachinesDialog({
               </div>
               <div className="hu-field">
                 <label htmlFor={`${aliases}-target`}>{kind === "ssh" ? "OpenSSH 目标或 Host 别名" : "自定义命令"}</label>
-                <input id={`${aliases}-target`} key={kind} className="hu-input" name="target" list={kind === "ssh" ? aliases : undefined} aria-describedby={kind === "via" ? `${aliases}-help` : undefined} required />
+                <input
+                  id={`${aliases}-target`}
+                  className="hu-input"
+                  name="target"
+                  list={kind === "ssh" ? aliases : undefined}
+                  aria-describedby={kind === "via" ? `${aliases}-help` : undefined}
+                  value={kind === "ssh" ? draft.sshTarget : command}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    if (kind === "ssh") setDraft((current) => ({ ...current, sshTarget: value }));
+                    else setCommand(value);
+                  }}
+                  required
+                />
               </div>
               <datalist id={aliases}>
                 {options?.aliases.map((alias) => (
@@ -388,14 +406,15 @@ export function HcMachinesDialog({
               {kind === "via" ? <p id={`${aliases}-help`}>命令将在 Engine 宿主执行，必须原样转发输入输出并能无交互地运行。</p> : null}
               <div className="hu-field">
                 <label htmlFor={`${aliases}-name`}>机器名称</label>
-                <input id={`${aliases}-name`} className="hu-input" name="name" required={kind === "via"} />
+                <input id={`${aliases}-name`} className="hu-input" name="name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.currentTarget.value })} required={kind === "via"} />
               </div>
               <div className="hu-field">
                 <label htmlFor={`${aliases}-session`}>HC session</label>
-                <input id={`${aliases}-session`} className="hu-input" name="session" />
+                <input id={`${aliases}-session`} className="hu-input" name="session" value={draft.session} onChange={(event) => setDraft({ ...draft, session: event.currentTarget.value })} />
               </div>
               <div>
-                <input id={`${aliases}-temporary`} type="checkbox" name="temporary" /> <label htmlFor={`${aliases}-temporary`}>临时机器</label>
+                <input id={`${aliases}-temporary`} type="checkbox" name="temporary" checked={draft.temporary} onChange={(event) => setDraft({ ...draft, temporary: event.currentTarget.checked })} />{" "}
+                <label htmlFor={`${aliases}-temporary`}>临时机器</label>
               </div>
               <div className="row">
                 <Button type="submit" disabled={busy}>
@@ -461,6 +480,36 @@ export function HcMachinesDialog({
             </ul>
           </details>
         ) : null}
+      </Dialog>
+      <Dialog
+        open={selection?.action === "remove"}
+        title={`移除机器「${selection?.machine.name ?? ""}」？`}
+        initialFocusRef={cancelRemove}
+        busy={busy}
+        error={error ?? null}
+        onClose={() => {
+          setSelection(undefined);
+          setError(undefined);
+        }}
+        actions={
+          <>
+            <Button
+              ref={cancelRemove}
+              disabled={busy}
+              onClick={() => {
+                setSelection(undefined);
+                setError(undefined);
+              }}
+            >
+              取消
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => submitSelection()}>
+              确认移除
+            </Button>
+          </>
+        }
+      >
+        <p>将从当前 Core 移除机器连接，远端终端仍继续运行。</p>
       </Dialog>
     </>
   );

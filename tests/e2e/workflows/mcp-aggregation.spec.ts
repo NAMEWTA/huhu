@@ -189,17 +189,21 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
     await panel.getByRole("button", { name: "来源", exact: true }).click();
     const sources = page.getByRole("dialog", { name: "按来源筛选" });
     await sources.getByRole("checkbox", { name: "U08 来源 1" }).check();
-    await expect(directory.getByTestId("cap-row")).toHaveCount(1);
-    await sources.getByRole("checkbox", { name: "U08 来源 2" }).check();
     await expect(directory.getByTestId("cap-row")).toHaveCount(2);
-    await page.keyboard.press("Escape");
+    await sources.getByRole("button", { name: "应用", exact: true }).click();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(1);
+    await panel.getByRole("button", { name: "来源", exact: true }).click();
+    await sources.getByRole("checkbox", { name: "U08 来源 2" }).check();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(1);
+    await sources.getByRole("button", { name: "应用", exact: true }).click();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(2);
     await panel.getByRole("button", { name: "移除筛选 U08 来源 2" }).click();
     await expect(directory.getByTestId("cap-row")).toHaveCount(1);
     await panel.getByRole("button", { name: "状态", exact: true }).click();
     const states = page.getByRole("dialog", { name: "按状态筛选" });
     await states.getByRole("checkbox", { name: "已关闭", exact: true }).check();
     await states.getByRole("checkbox", { name: "已开放", exact: true }).check();
-    await page.keyboard.press("Escape");
+    await states.getByRole("button", { name: "应用", exact: true }).click();
     await panel.getByRole("button", { name: "移除筛选 已开放" }).click();
     await expect(directory.getByTestId("cap-row")).toHaveCount(1);
 
@@ -876,6 +880,7 @@ test("P4 独立 Web 工作台通过正式来源页面预览、导入并读取脱
     await share.getByRole("combobox", { name: "分享范围" }).selectOption("local");
     await share.getByRole("button", { name: "启动分享" }).click();
     await share.getByRole("button", { name: "创建邀请" }).click();
+    await desktop.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
     const invitation = desktop.getByRole("dialog", { name: "Web 邀请链接" });
     const link = await invitation.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
     await invitation.getByRole("button", { name: "完成" }).click();

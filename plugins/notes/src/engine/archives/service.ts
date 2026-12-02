@@ -1,9 +1,24 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path/posix";
-import { errors, fieldNameProblem, fieldValueProblem, normalizeFieldName, RESERVED_FIELD_NAMES, type ArchiveDetailDto, type ArchiveDto, type ArchiveFieldDef, type ArchiveTypeDto, type EventPayload, type EventType } from "@huhu/contracts";
+import {
+  errors,
+  fieldNameProblem,
+  fieldValueProblem,
+  HuhuError,
+  isHuhuError,
+  normalizeFieldName,
+  RESERVED_FIELD_NAMES,
+  type ArchiveDetailDto,
+  type ArchiveDto,
+  type ArchiveFieldDef,
+  type ArchiveTypeDto,
+  type EventPayload,
+  type EventType,
+} from "@huhu/contracts";
 import {
   frontmatterScalarSources,
+  inspectSystemDeletion,
   normalizeRelPath,
   parseFrontmatter,
   parseWikiLinks,
@@ -280,7 +295,20 @@ export class ArchivesService {
     return this.template(typeDir).fields;
   }
 
+  private deletionRevision(dir: string): string | null {
+    try {
+      return inspectSystemDeletion(this.d.files.root, dir).revision;
+    } catch (error) {
+      // A protected descendant or special file blocks trashing the directory, but it can still be read.
+      if (isHuhuError(error) && (error.code === "PERMISSION_DENIED" || error.code === "INVALID_INPUT")) return null;
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "EACCES" || code === "EPERM") return null;
+      throw error;
+    }
+  }
+
   private toArchive(dir: string, typeDir: string, defs: ArchiveFieldDef[]): ArchiveDto & { body: string; version: string | null } {
+    const deletionRevision = this.deletionRevision(dir);
     const idx = `${dir}/${INDEX}`;
     const f = this.readText(idx);
     const fields: Record<string, unknown> = {};
@@ -315,6 +343,7 @@ export class ArchivesService {
       invalidFields: invalid,
       noteId: this.d.notes.noteId(idx),
       updatedAt: iso(stat.mtime),
+      deletionRevision,
       body,
       version: f?.version ?? null,
       ...(f?.text === null ? { encodingIssue: this.encodingIssue(idx) } : {}),
@@ -479,7 +508,14 @@ export class ArchivesService {
     return { path: rel };
   }
 
-  delete(input: string, options: DeletionOptions) {
-    return this.deleteDir(this.archiveDir(input).dir, options);
+  async delete(input: string, options: DeletionOptions & { expectedVersion: string }) {
+    try {
+      return await this.deleteDir(this.archiveDir(input).dir, options);
+    } catch (error) {
+      if (isHuhuError(error) && (error.code === "VERSION_CONFLICT" || error.code === "NOT_FOUND")) {
+        throw new HuhuError(error.code, "档案已变化，请关闭对话框并重新确认删除", error.details ? { details: error.details } : {});
+      }
+      throw error;
+    }
   }
 }

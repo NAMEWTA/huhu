@@ -60,7 +60,7 @@ export function TargetWorkspaceCanvas({
   const [focus, setFocus] = useState<Record<string, string>>({});
   const [zoomByTab, setZoom] = useState<Record<string, string | null>>({});
   const [focusTarget, setFocusTarget] = useState<string>();
-  const [visited, setVisited] = useState<string[]>([]);
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   const [settled, setSettled] = useState<string[]>([]);
   const [launchPosition, setLaunchPosition] = useState<WorkspaceTarget>();
   const [moving, setMoving] = useState<{ tab: string; version: number; pane: PaneLeaf }>();
@@ -168,7 +168,6 @@ export function TargetWorkspaceCanvas({
     settledAttention.current.delete(id);
     setParkPreview(undefined);
     setSettled((items) => items.filter((item) => item !== id));
-    setVisited((items) => [id, ...items.filter((item) => item !== id)].slice(0, 3));
     setLaunchPosition(undefined);
     setLaunchTrigger(undefined);
     setTab(id);
@@ -344,10 +343,8 @@ export function TargetWorkspaceCanvas({
     return selected?.sessionId ? (terminals[selected.sessionId]?.label ?? "目标终端") : "终端";
   }
 
-  const cached = view.layout.tabs
-    .filter(({ id }) => id !== tab?.id && visited.includes(id))
-    .flatMap(({ pane }) => leaves(pane))
-    .slice(0, 8);
+  if (tab && !visited.has(tab.id)) setVisited(new Set([...visited, tab.id]));
+  const cached = view.layout.tabs.filter(({ id }) => id !== tab?.id && visited.has(id)).flatMap(({ pane }) => leaves(pane));
   if (moving && !cached.some(({ id }) => id === moving.pane.id)) cached.push(moving.pane);
   const activePane = tab;
   return (
@@ -396,7 +393,6 @@ export function TargetWorkspaceCanvas({
                   }
                 settledAttention.current.set(item.id, attention);
                 setSettled((items) => [...items, item.id]);
-                setVisited((items) => [item.id, ...items.filter((id) => id !== item.id)].slice(0, 3));
               },
             },
           ]}

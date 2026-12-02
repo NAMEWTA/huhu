@@ -1,5 +1,7 @@
 import { X } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type FormEventHandler, type ReactNode, type RefObject } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type ReactNode, type RefObject } from "react";
+import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
+import { NativeDialogActive } from "./host-ui.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
@@ -36,9 +38,12 @@ const isUnfocused = (active: Element | null, within: HTMLElement) => !active || 
  */
 export function Dialog({ open, title, ariaLabel, description, onClose, children, actions, initialFocusRef, returnFocusRef, testId, className, wide = false, dismissOnBackdrop = false, error, busy = false, onClosed }: DialogProps) {
   const { reduced } = useMotionPolicy();
+  const paneActive = useCrossfadePaneActive();
+  const parentActive = useContext(NativeDialogActive);
+  const active = paneActive && parentActive;
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [present, setPresent] = useState(open);
+  const [present, setPresent] = useState(false);
   const latest = useRef({ onClose, onClosed, busy, reduced, initialFocusRef, returnFocusRef });
   useLayoutEffect(() => {
     latest.current = { onClose, onClosed, busy, reduced, initialFocusRef, returnFocusRef };
@@ -67,11 +72,11 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
       return next;
     };
 
-    if (open) {
+    if (open && active) {
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
       if (!d.open) {
-        invoker.current = latest.current.returnFocusRef?.current ?? d.ownerDocument.activeElement;
+        invoker.current ??= latest.current.returnFocusRef?.current ?? d.ownerDocument.activeElement;
         d.showModal();
         const body = d.querySelector(".hu-modal-body");
         const initial =
@@ -93,6 +98,7 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
 
     if (!d.open) {
       setPresent(false);
+      if (!open) invoker.current = null;
       return;
     }
     const finish = () => {
@@ -104,9 +110,17 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
       setPresent(false);
       const target = invoker.current;
       // 原生 close() 通常已把焦点交还；触发器在 showModal 之前就失焦或被异步替换时补一次，且不抢走用户已转移的焦点。
-      if (target instanceof HTMLElement && target.isConnected && !target.closest("[inert]") && isUnfocused(d.ownerDocument.activeElement, d)) target.focus({ preventScroll: true });
-      latest.current.onClosed?.();
+      if (active && target instanceof HTMLElement && target.isConnected && !target.closest("[inert]") && isUnfocused(d.ownerDocument.activeElement, d)) target.focus({ preventScroll: true });
+      if (!open) {
+        invoker.current = null;
+        latest.current.onClosed?.();
+      }
     };
+    // A native modal can outlive its pane's inert boundary. Release it before the next paint.
+    if (!active) {
+      finish();
+      return;
+    }
     d.setAttribute("data-closing", "");
     // 退出动画期间内容不再接收键盘与指针：Esc 取消之后的 Enter 不能再提交表单或危险操作。
     d.setAttribute("inert", "");
@@ -120,7 +134,7 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
     );
     if (exit.length > 0) void Promise.allSettled(exit.map((animation) => animation.finished)).then(finish);
     else finish();
-  }, [open]);
+  }, [open, active]);
 
   // 播放途中偏好翻转：立刻到终态，退出由 finished 收尾。
   useLayoutEffect(() => {
@@ -175,22 +189,24 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
           : undefined
       }
     >
-      <div className="hu-modal-head">
-        <div>
-          <h2 id={titleId}>{title}</h2>
-          {description ? <p>{description}</p> : null}
+      <NativeDialogActive.Provider value={active && open && present}>
+        <div className="hu-modal-head">
+          <div>
+            <h2 id={titleId}>{title}</h2>
+            {description ? <p>{description}</p> : null}
+          </div>
+          <IconButton icon={X} label="关闭" onClick={request} disabled={busy} />
         </div>
-        <IconButton icon={X} label="关闭" onClick={request} disabled={busy} />
-      </div>
-      <div className="hu-modal-body">
-        {error ? (
-          <p role="alert" className="hu-field-error">
-            {error}
-          </p>
-        ) : null}
-        {children}
-      </div>
-      {actions ? <div className="hu-modal-footer">{actions}</div> : null}
+        <div className="hu-modal-body">
+          {error ? (
+            <p role="alert" className="hu-field-error">
+              {error}
+            </p>
+          ) : null}
+          {children}
+        </div>
+        {actions ? <div className="hu-modal-footer">{actions}</div> : null}
+      </NativeDialogActive.Provider>
     </dialog>
   );
 }

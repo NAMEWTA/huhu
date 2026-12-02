@@ -1242,19 +1242,6 @@
     font-size: 12px;
     color: var(--faint);
   }
-  .shell-notification-popover {
-    position: fixed;
-    right: 24px;
-    top: 110px;
-    width: 370px;
-    max-height: 70vh;
-    overflow: auto;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow-dialog);
-    z-index: 50;
-    border-radius: 12px;
-  }
   .shell-notice-item {
     display: flex;
     align-items: flex-start;
@@ -1271,12 +1258,8 @@
     flex: 1;
   }
   .shell-notice-item strong {
-    font-size: 12px;
-  }
-  .shell-notice-item p {
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 500;
   }
   .shell-notice-dot {
     height: 6px;
@@ -1287,11 +1270,6 @@
   }
   .shell-notice-item.shell-unread .shell-notice-dot {
     background: var(--tag-4);
-  }
-  .shell-popover-footer {
-    padding: 6px;
-    display: flex;
-    justify-content: center;
   }
   .shell-home-scroll {
     padding: 0 28px 0;
@@ -1781,12 +1759,6 @@
     }
   }
   @media (max-width: 700px) {
-    .shell-notification-popover {
-      right: 10px;
-      max-width: calc(100vw - 20px);
-    }
-  }
-  @media (max-width: 700px) {
     .shell-status-bar .row:first-child button:nth-of-type(2) {
       display: none;
     }
@@ -1981,11 +1953,20 @@
   .shell-tiny-status.failed {
     background: var(--danger);
   }
-  .shell-plugin-filter-row {
+  .shell-plugin-filter-row .hu-swipe-tab {
+    padding-inline: 0;
+  }
+  .hu-focus-mode .shell-plugin-v3:has(.shell-plugin-filter-row) {
+    flex-direction: column;
+  }
+  .hu-focus-mode .shell-plugin-v3:has(.shell-plugin-filter-row) > .hu-resource-pane {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 17px;
+    width: auto;
+    flex: none;
+  }
+  .hu-focus-mode .shell-plugin-v3 > .hu-resource-pane:has(.shell-plugin-filter-row) > :not(.hu-swipe-categories),
+  .hu-focus-mode .shell-plugin-v3 > .hu-resource-pane > .hu-swipe-categories > .hu-swipe-viewport {
+    display: none;
   }
   .hu-plugin-detail-top {
     display: flex;
@@ -2700,12 +2681,6 @@
     }
   }
   @media (max-width: 760px) {
-    .shell-plugin-filter-row {
-      gap: 9px;
-      flex-wrap: wrap;
-    }
-  }
-  @media (max-width: 760px) {
     .shell-plugin-meta code {
       font-size: 12px;
     }
@@ -3408,12 +3383,9 @@
   .shell-palette-foot {
     font-size: 12px;
   }
-  .shell-knowledge-file-menu,
-  .shell-notification-popover {
+  .shell-knowledge-file-menu {
     border-radius: 10px;
     box-shadow: var(--shadow-popover);
-  }
-  .shell-knowledge-file-menu {
     padding: 5px;
     border-color: var(--line);
     background: var(--panel);
@@ -3423,26 +3395,8 @@
     border-radius: 6px;
     gap: 9px;
   }
-  .shell-notification-popover {
-    max-width: calc(100vw - 32px);
-  }
-  .shell-notification-popover[data-huhu-popover] {
-    position: relative;
-    inset: auto;
-    max-height: min(70dvh, var(--radix-popover-content-available-height, 70dvh));
-    overflow-y: auto;
-  }
   .shell-notice-item {
     padding: 16px 20px;
-  }
-  .shell-notice-item h3,
-  .shell-notice-item strong {
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .shell-notice-item p {
-    font-size: 12px;
-    line-height: 1.65;
   }
   .shell-storage-ownership {
     padding: 24px;

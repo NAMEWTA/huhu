@@ -63,6 +63,17 @@ async function render(node: ReactNode) {
   });
 }
 const click = (node: Element | null | undefined) => act(async () => (node as HTMLElement).click());
+const fill = (input: HTMLInputElement, value: string) =>
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const pointer = (target: Element, type: string, x: number, y = 0) =>
+  act(() => {
+    const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    Object.assign(event, { pointerId: 1, isPrimary: true });
+    target.dispatchEvent(event);
+  });
 const names = (nodes: Iterable<Element>) => [...nodes].map((node) => node.textContent);
 const local = { kind: "local", path: "/tmp/a.bin" };
 const remote = { kind: "remote", path: "/home/test/a.bin", fileSessionId: "file-session", session: { name: "主机", user: "u", host: "h", port: 22 } };
@@ -99,8 +110,64 @@ test("传输中心：状态筛选胶囊只显示对应任务，行末只有一�
   expect([...center.querySelectorAll("[data-testid='ssh-transfer-row']")].map((node) => node.getAttribute("data-transfer-id"))).toEqual(["done"]);
 });
 
+test("传输分类共用拖动进度，失败批次只链接到当前明细", async () => {
+  data.set("ssh.transfers.list", {
+    canQueue: true,
+    liveLimit: 8,
+    parallel: 2,
+    jobs: [job("failed", "failed", { batchId: "mixed", source: { ...local, path: "/tmp/失败项" } }), job("done", "completed", { batchId: "mixed" }), job("other", "completed", { batchId: "other" })],
+    batches: [
+      { batchId: "mixed", state: "partial", source: local, target: remote, children: ["failed", "done"] },
+      { batchId: "other", state: "completed", source: local, target: remote, children: ["other"] },
+    ],
+  });
+  await render(<TransferCenter onOrigin={() => {}} />);
+  const bar = container.querySelector<HTMLElement>('[aria-label="传输状态"]')!;
+  bar.getBoundingClientRect = () => new DOMRect(0, 0, 400, 40);
+  await pointer(bar, "pointerdown", 100);
+  await pointer(bar, "pointermove", 150);
+  expect(container.querySelector<HTMLElement>(".hu-swipe-indicator")!.style.transform).toBe("translateX(50%)");
+  expect(container.querySelector<HTMLElement>(".hu-swipe-track")!.style.transform).toBe("translateX(-50%)");
+  await pointer(bar, "pointercancel", 150);
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
+  await click(bar.querySelector('[data-value="failed"]'));
+  const panel = container.querySelector('[role="tabpanel"]:not([inert])')!;
+  expect([...panel.querySelectorAll<HTMLElement>('[data-testid="ssh-transfer-batch"]')].map((batch) => batch.dataset.batchId)).toEqual(["mixed"]);
+  const children = panel.querySelectorAll<HTMLButtonElement>(".ssh-transfer-batch li button");
+  expect(children).toHaveLength(1);
+  expect(children[0]!.textContent).toContain("失败项");
+  await click(children[0]);
+  expect(document.activeElement).toBe(panel.querySelector('[data-transfer-id="failed"]'));
+  expect(call).not.toHaveBeenCalled();
+});
+
 const host = { id: "host", name: "回环", host: "127.0.0.1", port: 22, user: "fixture" };
 const rule = { id: "rule", name: "预览", hostId: "host", mode: "local", relay: "ssh", listenPort: 43190, target: { host: "127.0.0.1", port: 5173 }, revision: 3, resume: true, boundTarget: true };
+
+test("新建转发：遮罩和 Esc 保留草稿，保存成功后清空", async () => {
+  data.set("ssh.forwarding.rules.list", []);
+  data.set("ssh.forwarding.runs.list", []);
+  await render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
+  const button = (label: string) => [...container.querySelectorAll("button")].find((node) => node.textContent?.trim() === label)!;
+  const dialog = () => container.querySelector<HTMLDialogElement>("dialog[open]")!;
+  const input = (name: string) => dialog().querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+  const open = () => click(button("新建规则"));
+  await open();
+  await fill(input("name"), "开发转发");
+  await fill(input("targetPort"), "8088");
+  await pointer(dialog(), "pointerdown", -10, -10);
+  expect(dialog()).toBeNull();
+  await open();
+  expect(input("name").value).toBe("开发转发");
+  expect(input("targetPort").value).toBe("8088");
+  await act(() => dialog().dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(call).not.toHaveBeenCalled();
+  await open();
+  await click(button("保存规则"));
+  expect(call).toHaveBeenCalledWith("ssh.forwarding.rules.save", expect.objectContaining({ name: "开发转发", target: { host: "127.0.0.1", port: 8088 } }), { write: true });
+  await open();
+  expect(input("name").value).toBe("");
+});
 
 test("端口转发：每条规则一个启停开关，自动端口、计划、指纹、编辑和删除在行末菜单", async () => {
   data.set("ssh.forwarding.rules.list", [rule]);

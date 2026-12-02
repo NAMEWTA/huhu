@@ -5,6 +5,7 @@ import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ModuleIconsContext, SettingsPagesContext, type ContributionRegistry, type ModuleContribution } from "../contributions.js";
 import { host } from "../settings/host.js";
+import { useOptionalEngine } from "../engine-client/react.js";
 import { useRegionCycle } from "./region-cycle.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
 import { focusOpenedModule } from "./destination-focus.js";
@@ -60,6 +61,13 @@ export interface AppShellProps {
 }
 
 const EMPTY_PANE = "__empty__";
+const isTerminalTab = (id: string) => id === "ssh" || id === "homecli";
+
+function OpenTerminalTab({ ui, id, children }: { ui: StoreApi<UiState>; id: string; children: ReactNode }) {
+  // CrossfadeSwitch can retain its previous node until the exit completes.
+  const open = useStore(ui, (state) => state.openTabs.includes(id));
+  return open ? children : null;
+}
 
 type NavSection = NonNullable<ModuleContribution["sections"]>[number];
 const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stopped: "引擎已停止", crashed: "引擎已停止" } as const;
@@ -68,6 +76,7 @@ const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stoppe
 export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, statusSlot, statusBar, version, search, onOpenTour }: AppShellProps) {
   const { modules, settingsPages } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const s = useStore(ui);
+  const vaultId = useOptionalEngine()?.vaultId;
   const moduleTabId = useId();
   const tabLayout = useMemo(() => ({ layout: s.tabLayout, setLayout: s.setTabLayout }), [s.tabLayout, s.setTabLayout]);
   const moduleTabs = useMemo(
@@ -205,7 +214,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     );
   };
 
-  // Notes stays mounted behind Home and Settings so an open editor survives; every other module exists only while active or while its exit plays.
+  // Keep the Notes editor and open terminal tabs mounted while their panes are hidden.
   const panes: CrossfadePane[] = [];
   if (Notes && engineState === "ready") {
     panes.push({
@@ -217,8 +226,28 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
       ),
     });
   }
-  if (!showNotes) {
-    if (Active && active && engineState === "ready") {
+  if (engineState === "ready") {
+    for (const module of modules) {
+      if (!isTerminalTab(module.id) || !s.openTabs.includes(module.id)) continue;
+      const Terminal = module.component;
+      panes.push({
+        key: module.id,
+        node: (
+          <OpenTerminalTab ui={ui} id={module.id}>
+            <ModuleBoundary moduleId={module.id}>
+              <Terminal
+                active={module.id === active?.id}
+                section={s.sections[module.id] ?? module.sections?.[0]?.id ?? ""}
+                onSection={(id) => s.setSection(module.id, id)}
+                onNavigate={navigate}
+                registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, module.id, guard)}
+              />
+            </ModuleBoundary>
+          </OpenTerminalTab>
+        ),
+      });
+    }
+    if (Active && active && !showNotes && !isTerminalTab(active.id)) {
       panes.push({
         key: active.id,
         node: (
@@ -227,22 +256,23 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
           </ModuleBoundary>
         ),
       });
-    } else if (!active) {
-      panes.push({
-        key: EMPTY_PANE,
-        node: (
-          <EmptyState
-            title="没有打开的功能"
-            hint="选择左侧的模块开始。"
-            action={
-              <button type="button" className="hu-btn" onClick={() => s.setPaletteOpen(true)}>
-                打开功能标签
-              </button>
-            }
-          />
-        ),
-      });
     }
+  }
+  if (!active) {
+    panes.push({
+      key: EMPTY_PANE,
+      node: (
+        <EmptyState
+          title="没有打开的功能"
+          hint="选择左侧的模块开始。"
+          action={
+            <button type="button" className="hu-btn" onClick={() => s.setPaletteOpen(true)}>
+              打开功能标签
+            </button>
+          }
+        />
+      ),
+    });
   }
 
   const shell = (
@@ -465,6 +495,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       ) : null}
                       <div className={`shell-main-body hu-module-${active?.id ?? "none"} hu-module-section-${section}`}>
                         <CrossfadeSwitch
+                          key={engineState === "ready" ? `ready:${vaultId ?? ""}` : "offline"}
                           className="shell-page-surface"
                           role={active ? "tabpanel" : undefined}
                           aria-labelledby={active ? stripTabId(moduleTabId, active.id) : undefined}

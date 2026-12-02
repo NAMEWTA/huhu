@@ -398,11 +398,24 @@ describe("Engine 启动与关闭", () => {
     expect(readFileSync(plan, "utf8")).toBe("见 [[Archives/通讯录/张三丰/]]\n");
     const renamedPath = "Archives/通讯录/张三丰";
     const archived = readFileSync(path.join(dir, renamedPath, "index.md"), "utf8");
-    expect(await call(e.cliToken, "archives.delete", { path: renamedPath + "/" })).toMatchObject({
+    const listed = await call(e.cliToken, "archives.list", { type: "通讯录" });
+    const shown = listed.data.find((item: { path: string }) => item.path === renamedPath + "/");
+    expect(shown.deletionRevision).toEqual(expect.any(String));
+    expect(await call(e.cliToken, "archives.delete", { path: shown.path })).toMatchObject({ error: { code: "INVALID_INPUT" } });
+    const relocated = path.join(dir, "Archives/通讯录/原档案");
+    renameSync(path.join(dir, renamedPath), relocated);
+    mkdirSync(path.join(dir, renamedPath));
+    writeFileSync(path.join(dir, renamedPath, "index.md"), archived);
+    expect(await call(e.cliToken, "archives.delete", { path: shown.path, expectedVersion: shown.deletionRevision })).toMatchObject({ error: { code: "VERSION_CONFLICT" } });
+    expect(moveToSystemTrash).not.toHaveBeenCalled();
+    expect(readFileSync(path.join(relocated, "index.md"), "utf8")).toBe(archived);
+    expect(readFileSync(path.join(dir, renamedPath, "index.md"), "utf8")).toBe(archived);
+    const replacement = await call(e.cliToken, "archives.read", { path: shown.path });
+    expect(await call(e.cliToken, "archives.delete", { path: shown.path, expectedVersion: replacement.data.deletionRevision })).toMatchObject({
       ok: true,
       data: { status: "removed", path: renamedPath, disposition: "trash" },
     });
-    expect(moveToSystemTrash).toHaveBeenCalledExactlyOnceWith({ path: renamedPath, revision: expect.any(String) });
+    expect(moveToSystemTrash).toHaveBeenCalledExactlyOnceWith({ path: renamedPath, revision: replacement.data.deletionRevision });
     expect(existsSync(path.join(dir, renamedPath))).toBe(false);
     expect(readFileSync(path.join(trash, "index.md"), "utf8")).toBe(archived);
   }, 30_000);
