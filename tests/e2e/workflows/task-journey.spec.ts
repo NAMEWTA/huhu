@@ -25,56 +25,28 @@ import type {
 } from "../../../packages/contracts/src/index.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
-import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
 import { patchFrontmatter } from "../../../packages/vault/src/semantic/frontmatter.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { leaves, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { huhuMcpStep, huhuMcpTools, startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
-import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt-inbox.js";
 import { candidatePackage, candidateEnvironment, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { openCandidateDesktop, withFixtureCleanup, withFixtureDeadline } from "../helpers/candidate-desktop.js";
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
-import { openApp, rmTree, root as desktopRoot } from "../helpers/launch.js";
+import { openApp, rmTree } from "../helpers/launch.js";
+import { caller, pauseRules, stopFixtureCore, withTaskCodex, type Call } from "../helpers/task-codex.js";
 
 test.afterAll(disposeCandidate);
 
 type Rule = { id: string; version: string; data: { enabled: boolean; trigger: { preset: string; cron: string } } };
 type Activation = { activationId: string; ruleId: string; trigger: string; scheduledFor: string | null; summary?: { processed: number; skipped: number } };
-type Call = <T>(capability: string, input?: unknown) => Promise<T>;
-
-function caller(page: Page): Call {
-  return async <T>(capability: string, input: unknown = {}) => {
-    const response = (await page.evaluate(
-      async ([cap, payload]) => {
-        const endpoint = await window.huhuHost.engine();
-        const request = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
-          method: "POST",
-          headers: { authorization: `Bearer ${endpoint.token}`, "content-type": "application/json" },
-          body: JSON.stringify({ capability: cap, input: payload, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
-        });
-        return request.json();
-      },
-      [capability, input] as const,
-    )) as CapabilityResult<T>;
-    if (!response.ok) throw new Error(`${capability}: ${response.error.code} ${response.error.message}`);
-    return response.data;
-  };
-}
-
 function schedule(secondsFromNow: number) {
   const at = new Date(Math.ceil((Date.now() + secondsFromNow * 1_000) / 1_000) * 1_000);
   const cron = `${at.getUTCSeconds()} ${at.getUTCMinutes()} ${at.getUTCHours()} * * *`;
   return { at, trigger: { preset: "custom", cron } };
-}
-
-async function pauseRules(call: Call) {
-  for (const rule of await call<Rule[]>("automations.list")) {
-    if (rule.data.enabled) await call("automations.setEnabled", { id: rule.id, enabled: false, expectedVersion: rule.version });
-  }
 }
 
 async function listDispatches(call: Call, taskId: string) {
@@ -93,20 +65,6 @@ async function openRun(page: Page, title: string) {
   const expand = run.getByRole("button", { name: "展开结果", exact: true });
   if (await expand.isVisible()) await expand.click();
   return run;
-}
-
-async function stopFixtureCore(coreBin: string, runtime: string, env: NodeJS.ProcessEnv, vaultId?: string) {
-  let endpoints: string[];
-  if (process.platform === "win32") {
-    if (!vaultId) return;
-    endpoints = [new HerdrCore({ bin: coreBin, vaultId, machineId: machineId(), runtimeDir: runtime }).endpoint];
-  } else {
-    endpoints = (await readdir(runtime)).filter((name) => /^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(name)).map((name) => path.join(runtime, name));
-  }
-  for (const endpoint of endpoints) {
-    const core = fixtureCoreCli(coreBin, { ...env, HC_SESSION: "huhu", HC_SOCKET: endpoint });
-    expect(core("server", "stop").status).toBe(0);
-  }
 }
 
 test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定位受阻子运行", async ({ browserName }, testInfo) => {
@@ -270,7 +228,11 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     const configHome = path.join(runtime, "config");
     await mkdir(path.join(configHome, "huhu"), { recursive: true });
     await writeFile(path.join(configHome, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 1, retained: 2 }));
-    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HOMECLI_HC_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome }, undefined, process.env["HUHU_C01_DESKTOP_APP"]);
+    desktop = await openApp(
+      { HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HOMECLI_HC_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome, WAYLAND_DISPLAY: undefined },
+      undefined,
+      process.env["HUHU_C01_DESKTOP_APP"],
+    );
     const { app, page } = desktop;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 600));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -784,6 +746,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
     HUHU_CODEX_DISPATCH_HOME: providerHome,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
+  delete env.WAYLAND_DISPLAY;
   for (const key of ["HUHU_HOMECLI_HC_BIN", "HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE"]) delete env[key];
   let coreBin: string | undefined;
   let vaultId: string | undefined;
@@ -1060,6 +1023,7 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
     HUHU_CODEX_DISPATCH_HOME: providerHome,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
+  delete env.WAYLAND_DISPLAY;
   delete env["HUHU_HOMECLI_HC_BIN"];
   delete env["HC_TERMINAL_ID"];
   type Space = { id: string; name: string };
@@ -1360,63 +1324,6 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     ["删除独立数据包目录", () => rmTree(sandbox)],
   ]);
 });
-
-async function withTaskCodex(
-  step: NonNullable<NonNullable<Parameters<typeof startCodexResponsesFixture>[0]>["step"]>,
-  exercise: (fixture: { desktop: { page: Page; vault: string }; call: Call; responses: Awaited<ReturnType<typeof startCodexResponsesFixture>>; root: string; gate: string; env: NodeJS.ProcessEnv }) => Promise<void>,
-) {
-  const binary = process.env["HUHU_CODEX_DISPATCH_BIN"];
-  test.skip(process.platform !== "linux" || !binary, "需要 Linux 固定版本的受控 Codex。");
-  const root = await realpath(await mkdtemp(path.join(tmpdir(), "huhu-task-journey-")));
-  const home = path.join(root, "provider");
-  const config = path.join(root, "config");
-  const vault = path.join(root, "vault");
-  const userData = path.join(root, "desktop");
-  const runtime = path.join(root, "runtime");
-  const gate = path.join(root, "ack");
-  for (const directory of [home, vault, userData, runtime, gate]) await mkdir(directory, { mode: 0o700 });
-  await mkdir(path.join(config, "huhu"), { recursive: true });
-  await writeFile(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 2, retained: 8 }));
-  const provider = await realpath(binary!);
-  const coreBin = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
-  const responses = await startCodexResponsesFixture({ step });
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    HUHU_VAULT: vault,
-    HUHU_HOMECLI_HC_BIN: coreBin,
-    HUHU_CODEX_DISPATCH_HOME: home,
-    HUHU_CODEX_DISPATCH_BIN: provider,
-    XDG_CONFIG_HOME: config,
-    XDG_RUNTIME_DIR: runtime,
-    HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
-  };
-  for (const key of ["HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE"]) delete env[key];
-  let app: ElectronApplication | undefined;
-  let vaultId: string | undefined;
-  try {
-    await writeFile(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
-    app = await electron.launch({ args: [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`], env: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)) });
-    const page = await app.firstWindow();
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const call = caller(page);
-    ({ id: vaultId } = await call<{ id: string }>("vault.info"));
-    await pauseRules(call);
-    const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
-    await call("homecli.runtime.settings.update", {
-      ...settings,
-      expectedRevision: settings.revision,
-      agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } } },
-    });
-    await exercise({ desktop: { page, vault }, call, responses, root, gate, env });
-  } finally {
-    await withFixtureCleanup(async () => {}, [
-      ["关闭桌面", () => app?.close()],
-      ["关闭隔离 Core", () => stopFixtureCore(coreBin, runtime, env, vaultId)],
-      ["关闭回环模型", () => responses.close()],
-      ["清理受控资料目录", () => rmTree(root)],
-    ]);
-  }
-}
 
 async function publishTaskEcho(call: Call, url: string, namespace: string) {
   const source = await call<McpSource>("mcp.sources.create", {

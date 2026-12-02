@@ -732,8 +732,11 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await add.getByLabel("显示名称").fill("三步邮箱");
     await next.click();
     await expect(step).toHaveText("2/3 验证连接");
-    await expect(verify).toBeVisible();
-    await expect(add.getByRole("button", { name: "保存邮箱" })).toBeDisabled();
+    await expect(verify).toBeEnabled();
+    await expect(add.getByRole("button", { name: "保存邮箱", exact: true })).toHaveCount(0);
+    await expect(add.locator('[data-step="folders"]')).toHaveAttribute("inert", "");
+    await expect(add.getByRole("group", { name: "3/3 选择文件夹", exact: true })).toHaveCount(0);
+    await expect(sidebar.getByTestId("mail-account-row")).toHaveCount(0);
     await verify.click();
     await expect(step).toHaveText("3/3 选择文件夹");
 
@@ -769,7 +772,7 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
   const first = await openImapFixture({ message: source("first-account") });
   const second = await openImapFixture({ message: source("second-account"), beforeSource: () => pending.promise });
   try {
-    const { page, close } = await openApp();
+    const { app, page, close } = await openApp();
     try {
       await page.setViewportSize({ width: 1500, height: 950 });
       const call = await desktopMailCalls(page);
@@ -858,6 +861,7 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
 
       const workspace = page.getByTestId("mail-workspace");
       const mailPane = page.getByTestId("mail-pane");
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setMinimumSize(400, 600));
       const resizeMail = async (width: number) => {
         const viewport = page.viewportSize()!;
         const current = (await workspace.boundingBox())!.width;

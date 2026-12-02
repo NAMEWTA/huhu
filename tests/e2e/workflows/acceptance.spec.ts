@@ -5,8 +5,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { TaskDto } from "../../../packages/contracts/src/index.js";
+import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import { openApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
 import { openAgentHistory } from "../helpers/homecli-tools.js";
+import type { PendingCapture } from "../helpers/inbox-task.js";
+import { withTaskCodex } from "../helpers/task-codex.js";
 import { treeFileRows, treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 
@@ -1406,7 +1410,7 @@ test("能力网关：逐项即时保存，批量预览遇版本冲突可刷新�
   }
 });
 
-test("任务详情：提前派遣先核对原目标，不可用时重开仍显示原派遣", async () => {
+test("任务详情：提前派遣预检拒绝不可用目标，不生成派遣记录或会话", async () => {
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -1437,14 +1441,20 @@ test("任务详情：提前派遣先核对原目标，不可用时重开仍显�
     expect((await call("tasks.dispatch.list", { taskId })).data).toEqual([]);
     await button.click();
     await dialog.getByRole("button", { name: "确认提前派遣" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(detail.getByRole("region", { name: "Agent 派遣", exact: true }).getByRole("alert")).toHaveText("所选会话已失效或无法使用");
     const managed = detail.getByTestId("managed-task-run");
-    await expect(managed).toContainText("原会话未连接或已不可用", { timeout: 12_000 });
-    const rows = (await call("tasks.dispatch.list", { taskId })).data as { runId: string; overriddenAvailableAt: string; state: string }[];
-    expect(rows).toMatchObject([{ state: "blocked", overriddenAvailableAt: "2099-11-21T09:00:00.000Z" }]);
+    await expect(managed).toHaveCount(0);
+    expect(await call("tasks.dispatch.list", { taskId })).toMatchObject({ ok: true, data: [] });
+    expect(await call("homecli.sessions.list", { spaceId })).toMatchObject({ ok: true, data: [] });
     await detail.getByRole("button", { name: "关闭任务详情", exact: true }).click();
     await task.click();
-    await expect(detail.getByTestId("managed-task-run")).toHaveAttribute("data-run-id", rows[0]!.runId);
-    expect((await call("homecli.sessions.list", { spaceId })).data).toEqual([]);
+    await expect(button).toBeEnabled();
+    await expect(managed).toHaveCount(0);
+    expect(await call("tasks.read", { id: taskId })).toMatchObject({
+      ok: true,
+      data: { status: "open", availableAt: "2099-11-21T09:00:00.000Z", execution: { target: { mode: "existing", sessionId: "fixture-missing-original-session" } } },
+    });
   } finally {
     await close();
   }
@@ -1491,7 +1501,7 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await expect(later).toBeChecked();
     await calendar.getByRole("button", { name: "完成" }).click();
     await editor.getByRole("button", { name: "保存跟进" }).click();
-    await expect(section.getByRole("status")).toHaveText("一次性跟进已保存。");
+    await expect(section.getByText("一次性跟进已保存。", { exact: true })).toBeVisible();
     const first = (await call("automations.followUps.get", { taskId })).data;
     expect(first).toMatchObject({ taskId, state: "scheduled", scheduledFor: "2099-11-01T06:30:00.000Z" });
     await section.getByRole("button", { name: "改期", exact: true }).click();
@@ -1514,57 +1524,75 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
 });
 
 test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务详情留下同一笔受控派遣", async () => {
-  const { page, vault, close } = await openApp();
-  try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const call = await caller(page);
-    expect((await call("inbox.capture", { title: "整理研究资料", body: "把本周的研究笔记整理成摘要" })).ok).toBe(true);
-    const spaces = (await call("homecli.workspaces.local.list")).data as { id: string }[];
-    expect(spaces.length).toBeGreaterThan(0);
-    const spaceId = spaces[0]!.id;
-    const created = await call("tasks.create", {
-      title: "整理研究资料",
-      type: "agent",
-      body: "把本周的研究笔记整理成摘要",
-      execution: { spaceId, target: { mode: "existing", sessionId: "fixture-missing-automation-target" } },
-    });
-    expect(created.ok).toBe(true);
-    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByTestId("rule-new").click();
-    await page.getByLabel("规则名称").fill("处理 Agent 任务");
-    await page.getByTestId("rule-kind").selectOption("agent_tasks");
-    await page.getByRole("button", { name: "创建", exact: true }).click();
-    await page.getByTestId("rule-row").first().click();
-    await page.getByRole("button", { name: "立即运行" }).click();
-    await page
-      .getByRole("button", { name: /激活记录/ })
-      .first()
-      .click();
-    await expect(page.getByTestId("activation-row")).toHaveCount(1);
-    await expect.poll(async () => (await call("automations.activations")).data).toMatchObject([{ activationId: expect.stringMatching(/^inv-/), summary: { processed: 1 } }]);
-    await expect(page.getByTestId("activation-row")).toContainText("处理 1");
-    const taskId = created.data.id as string;
-    const rows = (await call("tasks.dispatch.list", { taskId })).data as { dispatchId: string; runId: string }[];
-    expect(rows).toMatchObject([{ dispatchId: expect.stringMatching(/^scan-/) }]);
-    await page.getByRole("button", { name: "运行", exact: true }).click();
-    const listedRun = page.getByRole("button", { name: "整理研究资料", exact: true });
-    await listedRun.click();
-    const drawer = page.getByRole("dialog", { name: "整理研究资料" });
-    await expect(drawer.locator("[data-run-id]")).toHaveAttribute("data-run-id", rows[0]!.runId);
-    await expect(drawer).toContainText("原会话未连接或已不可用", { timeout: 12_000 });
-    await page.keyboard.press("Escape");
-    await expect(listedRun).toBeFocused();
-    await listedRun.click();
-    await drawer.getByRole("button", { name: "打开原任务" }).click();
-    const row = page.getByTestId("managed-task-run");
-    await expect(row).toContainText("原会话未连接或已不可用");
-    await expect(row).toHaveAttribute("data-run-id", rows[0]!.runId);
-    expect((await call("tasks.read", { id: taskId })).data.status).toBe("open");
-    expect((await call("homecli.sessions.list", { spaceId })).data).toEqual([]);
-    expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
-  } finally {
-    await close();
-  }
+  test.setTimeout(100_000);
+  const title = "整理研究资料";
+  const ruleTitle = "处理 Agent 任务";
+  const result = "研究资料已由回环夹具整理";
+  await withTaskCodex(
+    () => ({ result }),
+    async ({ desktop: { page, vault }, call, responses }) => {
+      const capture = await call<PendingCapture>("inbox.capture", { title, body: "把本周的研究笔记整理成摘要" });
+      const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+      const converted = await call<{ id: string; status: string; result: { kind: string; id: string } }>("inbox.convert", {
+        id: capture.id,
+        expectedVersion: capture.version,
+        target: "task",
+        fields: { title, body: capture.body, type: "agent", execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" } } },
+      });
+      expect(converted).toMatchObject({ id: capture.id, status: "processed", result: { kind: "task", id: expect.any(String) } });
+      const taskId = converted.result.id;
+      const runs = () => call<TaskDispatchView[]>("tasks.dispatch.list", { taskId });
+
+      await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+      await page.getByTestId("rule-new").click();
+      await page.getByLabel("规则名称").fill(ruleTitle);
+      await page.getByTestId("rule-kind").selectOption("agent_tasks");
+      await page.getByRole("button", { name: "创建", exact: true }).click();
+      await page.getByTestId("rule-row").filter({ hasText: ruleTitle }).click();
+      await page.getByRole("button", { name: "立即运行" }).click();
+      await page
+        .getByRole("button", { name: /激活记录/ })
+        .first()
+        .click();
+      await expect(page.getByTestId("activation-row")).toHaveCount(1);
+      await expect.poll(() => call("automations.activations")).toMatchObject([{ activationId: expect.stringMatching(/^inv-/), summary: { processed: 1 } }]);
+      await expect(page.getByTestId("activation-row")).toContainText("处理 1");
+      const rows = await runs();
+      expect(rows).toMatchObject([{ dispatchId: expect.stringMatching(/^scan-/) }]);
+      const { runId } = rows[0]!;
+
+      await page.getByRole("button", { name: "运行", exact: true }).click();
+      const listedRun = page.getByRole("button", { name: title, exact: true });
+      await listedRun.click();
+      const dialog = page.getByRole("dialog", { name: title, exact: true });
+      await expect(dialog.locator("[data-run-id]")).toHaveAttribute("data-run-id", runId);
+      await expect(dialog.getByTestId("managed-run-result")).toContainText(result, { timeout: 45_000 });
+      await page.keyboard.press("Escape");
+      await expect(listedRun).toBeFocused();
+      await listedRun.click();
+      await dialog.getByRole("button", { name: "打开原任务" }).click();
+      const row = page.getByTestId("managed-task-run");
+      await expect(row).toHaveAttribute("data-run-id", runId);
+      await expect(row.getByTestId("managed-run-result")).toContainText(result);
+      const task = await call<TaskDto>("tasks.read", { id: taskId });
+      expect(task).toMatchObject({ status: "open", origin: { kind: "inbox", captureId: capture.id } });
+      expect(task.comments.filter(({ event }) => event === "result")).toMatchObject([{ run: runId, body: result, session: expect.any(String) }]);
+      const sessionId = task.comments.find(({ event }) => event === "result")!.session;
+      expect(await call("homecli.sessions.list", { spaceId: space!.id })).toMatchObject([{ id: sessionId }]);
+
+      const rules = await call<{ id: string; version: string; data: { title: string } }[]>("automations.list");
+      const rule = rules.find(({ data }) => data.title === ruleTitle)!;
+      const intentId = randomUUID();
+      const again = () => call("automations.runNow", { id: rule.id, expectedVersion: rule.version, intentId });
+      const repeat = await again();
+      expect(repeat).toMatchObject({ summary: { processed: 0 } });
+      expect(await again()).toEqual(repeat);
+      expect(await runs()).toMatchObject([{ runId, dispatchId: rows[0]!.dispatchId }]);
+      expect(responses.requests).toHaveLength(1);
+      expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
+    },
+    { requireProvider: true },
+  );
 });
 
 test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换 Vault", async () => {

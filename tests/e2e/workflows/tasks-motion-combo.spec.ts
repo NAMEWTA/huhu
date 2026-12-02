@@ -161,7 +161,7 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与 Inbo
     expect((await graph()).edges).toEqual([]);
     expect(await read(dependent.id)).toMatchObject({ id: dependent.id, folderId: keep.id, prerequisiteIds: [], readiness: "ready" });
     expect((await call<TaskFolderTree>(page, "tasks.folders.list", {})).folders.map(({ id }) => id)).toEqual([keep.id]);
-    await receipt.getByRole("button", { name: "关闭", exact: true }).click();
+    await receipt.locator(".hu-modal-footer").getByRole("button", { name: "关闭", exact: true }).click();
     await go("next");
     await expect(row(dependent.id)).toBeVisible();
 

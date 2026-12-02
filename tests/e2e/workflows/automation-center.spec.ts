@@ -17,6 +17,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { observeTaskQuit } from "../helpers/perf-diagnostics.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
+import { withTaskCodex } from "../helpers/task-codex.js";
 
 const listPlans = (page: Page) => call<{ plans: PlanSummary[] }>(page, "automations.plans.list", {});
 const readPlan = (page: Page, planId: string) => call<PlanSummary | null>(page, "automations.plans.read", { planId });
@@ -888,51 +889,73 @@ test("AW3：保存请求在途时退出不被取消，响应返回后桌面进�
 });
 
 test("任务解锁至自动派发仅受理一次", async () => {
-  const { page, close } = await openApp();
-  try {
-    await engineReady(page);
-    const before = await call<TaskDto>(page, "tasks.create", { title: "核对扫描所需资料" });
-    const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
-    const task = await call<TaskDto>(page, "tasks.create", {
-      title: "验证解锁后的派发",
-      body: "只发布给指定的夹具会话",
-      type: "agent",
-      tags: ["unlock-once"],
-      prerequisiteIds: [before.id],
-      execution: { spaceId: space!.id, target: { mode: "existing", sessionId: "fixture-closed-session" } },
-    });
-    const draft = await call<{ id: string; version: string }>(page, "automations.create", {
-      title: "解锁后扫描",
-      trigger: { preset: "custom", cron: "0 0 1 1 *" },
-      action: { kind: "agent", input: { source: "tasks", tags: ["unlock-once"], includeUnscheduled: true } },
-    });
-    const preview = () => call<{ candidates: { taskId: string }[]; skipped: { taskId: string; detail?: string }[] }>(page, "automations.preview", { id: draft.id, expectedVersion: draft.version });
-    const runs = () => call<{ dispatchId: string; runId: string }[]>(page, "tasks.dispatch.list", { taskId: task.id });
-    const run = (intentId: string) => call<{ activationId: string; summary: { processed: number } }>(page, "automations.runNow", { id: draft.id, expectedVersion: draft.version, intentId });
-    expect(await preview()).toMatchObject({ candidates: [], skipped: expect.arrayContaining([expect.objectContaining({ taskId: task.id, detail: expect.stringContaining("等待前置") })]) });
-    expect(await run(randomUUID())).toMatchObject({ summary: { processed: 0 } });
-    expect(await runs()).toEqual([]);
+  test.setTimeout(100_000);
+  const title = "验证解锁后的派发";
+  const result = "解锁后的任务只运行一轮";
+  await withTaskCodex(
+    () => ({ result }),
+    async ({ desktop: { page }, call, responses }) => {
+      const before = await call<TaskDto>("tasks.create", { title: "核对扫描所需资料" });
+      const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+      const task = await call<TaskDto>("tasks.create", {
+        title,
+        body: "把已解锁的任务交给本地夹具",
+        type: "agent",
+        tags: ["unlock-once"],
+        prerequisiteIds: [before.id],
+        execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" } },
+      });
+      const draft = await call<{ id: string; version: string }>("automations.create", {
+        title: "解锁后扫描",
+        trigger: { preset: "custom", cron: "0 0 1 1 *" },
+        action: { kind: "agent", input: { source: "tasks", tags: ["unlock-once"], includeUnscheduled: true } },
+      });
+      const preview = () => call<{ candidates: { taskId: string }[]; skipped: { taskId: string; detail?: string }[] }>("automations.preview", { id: draft.id, expectedVersion: draft.version });
+      const runs = () => call<{ dispatchId: string; runId: string }[]>("tasks.dispatch.list", { taskId: task.id });
+      const run = (intentId: string) => call<{ activationId: string; summary: { processed: number } }>("automations.runNow", { id: draft.id, expectedVersion: draft.version, intentId });
+      expect(await preview()).toMatchObject({ candidates: [], skipped: expect.arrayContaining([expect.objectContaining({ taskId: task.id, detail: expect.stringContaining("等待前置") })]) });
+      expect(await run(randomUUID())).toMatchObject({ summary: { processed: 0 } });
+      expect(await runs()).toEqual([]);
+      expect(responses.requests).toHaveLength(0);
 
-    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
-    const row = page.getByTestId("task-row").filter({ has: page.getByRole("button", { name: "打开任务 核对扫描所需资料" }) });
-    await row.getByTestId("task-status").click();
-    await expect.poll(async () => (await call<TaskDto>(page, "tasks.read", { id: before.id })).status, { timeout: 10_000 }).toBe("completed");
-    expect((await preview()).candidates).toMatchObject([{ taskId: task.id }]);
+      const rail = page.getByRole("navigation", { name: "功能图标栏" });
+      await rail.getByRole("button", { name: "任务", exact: true }).click();
+      const row = page.getByTestId("task-row").filter({ has: page.getByRole("button", { name: "打开任务 核对扫描所需资料" }) });
+      await row.getByTestId("task-status").click();
+      await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: before.id })).status, { timeout: 10_000 }).toBe("completed");
+      expect((await preview()).candidates).toMatchObject([{ taskId: task.id }]);
 
-    const key = randomUUID();
-    const first = await run(key);
-    expect(first.summary.processed).toBe(1);
-    expect(await run(key)).toEqual(first);
-    expect(await run(randomUUID())).toMatchObject({ summary: { processed: 0 } });
-    const [dispatch] = await runs();
-    expect(await runs()).toHaveLength(1);
-    expect(await call(page, "automations.activations.dispatches", { ruleId: draft.id, activationId: first.activationId })).toMatchObject({
-      dispatches: [{ taskId: task.id, dispatchId: dispatch!.dispatchId, runId: dispatch!.runId, state: "accepted" }],
-    });
-    expect((await call<TaskDto>(page, "tasks.read", { id: task.id })).status).toBe("open");
-  } finally {
-    await close();
-  }
+      const key = randomUUID();
+      const first = await run(key);
+      expect(first.summary.processed).toBe(1);
+      expect(await run(key)).toEqual(first);
+      const dispatches = await runs();
+      expect(dispatches).toHaveLength(1);
+      const { dispatchId, runId } = dispatches[0]!;
+      expect(await call("automations.activations.dispatches", { ruleId: draft.id, activationId: first.activationId })).toMatchObject({
+        dispatches: [{ taskId: task.id, dispatchId, runId, state: "accepted" }],
+      });
+
+      await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
+      const detail = page.getByTestId("task-detail");
+      const managed = detail.getByTestId("managed-task-run");
+      await expect(managed).toHaveAttribute("data-run-id", runId);
+      await managed.getByRole("button", { name: "展开结果", exact: true }).click();
+      await expect(managed.getByTestId("managed-run-result")).toContainText(result, { timeout: 45_000 });
+      expect(await run(randomUUID())).toMatchObject({ summary: { processed: 0 } });
+      expect(await runs()).toMatchObject([{ dispatchId, runId }]);
+      expect(await call<TaskDto>("tasks.read", { id: task.id })).toMatchObject({ status: "open", completedAt: null });
+
+      await rail.getByRole("button", { name: "自动化", exact: true }).click();
+      await page.getByRole("button", { name: "运行", exact: true }).click();
+      await page.getByTestId("run-row").getByRole("button", { name: title, exact: true }).click();
+      const runDetail = page.getByTestId("run-detail");
+      await expect(runDetail.locator("[data-run-id]")).toHaveAttribute("data-run-id", runId);
+      await expect(runDetail.getByTestId("managed-run-result")).toContainText(result);
+      expect(responses.requests).toHaveLength(1);
+    },
+    { requireProvider: true },
+  );
 });
 
 test("任务月历选日创建和统一提醒", async () => {
