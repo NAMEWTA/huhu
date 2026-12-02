@@ -787,7 +787,7 @@ test("旧提醒候选取消，评论效果中断后按原发生核实", async ()
         target: { kind: "task", id: task.id },
         effect: "comment",
         everySeconds: 1,
-        condition: { kind: "threshold", status: "not_started", seconds: 1 },
+        condition: { kind: "threshold", status: "open", seconds: 1 },
         repeat: false,
         intentId: observe,
       },
@@ -822,7 +822,7 @@ test("旧提醒候选取消，评论效果中断后按原发生核实", async ()
       if (client === page) await panel.getByRole("button", { name: "重新读取原发生" }).click();
       await expect(panel).toContainText("写入任务评论 · 已完成");
     }
-    expect(await comments()).toMatchObject([{ id: expect.any(String), body: "观察后的原评论：未开始" }]);
+    expect(await comments()).toMatchObject([{ id: expect.any(String), body: "观察后的原评论：未完成" }]);
     await expect.poll(Date.now, { timeout: 12_000 }).toBeGreaterThan(Date.parse(oldSlot));
     expect(await call(page, "automations.plans.readOccurrence", { occurrenceId: oldOccurrence })).toBeNull();
     expect((await call<{ title: string }[]>(page, "notifications.list", {})).map(({ title }) => title)).not.toContain("任务提醒：提醒与评论的原任务");

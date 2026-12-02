@@ -57,10 +57,7 @@ export async function createScaleVault(root: string, o: ScaleOptions = {}): Prom
   // 任务经服务写入；操作日志放在 Vault 之外，不污染被测目录
   await withTaskSeeder(root, async (service) => {
     for (let i = 0; i < tasks; i++) {
-      await service.create(
-        { title: `任务 ${i} ${WORDS[i % WORDS.length]}`, type: "human", body: `任务正文 ${i}`, tags: [WORDS[i % WORDS.length] as string], due: null, project: `项目${i % 20}`, execution: null, reminders: [] },
-        { kind: "desktop" },
-      );
+      await service.create({ title: `任务 ${i} ${WORDS[i % WORDS.length]}`, type: "human", body: `任务正文 ${i}`, tags: [WORDS[i % WORDS.length] as string], due: null, project: `项目${i % 20}`, execution: null }, { kind: "desktop" });
     }
   });
   // 档案 = Archives/<类型>/<名称>/ 下的文件夹笔记：类型的 index.md 是字段模板，档案的 index.md 存字段值

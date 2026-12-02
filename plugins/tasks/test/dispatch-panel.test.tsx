@@ -21,7 +21,10 @@ const fixture = vi.hoisted(() => ({
 vi.mock("@huhu/workbench", () => ({
   useEngine: () => ({ call: fixture.call, vaultId: "fixture", endpoint: { token: "desktop-fixture" } }),
   useQueryClient: () => fixture.queries,
-  useCapability: (name: string) => ({ data: name === "tasks.dispatch.resources" ? fixture.resources : fixture.mcpCatalogs[name], refetch: fixture.refetch }),
+  useCapability: (name: string) => ({
+    data: name === "tasks.dispatch.resources" ? fixture.resources : name === "tasks.dispatch.summaries" ? [{ state: "dispatched", occupied: false }] : fixture.mcpCatalogs[name],
+    refetch: fixture.refetch,
+  }),
   createRequestId: () => "intent-fixture",
 }));
 vi.mock("../src/ui/compact.js", () => ({ TaskRunMarkdownView: () => null }));
@@ -35,7 +38,7 @@ const task: TaskDto = {
   title: "任务",
   body: "工作内容",
   type: "agent",
-  status: "in_progress",
+  status: "open",
   completedAt: null,
   due: null,
   availableAt: null,
@@ -49,7 +52,6 @@ const task: TaskDto = {
   createdAt: at,
   updatedAt: at,
   problems: [],
-  reminders: [],
   dispatchBlockers: [],
   comments: [
     { id: "summary", at, source: "human", body: "首轮摘要" },

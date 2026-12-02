@@ -9,7 +9,7 @@ export type TaskDispatchWindow = z.infer<typeof TaskDispatchWindowSchema>;
 
 /** 自动化只有三类动作：agent（输入来自任务或一条提示词）、terminal（运行命令）、reminder（提醒或建任务）。 */
 export const AgentInputSchema = z.discriminatedUnion("source", [
-  /** 扫描 type=agent、status=not_started 的任务；`tags` 是全部匹配的标签筛选（空表示不限）。 */
+  /** 扫描 type=agent、status=open 的任务；`tags` 是全部匹配的标签筛选（空表示不限）。 */
   z.object({
     source: z.literal("tasks"),
     tags: z.array(z.string()).default([]),

@@ -441,7 +441,10 @@ describe("CLI", () => {
     const id = (created2.out.data as { id: string }).id;
     const done = await run1("tasks", "status", id, "completed");
     expect(done.code).toBe(0);
-    expect((done.out.data as { status: string }).status).toBe("completed");
+    expect(done.out.data).toMatchObject({ status: "completed", completedAt: expect.any(String) });
+    const reopened = await run1("tasks", "status", id, "open");
+    expect(reopened.code).toBe(0);
+    expect(reopened.out.data).toMatchObject({ id, status: "open", completedAt: null });
     // 不可开放的能力永远不能被网关开放
     const bad = await fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
       method: "POST",
@@ -464,7 +467,7 @@ describe("CLI", () => {
     const cap = await run1("inbox", "capture", "--title", "来自命令行");
     expect(cap.code).toBe(0);
     expect((cap.out.data as { source: string }).source).toBe("cli");
-    expect((await run1("tasks", "list", "--status", "not_started,in_progress", "--tag", "周报")).code).toBe(0);
+    expect((await run1("tasks", "list", "--status", "open", "--tag", "周报")).code).toBe(0);
     expect((await run1("notes", "list")).code).toBe(0);
   });
   test("旧服务命令已移除，停用 HTTP MCP 后普通 CLI 仍可读取 Vault", async () => {

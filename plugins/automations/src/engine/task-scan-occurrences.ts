@@ -61,7 +61,7 @@ function rejection(error: unknown): { reason: string; detail: string; blockingRu
   if (!isHuhuError(error)) return null;
   if (error.code === "NOT_FOUND") return { reason: "task-not-found", detail: error.message };
   const reason = error.details?.reason;
-  if (reason !== "task_occupied" && reason !== "stale_input" && reason !== "task_unavailable" && reason !== "not_due" && reason !== "expired") return null;
+  if (reason !== "task_occupied" && reason !== "task_already_submitted" && reason !== "stale_input" && reason !== "task_unavailable" && reason !== "not_due" && reason !== "expired") return null;
   const runId = error.details?.runId;
   return { reason, detail: error.message, ...(typeof runId === "string" && { blockingRunId: runId }) };
 }

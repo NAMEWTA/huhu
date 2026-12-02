@@ -6,7 +6,20 @@ import type { AddressInfo } from "node:net";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { isHuhuError, newId, PlanWriteResultSchema, TaskPatchSchema, TaskWritableSchema, toJsonSchema, type ExecutionBinding, type ExecutionReceipt, type PlanSummary, type PlanWrite, type TaskDto } from "@huhu/contracts";
+import {
+  isHuhuError,
+  newId,
+  PlanWriteResultSchema,
+  TaskPatchSchema,
+  TaskWritableSchema,
+  toJsonSchema,
+  type ExecutionBinding,
+  type ExecutionReceipt,
+  type PlanSummary,
+  type PlanWrite,
+  type TaskDispatchSummary,
+  type TaskDto,
+} from "@huhu/contracts";
 import { executionReceiptIdentity } from "@huhu/contracts/execution-receipt/engine";
 import { importPackage, machineId, VaultFiles, versionOf } from "@huhu/vault";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
@@ -297,7 +310,7 @@ test("Human、缺配 Agent 和显式已有会话在重启后可读，保存或�
   mkdirSync(path.join(root, "Notes"), { recursive: true });
   writeFileSync(path.join(root, "Notes/reference.md"), "# 测试引用\n");
   const human = await call<TaskDto>(engine, "tasks.create", { title: "默认人工任务" });
-  expect(human).toMatchObject({ ok: true, data: { type: "human", status: "not_started", origin: { kind: "desktop" }, execution: null } });
+  expect(human).toMatchObject({ ok: true, data: { type: "human", status: "open", origin: { kind: "desktop" }, execution: null } });
   const spaces = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   const spaceId = spaces.data[0]!.id;
   const agent = await call<TaskDto>(engine, "tasks.create", {
@@ -306,7 +319,7 @@ test("Human、缺配 Agent 和显式已有会话在重启后可读，保存或�
     body: "请查 [[Notes/reference.md]] 和 [[Notes/]]",
     execution: { provider: "codex", model: "fixture-model", effort: "high", fast: true },
   });
-  expect(agent).toMatchObject({ ok: true, data: { type: "agent", status: "not_started", execution: { spaceId: null, provider: "codex", model: "fixture-model", effort: "high", fast: true, target: { mode: "new" } } } });
+  expect(agent).toMatchObject({ ok: true, data: { type: "agent", status: "open", execution: { spaceId: null, provider: "codex", model: "fixture-model", effort: "high", fast: true, target: { mode: "new" } } } });
   expect(agent.data.dispatchBlockers).toContain("没有选择工作目录（Space）");
   expect(readFileSync(path.join(root, agent.data.path), "utf8")).toMatch(/target:\n +mode: new/);
   const noConfig = await call<TaskDto>(engine, "tasks.create", { title: "未配置 Agent", type: "agent" });
@@ -351,7 +364,7 @@ test("Human、缺配 Agent 和显式已有会话在重启后可读，保存或�
     data: {
       id: agent.data.id,
       type: "agent",
-      status: "not_started",
+      status: "open",
       body: agent.data.body,
       execution: agent.data.execution,
       inputHash: agent.data.inputHash,
@@ -503,9 +516,104 @@ function submitReceipt(engine: RunningEngine, receipt: ExecutionReceipt) {
   return engine.dispatcher.call("plugin:homecli", { capability: "tasks.receipts.consume", input: receipt, requestId: randomUUID(), idempotencyKey: receipt.receiptId });
 }
 
+function summaries(engine: RunningEngine, ...tasks: TaskDto[]) {
+  return call<TaskDispatchSummary[]>(engine, "tasks.dispatch.summaries", {
+    inputs: tasks.map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash })),
+  });
+}
+
+test("排队、发送未知与迟到回执沿用原运行，完成和重开只改待办状态", async () => {
+  const root = tempVault();
+  let engine = await start(root, true);
+  const task = await createDispatchable(engine);
+  const unsent = { state: "unsubmitted", occupied: false, occupiedByOtherInput: false };
+  expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [unsent] });
+  const run = await acceptDispatch(engine, intent(task));
+  expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [{ state: "queued", occupied: true }] });
+  const setStatus = (task: TaskDto, status: TaskDto["status"]) => call<TaskDto>(engine, "tasks.setStatus", { id: task.id, expectedVersion: task.version, status });
+  const { data: doneQueued } = await setStatus(task, "completed");
+  const { data: openQueued } = await setStatus(doneQueued, "open");
+  expect(openQueued).toMatchObject({ status: "open", completedAt: null, inputRevision: task.inputRevision });
+  await stop(engine);
+  const fake = executor();
+  let release!: () => void;
+  const sending = new Promise<"unknown">((resolve) => {
+    release = () => resolve("unknown");
+  });
+  vi.mocked(fake.dispatch).mockReturnValue(sending);
+  fixture.executor = fake;
+  engine = await start(root);
+  try {
+    await waitDispatch(engine, run, { state: "sending" });
+    expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [{ state: "sending", occupied: true }] });
+  } finally {
+    release();
+  }
+  await waitDispatch(engine, run, { state: "unknown" });
+  expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [{ state: "unknown", occupied: true }] });
+
+  const { data: edited } = await call<TaskDto>(engine, "tasks.update", { id: task.id, expectedVersion: openQueued.version, patch: { body: "新正文" } });
+  expect(edited.inputHash).not.toBe(task.inputHash);
+  expect(await summaries(engine, task, edited)).toMatchObject({
+    ok: true,
+    data: [
+      { inputHash: task.inputHash, state: "unknown", occupied: true, occupiedByOtherInput: false },
+      { inputHash: edited.inputHash, state: "unsubmitted", occupied: true, occupiedByOtherInput: true },
+    ],
+  });
+  const { data: doneUnknown } = await setStatus(edited, "completed");
+  const { data: openUnknown } = await setStatus(doneUnknown, "open");
+  expect(openUnknown).toMatchObject({ status: "open", completedAt: null, inputRevision: edited.inputRevision });
+  expect(await call(engine, "tasks.dispatch", intent(openUnknown))).toMatchObject({ ok: false, error: { details: { reason: "task_occupied", runId: run.runId } } });
+  const { data: doneLate } = await setStatus(openUnknown, "completed");
+
+  vi.mocked(fake.inspect).mockResolvedValue("accepted");
+  await waitDispatch(engine, run, { state: "running", runId: run.runId });
+  await vi.waitFor(async () =>
+    expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({
+      data: { status: "completed", completedAt: doneLate.completedAt, comments: expect.arrayContaining([expect.objectContaining({ id: `sys-${run.runId}-dispatched` })]) },
+    }),
+  );
+  expect(await summaries(engine, task, edited)).toMatchObject({
+    ok: true,
+    data: [
+      { state: "dispatched", occupied: true },
+      { state: "unsubmitted", occupied: true, occupiedByOtherInput: true },
+    ],
+  });
+  expect(fake.dispatch).toHaveBeenCalledTimes(1);
+});
+
+test("Agent 的失败回执只结束原执行，活跃重开保留绑定，空闲重开才产生新的输入修订", async () => {
+  const { engine, task, run, execution } = await startBoundRun();
+  const read = async () => (await call<TaskDto>(engine, "tasks.read", { id: task.id })).data;
+  const setStatus = (task: TaskDto, status: TaskDto["status"]) => call<TaskDto>(engine, "tasks.setStatus", { id: task.id, expectedVersion: task.version, status });
+  await vi.waitFor(async () => expect((await read()).comments).toContainEqual(expect.objectContaining({ id: `sys-${run.runId}-dispatched` })));
+  const active = await read();
+  expect(active).toMatchObject({ status: "open", completedAt: null });
+  const { data: done } = await setStatus(active, "completed");
+  expect(done.status).toBe("completed");
+  const { data: reopened } = await setStatus(done, "open");
+  expect(reopened).toMatchObject({ status: "open", completedAt: null, inputRevision: task.inputRevision });
+  expect(recordOf(engine, run).boundExecution).toEqual(execution);
+
+  expect(await submitReceipt(engine, { version: 1, kind: "failed", receiptId: "nx01-failed", execution, payload: { code: "fixture", message: "合成失败" } })).toMatchObject({ ok: true });
+  expect(await summaries(engine, reopened)).toMatchObject({ ok: true, data: [{ state: "dispatched", occupied: false }] });
+  await vi.waitFor(async () => expect((await read()).comments).toContainEqual(expect.objectContaining({ event: "failed", run: run.runId })));
+  const failed = await read();
+  expect(failed).toMatchObject({ status: "open", completedAt: null });
+  await expect(fixture.rule!.acceptRule(intent(failed), rule("nx01-rescan"))).rejects.toMatchObject({ details: { reason: "task_already_submitted" } });
+  const completed = await setStatus(failed, "completed");
+  expect(completed).toMatchObject({ ok: true, data: { status: "completed" } });
+  const closed = completed.data;
+  const { data: newIntent } = await setStatus(closed, "open");
+  expect(newIntent).toMatchObject({ status: "open", completedAt: null, inputRevision: task.inputRevision + 1 });
+  expect(await summaries(engine, newIntent)).toMatchObject({ ok: true, data: [{ state: "unsubmitted", occupied: false }] });
+});
+
 test("TW6 明确的新轮次从选中的消息和产物版本继续，保持任务输入修订", async () => {
   const { root, engine, task, fake, run, execution } = await startBoundRun();
-  await vi.waitFor(async () => expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ data: { status: "in_progress" } }));
+  await vi.waitFor(async () => expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ data: { status: "open", comments: expect.arrayContaining([expect.objectContaining({ event: "dispatched" })]) } }));
   const active = await call<TaskDto>(engine, "tasks.read", { id: task.id });
   const questions = () => call(engine, "tasks.questions.list", { taskId: task.id });
   expect(
@@ -632,7 +740,7 @@ test("确认失败后用原快照追加 attempt，旧派遣重传保持原身份
   const redo = (input = retry) => call<DispatchReceipt>(engine, "tasks.dispatch.retry", input);
   expect(await redo()).toMatchObject({ ok: false, error: { code: "RUN_UNKNOWN" } });
   expect(await submitReceipt(engine, { version: 1, kind: "failed", receiptId: "retry-confirmed-failure", execution, payload: { code: "fixture", message: "原轮失败" } })).toMatchObject({ ok: true });
-  await vi.waitFor(async () => expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ data: { status: "in_progress" } }));
+  await vi.waitFor(async () => expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ data: { status: "open", comments: expect.arrayContaining([expect.objectContaining({ event: "dispatched" })]) } }));
   const { data: current } = await call<TaskDto>(engine, "tasks.read", { id: task.id });
   const edited = await call<TaskDto>(engine, "tasks.update", { id: task.id, expectedVersion: current.version, baseEditHash: current.editHash, patch: { body: "编辑后的正文" } });
   expect(edited).toMatchObject({ ok: true });
@@ -660,7 +768,7 @@ test("确认失败后用原快照追加 attempt，旧派遣重传保持原身份
 
   const { data: running } = await call<TaskDto>(engine, "tasks.read", { id: task.id });
   expect(running.comments.filter(({ event }) => event === "failed" || event === "result").map(({ body }) => body)).toEqual(["原轮失败", "第二轮成功"]);
-  const reset = await call<TaskDto>(engine, "tasks.setStatus", { id: task.id, expectedVersion: running.version, status: "not_started" });
+  const reset = await call<TaskDto>(engine, "tasks.setStatus", { id: task.id, expectedVersion: running.version, status: "open" });
   expect(reset).toMatchObject({ ok: true });
   const fresh = await acceptDispatch(engine, intent(reset.data));
   expect(fresh.runId).not.toBe(run.runId);
@@ -681,7 +789,7 @@ test("关闭任务或损坏已失败的派遣时拒绝新重试，保留原记�
   expect(closed).toMatchObject({ ok: true });
   expect(await call(engine, "tasks.dispatch.retry", retry)).toMatchObject({ ok: false, error: { details: { reason: "task_unavailable" } } });
   expect(recordOf(engine, run)).toEqual(stored);
-  const reopened = await call(engine, "tasks.setStatus", { id: task.id, expectedVersion: closed.data.version, status: "not_started" });
+  const reopened = await call(engine, "tasks.setStatus", { id: task.id, expectedVersion: closed.data.version, status: "open" });
   expect(reopened).toMatchObject({ ok: true });
   writeFileSync(recordFile(engine, run.eventId), JSON.stringify({ ...stored, snapshotHash: "corrupt" }));
   expect(await call(engine, "tasks.dispatch.retry", retry)).toMatchObject({ ok: false, error: { code: "WRITE_PARTIAL" } });
@@ -696,6 +804,7 @@ test("目标预检明确未发送时可用原快照重试，领取前关联当�
   const first = await acceptDispatch(engine, intent(task));
   await waitDispatch(engine, first, { state: "blocked", reason: "target_unavailable" });
   expect(fake.dispatch).not.toHaveBeenCalled();
+  expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [{ state: "not_delivered", occupied: false }] });
   expect(await call(engine, "tasks.dispatch.list", { taskId: task.id })).toMatchObject({ ok: true, data: [{ dispatchId: first.dispatchId, canRetry: true }] });
   const edited = await call(engine, "tasks.update", { id: task.id, expectedVersion: task.version, patch: { body: "保存新的正文" } });
   expect(edited).toMatchObject({ ok: true });
@@ -704,7 +813,7 @@ test("目标预检明确未发送时可用原快照重试，领取前关联当�
   expect(retry).toMatchObject({ ok: true, data: { runId: first.runId, attempt: 2 } });
   await waitDispatch(engine, retry.data, { state: "running" });
   expect(recordOf(engine, retry.data).snapshot.body).toBe(task.body);
-  await vi.waitFor(async () => expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ data: { status: "in_progress", body: "保存新的正文" } }));
+  expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ data: { status: "open", body: "保存新的正文" } });
 });
 
 test("命令行分别授权 Agent 任务创建与派遣，不能替换工作区或提前发送", { timeout: 30_000 }, async () => {
@@ -861,15 +970,15 @@ test("持久验收原回执后才 ACK，重开补送原评论一次且不重新�
     await vi.waitFor(() => expect(durable().status).toBe("delivered"));
     expect(await resultComments(reopened)).toMatchObject([{ id: messageId, run: run.runId, body: input.payload.message }]);
     const afterResult = (await call<TaskDto>(reopened, "tasks.read", { id: task.id })).data;
-    expect(afterResult.status).toBe("in_progress");
+    expect(afterResult.status).toBe("open");
     expect(await call(reopened, "tasks.runs", { id: task.id })).toMatchObject({
       ok: true,
       data: [{ id: run.runId, state: "succeeded", finishedAt: expect.any(String), questions: 0, result: { kind: "result", delivery: "delivered" } }],
     });
     const closed = await call<TaskDto>(reopened, "tasks.setStatus", { id: task.id, expectedVersion: afterResult.version, status: "completed" });
     expect(closed).toMatchObject({ ok: true, data: { status: "completed" } });
-    const reopenedTask = await call<TaskDto>(reopened, "tasks.setStatus", { id: task.id, expectedVersion: closed.data.version, status: "not_started" });
-    expect(reopenedTask).toMatchObject({ ok: true, data: { status: "not_started", inputRevision: afterResult.inputRevision + 1 } });
+    const reopenedTask = await call<TaskDto>(reopened, "tasks.setStatus", { id: task.id, expectedVersion: closed.data.version, status: "open" });
+    expect(reopenedTask).toMatchObject({ ok: true, data: { status: "open", inputRevision: afterResult.inputRevision + 1 } });
     expect(fake.dispatch).toHaveBeenCalledTimes(1);
   } finally {
     vi.unstubAllEnvs();
@@ -886,7 +995,7 @@ test("UX06 / TW8 转换保留原捕获身份，待回答问题通过原运行投
   expect(processed).toMatchObject({ id: capture.id, status: "processed", result: { kind: "task", id: expect.any(String) } });
   expect(await call(engine, "inbox.convert", conversion)).toMatchObject({ ok: true, data: { result: processed.result } });
   const { data: sourceTask } = await call<TaskDto>(engine, "tasks.read", { id: processed.result.id });
-  expect(sourceTask).toMatchObject({ status: "not_started", origin: { kind: "inbox", captureId: capture.id } });
+  expect(sourceTask).toMatchObject({ status: "open", origin: { kind: "inbox", captureId: capture.id } });
   expect(await call(engine, "tasks.create", { title, inboxCaptureId: capture.id })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
   const {
     data: [space],
@@ -1254,7 +1363,7 @@ test("取消一次性跟进后无写入，新的跟进等原轮完成并沿用�
   fixture.followUpClock = true;
   fixture.now = new Date("2026-11-21T10:00:00.000Z");
   const { engine, task, fake, run, execution } = await startBoundRun();
-  await expect.poll(() => call(engine, "tasks.read", { id: task.id })).toMatchObject({ ok: true, data: { status: "in_progress" } });
+  await expect.poll(() => call(engine, "tasks.read", { id: task.id })).toMatchObject({ ok: true, data: { status: "open" } });
   const modify = (scheduledFor: string, expectedRevision: string | null) => call<{ revision: string }>(engine, "automations.followUps.schedule", { taskId: task.id, scheduledFor, expectedRevision });
   const first = await modify("2026-11-21T10:01:00.000Z", null);
   expect(first).toMatchObject({ ok: true });
@@ -1522,7 +1631,7 @@ test("原轮停止先保存意图，重开只核实同一次停止", { timeout: 
   expect(fake.dispatch).toHaveBeenCalledTimes(1);
   expect(await call(reopened, "tasks.runs", { id: task.id })).toMatchObject({ ok: true, data: [{ id: run.runId, state: "cancelled", finishedAt: expect.any(String), questions: 0 }] });
   expect(await call(reopened, "tasks.questions.list", { taskId: task.id })).toMatchObject({ ok: true, data: [{ requestId: choice.requestId, status: "closed" }] });
-  expect(await call<TaskDto>(reopened, "tasks.read", { id: task.id })).toMatchObject({ ok: true, data: { status: "in_progress" } });
+  expect(await call<TaskDto>(reopened, "tasks.read", { id: task.id })).toMatchObject({ ok: true, data: { status: "open" } });
 });
 
 test("Automations 停用后，人工受理、两规则竞争及任务正文快照在重开后沿用一个 run", { timeout: 60_000 }, async () => {
@@ -1561,13 +1670,13 @@ test("Automations 停用后，人工受理、两规则竞争及任务正文快�
   const reopened = await start(root);
   expect(await call(reopened, "automations.list", {})).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
   await waitDispatch(reopened, receipt, { state: "pending", reason: "waiting_resource", runId: receipt.runId });
-  expect(await call(reopened, "tasks.read", { id: task.id })).toMatchObject({ ok: true, data: { status: "not_started" } });
+  expect(await call(reopened, "tasks.read", { id: task.id })).toMatchObject({ ok: true, data: { status: "open" } });
   expect(fake.dispatch).not.toHaveBeenCalled();
   fake.ready = vi.fn<TaskDispatchExecutor["ready"]>().mockResolvedValue("ready");
   await waitDispatch(reopened, receipt, { state: "running", runId: receipt.runId, attempt: 1 });
   await vi.waitFor(async () => {
     const status = await call<TaskDto>(reopened, "tasks.read", { id: task.id });
-    expect(status.data.status).toBe("in_progress");
+    expect(status.data.status).toBe("open");
     expect(status.data.comments.filter((comment) => comment.id === `sys-${receipt.runId}-dispatched`)).toHaveLength(1);
   });
   expect(fake.dispatch).toHaveBeenCalledExactlyOnceWith(
@@ -1755,6 +1864,7 @@ test("外部调用、只读受理及损坏记录都无法开始执行", { timeou
   await stop(engine);
   const readOnly = await start(root, false, true);
   expect(await call(readOnly, "tasks.dispatch", input)).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+  expect(await call(readOnly, "tasks.setStatus", { id: task.id, status: "completed", expectedVersion: task.version })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
   await stop(readOnly);
   const writable = await start(root);
   const accepted = await call<DispatchReceipt>(writable, "tasks.dispatch", input);
@@ -1850,7 +1960,7 @@ test("ZIP 导入保留待派、待核实及已发历史，同 Vault 重开才会
         { task: unknownTask, request: unknownRequest, receipt: unknown },
         { task: sentTask, request: sentRequest, receipt: sent },
       ];
-      expect(await call(source, "tasks.read", { id: sentTask.id })).toMatchObject({ ok: true, data: { status: "not_started" } });
+      expect(await call(source, "tasks.read", { id: sentTask.id })).toMatchObject({ ok: true, data: { status: "open" } });
       const before = history.map(({ task, receipt }) => ({
         record: readFileSync(recordFile(source, receipt.eventId)),
         task: readFileSync(path.join(root, task.path)),
@@ -1956,7 +2066,7 @@ test("ZIP 导入保留待派、待核实及已发历史，同 Vault 重开才会
   expect(readFileSync(recordFile(reopened, unknown.eventId))).toEqual(before[1]!.record);
   expect(readFileSync(path.join(root, unknownTask.path))).toEqual(before[1]!.task);
   expect(readFileSync(recordFile(reopened, sent.eventId))).toEqual(before[2]!.record);
-  expect(await call(reopened, "tasks.read", { id: sentTask.id })).toMatchObject({ ok: true, data: { status: "in_progress", comments: [{ id: `sys-${sent.runId}-dispatched` }] } });
+  expect(await call(reopened, "tasks.read", { id: sentTask.id })).toMatchObject({ ok: true, data: { status: "open", comments: [{ id: `sys-${sent.runId}-dispatched` }] } });
   expect(readFileSync(path.join(root, sentTask.path))).not.toEqual(before[2]!.task);
 });
 

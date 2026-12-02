@@ -244,7 +244,7 @@ test.skipIf(!bin)(
       await engine.shutdown();
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection });
       mountReceiver(original.execution);
-      await expect.poll(() => call(engine, "tasks.read", { id: task.id }), { timeout: 10_000 }).toMatchObject({ status: "in_progress" });
+      await expect.poll(() => call(engine, "tasks.read", { id: task.id }), { timeout: 10_000 }).toMatchObject({ status: "open" });
       await new Promise((resolve) => setTimeout(resolve, 500));
       expect(deliveries).toHaveLength(receivedBeforeStop);
       expect(providerEvents().filter((event) => event === "turn-input")).toHaveLength(1);

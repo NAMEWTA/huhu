@@ -1,5 +1,5 @@
 import path from "node:path";
-import { HuhuError, KINDS, errors, isWorkbenchCaller, periodicPlanSourceService, type PeriodicPlanSource } from "@huhu/contracts";
+import { HuhuError, KINDS, TASK_SCHEMA_VERSION, errors, isWorkbenchCaller, periodicPlanSourceService, type PeriodicPlanSource } from "@huhu/contracts";
 import { machineId, normalizeRelPath, parseFrontmatter, parseTaskBody, patchFrontmatter, replaceBody, replaceTaskSection, splitDocument } from "@huhu/vault";
 import type { Context } from "@huhu/cordis";
 import { bindCapability, ExposureStore, OperationReceipts, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
@@ -37,7 +37,7 @@ export interface VersioningOptions {
  * - 任务运行与自动化运行记录只允许查看历史，退出结果和回执由各自的运行服务维护；
  * - 自动化规则恢复后一律暂停（旧版本里的 enabled: true 不能立刻重新生效）；
  * - 任务文件只恢复 `<task>` 内容与普通字段；当前的 `status`、`completedAt`、`origin` 与整个 `<comments>` 区段保持不变；
- *   恢复到旧版（schema 1）的任务文件会被拒绝（项目不再读取旧格式）。
+ *   恢复到旧版任务文件会被拒绝（项目不再读取旧格式）。
  */
 export function guardRestoredContent(relInput: string, restored: string, current = ""): string {
   const rel = normalizeRelPath(relInput); // 与 restore 内部一致：忽略 "./"、重复斜杠
@@ -49,7 +49,7 @@ export function guardRestoredContent(relInput: string, restored: string, current
   if (dir === KINDS["automation-rule"].dir.toLowerCase()) return patchFrontmatter(restored, { enabled: false });
   if (rel.startsWith("Tasks/")) {
     const old = parseFrontmatter(restored).data;
-    if ((old["huhu"] as { schema?: number } | undefined)?.schema !== 2) throw errors.invalidInput("这个版本是旧版任务文件（schema 1），不能恢复");
+    if ((old["huhu"] as { schema?: number } | undefined)?.schema !== TASK_SCHEMA_VERSION) throw errors.invalidInput(`任务历史版本需要 schema ${TASK_SCHEMA_VERSION} 才能恢复`);
     if (!current) return restored;
     const cur = parseFrontmatter(current).data;
     const withMeta = patchFrontmatter(restored, { status: cur["status"], completedAt: cur["completedAt"] ?? null, origin: cur["origin"] });

@@ -77,7 +77,7 @@ metadata:
 
 \`huhu notes list --json\`
 
-\`huhu tasks list --status not_started,in_progress --json\`
+\`huhu tasks list --status open --json\`
 
 \`huhu inbox capture --title "想法" --json\`
 

@@ -1,10 +1,11 @@
-import { isTaskAvailable, matchesTags } from "@huhu/contracts";
+import { isTaskAvailable, matchesTags, type TaskDispatchSummary, type TaskStatus } from "@huhu/contracts";
 
 export interface SnapshotTask {
   id: string;
   title: string;
   type: "human" | "agent";
-  status: "not_started" | "in_progress" | "completed";
+  status: TaskStatus;
+  dispatch: Pick<TaskDispatchSummary, "state" | "occupied" | "occupiedByOtherInput"> | null;
   tags: string[];
   availableAt?: string | null;
   execution: { spaceId: string | null; provider: string | null; target?: "resume" | undefined } | null;
@@ -18,6 +19,9 @@ export interface SnapshotTask {
 export type SkipReason =
   | "not-open"
   | "not-agent"
+  | "task-occupied"
+  | "has-dispatch"
+  | "dispatch-unavailable"
   | "tag-mismatch"
   | "not-due"
   | "outside-window"
@@ -59,7 +63,7 @@ export const processingKeyOf = (t: Pick<SnapshotTask, "id" | "inputRevision" | "
 
 /**
  * 只读分类：候选与跳过原因。预览和真实扫描共用，保证两者一致。
- * 只有 type=agent、status=not_started 且符合标签筛选的任务才可能成为候选。
+ * 只有 type=agent、status=open 且符合标签筛选的任务才可能成为候选。
  */
 export function classify<T extends SnapshotTask>(tasks: T[], env: ScanEnv, filter: ScanFilter = {}): { candidates: Candidate<T>[]; skipped: Skipped<T>[] } {
   const candidates: Candidate<T>[] = [];
@@ -71,7 +75,7 @@ export function classify<T extends SnapshotTask>(tasks: T[], env: ScanEnv, filte
       skip("not-agent");
       continue;
     }
-    if (task.status !== "not_started") {
+    if (task.status !== "open") {
       skip("not-open", task.status);
       continue;
     }
@@ -93,6 +97,18 @@ export function classify<T extends SnapshotTask>(tasks: T[], env: ScanEnv, filte
         skip("outside-window", task.availableAt);
         continue;
       }
+    }
+    if (!task.dispatch) {
+      skip("dispatch-unavailable");
+      continue;
+    }
+    if (task.dispatch.occupied) {
+      skip("task-occupied", task.dispatch.occupiedByOtherInput ? "旧输入仍有派遣占用" : task.dispatch.state);
+      continue;
+    }
+    if (task.dispatch.state !== "unsubmitted") {
+      skip("has-dispatch", task.dispatch.state);
+      continue;
     }
     if (task.dispatchBlockers.length > 0) {
       skip("task-blocked", task.dispatchBlockers.join("；"));

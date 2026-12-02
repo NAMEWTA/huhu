@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
-import { TaskStatusMenu } from "./TaskViews.js";
+import { TaskCompletion } from "./TaskViews.js";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
 import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
 import { TaskFollowUp } from "./TaskFollowUp.js";
@@ -29,6 +29,7 @@ export function TaskDetail({
   task,
   destination,
   pending,
+  previewStatus,
   onStatus,
   onEdit,
   onDuplicate,
@@ -43,6 +44,7 @@ export function TaskDetail({
   task: TaskDto;
   destination?: TaskDestination | undefined;
   pending: boolean;
+  previewStatus?: TaskStatus | undefined;
   onStatus(task: TaskDto, next: TaskStatus): void;
   onEdit(): void;
   onDuplicate(): void;
@@ -80,7 +82,7 @@ export function TaskDetail({
       </div>
       <div className="tasks-detail-scroll">
         <div className="hu-tw-detail-title">
-          <TaskStatusMenu task={task} pending={pending} onStatus={(x, s) => onStatus(x, s)} />
+          <TaskCompletion task={task} status={previewStatus} pending={pending} onStatus={onStatus} />
           <h2 data-testid="detail-title">{task.title}</h2>
           <Badge>{task.type === "agent" ? t.agent : t.manual}</Badge>
         </div>
@@ -105,7 +107,7 @@ export function TaskDetail({
             </ul>
           </div>
         ) : null}
-        {task.type === "agent" && task.status === "not_started" && task.dispatchBlockers.length > 0 ? (
+        {task.type === "agent" && task.status === "open" && task.dispatchBlockers.length > 0 ? (
           <div role="status" className="hu-callout" data-testid="detail-blockers">
             <p>
               <AlertTriangle size={14} aria-hidden /> <strong>{t.detail.blocked}</strong>

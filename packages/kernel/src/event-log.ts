@@ -105,8 +105,8 @@ export function describeEvent(e: Pick<HuhuEvent, "type" | "payload">, titleOf: (
     }
     case "task.statusChanged": {
       const title = titleOf("task", s("taskId"));
-      const label = s("status") === "completed" ? "已完成" : s("previous") === "completed" ? "已重新打开" : s("status") === "in_progress" ? "进行中" : "未开始";
-      return { module: "任务", message: `任务${title ? `「${title}」` : ""}${label}`, tone: s("status") === "completed" ? "success" : "neutral" };
+      const label = s("to") === "completed" ? "已完成" : "已重新打开";
+      return { module: "任务", message: `任务${title ? `「${title}」` : ""}${label}`, tone: s("to") === "completed" ? "success" : "neutral" };
     }
     case "automation.activated":
       return { module: "自动化", message: `自动化规则已激活（${s("trigger") === "manual" ? "手动" : "定时"}）`, tone: "neutral" };

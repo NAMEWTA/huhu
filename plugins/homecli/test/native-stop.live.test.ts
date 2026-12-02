@@ -225,9 +225,9 @@ test.skipIf(!bin)(
       await expect.poll(() => call(engine, "tasks.dispatch.stop.read", selection), { timeout: 15_000 }).toMatchObject({ ...selection, status: "stopped" });
       expect(await call(engine, "tasks.dispatch.stop", selection)).toMatchObject({ ...selection, status: "stopped" });
       expect(await call(engine, "tasks.runs", { id: taskId })).toMatchObject([{ id: runId, state: "cancelled" }]);
-      expect(await call(engine, "tasks.read", { id: taskId })).toMatchObject({ status: "in_progress" });
+      expect(await call(engine, "tasks.read", { id: taskId })).toMatchObject({ status: "open" });
       expect(interrupts("workbench-stop")).toHaveLength(1);
-      console.info(JSON.stringify({ phase: "workbench-original-stop", nativeInterrupts: 1, originalRun: runId, taskStatus: "in_progress", stopStatus: "stopped" }));
+      console.info(JSON.stringify({ phase: "workbench-original-stop", nativeInterrupts: 1, originalRun: runId, taskStatus: "open", stopStatus: "stopped" }));
 
       await expect.poll(() => existsSync(path.join(ackGate, "held.json")), { timeout: 10_000 }).toBe(true);
       writeFileSync(path.join(ackGate, "release"), "");
@@ -243,11 +243,11 @@ test.skipIf(!bin)(
           { timeout: 10_000 },
         )
         .toMatchObject([
-          { phase: "natural-before", runs: [{ state: "unknown", finishedAt: expect.any(String) }], taskStatus: "in_progress" },
-          { phase: "allowed-without-result", runs: [{ state: "succeeded", finishedAt: expect.any(String), result: { kind: "no_update", delivery: "delivered" } }], comments: [], taskStatus: "in_progress" },
-          { phase: "failed-before", runs: [{ state: "failed", finishedAt: expect.any(String) }], comments: ["原生执行失败，未提供原因"], taskStatus: "in_progress" },
-          { phase: "failed-with-error", runs: [{ state: "failed", finishedAt: expect.any(String) }], comments: ["Synthetic structured provider reason"], taskStatus: "in_progress" },
-          { phase: "external-interrupt", runs: [{ state: "interrupted", finishedAt: expect.any(String) }], taskStatus: "in_progress" },
+          { phase: "natural-before", runs: [{ state: "unknown", finishedAt: expect.any(String) }], taskStatus: "open" },
+          { phase: "allowed-without-result", runs: [{ state: "succeeded", finishedAt: expect.any(String), result: { kind: "no_update", delivery: "delivered" } }], comments: [], taskStatus: "open" },
+          { phase: "failed-before", runs: [{ state: "failed", finishedAt: expect.any(String) }], comments: ["原生执行失败，未提供原因"], taskStatus: "open" },
+          { phase: "failed-with-error", runs: [{ state: "failed", finishedAt: expect.any(String) }], comments: ["Synthetic structured provider reason"], taskStatus: "open" },
+          { phase: "external-interrupt", runs: [{ state: "interrupted", finishedAt: expect.any(String) }], taskStatus: "open" },
         ]);
       const originalAck = JSON.parse(readFileSync(path.join(ackGate, "held.json"), "utf8")) as { receipt: { receiptId: string } };
       const receipts = path.join(fixture.root, "agent-receipts");

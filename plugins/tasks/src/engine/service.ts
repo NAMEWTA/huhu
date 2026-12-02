@@ -35,7 +35,7 @@ import {
   type VaultFiles,
 } from "@huhu/vault";
 import { inCategory, todayIn, type TaskCategory } from "../shared/categories.js";
-import { canonicalJson, inputHash, processingKey } from "../shared/input.js";
+import { canonicalJson, inputHash } from "../shared/input.js";
 import { matchesQuery } from "../shared/search.js";
 import { WriteQueue } from "./write-queue.js";
 
@@ -48,8 +48,7 @@ export interface TasksDeps {
   now(): Date;
   /** Vault 内相对路径是文件、文件夹还是不存在；越界或不合法返回 null。 */
   pathKind(rel: string): "file" | "folder" | null;
-  /** 任务是否有活动运行（automations 提供；缺省读 task-run 的状态）。 */
-  hasActiveRun?(taskId: string): boolean | undefined;
+  hasDispatchOccupancy?(task: TaskDto): boolean;
 }
 
 const retiredTemplatePath = (id: string) => `.huhu/tasks/retired-templates/${id}.json`;
@@ -75,7 +74,6 @@ type TaskData = {
   origin: TaskOrigin;
   execution: TaskDto["execution"];
   mcpAuthorization?: TaskDto["mcpAuthorization"] | null;
-  reminders: TaskDto["reminders"];
   inputRevision: number;
   createdAt: string;
   updatedAt: string;
@@ -89,9 +87,8 @@ function executionWithDefault(type: TaskDto["type"], execution: TaskDto["executi
   return { ...(execution ?? TaskExecutionSchema.parse({})), target: { mode: "new" } };
 }
 
-export function agentDispatchBlocker(task: TaskDto, newRound = false): string | undefined {
-  const canBegin = task.status === "not_started" || (newRound && task.status === "in_progress" && (task.execution?.target?.mode ?? "new") === "new");
-  if (task.readOnly || task.type !== "agent" || !canBegin) return "此任务无法开始新的 Agent 执行";
+export function agentDispatchBlocker(task: TaskDto): string | undefined {
+  if (task.readOnly || task.type !== "agent" || task.status !== "open") return "此任务无法开始新的 Agent 执行";
   if (task.problems.length) return "任务文件有结构问题";
   if (!task.body.trim()) return "任务内容为空";
   if (!task.execution?.spaceId) return "没有选择工作目录（Space）";
@@ -166,7 +163,6 @@ export function toDto(e: Entity, pathKind: TasksDeps["pathKind"] = () => null): 
   return {
     ...editable,
     ...(d.mcpAuthorization && { mcpAuthorization: d.mcpAuthorization }),
-    reminders: d.reminders,
     availableAt: d.availableAt ?? null,
     id: e.id,
     path: e.path,
@@ -235,7 +231,7 @@ export class TasksService {
   /** 列表、看板和自动化“选择任务”共用的筛选（标签是“全部匹配”）。 */
   list(q: ListQuery = {}): TaskDto[] {
     const today = todayIn(this.d.zone(), this.d.now());
-    const rank: Record<TaskStatus, number> = { in_progress: 0, not_started: 1, completed: 2 };
+    const rank: Record<TaskStatus, number> = { open: 0, completed: 1 };
     return this.all()
       .filter((t) => inCategory(t, q.category ?? "all", today))
       .filter((t) => !q.status || q.status.length === 0 || q.status.includes(t.status))
@@ -249,13 +245,13 @@ export class TasksService {
     return this.dto(this.d.repo.read("task", id));
   }
 
-  /** 文件级问题列表（健康中心）：schema 1、缺少 type / status 等由仓储按 kind 报告。 */
+  /** 文件级问题列表（健康中心）：旧 schema、无效状态等由仓储按 kind 报告。 */
   async create(input: TaskWritable, origin: TaskOrigin, reservedId?: string, beforeCommit?: () => void): Promise<TaskDto> {
     const now = iso(this.d.now());
     const data = {
       title: input.title,
       type: input.type,
-      status: "not_started" as const,
+      status: "open" as const,
       completedAt: null,
       tags: input.tags,
       due: input.due,
@@ -366,72 +362,27 @@ export class TasksService {
     });
   }
 
-  /**
-   * 状态流转（spec §4.1、§4.4）：
-   * - 关闭完成：只改 status / completedAt，不批准请求、不终止进程；
-   * - 重开：有活动运行 → 进行中；否则 → 未开始并 inputRevision + 1（新的派发意图）；
-   * - agent 任务在收到执行受理回执后进入进行中，仍可手动关闭与重开；
-   * 每次流转追加一条系统评论（id 由事件和时间派生）。
-   */
+  /** 完成或重开任务。派发占用只决定重开是否创建新的执行意图。 */
   async setStatus(id: string, status: TaskStatus, expectedVersion: string): Promise<TaskDto> {
-    return this.withTaskWrite(id, () => this.writeStatus(id, status, expectedVersion));
-  }
-
-  private async writeStatus(id: string, status: TaskStatus, expectedVersion: string): Promise<TaskDto> {
-    const entity = this.d.repo.read("task", id);
-    const cur = this.dto(entity);
-    if (cur.status === status) return cur;
-    if (cur.type === "agent" && status === "in_progress" && cur.status === "not_started") throw errors.invalidInput("Agent 任务由自动化派发后进入进行中，不能手动开始");
-    const now = this.d.now();
-    const active = cur.type === "agent" && status !== "completed" && this.d.hasActiveRun?.(id);
-    let next: TaskStatus = status;
-    const changes: Record<string, unknown> = { status: next, updatedAt: iso(now) };
-    let event: "start" | "close" | "reopen" | null = null;
-    let bump = false;
-    if (status === "completed") {
-      changes["completedAt"] = iso(now);
-      event = "close";
-    } else if (cur.status === "completed") {
-      // 重开
-      next = active ? "in_progress" : "not_started";
-      changes["status"] = next;
-      changes["completedAt"] = null;
-      bump = cur.type === "agent" && !active;
-      event = "reopen";
-    } else if (status === "not_started" && cur.type === "agent") {
-      if (active) throw errors.invalidInput("这个任务有活动运行，请先停止运行");
-      bump = true;
-    } else if (status === "in_progress") event = "start";
-    if (bump) changes["inputRevision"] = cur.inputRevision + 1;
-    const stamp = iso(now);
-    const comment: NewComment | null = event ? { id: `sys-${event}-${stamp}`, at: stamp, source: "system", event, body: event === "start" ? "开始处理" : event === "close" ? "关闭" : "重开" } : null;
-    const body = comment ? appendComment(entity.body, comment).body : undefined;
-    const e = await this.d.repo.patch("task", id, changes, expectedVersion, body);
-    const dto = this.dto(e);
-    this.d.publish("task.statusChanged", { taskId: id, status: dto.status, previous: cur.status });
-    this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
-    if (bump) this.d.publish("task.inputChanged", { taskId: id, inputRevision: dto.inputRevision, inputHash: dto.inputHash });
-    return dto;
-  }
-
-  /**
-   * 保存派遣受理状态。当前任务仍未开始且输入版本和哈希匹配时，改为进行中。
-   * 不依赖调用方传入的 expectedVersion；追加系统评论 `sys-<runId>-dispatched`（幂等）。
-   */
-  async recordDispatchAccepted(id: string, key: { inputRevision: number; inputHash: string }, runId: string, signal?: AbortSignal): Promise<TaskDto> {
-    return this.withRetriedTaskWrite(id, async () => {
-      signal?.throwIfAborted();
+    return this.withTaskWrite(id, async () => {
+      this.d.files.assertWritable();
       const entity = this.d.repo.read("task", id);
       const cur = this.dto(entity);
-      if (cur.status === "in_progress" && cur.comments.some((c) => c.id === `sys-${runId}-dispatched`)) return cur; // 同一 runId 重复调用
-      if (cur.type !== "agent" || cur.status !== "not_started") throw errors.invalidInput("只有未开始的 Agent 任务可以派发");
-      if (processingKey(cur.id, cur.inputRevision, cur.inputHash) !== processingKey(id, key.inputRevision, key.inputHash)) throw errors.invalidInput("任务内容已变化，不能按旧内容派发");
+      if (cur.readOnly) throw errors.invalidInput("该文件由更新版本的 HUHU 创建，只读");
+      if (cur.status === status) return cur;
+      if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
+
       const stamp = iso(this.d.now());
-      const body = appendComment(entity.body, { id: `sys-${runId}-dispatched`, at: stamp, source: "system", run: runId, event: "dispatched", body: "已派发" }).body;
-      const e = await this.d.repo.patch("task", id, { status: "in_progress", updatedAt: stamp }, cur.version, body);
+      const completing = status === "completed";
+      const event = completing ? "close" : "reopen";
+      const bump = !completing && cur.type === "agent" && !this.d.hasDispatchOccupancy?.(cur);
+      const comment: NewComment = { id: `sys-${event}-${randomUUID()}`, at: stamp, source: "system", event, body: completing ? "完成" : "重开" };
+      const changes = { status, completedAt: completing ? stamp : null, updatedAt: stamp, ...(bump && { inputRevision: cur.inputRevision + 1 }) };
+      const e = await this.d.repo.patch("task", id, changes, expectedVersion, appendComment(entity.body, comment).body);
       const dto = this.dto(e);
-      this.d.publish("task.statusChanged", { taskId: id, status: "in_progress", previous: "not_started" });
+      this.d.publish("task.statusChanged", { taskId: id, from: cur.status, to: dto.status });
       this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
+      if (bump) this.d.publish("task.inputChanged", { taskId: id, inputRevision: dto.inputRevision, inputHash: dto.inputHash });
       return dto;
     });
   }

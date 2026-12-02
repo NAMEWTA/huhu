@@ -10,6 +10,8 @@ import {
   TaskAttentionSchema,
   TaskCategorySchema,
   TaskCommentSchema,
+  TaskDispatchKeySchema,
+  TaskDispatchSummarySchema,
   TaskDtoSchema,
   TaskExecutionProfileSchema,
   TaskExecutionSchema,
@@ -19,6 +21,7 @@ import {
   TaskTypeSchema,
   TaskWritableSchema,
   type TaskAttention,
+  type TaskDispatchSummaryQuery,
   type TaskDto,
   type TaskExecution,
   type TaskOrigin,
@@ -47,11 +50,9 @@ export type { TaskDispatchExecutor } from "./dispatch.js";
 export type { TaskFollowUpDispatch, TaskRuleDispatch, TaskScheduleAdmission } from "@huhu/contracts";
 
 /** 其他插件通过 `api.service<TaskQuery>("taskQuery")` 使用。 */
-export interface TaskQuery {
-  listAll(): import("@huhu/contracts").TaskDto[];
-  /** 可以派发的 agent 任务：type=agent 且未开始。 */
-  listDispatchable(): import("@huhu/contracts").TaskDto[];
-  snapshot(taskId: string): import("@huhu/contracts").TaskDto;
+export interface TaskQuery extends TaskDispatchSummaryQuery {
+  listAll(): TaskDto[];
+  snapshot(taskId: string): TaskDto;
   agentDispatchBlocker: typeof agentDispatchBlocker;
   resumeEligibility(task: TaskDto, instructions: string, signal: AbortSignal): ReturnType<NonNullable<TaskDispatchExecutor["resumeEligibility"]>>;
 }
@@ -261,6 +262,18 @@ export const taskToolDescriptors = {
     output: z.array(TaskDispatchView),
     title: "列出任务派遣",
     description: "读取指定任务的派遣记录。",
+    risk: "normal",
+  }),
+  dispatchSummaries: defineCapabilityDescriptor({
+    name: "tasks.dispatch.summaries",
+    plugin: "tasks",
+    scope: "read",
+    exposable: false,
+    defaultExposed: false,
+    input: z.strictObject({ inputs: z.array(TaskDispatchKeySchema) }),
+    output: z.array(TaskDispatchSummarySchema),
+    title: "查看任务派遣摘要",
+    description: "按任务输入批量读取派遣和占用状态。",
     risk: "normal",
   }),
   dispatchRetry: defineCapabilityDescriptor({
@@ -477,7 +490,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     publish: (t, p) => api.events.publish(t, p),
     zone: opts.zone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone),
     now,
-    hasActiveRun: (id) => dispatch.hasActiveRun(id),
+    hasDispatchOccupancy: ({ id, inputRevision, inputHash }) => dispatch.summaries([{ taskId: id, inputRevision, inputHash }])[0]!.occupied,
     pathKind: (rel) => {
       if (!rel || rel.startsWith("/") || rel.split("/").includes("..")) return null;
       try {
@@ -743,6 +756,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   );
   api.defineCapability(bindCapability(taskToolDescriptors.dispatchList, (c, { taskId }) => dispatch.list(taskId, toolOwner(c))));
   api.defineCapability(
+    bindCapability(taskToolDescriptors.dispatchSummaries, (c, { inputs }) => {
+      if (!isWorkbenchCaller(c.caller)) throw errors.permissionDenied("查看任务派遣摘要");
+      return dispatch.summaries(inputs);
+    }),
+  );
+  api.defineCapability(
     bindCapability(taskToolDescriptors.dispatchRetry, async ({ caller, signal }, input) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("重试原任务输入需要工作台");
       const receipt = await dispatch.retry(input, signal);
@@ -805,7 +824,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.attention, (c): TaskAttention[] => {
       if (!isWorkbenchCaller(c.caller)) throw errors.permissionDenied("待处理任务摘要");
-      return svc.list({ status: ["not_started", "in_progress"] }).flatMap((task): TaskAttention[] => {
+      return svc.list({ status: ["open"] }).flatMap((task): TaskAttention[] => {
         const base = { taskId: task.id, title: task.title };
         if (task.type === "agent") {
           const attention = dispatch.questions(task.id).flatMap(({ status, reply, runId, requestId }): TaskAttention[] => {
@@ -916,7 +935,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   // 为 automations 提供进程内服务（modules/tasks.md §6）：冻结的任务快照
   api.provide("taskQuery", {
     listAll: () => svc.list(),
-    listDispatchable: () => svc.list({ type: "agent", status: ["not_started"] }),
+    summaries: (inputs) => dispatch.summaries(inputs),
     snapshot: (taskId: string) => svc.read(taskId),
     agentDispatchBlocker,
     async resumeEligibility(task, instructions, signal) {

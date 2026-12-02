@@ -617,7 +617,7 @@ test("三种提醒效果对同一发生各自至多一次，重启保持任务�
     expect(tasks).toContainEqual(
       expect.objectContaining({
         type: "human",
-        status: "not_started",
+        status: "open",
         origin: { kind: "automation", ruleId: row!.ruleId, activationId: row!.activationId },
       }),
     );
@@ -747,7 +747,7 @@ test.each(["before", "after"] as const)("观察评论在提交 %s 中断后按�
       target: { kind: "task", id: task.id },
       effect: "comment",
       everySeconds: 60,
-      condition: { kind: "threshold", status: "not_started", seconds: 60 },
+      condition: { kind: "threshold", status: "open", seconds: 60 },
     },
     false,
     intentId,
@@ -1667,7 +1667,8 @@ test("切换设置时区改变任务扫描的今天和 00:15 预览，已受理�
   await changeZone("Asia/Taipei");
   expect(await preview()).toMatchObject({
     next: ["2026-12-02T16:15:00.000Z", "2026-12-03T16:15:00.000Z", "2026-12-04T16:15:00.000Z"],
-    skipped: expect.arrayContaining([expect.objectContaining({ taskId: first.id, reason: "outside-window" })]),
+    candidates: [],
+    skipped: expect.arrayContaining([expect.objectContaining({ taskId: first.id, reason: "outside-window" }), expect.objectContaining({ taskId: second.id, reason: "task-occupied" })]),
   });
   expect(scans.list()).toContainEqual(accepted);
   const plan = await invoke<{ nextAt: string }>(engine, "automations.plans.read", { planId: rule.id });

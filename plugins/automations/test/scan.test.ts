@@ -14,7 +14,8 @@ const agent = (id: string, over: Partial<SnapshotTask> = {}): SnapshotTask => ({
   id,
   title: id,
   type: "agent",
-  status: "not_started",
+  status: "open",
+  dispatch: { state: "unsubmitted", occupied: false, occupiedByOtherInput: false },
   tags: [],
   execution: { spaceId: "space-1", provider: "codex" },
   inputRevision: 1,
@@ -47,20 +48,26 @@ test("窗口使用规则当地日历的半开边界，含周一、跨月和 DST"
 });
 
 describe("classify（预览与扫描共用）", () => {
-  test("只有 type=agent 且 status=not_started 的任务才是候选；跳过项带原因", () => {
+  test("只有 type=agent 且 status=open 的任务才是候选；跳过项带原因", () => {
     const tasks: SnapshotTask[] = [
       agent("a"),
       agent("b", { execution: { spaceId: "space-2", provider: "codex" } }),
       agent("h", { type: "human", execution: null }),
       agent("d", { status: "completed" }),
-      agent("p", { status: "in_progress" }),
+      agent("p", { dispatch: { state: "queued", occupied: true, occupiedByOtherInput: false } }),
+      agent("old", { dispatch: { state: "unsubmitted", occupied: true, occupiedByOtherInput: true } }),
+      agent("sent", { dispatch: { state: "dispatched", occupied: false, occupiedByOtherInput: false } }),
+      agent("cancelled", { dispatch: { state: "not_delivered", occupied: false, occupiedByOtherInput: false } }),
     ];
     const r = classify(tasks, env());
     expect(r.candidates.map((c) => c.task.id)).toEqual(["a", "b"]);
     expect(r.skipped.map((s) => [s.task.id, s.reason])).toEqual([
       ["h", "not-agent"],
       ["d", "not-open"],
-      ["p", "not-open"],
+      ["p", "task-occupied"],
+      ["old", "task-occupied"],
+      ["sent", "has-dispatch"],
+      ["cancelled", "has-dispatch"],
     ]);
   });
   test("标签筛选：全部匹配才通过；规则无标签 = 不筛选", () => {

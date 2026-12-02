@@ -3,7 +3,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export function activate(api) {
   api.registerCommand("generate", async (_args, context) => {
-    const tasks = await context.call("tasks.list", { status: ["not_started", "in_progress"] }, "list-tasks");
+    const tasks = await context.call("tasks.list", { status: ["open"] }, "list-tasks");
     const notes = await context.call("notes.list", { filter: "all" }, "list-notes");
     const name = `每日回顾 ${today()}`;
     const created = await context.call("notes.create", { name, folder: "回顾" }, "create-note");

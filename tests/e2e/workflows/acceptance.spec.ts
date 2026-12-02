@@ -59,7 +59,7 @@ test("ACC-WB-05 首页“我的任务”勾选：待推进任务数减少，任�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    const t = await call("tasks.create", { title: "首页勾选", body: "", due: null, project: null, type: "human", tags: [], reminders: [] });
+    const t = await call("tasks.create", { title: "首页勾选", body: "", due: null, project: null, type: "human", tags: [] });
     expect(t.ok).toBe(true);
     await page.reload(); // 首页数据在挂载时取：重新载入后一定包含刚创建的任务（CI 上事件刷新的时机不稳）
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -105,7 +105,7 @@ test("W05-W06 旧看板任务卡保留独立筛选、时区与布局，冲突后
     expect(calendarDate(east)).not.toBe(calendarDate(west));
     expect((await call("settings.update", { patch: { dateTime: { zone: east } } })).ok).toBe(true);
     const create = async (title: string, due: string) => {
-      const task = await call("tasks.create", { title, due, body: "", project: null, type: "human", tags: [], reminders: [] });
+      const task = await call("tasks.create", { title, due, body: "", project: null, type: "human", tags: [] });
       expect(task.ok).toBe(true);
       return task.data as { id: string; version: string };
     };
@@ -129,7 +129,7 @@ test("W05-W06 旧看板任务卡保留独立筛选、时区与布局，冲突后
       if (route.request().postDataJSON()?.capability !== "tasks.setStatus") return route.continue();
       const response = await route.fetch({
         headers: { authorization: `Bearer ${endpoint.token}`, "content-type": "application/json" },
-        postData: { capability: "tasks.setStatus", input: { id: eastTask.id, expectedVersion: eastTask.version, status: "in_progress" }, requestId: "task-concurrent-edit", idempotencyKey: "task-concurrent-edit" },
+        postData: { capability: "tasks.update", input: { id: eastTask.id, expectedVersion: eastTask.version, patch: { tags: ["已核对"] } }, requestId: "task-concurrent-edit", idempotencyKey: "task-concurrent-edit" },
       });
       expect(await response.json()).toMatchObject({ ok: true });
       await route.continue();
@@ -178,7 +178,7 @@ test("W05-W06 旧看板任务卡保留独立筛选、时区与布局，冲突后
     await openWest.click();
     await expect(page.getByTestId("detail-title")).toHaveText("西侧日期任务");
     expect(writes).toEqual([]);
-    expect(await call("tasks.read", { id: westTask.id })).toMatchObject({ ok: true, data: { version: westTask.version, status: "not_started" } });
+    expect(await call("tasks.read", { id: westTask.id })).toMatchObject({ ok: true, data: { version: westTask.version, status: "open" } });
   } finally {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     const cancel = page.getByRole("button", { name: "取消编辑", exact: true });
@@ -407,22 +407,22 @@ test("ACC-SY-03 取消诊断：显示“已取消”，在途结果迟到也不�
   }
 });
 
-test("ACC-TK-11 看板：把卡片拖到“已完成”列等同于改状态为已完成（并可拖回“未开始”重开）", async () => {
+test("ACC-TK-11 看板：把卡片拖到“已完成”列等同于改状态为已完成（并可拖回“未完成”重开）", async () => {
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    await call("tasks.create", { title: "拖拽任务", type: "human", body: "", due: null, project: null, tags: [], reminders: [] });
+    await call("tasks.create", { title: "拖拽任务", type: "human", body: "", due: null, project: null, tags: [] });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     await page.getByTestId("task-views").getByRole("tab", { name: "看板" }).click();
-    await expect(page.getByTestId("board-not_started").getByTestId("board-card")).toHaveCount(1);
-    await page.getByTestId("board-not_started").getByTestId("board-card").dragTo(page.getByTestId("board-completed"));
+    await expect(page.getByTestId("board-open").getByTestId("board-card")).toHaveCount(1);
+    await page.getByTestId("board-open").getByTestId("board-card").dragTo(page.getByTestId("board-completed"));
     await expect(page.getByTestId("board-completed").getByTestId("board-card")).toHaveCount(1, { timeout: 10_000 });
     await expect.poll(async () => ((await call("tasks.list", { category: "ended" })).data as { title: string }[]).map((x) => x.title)).toContain("拖拽任务");
     // 回执前同一任务不会重复提交，所以等上一次提交结束后再拖回（失败则重试拖拽）
     await expect(async () => {
-      await page.getByTestId("board-completed").getByTestId("board-card").dragTo(page.getByTestId("board-not_started"));
-      await expect(page.getByTestId("board-not_started").getByTestId("board-card")).toHaveCount(1, { timeout: 2_000 });
+      await page.getByTestId("board-completed").getByTestId("board-card").dragTo(page.getByTestId("board-open"));
+      await expect(page.getByTestId("board-open").getByTestId("board-card")).toHaveCount(1, { timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
   } finally {
     await close();
@@ -1559,7 +1559,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
     const row = page.getByTestId("managed-task-run");
     await expect(row).toContainText("原会话未连接或已不可用");
     await expect(row).toHaveAttribute("data-run-id", rows[0]!.runId);
-    expect((await call("tasks.read", { id: taskId })).data.status).toBe("not_started");
+    expect((await call("tasks.read", { id: taskId })).data.status).toBe("open");
     expect((await call("homecli.sessions.list", { spaceId })).data).toEqual([]);
     expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
   } finally {
@@ -2031,7 +2031,7 @@ test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案 / �
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
     await call("notes.create", { name: "分组测试笔记" });
-    await call("tasks.create", { title: "分组测试任务", body: "", due: null, project: null, type: "human", tags: [], reminders: [] });
+    await call("tasks.create", { title: "分组测试任务", body: "", due: null, project: null, type: "human", tags: [] });
     await expect.poll(async () => ((await call("vault.search", { query: "分组测试" })).data as { hits: unknown[] }).hits.length).toBeGreaterThanOrEqual(2);
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("combobox", { name: "搜索模块、命令和内容" }).fill("分组测试");
@@ -2310,7 +2310,7 @@ test("知识库：详情“关联”显示关联任务；笔记菜单“保存�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
     const note = (await call("notes.create", { name: "关联笔记" })).data as { path: string; id: string };
-    await call("tasks.create", { title: "引用这篇笔记的任务", body: `参考 [[${note.path}]]`, due: null, project: null, type: "human", tags: [], reminders: [] });
+    await call("tasks.create", { title: "引用这篇笔记的任务", body: `参考 [[${note.path}]]`, due: null, project: null, type: "human", tags: [] });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeItem(page, "关联笔记").click();
     await page.getByRole("button", { name: "文档详情" }).first().click();
@@ -2437,7 +2437,7 @@ test("Combobox：任务“项目”可从已有项目中搜索选择，也可直
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    for (const project of ["工作", "家庭"]) await call("tasks.create", { title: `任务-${project}`, body: "", due: null, project, type: "human", tags: [], reminders: [] });
+    for (const project of ["工作", "家庭"]) await call("tasks.create", { title: `任务-${project}`, body: "", due: null, project, type: "human", tags: [] });
     await call("notes.create", { name: "甲笔记" });
     await call("notes.create", { name: "乙笔记" });
     await page.getByRole("button", { name: "版本历史", exact: true }).first().click();

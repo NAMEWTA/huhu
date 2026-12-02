@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { categoryCount, inCategory, inputChanged, inputHash, isOverdue, processingKey, todayIn, weekRange } from "../src/shared/index.js";
 
 const T = "2026-11-10";
-const t = (due: string | null, completed = false) => ({ due, status: completed ? ("completed" as const) : ("not_started" as const) });
+const t = (due: string | null, completed = false) => ({ due, status: completed ? ("completed" as const) : ("open" as const) });
 
 describe("分类", () => {
   test("ACC-TK-05：today / tomorrow / week / ended / all", () => {
@@ -68,7 +68,7 @@ describe("输入版本", () => {
     });
     test("日期运算与进程时区无关", async () => {
       const { execFileSync } = await import("node:child_process");
-      const code = `import('${new URL("../src/shared/categories.ts", import.meta.url).href}').then(m=>console.log(JSON.stringify([m.inCategory({due:'2026-11-11',status:'not_started'},'tomorrow','2026-11-10'),m.weekRange('2026-11-10').to])))`;
+      const code = `import('${new URL("../src/shared/categories.ts", import.meta.url).href}').then(m=>console.log(JSON.stringify([m.inCategory({due:'2026-11-11',status:'open'},'tomorrow','2026-11-10'),m.weekRange('2026-11-10').to])))`;
       for (const tz of ["Pacific/Auckland", "America/Los_Angeles", "UTC"]) {
         const out = execFileSync(process.execPath, [createRequire(import.meta.url).resolve("tsx/cli"), "-e", code], { env: { ...process.env, TZ: tz }, encoding: "utf8" });
         expect(JSON.parse(out.trim().split("\n").pop() as string)).toEqual([true, "2026-11-16"]);

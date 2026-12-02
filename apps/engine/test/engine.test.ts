@@ -252,7 +252,7 @@ describe("Engine 启动与关闭", () => {
       }>;
     const created = await call("tasks.create", { title: "写周报", type: "human", tags: ["#周报"] }, "key-create-1");
     expect(created.ok).toBe(true);
-    expect(created.data).toMatchObject({ type: "human", status: "not_started", tags: ["周报"], origin: { kind: "desktop" } });
+    expect(created.data).toMatchObject({ type: "human", status: "open", tags: ["周报"], origin: { kind: "desktop" } });
     expect((await call("tasks.create", { title: "写周报", type: "human" })).error?.code).toBe("INVALID_INPUT"); // 缺幂等键
     const done = await call("tasks.setStatus", { id: created.data.id, status: "completed", expectedVersion: created.data.version }, "key-done-1");
     expect(done.data.status).toBe("completed");
@@ -716,7 +716,7 @@ describe("Engine 启动与关闭", () => {
       await new Promise((r) => setTimeout(r, 50));
     }
     expect(list.map((n) => [n.title, n.module])).toEqual([["任务提醒：到点提醒", "tasks"]]);
-    expect((await call(e2, "tasks.read", { id: t.id })).data).toMatchObject({ status: "not_started", reminders: [] });
+    expect((await call(e2, "tasks.read", { id: t.id })).data).toMatchObject({ status: "open" });
     const { planId, revision } = reminder.data as { planId: string; revision: string };
     await expect
       .poll(async () => (await call(e2, "automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: t.id } } })).data)

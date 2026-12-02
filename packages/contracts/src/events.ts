@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PlanOccurrenceLinkSchema } from "./automation-plan.js";
+import { TaskStatusSchema } from "./kinds/task.js";
 
 const change = z.enum(["created", "modified", "deleted", "renamed"]);
 export const VaultIndexEntrySchema = z.object({ path: z.string(), type: z.enum(["file", "dir"]), size: z.number(), mtimeMs: z.number() });
@@ -38,7 +39,7 @@ export const EVENT_PAYLOADS = {
   "safe.unlocked": z.object({}),
   "safe.locked": z.object({ instanceId: z.uuid(), generation: z.int().nonnegative(), reason: z.enum(["manual", "auto", "leave", "close", "corrupt"]) }),
   "plugin.stateChanged": z.object({ id: z.string(), state: z.enum(["active", "disabled", "failed"]), error: z.string().optional() }),
-  "task.statusChanged": z.object({ taskId: z.string(), status: z.enum(["not_started", "in_progress", "completed"]), previous: z.enum(["not_started", "in_progress", "completed"]) }),
+  "task.statusChanged": z.object({ taskId: z.string(), from: TaskStatusSchema, to: TaskStatusSchema }),
   "task.inputChanged": z.object({ taskId: z.string(), inputRevision: z.number().int(), inputHash: z.string() }),
   "automation.activated": z.object({ ruleId: z.string(), activationId: z.string(), trigger: z.string() }),
   "run.stateChanged": z.object({ runId: z.string(), kind: z.enum(["task-run", "automation-run"]), state: z.string() }),

@@ -32,14 +32,13 @@ const task: TaskDto = {
   title: "写发布说明",
   body: "",
   type: "human",
-  status: "in_progress",
+  status: "open",
   completedAt: null,
   tags: [],
   due: null,
   project: null,
   origin: { kind: "desktop" },
   execution: null,
-  reminders: [],
   inputRevision: 1,
   inputHash: "body",
   createdAt: "",
@@ -74,7 +73,7 @@ test("完成在原分组预览五秒，最终只提交一次并采用引擎回�
   const saved = { ...task, status: "completed", version: "saved" };
   fixture.engine.call.mockResolvedValueOnce(saved);
   await act(async () => current.changeStatus(task, "completed", true));
-  expect(current.changes.get(task.id)).toMatchObject({ next: "completed", task, holdGroup: true });
+  expect(current.changes.get(task.id)).toMatchObject({ next: "completed", task });
   expect(fixture.feedback).toHaveBeenCalledWith(expect.stringContaining("5 秒内可撤销"), "success", expect.objectContaining({ duration: 5000 }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(4999);
@@ -126,8 +125,11 @@ test("桌面退出将窗口中仍待写的完成提交一次", async () => {
   expect(fixture.engine.call).toHaveBeenCalledTimes(1);
 });
 
-test("未开始的 Agent 任务不会由状态菜单手动开始", async () => {
-  await act(async () => current.changeStatus({ ...task, type: "agent", status: "not_started" }, "in_progress"));
+test("Agent 完成预览可以从同一个圆圈撤销", async () => {
+  const agent: TaskDto = { ...task, type: "agent" };
+  await act(async () => current.changeStatus(agent, "completed", true));
+  expect(current.changes.get(agent.id)?.next).toBe("completed");
+  await act(async () => current.changeStatus(agent, "open", true));
+  expect(current.changes.has(agent.id)).toBe(false);
   expect(fixture.engine.call).not.toHaveBeenCalled();
-  expect(fixture.feedback).toHaveBeenCalledWith(expect.stringContaining("不能手动开始"), "error");
 });

@@ -1,4 +1,5 @@
 import { TZDate } from "@date-fns/tz";
+import type { TaskStatus } from "@huhu/contracts";
 import { format } from "date-fns";
 
 export type TaskCategory = "all" | "today" | "tomorrow" | "week" | "ended";
@@ -15,7 +16,7 @@ function plusDays(date: string, n: number): string {
 
 export interface CategorizableTask {
   due: string | null;
-  status: "not_started" | "in_progress" | "completed";
+  status: TaskStatus;
 }
 
 /** 分类判定（modules/tasks.md §5）：today=due==T；tomorrow=T+1；week=T≤due≤T+6；ended=已完成；all=全部。 */

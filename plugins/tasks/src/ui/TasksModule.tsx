@@ -67,21 +67,11 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
       }),
     [],
   );
-  const tasks = useMemo(
-    () =>
-      (data ?? []).map((task) => {
-        const change = changes.get(task.id);
-        return change ? { ...task, status: change.next } : task;
-      }),
-    [data, changes],
-  );
+  const tasks = useMemo(() => data ?? [], [data]);
   const pending = new Set([...changes.values()].filter((change) => change.write).map((change) => change.task.id));
-  function groupStatus(task: TaskDto) {
-    const change = changes.get(task.id);
-    return change?.holdGroup && view === "list" ? change.task.status : task.status;
-  }
+  const previewStatus = (task: TaskDto) => changes.get(task.id)?.next;
   const visible = tasks.filter((task) => {
-    const status = groupStatus(task);
+    const status = task.status;
     return (
       inCategory({ due: task.due, status }, category, today) &&
       matchesQuery(task, query) &&
@@ -223,8 +213,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
               <SearchBox className="tasks-search" label={t.search} placeholder={t.searchPlaceholder} value={query} onChange={setQuery} data-testid="task-search" />
               <Select aria-label={t.statusFilter} data-testid="task-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as TaskStatus | "all")}>
                 <option value="all">{t.statusAll}</option>
-                <option value="not_started">{t.status.not_started}</option>
-                <option value="in_progress">{t.status.in_progress}</option>
+                <option value="open">{t.status.open}</option>
                 <option value="completed">{t.status.completed}</option>
               </Select>
               <Select aria-label="任务类型" value={typeFilter} onChange={(event) => setTypeFilter(event.currentTarget.value as TaskDto["type"] | "")}>
@@ -275,7 +264,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
         >
           {failure ? <Banner tone="danger">{failure}</Banner> : null}
           {error ? <Banner tone="danger">{String(error)}</Banner> : null}
-          {view === "list" ? <TaskTable {...viewProps} groupStatus={groupStatus} loading={isLoading} today={today} onStatus={(task, status) => changeStatus(task, status, true)} onEdit={editTask} onDelete={setDeleting} /> : null}
+          {view === "list" ? <TaskTable {...viewProps} previewStatus={previewStatus} loading={isLoading} today={today} onStatus={(task, status) => changeStatus(task, status, true)} onEdit={editTask} onDelete={setDeleting} /> : null}
           {view === "board" && (isLoading ? <p role="status">{t.loading}</p> : visible.length ? <TaskBoard {...viewProps} /> : <EmptyState icon={ListTodo} title={t.noMatches} />)}
           {view === "calendar" ? <TaskCalendar tasks={visible} today={today} onOpen={open} /> : null}
         </PageLayout>
@@ -299,7 +288,8 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
           task={selected}
           destination={taskDestination?.taskId === selected.id ? taskDestination.destination : undefined}
           pending={pending.has(selected.id)}
-          onStatus={changeStatus}
+          previewStatus={previewStatus(selected)}
+          onStatus={(task, status) => changeStatus(task, status, true)}
           onChanged={() => void refresh()}
           onOpenNotes={() => onNavigate?.("notes")}
           onOpenAgent={() => onNavigate?.("homecli")}

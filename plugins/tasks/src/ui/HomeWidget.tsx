@@ -18,7 +18,7 @@ export function TasksHomeWidget({ config, onNavigate }: Props) {
 function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavigate: Props["onNavigate"] }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const tasks = useCapability<TaskDto[]>("tasks.list", { status: ["not_started", "in_progress"] });
+  const tasks = useCapability<TaskDto[]>("tasks.list", { status: ["open"] });
   const settings = useCapability<Pick<Settings, "dateTime">>("settings.get");
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const capabilities = useDiscoveredCapabilities();

@@ -52,7 +52,7 @@ for (const closeTask of [false, true]) {
     const { page, close } = await openApp();
     try {
       await engineReady(page);
-      const { id } = await call<{ id: string }>(page, "tasks.create", { title, type: "human", body: "", due: null, project: null, tags: [], reminders: [] });
+      const { id } = await call<{ id: string }>(page, "tasks.create", { title, type: "human", body: "", due: null, project: null, tags: [] });
       await openTask(page);
       const prose = page.getByTestId("comment-input").locator(".ProseMirror");
       const submit = page.getByTestId(closeTask ? "comment-submit-close" : "comment-submit");
@@ -98,7 +98,7 @@ test("H05 撤销到空，点击发表不提交评论", async () => {
   const { page, close } = await openApp();
   try {
     await engineReady(page);
-    const { id } = await call<{ id: string }>(page, "tasks.create", { title, type: "human", body: "", due: null, project: null, tags: [], reminders: [] });
+    const { id } = await call<{ id: string }>(page, "tasks.create", { title, type: "human", body: "", due: null, project: null, tags: [] });
     await openTask(page);
     const prose = page.getByTestId("comment-input").locator(".ProseMirror");
     const submit = page.getByTestId("comment-submit");
@@ -118,7 +118,7 @@ test("H05 删除到空，点击发表不提交仍在源缓冲里的旧文本", a
   const { page, close } = await openApp();
   try {
     await engineReady(page);
-    const { id } = await call<{ id: string }>(page, "tasks.create", { title, type: "human", body: "", due: null, project: null, tags: [], reminders: [] });
+    const { id } = await call<{ id: string }>(page, "tasks.create", { title, type: "human", body: "", due: null, project: null, tags: [] });
     await openTask(page);
     const prose = page.getByTestId("comment-input").locator(".ProseMirror");
     const submit = page.getByTestId("comment-submit");

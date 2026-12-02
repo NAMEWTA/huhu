@@ -6,6 +6,20 @@ import { TaskRunAttemptSchema } from "./kinds/task-run.js";
 const Id = z.string().trim().min(1).max(256);
 const Instant = z.iso.datetime();
 export const TaskDispatchInputIdentitySchema = z.object({ inputRevision: z.number().int().positive(), inputHash: z.string().regex(/^[a-f0-9]{16}$/) });
+export const TaskDispatchKeySchema = TaskDispatchInputIdentitySchema.extend({ taskId: Id });
+export type TaskDispatchKey = z.infer<typeof TaskDispatchKeySchema>;
+
+export const TaskDispatchSummarySchema = TaskDispatchKeySchema.extend({
+  state: z.enum(["unsubmitted", "queued", "sending", "unknown", "dispatched", "not_delivered"]),
+  /** 占用涵盖此任务的所有输入。state 只描述请求中的输入。 */
+  occupied: z.boolean(),
+  occupiedByOtherInput: z.boolean(),
+});
+export type TaskDispatchSummary = z.infer<typeof TaskDispatchSummarySchema>;
+export interface TaskDispatchSummaryQuery {
+  /** 每个输入包含一条对应摘要，顺序与请求一致。 */
+  summaries(inputs: readonly TaskDispatchKey[]): TaskDispatchSummary[];
+}
 const ContextSelection = z.strictObject({
   messageIds: z.array(Id).max(8).default([]),
   artifacts: z
@@ -14,8 +28,7 @@ const ContextSelection = z.strictObject({
     .default([]),
 });
 
-export const TaskDispatchInputSchema = TaskDispatchInputIdentitySchema.extend({
-  taskId: Id,
+export const TaskDispatchInputSchema = TaskDispatchKeySchema.extend({
   dispatchId: Id,
   expectedVersion: z.string().min(1),
   allowEarly: z.boolean().optional(),
@@ -42,7 +55,7 @@ export const TaskRuleDispatchSourceSchema = z.strictObject({
   expiresAt: Instant.optional(),
   instructions: z.string().max(20_000).optional(),
 });
-export const TaskFollowUpDispatchSchema = TaskDispatchInputIdentitySchema.extend({ taskId: Id, followUpId: Id, scheduledFor: Instant }).strict();
+export const TaskFollowUpDispatchSchema = TaskDispatchKeySchema.extend({ followUpId: Id, scheduledFor: Instant }).strict();
 export const TaskFollowUpSourceSchema = TaskFollowUpDispatchSchema.pick({ followUpId: true, scheduledFor: true }).extend({ kind: z.literal("follow-up"), parent: ExecutionBindingSchema.optional() });
 
 export const TaskDispatchReceiptSchema = TaskDispatchLookupSchema.extend({

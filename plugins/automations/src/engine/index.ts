@@ -390,11 +390,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       const { kind, id } = target;
       if (kind === "hc-machine" || kind === "hc-session") return (await api.service<AgentObservation>("homecliObservation")?.hcStatus(target, signal)) ?? "unknown";
       if (kind === "homecli-session") return (await api.service<AgentObservation>("homecliObservation")?.status(id)) ?? "unknown";
-      const task = await api.service<TaskActivityQuery>("taskActivity")?.readTaskActivity(id, signal);
-      if (!task) return "unknown";
-      if (task.status === "completed") return "completed";
-      if (task.execution.state === "none") return task.status === "not_started" ? "not_started" : "unknown";
-      return task.execution.state === "waiting-input" ? "waiting_input" : task.execution.state;
+      return (await api.service<TaskActivityQuery>("taskActivity")?.readTaskActivity(id, signal)) ?? "unknown";
     },
     now,
     (id) => api.events.publish("entity.changed", { kind: "automation-activation", id, op: "updated" }),

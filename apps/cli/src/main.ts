@@ -208,12 +208,7 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
   shortcut(program.command("notes").description("笔记").command("list"), "notes.list", () => ({}));
   const tasks = program.command("tasks").description("任务");
   shortcut(
-    tasks
-      .command("list")
-      .option("--category <c>", "all|today|tomorrow|week|ended")
-      .option("--status <s>", "not_started|in_progress|completed（可用逗号分隔多个）")
-      .option("--type <t>", "human|agent")
-      .option("--tag <tags>", "标签，逗号分隔，全部匹配"),
+    tasks.command("list").option("--category <c>", "all|today|tomorrow|week|ended").option("--status <s>", "open|completed（可用逗号分隔多个）").option("--type <t>", "human|agent").option("--tag <tags>", "标签，逗号分隔，全部匹配"),
     "tasks.list",
     (o) => ({
       ...(o["category"] ? { category: o["category"] } : {}),
@@ -239,7 +234,7 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
   shortcut(tasks.command("create").requiredOption("--title <t>").option("--due <date>"), "tasks.create", (o) => ({ title: o["title"], ...(o["due"] ? { due: o["due"] } : {}) }));
   tasks
     .command("status <id> <status>")
-    .description("修改任务状态：not_started | in_progress | completed")
+    .description("将任务设为 open 或 completed")
     .option("--vault <path>")
     .option("--json")
     .action(async (id: string, status: string, o: { vault?: string; json?: boolean }) => {

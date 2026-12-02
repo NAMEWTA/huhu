@@ -84,4 +84,4 @@ export function draftToWritable(d: TaskDraft) {
 }
 
 /** 三种状态的显示顺序（看板三列）。 */
-export const STATUS_ORDER: readonly TaskStatus[] = ["not_started", "in_progress", "completed"];
+export const STATUS_ORDER: readonly TaskStatus[] = ["open", "completed"];

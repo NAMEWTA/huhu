@@ -250,16 +250,12 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   const status = row.getByTestId("task-status");
   await expect(row).toHaveAttribute("data-task-id", id);
   await save("T1-T2-S1-task-list", list, status);
-  await status.press("ArrowDown");
-  const menu = page.getByRole("menu", { name: `任务状态 ${recordTitle}` });
-  await expect(menu.getByRole("menuitemradio")).toHaveCount(3);
-  await save("T1-task-status", menu);
-  await escapeTo(page, menu, status);
+  await expect(status).toHaveAccessibleName(`完成 ${recordTitle}`);
+  await save("T1-task-status", status);
   await status.press("Space");
-  await menu.getByRole("menuitemradio", { name: "已完成", exact: true }).press("Enter");
   await expect(status).toHaveAttribute("data-status", "completed");
   await page.getByRole("button", { name: "撤销", exact: true }).click();
-  await expect(status).toHaveAttribute("data-status", "not_started");
+  await expect(status).toHaveAttribute("data-status", "open");
 
   const trigger = page.getByTestId("task-new");
   await reachWithTab(page, trigger);

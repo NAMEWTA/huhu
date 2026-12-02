@@ -210,12 +210,7 @@ export class TaskReceiptInbox {
   }
 
   schedulingHistory(bindings: ReadonlyMap<string, string>, onError: (error: unknown) => void, snapshot: ReceiptSnapshot) {
-    const matches = (execution: ExecutionBinding) => bindings.get(execution.dispatchId) === fingerprint(execution);
-    const files = this.index.pathsFor(
-      [...bindings.keys()].map((dispatchId) => `dispatch:${dispatchId}`),
-      onError,
-    );
-    const { outcomes, questions } = this.currentHistory(files, matches, onError, snapshot);
+    const { outcomes, questions } = this.dispatchHistory(bindings, onError, snapshot);
     const nativeWaits = new Map<string, QuestionView[]>();
     for (const { view, receipt } of questions) {
       if (view.status !== "awaiting" || view.mode !== "native_deferred") continue;
@@ -225,6 +220,21 @@ export class TaskReceiptInbox {
       nativeWaits.set(dispatchId, waits);
     }
     return { outcomes, nativeWaits };
+  }
+
+  outcomesFor(bindings: ReadonlyMap<string, string>, onError?: (error: unknown) => void): ReadonlyMap<string, RunOutcome> {
+    return this.dispatchHistory(bindings, onError).outcomes;
+  }
+
+  private dispatchHistory(bindings: ReadonlyMap<string, string>, onError?: (error: unknown) => void, snapshot?: ReceiptSnapshot) {
+    const matches = (execution: ExecutionBinding) => bindings.get(execution.dispatchId) === fingerprint(execution);
+    const files = bindings.size
+      ? this.index.pathsFor(
+          Array.from(bindings.keys(), (dispatchId) => `dispatch:${dispatchId}`),
+          onError,
+        )
+      : [];
+    return this.currentHistory(files, matches, onError, snapshot);
   }
 
   confirmedFailure(execution: ExecutionBinding): boolean {

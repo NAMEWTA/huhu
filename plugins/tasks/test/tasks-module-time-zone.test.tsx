@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { TaskDto } from "@huhu/contracts";
-import { act, useState, type ReactNode } from "react";
+import { act, useState, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({
@@ -55,11 +55,11 @@ vi.mock("../src/ui/TaskDetail.js", () => ({ TaskDetail: () => null }));
 vi.mock("../src/ui/TaskViews.js", () => ({
   TaskBoard: () => null,
   TaskCalendar: () => null,
-  TaskTable: ({ today, tasks, onStatus }: Pick<import("../src/ui/TaskViews.js").ViewProps, "tasks" | "onStatus"> & { today: string }) => (
+  TaskTable: ({ today, tasks, onStatus, previewStatus }: ComponentProps<typeof import("../src/ui/TaskViews.js").TaskTable>) => (
     <>
       <output>{today}</output>
       <button data-testid="finish" onClick={() => onStatus(tasks[0]!, "completed")}>
-        {tasks[0]?.status}
+        {tasks[0] && (previewStatus(tasks[0]) ?? tasks[0].status)}
       </button>
     </>
   ),
@@ -83,14 +83,13 @@ const task: TaskDto = {
   title: "待完成的任务",
   body: "",
   type: "human",
-  status: "not_started",
+  status: "open",
   completedAt: null,
   tags: [],
   due: "2026-12-02",
   project: null,
   origin: { kind: "desktop" },
   execution: null,
-  reminders: [],
   inputRevision: 1,
   inputHash: "body",
   createdAt: "",
@@ -161,7 +160,7 @@ test("后台刷新时区失败不卸载工作台：编辑草稿与撤销窗口�
   expect(completion().textContent).toBe("completed");
   const undo = fixture.feedback.mock.calls[0]![2]!.action!;
   act(() => undo.onClick());
-  expect(completion().textContent).toBe("not_started");
+  expect(completion().textContent).toBe("open");
   await act(() => vi.advanceTimersByTimeAsync(5000));
   expect(fixture.engine.call).not.toHaveBeenCalled();
 });

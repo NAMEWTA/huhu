@@ -121,11 +121,10 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     const files = readdirSync(path.join(vault, "Tasks"));
     expect(files).toHaveLength(1);
     const file = () => readFileSync(path.join(vault, "Tasks", readdirSync(path.join(vault, "Tasks"))[0] as string), "utf8");
-    expect(file()).toContain("status: not_started");
+    expect(file()).toContain("status: open");
     expect(file()).toContain("type: human");
 
     await page.getByTestId("task-row").getByTestId("task-status").click();
-    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
     await expect(page.locator('section[data-group="completed"] [data-testid=task-row]')).toHaveCount(1, { timeout: 10_000 });
     await expect.poll(file).toContain("status: completed");
 
@@ -3319,9 +3318,8 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 项�
 
     // 看板：改状态后卡片移到“已完成”列
     await page.getByTestId("task-views").getByRole("tab", { name: "看板" }).click();
-    await expect(page.getByTestId("board-not_started").getByTestId("board-card")).toHaveCount(2);
-    await page.getByTestId("board-not_started").getByTestId("board-card").filter({ hasText: "买咖啡豆" }).getByTestId("task-status").click();
-    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
+    await expect(page.getByTestId("board-open").getByTestId("board-card")).toHaveCount(2);
+    await page.getByTestId("board-open").getByTestId("board-card").filter({ hasText: "买咖啡豆" }).getByTestId("task-status").click();
     await expect(page.getByTestId("board-completed").getByTestId("board-card")).toHaveCount(1, { timeout: 10_000 });
 
     // 月历：今天的任务出现在当月

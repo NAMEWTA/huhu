@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { HuhuError, type TaskDto } from "@huhu/contracts";
+import { HuhuError, type TaskActivity, type TaskDto } from "@huhu/contracts";
 import { ExposureStore, HomeStore, type CapabilityDefinition, type HuhuApi } from "@huhu/kernel";
 import { filesystemIdentity, OperationLog, SemanticRepository, Vault, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -15,7 +15,7 @@ import type { ApprovedLinuxShell } from "../src/engine/approved-linux-shell.js";
 import { Scheduler } from "../src/engine/scheduler.js";
 import { FocusDeadlinePlans } from "../src/engine/focus-deadline.js";
 import { ReminderDeliveries, planReminderOccurrenceId } from "../src/engine/reminder-deliveries.js";
-import { ObservationPlans, type ObservationStatus } from "../src/engine/observations.js";
+import { ObservationPlans } from "../src/engine/observations.js";
 import { AutomationsService } from "../src/engine/service.js";
 import { TaskReminderPlans } from "../src/engine/task-reminder-plans.js";
 import { TaskScanOccurrences } from "../src/engine/task-scan-occurrences.js";
@@ -36,14 +36,13 @@ function task(id: string, over: Partial<TaskDto> = {}): TaskDto {
     title: id,
     body: "",
     type: "agent",
-    status: "not_started",
+    status: "open",
     completedAt: null,
     tags: [],
     due: null,
     project: null,
     origin: { kind: "desktop" },
     execution: exec(1),
-    reminders: [],
     inputRevision: 1,
     inputHash: `h-${id}`,
     createdAt: "",
@@ -96,7 +95,7 @@ function setup(
           ? undefined
           : {
               listAll: () => tasks,
-              listDispatchable: () => tasks.filter((t) => t.type === "agent" && t.status === "not_started"),
+              summaries: (inputs) => inputs.map((input) => ({ ...input, state: "unsubmitted", occupied: false, occupiedByOtherInput: false })),
               snapshot: (id) => tasks.find((t) => t.id === id) as TaskDto,
               ...(opts.resumeEligibility && { resumeEligibility: opts.resumeEligibility }),
             },
@@ -218,8 +217,26 @@ test("专注已结算、通知检查点写入中断后继续原发生", async ()
 
 test("观察断线后继续，评论写入回执丢失时沿用原发生和评论 ID", async () => {
   let time = Date.parse("2026-11-10T12:00:00Z");
-  let status: ObservationStatus = "unknown";
+  let status: TaskActivity | "unknown" = "unknown";
   const now = () => new Date(time);
+  const activeTask: TaskActivity = {
+    taskId: "task-source",
+    status: "open",
+    inputRevision: 1,
+    inputHash: "test-input",
+    observedAt: now().toISOString(),
+    execution: {
+      state: "running",
+      identity: {
+        taskId: "task-source",
+        vaultId: "vault",
+        runId: "run-original",
+        dispatchId: "dispatch-original",
+        attempt: 1,
+        sessionBinding: { machineId: "machine", sessionId: "session-original", coreId: "core", processGeneration: "generation", provider: "codex", nativeSessionId: null },
+      },
+    },
+  };
   const { svc, root } = setup({ now });
   const comments = new Map<string, string>();
   const writeComment = vi.fn(async (_taskId: string, id: string, body: string) => {
@@ -265,7 +282,7 @@ test("观察断线后继续，评论写入回执丢失时沿用原发生和评�
   await first.plans.tick();
   expect(first.plans.read(plan.planId)).toMatchObject({ intent: "enabled", lastOccurrence: null });
   expect(writeComment).not.toHaveBeenCalled();
-  status = "running";
+  status = activeTask;
   time += 1_000;
   await Promise.all([first.plans.tick(), first.plans.tick()]);
   expect(observed).toHaveBeenCalledTimes(2);
@@ -275,10 +292,11 @@ test("观察断线后继续，评论写入回执丢失时沿用原发生和评�
     if (rel.startsWith("automations/reminder-deliveries/") && Buffer.from(data).includes('"comment":"written"')) throw new Error("检查点丢失");
     return original(rel, data, opts);
   });
-  status = "completed";
+  status = { ...activeTask, status: "completed" };
   time += 1_000;
   await first.plans.tick();
   expect(comments.size).toBe(1);
+  expect([...comments.values()]).toEqual(["核对源任务：已完成"]);
   expect(writeComment).toHaveBeenCalledTimes(1);
   await first.plans.close();
   await first.deliveries.close();
@@ -333,7 +351,7 @@ test("改期排在提醒选中与副作用之间时，旧发生取消且重开�
       svc,
       () => ({
         listAll: () => [source],
-        listDispatchable: () => [],
+        summaries: () => [],
         snapshot: () => source,
       }),
       (): ReminderDeliveries => deliveries,

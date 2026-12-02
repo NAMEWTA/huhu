@@ -78,7 +78,7 @@ function example() {
   const activity: TaskActivityQuery = {
     async readTaskActivity(taskId) {
       if (taskId !== task.id) return null;
-      return TaskActivitySchema.parse({ taskId, inputRevision: 2, inputHash: "current-task-input", status: "in_progress", observedAt: next, execution: { state: "unknown", identity: execution } });
+      return TaskActivitySchema.parse({ taskId, inputRevision: 2, inputHash: "current-task-input", status: "open", observedAt: next, execution: { state: "unknown", identity: execution } });
     },
   };
   const stored = PlanWriteResultSchema.parse({
@@ -127,7 +127,7 @@ test("PlanAPI #16 中心与来源共享相同计划身份，区分暂停、受�
   expect(followUp).toMatchObject({ intent: "enabled", availability: { state: "blocked", reason: "connection-unavailable" } });
   expect(followUp.planId).not.toBe(occurrence.occurrenceId);
   const taskState = await activity.readTaskActivity(task.id, signal);
-  expect(taskState).toMatchObject({ inputRevision: 2, status: "in_progress", execution: { state: "unknown", identity: occurrence.execution } });
+  expect(taskState).toMatchObject({ inputRevision: 2, status: "open", execution: { state: "unknown", identity: occurrence.execution } });
   expect(occurrence.frozenInput?.revision).toBe(1);
   expect(JSON.stringify(taskState)).not.toContain("coreAddress");
 });

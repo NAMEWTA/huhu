@@ -4,7 +4,7 @@ import path from "node:path";
 /** 确定性的固定 Vault：所有时间与 id 都写死，保证两次运行得到同样的界面数据。 */
 const T0 = "2026-11-10T08:00:00Z";
 
-type Seed = { id: string; title: string; type?: "human" | "agent"; status?: "not_started" | "in_progress" | "completed"; project?: string; due?: string; tags?: string[]; body?: string };
+type Seed = { id: string; title: string; type?: "human" | "agent"; status?: "open" | "completed"; project?: string; due?: string; tags?: string[]; body?: string };
 
 function taskFile(s: Seed): string {
   const done = s.status === "completed";
@@ -12,10 +12,10 @@ function taskFile(s: Seed): string {
 huhu:
   kind: task
   id: ${s.id}
-  schema: 2
+  schema: 3
 title: ${s.title}
 type: ${s.type ?? "human"}
-status: ${s.status ?? "not_started"}
+status: ${s.status ?? "open"}
 completedAt: ${done ? "2026-11-12T08:00:00Z" : "null"}
 tags: [${(s.tags ?? []).join(", ")}]
 due: ${s.due ?? "null"}
@@ -23,7 +23,6 @@ project: ${s.project ?? "null"}
 origin:
   kind: desktop
 execution: null
-reminders: []
 inputRevision: 1
 createdAt: ${T0}
 updatedAt: ${T0}
@@ -38,8 +37,8 @@ ${s.body ?? "固定正文。"}
 export const TASKS: Seed[] = [
   { id: "task-fix000001", title: "整理本周计划", project: "日常", due: "2026-11-20", tags: ["计划"], body: "列出三件最重要的事。\n\n- [ ] 周一\n- [ ] 周二" },
   { id: "task-fix000002", title: "回复客户邮件", project: "客户", due: "2026-11-09", tags: ["邮件", "紧急"] },
-  { id: "task-fix000003", title: "撰写发布说明", project: "发布", status: "in_progress", due: "2026-11-25" },
-  { id: "task-fix000004", title: "代码审查：任务模块", type: "agent", project: "发布", status: "in_progress" },
+  { id: "task-fix000003", title: "撰写发布说明", project: "发布", status: "open", due: "2026-11-25" },
+  { id: "task-fix000004", title: "代码审查：任务模块", type: "agent", project: "发布", status: "open" },
   { id: "task-fix000005", title: "整理收件箱", project: "日常", status: "completed" },
   { id: "task-fix000006", title: "没有项目的任务" },
 ];

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { errors, isHuhuError, newId, type AutomationRuleFrontmatter, type AutomationRunFrontmatter, type EventPayload, type EventType, type PlanOccurrenceLink, type TaskDto } from "@huhu/contracts";
+import { errors, isHuhuError, newId, type AutomationRuleFrontmatter, type AutomationRunFrontmatter, type EventPayload, type EventType, type PlanOccurrenceLink, type TaskDispatchSummaryQuery, type TaskDto } from "@huhu/contracts";
 import { ModuleCredentials } from "@huhu/kernel";
 import { VaultFiles, type Entity, type SemanticRepository } from "@huhu/vault";
 import { z } from "zod";
@@ -23,10 +23,8 @@ export function sameDir(a: string, b: string): boolean {
   return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
 }
 
-export interface TaskQueryLike {
+export interface TaskQueryLike extends TaskDispatchSummaryQuery {
   listAll(): TaskDto[];
-  /** 可以派发的 agent 任务：type=agent 且未开始。 */
-  listDispatchable(): TaskDto[];
   snapshot(taskId: string): TaskDto;
   agentDispatchBlocker?(task: TaskDto): string | undefined;
   resumeEligibility?(task: TaskDto, instructions: string, signal: AbortSignal): Promise<{ state: "ready" | "busy" | "unavailable" | "unsupported"; reason?: string }>;
@@ -325,8 +323,10 @@ export class AutomationsService {
     const targets = { holds: this.d.holds, spaceAccessible: (id: string) => this.d.spaceState(id).state, cliAvailable: this.d.cliAvailable };
     const snapshots = query?.listAll() ?? [];
     const byId = new Map(snapshots.map((task) => [task.id, task]));
+    const inputs = snapshots.filter(({ type, status }) => type === "agent" && status === "open").map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash }));
+    const summaries = new Map(query?.summaries(inputs).map((summary) => [summary.taskId, summary]));
     const { candidates, skipped } = classify(
-      snapshots.map((task) => this.scanSnapshot(task, query)),
+      snapshots.map((task) => this.scanSnapshot(task, query, summaries.get(task.id) ?? null)),
       targets,
       taskScanFilter(rule.data.action.input, zone, now),
     );
@@ -359,7 +359,7 @@ export class AutomationsService {
     return undefined;
   }
 
-  private scanSnapshot(t: TaskDto, query: TaskQueryLike | undefined): SnapshotTask & { version: string } {
+  private scanSnapshot(t: TaskDto, query: TaskQueryLike | undefined, dispatch: SnapshotTask["dispatch"]): SnapshotTask & { version: string } {
     const blocker = query?.agentDispatchBlocker?.(t);
     return {
       id: t.id,
@@ -367,6 +367,7 @@ export class AutomationsService {
       title: t.title,
       type: t.type,
       status: t.status,
+      dispatch,
       tags: t.tags,
       availableAt: t.availableAt ?? null,
       execution: t.execution ? { spaceId: t.execution.spaceId, provider: t.execution.provider, ...(t.execution.target?.mode === "resume" && { target: "resume" as const }) } : null,
