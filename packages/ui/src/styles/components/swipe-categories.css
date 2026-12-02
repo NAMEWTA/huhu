@@ -98,3 +98,13 @@
   min-height: 0;
   transform: translateX(calc(var(--hu-swipe-index, 0) * 100%));
 }
+
+/* 自动高度由当前面板支撑，横滑经过的其他面板仍叠在同一条轨道上。 */
+.hu-swipe-categories[data-panel-layout="content"],
+.hu-swipe-categories[data-panel-layout="content"] > .hu-swipe-viewport {
+  flex: none;
+}
+.hu-swipe-categories[data-panel-layout="content"] > .hu-swipe-viewport > .hu-swipe-track,
+.hu-swipe-categories[data-panel-layout="content"] > .hu-swipe-viewport > .hu-swipe-track > .hu-swipe-panel:not([inert]) {
+  position: relative;
+}

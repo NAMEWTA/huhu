@@ -317,6 +317,8 @@ export function useSortable(options: UseSortableOptions) {
     const container = containerRef.current;
     const { ids: current, reduced: still, labelFor } = latest.current;
     if (!container) return false;
+    for (const animation of flips.current) animation.finish();
+    flips.current.clear();
     const slots: Slot[] = [];
     for (const id of current) {
       const element = findItem(container, id);

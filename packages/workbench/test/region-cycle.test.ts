@@ -36,7 +36,7 @@ describe("F6 区域循环", () => {
   test("从会消耗键盘事件的终端用 F6 回到工作台导航，Tab 仍交给终端", () => {
     const regions = document.body.appendChild(document.createElement("div"));
     regions.innerHTML = '<nav data-region="rail"><button aria-current="page">homecli</button></nav><main data-region="content"><textarea></textarea></main>';
-    for (const region of regions.querySelectorAll<HTMLElement>("[data-region]")) {
+    for (const region of regions.querySelectorAll<HTMLElement>("[data-region], button, textarea")) {
       Object.defineProperty(region, "getClientRects", { value: () => [new DOMRect(0, 0, 10, 10)] });
     }
     const terminal = regions.querySelector("textarea")!;
@@ -59,6 +59,33 @@ describe("F6 区域循环", () => {
     } finally {
       window.removeEventListener("keydown", route, { capture: true });
       regions.remove();
+    }
+  });
+
+  test("F6 and Shift+F6 skip hidden and inert panes as well as their focus targets", () => {
+    const root = document.body.appendChild(document.createElement("div"));
+    root.innerHTML = `
+      <aside data-region="sidebar"><button aria-current="page">Sidebar</button></aside>
+      <section inert data-region="detail"><button aria-selected="true">Inactive region</button></section>
+      <main data-region="content">
+        <div hidden><button aria-selected="true">Hidden tab</button></div>
+        <div inert><button aria-selected="true">Leaving tab</button></div>
+        <div aria-hidden="true"><button aria-selected="true">Hidden from accessibility</button></div>
+        <div><button>Visible result</button></div>
+      </main>`;
+    const [sidebar, , , , , result] = root.querySelectorAll("button");
+    for (const node of root.querySelectorAll<HTMLElement>("[data-region], button")) {
+      node.getClientRects = () => [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList;
+    }
+    const press = (shiftKey: boolean) => handleRegionCycle(document, new KeyboardEvent("keydown", { key: "F6", shiftKey, cancelable: true }));
+    try {
+      sidebar!.focus();
+      press(false);
+      expect(document.activeElement).toBe(result);
+      press(true);
+      expect(document.activeElement).toBe(sidebar);
+    } finally {
+      root.remove();
     }
   });
 });

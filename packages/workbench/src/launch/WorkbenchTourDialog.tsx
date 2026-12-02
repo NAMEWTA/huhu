@@ -163,7 +163,7 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     const target = event.key === "Home" ? 0 : event.key === "End" ? LAST : event.key === "ArrowLeft" ? candidateRef.current - 1 : event.key === "ArrowRight" ? candidateRef.current + 1 : null;
     if (target === null) return;
     event.preventDefault();
@@ -180,6 +180,7 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
       initialFocusRef={pagerRef}
       {...(returnFocusRef && { returnFocusRef })}
       onClose={onClose}
+      onKeyDown={onKeyDown}
       {...(onClosed && { onClosed })}
       actions={
         <>
@@ -195,7 +196,7 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
         </>
       }
     >
-      <div className="shell-tour" onKeyDown={onKeyDown}>
+      <div className="shell-tour">
         <div
           ref={pagerRef}
           className="shell-tour-pager"

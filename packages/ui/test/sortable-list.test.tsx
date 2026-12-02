@@ -188,6 +188,46 @@ test("Esc、pointercancel 与丢失指针捕获立即取消并保持原顺序", 
   }
 });
 
+test("Esc 取消后的回位尚未结束时，可立即再次拖动并按正常位置排序", async () => {
+  await mount();
+  const offsets = new Map<HTMLElement, number>();
+  Object.assign(HTMLElement.prototype, {
+    animate(this: HTMLElement, frames: { translate: string[] }) {
+      const element = this;
+      offsets.set(element, Number.parseFloat(frames.translate[0]!.split(" ")[1]!));
+      let resolve!: () => void;
+      const finished = new Promise<void>((done) => (resolve = done));
+      return {
+        finished,
+        finish() {
+          offsets.delete(element);
+          resolve();
+        },
+      };
+    },
+  });
+  for (const id of ["a", "b", "c"]) {
+    const element = item(id);
+    const measure = element.getBoundingClientRect;
+    element.getBoundingClientRect = () => {
+      const base = measure();
+      const offset = offsets.get(element) ?? Number.parseFloat(element.style.translate.split(" ")[1] ?? "0");
+      return new DOMRect(base.x, base.y + offset, base.width, base.height);
+    };
+  }
+  await pointer("pointerdown", handle("a"), { y: 325 });
+  await pointer("pointermove", handle("a"), { y: 395 });
+  await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await pointer("pointerup", handle("a"), { y: 395 });
+  expect(order()).toEqual(["a", "b", "c"]);
+  expect(offsets.size).toBeGreaterThan(0);
+
+  await pointer("pointerdown", handle("a"), { y: 325 });
+  await pointer("pointermove", handle("a"), { y: 395 });
+  await pointer("pointerup", handle("a"), { y: 395 });
+  expect(order()).toEqual(["b", "a", "c"]);
+});
+
 test("其他指针不能接管或结束当前拖动", async () => {
   await mount();
   await pointer("pointerdown", handle("a"), { y: 325, id: 1 });

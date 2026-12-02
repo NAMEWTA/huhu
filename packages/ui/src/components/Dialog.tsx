@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type ReactNode, type RefObject } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { NativeDialogActive } from "./host-ui.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
@@ -27,6 +27,7 @@ export interface DialogProps {
   busy?: boolean;
   /** 退出动画结束、原生 dialog 已关闭、焦点已交还之后只调用一次。需要在动画后卸载的调用方在这里清理。 */
   onClosed?(): void;
+  onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
 }
 
 const isUnfocused = (active: Element | null, within: HTMLElement) => !active || active === document.body || active === document.documentElement || within.contains(active);
@@ -36,7 +37,25 @@ const isUnfocused = (active: Element | null, within: HTMLElement) => !active || 
  * 居中微缩放淡入（scale .96 + opacity .5 → 1，进入时长），退出为 scale .98 + opacity .1（离开时长）后才 close()；
  * 遮罩同步淡入淡出。减少动效（含播放途中翻转）直达终态。需要退出动画的调用方让 Dialog 保持挂载并切换 open。
  */
-export function Dialog({ open, title, ariaLabel, description, onClose, children, actions, initialFocusRef, returnFocusRef, testId, className, wide = false, dismissOnBackdrop = false, error, busy = false, onClosed }: DialogProps) {
+export function Dialog({
+  open,
+  title,
+  ariaLabel,
+  description,
+  onClose,
+  children,
+  actions,
+  initialFocusRef,
+  returnFocusRef,
+  testId,
+  className,
+  wide = false,
+  dismissOnBackdrop = false,
+  error,
+  busy = false,
+  onClosed,
+  onKeyDown,
+}: DialogProps) {
   const { reduced } = useMotionPolicy();
   const paneActive = useCrossfadePaneActive();
   const parentActive = useContext(NativeDialogActive);
@@ -44,14 +63,15 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [present, setPresent] = useState(false);
-  const latest = useRef({ onClose, onClosed, busy, reduced, initialFocusRef, returnFocusRef });
+  const latest = useRef({ onClosed, busy, reduced, returnFocusRef });
   useLayoutEffect(() => {
-    latest.current = { onClose, onClosed, busy, reduced, initialFocusRef, returnFocusRef };
+    latest.current = { onClosed, busy, reduced, returnFocusRef };
   });
   const run = useRef(0);
   const animations = useRef<Animation[]>([]);
   const invoker = useRef<Element | null>(null);
   const node = useRef<HTMLDialogElement | null>(null);
+  const focusedTarget = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     const d = ref.current;
@@ -73,16 +93,18 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
     };
 
     if (open && active) {
+      const reopening = d.hasAttribute("data-closing");
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
-      if (!d.open) {
+      const wasOpen = d.open;
+      if (!wasOpen) {
         invoker.current ??= latest.current.returnFocusRef?.current ?? d.ownerDocument.activeElement;
         d.showModal();
+      }
+      if (reopening || !wasOpen) {
         const body = d.querySelector(".hu-modal-body");
-        const initial =
-          latest.current.initialFocusRef?.current ??
-          body?.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])');
-        initial?.focus();
+        if (!initialFocusRef?.current)
+          body?.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])')?.focus();
       }
       setPresent(true);
       play(
@@ -136,6 +158,19 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
     else finish();
   }, [open, active]);
 
+  // Read the committed element on every render so a step can reuse the same ref with a new target.
+  useLayoutEffect(() => {
+    const d = ref.current;
+    const target = initialFocusRef?.current;
+    if (!open || !active || !d?.open || !target || !d.contains(target)) {
+      focusedTarget.current = null;
+      return;
+    }
+    if (focusedTarget.current === target || target.closest("[hidden], [inert], :disabled")) return;
+    target.focus();
+    focusedTarget.current = target;
+  });
+
   // 播放途中偏好翻转：立刻到终态，退出由 finished 收尾。
   useLayoutEffect(() => {
     if (reduced) for (const animation of animations.current) animation.finish();
@@ -177,7 +212,11 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
         request();
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
+        if (event.key === "Escape" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) {
+          event.preventDefault();
+          return;
+        }
+        if (!event.defaultPrevented && event.target instanceof Element && event.target.closest("dialog") === event.currentTarget) onKeyDown?.(event);
       }}
       onPointerDown={
         dismissOnBackdrop

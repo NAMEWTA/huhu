@@ -76,6 +76,25 @@ const touchStart = (name: string, id = 1) => act(() => void scroller(name).dispa
 const touchEnd = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchend", id)));
 const touchCancel = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchcancel", id)));
 
+test("settling a reset on mount or after completion preserves immediate keyboard and pointer activation", async () => {
+  const activate = vi.fn();
+  const action = { label: "完成", onTrigger: vi.fn() };
+  await mount(<Row name="任务" onOpenRow={activate} swipeRight={action} />);
+  const face = row("任务").querySelector<HTMLButtonElement>('[data-testid="face-任务"]')!;
+  face.focus();
+  scrollTo_("任务", 126);
+  act(() => scroller("任务").dispatchEvent(new Event("scrollend")));
+  // A native button produces a click with detail=0 when activated with Space.
+  act(() => face.click());
+  expect(activate).toHaveBeenCalledTimes(1);
+
+  await mount(<Row name="任务" onOpenRow={activate} />);
+  scrollTo_("任务", 0);
+  act(() => scroller("任务").dispatchEvent(new Event("scrollend")));
+  act(() => face.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+  expect(activate).toHaveBeenCalledTimes(2);
+});
+
 test("names the object on both entries and keeps the delete button out of reach until revealed", async () => {
   await mount(<Row name="第一条" />);
   expect(deleteButton("第一条").getAttribute("aria-label")).toBe("删除 第一条");
