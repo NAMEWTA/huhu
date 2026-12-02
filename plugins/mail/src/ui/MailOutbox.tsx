@@ -1,6 +1,6 @@
 import { Banner, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Delivery, DeliverySummary, Draft, MailAccount } from "./mail-types.js";
 
 export const deliveryLabels = {
@@ -46,6 +46,7 @@ export function MailOutbox({
   const status = useCapability<Delivery | null>("mail.outbox.status", { operationId });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const keepRecord = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [recheck, setRecheck] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -194,11 +195,15 @@ export function MailOutbox({
         <Dialog
           open
           title="删除本地记录？"
+          initialFocusRef={keepRecord}
+          busy={busy}
           onClose={() => setConfirmDelete(false)}
           actions={
             <>
-              <Button onClick={() => setConfirmDelete(false)}>取消</Button>
-              <Button variant="danger" onClick={() => void deleteRecord()}>
+              <Button ref={keepRecord} disabled={busy} onClick={() => setConfirmDelete(false)}>
+                取消
+              </Button>
+              <Button variant="danger" disabled={busy} onClick={() => void deleteRecord()}>
                 删除本地记录
               </Button>
             </>

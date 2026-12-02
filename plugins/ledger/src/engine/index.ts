@@ -32,7 +32,7 @@ import { account, accountsView, addBase, createAccount, previewBalance, requireA
 import { readAttachment, uploadAttachment } from "./attachments.js";
 import { applyBatch, duplicateRecord, findRecord, previewBatch, recordsPage, saveRecord, viewRecord } from "./records.js";
 import { LedgerStore, type BookState } from "./store.js";
-import { ConfirmImport, CsvResult, ExportCsv, ImportFile, ImportPreview, ImportReference, ImportResult, MappingList, ResolveImport, SaveMapping } from "../shared/imports.js";
+import { ConfirmImport, CsvResult, ExportCsv, ImportFile, ImportPreview, ImportReference, ImportResult, MappingList, ResolveImport, SaveMapping, SaveMappingResult } from "../shared/imports.js";
 import { LedgerImports } from "./imports.js";
 import { exportCsv } from "./csv-export.js";
 import { CandidateGroups, ConfirmMerge, ConfirmOffset, DuplicateSearch, MergeInput, MergePreview, MergeResult, OffsetGroupView, OffsetInput, OffsetPreview, OffsetSearch, UndoOffset } from "../shared/reconciliation.js";
@@ -157,7 +157,7 @@ const descriptors = {
   importConfirm: descriptor({ ...write, risk: "high", name: "ledger.imports.confirm", title: "确认导入账单", description: "核对版本并一次写入所选账单行与导入回执", input: ConfirmImport, output: ImportResult }),
   importStatus: descriptor({ ...read, name: "ledger.imports.status", title: "查询账单回执", description: "查询当前主体的已提交导入结果", input: ImportReference, output: ImportResult.nullable() }),
   mappings: descriptor({ ...read, name: "ledger.mappings.list", title: "列出账单映射", description: "列出本账本的来源账户和分类规则", input: BookRef, output: MappingList }),
-  saveMappings: descriptor({ ...write, name: "ledger.mappings.save", title: "保存账单映射", description: "保存来源和条件的归一化映射", input: SaveMapping, output: MappingList }),
+  saveMappings: descriptor({ ...write, name: "ledger.mappings.save", title: "保存账单映射", description: "保存来源和条件的归一化映射，可同时核对账单预览", input: SaveMapping, output: SaveMappingResult }),
   exportCsv: descriptor({ ...read, risk: "high", name: "ledger.exports.csv", title: "导出筛选后的流水", description: "按流水明细同一筛选返回完整 CSV", input: ExportCsv, output: CsvResult }),
   duplicates: descriptor({ ...read, name: "ledger.reconciliation.duplicates", title: "查找重复流水候选", description: "按当前范围、时间精度和匹配条件分组", input: DuplicateSearch, output: CandidateGroups }),
   previewMerge: descriptor({ ...read, name: "ledger.reconciliation.previewMerge", title: "预览合并流水", description: "核对留存行、分类、账户和关联", input: MergeInput, output: MergePreview }),

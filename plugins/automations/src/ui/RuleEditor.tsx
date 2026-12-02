@@ -212,6 +212,7 @@ export function RuleEditor({
       onClose={onClose}
       returnFocusRef={returnFocusRef}
       dismissOnBackdrop
+      busy={busy}
       error={error}
       testId="rule-dialog"
       className="automations-rule-dialog"

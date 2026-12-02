@@ -1,7 +1,7 @@
 import { ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
-import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, DataTable, Dialog, Select, type DateRange } from "@huhu/ui";
+import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, DataTable, Dialog, FormDialog, Select, SortableControls, SortableList, type DateRange } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
-import { Plus } from "lucide-react";
+import { ListFilter, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
@@ -16,10 +16,18 @@ import { OverviewActivityCards, OverviewReportCharts, type CycleTarget } from ".
 import { ReconciliationDialog, type ReconciliationTarget } from "./ReconciliationDialog.js";
 import { RecordFilterPicker } from "./RecordFilterPicker.js";
 import { AttachmentsDialog, RecordEditor, recordKinds } from "./RecordEditor.js";
-import { bookVersion, currencies, displayMoney, downloadFile, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
+import { bookVersion, currencies, displayMoney, downloadFile, fieldValue, LedgerField, useLedgerAction, useNarrowContainer } from "./primitives.js";
 
 type Editor = { book: Book; row?: RecordView };
 type Batch = { input: z.infer<typeof InputBatch>; preview: BatchPreview };
+type FilterDraft = {
+  filters: RecordFilters;
+  dates: DateRange | null;
+  onlyOffset: boolean;
+  values: Record<string, string>;
+  version: number;
+};
+
 const pageSize = 25;
 const typeOptions = RecordKind.options.map((id) => ({ id, label: recordKinds[id] }));
 
@@ -61,6 +69,15 @@ export function RecordsSection({
   const [batch, setBatch] = useState<Batch>();
   const [batchField, setBatchField] = useState("memo");
   const [localError, setLocalError] = useState<string>();
+  // 窄于 760px 时筛选收成一个按钮并居中弹出；弹窗里的字段取自最近一次「应用」的值，没点「应用」的输入不会生效。
+  const [filterDraft, setFilterDraft] = useState<FilterDraft | null>(null);
+  const [applied, setApplied] = useState<Record<string, string>>({});
+  const { narrow, attach } = useNarrowContainer(760);
+  const draft = narrow ? filterDraft : null;
+  const formFilters = draft?.filters ?? filters;
+  const formDates = draft ? draft.dates : dates;
+  const formOnlyOffset = draft?.onlyOffset ?? onlyOffset;
+  const formValues = draft?.values ?? applied;
   const dialogForm = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useLedgerAction();
@@ -75,6 +92,26 @@ export function RecordsSection({
     }
   }, [consumeQuickEntry, locked, quickEntry, view]);
 
+  useEffect(() => {
+    if (!narrow) setFilterDraft(null);
+  }, [narrow]);
+
+  function openFilters() {
+    setLocalError(undefined);
+    setFilterDraft({
+      filters,
+      dates: filters.from && filters.to ? { from: filters.from, to: filters.to } : null,
+      onlyOffset: filters.offset === true,
+      values: applied,
+      version: 0,
+    });
+  }
+
+  function closeFilters() {
+    setLocalError(undefined);
+    setFilterDraft(null);
+  }
+
   function replaceFilters(next: RecordFilters) {
     setFilters(next);
     setSelection([]);
@@ -82,10 +119,11 @@ export function RecordsSection({
   }
 
   function changePicked<K extends "types" | "accountIds">(key: K, value: NonNullable<RecordFilters[K]>) {
-    const next = { ...filters };
+    const next = { ...formFilters };
     if (value.length) next[key] = value;
     else delete next[key];
-    replaceFilters(next);
+    if (draft) setFilterDraft({ ...draft, filters: next });
+    else replaceFilters(next);
   }
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
@@ -101,14 +139,20 @@ export function RecordsSection({
       const minMinor = min ? ledgerDecimalToMinor(min, currency!) : undefined;
       const maxMinor = max ? ledgerDecimalToMinor(max, currency!) : undefined;
       if (minMinor && maxMinor && BigInt(minMinor) > BigInt(maxMinor)) throw new Error("最小金额须小于或等于最大金额");
+      setApplied(Object.fromEntries(["query", "toAccountId", "currency", "categoryId", "tagId", "min", "max", "payee", "memo"].map((name) => [name, value(name)])));
+      if (draft) {
+        setDates(formDates);
+        setOnlyOffset(formOnlyOffset);
+        closeFilters();
+      }
       replaceFilters({
-        ...dates,
-        ...(filters.types && { types: filters.types }),
-        ...(filters.accountIds && { accountIds: filters.accountIds }),
+        ...formDates,
+        ...(formFilters.types && { types: formFilters.types }),
+        ...(formFilters.accountIds && { accountIds: formFilters.accountIds }),
         ...(currency && { currency }),
         ...(minMinor && { minMinor }),
         ...(maxMinor && { maxMinor }),
-        ...(!includeOffset ? { offset: false } : onlyOffset ? { offset: true } : {}),
+        ...(formFilters.offset === false ? { offset: false } : formOnlyOffset ? { offset: true } : {}),
         ...Object.fromEntries(["query", "toAccountId", "categoryId", "tagId", "payee", "memo"].flatMap((name) => (value(name) ? [[name, value(name)]] : []))),
       });
     } catch (error) {
@@ -184,6 +228,81 @@ export function RecordsSection({
         </option>
       ));
 
+  const searchField = <input type="search" aria-label="搜索流水" placeholder="搜索备注、交易方…" name="query" maxLength={500} defaultValue={formValues["query"] ?? ""} />;
+  const rangeField = (
+    <CalendarDateRangeField label="流水期间" timeZone={view.zone} value={formDates} onChange={(next) => (draft ? setFilterDraft({ ...draft, dates: next }) : setDates(next))} presets={ledgerDatePresets(view.businessDate)} />
+  );
+  const pickers = (
+    <>
+      <RecordFilterPicker label="类型" options={typeOptions} value={formFilters.types ?? []} onChange={(types) => changePicked("types", types)} />
+      <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={formFilters.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
+    </>
+  );
+  const advancedFields = (
+    <div className="hu-toolbar">
+      <LedgerField label="转入账户">
+        <Select name="toAccountId" defaultValue={formValues["toAccountId"] ?? ""}>
+          <option value="">全部</option>
+          {optionAccounts}
+        </Select>
+      </LedgerField>
+      <LedgerField label="币种">
+        <Select name="currency" defaultValue={formValues["currency"] ?? ""}>
+          <option value="">全部</option>
+          {currencyOptions.map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </Select>
+      </LedgerField>
+      <LedgerField label="分类">
+        <Select name="categoryId" defaultValue={formValues["categoryId"] ?? ""}>
+          <option value="">全部</option>
+          {dictionaryOptions("category")}
+        </Select>
+      </LedgerField>
+      <LedgerField label="标签">
+        <Select name="tagId" defaultValue={formValues["tagId"] ?? ""}>
+          <option value="">全部</option>
+          {dictionaryOptions("tag")}
+        </Select>
+      </LedgerField>
+      <label className="ledger-option">
+        <input
+          type="checkbox"
+          checked={formOnlyOffset}
+          disabled={formFilters.offset === false}
+          onChange={(event) => (draft ? setFilterDraft({ ...draft, onlyOffset: event.currentTarget.checked }) : setOnlyOffset(event.currentTarget.checked))}
+        />
+        只看已平账流水
+      </label>
+      <LedgerField label="最小金额">
+        <input name="min" inputMode="decimal" defaultValue={formValues["min"] ?? ""} />
+      </LedgerField>
+      <LedgerField label="最大金额">
+        <input name="max" inputMode="decimal" defaultValue={formValues["max"] ?? ""} />
+      </LedgerField>
+      <LedgerField label="交易对方">
+        <input name="payee" maxLength={500} defaultValue={formValues["payee"] ?? ""} />
+      </LedgerField>
+      <LedgerField label="备注包含">
+        <input name="memo" maxLength={500} defaultValue={formValues["memo"] ?? ""} />
+      </LedgerField>
+    </div>
+  );
+  function clearFilters() {
+    replaceFilters({});
+    setFormVersion((version) => version + 1);
+    setDates(null);
+    setOnlyOffset(false);
+    setApplied({});
+    setLocalError(undefined);
+  }
+
+  function clearFilterDraft() {
+    setLocalError(undefined);
+    setFilterDraft((current) => current && { filters: {}, dates: null, onlyOffset: false, values: {}, version: current.version + 1 });
+  }
+
   const bulkActions =
     selection.length > 0 && !locked ? (
       <>
@@ -234,74 +353,30 @@ export function RecordsSection({
         </div>
       }
     >
-      <form key={formVersion} className="ledger-record-filters" aria-label="筛选流水" onSubmit={applyFilters}>
+      <span ref={attach} hidden data-ledger-measure="" />
+      {narrow ? (
         <div className="hu-toolbar">
-          <input type="search" aria-label="搜索流水" placeholder="搜索备注、交易方…" name="query" maxLength={500} />
-          <CalendarDateRangeField label="流水期间" timeZone={view.zone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />
-          <RecordFilterPicker label="类型" options={typeOptions} value={filters.types ?? []} onChange={(types) => changePicked("types", types)} />
-          <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={filters.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
-          <Button type="submit">应用筛选</Button>
-          <Button
-            onClick={() => {
-              replaceFilters({});
-              setFormVersion(formVersion + 1);
-              setDates(null);
-              setOnlyOffset(false);
-              setLocalError(undefined);
-            }}
-          >
-            清除筛选
+          <Button icon={ListFilter} aria-haspopup="dialog" data-active={Object.keys(filters).length ? "" : undefined} onClick={openFilters}>
+            筛选
           </Button>
+          {Object.keys(filters).length ? <Button onClick={clearFilters}>清除筛选</Button> : null}
         </div>
-        <details className="hu-form-advanced">
-          <summary>更多筛选</summary>
+      ) : (
+        <form key={formVersion} className="ledger-record-filters" aria-label="筛选流水" onSubmit={applyFilters}>
           <div className="hu-toolbar">
-            <LedgerField label="转入账户">
-              <Select name="toAccountId">
-                <option value="">全部</option>
-                {optionAccounts}
-              </Select>
-            </LedgerField>
-            <LedgerField label="币种">
-              <Select name="currency">
-                <option value="">全部</option>
-                {currencyOptions.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </Select>
-            </LedgerField>
-            <LedgerField label="分类">
-              <Select name="categoryId">
-                <option value="">全部</option>
-                {dictionaryOptions("category")}
-              </Select>
-            </LedgerField>
-            <LedgerField label="标签">
-              <Select name="tagId">
-                <option value="">全部</option>
-                {dictionaryOptions("tag")}
-              </Select>
-            </LedgerField>
-            <label className="ledger-option">
-              <input type="checkbox" checked={onlyOffset} disabled={!includeOffset} onChange={(event) => setOnlyOffset(event.currentTarget.checked)} />
-              只看已平账流水
-            </label>
-            <LedgerField label="最小金额">
-              <input name="min" inputMode="decimal" />
-            </LedgerField>
-            <LedgerField label="最大金额">
-              <input name="max" inputMode="decimal" />
-            </LedgerField>
-            <LedgerField label="交易对方">
-              <input name="payee" maxLength={500} />
-            </LedgerField>
-            <LedgerField label="备注包含">
-              <input name="memo" maxLength={500} />
-            </LedgerField>
+            {searchField}
+            {rangeField}
+            {pickers}
+            <Button type="submit">应用筛选</Button>
+            <Button onClick={clearFilters}>清除筛选</Button>
           </div>
-        </details>
-      </form>
-      {(localError || (!batchAction && action.error)) && <Banner tone="danger">{localError ?? action.error}</Banner>}
+          <details className="hu-form-advanced">
+            <summary>更多筛选</summary>
+            {advancedFields}
+          </details>
+        </form>
+      )}
+      {((!draft && localError) || (!batchAction && action.error)) && <Banner tone="danger">{(!draft && localError) || action.error}</Banner>}
       {records.isPending ? (
         <Banner tone="blue">正在读取流水…</Banner>
       ) : records.isError ? (
@@ -423,6 +498,31 @@ export function RecordsSection({
         )
       )}
       {editor && <RecordEditor book={editor.book} view={view} {...(editor.row && { row: editor.row })} onClose={() => setEditor(undefined)} />}
+      <FormDialog
+        open={draft !== null}
+        title="筛选流水"
+        error={localError}
+        onClose={closeFilters}
+        dismissOnBackdrop
+        main={
+          <div className="hu-stack" key={draft?.version ?? 0}>
+            {searchField}
+            {rangeField}
+            {pickers}
+            {advancedFields}
+          </div>
+        }
+        onSubmit={applyFilters}
+        actions={(formId) => (
+          <>
+            <Button onClick={closeFilters}>取消</Button>
+            <Button onClick={clearFilterDraft}>清除筛选</Button>
+            <Button type="submit" form={formId} variant="primary">
+              应用筛选
+            </Button>
+          </>
+        )}
+      />
       {linkedRecordId && <LinkedRecord book={book} recordId={linkedRecordId} close={closeLinkedRecord} />}
       {importOpen && <ImportWizard view={view} onClose={() => setImportOpen(false)} />}
       {reconciliation && <ReconciliationDialog view={view} target={reconciliation} filters={filters} onClose={() => setReconciliation(undefined)} />}
@@ -531,14 +631,6 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
   const totals = new Map(monthly.data?.totals.map((total) => [total.currency, total] as const));
   const overviewCurrencies = new Set([...assets.keys(), ...totals.keys()]);
 
-  function move(index: number, delta: number) {
-    if (!draft) return;
-    const next = [...draft.cards];
-    const other = index + delta;
-    if (!next[index] || !next[other]) return;
-    [next[index], next[other]] = [next[other], next[index]];
-    setDraft({ ...draft, cards: next });
-  }
   async function save() {
     if (!draft) return;
     const updated = await action.run("ledger.reports.savePreferences", { bookId: book.id, expectedRevision: draft.revision, cards: draft.cards });
@@ -627,43 +719,56 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
       <OverviewActivityCards book={book} openBudgets={() => onSection("budgets")} openCycles={onCycle} />
       {recordBook && accounts.data && <RecordEditor book={recordBook} view={accounts.data} onClose={() => setRecordBook(undefined)} />}
       {draft ? (
-        <Dialog
-          open
-          title="调整总览卡片"
+        <OverviewCardsDialog
+          cards={draft.cards}
           error={action.error}
+          working={action.working}
+          onChange={(cards) => setDraft({ ...draft, cards })}
+          onSave={() => void save()}
           onClose={() => {
             if (!action.working) setDraft(null);
           }}
-          actions={
-            <Button loading={action.working} onClick={() => void save()}>
-              保存卡片
-            </Button>
-          }
-        >
-          <ul>
-            {draft.cards.map(({ id, visible }, index) => (
-              <li key={id} className="hu-toolbar">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={visible}
-                    onChange={(event) => {
-                      setDraft({ ...draft, cards: draft.cards.map((card) => (card.id === id ? { ...card, visible: event.currentTarget.checked } : card)) });
-                    }}
-                  />{" "}
-                  {cardLabels[id]}
-                </label>
-                <Button aria-label={`上移 ${cardLabels[id]}`} disabled={index === 0} onClick={() => move(index, -1)}>
-                  上移
-                </Button>
-                <Button aria-label={`下移 ${cardLabels[id]}`} disabled={index === draft.cards.length - 1} onClick={() => move(index, 1)}>
-                  下移
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </Dialog>
+        />
       ) : null}
     </LedgerLayout>
+  );
+}
+
+/** 总览卡片顺序与显示：手柄拖动、方向键和上/下移走同一条路径，真实顺序写进草稿，保存才落库，取消还原。 */
+export function OverviewCardsDialog({ cards, error, working, onChange, onSave, onClose }: { cards: ReportCards; error: string | undefined; working: boolean; onChange(cards: ReportCards): void; onSave(): void; onClose(): void }) {
+  function reorder(ids: string[]) {
+    const byId = new Map(cards.map((card) => [card.id, card]));
+    onChange(ids.flatMap((id) => byId.get(id as ReportCards[number]["id"]) ?? []));
+  }
+  return (
+    <Dialog
+      open
+      title="调整总览卡片"
+      error={error}
+      busy={working}
+      onClose={onClose}
+      actions={
+        <Button loading={working} onClick={onSave}>
+          保存卡片
+        </Button>
+      }
+    >
+      <SortableList
+        aria-label="总览卡片顺序"
+        items={cards}
+        getId={({ id }) => id}
+        getLabel={({ id }) => cardLabels[id]}
+        disabled={working}
+        onReorder={reorder}
+        renderItem={({ id, visible }, controls) => (
+          <div className="hu-toolbar">
+            <label>
+              <input type="checkbox" checked={visible} onChange={(event) => onChange(cards.map((card) => (card.id === id ? { ...card, visible: event.currentTarget.checked } : card)))} /> {cardLabels[id]}
+            </label>
+            <SortableControls controls={controls} label={cardLabels[id]} />
+          </div>
+        )}
+      />
+    </Dialog>
   );
 }

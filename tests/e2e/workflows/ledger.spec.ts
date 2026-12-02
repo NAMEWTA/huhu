@@ -4,7 +4,7 @@ import { ledgerBusinessDayRange, type LedgerRecord } from "../../../packages/con
 import type { BookList } from "../../../plugins/ledger/src/shared/books.js";
 import type { RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import type { Loan, LoanHistory } from "../../../plugins/ledger/src/shared/loans.js";
-import { _electron as electron, chromium, expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { _electron as electron, chromium, expect, test, type Browser, type Locator, type Page, type Route } from "@playwright/test";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -156,11 +156,37 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     await pane.getByRole("button", { name: "取消导入" }).click();
     await expect(ledger.getByRole("status").filter({ hasText: /^5 笔$/ })).toBeVisible();
     pane = await selectBill("csv", "generic.csv");
+    await pane.getByRole("button", { name: "处理第 5 行" }).click();
+    await pane.getByLabel("跳过此行").check();
+    await pane.getByRole("button", { name: "应用处理" }).click();
+    await expect(pane.getByRole("status")).toContainText("1 跳过");
+    await pane.getByRole("button", { name: "返回修改文件来源" }).click();
+    await expect(pane.getByRole("heading", { name: "选择账单" })).toBeFocused();
+    await pane.getByRole("button", { name: "返回核对" }).click();
+    await expect(pane.getByRole("status")).toContainText("1 跳过");
+    const checked = pane.getByRole("checkbox", { name: "导入第 4 行" });
+    const readyBefore = await checked.isChecked();
+    await pane.getByRole("button", { name: "处理第 3 行" }).click();
+    // 第 3 步返回第 2 步：已核对的行与勾选原样保留，没有重新读取账单。
+    await expect(pane.getByRole("heading", { name: "处理账单行" })).toBeFocused();
+    await pane.getByRole("button", { name: "返回核对" }).click();
+    await expect(pane.getByRole("heading", { name: "核对账单" })).toBeFocused();
+    expect(await checked.isChecked()).toBe(readyBefore);
     await pane.getByRole("button", { name: "处理第 3 行" }).click();
     await pane.getByLabel("资金账户", { exact: true }).selectOption({ label: "银行" });
     await pane.getByLabel("保存所选账户和分类映射").check();
     await pane.getByRole("button", { name: "应用处理" }).click();
     await expect(pane.getByRole("status")).toContainText("1 疑似重复");
+    await expect(pane.getByRole("status")).toContainText("1 跳过");
+    const failCancel = async (route: Route) => {
+      if (route.request().method() === "POST" && route.request().postDataJSON()?.capability === "ledger.imports.cancel") await route.abort();
+      else await route.continue();
+    };
+    await page.route("**/api/v1/call", failCancel);
+    await pane.getByRole("button", { name: "取消导入" }).click();
+    await expect(pane.getByRole("alert")).toBeVisible();
+    await expect(pane.getByRole("status")).toContainText("1 跳过");
+    await page.unroute("**/api/v1/call", failCancel);
     await pane.getByRole("checkbox", { name: "导入第 4 行" }).check();
     await pane.getByRole("button", { name: "确认导入" }).click();
     await expect(pane.getByRole("status")).toHaveText("已导入 2 笔流水。");
@@ -400,7 +426,12 @@ test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡�
     await ledger.getByRole("button", { name: "调整总览卡片" }).click();
     const preferences = page.getByRole("dialog", { name: "调整总览卡片" });
     await preferences.getByRole("checkbox", { name: "最近流水" }).uncheck();
-    await preferences.getByRole("button", { name: "上移 账户余额" }).click();
+    await preferences.getByRole("button", { name: "上移账户余额" }).click();
+    // 键盘与按钮走同一条移动路径：上移后第一项的「上移」不可用，「下移」可把它放回去。
+    const moveUp = preferences.getByRole("button", { name: "上移账户余额" });
+    while (await moveUp.isEnabled()) await moveUp.click();
+    await expect(moveUp).toBeDisabled();
+    await preferences.getByRole("button", { name: "下移账户余额" }).click();
     await preferences.getByRole("button", { name: "保存卡片" }).click();
     await expect(ledger.getByRole("heading", { name: "最近流水" })).toHaveCount(0);
   } finally {
@@ -1602,6 +1633,27 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
     await webLedger.getByRole("button", { name: "清除筛选", exact: true }).click();
     await expect(table.getByRole("cell", { name: "现金收入", exact: true })).toBeVisible();
     await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toBeVisible();
+
+    await web.setViewportSize({ width: 580, height: 900 });
+    const selected = table.getByRole("checkbox", { name: "选择第 1 行", exact: true });
+    await selected.check();
+    await webLedger.getByRole("button", { name: "筛选", exact: true }).click();
+    const filters = web.getByRole("dialog", { name: "筛选流水", exact: true });
+    await pick(web, filters, "类型", ["转账"]);
+    await pick(web, filters, "账户", ["钱包"]);
+    await filters.getByLabel("搜索流水").fill("无匹配事项");
+    await filters.getByRole("button", { name: "清除筛选", exact: true }).click();
+    await expect(filters.getByLabel("搜索流水")).toHaveValue("");
+    await web.keyboard.press("Escape");
+    await expect(filters).toBeHidden();
+    await expect(selected).toBeChecked();
+    await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toBeVisible();
+    await webLedger.getByRole("button", { name: "筛选", exact: true }).click();
+    await pick(web, filters, "类型", ["转账"]);
+    await filters.getByRole("button", { name: "应用筛选", exact: true }).click();
+    await expect(table.getByRole("cell", { name: "账户间转账", exact: true })).toBeVisible();
+    await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toHaveCount(0);
+    await expect(selected).not.toBeChecked();
   } finally {
     await browser?.close().catch(() => undefined);
     await close();

@@ -559,15 +559,34 @@
     flex-wrap: wrap;
   }
 
+  /* 分栏与推入由 MasterDetailPane 按自身宽度决定；推入需要确定的高度，目录与详情各自滚动。 */
   .automations-plan-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+    block-size: clamp(24rem, calc(100dvh - 17rem), 56rem);
+    min-inline-size: 0;
     margin-block-start: 1rem;
   }
 
-  .automations-plan-columns.automations-plan-has-detail {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  .automations-plan-columns .hu-master-detail {
+    gap: 1rem;
+  }
+
+  .automations-plan-columns .hu-master-detail-master,
+  .automations-plan-columns .hu-master-detail-detail {
+    background: var(--bg);
+  }
+
+  .automations-plan-columns .hu-master-detail[data-layout="split"] > .hu-master-detail-master {
+    border-inline-end: 0;
+  }
+
+  /* 分栏且未选计划时目录占满整行，与此前一致；选中后才分出详情栏。 */
+  .automations-plan-columns:not([data-has-detail]) .hu-master-detail[data-layout="split"] > .hu-master-detail-master {
+    flex: 1 1 auto;
+    inline-size: auto;
+  }
+
+  .automations-plan-columns:not([data-has-detail]) .hu-master-detail[data-layout="split"] > .hu-master-detail-detail {
+    display: none;
   }
 
   .automations-plan-inspector,
@@ -612,6 +631,9 @@
 
   .automations-plan-list-panel {
     min-inline-size: 0;
+    min-block-size: 0;
+    flex: 1 1 0%;
+    overflow: auto;
   }
 
   .automations-plan-row-main {
@@ -675,6 +697,9 @@
     display: grid;
     align-content: start;
     gap: 0.65rem;
+    min-block-size: 0;
+    flex: 1 1 0%;
+    overflow: auto;
   }
   .automations-plan-inspector > * {
     margin-block: 0;
@@ -711,15 +736,6 @@
   }
   .automations-plan-history {
     padding: 1rem;
-  }
-
-  @container automation-center (max-width: 46rem) {
-    .automations-plan-columns.automations-plan-has-detail {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .automations-plan-has-detail .automations-plan-list-panel {
-      display: none;
-    }
   }
 }
 

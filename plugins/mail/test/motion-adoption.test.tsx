@@ -1,0 +1,188 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { MotionProvider } from "@huhu/ui";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+const conversation = (id: string, who: string, subject: string) => ({
+  conversationId: id,
+  participants: [who],
+  unread: 0,
+  count: 2,
+  latest: { source: "received", accountId: "acct", folder: "INBOX", localMessageId: `m-${id}`, subject, date: "2026-12-01T04:00:00Z" },
+});
+const conversations = [conversation("c1", "张三", "周报"), conversation("c2", "李四", "发票")];
+
+vi.mock("@huhu/workbench", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@huhu/workbench")>();
+  const engine = { vaultId: "vault-mail", endpoint: {}, call: async () => null };
+  const result = (data: unknown) => ({ data, error: null, isPending: false, isError: false, isFetching: false, isSuccess: true, refetch: async () => undefined });
+  return {
+    ...actual,
+    useEngine: () => engine,
+    useQueryClient: () => ({ invalidateQueries: async () => undefined }),
+    useEngineEvents: () => undefined,
+    useCapability: (name: string) => (name === "mail.conversations.list" ? result({ conversations, nextOffset: null }) : result(undefined)),
+  };
+});
+
+const { Mailbox } = await import("../src/ui/MailModule.js");
+const { MailAccountRemovalDialog } = await import("../src/ui/MailAccountRemovalDialog.js");
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let width = 900;
+const observers = new Map<Element, (entries: unknown[]) => void>();
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  observers.clear();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly callback: (entries: unknown[]) => void) {}
+      observe(element: Element) {
+        observers.set(element, this.callback);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const w = this.classList.contains("hu-mail-workspace") ? width : this.getAttribute("data-testid") === "mail-pane" ? 560 : 0;
+    return { width: w, height: 600, top: 0, left: 0, right: w, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+  });
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const resizeTo = (next: number) =>
+  act(async () => {
+    width = next;
+    observers.get(host.querySelector(".hu-mail-workspace")!)!([{ contentRect: { width: next } }]);
+  });
+const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
+const click = (element: Element | null | undefined) => act(async () => void (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+const mountMailbox = async () => {
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <div className="hu-mail-workspace">
+          <Mailbox
+            account={undefined}
+            folder="INBOX"
+            accounts={[]}
+            zone="Asia/Taipei"
+            period="all"
+            time={undefined as never}
+            location={null}
+            periodControl={{ current: null }}
+            onPeriod={() => undefined}
+            readOnly={false}
+            listActions={null}
+            onReading={() => undefined}
+            onConversation={() => undefined}
+            onCompose={() => undefined}
+            onCheckDelivery={() => undefined}
+            contactWidth={300}
+            onContactWidth={() => undefined}
+            externalSyncing={false}
+            onFolderSync={() => undefined}
+          />
+        </div>
+      </MotionProvider>,
+    ),
+  );
+  await settle();
+};
+const rowOf = (who: string) => Array.from(host.querySelectorAll<HTMLElement>(".hu-mail-conversation-row")).find((row) => row.textContent?.includes(who))!;
+const pane = () => host.querySelector<HTMLElement>('[data-testid="mail-pane"]')!;
+const master = () => host.querySelector<HTMLElement>(".hu-master-detail-master")!;
+
+test("宽度足够时联系人栏与阅读栏并排，没有返回键，分隔条仍可拖动", async () => {
+  width = 900;
+  await mountMailbox();
+  expect(pane().getAttribute("data-layout")).toBe("split");
+  await click(rowOf("李四"));
+  expect(master().hasAttribute("inert")).toBe(false);
+  expect(host.querySelector('[data-testid="mail-pane-back"]')).toBeNull();
+  expect(host.querySelector('[role="separator"]')?.getAttribute("aria-label")).toBe("调整联系人栏宽度");
+});
+
+test("单栏时选中对话推入阅读栏；返回邮件列表保住联系人栏的节点与滚动位置，焦点回到那一行", async () => {
+  width = 500;
+  await mountMailbox();
+  expect(pane().getAttribute("data-layout")).toBe("stack");
+  const list = host.querySelector<HTMLElement>(".hu-mail-conversation-scroll")!;
+  list.scrollTop = 80;
+  const row = rowOf("李四");
+  row.focus();
+  await click(row);
+  expect(master().hasAttribute("inert")).toBe(true);
+  const back = host.querySelector<HTMLElement>('[data-testid="mail-pane-back"]')!;
+  expect(back.textContent).toBe("返回邮件列表");
+  await click(back);
+  await settle();
+  expect(master().hasAttribute("inert")).toBe(false);
+  expect(host.querySelector(".hu-mail-conversation-scroll")).toBe(list);
+  expect(list.scrollTop).toBe(80);
+  expect(document.activeElement).toBe(rowOf("李四"));
+});
+
+test("阅读布局以 Mail 容器的 700px 为界，跨阈值保留会话、滚动与阅读栏", async () => {
+  width = 700;
+  await mountMailbox();
+  const list = host.querySelector<HTMLElement>(".hu-mail-conversation-scroll")!;
+  list.scrollTop = 60;
+  await click(rowOf("李四"));
+  await resizeTo(699.5);
+  expect(pane().getAttribute("data-layout")).toBe("stack");
+  expect(pane().getAttribute("data-detail")).toBe("open");
+  expect(host.querySelector(".hu-mail-conversation-scroll")).toBe(list);
+  expect(list.scrollTop).toBe(60);
+  expect(rowOf("李四").getAttribute("aria-current")).toBe("true");
+  await resizeTo(650);
+  expect(pane().getAttribute("data-layout")).toBe("stack");
+  await resizeTo(700);
+  expect(pane().getAttribute("data-layout")).toBe("split");
+  expect(host.querySelector('[data-testid="mail-pane-back"]')).toBeNull();
+  expect(rowOf("李四").getAttribute("aria-current")).toBe("true");
+});
+
+test("删除邮箱确认的初始焦点在取消上", async () => {
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <MailAccountRemovalDialog target={{ accountId: "acct", expectedRevision: "r1", label: "工作邮箱" }} onClose={() => undefined} onProgress={() => undefined} />
+      </MotionProvider>,
+    ),
+  );
+  await settle();
+  const dialog = document.querySelector("dialog")!;
+  const cancel = Array.from(dialog.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === "取消")!;
+  expect(document.activeElement).toBe(cancel);
+  expect(
+    Array.from(dialog.querySelectorAll("button"))
+      .find((entry) => entry.textContent?.trim() === "删除此邮箱")
+      ?.hasAttribute("disabled"),
+  ).toBe(true);
+});

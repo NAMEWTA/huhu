@@ -4,8 +4,8 @@
   min-width: 0;
   overflow: hidden;
 }
-.hu-swipe-row[data-collapsing] {
-  pointer-events: none;
+.hu-collapsible-row[data-collapsing] {
+  overflow: hidden;
 }
 .hu-swipe-row-scroller {
   display: flex;
