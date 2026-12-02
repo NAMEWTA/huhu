@@ -1007,6 +1007,29 @@ test("保存后在退场动画中重开编辑器，聚焦干净的新标题并�
   expect(get("task-editor").hasAttribute("open")).toBe(true);
 });
 
+test("列表与详情切换布局中，保存新任务后直接打开该任务的详情", async () => {
+  const created = makeTask("saved", { title: "刚保存的任务" });
+  fixture.width = 900;
+  fixture.engine.call.mockImplementation(async () => {
+    fixture.tasks = [created];
+    return created;
+  });
+  render();
+  await click(get("task-new"));
+  typeInput(editorTitle(), created.title);
+  await click(get("task-save"));
+  await settle();
+
+  const detail = get("task-detail");
+  expect(get("task-editor")).toBeNull();
+  expect(detail.dataset["detailTaskId"]).toBe(created.id);
+  expect(detail.getAttribute("aria-label")).toBe(`任务详情 ${created.title}`);
+  expect(detail.closest('[aria-hidden="true"], [inert]')).toBeNull();
+  const row = get("task-open");
+  expect(row.getAttribute("aria-label")).toBe(`打开任务 ${created.title}`);
+  expect(row.closest('[aria-hidden="true"][inert]')).not.toBeNull();
+});
+
 test("2099 年月历新任务的行归位后可立刻打开详情", async () => {
   vi.setSystemTime(new Date("2099-04-10T04:00:00Z"));
   const task = makeTask("calendar-now", { title: "选日新建的两条提醒", due: "2099-05-04", effectiveDue: "2099-05-04" });

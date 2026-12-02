@@ -11,6 +11,14 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const fixture = vi.hoisted(() => ({
+  CapabilityError: class extends Error {
+    constructor(
+      readonly code: string,
+      message: string,
+    ) {
+      super(message);
+    }
+  },
   call: vi.fn(async (_name: string, _input: unknown) => ({})),
   refetch: vi.fn(),
   queries: { invalidateQueries: vi.fn(async () => {}) },
@@ -20,6 +28,7 @@ const fixture = vi.hoisted(() => ({
 }));
 
 vi.mock("@huhu/workbench", () => ({
+  CapabilityError: fixture.CapabilityError,
   useEngine: () => ({ call: fixture.call, vaultId: "fixture", endpoint: { token: "desktop-fixture" } }),
   useQueryClient: () => fixture.queries,
   useCapability: (name: string) => ({
@@ -78,6 +87,13 @@ const task: TaskDto = {
     { from: "omit", path: "Notes/其他.txt", kind: "file", exists: true },
   ],
 };
+const authorizedTask = {
+  ...task,
+  mcpAuthorization: {
+    revision: "9d30a950-650d-4861-962a-f2522b4636fb",
+    tools: [{ sourceId: "builtin", upstreamIdentity: "vault.info", sourceRevision: null }],
+  },
+} satisfies TaskDto;
 const receipt: TaskDispatchView = {
   taskId: task.id,
   dispatchId: "old-dispatch",
@@ -104,6 +120,7 @@ beforeEach(() => {
   };
   fixture.call.mockReset();
   fixture.refetch.mockReset();
+  fixture.queries.invalidateQueries.mockClear();
   fixture.resources = undefined;
   fixture.summaryState = "dispatched";
   fixture.mcpCatalogs = {};
@@ -221,4 +238,45 @@ test("长外部工具的整行授权标签可勾选，并保存精确来源和�
     },
     { write: true },
   );
+});
+
+test("派发活动更新任务版本后仍能撤销原工具授权", async () => {
+  const current = { ...authorizedTask, version: "task-version-after-dispatch" };
+  fixture.call.mockRejectedValueOnce(new fixture.CapabilityError("VERSION_CONFLICT", "文件已被修改")).mockResolvedValueOnce(current);
+  await render([], authorizedTask);
+  await act(async () => button("任务 MCP 授权")!.click());
+  await act(async () => button("撤销任务授权")!.click());
+
+  expect(fixture.call.mock.calls).toEqual([
+    ["tasks.mcp.authorize", { id: task.id, expectedVersion: task.version, tools: [] }, { write: true }],
+    ["tasks.read", { id: task.id }],
+    ["tasks.mcp.authorize", { id: task.id, expectedVersion: current.version, tools: [] }, { write: true }],
+  ]);
+  expect(container.querySelector("dialog[open]")).toBeNull();
+});
+
+test("撤权遇到新授权修订时提示重新核对", async () => {
+  fixture.call.mockRejectedValueOnce(new fixture.CapabilityError("VERSION_CONFLICT", "文件已被修改")).mockResolvedValueOnce({
+    ...authorizedTask,
+    version: "task-version-after-grant",
+    mcpAuthorization: { ...authorizedTask.mcpAuthorization, revision: "c4bddc59-2884-499b-9db4-f1def5ebd41e" },
+  });
+  await render([], authorizedTask);
+  await act(async () => button("任务 MCP 授权")!.click());
+  await act(async () => button("撤销任务授权")!.click());
+
+  expect(fixture.call.mock.calls.map(([name]) => name)).toEqual(["tasks.mcp.authorize", "tasks.read"]);
+  expect(fixture.queries.invalidateQueries).toHaveBeenCalledOnce();
+  expect(container.querySelector('dialog[open] [role="alert"]')?.textContent).toBe("任务工具授权已变化，请重新打开授权对话框核对。");
+});
+
+test("授权已撤销时关闭对话框并刷新详情", async () => {
+  fixture.call.mockRejectedValueOnce(new fixture.CapabilityError("VERSION_CONFLICT", "文件已被修改")).mockResolvedValueOnce({ ...task, version: "task-version-after-revocation" });
+  await render([], authorizedTask);
+  await act(async () => button("任务 MCP 授权")!.click());
+  await act(async () => button("撤销任务授权")!.click());
+
+  expect(fixture.call.mock.calls.map(([name]) => name)).toEqual(["tasks.mcp.authorize", "tasks.read"]);
+  expect(fixture.queries.invalidateQueries).toHaveBeenCalledOnce();
+  expect(container.querySelector("dialog[open]")).toBeNull();
 });

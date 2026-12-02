@@ -437,8 +437,10 @@ for (const zoom of [1, 1.25]) {
       await chooseLastOption(cli);
       await expect(cli).toHaveValue("codex");
       await expect(cli).toBeInViewport({ ratio: 1 });
-      await dispatchTime.scrollIntoViewIfNeeded();
-      await dispatchTime.locator('[data-segment="year"]').focus();
+      const dispatchYear = dispatchTime.locator('[data-segment="year"]');
+      await dispatchYear.focus();
+      await dispatchTime.evaluate((field) => field.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(dispatchYear).toBeFocused();
       await expect(dispatchTime).toBeInViewport({ ratio: 1 });
       await expect.poll(() => body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
       await expect.poll(fits).toEqual({ stacked: true, narrow: true, fitsInline: true });

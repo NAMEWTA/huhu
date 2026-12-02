@@ -154,11 +154,16 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
         type: "agent",
         execution: { provider: "codex", spaceId: space.id },
       });
-    const detail = page.getByTestId("task-detail");
+    const pane = page.getByTestId("task-pane");
+    const detail = pane.getByTestId("task-detail");
+    await expect(pane).toHaveAttribute("data-layout", "stack");
     await expect(detail.getByTestId("detail-title")).toHaveText(title);
-    await detail.getByRole("button", { name: "关闭任务详情", exact: true }).click();
+    await pane.getByRole("button", { name: "返回接下来", exact: true }).click();
+    await expect(pane).toHaveAttribute("data-detail", "closed");
     await expect(detail).toHaveCount(0);
-    await page.getByRole("button", { name: `打开任务 ${title}` }).click();
+    await expect(pane.getByRole("heading", { name: "接下来", exact: true })).toBeVisible();
+    await pane.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
     await detail.getByTestId("detail-edit").click();
     await expect(dialog.getByLabel("任务名称")).toHaveValue(title);
     await expect(body).toHaveText(text);

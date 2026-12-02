@@ -328,6 +328,9 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     const tasks = await call<TaskDto[]>("tasks.list", { category: "all" });
     const task = tasks.find((row) => row.title === title)!;
     expect(task.execution).toMatchObject({ provider: "codex", spaceId: space!.id, target: { mode: "resume", nativeSessionId: b.id, history: { spaceId: space!.id } } });
+    const detail = page.getByRole("tabpanel", { name: "任务", exact: true }).getByRole("region", { name: `任务详情 ${title}`, exact: true });
+    await expect(detail).toBeVisible();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
     const changedA = oldA + "\n";
     await writeFile(a.file, changedA);
     await expect(
@@ -350,7 +353,6 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
       const id = randomUUID();
       await writeFile(path.join(unrelated, `rollout-2099-01-01T00-00-00-${id}.jsonl`), JSON.stringify({ type: "session_meta", payload: { id, cwd: other } }) + "\n");
     }
-    const detail = await openTask(page, title);
     const [submitted] = await Promise.all([
       page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "tasks.dispatch"),
       detail.getByRole("button", { name: "立即派遣", exact: true }).click(),
