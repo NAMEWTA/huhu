@@ -7,6 +7,9 @@ import { call, engineReady } from "./session-slow-bridge.js";
 const captureBody = (page: Page) => page.locator(".inbox-knowledge-inbox-note");
 const captureRow = (page: Page, title: string) => page.getByTestId("capture-item").filter({ has: page.getByText(title, { exact: true }) });
 const openInbox = (page: Page) => page.getByRole("button", { name: "收件箱", exact: true }).first().click();
+const inboxPane = (page: Page) => page.getByTestId("inbox-pane");
+const inboxTitle = (page: Page) => page.locator("h2.inbox-knowledge-inbox-detail-title");
+const resizeWindow = (app: ElectronApplication, width: number, height = 860) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size[0]!, size[1]!), [width, height]);
 const editCapture = (page: Page) => page.getByRole("button", { name: "编辑收集条目" }).click();
 
 test("桌面与 Web 将捕获的 Markdown 直接写入笔记并保留关联", async () => {
@@ -334,6 +337,106 @@ test("H05 已有任务经 TaskEditor 输入、撤销、再次组合、保存与�
     await engineReady(page);
     await openTask();
     await expect(editor).toHaveText(initial + "你好");
+  } finally {
+    await close();
+  }
+});
+
+test("MO02 收件箱宽屏分栏只换右侧详情，窄屏推入详情、返回恢复触发行焦点，并随窗口宽度往返", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const titles = ["收件甲", "收件乙", "收件丙"];
+    for (const title of titles) await call(page, "inbox.capture", { title, body: `${title}的正文` });
+    await resizeWindow(app, 1500);
+    await openInbox(page);
+
+    // 宽屏：点击条目只更新右侧详情，列表节点保持，没有返回按钮
+    await expect(inboxPane(page)).toHaveAttribute("data-layout", "split");
+    await page.locator(".inbox-knowledge-inbox-list .hu-resource-list").evaluate((element) => ((window as unknown as { __list?: Element }).__list = element));
+    await captureRow(page, "收件乙").click();
+    await expect(inboxTitle(page)).toHaveText("收件乙");
+    await expect(page.getByRole("button", { name: /^返回/ })).toHaveCount(0);
+    expect(await page.locator(".inbox-knowledge-inbox-list .hu-resource-list").evaluate((element) => (window as unknown as { __list?: Element }).__list === element)).toBe(true);
+
+    // 缩窄到 820 以下：停在已选中的详情，列表被隐藏并不可聚焦
+    await resizeWindow(app, 760);
+    await expect(inboxPane(page)).toHaveAttribute("data-layout", "stack");
+    await expect(inboxPane(page)).toHaveAttribute("data-detail", "open");
+    await expect(inboxTitle(page)).toHaveText("收件乙");
+    await expect(page.locator(".hu-master-detail-master")).toHaveAttribute("inert", "");
+
+    // 返回：恢复列表、选中项与触发行焦点
+    await page.getByRole("button", { name: "返回收件箱" }).click();
+    await expect(inboxPane(page)).toHaveAttribute("data-detail", "closed");
+    await expect(captureRow(page, "收件乙")).toBeFocused();
+    await expect(page.getByRole("tab", { name: /待处理/ })).toHaveAttribute("aria-selected", "true");
+
+    // 键盘：Enter 推入，Esc 返回
+    await page.keyboard.press("Enter");
+    await expect(inboxPane(page)).toHaveAttribute("data-detail", "open");
+    await expect(inboxTitle(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(inboxPane(page)).toHaveAttribute("data-detail", "closed");
+    await expect(captureRow(page, "收件乙")).toBeFocused();
+
+    // 展宽：回到双栏，选中项不丢
+    await resizeWindow(app, 1500);
+    await expect(inboxPane(page)).toHaveAttribute("data-layout", "split");
+    await expect(inboxTitle(page)).toHaveText("收件乙");
+  } finally {
+    await close();
+  }
+});
+
+test("MO02 收件箱状态分类：点击、方向键、横向拖动与减少动效共用同一进度，计数与列表一致", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const ids: string[] = [];
+    for (const title of ["待办一", "待办二", "已放弃"]) ids.push((await call<{ id: string }>(page, "inbox.capture", { title, body: `${title}的正文` })).id);
+    await call(page, "inbox.dismiss", { id: ids[2]! });
+    await resizeWindow(app, 1500);
+    await openInbox(page);
+
+    const tabs = page.getByRole("tablist", { name: "收集状态" });
+    await expect(tabs.getByRole("tab", { name: "待处理", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.getByRole("tab", { name: "待处理", exact: true })).toContainText("2");
+    await expect(page.getByTestId("capture-item")).toHaveCount(2);
+
+    // 点击：下划线与内容轨道同时移动，结束后只剩当前分类的列表
+    await tabs.getByRole("tab", { name: "已归档", exact: true }).click();
+    await expect(tabs.getByRole("tab", { name: "已归档", exact: true })).toContainText("1");
+    await expect(captureRow(page, "已放弃")).toBeVisible();
+    await expect(page.getByTestId("capture-item")).toHaveCount(1);
+    await expect(page.getByRole("tabpanel")).toHaveCount(1);
+
+    // 方向键：选择跟随焦点
+    await page.getByRole("tab", { name: /已归档/ }).focus();
+    await page.keyboard.press("Home");
+    await expect(page.getByRole("tab", { name: /待处理/ })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: /已整理/ })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("End");
+    await expect(page.getByRole("tab", { name: /已归档/ })).toHaveAttribute("aria-selected", "true");
+
+    // 横向拖动分类栏：吸附到最近的分类，拖动后的点击不会误选
+    await page.getByRole("tab", { name: /待处理/ }).click();
+    const bar = (await tabs.boundingBox())!;
+    const y = bar.y + bar.height / 2;
+    await page.mouse.move(bar.x + bar.width * 0.2, y);
+    await page.mouse.down();
+    await page.mouse.move(bar.x + bar.width * 0.5, y, { steps: 6 });
+    await page.mouse.move(bar.x + bar.width * 0.55, y, { steps: 2 });
+    await page.mouse.up();
+    await expect(page.getByRole("tab", { name: /已整理/ })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel")).toHaveCount(1);
+
+    // 减少动效：直接切到终态，没有进行中的动画
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByRole("tab", { name: /待处理/ }).click();
+    await expect(page.getByRole("tab", { name: /待处理/ })).toHaveAttribute("aria-selected", "true");
+    expect(await page.evaluate(() => document.getAnimations().filter((animation) => animation.effect instanceof KeyframeEffect && (animation.effect.target as Element | null)?.closest(".hu-swipe-categories")).length)).toBe(0);
   } finally {
     await close();
   }

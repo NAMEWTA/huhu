@@ -1,0 +1,99 @@
+/* MasterDetailPane：分栏与单栏推入详情。宽窄由容器自身宽度决定，推入动效由组件用 WAAPI 播放，下面的静态规则就是动效的终态。 */
+.hu-master-detail {
+  position: relative;
+  display: flex;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+.hu-master-detail-master {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+}
+.hu-master-detail-detail {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+  outline: none;
+}
+.hu-master-detail-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.hu-master-detail-back {
+  display: none;
+}
+.hu-master-detail[data-layout="split"] > .hu-master-detail-master {
+  flex: 0 0 var(--hu-master-width, 292px);
+  width: var(--hu-master-width, 292px);
+  border-right: 1px solid var(--line);
+}
+.hu-master-detail[data-layout="stack"] > .hu-master-detail-master,
+.hu-master-detail[data-layout="stack"] > .hu-master-detail-detail {
+  position: absolute;
+  inset: 0;
+}
+.hu-master-detail[data-layout="stack"] > .hu-master-detail-master {
+  width: auto;
+}
+.hu-master-detail[data-layout="stack"] > .hu-master-detail-detail {
+  z-index: 1;
+  transform: translateX(100%);
+  visibility: hidden;
+  box-shadow: -12px 0 28px color-mix(in srgb, var(--shadow-ink) 14%, transparent);
+}
+.hu-master-detail[data-layout="stack"][data-detail="open"] > .hu-master-detail-master {
+  transform: translateX(-7%);
+  filter: brightness(0.82);
+}
+.hu-master-detail[data-layout="stack"][data-detail="open"] > .hu-master-detail-detail {
+  transform: none;
+  visibility: visible;
+}
+/* 返回时详情还在滑出，保持可见直到动画结束。 */
+.hu-master-detail[data-moving="closing"] > .hu-master-detail-detail {
+  visibility: visible;
+}
+.hu-master-detail[data-layout="stack"] .hu-master-detail-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 36px;
+  margin: 8px 12px 0;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.hu-master-detail-back:hover {
+  background: var(--muted-bg);
+  color: var(--text);
+}
+.hu-master-detail-back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hu-master-detail > * {
+    transition: none;
+  }
+}

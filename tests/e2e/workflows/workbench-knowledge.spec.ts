@@ -222,3 +222,35 @@ test("UX04：常驻月历按时区与语言显示，键盘选日且空日仅创�
     await close();
   }
 });
+
+test("MO02：窄屏转为笔记后详情可干净退出，焦点落到同组相邻行，处理结果出现在「已整理」", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    for (const title of ["流程甲", "流程乙", "流程丙"]) await call(page, "inbox.capture", { title, body: `${title}的正文` });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(760, 860));
+    await navigate(page, "收件箱");
+    const pane = page.getByTestId("inbox-pane");
+    await expect(pane).toHaveAttribute("data-layout", "stack");
+    const row = (title: string) => page.getByTestId("capture-item").filter({ has: page.getByText(title, { exact: true }) });
+
+    await row("流程乙").click();
+    await expect(pane).toHaveAttribute("data-detail", "open");
+    await page.getByRole("button", { name: /转为笔记/ }).click();
+    const dialog = page.getByTestId("convert-dialog");
+    await dialog.getByRole("button", { name: "创建笔记并完成处理" }).click();
+    await expect(dialog).toBeHidden();
+    // 详情停在已处理的记录上，可以直接返回
+    await expect(page.locator("h2.inbox-knowledge-inbox-detail-title")).toHaveText("流程乙");
+    await page.getByRole("button", { name: "返回收件箱" }).click();
+    await expect(pane).toHaveAttribute("data-detail", "closed");
+    await expect(page.getByTestId("capture-item")).toHaveCount(2);
+    await expect(page.getByTestId("capture-item").and(page.locator(":focus"))).toHaveCount(1);
+
+    await page.getByRole("tab", { name: /已整理/ }).click();
+    await expect(row("流程乙")).toBeVisible();
+    await expect(pane).toHaveAttribute("data-detail", "closed");
+  } finally {
+    await close();
+  }
+});

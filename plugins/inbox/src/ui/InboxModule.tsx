@@ -2,7 +2,7 @@ import { SystemDeleteDialog } from "@huhu/workbench";
 import type { TaskAttention } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { Badge, Banner, Button, CalendarDateField, Dialog, EmptyState, Field, IconButton, PageHead, SearchBox, Segmented, Select, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
+import { Badge, Banner, Button, CalendarDateField, Dialog, EmptyState, Field, IconButton, MasterDetailPane, PageHead, SearchBox, Select, SwipeCategoryBar, useWorkbenchFeedback, WorkbenchToaster, type MasterDetailLayout } from "@huhu/ui";
 import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps } from "@huhu/workbench";
 import { Archive, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleCheck, FileText, Inbox, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
@@ -31,6 +31,7 @@ interface ArchiveType {
 }
 type Target = "task" | "note" | "archive";
 type Status = Capture["status"];
+const STATUSES: readonly Status[] = ["pending", "processed", "dismissed"];
 
 const SOURCES = {
   quick: "快速捕获",
@@ -120,6 +121,12 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const qc = useQueryClient();
   const [status, setStatus] = useState<Status>("pending");
   const [selected, setSelected] = useState<string | null>(null);
+  // 窄屏下是否停在详情：与选中身份分开保存，返回列表后选中项仍保留，展宽时不丢
+  const [reading, setReading] = useState(false);
+  const [layout, setLayout] = useState<MasterDetailLayout>("split");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const lastIndex = useRef(0);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("");
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -127,7 +134,14 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ kind: "edit"; item: Capture | null } | { kind: "convert"; item: Capture; target: Target } | { kind: "delete"; item: Capture } | { kind: "undo"; item: Capture } | null>(null);
   const every = useCapability<Capture[]>("inbox.list", {});
-  useEffect(() => onOpenCaptureRequest(engine, setSelected), [engine]);
+  useEffect(
+    () =>
+      onOpenCaptureRequest(engine, (id) => {
+        setSelected(id);
+        setReading(true);
+      }),
+    [engine],
+  );
   const types = useCapability<ArchiveType[]>("archives.types.list", {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
   const all = every.data ?? [];
@@ -135,15 +149,38 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const cur = all.find((c) => c.id === selected) ?? null;
   const convertedTaskId = cur?.result?.kind === "task" ? cur.result.id : undefined;
   const sources = [...new Set(all.map((c) => c.source))];
-  const items = all
-    .filter((c) => c.status === status && (!source || c.source === source) && `${c.title}${c.body}`.toLowerCase().includes(query.toLowerCase()))
-    .slice()
-    .reverse();
-  // 原型：进入收件箱默认选中第一条，右侧直接显示详情（没有选中项才是空态）
+  const matching = all.filter((c) => (!source || c.source === source) && `${c.title}${c.body}`.toLowerCase().includes(query.toLowerCase())).reverse();
+  const lists: Record<Status, Capture[]> = {
+    pending: matching.filter((c) => c.status === "pending"),
+    processed: matching.filter((c) => c.status === "processed"),
+    dismissed: matching.filter((c) => c.status === "dismissed"),
+  };
+  const items = lists[status];
+  // 宽屏进入收件箱默认选中第一条，右侧直接显示详情；窄屏停在列表，不自动推入详情
   const firstId = items[0]?.id ?? null;
   useEffect(() => {
-    if (selected === null && firstId !== null) setSelected((current) => current ?? firstId);
-  }, [selected, firstId]);
+    if (layout === "split" && selected === null && firstId !== null) setSelected((current) => current ?? firstId);
+  }, [layout, selected, firstId]);
+
+  const clearSelection = () => {
+    setSelected(null);
+    setReading(false);
+  };
+  const select = (id: string) => {
+    if (id !== selected && mainRef.current) mainRef.current.scrollTop = 0;
+    lastIndex.current = Math.max(
+      0,
+      items.findIndex((c) => c.id === id),
+    );
+    setSelected(id);
+    setReading(true);
+  };
+  // 触发行已离开当前分组（归档、转换）时，焦点落到同组相邻行，列表空了就落到「新建」
+  const resolveReturnFocus = () => {
+    const rows = rootRef.current?.querySelectorAll<HTMLElement>('[role="tabpanel"]:not([inert]) [data-testid="capture-item"]');
+    const row = rows?.[Math.min(lastIndex.current, (rows?.length ?? 0) - 1)];
+    return row ?? rootRef.current?.querySelector<HTMLElement>('button[aria-label="新建收集条目"]');
+  };
 
   async function act(capability: string, input: unknown): Promise<boolean> {
     setError(null);
@@ -160,43 +197,14 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const liveConvert = dialog?.kind === "convert" ? all.find(({ id }) => id === dialog.item.id) : undefined;
   const noTypes = (types.data ?? []).length === 0;
 
-  return (
-    <div className="hu-module-layout hu-knowledge-root knowledge-inbox" data-testid="inbox-module">
-      <aside className="hu-resource-pane inbox-knowledge-inbox-list" aria-label={t.title}>
-        <div className="hu-resource-head">
-          <div className="row">
-            <strong className="hu-flex-fill">
-              {t.title}
-              <span className="inbox-knowledge-count">{items.length}</span>
-            </strong>
-            <IconButton icon={Plus} label="新建收集条目" onClick={() => setDialog({ kind: "edit", item: null })} />
-          </div>
-          <div className="hu-knowledge-inbox-status-tabs">
-            <Segmented<Status>
-              label="收集状态"
-              value={status}
-              onChange={(s) => (setStatus(s), setSelected(null), setChecked(new Set()))}
-              options={[
-                { value: "pending", label: t.statuses.pending },
-                { value: "processed", label: t.statuses.processed },
-                { value: "dismissed", label: t.statuses.dismissed },
-              ]}
-            />
-          </div>
-          <SearchBox value={query} onChange={setQuery} placeholder="搜索收集内容…" />
-          <Select aria-label="按来源筛选" value={source} onChange={(e) => setSource(e.target.value)}>
-            <option value="">全部来源</option>
-            {sources.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-        </div>
-        {checked.size > 0 ? (
+  const renderList = (s: Status) => {
+    const list = lists[s];
+    return (
+      <div className="inbox-knowledge-inbox-panel">
+        {checked.size > 0 && s === status ? (
           <div className="inbox-knowledge-inbox-bulk">
             <span>已选 {checked.size} 条</span>
-            {status !== "dismissed" ? (
+            {s !== "dismissed" ? (
               <button
                 type="button"
                 onClick={() =>
@@ -215,22 +223,22 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           </div>
         ) : null}
         <div className="hu-resource-list">
-          {items.map((c) => (
-            <div key={c.id} className={`inbox-knowledge-inbox-item ${c.id === selected ? "active" : ""}`}>
+          {list.map((c) => (
+            <div key={c.id} className={`inbox-knowledge-inbox-item ${c.id === selected ? "active" : ""}`} data-record-id={c.id}>
               <input
                 type="checkbox"
                 aria-label={`选择收集记录 ${c.title}`}
                 checked={checked.has(c.id)}
                 onChange={(e) =>
-                  setChecked((s) => {
-                    const n = new Set(s);
+                  setChecked((set) => {
+                    const n = new Set(set);
                     if (e.target.checked) n.add(c.id);
                     else n.delete(c.id);
                     return n;
                   })
                 }
               />
-              <button type="button" data-testid="capture-item" onClick={() => setSelected(c.id)}>
+              <button type="button" data-testid="capture-item" onClick={() => select(c.id)}>
                 <div className="inbox-knowledge-inbox-item-meta">
                   <span>{c.source}</span>
                   <time>{shortDate(c.createdAt)}</time>
@@ -245,11 +253,11 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
               </button>
             </div>
           ))}
-          {items.length === 0 ? (
+          {list.length === 0 ? (
             <EmptyState
               icon={Inbox}
-              title={query ? "没有匹配的内容" : status === "pending" ? "收件箱已清空" : "暂无记录"}
-              hint={query ? "试试其他关键词。" : status === "pending" ? "现在可以安心专注于真正重要的事情。" : "处理后的记录会保留在这里。"}
+              title={query ? "没有匹配的内容" : s === "pending" ? "收件箱已清空" : "暂无记录"}
+              hint={query ? "试试其他关键词。" : s === "pending" ? "现在可以安心专注于真正重要的事情。" : "处理后的记录会保留在这里。"}
               action={
                 query ? (
                   <Button variant="ghost" onClick={() => setQuery("")}>
@@ -264,174 +272,231 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
             />
           ) : null}
         </div>
-        <div className="hu-knowledge-resource-footer">
-          <span>保留来源 · 保留上下文</span>
-          <Inbox size={14} aria-hidden />
-        </div>
-      </aside>
-      <section className="hu-view-content inbox-knowledge-inbox-main">
-        <PageHead
-          title={t.title}
-          description="捕获想法，整理为笔记、任务或档案。"
-          actions={
-            <>
-              {InboxScheduleDialog && canSchedule ? <Button onClick={() => setScheduling(true)}>安排整理提醒</Button> : null}
-              <Button icon={Plus} onClick={() => setDialog({ kind: "edit", item: null })}>
-                快速捕获
-              </Button>
-            </>
-          }
-        />
-        <WorkbenchToaster scope="inbox" />
-        {scheduling && InboxScheduleDialog ? (
-          <InboxScheduleDialog
-            registerLeaveGuard={registerLeaveGuard}
-            onClose={() => setScheduling(false)}
-            onSaved={() => {
-              setScheduling(false);
-              feedback("收件箱整理提醒已保存，可在自动化中启用。");
-            }}
-          />
-        ) : null}
-        <form
-          className="inbox-quick-capture"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const body = draft.trim();
-            if (body) void act("inbox.capture", { body }).then((ok) => ok && setDraft(""));
-          }}
-        >
-          <Sparkles size={18} aria-hidden />
-          <input aria-label="快速捕获想法" placeholder={t.placeholder} value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <Button type="submit" variant="primary" icon={ArrowRight} disabled={!draft.trim()}>
-            收集
-          </Button>
-        </form>
-        {error ? <Banner tone="danger">{error}</Banner> : null}
-        {status === "pending" ? <InboxAttention onNavigate={onNavigate} /> : null}
-        {cur ? (
-          <article className="inbox-knowledge-inbox-detail">
-            <div className="hu-knowledge-inbox-detail-meta">
-              <Badge tone={cur.status === "pending" ? "violet" : cur.status === "processed" ? "success" : "neutral"}>{t.statuses[cur.status]}</Badge>
-              <span>{cur.source}</span>
-              <span>·</span>
-              <span>{new Date(cur.createdAt ?? 0).toLocaleString("zh-CN")}</span>
-              <span className="hu-flex-fill" />
-              <IconButton icon={Pencil} label="编辑收集条目" onClick={() => setDialog({ kind: "edit", item: cur })} />
-              <IconButton icon={Trash2} label="删除收集记录" onClick={() => setDialog({ kind: "delete", item: cur })} />
+      </div>
+    );
+  };
+
+  return (
+    <div ref={rootRef} className="hu-module-layout hu-knowledge-root knowledge-inbox" data-testid="inbox-module">
+      <MasterDetailPane
+        breakpoint={820}
+        masterWidth="clamp(270px, 30%, 360px)"
+        open={selected !== null && reading}
+        backLabel={t.title}
+        onBack={() => setReading(false)}
+        onLayoutChange={setLayout}
+        resolveReturnFocus={resolveReturnFocus}
+        testId="inbox-pane"
+        master={
+          <aside className="inbox-knowledge-inbox-list" aria-label={t.title}>
+            <div className="hu-resource-head">
+              <div className="row">
+                <strong className="hu-flex-fill">
+                  {t.title}
+                  <span className="inbox-knowledge-count">{items.length}</span>
+                </strong>
+                <IconButton icon={Plus} label="新建收集条目" onClick={() => setDialog({ kind: "edit", item: null })} />
+              </div>
             </div>
-            <h2>{cur.title}</h2>
-            <div className="inbox-knowledge-inbox-note">
-              <CaptureReader
-                item={cur}
-                onOpen={(target) => {
-                  requestOpenPath(target);
-                  onNavigate?.("notes");
+            <SwipeCategoryBar<Status>
+              className="inbox-knowledge-inbox-categories"
+              label="收集状态"
+              value={status}
+              onChange={(s) => {
+                setStatus(s);
+                clearSelection();
+                setChecked(new Set());
+              }}
+              categories={STATUSES.map((s) => ({ value: s, label: t.statuses[s], count: lists[s].length }))}
+              toolbar={
+                <div className="inbox-knowledge-inbox-filters">
+                  <SearchBox value={query} onChange={setQuery} placeholder="搜索收集内容…" />
+                  <Select aria-label="按来源筛选" value={source} onChange={(e) => setSource(e.target.value)}>
+                    <option value="">全部来源</option>
+                    {sources.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              }
+              renderPanel={renderList}
+            />
+            <div className="hu-knowledge-resource-footer">
+              <span>保留来源 · 保留上下文</span>
+              <Inbox size={14} aria-hidden />
+            </div>
+          </aside>
+        }
+        detail={
+          <section ref={mainRef} className="hu-view-content inbox-knowledge-inbox-main">
+            <PageHead
+              title={t.title}
+              description="捕获想法，整理为笔记、任务或档案。"
+              actions={
+                <>
+                  {InboxScheduleDialog && canSchedule ? <Button onClick={() => setScheduling(true)}>安排整理提醒</Button> : null}
+                  <Button icon={Plus} onClick={() => setDialog({ kind: "edit", item: null })}>
+                    快速捕获
+                  </Button>
+                </>
+              }
+            />
+            <WorkbenchToaster scope="inbox" />
+            {scheduling && InboxScheduleDialog ? (
+              <InboxScheduleDialog
+                registerLeaveGuard={registerLeaveGuard}
+                onClose={() => setScheduling(false)}
+                onSaved={() => {
+                  setScheduling(false);
+                  feedback("收件箱整理提醒已保存，可在自动化中启用。");
                 }}
               />
-            </div>
-            {cur.status === "pending" && cur.pendingConversion ? (
-              <div className="hu-knowledge-dismissed-result">
-                <p role="status">转为{TARGET_TEXT[cur.pendingConversion]}的结果待核实。</p>
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    const target = cur.pendingConversion;
-                    if (target) setDialog({ kind: "convert", item: cur, target });
-                  }}
-                >
-                  核实原转换
-                </Button>
-              </div>
             ) : null}
-            {cur.status === "pending" && !cur.pendingConversion ? (
-              <>
-                <div className="inbox-knowledge-processing-heading">
-                  <h3>{t.next}</h3>
-                  <p>选择一种整理方式，保留原始记录与关联。</p>
+            <form
+              className="inbox-quick-capture"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const body = draft.trim();
+                if (body) void act("inbox.capture", { body }).then((ok) => ok && setDraft(""));
+              }}
+            >
+              <Sparkles size={18} aria-hidden />
+              <input aria-label="快速捕获想法" placeholder={t.placeholder} value={draft} onChange={(e) => setDraft(e.target.value)} />
+              <Button type="submit" variant="primary" icon={ArrowRight} disabled={!draft.trim()}>
+                收集
+              </Button>
+            </form>
+            {error ? <Banner tone="danger">{error}</Banner> : null}
+            {status === "pending" ? <InboxAttention onNavigate={onNavigate} /> : null}
+            {cur ? (
+              <article className="inbox-knowledge-inbox-detail">
+                <div className="hu-knowledge-inbox-detail-meta">
+                  <Badge tone={cur.status === "pending" ? "violet" : cur.status === "processed" ? "success" : "neutral"}>{t.statuses[cur.status]}</Badge>
+                  <span>{cur.source}</span>
+                  <span>·</span>
+                  <span>{new Date(cur.createdAt ?? 0).toLocaleString("zh-CN")}</span>
+                  <span className="hu-flex-fill" />
+                  <IconButton icon={Pencil} label="编辑收集条目" onClick={() => setDialog({ kind: "edit", item: cur })} />
+                  <IconButton icon={Trash2} label="删除收集记录" onClick={() => setDialog({ kind: "delete", item: cur })} />
                 </div>
-                <div className="inbox-knowledge-convert-options">
-                  <button type="button" onClick={() => setDialog({ kind: "convert", item: cur, target: "task" })}>
-                    <span>
-                      <CircleCheck size={21} aria-hidden />
-                    </span>
-                    <strong>{t.toTask}</strong>
-                    <p>一个需要完成的行动</p>
-                    <ArrowUpRight size={15} aria-hidden />
-                  </button>
-                  <button type="button" onClick={() => setDialog({ kind: "convert", item: cur, target: "note" })}>
-                    <span>
-                      <FileText size={21} aria-hidden />
-                    </span>
-                    <strong>{t.toNote}</strong>
-                    <p>值得继续思考的内容</p>
-                    <ArrowUpRight size={15} aria-hidden />
-                  </button>
-                  <button type="button" disabled={noTypes} title={noTypes ? t.noArchiveType : undefined} onClick={() => setDialog({ kind: "convert", item: cur, target: "archive" })}>
-                    <span>
-                      <Archive size={21} aria-hidden />
-                    </span>
-                    <strong>{t.toArchive}</strong>
-                    <p>{noTypes ? t.noArchiveType : "需要长期保存的信息"}</p>
-                    <ArrowUpRight size={15} aria-hidden />
-                  </button>
+                <h2 tabIndex={-1} data-detail-focus className="inbox-knowledge-inbox-detail-title">
+                  {cur.title}
+                </h2>
+                <div className="inbox-knowledge-inbox-note">
+                  <CaptureReader
+                    item={cur}
+                    onOpen={(target) => {
+                      requestOpenPath(target);
+                      onNavigate?.("notes");
+                    }}
+                  />
                 </div>
-                <div className="hu-knowledge-inbox-bottom">
-                  <span className="muted small">暂时没有后续行动？可以归档保留。</span>
-                  <Button icon={Archive} onClick={() => void act("inbox.dismiss", { id: cur.id })}>
-                    {t.dismiss}
-                  </Button>
-                </div>
-              </>
-            ) : null}
-            {cur.status === "processed" ? (
-              <div className="hu-knowledge-converted-result">
-                <span className="inbox-knowledge-result-check">
-                  <Check size={22} aria-hidden />
-                </span>
-                <div>
-                  <h3>{t.processed}</h3>
-                  <p>
-                    已转为{TARGET_TEXT[(cur.result?.kind as Target) ?? "task"] ?? "关联内容"} · {cur.result?.id}
-                  </p>
-                  <div className="row">
-                    {convertedTaskId && onNavigate ? (
-                      <Button
-                        variant="ghost"
-                        icon={ArrowUpRight}
-                        onClick={() => {
-                          requestOpenTask(convertedTaskId);
-                          onNavigate("tasks");
-                        }}
-                      >
-                        打开原任务
-                      </Button>
-                    ) : null}
-                    <Button variant="ghost" icon={Undo2} onClick={() => setDialog({ kind: "undo", item: cur })}>
-                      {t.undo}
-                    </Button>
-                    <Button variant="ghost" icon={Archive} onClick={() => void act("inbox.dismiss", { id: cur.id })}>
-                      归档记录
+                {cur.status === "pending" && cur.pendingConversion ? (
+                  <div className="hu-knowledge-dismissed-result">
+                    <p role="status">转为{TARGET_TEXT[cur.pendingConversion]}的结果待核实。</p>
+                    <Button
+                      variant="primary"
+                      onClick={() => {
+                        const target = cur.pendingConversion;
+                        if (target) setDialog({ kind: "convert", item: cur, target });
+                      }}
+                    >
+                      核实原转换
                     </Button>
                   </div>
-                </div>
-              </div>
-            ) : null}
-            {cur.status === "dismissed" ? (
-              <div className="hu-knowledge-dismissed-result">
-                <Archive size={26} aria-hidden />
-                <h3>这条记录已归档</h3>
-                <p>内容仍然保留。需要继续处理时，可以放回收件箱。</p>
-                <Button icon={RotateCcw} onClick={() => void act("inbox.restore", { id: cur.id })}>
-                  {t.restore}
-                </Button>
-              </div>
-            ) : null}
-          </article>
-        ) : (
-          <EmptyState icon={Inbox} title="一张清爽的工作桌" hint="新的灵感可以先放在这里，再从容地整理。" />
-        )}
-      </section>
+                ) : null}
+                {cur.status === "pending" && !cur.pendingConversion ? (
+                  <>
+                    <div className="inbox-knowledge-processing-heading">
+                      <h3>{t.next}</h3>
+                      <p>选择一种整理方式，保留原始记录与关联。</p>
+                    </div>
+                    <div className="inbox-knowledge-convert-options">
+                      <button type="button" onClick={() => setDialog({ kind: "convert", item: cur, target: "task" })}>
+                        <span>
+                          <CircleCheck size={21} aria-hidden />
+                        </span>
+                        <strong>{t.toTask}</strong>
+                        <p>一个需要完成的行动</p>
+                        <ArrowUpRight size={15} aria-hidden />
+                      </button>
+                      <button type="button" onClick={() => setDialog({ kind: "convert", item: cur, target: "note" })}>
+                        <span>
+                          <FileText size={21} aria-hidden />
+                        </span>
+                        <strong>{t.toNote}</strong>
+                        <p>值得继续思考的内容</p>
+                        <ArrowUpRight size={15} aria-hidden />
+                      </button>
+                      <button type="button" disabled={noTypes} title={noTypes ? t.noArchiveType : undefined} onClick={() => setDialog({ kind: "convert", item: cur, target: "archive" })}>
+                        <span>
+                          <Archive size={21} aria-hidden />
+                        </span>
+                        <strong>{t.toArchive}</strong>
+                        <p>{noTypes ? t.noArchiveType : "需要长期保存的信息"}</p>
+                        <ArrowUpRight size={15} aria-hidden />
+                      </button>
+                    </div>
+                    <div className="hu-knowledge-inbox-bottom">
+                      <span className="muted small">暂时没有后续行动？可以归档保留。</span>
+                      <Button icon={Archive} onClick={() => void act("inbox.dismiss", { id: cur.id })}>
+                        {t.dismiss}
+                      </Button>
+                    </div>
+                  </>
+                ) : null}
+                {cur.status === "processed" ? (
+                  <div className="hu-knowledge-converted-result">
+                    <span className="inbox-knowledge-result-check">
+                      <Check size={22} aria-hidden />
+                    </span>
+                    <div>
+                      <h3>{t.processed}</h3>
+                      <p>
+                        已转为{TARGET_TEXT[(cur.result?.kind as Target) ?? "task"] ?? "关联内容"} · {cur.result?.id}
+                      </p>
+                      <div className="row">
+                        {convertedTaskId && onNavigate ? (
+                          <Button
+                            variant="ghost"
+                            icon={ArrowUpRight}
+                            onClick={() => {
+                              requestOpenTask(convertedTaskId);
+                              onNavigate("tasks");
+                            }}
+                          >
+                            打开原任务
+                          </Button>
+                        ) : null}
+                        <Button variant="ghost" icon={Undo2} onClick={() => setDialog({ kind: "undo", item: cur })}>
+                          {t.undo}
+                        </Button>
+                        <Button variant="ghost" icon={Archive} onClick={() => void act("inbox.dismiss", { id: cur.id })}>
+                          归档记录
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+                {cur.status === "dismissed" ? (
+                  <div className="hu-knowledge-dismissed-result">
+                    <Archive size={26} aria-hidden />
+                    <h3>这条记录已归档</h3>
+                    <p>内容仍然保留。需要继续处理时，可以放回收件箱。</p>
+                    <Button icon={RotateCcw} onClick={() => void act("inbox.restore", { id: cur.id })}>
+                      {t.restore}
+                    </Button>
+                  </div>
+                ) : null}
+              </article>
+            ) : (
+              <EmptyState icon={Inbox} title="一张清爽的工作桌" hint="新的灵感可以先放在这里，再从容地整理。" />
+            )}
+          </section>
+        }
+      />
       {dialog?.kind === "edit" ? (
         <EditDialog
           error={error}
@@ -468,7 +533,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           entries={[{ path: dialog.item.path, input: { id: dialog.item.id, expectedVersion: dialog.item.version } }]}
           description="此前转换生成的笔记、任务或档案会保留。"
           onClose={() => setDialog(null)}
-          onRemoved={() => setSelected(null)}
+          onRemoved={clearSelection}
           testId="inbox-delete-dialog"
         />
       ) : null}
