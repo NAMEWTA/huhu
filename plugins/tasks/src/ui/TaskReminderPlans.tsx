@@ -101,7 +101,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
         <Button
           disabled={busy}
           onClick={() => {
-            if (creating) return;
+            if (creating === "open") return;
             setScheduledFor(pending?.scheduledFor ?? null);
             setExpiredOnSubmit(false);
             if (!pending) write.clearError();
@@ -114,7 +114,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
       {creating ? (
         <FormDialog
           open={creating === "open"}
-          onClosed={() => setCreating(null)}
+          onClosed={() => setCreating((current) => (current === "closing" ? null : current))}
           busy={busy}
           title="添加任务提醒"
           initialFocusRef={cancel}

@@ -1,7 +1,7 @@
 import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
-import { Banner, Button, CrossfadeSwitch, MasterDetailPane, WorkbenchToaster, useWorkbenchFeedback } from "@huhu/ui";
+import { Banner, Button, CrossfadeSwitch, MasterDetailPane, WorkbenchToaster, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
 import type { TaskDraft } from "../shared/draft.js";
 import { topologicalFolderTasks } from "../shared/task-graph.js";
@@ -34,7 +34,8 @@ const EMPTY_TASKS: TaskDto[] = [];
 const FRESH_MS = 1500;
 const SCOPE_ALL = { category: "all" } as const;
 
-type EditorState = ({ mode: "new"; scope: string; initial: Partial<TaskDraft>; clearQuickDraft(): void } | { mode: "edit"; task: TaskDto }) & { open: boolean };
+type EditorInput = { mode: "new"; scope: string; initial: Partial<TaskDraft>; clearQuickDraft(): void } | { mode: "edit"; task: TaskDto };
+type EditorState = EditorInput & { open: boolean; session: number };
 type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
 
 function keepRowPosition(rows: TaskDto[], retained: RowDeletion | null) {
@@ -78,6 +79,7 @@ export function TasksModule(props: ModuleProps) {
 const summaryKey = (task: Pick<TaskDto, "id" | "inputRevision" | "inputHash">) => `${task.id}:${task.inputRevision}:${task.inputHash}`;
 
 function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
+  const paneActive = useCrossfadePaneActive();
   const engine = useEngine();
   const qc = useQueryClient();
   const feedback = useWorkbenchFeedback(TASK_STATUS_FEEDBACK);
@@ -103,7 +105,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const [operationRevision, setOperationRevision] = useState(0);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [taskDestination, setTaskDestination] = useState<{ taskId: string; destination: TaskDestination } | null>(null);
+  const [taskRequest, setTaskRequest] = useState<{ taskId: string; destination: TaskDestination | undefined } | null>(null);
   const [filter, setFilter] = useStoredFilter(engine.vaultId);
   const [collapsedFolders, setCollapsedFolders] = useStoredCollapsed(engine.vaultId);
   const [sidebarHidden, setSidebarHidden] = useStoredSidebarHidden();
@@ -113,6 +115,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const [detailsDrafts, setDetailsDrafts] = useState<Record<string, { draft: TaskDraft; clearQuickDraft(): void } | undefined>>({});
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const editorSession = useRef(0);
   const [folderEdit, setFolderEdit] = useState<{ edit: FolderEdit; open: boolean; savedId?: string } | null>(null);
   const [folderMenu, setFolderMenu] = useState<{ folder: Folder | null; afterClose?: (() => void) | null } | null>(null);
   const [filtering, setFiltering] = useState<"open" | "closing" | null>(null);
@@ -127,21 +130,25 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const detailId = useId();
   const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(
-    () =>
-      onOpenTaskRequest((id, destination) => {
-        setSelectedId(id);
-        setTaskDestination(destination ? { taskId: id, destination } : null);
-      }),
-    [],
-  );
+  useLayoutEffect(() => {
+    if (!paneActive) return;
+    return onOpenTaskRequest((id, destination) => {
+      setSelectedId(id);
+      setTaskRequest({ taskId: id, destination });
+      setNavOpen(false);
+    });
+  }, [paneActive]);
   useEffect(() => () => void (freshTimer.current && clearTimeout(freshTimer.current)), []);
 
   // 布局：以 Tasks 自己的容器宽度为准
   const width = useElementWidth(workspace, 1280);
   const tier = tierOf(width);
   const { chosen, choose } = useColumnWidths();
-  const selected = tasks.find((task) => task.id === selectedId) ?? null;
+  const listedTask = tasks.find((task) => task.id === selectedId);
+  // An indexed hit can precede the list refresh. Resolve that identity without waiting on the list cache.
+  const requestedId = selectedId === taskRequest?.taskId && !listedTask ? selectedId : null;
+  const requested = useCapability<TaskDto>("tasks.read", { id: requestedId }, { enabled: requestedId !== null });
+  const selected = listedTask ?? (requestedId && !requested.error ? requested.data : undefined) ?? null;
   const columns = resolveColumns({ width, sidebarHidden, hasDetail: selected !== null, chosen });
   const narrow = tier === "narrow";
   const showSidebar = narrow ? navOpen : !sidebarHidden;
@@ -192,14 +199,22 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
 
   // 选中项被其他入口删除：关闭详情并说明原因
   useEffect(() => {
+    if (requestedId !== null && !selected) {
+      if (requested.error) {
+        setSelectedId(null);
+        setTaskRequest(null);
+        setFailure(requested.error.message);
+      }
+      return;
+    }
     if (!data || error) return;
     if (selectedId && !selected && lastSeenSelection.current === selectedId) {
       setSelectedId(null);
-      setTaskDestination(null);
+      setTaskRequest(null);
       setFailure("这项待办已被删除或已无法读取，详情已关闭。");
     }
     lastSeenSelection.current = selected?.id ?? null;
-  }, [data, error, selected, selectedId]);
+  }, [data, error, requested.error, requestedId, selected, selectedId]);
 
   const status: ListStatus = {
     loading: isLoading,
@@ -262,7 +277,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     setPage(next);
     setQuery("");
     setSelectedId(null);
-    setTaskDestination(null);
+    setTaskRequest(null);
     setNavOpen(false);
     if (narrow) focusTitle();
   }
@@ -272,23 +287,23 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     setFolderId(id);
     setQuery("");
     setSelectedId(null);
-    setTaskDestination(null);
+    setTaskRequest(null);
     setNavOpen(false);
     if (narrow) focusTitle();
   }
   const open = (task: TaskDto) => {
     detailNeighbors.current = neighbors(task.id);
-    setTaskDestination(null);
+    setTaskRequest(null);
     setSelectedId((current) => (current === task.id ? null : task.id));
   };
   const openById = (id: string) => {
     detailNeighbors.current = neighbors(id);
-    setTaskDestination(null);
+    setTaskRequest(null);
     setSelectedId(id);
   };
   function closeDetail() {
     setSelectedId(null);
-    setTaskDestination(null);
+    setTaskRequest(null);
     if (tier === "wide") requestAnimationFrame(() => resolveFocus(detailNeighbors.current)?.focus({ preventScroll: true }));
   }
   const resolveReturnFocus = () => resolveFocus(detailNeighbors.current, true);
@@ -394,8 +409,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       readOnly={!writable}
       onDetailed={() => {
         const saved = detailsDrafts[draftScope];
-        setEditor({
-          open: true,
+        openEditor({
           mode: "new",
           scope: draftScope,
           initial: saved?.draft ?? { title: quick.draft.trim(), folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
@@ -404,6 +418,10 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       }}
     />
   );
+  function openEditor(input: EditorInput) {
+    const session = ++editorSession.current;
+    setEditor({ ...input, open: true, session });
+  }
   const filterLabel =
     filter.folders
       .map((id) => folders.find((folder) => folder.id === id)?.name)
@@ -440,7 +458,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
           return;
         }
         setSelectedId(null);
-        setTaskDestination(null);
+        setTaskRequest(null);
         setManualSorting(false);
         setPicks(new Set());
       }}
@@ -459,6 +477,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
 
   function finishOrganization() {
     const next = organization?.next;
+    if (next === undefined) return;
     if (next?.kind === "copy-result") openFolder(next.receipt.folderId);
     if (next?.kind === "receipt") {
       if (selectedId && next.receipt.items.some(({ id, result }) => id === selectedId && result.status === "removed")) closeDetail();
@@ -466,7 +485,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     }
     if (!next && organization?.operation.kind === "copy-result") focusTitle();
     setOperationRevision((revision) => revision + 1);
-    setOrganization(next ? { operation: next } : null);
+    setOrganization((current) => (current === organization ? (next ? { operation: next } : null) : current));
   }
 
   function organizationChanged(result: OrganizationOutcome) {
@@ -688,7 +707,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
                   task={selected}
                   tasks={tasks}
                   writable={writable && canOrganize(selected)}
-                  destination={taskDestination?.taskId === selected.id ? taskDestination.destination : undefined}
+                  destination={taskRequest?.taskId === selected.id ? taskRequest.destination : undefined}
                   pending={pending.has(selected.id)}
                   previewStatus={previewOf(selected)}
                   onStatus={(task, next) => changeStatus(task, next, true)}
@@ -698,7 +717,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
                   onOpenNotes={() => onNavigate?.("notes")}
                   onOpenAgent={() => onNavigate?.("homecli")}
                   onNavigate={onNavigate}
-                  onEdit={() => setEditor({ open: true, mode: "edit", task: selected })}
+                  onEdit={() => openEditor({ mode: "edit", task: selected })}
                   onDuplicate={() => void duplicate(selected)}
                   onDelete={() => {
                     setSelectedId(null);
@@ -742,7 +761,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       {filtering ? (
         <TaskFilterDialog
           open={filtering === "open"}
-          onClosed={() => setFiltering(null)}
+          onClosed={() => setFiltering((current) => (current === "closing" ? null : current))}
           filter={filter}
           folders={folders}
           tags={allTags}
@@ -776,7 +795,8 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
           folder={folderMenu.folder}
           open={folderMenu.afterClose === undefined}
           onClosed={() => {
-            setFolderMenu(null);
+            if (folderMenu.afterClose === undefined) return;
+            setFolderMenu((current) => (current === folderMenu ? null : current));
             folderMenu.afterClose?.();
           }}
           onCopy={(folder) => closeFolderMenu(() => openOrganization({ kind: "copy", folder, treeVersion: tree.treeVersion }))}
@@ -794,8 +814,9 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
           tree={tree}
           onClose={() => setFolderEdit({ ...folderEdit, open: false })}
           onClosed={() => {
+            if (folderEdit.open) return;
             if (folderEdit.savedId && folderEdit.edit.mode === "create") openFolder(folderEdit.savedId);
-            setFolderEdit(null);
+            setFolderEdit((current) => (current === folderEdit ? null : current));
           }}
           onSaved={(savedId) => {
             setFolderEdit({ ...folderEdit, open: false, savedId });
@@ -822,9 +843,9 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       ) : null}
       {editor ? (
         <TaskEditor
-          key={editor.mode === "edit" ? `edit:${editor.task.id}` : "new"}
+          key={editor.session}
           open={editor.open}
-          onClosed={() => setEditor(null)}
+          onClosed={() => setEditor((current) => (current?.session === editor.session && !current.open ? null : current))}
           task={editor.mode === "edit" ? editor.task : null}
           initial={editor.mode === "new" ? editor.initial : {}}
           folders={folders}
