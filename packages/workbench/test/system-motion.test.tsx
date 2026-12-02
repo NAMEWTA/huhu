@@ -19,7 +19,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 const fixtures = vi.hoisted(() => ({
   data: new Map<string, unknown>(),
   call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({ revision: 2 })),
-  invalidateQueries: vi.fn(async () => undefined),
+  invalidateQueries: vi.fn(async (): Promise<void> => undefined),
 }));
 vi.mock("../src/engine-client/react.js", () => ({
   useEngine: () => ({ vaultId: "fixture", endpoint: { baseUrl: "http://localhost", token: "fixture", vaultId: "fixture" }, call: fixtures.call }),
@@ -112,6 +112,131 @@ test("SSH、通知中心与工作台导航共用互斥 SlideDrawer，Esc 归还�
   expect(container.querySelector("dialog[open]")).toBeNull();
   expect(document.activeElement).toBe(bell);
   expect(fixtures.call).not.toHaveBeenCalled();
+});
+
+const notification = (id: string, read: boolean) => ({ id, read, title: id, module: "home", at: "2026-12-02T00:00:00Z" });
+const readFirst = notification("已读甲", true);
+const readSecond = notification("已读乙", true);
+const unreadFirst = notification("未读甲", false);
+const unreadSecond = notification("未读乙", false);
+const noticeButtons = () => [...dialog().querySelectorAll<HTMLButtonElement>('[data-testid="notice-item"]')];
+const openNotifications = () => click(container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!);
+const clearRead = () => button("清除已读", dialog());
+
+test.each([true, false])("清已读逐行收缩并保留未读 DOM，回执前刷新=%s", async (refreshFirst) => {
+  const original = [readFirst, unreadFirst, readSecond, unreadSecond];
+  const updated = [notification("新通知", false), { ...unreadFirst }, { ...unreadSecond }];
+  fixtures.data.set("notifications.list", original);
+  let acknowledge!: (receipt: { changed: number }) => void;
+  fixtures.call.mockReturnValueOnce(new Promise((resolve) => (acknowledge = resolve)));
+  let completeRefresh!: () => void;
+  fixtures.invalidateQueries.mockReturnValueOnce(new Promise<void>((resolve) => (completeRefresh = resolve)));
+  const rowAnimations = new Map<Element, () => void>();
+  const animate = vi.fn(function (this: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
+    if (!this.classList.contains("hu-collapsible-row")) return { finished: Promise.resolve(), cancel() {} };
+    expect(frames.at(-1)).toEqual({ height: "0px", opacity: 0 });
+    expect(options.duration).toBe(144);
+    return { finished: new Promise<void>((resolve) => rowAnimations.set(this, resolve)), cancel() {} };
+  });
+  Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animate });
+  try {
+    const render = () => mount(<NotificationBell />, "full");
+    await render();
+    await openNotifications();
+    const [firstRead, firstUnread, secondRead, secondUnread] = noticeButtons() as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
+    const firstRow = firstRead.closest(".hu-collapsible-row")!;
+    const secondRow = secondRead.closest(".hu-collapsible-row")!;
+    await act(async () => {
+      clearRead().click();
+      clearRead().click();
+      firstUnread.focus();
+    });
+    expect(fixtures.call).toHaveBeenCalledExactlyOnceWith("notifications.clearRead", {}, { write: true });
+    expect(container.querySelectorAll("dialog[open]")).toHaveLength(1);
+    expect(rowAnimations.size).toBe(0);
+    if (refreshFirst) {
+      fixtures.data.set("notifications.list", updated);
+      await render();
+    }
+    expect(noticeButtons()).toEqual([firstRead, firstUnread, secondRead, secondUnread]);
+    await act(async () => acknowledge({ changed: 2 }));
+    expect([...rowAnimations.keys()]).toEqual([firstRow, secondRow]);
+    expect(noticeButtons().slice(-4)).toEqual([firstRead, firstUnread, secondRead, secondUnread]);
+    expect(noticeButtons().at(-3)).toBe(firstUnread);
+    expect(noticeButtons().at(-1)).toBe(secondUnread);
+    for (const row of [firstRow, secondRow]) {
+      expect(row.hasAttribute("data-collapsing")).toBe(true);
+      expect(row.hasAttribute("inert")).toBe(true);
+    }
+    expect(firstRead.disabled).toBe(true);
+    expect(firstUnread.closest("[inert]")).toBeNull();
+    expect(dialog().querySelector(".hu-crossfade")).toBeNull();
+
+    await act(async () => rowAnimations.get(firstRow)!());
+    expect(firstRead.isConnected).toBe(false);
+    expect(noticeButtons().slice(-3)).toEqual([firstUnread, secondRead, secondUnread]);
+    await act(async () => rowAnimations.get(secondRow)!());
+    expect(secondRead.isConnected).toBe(false);
+    expect(noticeButtons().at(-2)).toBe(firstUnread);
+    expect(noticeButtons().at(-1)).toBe(secondUnread);
+    expect(document.activeElement).toBe(firstUnread);
+
+    fixtures.data.set("notifications.list", updated);
+    await act(async () => completeRefresh());
+    await render();
+    expect(noticeButtons()).toHaveLength(3);
+    expect(noticeButtons()[1]).toBe(firstUnread);
+    expect(noticeButtons()[2]).toBe(secondUnread);
+    expect(document.activeElement).toBe(firstUnread);
+  } finally {
+    Reflect.deleteProperty(Element.prototype, "animate");
+  }
+});
+
+test("减少动效时成功回执立即移除已读行，刷新尚未完成也不会回弹", async () => {
+  fixtures.data.set("notifications.list", [readFirst, unreadFirst]);
+  let completeRefresh!: () => void;
+  fixtures.invalidateQueries.mockReturnValueOnce(new Promise<void>((resolve) => (completeRefresh = resolve)));
+  fixtures.call.mockResolvedValueOnce({ changed: 1 });
+  const animate = vi.fn();
+  Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animate });
+  try {
+    await mount(<NotificationBell />);
+    await openNotifications();
+    const [read, unread] = noticeButtons();
+    await act(async () => clearRead().click());
+    expect(read!.isConnected).toBe(false);
+    expect(noticeButtons()).toHaveLength(1);
+    expect(noticeButtons()[0]).toBe(unread);
+    expect(dialog().querySelector("[data-collapsing]")).toBeNull();
+    expect(animate).not.toHaveBeenCalled();
+    fixtures.data.set("notifications.list", [unreadFirst]);
+    await act(async () => completeRefresh());
+  } finally {
+    Reflect.deleteProperty(Element.prototype, "animate");
+  }
+});
+
+test("清除失败保留已读和未读节点并显示错误，零变化回执也不收缩", async () => {
+  fixtures.data.set("notifications.list", [readFirst, unreadFirst]);
+  fixtures.call.mockRejectedValueOnce(new Error("通知写入失败"));
+  await mount(<NotificationBell />, "full");
+  await openNotifications();
+  const [read, unread] = noticeButtons();
+  await act(async () => clearRead().click());
+  expect(dialog().querySelector('[role="alert"]')?.textContent).toBe("通知写入失败");
+  expect(noticeButtons()[0]).toBe(read);
+  expect(noticeButtons()[1]).toBe(unread);
+  expect(dialog().querySelector("[data-collapsing]")).toBeNull();
+  expect(clearRead().disabled).toBe(false);
+  expect(fixtures.invalidateQueries).not.toHaveBeenCalled();
+
+  fixtures.call.mockResolvedValueOnce({ changed: 0 });
+  await act(async () => clearRead().click());
+  expect(dialog().querySelector('[role="alert"]')).toBeNull();
+  expect(noticeButtons()[0]).toBe(read);
+  expect(noticeButtons()[1]).toBe(unread);
+  expect(dialog().querySelector("[data-collapsing]")).toBeNull();
 });
 
 test("设置仅保留已访问页的 DOM，减少动效时可即时返回未保存内容", async () => {
