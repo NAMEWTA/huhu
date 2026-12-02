@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { newId, TaskDtoSchema, type TaskOrigin, type TaskWritable } from "@huhu/contracts";
+import { newId, TaskBatchReorderInput, TaskDtoSchema, type TaskOrigin, type TaskWritable } from "@huhu/contracts";
 import { OperationLog, patchFrontmatter, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TaskFolders } from "../src/engine/folders.js";
@@ -475,7 +475,8 @@ describe("TasksService（schema 3）", () => {
     expect(svc.read(b.id).version).toBe(b.version);
     expect(repo.operations.list("tasks-mutation-")).toEqual([]);
     await expect(svc.batch.chain({ tasks: selected(c.id, b.id, a.id) })).resolves.toMatchObject({ changedIds: [b.id, a.id] });
-    const status = await svc.batch.setStatus({ tasks: selected(a.id, b.id), status: "completed", confirmedEarlyTaskIds: [a.id, b.id] });
+    const confirmedEarlyTasks = [a, b].map(({ id }) => ({ id, reasons: svc.read(id).waitingReasons }));
+    const status = await svc.batch.setStatus({ tasks: selected(a.id, b.id), status: "completed", confirmedEarlyTasks });
     expect(status.changedIds).toEqual([a.id, b.id]);
     expect(svc.read(c.id).status).toBe("open");
     const { folder } = await svc.folders.create({ parentId: null, name: "整理" });
@@ -495,7 +496,7 @@ describe("TasksService（schema 3）", () => {
     expect(svc.dependencyGraph().graphVersion).toBe(b.graphVersion);
     const tasks = [a, b].map(({ id, version }) => ({ id, expectedVersion: version }));
     const input = { tasks, status: "completed" as const, expectedGraphVersion: b.graphVersion };
-    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTaskIds: [a.id] })).rejects.toMatchObject({
+    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [{ id: a.id, reasons: a.waitingReasons }] })).rejects.toMatchObject({
       details: {
         reason: "early_completion_required",
         waiting: [
@@ -507,7 +508,28 @@ describe("TasksService（schema 3）", () => {
     expect(svc.read(a.id)).toMatchObject({ status: "open", version: a.version });
     expect(svc.read(b.id)).toMatchObject({ status: "open", version: b.version });
     expect(repo.operations.list("tasks-mutation-")).toEqual([]);
-    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTaskIds: [a.id, b.id] })).resolves.toMatchObject({ changedIds: [a.id, b.id] });
+    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [a, b].map(({ id }) => ({ id, reasons: svc.read(id).waitingReasons })) })).resolves.toMatchObject({ changedIds: [a.id, b.id] });
+  });
+
+  test("同一预约任务新增前置等待原因时整组拒绝，重新披露后原因顺序不影响确认", async () => {
+    const { svc, repo } = setup();
+    const before = await svc.create(w({ title: "外部前置" }), desktop);
+    const done = await svc.setStatus(before.id, "completed", before.version);
+    const scheduled = await svc.create(w({ title: "预约", startAt: "2026-11-11T00:00:00Z", prerequisiteIds: [before.id] }), desktop);
+    const other = await svc.create(w({ title: "另一项" }), desktop);
+    const input = { tasks: [scheduled, other].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed" as const };
+    expect(scheduled.waitingReasons).toEqual(["最早可做时间未到（2026-11-11T00:00:00.000Z）"]);
+    await svc.setStatus(before.id, "open", done.version);
+    const current = svc.read(scheduled.id);
+    expect(current.version).toBe(scheduled.version);
+    expect(current.waitingReasons).toEqual([expect.stringContaining(before.id), ...scheduled.waitingReasons]);
+    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [{ id: scheduled.id, reasons: scheduled.waitingReasons }] })).rejects.toMatchObject({
+      details: { reason: "early_completion_required", waiting: [{ id: scheduled.id, reasons: current.waitingReasons }] },
+    });
+    expect(svc.read(scheduled.id).status).toBe("open");
+    expect(svc.read(other.id).status).toBe("open");
+    expect(repo.operations.list("tasks-mutation-")).toEqual([]);
+    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [{ id: scheduled.id, reasons: current.waitingReasons.toReversed() }] })).resolves.toMatchObject({ changedIds: [scheduled.id, other.id] });
   });
 
   test("分类删除恢复遇树版本变化，任务清边后留下重新预览的原因与原恢复记录", async () => {
@@ -588,6 +610,53 @@ describe("TasksService（schema 3）", () => {
     expect(svc.read(a.id)).toMatchObject({ order: 5, version: a.version });
     expect(svc.read(b.id)).toMatchObject({ order: 12 });
     expect(repo.operations.list("tasks-mutation-")).toMatchObject([{ state: "rolled_back" }]);
+  });
+
+  test("排序回滚待恢复时仅列表沿用原顺序，重建服务后仍保留，恢复结束后解除", async () => {
+    const { svc, repo, deps, root } = setup();
+    const a = await svc.create(w({ title: "甲", order: 10 }), desktop);
+    const b = await svc.create(w({ title: "乙", order: 11 }), desktop);
+    const c = await svc.create(w({ title: "丙", order: 30 }), desktop);
+    const file = path.join(root, c.path);
+    const run = repo.operations.run.bind(repo.operations);
+    let published: Buffer | undefined;
+    vi.spyOn(repo.operations, "run").mockImplementationOnce((id, kind, steps, hooks) =>
+      run(id, kind, steps, {
+        ...hooks,
+        afterStep(index) {
+          if (steps[index]?.path !== c.path) return;
+          published = readFileSync(file);
+          writeFileSync(file, patchFrontmatter(published.toString("utf8"), { title: "丙的外部编辑" }));
+        },
+      }),
+    );
+    const tasks = [a, c, b].map(({ id, version }) => ({ id, expectedVersion: version }));
+    await expect(svc.batch.reorder({ folderId: null, tasks, movedId: c.id })).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "needs_attention" } });
+    const restarted = new TasksService(deps);
+    const rows = () => restarted.list({ folderId: null });
+    expect(rows().map(({ id, order }) => [id, order])).toEqual([
+      [a.id, 10],
+      [b.id, 11],
+      [c.id, 30],
+    ]);
+    expect(rows().at(-1)).toMatchObject({ title: "丙的外部编辑", recoveryProblem: expect.stringContaining("列表沿用原位置") });
+    expect(restarted.read(c.id)).toMatchObject({ order: 2048, title: "丙的外部编辑" });
+    const [operation] = repo.operations.list("tasks-mutation-");
+    expect(operation).toMatchObject({ state: "needs_attention", attention: [c.path] });
+    writeFileSync(file, published!);
+    expect(repo.operations.rollback(operation!).state).toBe("rolled_back");
+    expect(rows().map(({ order, recoveryProblem }) => [order, recoveryProblem])).toEqual([
+      [10, undefined],
+      [11, undefined],
+      [30, undefined],
+    ]);
+  });
+
+  test("手工排序契约接受超过一千项的完整读集且仍校验任务唯一", () => {
+    const tasks = Array.from({ length: 1001 }, (_, index) => ({ id: `task-${index}`, expectedVersion: `version-${index}` }));
+    const input = { folderId: null, tasks, movedId: tasks.at(-1)!.id };
+    expect(TaskBatchReorderInput.parse(input)).toEqual(input);
+    expect(TaskBatchReorderInput.safeParse({ ...input, tasks: [...tasks, tasks[0]] }).success).toBe(false);
   });
 
   test("跨夹批量移动按提交顺序追加，超过目标夹全部已有任务的最大 order", async () => {

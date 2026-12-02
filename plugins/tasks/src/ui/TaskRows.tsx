@@ -239,7 +239,7 @@ export function TaskRow({
         </button>
         <RowMeta task={task} ctx={ctx} showPath={!selection && showPath} showInherited={showChain} done={done} />
         {calendar ? <small className="tasks-row-note tasks-calendar-marks">{calendar}</small> : null}
-        {task.recoveryProblem ? <small className="tasks-row-note">删除恢复保护 · {task.recoveryProblem}</small> : null}
+        {task.recoveryProblem ? <small className="tasks-row-note">{task.recoveryProblem}</small> : null}
       </div>
       {showChain && followingOpen ? (
         <IconButton

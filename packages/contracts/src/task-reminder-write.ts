@@ -43,10 +43,10 @@ export function createTaskReminderWrite(newIntent: () => string, CapabilityError
       try {
         // An expired enabled intent may already exist. Look it up without risking a late creation.
         const plan = readOnly
-          ? await call<PlanSummary | null>("automations.plans.read", { planId: `task-reminder-${input.intentId}` })
+          ? await call<PlanSummary | null>("automations.plans.read", { planId: `task-reminder-${input.intentId}`, taskReminderScheduledFor: input.scheduledFor })
           : await call<PlanSummary>("automations.plans.createTaskReminder", input, { write: true, intentKey: input.intentId, idempotencyKey: input.intentId });
         if (!plan) {
-          update({ error: "提醒时间已过，暂未查到原计划。可继续核对原提醒。" });
+          update({ pending: null, error: "原提醒未创建。请选择新的提醒时间。" });
           return null;
         }
         update({ pending: null });

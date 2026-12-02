@@ -1834,7 +1834,8 @@ test("AU03 任务提醒：通知定位原发生及来源任务，并标为已读
     });
     expect(t.ok).toBe(true);
     const intentId = randomUUID();
-    const plan = await call("automations.plans.createTaskReminder", { taskId: t.data.id, scheduledFor: "2020-01-01T00:00:00Z", intentId }, intentId);
+    const scheduledFor = new Date(Date.now() + 8_000).toISOString();
+    const plan = await call("automations.plans.createTaskReminder", { taskId: t.data.id, scheduledFor, intentId }, intentId);
     expect(plan.ok).toBe(true);
     const taskPlans = await call("automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: t.data.id } } });
     expect(taskPlans.data.plans).toEqual([expect.objectContaining({ planId: plan.data.planId, revision: plan.data.revision })]);

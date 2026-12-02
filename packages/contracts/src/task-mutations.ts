@@ -34,16 +34,17 @@ export const TaskFolderDeletePreviewResult = z.strictObject({
   graphVersion: z.string(),
 });
 export const TaskFolderDeleteInput = TaskFolderDeletePreviewInput.extend({ expectedTreeVersion: TreeVersion, expectedGraphVersion: z.string().min(1), tasks: taskVersions, confirmations });
+export const TaskEarlyCompletionDisclosure = z.strictObject({ id: Id, reasons: z.array(z.string().min(1)).min(1) });
 export const TaskBatchStatusInput = z.strictObject({
   ...batch,
   status: TaskStatusSchema,
-  confirmedEarlyTaskIds: z
-    .array(Id)
+  confirmedEarlyTasks: z
+    .array(TaskEarlyCompletionDisclosure)
     .max(1_000)
-    .refine((ids) => new Set(ids).size === ids.length, "同一任务只能确认一次")
+    .refine((items) => new Set(items.map(({ id }) => id)).size === items.length, "同一任务只能确认一次")
     .optional(),
 });
-export const TaskBatchReorderInput = z.strictObject({ folderId: TaskFolderIdSchema.nullable(), tasks, movedId: Id });
+export const TaskBatchReorderInput = z.strictObject({ folderId: TaskFolderIdSchema.nullable(), tasks: taskVersions.min(1).max(10_000), movedId: Id });
 export const TaskBatchMoveInput = z.strictObject({ ...batch, folderId: TaskFolderIdSchema.nullable() });
 export const TaskBatchChainInput = z.strictObject({ ...batch, tasks: tasks.refine((rows) => rows.length >= 2, "至少选择两个任务") });
 export const TaskBatchDeleteInput = z.strictObject({ ...batch, confirmations });

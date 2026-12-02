@@ -60,21 +60,21 @@ export class TaskBatch {
     if (graph.recovery.all || graph.recovery.ids.has(entity.id)) throw new HuhuError("WRITE_PARTIAL", `任务 ${entity.id} 仍待恢复`);
   }
 
-  async publish(kind: string, steps: OpStep[], graphVersion?: string, beforeCommit?: () => void, order?: { snapshot: DependencySnapshot; validate: OrderValidation }) {
+  async publish(kind: string, steps: OpStep[], graphVersion?: string, beforeCommit?: () => void, validateOrder?: OrderValidation) {
     if (!steps.length) return;
     let finalConflict: unknown;
-    const run = () =>
-      this.d.repo.operations.run(`${TASK_MUTATION_PREFIX}${randomUUID()}`, kind, steps, {
+    try {
+      await this.d.repo.operations.run(`${TASK_MUTATION_PREFIX}${randomUUID()}`, kind, steps, {
         beforeCommit: () => {
           beforeCommit?.();
           if (graphVersion !== undefined) this.service.dependencies.assertVersion(graphVersion);
-          order?.validate(false);
+          validateOrder?.(false);
         },
         ...(beforeCommit && { beforePublish: beforeCommit }),
-        ...(order && {
+        ...(validateOrder && {
           beforeFinalize: () => {
             try {
-              order.validate(true);
+              validateOrder(true);
             } catch (failure) {
               finalConflict = failure;
               throw failure;
@@ -82,9 +82,6 @@ export class TaskBatch {
           },
         }),
       });
-    try {
-      if (order) await this.service.dependencies.publishOrder(order.snapshot, run);
-      else await run();
     } catch (failure) {
       if (isHuhuError(finalConflict) && finalConflict.code === "VERSION_CONFLICT" && isHuhuError(failure) && failure.details?.["state"] === "rolled_back") throw finalConflict;
       throw failure;
@@ -98,7 +95,7 @@ export class TaskBatch {
         this.d.files.assertWritable();
         const graph = this.service.dependencies.snapshot();
         const result = prepare(this.selected(input, graph, readSet), graph);
-        await this.publish(kind, result.steps, graph.graphVersion, beforeCommit, result.validateOrder ? { snapshot: graph, validate: result.validateOrder } : undefined);
+        await this.publish(kind, result.steps, graph.graphVersion, beforeCommit, result.validateOrder);
         if (result.afterCommit) result.afterCommit();
         else for (const id of result.changedIds) this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
         return { changedIds: result.changedIds, graphVersion: this.service.dependencies.snapshot().graphVersion };
@@ -113,11 +110,17 @@ export class TaskBatch {
       (entities, graph) => {
         const tree = this.service.folders.snapshot();
         const dtos = entities.map((entity) => this.service.project(entity, tree, graph));
-        const waiting = dtos.filter((task) => input.status === "completed" && task.status === "open" && task.waitingReasons.length);
-        const confirmed = new Set(input.confirmedEarlyTaskIds);
-        if (waiting.some(({ id }) => !confirmed.has(id))) {
+        const waiting = dtos.filter((task) => input.status === "completed" && task.status === "open" && task.waitingReasons.length).map(({ id, waitingReasons }) => ({ id, reasons: waitingReasons }));
+        const confirmed = new Map(input.confirmedEarlyTasks?.map(({ id, reasons }) => [id, new Set(reasons)]));
+        if (
+          waiting.length !== confirmed.size ||
+          waiting.some(({ id, reasons }) => {
+            const disclosed = confirmed.get(id);
+            return !disclosed || disclosed.size !== new Set(reasons).size || reasons.some((reason) => !disclosed.has(reason));
+          })
+        ) {
           throw new HuhuError("INVALID_INPUT", "批量完成包含等待中的任务", {
-            details: { reason: "early_completion_required", waiting: waiting.map(({ id, waitingReasons }) => ({ id, reasons: waitingReasons })) },
+            details: { reason: "early_completion_required", waiting },
           });
         }
         const changes = entities.flatMap((entity, index) => {

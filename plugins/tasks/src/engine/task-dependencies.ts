@@ -8,7 +8,6 @@ import { WriteQueue } from "./write-queue.js";
 import { TaskRecovery, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
 
 const graphWrites = new WriteQueue();
-const unpublishedOrder = new Map<string, DependencySnapshot>();
 
 export function taskGraphKey(root: string): string {
   const key = realpathSync(root);
@@ -60,25 +59,11 @@ export class TaskDependencies {
     return graphWrites.drain(this.key);
   }
 
-  /** Readers keep the prior projection until the order transaction commits or rolls back. */
-  async publishOrder<T>(snapshot: DependencySnapshot, write: () => Promise<T>): Promise<T> {
-    unpublishedOrder.set(this.key, snapshot);
-    try {
-      return await write();
-    } finally {
-      unpublishedOrder.delete(this.key);
-    }
+  listEntities(graph?: DependencySnapshot) {
+    return this.recovery.displayEntities(graph?.entities ?? this.repo.list("task"), graph?.recovery);
   }
 
-  publishedEntities() {
-    return unpublishedOrder.get(this.key)?.entities ?? this.repo.list("task");
-  }
-
-  snapshot(now = this.clock()): DependencySnapshot {
-    return unpublishedOrder.get(this.key) ?? this.readSnapshot(now);
-  }
-
-  private readSnapshot(now: Date) {
+  snapshot(now = this.clock()) {
     const entities = this.repo.list("task");
     const nodes = entities.map(node);
     const unavailable = this.repo
@@ -95,7 +80,7 @@ export class TaskDependencies {
   }
 
   assertVersion(expected: string): void {
-    const { graphVersion } = this.readSnapshot(this.clock());
+    const { graphVersion } = this.snapshot();
     if (graphVersion !== expected) throw errors.versionConflict(graphVersion);
   }
 
@@ -114,4 +99,4 @@ export class TaskDependencies {
   }
 }
 
-export type DependencySnapshot = ReturnType<TaskDependencies["readSnapshot"]>;
+export type DependencySnapshot = ReturnType<TaskDependencies["snapshot"]>;

@@ -263,7 +263,7 @@ export function TaskDetail({
             </ul>
           </div>
         ) : null}
-        {task.recoveryProblem ? <p role="status">删除恢复保护 · {task.recoveryProblem}</p> : null}
+        {task.recoveryProblem ? <p role="status">{task.recoveryProblem}</p> : null}
         <div className="tasks-props" data-testid="detail-props">
           <Prop icon={Folder} name={t.detail.folder} value={task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot} onClick={task.folderProblem ? undefined : () => onOpenFolder(task.folderId)} />
           <Prop

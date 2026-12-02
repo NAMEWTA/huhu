@@ -1,4 +1,5 @@
 import { issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import { TaskMcpCredentials } from "../../../packages/kernel/src/server/task-mcp.js";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -33,7 +34,7 @@ import { HerdrCore } from "../../homecli/src/engine/herdr-core.js";
 import type { HomecliOptions } from "../../homecli/src/engine/index.js";
 import { SessionsService } from "../../homecli/src/engine/sessions.js";
 import type { FollowUps } from "../../automations/src/engine/follow-ups.js";
-import type { TaskDispatchExecutor } from "../src/engine/dispatch.js";
+import type { TaskDispatch, TaskDispatchExecutor } from "../src/engine/dispatch.js";
 import type { DispatchReceipt, DispatchRecord, RuleSource } from "../src/engine/dispatch-store.js";
 import type { TaskRuleDispatch } from "../src/engine/index.js";
 import { TaskReceiptInbox } from "../src/engine/receipt-inbox.js";
@@ -45,7 +46,17 @@ import { seedAttentionQuestion } from "./attention-fixture.js";
 
 const dirs: string[] = [];
 const engines: RunningEngine[] = [];
-const fixture: { now?: Date; executor?: TaskDispatchExecutor; rule?: TaskRuleDispatch; admission?: TaskFinalDispatchAdmission; errors: unknown[]; checkMs?: number; followUpClock?: boolean; followUps?: FollowUps } = { errors: [] };
+const fixture: {
+  now?: Date;
+  executor?: TaskDispatchExecutor;
+  rule?: TaskRuleDispatch;
+  admission?: TaskFinalDispatchAdmission;
+  mcpAuthorization?: TaskDispatch["currentMcpAuthorization"];
+  errors: unknown[];
+  checkMs?: number;
+  followUpClock?: boolean;
+  followUps?: FollowUps;
+} = { errors: [] };
 let mailOutboxFixture: { submit(input: { draftId: string; expectedRevision: string }): Promise<{ operationId: string; messageId: string }> } | undefined;
 let targetProviders: HomecliOptions["dispatchProviders"];
 
@@ -73,6 +84,7 @@ vi.mock("@huhu/plugin-tasks/engine", async (original) => {
             api.provide(name, service);
             if (name === "taskDispatch") fixture.rule = service as TaskRuleDispatch;
             if (name === "taskFinalDispatchAdmission") fixture.admission = service as TaskFinalDispatchAdmission;
+            if (name === "taskMcpAuthorization") fixture.mcpAuthorization = service as TaskDispatch["currentMcpAuthorization"];
           },
         },
         {
@@ -123,6 +135,7 @@ afterEach(async () => {
   delete fixture.executor;
   delete fixture.rule;
   delete fixture.admission;
+  delete fixture.mcpAuthorization;
   delete fixture.checkMs;
   delete fixture.followUpClock;
   delete fixture.followUps;
@@ -830,6 +843,132 @@ test.each([false, true])("已进入执行器准备时，最后一道资格回调
     expect(submit).not.toHaveBeenCalled();
   } finally {
     release();
+  }
+});
+
+async function holdOrderWrite(engine: RunningEngine) {
+  const {
+    data: { folder },
+  } = await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: null, name: "重排夹具" });
+  const { data: a } = await call<TaskDto>(engine, "tasks.create", { title: "排序甲", order: 10, folderId: folder.id });
+  const { data: b } = await call<TaskDto>(engine, "tasks.create", { title: "排序乙", order: 20, folderId: folder.id });
+  let entered = false;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const withCommit = VaultFiles.prototype.withCommit;
+  const held = vi.spyOn(VaultFiles.prototype, "withCommit").mockImplementation(function (this: VaultFiles, paths, work) {
+    if (!paths.includes(b.path)) return withCommit.call(this, paths, work);
+    return withCommit.call(this, paths, (write) =>
+      work(async (...args) => {
+        const saved = await write(...args);
+        entered = true;
+        await gate;
+        return saved;
+      }),
+    );
+  });
+  const pending = call(engine, "tasks.batch.reorder", { folderId: folder.id, movedId: b.id, tasks: [b, a].map(({ id, version }) => ({ id, expectedVersion: version })) });
+  return {
+    wait: () => vi.waitFor(() => expect(entered).toBe(true)),
+    finish: async () => {
+      release();
+      try {
+        return await pending;
+      } finally {
+        held.mockRestore();
+      }
+    },
+  };
+}
+
+test("排序首步落盘但未提交时，最终准入仍按当前前置状态拦截发送", async () => {
+  let check!: () => string | undefined;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const sent = vi.fn();
+  fixture.executor = executor();
+  vi.mocked(fixture.executor.dispatch).mockImplementation(async ({ snapshot, dispatchId, runId, attempt }) => {
+    check = () => fixture.admission!({ taskId: snapshot.taskId, dispatchId, runId, attempt });
+    await gate;
+    const detail = check();
+    if (detail) return { state: "blocked", detail };
+    sent();
+    return "accepted";
+  });
+  const engine = await start(tempVault(), true);
+  const { data: before } = await call<TaskDto>(engine, "tasks.create", { title: "外部前置" });
+  expect(await call(engine, "tasks.setStatus", { id: before.id, expectedVersion: before.version, status: "completed" })).toMatchObject({ ok: true });
+  const [space] = (await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
+  const created = await call<TaskDto>(engine, "tasks.create", {
+    title: "等待最终准入的任务",
+    type: "agent",
+    body: "模拟执行",
+    execution: { spaceId: space!.id, provider: "codex" },
+    prerequisiteIds: [before.id],
+  });
+  expect(created).toMatchObject({ ok: true, data: { readiness: "ready" } });
+  try {
+    const accepted = await acceptDispatch(engine, intent(created.data));
+    await vi.waitFor(() => expect(check).toBeTypeOf("function"));
+    expect(check()).toBeUndefined();
+    const order = await holdOrderWrite(engine);
+    try {
+      await order.wait();
+      const file = path.join(engine.vault.root, before.path);
+      writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { status: "open", completedAt: null }));
+      expect(check()).toContain("等待前置");
+      release();
+      await waitDispatch(engine, accepted, { state: "blocked", detail: expect.stringContaining("等待前置") });
+      expect(sent).not.toHaveBeenCalled();
+    } finally {
+      await order.finish();
+    }
+  } finally {
+    release();
+  }
+});
+
+test("排序未提交时，撤销另一任务的 MCP 授权立即关闭原凭据", async () => {
+  const credentials = new TaskMcpCredentials();
+  let token: string | undefined;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  fixture.executor = executor();
+  vi.mocked(fixture.executor.dispatch).mockImplementation(async ({ snapshot, dispatchId, runId, attempt }) => {
+    const authorization = snapshot.mcpAuthorization!;
+    const key = { taskId: snapshot.taskId, dispatchId, runId, attempt };
+    token = credentials.issue({ tools: authorization.tools, current: () => fixture.mcpAuthorization!(key, authorization), live: () => true, submitted: () => true });
+    await gate;
+    return { state: "blocked", detail: "测试结束" };
+  });
+  const engine = await start(tempVault(), true);
+  const initial = await createDispatchable(engine, "单独授权的任务");
+  const tools = [{ sourceId: "builtin", upstreamIdentity: "tasks.list", sourceRevision: null }];
+  try {
+    const granted = await call<TaskDto>(engine, "tasks.mcp.authorize", { id: initial.id, expectedVersion: initial.version, tools });
+    expect(granted).toMatchObject({ ok: true, data: { mcpAuthorization: { tools } } });
+    await acceptDispatch(engine, intent(granted.data));
+    await vi.waitFor(() => expect(token).toBeTypeOf("string"));
+    expect(credentials.principal(token)?.task?.tools).toEqual(tools);
+    const order = await holdOrderWrite(engine);
+    try {
+      await order.wait();
+      const revoked = await call<TaskDto>(engine, "tasks.mcp.authorize", { id: initial.id, expectedVersion: granted.data.version, tools: [] });
+      expect(revoked.ok).toBe(true);
+      expect(revoked.data.mcpAuthorization).toBeUndefined();
+      expect(credentials.principal(token)).toBeUndefined();
+    } finally {
+      expect(await order.finish()).toMatchObject({ ok: true });
+    }
+  } finally {
+    release();
+    credentials.close();
   }
 });
 

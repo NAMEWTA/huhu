@@ -1,9 +1,25 @@
 import { createTaskReminderWrite, futureReminderTime, type PlanSummary, type TaskDto } from "@huhu/contracts";
 import { Button, FormDialog, ScheduledInstantField } from "@huhu/ui";
 import { AutomationPlanLink, CapabilityError, createPlanIntentId, useCapability, useDiscoveredCapabilities, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 type PlanPage = { plans: PlanSummary[]; nextCursor: string | null };
+
+type ReminderWrite = ReturnType<typeof createTaskReminderWrite>;
+const pendingWrites = new WeakMap<ReturnType<typeof useEngine>, Map<string, ReminderWrite>>();
+
+function reminderWrite(engine: ReturnType<typeof useEngine>, taskId: string) {
+  const writes = pendingWrites.get(engine) ?? new Map<string, ReminderWrite>();
+  pendingWrites.set(engine, writes);
+  const existing = writes.get(taskId);
+  if (existing) return existing;
+  const write = createTaskReminderWrite(createPlanIntentId, CapabilityError);
+  write.subscribe(() => {
+    if (write.snapshot().pending) writes.set(taskId, write);
+    else if (writes.get(taskId) === write) writes.delete(taskId);
+  });
+  return write;
+}
 
 export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDto; writable: boolean; onNavigate: ModuleProps["onNavigate"] }) {
   const engine = useEngine();
@@ -22,7 +38,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
   const [creating, setCreating] = useState<"open" | "closing" | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  const [write] = useState(() => createTaskReminderWrite(createPlanIntentId, CapabilityError));
+  const write = useMemo(() => reminderWrite(engine, task.id), [engine, task.id]);
   const { pending, error, busy } = useSyncExternalStore(write.subscribe, write.snapshot);
   const block = !writable
     ? "当前任务或资料库只读，无法修改提醒。"
@@ -83,6 +99,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
       ) : null}
       {writable && canCreate && (pending || (task.status !== "completed" && plans.data)) ? (
         <Button
+          disabled={busy}
           onClick={() => {
             if (creating) return;
             setScheduledFor(pending?.scheduledFor ?? null);
@@ -114,6 +131,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
                 onChange={(value) => {
                   setScheduledFor(value);
                   setExpiredOnSubmit(false);
+                  if (error) write.clearError();
                 }}
                 disabled={busy || pending !== null}
                 {...(!pending && (expiredOnSubmit || (scheduledFor && !validTime)) && { error: "请选择未来时刻。" })}

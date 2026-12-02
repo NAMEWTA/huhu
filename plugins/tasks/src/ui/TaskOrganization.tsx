@@ -1,8 +1,8 @@
-import type { TaskBatchResult, TaskDeletionResult, TaskDto, TaskFolderCopyResult, TaskFolderDeletePreviewResult, TaskFolderTree, TaskStatus } from "@huhu/contracts";
+import { TaskEarlyCompletionDisclosure, type TaskBatchResult, type TaskDeletionResult, type TaskDto, type TaskFolderCopyResult, type TaskFolderDeletePreviewResult, type TaskFolderTree, type TaskStatus } from "@huhu/contracts";
 import { Banner, Button, Dialog, Field, Select } from "@huhu/ui";
 import { CapabilityError, createRequestId, useCapability, useEngine } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import type { z } from "zod";
+import { z } from "zod";
 import { readableReason } from "./format.js";
 import { FolderOptions } from "./TaskFolderEditor.js";
 
@@ -109,8 +109,8 @@ const titleFor = {
   "copy-result": "分类已复制",
 } as const;
 
-type Waiting = { id: string; reasons: readonly string[] };
-const waitingFor = ({ tasks, status }: StatusCommand): Waiting[] =>
+const Waiting = z.array(TaskEarlyCompletionDisclosure);
+const waitingFor = ({ tasks, status }: StatusCommand): z.infer<typeof Waiting> =>
   status === "completed" ? tasks.filter((task) => task.status === "open" && task.waitingReasons.length).map(({ id, waitingReasons }) => ({ id, reasons: waitingReasons })) : [];
 
 export function TaskOrganizationDialog({
@@ -145,7 +145,7 @@ export function TaskOrganizationDialog({
   if (open && operation.kind === "folder-delete" && !deletePreview && preview.data) setDeletePreview(preview.data);
   const [destination, setDestination] = useState<string | null>(operation.kind === "copy" ? operation.folder.parentId : operation.kind === "move" ? (operation.tasks[0]?.folderId ?? null) : null);
   const [name, setName] = useState("");
-  const [waiting, setWaiting] = useState<Waiting[]>(() => (operation.kind === "status" ? waitingFor(operation) : []));
+  const [waiting, setWaiting] = useState(() => (operation.kind === "status" ? waitingFor(operation) : []));
   const [verified, setVerified] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
@@ -215,7 +215,7 @@ export function TaskOrganizationDialog({
         const base = { tasks: versions(selected) };
         const result =
           operation.kind === "status"
-            ? await write<z.infer<typeof TaskBatchResult>>("tasks.batch.setStatus", { ...base, status: operation.status, ...(waiting.length > 0 && { confirmedEarlyTaskIds: waiting.map(({ id }) => id) }) })
+            ? await write<z.infer<typeof TaskBatchResult>>("tasks.batch.setStatus", { ...base, status: operation.status, ...(waiting.length > 0 && { confirmedEarlyTasks: waiting }) })
             : operation.kind === "move"
               ? await write<z.infer<typeof TaskBatchResult>>("tasks.batch.move", { ...base, folderId: destination })
               : await write<z.infer<typeof TaskBatchResult>>("tasks.batch.chain", { ...base, expectedGraphVersion: version });
@@ -223,8 +223,9 @@ export function TaskOrganizationDialog({
       }
     } catch (cause) {
       const details = cause instanceof CapabilityError ? cause.details : undefined;
-      if (details?.["reason"] === "early_completion_required" && Array.isArray(details["waiting"])) {
-        setWaiting(details["waiting"] as Waiting[]);
+      const updatedWaiting = details?.["reason"] === "early_completion_required" ? Waiting.safeParse(details["waiting"]) : undefined;
+      if (updatedWaiting?.success) {
+        setWaiting(updatedWaiting.data);
         setError("等待任务已变化，请核对更新后的原因并重新确认。");
         refocusCancel.current = true;
       } else if (cause instanceof CapabilityError && (cause.code === "VERSION_CONFLICT" || cause.code === "NOT_FOUND")) {

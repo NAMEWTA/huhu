@@ -511,7 +511,7 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
 
   await settle();
   await openFolder(source.id);
-  expect(row(task.id).textContent).toContain("删除恢复保护");
+  expect(row(task.id).textContent).toContain(task.recoveryProblem);
   await openMenu("删除分类");
   expect(get("task-folder-delete-dialog").textContent).toContain("2 个分类、1 项待办、1 条跨界关系");
   await click(button("取消", get("task-folder-delete-dialog")));
@@ -605,7 +605,7 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   await settle();
   expect(fixture.engine.call).toHaveBeenLastCalledWith(
     "tasks.batch.setStatus",
-    { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed", confirmedEarlyTaskIds: ["b"] },
+    { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed", confirmedEarlyTasks: [{ id: b.id, reasons: b.waitingReasons }] },
     { write: true, intentKey: "intent" },
   );
 
@@ -1093,19 +1093,24 @@ test("分类删除首次无缓存，预览到达后冻结版本和计数，刷�
   expect(document.activeElement).toBe(button("取消", dialog));
 });
 
-test("批量完成新增等待项时重报完整等待原因，等待重新确认才提交新集合", async () => {
+test.each(["新增等待项", "同项新增等待原因"] as const)("批量完成遇到%s时重新披露，等再次确认才提交新集合", async (change) => {
   organizeFolders([folderFixture("f")]);
   const a = makeTask("a", { folderId: "f", waitingReasons: ["最早可做时间未到（2027-01-01T00:00:00Z）"], order: 0 });
   const b = makeTask("b", { folderId: "f", order: 1 });
+  const external = "等待前置「外部」（external）";
+  const waiting =
+    change === "新增等待项"
+      ? [
+          { id: a.id, reasons: a.waitingReasons },
+          { id: b.id, reasons: [external] },
+        ]
+      : [{ id: a.id, reasons: [...a.waitingReasons, external] }];
   fixture.tasks = [a, b];
   fixture.engine.call
     .mockRejectedValueOnce(
       new MockCapabilityError("INVALID_INPUT", "需重新确认", {
         reason: "early_completion_required",
-        waiting: [
-          { id: a.id, reasons: a.waitingReasons },
-          { id: b.id, reasons: ["等待前置「外部」 （external）"] },
-        ],
+        waiting,
       }),
     )
     .mockResolvedValueOnce({ changedIds: ["a", "b"] });
@@ -1118,13 +1123,13 @@ test("批量完成新增等待项时重报完整等待原因，等待重新确�
   expect(document.activeElement).toBe(button("取消", dialog));
   expect(dialog.textContent).toContain("1月1日 08:00");
   await click(button("确认", dialog));
-  expect(fixture.engine.call.mock.calls[0]![1]).toMatchObject({ confirmedEarlyTaskIds: ["a"] });
+  expect(fixture.engine.call.mock.calls[0]![1]).toMatchObject({ confirmedEarlyTasks: [{ id: a.id, reasons: a.waitingReasons }] });
   expect(dialog.textContent).toContain("等待任务已变化");
-  expect(dialog.textContent).toContain("b：等待前置「外部」");
+  expect(dialog.textContent).toContain("等待前置「外部」");
   expect(document.activeElement).toBe(button("取消", dialog));
   expect(fixture.engine.call).toHaveBeenCalledOnce();
   await click(button("确认", dialog));
-  expect(fixture.engine.call.mock.calls[1]![1]).toMatchObject({ confirmedEarlyTaskIds: ["a", "b"] });
+  expect(fixture.engine.call.mock.calls[1]![1]).toMatchObject({ confirmedEarlyTasks: waiting });
 });
 
 test("已清边但分类仍在的删除操作刷新后可打开回执，并重新预览该分类", async () => {
