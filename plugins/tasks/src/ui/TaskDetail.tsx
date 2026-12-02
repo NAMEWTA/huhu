@@ -5,7 +5,7 @@ import { requestOpenPath, SystemDeleteDialog, useCapability, useDiscoveredCapabi
 import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Trash2, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { t } from "./i18n.js";
-import { TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
+import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
 import { TaskCompletion } from "./TaskRows.js";
 import { confirmsComposition, MAX_TITLE, titleProblem } from "./TaskQuickAdd.js";
@@ -304,8 +304,8 @@ export function TaskDetail({
               编辑
             </Button>
           </div>
-          <div className="tasks-detail-card automations-markdown" data-testid="detail-body">
-            <TaskMarkdownView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} refs={refs} onOpen={openWiki} />
+          <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
+            <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} refs={refs} onOpen={openWiki} />
           </div>
         </section>
         {task.references.length > 0 ? (

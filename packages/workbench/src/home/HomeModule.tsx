@@ -1,7 +1,7 @@
 import { homeWidgetType, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
-import { Button, PageHead } from "@huhu/ui";
+import { Button, PageHead, useCrossfadePaneActive } from "@huhu/ui";
 import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry, HomeWidgetContribution } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
@@ -21,12 +21,23 @@ type HomeProps = { ui: StoreApi<UiState>; registry: ContributionRegistry };
 
 export function HomeModule(props: HomeProps) {
   const { vaultId } = useEngine();
-  return <HomeDashboard key={vaultId} {...props} />;
+  return <HomeVisit key={vaultId} {...props} />;
 }
 
-function HomeDashboard({ ui, registry }: HomeProps) {
+function HomeVisit(props: HomeProps) {
+  const active = useCrossfadePaneActive();
+  const [visit, setVisit] = useState({ active, generation: 0, editingSession: false });
+  const markEditingSession = useCallback(() => setVisit((current) => (current.editingSession ? current : { ...current, editingSession: true })), []);
+  if (active !== visit.active) {
+    // Keep the approved outgoing view for the fade. Visits that used the editor reopen with fresh controls.
+    setVisit(active && visit.editingSession ? { active, generation: visit.generation + 1, editingSession: false } : { ...visit, active });
+  }
+  return <HomeDashboard key={visit.generation} {...props} onEditingSession={markEditingSession} />;
+}
+
+const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSession }: HomeProps & { onEditingSession(): void }) {
   const contributed = useSyncExternalStore(registry.subscribe, registry.getSnapshot).homeWidgets;
-  const dashboard = useDashboard(ui);
+  const dashboard = useDashboard(ui, onEditingSession);
   const available = useDiscoveredCapabilities();
   const plugins = useCapability<{ id: string; state: string; title: string }[]>("plugins.list");
   const previousPlugins = useRef(plugins.data);
@@ -116,6 +127,7 @@ function HomeDashboard({ ui, registry }: HomeProps) {
         <div className="shell-home-scroll hu-scroll">
           <Dashboard
             state={dashboard}
+            onEditingSession={onEditingSession}
             definitions={definitions}
             definitionsReady={available.isSuccess && plugins.isSuccess}
             allowed={allowed}
@@ -133,7 +145,7 @@ function HomeDashboard({ ui, registry }: HomeProps) {
       </div>
     </div>
   );
-}
+});
 
 interface Summary {
   tasksOpen: number;

@@ -146,10 +146,11 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     scrollToLeft(show ? Math.max(max, rest0() + (trailRef.current?.offsetWidth ?? 0)) : rest0(), true);
   };
 
-  // A tap on a revealed row folds it back instead of opening the row; a click that ends a swipe is swallowed.
+  // A tap on a revealed row folds it back instead of opening the row; a pointer click that ends a swipe is swallowed.
+  // Keyboard activation (detail === 0) is never the tail of a swipe, so a nearby programmatic scroll does not cancel it.
   const guardClick = (event: React.MouseEvent) => {
     if (event.target instanceof Element && event.target.closest(".hu-swipe-row-more")) return;
-    if (open || performance.now() - lastScroll.current < 120) {
+    if (open || (event.detail > 0 && performance.now() - lastScroll.current < 120)) {
       event.preventDefault();
       event.stopPropagation();
       if (open) close();

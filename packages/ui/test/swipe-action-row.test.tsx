@@ -162,8 +162,8 @@ test("a click that ends a swipe, or taps a revealed row, never reaches the row's
   act(() => host.querySelector<HTMLElement>("[data-testid=face-第一条]")!.click());
   expect(open).toHaveBeenCalledTimes(1);
   expect(row("第一条").hasAttribute("data-open")).toBe(false);
-  // The scroll that folded the row just happened: the click right after is a swipe release.
-  act(() => host.querySelector<HTMLElement>("[data-testid=face-第一条]")!.click());
+  // The scroll that folded the row just happened: the pointer click right after is a swipe release.
+  act(() => void host.querySelector<HTMLElement>("[data-testid=face-第一条]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
   expect(open).toHaveBeenCalledTimes(1);
 });
 
@@ -227,7 +227,8 @@ test("swipeRight: the row rests on its face, a release past the threshold trigge
   touchEnd("第一条");
   expect(onTrigger).toHaveBeenCalledTimes(1);
   expect(scrollTo).toHaveBeenLastCalledWith({ left: 126, behavior: "smooth" });
-  act(() => host.querySelector<HTMLElement>("[data-testid=face-第一条]")!.click());
+  // The tap that ends the swipe arrives as a pointer click.
+  act(() => void host.querySelector<HTMLElement>("[data-testid=face-第一条]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
   expect(onOpenRow).not.toHaveBeenCalled();
 });
 
@@ -320,4 +321,15 @@ test("swipeRight: only the finger that started the swipe ends it, and one swipe 
   scrollTo_("第一条", 126 - 110);
   touchEnd("第一条", 4);
   expect(onTrigger).toHaveBeenCalledTimes(2);
+});
+
+test("a keyboard activation right after a programmatic scroll opens the row, while a pointer click there is swallowed", async () => {
+  const activate = vi.fn();
+  await mount(<Row name="任务" onOpenRow={activate} />);
+  const face = row("任务").querySelector<HTMLButtonElement>('[data-testid="face-任务"]')!;
+  act(() => scroller("任务").dispatchEvent(new Event("scroll")));
+  act(() => face.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+  expect(activate).not.toHaveBeenCalled();
+  act(() => face.click());
+  expect(activate).toHaveBeenCalledTimes(1);
 });

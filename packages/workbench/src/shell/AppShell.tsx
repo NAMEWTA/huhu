@@ -76,6 +76,33 @@ function VisitedPane({ children }: { children: ReactNode }) {
   return visited ? children : null;
 }
 
+function useVisitedModulePane(module: ModuleContribution | undefined, storedSection: string | undefined, ui: StoreApi<UiState>, navigate: (id: string, target?: string) => void, { restoreFocus = false, releaseOnClose = false } = {}) {
+  const View = module?.component;
+  const id = module?.id;
+  const section = module?.sections?.find((item) => item.id === storedSection)?.id ?? module?.sections?.[0]?.id ?? "";
+  return useMemo<CrossfadePane | undefined>(() => {
+    if (!View || !id) return undefined;
+    const content = (
+      <VisitedPane>
+        <ModuleBoundary moduleId={id}>
+          <View section={section} onSection={(next) => ui.getState().setSection(id, next)} onNavigate={navigate} registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, id, guard)} />
+        </ModuleBoundary>
+      </VisitedPane>
+    );
+    return {
+      key: id,
+      restoreFocus,
+      node: releaseOnClose ? (
+        <OpenModuleTab ui={ui} id={id}>
+          {content}
+        </OpenModuleTab>
+      ) : (
+        content
+      ),
+    };
+  }, [View, id, section, ui, navigate, restoreFocus, releaseOnClose]);
+}
+
 type NavSection = NonNullable<ModuleContribution["sections"]>[number];
 const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stopped: "引擎已停止", crashed: "引擎已停止" } as const;
 
@@ -225,28 +252,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     );
   };
 
-  const inbox = s.openTabs.includes("inbox") ? modules.find((module) => module.id === "inbox") : undefined;
-  const Inbox = inbox?.component;
-  const inboxSection = inbox?.sections?.find(({ id }) => id === s.sections.inbox)?.id ?? inbox?.sections?.[0]?.id ?? "";
-  // Keep the inbox subtree stable on navigation so changing the layer need not render the whole list again.
-  const inboxPane = useMemo(
-    () =>
-      Inbox && {
-        key: "inbox",
-        restoreFocus: true,
-        node: (
-          <OpenModuleTab ui={ui} id="inbox">
-            <VisitedPane>
-              <ModuleBoundary moduleId="inbox">
-                <Inbox section={inboxSection} onSection={(id) => ui.getState().setSection("inbox", id)} onNavigate={navigate} registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, "inbox", guard)} />
-              </ModuleBoundary>
-            </VisitedPane>
-          </OpenModuleTab>
-        ),
-      },
-    [Inbox, inboxSection, navigate, ui],
-  );
-  // Retain the visited Inbox and the existing editor and terminal panes.
+  const findOpenModule = (id: string) => (s.openTabs.includes(id) ? modules.find((module) => module.id === id) : undefined);
+  const homePane = useVisitedModulePane(findOpenModule("home"), s.sections.home, ui, navigate);
+  const inboxPane = useVisitedModulePane(findOpenModule("inbox"), s.sections.inbox, ui, navigate, { restoreFocus: true, releaseOnClose: true });
   const panes: CrossfadePane[] = [];
   if (Notes && engineState === "ready") {
     panes.push({
@@ -259,6 +267,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     });
   }
   if (engineState === "ready") {
+    if (homePane) panes.push(homePane);
     if (inboxPane) panes.push(inboxPane);
     for (const module of modules) {
       if (!isTerminalTab(module.id) || !s.openTabs.includes(module.id)) continue;
@@ -280,7 +289,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
         ),
       });
     }
-    if (Active && active && !showNotes && !isTerminalTab(active.id) && active.id !== inboxPane?.key) {
+    if (Active && active && !showNotes && !isTerminalTab(active.id) && active.id !== homePane?.key && active.id !== inboxPane?.key) {
       panes.push({
         key: active.id,
         node: (

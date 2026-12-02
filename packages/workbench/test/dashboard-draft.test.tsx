@@ -2,9 +2,10 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { defaultDashboardBoard, type DashboardBoard, type DashboardView } from "@huhu/contracts";
+import { CrossfadeSwitch } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createUiStore } from "../src/index.js";
+import { ContributionRegistry, createUiStore } from "../src/index.js";
 
 const fixture = vi.hoisted(() => ({
   call: vi.fn(),
@@ -14,7 +15,8 @@ const fixture = vi.hoisted(() => ({
 vi.mock("../src/engine-client/react.js", () => ({
   useEngine: () => ({ call: fixture.call, vaultId: "vault-1", endpoint: { token: "token" } }),
   useQueryClient: () => ({ cancelQueries: async () => undefined, setQueryData: fixture.setQueryData }),
-  useCapability: () => ({ data: fixture.view, isError: false, refetch: vi.fn() }),
+  useCapability: (name: string) => ({ data: name === "home.dashboard.get" ? fixture.view : name === "plugins.list" ? [] : undefined, isSuccess: true, isError: false, refetch: vi.fn() }),
+  useDiscoveredCapabilities: () => ({ data: [], isSuccess: true, refetch: vi.fn() }),
 }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -23,6 +25,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 const { CapabilityError } = await import("../src/engine-client/client.js");
 const { reorderPlacements } = await import("../src/home/dashboard-layout.js");
 const { useDashboard } = await import("../src/home/useDashboard.js");
+const { HomeModule } = await import("../src/home/HomeModule.js");
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -135,4 +138,59 @@ test("无法确认保存结果时不会再次提交，必须先核对已提交�
   await act(async () => void (await api.save()));
   expect(fixture.call).toHaveBeenCalledTimes(1);
   expect(ids(api.draft!.board)).toEqual(moved);
+});
+
+test("保留的看板忽略隐藏时的零宽度，恢复测量，并结束已离开的干净编辑会话", async () => {
+  const observers = new Map<Element, ResizeObserverCallback>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      private target: Element | undefined;
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        this.target = target;
+        observers.set(target, this.callback);
+      }
+      disconnect() {
+        if (this.target) observers.delete(this.target);
+      }
+    },
+  );
+  const initialWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+  try {
+    const registry = new ContributionRegistry();
+    const panes = [
+      { key: "home", node: <HomeModule ui={ui} registry={registry} /> },
+      { key: "other", node: <p>其他模块</p> },
+    ];
+    const show = (activeKey: string) => act(() => root.render(<CrossfadeSwitch activeKey={activeKey} panes={panes} mode="instant" />));
+    await show("home");
+    const dashboard = container.querySelector<HTMLElement>('[data-testid="home-dashboard"]')!;
+    const grid = () => container.querySelector(".hu-dashboard-canvas");
+    const customize = () => container.querySelector<HTMLButtonElement>('[data-testid="home-customize"]')!;
+    const resize = (width: number) =>
+      act(async () => {
+        const notify = observers.get(dashboard)!;
+        notify([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+    const originalGrid = grid()!;
+    expect(originalGrid.hasAttribute("data-dashboard-narrow")).toBe(false);
+    await show("other");
+    await resize(0);
+    await show("home");
+    expect(grid()).toBe(originalGrid);
+    expect(originalGrid.hasAttribute("data-dashboard-narrow")).toBe(false);
+    await resize(560);
+    expect(originalGrid.hasAttribute("data-dashboard-narrow")).toBe(true);
+
+    await act(() => customize().click());
+    expect(customize().getAttribute("aria-pressed")).toBe("true");
+    await show("other");
+    await show("home");
+    expect(customize().getAttribute("aria-pressed")).toBe("false");
+    expect(fixture.call).not.toHaveBeenCalled();
+  } finally {
+    initialWidth.mockRestore();
+  }
 });

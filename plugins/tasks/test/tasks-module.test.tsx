@@ -15,6 +15,7 @@ const fixture = vi.hoisted(() => ({
   cache: { invalidateQueries: vi.fn(), getQueryData: vi.fn(), getQueryState: vi.fn(), setQueryData: vi.fn() },
   tasks: [] as TaskDto[],
   taskById: undefined as TaskDto | undefined,
+  openPath: vi.fn(),
   listError: null as Error | null,
   readOnly: false,
   tree: undefined as TaskFolderTree | undefined,
@@ -43,6 +44,7 @@ vi.mock("@huhu/workbench", async () => ({
   host: () => undefined,
   CapabilityError: MockCapabilityError,
   onOpenTaskRequest: (await import("../../../packages/workbench/src/state/open-request.js")).onOpenTaskRequest,
+  requestOpenPath: fixture.openPath,
   queryKey: (...args: unknown[]) => args,
   createRequestId: () => "intent",
   useCapability: (capability: string, input?: { id?: string }, options?: { enabled?: boolean }) => ({
@@ -86,8 +88,19 @@ vi.mock("../src/ui/TaskGraphView.js", () => ({
     </div>
   ),
 }));
-vi.mock("../src/ui/references.js", () => ({ useReferenceIndex: () => new Map() }));
-vi.mock("../src/ui/compact.js", () => ({
+vi.mock("../src/ui/references.js", () => ({ useReferenceIndex: () => ({ pages: [{ path: "首页文案.md" }], search: () => [] }) }));
+vi.mock("@huhu/editor/rich", () => ({
+  CompactMarkdownView({ className, onOpenPath, pages, value }: { className?: string; onOpenPath?(path: string): void; pages?: readonly { path: string }[]; value: string }) {
+    const target = pages?.find(({ path }) => value.includes(`[[${path}]]`))?.path;
+    return target ? (
+      <button className={className} onClick={() => onOpenPath?.(target)}>
+        {target}
+      </button>
+    ) : null;
+  },
+}));
+vi.mock("../src/ui/compact.js", async (importOriginal) => ({
+  TaskDescriptionView: (await importOriginal<typeof import("../src/ui/compact.js")>()).TaskDescriptionView,
   TaskMarkdownView: ({ value }: { value: string }) => <p>{value}</p>,
   TaskMarkdownInput: ({ value, onChange }: { value: string; onChange(value: string): void }) => <textarea aria-label="正文" value={value} onChange={(event) => onChange(event.currentTarget.value)} />,
 }));
@@ -358,12 +371,26 @@ test("人工任务详情先显示属性和描述，再列资源、标签及前�
   expect([...get("detail-props").querySelectorAll(".tasks-prop > span:first-of-type")].map((label) => label.textContent)).toEqual(["分类", "可做时间", "截止", "提醒"]);
   expect(get("detail-effective-due").textContent?.replace(/\s+/g, "")).toBe("后续「发布上线」今天截止");
   expect([...detail.querySelectorAll("h3")].slice(0, 2).map((heading) => heading.textContent)).toEqual(["描述", "相关资源"]);
-  expect(get("detail-body").textContent).toBe("补齐发布页文案");
+  expect(get("detail-body").querySelector("[data-compact-paragraphs] p")?.textContent).toBe("补齐发布页文案");
   expect(get("detail-references").textContent).toContain("文档/发布计划.md");
   expect(get("detail-tag").textContent).toBe("发布");
   expect(get("detail-source").closest("details")?.open).toBe(false);
   act(() => get("detail-effective-due").querySelector("button")!.click());
   expect(get("task-detail").dataset["detailTaskId"]).toBe("publish");
+});
+
+test("详情描述的 wiki 链接使用内嵌富文本阅读布局并委托宿主打开", async () => {
+  fixture.tasks = [makeTask("draft", { body: "参照 [[首页文案.md]]。" })];
+  render();
+  await act(async () => get("task-open").click());
+  await act(async () => {
+    await import("@huhu/editor/rich");
+  });
+  const link = get("detail-body").querySelector<HTMLButtonElement>("button")!;
+  expect(link.classList.contains("editor-ok-compact-view-embedded")).toBe(true);
+  expect(link.textContent).toBe("首页文案.md");
+  act(() => link.click());
+  expect(fixture.openPath).toHaveBeenCalledWith("首页文案.md");
 });
 
 const folderTree = {

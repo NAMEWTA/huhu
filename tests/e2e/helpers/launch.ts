@@ -57,6 +57,12 @@ export function testEnv(): Record<string, string | undefined> {
   return { ...process.env, ...isolatedHistory(), HUHU_HOMECLI_ISOLATED_CORE: "1" };
 }
 
+/** A private runtime directory cannot resolve the inherited Wayland socket. */
+export function isolatedRuntimeDisplayArgs(env: NodeJS.ProcessEnv): string[] {
+  for (const key of ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XDG_SESSION_TYPE", "EGL_PLATFORM", "ELECTRON_OZONE_PLATFORM_HINT"]) delete env[key];
+  return process.platform === "linux" && env.DISPLAY ? ["--ozone-platform=x11"] : [];
+}
+
 /** 以临时 Vault 启动桌面应用；返回应用、首个窗口与清理函数。 */
 export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (vault: string) => void, applicationRoot = root): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
@@ -65,7 +71,9 @@ export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (
   try {
     prepareVault?.(vault);
     clearProfileZoom();
-    app = await electron.launch({ args: [applicationRoot, "--no-sandbox", USER_DATA_ARG], env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv } });
+    const env = { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv };
+    const displayArgs = extraEnv.XDG_RUNTIME_DIR === undefined ? [] : isolatedRuntimeDisplayArgs(env);
+    app = await electron.launch({ args: [applicationRoot, "--no-sandbox", USER_DATA_ARG, ...displayArgs], env });
     page = await app.firstWindow();
   } catch (error) {
     await app?.close().catch(() => {});

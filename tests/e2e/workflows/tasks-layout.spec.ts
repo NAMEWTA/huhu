@@ -302,8 +302,25 @@ test("分类轨道与关系图共用依赖", async () => {
     await expect(graph.getByTestId("graph-node")).toHaveCount(3);
     await graph.getByTestId("graph-done-toggle").click();
     await expect(graph.getByTestId("graph-node")).toHaveCount(4);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(620, 800));
+    // The production window starts with an 800px minimum. Lower it only for this resize fixture.
+    const narrowWidth = 620;
+    await app.evaluate(({ BrowserWindow }, width) => {
+      const window = BrowserWindow.getAllWindows()[0]!;
+      const [, minHeight] = window.getMinimumSize();
+      window.setMinimumSize(width, minHeight);
+      window.setContentSize(width, 800);
+    }, narrowWidth);
+    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getContentSize()[0])).toBe(narrowWidth);
+    const workspace = page.getByTestId("task-workspace");
+    await expect.poll(() => workspace.evaluate((element) => element.clientWidth)).toBeLessThan(680);
+    await expect(workspace).toHaveAttribute("data-tier", "narrow");
     await expect(graph).toHaveAttribute("data-direction", "down");
+    await expect
+      .poll(async () => {
+        const [before, after] = await Promise.all([node(review).boundingBox(), node(publish).boundingBox()]);
+        return before !== null && after !== null && before.y + before.height <= after.y;
+      })
+      .toBe(true);
   } finally {
     await close();
   }
@@ -362,7 +379,8 @@ for (const zoom of [1, 1.25]) {
       const fits = () =>
         editor.locator(".hu-form-primary").evaluate((main) => {
           const form = main.getBoundingClientRect();
-          const fields = [...main.children].map((field) => field.getBoundingClientRect());
+          // React Aria 的隐藏日期输入位于表单列内，但其固定定位不占字段行。
+          const fields = [...main.children].filter((field) => field.getAttribute("aria-hidden") !== "true" || getComputedStyle(field).position !== "fixed").map((field) => field.getBoundingClientRect());
           const body = main.closest(".hu-modal-body")!;
           return {
             stacked: fields.every((field, index) => Math.abs(field.left - form.left) < 2 && (index === 0 || field.top >= fields[index - 1]!.bottom - 1)),
@@ -579,14 +597,22 @@ test("多级分类与任务移动", async () => {
     await edit.getByLabel("颜色").selectOption("teal");
     await edit.getByLabel("图标").selectOption("briefcase");
     await edit.getByRole("button", { name: "保存分类" }).click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
     await expect(folderLink("团队")).toBeVisible();
     await expect(row.getByRole("button", { name: "团队 / 网站 / 草稿" })).toBeVisible();
 
-    // 移动：把「网站」移到「资料库」下，子树和任务路径随之更新。
-    const siteMenu = page.getByRole("button", { name: "文件夹操作 网站", exact: true });
-    await siteMenu.focus();
-    await expect(siteMenu.locator("..")).toHaveCSS("opacity", "1");
-    await siteMenu.press("Enter");
+    // 用 Tab 显示行操作，再从键盘将「网站」移到「资料库」。
+    const siteLink = folderLink("网站");
+    const siteActions = siteLink.locator("..").locator(".tasks-folder-actions");
+    const siteMenu = siteActions.getByRole("button", { name: "文件夹操作 网站", exact: true });
+    await page.mouse.move(0, 0);
+    await expect(siteActions).toHaveCSS("opacity", "0");
+    await siteLink.press("Tab");
+    await expect(siteActions.getByRole("button", { name: "调整网站的位置", exact: true })).toBeFocused();
+    await expect(siteActions).toHaveCSS("opacity", "1");
+    await page.keyboard.press("Tab");
+    await expect(siteMenu).toBeFocused();
+    await page.keyboard.press("Enter");
     await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "移动到…" }).click();
     const move = page.getByRole("dialog", { name: "移动分类" });
     await move.getByLabel("父级分类").selectOption({ label: "资料库" });
@@ -596,6 +622,24 @@ test("多级分类与任务移动", async () => {
     expect(tree.folders.find(({ id }) => id === work.id)).toMatchObject({ name: "团队", color: "teal", icon: "briefcase", openCount: 0 });
     expect(tree.folders.find(({ id }) => id === draft.id)).toMatchObject({ directOpenCount: 1, openCount: 1 });
     expect(await read()).toMatchObject({ id: task.id, path: task.path, folderPath: ["资料库", "网站", "草稿"] });
+
+    // 触屏环境无需悬停，轻触行操作即可打开菜单。
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+      await expect.poll(() => page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(true);
+      const teamActions = folderLink("团队").locator("..").locator(".tasks-folder-actions");
+      const teamMenu = teamActions.getByRole("button", { name: "文件夹操作 团队", exact: true });
+      await expect(teamActions).toHaveCSS("opacity", "1");
+      await teamMenu.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = (await teamMenu.boundingBox())!;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(page.getByRole("dialog", { name: "文件夹操作", exact: true })).toBeVisible();
+    } finally {
+      await cdp.detach();
+    }
   } finally {
     await close();
   }

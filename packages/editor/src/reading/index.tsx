@@ -68,7 +68,7 @@ function ParagraphView({ paragraphs, className }: { paragraphs: readonly string[
 
 /** Synchronous read-only projection with the original OK reader as the fallback. */
 export function CompactMarkdownReader({ variant, renderFallback, ...props }: CompactMarkdownReaderProps) {
-  const className = variant === "article" ? "editor-ok-compact-view editor-ok-compact-view-article" : "editor-ok-compact-view";
+  const className = variant ? `editor-ok-compact-view editor-ok-compact-view-${variant}` : "editor-ok-compact-view";
   const paragraphs = readParagraphs(props.value);
   // Key both render paths to the record so selection and suspended work cannot be reused across records.
   if (paragraphs) return <ParagraphView key={props.id} paragraphs={paragraphs} className={className} />;

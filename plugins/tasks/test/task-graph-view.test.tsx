@@ -152,6 +152,18 @@ const choose = (id: string, value: string) =>
   });
 const nodeIds = () => [...host.querySelectorAll<HTMLElement>('[data-testid="graph-node"]')].map((element) => element.dataset["taskId"]).sort();
 
+test.each(["across", "down"] as const)("关系图 %s 的点阵在原始缩放下使用 15px 点距、0.8px 半径和主题线色", async (direction) => {
+  const smallGraph = indexDependencies(tasks.filter(({ folderId }) => folderId === "work").slice(0, 3));
+  await mount({ across: direction === "across", index: smallGraph });
+
+  const background = host.querySelector<SVGSVGElement>('svg[data-testid="rf__background"]')!;
+  const pattern = background.querySelector("pattern")!;
+  expect(pattern.getAttribute("width")).toBe("15");
+  expect(pattern.getAttribute("height")).toBe("15");
+  expect(pattern.querySelector("circle")?.getAttribute("r")).toBe("0.8");
+  expect(background.style.getPropertyValue("--xy-background-pattern-color-props")).toBe("var(--line-strong)");
+});
+
 test("节点：文件夹内未完成项加紧邻的跨夹节点（标注分类路径），传递冗余边不进排版", async () => {
   await mount();
   expect(nodeIds()).toEqual(["a", "b", "c", "e", "z"]);

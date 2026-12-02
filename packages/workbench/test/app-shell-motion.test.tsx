@@ -146,7 +146,7 @@ test("工作台动效设置即时更新根属性和真实模块转场", async ()
     await act(() => appearance.set({ ...original, motion: "reduced" }));
     expect(document.documentElement.dataset.motion).toBe("reduced");
     await click(rail("收件箱"));
-    expect(panes()).toEqual({ inbox: "active" });
+    expect(panes()).toEqual({ home: "hidden", inbox: "active" });
     expect(animations).toEqual([]);
 
     await act(() => appearance.set({ ...original, motion: "standard" }));
@@ -164,7 +164,7 @@ test("03 顶部标签切换：同级 200ms 线性交叉渐变，不带来源；�
   await mount();
   await click(rail("收件箱"));
   await settle();
-  expect(panes()).toEqual({ inbox: "active" });
+  expect(panes()).toEqual({ home: "hidden", inbox: "active" });
   animations.length = 0;
 
   host.querySelector<HTMLInputElement>('input[aria-label="inbox 输入"]')!.focus();
@@ -196,11 +196,55 @@ test("连续切三次：只有最终目标可见、可获得焦点，旧动画�
   expect(Object.entries(panes()).filter(([, layer]) => layer === "active")).toEqual([["mail", "active"]]);
   expect(animations.filter((animation) => animation.state === "cancelled").length).toBeGreaterThan(0);
   await settle();
-  expect(panes()).toEqual({ mail: "active", inbox: "hidden" });
+  expect(panes()).toEqual({ home: "hidden", mail: "active", inbox: "hidden" });
   await act(async () => host.querySelector<HTMLInputElement>('input[aria-label="mail 输入"]')!.focus());
   expect(document.activeElement).toBe(host.querySelector('input[aria-label="mail 输入"]'));
-  expect(surface().querySelectorAll("[inert]")).toHaveLength(1);
+  expect(surface().querySelectorAll("[inert]")).toHaveLength(2);
   expect(surface().querySelector('[data-pane="inbox"][hidden][inert]')).not.toBeNull();
+});
+
+test("工作台首次访问才挂载，切回复用，关闭标签与切换 Vault 释放", async () => {
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  ui = createUiStore({ activeModule: "mail", openTabs: ["mail", "home"] });
+  const home = () => host.querySelector<HTMLElement>('[data-testid="module-home"]');
+  await mount({ vaultId: "old-vault" });
+  expect(home()).toBeNull();
+  await click(tab("首页"));
+  await settle();
+  const original = home()!;
+  const counter = original.querySelector("button")!;
+  await click(counter);
+
+  await click(tab("邮件"));
+  await settle();
+  expect(original.closest("[data-pane]")?.matches('[data-layer="hidden"][hidden][inert]')).toBe(true);
+  await click(tab("首页"));
+  await settle();
+  expect(home()).toBe(original);
+  expect(counter.textContent).toBe("1");
+  expect(document.activeElement).toBe(tab("首页"));
+
+  await click(tab("邮件"));
+  await click(host.querySelector('button[aria-label="关闭首页标签"]')!);
+  expect(panes().home).toBe("leaving");
+  await settle();
+  expect(original.isConnected).toBe(false);
+  expect(home()).toBeNull();
+
+  await click(rail("首页"));
+  await settle();
+  const reopened = home()!;
+  expect(reopened).not.toBe(original);
+  await click(tab("邮件"));
+  await settle();
+  await mount({ vaultId: "new-vault" });
+  expect(reopened.isConnected).toBe(false);
+  expect(home()).toBeNull();
 });
 
 test("收件箱仅在首次访问时挂载，切回保留组件状态、选择范围、滚动位置和焦点", async () => {

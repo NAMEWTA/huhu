@@ -272,6 +272,9 @@ withTasks("tasks-detail", async (page, { draft }) => {
   await page.mouse.move(0, 0);
   await expect(page.getByTestId("task-pane")).toHaveAttribute("data-layout", "split");
   await expect(taskRow(page, draft.id).getByTestId("task-chain-toggle")).toBeVisible();
+  const body = page.getByTestId("detail-body");
+  await expect(body).toContainText(draft.body.split("\n")[0]!);
+  await expect(body.locator("[data-wiki-link]")).toBeVisible();
 });
 withTasks(
   "tasks-detail-narrow-dark",
@@ -281,7 +284,11 @@ withTasks(
     await expect(pane).toHaveAttribute("data-layout", "stack");
     await expect(pane).toHaveAttribute("data-detail", "open");
     await expect(pane.getByTestId("task-pane-back")).toBeVisible();
-    await expect(pane.getByTestId("detail-body")).toContainText(draft.body.split("\n")[0]!);
+    const body = pane.getByTestId("detail-body");
+    await expect(body).toContainText(draft.body.split("\n")[0]!);
+    await expect(body.locator("[data-wiki-link]")).toBeVisible();
+    const reader = body.getByTestId("editor-scroll-container");
+    await expect.poll(() => reader.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     await expect(pane.getByTestId("task-dependencies").getByRole("button", { name: previewTitle, exact: true })).toBeInViewport({ ratio: 0.75 });
   },
   390,
@@ -308,7 +315,7 @@ function createTaskState(id: string, label: string, agent = false) {
       await space.selectOption(spaceId);
       const cli = execution.getByRole("combobox", { name: "任务 CLI", exact: true });
       await cli.selectOption("codex");
-      await cli.evaluate((field) => field.scrollIntoView({ block: "nearest" }));
+      await cli.evaluate((field) => field.scrollIntoView({ block: "center" }));
       await expect(execution.locator("legend")).toBeInViewport({ ratio: 1 });
       await expect(space).toBeInViewport({ ratio: 1 });
       await expect(space).toHaveValue(spaceId);
@@ -623,8 +630,10 @@ capture("motion-12-flip", async ({ page }) => {
   await expect(flip).toHaveAttribute("aria-pressed", "true");
   await expect(catalog.locator(".hu-dashboard-catalog-card[data-flipped] .hu-dashboard-flip-back")).not.toHaveAttribute("inert");
 });
-capture("motion-14-sort", async ({ page }) => {
+capture("motion-14-sort", async ({ page, defer }) => {
   const home = await editHome(page);
+  // A dirty layout draft joins the window exit transaction; discard it after the screenshot so the fixture can close.
+  defer(() => button(home, "取消编辑").click());
   // The prototype reorders a list. The production board exposes those controls in its single-column layout.
   await limitModuleWidth(page, "home-module", 620);
   const canvas = home.locator(".hu-dashboard-canvas");

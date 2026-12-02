@@ -344,7 +344,8 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
             maxZoom={2.5}
             proOptions={{ hideAttribution: true }}
           >
-            <Background variant={BackgroundVariant.Dots} gap={15} size={0.8} color="var(--line-strong)" />
+            {/* React Flow 以直径接收 size，原型渐变里的 0.8px 是半径。 */}
+            <Background variant={BackgroundVariant.Dots} gap={15} size={1.6} color="var(--line-strong)" />
           </ReactFlow>
         ) : null}
       </div>

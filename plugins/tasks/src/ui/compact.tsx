@@ -7,11 +7,39 @@ import type { ReferenceIndex } from "./references.js";
 const View = lazy(() => import("@huhu/editor/rich").then((m) => ({ default: m.CompactMarkdownView })));
 const Input = lazy(() => import("@huhu/editor/rich").then((m) => ({ default: m.CompactMarkdownInput })));
 
-export function TaskMarkdownView({ id, value, refs, onOpen }: { id: string; value: string; refs: ReferenceIndex; onOpen?(path: string): void }) {
+interface TaskMarkdownViewProps {
+  id: string;
+  value: string;
+  refs: ReferenceIndex;
+  onOpen?(path: string): void;
+}
+
+export function TaskMarkdownView({ id, value, refs, onOpen }: TaskMarkdownViewProps) {
   return (
     <Suspense fallback={null}>
       <View id={id} value={value} pages={refs.pages} {...(onOpen ? { onOpenPath: onOpen } : {})} />
     </Suspense>
+  );
+}
+
+export function TaskDescriptionView({ id, value, refs, onOpen }: TaskMarkdownViewProps) {
+  return (
+    <CompactMarkdownReader
+      id={id}
+      value={value}
+      variant="embedded"
+      renderFallback={(view) => (
+        <Suspense
+          fallback={
+            <p className="tasks-description-loading" role="status">
+              正在读取描述…
+            </p>
+          }
+        >
+          <View key={view.id} {...view} pages={refs.pages} {...(onOpen ? { onOpenPath: onOpen } : {})} />
+        </Suspense>
+      )}
+    />
   );
 }
 

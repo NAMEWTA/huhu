@@ -9,7 +9,7 @@ import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/sett
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { withFixtureCleanup } from "./candidate-desktop.js";
-import { rmTree, root as desktopRoot } from "./launch.js";
+import { isolatedRuntimeDisplayArgs, rmTree, root as desktopRoot } from "./launch.js";
 
 export type Call = <T>(capability: string, input?: unknown) => Promise<T>;
 
@@ -93,10 +93,8 @@ export async function withTaskCodex(
     XDG_RUNTIME_DIR: runtime,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  for (const key of ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XDG_SESSION_TYPE", "EGL_PLATFORM", "ELECTRON_OZONE_PLATFORM_HINT"]) delete env[key];
   for (const key of ["HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE", "HUHU_HOMECLI_CORE_ENDPOINT", "HUHU_HOMECLI_CORE_SESSION"]) delete env[key];
-  const launchArgs = [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`];
-  if (process.platform === "linux" && env.DISPLAY) launchArgs.push("--ozone-platform=x11");
+  const launchArgs = [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`, ...isolatedRuntimeDisplayArgs(env)];
   let app: ElectronApplication | undefined;
   let vaultId: string | undefined;
   try {

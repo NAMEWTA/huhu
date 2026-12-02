@@ -34,7 +34,7 @@ interface Recovery {
   preview: DashboardRecoveryPreview;
 }
 
-export function useDashboard(ui: StoreApi<UiState>) {
+export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => void) {
   const engine = useEngine();
   const qc = useQueryClient();
   const snapshot = useCapability<DashboardView>(capability);
@@ -110,6 +110,7 @@ export function useDashboard(ui: StoreApi<UiState>) {
 
   function start() {
     if (!snapshot.data?.writable || liveDraft.current) return;
+    onEditingSession?.();
     const board = snapshot.data.board;
     changeDraft({ base: board, board, requestId: createRequestId() });
     setNotice(undefined);
@@ -213,6 +214,7 @@ export function useDashboard(ui: StoreApi<UiState>) {
 
   async function previewRecovery(intent: DashboardRecoveryIntent) {
     if (busy || liveDraft.current || inFlight.current) return;
+    onEditingSession?.();
     setBusy(true);
     setNotice(undefined);
     try {
@@ -242,10 +244,11 @@ export function useDashboard(ui: StoreApi<UiState>) {
 
   async function saveBackup() {
     if (busy || inFlight.current || unverified.current) return;
+    onEditingSession?.();
     setBusy(true);
     try {
       const committed = await engine.call<DashboardView>(capability);
-      if (!isCurrent() || committed.vaultId !== engine.vaultId) return;
+      if (!isCurrent() || ui.getState().activeModule !== "home" || committed.vaultId !== engine.vaultId) return;
       if (committed.source !== "stored") {
         setNotice({ text: "当前没有可备份的已保存布局。", error: true });
         return;
