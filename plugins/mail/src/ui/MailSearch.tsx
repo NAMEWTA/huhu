@@ -1,6 +1,6 @@
 import { Button, Dialog } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { MailLocationTarget, MailSearchPage } from "../engine/conversations.js";
 import { MailAvatar, MailTime } from "./MailPresentation.js";
 import type { MailAccount } from "./mail-types.js";
@@ -20,6 +20,7 @@ export function MailSearch({
   zone,
   accounts,
   sourceRevision,
+  returnFocusRef,
   onClose,
   onLocate,
 }: {
@@ -27,13 +28,15 @@ export function MailSearch({
   zone: string;
   accounts: MailAccount[];
   sourceRevision: string;
-  onClose(located: boolean): void;
-  onLocate(target: MailLocationTarget, signal: AbortSignal): Promise<boolean>;
+  returnFocusRef: RefObject<HTMLButtonElement | null>;
+  onClose(): void;
+  onLocate(target: MailLocationTarget, signal: AbortSignal): Promise<(() => void) | null>;
 }) {
   const engine = useEngine();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const locate = useRef<AbortController | null>(null);
+  const afterClose = useRef<(() => void) | null>(null);
   const [query, setQuery] = useState(emptyQuery);
   const [selection, setSelection] = useState(0);
   const [loadingTarget, setLoadingTarget] = useState(false);
@@ -70,6 +73,7 @@ export function MailSearch({
   useEffect(() => {
     locate.current?.abort();
     locate.current = null;
+    afterClose.current = null;
     setLocationError("");
     setLoadingTarget(false);
     setSelection(0);
@@ -77,15 +81,16 @@ export function MailSearch({
   }, [sourceRevision]);
   useEffect(() => () => locate.current?.abort(), [engine]);
 
-  function close(located = false) {
+  function close(location: (() => void) | null = null) {
     locate.current?.abort();
     locate.current = null;
+    afterClose.current = location;
     setLoadingTarget(false);
     setLocationError("");
     setSelection(0);
     setResponse(undefined);
     setQuery(emptyQuery);
-    onClose(located);
+    onClose();
   }
 
   async function choose(target: MailLocationTarget) {
@@ -95,9 +100,10 @@ export function MailSearch({
     setLoadingTarget(true);
     setLocationError("");
     try {
-      if (await onLocate(target, request.signal)) {
-        if (!request.signal.aborted) close(true);
-      } else if (!request.signal.aborted) setLocationError(missingMessage);
+      const location = await onLocate(target, request.signal);
+      if (request.signal.aborted) return;
+      if (location) close(location);
+      else setLocationError(missingMessage);
     } catch {
       if (!request.signal.aborted) setLocationError("无法定位原邮件，请重试。");
     } finally {
@@ -116,7 +122,20 @@ export function MailSearch({
   }
 
   return (
-    <Dialog open={open} title="搜索已缓存邮件" description="跨所有邮箱搜索当前 Vault 已同步的本地邮件。" onClose={() => close()} error={locationError} wide>
+    <Dialog
+      open={open}
+      title="搜索已缓存邮件"
+      description="跨所有邮箱搜索当前 Vault 已同步的本地邮件。"
+      returnFocusRef={returnFocusRef}
+      onClose={() => close()}
+      onClosed={() => {
+        const location = afterClose.current;
+        afterClose.current = null;
+        location?.();
+      }}
+      error={locationError}
+      wide
+    >
       <div className="hu-mail-search">
         <label htmlFor={id}>主题、联系人或正文</label>
         <input

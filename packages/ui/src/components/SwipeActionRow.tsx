@@ -55,7 +55,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   const trailRef = React.useRef<HTMLButtonElement>(null);
   const [open, setOpen] = React.useState(false);
   const programmatic = React.useRef<number | null>(null);
-  const lastScroll = React.useRef(0);
+  const lastScroll = React.useRef(-Infinity);
   const focusDelete = React.useRef(false);
   /** Identifier of the touch that started the current right swipe; other fingers never end it. */
   const gesture = React.useRef<number | null>(null);
@@ -70,21 +70,22 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
 
   const rest0 = () => latest.current.leadWidth;
   const behavior = (): ScrollBehavior => (latest.current.reduced ? "instant" : "smooth");
+  const releaseScroll = () => {
+    if (programmatic.current !== null) window.clearTimeout(programmatic.current);
+    programmatic.current = null;
+  };
+
   const scrollToLeft = (left: number, smooth: boolean) => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
+    // Ignore the native scroll and scrollend events from every programmatic move.
+    releaseScroll();
+    programmatic.current = window.setTimeout(releaseScroll, 400);
     if (typeof scroller.scrollTo === "function") scroller.scrollTo({ left, behavior: smooth ? behavior() : "instant" });
     else scroller.scrollLeft = left;
   };
 
-  /** Ignore scroll-driven state while a scroll this component started is still travelling. */
-  const holdScroll = () => {
-    if (programmatic.current !== null) window.clearTimeout(programmatic.current);
-    programmatic.current = window.setTimeout(() => (programmatic.current = null), 400);
-  };
-
   const close = React.useCallback(() => {
-    holdScroll();
     setOpen(false);
     scrollToLeft(rest0(), true);
   }, []);
@@ -92,7 +93,11 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   handle.current.close = close;
 
   // The row rests on its face; with a leading panel that means scrolled past it.
+  const previousLeadWidth = React.useRef(0);
   React.useLayoutEffect(() => {
+    if (previousLeadWidth.current === leadWidth) return;
+    previousLeadWidth.current = leadWidth;
+    setOpen(false);
     scrollToLeft(leadWidth, false);
   }, [leadWidth]);
 
@@ -135,7 +140,6 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     const show = !open;
     // detail === 0: a keyboard (or assistive technology) activation, so the revealed button receives focus.
     focusDelete.current = show && event.detail === 0 && !disabled;
-    holdScroll();
     setOpen(show);
     const scroller = scrollerRef.current;
     const max = scroller ? Math.max(0, scroller.scrollWidth - scroller.clientWidth) : 0;
@@ -153,7 +157,9 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   };
 
   const touchStart = (event: React.TouchEvent) => {
-    if (!latest.current.swipeRight || gesture.current !== null || lock.current !== null) return;
+    if (gesture.current !== null || lock.current !== null) return;
+    releaseScroll();
+    if (!latest.current.swipeRight) return;
     gesture.current = event.changedTouches[0]?.identifier ?? null;
   };
 
@@ -182,7 +188,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   React.useEffect(
     () => () => {
       if (openRow === handle.current) openRow = null;
-      if (programmatic.current !== null) window.clearTimeout(programmatic.current);
+      releaseScroll();
       if (lock.current !== null) window.clearTimeout(lock.current);
     },
     [],
@@ -196,11 +202,8 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
         style={swipeRight ? ({ "--hu-swipe-lead": `${leadWidth}px` } as React.CSSProperties) : undefined}
         onScroll={update}
         onScrollEnd={() => {
-          if (programmatic.current !== null) {
-            window.clearTimeout(programmatic.current);
-            programmatic.current = null;
-          }
           update();
+          releaseScroll();
         }}
         onTouchStart={touchStart}
         onTouchEnd={touchEnd}

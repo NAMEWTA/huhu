@@ -217,6 +217,31 @@ test("dots, previous and next, and the arrow keys all move by user action and cl
   expect(current()).toBe(2);
 });
 
+test("End, ArrowLeft and Home turn pages when focus stays on the footer's Next button", async () => {
+  supportScrollEnd();
+  await open();
+  const land = async (index: number) => {
+    await scrollTo(WIDTH * index);
+    await scrollEnd();
+  };
+  const next = q("tour-next");
+  next.focus();
+  await click(next);
+  await land(1);
+  expect(document.activeElement).toBe(next);
+  await key("End", next);
+  expect(scrollCalls.at(-1)?.left).toBe(WIDTH * 2);
+  await land(2);
+  expect(current()).toBe(2);
+  await key("ArrowLeft", next);
+  expect(scrollCalls.at(-1)?.left).toBe(WIDTH);
+  await land(1);
+  await key("Home", next);
+  expect(scrollCalls.at(-1)?.left).toBe(0);
+  await land(0);
+  expect(current()).toBe(0);
+});
+
 test("repeated arrow presses during a scroll advance from the candidate page, not the old landing", async () => {
   supportScrollEnd();
   await open();

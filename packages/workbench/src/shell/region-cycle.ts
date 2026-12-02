@@ -12,7 +12,7 @@ export function nextIndex(count: number, current: number, backwards: boolean): n
 }
 
 function visible(el: HTMLElement): boolean {
-  return el.getClientRects().length > 0;
+  return !el.matches(":disabled") && !el.closest("[inert], [hidden], [aria-hidden='true']") && el.getClientRects().length > 0;
 }
 
 export function cycleRegion(root: ParentNode, active: Element | null, backwards: boolean): boolean {
@@ -20,7 +20,7 @@ export function cycleRegion(root: ParentNode, active: Element | null, backwards:
   const cur = regions.findIndex((r) => active !== null && r.contains(active));
   const target = regions[nextIndex(regions.length, cur, backwards)];
   if (!target) return false;
-  const el = target.querySelector<HTMLElement>(PREFERRED) ?? target.querySelector<HTMLElement>(FOCUSABLE);
+  const el = Array.from(target.querySelectorAll<HTMLElement>(PREFERRED)).find(visible) ?? Array.from(target.querySelectorAll<HTMLElement>(FOCUSABLE)).find(visible);
   if (el) el.focus();
   else {
     target.tabIndex = -1;

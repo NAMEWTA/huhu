@@ -2,7 +2,7 @@ import { DASHBOARD_COLUMNS, type HomeWidgetDefinition } from "@huhu/contracts";
 import { useSortable, type SortableItemControls, type UseSortableOptions } from "@huhu/ui";
 import { calcGridItemPosition, cloneLayout, GridLayout, noCompactor, type EventCallback, type Layout, type LayoutItem } from "react-grid-layout";
 import { defaultConstraints, transformStrategy, type LayoutConstraint, type PositionStrategy } from "react-grid-layout/core";
-import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type TouchEvent as ReactTouchEvent } from "react";
+import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type TouchEvent as ReactTouchEvent } from "react";
 import { movePlacement, orderPlacements, samePlacement, type Placement } from "./dashboard-layout.js";
 
 export const DASHBOARD_NARROW_WIDTH = 620;
@@ -19,7 +19,7 @@ interface Gesture {
   start: Layout;
   touch?: Touch;
   proposed?: { x: number; y: number };
-  movePreview?: { input: Layout; result: Layout };
+  projected?: { input: Layout; result: Layout };
   outside: boolean;
   cancelled: boolean;
 }
@@ -46,17 +46,18 @@ interface DashboardGridProps {
   /** Single-column order edits go through the shared sortable primitive. Wide layouts keep the grid gestures. */
   sorting: Pick<UseSortableOptions, "labelFor" | "onReorder" | "onAnnounce" | "announcements">;
   /** The sortable controls are supplied while narrow. Tiles spread `itemProps` so the primitive can find them. */
-  renderTile(placement: Placement, sort: SortableItemControls | undefined): ReactElement;
+  renderTile(placement: Placement, sort: SortableItemControls | undefined): ReactElement<{ style?: CSSProperties }>;
 }
 
 export function DashboardGrid({ width, narrow, editable, items, definitionFor, onChange, onCancel, sorting, renderTile }: DashboardGridProps) {
   const canvas = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
-  const [preview, setPreview] = useState<{ id: string; drop?: LayoutItem } | null>(null);
+  const [preview, setPreview] = useState<{ id: string; kind: Gesture["kind"]; drop?: LayoutItem } | null>(null);
   const interactive = editable && !narrow;
   const sortable = useSortable({ ...sorting, ids: items.map((item) => item.instanceId), disabled: !(editable && narrow), containerRef: canvas });
   const children = items.map((item) => renderTile(item, narrow ? sortable.controls(item.instanceId) : undefined));
   const drop = interactive ? preview?.drop : undefined;
+  const dropPosition = drop && calcGridItemPosition({ ...gridConfig, containerWidth: width }, drop.x, drop.y, drop.w, drop.h);
   const encoded: Layout = useMemo(
     () =>
       items.map(({ instanceId, x, y, w, h }) => {
@@ -115,8 +116,8 @@ export function DashboardGrid({ width, narrow, editable, items, definitionFor, o
       compact(layout: Layout, cols: number): Layout {
         const active = gesture.current;
         if (!active) return noCompactor.compact(layout, cols);
-        const preview = active.movePreview;
-        delete active.movePreview;
+        const preview = active.projected;
+        delete active.projected;
         return preview?.input === layout ? preview.result : projectGesture(layout, active);
       },
     }),
@@ -132,15 +133,11 @@ export function DashboardGrid({ width, narrow, editable, items, definitionFor, o
   const refreshPreview = useCallback<EventCallback>((layout) => {
     const active = gesture.current;
     if (!active) return;
-    if (active.kind === "resize") {
-      setPreview({ id: active.id });
-      return;
-    }
-    // RGL builds its drag placeholder from the old cell and compacts this layout immediately after onDrag.
+    // RGL compacts this layout after the callback. Draw the placeholder from that same proposal.
     const result = projectGesture(layout, active);
-    active.movePreview = { input: layout, result };
+    active.projected = { input: layout, result };
     const drop = result.find(({ i }) => i === active.id);
-    setPreview({ id: active.id, ...(drop && { drop }) });
+    setPreview({ id: active.id, kind: active.kind, ...(drop && { drop }) });
   }, []);
 
   const finish = useCallback(
@@ -200,11 +197,19 @@ export function DashboardGrid({ width, narrow, editable, items, definitionFor, o
         onDragStop={finish}
         onResizeStop={finish}
       >
-        {/* RGL keeps pixel offsets in refs. Refresh its memoized active item between snapped grid units, keeping the tile key and DOM. */}
-        {preview ? children.map((child) => (child.key === preview.id ? cloneElement(child) : child)) : children}
+        {children.map((child) => {
+          if (!preview || child.key !== preview.id) return child;
+          // RGL supplies raw pointer dimensions inline while resizing. Clamp the visible tile to the projected grid size.
+          if (preview.kind === "resize" && dropPosition) {
+            const { width, height } = dropPosition;
+            return cloneElement(child, { style: { ...child.props.style, minWidth: width, maxWidth: width, minHeight: height, maxHeight: height } });
+          }
+          // Refresh RGL's memoized active item between grid units without remounting the tile.
+          return cloneElement(child);
+        })}
       </GridLayout>
       {sortable.liveRegion}
-      {drop && <div aria-hidden className="hu-dashboard-drop-preview" style={transformStrategy.calcStyle(calcGridItemPosition({ ...gridConfig, containerWidth: width }, drop.x, drop.y, drop.w, drop.h))} />}
+      {dropPosition && <div aria-hidden className="hu-dashboard-drop-preview" style={transformStrategy.calcStyle(dropPosition)} />}
     </div>
   );
 }

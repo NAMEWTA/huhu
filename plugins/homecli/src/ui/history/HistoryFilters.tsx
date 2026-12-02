@@ -19,6 +19,7 @@ export function HistoryFilters({
   return (
     <SwipeCategoryBar<AgentId | "">
       label="历史提供方"
+      panelLayout="content"
       value={provider}
       onChange={onProvider}
       categories={[{ value: "", label: "全部" }, ...AGENT_CATALOG.map(({ id, displayName }) => ({ value: id, label: displayName }))]}

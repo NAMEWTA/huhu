@@ -246,6 +246,7 @@ const cycleHost = (onSection?: string) => (
 
 test("固定收支与贷款用滑动分类：点击与方向键走同一条选择路径，选中项与面板一致", async () => {
   await act(() => root.render(cycleHost()));
+  expect(document.querySelector(".hu-page-body > .hu-stack > .hu-swipe-categories")?.getAttribute("data-panel-layout")).toBe("content");
   const tabs = () => Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
   expect(tabs().map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([
     ["固定收支", "true"],

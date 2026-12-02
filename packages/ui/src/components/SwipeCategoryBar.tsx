@@ -21,6 +21,8 @@ export interface SwipeCategoryBarProps<T extends string = string> {
    * result list lives elsewhere. Panels beside the current one are mounted only while a swipe or switch is moving.
    */
   renderPanel?(value: T): React.ReactNode;
+  /** Use content when an outer page owns vertical scrolling and the selected panel supplies the height. */
+  panelLayout?: "fill" | "content";
   /** Rendered between the bar and the panels; it does not move with them. */
   toolbar?: React.ReactNode;
   className?: string;
@@ -59,7 +61,7 @@ function readProgress(indicator: HTMLElement, fallback: number) {
  * A vertical gesture is left to the browser (touch-action: pan-y) and a drag only starts on the bar itself, so row
  * swipes inside a panel are never competed with. Reduced motion lands in the final state at once.
  */
-export function SwipeCategoryBar<T extends string = string>({ categories, value, onChange, label, renderPanel, toolbar, className = "", barClassName = "", panelClassName = "", testId }: SwipeCategoryBarProps<T>) {
+export function SwipeCategoryBar<T extends string = string>({ categories, value, onChange, label, renderPanel, panelLayout = "fill", toolbar, className = "", barClassName = "", panelClassName = "", testId }: SwipeCategoryBarProps<T>) {
   const { reduced } = useMotionPolicy();
   const baseId = React.useId();
   const barRef = React.useRef<HTMLDivElement>(null);
@@ -257,7 +259,7 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
   const panels = renderPanel ? categories.map((category, i) => ({ category, i })).filter(({ i }) => showAll || i === index) : [];
 
   return (
-    <div className={`hu-swipe-categories ${className}`.trim()} data-dragging={dragging ? "" : undefined} data-testid={testId}>
+    <div className={`hu-swipe-categories ${className}`.trim()} data-panel-layout={renderPanel ? panelLayout : undefined} data-dragging={dragging ? "" : undefined} data-testid={testId}>
       <div
         ref={barRef}
         role="tablist"

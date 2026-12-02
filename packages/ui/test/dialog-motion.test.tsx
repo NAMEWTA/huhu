@@ -153,6 +153,41 @@ test("opens centred with a micro-scale fade and a soft backdrop, focusing the fi
   expect(backdrop?.options).toMatchObject({ pseudoElement: "::backdrop", duration: 180 });
 });
 
+test("focuses the new step's target once, even when a stable ref points at a replacement button", async () => {
+  const target = { current: null as HTMLButtonElement | null };
+  const mount = (step: number, pending = false) =>
+    act(() =>
+      root.render(
+        <Dialog
+          open
+          title="流水平账"
+          onClose={() => undefined}
+          {...(step > 0 && { initialFocusRef: target })}
+          actions={
+            <button key={step} ref={target} disabled={pending}>
+              取消
+            </button>
+          }
+        >
+          <input aria-label="备注" />
+        </Dialog>,
+      ),
+    );
+  await mount(0);
+  const field = host.querySelector("input")!;
+  expect(document.activeElement).toBe(field);
+  await mount(1);
+  expect(document.activeElement).toBe(target.current);
+  field.focus();
+  await mount(1);
+  expect(document.activeElement).toBe(field);
+  await mount(1, true);
+  await mount(1);
+  expect(document.activeElement).toBe(field);
+  await mount(2);
+  expect(document.activeElement).toBe(target.current);
+});
+
 test("closes with scale .98 / opacity .1 over 144ms, only then closes the dialog, returns focus and reports once", async () => {
   const onClosed = vi.fn();
   await act(() => root.render(<Harness onClosed={onClosed} />));

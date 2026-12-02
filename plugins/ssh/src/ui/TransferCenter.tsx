@@ -185,8 +185,8 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
   return (
     <section aria-label="传输中心" data-testid="ssh-transfer-center" className="ssh-panel-stack">
       <SwipeCategoryBar<Filter>
-        className="ssh-transfer-categories"
         label="传输状态"
+        panelLayout="content"
         value={filter}
         categories={(Object.keys(filters) as Filter[]).map((value) => ({ value, label: filters[value].label }))}
         onChange={setFilter}

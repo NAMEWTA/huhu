@@ -66,8 +66,8 @@ async function fillPart(part: string, value: string) {
   }
 }
 
-async function fillSchedule(day: string) {
-  for (const [part, value] of Object.entries({ year: "2026", month: "12", day, hour: "09", minute: "30" })) await fillPart(part, value);
+async function fillSchedule(day: string, month = "12", year = "2026") {
+  for (const [part, value] of Object.entries({ year, month, day, hour: "09", minute: "30" })) await fillPart(part, value);
 }
 
 const planFor = (planId: string, scheduledFor: string): PlanSummary => ({
@@ -115,6 +115,29 @@ afterEach(() => {
   vi.useRealTimers();
   removeFakeAnimate();
   vi.unstubAllGlobals();
+});
+
+test("2099 年固定时钟下可添加提醒并在上一个弹窗退场时再次打开", async () => {
+  vi.setSystemTime(new Date("2099-04-10T04:00:00Z"));
+  fixture.intent.mockReturnValue("2099-intent");
+  const plan = planFor("reminder-2099", "2099-04-13T01:30:00.000Z");
+  fixture.call.mockResolvedValue(plan);
+  const animations = installFakeAnimate();
+  try {
+    await render(true, "full");
+    await click(button("添加提醒"));
+    await fillSchedule("13", "04", "2099");
+    const dialog = host.querySelector("dialog")!;
+    await click(button("保存提醒", dialog));
+    expect(fixture.call).toHaveBeenCalledWith("automations.plans.createTaskReminder", { taskId: task.id, scheduledFor: plan.nextAt, intentId: "2099-intent" }, expect.anything());
+    expect(dialog.hasAttribute("data-closing")).toBe(true);
+    await click(button("添加提醒"));
+    await act(async () => animations.forEach((animation) => animation.finish()));
+    expect(host.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+    expect(button("保存提醒", host.querySelector("dialog")!).disabled).toBe(true);
+  } finally {
+    removeFakeAnimate();
+  }
 });
 
 test("创建时间按全局时区解释，响应丢失用原意图核对，多条提醒共享中心的 planId 与 revision", async () => {

@@ -105,7 +105,7 @@ function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { fie
   );
 }
 
-/** 新建与编辑共用表单。名称和正文在左栏，计划与执行配置在右栏。 */
+/** 新建与编辑共用表单。任务内容与分类在左栏，计划与执行配置在右栏。 */
 export function TaskEditor({
   open,
   task,
@@ -314,23 +314,6 @@ export function TaskEditor({
             </div>
             <p className="tasks-hint">{t.editor.bodyHint}</p>
           </Field>
-        </>
-      }
-      aside={
-        <>
-          <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
-          <WorkbenchTimeZoneStatus status={timeZone} />
-          <DateTimeField
-            label="最早可做时间"
-            name="startAt"
-            showLabel
-            field={{ kind: "instant", value: draft.startAt }}
-            timeZone={scheduleZone}
-            disabled={!timeZone.zone || !scheduleZone}
-            onChange={(next) => {
-              if (next.kind === "instant") set("startAt", next.value);
-            }}
-          />
           <div className="hu-field-row">
             <Field label={t.editor.folder} htmlFor={folderFieldId}>
               <Select id={folderFieldId} value={draft.folderId ?? ""} onChange={(event) => set("folderId", event.currentTarget.value || null)} data-testid="task-folder">
@@ -392,6 +375,23 @@ export function TaskEditor({
               />
             </div>
           </Field>
+        </>
+      }
+      aside={
+        <>
+          <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
+          <WorkbenchTimeZoneStatus status={timeZone} />
+          <DateTimeField
+            label="最早可做时间"
+            name="startAt"
+            showLabel
+            field={{ kind: "instant", value: draft.startAt }}
+            timeZone={scheduleZone}
+            disabled={!timeZone.zone || !scheduleZone}
+            onChange={(next) => {
+              if (next.kind === "instant") set("startAt", next.value);
+            }}
+          />
           {draft.type === "agent" ? (
             <div className="tasks-execution-fields" data-testid="task-agent-fields">
               <Field label={t.editor.space} htmlFor={spaceId} error={err("space")}>

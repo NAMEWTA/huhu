@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
+import { kernelHomeWidgets } from "@huhu/contracts";
 import { IconButton } from "@huhu/ui";
 import { Grip } from "lucide-react";
 import { act, useState, type ReactNode } from "react";
@@ -42,8 +43,8 @@ const initial: Placement[] = [
   { instanceId: "focus", x: 0, y: 4, w: 6, h: 2 },
 ];
 
-function Board({ narrow = true, editable = true }: { narrow?: boolean; editable?: boolean }) {
-  const [layout, setLayout] = useState(initial);
+function Board({ narrow = true, editable = true, placements = initial }: { narrow?: boolean; editable?: boolean; placements?: Placement[] }) {
+  const [layout, setLayout] = useState(placements);
   const items = orderPlacements(layout);
   return (
     <DashboardGrid
@@ -51,8 +52,10 @@ function Board({ narrow = true, editable = true }: { narrow?: boolean; editable?
       narrow={narrow}
       editable={editable}
       items={items}
-      definitionFor={() => undefined}
-      onChange={() => undefined}
+      definitionFor={(id) => (id === "focus" ? kernelHomeWidgets.focus : undefined)}
+      onChange={(next) => {
+        if (next) setLayout(next);
+      }}
       onCancel={() => undefined}
       sorting={{
         labelFor: (id) => id,
@@ -145,4 +148,27 @@ test("非单列布局和未编辑时不接管：没有排序标记，也不能�
     handle("tasks").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
   });
   expect(written).toEqual([]);
+});
+
+test("宽屏缩放用落点对应的网格尺寸预览，鼠标放开时尺寸保持一致", async () => {
+  await mount({ narrow: false, placements: [{ instanceId: "focus", x: 1, y: 4, w: 3, h: 2 }] });
+  const focus = tile("focus");
+  const resize = focus.querySelector(".react-resizable-handle-se")!;
+  const mouse = (type: string, target: EventTarget, x: number) => act(() => void target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: 500 })));
+  const original = Number.parseFloat(focus.style.width);
+  const stride = (1200 + 12) / 6;
+  expect(original).toBe(594);
+  await mouse("mousedown", resize, 790);
+  expect(focus.classList.contains("resizing")).toBe(true);
+  await mouse("mousemove", document, 790 + stride - 5);
+  const visibleWidth = Math.min(Number.parseFloat(focus.style.maxWidth || "Infinity"), Math.max(Number.parseFloat(focus.style.minWidth || "0"), Number.parseFloat(focus.style.width)));
+  expect(visibleWidth).toBe(original + stride);
+  const placeholder = () => container.querySelector<HTMLElement>(".hu-dashboard-drop-preview");
+  expect(placeholder()?.style.width).toBe(`${original + stride}px`);
+  expect(focus.style.minWidth).toBe(placeholder()?.style.width);
+  expect(focus.style.maxWidth).toBe(placeholder()?.style.width);
+  await mouse("mouseup", document, 790 + stride - 5);
+  expect(placeholder()).toBeNull();
+  expect(focus.style.width).toBe(`${original + stride}px`);
+  expect(focus.style.minWidth).toBe("");
 });

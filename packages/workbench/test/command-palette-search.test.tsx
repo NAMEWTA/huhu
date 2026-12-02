@@ -3,17 +3,16 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CommandPalette, ContributionRegistry, createUiStore, type EngineClient, type ModuleContribution } from "../src/index.js";
+import { CommandPalette, ContributionRegistry, createUiStore, type EngineClient, type ModuleContribution, type PaletteSearchHit } from "../src/index.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
-type Hit = { path: string; kind: string; title: string };
 interface Pending {
   query: string;
   signal: AbortSignal;
-  resolve(hits: Hit[]): void;
+  resolve(hits: PaletteSearchHit[]): void;
 }
 
 const module = (id: string, title: string): ModuleContribution => ({ id, plugin: "kernel", title, group: "primary", order: 1, icon: null, component: () => null });
@@ -22,7 +21,7 @@ let root: ReturnType<typeof createRoot>;
 let registry: ContributionRegistry;
 let ui: ReturnType<typeof createUiStore>;
 let pending: Pending[];
-let opened: string[];
+let opened: PaletteSearchHit[];
 
 const clientNamed = (name: string) =>
   ({
@@ -55,7 +54,7 @@ afterEach(async () => {
 
 const mount = (client: EngineClient | null = clientNamed("vault-a")) =>
   act(async () => {
-    root.render(<CommandPalette registry={registry} ui={ui} client={client} onOpenResult={(hit) => opened.push(hit.title)} />);
+    root.render(<CommandPalette registry={registry} ui={ui} client={client} onOpenResult={(hit) => opened.push(hit)} />);
   });
 const toggle = () => host.querySelector<HTMLButtonElement>('[data-testid="search-toggle"]')!;
 const panel = () => host.querySelector<HTMLElement>('[data-testid="command-palette"]');
@@ -209,10 +208,13 @@ test("选中命中项交给 onOpenResult，并随之收起", async () => {
   await modK();
   await type("观察");
   await debounce();
-  await act(async () => pending[0]!.resolve([{ path: "notes/dragonfly.md", kind: "note", title: "蜻蜓观察" }]));
+  const result: PaletteSearchHit = { path: "Tasks/renamed.md", kind: "task", id: "task-by-identity", title: "蜻蜓观察" };
+  await act(async () => pending[0]!.resolve([result]));
   const hit = [...host.querySelectorAll<HTMLElement>('[data-testid="palette-item"]')].find((item) => item.textContent?.includes("蜻蜓观察"))!;
+  await act(() => hit.focus());
+  expect(panel()).not.toBeNull();
   await act(async () => hit.click());
-  expect(opened).toEqual(["蜻蜓观察"]);
+  expect(opened).toEqual([result]);
   expect(panel()).toBeNull();
 });
 

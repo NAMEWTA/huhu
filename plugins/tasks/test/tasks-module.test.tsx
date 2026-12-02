@@ -5,6 +5,7 @@ import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
+import { requestOpenTask } from "../../../packages/workbench/src/state/open-request.js";
 import { filterStorageKey } from "../src/ui/device-prefs.js";
 import { deferred, makeTask } from "./ui-task-fixture.js";
 
@@ -13,6 +14,7 @@ const fixture = vi.hoisted(() => ({
   engine: { vaultId: "vault", call: vi.fn() },
   cache: { invalidateQueries: vi.fn(), getQueryData: vi.fn(), getQueryState: vi.fn(), setQueryData: vi.fn() },
   tasks: [] as TaskDto[],
+  taskById: undefined as TaskDto | undefined,
   listError: null as Error | null,
   readOnly: false,
   tree: undefined as TaskFolderTree | undefined,
@@ -40,22 +42,24 @@ vi.mock("@huhu/workbench", async () => ({
   SystemDeleteDialog: (await import("../../../packages/workbench/src/resources/SystemDeleteDialog.js")).SystemDeleteDialog,
   host: () => undefined,
   CapabilityError: MockCapabilityError,
-  onOpenTaskRequest: () => () => undefined,
+  onOpenTaskRequest: (await import("../../../packages/workbench/src/state/open-request.js")).onOpenTaskRequest,
   queryKey: (...args: unknown[]) => args,
   createRequestId: () => "intent",
-  useCapability: (capability: string) => ({
+  useCapability: (capability: string, input?: { id?: string }, options?: { enabled?: boolean }) => ({
     data:
       capability === "tasks.list"
         ? fixture.tasks
-        : capability === "vault.info"
-          ? { name: "库", readOnly: fixture.readOnly }
-          : capability === "tasks.folders.list"
-            ? fixture.tree
-            : capability === "tasks.deletions.list"
-              ? fixture.deletions
-              : capability === "tasks.folders.deletePreview"
-                ? fixture.deletionPreview
-                : undefined,
+        : capability === "tasks.read" && options?.enabled && input?.id === fixture.taskById?.id
+          ? fixture.taskById
+          : capability === "vault.info"
+            ? { name: "库", readOnly: fixture.readOnly }
+            : capability === "tasks.folders.list"
+              ? fixture.tree
+              : capability === "tasks.deletions.list"
+                ? fixture.deletions
+                : capability === "tasks.folders.deletePreview"
+                  ? fixture.deletionPreview
+                  : undefined,
     isLoading: false,
     error: capability === "tasks.list" ? fixture.listError : null,
     refetch: fixture.refetch,
@@ -137,6 +141,7 @@ beforeEach(() => {
   vi.stubGlobal("localStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key), clear: () => store.clear() });
   fixture.zone = { zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei", error: null, retry: vi.fn() };
   fixture.tasks = [];
+  fixture.taskById = undefined;
   fixture.listError = null;
   fixture.readOnly = false;
   fixture.tree = undefined;
@@ -163,6 +168,19 @@ test("首次读取时区失败只显示读取状态与重试，不渲染工作�
   render();
   expect(get("zone-status")).not.toBeNull();
   expect(get("task-workspace")).toBeNull();
+});
+
+test("按命中身份打开任务：首次时区读取期间收到请求，列表尚未包含任务时也能显示详情", async () => {
+  fixture.zone = { ...fixture.zone, zone: null, lastKnownZone: null };
+  fixture.tasks = [makeTask("same-title", { title: "定位任务甲" })];
+  fixture.taskById = makeTask("search-hit", { title: "定位任务甲", body: "打开命中的任务正文" });
+  render();
+  act(() => requestOpenTask("search-hit"));
+  expect(get("task-detail")).toBeNull();
+  fixture.zone = { ...fixture.zone, zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" };
+  await act(async () => render());
+  expect(get("task-detail").querySelector("h2")?.textContent).toBe("定位任务甲");
+  expect(get("detail-body").textContent).toBe("打开命中的任务正文");
 });
 
 test("后台刷新时区失败不卸载工作台：编辑草稿与撤销窗口存活，显示重试条且沿用全局时区", async () => {
@@ -791,6 +809,47 @@ test("月历跨月、工作台时区切换与选日预填，截止完成同日�
 });
 
 const editorTitle = () => get("task-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!;
+
+test("保存后在退场动画中重开编辑器，聚焦干净的新标题并忽略旧退场", async () => {
+  fixture.engine.call.mockResolvedValue(makeTask("saved", { title: "刚保存的任务" }));
+  render();
+  const trigger = get("task-new");
+  trigger.focus();
+  await click(trigger);
+  typeInput(editorTitle(), "刚保存的任务");
+  const previous = get("task-editor");
+  await click(get("task-save"));
+  expect(previous.hasAttribute("data-closing")).toBe(true);
+  await click(trigger);
+  expect(editorTitle().value).toBe("");
+  expect(document.activeElement).toBe(editorTitle());
+  await settle();
+  expect(get("task-editor")).not.toBe(previous);
+  expect(get("task-editor").hasAttribute("open")).toBe(true);
+});
+
+test("2099 年月历新任务的行归位后可立刻打开详情", async () => {
+  vi.setSystemTime(new Date("2099-04-10T04:00:00Z"));
+  const task = makeTask("calendar-now", { title: "选日新建的两条提醒", due: "2099-05-04", effectiveDue: "2099-05-04" });
+  fixture.engine.call.mockImplementation(async (capability: string) => {
+    expect(capability).toBe("tasks.create");
+    fixture.tasks = [task];
+    return task;
+  });
+  render();
+  await click(get("task-nav-calendar"));
+  await click(button("下个月"));
+  await click(element('[data-date="2099-05-04"]'));
+  typeInput(get<HTMLInputElement>("task-quick-title"), task.title);
+  await click(get("task-quick-send"));
+  render();
+  await act(() => {
+    row(task.id).closest(".hu-swipe-row-scroller")!.dispatchEvent(new Event("scroll"));
+    row(task.id).closest(".hu-swipe-row-scroller")!.dispatchEvent(new Event("scrollend"));
+    row(task.id).querySelector<HTMLElement>('[data-testid="task-open"]')!.click();
+  });
+  expect(get("task-detail")?.querySelector("h2")?.textContent).toBe(task.title);
+});
 function typeInput(control: HTMLInputElement | HTMLTextAreaElement, value: string) {
   act(() => {
     const type = control instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement;

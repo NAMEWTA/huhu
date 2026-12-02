@@ -240,6 +240,7 @@ export function LedgerRecurringPage({
     >
       <SwipeCategoryBar<CycleTarget>
         label="固定收支与贷款类别"
+        panelLayout="content"
         value={tab}
         onChange={setCycleTab}
         categories={[

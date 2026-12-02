@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
@@ -51,11 +52,13 @@ function Harness({
   withPanels = true,
   onChangeSpy,
   rows = categories,
+  panelLayout,
 }: {
   preference?: "full" | "reduced";
   withPanels?: boolean;
   onChangeSpy?: (value: string) => void;
   rows?: SwipeCategory<"pending" | "processed" | "dismissed">[];
+  panelLayout?: "fill" | "content";
 }) {
   const [value, setValue] = useState<"pending" | "processed" | "dismissed">("pending");
   return (
@@ -64,6 +67,7 @@ function Harness({
         categories={rows}
         value={value}
         label="收集状态"
+        {...(panelLayout && { panelLayout })}
         onChange={(next) => {
           onChangeSpy?.(next);
           setValue(next);
@@ -109,6 +113,31 @@ test("exposes tablist / tab / tabpanel semantics with a roving tabindex and the 
   expect(panel.hasAttribute("inert")).toBe(false);
   expect(track()!.style.transform).toBe("translateX(0%)");
   expect(indicator().style.transform).toBe("translateX(0%)");
+});
+
+test("content mode sizes the track from its active panel and keeps other sliding panels out of flow", async () => {
+  const style = document.head.appendChild(document.createElement("style"));
+  style.textContent = readFileSync(new FileURL("../src/styles/components/swipe-categories.css", import.meta.url), "utf8");
+  try {
+    await act(() => root.render(<Harness />));
+    const active = () => host.querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')!;
+    expect(getComputedStyle(track()!).position).toBe("absolute");
+    expect(getComputedStyle(active()).position).toBe("absolute");
+
+    await act(() => root.render(<Harness panelLayout="content" />));
+    expect(getComputedStyle(track()!).position).toBe("relative");
+    expect(getComputedStyle(active()).position).toBe("relative");
+    await act(() => tab("processed").click());
+    const outgoing = host.querySelector<HTMLElement>('[role="tabpanel"][data-value="pending"]')!;
+    expect(outgoing.hasAttribute("inert")).toBe(true);
+    expect(getComputedStyle(outgoing).position).toBe("absolute");
+    expect(active().dataset["value"]).toBe("processed");
+    expect(getComputedStyle(active()).position).toBe("relative");
+    await settle();
+    expect(panels()).toEqual(["processed"]);
+  } finally {
+    style.remove();
+  }
 });
 
 test("a click moves the underline and the content track together from the same progress", async () => {

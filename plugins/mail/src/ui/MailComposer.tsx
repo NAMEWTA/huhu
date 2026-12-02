@@ -334,7 +334,7 @@ export function MailComposer({
   useEffect(() => {
     const check = async () => {
       if (busy === "attach") {
-        close();
+        selection.current?.abort();
         return true;
       }
       if (busyRef.current) return false;

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
@@ -146,6 +147,12 @@ test("单栏时选中对话推入阅读栏；返回邮件列表保住联系人�
   expect(host.querySelector(".hu-mail-conversation-scroll")).toBe(list);
   expect(list.scrollTop).toBe(80);
   expect(document.activeElement).toBe(rowOf("李四"));
+});
+
+test("联系人栏的定位覆盖只适用于并排布局", () => {
+  const css = readFileSync(new FileURL("../src/ui/mail.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.hu-mail-contact-columns \.hu-master-detail\[data-layout="split"\] > \.hu-master-detail-master\s*\{[^}]*position: relative;/);
+  expect(css).not.toMatch(/\.hu-mail-contact-columns \.hu-master-detail-master\s*\{[^}]*position:/);
 });
 
 test("阅读布局以 Mail 容器的 700px 为界，跨阈值保留会话、滚动与阅读栏", async () => {
