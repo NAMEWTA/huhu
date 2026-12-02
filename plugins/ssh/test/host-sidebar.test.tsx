@@ -56,6 +56,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -133,15 +134,18 @@ test("SSH 模块只有用户发起连接才添加会话页签", async () => {
   expect(container.querySelector('[data-testid="ssh-connection-progress"]')).not.toBeNull();
 });
 
-test("SSH 主机目录在容器窄侧推入详情，返回保留目录节点、滚动与原行焦点", async () => {
+test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，即使邻项移动：%s", async (moveNeighbour) => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(740);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 740, 500));
   fake.data.set("ssh.hosts.list", hosts);
   const directory = {
     version: "v1",
     sort: "name-asc",
-    groups: [{ groupId: "group", name: "同组", parentId: null }],
-    hosts: hosts.map(({ id, host, name, user, port, tags }) => ({ hostId: id, host, name, user, port, tags, groupId: id === gateway.id ? null : "group", pinned: false })),
+    groups: [
+      { groupId: "group", name: "同组", parentId: null },
+      { groupId: "other", name: "其他分组", parentId: null },
+    ],
+    hosts: [prod, gateway, backup].map(({ id, host, name, user, port, tags }) => ({ hostId: id, host, name, user, port, tags, groupId: id === gateway.id && !moveNeighbour ? "other" : "group", pinned: false })),
   };
   fake.data.set("ssh.hosts.directory", directory);
   await act(() => root.render(<SshModule />));
@@ -176,20 +180,32 @@ test("SSH 主机目录在容器窄侧推入详情，返回保留目录节点、�
   expect(master.scrollTop).toBe(180);
   expect(document.activeElement).toBe(row);
   await click(row);
+  const latest = moveNeighbour ? { ...directory, hosts: directory.hosts.map((entry) => (entry.hostId === gateway.id ? { ...entry, groupId: "other" } : entry)) } : directory;
+  if (moveNeighbour) {
+    fake.data.set("ssh.hosts.directory", latest);
+    await act(() => root.render(<SshModule />));
+    expect(detail.dataset["detail"]).toBe("open");
+  }
   const remove = async (remaining: Host[]) => {
     fake.data.set("ssh.hosts.list", remaining);
-    fake.data.set("ssh.hosts.directory", { ...directory, hosts: directory.hosts.filter(({ hostId }) => remaining.some(({ id }) => id === hostId)) });
+    fake.data.set("ssh.hosts.directory", { ...latest, hosts: latest.hosts.filter(({ hostId }) => remaining.some(({ id }) => id === hostId)) });
     await act(() => root.render(<SshModule />));
   };
   await remove([gateway, backup]);
   expect(detail.dataset["detail"]).not.toBe("open");
   const next = master.querySelector<HTMLButtonElement>('[aria-label="打开主机详情 备份"]')!;
+  expect(master.querySelector('[aria-label="打开主机详情 网关"]')).not.toBeNull();
   expect(document.activeElement).toBe(next);
   await click(next);
+  const newcomer = makeHost("new", "新同组主机");
+  latest.hosts.push({ hostId: newcomer.id, host: newcomer.host, name: newcomer.name, user: newcomer.user, port: newcomer.port, tags: newcomer.tags, groupId: "group", pinned: false });
+  await remove([gateway, newcomer]);
+  const replacement = master.querySelector<HTMLButtonElement>('[aria-label="打开主机详情 新同组主机"]')!;
+  expect(document.activeElement).toBe(replacement);
+  await click(replacement);
   await remove([gateway]);
   expect(document.activeElement).toBe(master.querySelector('[data-testid="ssh-directory-search"]'));
   expect(fake.call).not.toHaveBeenCalled();
-  vi.restoreAllMocks();
 });
 
 test("新建主机关闭后恢复非敏感部分，密码清空且成功保存清除草稿", async () => {

@@ -2,8 +2,9 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
-import { MotionProvider } from "@huhu/ui";
+import { CrossfadeSwitch, MotionProvider, type MotionPreference } from "@huhu/ui";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js";
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
@@ -38,6 +39,10 @@ vi.mock("@huhu/workbench", async (original) => {
     },
   };
 });
+vi.mock("@huhu/ui", async (original) => ({
+  ...(await original<typeof import("@huhu/ui")>()),
+  TerminalView: ({ visible }: { visible: boolean }) => <div data-testid="homecli-pty" data-visible={visible} />,
+}));
 
 let outer: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -48,6 +53,13 @@ beforeEach(() => {
   fake.historyReads.mockClear();
   fake.qc.getQueryData.mockReset();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.setAttribute("open", "");
@@ -62,10 +74,11 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   outer.remove();
+  removeFakeAnimate();
   vi.unstubAllGlobals();
 });
 
-const mount = (node: ReactNode) => act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
+const mount = (node: ReactNode, preference: MotionPreference = "reduced") => act(async () => root.render(<MotionProvider preference={preference}>{node}</MotionProvider>));
 const button = (label: string) => [...outer.querySelectorAll("button")].find((item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label)!;
 const click = (node: HTMLElement) => act(async () => node.click());
 const dialog = () => outer.querySelector<HTMLDialogElement>("dialog[open]")!;
@@ -80,6 +93,7 @@ const fill = (node: HTMLInputElement, value: string) =>
   });
 const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1 };
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
+const historyPanel = (provider: string) => outer.querySelector(`[role="tabpanel"][data-value="${provider}"]`);
 function swipeHistory() {
   const bar = outer.querySelector<HTMLElement>('[aria-label="历史提供方"]')!;
   bar.getBoundingClientRect = () => new DOMRect(0, 0, 500, 40);
@@ -113,6 +127,39 @@ test("新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清�
   await open();
   expect(name().value).toBe("");
   expect(folder().value).toBe("");
+});
+
+test.each(["full", "reduced"] as const)("切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（%s）", async (motion) => {
+  const animations = installFakeAnimate();
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "tab", pane: { kind: "leaf", id: "pane", sessionId: "session" } }] } });
+  fake.data.set("homecli.sessions.list", [{ id: "session", spaceId: space.id, provider: "codex", name: "开发终端", state: "running", terminalId: "terminal" }]);
+  const switchTo = (activeKey: string) =>
+    mount(
+      <CrossfadeSwitch
+        activeKey={activeKey}
+        panes={[
+          { key: "homecli", node: <HomecliModule section="" onSection={() => {}} active={activeKey === "homecli"} /> },
+          { key: "other", node: <button type="button">新模块</button> },
+        ]}
+      />,
+      motion,
+    );
+  await switchTo("homecli");
+  const terminal = outer.querySelector('[data-testid="homecli-pty"]');
+  expect(terminal).not.toBeNull();
+  await act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", ctrlKey: true, shiftKey: true, cancelable: true })));
+  await fill(dialog().querySelector<HTMLInputElement>('[aria-label="Space 名称"]')!, "未保存 Space");
+  await fill(dialog().querySelector<HTMLInputElement>('[aria-label="工作目录"]')!, "/work/draft");
+  await switchTo("other");
+  expect(outer.querySelector('[data-pane="other"][data-layer="active"]')).not.toBeNull();
+  expect(dialog()).toBeNull();
+  if (motion === "full") expect(animations.some(({ target, state }) => target.getAttribute("data-pane") === "homecli" && state === "running")).toBe(true);
+  expect(terminal?.isConnected).toBe(true);
+  await switchTo("homecli");
+  expect(dialog().querySelector<HTMLInputElement>('[aria-label="Space 名称"]')?.value).toBe("未保存 Space");
+  expect(dialog().querySelector<HTMLInputElement>('[aria-label="工作目录"]')?.value).toBe("/work/draft");
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
 });
 
 test("添加机器关闭后恢复目标及名称，添加成功清空草稿", async () => {
@@ -189,13 +236,49 @@ test("历史分类拖动同步移动内容，只在提交分类时查询该 Spac
   expect(outer.querySelector('[role="tabpanel"]:not([inert])')?.getAttribute("data-value")).toBe("claude");
 });
 
+test("确认本机历史分类后，吸附仍显示离场的第二页和目标预览", async () => {
+  const animations = installFakeAnimate();
+  const history = (title: string, provider: string, nextOffset: number | null) => ({
+    entries: [{ historyId: title, title, provider, cwd: space.root, updatedAt: "2026-01-01" }],
+    total: 51,
+    nextOffset,
+  });
+  fake.data.set("homecli.history.local.list", history("第一页", "codex", 50));
+  fake.qc.getQueryData.mockImplementation((key: readonly unknown[]) => {
+    const input = key[2] as { provider?: string; offset: number };
+    if (input.provider === "claude") return history("Claude 预览", "claude", null);
+    if (input.offset === 0) return history("第一页", "codex", 50);
+    return undefined;
+  });
+  await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => null} onLocate={async () => {}} />, "full");
+  fake.data.set("homecli.history.local.list", history("第二页离场会话", "codex", null));
+  await click(button("下一页"));
+  expect(fake.historyReads).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 }));
+  const pointer = swipeHistory();
+  await pointer("pointerdown", 100);
+  await pointer("pointermove", 160);
+  expect(historyPanel("")?.textContent).toContain("第二页离场会话");
+  expect(historyPanel("claude")?.textContent).toContain("Claude 预览");
+  expect(fake.historyReads.mock.calls.every(([args]) => args.provider === undefined)).toBe(true);
+
+  fake.data.delete("homecli.history.local.list");
+  await pointer("pointerup", 160);
+  expect(fake.historyReads).toHaveBeenLastCalledWith(expect.objectContaining({ provider: "claude", offset: 0 }));
+  expect(animations.some(({ target, state }) => target.classList.contains("hu-swipe-track") && state === "running")).toBe(true);
+  expect(historyPanel("")?.textContent).toContain("第二页离场会话");
+  expect(historyPanel("")?.textContent).toContain("显示第 51–51 条");
+  expect(historyPanel("claude")?.textContent).toContain("Claude 预览");
+});
+
 test("目标机历史滑动复用已读取的提供方结果，提交时只读取选中的提供方", async () => {
+  const animations = installFakeAnimate();
   fake.call.mockImplementation(async (_name, args) => {
     const { provider } = args as { provider: string };
     return { limited: false, entries: [{ sourceId: provider, provider, title: `目标会话 ${provider}`, cwd: "/work/example", updatedAt: "2026-01-01", nativeSessionId: provider }] };
   });
   const target = { machineId: "remote", spaceId: "space", spaceRevision: 7 };
-  await mount(<TargetHistory target={target} machine="开发机" connected onTerminal={() => {}} />);
+  const show = (revision = target.spaceRevision) => mount(<TargetHistory target={{ ...target, spaceRevision: revision }} machine="开发机" connected onTerminal={() => {}} />, "full");
+  await show();
   const reads = () => capability("homecli.history.list");
   const initial = reads().length;
   expect(initial).toBeGreaterThan(1);
@@ -206,8 +289,20 @@ test("目标机历史滑动复用已读取的提供方结果，提交时只读�
   expect(preview?.textContent).toContain("目标会话 claude");
   expect(preview?.textContent).not.toContain("目标会话 codex");
   expect(reads()).toHaveLength(initial);
+  let finish!: (result: unknown) => void;
+  fake.call.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
   await pointer("pointerup", 160);
   expect(reads()).toHaveLength(initial + 1);
   expect(reads().at(-1)?.[1]).toEqual({ ...target, provider: "claude" });
   expect(outer.querySelector('[role="tabpanel"]:not([inert])')?.getAttribute("data-value")).toBe("claude");
+  expect(animations.some(({ target, state }) => target.classList.contains("hu-swipe-track") && state === "running")).toBe(true);
+  expect(historyPanel("")?.textContent).toContain("目标会话 codex");
+  expect(historyPanel("claude")?.textContent).toContain("目标会话 claude");
+  expect(historyPanel("claude")?.textContent).not.toContain("正在扫描会话历史");
+  await act(() => finish({ limited: false, entries: [{ sourceId: "fresh", provider: "claude", title: "已刷新", cwd: "/work/example", updatedAt: "2026-01-02", nativeSessionId: "fresh" }] }));
+  expect(historyPanel("claude")?.textContent).toContain("已刷新");
+  fake.call.mockReturnValueOnce(new Promise(() => {}));
+  await show(8);
+  expect(historyPanel("claude")?.textContent).not.toContain("已刷新");
+  expect(historyPanel("claude")?.textContent).not.toContain("目标会话 claude");
 });

@@ -50,14 +50,18 @@ export function HistoryPanel({
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState<AgentId | "">("");
   const [offset, setOffset] = useState(0);
+  const [leaving, setLeaving] = useState<{ scope: string; provider: AgentId | ""; offset: number; data: Browse | undefined }>();
   const [chosen, setChosen] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [confirmation, setConfirmation] = useState<{ entry: Entry; action: HistoryAction; plan: LaunchPlan }>();
   const [destination, setDestination] = useState<"tab" | "pane">("tab");
+  const historyScope = JSON.stringify([engine.vaultId, space.id, query]);
   const historyInput = (category: AgentId | "", pageOffset: number) => ({ spaceId: space.id, allSpaces: false, query, filter: "all", provider: category || undefined, offset: pageOffset, limit: pageSize });
+  const cachedPage = (category: AgentId | "", pageOffset: number) => qc.getQueryData<Browse>(queryKey(engine.vaultId, "homecli.history.local.list", historyInput(category, pageOffset)));
   const history = useCapability<Browse>("homecli.history.local.list", historyInput(provider, offset));
-  const entry = history.data?.entries.find(({ historyId }) => historyId === chosen);
+  const currentPage = history.data ?? cachedPage(provider, offset);
+  const entry = currentPage?.entries.find(({ historyId }) => historyId === chosen);
   const preview = useCapability<Transcript>("homecli.history.local.read", { spaceId: space.id, ...(entry && reference(entry)) }, { enabled: !!entry });
 
   async function perform(action: () => Promise<void>) {
@@ -81,9 +85,10 @@ export function HistoryPanel({
 
   function renderPanel(category: AgentId | "") {
     const active = category === provider;
-    const pageOffset = active ? offset : 0;
+    const outgoing = !active && leaving?.scope === historyScope && leaving.provider === category ? leaving : undefined;
+    const pageOffset = active ? offset : (outgoing?.offset ?? 0);
     // Swiping previews cached results. Selecting a tab is what executes the category query.
-    const data = active ? history.data : qc.getQueryData<Browse>(queryKey(engine.vaultId, "homecli.history.local.list", historyInput(category, pageOffset)));
+    const data = active ? currentPage : (outgoing?.data ?? cachedPage(category, pageOffset));
     const loading = active ? history.isFetching : !data;
     return (
       <>
@@ -117,11 +122,11 @@ export function HistoryPanel({
         {loading && !data ? <p role="status">{active ? "正在扫描会话历史…" : "选择此分类后读取会话。"}</p> : null}
         {data && !data.entries.length ? <p role="status">当前 Space 没有匹配的会话。</p> : null}
         {data?.skipped ? <p data-testid="history-skipped">已跳过 {data.skipped} 个不可读取的记录。</p> : null}
-        {active && (offset || data?.nextOffset != null) ? (
+        {(active || outgoing) && (pageOffset || data?.nextOffset != null) ? (
           <div className="row" role="group" aria-label="历史分页">
             <Button
               type="button"
-              disabled={!offset}
+              disabled={!pageOffset}
               onClick={() => {
                 setOffset(Math.max(0, offset - pageSize));
                 setChosen(undefined);
@@ -211,11 +216,13 @@ export function HistoryPanel({
         renderPanel={renderPanel}
         query={query}
         onProvider={(value) => {
+          setLeaving({ scope: historyScope, provider, offset, data: currentPage });
           setProvider(value);
           setOffset(0);
           setChosen(undefined);
         }}
         onQuery={(value) => {
+          setLeaving(undefined);
           setQuery(value);
           setOffset(0);
           setChosen(undefined);

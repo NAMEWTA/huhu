@@ -1,6 +1,6 @@
 import { Banner, Button, Dialog, EmptyState } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
 
@@ -43,6 +43,10 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
 
   const conflict = list.data?.conflict ?? null;
   const conflictId = conflict?.id;
+  const activeConflictId = useRef(conflictId);
+  useLayoutEffect(() => {
+    activeConflictId.current = conflictId;
+  }, [conflictId]);
   const msg = message && (!conflictId || message.sessionId === conflictId) ? message : null;
   const [trackedConflict, setTrackedConflict] = useState(conflictId);
   if (conflictId !== trackedConflict) {
@@ -98,24 +102,29 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
     const r = await call<{ commit: string; pushed: boolean; syncError?: string }>("conflicts.resolve", { sessionId: conflictId, resolutions });
     setBusy(false);
     if (r.ok) {
-      setConfirmDelete(false);
-      setBlocks({});
-      setWhole({});
-      setSel(null);
+      if (activeConflictId.current === conflictId) {
+        setConfirmDelete(false);
+        setBlocks({});
+        setWhole({});
+        setSel(null);
+      }
       setMessage({ sessionId: conflictId, tone: "ok", text: `${t.conflicts.resolved}${r.data.pushed ? t.conflicts.pushed : ""}${r.data.syncError ? t.conflicts.syncFailed(r.data.syncError) : ""}` });
     } else if (r.code === "VERSION_CONFLICT") setMessage({ sessionId: conflictId, tone: "stale", text: t.conflicts.stale });
     else setMessage({ sessionId: conflictId, tone: "error", text: r.message });
   }
 
   async function cancel() {
+    if (!conflictId || busy) return;
     setBusy(true);
     const r = await call("conflicts.cancel", {});
     setBusy(false);
     if (r.ok) {
-      setBlocks({});
-      setWhole({});
-      setSel(null);
-      setMessage({ sessionId: conflict!.id, tone: "ok", text: t.conflicts.cancelled });
+      if (activeConflictId.current === conflictId) {
+        setBlocks({});
+        setWhole({});
+        setSel(null);
+      }
+      setMessage({ sessionId: conflictId, tone: "ok", text: t.conflicts.cancelled });
     }
   }
 

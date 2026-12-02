@@ -9,7 +9,9 @@ import { AgentIcon } from "./AgentIcon.js";
 import { HistoryFilters } from "./history/HistoryFilters.js";
 
 type Row = WorkbenchHistoryRow & { pinned: boolean };
+type Catalog = { rows: Row[]; limited: boolean; error?: string };
 const sourceOf = ({ title: _title, cwd: _cwd, updatedAt: _at, pinned: _pinned, partial: _partial, ...source }: Row) => source;
+const compareRows = (a: Row, b: Row) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt);
 
 export function TargetHistory({
   target,
@@ -28,39 +30,46 @@ export function TargetHistory({
   const { machineId, spaceId, spaceRevision } = target;
   const [provider, setProvider] = useState<AgentId | "">("");
   const [query, setQuery] = useState("");
-  const catalogScope = JSON.stringify([machineId, spaceId, spaceRevision, provider, connected]);
-  const [catalog, setCatalog] = useState<{ scope: string; rows: Row[] }>();
-  const rows = catalog?.scope === catalogScope ? catalog.rows : undefined;
-  const [catalogError, setCatalogError] = useState<string>();
+  const catalogScope = JSON.stringify([engine.vaultId, machineId, spaceId, spaceRevision]);
+  const [catalog, setCatalog] = useState<{ scope: string; categories: Partial<Record<AgentId | "", Catalog>> }>();
+  const categories = connected && catalog?.scope === catalogScope ? catalog.categories : undefined;
+  const current = categories?.[provider];
   const [reload, setReload] = useState(0);
-  const [limited, setLimited] = useState(false);
   const [selected, setSelected] = useState<string>();
   const launchRequests = useRef(new Map<string, string>());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const entry = rows?.find(({ sourceId }) => sourceId === selected);
+  const entry = current?.rows.find(({ sourceId }) => sourceId === selected);
   const preview = useCapability<WorkbenchHistoryWindow>("homecli.history.read", { source: entry && sourceOf(entry), tail: true }, { enabled: connected && !!entry });
 
   useEffect(() => {
-    setCatalog(undefined);
-    setCatalogError(undefined);
     setSelected(undefined);
-    setLimited(false);
-    if (!connected) return;
+    if (!connected) {
+      setCatalog(undefined);
+      return;
+    }
     const controller = new AbortController();
-    void Promise.allSettled((provider ? [provider] : agentIds).map((id) => engine.call<{ entries: Row[]; limited: boolean }>("homecli.history.list", { machineId, spaceId, spaceRevision, provider: id }, { signal: controller.signal }))).then(
-      (results) => {
-        if (controller.signal.aborted) return;
-        const values = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
-        const failure = results.find((result) => result.status === "rejected");
-        if (failure) setCatalogError(failure.reason instanceof Error ? failure.reason.message : String(failure.reason));
-        setLimited(values.some((value) => value.limited));
-        setCatalog({
-          scope: catalogScope,
-          rows: values.flatMap(({ entries }) => entries).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt)),
-        });
-      },
-    );
+    void Promise.allSettled(
+      (provider ? [provider] : agentIds).map(async (id) => ({
+        id,
+        ...(await engine.call<{ entries: Row[]; limited: boolean }>("homecli.history.list", { machineId, spaceId, spaceRevision, provider: id }, { signal: controller.signal })),
+      })),
+    ).then((results) => {
+      if (controller.signal.aborted) return;
+      const values = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+      const failure = results.find((result) => result.status === "rejected");
+      setCatalog((prior) => {
+        const categories = prior?.scope === catalogScope ? { ...prior.categories } : {};
+        // All providers are read individually, so successful replies can also preview their own category.
+        if (!provider) for (const { id, entries, limited } of values) categories[id] = { rows: [...entries].sort(compareRows), limited };
+        categories[provider] = {
+          rows: values.flatMap(({ entries }) => entries).sort(compareRows),
+          limited: values.some((value) => value.limited),
+          ...(failure && { error: failure.reason instanceof Error ? failure.reason.message : String(failure.reason) }),
+        };
+        return { scope: catalogScope, categories };
+      });
+    });
     return () => controller.abort();
   }, [engine, connected, machineId, spaceId, spaceRevision, provider, reload, catalogScope]);
 
@@ -80,19 +89,19 @@ export function TargetHistory({
   const needle = query.trim().toLocaleLowerCase();
   function renderPanel(category: AgentId | "") {
     const active = category === provider;
-    // The all-provider response already contains the same provider reads. A swipe never starts more.
-    const panelRows = active ? rows : !provider ? rows?.filter((row) => row.provider === category) : undefined;
+    const panel = categories?.[category];
+    const panelRows = panel?.rows;
     const visible = panelRows?.filter((row) => `${row.title} ${row.nativeSessionId} ${row.cwd}`.toLocaleLowerCase().includes(needle));
     return (
       <>
         {!connected ? <p role="status">{machine} 当前离线。</p> : null}
-        {active && (error || catalogError) ? (
+        {active && (error || panel?.error) ? (
           <div role="alert">
-            <p>{error ?? catalogError}</p>
-            {catalogError && <Button onClick={() => setReload(reload + 1)}>重新查询</Button>}
+            <p>{error ?? panel?.error}</p>
+            {panel?.error && <Button onClick={() => setReload(reload + 1)}>重新查询</Button>}
           </div>
         ) : null}
-        {active && rows && limited ? <p role="status">目标资料目录超过此次查询上限。</p> : null}
+        {panel?.limited ? <p role="status">目标资料目录超过此次查询上限。</p> : null}
         {connected && !panelRows ? <p role="status">{active ? "正在扫描会话历史…" : "选择此分类后读取会话。"}</p> : null}
         {visible?.length === 0 ? <p role="status">当前 Space 没有匹配的会话。</p> : null}
         <ul className="homecli-history-rows" aria-busy={connected && !panelRows}>
@@ -126,7 +135,12 @@ export function TargetHistory({
                     await engine.call("homecli.history.pin", { source: sourceOf(entry), pinned }, { write: true });
                     setCatalog((prior) => {
                       if (prior?.scope !== catalogScope) return prior;
-                      return { ...prior, rows: prior.rows.map((row) => (row.sourceId === entry.sourceId ? { ...row, pinned } : row)) };
+                      const categories = { ...prior.categories };
+                      for (const category of ["", entry.provider] as const) {
+                        const panel = categories[category];
+                        if (panel) categories[category] = { ...panel, rows: panel.rows.map((row) => (row.sourceId === entry.sourceId ? { ...row, pinned } : row)) };
+                      }
+                      return { ...prior, categories };
                     });
                   })
                 }

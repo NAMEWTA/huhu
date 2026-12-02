@@ -14,6 +14,7 @@ import { type Host } from "./host-record.js";
 type Directory = z.output<typeof DirectoryView>;
 type Operation = z.input<typeof DirectoryUpdate>["operation"];
 type DirectoryEntry = Directory["hosts"][number];
+export type DirectoryReturnFocus = { groupId: DirectoryEntry["groupId"]; neighbours: string[] };
 type DirectoryDialog = { kind: "create-group"; version: string } | { kind: "move-hosts"; version: string; ids: string[] } | { kind: "rename-group" | "move-group" | "delete-group"; version: string; groupId: string };
 const sortModes = {
   "name-asc": "名称升序",
@@ -45,7 +46,7 @@ export function HostDirectory({
   hosts: Host[];
   statuses: ReadonlyMap<string, ConnectionStatus>;
   directoryRef?: Ref<HTMLElement>;
-  onOpen(host: Host, neighbours: string[]): void;
+  onOpen(host: Host, returnFocus: DirectoryReturnFocus): void;
   onConnect(host: Host): void;
   onFiles(host: Host): void;
   onWorkspace(ids: string[], temporary: boolean): void;
@@ -88,10 +89,7 @@ export function HostDirectory({
       .map(({ hostId }, i) => ({ hostId, i }))
       .filter(({ hostId }) => hostId !== host.id)
       .sort((a, b) => Math.abs(a.i - index) - Math.abs(b.i - index) || b.i - a.i);
-    onOpen(
-      host,
-      neighbours.map(({ hostId }) => hostId),
-    );
+    onOpen(host, { groupId: entry.groupId, neighbours: neighbours.map(({ hostId }) => hostId) });
   }
   const selected = entries.filter(({ hostId }) => checked.has(hostId)).map(({ hostId }) => hostId);
   const selectedPinned = selected.length > 0 && entries.filter(({ hostId }) => checked.has(hostId)).every(({ pinned }) => pinned);

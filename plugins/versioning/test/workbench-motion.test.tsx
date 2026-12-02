@@ -13,6 +13,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 };
 const data = vi.hoisted(() => new Map<string, unknown>());
 const call = vi.hoisted(() => vi.fn(async (_capability: string, _input: unknown): Promise<unknown> => ({ ok: true })));
+const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const CapabilityError = vi.hoisted(
   () =>
     class extends Error {
@@ -27,8 +28,8 @@ const CapabilityError = vi.hoisted(
 vi.mock("@huhu/workbench", () => ({
   CapabilityError,
   useEngine: () => ({ vaultId: "fixture", call }),
-  useQueryClient: () => ({ invalidateQueries: async () => undefined }),
-  useCapability: (name: string) => ({ data: data.get(name), refetch: async () => undefined }),
+  useQueryClient: () => ({ invalidateQueries }),
+  useCapability: (name: string, input?: { path?: string }) => ({ data: data.get(`${name}:${input?.path}`) ?? data.get(name), refetch: async () => undefined }),
 }));
 
 let container: HTMLDivElement;
@@ -38,6 +39,8 @@ beforeEach(() => {
   data.clear();
   call.mockReset();
   call.mockResolvedValue({ ok: true });
+  invalidateQueries.mockReset();
+  invalidateQueries.mockResolvedValue(undefined);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
@@ -176,4 +179,32 @@ test.each(["VERSION_CONFLICT", "INTERNAL"])("会话 A 的晚到 %s 不影响会�
     { sessionId: "A", resolutions: [{ path: "draft.md", whole: "delete" }] },
     { sessionId: "B", resolutions: [{ path: "draft.md", whole: "delete" }] },
   ]);
+});
+
+test.each(["resolve", "cancel"] as const)("会话 A 的 %s 写入成功后，迟到的刷新回执保留 B 的文件与决策", async (action) => {
+  const files = [{ path: "whole.txt", kind: "whole", blocks: 0 }, unit];
+  data.set("conflicts.list", { conflict: { id: "A", files: [unit] } });
+  data.set("conflicts.read:draft.md", { kind: "blocks", segments: [{ kind: "conflict", index: 0, base: "基线", ours: "本地", theirs: "远端" }] });
+  data.set("conflicts.read:whole.txt", { kind: "whole", ours: { exists: true, preview: "本地" }, theirs: { exists: true, preview: "远端" } });
+  let finishRefresh!: () => void;
+  invalidateQueries.mockReturnValueOnce(new Promise<void>((resolve) => (finishRefresh = resolve)));
+  const rerender = () => render(<ConflictView onBack={() => {}} />);
+  await rerender();
+  if (action === "resolve") await click("block-pick-ours");
+  await click(action === "resolve" ? "conflict-apply" : "conflict-cancel");
+  expect(call.mock.calls[0]?.[0]).toBe(`conflicts.${action}`);
+  expect(invalidateQueries).toHaveBeenCalledOnce();
+
+  data.set("conflicts.list", { conflict: { id: "B", files } });
+  await rerender();
+  await click("whole-pick-theirs");
+  await clickButton(button("draft.md"));
+  await click("block-pick-both");
+  expect(button("draft.md").getAttribute("aria-current")).toBe("true");
+  await act(() => finishRefresh());
+  expect(button("draft.md").getAttribute("aria-current")).toBe("true");
+  expect(container.querySelector('[data-testid="block-pick-both"]')?.getAttribute("aria-checked")).toBe("true");
+  expect(container.querySelector('[data-testid="conflict-progress"]')?.textContent).toBe("已选 2 / 2");
+  await clickButton(button("whole.txt"));
+  expect(container.querySelector('[data-testid="whole-pick-theirs"]')?.getAttribute("aria-checked")).toBe("true");
 });

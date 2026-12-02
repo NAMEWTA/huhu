@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { MotionProvider, SORTABLE_LONG_PRESS_MS } from "@huhu/ui";
+import { CrossfadeSwitch, MotionProvider, SORTABLE_LONG_PRESS_MS } from "@huhu/ui";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { HostDirectory } from "../src/ui/HostDirectory.js";
 import { HostImportDialog } from "../src/ui/HostImportDialog.js";
 import { MonitorDashboard } from "../src/ui/MonitorDashboard.js";
 import { ShortcutPanel } from "../src/ui/ShortcutPanel.js";
+import { SshModule } from "../src/ui/SshModule.js";
 import { TerminalHighlightSettings } from "../src/ui/TerminalHighlightSettings.js";
 import { WorkspaceLibrary } from "../src/ui/WorkspaceLibrary.js";
 import type { Host } from "../src/ui/host-record.js";
@@ -16,13 +18,25 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const fixtures = vi.hoisted(() => ({ data: new Map<string, unknown>(), call: vi.fn(async (_cap: string, _input?: unknown): Promise<unknown> => ({ ok: true })) }));
-vi.mock("@huhu/workbench", async (original) => ({
-  ...(await original<typeof import("@huhu/workbench")>()),
-  host: () => ({}),
-  useEngine: () => ({ vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1", token: "fixture" }, call: fixtures.call }),
-  useEngineEvents: () => undefined,
-  useQueryClient: () => ({ invalidateQueries: async () => undefined }),
-  useCapability: (name: string) => ({ data: fixtures.data.get(name), refetch: async () => undefined }),
+vi.mock("@huhu/workbench", async (original) => {
+  const engine = { vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1", token: "fixture" }, call: fixtures.call };
+  const refetch = async () => undefined;
+  const qc = { invalidateQueries: refetch };
+  return {
+    ...(await original<typeof import("@huhu/workbench")>()),
+    host: () => ({}),
+    useEngine: () => engine,
+    useEngineEvents: () => undefined,
+    useQueryClient: () => qc,
+    useCapability: (name: string) => ({ data: fixtures.data.get(name), refetch }),
+  };
+});
+vi.mock("../src/ui/FileWorkspace.js", async (original) => ({
+  ...(await original<typeof import("../src/ui/FileWorkspace.js")>()),
+  AttachedFiles: () => null,
+}));
+vi.mock("../src/ui/SshTerminalWindow.js", () => ({
+  MovableSshTerminal: () => <div data-testid="ssh-pty" />,
 }));
 
 const hosts: Host[] = ["a", "b"].map((id) => ({
@@ -91,6 +105,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
+  removeFakeAnimate();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -103,6 +118,56 @@ async function render(node: ReactNode) {
 }
 const order = () => [...container.querySelectorAll<HTMLElement>("[data-sortable-id]")].map((item) => item.dataset["sortableId"]);
 const handle = () => container.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-handle]')!;
+
+test.each(["full", "reduced"] as const)("切离保活的 SSH 时立即退出模态并保留终端与主机草稿（%s）", async (motion) => {
+  const animations = installFakeAnimate();
+  fixtures.data.set("ssh.hosts.list", hosts);
+  fixtures.data.set("ssh.workspace.runs.list", []);
+  fixtures.data.set("ssh.shells.list", [{ id: "shell", name: "终端", state: "running", hostId: "a" }]);
+  const switchTo = (activeKey: string) =>
+    act(async () =>
+      root.render(
+        <MotionProvider preference={motion}>
+          <CrossfadeSwitch
+            activeKey={activeKey}
+            panes={[
+              { key: "ssh", node: <SshModule active={activeKey === "ssh"} /> },
+              { key: "other", node: <button type="button">新模块</button> },
+            ]}
+          />
+        </MotionProvider>,
+      ),
+    );
+  await switchTo("ssh");
+  await click(button("连接"));
+  fixtures.data.set("ssh.connections.status", [{ state: "connected", hostId: "a", connectionId: "connection" }]);
+  await switchTo("ssh");
+  const terminal = container.querySelector('[data-testid="ssh-pty"]');
+  expect(terminal).not.toBeNull();
+  const modal = () => container.querySelector<HTMLDialogElement>("dialog[open]");
+  await click(button("传输中心"));
+  expect(modal()?.textContent).toContain("传输中心");
+  await switchTo("other");
+  expect(container.querySelector('[data-pane="other"][data-layer="active"]')).not.toBeNull();
+  expect(modal()).toBeNull();
+  if (motion === "full") expect(animations.some(({ target, state }) => target.getAttribute("data-pane") === "ssh" && state === "running")).toBe(true);
+  expect(terminal?.isConnected).toBe(true);
+  await switchTo("ssh");
+  expect(modal()?.textContent).toContain("传输中心");
+  await click(button("完成", modal()!));
+
+  await click(button("新建主机"));
+  const field = modal()!.querySelector<HTMLInputElement>('[name="name"]')!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "未保存主机");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await switchTo("other");
+  expect(modal()).toBeNull();
+  await switchTo("ssh");
+  expect(modal()?.querySelector<HTMLInputElement>('[name="name"]')?.value).toBe("未保存主机");
+  expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+});
 
 function layoutRows() {
   for (const item of container.querySelectorAll<HTMLElement>("[data-sortable-id]")) {

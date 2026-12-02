@@ -18,7 +18,7 @@ import { AuthenticationDialog } from "./AuthenticationDialog.js";
 import { ConnectionProgress, ConnectionWorkspace, type Shell } from "./ConnectionWorkspace.js";
 import { FileWorkspace } from "./FileWorkspace.js";
 import { ForwardingPanel } from "./ForwardingPanel.js";
-import { HostDirectory } from "./HostDirectory.js";
+import { HostDirectory, type DirectoryReturnFocus } from "./HostDirectory.js";
 import { HostEditorDialog, type HostCreateDraft } from "./HostEditorDialog.js";
 import { HostImportDialog } from "./HostImportDialog.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
@@ -119,7 +119,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const [narrow, setNarrow] = useState(false);
   const [directoryHost, setDirectoryHost] = useState<string>();
   const directoryRef = useRef<HTMLElement>(null);
-  const directoryNeighbours = useRef<string[]>([]);
+  const directoryReturnFocus = useRef<DirectoryReturnFocus>(null);
   const [palette, showPalette] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [transfers, showTransfers] = useState(false);
@@ -554,9 +554,23 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         open={Boolean(directoryHost && hosts.some(({ id }) => id === directoryHost))}
         onBack={() => setDirectoryHost(undefined)}
         resolveReturnFocus={() => {
-          const directory = directoryRef.current;
-          const targets = new Map(Array.from(directory?.querySelectorAll<HTMLButtonElement>("[data-host-detail]") ?? [], (button) => [button.dataset.hostDetail, button]));
-          return directoryNeighbours.current.map((id) => targets.get(id)).find(Boolean) ?? directory?.querySelector<HTMLInputElement>('[data-testid="ssh-directory-search"]');
+          const container = directoryRef.current;
+          const origin = directoryReturnFocus.current;
+          if (container && origin) {
+            const sameGroup = new Set(directory.data?.hosts.filter(({ groupId }) => groupId === origin.groupId).map(({ hostId }) => hostId));
+            const targets = new Map<string, HTMLButtonElement>();
+            for (const button of container.querySelectorAll<HTMLButtonElement>("[data-host-detail]")) {
+              const id = button.dataset.hostDetail;
+              if (id && sameGroup.has(id)) targets.set(id, button);
+            }
+            for (const id of origin.neighbours) {
+              const target = targets.get(id);
+              if (target) return target;
+            }
+            const firstInGroup = targets.values().next().value;
+            if (firstInGroup) return firstInGroup;
+          }
+          return container?.querySelector<HTMLInputElement>('[data-testid="ssh-directory-search"]');
         }}
         backLabel="主机目录"
         testId="ssh-directory-detail"
@@ -566,8 +580,8 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
             hosts={hosts}
             statuses={byHost}
             directoryRef={directoryRef}
-            onOpen={(host, neighbours) => {
-              directoryNeighbours.current = neighbours;
+            onOpen={(host, returnFocus) => {
+              directoryReturnFocus.current = returnFocus;
               setDirectoryHost(host.id);
             }}
             onConnect={(host) => void connect(host)}
@@ -865,7 +879,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           </div>
         </main>
       </div>
-      <SlideDrawer open={active && narrow && drawer} onClose={() => setDrawer(false)} title="主机目录" returnFocusRef={drawerButton} testId="ssh-sidebar-drawer" closeLabel="关闭主机目录">
+      <SlideDrawer open={narrow && drawer} onClose={() => setDrawer(false)} title="主机目录" returnFocusRef={drawerButton} testId="ssh-sidebar-drawer" closeLabel="关闭主机目录">
         {sidebar}
       </SlideDrawer>
       <footer className="ssh-module-status">
