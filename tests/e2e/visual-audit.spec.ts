@@ -210,9 +210,9 @@ const tasks = (page: Page) => page.getByTestId("task-list");
 const taskTitle = "123";
 async function taskList(page: Page, seeded = true) {
   if (seeded) {
-    await call(page, "tasks.create", { title: taskTitle, project: "Huhu", due: "2026-12-02", tags: ["发布"] });
-    await call(page, "tasks.create", { title: "复核工作台", project: "Huhu", tags: ["核对"] });
-    const completed = await call<{ id: string; version: string }>(page, "tasks.create", { title: "确认任务分组", project: "个人" });
+    await call(page, "tasks.create", { title: taskTitle, due: "2026-12-02", tags: ["发布"] });
+    await call(page, "tasks.create", { title: "复核工作台", tags: ["核对"] });
+    const completed = await call<{ id: string; version: string }>(page, "tasks.create", { title: "确认任务分组" });
     await call(page, "tasks.setStatus", { id: completed.id, status: "completed", expectedVersion: completed.version });
   }
   await enterModule(page, "任务");

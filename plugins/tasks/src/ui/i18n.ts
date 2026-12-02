@@ -2,6 +2,8 @@ import type { TaskStatus } from "@huhu/contracts";
 
 export const t = {
   title: "任务",
+  folderRoot: "根目录",
+  folderMissing: "分类不存在",
   categories: { all: "全部任务", today: "今日", tomorrow: "明日", week: "未来7天", ended: "已结束" },
   filterNav: "任务筛选",
   tagFilter: "标签",
@@ -61,7 +63,7 @@ export const t = {
     due: "截止日期",
     dueNone: "未设置",
     execution: "执行方式",
-    project: "项目",
+    folder: "分类",
     none: "—",
     content: "任务内容",
     markdown: "Markdown",
@@ -100,9 +102,7 @@ export const t = {
     bodyLabel: "任务内容",
     bodyPlaceholder: "需求、背景、步骤与完成要求…",
     due: "截止日期",
-    project: "项目",
-    projectLabel: "任务项目",
-    projectPlaceholder: "可选项目标签",
+    folder: "分类",
     agent: "派给 Agent",
     space: "工作目录（Space）",
     spaceNone: "选择已有Space",

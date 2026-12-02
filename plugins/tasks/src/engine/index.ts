@@ -1,10 +1,12 @@
 import {
+  CreateTaskFolderSchema,
   ErrorCodeSchema,
   errors,
   ExecutionReceiptAckSchema,
   ExecutionReceiptSchema,
   HuhuError,
   isWorkbenchCaller,
+  MoveTaskFolderSchema,
   PermanentDeletionConfirmation,
   SystemDeletionResult,
   TaskAttentionSchema,
@@ -15,11 +17,15 @@ import {
   TaskDtoSchema,
   TaskExecutionProfileSchema,
   TaskExecutionSchema,
+  TaskFolderIdSchema,
+  TaskFolderTreeSchema,
+  TaskFolderWriteResultSchema,
   TaskPatchSchema,
   TaskMcpToolsSchema,
   TaskStatusSchema,
   TaskTypeSchema,
   TaskWritableSchema,
+  UpdateTaskFolderSchema,
   type TaskAttention,
   type TaskDispatchSummaryQuery,
   type TaskDto,
@@ -58,7 +64,15 @@ export interface TaskQuery extends TaskDispatchSummaryQuery {
 }
 
 const Id = z.object({ id: z.string() });
-const ListInput = z.object({ category: TaskCategorySchema.default("all"), status: z.array(TaskStatusSchema).optional(), type: TaskTypeSchema.optional(), tags: z.array(z.string()).optional(), query: z.string().optional() });
+const ListInput = z.strictObject({
+  category: TaskCategorySchema.default("all"),
+  status: z.array(TaskStatusSchema).optional(),
+  type: TaskTypeSchema.optional(),
+  tags: z.array(z.string()).optional(),
+  query: z.string().optional(),
+  folderId: TaskFolderIdSchema.nullable().optional(),
+  includeDescendants: z.boolean().optional(),
+});
 
 const Versioned = Id.extend({ expectedVersion: z.string() });
 const count = z.int().nonnegative();
@@ -78,6 +92,57 @@ export const taskToolDescriptors = {
     defaultExposed: false,
     input: ListInput,
     output: z.array(TaskDtoSchema),
+  }),
+  foldersList: defineCapabilityDescriptor({
+    name: "tasks.folders.list",
+    plugin: "tasks",
+    title: "列出任务分类",
+    description: "读取分类树、路径、顺序和未完成任务计数。",
+    risk: "normal",
+    scope: "read",
+    exposable: true,
+    defaultExposed: false,
+    input: z.strictObject({}),
+    output: TaskFolderTreeSchema,
+  }),
+  foldersCreate: defineCapabilityDescriptor({
+    name: "tasks.folders.create",
+    plugin: "tasks",
+    title: "新建任务分类",
+    description: "在所选父级下新建分类。",
+    risk: "normal",
+    scope: "write",
+    exposable: false,
+    defaultExposed: false,
+    idempotency: "durable",
+    input: CreateTaskFolderSchema,
+    output: TaskFolderWriteResultSchema,
+  }),
+  foldersUpdate: defineCapabilityDescriptor({
+    name: "tasks.folders.update",
+    plugin: "tasks",
+    title: "编辑任务分类",
+    description: "按版本修改分类名称、外观或同级顺序。",
+    risk: "normal",
+    scope: "write",
+    exposable: false,
+    defaultExposed: false,
+    idempotency: "durable",
+    input: UpdateTaskFolderSchema,
+    output: TaskFolderWriteResultSchema,
+  }),
+  foldersMove: defineCapabilityDescriptor({
+    name: "tasks.folders.move",
+    plugin: "tasks",
+    title: "移动任务分类",
+    description: "按版本移动分类及其子树。",
+    risk: "normal",
+    scope: "write",
+    exposable: false,
+    defaultExposed: false,
+    idempotency: "durable",
+    input: MoveTaskFolderSchema,
+    output: TaskFolderWriteResultSchema,
   }),
   read: defineCapabilityDescriptor({
     name: "tasks.read",
@@ -817,8 +882,35 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
 
   api.defineCapability(
     bindCapability(taskToolDescriptors.list, (_c, i) =>
-      svc.list({ category: i.category, ...(i.status ? { status: i.status } : {}), ...(i.type ? { type: i.type } : {}), ...(i.tags ? { tags: i.tags } : {}), ...(i.query ? { query: i.query } : {}) }),
+      svc.list({
+        category: i.category,
+        ...(i.status ? { status: i.status } : {}),
+        ...(i.type ? { type: i.type } : {}),
+        ...(i.tags ? { tags: i.tags } : {}),
+        ...(i.query ? { query: i.query } : {}),
+        folderId: i.folderId,
+        includeDescendants: i.includeDescendants,
+      }),
     ),
+  );
+  api.defineCapability(bindCapability(taskToolDescriptors.foldersList, () => svc.folderTree()));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.foldersCreate, (context, input) => {
+      if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied("新建任务分类");
+      return svc.folders.create(input, () => context.signal.throwIfAborted());
+    }),
+  );
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.foldersUpdate, (context, input) => {
+      if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied("编辑任务分类");
+      return svc.folders.update(input, () => context.signal.throwIfAborted());
+    }),
+  );
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.foldersMove, (context, input) => {
+      if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied("移动任务分类");
+      return svc.folders.move(input, () => context.signal.throwIfAborted());
+    }),
   );
   api.defineCapability(bindCapability(taskToolDescriptors.read, (_c, i) => svc.read(i.id)));
   api.defineCapability(

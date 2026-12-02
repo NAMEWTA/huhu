@@ -37,6 +37,7 @@ export function TaskDetail({
   onClose,
   onMessage,
   onChanged,
+  onOpenFolder,
   onOpenNotes,
   onOpenAgent,
   onNavigate,
@@ -52,10 +53,12 @@ export function TaskDetail({
   onClose(): void;
   onMessage(m: string): void;
   onChanged(): void;
+  onOpenFolder(id: string | null): void;
   onOpenNotes(): void;
   onOpenAgent(): void;
   onNavigate?: ModuleProps["onNavigate"];
 }) {
+  const problems = task.folderProblem ? [...task.problems, task.folderProblem] : task.problems;
   const [source, setSource] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const agent = task.type === "agent" ? task.execution : null;
@@ -95,13 +98,13 @@ export function TaskDetail({
             ))}
           </div>
         ) : null}
-        {task.problems.length > 0 ? (
+        {problems.length > 0 ? (
           <div role="alert" className="hu-callout danger" data-testid="detail-problems">
             <p>
               <strong>{t.detail.fileProblems}</strong>
             </p>
             <ul>
-              {task.problems.map((p) => (
+              {problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}
             </ul>
@@ -147,8 +150,16 @@ export function TaskDetail({
             </div>
           ) : null}
           <div>
-            <dt>{t.detail.project}</dt>
-            <dd>{task.project ?? t.detail.none}</dd>
+            <dt>{t.detail.folder}</dt>
+            <dd>
+              {task.folderProblem ? (
+                t.folderMissing
+              ) : (
+                <button type="button" className="tasks-tag" onClick={() => onOpenFolder(task.folderId)}>
+                  {task.folderPath.join(" / ") || t.folderRoot}
+                </button>
+              )}
+            </dd>
           </div>
         </dl>
         <div className="hu-tw-content-tabs">

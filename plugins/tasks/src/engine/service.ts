@@ -12,6 +12,7 @@ import {
   type EventType,
   type TaskComment,
   type TaskDto,
+  type TaskFolderTree,
   type TaskMcpTool,
   type TaskOrigin,
   type TaskPatch,
@@ -37,6 +38,8 @@ import {
 import { inCategory, todayIn, type TaskCategory } from "../shared/categories.js";
 import { canonicalJson, inputHash } from "../shared/input.js";
 import { matchesQuery } from "../shared/search.js";
+import { compareTaskOrder } from "../shared/folders.js";
+import { TaskFolders, type TaskFolderSnapshot } from "./folders.js";
 import { WriteQueue } from "./write-queue.js";
 
 export interface TasksDeps {
@@ -70,7 +73,8 @@ type TaskData = {
   tags: string[];
   due: string | null;
   availableAt: string | null;
-  project: string | null;
+  folderId: string | null;
+  order: number;
   origin: TaskOrigin;
   execution: TaskDto["execution"];
   mcpAuthorization?: TaskDto["mcpAuthorization"] | null;
@@ -89,6 +93,7 @@ function executionWithDefault(type: TaskDto["type"], execution: TaskDto["executi
 
 export function agentDispatchBlocker(task: TaskDto): string | undefined {
   if (task.readOnly || task.type !== "agent" || task.status !== "open") return "此任务无法开始新的 Agent 执行";
+  if (task.folderProblem) return task.folderProblem;
   if (task.problems.length) return "任务文件有结构问题";
   if (!task.body.trim()) return "任务内容为空";
   if (!task.execution?.spaceId) return "没有选择工作目录（Space）";
@@ -117,7 +122,7 @@ function taskInputHash(body: string, execution: TaskDto["execution"]): string {
 }
 
 /** 任务文件 → DTO：区段解析、引用解析、不可派发原因都是派生值，不写回文件。 */
-export function toDto(e: Entity, pathKind: TasksDeps["pathKind"] = () => null): TaskDto {
+function toDto(e: Entity, pathKind: TasksDeps["pathKind"], tree: TaskFolderSnapshot): TaskDto {
   const d = e.data as unknown as TaskData;
   const r = parseTaskBody(e.body);
   const body = r.task ?? "";
@@ -137,7 +142,11 @@ export function toDto(e: Entity, pathKind: TasksDeps["pathKind"] = () => null): 
   };
   add(body, "task");
   for (const c of comments) add(c.body, c.id);
+  const folderId = d.folderId ?? null;
+  const folder = folderId === null ? undefined : tree.paths.get(folderId);
+  const folderProblem = folderId !== null && !folder ? `任务的分类不存在（${folderId}）` : null;
   const dispatchBlockers: string[] = [];
+  if (folderProblem) dispatchBlockers.push(folderProblem);
   if (r.problems.length > 0) dispatchBlockers.push("任务文件的结构有问题，见“文件问题”");
   if (d.type === "agent") {
     if (!d.execution) dispatchBlockers.push("缺少执行配置");
@@ -150,20 +159,23 @@ export function toDto(e: Entity, pathKind: TasksDeps["pathKind"] = () => null): 
     if (!body.trim()) dispatchBlockers.push("任务内容为空");
     for (const ref of references.filter((x) => /(^|\/)\.\.(\/|$)/.test(x.path) || x.path.startsWith("/"))) dispatchBlockers.push(`引用越界：${ref.path}`);
   }
-  const editable: TaskWritable = {
+  const editable = {
     title: d.title,
     body,
     type: d.type,
     tags: d.tags ?? [],
     due: d.due ?? null,
     ...(d.availableAt && { availableAt: d.availableAt }),
-    project: d.project ?? null,
+    folderId,
+    order: d.order ?? 0,
     execution: d.execution ?? null,
-  };
+  } satisfies TaskWritable;
   return {
     ...editable,
     ...(d.mcpAuthorization && { mcpAuthorization: d.mcpAuthorization }),
     availableAt: d.availableAt ?? null,
+    folderPath: folder ? [...folder.path] : [],
+    folderProblem,
     id: e.id,
     path: e.path,
     version: e.version,
@@ -189,6 +201,8 @@ export interface ListQuery {
   type?: "human" | "agent";
   tags?: string[];
   query?: string;
+  folderId?: string | null | undefined;
+  includeDescendants?: boolean | undefined;
 }
 
 /** 带区段级重试的条件写：读取最新版本 → 修改区段 → patch(expectedVersion)；版本冲突时重新读取并重新应用，最多 3 次（spec §3.3）。 */
@@ -207,38 +221,59 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 export class TasksService {
   private readonly writes = new WriteQueue();
 
-  constructor(private readonly d: TasksDeps) {}
+  readonly folders: TaskFolders;
+
+  constructor(private readonly d: TasksDeps) {
+    this.folders = new TaskFolders(d.files, d.now, (id, op) => d.publish("entity.changed", { kind: "task-folder", id, op }));
+  }
 
   withTaskWrite<T>(taskId: string, write: () => Promise<T>): Promise<T> {
     return this.writes.run(taskId, write);
   }
 
-  drainWrites(): Promise<void> {
-    return this.writes.drain();
+  async drainWrites(): Promise<void> {
+    await this.folders.drainWrites();
+    await this.writes.drain();
   }
 
   private withRetriedTaskWrite<T>(taskId: string, write: () => Promise<T>): Promise<T> {
     return this.withTaskWrite(taskId, () => withRetry(write));
   }
 
-  private dto(e: Entity): TaskDto {
-    return toDto(e, this.d.pathKind);
+  private dto(e: Entity, tree = this.folders.snapshot()): TaskDto {
+    return toDto(e, this.d.pathKind, tree);
   }
-  private all(): TaskDto[] {
-    return this.d.repo.list("task").map((e) => this.dto(e));
+
+  folderTree(): TaskFolderTree {
+    const tree = this.folders.snapshot();
+    return tree.list(
+      this.d.repo
+        .list("task")
+        .filter(({ data }) => data["status"] === "open")
+        .map(({ data }) => (data as unknown as TaskData).folderId ?? null),
+    );
   }
 
   /** 列表、看板和自动化“选择任务”共用的筛选（标签是“全部匹配”）。 */
   list(q: ListQuery = {}): TaskDto[] {
     const today = todayIn(this.d.zone(), this.d.now());
     const rank: Record<TaskStatus, number> = { open: 0, completed: 1 };
-    return this.all()
+    const tree = this.folders.snapshot();
+    const { folderId } = q;
+    if (folderId !== undefined) tree.assertFolder(folderId);
+    const folderRank = folderId === undefined ? undefined : new Map<string | null, number>([[null, 0], ...tree.ordered.map(({ id }, index): [string, number] => [id, index + 1])]);
+    return this.d.repo
+      .list("task")
+      .map((entity) => this.dto(entity, tree))
+      .filter((t) => folderId === undefined || tree.includes(folderId, t.folderId, q.includeDescendants ?? false))
       .filter((t) => inCategory(t, q.category ?? "all", today))
       .filter((t) => !q.status || q.status.length === 0 || q.status.includes(t.status))
       .filter((t) => !q.type || t.type === q.type)
       .filter((t) => !q.tags || matchesTags(t.tags, normalizeTags(q.tags)))
       .filter((t) => !q.query || matchesQuery(t, q.query))
-      .sort((a, b) => rank[a.status] - rank[b.status] || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.title.localeCompare(b.title));
+      .sort((a, b) =>
+        folderRank ? folderRank.get(a.folderId)! - folderRank.get(b.folderId)! || compareTaskOrder(a, b) : rank[a.status] - rank[b.status] || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.title.localeCompare(b.title),
+      );
   }
 
   read(id: string): TaskDto {
@@ -246,8 +281,16 @@ export class TasksService {
   }
 
   /** 文件级问题列表（健康中心）：旧 schema、无效状态等由仓储按 kind 报告。 */
-  async create(input: TaskWritable, origin: TaskOrigin, reservedId?: string, beforeCommit?: () => void): Promise<TaskDto> {
-    const now = iso(this.d.now());
+  create(input: TaskWritable, origin: TaskOrigin, reservedId?: string, beforeCommit?: () => void): Promise<TaskDto> {
+    const write = () => this.createTask(input, origin, reservedId, beforeCommit);
+    return input.folderId === null ? write() : this.folders.withWrite(write);
+  }
+
+  private async createTask(input: TaskWritable, origin: TaskOrigin, reservedId?: string, beforeCommit?: () => void): Promise<TaskDto> {
+    const tree = this.folders.snapshot();
+    tree.assertFolder(input.folderId);
+    const time = this.d.now();
+    const now = iso(time);
     const data = {
       title: input.title,
       type: input.type,
@@ -256,7 +299,8 @@ export class TasksService {
       tags: input.tags,
       due: input.due,
       availableAt: input.availableAt ? new Date(input.availableAt).toISOString() : null,
-      project: input.project,
+      folderId: input.folderId,
+      order: input.order ?? Math.max(0, time.getTime()),
       origin,
       execution: executionWithDefault(input.type, input.execution),
       inputRevision: 1,
@@ -265,7 +309,7 @@ export class TasksService {
     };
     const e = await this.d.repo.create("task", data, buildTaskBody(input.body), reservedId, beforeCommit);
     this.d.publish("entity.changed", { kind: "task", id: e.id, op: "created" });
-    return this.dto(e);
+    return this.dto(e, tree);
   }
 
   createFromRule({ taskId, ruleId, occurrenceId, title, body, execution }: RuleTemplateTask): Promise<TaskDto> {
@@ -311,41 +355,48 @@ export class TasksService {
     baseEditHash?: string,
     authorize?: (current: TaskDto, type: TaskDto["type"], execution: TaskDto["execution"]) => void | Promise<void>,
   ): Promise<TaskDto> {
-    return this.withRetriedTaskWrite(id, async () => {
-      const entity = this.d.repo.read("task", id);
-      const cur = this.dto(entity);
-      if (cur.version !== expectedVersion) {
-        const sameEdit = baseEditHash === undefined ? baseInputHash === cur.inputHash && Object.keys(patch).every((key) => key === "body" || key === "execution") : baseEditHash === cur.editHash;
-        if (!sameEdit) throw errors.versionConflict(cur.version);
-      }
-      const changes: Record<string, unknown> = { updatedAt: iso(this.d.now()) };
-      if (patch.title !== undefined) changes["title"] = patch.title;
-      if (patch.type !== undefined) changes["type"] = patch.type;
-      if (patch.tags !== undefined) changes["tags"] = normalizeTags(patch.tags);
-      if (patch.due !== undefined) changes["due"] = patch.due;
-      if (patch.availableAt !== undefined) changes["availableAt"] = patch.availableAt === null ? null : new Date(patch.availableAt).toISOString();
-      if (patch.project !== undefined) changes["project"] = patch.project;
-      let nextExec = cur.execution;
-      if (patch.execution !== undefined || (patch.type !== undefined && patch.type !== cur.type)) {
-        const requested = patch.execution === undefined ? cur.execution : patch.execution;
-        const target = requested?.target ?? cur.execution?.target;
-        nextExec = executionWithDefault(patch.type ?? cur.type, requested && target ? { ...requested, target } : requested);
-        changes["execution"] = nextExec;
-      }
-      await authorize?.(cur, patch.type ?? cur.type, nextExec);
-      if (cur.mcpAuthorization && ((patch.type ?? cur.type) !== "agent" || taskInputHash("", nextExec) !== taskInputHash("", cur.execution))) {
-        changes["mcpAuthorization"] = null;
-      }
-      const body = patch.body !== undefined ? replaceTaskSection(entity.body, patch.body) : undefined;
-      const nextBody = body === undefined ? cur.body : (parseTaskBody(body).task ?? "");
-      const inputDidChange = taskInputHash(nextBody, nextExec) !== cur.inputHash;
-      if (inputDidChange) changes["inputRevision"] = cur.inputRevision + 1;
-      const e = await this.d.repo.patch("task", id, changes, cur.version, body);
-      const dto = this.dto(e);
-      this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
-      if (inputDidChange) this.d.publish("task.inputChanged", { taskId: id, inputRevision: dto.inputRevision, inputHash: dto.inputHash });
-      return dto;
-    });
+    const write = () =>
+      this.withRetriedTaskWrite(id, async () => {
+        const entity = this.d.repo.read("task", id);
+        const cur = this.dto(entity);
+        if (cur.version !== expectedVersion) {
+          const sameEdit = baseEditHash === undefined ? baseInputHash === cur.inputHash && Object.keys(patch).every((key) => key === "body" || key === "execution") : baseEditHash === cur.editHash;
+          if (!sameEdit) throw errors.versionConflict(cur.version);
+        }
+        const changes: Record<string, unknown> = { updatedAt: iso(this.d.now()) };
+        if (patch.title !== undefined) changes["title"] = patch.title;
+        if (patch.type !== undefined) changes["type"] = patch.type;
+        if (patch.tags !== undefined) changes["tags"] = normalizeTags(patch.tags);
+        if (patch.due !== undefined) changes["due"] = patch.due;
+        if (patch.availableAt !== undefined) changes["availableAt"] = patch.availableAt === null ? null : new Date(patch.availableAt).toISOString();
+        if (patch.folderId !== undefined) {
+          this.folders.snapshot().assertFolder(patch.folderId);
+          changes["folderId"] = patch.folderId;
+          if (patch.folderId !== cur.folderId && patch.order === undefined) changes["order"] = Math.max(0, this.d.now().getTime());
+        }
+        if (patch.order !== undefined) changes["order"] = patch.order;
+        let nextExec = cur.execution;
+        if (patch.execution !== undefined || (patch.type !== undefined && patch.type !== cur.type)) {
+          const requested = patch.execution === undefined ? cur.execution : patch.execution;
+          const target = requested?.target ?? cur.execution?.target;
+          nextExec = executionWithDefault(patch.type ?? cur.type, requested && target ? { ...requested, target } : requested);
+          changes["execution"] = nextExec;
+        }
+        await authorize?.(cur, patch.type ?? cur.type, nextExec);
+        if (cur.mcpAuthorization && ((patch.type ?? cur.type) !== "agent" || taskInputHash("", nextExec) !== taskInputHash("", cur.execution))) {
+          changes["mcpAuthorization"] = null;
+        }
+        const body = patch.body !== undefined ? replaceTaskSection(entity.body, patch.body) : undefined;
+        const nextBody = body === undefined ? cur.body : (parseTaskBody(body).task ?? "");
+        const inputDidChange = taskInputHash(nextBody, nextExec) !== cur.inputHash;
+        if (inputDidChange) changes["inputRevision"] = cur.inputRevision + 1;
+        const e = await this.d.repo.patch("task", id, changes, cur.version, body);
+        const dto = this.dto(e);
+        this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
+        if (inputDidChange) this.d.publish("task.inputChanged", { taskId: id, inputRevision: dto.inputRevision, inputHash: dto.inputHash });
+        return dto;
+      });
+    return patch.folderId !== undefined || patch.order !== undefined ? this.folders.withWrite(write) : write();
   }
 
   async authorizeMcp(id: string, expectedVersion: string, tools: TaskMcpTool[], signal: AbortSignal): Promise<TaskDto> {
@@ -410,7 +461,7 @@ export class TasksService {
         tags: cur.tags,
         due: cur.due,
         availableAt: cur.availableAt ?? null,
-        project: cur.project,
+        folderId: cur.folderId,
         execution: cur.execution,
       },
       origin,

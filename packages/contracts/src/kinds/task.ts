@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DateOnly, IsoTime, dateLike } from "./common.js";
 import { TaskMcpAuthorizationSchema } from "../mcp-routing.js";
+import { TaskFolderIdSchema, TaskOrderSchema } from "../task-folder.js";
 import { normalizeTags } from "../tags.js";
 
 export const TASK_SCHEMA_VERSION = 3;
@@ -78,7 +79,7 @@ const TaskHeaderSchema = z.object({
 });
 
 export const TaskFrontmatterSchema = z
-  .object({
+  .looseObject({
     huhu: TaskHeaderSchema,
     title: z.string().min(1).max(200),
     /** 没有默认值：缺失即文件错误。 */
@@ -88,7 +89,8 @@ export const TaskFrontmatterSchema = z
     tags: z.preprocess(normalizeTags, z.array(z.string())).default([]),
     due: dateLike(DateOnly).nullable().default(null),
     availableAt: dateLike(z.iso.datetime()).nullable().default(null),
-    project: z.string().nullable().default(null),
+    folderId: TaskFolderIdSchema.nullable().default(null),
+    order: TaskOrderSchema.default(0),
     origin: TaskOriginSchema,
     execution: TaskExecutionSchema.nullable().default(null),
     mcpAuthorization: TaskMcpAuthorizationSchema.nullable().optional(),
@@ -96,7 +98,8 @@ export const TaskFrontmatterSchema = z
     createdAt: dateLike(IsoTime),
     updatedAt: dateLike(IsoTime),
   })
-  .refine(taskCompletionMatches, taskCompletionIssue);
+  .refine(taskCompletionMatches, taskCompletionIssue)
+  .refine((data) => !Object.hasOwn(data, "project"), { path: ["project"], message: "任务文件包含已移除的分类字段 project" });
 export type TaskFrontmatter = z.infer<typeof TaskFrontmatterSchema>;
 
 export const TaskAttentionSchema = z.object({

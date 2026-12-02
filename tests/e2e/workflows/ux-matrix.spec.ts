@@ -243,7 +243,7 @@ async function knowledge({ app, page, vault }: Desktop, save: Checkpoint) {
 }
 
 async function tasks({ page }: Desktop, save: Checkpoint) {
-  const { id } = await call<{ id: string }>(page, "tasks.create", { title: recordTitle, due: "2026-12-02", project: "Huhu", tags: ["发布", "核对"] });
+  const { id } = await call<{ id: string }>(page, "tasks.create", { title: recordTitle, due: "2026-12-02", tags: ["发布", "核对"] });
   await enter(page, "任务");
   const list = page.getByTestId("task-list");
   const row = list.getByTestId("task-row").filter({ hasText: recordTitle });

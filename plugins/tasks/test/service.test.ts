@@ -4,6 +4,7 @@ import path from "node:path";
 import type { TaskOrigin, TaskWritable } from "@huhu/contracts";
 import { OperationLog, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test } from "vitest";
+import { TaskFolders } from "../src/engine/folders.js";
 import { TasksService } from "../src/engine/service.js";
 
 const dirs: string[] = [];
@@ -36,7 +37,7 @@ function setup(nowIso = "2026-11-10T12:00:00Z", over: { hasDispatchOccupancy?: (
 }
 const desktop: TaskOrigin = { kind: "desktop" };
 const agentExec = { spaceId: "space-1", provider: "codex", model: null, effort: null, fast: false };
-const w = (over: Partial<TaskWritable> = {}): TaskWritable => ({ title: "A", type: "human", body: "", tags: [], due: null, project: null, execution: null, ...over });
+const w = (over: Partial<TaskWritable> = {}): TaskWritable => ({ title: "A", type: "human", body: "", tags: [], due: null, folderId: null, execution: null, ...over });
 
 describe("TasksService（schema 3）", () => {
   test("A01/ACC-TK-01 创建 agent 任务：status=open，frontmatter 与 <task> 区段符合模型，不启动任何进程", async () => {
@@ -178,9 +179,10 @@ describe("TasksService（schema 3）", () => {
 
   test("分类与搜索；排序：未完成、已完成，再按截止日", async () => {
     const { svc } = setup();
-    const mk = (title: string, due: string | null, project: string | null = null) => svc.create(w({ title, due, project }), desktop);
+    const { folder } = await svc.folders.create({ parentId: null, name: "HUHU" });
+    const mk = (title: string, due: string | null, folderId: string | null = null) => svc.create(w({ title, due, folderId }), desktop);
     await mk("今天的", "2026-11-10");
-    await mk("后天的", "2026-11-12", "HUHU");
+    await mk("后天的", "2026-11-12", folder.id);
     await mk("下月的", "2026-12-20");
     await mk("无期限", null);
     expect(svc.list({ category: "today" }).map((t) => t.title)).toEqual(["今天的"]);
@@ -191,6 +193,136 @@ describe("TasksService（schema 3）", () => {
     await svc.setStatus(t.id, "completed", t.version);
     expect(svc.list({ category: "ended" })).toHaveLength(1);
     expect(svc.list({ status: ["open"] })).toHaveLength(3);
+  });
+
+  test("新建空夹和同名子夹，改名与跨级移动立即刷新路径、计数、查询和标签", async () => {
+    const { svc, root } = setup();
+    const make = async (parentId: string | null, name: string) => (await svc.folders.create({ parentId, name })).folder;
+    const work = await make(null, "  工作  ");
+    const home = await make(null, "家庭");
+    const site = await make(work.id, "网站");
+    const otherSite = await make(home.id, "网站");
+    expect(svc.folderTree()).toMatchObject({
+      root: { id: null, openCount: 0 },
+      folders: [
+        { id: work.id, path: ["工作"], directOpenCount: 0, openCount: 0 },
+        { id: site.id, path: ["工作", "网站"], openCount: 0 },
+        { id: home.id, path: ["家庭"], openCount: 0 },
+        { id: otherSite.id, path: ["家庭", "网站"], openCount: 0 },
+      ],
+    });
+    const first = await svc.create(w({ title: "改版", type: "agent", execution: agentExec, body: "预览稿", tags: ["交付", "本周"], folderId: site.id }), desktop);
+    const second = await svc.create(w({ title: "备份", tags: ["交付"], folderId: otherSite.id }), desktop);
+    const unsorted = await svc.create(w({ title: "根待办" }), desktop);
+    await svc.addComment(first.id, { id: "original", at: "2026-11-10T12:01:00Z", source: "human", body: "保留评论" });
+    expect(svc.list({ folderId: null }).map(({ id }) => id)).toEqual([unsorted.id]);
+    expect(svc.list({ folderId: work.id })).toEqual([]);
+    expect(svc.list({ folderId: work.id, includeDescendants: true }).map(({ id }) => id)).toEqual([first.id]);
+    expect(
+      svc
+        .list({ tags: ["交付"] })
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([first.id, second.id].sort());
+    expect(svc.list({ tags: ["交付", "本周"] }).map(({ id }) => id)).toEqual([first.id]);
+    expect(svc.list({ query: "工作 网站 预览" }).map(({ id }) => id)).toEqual([first.id]);
+    expect(svc.folderTree()).toMatchObject({
+      root: { directOpenCount: 1, openCount: 3 },
+      folders: [
+        { id: work.id, directOpenCount: 0, openCount: 1 },
+        { id: site.id, directOpenCount: 1, openCount: 1 },
+        { id: home.id, directOpenCount: 0, openCount: 1 },
+        { id: otherSite.id, directOpenCount: 1, openCount: 1 },
+      ],
+    });
+    await svc.folders.update({ id: site.id, expectedVersion: site.version, patch: { name: "网站改版", color: "FB7C05", icon: "code" } });
+    const { folder: renamed } = await svc.folders.update({ id: work.id, expectedVersion: work.version, patch: { name: "设计" } });
+    await svc.folders.move({ id: work.id, expectedVersion: renamed.version, parentId: home.id });
+    expect(svc.read(first.id)).toMatchObject({ folderPath: ["家庭", "设计", "网站改版"] });
+    expect(svc.list({ query: "家庭 改版 预览" }).map(({ id }) => id)).toEqual([first.id]);
+    expect(svc.folderTree().folders.find(({ id }) => id === home.id)).toMatchObject({ openCount: 2, directOpenCount: 0 });
+
+    const current = svc.read(first.id);
+    const moved = await svc.update(first.id, current.version, { folderId: home.id, order: 1 });
+    expect(moved).toMatchObject({ id: first.id, path: first.path, inputRevision: first.inputRevision, inputHash: first.inputHash, folderPath: ["家庭"], order: 1, comments: [{ id: "original" }] });
+    expect(readFileSync(path.join(root, first.path), "utf8")).toContain(`folderId: ${home.id}`);
+    expect(svc.folderTree().folders.find(({ id }) => id === home.id)).toMatchObject({ openCount: 2, directOpenCount: 1 });
+    const closed = await svc.setStatus(first.id, "completed", moved.version);
+    expect(closed.folderId).toBe(home.id);
+    expect(svc.folderTree().folders.find(({ id }) => id === home.id)).toMatchObject({ openCount: 1, directOpenCount: 0 });
+  });
+
+  test("排序锚点与显式顺序保持同级顺序，任务同值按 ID 排序", async () => {
+    const { svc } = setup();
+    const { folder: a } = await svc.folders.create({ parentId: null, name: "A" });
+    const { folder: b } = await svc.folders.create({ parentId: null, name: "B", placement: { beforeId: a.id } });
+    expect(svc.folderTree().folders.map(({ id }) => id)).toEqual([b.id, a.id]);
+    await svc.folders.update({ id: b.id, expectedVersion: b.version, patch: { placement: { order: 5 } } });
+    expect(svc.folderTree().folders.map(({ id }) => id)).toEqual([a.id, b.id]);
+    const a1 = await svc.create(w({ title: "倒数", folderId: a.id, order: 8 }), desktop);
+    const a2 = await svc.create(w({ title: "原序一", folderId: a.id, order: 1 }), desktop);
+    const a3 = await svc.create(w({ title: "原序二", folderId: a.id, order: 1 }), desktop);
+    expect(svc.list({ folderId: a.id }).map(({ id }) => id)).toEqual([...[a2.id, a3.id].sort(), a1.id]);
+    await svc.update(a1.id, a1.version, { order: 0 });
+    expect(svc.list({ folderId: a.id })[0]?.id).toBe(a1.id);
+  });
+
+  test("并发互移至多一项成功，重新读盘仍无环或孤儿", async () => {
+    const { svc, root } = setup();
+    const { folder: a } = await svc.folders.create({ parentId: null, name: "A" });
+    const { folder: b } = await svc.folders.create({ parentId: null, name: "B" });
+    const another = new TaskFolders(
+      new VaultFiles(root),
+      () => new Date(),
+      () => undefined,
+    );
+    const results = await Promise.allSettled([svc.folders.move({ id: a.id, expectedVersion: a.version, parentId: b.id }), another.move({ id: b.id, expectedVersion: b.version, parentId: a.id })]);
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    const tree = another.snapshot();
+    expect(tree.ordered).toHaveLength(2);
+    expect(tree.ordered[0]?.parentId).toBeNull();
+    expect(tree.ordered[1]?.parentId).toBe(tree.ordered[0]?.id);
+    expect(tree.paths.get(tree.ordered[1]!.id)?.path).toHaveLength(2);
+  });
+
+  test("拒绝空名、分隔符、重名、移动到后代、无效外观及只读写入", async () => {
+    const { svc, root } = setup();
+    for (const name of ["  ", "工作/网站", "工作\\网站"]) {
+      expect(() => svc.folders.create({ parentId: null, name })).toThrow();
+    }
+    const { folder: work } = await svc.folders.create({ parentId: null, name: "工作" });
+    const { folder: site } = await svc.folders.create({ parentId: work.id, name: "网站" });
+    await expect(svc.folders.create({ parentId: null, name: " 工作 " })).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    for (const parentId of [work.id, site.id, "missing"]) {
+      await expect(svc.folders.move({ id: work.id, expectedVersion: work.version, parentId })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    }
+    await expect(svc.folders.create({ parentId: null, name: "未知颜色", color: "#123" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(svc.folders.create({ parentId: null, name: "未知图标", icon: "invalid" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    const readonly = new TaskFolders(
+      new VaultFiles(root, undefined, true),
+      () => new Date(),
+      () => undefined,
+    );
+    await expect(readonly.create({ parentId: null, name: "只读" })).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+    await expect(readonly.update({ id: work.id, expectedVersion: work.version, patch: { name: "只读" } })).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+    await expect(readonly.move({ id: site.id, expectedVersion: site.version, parentId: null })).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+  });
+
+  test("悬空分类保留任务与问题原因，含旧字段的文件按 schema 问题保留", async () => {
+    const { svc, repo, root } = setup();
+    const task = await svc.create(w(), desktop);
+    const file = path.join(root, task.path);
+    const text = readFileSync(file, "utf8");
+    const dangling = text.replace("folderId: null", "folderId: missing");
+    writeFileSync(file, dangling);
+    expect(svc.read(task.id)).toMatchObject({ folderId: "missing", folderPath: [], folderProblem: expect.stringContaining("missing") });
+    expect(svc.list({ folderId: null, includeDescendants: true })).toEqual([]);
+    await expect(svc.create(w({ folderId: "missing" }), desktop)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    const oldField = text.replace("folderId: null", "project: 工作");
+    writeFileSync(file, oldField);
+    expect(svc.list()).toEqual([]);
+    expect(repo.problemList()).toContainEqual(expect.objectContaining({ path: task.path, code: "INVALID_SCHEMA" }));
+    expect(readFileSync(file, "utf8")).toBe(oldField);
   });
 
   test("ACC-TK-08 外部把 status 改为 completed 后列表反映", async () => {

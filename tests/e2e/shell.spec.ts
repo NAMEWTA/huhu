@@ -3255,7 +3255,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
   if (!failed && cleanupFailures.length) throw new Error(`自动化夹具清理失败：${cleanupFailures.join("、")}`);
 });
 
-test("任务界面：分类计数、搜索、新建对话框（截止日 / 项目 / Agent 执行）、列表 / 看板 / 月历、详情面板、编辑与删除", async () => {
+test("任务界面：分类计数、搜索、新建对话框（截止日 / 分类 / Agent 执行）、列表 / 看板 / 月历、详情面板、编辑与删除", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   const today = new Date();
@@ -3264,14 +3264,15 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 项�
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await call(page, "tasks.folders.create", { parentId: null, name: "工作" });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     const editor = page.getByTestId("task-editor");
 
-    // 新建 1：今天到期 + 项目
+    // 新建今天到期的分类任务。
     await page.getByTestId("task-new").click();
     await editor.getByLabel("任务名称").fill("写周报");
     await fillDate(editor.getByTestId("task-due"), todayStr);
-    await editor.getByLabel("任务项目").fill("工作");
+    await editor.getByLabel("分类", { exact: true }).selectOption({ label: "工作" });
     await editor.getByTestId("task-body").locator(".ProseMirror").fill("整理本周完成的事项");
     await page.getByTestId("task-save").click();
     await expect(page.getByTestId("task-detail")).toContainText("写周报"); // 保存后自动打开详情
@@ -3309,7 +3310,7 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 项�
     await expect(page.getByTestId("task-count")).toHaveText("1 件任务");
     await page.getByRole("button", { name: /^全部任务/ }).click();
 
-    // 搜索（标题 / 正文 / 项目）
+    // 搜索标题、正文和分类路径。
     await page.getByTestId("task-search").fill("咖啡");
     await expect(page.getByTestId("task-row")).toHaveCount(1);
     await page.getByTestId("task-search").fill("工作");

@@ -208,10 +208,22 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
   shortcut(program.command("notes").description("笔记").command("list"), "notes.list", () => ({}));
   const tasks = program.command("tasks").description("任务");
   shortcut(
-    tasks.command("list").option("--category <c>", "all|today|tomorrow|week|ended").option("--status <s>", "open|completed（可用逗号分隔多个）").option("--type <t>", "human|agent").option("--tag <tags>", "标签，逗号分隔，全部匹配"),
+    tasks
+      .command("list")
+      .option("--category <c>", "all|today|tomorrow|week|ended")
+      .option("--status <s>", "open|completed（可用逗号分隔多个）")
+      .option("--type <t>", "human|agent")
+      .option("--tag <tags>", "标签，逗号分隔，全部匹配")
+      .option("--query <text>", "搜索标题、正文和分类路径")
+      .option("--folder-id <id>", "限定分类")
+      .addOption(new Option("--root", "限定根目录").conflicts("folderId"))
+      .option("--include-descendants", "包含所选分类的子孙"),
     "tasks.list",
     (o) => ({
       ...(o["category"] ? { category: o["category"] } : {}),
+      ...(o["root"] ? { folderId: null } : o["folderId"] ? { folderId: o["folderId"] } : {}),
+      ...(o["includeDescendants"] ? { includeDescendants: true } : {}),
+      ...(o["query"] ? { query: o["query"] } : {}),
       ...(o["status"]
         ? {
             status: String(o["status"])
@@ -231,7 +243,11 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
         : {}),
     }),
   );
-  shortcut(tasks.command("create").requiredOption("--title <t>").option("--due <date>"), "tasks.create", (o) => ({ title: o["title"], ...(o["due"] ? { due: o["due"] } : {}) }));
+  shortcut(tasks.command("create").requiredOption("--title <t>").option("--due <date>").option("--folder-id <id>", "归入指定分类，默认根目录"), "tasks.create", (o) => ({
+    title: o["title"],
+    ...(o["due"] ? { due: o["due"] } : {}),
+    ...(o["folderId"] ? { folderId: o["folderId"] } : {}),
+  }));
   tasks
     .command("status <id> <status>")
     .description("将任务设为 open 或 completed")

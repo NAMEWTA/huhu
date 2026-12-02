@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import type { Settings, TaskDto } from "@huhu/contracts";
 import { Badge, EmptyState, IconButton, Segmented } from "@huhu/ui";
 import { CapabilityError, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
@@ -81,7 +82,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
               <div className="hu-flex-fill tasks-home-widget-task">
                 <strong>{task.title}</strong>
                 <span>
-                  {task.project ?? "个人任务"}
+                  {task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot}
                   {task.due ? ` · ${task.due}` : ""}
                 </span>
               </div>

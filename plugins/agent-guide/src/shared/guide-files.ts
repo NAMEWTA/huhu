@@ -79,6 +79,10 @@ metadata:
 
 \`huhu tasks list --status open --json\`
 
+有权限时用 \`huhu call tasks.folders.list --input-json '{}' --json\` 获取分类 ID。
+查询时可用 \`--folder-id <id>\` 选择分类，加 \`--include-descendants\` 纳入子分类。用 \`--root\` 只看根目录。
+用 \`huhu tasks create --title <标题> --folder-id <id>\` 归入已有分类。分类路径可用 \`--query\` 搜索。
+
 \`huhu inbox capture --title "想法" --json\`
 
 任意公开能力使用统一命令：

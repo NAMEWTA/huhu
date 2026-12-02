@@ -19,6 +19,8 @@ import {
   type PlanWrite,
   type TaskDispatchSummary,
   type TaskDto,
+  type TaskFolderTree,
+  type TaskFolderWriteResult,
 } from "@huhu/contracts";
 import { executionReceiptIdentity } from "@huhu/contracts/execution-receipt/engine";
 import { importPackage, machineId, VaultFiles, versionOf } from "@huhu/vault";
@@ -143,14 +145,66 @@ function tempVault() {
   return dir;
 }
 
-async function call<T = unknown>(engine: RunningEngine, capability: string, input: unknown, token = engine.rendererToken, idempotencyKey = randomUUID()) {
+async function call<T = unknown>(engine: RunningEngine, capability: string, input: unknown, token = engine.rendererToken, idempotencyKey = randomUUID(), intentKey?: string) {
   const response = await fetch(`http://127.0.0.1:${engine.port}/api/v1/call`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey }),
+    body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey, intentKey }),
   });
   return (await response.json()) as { ok: boolean; data: T; error?: { code: string; details?: Record<string, unknown> } };
 }
+
+test("分类创建意图跨 Engine 重启重放，版本、权限与旧字段校验走正常能力入口", async () => {
+  const root = tempVault();
+  let engine = await start(root, true);
+  const intentKey = randomUUID();
+  const create = (input: object) => call<TaskFolderWriteResult>(engine, "tasks.folders.create", input, engine.rendererToken, randomUUID(), intentKey);
+  const input = { parentId: null, name: "工作" };
+  const saved = await create(input);
+  expect(saved).toMatchObject({ ok: true, data: { folder: { name: "工作", parentId: null }, treeVersion: expect.any(String) } });
+  await stop(engine);
+  engine = await start(root);
+  expect(await create(input)).toEqual(saved);
+  expect(await create({ ...input, name: "其他" })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
+  const list = () => call<TaskFolderTree>(engine, "tasks.folders.list", {});
+  expect(await list()).toMatchObject({ data: { folders: [{ id: saved.data.folder.id, openCount: 0 }] } });
+  const { folder, treeVersion } = saved.data;
+  const { data: child } = await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: folder.id, name: "网站" });
+  expect(await call(engine, "tasks.folders.update", { id: folder.id, expectedVersion: folder.version, expectedTreeVersion: treeVersion, patch: { name: "不应写入" } })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await call(engine, "tasks.folders.move", { id: child.folder.id, expectedVersion: "stale", parentId: null })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  const withIntent = (capability: string, payload: unknown) => {
+    const key = randomUUID();
+    return () => call<TaskFolderWriteResult>(engine, capability, payload, engine.rendererToken, randomUUID(), key);
+  };
+  const update = withIntent("tasks.folders.update", { id: folder.id, expectedVersion: folder.version, patch: { color: "teal" } });
+  const updated = await update();
+  expect(updated).toMatchObject({ ok: true, data: { folder: { color: "teal" } } });
+  expect(await update()).toEqual(updated);
+  const move = withIntent("tasks.folders.move", { id: child.folder.id, expectedVersion: child.folder.version, parentId: folder.id });
+  const moved = await move();
+  expect(moved).toMatchObject({ ok: true, data: { folder: { parentId: folder.id } } });
+  expect(await move()).toEqual(moved);
+  expect(await call(engine, "tasks.folders.create", input, engine.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+  expect(await call(engine, "tasks.create", { title: "退役字段", project: "工作" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  const created = await call<TaskDto>(engine, "tasks.create", { title: "归类待办", folderId: child.folder.id });
+  expect(created).toMatchObject({ ok: true, data: { folderPath: ["工作", "网站"] } });
+  expect(await call(engine, "tasks.update", { id: created.data.id, expectedVersion: created.data.version, patch: { project: null } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await call(engine, "tasks.list", { project: "工作" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await call(engine, "tasks.list", { folderId: folder.id, includeDescendants: true })).toMatchObject({ ok: true, data: [{ id: created.data.id }] });
+  expect(await call(engine, "tasks.list", { folderId: folder.id })).toMatchObject({ ok: true, data: [] });
+  await stop(engine);
+  engine = await start(root, false, true);
+  expect(await list()).toMatchObject({
+    ok: true,
+    data: {
+      folders: [
+        { id: folder.id, openCount: 1 },
+        { id: child.folder.id, directOpenCount: 1 },
+      ],
+    },
+  });
+  expect(await call(engine, "tasks.folders.move", { id: child.folder.id, expectedVersion: moved.data.folder.version, parentId: null })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+});
 
 test("旧 inputHash 不能覆盖读取后从 Markdown 修改的可写字段", { timeout: 30_000 }, async () => {
   const engine = await start(tempVault(), true);
@@ -190,7 +244,7 @@ test("完整编辑请求合并评论与区段外的 Markdown 字节", { timeout:
     id: task.id,
     expectedVersion: task.version,
     baseEditHash: task.editHash,
-    patch: { title: task.title, type: task.type, body: "更新正文", tags: ["已编辑"], due: task.due, project: task.project, execution: task.execution },
+    patch: { title: task.title, type: task.type, body: "更新正文", tags: ["已编辑"], due: task.due, folderId: task.folderId, execution: task.execution },
   });
   expect(result).toMatchObject({ ok: true, data: { body: "更新正文", tags: ["已编辑"], inputRevision: 2, comments: [{ body: "保存前到达的评论" }] } });
   const saved = readFileSync(file);

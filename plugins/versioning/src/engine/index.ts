@@ -50,6 +50,7 @@ export function guardRestoredContent(relInput: string, restored: string, current
   if (rel.startsWith("Tasks/")) {
     const old = parseFrontmatter(restored).data;
     if ((old["huhu"] as { schema?: number } | undefined)?.schema !== TASK_SCHEMA_VERSION) throw errors.invalidInput(`任务历史版本需要 schema ${TASK_SCHEMA_VERSION} 才能恢复`);
+    if (Object.hasOwn(old, "project")) throw errors.invalidInput("无法恢复含旧分类字段的任务文件");
     if (!current) return restored;
     const cur = parseFrontmatter(current).data;
     const withMeta = patchFrontmatter(restored, { status: cur["status"], completedAt: cur["completedAt"] ?? null, origin: cur["origin"] });

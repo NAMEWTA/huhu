@@ -59,7 +59,7 @@ test("ACC-WB-05 首页“我的任务”勾选：待推进任务数减少，任�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    const t = await call("tasks.create", { title: "首页勾选", body: "", due: null, project: null, type: "human", tags: [] });
+    const t = await call("tasks.create", { title: "首页勾选", body: "", due: null, type: "human", tags: [] });
     expect(t.ok).toBe(true);
     await page.reload(); // 首页数据在挂载时取：重新载入后一定包含刚创建的任务（CI 上事件刷新的时机不稳）
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -105,7 +105,7 @@ test("W05-W06 旧看板任务卡保留独立筛选、时区与布局，冲突后
     expect(calendarDate(east)).not.toBe(calendarDate(west));
     expect((await call("settings.update", { patch: { dateTime: { zone: east } } })).ok).toBe(true);
     const create = async (title: string, due: string) => {
-      const task = await call("tasks.create", { title, due, body: "", project: null, type: "human", tags: [] });
+      const task = await call("tasks.create", { title, due, body: "", type: "human", tags: [] });
       expect(task.ok).toBe(true);
       return task.data as { id: string; version: string };
     };
@@ -412,7 +412,7 @@ test("ACC-TK-11 看板：把卡片拖到“已完成”列等同于改状态为�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    await call("tasks.create", { title: "拖拽任务", type: "human", body: "", due: null, project: null, tags: [] });
+    await call("tasks.create", { title: "拖拽任务", type: "human", body: "", due: null, tags: [] });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     await page.getByTestId("task-views").getByRole("tab", { name: "看板" }).click();
     await expect(page.getByTestId("board-open").getByTestId("board-card")).toHaveCount(1);
@@ -1830,7 +1830,6 @@ test("AU03 任务提醒：通知定位原发生及来源任务，并标为已读
       title: "到点提醒任务",
       body: "",
       due: null,
-      project: null,
       type: "human",
     });
     expect(t.ok).toBe(true);
@@ -2031,7 +2030,7 @@ test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案 / �
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
     await call("notes.create", { name: "分组测试笔记" });
-    await call("tasks.create", { title: "分组测试任务", body: "", due: null, project: null, type: "human", tags: [] });
+    await call("tasks.create", { title: "分组测试任务", body: "", due: null, type: "human", tags: [] });
     await expect.poll(async () => ((await call("vault.search", { query: "分组测试" })).data as { hits: unknown[] }).hits.length).toBeGreaterThanOrEqual(2);
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("combobox", { name: "搜索模块、命令和内容" }).fill("分组测试");
@@ -2310,7 +2309,7 @@ test("知识库：详情“关联”显示关联任务；笔记菜单“保存�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
     const note = (await call("notes.create", { name: "关联笔记" })).data as { path: string; id: string };
-    await call("tasks.create", { title: "引用这篇笔记的任务", body: `参考 [[${note.path}]]`, due: null, project: null, type: "human", tags: [] });
+    await call("tasks.create", { title: "引用这篇笔记的任务", body: `参考 [[${note.path}]]`, due: null, type: "human", tags: [] });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeItem(page, "关联笔记").click();
     await page.getByRole("button", { name: "文档详情" }).first().click();
@@ -2432,12 +2431,11 @@ test("F6 / Shift+F6 在功能栏、模块侧栏、内容之间循环焦点", asy
   }
 });
 
-test("Combobox：任务“项目”可从已有项目中搜索选择，也可直接输入新项目；版本历史“当前文件”可搜索", async () => {
+test("版本历史的当前文件可通过 Combobox 搜索", async () => {
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    for (const project of ["工作", "家庭"]) await call("tasks.create", { title: `任务-${project}`, body: "", due: null, project, type: "human", tags: [] });
     await call("notes.create", { name: "甲笔记" });
     await call("notes.create", { name: "乙笔记" });
     await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
@@ -2447,21 +2445,6 @@ test("Combobox：任务“项目”可从已有项目中搜索选择，也可直
     await expect(page.getByRole("listbox", { name: "当前文件" }).getByRole("option")).toHaveText(["乙笔记.md"]);
     await page.getByRole("listbox", { name: "当前文件" }).getByRole("option", { name: "乙笔记.md" }).click();
     await expect(file).toHaveValue("乙笔记.md");
-    await page.getByRole("button", { name: "任务", exact: true }).first().click();
-    await page.getByTestId("task-new").click();
-    const editor = page.getByTestId("task-editor");
-    const project = editor.getByRole("combobox", { name: "任务项目", exact: true });
-    await project.click();
-    await expect(page.getByRole("listbox", { name: "任务项目" }).getByRole("option")).toHaveCount(2);
-    await project.fill("家");
-    await expect(page.getByRole("listbox", { name: "任务项目" }).getByRole("option")).toHaveText(["家庭"]);
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
-    await expect(project).toHaveValue("家庭");
-    await project.fill("全新项目");
-    await expect(page.getByText("按回车使用“全新项目”")).toBeVisible();
-    await page.keyboard.press("Enter");
-    await expect(project).toHaveValue("全新项目");
   } finally {
     await close();
   }

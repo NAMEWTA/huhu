@@ -15,6 +15,10 @@
     "commands": ["tasks.new"],
     "capabilities": [
       "tasks.list",
+      "tasks.folders.list",
+      "tasks.folders.create",
+      "tasks.folders.update",
+      "tasks.folders.move",
       "tasks.read",
       "tasks.create",
       "tasks.agent.create",

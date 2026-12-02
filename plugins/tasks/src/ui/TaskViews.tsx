@@ -43,6 +43,7 @@ function TaskRow({
   onOpen,
   onEdit,
   onDelete,
+  onOpenFolder,
 }: {
   task: TaskDto;
   previewStatus: TaskStatus | undefined;
@@ -53,11 +54,13 @@ function TaskRow({
   onOpen(): void;
   onEdit(): void;
   onDelete(): void;
+  onOpenFolder(id: string): void;
 }) {
   const agent = task.type === "agent";
   const complete = (previewStatus ?? task.status) === "completed";
   const attention = task.comments.filter((comment) => comment.source === "agent" && comment.ask).length;
-  const meta = task.due || agent || task.project || task.tags.length > 0 || task.references.length > 0;
+  const folder = task.folderPath.join(" / ");
+  const meta = task.due || agent || folder || task.folderProblem || task.tags.length > 0 || task.references.length > 0;
   return (
     <li className={`tasks-task-row${selected ? " selected" : ""}${complete ? " is-completed" : ""}`} data-task-id={task.id} data-testid="task-row">
       <TaskCompletion task={task} status={previewStatus} pending={pending} onStatus={onStatus} />
@@ -67,7 +70,7 @@ function TaskRow({
         {attention > 0 ? <span className="tasks-attention">{t.attention(attention)}</span> : null}
       </button>
       {meta ? (
-        <div className="tasks-row-meta" title={[task.due, agent && t.agent, task.project, ...task.tags.map((tag) => `#${tag}`), task.references.length && t.resourceCount(task.references.length)].filter(Boolean).join(" · ")}>
+        <div className="tasks-row-meta" title={[task.due, agent && t.agent, folder, ...task.tags.map((tag) => `#${tag}`), task.references.length && t.resourceCount(task.references.length)].filter(Boolean).join(" · ")}>
           {task.due ? (
             <time className="tasks-due" dateTime={task.due} data-overdue={isOverdue(task, today) || undefined}>
               <CalendarDays size={12} aria-hidden />
@@ -80,7 +83,12 @@ function TaskRow({
               {t.agent}
             </Badge>
           ) : null}
-          {task.project ? <Badge>{task.project}</Badge> : null}
+          {task.folderId && folder ? (
+            <button type="button" className="tasks-tag" onClick={() => onOpenFolder(task.folderId!)}>
+              {folder}
+            </button>
+          ) : null}
+          {task.folderProblem ? <Badge tone="warning">{t.folderMissing}</Badge> : null}
           {task.tags.slice(0, 2).map((tag) => (
             <span key={tag} className="tasks-tag" data-testid="task-tag">
               {tag}
@@ -118,12 +126,14 @@ export function TaskTable({
   onOpen,
   onEdit,
   onDelete,
+  onOpenFolder,
 }: ViewProps & {
   previewStatus(task: TaskDto): TaskStatus | undefined;
   today: string;
   loading: boolean;
   onEdit(task: TaskDto): void;
   onDelete(task: TaskDto): void;
+  onOpenFolder(id: string): void;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<TaskStatus>>(() => new Set());
   const id = useId();
@@ -182,6 +192,7 @@ export function TaskTable({
                   onOpen={() => onOpen(task)}
                   onEdit={() => onEdit(task)}
                   onDelete={() => onDelete(task)}
+                  onOpenFolder={onOpenFolder}
                 />
               ))}
             </ul>

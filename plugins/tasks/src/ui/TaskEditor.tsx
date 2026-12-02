@@ -1,7 +1,9 @@
+import type { TaskFolderTree } from "@huhu/contracts";
+import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
-import { Button, CalendarDateField, Combobox, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
+import { Button, CalendarDateField, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
 import { host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { FileText, FolderOpen, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
@@ -104,7 +106,7 @@ function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { fie
 }
 
 /** 新建与编辑共用表单。名称和正文在左栏，计划与执行配置在右栏。 */
-export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task: TaskDto | null; initial?: Partial<TaskDraft>; projects: string[]; onClose(): void; onSaved(saved: TaskDto): void }) {
+export function TaskEditor({ task, initial, folders, onClose, onSaved }: { task: TaskDto | null; initial?: Partial<TaskDraft>; folders: TaskFolderTree["folders"]; onClose(): void; onSaved(saved: TaskDto): void }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {});
@@ -113,6 +115,7 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
   const [tagInput, setTagInput] = useState("");
   const composingTag = useRef(false);
   const titleId = useId();
+  const folderFieldId = useId();
   const spaceId = useId();
   const providerId = useId();
   const targetId = useId();
@@ -288,17 +291,11 @@ export function TaskEditor({ task, initial, projects, onClose, onSaved }: { task
         <>
           <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
           <div className="hu-field-row">
-            <Field label={t.editor.project}>
-              <Combobox
-                label={t.editor.projectLabel}
-                value={draft.project}
-                onChange={(value) => set("project", value)}
-                options={projects.map((value) => ({ value }))}
-                placeholder={t.editor.projectPlaceholder}
-                allowCustom
-                emptyText="还没有项目，直接输入新的项目名"
-                testId="task-project"
-              />
+            <Field label={t.editor.folder} htmlFor={folderFieldId}>
+              <Select id={folderFieldId} value={draft.folderId ?? ""} onChange={(event) => set("folderId", event.currentTarget.value || null)} data-testid="task-folder">
+                {draft.folderId && !folders.some(({ id }) => id === draft.folderId) ? <option value={draft.folderId}>分类不存在</option> : null}
+                <FolderOptions folders={folders} />
+              </Select>
             </Field>
             <Field label={t.editor.type}>
               <Select aria-label={t.editor.type} value={draft.type} onChange={(event) => set("type", event.target.value === "agent" ? "agent" : "human")} data-testid="task-type">

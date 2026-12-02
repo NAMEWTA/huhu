@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { TaskDto } from "../../../packages/contracts/src/index.js";
+import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -11,7 +11,7 @@ test("U04 完成原位停留、撤销恢复未完成、到期写入并可重开"
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));
     const created = await call<TaskDto>(page, "tasks.create", { title: "核对发布说明" });
     for (let index = 1; index <= 7; index++) {
-      await call(page, "tasks.create", { title: `候选任务 ${index}`, due: "2026-12-02", project: "Huhu", tags: ["发布", "核对"] });
+      await call(page, "tasks.create", { title: `候选任务 ${index}`, due: "2026-12-02", tags: ["发布", "核对"] });
     }
     const read = () => call<TaskDto>(page, "tasks.read", { id: created.id });
     await openTasks(page);
@@ -248,6 +248,60 @@ test("P03 键盘完成与只读行", async () => {
     // 标题仍打开详情。
     await row.getByRole("button", { name: "打开任务 键盘完成个人任务" }).click();
     await expect(page.getByTestId("task-detail")).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
+test("多级分类与任务移动", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const createFolder = async (parentId: string | null, name: string) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId, name })).folder;
+    const work = await createFolder(null, "工作");
+    await createFolder(null, "资料库");
+    const site = await createFolder(work.id, "网站");
+    const draft = await createFolder(site.id, "草稿");
+    const task = await call<TaskDto>(page, "tasks.create", { title: "核对网站预览", folderId: site.id, tags: ["本周"] });
+    const read = () => call<TaskDto>(page, "tasks.read", { id: task.id });
+    await openTasks(page);
+    const filter = page.getByTestId("task-folder-filter");
+    await expect(filter.getByRole("option", { name: "工作 / 网站 / 草稿 · 0" })).toHaveCount(1);
+    await filter.selectOption({ label: "工作 · 1" });
+    const row = page.getByTestId("task-list").getByTestId("task-row").filter({ hasText: task.title });
+    await expect(row.getByRole("button", { name: "工作 / 网站" })).toBeVisible();
+    await row.getByRole("button", { name: `打开任务 ${task.title}` }).click();
+    await page.getByTestId("detail-edit").click();
+    await page.getByTestId("task-folder").selectOption({ label: "工作 / 网站 / 草稿" });
+    await page.getByTestId("task-save").click();
+    await expect.poll(read).toMatchObject({ id: task.id, path: task.path, folderId: draft.id, inputRevision: task.inputRevision, inputHash: task.inputHash });
+    await expect(row.getByRole("button", { name: "工作 / 网站 / 草稿" })).toBeVisible();
+    const detail = page.getByTestId("task-detail");
+    await expect(detail.getByRole("button", { name: "工作 / 网站 / 草稿" })).toBeVisible();
+    await detail.getByRole("button", { name: "关闭任务详情" }).click();
+
+    await page.getByRole("button", { name: "编辑分类", exact: true }).click();
+    const edit = page.getByRole("dialog", { name: "编辑分类" });
+    await edit.getByLabel("分类名称").fill("团队");
+    await edit.getByLabel("颜色").selectOption("teal");
+    await edit.getByLabel("图标").selectOption("briefcase");
+    await edit.getByRole("button", { name: "保存分类" }).click();
+    await expect(row.getByRole("button", { name: "团队 / 网站 / 草稿" })).toBeVisible();
+
+    await filter.selectOption({ label: "团队 / 网站 · 1" });
+    await page.getByRole("button", { name: "移动分类", exact: true }).click();
+    const move = page.getByRole("dialog", { name: "移动分类" });
+    await move.getByLabel("父级分类").selectOption({ label: "资料库" });
+    await move.getByRole("button", { name: "保存分类" }).click();
+    await expect(row.getByRole("button", { name: "资料库 / 网站 / 草稿" })).toBeVisible();
+    await filter.selectOption({ label: "团队 · 0" });
+    await expect(row).toHaveCount(0);
+    await filter.selectOption({ label: "资料库 · 1" });
+    await expect(row.getByRole("button", { name: "资料库 / 网站 / 草稿" })).toBeVisible();
+    const tree = await call<TaskFolderTree>(page, "tasks.folders.list", {});
+    expect(tree.folders.find(({ id }) => id === work.id)).toMatchObject({ name: "团队", color: "teal", icon: "briefcase", openCount: 0 });
+    expect(tree.folders.find(({ id }) => id === draft.id)).toMatchObject({ directOpenCount: 1, openCount: 1 });
+    expect(await read()).toMatchObject({ id: task.id, path: task.path, folderPath: ["资料库", "网站", "草稿"] });
   } finally {
     await close();
   }

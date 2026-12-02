@@ -83,7 +83,7 @@ export class EventLog {
   }
 }
 
-const ENTITY_LABEL: Record<string, string> = { task: "任务", note: "笔记", archive: "档案", capture: "收件箱", "automation-rule": "自动化规则" };
+const ENTITY_LABEL: Record<string, string> = { task: "任务", "task-folder": "任务分类", note: "笔记", archive: "档案", capture: "收件箱", "automation-rule": "自动化规则" };
 const OP_LABEL: Record<string, string> = { created: "已创建", deleted: "已删除" }; // “更新”太频繁（笔记自动保存、任务勾选另有记录），不进日志
 const PLUGIN_STATE: Record<string, string> = { active: "已启用", disabled: "已停用", failed: "出错" };
 const RUN_STATE: Record<string, [string, EventTone]> = { succeeded: ["已完成", "success"], failed: ["失败", "error"], cancelled: ["已取消", "neutral"], waiting_input: ["在等你回答", "neutral"], unknown: ["结果无法确认", "error"] };

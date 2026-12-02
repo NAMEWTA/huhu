@@ -56,13 +56,14 @@ describe("纳入范围（ACC-VS-06）", () => {
     expect(classify("Wiki/page.md", DEFAULT_SYNC.exclude).include).toBe(true);
   });
   test("Markdown/附件与白名单内的 .huhu 文件纳入；runtime/cache/drafts/operations/claims/history 跳过", () => {
-    for (const p of ["笔记/a.md", "img/x.png", ".huhu/vault.json", ".huhu/settings.json", ".huhu/notes/identities.json", ".huhu/ssh/known_hosts"]) expect(classify(p, []).include, p).toBe(true);
+    for (const p of ["笔记/a.md", "img/x.png", ".huhu/vault.json", ".huhu/settings.json", ".huhu/notes/identities.json", ".huhu/ssh/known_hosts", ".huhu/tasks/folders.json"]) expect(classify(p, []).include, p).toBe(true);
     for (const p of [
       ".huhu/runtime/m/engine.json",
       ".huhu/cache/x",
       ".huhu/drafts/note.json",
       ".huhu/operations/op.json",
       ".huhu/automations/claims/k.json",
+      ".huhu/tasks/dispatches/k.json",
       ".huhu/history/git/HEAD",
       ".huhu/ui/state.json",
       ".huhu/safe/keyring.json",

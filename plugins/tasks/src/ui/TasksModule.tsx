@@ -1,10 +1,12 @@
-import { matchesTags, type TaskDto, type TaskStatus } from "@huhu/contracts";
+import { matchesTags, type TaskDto, type TaskFolderTree, type TaskStatus } from "@huhu/contracts";
 import { Banner, Button, EmptyState, IconButton, PageLayout, SearchBox, Segmented, Select, WorkbenchToaster } from "@huhu/ui";
 import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
-import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, List, ListTodo, Plus, Tag, Workflow } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, FolderPlus, List, ListTodo, Plus, Tag, Workflow } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { categoryCount, inCategory, weekRange, type TaskCategory } from "../shared/categories.js";
 import { useTaskToday } from "./useTaskToday.js";
+import { compareTaskOrder, folderScope } from "../shared/folders.js";
+import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
 import { matchesQuery } from "../shared/search.js";
 import { t } from "./i18n.js";
 import { TaskDetail } from "./TaskDetail.js";
@@ -14,6 +16,7 @@ import { TASK_STATUS_FEEDBACK, useTaskStatusChanges } from "./useTaskStatusChang
 
 const CATEGORIES: TaskCategory[] = ["all", "today", "tomorrow", "week", "ended"];
 type View = "list" | "board" | "calendar";
+const EMPTY_FOLDERS: TaskFolderTree["folders"] = [];
 type EditorState = { mode: "new"; due?: string } | { mode: "edit"; task: TaskDto } | null;
 
 /**
@@ -38,7 +41,10 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
   const engine = useEngine();
   const qc = useQueryClient();
   const { data, isLoading, error } = useCapability<TaskDto[]>("tasks.list", { category: "all" });
-  const vault = useCapability<{ name: string }>("vault.info", {});
+  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
+  const folderQuery = useCapability<TaskFolderTree>("tasks.folders.list");
+  const tree = folderQuery.data;
+  const folders = tree?.folders ?? EMPTY_FOLDERS;
   const [category, setCategory] = useState<TaskCategory>("all");
   const [view, setView] = useState<View>(() => {
     try {
@@ -52,7 +58,8 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
   const [tagFilter, setTagFilter] = useState<string[]>([]); // 标签筛选：全部匹配；空表示不限
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all");
   const [typeFilter, setTypeFilter] = useState<TaskDto["type"] | "">("");
-  const [projectFilter, setProjectFilter] = useState("");
+  const [folderFilter, setFolderFilter] = useState<string | null>();
+  const [folderEdit, setFolderEdit] = useState<FolderEdit | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorState>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
@@ -70,6 +77,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
   const tasks = useMemo(() => data ?? [], [data]);
   const pending = new Set([...changes.values()].filter((change) => change.write).map((change) => change.task.id));
   const previewStatus = (task: TaskDto) => changes.get(task.id)?.next;
+  const scope = useMemo(() => (folderFilter === undefined ? undefined : folderScope(folders, folderFilter, folderFilter !== null)), [folderFilter, folders]);
   const visible = tasks.filter((task) => {
     const status = task.status;
     return (
@@ -78,7 +86,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
       matchesTags(task.tags, tagFilter) &&
       (statusFilter === "all" || status === statusFilter) &&
       (!typeFilter || task.type === typeFilter) &&
-      (!projectFilter || task.project === projectFilter)
+      (!scope || scope.has(task.folderId))
     );
   });
   const allTags = useMemo(() => {
@@ -87,7 +95,11 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
     return [...count.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [tasks]);
   const selected = tasks.find((x) => x.id === selectedId) ?? null;
-  const projects = useMemo(() => [...new Set(tasks.map((x) => x.project).filter((p): p is string => !!p))].sort(), [tasks]);
+  const selectedFolder = folders.find(({ id }) => id === folderFilter);
+  if (scope) {
+    const rank = new Map<string | null, number>([[null, 0], ...folders.map(({ id }, index): [string, number] => [id, index + 1])]);
+    visible.sort((a, b) => (rank.get(a.folderId) ?? 0) - (rank.get(b.folderId) ?? 0) || compareTaskOrder(a, b));
+  }
   const key = queryKey(engine.vaultId, "tasks.list", { category: "all" });
 
   const chooseView = (v: View) => {
@@ -130,6 +142,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
           <CheckCircle2 size={16} aria-hidden />
           <strong>{t.title}</strong>
           <IconButton icon={Plus} label={t.create} onClick={() => setEditor({ mode: "new" })} />
+          <IconButton icon={FolderPlus} label="新建分类" disabled={!tree || vault.data?.readOnly} onClick={() => setFolderEdit({ mode: "create", parentId: folderFilter ?? null })} />
         </div>
         <p className="tasks-vault-name">{vault.data?.name ?? ""}</p>
         <nav aria-label={t.filterNav}>
@@ -221,14 +234,25 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
                 <option value="human">个人待办</option>
                 <option value="agent">Agent 任务</option>
               </Select>
-              {projects.length > 0 || projectFilter ? (
-                <Select aria-label="项目" value={projectFilter} onChange={(event) => setProjectFilter(event.currentTarget.value)}>
-                  <option value="">全部项目</option>
-                  {projectFilter && !projects.includes(projectFilter) && <option value={projectFilter}>{projectFilter}</option>}
-                  {projects.map((project) => (
-                    <option key={project}>{project}</option>
-                  ))}
-                </Select>
+              <Select
+                aria-label="分类"
+                value={folderFilter === undefined ? "" : JSON.stringify(folderFilter)}
+                onChange={(event) => setFolderFilter(event.currentTarget.value ? (JSON.parse(event.currentTarget.value) as string | null) : undefined)}
+                data-testid="task-folder-filter"
+              >
+                <option value="">全部分类</option>
+                <option value="null">根目录</option>
+                {folders.map(({ id, path, openCount }) => (
+                  <option key={id} value={JSON.stringify(id)}>
+                    {path.join(" / ")} · {openCount}
+                  </option>
+                ))}
+              </Select>
+              {selectedFolder && !vault.data?.readOnly ? (
+                <>
+                  <Button onClick={() => setFolderEdit({ mode: "edit", folder: selectedFolder })}>编辑分类</Button>
+                  <Button onClick={() => setFolderEdit({ mode: "move", folder: selectedFolder })}>移动分类</Button>
+                </>
               ) : null}
             </>
           }
@@ -264,7 +288,10 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
         >
           {failure ? <Banner tone="danger">{failure}</Banner> : null}
           {error ? <Banner tone="danger">{String(error)}</Banner> : null}
-          {view === "list" ? <TaskTable {...viewProps} previewStatus={previewStatus} loading={isLoading} today={today} onStatus={(task, status) => changeStatus(task, status, true)} onEdit={editTask} onDelete={setDeleting} /> : null}
+          {folderQuery.error ? <Banner tone="danger">{folderQuery.error.message}</Banner> : null}
+          {view === "list" ? (
+            <TaskTable {...viewProps} previewStatus={previewStatus} loading={isLoading} today={today} onStatus={(task, status) => changeStatus(task, status, true)} onEdit={editTask} onDelete={setDeleting} onOpenFolder={setFolderFilter} />
+          ) : null}
           {view === "board" && (isLoading ? <p role="status">{t.loading}</p> : visible.length ? <TaskBoard {...viewProps} /> : <EmptyState icon={ListTodo} title={t.noMatches} />)}
           {view === "calendar" ? <TaskCalendar tasks={visible} today={today} onOpen={open} /> : null}
         </PageLayout>
@@ -291,6 +318,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
           previewStatus={previewStatus(selected)}
           onStatus={(task, status) => changeStatus(task, status, true)}
           onChanged={() => void refresh()}
+          onOpenFolder={setFolderFilter}
           onOpenNotes={() => onNavigate?.("notes")}
           onOpenAgent={() => onNavigate?.("homecli")}
           onNavigate={onNavigate}
@@ -304,12 +332,25 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
           onMessage={setFailure}
         />
       ) : null}
+      {tree && folderEdit ? (
+        <TaskFolderEditor
+          edit={folderEdit}
+          tree={tree}
+          onClose={() => setFolderEdit(null)}
+          onSaved={(id) => {
+            if (folderEdit.mode === "create") setFolderFilter(id);
+            setFolderEdit(null);
+            void folderQuery.refetch();
+            void refresh();
+          }}
+        />
+      ) : null}
       {editor ? (
         <TaskEditor
           key={editor.mode === "edit" ? `edit:${editor.task.id}` : "new"}
           task={editor.mode === "edit" ? editor.task : null}
-          initial={editor.mode === "new" && editor.due ? { due: editor.due } : {}}
-          projects={projects}
+          initial={editor.mode === "new" ? { ...(editor.due && { due: editor.due }), folderId: folderFilter ?? null } : {}}
+          folders={folders}
           onClose={() => setEditor(null)}
           onSaved={(saved) => {
             setEditor(null);

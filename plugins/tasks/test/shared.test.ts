@@ -2,6 +2,19 @@ import { createRequire } from "node:module";
 import { describe, expect, test } from "vitest";
 import { categoryCount, inCategory, inputChanged, inputHash, isOverdue, processingKey, todayIn, weekRange } from "../src/shared/index.js";
 
+import { FOLDER_COLORS, FOLDER_ICONS, folderColorHex, isFolderIcon, normalizeFolderColor, parseFolderHex } from "../src/shared/folder-look.js";
+
+test("分类外观采用 14 色与 40 图标，自定义色归一为 #rrggbb", () => {
+  expect(new Set(FOLDER_COLORS.map(([id]) => id)).size).toBe(14);
+  expect(new Set(FOLDER_ICONS.map(([id]) => id)).size).toBe(40);
+  for (const [id, , hex] of FOLDER_COLORS) expect(folderColorHex(id)).toBe(hex);
+  for (const [id] of FOLDER_ICONS) expect(isFolderIcon(id)).toBe(true);
+  expect(isFolderIcon("unknown")).toBe(false);
+  expect(normalizeFolderColor(" FF320B ")).toBe("#ff320b");
+  expect(parseFolderHex("#ABCDEF")).toBe("#abcdef");
+  expect(normalizeFolderColor("#abc")).toBeNull();
+});
+
 const T = "2026-11-10";
 const t = (due: string | null, completed = false) => ({ due, status: completed ? ("completed" as const) : ("open" as const) });
 

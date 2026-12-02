@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TaskAvailableAtSchema, taskCompletionIssue, taskCompletionMatches, TaskExecutionSchema, TaskOriginSchema, TaskStatusSchema, TaskTypeSchema } from "../kinds/task.js";
 import { TaskMcpAuthorizationSchema } from "../mcp-routing.js";
+import { TaskFolderIdSchema, TaskOrderSchema } from "../task-folder.js";
 import { normalizeTags } from "../tags.js";
 
 export const TaskCategorySchema = z.enum(["all", "today", "tomorrow", "week", "ended"]);
@@ -44,7 +45,10 @@ export const TaskDtoSchema = z
     tags: z.array(z.string()),
     due: z.string().nullable(),
     availableAt: z.iso.datetime().nullable().optional(),
-    project: z.string().nullable(),
+    folderId: TaskFolderIdSchema.nullable(),
+    order: TaskOrderSchema,
+    folderPath: z.array(z.string()),
+    folderProblem: z.string().nullable(),
     origin: TaskOriginSchema,
     execution: TaskExecutionSchema.nullable(),
     mcpAuthorization: TaskMcpAuthorizationSchema.optional(),
@@ -77,7 +81,8 @@ const TaskFields = z.strictObject({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable(),
   availableAt: TaskAvailableAtSchema.nullable().optional(),
-  project: z.string().nullable(),
+  folderId: TaskFolderIdSchema.nullable(),
+  order: TaskOrderSchema.optional(),
   execution: TaskExecutionSchema.nullable(),
 });
 
@@ -86,7 +91,7 @@ export const TaskWritableSchema = TaskFields.extend({
   body: TaskFields.shape.body.default(""),
   tags: TaskFields.shape.tags.default([]),
   due: TaskFields.shape.due.default(null),
-  project: TaskFields.shape.project.default(null),
+  folderId: TaskFields.shape.folderId.default(null),
   execution: TaskFields.shape.execution.default(null),
 });
 export type TaskWritable = z.infer<typeof TaskWritableSchema>;

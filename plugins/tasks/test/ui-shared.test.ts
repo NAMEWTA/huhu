@@ -23,8 +23,8 @@ describe("月历", () => {
 });
 
 describe("搜索", () => {
-  test("多个词都要命中；标题、正文、项目都参与；不区分大小写", () => {
-    const t = { title: "写周报", body: "整理 Notes", project: "工作" };
+  test("多个词都要命中；标题、正文、分类路径都参与；不区分大小写", () => {
+    const t = { title: "写周报", body: "整理 Notes", folderPath: ["工作", "周报"] };
     expect(matchesQuery(t, "")).toBe(true);
     expect(matchesQuery(t, "周报 工作")).toBe(true);
     expect(matchesQuery(t, "notes")).toBe(true);
@@ -60,10 +60,10 @@ describe("@ 引用候选搜索", () => {
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft } from "../src/shared/draft.js";
 
 describe("编辑表单", () => {
-  test("human 任务：标题必填；保存内容裁掉首尾空白，项目为空存 null，不带执行配置", () => {
+  test("human 任务：标题必填；保存内容裁掉首尾空白，根目录存 null，不带执行配置", () => {
     expect(validateDraft(emptyDraft())).toEqual(["title"]);
-    const w = draftToWritable(emptyDraft({ title: "  买菜 ", project: " ", tags: ["#家务", "家务"] }));
-    expect(w).toMatchObject({ title: "买菜", type: "human", project: null, execution: null, tags: ["家务"] });
+    const w = draftToWritable(emptyDraft({ title: "  买菜 ", tags: ["#家务", "家务"] }));
+    expect(w).toMatchObject({ title: "买菜", type: "human", folderId: null, execution: null, tags: ["家务"] });
   });
   test("agent 任务必须有 Space 和 CLI", () => {
     expect(validateDraft(emptyDraft({ title: "x", type: "agent" }))).toEqual(["space", "provider"]);
@@ -90,7 +90,10 @@ describe("编辑表单", () => {
       tags: ["周报"],
       due: "2026-11-12",
       availableAt: "2026-11-11T22:30:42.000Z",
-      project: "工作",
+      folderId: "folder-work",
+      order: 1,
+      folderPath: ["工作"],
+      folderProblem: null,
       origin: { kind: "desktop" },
       execution: { spaceId: "s", provider: "codex", model: null, effort: null, fast: false },
       inputRevision: 1,
@@ -112,7 +115,7 @@ describe("编辑表单", () => {
       tags: ["周报"],
       due: "2026-11-12",
       availableAt: task.availableAt,
-      project: "工作",
+      folderId: "folder-work",
       execution: { spaceId: "s", provider: "codex" },
     });
   });

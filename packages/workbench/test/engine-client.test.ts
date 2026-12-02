@@ -508,6 +508,16 @@ describe("查询失效", () => {
     expect(qc.getQueryState(queryKey("vault-b", "tasks.list"))?.isInvalidated).toBe(false);
   });
 
+  test("分类变更刷新同 Vault 的分类树、任务列表和任务详情", async () => {
+    const qc = new QueryClient();
+    const affected = [queryKey("vault-a", "tasks.folders.list"), queryKey("vault-a", "tasks.list"), queryKey("vault-a", "tasks.read", { id: "task-1" })];
+    const other = [queryKey("vault-b", "tasks.folders.list"), queryKey("vault-a", "notes.list")];
+    for (const key of [...affected, ...other]) qc.setQueryData(key, []);
+    await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "task-folder", id: "folder-1", op: "updated" } });
+    for (const key of affected) expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
+    for (const key of other) expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
+  });
+
   test("Agent 目录变动刷新当前 Vault 的计划可用性与提供者，运行历史保持缓存", async () => {
     const qc = new QueryClient();
     const affected = ["homecli.runtime.settings.get", "homecli.runtime.catalog.detect", "automations.plans.list", "automations.plans.read", "automations.plans.summary"];

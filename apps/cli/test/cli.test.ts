@@ -445,6 +445,18 @@ describe("CLI", () => {
     const reopened = await run1("tasks", "status", id, "open");
     expect(reopened.code).toBe(0);
     expect(reopened.out.data).toMatchObject({ id, status: "open", completedAt: null });
+    const createFolder = async (name: string, parentId: string | null) => {
+      const result = await e.dispatcher.call("desktop", { capability: "tasks.folders.create", input: { name, parentId }, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error(result.error.message);
+      return (result.data as { folder: { id: string } }).folder.id;
+    };
+    const parent = await createFolder("工作", null);
+    const folderId = await createFolder("站点", parent);
+    expect(await run1("tasks", "create", "--title", "部署清单", "--folder-id", folderId)).toMatchObject({ code: 0, out: { data: { folderId, folderPath: ["工作", "站点"] } } });
+    expect(await run1("tasks", "list", "--folder-id", parent)).toMatchObject({ code: 0, out: { data: [] } });
+    expect(await run1("tasks", "list", "--folder-id", parent, "--include-descendants", "--query", "工作 部署")).toMatchObject({ code: 0, out: { data: [{ title: "部署清单" }] } });
+    expect(await run1("tasks", "list", "--root")).toMatchObject({ code: 0, out: { data: [{ id, folderId: null }] } });
     // 不可开放的能力永远不能被网关开放
     const bad = await fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
       method: "POST",

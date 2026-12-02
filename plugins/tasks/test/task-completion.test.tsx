@@ -21,7 +21,10 @@ const base: TaskDto = {
   completedAt: null,
   tags: ["发布"],
   due: "2026-12-02",
-  project: "Huhu",
+  folderId: "folder-huhu",
+  order: 0,
+  folderPath: ["Huhu"],
+  folderProblem: null,
   origin: { kind: "desktop" },
   execution: null,
   inputRevision: 1,
@@ -41,7 +44,21 @@ let root: ReturnType<typeof createRoot>;
 
 async function render(tasks: TaskDto[], pending: string[] = []) {
   await act(async () =>
-    root.render(<TaskTable tasks={tasks} pending={new Set(pending)} selectedId={null} previewStatus={() => undefined} today="2026-12-01" loading={false} onStatus={onStatus} onOpen={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />),
+    root.render(
+      <TaskTable
+        tasks={tasks}
+        pending={new Set(pending)}
+        selectedId={null}
+        previewStatus={() => undefined}
+        today="2026-12-01"
+        loading={false}
+        onStatus={onStatus}
+        onOpen={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onOpenFolder={vi.fn()}
+      />,
+    ),
   );
 }
 

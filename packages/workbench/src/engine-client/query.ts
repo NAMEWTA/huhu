@@ -6,6 +6,7 @@ export const queryKey = (vaultId: string, capability: string, input: unknown = {
 
 const ENTITY_CAPS: Record<string, string[]> = {
   task: ["tasks.", "automations.plans."],
+  "task-folder": ["tasks."],
   "task-run": ["tasks.", "automations.plans."],
   "task-follow-up": ["automations.followUps.get", "automations.plans."],
   "automation-rule": ["automations.list", "automations.read", "automations.plans."],
