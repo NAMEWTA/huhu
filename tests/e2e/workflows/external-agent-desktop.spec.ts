@@ -87,8 +87,7 @@ async function mcpTool({ page, baseUrl }: Desktop): Promise<Tool> {
 
 async function openTask(page: Page, title: string) {
   await page.getByRole("button", { name: "任务", exact: true }).first().click();
-  await page.getByRole("button", { name: /^全部任务/ }).click();
-  await page.getByTestId("task-views").getByRole("tab", { name: "列表" }).click();
+  await page.getByTestId("task-search").fill(title);
   await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
   return page.getByTestId("task-detail");
 }

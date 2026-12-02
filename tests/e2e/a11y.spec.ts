@@ -45,16 +45,16 @@ test("axe：每个模块主页面没有 serious / critical 违规", async () => 
   }
 });
 
-test("axe：命令面板与快速捕获对话框", async () => {
+test("axe：顶栏搜索与快速捕获对话框", async () => {
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.keyboard.press("ControlOrMeta+K");
-    await expect(page.getByTestId("command-palette")).toBeVisible();
+    await expect(page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" }).getByRole("combobox")).toBeFocused();
     expect(await violations(page)).toEqual([]);
     await page.keyboard.press("Escape");
     await page.keyboard.press("ControlOrMeta+Shift+N");
-    await expect(page.getByTestId("quick-capture")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "快速捕获" }).getByRole("textbox", { name: "快速捕获内容" })).toBeFocused();
     expect(await violations(page)).toEqual([]);
   } finally {
     await close();
@@ -65,7 +65,7 @@ test("键盘：不碰鼠标新建笔记、新建任务并用空格勾选", async
   const { page, vault, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    // 笔记：命令面板进入知识库 → Tab 到“新建笔记” → Enter → 填名称 → Enter
+    // 笔记：用键盘进入知识库并创建笔记。
     await page.getByRole("button", { name: "知识库", exact: true }).first().focus();
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "新建笔记" }).first().focus();
@@ -81,17 +81,17 @@ test("键盘：不碰鼠标新建笔记、新建任务并用空格勾选", async
     await expect(tasks).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("tasks-module")).toBeVisible();
-    await page
-      .getByRole("button", { name: /新建任务/ })
-      .first()
-      .focus();
-    await page.keyboard.press("Enter");
-    await page.getByLabel("任务名称").fill("键盘任务");
-    await page.keyboard.press("Enter");
+    const quickTitle = page.getByTestId("task-quick-title");
+    await quickTitle.focus();
+    await page.keyboard.insertText("键盘任务");
+    await quickTitle.press("Enter");
     await expect(page.getByTestId("task-row").filter({ hasText: "键盘任务" })).toBeVisible();
     const status = page.getByTestId("task-row").filter({ hasText: "键盘任务" }).getByTestId("task-status");
     await status.focus();
     await page.keyboard.press("Space");
+    await expect(status).toHaveAccessibleName("撤销完成 键盘任务");
+    await expect(status).toHaveCount(0, { timeout: 10_000 });
+    await page.getByTestId("task-nav-completed").press("Enter");
     await expect(status).toHaveAttribute("data-status", "completed");
     await expect.poll(async () => (await import("node:fs")).readdirSync(`${vault}/Tasks`).length).toBe(1);
   } finally {

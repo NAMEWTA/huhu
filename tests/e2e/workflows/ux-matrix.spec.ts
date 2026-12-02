@@ -245,8 +245,10 @@ async function knowledge({ app, page, vault }: Desktop, save: Checkpoint) {
 async function tasks({ page }: Desktop, save: Checkpoint) {
   const { id } = await call<{ id: string }>(page, "tasks.create", { title: recordTitle, due: "2026-12-02", tags: ["发布", "核对"] });
   await enter(page, "任务");
-  const list = page.getByTestId("task-list");
-  const row = list.getByTestId("task-row").filter({ hasText: recordTitle });
+  const next = page.getByTestId("task-page").and(page.locator('[data-page="next"]'));
+  await expect(next.getByTestId("task-page-title")).toHaveText("接下来");
+  const list = next.getByTestId("task-list");
+  const row = list.getByTestId("task-row").and(page.locator(`[data-task-id="${id}"]`));
   const status = row.getByTestId("task-status");
   await expect(row).toHaveAttribute("data-task-id", id);
   await save("T1-T2-S1-task-list", list, status);
@@ -254,7 +256,8 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   await save("T1-task-status", status);
   await status.press("Space");
   await expect(status).toHaveAttribute("data-status", "completed");
-  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await expect(status).toHaveAccessibleName(`撤销完成 ${recordTitle}`);
+  await status.press("Space");
   await expect(status).toHaveAttribute("data-status", "open");
 
   const trigger = page.getByTestId("task-new");

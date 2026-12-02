@@ -12,10 +12,9 @@ import { call } from "../knowledge/session-slow-bridge.js";
 
 test.afterAll(disposeCandidate);
 
-async function allTasks(page: Page) {
+async function nextTasks(page: Page) {
   await page.getByRole("button", { name: "任务", exact: true }).first().click();
-  await page.getByRole("button", { name: /^全部任务/ }).click();
-  await page.getByTestId("task-views").getByRole("tab", { name: "列表" }).click();
+  await page.getByTestId("task-nav-next").click();
 }
 
 test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, testInfo) => {
@@ -87,8 +86,8 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     });
     await web.goto(link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
-    await allTasks(page);
-    await allTasks(web);
+    await nextTasks(page);
+    await nextTasks(web);
 
     const created = value(await createCli());
     expect(created).toMatchObject({ type: "human", status: "open", origin: { kind: "external", caller: "cli" } });
@@ -109,7 +108,7 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     const child = childCreated.structuredContent!.data;
     expect((await mcp("tasks.create", childInput, mcpKey)).structuredContent).toEqual(childCreated.structuredContent);
     for (const surface of [page, web]) {
-      await expect(row(surface, child.id)).toHaveCount(1);
+      await expect(row(surface, child.id)).toHaveCount(0);
       await expect(surface.getByTestId("task-dependencies").getByRole("button", { name: child.title, exact: true })).toBeVisible();
     }
     const editedTitle = "MCP 已修改的同一任务";
@@ -125,7 +124,7 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     }
     await expect.poll(() => Boolean(eventSocket)).toBe(true);
     const initialSocket = eventSocket!;
-    const nextCount = web.getByRole("button", { name: /^接下来/ }).locator("small");
+    const nextCount = web.getByTestId("task-nav-next").locator("small");
     const previousCount = Number(await nextCount.textContent());
     const search = web.getByTestId("task-search");
     await search.fill("MCP");
@@ -146,9 +145,10 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     await expect.poll(() => eventSocket !== initialSocket).toBe(true);
     await expect(draft).toHaveValue("尚未提交的本地草稿");
     await expect(search).toHaveValue("MCP");
-    await expect(web.getByTestId("task-detail").locator("dl").getByText(folder.name, { exact: true })).toHaveCount(1);
+    await expect(web.getByTestId("detail-props").getByText(folder.name, { exact: true })).toHaveCount(1);
     await expect(web.getByTestId("task-dependencies").getByRole("heading", { name: "后续任务", includeHidden: true })).toHaveCount(0);
-    await editor.getByRole("button", { name: "取消" }).click();
+    await editor.getByRole("button", { name: "取消", exact: true }).click();
+    await editor.getByRole("button", { name: "放弃修改", exact: true }).click();
     await expect(nextCount).toHaveText(String(previousCount + 1));
     suppressReplay = false;
 

@@ -230,8 +230,10 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     expect(file()).toContain("type: human");
 
     await page.getByTestId("task-row").getByTestId("task-status").click();
-    await expect(page.locator('section[data-group="completed"] [data-testid=task-row]')).toHaveCount(1, { timeout: 10_000 });
+    await expect(page.getByTestId("task-row")).toHaveCount(0, { timeout: 10_000 });
     await expect.poll(file).toContain("status: completed");
+    await page.getByTestId("task-nav-completed").click();
+    await expect(page.getByTestId("task-row").getByTestId("task-status")).toHaveAttribute("data-status", "completed");
 
     // 杀死 Engine 进程 → 界面提示 → 重启恢复
     const pid = Number(readFileSync(path.join(vault, ".huhu/runtime", readdirSync(path.join(vault, ".huhu/runtime"))[0] as string, "engine.json"), "utf8").match(/"pid":(\d+)/)?.[1]);
@@ -3398,7 +3400,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
   if (!failed && cleanupFailures.length) throw new Error(`自动化夹具清理失败：${cleanupFailures.join("、")}`);
 });
 
-test("任务界面：分类计数、搜索、新建对话框（截止日 / 分类 / Agent 执行）、列表 / 看板 / 月历、详情面板、编辑与删除", async () => {
+test("任务界面：分类计数、搜索、新建对话框（截止日 / 分类 / Agent 执行）、接下来 / 已完成 / 月历、详情面板、编辑与删除", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   const today = new Date();
@@ -3445,13 +3447,10 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     await editor.getByRole("button", { name: "放弃修改" }).click(); // 有未保存的修改：先确认放弃
     await expect(editor).toHaveCount(0);
 
-    // 分类与计数：今日 1 件，全部 2 件
-    await expect(page.getByRole("button", { name: /^今日/ })).toContainText("1");
-    await expect(page.getByRole("button", { name: /^全部任务/ })).toContainText("2");
-    await page.getByRole("button", { name: /^今日/ }).click();
-    await expect(page.getByTestId("task-row")).toHaveCount(1);
-    await expect(page.getByTestId("task-count")).toHaveText("1 件任务");
-    await page.getByRole("button", { name: /^全部任务/ }).click();
+    // 接下来显示可行动数；今日分组只包含有截止时间的任务。
+    const active = page.locator('.tasks-views > [data-layer="active"]');
+    await expect(page.getByTestId("task-nav-next").locator("small")).toHaveText("2");
+    await expect(active.locator('[data-group="today"]').getByTestId("task-row")).toHaveCount(1);
 
     // 搜索标题、正文和分类路径。
     await page.getByTestId("task-search").fill("咖啡");
@@ -3460,28 +3459,32 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     await expect(page.getByTestId("task-row")).toHaveCount(1);
     await page.getByTestId("task-search").fill("");
 
-    // 看板：改状态后卡片移到“已完成”列
-    await page.getByTestId("task-views").getByRole("tab", { name: "看板" }).click();
-    await expect(page.getByTestId("board-open").getByTestId("board-card")).toHaveCount(2);
-    await page.getByTestId("board-open").getByTestId("board-card").filter({ hasText: "买咖啡豆" }).getByTestId("task-status").click();
-    await expect(page.getByTestId("board-completed").getByTestId("board-card")).toHaveCount(1, { timeout: 10_000 });
+    // 勾选后等待撤销期结束，再从已完成历史核对同一项。
+    const coffee = active.getByTestId("task-row").filter({ hasText: "买咖啡豆" });
+    await coffee.getByTestId("task-status").click();
+    await expect(coffee).toHaveCount(0, { timeout: 10_000 });
+    await page.getByTestId("task-nav-completed").click();
+    await expect(coffee.getByTestId("task-status")).toHaveAttribute("data-status", "completed");
 
-    // 月历：今天的任务出现在当月
-    await page.getByTestId("task-views").getByRole("tab", { name: "月历" }).click();
-    await expect(page.getByTestId("task-calendar").getByRole("button", { name: "写周报" })).toBeVisible();
-    await page.getByTestId("task-calendar").getByRole("button", { name: "写周报" }).click();
+    // 月历：今天的任务出现在选中日期的日列表。
+    await page.getByTestId("task-nav-calendar").click();
+    await active.getByTestId("calendar-day").getByRole("button", { name: "打开任务 写周报", exact: true }).click();
     const detail = page.getByTestId("task-detail");
     await expect(detail.getByTestId("detail-title")).toHaveText("写周报");
 
     // 编辑：改标题
-    await page.getByTestId("task-views").getByRole("tab", { name: "列表" }).click();
     await detail.getByTestId("detail-edit").click();
     await editor.getByLabel("任务名称").fill("写本周周报");
     await editor.getByTestId("task-save").click();
     await expect(editor).toBeHidden();
     await expect(detail).toHaveCount(1);
     await expect(detail.getByTestId("detail-title")).toHaveText("写本周周报");
-    await expect.poll(() => readdirSync(path.join(vault, "Tasks")).some((f) => f.includes("写本周周报"))).toBe(true);
+    await expect
+      .poll(async () => {
+        const tasks = await call<{ title: string; folderPath: string[] }[]>(page, "tasks.list", { category: "all" });
+        return tasks.some(({ title, folderPath }) => title === "写本周周报" && folderPath.join("/") === "工作");
+      })
+      .toBe(true);
 
     // 删除（二次确认）
     await page.getByTestId("detail-delete").click();
@@ -3490,7 +3493,8 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     await page.getByTestId("detail-delete").click();
     await page.getByTestId("detail-delete-confirm").click();
     await expect(page.getByTestId("task-detail")).toHaveCount(0);
-    await expect(page.getByTestId("task-row")).toHaveCount(1);
+    await page.getByTestId("task-nav-completed").click();
+    await expect(active.getByTestId("task-row")).toHaveCount(1);
   } finally {
     await app.close();
     rmTree(vault);
@@ -3531,10 +3535,9 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const titlebar = page.getByTestId("window-titlebar");
     const toggle = titlebar.getByTestId("search-toggle");
-    const panel = page.getByTestId("command-palette");
+    const panel = page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" });
     const input = panel.getByRole("combobox");
     await expect(panel).toHaveCount(0);
-    await expect(page.getByRole("dialog", { name: "命令面板" })).toHaveCount(0);
 
     const collapsed = (await toggle.boundingBox())!;
     await toggle.click();
@@ -3577,7 +3580,11 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
     await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
 
     // 窄窗：输入框随标题栏容器收缩，不越过原生窗控。
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(480, 720));
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.setMinimumSize(480, 720);
+      win.setContentSize(480, 720);
+    });
     await expect.poll(async () => (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!.width).toBeLessThanOrEqual(480);
     const narrowField = (await panel.locator(".hu-palette-search").boundingBox())!;
     const narrowBar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
@@ -3601,7 +3608,7 @@ test("08 Notes 编辑态：选区内 Mod+K 编辑链接，编辑器外与源码�
     await treeItem(page, "search-shortcut.md").click();
     const editor = page.getByTestId("markdown-editor");
     const text = editor.locator(".ProseMirror:visible").getByText("Select this phrase", { exact: true });
-    const panel = page.getByTestId("command-palette");
+    const panel = page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" });
     const link = page.getByRole("combobox", { name: "链接 URL" });
     await text.click();
     await text.evaluate((node) => {

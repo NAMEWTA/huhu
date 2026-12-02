@@ -1,13 +1,28 @@
 import { openAgentHistory } from "../helpers/homecli-tools.js";
 import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page, type Route } from "@playwright/test";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CapabilityResult, ExecutionReceipt, ExecutionReceiptAck, TaskDto, TaskHistorySelection, TaskMcpTool, McpCatalogView, McpSource, TasksReceiptConsumption, TaskDispatchSummary } from "../../../packages/contracts/src/index.js";
+import { promisify } from "node:util";
+import type {
+  CapabilityResult,
+  PlanSummary,
+  TaskFolderWriteResult,
+  TaskRunSummary,
+  ExecutionReceipt,
+  ExecutionReceiptAck,
+  TaskDto,
+  TaskHistorySelection,
+  TaskMcpTool,
+  McpCatalogView,
+  McpSource,
+  TasksReceiptConsumption,
+  TaskDispatchSummary,
+} from "../../../packages/contracts/src/index.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
@@ -22,6 +37,7 @@ import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt
 import { candidatePackage, candidateEnvironment, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { openCandidateDesktop, withFixtureCleanup, withFixtureDeadline } from "../helpers/candidate-desktop.js";
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
+import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, rmTree, root as desktopRoot } from "../helpers/launch.js";
 
 test.afterAll(disposeCandidate);
@@ -1347,7 +1363,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
 
 async function withTaskCodex(
   step: NonNullable<NonNullable<Parameters<typeof startCodexResponsesFixture>[0]>["step"]>,
-  exercise: (fixture: { desktop: { page: Page; vault: string }; call: Call; responses: Awaited<ReturnType<typeof startCodexResponsesFixture>>; root: string; gate: string }) => Promise<void>,
+  exercise: (fixture: { desktop: { page: Page; vault: string }; call: Call; responses: Awaited<ReturnType<typeof startCodexResponsesFixture>>; root: string; gate: string; env: NodeJS.ProcessEnv }) => Promise<void>,
 ) {
   const binary = process.env["HUHU_CODEX_DISPATCH_BIN"];
   test.skip(process.platform !== "linux" || !binary, "需要 Linux 固定版本的受控 Codex。");
@@ -1379,7 +1395,7 @@ async function withTaskCodex(
   let vaultId: string | undefined;
   try {
     await writeFile(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
-    app = await electron.launch({ args: [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`], env });
+    app = await electron.launch({ args: [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`], env: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)) });
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
@@ -1391,7 +1407,7 @@ async function withTaskCodex(
       expectedRevision: settings.revision,
       agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } } },
     });
-    await exercise({ desktop: { page, vault }, call, responses, root, gate });
+    await exercise({ desktop: { page, vault }, call, responses, root, gate, env });
   } finally {
     await withFixtureCleanup(async () => {}, [
       ["关闭桌面", () => app?.close()],
@@ -1982,4 +1998,152 @@ test("复制分类、批量串联和删除恢复", async () => {
   } finally {
     await close();
   }
+});
+
+test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserName }, testInfo) => {
+  test.setTimeout(160_000);
+  const marker = "NX10 受控执行完成";
+  await withTaskCodex(
+    async () => ({ result: marker }),
+    async ({ desktop: { page, vault }, call, responses, env }) => {
+      await call("settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+      const { folder } = await call<TaskFolderWriteResult>("tasks.folders.create", { name: "闭环验收", parentId: null });
+      for (const capability of ["tasks.create", "tasks.read"]) await call("gateway.update", { capability, exposed: true });
+
+      const runCli = async (...args: string[]) => {
+        const bin = process.env["HUHU_CLI_TEST_BUNDLE"] ?? path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
+        const { stdout } = await promisify(execFile)(process.execPath, [bin, ...args, "--vault", vault, "--json"], { env, timeout: 20_000 });
+        const result = JSON.parse(stdout) as CapabilityResult<TaskDto>;
+        if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
+        return result.data;
+      };
+      const endpoint = await page.evaluate(() => window.huhuHost.engine());
+      const { token } = await call<{ token: string }>("gateway.tokens.create", { name: "NX10 MCP 读回" });
+      await call("gateway.mcp.update", { enabled: true });
+      const url = `${endpoint.baseUrl}/mcp`;
+      const session = await openMcpSession(url, token);
+      const readMcp = async (id: string) => {
+        const request = mcpRpc("tools/call", { name: "tasks_read", arguments: { id } });
+        const response = await mcpRequest(url, token, request, session);
+        expect(response.status).toBe(200);
+        const envelope = (await response.json()) as { id: string; result: { isError?: boolean; structuredContent: { data: TaskDto } } };
+        expect(envelope.id).toBe(request.id);
+        expect(envelope.result.isError).not.toBe(true);
+        return envelope.result.structuredContent.data;
+      };
+      const read = (id: string) => call<TaskDto>("tasks.read", { id });
+      const active = page.locator('.tasks-views > [data-layer="active"]');
+      const row = (id: string) => active.getByTestId("task-row").and(page.locator(`[data-task-id="${id}"]`));
+      const enterTasks = () => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+      await enterTasks();
+      await expect(active.getByTestId("task-page-title")).toHaveText("接下来");
+      await expect(active.getByTestId("task-empty")).toBeVisible();
+      const createArgs = ["tasks", "create", "--title", "核对交付输入", "--folder", folder.id, "--intent-key", randomUUID()];
+      const before = await runCli(...createArgs);
+      const identity = { id: before.id, folderId: folder.id, status: "open", origin: { kind: "external", caller: "cli" } };
+      await expect(row(before.id)).toContainText(before.title);
+      await expect(row(before.id).getByTestId("task-path")).toHaveText(folder.name);
+      await row(before.id).getByTestId("task-open").click();
+      await expect(page.getByTestId("task-creation-source")).toHaveText("外部 CLI");
+      await page.getByTestId("detail-close").click();
+      expect(await runCli(...createArgs)).toMatchObject(identity);
+      expect(await runCli("call", "tasks.read", "--input-json", JSON.stringify({ id: before.id }))).toMatchObject(identity);
+      expect(await readMcp(before.id)).toMatchObject(identity);
+
+      const capture = await call<PendingCapture>("inbox.capture", { title: "Inbox 补充待办", body: "保留原收件内容" });
+      const converted = await convertCaptureToFolder(page, capture, folder.id);
+      await expect(row(converted)).toContainText(capture.title);
+      expect(await read(converted)).toMatchObject({ id: converted, folderId: folder.id, body: capture.body, origin: { kind: "inbox", captureId: capture.id } });
+
+      const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+      const agent = await call<TaskDto>("tasks.agent.create", {
+        title: "按已核对输入执行",
+        body: `回复 ${marker}`,
+        folderId: folder.id,
+        tags: ["nx10"],
+        execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" } },
+      });
+      await row(agent.id).getByTestId("task-open").click();
+      const dependencies = page.getByTestId("task-dependencies");
+      await dependencies.getByLabel("选择前置任务").selectOption(before.id);
+      await dependencies.getByRole("button", { name: "添加前置", exact: true }).click();
+      await expect(page.getByTestId("task-readiness-reasons")).toContainText(`等待前置「${before.title}」`);
+      await page.getByTestId("detail-close").click();
+      await expect(row(agent.id)).toHaveCount(0);
+      expect(await read(agent.id)).toMatchObject({ id: agent.id, prerequisiteIds: [before.id] });
+
+      const rule = await call<Rule>("automations.create", {
+        title: "NX10 待办派发",
+        trigger: { preset: "custom", cron: "0 0 0 * * *" },
+        action: { kind: "agent", input: { source: "tasks", tags: ["nx10"], maxConcurrent: 1 } },
+      });
+      const ruleVersion = { id: rule.id, expectedVersion: rule.version };
+      expect(await call("automations.preview", ruleVersion)).toMatchObject({
+        candidates: [],
+        skipped: expect.arrayContaining([{ taskId: agent.id, title: agent.title, reason: "task-blocked", detail: expect.stringContaining(before.title) }]),
+      });
+      expect(await listDispatches(call, agent.id)).toEqual([]);
+      expect(responses.requests).toHaveLength(0);
+
+      await row(before.id).getByTestId("task-status").click();
+      await expect.poll(async () => (await read(before.id)).status, { timeout: 10_000 }).toBe("completed");
+      await expect(row(agent.id)).toBeVisible();
+      expect(await call("automations.preview", ruleVersion)).toMatchObject({ candidates: [expect.objectContaining({ taskId: agent.id })] });
+      await row(agent.id).getByTestId("task-open").click();
+      const reminders = page.getByTestId("detail-reminders");
+      await reminders.getByRole("button", { name: "添加提醒", exact: true }).click();
+      const reminderDialog = page.getByRole("dialog", { name: "添加任务提醒", exact: true });
+      await fillDate(reminderDialog, "2099-04-13T09:30");
+      await reminderDialog.getByRole("button", { name: "保存提醒", exact: true }).click();
+      await expect(reminderDialog).toBeHidden();
+      const source = { plugin: "tasks", object: { kind: "task", id: agent.id } };
+      const { plans } = await call<{ plans: PlanSummary[] }>("automations.plans.list", { source });
+      expect(plans).toMatchObject([{ planId: expect.any(String), source, trigger: { kind: "once", scheduledFor: "2099-04-13T01:30:00.000Z" } }]);
+      const plan = plans[0]!;
+      await reminders
+        .locator(`[data-plan-id="${plan.planId}"]`)
+        .getByRole("button", { name: /^在中心管理/ })
+        .click();
+      const center = page.getByTestId("rule-detail");
+      await expect(center).toContainText(plan.title);
+      await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row")).toHaveAttribute("aria-current", "true");
+      await center.getByRole("button", { name: "打开来源任务", exact: true }).click();
+      await expect(page.getByTestId("detail-title")).toHaveText(agent.title);
+
+      const intent = { ...ruleVersion, intentId: randomUUID() };
+      const activation = await call<{ activationId: string }>("automations.runNow", intent);
+      expect(await call("automations.runNow", intent)).toEqual(activation);
+      const [dispatch] = await listDispatches(call, agent.id);
+      expect(dispatch).toMatchObject({ taskId: agent.id, dispatchId: expect.any(String), runId: expect.any(String), attempt: 1 });
+      const dispatchIdentity = { taskId: agent.id, dispatchId: dispatch!.dispatchId, runId: dispatch!.runId };
+      expect(await call("automations.activations.dispatches", { ruleId: rule.id, activationId: activation.activationId })).toEqual({
+        dispatches: [{ ...dispatchIdentity, state: "accepted" }],
+      });
+      await expectTaskResult(call, agent, marker);
+      const runs = () => call<TaskRunSummary[]>("tasks.runs", { id: agent.id });
+      await expect
+        .poll(runs)
+        .toMatchObject([{ id: dispatchIdentity.runId, state: "succeeded", executionInput: { dispatchId: dispatchIdentity.dispatchId, attempt: 1 }, result: { kind: "result", delivery: "delivered", receiptId: expect.any(String) } }]);
+      const [delivered] = await runs();
+      const receiptId = delivered!.result!.receiptId;
+      expect(await read(agent.id)).toMatchObject({ id: agent.id, status: "open", completedAt: null, comments: expect.arrayContaining([expect.objectContaining({ source: "agent", event: "result", run: dispatch!.runId, body: marker })]) });
+      expect(responses.requests).toHaveLength(1);
+      const managed = page.getByTestId("task-detail").getByTestId("managed-task-run");
+      await expect(managed).toHaveAttribute("data-run-id", dispatch!.runId);
+
+      await page.getByTestId("detail-close").click();
+      await row(agent.id).getByTestId("task-status").click();
+      await expect.poll(async () => (await read(agent.id)).status, { timeout: 10_000 }).toBe("completed");
+      await page.getByTestId("task-nav-completed").click();
+      await expect(row(agent.id).getByTestId("task-status")).toHaveAttribute("data-status", "completed");
+      const completed = await readMcp(agent.id);
+      expect(completed).toMatchObject({ id: agent.id, status: "completed", completedAt: expect.any(String), folderId: folder.id });
+      expect(await readFile(path.join(vault, completed.path), "utf8")).toContain(marker);
+      expect(await listDispatches(call, agent.id)).toMatchObject([dispatchIdentity]);
+      await testInfo.attach("nx10-identities", {
+        body: JSON.stringify({ predecessorId: before.id, captureId: capture.id, convertedTaskId: converted, folderId: folder.id, planId: plan.planId, activationId: activation.activationId, receiptId, ...dispatchIdentity }),
+        contentType: "application/json",
+      });
+    },
+  );
 });

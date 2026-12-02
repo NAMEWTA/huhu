@@ -407,23 +407,23 @@ test("ACC-SY-03 取消诊断：显示“已取消”，在途结果迟到也不�
   }
 });
 
-test("ACC-TK-11 看板：把卡片拖到“已完成”列等同于改状态为已完成（并可拖回“未完成”重开）", async () => {
+test("ACC-TK-11 接下来勾选后进入已完成历史，重开回到接下来", async () => {
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    await call("tasks.create", { title: "拖拽任务", type: "human", body: "", due: null, tags: [] });
+    const { data: task } = await call("tasks.create", { title: "核对两态转换" });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
-    await page.getByTestId("task-views").getByRole("tab", { name: "看板" }).click();
-    await expect(page.getByTestId("board-open").getByTestId("board-card")).toHaveCount(1);
-    await page.getByTestId("board-open").getByTestId("board-card").dragTo(page.getByTestId("board-completed"));
-    await expect(page.getByTestId("board-completed").getByTestId("board-card")).toHaveCount(1, { timeout: 10_000 });
-    await expect.poll(async () => ((await call("tasks.list", { category: "completed" })).data as { title: string }[]).map((x) => x.title)).toContain("拖拽任务");
-    // 回执前同一任务不会重复提交，所以等上一次提交结束后再拖回（失败则重试拖拽）
-    await expect(async () => {
-      await page.getByTestId("board-completed").getByTestId("board-card").dragTo(page.getByTestId("board-open"));
-      await expect(page.getByTestId("board-open").getByTestId("board-card")).toHaveCount(1, { timeout: 2_000 });
-    }).toPass({ timeout: 15_000 });
+    const row = page.locator(`.tasks-views > [data-layer="active"] [data-testid="task-row"][data-task-id="${task.id}"]`);
+    await row.getByTestId("task-status").click();
+    await expect(row).toHaveCount(0, { timeout: 10_000 });
+    await page.getByTestId("task-nav-completed").click();
+    await expect(row.getByTestId("task-status")).toHaveAccessibleName("重新打开 核对两态转换");
+    await row.getByTestId("task-status").click();
+    await expect(row).toHaveCount(0);
+    await page.getByTestId("task-nav-next").click();
+    await expect(row.getByTestId("task-status")).toHaveAttribute("data-status", "open");
+    expect((await call("tasks.read", { id: task.id })).data).toMatchObject({ id: task.id, status: "open", completedAt: null });
   } finally {
     await close();
   }
@@ -1885,8 +1885,7 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
     await page.getByRole("button", { name: "计划", exact: true }).click();
     await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${linked.planId}"]`)).toContainText("周期校对提醒");
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
-    await page.getByRole("button", { name: /^全部任务/ }).click();
-    await page.getByTestId("task-views").getByRole("tab", { name: "列表" }).click();
+    await page.getByTestId("task-nav-next").click();
     await page.locator(`[data-task-id="${task.data.id}"]`).getByRole("button", { name: "打开任务 核对周期提醒", exact: true }).click();
     const reminders = page.getByTestId("detail-reminders");
     await expect(reminders).toHaveCount(1);
@@ -2055,7 +2054,10 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
     await view.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true }).click();
     const palette = view.getByTestId("command-palette");
     await palette.getByRole("combobox").fill(query);
-    await palette.getByRole("option", { name: new RegExp(`^${RegExp.escape(title)}(?:\\s|$)`) }).click();
+    await palette
+      .getByRole("option")
+      .filter({ has: view.getByText(title, { exact: true }) })
+      .click();
     await expect(palette).toBeHidden();
   }
   async function verify(view: Page) {

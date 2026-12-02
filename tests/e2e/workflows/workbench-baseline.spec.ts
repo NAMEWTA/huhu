@@ -309,6 +309,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await expect(calendar).toBeHidden();
     await expect(dateButton).toBeFocused();
     await page.keyboard.press("Escape");
+    await task.getByRole("button", { name: "放弃修改", exact: true }).click();
     await expect(task).toBeHidden();
     await expect(taskNew).toBeFocused();
 
@@ -746,26 +747,24 @@ test("UX19 看板目录可按用途与来源搜索，区分单例、恢复、多
   });
 });
 
-test("F22 命令面板隔离键盘焦点并在关闭或执行后恢复导航", async ({ browserName }, info) => {
+test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢复", async ({ browserName }, info) => {
   void browserName;
   await runOnHosts(info, async (page) => {
     const opener = page.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true });
-    const palette = page.getByRole("dialog", { name: "命令面板" });
+    const palette = page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" });
     const search = palette.getByRole("combobox");
     await opener.click();
     await expect(search).toBeFocused();
-    expect(await palette.evaluate((element) => element.matches(":modal"))).toBe(true);
+    await expect(opener).toHaveAttribute("aria-expanded", "true");
+    await expect(palette.getByRole("listbox", { name: "搜索结果" })).toBeVisible();
+    await page.keyboard.press("Shift+Tab");
+    await expect(opener).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(palette).toBeHidden();
+    await expect(opener).not.toBeFocused();
 
-    await page.keyboard.press("Shift+Tab");
-    const close = palette.getByRole("button", { name: "关闭" });
-    await expect(close).toBeFocused();
-    await page.keyboard.press("Tab");
+    await opener.click();
     await expect(search).toBeFocused();
-    for (const key of ["F6", "Shift+F6"]) {
-      await page.keyboard.press(key);
-      await expect(search).toBeFocused();
-    }
-    await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Escape");
     await expect(palette).toBeHidden();
     await expect(opener).toBeFocused();
@@ -775,9 +774,7 @@ test("F22 命令面板隔离键盘焦点并在关闭或执行后恢复导航", a
     const outer = page.getByRole("dialog", { name: "快速捕获" });
     const title = outer.getByRole("textbox", { name: "标题" });
     await expect(title).toBeFocused();
-    await page.keyboard.press("Control+k");
-    await expect(search).toBeFocused();
-    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+k");
     await expect(palette).toBeHidden();
     await expect(outer).toBeVisible();
     await expect(title).toBeFocused();
@@ -792,8 +789,8 @@ test("F22 命令面板隔离键盘焦点并在关闭或执行后恢复导航", a
     }
     await page.keyboard.press("Enter");
     await expect(palette).toBeHidden();
-    const destination = page.getByRole("navigation", { name: "已打开的功能" }).getByRole("button", { name: "任务", exact: true });
-    await expect(destination).toHaveAttribute("aria-current", "page");
+    const destination = page.getByTestId("workbench-tabs").getByRole("tab", { name: "任务", exact: true });
+    await expect(destination).toHaveAttribute("aria-selected", "true");
     await expect(destination).toBeFocused();
   });
 });

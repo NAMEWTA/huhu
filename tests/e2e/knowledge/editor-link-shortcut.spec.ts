@@ -4,7 +4,7 @@ import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 
-test("Mod+K：富文本选区与链接内光标编辑 URL，编辑器外和源码打开命令面板", async () => {
+test("Mod+K：富文本选区与链接内光标编辑 URL，编辑器外和源码打开顶栏搜索", async () => {
   const { page, vault, close } = await openApp();
   try {
     const filename = "link-shortcut.md";
@@ -17,7 +17,7 @@ test("Mod+K：富文本选区与链接内光标编辑 URL，编辑器外和源�
     const text = editor.locator(".ProseMirror:visible").getByText("Select this phrase", { exact: true });
     const shortcut = process.platform === "darwin" ? "Meta+k" : "Control+k";
     const input = page.getByRole("combobox", { name: "链接 URL" });
-    const palette = page.getByRole("dialog", { name: "命令面板" });
+    const palette = page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" });
     await text.click();
     await text.evaluate((node) => {
       const range = document.createRange();

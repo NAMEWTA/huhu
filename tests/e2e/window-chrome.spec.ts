@@ -56,7 +56,7 @@ function trackedOverlay(app: ElectronApplication) {
   });
 }
 
-async function nativeHits(app: ElectronApplication, page: Page, phase: "launch" | "workbench" | "fullscreen") {
+async function nativeHits(app: ElectronApplication, page: Page, phase: "launch" | "workbench" | "search" | "fullscreen") {
   const handle = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getNativeWindowHandle().readBigUInt64LE().toString());
   const probe = await titlebar(page).evaluate((header, mode) => {
     const middle = (name: string, element: Element) => {
@@ -66,6 +66,13 @@ async function nativeHits(app: ElectronApplication, page: Page, phase: "launch" 
     const area = (navigator as Navigator & { windowControlsOverlay: { getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay.getTitlebarAreaRect();
     const left = mode === "fullscreen" ? innerWidth - 140 : area.right;
     const span = innerWidth - left;
+    if (mode === "search") {
+      return [
+        middle("searchToggle", header.querySelector('[data-testid="search-toggle"]')!),
+        middle("searchInput", header.querySelector('[role="search"] input')!),
+        ...["minimize", "maximize", "close"].map((name, index) => ({ name, x: left + ((index + 0.5) * span) / 3, y: area.y + area.height / 2 })),
+      ];
+    }
     return [
       middle("drag", header.querySelector(".shell-window-titlebar-drag")!),
       middle("appMenu", header.querySelector("[data-testid=app-menu-button]")!),
@@ -135,8 +142,13 @@ test("launch and workbench share one native caption at minimum size with a long 
     const search = page.getByRole("button", { name: "搜索与命令", exact: true });
     await expect(search).toHaveCount(1);
     await search.click();
-    await expect(page.getByRole("dialog", { name: "命令面板" })).toBeVisible();
+    const expanded = titlebar(page).getByRole("search", { name: "搜索与命令" });
+    await expect(expanded.getByRole("combobox")).toBeFocused();
+    await expanded.locator(".hu-palette-search").evaluate((field) => Promise.allSettled(field.getAnimations().map((animation) => animation.finished)));
+    const expandedHits = await nativeHits(app, page, "search");
+    expect(expandedHits.hits).toMatchObject({ searchToggle: 1, searchInput: 1, minimize: 8, maximize: 9, close: 20 });
     await page.keyboard.press("Escape");
+    await expect(search).toBeFocused();
     await page.getByRole("button", { name: "切换 Vault", exact: true }).click();
     await expect(page.getByRole("menu", { name: "Vault 菜单" })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -178,7 +190,7 @@ test("four themes and system mode keep the native caption transparent and send r
       for (const [label, mode] of [
         ["深色", "dark"],
         ["浅色", "light"],
-      ]) {
+      ] as const) {
         await page.getByRole("tab", { name: label, exact: true }).click();
         await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
         const colors = await currentColors();
@@ -405,7 +417,7 @@ test("loopback browser title bar keeps command search without desktop chrome", a
   try {
     await ready(fixture.page);
     const link = await localWebLink(fixture.page);
-    browser = await chromium.launch({ executablePath: browserBinary });
+    browser = await chromium.launch({ executablePath: browserBinary! });
     const page = await browser.newPage({ viewport: { width: 420, height: 720 } });
     await page.goto(link);
     await ready(page);
@@ -414,7 +426,7 @@ test("loopback browser title bar keeps command search without desktop chrome", a
     expect(await title.getAttribute("data-platform")).toBeNull();
     await expect(title.getByTestId("app-menu-button")).toHaveCount(0);
     await title.getByRole("button", { name: "搜索与命令", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "命令面板" })).toBeVisible();
+    await expect(title.getByRole("search", { name: "搜索与命令" }).getByRole("combobox")).toBeFocused();
   } finally {
     await browser?.close();
     await fixture.close();

@@ -80,10 +80,12 @@ for (const closeTask of [false, true]) {
       await engineReady(page);
       if (closeTask) {
         await page.getByRole("button", { name: "任务", exact: true }).first().click();
-        await page.getByRole("button", { name: /^已结束/ }).click();
-        const group = page.locator('[data-group="completed"]').getByRole("button", { name: /^已完成/ });
-        if ((await group.getAttribute("aria-expanded")) === "false") await group.click();
-        await page.getByTestId("task-row").filter({ hasText: title }).first().click();
+        await page.getByTestId("task-nav-completed").click();
+        await page
+          .getByTestId("task-row")
+          .and(page.locator(`[data-task-id="${id}"]`))
+          .getByTestId("task-open")
+          .click();
       } else await openTask(page);
       await expect(page.getByTestId("task-comment").and(page.locator('[data-source="human"]'))).toHaveCount(1);
       await expect(page.getByTestId("task-comment").and(page.locator('[data-source="human"]'))).toContainText(latest);
