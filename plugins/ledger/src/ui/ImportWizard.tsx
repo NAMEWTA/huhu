@@ -2,9 +2,10 @@ import { Button, DataTable, Dialog, Select, StepFlow, useRetainedValue } from "@
 import { createRequestId, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { AccountsView } from "../shared/entries.js";
-import { maxStatementBytes, type BillSource, type CsvColumns, type ImportPreview, type ImportResult } from "../shared/imports.js";
+import { maxStatementBytes, type BillSource, type CsvColumns, type ImportPreview, type ImportResult, type SaveMappingResult } from "../shared/imports.js";
 import { recordKinds } from "./RecordEditor.js";
-import { bookVersion, fieldValue, fileBase64, LedgerField, useLedgerAction } from "./primitives.js";
+import type { z } from "zod";
+import { fieldValue, fileBase64, LedgerField, useLedgerAction } from "./primitives.js";
 
 type Row = ImportPreview["rows"][number];
 const names: Record<BillSource, string> = { csv: "通用 CSV", alipay: "支付宝 CSV", jd: "京东 CSV", wechat: "微信 XLSX" };
@@ -26,7 +27,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
   const [source, setSource] = useState<BillSource>("csv");
   const [file, setFile] = useState<File>();
   const [custom, setCustom] = useState(false);
-  const [staged, setStaged] = useState<{ fileName: string; base64: string; source: BillSource; sourceTimeZone: string; columns?: CsvColumns }>();
+  const [editingSource, setEditingSource] = useState(false);
   const [preview, setPreview] = useState<ImportPreview>();
   const [selected, setSelected] = useState<string[]>([]);
   const [fix, setFix] = useState<Row>();
@@ -49,16 +50,21 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
     setFix(undefined);
   }
 
+  async function cancelPreview() {
+    if (!preview || result) return true;
+    const receipt = await action.run<{ cancelled: true }>("ledger.imports.cancel", { bookId: book.id, previewId: preview.previewId }, false);
+    return receipt?.cancelled === true;
+  }
+
   async function close() {
-    if (busy) return;
-    if (preview && !result) await action.run("ledger.imports.cancel", { bookId: book.id, previewId: preview.previewId }, false);
-    onClose();
+    if (!busy && (await cancelPreview())) onClose();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const values = new FormData(event.currentTarget);
-    if (!preview) {
+    if (!preview || editingSource) {
       if (!settings.zone) return;
       if (!file || file.size === 0 || file.size > maxStatementBytes) {
         action.setError("请选择不超过 4 MiB 的账单");
@@ -75,9 +81,12 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
               } as CsvColumns)
             : undefined;
         const input = { fileName: file.name, base64: await fileBase64(file), source, sourceTimeZone: fieldValue(values, "zone"), ...(columns && { columns }) };
+        if (!(await cancelPreview())) return;
+        setPreview(undefined);
+        setSelected([]);
         const next = await action.run<ImportPreview>("ledger.imports.preview", { bookId: book.id, ...input }, false);
         if (next) {
-          setStaged(input);
+          setEditingSource(false);
           updatePreview(next, false);
         }
       } catch (error) {
@@ -88,52 +97,38 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
       return;
     }
     if (fix) {
-      let active = preview;
       const accountId = fieldValue(values, "accountId");
       const toAccountId = fieldValue(values, "toAccountId");
       const category = fieldValue(values, "categoryId");
       const kind = fieldValue(values, "kind");
       const disambiguation = fieldValue(values, "disambiguation");
-      if (values.get("remember") && staged) {
-        const rules = [
-          { kind: "account", original: fix.sourceAccount, targetId: accountId },
-          { kind: "account", original: fix.sourceDestination, targetId: toAccountId },
-          { kind: "category", original: fix.sourceCategory, targetId: category },
-        ]
-          .filter(({ original, targetId }) => original && targetId)
-          .map((rule) => ({ ...rule, source }));
-        if (rules.length) {
-          if (!(await action.run("ledger.mappings.save", { ...bookVersion(book), rules }))) return;
-          await action.run("ledger.imports.cancel", { bookId: book.id, previewId: preview.previewId }, false);
-          const repeated = await action.run<ImportPreview>("ledger.imports.preview", { bookId: book.id, ...staged }, false);
-          if (!repeated) {
-            setFix(undefined);
-            setPreview(undefined);
-            return;
-          }
-          active = repeated;
-        }
-      }
-      const next = await action.run<ImportPreview>(
-        "ledger.imports.resolve",
-        {
-          bookId: book.id,
-          previewId: active.previewId,
-          rows: [
-            {
-              rowId: fix.rowId,
-              skip: Boolean(values.get("skip")),
-              ...(kind && { kind }),
-              ...(accountId && { accountId }),
-              ...(toAccountId && { toAccountId }),
-              categoryId: category || null,
-              toAmount: fieldValue(values, "toAmount"),
-              ...(disambiguation && { disambiguation }),
-            },
-          ],
-        },
-        false,
-      );
+      const resolution = {
+        previewId: preview.previewId,
+        rows: [
+          {
+            rowId: fix.rowId,
+            skip: Boolean(values.get("skip")),
+            ...(kind && { kind }),
+            ...(accountId && { accountId }),
+            ...(toAccountId && { toAccountId }),
+            categoryId: category || null,
+            toAmount: fieldValue(values, "toAmount"),
+            ...(disambiguation && { disambiguation }),
+          },
+        ],
+      };
+      const rules = values.get("remember")
+        ? [
+            { kind: "account", original: fix.sourceAccount, targetId: accountId },
+            { kind: "account", original: fix.sourceDestination, targetId: toAccountId },
+            { kind: "category", original: fix.sourceCategory, targetId: category },
+          ]
+            .filter(({ original, targetId }) => original && targetId)
+            .map((rule) => ({ ...rule, source: preview.source }))
+        : [];
+      const next = rules.length
+        ? (await action.run<z.infer<typeof SaveMappingResult>>("ledger.mappings.save", { bookId: book.id, expectedRevision: preview.expectedRevision, rules, resolution }))?.preview
+        : await action.run<ImportPreview>("ledger.imports.resolve", { bookId: book.id, ...resolution }, false);
       if (next) updatePreview(next, true);
       return;
     }
@@ -152,7 +147,8 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
     { id: "result", label: "导入结果" },
   ] as const;
   // 四步同时挂载：回到上一步时已核对的行、已勾选的行和已选文件都还在。
-  const activeStep = result ? 3 : fix ? 2 : preview ? 1 : 0;
+  const choosingSource = editingSource || !preview;
+  const activeStep = result ? 3 : choosingSource ? 0 : fix ? 2 : 1;
   const shownPreview = useRetainedValue(preview);
   const shownFix = useRetainedValue(fix);
   const stepForm = (id: (typeof steps)[number]["id"]) => `${formId}-${id}`;
@@ -299,7 +295,15 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
         <label>
           <input name="skip" type="checkbox" defaultChecked={fix.state === "skipped"} /> 跳过此行
         </label>
-        <Button onClick={() => setFix(undefined)}>返回核对</Button>
+        <Button
+          disabled={busy}
+          onClick={() => {
+            action.clearError();
+            setFix(undefined);
+          }}
+        >
+          返回核对
+        </Button>
       </form>
     );
   }
@@ -359,6 +363,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
       open
       wide
       title="导入账单"
+      busy={busy}
       error={action.error}
       onClose={() => void close()}
       actions={
@@ -366,22 +371,20 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
           {preview && !fix && !result && (
             <Button
               disabled={busy}
-              onClick={async () => {
-                await action.run("ledger.imports.cancel", { bookId: book.id, previewId: preview.previewId }, false);
-                setPreview(undefined);
-                setFix(undefined);
-                setSelected([]);
+              onClick={() => {
+                action.clearError();
+                setEditingSource(!editingSource);
               }}
             >
-              重新选择文件
+              {editingSource ? "返回核对" : "返回修改文件来源"}
             </Button>
           )}
           <Button disabled={busy} onClick={() => void close()}>
             {result ? "完成" : "取消导入"}
           </Button>
           {!result && (
-            <Button type="submit" form={stepForm(steps[activeStep]!.id)} variant="primary" disabled={busy || (!preview ? !file : !fix && selected.length === 0)}>
-              {fix ? "应用处理" : preview ? "确认导入" : "预览账单"}
+            <Button type="submit" form={stepForm(steps[activeStep]!.id)} variant="primary" disabled={busy || (choosingSource ? !file : !fix && selected.length === 0)}>
+              {choosingSource ? (preview ? "更换来源并预览" : "预览账单") : fix ? "应用处理" : "确认导入"}
             </Button>
           )}
         </>

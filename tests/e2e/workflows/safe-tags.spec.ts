@@ -406,3 +406,69 @@ test("保险箱条目行：揭示删除键后先确认，取消保留条目，�
     await close();
   }
 });
+
+test("保险箱离场当帧清除明文，锁库回执前快返也无法复用会话", async () => {
+  const { page, close } = await openApp();
+  const lockStarted = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  try {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await setup(page);
+    const call = await desktopCall(page);
+    const { instanceId, generation } = await call<{ instanceId: string; generation: number }>("safe.status");
+    const session = { instanceId, generation };
+    await call("safe.settings.update", { session, lockOnLeave: true });
+    await call("safe.entries.create", {
+      session,
+      expectedRevision: 0,
+      name: "离场验证条目",
+      accounts: [{ account: "离场验证账号", password: secretWord, note: privateNote }],
+    });
+    await page.getByRole("button", { name: "手动锁定" }).click();
+    await unlock(page);
+    await page.getByTestId("safe-item").click();
+    await page.getByTestId("safe-account-row").click();
+    await page.getByRole("button", { name: "显示密码", exact: true }).click();
+    await expect(page.getByTestId("secret-value")).toHaveText(secretWord);
+    await expect(page.getByText(privateNote, { exact: true })).toBeVisible();
+
+    await page.route("**/api/v1/call", async (route) => {
+      if (route.request().method() === "POST") {
+        const { capability, input } = route.request().postDataJSON();
+        if (capability === "safe.lock" && input.reason === "leave") {
+          lockStarted.resolve();
+          await release.promise;
+        }
+      }
+      await route.continue();
+    });
+    const tabs = page.getByTestId("workbench-tabs");
+    const home = tabs.getByRole("tab", { name: "首页", exact: true });
+    const safe = tabs.getByRole("tab", { name: "保险箱", exact: true });
+    await safe.evaluate(
+      (button, secrets) => {
+        const observer = new MutationObserver(() => {
+          const leaving = document.querySelector('[data-pane="safe"][data-layer="leaving"]');
+          if (!leaving) return;
+          observer.disconnect();
+          const text = leaving.textContent ?? "";
+          document.documentElement.dataset["safeExitRedacted"] = String(text.includes("正在锁定保险箱") && secrets.every((secret) => !text.includes(secret)));
+          (button as HTMLElement).click();
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-layer"] });
+      },
+      [secretWord, privateNote],
+    );
+    await home.click();
+    await lockStarted.promise;
+    await expect(safe).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-safe-exit-redacted", "true");
+    await expect(page.getByTestId("safe-account-detail")).toHaveCount(0);
+    release.resolve();
+    await expect(page.getByTestId("safe-locked")).toBeVisible();
+    expect(await call("safe.status")).toMatchObject({ locked: true });
+  } finally {
+    release.resolve();
+    await close();
+  }
+});

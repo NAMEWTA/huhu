@@ -1,4 +1,4 @@
-import { Banner, Button, Dialog, SwipeActionRow } from "@huhu/ui";
+import { Banner, Button, CollapsibleRow, Dialog } from "@huhu/ui";
 import type { CapabilityResult } from "@huhu/contracts";
 import { CapabilityError, createRequestId, host, useEngine, type ModuleProps } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -91,7 +91,7 @@ export function MailComposer({
   const restoreAttachmentFocus = useRef(false);
   const keepEditing = useRef<HTMLButtonElement>(null);
   /** 刚被服务端确认移除的附件：行高收起之后才真正离开列表，不弹确认（07 只管不可恢复的删除，未发送草稿的附件随时可重新添加）。 */
-  const [departing, setDeparting] = useState<{ row: DraftAttachmentState["attachments"] extends (infer R)[] | undefined ? R : never; index: number } | null>(null);
+  const [departing, setDeparting] = useState<{ row: NonNullable<DraftAttachmentState["attachments"]>[number]; index: number }[]>([]);
   const selection = useRef<AbortController | null>(null);
   const initial = draft ?? seed;
   const reply = initial?.reply;
@@ -288,7 +288,7 @@ export function MailComposer({
       const index = attachments.findIndex((row) => row.digest === digest);
       const saved = await engine.call<Draft>("mail.drafts.removeAttachment", { draftId, digest, expectedRevision: revisionRef.current }, { write: true });
       acceptDraftState(saved);
-      if (index >= 0) setDeparting({ row: attachments[index]!, index });
+      if (index >= 0) setDeparting((rows) => [...rows, { row: attachments[index]!, index }]);
       setAttachmentNotice("附件已移除。");
       onChanged("");
     } catch (err) {
@@ -357,7 +357,7 @@ export function MailComposer({
 
   const sender = accounts.find((account) => account.accountId === accountId);
   const canSend = sender?.definition.settings.smtpEnabled && sender.authState["account-password"] === "configured";
-  const shownAttachments = departing ? [...attachments.slice(0, departing.index), departing.row, ...attachments.slice(departing.index)] : attachments;
+  const shownAttachments = departing.reduce((rows, { row, index }) => (rows.some(({ digest }) => digest === row.digest) ? rows : rows.toSpliced(index, 0, row)), attachments);
   const attachmentIssue = attachments.some(({ state }) => state !== "ready");
   const missingSource = missingForwardAttachments(
     forward,
@@ -618,20 +618,16 @@ export function MailComposer({
               {shownAttachments.length > 0 && (
                 <ul aria-label="已有附件" role="list">
                   {shownAttachments.map(({ digest, name, size, state }) => (
-                    <li key={digest}>
-                      <SwipeActionRow
-                        label={name}
-                        disabled={readOnly}
-                        disabledReason="只读 Vault 不能移除附件"
-                        collapsing={departing?.row.digest === digest}
-                        onCollapsed={() => setDeparting(null)}
-                        onDelete={() => void removeAttachment(digest)}
-                      >
-                        <span>
-                          {name} · {size.toLocaleString()} 字节 · {attachmentStatus[state]}
-                        </span>
-                      </SwipeActionRow>
-                    </li>
+                    <CollapsibleRow as="li" key={digest} className="hu-mail-row" collapsing={!attachments.some((row) => row.digest === digest)} onCollapsed={() => setDeparting((rows) => rows.filter(({ row }) => row.digest !== digest))}>
+                      <span>
+                        {name} · {size.toLocaleString()} 字节 · {attachmentStatus[state]}
+                      </span>
+                      {!readOnly && (
+                        <Button type="button" variant="ghost" aria-label={`移除附件 ${name}`} disabled={busy !== null} onClick={() => void removeAttachment(digest)}>
+                          移除
+                        </Button>
+                      )}
+                    </CollapsibleRow>
                   ))}
                 </ul>
               )}

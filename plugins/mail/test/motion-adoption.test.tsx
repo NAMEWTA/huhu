@@ -37,18 +37,18 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let width = 900;
-const observers: ((entries: unknown[]) => void)[] = [];
+const observers = new Map<Element, (entries: unknown[]) => void>();
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  observers.length = 0;
+  observers.clear();
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      constructor(callback: (entries: unknown[]) => void) {
-        observers.push(callback);
+      constructor(private readonly callback: (entries: unknown[]) => void) {}
+      observe(element: Element) {
+        observers.set(element, this.callback);
       }
-      observe() {}
       unobserve() {}
       disconnect() {}
     },
@@ -62,7 +62,7 @@ beforeEach(() => {
     },
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const w = this.getAttribute("data-testid") === "mail-pane" ? width : 0;
+    const w = this.classList.contains("hu-mail-workspace") ? width : this.getAttribute("data-testid") === "mail-pane" ? 560 : 0;
     return { width: w, height: 600, top: 0, left: 0, right: w, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   host = document.body.appendChild(document.createElement("div"));
@@ -78,7 +78,7 @@ afterEach(async () => {
 const resizeTo = (next: number) =>
   act(async () => {
     width = next;
-    for (const callback of observers) callback([{ contentRect: { width: next } }]);
+    observers.get(host.querySelector(".hu-mail-workspace")!)!([{ contentRect: { width: next } }]);
   });
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 const click = (element: Element | null | undefined) => act(async () => void (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
@@ -86,27 +86,29 @@ const mountMailbox = async () => {
   await act(() =>
     root.render(
       <MotionProvider preference="reduced">
-        <Mailbox
-          account={undefined}
-          folder="INBOX"
-          accounts={[]}
-          zone="Asia/Taipei"
-          period="all"
-          time={undefined as never}
-          location={null}
-          periodControl={{ current: null }}
-          onPeriod={() => undefined}
-          readOnly={false}
-          listActions={null}
-          onReading={() => undefined}
-          onConversation={() => undefined}
-          onCompose={() => undefined}
-          onCheckDelivery={() => undefined}
-          contactWidth={300}
-          onContactWidth={() => undefined}
-          externalSyncing={false}
-          onFolderSync={() => undefined}
-        />
+        <div className="hu-mail-workspace">
+          <Mailbox
+            account={undefined}
+            folder="INBOX"
+            accounts={[]}
+            zone="Asia/Taipei"
+            period="all"
+            time={undefined as never}
+            location={null}
+            periodControl={{ current: null }}
+            onPeriod={() => undefined}
+            readOnly={false}
+            listActions={null}
+            onReading={() => undefined}
+            onConversation={() => undefined}
+            onCompose={() => undefined}
+            onCheckDelivery={() => undefined}
+            contactWidth={300}
+            onContactWidth={() => undefined}
+            externalSyncing={false}
+            onFolderSync={() => undefined}
+          />
+        </div>
       </MotionProvider>,
     ),
   );
@@ -146,19 +148,21 @@ test("单栏时选中对话推入阅读栏；返回邮件列表保住联系人�
   expect(document.activeElement).toBe(rowOf("李四"));
 });
 
-test("阅读中变窄：选中项、联系人栏节点与滚动位置原样保留，阅读栏继续打开", async () => {
-  width = 900;
+test("阅读布局以 Mail 容器的 700px 为界，跨阈值保留会话、滚动与阅读栏", async () => {
+  width = 700;
   await mountMailbox();
   const list = host.querySelector<HTMLElement>(".hu-mail-conversation-scroll")!;
   list.scrollTop = 60;
   await click(rowOf("李四"));
-  await resizeTo(500);
+  await resizeTo(699.5);
   expect(pane().getAttribute("data-layout")).toBe("stack");
   expect(pane().getAttribute("data-detail")).toBe("open");
   expect(host.querySelector(".hu-mail-conversation-scroll")).toBe(list);
   expect(list.scrollTop).toBe(60);
   expect(rowOf("李四").getAttribute("aria-current")).toBe("true");
-  await resizeTo(900);
+  await resizeTo(650);
+  expect(pane().getAttribute("data-layout")).toBe("stack");
+  await resizeTo(700);
   expect(pane().getAttribute("data-layout")).toBe("split");
   expect(host.querySelector('[data-testid="mail-pane-back"]')).toBeNull();
   expect(rowOf("李四").getAttribute("aria-current")).toBe("true");

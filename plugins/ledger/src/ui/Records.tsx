@@ -20,6 +20,14 @@ import { bookVersion, currencies, displayMoney, downloadFile, fieldValue, Ledger
 
 type Editor = { book: Book; row?: RecordView };
 type Batch = { input: z.infer<typeof InputBatch>; preview: BatchPreview };
+type FilterDraft = {
+  filters: RecordFilters;
+  dates: DateRange | null;
+  onlyOffset: boolean;
+  values: Record<string, string>;
+  version: number;
+};
+
 const pageSize = 25;
 const typeOptions = RecordKind.options.map((id) => ({ id, label: recordKinds[id] }));
 
@@ -62,9 +70,14 @@ export function RecordsSection({
   const [batchField, setBatchField] = useState("memo");
   const [localError, setLocalError] = useState<string>();
   // 窄于 760px 时筛选收成一个按钮并居中弹出；弹窗里的字段取自最近一次「应用」的值，没点「应用」的输入不会生效。
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterDraft, setFilterDraft] = useState<FilterDraft | null>(null);
   const [applied, setApplied] = useState<Record<string, string>>({});
   const { narrow, attach } = useNarrowContainer(760);
+  const draft = narrow ? filterDraft : null;
+  const formFilters = draft?.filters ?? filters;
+  const formDates = draft ? draft.dates : dates;
+  const formOnlyOffset = draft?.onlyOffset ?? onlyOffset;
+  const formValues = draft?.values ?? applied;
   const dialogForm = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useLedgerAction();
@@ -79,6 +92,26 @@ export function RecordsSection({
     }
   }, [consumeQuickEntry, locked, quickEntry, view]);
 
+  useEffect(() => {
+    if (!narrow) setFilterDraft(null);
+  }, [narrow]);
+
+  function openFilters() {
+    setLocalError(undefined);
+    setFilterDraft({
+      filters,
+      dates: filters.from && filters.to ? { from: filters.from, to: filters.to } : null,
+      onlyOffset: filters.offset === true,
+      values: applied,
+      version: 0,
+    });
+  }
+
+  function closeFilters() {
+    setLocalError(undefined);
+    setFilterDraft(null);
+  }
+
   function replaceFilters(next: RecordFilters) {
     setFilters(next);
     setSelection([]);
@@ -86,10 +119,11 @@ export function RecordsSection({
   }
 
   function changePicked<K extends "types" | "accountIds">(key: K, value: NonNullable<RecordFilters[K]>) {
-    const next = { ...filters };
+    const next = { ...formFilters };
     if (value.length) next[key] = value;
     else delete next[key];
-    replaceFilters(next);
+    if (draft) setFilterDraft({ ...draft, filters: next });
+    else replaceFilters(next);
   }
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
@@ -106,15 +140,19 @@ export function RecordsSection({
       const maxMinor = max ? ledgerDecimalToMinor(max, currency!) : undefined;
       if (minMinor && maxMinor && BigInt(minMinor) > BigInt(maxMinor)) throw new Error("最小金额须小于或等于最大金额");
       setApplied(Object.fromEntries(["query", "toAccountId", "currency", "categoryId", "tagId", "min", "max", "payee", "memo"].map((name) => [name, value(name)])));
-      setFilterOpen(false);
+      if (draft) {
+        setDates(formDates);
+        setOnlyOffset(formOnlyOffset);
+        closeFilters();
+      }
       replaceFilters({
-        ...dates,
-        ...(filters.types && { types: filters.types }),
-        ...(filters.accountIds && { accountIds: filters.accountIds }),
+        ...formDates,
+        ...(formFilters.types && { types: formFilters.types }),
+        ...(formFilters.accountIds && { accountIds: formFilters.accountIds }),
         ...(currency && { currency }),
         ...(minMinor && { minMinor }),
         ...(maxMinor && { maxMinor }),
-        ...(!includeOffset ? { offset: false } : onlyOffset ? { offset: true } : {}),
+        ...(formFilters.offset === false ? { offset: false } : formOnlyOffset ? { offset: true } : {}),
         ...Object.fromEntries(["query", "toAccountId", "categoryId", "tagId", "payee", "memo"].flatMap((name) => (value(name) ? [[name, value(name)]] : []))),
       });
     } catch (error) {
@@ -190,24 +228,26 @@ export function RecordsSection({
         </option>
       ));
 
-  const searchField = <input type="search" aria-label="搜索流水" placeholder="搜索备注、交易方…" name="query" maxLength={500} defaultValue={applied["query"] ?? ""} />;
-  const rangeField = <CalendarDateRangeField label="流水期间" timeZone={view.zone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />;
+  const searchField = <input type="search" aria-label="搜索流水" placeholder="搜索备注、交易方…" name="query" maxLength={500} defaultValue={formValues["query"] ?? ""} />;
+  const rangeField = (
+    <CalendarDateRangeField label="流水期间" timeZone={view.zone} value={formDates} onChange={(next) => (draft ? setFilterDraft({ ...draft, dates: next }) : setDates(next))} presets={ledgerDatePresets(view.businessDate)} />
+  );
   const pickers = (
     <>
-      <RecordFilterPicker label="类型" options={typeOptions} value={filters.types ?? []} onChange={(types) => changePicked("types", types)} />
-      <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={filters.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
+      <RecordFilterPicker label="类型" options={typeOptions} value={formFilters.types ?? []} onChange={(types) => changePicked("types", types)} />
+      <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={formFilters.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
     </>
   );
   const advancedFields = (
     <div className="hu-toolbar">
       <LedgerField label="转入账户">
-        <Select name="toAccountId" defaultValue={applied["toAccountId"] ?? ""}>
+        <Select name="toAccountId" defaultValue={formValues["toAccountId"] ?? ""}>
           <option value="">全部</option>
           {optionAccounts}
         </Select>
       </LedgerField>
       <LedgerField label="币种">
-        <Select name="currency" defaultValue={applied["currency"] ?? ""}>
+        <Select name="currency" defaultValue={formValues["currency"] ?? ""}>
           <option value="">全部</option>
           {currencyOptions.map((value) => (
             <option key={value}>{value}</option>
@@ -215,42 +255,52 @@ export function RecordsSection({
         </Select>
       </LedgerField>
       <LedgerField label="分类">
-        <Select name="categoryId" defaultValue={applied["categoryId"] ?? ""}>
+        <Select name="categoryId" defaultValue={formValues["categoryId"] ?? ""}>
           <option value="">全部</option>
           {dictionaryOptions("category")}
         </Select>
       </LedgerField>
       <LedgerField label="标签">
-        <Select name="tagId" defaultValue={applied["tagId"] ?? ""}>
+        <Select name="tagId" defaultValue={formValues["tagId"] ?? ""}>
           <option value="">全部</option>
           {dictionaryOptions("tag")}
         </Select>
       </LedgerField>
       <label className="ledger-option">
-        <input type="checkbox" checked={onlyOffset} disabled={!includeOffset} onChange={(event) => setOnlyOffset(event.currentTarget.checked)} />
+        <input
+          type="checkbox"
+          checked={formOnlyOffset}
+          disabled={formFilters.offset === false}
+          onChange={(event) => (draft ? setFilterDraft({ ...draft, onlyOffset: event.currentTarget.checked }) : setOnlyOffset(event.currentTarget.checked))}
+        />
         只看已平账流水
       </label>
       <LedgerField label="最小金额">
-        <input name="min" inputMode="decimal" defaultValue={applied["min"] ?? ""} />
+        <input name="min" inputMode="decimal" defaultValue={formValues["min"] ?? ""} />
       </LedgerField>
       <LedgerField label="最大金额">
-        <input name="max" inputMode="decimal" defaultValue={applied["max"] ?? ""} />
+        <input name="max" inputMode="decimal" defaultValue={formValues["max"] ?? ""} />
       </LedgerField>
       <LedgerField label="交易对方">
-        <input name="payee" maxLength={500} defaultValue={applied["payee"] ?? ""} />
+        <input name="payee" maxLength={500} defaultValue={formValues["payee"] ?? ""} />
       </LedgerField>
       <LedgerField label="备注包含">
-        <input name="memo" maxLength={500} defaultValue={applied["memo"] ?? ""} />
+        <input name="memo" maxLength={500} defaultValue={formValues["memo"] ?? ""} />
       </LedgerField>
     </div>
   );
   function clearFilters() {
     replaceFilters({});
-    setFormVersion(formVersion + 1);
+    setFormVersion((version) => version + 1);
     setDates(null);
     setOnlyOffset(false);
     setApplied({});
     setLocalError(undefined);
+  }
+
+  function clearFilterDraft() {
+    setLocalError(undefined);
+    setFilterDraft((current) => current && { filters: {}, dates: null, onlyOffset: false, values: {}, version: current.version + 1 });
   }
 
   const bulkActions =
@@ -306,7 +356,7 @@ export function RecordsSection({
       <span ref={attach} hidden data-ledger-measure="" />
       {narrow ? (
         <div className="hu-toolbar">
-          <Button icon={ListFilter} aria-haspopup="dialog" data-active={Object.keys(filters).length ? "" : undefined} onClick={() => setFilterOpen(true)}>
+          <Button icon={ListFilter} aria-haspopup="dialog" data-active={Object.keys(filters).length ? "" : undefined} onClick={openFilters}>
             筛选
           </Button>
           {Object.keys(filters).length ? <Button onClick={clearFilters}>清除筛选</Button> : null}
@@ -322,54 +372,11 @@ export function RecordsSection({
           </div>
           <details className="hu-form-advanced">
             <summary>更多筛选</summary>
-            <div className="hu-toolbar">
-              <LedgerField label="转入账户">
-                <Select name="toAccountId" defaultValue={applied["toAccountId"] ?? ""}>
-                  <option value="">全部</option>
-                  {optionAccounts}
-                </Select>
-              </LedgerField>
-              <LedgerField label="币种">
-                <Select name="currency" defaultValue={applied["currency"] ?? ""}>
-                  <option value="">全部</option>
-                  {currencyOptions.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </Select>
-              </LedgerField>
-              <LedgerField label="分类">
-                <Select name="categoryId" defaultValue={applied["categoryId"] ?? ""}>
-                  <option value="">全部</option>
-                  {dictionaryOptions("category")}
-                </Select>
-              </LedgerField>
-              <LedgerField label="标签">
-                <Select name="tagId" defaultValue={applied["tagId"] ?? ""}>
-                  <option value="">全部</option>
-                  {dictionaryOptions("tag")}
-                </Select>
-              </LedgerField>
-              <label className="ledger-option">
-                <input type="checkbox" checked={onlyOffset} disabled={!includeOffset} onChange={(event) => setOnlyOffset(event.currentTarget.checked)} />
-                只看已平账流水
-              </label>
-              <LedgerField label="最小金额">
-                <input name="min" inputMode="decimal" defaultValue={applied["min"] ?? ""} />
-              </LedgerField>
-              <LedgerField label="最大金额">
-                <input name="max" inputMode="decimal" defaultValue={applied["max"] ?? ""} />
-              </LedgerField>
-              <LedgerField label="交易对方">
-                <input name="payee" maxLength={500} defaultValue={applied["payee"] ?? ""} />
-              </LedgerField>
-              <LedgerField label="备注包含">
-                <input name="memo" maxLength={500} defaultValue={applied["memo"] ?? ""} />
-              </LedgerField>
-            </div>
+            {advancedFields}
           </details>
         </form>
       )}
-      {(localError || (!batchAction && action.error)) && <Banner tone="danger">{localError ?? action.error}</Banner>}
+      {((!draft && localError) || (!batchAction && action.error)) && <Banner tone="danger">{(!draft && localError) || action.error}</Banner>}
       {records.isPending ? (
         <Banner tone="blue">正在读取流水…</Banner>
       ) : records.isError ? (
@@ -492,13 +499,13 @@ export function RecordsSection({
       )}
       {editor && <RecordEditor book={editor.book} view={view} {...(editor.row && { row: editor.row })} onClose={() => setEditor(undefined)} />}
       <FormDialog
-        key={formVersion}
-        open={narrow && filterOpen}
+        open={draft !== null}
         title="筛选流水"
         error={localError}
-        onClose={() => setFilterOpen(false)}
+        onClose={closeFilters}
+        dismissOnBackdrop
         main={
-          <div className="hu-stack">
+          <div className="hu-stack" key={draft?.version ?? 0}>
             {searchField}
             {rangeField}
             {pickers}
@@ -508,8 +515,8 @@ export function RecordsSection({
         onSubmit={applyFilters}
         actions={(formId) => (
           <>
-            <Button onClick={() => setFilterOpen(false)}>取消</Button>
-            <Button onClick={clearFilters}>清除筛选</Button>
+            <Button onClick={closeFilters}>取消</Button>
+            <Button onClick={clearFilterDraft}>清除筛选</Button>
             <Button type="submit" form={formId} variant="primary">
               应用筛选
             </Button>

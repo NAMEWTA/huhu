@@ -856,10 +856,41 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
         await expect(separator).toHaveAttribute("aria-valuenow", String(minimum + 12));
       }
 
+      const workspace = page.getByTestId("mail-workspace");
+      const mailPane = page.getByTestId("mail-pane");
+      const resizeMail = async (width: number) => {
+        const viewport = page.viewportSize()!;
+        const current = (await workspace.boundingBox())!.width;
+        await page.setViewportSize({ ...viewport, width: Math.round(viewport.width + width - current) });
+        await expect.poll(async () => (await workspace.boundingBox())?.width).toBe(width);
+      };
+      const conversation = page.locator(".hu-mail-conversation-row").first();
+      await expect(conversation).toBeVisible();
+      await conversation.click();
+      await expect(conversation).toHaveAttribute("aria-current", "true");
+      await page.getByRole("button", { name: "写信", exact: true }).click();
+      const draftSubject = page.getByRole("form", { name: "写信" }).getByLabel("主题");
+      await draftSubject.fill("缩放时保留的草稿");
+      for (const [width, layout] of [
+        [699, "stack"],
+        [700, "split"],
+        [650, "stack"],
+        [920, "split"],
+      ] as const) {
+        await resizeMail(width);
+        await expect(mailPane).toHaveAttribute("data-layout", layout);
+        await expect(mailPane).toHaveAttribute("data-detail", "open");
+        await expect(conversation).toHaveAttribute("aria-current", "true");
+        await expect(draftSubject).toHaveValue("缩放时保留的草稿");
+      }
+      await page.getByRole("button", { name: "关闭写信" }).click();
+      await expect(draftSubject).toBeHidden();
+
       await page.setViewportSize({ width: 480, height: 900 });
       await expect(page.getByRole("separator", { name: "调整账号栏宽度" })).toBeHidden();
       await expect(page.getByRole("separator", { name: "调整联系人栏宽度" })).toBeHidden();
       await expect(sidebar).toBeHidden();
+      await page.getByRole("button", { name: "返回邮件列表" }).click();
       const latest = page.getByRole("button", { name: "阅读目录最新邮件" });
       await latest.click();
       // 单栏：阅读栏从右侧推入联系人栏之上，焦点进入阅读栏；返回后焦点回到打开它的那一行，联系人栏不重建。
@@ -1290,9 +1321,8 @@ test("桌面邮件用原生选择结果导入受管附件，重开草稿后可�
     await page.getByRole("button", { name: "继续编辑", exact: true }).click();
     await expect(composer.getByLabel("主题")).toHaveValue("保留附件的草稿");
     await expect(composer.getByText(name, { exact: false })).toBeVisible();
-    // 未发送草稿的附件：不弹确认，揭示删除键后直接移除，行高收起。
-    await composer.getByRole("button", { name: `${name}的操作` }).click();
-    await composer.getByRole("button", { name: `删除 ${name}` }).click();
+    await composer.getByRole("button", { name: `移除附件 ${name}`, exact: true }).click();
+    await expect(composer.getByText(name, { exact: false })).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: /删除|移除/ })).toHaveCount(0);
     await expect(composer.getByText("附件已移除。")).toBeVisible();
     expect(existsSync(managed)).toBe(false);

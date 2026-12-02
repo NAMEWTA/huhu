@@ -5,7 +5,7 @@ import { MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-const harness = vi.hoisted(() => ({ calls: [] as { capability: string; input: unknown }[], release: undefined as undefined | (() => void) }));
+const harness = vi.hoisted(() => ({ calls: [] as { capability: string; input: unknown }[], release: undefined as undefined | (() => void), receipt: undefined as undefined | Promise<void> }));
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
@@ -14,7 +14,10 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     endpoint: {},
     call: async (capability: string, input: unknown) => {
       harness.calls.push({ capability, input });
-      if (capability === "mail.drafts.removeAttachment") return { draftId: "d1", revision: "r2", attachments: [{ digest: "b".repeat(64), name: "合同.docx", size: 80, state: "ready" }] };
+      if (capability === "mail.drafts.removeAttachment") {
+        await harness.receipt;
+        return { draftId: "d1", revision: "r2", attachments: [{ digest: "b".repeat(64), name: "合同.docx", size: 80, state: "ready" }] };
+      }
       return null;
     },
   };
@@ -50,6 +53,8 @@ beforeEach(() => {
   });
   // 收起动画停在半途，直到测试放行。
   harness.calls = [];
+  harness.receipt = undefined;
+  harness.release = undefined;
   (Element.prototype as unknown as { animate: unknown }).animate = function () {
     return { finished: new Promise<void>((resolve) => (harness.release = resolve)), cancel() {}, finish() {} };
   };
@@ -102,16 +107,20 @@ test("移除未发送草稿的附件：不弹确认，服务端确认后只做�
     ),
   );
   await settle();
-  const names = () => Array.from(host.querySelectorAll('[aria-label="已有附件"] li .hu-swipe-row-content > span')).map((node) => node.textContent?.split(" · ")[0]);
+  const names = () => Array.from(host.querySelectorAll('[aria-label="已有附件"] li > span')).map((node) => node.textContent?.split(" · ")[0]);
   expect(names()).toEqual(["报价.pdf", "合同.docx"]);
-  await click(host.querySelector('[aria-label="报价.pdf的操作"]'));
-  await click(host.querySelector('[aria-label="删除 报价.pdf"]'));
-  await settle();
+  const receipt = Promise.withResolvers<void>();
+  harness.receipt = receipt.promise;
+  expect(host.querySelector(".hu-swipe-row-more")).toBeNull();
+  await click(host.querySelector('[aria-label="移除附件 报价.pdf"]'));
+  expect(names()).toEqual(["报价.pdf", "合同.docx"]);
+  expect(host.querySelector("[data-collapsing]")).toBeNull();
+  await act(() => receipt.resolve());
   expect(document.querySelector("dialog[open]")).toBeNull();
   expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.removeAttachment")).toHaveLength(1);
   // 服务端已确认，但这一行还在，正在收起。
   expect(names()).toEqual(["报价.pdf", "合同.docx"]);
-  expect(host.querySelector(".hu-swipe-row[data-collapsing]")?.textContent).toContain("报价.pdf");
+  expect(host.querySelector("li.hu-collapsible-row[data-collapsing][inert]")?.textContent).toContain("报价.pdf");
   await act(async () => harness.release?.());
   await settle();
   expect(names()).toEqual(["合同.docx"]);

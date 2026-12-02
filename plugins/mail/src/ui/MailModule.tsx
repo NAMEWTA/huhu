@@ -1101,7 +1101,8 @@ export function Mailbox({
   return (
     <div ref={contactColumn.attachGrid} className="hu-mail-contact-columns" style={{ "--mail-contact-width": `${contactColumn.width}px` } as CSSProperties}>
       <MasterDetailPane
-        breakpoint={600}
+        breakpoint={700}
+        containerSelector=".hu-mail-workspace"
         masterWidth={`calc(min(${contactColumn.width}px, 55%) + 12px)`}
         open={reading}
         backLabel="邮件列表"

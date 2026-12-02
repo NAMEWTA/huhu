@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { MotionProvider } from "@huhu/ui";
+import { CrossfadeSwitch, MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -15,16 +15,25 @@ const harness = vi.hoisted(() => ({
   calls: [] as { capability: string; input: unknown }[],
   entries: [] as { entryId: string; revision: number; name: string }[],
   deleteImpl: undefined as undefined | (() => Promise<unknown>),
+  revealImpl: undefined as undefined | ((signal: AbortSignal) => Promise<{ password: string }>),
+  lockImpl: undefined as undefined | (() => Promise<unknown>),
+  status: undefined as unknown,
+  failCatalog: false,
+  extraAccount: false,
 }));
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
   const engine = {
     vaultId: "vault-safe",
-    call: async (capability: string, input: Record<string, unknown>) => {
+    endpoint: { baseUrl: "http://localhost" },
+    call: async (capability: string, input: Record<string, unknown>, options?: { signal: AbortSignal }) => {
       harness.calls.push({ capability, input });
       switch (capability) {
+        case "safe.lock":
+          return harness.lockImpl?.();
         case "safe.entries.list":
+          if (harness.failCatalog) throw new Error("catalog unavailable");
           return { revision: 1, entries: harness.entries.map(({ entryId, revision }) => ({ entryId, revision })) };
         case "safe.tags.list":
           return { revision: 1, tags: [] };
@@ -37,11 +46,15 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
             tagIds: [],
             createdAt: stamp,
             updatedAt: stamp,
-            accounts: [{ accountId: entry.entryId.endsWith("1") ? A1 : A2, account: entry.name + "-账号", phone: "", email: "", note: "", hasPassword: true, createdAt: stamp, updatedAt: stamp }],
+            accounts: [
+              { accountId: entry.entryId.endsWith("1") ? A1 : A2, account: entry.name + "-账号", phone: "", email: "", note: "私人备注", hasPassword: true, createdAt: stamp, updatedAt: stamp },
+              ...(harness.extraAccount ? [{ accountId: "extra", account: "备用账号", phone: "", email: "", note: "", hasPassword: false, createdAt: stamp, updatedAt: stamp }] : []),
+            ],
           };
         }
         case "safe.accounts.reveal":
-          return { password: SECRET };
+          return harness.revealImpl?.(options!.signal) ?? { password: SECRET };
+        case "safe.accounts.delete":
         case "safe.entries.delete":
           return harness.deleteImpl ? harness.deleteImpl() : { status: "deleted" };
         default:
@@ -49,15 +62,19 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       }
     },
   };
+  const queries = { invalidateQueries: async () => undefined };
   return {
     ...actual,
     useEngine: () => engine,
+    useCapability: () => ({ data: harness.status }),
+    useQueryClient: () => queries,
     useEngineEvents: (listener: typeof harness.listener) => {
       harness.listener = listener;
     },
   };
 });
 
+const { SafeModule } = await import("../src/ui/SafeModule.js");
 const { PersonalWorkspace } = await import("../src/ui/PersonalWorkspace.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -69,6 +86,7 @@ let root: ReturnType<typeof createRoot>;
 let outerWidth = 1000;
 let innerWidth = 700;
 let hold = false;
+let collapseFinished: (() => void) | undefined;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -94,12 +112,19 @@ beforeEach(() => {
   });
   // 转场动画停在半途：用来证明离场层里没有明文。
   hold = false;
-  (Element.prototype as unknown as { animate: unknown }).animate = function () {
+  collapseFinished = undefined;
+  (Element.prototype as unknown as { animate: unknown }).animate = function (this: Element) {
+    if (hold && this.hasAttribute("data-collapsing")) return { finished: new Promise<void>((resolve) => (collapseFinished = resolve)), cancel() {}, finish() {} };
     return { finished: hold ? new Promise(() => undefined) : Promise.resolve(), cancel() {}, finish() {} };
   };
   harness.calls = [];
   harness.listener = undefined;
   harness.deleteImpl = undefined;
+  harness.revealImpl = undefined;
+  harness.lockImpl = undefined;
+  harness.status = undefined;
+  harness.failCatalog = false;
+  harness.extraAccount = false;
   harness.entries = [
     { entryId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1", revision: 1, name: "第一条" },
     { entryId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2", revision: 1, name: "第二条" },
@@ -121,6 +146,14 @@ async function settle() {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((accept) => {
+    resolve = accept;
+  });
+  return { promise, resolve };
 }
 
 async function mount(preference: "system" | "reduced" | "full" = "full") {
@@ -227,4 +260,110 @@ test("打开删除确认时已显示的密码立即收起", async () => {
   await reveal();
   await click(button("删除账号"));
   expect(document.body.textContent).not.toContain(SECRET);
+});
+
+test.each(["条目", "账号"])("成功删除%s后收缩完成立即移除，重读失败仍无旧行", async (kind) => {
+  harness.extraAccount = true;
+  await mount();
+  hold = true;
+  const names = kind === "条目" ? ["第一条的操作", "删除 第一条"] : ["第一条-账号的操作", "删除 第一条-账号"];
+  if (kind === "账号") await click([...host.querySelectorAll('[data-testid="safe-item"]')].find((node) => node.textContent?.includes("第一条")));
+  await click(button(names[0]!));
+  await click(button(names[1]!));
+  const receipt = deferred<{ revision: number }>();
+  harness.deleteImpl = () => receipt.promise;
+  const row = () =>
+    Array.from(host.querySelectorAll('[data-testid="safe-entry-row"], [data-testid="safe-account-swipe-row"]')).find(
+      (node) => node.getAttribute("data-testid") === (kind === "条目" ? "safe-entry-row" : "safe-account-swipe-row") && node.textContent?.includes(kind === "条目" ? "第一条" : "第一条-账号"),
+    );
+  await click(button("确认删除" + kind));
+  expect(row()?.hasAttribute("data-collapsing")).toBe(false);
+  await act(() => receipt.resolve({ revision: 2 }));
+  expect(row()?.hasAttribute("data-collapsing")).toBe(true);
+  expect(row()?.hasAttribute("inert")).toBe(true);
+  harness.failCatalog = true;
+  await act(async () => collapseFinished?.());
+  expect(row()).toBeUndefined();
+  expect(host.textContent).toContain("暂时无法读取保险箱条目");
+});
+
+test.each(["编辑账号", "删除账号"])("分栏慢读被%s中止，旧请求结尾不影响新请求的忙态", async (entry) => {
+  await mount("reduced");
+  await openFirstDetail();
+  const first = deferred<{ password: string }>();
+  const second = deferred<{ password: string }>();
+  let firstSignal: AbortSignal | undefined;
+  harness.revealImpl = (signal) => {
+    if (firstSignal) return second.promise;
+    firstSignal = signal;
+    return first.promise;
+  };
+  await click(button("显示密码"));
+  expect(button("正在读取")?.disabled).toBe(true);
+  await click(button(entry));
+  expect(firstSignal?.aborted).toBe(true);
+  await click(button(entry === "编辑账号" ? "取消编辑" : "取消"));
+  expect(button("显示密码")?.disabled).toBe(false);
+  expect(button("复制密码")?.disabled).toBe(false);
+  await click(button("显示密码"));
+  await act(() => first.resolve({ password: "旧响应" }));
+  expect(button("正在读取")?.disabled).toBe(true);
+  expect(host.textContent).not.toContain("旧响应");
+  await act(() => second.resolve({ password: SECRET }));
+  expect(host.textContent).toContain(SECRET);
+});
+
+test.each(["full", "reduced"] as const)("外壳离开 Safe 当帧脱敏和中止读取，快返仍等待原会话锁库（%s）", async (preference) => {
+  const session = { ...SESSION, generation: preference === "full" ? 9 : 19 };
+  const status = { ...session, initialized: true, locked: false, corrupt: false, cooldownSeconds: 0, autoLockMinutes: 5, lockOnLeave: true };
+  harness.status = status;
+  const lock = deferred<unknown>();
+  harness.lockImpl = () => lock.promise;
+  const revealPending = deferred<{ password: string }>();
+  let revealSignal: AbortSignal | undefined;
+  const show = (key: "safe" | "other") =>
+    act(() =>
+      root.render(
+        <MotionProvider preference={preference}>
+          <CrossfadeSwitch activeKey={key} panes={[key === "safe" ? { key, node: <SafeModule section="" onSection={() => undefined} /> } : { key, node: <p>另一模块</p> }]} />
+        </MotionProvider>,
+      ),
+    );
+  await show("safe");
+  await settle();
+  await openFirstDetail();
+  await reveal();
+  harness.revealImpl = (signal) => {
+    revealSignal = signal;
+    return revealPending.promise;
+  };
+  const copyText = vi.fn();
+  vi.stubGlobal("huhuHost", { copyText });
+  await click(button("复制密码"));
+  expect(revealSignal?.aborted).toBe(false);
+  hold = true;
+  await show("other");
+  const outgoing = host.querySelector('[data-pane="safe"][data-layer="leaving"]');
+  if (preference === "full") {
+    expect(outgoing).not.toBeNull();
+    expect(outgoing?.textContent).not.toContain(SECRET);
+    expect(outgoing?.textContent).not.toContain("私人备注");
+    expect(outgoing?.querySelector('[data-testid="safe-account-detail"]')).toBeNull();
+  } else {
+    expect(host.querySelector('[data-pane="safe"]')).toBeNull();
+  }
+  expect(revealSignal?.aborted).toBe(true);
+  const locks = () => harness.calls.filter(({ capability }) => capability === "safe.lock");
+  expect(locks()).toEqual([{ capability: "safe.lock", input: { reason: "leave", session } }]);
+  await show("safe");
+  expect(host.querySelector('[data-testid="safe-unlocked"]')).toBeNull();
+  expect(host.textContent).toContain("正在锁定保险箱");
+  await act(() => revealPending.resolve({ password: "迟到明文" }));
+  expect(copyText).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain("迟到明文");
+  harness.status = { ...status, generation: session.generation + 1, locked: true };
+  await act(() => lock.resolve({ ok: true }));
+  await show("safe");
+  expect(host.querySelector('[data-testid="safe-locked"]')).not.toBeNull();
+  expect(locks()).toHaveLength(1);
 });

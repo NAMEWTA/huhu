@@ -4,7 +4,7 @@ import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient } 
 import { ChevronRight, Copy, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList } from "../engine/personal.js";
+import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
 import { EntryEditor, type EditTarget, type SaveReceipt } from "./EntryEditor.js";
 import { TagBadge, TagManager } from "./SafeTags.js";
 
@@ -16,8 +16,8 @@ type TagFilter = string[] | null;
 type Pane = "entries" | "accounts" | "detail";
 /** 已收起、但转场层仍可能保留的详情不得再显示明文：由工作区在每次渲染里决定，沿上下文穿过转场保留的旧节点。 */
 const SecretGate = createContext(false);
-/** 收到回执、正在收起行高的删除对象；收起结束后才重新读取目录。 */
-type Leaving = { kind: "entry"; entryId: string } | { kind: "account"; entryId: string; accountId: string };
+/** 已从目录移除的行，仅为收缩动画保留原位置。 */
+type Leaving = { kind: "entry"; row: PersonalEntry; index: number } | { kind: "account"; entryId: string; row: PersonalEntry["accounts"][number]; index: number };
 const OUTER_BREAKPOINT = 768;
 const INNER_BREAKPOINT = 480;
 const NEVER_SPLIT = Number.MAX_SAFE_INTEGER;
@@ -60,6 +60,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   const engine = useEngine();
   const session = { instanceId, generation };
   const lifetime = useRef<AbortController | null>(null);
+  const catalogEpoch = useRef(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -121,8 +122,10 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   });
 
   async function reload(signal: AbortSignal) {
+    const epoch = catalogEpoch.current;
     const current = await readCatalog(engine, session, signal);
     signal.throwIfAborted();
+    if (epoch !== catalogEpoch.current) return current;
     setCatalog(current);
     const available = new Set(current.tags.map((tag) => tag.tagId));
     setTagFilter((filter) => filter?.filter((id) => available.has(id)) ?? null);
@@ -160,7 +163,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   }, [engine, instanceId, generation]);
 
   const entry = catalog?.entries.find((item) => item.entryId === selection?.entryId && matchesTags(item, tagFilter));
-  const account = entry?.accounts.find((item) => item.accountId === selection?.accountId) ?? entry?.accounts.find((item) => !(leaving?.kind === "account" && leaving.accountId === item.accountId));
+  const account = entry?.accounts.find((item) => item.accountId === selection?.accountId) ?? entry?.accounts[0];
   const view = entry ? pane : "entries";
   const tags = catalog?.tags ?? [];
   const tagsById = new Map(tags.map((tag) => [tag.tagId, tag]));
@@ -184,13 +187,17 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
 
   const term = query.trim().toLowerCase();
   const matches = (value: string) => value.toLowerCase().includes(term);
-  const list = (catalog?.entries ?? []).flatMap((item) => {
+  const entryRows = catalog?.entries ?? [];
+  const shownEntries = leaving?.kind === "entry" ? entryRows.toSpliced(leaving.index, 0, leaving.row) : entryRows;
+  const list = shownEntries.flatMap((item) => {
     if (!matchesTags(item, tagFilter)) return [];
     const hitIndex = term ? item.accounts.findIndex((candidate) => [candidate.account, candidate.phone, candidate.email, candidate.note].some(matches)) : -1;
     const hit = item.accounts[hitIndex];
     const tagMatches = item.tagIds.some((id) => matches(tagsById.get(id)?.name ?? ""));
     return matches(item.name) || matches(item.url) || tagMatches || hit ? [{ item, hit, hitIndex }] : [];
   });
+  const accountRows = entry?.accounts ?? [];
+  const shownAccounts = leaving?.kind === "account" && leaving.entryId === entry?.entryId ? accountRows.toSpliced(leaving.index, 0, leaving.row) : accountRows;
 
   function filterTags(filter: TagFilter) {
     if (entry && !matchesTags(entry, filter)) {
@@ -247,21 +254,30 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
     setRemoving(true);
     setRemoveError(null);
     try {
-      if (removal.kind === "account") {
-        await engine.call("safe.accounts.delete", { ...input, accountId: removal.account.accountId }, { write: true, signal });
-      } else {
-        await engine.call("safe.entries.delete", { ...input, confirmedAccountCount: target.accounts.length }, { write: true, signal });
-      }
-      signal.throwIfAborted();
-      // 只有收到删除回执后才收起行高；收起结束再重新读取目录（见 finishLeaving）。拒收或失败走 catch，条目保持原样。
       if (removal.kind === "entry") {
-        returnTo.current = target.entryId;
+        await engine.call("safe.entries.delete", { ...input, confirmedAccountCount: target.accounts.length }, { write: true, signal });
+        signal.throwIfAborted();
+        catalogEpoch.current++;
+        setCatalog((current) => current && { ...current, entries: current.entries.filter(({ entryId }) => entryId !== target.entryId) });
         setSelection(null);
         setPane("entries");
-        setLeaving({ kind: "entry", entryId: target.entryId });
+        setLeaving({ kind: "entry", row: target, index: entryRows.findIndex(({ entryId }) => entryId === target.entryId) });
       } else {
+        const { account: removed } = removal;
+        const receipt = await engine.call<z.output<typeof UpdateEntryReceipt>>("safe.accounts.delete", { ...input, accountId: removed.accountId }, { write: true, signal });
+        signal.throwIfAborted();
+        catalogEpoch.current++;
+        setCatalog(
+          (current) =>
+            current && {
+              ...current,
+              entries: current.entries.map((item) =>
+                item.entryId === target.entryId ? { ...item, revision: Math.max(item.revision, receipt.revision), accounts: item.accounts.filter(({ accountId }) => accountId !== removed.accountId) } : item,
+              ),
+            },
+        );
         select({ entryId: target.entryId }, "accounts");
-        setLeaving({ kind: "account", entryId: target.entryId, accountId: removal.account.accountId });
+        setLeaving({ kind: "account", entryId: target.entryId, row: removed, index: target.accounts.findIndex(({ accountId }) => accountId === removed.accountId) });
       }
       setRemoval(null);
     } catch (error) {
@@ -277,6 +293,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
 
   function finishLeaving() {
     const signal = lifetime.current?.signal;
+    if (leaving?.kind === "entry" && document.activeElement === document.body) search.current?.querySelector("input")?.focus();
     setLeaving(null);
     if (signal && !signal.aborted) load(signal);
   }
@@ -374,7 +391,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                     className="safe-swipe-row"
                     label={item.name}
                     testId="safe-entry-row"
-                    collapsing={leaving?.kind === "entry" && leaving.entryId === item.entryId}
+                    collapsing={leaving?.kind === "entry" && leaving.row.entryId === item.entryId}
                     onCollapsed={finishLeaving}
                     onDelete={() => confirmRemove({ kind: "entry", entry: item })}
                   >
@@ -448,13 +465,13 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                             </Button>
                           </div>
                           <ul className="safe-account-list" aria-label="账号列表">
-                            {entry.accounts.map((item, index) => (
+                            {shownAccounts.map((item, index) => (
                               <li key={item.accountId}>
                                 <SwipeActionRow
                                   className="safe-swipe-row"
                                   label={item.account}
                                   testId="safe-account-swipe-row"
-                                  collapsing={leaving?.kind === "account" && leaving.accountId === item.accountId}
+                                  collapsing={leaving?.kind === "account" && leaving.row.accountId === item.accountId}
                                   onCollapsed={finishLeaving}
                                   onDelete={() => confirmRemove({ kind: "account", entry, account: item })}
                                 >
@@ -585,15 +602,27 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
   const [feedback, setFeedback] = useState("");
   const active = useRef<AbortController | null>(null);
   const visible = useContext(SecretGate);
-  useLayoutEffect(() => () => active.current?.abort(), []);
+  useLayoutEffect(
+    () => () => {
+      const controller = active.current;
+      active.current = null;
+      controller?.abort();
+    },
+    [],
+  );
   // 这一层不再可见（返回上一层、打开对话框、锁库）：同一次渲染里丢掉明文，转场保留的旧节点也读到这个上下文。
   if (!visible && password !== null) setPassword(null);
   useLayoutEffect(() => {
-    if (!visible) active.current?.abort();
+    if (!visible && active.current) {
+      const controller = active.current;
+      active.current = null;
+      controller.abort();
+      setPending(null);
+    }
   }, [visible]);
 
   async function act(action: "reveal" | "copy") {
-    if (active.current) return;
+    if (!visible || active.current) return;
     if (action === "reveal" && password !== null) {
       setPassword(null);
       return;
@@ -644,9 +673,11 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
       else if (cause instanceof DOMException && cause.name === "NotAllowedError") setFeedback("剪贴板访问被拒绝。可选择「显示密码」后手动复制。");
       else setFeedback("无法复制密码。可重试，或选择「显示密码」后手动复制。");
     } finally {
-      if (!signal.aborted) setPending(null);
       controller.abort();
-      active.current = null;
+      if (active.current === controller) {
+        active.current = null;
+        setPending(null);
+      }
     }
   }
 

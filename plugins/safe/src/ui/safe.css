@@ -33,7 +33,7 @@
     font-size: 12px;
   }
   .safe-layout {
-    container: safe-workspace / inline-size;
+    container-type: inline-size;
   }
   /* 分栏与推入由 MasterDetailPane 按自身宽度决定；推入需要确定的高度，列表与详情各自滚动。 */
   .safe-grid {

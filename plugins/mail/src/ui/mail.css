@@ -31,7 +31,7 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
-  /* 联系人栏与阅读栏的分栏、单栏推入由 MasterDetailPane 按自身宽度决定；分栏时宽度仍可拖动。 */
+  /* 联系人栏和阅读栏沿用 mail 容器的 700px 断点，分栏时宽度仍可拖动。 */
   .hu-mail-contact-columns {
     display: flex;
     min-inline-size: 0;
@@ -809,7 +809,7 @@
     padding: 0;
   }
 
-  .hu-mail-attachments li .hu-swipe-row-content > span {
+  .hu-mail-attachments li > span {
     flex: 1;
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -959,7 +959,7 @@
     word-break: break-word;
   }
 
-  @container mail (max-width: 699px) {
+  @container mail (width < 700px) {
     .hu-mail-empty-columns > .hu-mail-reading-empty,
     .hu-mail-search-trigger kbd {
       display: none;

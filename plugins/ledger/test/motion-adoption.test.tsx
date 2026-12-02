@@ -9,6 +9,10 @@ const harness = vi.hoisted(() => ({
   calls: [] as { capability: string; input: Record<string, unknown> }[],
   preview: undefined as unknown,
   confirmed: undefined as unknown,
+  saved: undefined as unknown,
+  cancelFailure: false,
+  recordQueries: [] as unknown[],
+  records: undefined as unknown,
 }));
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
@@ -19,12 +23,17 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       harness.calls.push({ capability, input });
       if (capability === "ledger.imports.preview" || capability === "ledger.imports.resolve") return harness.preview;
       if (capability === "ledger.imports.confirm") return harness.confirmed;
+      if (capability === "ledger.mappings.save") return harness.saved;
+      if (capability === "ledger.imports.cancel") {
+        if (harness.cancelFailure) throw new Error("暂时无法取消预览");
+        return { cancelled: true };
+      }
       return null;
     },
   };
   const cycles: Record<string, unknown> = {
     "ledger.recurring.list": { revision: "r1", rows: [] },
-    "ledger.accounts.list": { book: { id: "b1" }, accounts: [], zone: "UTC", businessDate: "2026-12-02", dictionary: [] },
+    "ledger.accounts.list": { book: { id: "b1" }, accounts: [{ id: "a1", name: "现金", status: "active", currency: "CNY" }], zone: "UTC", businessDate: "2026-12-02", dictionary: [] },
   };
   return {
     ...actual,
@@ -34,13 +43,16 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     WorkbenchTimeZoneStatus: () => null,
     workbenchTimeZoneOptions: () => ["UTC"],
     useTaskAutomationViews: () => undefined,
-    useCapability: (capability: string) => ({ data: cycles[capability], isPending: false, isError: false, error: null, refetch: async () => undefined }),
+    useCapability: (capability: string, input: unknown) => {
+      if (capability === "ledger.records.list") harness.recordQueries.push(input);
+      return { data: capability === "ledger.records.list" ? harness.records : cycles[capability], isPending: false, isError: false, error: null, refetch: async () => undefined };
+    },
   };
 });
 
 const { ImportWizard } = await import("../src/ui/ImportWizard.js");
 const { LedgerRecurringPage } = await import("../src/ui/Recurring.js");
-const { OverviewCardsDialog } = await import("../src/ui/Records.js");
+const { OverviewCardsDialog, RecordsSection } = await import("../src/ui/Records.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -68,6 +80,7 @@ const preview = () => ({
   inputDigest: "d",
   mappingRevision: "m",
   encoding: "UTF-8",
+  source: "csv",
   counts: { ready: 2, duplicate: 0, pending: 0, invalid: 0, skipped: 0, imported: 0 },
   proposedAccounts: [],
   rows: [row("r1", 2, "午餐"), row("r2", 3, "地铁")],
@@ -101,6 +114,15 @@ beforeEach(() => {
   harness.calls = [];
   harness.preview = preview();
   harness.confirmed = { imported: 2 };
+  harness.cancelFailure = false;
+  harness.saved = undefined;
+  harness.recordQueries = [];
+  harness.records = {
+    book: (view as { book: unknown }).book,
+    total: 50,
+    totals: [],
+    rows: [{ title: "午餐", businessDate: "2026-12-02", attachments: [], record: { id: "r1", type: "expense", accountId: "a1", currency: "CNY", amountMinor: "100" } }],
+  };
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
@@ -262,4 +284,121 @@ test("总览卡片排序：上/下移按钮改写草稿顺序，取消还原由�
   expect(order()).toEqual(["本月汇总", "账户余额", "最近流水"]);
   expect((button("上移本月汇总") as HTMLButtonElement).disabled).toBe(true);
   expect((button("下移最近流水") as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("更换文件来源前可以返回核对，取消失败保留预览，重试后才关闭", async () => {
+  const onClose = vi.fn();
+  await mountWizard(onClose);
+  await chooseFile();
+  await click(button("预览账单"));
+  await settle();
+  const choice = () => host.querySelector<HTMLInputElement>('input[aria-label="导入第 3 行"]')!;
+  await click(choice());
+  await click(button("返回修改文件来源"));
+  expect(activePanel()?.getAttribute("data-step")).toBe("source");
+  expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel")).toHaveLength(0);
+  harness.cancelFailure = true;
+  await click(button("更换来源并预览"));
+  await settle();
+  expect(activePanel()?.getAttribute("data-step")).toBe("source");
+  expect(host.querySelector("dialog [role=alert]")?.textContent).toContain("暂时无法取消预览");
+  await click(button("返回核对"));
+  expect(choice().checked).toBe(false);
+  await click(button("取消导入"));
+  expect(onClose).not.toHaveBeenCalled();
+  expect(activePanel()?.getAttribute("data-step")).toBe("review");
+  expect(choice().checked).toBe(false);
+  expect((button("确认导入") as HTMLButtonElement).disabled).toBe(false);
+  harness.cancelFailure = false;
+  await click(button("取消导入"));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel").map(({ input }) => input.previewId)).toEqual(["p1", "p1", "p1"]);
+});
+
+test("保存映射并重建核对结果后保留已核对行与手动勾选", async () => {
+  const start = preview();
+  const b = { ...start.rows[1], sourceAccount: "旧账户", state: "pending" };
+  const c = row("r3", 4, "车票");
+  harness.preview = { ...start, rows: [start.rows[0], b, c] };
+  await toReview();
+  const boxes = () => [...host.querySelectorAll<HTMLInputElement>('input[aria-label^="导入第"]')];
+  await click(boxes()[2]);
+  await click(button("处理第 2 行"));
+  await click(host.querySelector('input[name="skip"]'));
+  const reviewedA = { ...start.rows[0], state: "skipped" };
+  harness.preview = { ...start, previewId: "p2", rows: [reviewedA, b, c] };
+  await click(button("应用处理"));
+  await click(button("处理第 3 行"));
+  await act(() => {
+    activePanel()!.querySelector<HTMLSelectElement>('[name="accountId"]')!.value = "a1";
+  });
+  await click(activePanel()!.querySelector('input[name="remember"]'));
+  harness.saved = { preview: { ...start, previewId: "p3", rows: [reviewedA, { ...b, state: "ready" }, c] } };
+  await click(button("应用处理"));
+  expect(harness.calls.at(-1)).toMatchObject({
+    capability: "ledger.mappings.save",
+    input: { resolution: { previewId: "p2", rows: [{ rowId: "r2", accountId: "a1" }] } },
+  });
+  expect(activePanel()?.textContent).toContain("跳过");
+  expect(boxes().map((checkbox) => checkbox.checked)).toEqual([false, true, false]);
+  expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel")).toHaveLength(0);
+});
+
+test("窄屏筛选暂存类型、账户、搜索和清除，取消、Esc 或遮罩保留查询、页码和行选择", async () => {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return new DOMRect(0, 0, this.classList.contains("ledger-content") ? 640 : 0, 0);
+  });
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <RecordsSection book={(view as { book: never }).book} readOnly={false} quickEntry={false} consumeQuickEntry={() => undefined} linkedRecordId={undefined} closeLinkedRecord={() => undefined} openResource={() => undefined} />
+      </MotionProvider>,
+    ),
+  );
+  await click(button("下一页"));
+  const selected = () => host.querySelector<HTMLInputElement>('input[aria-label="选择第 1 行"]')!.checked;
+  await click(host.querySelector('input[aria-label="选择第 1 行"]'));
+  const pick = async (name: string, choice: string) => {
+    await click(button("按" + name + "筛选"));
+    await settle();
+    const picker = host.querySelector<HTMLElement>(`[role=dialog][aria-label="按${name}筛选"]`)!;
+    expect(picker, `按${name}筛选内容应在弹窗内打开`).not.toBeNull();
+    expect(picker.closest("dialog")).toBe(host.querySelector("dialog"));
+    const option = Array.from(picker.querySelectorAll("label")).find((label) => label.textContent?.trim() === choice)!;
+    await click(option.querySelector("input"));
+    await click([...picker.querySelectorAll("button")].find((element) => element.textContent === "完成"));
+    await settle();
+  };
+  async function draftFilters() {
+    await click(button("筛选"));
+    await pick("类型", "收入");
+    await pick("账户", "现金");
+    host.querySelector<HTMLInputElement>('dialog input[name="query"]')!.value = "午餐";
+  }
+  const queries = () => [...new Set(harness.recordQueries.map((input) => JSON.stringify(input)))];
+  const original = queries();
+  for (const discard of [
+    () => click(button("取消")),
+    () => act(() => void host.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }))),
+    () => act(() => void host.querySelector("dialog")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -1, clientY: -1 }))),
+  ]) {
+    await draftFilters();
+    await click(button("清除筛选"));
+    expect(host.querySelector<HTMLInputElement>('dialog input[name="query"]')?.value).toBe("");
+    expect(button("移除类型 收入")).toBeUndefined();
+    await discard();
+    expect(host.querySelector("dialog[open]")).toBeNull();
+    expect(selected()).toBe(true);
+    expect(queries()).toEqual(original);
+  }
+  await draftFilters();
+  expect(queries()).toEqual(original);
+  await click(button("应用筛选"));
+  expect(selected()).toBe(false);
+  expect(queries().slice(original.length)).toHaveLength(1);
+  expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: { query: "午餐", types: ["income"], accountIds: ["a1"] } });
+  await click(button("筛选"));
+  await click([...host.querySelectorAll("dialog button")].find((element) => element.textContent === "清除筛选"));
+  await click(button("取消"));
+  expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: { query: "午餐", types: ["income"], accountIds: ["a1"] } });
 });

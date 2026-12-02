@@ -44,6 +44,13 @@ interface Leaving {
 
 const legalOrigin = (origin: CrossfadeOrigin | null | undefined): origin is CrossfadeOrigin => Boolean(origin && Number.isFinite(origin.x) && Number.isFinite(origin.y));
 
+const CrossfadePaneActive = React.createContext(true);
+
+/** Retained panes can release sensitive or interactive content on the same render that deactivates them. */
+export function useCrossfadePaneActive(): boolean {
+  return React.useContext(CrossfadePaneActive);
+}
+
 /**
  * Cross-fade between sibling panes. The incoming pane is committed and interactive in the same render that starts the
  * animation, so lazy module code or data never delays the first visual response. The outgoing pane is inert and
@@ -51,6 +58,7 @@ const legalOrigin = (origin: CrossfadeOrigin | null | undefined): origin is Cros
  */
 export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null, className = "", paneClassName = "", ...rest }: CrossfadeSwitchProps) {
   const { reduced } = useMotionPolicy();
+  const parentActive = useCrossfadePaneActive();
   const [tracked, setTracked] = React.useState(activeKey);
   const [seq, setSeq] = React.useState(0);
   const [leaving, setLeaving] = React.useState<Leaving | null>(null);
@@ -146,7 +154,7 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null
           inert={layer !== "active"}
           aria-hidden={layer === "leaving" ? true : undefined}
         >
-          {node}
+          <CrossfadePaneActive.Provider value={parentActive && layer === "active"}>{node}</CrossfadePaneActive.Provider>
         </div>
       ))}
     </div>
