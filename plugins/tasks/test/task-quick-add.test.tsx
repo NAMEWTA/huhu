@@ -23,8 +23,8 @@ let root: ReturnType<typeof createRoot>;
 const onCreated = vi.fn();
 const onDetailed = vi.fn();
 
-function Harness({ scope = "next", ...props }: Partial<ComponentProps<typeof TaskQuickAdd>> & { scope?: string }) {
-  const draft = useTaskQuickDrafts(onCreated)(scope, "work", undefined, Boolean(props.readOnly));
+function Harness({ scope = "next", defaultTarget = "work", due, ...props }: Partial<ComponentProps<typeof TaskQuickAdd>> & { scope?: string; defaultTarget?: string }) {
+  const draft = useTaskQuickDrafts(onCreated)(scope, defaultTarget, due, Boolean(props.readOnly));
   return (
     <>
       <button data-testid="quick-other-target" onClick={() => draft.onTarget(null)}>
@@ -124,6 +124,21 @@ test("创建失败：输入、目标和同一个意图键都保留，重试不�
   expect(fixture.call.mock.calls.map((call) => call[2].intentKey)).toEqual(["intent-1", "intent-1"]);
   expect(input().value).toBe("");
   expect(onCreated).toHaveBeenCalledOnce();
+});
+
+test("响应丢失后切换默认筛选夹，重试仍向原分类送出同一个意图", async () => {
+  fixture.call.mockRejectedValueOnce(new Error("已落盘，响应丢失")).mockResolvedValueOnce(makeTask("new"));
+  await act(async () => root.render(<Harness />));
+  type("写周报");
+  await act(async () => send().click());
+  await act(async () => root.render(<Harness defaultTarget="other" />));
+  type(" 写周报 ");
+  expect(host.querySelector('[data-testid="task-quick-target"]')?.textContent).toBe("工作");
+  await act(async () => send().click());
+  expect(fixture.call.mock.calls).toEqual([
+    ["tasks.create", { title: "写周报", folderId: "work" }, { write: true, intentKey: "intent-1" }],
+    ["tasks.create", { title: "写周报", folderId: "work" }, { write: true, intentKey: "intent-1" }],
+  ]);
 });
 
 test("改动标题后意图键重新生成；只读时输入与发送都禁用；详细新建走 onDetailed", async () => {

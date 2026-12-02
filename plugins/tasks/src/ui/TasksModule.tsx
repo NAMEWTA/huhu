@@ -110,7 +110,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const [navOpen, setNavOpen] = useState(false);
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
   const quickDrafts = useTaskQuickDrafts(created);
-  const [detailsDrafts, setDetailsDrafts] = useState<Record<string, TaskDraft | undefined>>({});
+  const [detailsDrafts, setDetailsDrafts] = useState<Record<string, { draft: TaskDraft; clearQuickDraft(): void } | undefined>>({});
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [folderEdit, setFolderEdit] = useState<{ edit: FolderEdit; open: boolean; savedId?: string } | null>(null);
@@ -295,7 +295,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
 
   const day = calendarDay ?? today;
   const due = page === "calendar" ? day : undefined;
-  const draftScope = page === "folder" ? `folder:${folderId ?? "root"}` : page;
+  const draftScope = page === "folder" ? `folder:${folderId ?? "root"}` : due ? `calendar:${due}` : page;
   const defaultTarget = page === "folder" ? folderId : page === "next" ? (folders.find(({ id }) => filter.folders.includes(id))?.id ?? null) : null;
   const quick = quickDrafts(draftScope, defaultTarget, due, !writable);
   const targetName = (id: string | null) => (id === null ? t.folderRoot : (folders.find((folder) => folder.id === id)?.path.join(" / ") ?? t.folderMissing));
@@ -390,12 +390,18 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const entry = (
     <TaskQuickAdd
       {...quick}
-      due={due}
       folders={folders}
       readOnly={!writable}
-      onDetailed={() =>
-        setEditor({ open: true, mode: "new", scope: draftScope, initial: detailsDrafts[draftScope] ?? { title: quick.draft.trim(), folderId: quick.folderId, ...(due && { due }) }, clearQuickDraft: quick.clearSubmittedText })
-      }
+      onDetailed={() => {
+        const saved = detailsDrafts[draftScope];
+        setEditor({
+          open: true,
+          mode: "new",
+          scope: draftScope,
+          initial: saved?.draft ?? { title: quick.draft.trim(), folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
+          clearQuickDraft: saved?.clearQuickDraft ?? quick.clearSubmittedText,
+        });
+      }}
     />
   );
   const filterLabel =
@@ -551,7 +557,17 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
                 node:
                   folderView === "graph" ? (
                     <GraphPage status={status}>
-                      <GraphBody folderId={folderId} index={index} selectedId={selectedId} across={!narrow} writable={writable} today={today} onOpen={open} onChanged={refresh} />
+                      <GraphBody
+                        folderId={folderId}
+                        index={index}
+                        selectedId={selectedId}
+                        surfaceActive={!(narrow && navOpen) && (tier === "wide" || !selected)}
+                        across={!narrow}
+                        writable={writable}
+                        today={today}
+                        onOpen={open}
+                        onChanged={refresh}
+                      />
                     </GraphPage>
                   ) : (
                     <div className="tasks-scroll" tabIndex={-1} aria-busy={isLoading} data-testid="task-list">
@@ -813,7 +829,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
           initial={editor.mode === "new" ? editor.initial : {}}
           folders={folders}
           onClose={(draft) => {
-            if (editor.mode === "new" && draft) setDetailsDrafts((current) => ({ ...current, [editor.scope]: draft }));
+            if (editor.mode === "new" && draft) setDetailsDrafts((current) => ({ ...current, [editor.scope]: { draft, clearQuickDraft: editor.clearQuickDraft } }));
             setEditor({ ...editor, open: false });
           }}
           onSaved={(saved) => {

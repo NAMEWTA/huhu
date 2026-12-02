@@ -19,15 +19,23 @@ export function titleProblem(raw: string): string | null {
 /** 中文输入法正在合成时的 Enter 只用来确认候选，不提交（isComposing，或 Safari 的 keyCode 229）。 */
 export const confirmsComposition = (event: Pick<KeyboardEvent, "key" | "nativeEvent">): boolean => event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229);
 
+interface QuickAttempt {
+  title: string;
+  folderId: string | null;
+  due: string | undefined;
+  intentKey: string;
+}
+
 interface QuickDraft {
   text: string;
+  revision: number;
   target?: string | null;
-  attempt?: { signature: string; key: string } | undefined;
+  attempt?: QuickAttempt | undefined;
   sending?: boolean;
   error?: string;
 }
 
-const EMPTY_DRAFT: QuickDraft = { text: "" };
+const EMPTY_DRAFT: QuickDraft = { text: "", revision: 0 };
 
 export function useTaskQuickDrafts(onCreated: (task: TaskDto) => void) {
   const engine = useEngine();
@@ -40,33 +48,30 @@ export function useTaskQuickDrafts(onCreated: (task: TaskDto) => void) {
 
   function forPage(scope: string, defaultTarget: string | null, due: string | undefined, readOnly: boolean) {
     const draft = drafts[scope] ?? EMPTY_DRAFT;
-    const folderId = draft.target === undefined ? defaultTarget : draft.target;
+    const target = draft.target === undefined ? defaultTarget : draft.target;
+    const folderId = draft.attempt ? draft.attempt.folderId : target;
     return {
       draft: draft.text,
       folderId,
+      due: draft.attempt ? draft.attempt.due : due,
       sending: Boolean(draft.sending),
       error: draft.error ?? "",
-      onDraft: (text: string) => update(scope, (current) => ({ ...current, text, error: "" })),
-      onTarget: (target: string | null) => update(scope, (current) => ({ ...current, target, error: "" })),
-      clearSubmittedText: () => update(scope, (current) => (current.text === draft.text && current.target === draft.target ? { ...current, text: "", error: "" } : current)),
+      onDraft: (text: string) => update(scope, (current) => ({ ...current, text, revision: current.revision + 1, attempt: current.attempt?.title === text.trim() ? current.attempt : undefined, error: "" })),
+      onTarget: (target: string | null) => update(scope, (current) => ({ ...current, target, revision: current.revision + 1, attempt: undefined, error: "" })),
+      clearSubmittedText: () => update(scope, (current) => (current.revision === draft.revision ? { ...current, text: "", revision: current.revision + 1, attempt: undefined, error: "" } : current)),
       async onSubmit() {
         if (readOnly || inFlight.current.has(scope) || titleProblem(draft.text)) return;
         inFlight.current.add(scope);
-        const title = draft.text.trim();
-        const signature = JSON.stringify([title, folderId, due ?? null]);
-        const attempt = draft.attempt?.signature === signature ? draft.attempt : { signature, key: createRequestId() };
-        update(scope, (current) => ({ ...current, sending: true, attempt, error: "" }));
+        const attempt = draft.attempt ?? { title: draft.text.trim(), folderId, due, intentKey: createRequestId() };
+        update(scope, (current) => ({ ...current, sending: true, ...(current.revision === draft.revision && { attempt, error: "" }) }));
         try {
-          const created = await engine.call<TaskDto>("tasks.create", { title, folderId, ...(due && { due }) }, { write: true, intentKey: attempt.key });
-          update(scope, (current) => ({
-            ...current,
-            text: current.text === draft.text && current.target === draft.target ? "" : current.text,
-            attempt: undefined,
-          }));
+          const { title, folderId, due, intentKey } = attempt;
+          const created = await engine.call<TaskDto>("tasks.create", { title, folderId, ...(due && { due }) }, { write: true, intentKey });
+          update(scope, (current) => (current.attempt === attempt ? { ...current, text: "", revision: current.revision + 1, attempt: undefined } : current));
           onCreated(created);
         } catch (cause) {
           const error = cause instanceof Error ? cause.message : String(cause);
-          update(scope, (current) => (current.text === draft.text && current.target === draft.target ? { ...current, error } : current));
+          update(scope, (current) => (current.attempt === attempt ? { ...current, error } : current));
         } finally {
           inFlight.current.delete(scope);
           update(scope, (current) => ({ ...current, sending: false }));

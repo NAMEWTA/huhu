@@ -3,7 +3,7 @@
 // 本文件、graph-layout.ts 和 task-graph.css 是 @xyflow/react 与 elkjs 唯一的入口，只经 React.lazy 在打开关系图时加载。
 import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, Dialog, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
-import { Background, BackgroundVariant, BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type EdgeProps, type Node, type NodeHandle, type NodeProps } from "@xyflow/react";
+import { Background, BackgroundVariant, BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type EdgeProps, type Node, type NodeHandle, type NodeProps, type Viewport } from "@xyflow/react";
 import { Check, Clock, Folder, Link } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { wouldCreateCycle, type DependencyEdge, type DependencyIndex } from "../shared/dependency-index.js";
@@ -18,11 +18,13 @@ import "./task-graph.css";
 /** 首屏最多缩小到这个倍数以显示全部，标题仍可读。 */
 const MIN_START_ZOOM = 0.8;
 const FALLBACK_WIDTH = 360;
+const PAN_MS = 300;
 
 export interface TaskGraphViewProps {
   folderId: string | null;
   index: DependencyIndex<TaskDto>;
   selectedId: string | null;
+  surfaceActive: boolean;
   /** 横排（桌面与 ≥680 的容器）或竖排（更窄）。 */
   across: boolean;
   writable: boolean;
@@ -57,18 +59,21 @@ export default function TaskGraphView(props: TaskGraphViewProps) {
   );
 }
 
-function Canvas({ folderId, index, selectedId, across, writable, today, onOpen, onChanged }: TaskGraphViewProps) {
+function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, today, onOpen, onChanged }: TaskGraphViewProps) {
   const flow = useReactFlow();
   const active = useCrossfadePaneActive();
   const { reduced } = useMotionPolicy();
   const arrows = useId();
   const wrap = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
+  const pan = useRef<{ target: Viewport; endsAt: number } | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const unlinkRequest = useRef<symbol | null>(null);
   const [done, setDone] = useState(false);
   const [connect, setConnect] = useState<{ from: string | null } | null>(null);
   const [notice, setNotice] = useState("");
   const [unlinking, setUnlinking] = useState<{
+    id: symbol;
     beforeId: string;
     afterId: string;
     expectedGraphVersion: string;
@@ -114,23 +119,38 @@ function Canvas({ folderId, index, selectedId, across, writable, today, onOpen, 
   }, [shape, flow, layoutAttempt]);
 
   // 选中的节点不在视野里时平移过去，缩放不变。
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (reduced && pan.current) {
+      const { target, endsAt } = pan.current;
+      pan.current = null;
+      if (performance.now() < endsAt) {
+        void flow.setViewport(target, { duration: 0 });
+        return;
+      }
+    }
     const at = selectedId ? laid?.at.get(selectedId) : undefined;
     const element = wrap.current;
     if (!at || !laid || !element?.clientWidth || !element.clientHeight) return;
     const { x, y, zoom } = flow.getViewport();
     const [left, top] = [at.x * zoom + x, at.y * zoom + y];
     if (left < 0 || top < 0 || left + laid.node.width * zoom > element.clientWidth || top + laid.node.height * zoom > element.clientHeight) {
-      void flow.setViewport({ x: element.clientWidth / 2 - (at.x + laid.node.width / 2) * zoom, y: element.clientHeight / 2 - (at.y + laid.node.height / 2) * zoom, zoom }, { duration: reduced ? 0 : 300 });
+      const target = { x: element.clientWidth / 2 - (at.x + laid.node.width / 2) * zoom, y: element.clientHeight / 2 - (at.y + laid.node.height / 2) * zoom, zoom };
+      const movement = reduced ? null : { target, endsAt: performance.now() + PAN_MS };
+      pan.current = movement;
+      void flow.setViewport(target, { duration: reduced ? 0 : PAN_MS }).then(() => {
+        if (pan.current === movement) pan.current = null;
+      });
     }
   }, [selectedId, laid, flow, reduced]);
 
   // Native popups and text editing can consume Esc before the canvas cancels connection mode.
   const linking = connect !== null;
   useLayoutEffect(() => {
-    if (!active || !linking) return;
+    if (!active || !surfaceActive || !linking) return;
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      const canvas = wrap.current;
+      if (!canvas || canvas.closest("[hidden], [inert], [aria-hidden='true']") || canvas.ownerDocument.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
       const target = event.target;
       if (target instanceof Element) {
         if (target !== document.body && !target.closest(".tasks-module")) return;
@@ -144,7 +164,7 @@ function Canvas({ folderId, index, selectedId, across, writable, today, onOpen, 
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [active, linking]);
+  }, [active, surfaceActive, linking]);
 
   const title = (id: string) => index.byId.get(id)?.title ?? id;
   const hl = inScene(selectedId) ? selectedId : null;
@@ -168,19 +188,26 @@ function Canvas({ folderId, index, selectedId, across, writable, today, onOpen, 
     await edits.run("add", beforeId, afterId, before.graphVersion);
   }
   function requestUnlink(beforeId: string, afterId: string) {
+    if (edits.isBusy() || unlinkRequest.current !== null) return;
     setNotice("");
     edits.clear();
     const before = index.byId.get(beforeId);
     const after = index.byId.get(afterId);
     if (!writable || !before || !after || after.readOnly) return setNotice(t.graph.readOnly);
-    setUnlinking({ beforeId, afterId, expectedGraphVersion: before.graphVersion, beforeTitle: before.title, afterTitle: after.title, open: true });
+    const id = Symbol();
+    unlinkRequest.current = id;
+    setUnlinking({ id, beforeId, afterId, expectedGraphVersion: before.graphVersion, beforeTitle: before.title, afterTitle: after.title, open: true });
   }
-  const closeUnlink = () => setUnlinking((current) => (current ? { ...current, open: false } : null));
+  const closeUnlink = (id: symbol) => setUnlinking((current) => (current?.id === id ? { ...current, open: false } : current));
+  function cancelUnlink() {
+    if (unlinking?.open && !edits.isBusy()) closeUnlink(unlinking.id);
+  }
   async function confirmUnlink() {
-    if (!unlinking?.open || edits.busy) return;
-    const removed = await edits.run("remove", unlinking.beforeId, unlinking.afterId, unlinking.expectedGraphVersion);
-    if (!removed) setNotice(t.graph.confirmAgain);
-    closeUnlink();
+    if (!unlinking?.open || edits.isBusy()) return;
+    const { id, beforeId, afterId, expectedGraphVersion } = unlinking;
+    const removed = await edits.run("remove", beforeId, afterId, expectedGraphVersion);
+    if (!removed && unlinkRequest.current === id) setNotice(t.graph.confirmAgain);
+    closeUnlink(id);
   }
   const tap = (task: TaskDto) => {
     if (!connect) return onOpen(task);
@@ -303,6 +330,9 @@ function Canvas({ folderId, index, selectedId, across, writable, today, onOpen, 
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             onEdgeClick={(_, edge) => requestUnlink(edge.source, edge.target)}
+            onMoveStart={(event) => {
+              if (event) pan.current = null;
+            }}
             nodesDraggable={false}
             nodesConnectable={false}
             nodesFocusable={false}
@@ -320,18 +350,21 @@ function Canvas({ folderId, index, selectedId, across, writable, today, onOpen, 
       <GraphKeys key={selected?.id} index={index} selected={selected} candidates={scene.tasks} writable={writable} busy={edits.busy} onLink={(beforeId, afterId) => void link(beforeId, afterId)} onUnlink={requestUnlink} />
       {unlinking ? (
         <Dialog
-          open={active && unlinking.open}
-          onClosed={() => setUnlinking(null)}
+          open={active && surfaceActive && unlinking.open}
+          onClosed={() => {
+            if (unlinkRequest.current === unlinking.id) unlinkRequest.current = null;
+            setUnlinking((current) => (current?.id === unlinking.id ? null : current));
+          }}
           title={t.graph.unlinkTitle}
           description={t.graph.unlinkBody(unlinking.beforeTitle, unlinking.afterTitle)}
           testId="graph-unlink-dialog"
           initialFocusRef={cancel}
           busy={edits.busy}
           error={edits.error}
-          onClose={closeUnlink}
+          onClose={cancelUnlink}
           actions={
             <>
-              <button ref={cancel} type="button" className="hu-btn" data-testid="graph-unlink-cancel" onClick={closeUnlink}>
+              <button ref={cancel} type="button" className="hu-btn" data-testid="graph-unlink-cancel" disabled={edits.busy} onClick={cancelUnlink}>
                 {t.graph.keep}
               </button>
               <Button variant="danger" disabled={edits.busy} data-testid="graph-unlink-confirm" onClick={() => void confirmUnlink()}>

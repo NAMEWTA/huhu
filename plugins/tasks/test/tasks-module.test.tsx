@@ -74,8 +74,8 @@ vi.mock("@huhu/workbench", async () => ({
 }));
 vi.mock("../src/ui/TaskReminderPlans.js", () => ({ TaskReminderPlans: () => null }));
 vi.mock("../src/ui/TaskGraphView.js", () => ({
-  default: (props: { folderId: string | null; across: boolean; selectedId: string | null; onOpen(task: TaskDto): void }) => (
-    <div data-testid="graph-stub" data-folder={String(props.folderId)} data-across={String(props.across)} data-selected={String(props.selectedId)}>
+  default: (props: { folderId: string | null; across: boolean; selectedId: string | null; surfaceActive: boolean; onOpen(task: TaskDto): void }) => (
+    <div data-testid="graph-stub" data-folder={String(props.folderId)} data-across={String(props.across)} data-selected={String(props.selectedId)} data-surface-active={String(props.surfaceActive)}>
       <button data-testid="graph-node" data-task-id={fixture.tasks[0]?.id} onClick={() => props.onOpen(fixture.tasks[0]!)} />
     </div>
   ),
@@ -369,6 +369,27 @@ test("窄容器里关系图竖排", async () => {
   await act(async () => graphRadio.click());
   await act(() => vi.advanceTimersByTimeAsync(50));
   expect(get("graph-stub").dataset["across"]).toBe("false");
+});
+
+test.each(["导航", "堆叠详情"] as const)("窄屏%s覆盖关系图时，Esc 交给当前可交互表面", async (surface) => {
+  fixture.width = 600;
+  fixture.tree = folderTree;
+  fixture.tasks = [makeTask("a", { title: "甲", folderId: "f" })];
+  render();
+  await click(get("task-nav-toggle"));
+  await click(element<HTMLElement>('[data-folder-drop="f"]'));
+  await settle();
+  await click(button("关系图", get("task-folder-view")));
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(get("graph-stub").dataset["surfaceActive"]).toBe("true");
+
+  const navigation = surface === "导航";
+  await click(get(navigation ? "task-nav-toggle" : "graph-node"));
+  const visibleControl = get(navigation ? "task-nav-next" : "task-pane-back");
+  expect(get("graph-stub").dataset["surfaceActive"]).toBe("false");
+  await act(async () => visibleControl.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  expect(get("task-workspace").dataset[navigation ? "sidebar" : "detail"]).toBe("closed");
+  expect(get("graph-stub").dataset["surfaceActive"]).toBe("true");
 });
 
 type Folder = TaskFolderTree["folders"][number];
@@ -778,6 +799,42 @@ function typeInput(control: HTMLInputElement | HTMLTextAreaElement, value: strin
   });
 }
 
+test.each(["success", "error"] as const)("日历日期切换后，迟到的 %s 回执只影响提交日草稿", async (result) => {
+  const first = "2026-12-02";
+  const second = "2026-12-03";
+  const date = (day: string) => element<HTMLButtonElement>(`[data-date="${day}"]`);
+  const response = deferred<TaskDto>();
+  const created = makeTask("new", { title: "同名任务", due: first });
+  fixture.engine.call.mockReturnValueOnce(response.promise).mockResolvedValueOnce(created);
+  render();
+  await click(get("task-nav-calendar"));
+  await settle();
+  const quick = get<HTMLInputElement>("task-quick-title");
+  typeInput(quick, created.title);
+  await click(get("task-quick-send"));
+  await click(date(second));
+  expect(quick.value).toBe("");
+  typeInput(quick, created.title);
+  await act(async () => {
+    if (result === "success") response.resolve(created);
+    else response.reject(new Error("回执丢失"));
+  });
+  expect(quick.value).toBe(created.title);
+  expect(host.textContent).not.toContain("回执丢失");
+  expect(get<HTMLButtonElement>("task-quick-send").disabled).toBe(false);
+
+  await click(date(first));
+  if (result === "success") {
+    expect(quick.value).toBe("");
+  } else {
+    expect(quick.value).toBe(created.title);
+    expect(host.textContent).toContain("回执丢失");
+    await click(get("task-quick-send"));
+    expect(fixture.engine.call.mock.calls[1]).toEqual(fixture.engine.call.mock.calls[0]);
+  }
+  expect(fixture.engine.call).toHaveBeenNthCalledWith(1, "tasks.create", { title: created.title, folderId: null, due: first }, { write: true, intentKey: "intent" });
+});
+
 test("滤选取消和应用都保留共享离场，取消丢弃未应用选项", async () => {
   render();
   await click(get("task-filter-open"));
@@ -965,6 +1022,22 @@ test("未修改详细表单时，重新打开使用当前快速草稿", async ()
   typeInput(quick, "当前草稿");
   await click(get("task-new"));
   expect(editorTitle().value).toBe("当前草稿");
+});
+
+test.each(["甲", "乙"])("恢复详细草稿后保存，只在胶囊仍是来源版本时清空（%s）", async (capsule) => {
+  fixture.engine.call.mockResolvedValue(makeTask("created"));
+  render();
+  const quick = get<HTMLInputElement>("task-quick-title");
+  typeInput(quick, "甲");
+  await click(get("task-new"));
+  typeInput(editorTitle(), "甲的详细草稿");
+  await click(button("取消", get("task-editor")));
+  await settle();
+  if (capsule !== "甲") typeInput(quick, capsule);
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("甲的详细草稿");
+  await click(get("task-save"));
+  expect(quick.value).toBe(capsule === "甲" ? "" : capsule);
 });
 
 test("分类删除首次无缓存，预览到达后冻结版本和计数，刷新后仍提交首次范围", async () => {

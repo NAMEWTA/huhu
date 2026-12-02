@@ -1,12 +1,11 @@
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
-import { useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
+import { showWorkbenchFeedback, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { queryKey, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { t } from "./i18n.js";
 
 export const TASK_STATUS_FEEDBACK = "tasks-status";
 const UNDO_MS = 5000;
-const departureFailures = new WeakMap<object, Map<string, string>>();
 
 interface Change {
   task: TaskDto;
@@ -19,32 +18,56 @@ interface Change {
   readFailed?: boolean;
 }
 
+function createStatusStore() {
+  const changes = new Map<string, Change>();
+  const listeners = new Set<() => void>();
+  let snapshot: { changes: ReadonlyMap<string, Change>; departureFailure?: string | undefined } = { changes: new Map() };
+  const store = {
+    changes,
+    pendingRead: Promise.resolve(),
+    rejectedVersions: new Map<string, string>(),
+    departureFailure: undefined as string | undefined,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    getSnapshot: () => snapshot,
+    publish() {
+      snapshot = { changes: new Map([...changes].map(([id, change]) => [id, { ...change }])), departureFailure: store.departureFailure };
+      for (const listener of listeners) listener();
+    },
+  };
+  return store;
+}
+
+// The provider creates an Engine client per endpoint/Vault. Keep locks through UI remounts,
+// while a replacement client starts with its own state and the old client's state can be collected.
+const statusStores = new WeakMap<ReturnType<typeof useEngine>, ReturnType<typeof createStatusStore>>();
+
+function statusStore(engine: ReturnType<typeof useEngine>) {
+  const existing = statusStores.get(engine);
+  if (existing) return existing;
+  const store = createStatusStore();
+  statusStores.set(engine, store);
+  return store;
+}
+
 export function useTaskStatusChanges() {
   const engine = useEngine();
   const query = useQueryClient();
   const key = useMemo(() => queryKey(engine.vaultId, "tasks.list", { category: "all" }), [engine.vaultId]);
   const feedback = useWorkbenchFeedback(TASK_STATUS_FEEDBACK);
-  const leavingFeedback = useWorkbenchFeedback("reminders");
   const active = useCrossfadePaneActive();
-  const activeRef = useRef(active);
-  const mounted = useRef(false);
-  const changes = useRef(new Map<string, Change>());
-  const pendingRead = useRef(Promise.resolve());
-  const rejectedVersions = useRef(new Map<string, string>());
-  const [departureFailure, setDepartureFailure] = useState(() => departureFailures.get(query)?.get(engine.vaultId));
-  const [snapshot, setSnapshot] = useState<ReadonlyMap<string, Change>>(() => new Map());
-  const publish = useCallback(() => {
-    if (mounted.current) setSnapshot(new Map(changes.current));
-  }, []);
+  const store = statusStore(engine);
+  const { changes, publish, rejectedVersions } = store;
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const pane = useMemo(() => ({ active: false, mounted: false }), [store]);
 
   const report = useCallback(
     (message: string, change: Change, retry?: () => void) => {
-      if (!activeRef.current || !mounted.current) {
-        const failures = departureFailures.get(query) ?? new Map<string, string>();
-        failures.set(engine.vaultId, message);
-        departureFailures.set(query, failures);
-        if (mounted.current) setDepartureFailure(message);
-        leavingFeedback(message, "error", { ...(retry && { action: { label: t.retry, onClick: retry } }) });
+      if (!pane.active || !pane.mounted) {
+        store.departureFailure = message;
+        showWorkbenchFeedback("reminders", message, "error", { ...(retry && { action: { label: t.retry, onClick: retry } }) });
         return;
       }
       feedback(message, "error", {
@@ -52,19 +75,19 @@ export function useTaskStatusChanges() {
         action: retry ? { label: t.retry, onClick: retry } : null,
       });
     },
-    [engine.vaultId, feedback, leavingFeedback, query],
+    [feedback, pane, store],
   );
 
   const reconcile = useCallback(
     async function read(change: Change): Promise<boolean> {
-      if (changes.current.get(change.task.id) !== change) return true;
+      if (changes.get(change.task.id) !== change) return true;
       change.readFailed = false;
       // Serialize our rereads so two status receipts never cancel each other's query.
-      const refreshed = pendingRead.current.then(async () => {
+      const refreshed = store.pendingRead.then(async () => {
         await query.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { throwOnError: true });
         if (query.getQueryState(key)?.fetchStatus === "paused") throw new Error(t.statusReadPaused);
       });
-      pendingRead.current = refreshed.catch(() => undefined);
+      store.pendingRead = refreshed.catch(() => undefined);
       try {
         await refreshed;
       } catch (error) {
@@ -72,13 +95,14 @@ export function useTaskStatusChanges() {
         report(`${t.loadFailed} ${error instanceof Error ? error.message : String(error)}`, change, () => {
           if (change.readFailed) void read(change);
         });
+        publish();
         return false;
       }
-      if (changes.current.get(change.task.id) === change) changes.current.delete(change.task.id);
+      changes.delete(change.task.id);
       publish();
       return true;
     },
-    [key, publish, query, report],
+    [changes, key, publish, query, report, store],
   );
 
   const commit = useCallback(
@@ -92,12 +116,12 @@ export function useTaskStatusChanges() {
           await engine.call("tasks.setStatus", { id: task.id, status: next, expectedVersion: task.version, ...(change.confirmEarlyCompletion && { confirmEarlyCompletion: true }) }, { write: true });
         } catch (error) {
           change.failed = true;
-          rejectedVersions.current.set(task.id, task.version);
-          publish();
+          rejectedVersions.set(task.id, task.version);
           report(`${t.statusFailed}：${error instanceof Error ? error.message : String(error)}`, change);
+          publish();
         }
         const refreshed = await reconcile(change);
-        if (!change.failed && refreshed && mounted.current && activeRef.current && change.toast !== undefined) {
+        if (!change.failed && refreshed && pane.mounted && pane.active && change.toast !== undefined) {
           feedback(t.completed(task.title), "success", { id: change.toast, action: null, duration: 1800 });
         }
         return !change.failed && refreshed;
@@ -105,56 +129,56 @@ export function useTaskStatusChanges() {
       publish();
       return change.write;
     },
-    [engine, feedback, publish, reconcile, report],
+    [engine, feedback, pane, publish, reconcile, rejectedVersions, report],
   );
 
   const flush = useCallback(async () => {
-    const completed = await Promise.all([...changes.current.values()].map(commit));
+    const completed = await Promise.all([...changes.values()].map(commit));
     if (completed.includes(false)) throw new Error(t.statusFailed);
-  }, [commit]);
+  }, [changes, commit]);
 
   useLayoutEffect(() => {
-    activeRef.current = active;
+    pane.active = active;
     if (!active) void flush().catch(() => undefined);
-  }, [active, flush]);
+  }, [active, flush, pane]);
 
   useEffect(() => {
-    mounted.current = true;
+    pane.mounted = true;
     const off = registerFlusher(flush);
     return () => {
-      mounted.current = false;
+      pane.mounted = false;
       off();
-      if (changes.current.size) void flush().catch(() => undefined);
+      if (changes.size) void flush().catch(() => undefined);
     };
-  }, [flush]);
+  }, [changes, flush, pane]);
 
   function undo(change: Change) {
-    if (change.timer === null || changes.current.get(change.task.id) !== change) return;
+    if (change.timer === null || changes.get(change.task.id) !== change) return;
     clearTimeout(change.timer);
     change.timer = null;
-    changes.current.delete(change.task.id);
+    changes.delete(change.task.id);
     publish();
     if (change.toast !== undefined) feedback(t.completionUndone, "info", { id: change.toast, action: null });
   }
 
   const [earlyCompletion, setEarlyCompletion] = useState<{ task: TaskDto; offerUndo: boolean } | null>(null);
   function changeStatus(task: TaskDto, next: TaskStatus, offerUndo = false, confirmed = false) {
-    const current = changes.current.get(task.id);
+    const current = changes.get(task.id);
     if (current) {
       if (next !== "completed") undo(current);
       return;
     }
     if (task.readOnly || next === task.status) return;
-    if (rejectedVersions.current.get(task.id) === task.version) {
+    if (rejectedVersions.get(task.id) === task.version) {
       const latest = query.getQueryData<TaskDto[]>(key);
-      if (latest && !latest.some((row) => row.id === task.id && row.version === task.version)) return;
+      if (!latest?.some((row) => row.id === task.id && row.version === task.version)) return;
     }
     if (next === "completed" && task.waitingReasons.length && !confirmed) {
       setEarlyCompletion({ task, offerUndo });
       return;
     }
     const change: Change = { task, next, timer: null, ...(confirmed && { confirmEarlyCompletion: true }) };
-    changes.current.set(task.id, change);
+    changes.set(task.id, change);
     if (!offerUndo || next !== "completed") {
       void commit(change);
       return;
@@ -170,17 +194,17 @@ export function useTaskStatusChanges() {
   }
 
   return {
-    departureFailure,
+    departureFailure: snapshot.departureFailure,
     dismissDepartureFailure: () => {
-      departureFailures.get(query)?.delete(engine.vaultId);
-      setDepartureFailure(undefined);
+      store.departureFailure = undefined;
+      publish();
     },
     retryStatusReads: () => {
-      const failed = [...changes.current.values()].filter((change) => change.readFailed);
+      const failed = [...changes.values()].filter((change) => change.readFailed);
       for (const change of failed) void reconcile(change);
       return failed.length > 0;
     },
-    changes: snapshot,
+    changes: snapshot.changes,
     changeStatus,
     earlyCompletion: earlyCompletion?.task ?? null,
     cancelEarlyCompletion: () => setEarlyCompletion(null),

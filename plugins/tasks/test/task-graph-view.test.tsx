@@ -8,9 +8,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { indexDependencies } from "../src/shared/dependency-index.js";
 import type { TaskGraphViewProps } from "../src/ui/TaskGraphView.js";
-import { makeTask } from "./ui-task-fixture.js";
+import { deferred, makeTask } from "./ui-task-fixture.js";
 
-const fixture = vi.hoisted(() => ({ call: vi.fn(), viewport: vi.fn(), layoutError: null as Error | null, layouts: [] as { ids: string[]; edges: string[]; across: boolean; width: number }[] }));
+const fixture = vi.hoisted(() => ({ call: vi.fn(), viewport: vi.fn(), getViewport: vi.fn(), layoutError: null as Error | null, layouts: [] as { ids: string[]; edges: string[]; across: boolean; width: number }[] }));
 vi.mock("@huhu/workbench", () => ({ useEngine: () => ({ call: fixture.call }) }));
 vi.mock("../src/ui/graph-layout.js", () => ({
   // 确定性的排版：按 id 顺序排一行（横排）或一列（竖排），每条边一段直线。
@@ -36,10 +36,8 @@ vi.mock("@xyflow/react", async (importOriginal) => {
       return useMemo(
         () => ({
           ...flow,
-          setViewport: (...args: Parameters<typeof flow.setViewport>) => {
-            fixture.viewport(...args);
-            return flow.setViewport(...args);
-          },
+          setViewport: (...args: Parameters<typeof flow.setViewport>) => fixture.viewport(...args) ?? flow.setViewport(...args),
+          getViewport: () => fixture.getViewport() ?? flow.getViewport(),
         }),
         [flow],
       );
@@ -99,7 +97,8 @@ beforeEach(() => {
   });
   animations = installFakeAnimate();
   fixture.layoutError = null;
-  fixture.viewport.mockClear();
+  fixture.viewport.mockReset();
+  fixture.getViewport.mockReset();
   fixture.call.mockReset();
   fixture.call.mockResolvedValue({});
   fixture.layouts.length = 0;
@@ -120,7 +119,7 @@ afterEach(async () => {
 });
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
-const fullProps = (props: Partial<TaskGraphViewProps> = {}): TaskGraphViewProps => ({ folderId: "work", index, selectedId: null, across: true, writable: true, today: "2026-12-02", onOpen, onChanged, ...props });
+const fullProps = (props: Partial<TaskGraphViewProps> = {}): TaskGraphViewProps => ({ folderId: "work", index, selectedId: null, surfaceActive: true, across: true, writable: true, today: "2026-12-02", onOpen, onChanged, ...props });
 async function mount(props: Partial<TaskGraphViewProps> = {}, preference: "reduced" | "full" = "full") {
   const full = fullProps(props);
   await act(async () =>
@@ -305,6 +304,45 @@ test.each(["edge", "keyboard"] as const)("删边确认固定打开时图版本�
   expect(get("graph-unlink-dialog").hasAttribute("data-closing")).toBe(true);
 });
 
+test("删边写入及重读期间禁用保留，离场返回后仍阻止重入", async () => {
+  const write = deferred<unknown>();
+  const read = deferred<void>();
+  fixture.call.mockReturnValueOnce(write.promise);
+  onChanged.mockReturnValueOnce(read.promise);
+  await mount();
+  const edge = (id: string) => host.querySelector(`.react-flow__edge[data-id="${id}"]`)!;
+  await click(edge("a>b"));
+  await click(get("graph-unlink-confirm"));
+  const keep = get<HTMLButtonElement>("graph-unlink-cancel");
+  expect(keep.disabled).toBe(true);
+  await click(keep);
+  expect(get("graph-unlink-dialog").hasAttribute("data-closing")).toBe(false);
+  await click(edge("b>c"));
+  expect(get("graph-unlink-dialog").textContent).toContain("甲");
+
+  await act(async () => write.resolve({}));
+  expect(onChanged).toHaveBeenCalledOnce();
+  expect(keep.disabled).toBe(true);
+  await click(keep);
+  expect(get("graph-unlink-dialog").hasAttribute("data-closing")).toBe(false);
+
+  await mount({ surfaceActive: false });
+  await act(async () => void animations.forEach((animation) => animation.finish()));
+  expect(get("graph-unlink-dialog")).toBeNull();
+  await mount();
+  await click(edge("b>c"));
+  expect(get("graph-unlink-dialog")).toBeNull();
+  await act(async () => {
+    read.resolve();
+    // Let the write gate reopen before the first confirmation's await continuation runs.
+    await Promise.resolve();
+    edge("b>c").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
+  expect(get("graph-unlink-dialog").textContent).toContain("丙");
+  expect(get("graph-unlink-dialog").hasAttribute("data-closing")).toBe(false);
+  expect(fixture.call).toHaveBeenCalledOnce();
+});
+
 test("切换节点或隐藏候选会清空键盘待写选择", async () => {
   await mount({ selectedId: "b" });
   await choose("graph-key-before-select", "e");
@@ -375,6 +413,35 @@ test("展开的原生下拉先消费 Esc，收起的下拉退出连线，离场�
   expect(parentKey).toHaveBeenCalledOnce();
 });
 
+test("顶层模态框打开时，画布放行 Esc 并保持连线", async () => {
+  await mount();
+  await click(get("graph-connect-toggle"));
+  const modal = document.body.appendChild(document.createElement("dialog"));
+  modal.showModal();
+  try {
+    // A closing/inert modal can leave focus on body while it still owns Esc.
+    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    await act(async () => document.body.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(false);
+    expect(get("graph-connect-banner")).not.toBeNull();
+  } finally {
+    modal.close();
+    modal.remove();
+  }
+});
+
+test("画布表面失活时，即使关系图仍挂载也放行 Esc", async () => {
+  await mount();
+  await click(get("graph-connect-toggle"));
+  await mount({ surfaceActive: false });
+  await escape(get("graph-connect-toggle"));
+  expect(parentKey).toHaveBeenCalledOnce();
+  expect(get("graph-connect-banner")).not.toBeNull();
+  await mount();
+  await escape(get("graph-connect-toggle"));
+  expect(get("graph-connect-banner")).toBeNull();
+});
+
 test("布局错误独立提示，可在当前图重试并保留服务端等待状态", async () => {
   fixture.layoutError = new Error("布局失败");
   const blocked = makeTask("blocked", { folderId: "work", readiness: "broken", recoveryProblem: "恢复中" });
@@ -396,4 +463,23 @@ test("减少动效：视野外节点立即平移，图节点和边停止高亮�
   await mount({ selectedId: "z" });
   expect(get("task-graph").hasAttribute("data-reduced-motion")).toBe(false);
   expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: expect.any(Number) }), { duration: 300 });
+});
+
+test("系统减少动效在平移途中启用，即使节点已进入视口也立即落到记录的终点", async () => {
+  const preference = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", () => preference);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(500);
+  const animation = deferred<boolean>();
+  fixture.viewport.mockImplementation((_target, options) => (options.duration === 300 ? animation.promise : undefined));
+  await mount({ selectedId: "z" });
+  const [target, options] = fixture.viewport.mock.calls.at(-1)!;
+  expect(options).toEqual({ duration: 300 });
+  fixture.getViewport.mockReturnValue({ ...target, x: target.x + 20 });
+  await act(async () => {
+    preference.matches = true;
+    preference.dispatchEvent(new Event("change"));
+  });
+  expect(get("task-graph").hasAttribute("data-reduced-motion")).toBe(true);
+  expect(fixture.viewport).toHaveBeenLastCalledWith(target, { duration: 0 });
+  await act(async () => animation.resolve(true));
 });

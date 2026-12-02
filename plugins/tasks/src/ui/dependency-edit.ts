@@ -37,5 +37,5 @@ export function useDependencyEdit(onChanged: () => void | Promise<void>) {
     [engine, onChanged],
   );
   const clear = useCallback(() => setError(""), []);
-  return { busy, error, run, clear };
+  return { busy, error, run, clear, isBusy: () => running.current };
 }

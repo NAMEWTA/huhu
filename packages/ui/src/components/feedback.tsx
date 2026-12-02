@@ -3,6 +3,13 @@ import { Toaster, toast as sonnerToast, type ExternalToast } from "sonner";
 import { CheckCircle2, AlertCircle, Info, LoaderCircle, X } from "lucide-react";
 
 export type FeedbackKind = "success" | "error" | "info" | "warning";
+
+/** Feedback owned by the target toaster, for operations that outlive the calling pane. */
+export function showWorkbenchFeedback(scope: string, message: string, kind: FeedbackKind = "success", options: ExternalToast = {}) {
+  const method = ["success", "error", "warning", "info"].includes(kind) ? kind : "info";
+  return sonnerToast[method](message, { duration: kind === "error" ? 7000 : 3500, ...options, toasterId: scope });
+}
+
 export function useWorkbenchFeedback(scope: string) {
   const owned = useRef(new Set<string | number>());
   useEffect(
@@ -14,11 +21,8 @@ export function useWorkbenchFeedback(scope: string) {
   );
   return useCallback(
     (message: string, kind: FeedbackKind = "success", options: ExternalToast = {}) => {
-      const method = ["success", "error", "warning", "info"].includes(kind) ? kind : "info";
-      const id = sonnerToast[method](message, {
-        duration: kind === "error" ? 7000 : 3500,
+      const id = showWorkbenchFeedback(scope, message, kind, {
         ...options,
-        toasterId: scope,
         onDismiss: (item) => {
           owned.current.delete(item.id);
           options.onDismiss?.(item);

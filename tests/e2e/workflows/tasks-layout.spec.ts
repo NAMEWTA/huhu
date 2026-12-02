@@ -9,6 +9,9 @@ const openTasks = (page: Page) => page.getByRole("navigation", { name: "功能�
 const activeView = (page: Page) => page.locator('.tasks-views > [data-layer="active"]');
 const activeList = (page: Page) => activeView(page).locator('[data-testid="task-list"]:not(.tasks-folder-views > [data-layer="leaving"] *)');
 
+type GraphWorkerAttempt = { url: string; failures: string[]; layouts: string[][] };
+type GraphWorkerWindow = Window & { tasksGraphWorkers: GraphWorkerAttempt[] };
+
 test("接下来、快速收集与完成历史", async () => {
   const { app, page, close } = await openApp();
   try {
@@ -100,6 +103,35 @@ test("接下来、快速收集与完成历史", async () => {
 test("分类轨道与关系图共用依赖", async () => {
   const { app, page, close } = await openApp();
   try {
+    const workers: string[] = [];
+    const failedRequests: string[] = [];
+    page.on("worker", (worker) => workers.push(worker.url()));
+    page.on("requestfailed", (request) => failedRequests.push(request.url()));
+    await page.addInitScript(() => {
+      const attempts: GraphWorkerAttempt[] = [];
+      (window as GraphWorkerWindow).tasksGraphWorkers = attempts;
+      const NativeWorker = window.Worker;
+      window.Worker = class extends NativeWorker {
+        constructor(...args: ConstructorParameters<typeof Worker>) {
+          const attempt: GraphWorkerAttempt = { url: new URL(args[0], document.baseURI).href, failures: [], layouts: [] };
+          attempts.push(attempt);
+          super(...args);
+          this.addEventListener("error", (event) => attempt.failures.push(event.message || "worker error"));
+          this.addEventListener("messageerror", () => attempt.failures.push("worker messageerror"));
+          this.addEventListener("message", ({ data: response }) => {
+            // ELK sends { id, data } for both registration and layout. A layout returns the positioned input graph.
+            const graph = response?.data as { id?: string; width?: number; height?: number; children?: { id: string; x: number; y: number }[] } | undefined;
+            if (graph?.id !== "root" || !Number.isFinite(graph.width) || !Number.isFinite(graph.height) || !Array.isArray(graph.children)) return;
+            if (graph.children.every(({ id, x, y }) => typeof id === "string" && Number.isFinite(x) && Number.isFinite(y))) {
+              attempt.layouts.push(graph.children.map(({ id }) => id).sort());
+            }
+          });
+        }
+      };
+    });
+    // The Electron window already exists. Reload to install the probe before any renderer code executes.
+    await page.reload();
+    const readWorkers = () => page.evaluate(() => (window as GraphWorkerWindow).tasksGraphWorkers);
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
     const site = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "网站改版" })).folder;
@@ -112,6 +144,10 @@ test("分类轨道与关系图共用依赖", async () => {
     await link(draft, publish); // 被 写文案→评审文案→发布上线 隐含的冗余边
 
     await openTasks(page);
+    await expect(activeView(page).getByTestId("task-page-title")).toHaveText("接下来");
+    await expect(activeList(page).getByText("写文案", { exact: true })).toBeVisible();
+    expect(await readWorkers()).toEqual([]);
+    expect(workers).toEqual([]);
     await page.getByTestId("task-folder-link").filter({ hasText: "网站改版" }).click();
     await expect(activeView(page).getByTestId("task-page-title")).toHaveText("网站改版");
 
@@ -140,29 +176,10 @@ test("分类轨道与关系图共用依赖", async () => {
     ];
     for (const assets of graphAssets) expect(assets.length).toBeGreaterThan(0);
     const resources = () => page.evaluate(() => performance.getEntriesByType("resource").map(({ name }) => new URL(name).pathname));
-    const workers: string[] = [];
-    const failedRequests: string[] = [];
-    page.on("worker", (worker) => {
-      if (worker.url().includes("elk-worker")) workers.push(worker.url());
-    });
-    page.on("requestfailed", (request) => failedRequests.push(new URL(request.url()).pathname));
-    await page.evaluate(() => {
-      const failures: string[] = [];
-      Reflect.set(window, "tasksGraphWorkerFailures", failures);
-      const NativeWorker = window.Worker;
-      window.Worker = class extends NativeWorker {
-        constructor(...args: ConstructorParameters<typeof Worker>) {
-          super(...args);
-          this.addEventListener("error", (event) => failures.push(event.message || "worker error"));
-          this.addEventListener("messageerror", () => failures.push("worker messageerror"));
-        }
-      };
-    });
     const beforeGraph = await resources();
     for (const { path } of graphAssets.flat()) expect(beforeGraph).not.toContain(path);
-    expect(beforeGraph.some((path) => /elk-worker|min\.worker/.test(path))).toBe(false);
-    expect(page.workers().filter((worker) => worker.url().includes("elk-worker"))).toHaveLength(0);
-    expect(workers).toHaveLength(0);
+    expect(await readWorkers()).toEqual([]);
+    expect(workers).toEqual([]);
 
     const segment = activeView(page).getByTestId("task-folder-view").getByRole("tab", { name: "关系图" });
     await segment.press("Space");
@@ -170,17 +187,19 @@ test("分类轨道与关系图共用依赖", async () => {
     await expect(graph).toBeVisible({ timeout: 15_000 });
     await expect(segment).toBeFocused();
     await expect.poll(resources).toEqual(expect.arrayContaining(graphAssets.flat().map(({ path }) => path)));
-    await expect.poll(() => workers.length).toBeGreaterThan(0);
-    for (const url of workers) {
-      expect(new URL(url).protocol).toBe(new URL(page.url()).protocol);
-      expect(new URL(url).host).toBe(new URL(page.url()).host);
-      expect(new URL(url).pathname).toMatch(/elk-worker/);
-    }
+    const ids = [draft.id, review.id, publish.id, extra.id].sort();
+    await expect.poll(async () => (await readWorkers()).flatMap(({ layouts }) => layouts)).toContainEqual(ids);
+    const attempts = await readWorkers();
+    const layoutWorker = attempts.find(({ layouts }) => layouts.some((nodes) => nodes.length === ids.length && nodes.every((id, index) => id === ids[index])))!;
+    await expect.poll(() => workers).toContain(layoutWorker.url);
+    // Node's URL.origin is opaque for Electron's custom huhu-app scheme. Match its scheme and authority.
+    const workerUrl = new URL(layoutWorker.url);
+    const appUrl = new URL(page.url());
+    expect([workerUrl.protocol, workerUrl.host]).toEqual([appUrl.protocol, appUrl.host]);
     await expect(graph).toHaveAttribute("data-direction", "across");
     await expect(graph.getByTestId("graph-node")).toHaveCount(4);
-    expect(await page.evaluate(() => Reflect.get(window, "tasksGraphWorkerFailures"))).toEqual([]);
-    expect(failedRequests.filter((path) => graphAssets.flat().some((asset) => asset.path === path) || path.includes("elk-worker"))).toEqual([]);
-    expect((await resources()).some((path) => path.includes("elk.bundled"))).toBe(false);
+    expect(attempts.flatMap(({ failures }) => failures)).toEqual([]);
+    expect(failedRequests.filter((url) => graphAssets.flat().some(({ path }) => path === new URL(url).pathname) || attempts.some((attempt) => attempt.url === url))).toEqual([]);
     await expect(graph.locator(".react-flow__edge")).toHaveCount(2); // 冗余边在图上隐去
     const node = (task: TaskDto) => graph.locator(`[data-testid="graph-node"][data-task-id="${task.id}"]`);
 
