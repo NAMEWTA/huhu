@@ -1272,6 +1272,8 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | @xmldom/xmldom | 0.8.15 | MIT | https://github.com/xmldom/xmldom |
 | @xterm/addon-fit | 0.11.0 | MIT |  |
 | @xterm/xterm | 6.0.0 | MIT |  |
+| @xyflow/react | 12.12.0 | MIT | https://reactflow.dev |
+| @xyflow/system | 0.0.83 | MIT |  |
 | @zone-eu/mailsplit | 5.4.31 | (MIT OR EUPL-1.1+) |  |
 | abbrev | 4.0.0 | ISC |  |
 | accepts | 2.0.0 | MIT |  |
@@ -1365,6 +1367,7 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | ci-info | 4.3.1 | MIT | https://github.com/watson/ci-info |
 | ci-info | 4.5.0 | MIT | https://github.com/watson/ci-info |
 | class-variance-authority | 0.7.1 | Apache-2.0 | https://github.com/joe-bell/cva#readme |
+| classcat | 5.0.5 | MIT |  |
 | cli-cursor | 5.0.0 | MIT |  |
 | cli-spinners | 2.9.2 | MIT |  |
 | cli-spinners | 3.4.0 | MIT |  |
@@ -1509,6 +1512,7 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | electron-to-chromium | 1.5.478 | ISC |  |
 | electron-vite | 6.0.0 | MIT | https://electron-vite.org |
 | electron-winstaller | 5.4.0 | MIT |  |
+| elkjs | 0.12.1 | EPL-2.0 OR GPL-3.0-or-later |  |
 | emoji-regex | 10.6.0 | MIT | https://mths.be/emoji-regex |
 | emoji-regex | 8.0.0 | MIT | https://mths.be/emoji-regex |
 | emojibase | 18.0.0 | MIT |  |

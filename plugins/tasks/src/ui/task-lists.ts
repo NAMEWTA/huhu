@@ -67,9 +67,7 @@ export interface CompletedDay {
 
 /** 已完成历史：按工作台全局时区的完成日分组，日期和组内都是新到旧。 */
 export function completedDays(tasks: readonly TaskDto[], zone: string): CompletedDay[] {
-  const done = tasks
-    .filter((task): task is TaskDto & { completedAt: string } => task.status === "completed" && task.completedAt !== null)
-    .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt) || a.id.localeCompare(b.id));
+  const done = tasks.filter((task): task is TaskDto & { completedAt: string } => task.status === "completed" && task.completedAt !== null).sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt) || a.id.localeCompare(b.id));
   const days = new Map<string, TaskDto[]>();
   for (const task of done) {
     const day = dayInZone(task.completedAt, zone);

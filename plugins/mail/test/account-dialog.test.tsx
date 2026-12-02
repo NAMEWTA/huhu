@@ -50,7 +50,12 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  vi.stubGlobal("WebSocket", class { close() {} });
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   // jsdom has no modal <dialog>; the open attribute stands in.
   Object.assign(HTMLDialogElement.prototype, {

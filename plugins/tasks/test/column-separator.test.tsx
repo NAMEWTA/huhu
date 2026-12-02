@@ -26,8 +26,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const mount = (column: "sidebar" | "detail", value: number, max: number) =>
-  act(() => root.render(<ColumnSeparator column={column} label="调整" controls="pane" value={value} max={max} onChange={onChange} onReset={onReset} />));
+const mount = (column: "sidebar" | "detail", value: number, max: number) => act(() => root.render(<ColumnSeparator column={column} label="调整" controls="pane" value={value} max={max} onChange={onChange} onReset={onReset} />));
 const edge = () => host.querySelector<HTMLElement>('[role="separator"]')!;
 const press = (key: string) => act(() => void edge().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
 

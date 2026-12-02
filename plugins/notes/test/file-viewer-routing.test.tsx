@@ -30,8 +30,19 @@ let vault = "";
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  vi.stubGlobal("WebSocket", class { close() {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vault = "viewer-routing-" + ++serial;
   calls = [];
@@ -103,7 +114,13 @@ it("shows only the newer image when the tab switches from one picture to another
 
 it("hands a thumbnail click on another picture to the tab opener", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "THMB" });
-  handlers["vault.list"] = () => ok({ entries: [{ name: "a.png", path: "pics/a.png", kind: "file", size: 10, mtimeMs: 5 }, { name: "b.png", path: "pics/b.png", kind: "file", size: 10, mtimeMs: 5 }] });
+  handlers["vault.list"] = () =>
+    ok({
+      entries: [
+        { name: "a.png", path: "pics/a.png", kind: "file", size: 10, mtimeMs: 5 },
+        { name: "b.png", path: "pics/b.png", kind: "file", size: 10, mtimeMs: 5 },
+      ],
+    });
   await show(<FileViewer path="pics/a.png" size={10} mtimeMs={5} ownsCommands onOpenFile={opened} />);
   await waitFor(() => expect(container.querySelector('[data-testid="file-image"]')).not.toBeNull());
   await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="返回图片目录"]')!.click());

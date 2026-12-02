@@ -118,6 +118,8 @@ export interface BootOptions {
   desktopUserData?: string;
   /** 仅供进程内测试替换系统钥匙串。 */
   moduleCredentialProtection?: LocalCredentialProtection;
+  /** 仅供进程内测试替换任务执行器，避免拉起真实外部 CLI。 */
+  taskDispatchExecutor?: tasks.TaskDispatchExecutor | null;
   /** 当前桌面宿主的邮箱授权配置与可信浏览器入口。 */
   mailOAuth?: mail.MailOAuthRuntime;
   moveToSystemTrash?: SystemTrashPort;
@@ -359,7 +361,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const settingsZoneChangedAt = () => readSettingsZoneChangedAt(settingsFile);
   plugins.register({
     manifest: PluginManifestSchema.parse(tasksManifest),
-    apply: (ctx, api) => tasks.apply(ctx, api, { zone: settingsZone, ...(dispatchBudget && { dispatchBudget }) }),
+    apply: (ctx, api) => tasks.apply(ctx, api, { zone: settingsZone, ...(dispatchBudget && { dispatchBudget }), ...(opts.taskDispatchExecutor !== undefined && { dispatchExecutor: opts.taskDispatchExecutor }) }),
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(notesManifest),

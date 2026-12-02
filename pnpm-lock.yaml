@@ -1370,6 +1370,9 @@ importers:
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
+      jsdom:
+        specifier: ^31.0.0
+        version: 31.0.0(@napi-rs/canvas@1.1.1)(@noble/hashes@2.4.0)
 
   plugins/ledger:
     dependencies:
@@ -1563,6 +1566,9 @@ importers:
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
+      jsdom:
+        specifier: ^31.0.0
+        version: 31.0.0(@napi-rs/canvas@1.1.1)(@noble/hashes@2.4.0)
 
   plugins/ssh:
     dependencies:
@@ -1713,6 +1719,9 @@ importers:
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
+      jsdom:
+        specifier: ^31.0.0
+        version: 31.0.0(@napi-rs/canvas@1.1.1)(@noble/hashes@2.4.0)
 
   vendor/cordis:
     dependencies:

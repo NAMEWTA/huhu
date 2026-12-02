@@ -541,15 +541,15 @@ describe("Engine 启动与关闭", () => {
   );
   test("Agent 任务自动化的预览和立即运行使用同一持久发生与派遣记录", async () => {
     const dir = tmp();
-    const e = await boot({ vaultPath: dir, create: true });
+    const e = await boot({ vaultPath: dir, create: true, taskDispatchExecutor: null });
     engines.push(e);
     const call = (capability: string, input: unknown, key = `test-${Math.random().toString(36)}`) => post(e, e.rendererToken, { capability, input, requestId: "fixture-rule", idempotencyKey: key });
     const [space] = (await call("homecli.workspaces.local.list", {})).data as unknown as { id: string }[];
     const { data: task } = await call("tasks.create", {
       title: "整理资料",
       type: "agent",
-      body: "只发给指定的测试会话",
-      execution: { spaceId: space!.id, target: { mode: "existing", sessionId: "fixture-missing-original" } },
+      body: "只验证持久化发生和派遣受理",
+      execution: { spaceId: space!.id, provider: "codex" },
     });
     expect(task).toMatchObject({ id: expect.any(String) });
     expect((await call("tasks.create", { title: "手动任务" })).ok).toBe(true);
@@ -578,7 +578,7 @@ describe("Engine 启动与关闭", () => {
   }, 30_000);
   test("恢复 Engine 时只查询新任务派遣，旧监督记录保留原字节", async () => {
     const dir = tmp();
-    let engine = await boot({ vaultPath: dir, create: true });
+    let engine = await boot({ vaultPath: dir, create: true, taskDispatchExecutor: null });
     engines.push(engine);
     const call = (capability: string, input: unknown) => post(engine, engine.rendererToken, { capability, input, requestId: "cutover", idempotencyKey: `cutover-${Math.random().toString(36)}` });
     const [space] = (await call("homecli.workspaces.local.list", {})).data as unknown as { id: string }[];
@@ -586,7 +586,7 @@ describe("Engine 启动与关闭", () => {
       title: "已有旧记录的任务",
       type: "agent",
       body: "按这份测试输入受理一次派遣",
-      execution: { spaceId: space!.id, target: { mode: "existing", sessionId: "fixture-original" } },
+      execution: { spaceId: space!.id, provider: "codex" },
     });
     const task = data as unknown as { id: string; inputRevision: number; inputHash: string };
     const { data: rule } = await call("automations.create", {
@@ -616,7 +616,7 @@ describe("Engine 启动与关闭", () => {
     const before = readFileSync(path.join(dir, runPath));
     await engine.shutdown();
     engines.pop();
-    engine = await boot({ vaultPath: dir });
+    engine = await boot({ vaultPath: dir, taskDispatchExecutor: null });
     engines.push(engine);
     expect(await call("automations.runs.list", {})).toMatchObject({ ok: true, data: [] });
     expect(await call("automations.runs.read", { runId })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
@@ -712,14 +712,19 @@ describe("Engine 启动与关闭", () => {
   test("ACC-TK-07：到点提醒重启后仍使用同一计划和发生，任务状态不变", async () => {
     const dir = tmp();
     const e1 = await boot({ vaultPath: dir, create: true });
+    engines.push(e1);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
     const call = (e: RunningEngine, capability: string, input: unknown, intentKey?: string): Promise<R> =>
       post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: intentKey ?? randomUUID(), intentKey }) as unknown as Promise<R>;
     const t = (await call(e1, "tasks.create", { title: "到点提醒", type: "human" })).data as { id: string };
     const intentId = randomUUID();
-    const reminder = await call(e1, "automations.plans.createTaskReminder", { taskId: t.id, scheduledFor: "2020-01-01T00:00:00Z", intentId }, intentId);
+    const dueAt = Date.now() + 1_200;
+    const reminder = await call(e1, "automations.plans.createTaskReminder", { taskId: t.id, scheduledFor: new Date(dueAt).toISOString(), intentId }, intentId);
     expect(reminder.ok).toBe(true);
     await e1.shutdown();
+    engines.pop();
+    const waitMs = dueAt - Date.now() + 100;
+    if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
     const e2 = await boot({ vaultPath: dir });
     engines.push(e2);
     let list: { title: string; module: string }[] = [];

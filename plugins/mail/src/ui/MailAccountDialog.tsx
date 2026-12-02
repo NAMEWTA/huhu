@@ -209,7 +209,16 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   }
 
   const oauthProvider = form.auth === "oauth2" && (form.provider === "gmail" || form.provider === "outlook") ? form.provider : null;
-  const steps = oauthProvider ? [{ id: "info", label: "账户信息" }, { id: "verify", label: "验证连接" }] : [{ id: "info", label: "账户信息" }, { id: "verify", label: "验证连接" }, { id: "folders", label: "选择文件夹" }];
+  const steps = oauthProvider
+    ? [
+        { id: "info", label: "账户信息" },
+        { id: "verify", label: "验证连接" },
+      ]
+    : [
+        { id: "info", label: "账户信息" },
+        { id: "verify", label: "验证连接" },
+        { id: "folders", label: "选择文件夹" },
+      ];
   const last = steps.length - 1;
 
   function forward() {

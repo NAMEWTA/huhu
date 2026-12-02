@@ -125,7 +125,8 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
     // Plain arrows in the single column reorder through the sortable handle, which owns that key path.
     if (event.shiftKey ? !definition : narrow) return;
     event.preventDefault();
-    const next = event.shiftKey && definition ? resizePlacement(board.layout, { ...placement, w: placement.w + dx, h: placement.h + dy }, definition, narrow) : movePlacement(board.layout, { ...placement, x: placement.x + dx, y: placement.y + dy });
+    const next =
+      event.shiftKey && definition ? resizePlacement(board.layout, { ...placement, w: placement.w + dx, h: placement.h + dy }, definition, narrow) : movePlacement(board.layout, { ...placement, x: placement.x + dx, y: placement.y + dy });
     changeLayout(next, placement.instanceId);
     const tile = event.currentTarget.closest(".hu-dashboard-tile");
     if (next && tile)

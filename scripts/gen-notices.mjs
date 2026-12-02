@@ -24,6 +24,7 @@ const ALLOWED = [
   /^\(?BSD/,
   /^\(?Apache/,
   /^\(MPL-2\.0 OR Apache-2\.0\)$/,
+  /^EPL-2\.0 OR GPL-3\.0-or-later$/, // elkjs：双许可包含与 Huhu 相同的 GPL-3.0-or-later（批次 B8）
 ];
 
 // package.json 里没有 license 字段、但随包带有许可证文本的依赖：人工核对 LICENSE 文件后在这里登记（不是放宽允许列表）。

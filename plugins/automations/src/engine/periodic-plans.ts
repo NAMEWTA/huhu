@@ -591,6 +591,13 @@ export class PeriodicPlans implements PeriodicPlanControl {
         receiptId: state === "completed" ? id : null,
       })),
     });
+    if (manual) {
+      if (this.jobs.get(planId) === job) this.jobs.delete(planId);
+    } else {
+      delete job.occurrenceId;
+      delete job.running;
+      if (job.signal.aborted && this.jobs.get(planId) === job) this.jobs.delete(planId);
+    }
     this.changed(planId, plan.source.plugin, "periodic-occurrence");
   }
 

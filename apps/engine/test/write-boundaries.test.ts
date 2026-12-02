@@ -74,9 +74,10 @@ test("C12base 桌面和 Web 按原路径、计划修订及派遣标识核实写�
     mkdirSync(vaultPath);
     mkdirSync(webAssetsDir);
     writeFileSync(path.join(webAssetsDir, "index.html"), "<!doctype html><title>Workbench fixture</title>");
-    engine = await boot({ vaultPath, webAssetsDir, create: true });
+    engine = await boot({ vaultPath, webAssetsDir, create: true, taskDispatchExecutor: null });
     const local = desktop(engine);
     const web = await invite(local);
+    const [space] = committed(await call<{ id: string }[]>(local, "homecli.workspaces.local.list", {}));
     const log = new OperationLog(engine.vault.files, path.join(engine.vault.stateDir, "operations"));
 
     for (const [name, entry, other] of [
@@ -108,7 +109,7 @@ test("C12base 桌面和 Web 按原路径、计划修订及派遣标识核实写�
       expect(await lookup(other, noteIdentity)).toMatchObject(noReceipt);
 
       // 计划先拒绝过期任务版本。响应丢失后按同一任务读取已提交的计划修订。
-      const created = committed(await call<TaskDto>(entry, "tasks.create", { title: name, type: "agent", body: "C12base", execution: { spaceId: "space-fixture-unavailable", provider: "codex" } }));
+      const created = committed(await call<TaskDto>(entry, "tasks.create", { title: name, type: "agent", body: "C12base", execution: { spaceId: space!.id, provider: "codex" } }));
       const taskId = created.id;
       const plan = { taskId, scheduledFor: new Date(Date.now() + 86_400_000).toISOString(), expectedRevision: null, expectedTaskVersion: created.version };
       const schedule = "automations.followUps.schedule";
@@ -120,7 +121,7 @@ test("C12base 桌面和 Web 按原路径、计划修订及派遣标识核实写�
       expect(followUp).toMatchObject({ ok: true, data: { taskId, scheduledFor: plan.scheduledFor, revision: expect.any(String), followUpId: expect.any(String), state: "scheduled" } });
       expect(await call(other, "automations.followUps.get", { taskId })).toEqual(followUp);
 
-      // 受控派遣只验证本地受理回执。不存在的 Space 使样例不会启动 CLI。
+      // 受控派遣只验证本地受理回执。空执行器替身使样例不拉起外部 CLI。
       const dispatchId = randomUUID();
       const dispatch = { taskId, dispatchId, inputHash: created.inputHash, inputRevision: created.inputRevision, expectedVersion: created.version };
       const dispatchIdentity = { taskId, dispatchId };

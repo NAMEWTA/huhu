@@ -718,7 +718,13 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
     await expect(tile("大图.png")).toHaveAttribute("aria-disabled", "true");
     await expect(tile("大图.png")).toContainText("超过 10 MiB，不在应用内预览");
     await expect(tile("甲.png").locator("img")).toBeVisible();
-    await expect.poll(() => tile("甲.png").locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect
+      .poll(() =>
+        tile("甲.png")
+          .locator("img")
+          .evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBeGreaterThan(0);
     await expect(page.locator("[data-shared-image]")).toHaveCount(0);
 
     // 两张图轮流打开：每次详情只显示被点开的那一张
