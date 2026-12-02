@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const harness = vi.hoisted(() => ({
   calls: [] as { capability: string; input: Record<string, unknown> }[],
   preview: undefined as unknown,
+  previewError: undefined as Error | undefined,
   confirmed: undefined as unknown,
   saved: undefined as unknown,
   cancelFailure: false,
@@ -21,7 +22,11 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     vaultId: "vault-ledger",
     call: async (capability: string, input: Record<string, unknown>) => {
       harness.calls.push({ capability, input });
-      if (capability === "ledger.imports.preview" || capability === "ledger.imports.resolve") return harness.preview;
+      if (capability === "ledger.imports.preview") {
+        if (harness.previewError) throw harness.previewError;
+        return harness.preview;
+      }
+      if (capability === "ledger.imports.resolve") return harness.preview;
       if (capability === "ledger.imports.confirm") return harness.confirmed;
       if (capability === "ledger.mappings.save") return harness.saved;
       if (capability === "ledger.imports.cancel") {
@@ -113,6 +118,7 @@ beforeEach(() => {
   });
   harness.calls = [];
   harness.preview = preview();
+  harness.previewError = undefined;
   harness.confirmed = { imported: 2 };
   harness.cancelFailure = false;
   harness.saved = undefined;
@@ -147,9 +153,9 @@ const mountWizard = (onClose = () => undefined) =>
     ),
   );
 
-async function chooseFile() {
+async function chooseFile(file = new File(["日期,金额\n2026-12-01,12"], "bill.csv", { type: "text/csv" })) {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-  Object.defineProperty(input, "files", { value: [new File(["日期,金额\n2026-12-01,12"], "bill.csv", { type: "text/csv" })], configurable: true });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
   await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
 }
 
@@ -297,22 +303,73 @@ test("更换文件来源前可以返回核对，取消失败保留预览，重�
   await click(button("返回修改文件来源"));
   expect(activePanel()?.getAttribute("data-step")).toBe("source");
   expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel")).toHaveLength(0);
-  harness.cancelFailure = true;
-  await click(button("更换来源并预览"));
-  await settle();
-  expect(activePanel()?.getAttribute("data-step")).toBe("source");
-  expect(host.querySelector("dialog [role=alert]")?.textContent).toContain("暂时无法取消预览");
   await click(button("返回核对"));
   expect(choice().checked).toBe(false);
+  harness.cancelFailure = true;
   await click(button("取消导入"));
   expect(onClose).not.toHaveBeenCalled();
+  expect(host.querySelector("dialog [role=alert]")?.textContent).toContain("暂时无法取消预览");
   expect(activePanel()?.getAttribute("data-step")).toBe("review");
   expect(choice().checked).toBe(false);
   expect((button("确认导入") as HTMLButtonElement).disabled).toBe(false);
   harness.cancelFailure = false;
   await click(button("取消导入"));
   expect(onClose).toHaveBeenCalledTimes(1);
-  expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel").map(({ input }) => input.previewId)).toEqual(["p1", "p1", "p1"]);
+  expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel").map(({ input }) => input.previewId)).toEqual(["p1", "p1"]);
+});
+
+test("更换为无法解析的文件后仍可返回核对并提交原账单", async () => {
+  const original = preview();
+  const third = row("r3", 4, "车票");
+  harness.preview = { ...original, rows: [...original.rows, third] };
+  await toReview();
+  const boxes = () => [...host.querySelectorAll<HTMLInputElement>('input[aria-label^="导入第"]')];
+  await click(boxes()[1]);
+  await click(button("处理第 2 行"));
+  await click(host.querySelector('input[name="skip"]'));
+  harness.preview = { ...original, previewId: "p2", rows: [{ ...original.rows[0], state: "skipped" }, original.rows[1], third] };
+  await click(button("应用处理"));
+  expect(boxes().map((box) => box.checked)).toEqual([false, false, true]);
+
+  await click(button("返回修改文件来源"));
+  await chooseFile(new File(["不是账单\n无法解析"], "bad.csv", { type: "text/csv" }));
+  harness.previewError = new Error("账单缺少必要的列");
+  await click(button("更换来源并预览"));
+  await settle();
+  expect(activePanel()?.getAttribute("data-step")).toBe("source");
+  expect(host.querySelector("dialog [role=alert]")?.textContent).toContain("账单缺少必要的列");
+  const back = [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === "返回核对" && !node.closest("[inert]"));
+  expect(back).toBeDefined();
+  expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.preview", input: { fileName: "bad.csv" } });
+  expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel")).toHaveLength(0);
+
+  await click(back);
+  expect(activePanel()?.getAttribute("data-step")).toBe("review");
+  expect(activePanel()?.textContent).toContain("午餐");
+  expect(boxes()[0]?.disabled).toBe(true);
+  expect(boxes().map((box) => box.checked)).toEqual([false, false, true]);
+  await click(button("确认导入"));
+  expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.confirm", input: { previewId: "p2", selectedRowIds: ["r3"] } });
+});
+
+test.each([false, true])("新来源解析后才释放原预览并切换核对（释放失败：%s）", async (cancelFailure) => {
+  await toReview();
+  await click(button("返回修改文件来源"));
+  await chooseFile(new File(["日期,金额\n2026-12-01,24"], "new.csv", { type: "text/csv" }));
+  harness.preview = { ...preview(), previewId: "p2", rows: [row("r3", 2, "早餐")] };
+  harness.cancelFailure = cancelFailure;
+  await click(button("更换来源并预览"));
+  await settle();
+
+  expect(harness.calls.slice(1)).toMatchObject([
+    { capability: "ledger.imports.preview", input: { fileName: "new.csv" } },
+    { capability: "ledger.imports.cancel", input: { previewId: "p1" } },
+  ]);
+  expect(activePanel()?.getAttribute("data-step")).toBe("review");
+  expect(activePanel()?.textContent).toContain("早餐");
+  expect(host.querySelector("dialog [role=alert]")).toBeNull();
+  await click(button("确认导入"));
+  expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.confirm", input: { previewId: "p2", selectedRowIds: ["r3"] } });
 });
 
 test("保存映射并重建核对结果后保留已核对行与手动勾选", async () => {

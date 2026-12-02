@@ -313,6 +313,24 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   const outerVisible = outerLayout === "split" || view !== "entries";
   const innerVisible = innerLayout === "split" || view === "detail";
   const secretsVisible = outerVisible && innerVisible && editor === null && !managingTags && removal === null;
+  const entriesVisible = outerLayout === "split" || view === "entries";
+  const catalogError = loadError ? (
+    <div className="hu-stack hu-safe-detail-body">
+      <p role="alert" className="hu-field-error">
+        {saved ? "已保存，暂时无法刷新条目。" : "暂时无法读取保险箱条目。"}
+      </p>
+      <Button
+        onClick={() => {
+          const signal = lifetime.current?.signal;
+          if (!signal || signal.aborted) return;
+          setLoadError(false);
+          load(signal);
+        }}
+      >
+        重新读取
+      </Button>
+    </div>
+  ) : null;
 
   return (
     <div className="safe-layout">
@@ -363,23 +381,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                     ))}
                   </div>
                 ) : null}
-                {loadError ? (
-                  <div className="hu-stack hu-safe-detail-body">
-                    <p role="alert" className="hu-field-error">
-                      {saved ? "已保存，暂时无法刷新条目。" : "暂时无法读取保险箱条目。"}
-                    </p>
-                    <Button
-                      onClick={() => {
-                        const signal = lifetime.current?.signal;
-                        if (!signal || signal.aborted) return;
-                        setLoadError(false);
-                        load(signal);
-                      }}
-                    >
-                      重新读取
-                    </Button>
-                  </div>
-                ) : !catalog ? (
+                {entriesVisible && catalogError}
+                {!loadError && !catalog ? (
                   <p role="status" className="hu-safe-detail-body">
                     正在读取条目…
                   </p>
@@ -453,6 +456,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                             </Button>
                           </div>
                         </div>
+                        {!entriesVisible && view === "accounts" && catalogError}
                         <div className="hu-stack hu-safe-detail-body">
                           <div className="safe-read-value">{entry.url || "未填网址"}</div>
                           {entry.tagIds.length ? <div className="safe-tag-strip">{renderTags(entry)}</div> : null}
@@ -515,6 +519,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                             </Button>
                           </div>
                         </div>
+                        {!entriesVisible && view === "detail" && catalogError}
                         <div className="hu-stack hu-safe-detail-body">
                           <Field label="密码">
                             <PasswordValue

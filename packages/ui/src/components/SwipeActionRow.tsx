@@ -6,7 +6,7 @@ import { useMotionPolicy } from "./motion.js";
 export interface SwipeRightAction {
   /** Shown on the leading panel while it is pulled out, for example "完成". */
   label: string;
-  /** How far (px) the leading panel must be pulled before release triggers the action. Default 90. */
+  /** Pull distance (px) that must be exceeded before release triggers the action. Default 90. */
   threshold?: number;
   /** Runs once on release past the threshold; the row springs back by itself. */
   onTrigger(): void;
@@ -166,7 +166,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     const action = latest.current.swipeRight;
     if (!scroller || !action || lock.current !== null) return;
     const pulled = latest.current.leadWidth - scroller.scrollLeft;
-    if (pulled < latest.current.threshold) return;
+    if (pulled <= latest.current.threshold) return;
     lock.current = window.setTimeout(unlock, 600);
     action.onTrigger();
     scrollToLeft(latest.current.leadWidth, true);

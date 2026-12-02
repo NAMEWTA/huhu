@@ -284,7 +284,50 @@ test.each(["条目", "账号"])("成功删除%s后收缩完成立即移除，重
   harness.failCatalog = true;
   await act(async () => collapseFinished?.());
   expect(row()).toBeUndefined();
-  expect(host.textContent).toContain("暂时无法读取保险箱条目");
+  const alerts = host.querySelectorAll('[role="alert"]');
+  expect(alerts).toHaveLength(1);
+  expect(alerts[0]?.closest('[aria-label="个人条目"]')).not.toBeNull();
+  expect(alerts[0]?.textContent).toContain("暂时无法读取保险箱条目");
+});
+
+test("单栏删除账号后重读失败，可在当前账号列表重新读取", async () => {
+  outerWidth = 400;
+  innerWidth = 400;
+  harness.extraAccount = true;
+  await mount("reduced");
+  await click([...host.querySelectorAll('[data-testid="safe-item"]')].find((node) => node.textContent?.includes("第一条")));
+  const accounts = host.querySelector('[data-testid="safe-accounts"]')!;
+  expect(accounts.closest('[inert], [aria-hidden="true"]')).toBeNull();
+  expect(accounts.querySelectorAll('[data-testid="safe-account-row"]')).toHaveLength(2);
+
+  await click(button("备用账号的操作"));
+  await click(button("删除 备用账号"));
+  harness.failCatalog = true;
+  harness.deleteImpl = async () => {
+    harness.extraAccount = false;
+    return { revision: 2 };
+  };
+  await click(button("确认删除账号"));
+  await settle();
+
+  expect(accounts.querySelectorAll('[data-testid="safe-account-row"]')).toHaveLength(1);
+  expect(accounts.textContent).not.toContain("备用账号");
+  const alert = accounts.querySelector('[role="alert"]');
+  expect(alert?.textContent).toBe("暂时无法读取保险箱条目。");
+  expect(alert?.closest('[inert], [aria-hidden="true"]')).toBeNull();
+  expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  const retry = [...accounts.querySelectorAll("button")].find((node) => node.textContent?.trim() === "重新读取");
+  expect(retry?.closest('[inert], [aria-hidden="true"]')).toBeNull();
+
+  const reads = () => harness.calls.filter(({ capability }) => capability === "safe.entries.list").length;
+  const failedReads = reads();
+  harness.failCatalog = false;
+  await click(retry);
+  await settle();
+  expect(reads()).toBe(failedReads + 1);
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(accounts.querySelectorAll('[data-testid="safe-account-row"]')).toHaveLength(1);
+  expect(accounts.textContent).toContain("第一条-账号");
 });
 
 test.each(["编辑账号", "删除账号"])("分栏慢读被%s中止，旧请求结尾不影响新请求的忙态", async (entry) => {

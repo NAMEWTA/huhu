@@ -81,14 +81,12 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
               } as CsvColumns)
             : undefined;
         const input = { fileName: file.name, base64: await fileBase64(file), source, sourceTimeZone: fieldValue(values, "zone"), ...(columns && { columns }) };
-        if (!(await cancelPreview())) return;
-        setPreview(undefined);
-        setSelected([]);
         const next = await action.run<ImportPreview>("ledger.imports.preview", { bookId: book.id, ...input }, false);
-        if (next) {
-          setEditingSource(false);
-          updatePreview(next, false);
-        }
+        if (!next) return;
+        // 旧预览清理失败时由引擎过期回收，新预览仍可继续核对。
+        if (!(await cancelPreview())) action.clearError();
+        setEditingSource(false);
+        updatePreview(next, false);
       } catch (error) {
         action.setError(error instanceof Error ? error.message : "无法读取账单");
       } finally {
