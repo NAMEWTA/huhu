@@ -22,12 +22,15 @@
   }
 
   .hu-mail-account-columns {
+    position: relative;
     display: grid;
     flex: 1;
     min-inline-size: 0;
     min-block-size: 0;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
+    border-block-start: 1px solid var(--line);
+    background: var(--panel);
   }
 
   /* 联系人栏和阅读栏沿用 mail 容器的 700px 断点，分栏时宽度仍可拖动。 */
@@ -73,12 +76,6 @@
 
   .hu-mail-reading-switch > .hu-crossfade-pane {
     flex-direction: column;
-    background: var(--panel);
-  }
-
-  .hu-mail-account-columns {
-    position: relative;
-    border-block-start: 1px solid var(--line);
     background: var(--panel);
   }
 

@@ -2075,7 +2075,7 @@ test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案 / �
   }
 });
 
-test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带井号的笔记", async ({}, testInfo) => {
+test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带井号的笔记", async ({ browserName: _browserName }, testInfo) => {
   test.setTimeout(65_000);
   const { page, close } = await openApp();
   let browser: Browser | undefined;

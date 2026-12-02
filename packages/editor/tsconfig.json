@@ -16,6 +16,7 @@
     "src/rich",
     "src/reading/index.tsx",
     "test/reading-parity.test.ts",
+    "src/reading/reader.test.tsx",
     "src/source",
     "test/host-files.test.ts",
     "test/core-routes.test.ts",

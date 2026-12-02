@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 type Handler = (event: { senderFrame: { url: string } }, value: unknown, clearAfterMs: unknown) => Promise<void> | undefined;
 
 const mocks = vi.hoisted(() => ({
-  ready: undefined as (() => void) | undefined,
+  ready: Promise.withResolvers<void>(),
   handlers: new Map<string, Handler>(),
   clipboard: {
     writeText: vi.fn<(text: string) => Promise<void>>(),
@@ -16,7 +16,7 @@ vi.mock("electron", () => ({
   app: {
     commandLine: { getSwitchValue: () => "", appendSwitch: vi.fn() },
     requestSingleInstanceLock: () => true,
-    whenReady: () => ({ then: (start: () => void) => (mocks.ready = start) }),
+    whenReady: () => mocks.ready.promise,
     on: vi.fn(),
   },
   BrowserWindow: class {
@@ -35,6 +35,10 @@ vi.mock("../src/main/window-chrome.js", () => ({ installWindowChrome: () => ({ a
 vi.mock("../src/main/preview-session.js", () => ({ previewSchemePrivileges: {}, registerPreviewHandlers: vi.fn(), hardenWindowForPreview: vi.fn() }));
 
 await import("../src/main/index.js");
+// Run the main-process startup once, as Electron does after its own ready event.
+mocks.ready.resolve();
+await mocks.ready.promise;
+await new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -42,7 +46,6 @@ beforeEach(() => {
   mocks.clipboard.writeText.mockReset().mockResolvedValue(undefined);
   mocks.clipboard.readText.mockReset().mockResolvedValue("");
   mocks.clipboard.clear.mockReset();
-  mocks.ready!();
 });
 
 afterEach(() => {

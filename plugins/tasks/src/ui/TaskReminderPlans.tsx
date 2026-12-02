@@ -118,7 +118,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
           busy={busy}
           className="tasks-form-dialog"
           title="添加任务提醒"
-          initialFocusRef={!zone || pending ? cancel : undefined}
+          {...(!zone || pending ? { initialFocusRef: cancel } : {})}
           onClose={close}
           error={error}
           main={

@@ -2,7 +2,6 @@ import type { SkillInfo } from "./bundled-skills.js";
 
 /** 单个文件的状态（plugins §4）。disabled 由界面在插件停用时显示，引擎只在启用时回答。 */
 export type FileStatus = "current" | "missing" | "outdated" | "conflict" | "preserved" | "needs-check" | "error";
-export type GuideStatus = FileStatus | "disabled";
 
 export interface FileFacts {
   /** 当前磁盘内容的哈希；缺失为 null。读取失败时 error 为 true。 */

@@ -43,6 +43,7 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
       cleanup.push(close);
     };
     const mode = id.endsWith("-dark") ? "dark" : "light";
+    const cleanupErrors: unknown[] = [];
     let page: Page | undefined;
     try {
       mkdirSync(vault);
@@ -93,16 +94,15 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
         console.error(`NO IMAGE ${id} ${String(error)}`);
       }
     } finally {
-      const errors: unknown[] = [];
       for (const close of cleanup.reverse()) {
         try {
           await close();
         } catch (error) {
-          errors.push(error);
+          cleanupErrors.push(error);
         }
       }
-      if (errors.length) throw new AggregateError(errors, `${id} 夹具清理失败`);
     }
+    if (cleanupErrors.length) throw new AggregateError(cleanupErrors, `${id} 夹具清理失败`);
   });
 }
 
@@ -208,6 +208,34 @@ const withTasks = (id: string, enter: (page: Page, data: Awaited<ReturnType<type
 withTasks("tasks-next", async (page, { draft }) => {
   await expect(taskRow(page, draft.id)).toBeVisible();
   await expect(taskView(page).locator('[data-group="overdue"]')).toBeVisible();
+});
+const longTitle = "核对首页文案并同步导航、首屏标题、行动按钮与页脚的全部中文措辞，确认后交给 Agent 生成预览";
+async function window1024(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1024, 768]);
+}
+withTasks("tasks-next-1024-dark", async (page, { draft }) => {
+  await window1024(page);
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+  await expect(taskRow(page, draft.id)).toBeVisible();
+  await expect(taskView(page).locator('[data-group="overdue"]')).toBeVisible();
+  await page.mouse.move(0, 0);
+});
+withTasks("tasks-detail-1024-longtitle", async (page, { draft }) => {
+  await window1024(page);
+  await openTask(page, draft);
+  await page.getByTestId("detail-edit").click();
+  const editor = page.getByTestId("task-editor");
+  await editor.getByRole("textbox", { name: "任务名称" }).fill(longTitle);
+  await button(editor, "保存任务").click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByTestId("detail-title")).toHaveText(longTitle);
+  await expect(taskRow(page, draft.id)).toContainText(longTitle);
+  await expect(page.getByTestId("detail-body")).toContainText(draft.body.split("\n")[0]!);
+  await page.mouse.move(0, 0);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 withTasks("tasks-chain", async (page, { draft }) => {
   await taskRow(page, draft.id).getByTestId("task-chain-toggle").click();

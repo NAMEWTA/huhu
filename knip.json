@@ -28,8 +28,7 @@
       "entry": ["scripts/before-pack.cjs", "scripts/after-pack.cjs", "src/index.ts"]
     },
     "apps/cli": {
-      "entry": ["src/bin.ts", "scripts/bundle-skills.ts"],
-      "ignoreDependencies": ["tsx"]
+      "entry": ["src/bin.ts"]
     },
     "plugins/homecli": {
       "entry": ["src/engine/codex-dispatch-helper.cjs", "src/engine/protected-launch-helper.cjs"],
