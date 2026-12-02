@@ -56,7 +56,12 @@ export const v = {
   imageDetail: (name: string) => `${name} 图片详情`,
   fileInfo: "文件信息",
   fileName: "文件名",
+  dimensions: "图像尺寸",
+  fileBytes: "文件大小",
   location: "位置",
+  imageDescription: "图片说明",
+  imageRelated: "关联记录",
+  backToRecord: "打开来源收集记录",
   // PDF
   zoomIn: "放大",
   zoomOut: "缩小",

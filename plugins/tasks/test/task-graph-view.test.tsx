@@ -127,7 +127,7 @@ afterEach(async () => {
 });
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
-const fullProps = (props: Partial<TaskGraphViewProps> = {}): TaskGraphViewProps => ({ folderId: "work", index, selectedId: null, surfaceActive: true, across: true, writable: true, today: "2026-12-02", onOpen, onChanged, ...props });
+const fullProps = (props: Partial<TaskGraphViewProps> = {}): TaskGraphViewProps => ({ folderId: "work", index, selectedId: null, surfaceActive: true, across: true, writable: true, onOpen, onChanged, ...props });
 async function mount(props: Partial<TaskGraphViewProps> = {}, preference: "reduced" | "full" = "full") {
   const full = fullProps(props);
   await act(async () =>
@@ -157,9 +157,13 @@ test("节点：文件夹内未完成项加紧邻的跨夹节点（标注分类�
   expect(nodeIds()).toEqual(["a", "b", "c", "e", "z"]);
   expect(node("z").className).toContain("is-outside");
   expect(node("z").textContent).toContain("资料库");
-  expect(node("a").className).toContain("is-ready".replace("ready", "wait"));
+  expect(node("a").className).toContain("is-wait");
   expect(node("e").className).toContain("is-ready");
+  expect(node("a").textContent).toContain("等待");
+  expect(node("e").textContent).toContain("可做");
   expect(fixture.layouts.at(-1)!.edges.sort()).toEqual(["a>b", "b>c", "z>a"]);
+  expect(host.querySelectorAll(".react-flow__edge-path")).toHaveLength(3);
+  expect(host.querySelector(".react-flow__edge-path[marker-end]")).toBeNull();
 });
 
 test("显示已完成开关：打开后加入已完成节点并重新排版", async () => {
@@ -177,11 +181,14 @@ test("显示已完成开关：打开后加入已完成节点并重新排版", as
 test("宽屏横排、窄屏竖排；竖排节点变窄", async () => {
   await mount({ across: true });
   expect(get("task-graph").dataset["direction"]).toBe("across");
-  expect(fixture.layouts.at(-1)).toMatchObject({ across: true, width: 184 });
+  expect(fixture.layouts.at(-1)).toMatchObject({ across: true, width: 150 });
+  expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 0, zoom: expect.any(Number) }, { duration: 0 });
+  fixture.viewport.mockClear();
   await mount({ across: false });
   expect(get("task-graph").dataset["direction"]).toBe("down");
   expect(fixture.layouts.at(-1)!.across).toBe(false);
-  expect(fixture.layouts.at(-1)!.width).toBeLessThan(184);
+  expect(fixture.layouts.at(-1)!.width).toBe(116);
+  expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 0, zoom: expect.any(Number) }, { duration: 0 });
 });
 
 test("点节点打开同一个详情，跨夹节点也一样；选中节点高亮整条链，其余淡化", async () => {
@@ -212,14 +219,14 @@ test("连线：先点前置再点后续，调用 tasks.dependencies.add 并带 e
 
 test("详情打开后进入连线按变窄的画布取景，并在关系重排后重新取景", async () => {
   await mount();
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(560);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(475);
   const selectedId = "z";
   await mount({ selectedId });
   // 打开详情时，画布把偏右的选中节点移回视野，左侧候选可能随之移出画布。
   expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.any(Number) }), { duration: 300 });
   fixture.viewport.mockClear();
   await click(get("graph-connect-toggle"));
-  expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 235, zoom: 0.5 }, { duration: 0 });
+  expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 0, zoom: 0.5 }, { duration: 0 });
 
   fixture.viewport.mockClear();
   await click(node("e"));
@@ -228,7 +235,7 @@ test("详情打开后进入连线按变窄的画布取景，并在关系重排�
   const updated = indexDependencies(tasks.map((task) => (task.id === "b" ? { ...task, prerequisiteIds: ["a", "e"] } : task)));
   await mount({ index: updated, selectedId });
   expect(fixture.layouts.at(-1)!.edges).toContain("e>b");
-  expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 235, zoom: 0.5 }, { duration: 0 });
+  expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 0, zoom: 0.5 }, { duration: 0 });
 });
 
 test("Esc 退出连线，不触发详情的 Esc，也不写入", async () => {
@@ -304,13 +311,31 @@ test("键盘等价入口：选中节点后用下拉添加前置、后续，逐�
   expect(fixture.call).toHaveBeenLastCalledWith("tasks.dependencies.remove", { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" }, { write: true });
 });
 
-test("没有选中时键盘面板只提示；只读时没有连线、添加和移除", async () => {
+test("未选中时用折叠列表查看图上的边，只读时不显示写入操作", async () => {
   await mount();
-  expect(get("graph-keys").textContent).toContain("选中一个节点");
+  expect(get("graph-keys")).toBeNull();
+  const relations = get<HTMLDetailsElement>("graph-relations");
+  expect(relations.open).toBe(false);
+  expect(relations.querySelector("summary")!.textContent).toBe("查看连线（3）");
+  expect([...relations.querySelectorAll("li span")].map((row) => row.textContent)).toContain("乙 → 丙");
   await mount({ selectedId: "b", writable: false });
   expect(get("graph-connect-toggle")).toBeNull();
   expect(get("graph-key-before-add")).toBeNull();
   expect(get("graph-key-remove")).toBeNull();
+});
+
+test("展开连线列表后可以用双方标题核对删除，再走同一个图版本写入", async () => {
+  await mount();
+  const relations = get<HTMLDetailsElement>("graph-relations");
+  await click(relations.querySelector("summary")!);
+  expect(relations.open).toBe(true);
+  await click(relations.querySelector('[aria-label="移除连线 甲 → 乙"]')!);
+  const dialog = get("graph-unlink-dialog");
+  expect(dialog.textContent).toContain("甲");
+  expect(dialog.textContent).toContain("乙");
+  expect(fixture.call).not.toHaveBeenCalled();
+  await click(get("graph-unlink-confirm"));
+  expect(fixture.call).toHaveBeenCalledExactlyOnceWith("tasks.dependencies.remove", { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" }, { write: true });
 });
 
 test("空文件夹显示空状态而不渲染画布", async () => {

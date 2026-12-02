@@ -118,12 +118,16 @@ export function TasksNav({
         >
           {children.length ? <IconButton icon={open ? ChevronDown : ChevronRight} size={14} label={open ? t.nav.fold(name) : t.nav.unfold(name)} aria-expanded={open} onClick={() => toggle(k)} /> : <span className="tasks-fold-space" />}
           <button type="button" className="tasks-navlink" aria-current={activeFolder(key) ? "page" : undefined} data-testid="task-folder-link" data-folder-drop={k} onClick={() => onFolder(key)}>
-            <FolderGlyph icon={look?.icon ?? null} color={look?.color ?? null} root={key === null} />
+            <FolderGlyph icon={look?.icon ?? null} color={look?.color ?? null} root={key === null} size={18} />
             <span className="tasks-truncate">{name}</span>
             <span className="tasks-count">{count}</span>
           </button>
-          {actions ? <SortableControls controls={actions} label={name} /> : null}
-          <IconButton icon={Ellipsis} size={14} className="tasks-folder-more" label={t.nav.folderMenu(name)} aria-haspopup="dialog" disabled={!writable} onClick={() => onFolderMenu(look ?? null)} />
+          {writable ? (
+            <div className="tasks-folder-actions">
+              {actions ? <SortableControls controls={actions} label={name} /> : null}
+              <IconButton icon={Ellipsis} size={14} className="tasks-folder-more" label={t.nav.folderMenu(name)} aria-haspopup="dialog" onClick={() => onFolderMenu(look ?? null)} />
+            </div>
+          ) : null}
         </div>
         {children.length && open ? (
           <SortableList

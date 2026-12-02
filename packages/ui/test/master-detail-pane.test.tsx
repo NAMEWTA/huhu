@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { MasterDetailPane, MotionProvider, type MasterDetailLayout } from "../src/index.js";
+import { CrossfadeSwitch, MasterDetailPane, MotionProvider, type MasterDetailLayout } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -352,6 +352,61 @@ test("Esc inside the detail goes back, except from a dialog or while composing",
   expect(onBack).not.toHaveBeenCalled();
   esc(input);
   expect(onBack).toHaveBeenCalledTimes(1);
+});
+
+const pressEscape = (target: EventTarget) => {
+  const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  act(() => void target.dispatchEvent(event));
+  return event.defaultPrevented;
+};
+
+test("document Esc skips a leaving or hidden pane and goes back once the pane is active again", async () => {
+  const onBack = vi.fn();
+  const panes = [
+    { key: "inbox", node: <Harness initial="b" onBackSpy={onBack} /> },
+    {
+      key: "other",
+      node: (
+        <button type="button" data-other>
+          其他模块
+        </button>
+      ),
+    },
+  ];
+  const show = (activeKey: string) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="full">
+          <CrossfadeSwitch activeKey={activeKey} panes={panes} />
+        </MotionProvider>,
+      ),
+    );
+  await show("inbox");
+  resize(700);
+  expect(pane().dataset.detail).toBe("open");
+
+  await show("other");
+  const other = host.querySelector("[data-other]")!;
+  expect(pane().closest("[data-pane]")?.getAttribute("data-layer")).toBe("leaving");
+  expect(pressEscape(other)).toBe(false);
+  await settle();
+  expect(pane().closest("[data-pane]")?.getAttribute("data-layer")).toBe("hidden");
+  expect(pressEscape(other)).toBe(false);
+  expect(onBack).not.toHaveBeenCalled();
+  expect(pane().dataset.detail).toBe("open");
+
+  await show("inbox");
+  expect(pressEscape(document.body)).toBe(true);
+  expect(onBack).toHaveBeenCalledOnce();
+  expect(pane().dataset.detail).toBe("closed");
+});
+
+test("document Esc goes back when there is no CrossfadeSwitch parent", async () => {
+  const onBack = vi.fn();
+  await act(() => root.render(<Harness initial="b" onBackSpy={onBack} />));
+  resize(700);
+  expect(pressEscape(document.body)).toBe(true);
+  expect(onBack).toHaveBeenCalledOnce();
 });
 
 test("Esc does nothing in the split layout", async () => {

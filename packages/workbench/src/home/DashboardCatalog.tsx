@@ -61,11 +61,11 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
           </div>
           <div className="hu-card hu-dashboard-flip-face hu-dashboard-flip-back" aria-hidden={!flipped || undefined} inert={!flipped}>
             <strong>{definition.title} · 参数</strong>
-            <p>来源 {sourceName(definition.owner)}</p>
-            <p className="hu-dashboard-catalog-size">
+            <p>
               推荐尺寸 {definition.defaultSize.w} × {definition.defaultSize.h}
             </p>
-            <p>{available ? "当前可用" : `当前不可用：${unavailableReason(type)}`}</p>
+            <small>来源 {sourceName(definition.owner)}</small>
+            {!available && <p>当前不可用：{unavailableReason(type)}</p>}
           </div>
         </div>
       </div>
@@ -103,7 +103,7 @@ export function DashboardCatalog({ definitions, instances, allowed, unavailableR
   });
 
   return (
-    <Dialog open wide title="添加卡片" onClose={onClose}>
+    <Dialog open wide compact title="添加卡片" onClose={onClose}>
       <div role="search" aria-label="卡片目录" className="hu-dashboard-catalog-filters">
         <input className="hu-input" type="search" aria-label="搜索卡片" placeholder="搜索卡片" value={search} onChange={(event) => setSearch(event.target.value)} />
         <Select aria-label="卡片来源" value={source} onChange={(event) => setSource(event.target.value)}>

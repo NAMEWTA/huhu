@@ -140,9 +140,10 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
     await expect(flip).toBeFocused();
     await expect(faces.nth(1)).not.toHaveAttribute("inert", /.*/u);
     await expect(faces.nth(0)).toHaveAttribute("aria-hidden", "true");
-    await expect(faces.nth(1)).toContainText("来源 工作台");
-    await expect(faces.nth(1)).toContainText("推荐尺寸 3 × 2");
-    await expect(faces.nth(1)).toContainText("当前可用");
+    const back = faces.nth(1);
+    await expect(back.locator("strong")).toHaveText("专注 · 参数");
+    await expect(back).toContainText("推荐尺寸 3 × 2");
+    await expect(back).toContainText("来源 工作台");
     await expect.poll(() => inner.evaluate((element) => getComputedStyle(element).transform)).not.toBe("none");
     // 再次激活返回；转动中途连按立即反向，最后一次点击决定朝向。
     await page.keyboard.press("Enter");

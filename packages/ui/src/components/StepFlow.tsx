@@ -18,6 +18,8 @@ export interface StepFlowProps {
   /** 步骤列表的无障碍名称。 */
   ariaLabel?: string;
   className?: string;
+  /** Show the current step above the progress bars while retaining all step labels for assistive technology. */
+  compact?: boolean;
 }
 
 const FOCUSABLE = 'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), a[href]';
@@ -28,7 +30,7 @@ const FOCUSABLE = 'input:not([type="hidden"]):not(:disabled), select:not(:disabl
  * 离开的步骤立即惰性且对读屏隐藏，并立刻脱离文档流（只在移出动画中继续绘制），所以容器高度始终等于当前一步，
  * 长的上一步不会撑高新一步，也不会把正文留在滚动很远的位置。系统或工作台减少动效时直接到终态。
  */
-export function StepFlow({ steps, activeStep, renderStep, focusTarget, ariaLabel = "步骤", className = "" }: StepFlowProps) {
+export function StepFlow({ steps, activeStep, renderStep, focusTarget, ariaLabel = "步骤", className = "", compact = false }: StepFlowProps) {
   const { reduced } = useMotionPolicy();
   const baseId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -51,11 +53,11 @@ export function StepFlow({ steps, activeStep, renderStep, focusTarget, ariaLabel
 
   return (
     <div ref={rootRef} className={`hu-step-flow ${className}`.trim()} data-reduced={reduced || undefined}>
-      <ol className="hu-step-flow-steps" aria-label={ariaLabel}>
+      <ol className="hu-step-flow-steps" data-compact={compact || undefined} aria-label={ariaLabel}>
         {steps.map((step, index) => (
           <li key={step.id} className="hu-step-flow-step" data-state={index < current ? "done" : index === current ? "current" : "todo"} aria-current={index === current ? "step" : undefined}>
             <span className="hu-step-flow-bar" aria-hidden="true" />
-            <span className="hu-step-flow-label">{`${index + 1}/${steps.length} ${step.label}`}</span>
+            <span className={compact && index !== current ? "hu-step-flow-live" : "hu-step-flow-label"}>{`${index + 1}/${steps.length} ${step.label}`}</span>
           </li>
         ))}
       </ol>

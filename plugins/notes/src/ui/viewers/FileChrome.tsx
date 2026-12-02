@@ -1,17 +1,12 @@
 import { Button, FileIcon } from "@huhu/ui";
 import { host } from "@huhu/workbench";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, FolderSearch } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { v } from "./strings.js";
 
 /** 查看器共用的工具条：面包屑 + 文件名 + 各查看器自己的操作 + “用系统应用打开”。 */
 export function FileToolbar({ path, children }: { path: string; children?: ReactNode }) {
   const name = path.split("/").at(-1) ?? path;
-  const [opened, setOpened] = useState<string | null>(null);
-  const openExternally = async () => {
-    const r = await host()?.openVaultFile?.(path);
-    setOpened(r === "opened" ? v.openedExternal : r === "revealed" ? v.revealed : r === "missing" ? v.missing : v.cannotOpen);
-  };
   return (
     <div className="hu-knowledge-document-toolbar">
       <div className="row hu-flex-fill">
@@ -20,6 +15,19 @@ export function FileToolbar({ path, children }: { path: string; children?: React
         <span className="notes-filename">{name}</span>
       </div>
       {children}
+      <FileOpenExternal path={path} />
+    </div>
+  );
+}
+
+export function FileOpenExternal({ path }: { path: string }) {
+  const [opened, setOpened] = useState<string | null>(null);
+  const openExternally = async () => {
+    const r = await host()?.openVaultFile?.(path);
+    setOpened(r === "opened" ? v.openedExternal : r === "revealed" ? v.revealed : r === "missing" ? v.missing : v.cannotOpen);
+  };
+  return (
+    <>
       {host()?.openVaultFile ? (
         <Button icon={ExternalLink} data-testid="file-open-external" onClick={() => void openExternally()}>
           {v.openExternal}
@@ -30,6 +38,15 @@ export function FileToolbar({ path, children }: { path: string; children?: React
           {opened}
         </span>
       ) : null}
-    </div>
+    </>
+  );
+}
+
+export function FileRevealVault() {
+  if (!host()?.revealVault) return null;
+  return (
+    <button type="button" className="shell-link-button" onClick={() => void host()?.revealVault()}>
+      <FolderSearch size={12} aria-hidden /> {v.showVault}
+    </button>
   );
 }

@@ -1,4 +1,4 @@
-import { Badge, Banner, ControlsProvider, CrossfadeSwitch, EmptyState, Hint, IconButton, MotionProvider, Segmented, SlideDrawer, TabLayoutContext, TabStrip, stripTabId, type CrossfadePane } from "@huhu/ui";
+import { Badge, Banner, ControlsProvider, CrossfadeSwitch, EmptyState, Hint, IconButton, MotionProvider, Segmented, SlideDrawer, TabLayoutContext, TabStrip, stripTabId, useCrossfadePaneActive, type CrossfadePane } from "@huhu/ui";
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Compass, Folder, LayoutGrid, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import { Component, Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useStore } from "zustand";
@@ -63,10 +63,17 @@ export interface AppShellProps {
 const EMPTY_PANE = "__empty__";
 const isTerminalTab = (id: string) => id === "ssh" || id === "homecli";
 
-function OpenTerminalTab({ ui, id, children }: { ui: StoreApi<UiState>; id: string; children: ReactNode }) {
+function OpenModuleTab({ ui, id, children }: { ui: StoreApi<UiState>; id: string; children: ReactNode }) {
   // CrossfadeSwitch can retain its previous node until the exit completes.
   const open = useStore(ui, (state) => state.openTabs.includes(id));
   return open ? children : null;
+}
+
+function VisitedPane({ children }: { children: ReactNode }) {
+  const active = useCrossfadePaneActive();
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  return visited ? children : null;
 }
 
 type NavSection = NonNullable<ModuleContribution["sections"]>[number];
@@ -160,13 +167,17 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     return () => clearTimeout(timer);
   }, [notice]);
   /** 模块内的跳转：不走 openModule 的“目标已是当前模块就切换侧栏折叠”逻辑；设置页不存在（插件已停用）时落到第一项并提示。 */
-  const navigate = (id: string, target?: string) => {
-    if (target) {
-      if (id === "settings" && !settingsPages.some((p) => p.id === target)) setNotice("该插件未启用，对应的设置页不可用");
-      else s.setSection(id, target);
-    }
-    if (s.activeModule !== id) s.openModule(id);
-  };
+  const navigate = useCallback(
+    (id: string, target?: string) => {
+      const state = ui.getState();
+      if (target) {
+        if (id === "settings" && !settingsPages.some((p) => p.id === target)) setNotice("该插件未启用，对应的设置页不可用");
+        else state.setSection(id, target);
+      }
+      if (ui.getState().activeModule !== id) state.openModule(id);
+    },
+    [settingsPages, ui],
+  );
   const setSection = (id: string) => active && s.setSection(active.id, id);
   // Settings and Home can share an open editor. The exit transaction then sees both the board and the note.
   const showNotes = active?.id === "notes";
@@ -214,7 +225,28 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     );
   };
 
-  // Keep the Notes editor and open terminal tabs mounted while their panes are hidden.
+  const inbox = s.openTabs.includes("inbox") ? modules.find((module) => module.id === "inbox") : undefined;
+  const Inbox = inbox?.component;
+  const inboxSection = inbox?.sections?.find(({ id }) => id === s.sections.inbox)?.id ?? inbox?.sections?.[0]?.id ?? "";
+  // Keep the inbox subtree stable on navigation so changing the layer need not render the whole list again.
+  const inboxPane = useMemo(
+    () =>
+      Inbox && {
+        key: "inbox",
+        restoreFocus: true,
+        node: (
+          <OpenModuleTab ui={ui} id="inbox">
+            <VisitedPane>
+              <ModuleBoundary moduleId="inbox">
+                <Inbox section={inboxSection} onSection={(id) => ui.getState().setSection("inbox", id)} onNavigate={navigate} registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, "inbox", guard)} />
+              </ModuleBoundary>
+            </VisitedPane>
+          </OpenModuleTab>
+        ),
+      },
+    [Inbox, inboxSection, navigate, ui],
+  );
+  // Retain the visited Inbox and the existing editor and terminal panes.
   const panes: CrossfadePane[] = [];
   if (Notes && engineState === "ready") {
     panes.push({
@@ -227,13 +259,14 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     });
   }
   if (engineState === "ready") {
+    if (inboxPane) panes.push(inboxPane);
     for (const module of modules) {
       if (!isTerminalTab(module.id) || !s.openTabs.includes(module.id)) continue;
       const Terminal = module.component;
       panes.push({
         key: module.id,
         node: (
-          <OpenTerminalTab ui={ui} id={module.id}>
+          <OpenModuleTab ui={ui} id={module.id}>
             <ModuleBoundary moduleId={module.id}>
               <Terminal
                 active={module.id === active?.id}
@@ -243,11 +276,11 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, module.id, guard)}
               />
             </ModuleBoundary>
-          </OpenTerminalTab>
+          </OpenModuleTab>
         ),
       });
     }
-    if (Active && active && !showNotes && !isTerminalTab(active.id)) {
+    if (Active && active && !showNotes && !isTerminalTab(active.id) && active.id !== inboxPane?.key) {
       panes.push({
         key: active.id,
         node: (
@@ -323,6 +356,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 open={navOpen}
                 side="left"
                 title="工作台导航"
+                className="shell-workbench-drawer"
                 testId="workbench-drawer"
                 returnFocusRef={navButtonRef}
                 initialFocusRef={currentNavItemRef}
@@ -332,22 +366,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   afterNavClosed.current = null;
                   next?.();
                 }}
-                footer={
-                  onOpenTour ? (
-                    <button
-                      type="button"
-                      className="shell-drawer-item"
-                      data-testid="drawer-tour"
-                      onClick={() => {
-                        afterNavClosed.current = onOpenTour;
-                        setNavOpen(false);
-                      }}
-                    >
-                      <Compass size={16} aria-hidden />
-                      <span>工作台导览</span>
-                    </button>
-                  ) : undefined
-                }
               >
                 <nav className="shell-drawer-nav" aria-label="工作台导航">
                   {[...main, ...system].map((m) => {
@@ -371,6 +389,20 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       </button>
                     );
                   })}
+                  {onOpenTour ? (
+                    <button
+                      type="button"
+                      className="shell-drawer-item"
+                      data-testid="drawer-tour"
+                      onClick={() => {
+                        afterNavClosed.current = onOpenTour;
+                        setNavOpen(false);
+                      }}
+                    >
+                      <Compass size={16} aria-hidden />
+                      <span>工作台导览</span>
+                    </button>
+                  ) : undefined}
                 </nav>
               </SlideDrawer>
               {host()?.vault ? <VaultSwitchDialog open={switchOpen} {...(switchTarget ? { target: switchTarget } : {})} onClose={() => setSwitchOpen(false)} /> : null}

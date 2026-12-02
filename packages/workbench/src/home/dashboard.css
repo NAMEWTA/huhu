@@ -300,8 +300,8 @@
   .hu-dashboard-catalog-filters,
   .hu-dashboard-catalog {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+    gap: 12px;
   }
 
   .hu-dashboard-catalog-filters {
@@ -334,6 +334,7 @@
 
   .hu-dashboard-flip-inner {
     display: grid;
+    min-block-size: 134px;
     transform-style: preserve-3d;
   }
 
@@ -341,7 +342,9 @@
     display: flex;
     grid-area: 1 / 1;
     flex-direction: column;
-    gap: 8px;
+    justify-content: center;
+    gap: 7px;
+    padding: 16px;
     min-inline-size: 0;
     backface-visibility: hidden;
   }
@@ -374,8 +377,7 @@
     visibility: hidden;
   }
 
-  .hu-dashboard-catalog-card small,
-  .hu-dashboard-catalog-size {
+  .hu-dashboard-catalog-card small {
     color: var(--muted);
   }
 

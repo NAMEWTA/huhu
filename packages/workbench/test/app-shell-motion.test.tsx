@@ -129,6 +129,7 @@ const rail = (title: string) => host.querySelector<HTMLButtonElement>(`.shell-ra
 const tab = (title: string) => [...host.querySelectorAll<HTMLElement>('[data-testid="workbench-tabs"] [role="tab"]')].find((element) => element.textContent?.includes(title))!;
 const settle = () => act(async () => animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()));
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
+const inboxInput = () => host.querySelector<HTMLInputElement>('input[aria-label="inbox 输入"]');
 const box = (element: Element, rect: { left: number; top: number; width: number; height: number }) => {
   element.getBoundingClientRect = () => ({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height, x: rect.left, y: rect.top, toJSON: () => ({}) });
 };
@@ -179,7 +180,8 @@ test("03 顶部标签切换：同级 200ms 线性交叉渐变，不带来源；�
   expect(host.querySelector('[data-testid="workbench-tabs"]')).not.toBeNull();
   expect(host.querySelector('[data-testid="window-titlebar"]')).not.toBeNull();
   await settle();
-  expect(panes()).toEqual({ home: "active" });
+  expect(panes()).toEqual({ home: "active", inbox: "hidden" });
+  expect(surface().querySelector('[data-pane="inbox"][hidden][inert]')).not.toBeNull();
 });
 
 test("连续切三次：只有最终目标可见、可获得焦点，旧动画被取消", async () => {
@@ -194,10 +196,103 @@ test("连续切三次：只有最终目标可见、可获得焦点，旧动画�
   expect(Object.entries(panes()).filter(([, layer]) => layer === "active")).toEqual([["mail", "active"]]);
   expect(animations.filter((animation) => animation.state === "cancelled").length).toBeGreaterThan(0);
   await settle();
-  expect(panes()).toEqual({ mail: "active" });
+  expect(panes()).toEqual({ mail: "active", inbox: "hidden" });
   await act(async () => host.querySelector<HTMLInputElement>('input[aria-label="mail 输入"]')!.focus());
   expect(document.activeElement).toBe(host.querySelector('input[aria-label="mail 输入"]'));
-  expect(surface().querySelectorAll("[inert]")).toHaveLength(0);
+  expect(surface().querySelectorAll("[inert]")).toHaveLength(1);
+  expect(surface().querySelector('[data-pane="inbox"][hidden][inert]')).not.toBeNull();
+});
+
+test("收件箱仅在首次访问时挂载，切回保留组件状态、选择范围、滚动位置和焦点", async () => {
+  ui = createUiStore({ activeModule: "home", openTabs: ["home", "inbox"] });
+  await mount();
+  expect(inboxInput()).toBeNull();
+  await click(tab("收件箱"));
+  await settle();
+  const input = inboxInput()!;
+  const list = input.closest<HTMLElement>("section")!;
+  const count = list.querySelector("button")!;
+  await click(count);
+  await act(() => input.focus());
+  input.value = "查找收件";
+  input.setSelectionRange(1, 3);
+  list.scrollTop = 240;
+
+  await act(async () => void ui.getState().openModule("mail"));
+  await settle();
+  expect(input.closest("[data-pane]")?.matches('[data-layer="hidden"][hidden][inert]')).toBe(true);
+  expect(inboxInput()).toBe(input);
+
+  // JSDOM does not implement native tab exclusion or blur for inert elements.
+  await act(() => input.blur());
+  const focus = vi.spyOn(input, "focus");
+  await act(async () => void ui.getState().openModule("inbox"));
+  await settle();
+  expect(inboxInput()).toBe(input);
+  expect(count.textContent).toBe("1");
+  expect(input.value).toBe("查找收件");
+  expect([input.selectionStart, input.selectionEnd]).toEqual([1, 3]);
+  expect(list.scrollTop).toBe(240);
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  expect(document.activeElement).toBe(input);
+
+  await click(tab("首页"));
+  await settle();
+  await click(tab("收件箱"));
+  await settle();
+  expect(document.activeElement).toBe(tab("收件箱"));
+});
+
+test.each([false, true])("关闭收件箱立即释放组件（动画尚未结束：%s）", async (closeWhileLeaving) => {
+  await mount();
+  await click(rail("收件箱"));
+  await settle();
+  const original = inboxInput()!;
+  original.value = "draft";
+  await click(tab("首页"));
+  if (!closeWhileLeaving) await settle();
+  expect(panes().inbox).toBe(closeWhileLeaving ? "leaving" : "hidden");
+
+  await click(host.querySelector('button[aria-label="关闭收件箱标签"]')!);
+  expect(ui.getState().openTabs).not.toContain("inbox");
+  expect(inboxInput()).toBeNull();
+  expect(original.isConnected).toBe(false);
+  await settle();
+  expect(panes().inbox).toBeUndefined();
+
+  await click(rail("收件箱"));
+  await settle();
+  expect(inboxInput()).not.toBe(original);
+  expect(inboxInput()?.value).toBe("");
+});
+
+test("切换 Vault 或引擎离开就绪状态立即释放已保留的收件箱", async () => {
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  await mount({ vaultId: "old-vault" });
+  await click(rail("收件箱"));
+  await settle();
+  const original = inboxInput()!;
+  original.value = "old-vault";
+  await click(tab("首页"));
+  await settle();
+
+  await mount({ vaultId: "new-vault" });
+  expect(original.isConnected).toBe(false);
+  expect(inboxInput()).toBeNull();
+  expect(surface().dataset.transition).toBeUndefined();
+
+  await click(tab("收件箱"));
+  await settle();
+  const current = inboxInput()!;
+  expect(current.value).toBe("");
+  await mount({ vaultId: "new-vault", engineState: "stopped" });
+  expect(current.isConnected).toBe(false);
+  expect(inboxInput()).toBeNull();
 });
 
 test("04 功能栏图标：以按钮实际中心相对工作区的坐标展开，每个图标起点不同；同模块再点只切换侧栏", async () => {

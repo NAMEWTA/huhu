@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { StepFlow, type StepFlowProps } from "../src/index.js";
+import { MotionProvider, StepFlow, type StepFlowProps } from "../src/index.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -12,12 +12,9 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-let reduced = false;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  reduced = false;
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") ? reduced : false, addEventListener() {}, removeEventListener() {} }));
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
@@ -44,6 +41,7 @@ function Harness(props: Partial<StepFlowProps> & { initial?: number }) {
         steps={props.steps ?? steps}
         activeStep={active}
         {...(props.focusTarget && { focusTarget: props.focusTarget })}
+        {...(props.compact && { compact: props.compact })}
         renderStep={(step) => (
           <div>
             <p>{step.id}</p>
@@ -74,6 +72,16 @@ test("the step bar names the active step as i/N label with aria-current", async 
   expect(host.querySelectorAll('li[aria-current="step"]')).toHaveLength(1);
   expect(host.querySelector('li[aria-current="step"]')!.textContent).toBe("2/3 验证连接");
   expect(host.querySelector(".hu-step-flow-live")!.textContent).toContain("第 2 步，共 3 步");
+});
+
+test("compact progress shows the current label and keeps one segment for every step", async () => {
+  await act(async () => root.render(<Harness compact />));
+  const bar = host.querySelector("ol[data-compact]")!;
+  expect(bar.querySelectorAll(".hu-step-flow-bar")).toHaveLength(steps.length);
+  expect(bar.querySelector(".hu-step-flow-label")?.textContent).toBe("1/3 账户信息");
+  await click("next");
+  expect(bar.querySelector(".hu-step-flow-label")?.textContent).toBe("2/3 验证连接");
+  expect(bar.querySelector('[aria-current="step"]')?.textContent).toBe("2/3 验证连接");
 });
 
 test("panels sit before, active and after the current step and only the active one is reachable", async () => {
@@ -136,8 +144,13 @@ test("an out-of-range step is clamped", async () => {
 });
 
 test("reduced motion marks the flow so the stylesheet applies the end state directly", async () => {
-  reduced = true;
-  await act(async () => root.render(<Harness />));
+  await act(async () =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <Harness />
+      </MotionProvider>,
+    ),
+  );
   expect(host.querySelector(".hu-step-flow")!.hasAttribute("data-reduced")).toBe(true);
   await click("next");
   expect(panel("b").dataset.position).toBe("active");

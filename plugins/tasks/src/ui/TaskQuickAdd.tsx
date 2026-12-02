@@ -117,6 +117,7 @@ export function TaskQuickAdd({
   const chooser = useRef<HTMLSelectElement>(null);
   const targetId = useId();
   const errorId = useId();
+  const dueId = useId();
   const problem = draft.length > 0 ? titleProblem(draft) : null;
   const target = folders.find(({ id }) => id === folderId);
   const targetName = folderId === null ? t.folderRoot : (target?.path.join(" / ") ?? t.folderMissing);
@@ -136,8 +137,8 @@ export function TaskQuickAdd({
           value={draft}
           aria-label={t.quick.label}
           aria-invalid={problem ? true : undefined}
-          aria-describedby={problem || error ? errorId : undefined}
-          placeholder={readOnly ? t.quick.readOnly : t.quick.placeholder}
+          aria-describedby={[due && dueId, (problem || error) && errorId].filter(Boolean).join(" ") || undefined}
+          placeholder={readOnly ? t.quick.readOnly : due ? `${due} · ${t.quick.placeholder}` : t.quick.placeholder}
           disabled={readOnly}
           enterKeyHint="send"
           data-testid="task-quick-title"
@@ -155,9 +156,9 @@ export function TaskQuickAdd({
         </button>
       </form>
       {due ? (
-        <p className="tasks-hint">
-          截止日期：<time dateTime={due}>{due}</time>
-        </p>
+        <span id={dueId} hidden>
+          截止日期：{due}
+        </span>
       ) : null}
       {problem || error ? (
         <p id={errorId} className="tasks-quick-problem" role="alert">

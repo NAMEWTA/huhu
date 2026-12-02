@@ -21,6 +21,8 @@ export interface DialogProps {
   testId?: string;
   className?: string;
   wide?: boolean;
+  /** Compact prototype spacing with a scrollable body and persistent actions. */
+  compact?: boolean;
   dismissOnBackdrop?: boolean;
   /** 对话框内操作失败的提示：显示在对话框里（页面上的提示会被遮罩盖住）。 */
   error?: string | null | undefined;
@@ -59,6 +61,7 @@ export function Dialog({
   testId,
   className,
   wide = false,
+  compact = false,
   dismissOnBackdrop = false,
   error,
   busy = false,
@@ -209,7 +212,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={`hu-modal${wide ? " hu-modal-wide" : ""}${className ? ` ${className}` : ""}`}
+      className={`hu-modal${wide ? " hu-modal-wide" : ""}${compact ? " hu-modal-compact" : ""}${className ? ` ${className}` : ""}`}
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
       aria-busy={busy || undefined}

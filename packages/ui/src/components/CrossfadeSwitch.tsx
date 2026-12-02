@@ -17,6 +17,8 @@ export interface CrossfadeOrigin {
 export interface CrossfadePane {
   key: string;
   node: React.ReactNode;
+  /** Restore the last focused control on return if navigation has left focus unclaimed. */
+  restoreFocus?: boolean;
 }
 
 export interface CrossfadeSwitchProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "children"> {
@@ -65,6 +67,7 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null
   const committed = React.useRef(panes);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const paneElements = React.useRef(new Map<string, HTMLDivElement>());
+  const lastFocus = React.useRef(new Map<string, HTMLElement>());
 
   // A change of intent is derived while rendering so the first painted frame already has both layers.
   if (tracked !== activeKey) {
@@ -80,7 +83,20 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null
 
   React.useLayoutEffect(() => {
     committed.current = panes;
+    for (const [key, target] of lastFocus.current) {
+      if (!panes.some((pane) => pane.key === key) || !paneElements.current.get(key)?.contains(target)) lastFocus.current.delete(key);
+    }
   });
+
+  React.useLayoutEffect(() => {
+    if (!parentActive || activeKey === null) return;
+    const target = lastFocus.current.get(activeKey);
+    if (!target || target.closest("[inert], [hidden], :disabled")) return;
+    const { activeElement, body, documentElement } = target.ownerDocument;
+    // A tab button, dialog or deep link may already have put focus at its destination.
+    if (activeElement && activeElement !== body && activeElement !== documentElement && !activeElement.closest("[inert]")) return;
+    target.focus({ preventScroll: true });
+  }, [activeKey, parentActive]);
 
   React.useLayoutEffect(() => {
     if (!leaving) return;
@@ -131,16 +147,15 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null
     };
   }, [leaving, reduced, activeKey]);
 
-  const entries: { key: string; node: React.ReactNode; layer: "active" | "leaving" | "hidden" }[] = panes.map((pane) => ({
-    key: pane.key,
-    node: pane.node,
+  const entries: (CrossfadePane & { layer: "active" | "leaving" | "hidden" })[] = panes.map((pane) => ({
+    ...pane,
     layer: pane.key === activeKey ? "active" : leaving?.key === pane.key ? "leaving" : "hidden",
   }));
   if (leaving && !panes.some((pane) => pane.key === leaving.key)) entries.push({ key: leaving.key, node: leaving.node, layer: "leaving" });
 
   return (
     <div {...rest} ref={rootRef} className={`hu-crossfade ${className}`.trim()} data-transition={leaving ? leaving.mode : undefined}>
-      {entries.map(({ key, node, layer }) => (
+      {entries.map(({ key, node, layer, restoreFocus }) => (
         <div
           key={key}
           ref={(element) => {
@@ -153,6 +168,13 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null
           hidden={layer === "hidden"}
           inert={layer !== "active"}
           aria-hidden={layer === "leaving" ? true : undefined}
+          onFocusCapture={
+            restoreFocus && parentActive && layer === "active"
+              ? (event) => {
+                  if (event.target instanceof HTMLElement && event.currentTarget.contains(event.target)) lastFocus.current.set(key, event.target);
+                }
+              : undefined
+          }
         >
           <CrossfadePaneActive.Provider value={parentActive && layer === "active"}>{node}</CrossfadePaneActive.Provider>
         </div>

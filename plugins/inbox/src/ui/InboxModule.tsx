@@ -2,6 +2,7 @@ import { SystemDeleteDialog } from "@huhu/workbench";
 import type { TaskAttention } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
+import { codeRanges, inCodeRange } from "@huhu/vault/markdown";
 import {
   Badge,
   Banner,
@@ -13,7 +14,6 @@ import {
   FormDialog,
   IconButton,
   MasterDetailPane,
-  PageHead,
   SearchBox,
   Select,
   SwipeActionRow,
@@ -22,6 +22,7 @@ import {
   awaitImageArrival,
   imageArrivalKey,
   runSharedImageTransition,
+  useCrossfadePaneActive,
   useMotionPolicy,
   useRetainedValue,
   useWorkbenchFeedback,
@@ -29,8 +30,8 @@ import {
   type MasterDetailLayout,
 } from "@huhu/ui";
 import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
-import { Archive, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleCheck, FileText, Inbox, ListFilter, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
-import { Suspense, lazy, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Archive, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleCheck, FileText, Inbox, ListFilter, Paperclip, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { Suspense, lazy, memo, startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { onOpenCaptureRequest, requestOpenCapture } from "./open-capture.js";
 
@@ -64,6 +65,7 @@ const SOURCES = {
   homecli: "homecli",
   import: "手动导入",
 } as const;
+const sourceLabel = (source: string) => (Object.hasOwn(SOURCES, source) ? SOURCES[source as keyof typeof SOURCES] : source);
 const ATTENTION_TEXT: Record<TaskAttention["state"], string> = {
   pending: "待处理任务",
   blocked: "任务受阻",
@@ -159,10 +161,10 @@ const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, r
     >
       <div className={`inbox-knowledge-inbox-item${selected ? " active" : ""}`} data-record-id={item.id}>
         <input type="checkbox" aria-label={`选择收集记录 ${item.title}`} checked={checked} onChange={(event) => onCheck(item.id, event.currentTarget.checked)} />
-        <button type="button" data-testid="capture-item" onClick={() => onSelect(item.id)}>
+        <button type="button" data-testid="capture-item" aria-current={selected || undefined} onClick={() => onSelect(item.id)}>
           <div className="inbox-knowledge-inbox-item-meta">
-            <span>{item.source}</span>
-            <time>{shortDate(item.createdAt)}</time>
+            <span>{sourceLabel(item.source)}</span>
+            <time dateTime={item.createdAt}>{shortDate(item.createdAt)}</time>
           </div>
           <strong>{item.title}</strong>
           <p>{item.body.slice(0, 90)}</p>
@@ -184,12 +186,26 @@ interface CaptureRowsProps extends Pick<CaptureListRowProps, "readOnly" | "onSel
   goneIds: ReadonlySet<string>;
 }
 
-// Returning from a detail or switching workbench tabs can leave the entire list unchanged.
+const CAPTURE_ROW_BATCH = 96;
+
 const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds, ...actions }: CaptureRowsProps) {
-  return rows.map((item) => <CaptureListRow key={item.id} item={item} selected={item.id === selected} checked={checked.has(item.id)} collapsing={goneIds.has(item.id)} {...actions} />);
+  const active = useCrossfadePaneActive();
+  const [shown, setShown] = useState(CAPTURE_ROW_BATCH);
+
+  // The first screen must be interactive on entry. Mount the remainder in bounded commits so DOM
+  // creation for a cold list does not all run inside the tab input task.
+  useEffect(() => {
+    if (!active || shown >= rows.length) return;
+    const frame = requestAnimationFrame(() => {
+      startTransition(() => setShown(Math.min(rows.length, shown + CAPTURE_ROW_BATCH)));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, rows.length, shown]);
+
+  return rows.slice(0, shown).map((item) => <CaptureListRow key={item.id} item={item} selected={item.id === selected} checked={checked.has(item.id)} collapsing={goneIds.has(item.id)} {...actions} />);
 });
 
-/** 收件箱（原型 InboxView）：左侧状态分段 + 搜索 + 来源筛选 + 批量归档的列表；右侧快速捕获条与详情（待处理的三种整理方式 / 已处理的结果 / 已归档的恢复）。 */
+/** 列表栏管理快速捕获与筛选，读图区显示所选记录及其操作。 */
 export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps, "onNavigate" | "registerLeaveGuard">) {
   const InboxScheduleDialog = useTaskAutomationViews()?.InboxScheduleDialog;
   const capabilities = useDiscoveredCapabilities();
@@ -207,6 +223,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const [layout, setLayout] = useState<MasterDetailLayout>("split");
   const rootRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
   const deleteReturnFocus = useRef<HTMLElement | null>(null);
   const { reduced } = useMotionPolicy();
@@ -220,6 +237,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ kind: "edit"; item: Capture | null } | { kind: "filter" } | { kind: "convert"; item: Capture; target: Target } | { kind: "delete"; item: Capture } | { kind: "undo"; item: Capture } | null>(null);
   // 新建弹窗被关闭（按钮、Esc、遮罩）时草稿留在这里，下次打开恢复；保存成功才清空
   const [captureDraft, setCaptureDraft] = useState<CaptureDraft>(EMPTY_DRAFT);
@@ -324,7 +342,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     const key = imageArrivalKey("record", engine.vaultId, returned.image);
     const settle = (image: HTMLImageElement | null) => {
       announceImageArrival(key, image);
-      const target = image ? (image.closest<HTMLElement>("a[href], button") ?? image) : (noteRef.current?.parentElement?.querySelector<HTMLElement>("[data-detail-focus]") ?? null);
+      const target = image ? (image.closest<HTMLElement>("a[href], button") ?? image) : titleRef.current;
       if (target && target === image && !image.hasAttribute("tabindex")) image.tabIndex = -1;
       target?.focus();
       setReturned(null);
@@ -413,15 +431,15 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     [openDialog],
   );
 
-  async function act(capability: string, input: unknown): Promise<boolean> {
-    setError(null);
+  async function act(capability: string, input: unknown, reportError = setError): Promise<boolean> {
+    reportError(null);
     try {
       await engine.call(capability, input, { write: true });
       await refresh();
       return true;
     } catch (e) {
       if (capability === "inbox.convert") await refresh();
-      setError(e instanceof Error ? e.message : String(e));
+      reportError(e instanceof Error ? e.message : String(e));
       return false;
     }
   }
@@ -447,7 +465,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                 type="button"
                 onClick={() =>
                   void (async () => {
-                    for (const id of checked) await act("inbox.dismiss", { id });
+                    for (const id of checked) await act("inbox.dismiss", { id }, setListError);
                     setChecked(new Set());
                   })()
                 }
@@ -492,10 +510,10 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   };
 
   return (
-    <div ref={rootRef} className="hu-module-layout hu-knowledge-root knowledge-inbox" data-testid="inbox-module">
+    <div ref={rootRef} className="hu-module-layout hu-knowledge-root inbox-module" data-testid="inbox-module">
       <MasterDetailPane
         breakpoint={820}
-        masterWidth="clamp(270px, 30%, 360px)"
+        masterWidth="clamp(290px, 29%, 385px)"
         open={selected !== null && reading}
         backLabel={t.title}
         onBack={() => setReading(false)}
@@ -504,16 +522,43 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
         testId="inbox-pane"
         master={
           <aside className="inbox-knowledge-inbox-list" aria-label={t.title}>
-            <div className="hu-resource-head">
-              <div className="row">
-                <strong className="hu-flex-fill">
-                  {t.title}
-                  <span className="inbox-knowledge-count">{items.length}</span>
-                </strong>
-                <IconButton icon={ListFilter} label="筛选" aria-haspopup="dialog" data-active={source ? "" : undefined} onClick={() => openDialog({ kind: "filter" })} />
-                <IconButton icon={Plus} label="新建收集条目" aria-haspopup="dialog" disabled={readOnly} onClick={() => openDialog({ kind: "edit", item: null })} />
+            <header className="inbox-list-head">
+              <div className="inbox-list-head-row">
+                <h1>{t.title}</h1>
+                <Button icon={Plus} variant="primary" aria-label="新建收集条目" aria-haspopup="dialog" disabled={readOnly} title={readOnly ? "当前 Vault 为只读" : undefined} onClick={() => openDialog({ kind: "edit", item: null })}>
+                  新建
+                </Button>
               </div>
-            </div>
+              <div className="inbox-list-head-row">
+                <span>
+                  {items.length} 条{t.statuses[status]}记录
+                </span>
+                <Button icon={ListFilter} aria-label="筛选" variant="ghost" aria-haspopup="dialog" data-active={source ? "" : undefined} onClick={() => openDialog({ kind: "filter" })}>
+                  筛选
+                </Button>
+              </div>
+              <form
+                className="inbox-quick-capture"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const body = draft.trim();
+                  if (body) void act("inbox.capture", { body }, setListError).then((ok) => ok && setDraft(""));
+                }}
+              >
+                <Sparkles size={15} aria-hidden />
+                <input aria-label="快速捕获想法" placeholder={t.placeholder} value={draft} disabled={readOnly} onChange={(e) => setDraft(e.target.value)} />
+                <Button type="submit" variant="primary" icon={ArrowRight} disabled={readOnly || !draft.trim()}>
+                  收集
+                </Button>
+              </form>
+              {status === "pending" ? <InboxAttention onNavigate={onNavigate} /> : null}
+              {InboxScheduleDialog && canSchedule ? (
+                <Button variant="ghost" onClick={() => setScheduling(true)}>
+                  安排整理提醒
+                </Button>
+              ) : null}
+              {listError ? <Banner tone="danger">{listError}</Banner> : null}
+            </header>
             <SwipeCategoryBar<Status>
               className="inbox-knowledge-inbox-categories"
               label="收集状态"
@@ -537,10 +582,6 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
               }
               renderPanel={renderList}
             />
-            <div className="hu-knowledge-resource-footer">
-              <span>保留来源 · 保留上下文</span>
-              <Inbox size={14} aria-hidden />
-            </div>
           </aside>
         }
         detail={
@@ -551,64 +592,43 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
               if (selected !== null) readingScroll.current = { id: selected, top: event.currentTarget.scrollTop };
             }}
           >
-            <PageHead
-              title={t.title}
-              description="捕获想法，整理为笔记、任务或档案。"
-              actions={
-                <>
-                  {InboxScheduleDialog && canSchedule ? <Button onClick={() => setScheduling(true)}>安排整理提醒</Button> : null}
-                  <Button icon={Plus} disabled={readOnly} title={readOnly ? "当前 Vault 为只读" : undefined} onClick={() => openDialog({ kind: "edit", item: null })}>
-                    快速捕获
-                  </Button>
-                </>
-              }
-            />
-            <WorkbenchToaster scope="inbox" />
-            {scheduling && InboxScheduleDialog ? (
-              <InboxScheduleDialog
-                registerLeaveGuard={registerLeaveGuard}
-                onClose={() => setScheduling(false)}
-                onSaved={() => {
-                  setScheduling(false);
-                  feedback("收件箱整理提醒已保存，可在自动化中启用。");
-                }}
-              />
-            ) : null}
-            <form
-              className="inbox-quick-capture"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const body = draft.trim();
-                if (body) void act("inbox.capture", { body }).then((ok) => ok && setDraft(""));
-              }}
-            >
-              <Sparkles size={18} aria-hidden />
-              <input aria-label="快速捕获想法" placeholder={t.placeholder} value={draft} disabled={readOnly} onChange={(e) => setDraft(e.target.value)} />
-              <Button type="submit" variant="primary" icon={ArrowRight} disabled={readOnly || !draft.trim()}>
-                收集
-              </Button>
-            </form>
-            {error ? <Banner tone="danger">{error}</Banner> : null}
-            {status === "pending" ? <InboxAttention onNavigate={onNavigate} /> : null}
             {cur ? (
               <article className="inbox-knowledge-inbox-detail">
+                <div className="inbox-detail-crumb" aria-hidden="true">
+                  <Inbox size={14} /> 收件箱 <ChevronRight size={12} /> 收集记录
+                </div>
                 <div className="hu-knowledge-inbox-detail-meta">
                   <Badge tone={cur.status === "pending" ? "violet" : cur.status === "processed" ? "success" : "neutral"}>{t.statuses[cur.status]}</Badge>
-                  <span>{cur.source}</span>
-                  <span>·</span>
-                  <span>{new Date(cur.createdAt ?? 0).toLocaleString("zh-CN")}</span>
-                  <span className="hu-flex-fill" />
-                  <IconButton icon={Pencil} label="编辑收集条目" onClick={() => openDialog({ kind: "edit", item: cur })} />
-                  <IconButton icon={Trash2} label="删除收集记录" disabled={readOnly} onClick={() => openDialog({ kind: "delete", item: cur })} />
+                  <span>{sourceLabel(cur.source)}</span>
+                  {cur.createdAt ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <time dateTime={cur.createdAt}>{new Date(cur.createdAt).toLocaleString("zh-CN")}</time>
+                    </>
+                  ) : null}
                 </div>
-                <h2 tabIndex={-1} data-detail-focus className="inbox-knowledge-inbox-detail-title">
+                <h2 ref={titleRef} tabIndex={-1} data-detail-focus className="inbox-knowledge-inbox-detail-title">
                   {cur.title}
                 </h2>
                 <div ref={noteRef} className="inbox-knowledge-inbox-note">
                   <CaptureReader item={cur} onOpen={openFromRecord} />
                 </div>
+                <div className="inbox-reader-actions">
+                  {cur.status === "dismissed" ? (
+                    <Button icon={RotateCcw} disabled={readOnly} onClick={() => void act("inbox.restore", { id: cur.id })}>
+                      {t.restore}
+                    </Button>
+                  ) : (
+                    <Button icon={Archive} disabled={readOnly || Boolean(cur.pendingConversion)} onClick={() => void act("inbox.dismiss", { id: cur.id })}>
+                      {cur.status === "pending" ? t.dismiss : "归档记录"}
+                    </Button>
+                  )}
+                  <IconButton icon={Trash2} label="删除收集记录" disabled={readOnly} onClick={() => openDialog({ kind: "delete", item: cur })} />
+                  <IconButton icon={Pencil} label="编辑收集条目" disabled={readOnly} onClick={() => openDialog({ kind: "edit", item: cur })} />
+                </div>
+                {error && !dialog ? <Banner tone="danger">{error}</Banner> : null}
                 {cur.status === "pending" && cur.pendingConversion ? (
-                  <div className="hu-knowledge-dismissed-result">
+                  <div className="inbox-conversion-status">
                     <p role="status">转为{TARGET_TEXT[cur.pendingConversion]}的结果待核实。</p>
                     <Button
                       variant="primary"
@@ -622,44 +642,17 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                   </div>
                 ) : null}
                 {cur.status === "pending" && !cur.pendingConversion ? (
-                  <>
-                    <div className="inbox-knowledge-processing-heading">
-                      <h3>{t.next}</h3>
-                      <p>选择一种整理方式，保留原始记录与关联。</p>
-                    </div>
-                    <div className="inbox-knowledge-convert-options">
-                      <button type="button" onClick={() => openDialog({ kind: "convert", item: cur, target: "task" })}>
-                        <span>
-                          <CircleCheck size={21} aria-hidden />
-                        </span>
-                        <strong>{t.toTask}</strong>
-                        <p>一个需要完成的行动</p>
-                        <ArrowUpRight size={15} aria-hidden />
-                      </button>
-                      <button type="button" onClick={() => openDialog({ kind: "convert", item: cur, target: "note" })}>
-                        <span>
-                          <FileText size={21} aria-hidden />
-                        </span>
-                        <strong>{t.toNote}</strong>
-                        <p>值得继续思考的内容</p>
-                        <ArrowUpRight size={15} aria-hidden />
-                      </button>
-                      <button type="button" disabled={noTypes} title={noTypes ? t.noArchiveType : undefined} onClick={() => openDialog({ kind: "convert", item: cur, target: "archive" })}>
-                        <span>
-                          <Archive size={21} aria-hidden />
-                        </span>
-                        <strong>{t.toArchive}</strong>
-                        <p>{noTypes ? t.noArchiveType : "需要长期保存的信息"}</p>
-                        <ArrowUpRight size={15} aria-hidden />
-                      </button>
-                    </div>
-                    <div className="hu-knowledge-inbox-bottom">
-                      <span className="muted small">暂时没有后续行动？可以归档保留。</span>
-                      <Button icon={Archive} onClick={() => void act("inbox.dismiss", { id: cur.id })}>
-                        {t.dismiss}
-                      </Button>
-                    </div>
-                  </>
+                  <div className="inbox-conversion-status">
+                    <Button variant="ghost" icon={CircleCheck} disabled={readOnly} onClick={() => openDialog({ kind: "convert", item: cur, target: "task" })}>
+                      {t.toTask}
+                    </Button>
+                    <Button variant="ghost" icon={FileText} disabled={readOnly} onClick={() => openDialog({ kind: "convert", item: cur, target: "note" })}>
+                      {t.toNote}
+                    </Button>
+                    <Button variant="ghost" icon={Archive} disabled={readOnly || noTypes} title={noTypes ? t.noArchiveType : undefined} onClick={() => openDialog({ kind: "convert", item: cur, target: "archive" })}>
+                      {t.toArchive}
+                    </Button>
+                  </div>
                 ) : null}
                 {cur.status === "processed" ? (
                   <div className="hu-knowledge-converted-result">
@@ -687,21 +680,8 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                         <Button variant="ghost" icon={Undo2} onClick={() => openDialog({ kind: "undo", item: cur })}>
                           {t.undo}
                         </Button>
-                        <Button variant="ghost" icon={Archive} onClick={() => void act("inbox.dismiss", { id: cur.id })}>
-                          归档记录
-                        </Button>
                       </div>
                     </div>
-                  </div>
-                ) : null}
-                {cur.status === "dismissed" ? (
-                  <div className="hu-knowledge-dismissed-result">
-                    <Archive size={26} aria-hidden />
-                    <h3>这条记录已归档</h3>
-                    <p>内容仍然保留。需要继续处理时，可以放回收件箱。</p>
-                    <Button icon={RotateCcw} onClick={() => void act("inbox.restore", { id: cur.id })}>
-                      {t.restore}
-                    </Button>
                   </div>
                 ) : null}
               </article>
@@ -711,6 +691,17 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           </section>
         }
       />
+      <WorkbenchToaster scope="inbox" />
+      {scheduling && InboxScheduleDialog ? (
+        <InboxScheduleDialog
+          registerLeaveGuard={registerLeaveGuard}
+          onClose={() => setScheduling(false)}
+          onSaved={() => {
+            setScheduling(false);
+            feedback("收件箱整理提醒已保存，可在自动化中启用。");
+          }}
+        />
+      ) : null}
       {shown?.kind === "edit" ? (
         <EditDialog
           key={`edit-${dialogKey}`}
@@ -765,7 +756,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       {dialog?.kind === "delete" ? (
         <SystemDeleteDialog
           capability="inbox.delete"
-          entries={[{ path: dialog.item.path, input: { id: dialog.item.id, expectedVersion: dialog.item.version } }]}
+          entries={[{ path: dialog.item.path, title: dialog.item.title, input: { id: dialog.item.id, expectedVersion: dialog.item.version } }]}
           description="此前转换生成的笔记、任务或档案会保留。"
           returnFocusRef={deleteReturnFocus}
           onClose={() => setDialog(null)}
@@ -802,6 +793,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
 }
 
 const IMAGE_PATH = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i;
+const IMAGE_MIME: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", svg: "image/svg+xml", avif: "image/avif", ico: "image/x-icon" };
 
 /** 记录正文里与某个图片路径对应的那张 <img>：先按文件名匹配 src / alt，正文里只有一张图时就是它。 */
 function recordImage(root: ParentNode | null, path: string): HTMLImageElement | null {
@@ -814,13 +806,79 @@ function recordImage(root: ParentNode | null, path: string): HTMLImageElement | 
       return value;
     }
   };
-  return images.find((image) => readable(image.getAttribute("src") ?? "").endsWith(name) || image.alt === name) ?? (images.length === 1 ? images[0]! : null);
+  return (
+    images.find((image) => image.dataset.recordImagePath === path) ??
+    images.find((image) => !image.dataset.recordImagePath && (readable(image.getAttribute("src") ?? "").endsWith(name) || image.alt === name)) ??
+    (images.length === 1 && !images[0]!.dataset.recordImagePath ? images[0]! : null)
+  );
 }
 
 function CaptureReader({ item, onOpen }: { item: Capture; onOpen(path: string): void }) {
   const id = `inbox-${item.id}-${item.version}`;
   const value = item.body.trim() || "这条记录还没有补充内容。";
-  return <CompactMarkdownReader id={id} value={value} renderFallback={(view) => <LinkedCaptureView key={id} {...view} onOpen={onOpen} />} />;
+  const embedPattern = /^ {0,3}!\[\[([^\]\r\n|]+)(?:\|([^\]\r\n]*))?\]\][ \t]*\r?$/gm;
+  const embeds = [...item.body.matchAll(embedPattern)].filter((match) => IMAGE_PATH.test(match[1]!.trim()));
+  if (embeds.length) return <CaptureWithAttachments id={id} body={item.body} embeds={embeds} onOpen={onOpen} />;
+  return <CaptureMarkdown id={id} value={value} onOpen={onOpen} />;
+}
+
+function CaptureMarkdown({ id, value, onOpen }: { id: string; value: string; onOpen(path: string): void }) {
+  return <CompactMarkdownReader id={id} value={value} variant="article" renderFallback={(view) => <LinkedCaptureView key={id} {...view} onOpen={onOpen} />} />;
+}
+
+/** Standalone Vault image embeds use the reader's file strip. Inline and other Markdown stay in the existing reader. */
+function CaptureWithAttachments({ id, body, embeds, onOpen }: { id: string; body: string; embeds: RegExpMatchArray[]; onOpen(path: string): void }) {
+  const { pages } = useReferenceIndex();
+  const ranges = codeRanges(body);
+  const parts = [];
+  let cursor = 0;
+  for (const match of embeds) {
+    const start = match.index!;
+    if (inCodeRange(ranges, start)) continue;
+    const target = match[1]!.trim().replace(/^\//, "");
+    const path = resolveCaptureImage(target, pages);
+    if (!path) continue;
+    const copy = body.slice(cursor, start).trim();
+    if (copy) parts.push(<CaptureMarkdown key={cursor} id={`${id}-${cursor}`} value={copy} onOpen={onOpen} />);
+    parts.push(<CaptureAttachment key={start} path={path} alt={match[2]?.trim()} onOpen={onOpen} />);
+    cursor = start + match[0].length;
+  }
+  const tail = body.slice(cursor).trim();
+  if (tail) parts.push(<CaptureMarkdown key={cursor} id={`${id}-${cursor}`} value={tail} onOpen={onOpen} />);
+  return parts;
+}
+
+function resolveCaptureImage(target: string, pages: readonly { path: string }[]): string | undefined {
+  const exact = pages.find(({ path }) => path === target);
+  if (exact) return exact.path;
+  if (target.includes("/")) return undefined;
+  const matches = pages.filter(({ path }) => path.split("/").at(-1) === target);
+  return matches.length === 1 ? matches[0]?.path : undefined;
+}
+
+function CaptureAttachment({ path, alt, onOpen }: { path: string; alt: string | undefined; onOpen(path: string): void }) {
+  const file = path.split("/").at(-1) ?? path;
+  const ext = file.split(".").at(-1)?.toLowerCase() ?? "";
+  const image = useCapability<{ base64: string }>("vault.readBinary", { path });
+  const src = image.data?.base64 ? `data:${IMAGE_MIME[ext]};base64,${image.data.base64}` : undefined;
+  const [failed, setFailed] = useState<string>();
+  return (
+    <button type="button" className="inbox-attachment" aria-label={`打开关联图片 ${file}`} onClick={() => onOpen(path)}>
+      {src && failed !== src ? (
+        <img src={src} alt={alt || file} data-record-image-path={path} onError={() => setFailed(src)} />
+      ) : (
+        <span className="inbox-attachment-placeholder">{image.error || failed ? "无法预览图片" : "正在读取图片…"}</span>
+      )}
+      <span className="inbox-attachment-caption">
+        <span>
+          <Paperclip size={16} aria-hidden /> <span className="inbox-attachment-name">{file}</span>
+        </span>
+        <small>
+          {ext.toUpperCase()} <ArrowUpRight size={13} aria-hidden />
+        </small>
+      </span>
+    </button>
+  );
 }
 
 function LinkedCaptureView({ id, value, className, onOpen }: { id: string; value: string; className: string; onOpen(path: string): void }) {
@@ -893,6 +951,7 @@ function EditDialog({
   const [v, setV] = useState(item ? { title: item.title, source: item.source } : { title: draft.title, source: draft.source });
   const [titleError, setTitleError] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
+  const fieldId = useId();
   const { port, saving, failure, submit } = useDialogSubmit();
   const initialBody = item?.body ?? draft.body;
   // 关闭、Esc、点遮罩都只收起；新建时把当前输入存回草稿，保存成功才由调用方清空
@@ -905,12 +964,13 @@ function EditDialog({
     <Dialog
       open={open}
       busy={saving}
+      compact={!item}
+      {...(item ? { description: "先把想法放进来，稍后再决定它应该去哪里。" } : { className: "inbox-create-dialog" })}
       dismissOnBackdrop={!item}
       initialFocusRef={titleRef}
       error={failure ?? error}
       testId={item ? "edit-capture-dialog" : "quick-capture-dialog"}
       title={item ? "编辑收集条目" : "快速捕获"}
-      description="先把想法放进来，稍后再决定它应该去哪里。"
       onClose={dismiss}
       actions={
         <>
@@ -936,11 +996,13 @@ function EditDialog({
       }
     >
       <div className="hu-form-body">
-        <Field label="标题" error={titleError}>
+        <Field label="标题" htmlFor={`${fieldId}-title`} error={titleError}>
           <input
             ref={titleRef}
-            aria-label="标题"
+            id={`${fieldId}-title`}
+            name="title"
             aria-invalid={titleError ? true : undefined}
+            aria-describedby={titleError ? `${fieldId}-title-error` : undefined}
             placeholder="记录一个想法、链接或行动"
             value={v.title}
             onChange={(e) => {
@@ -958,8 +1020,8 @@ function EditDialog({
           />
         </Field>
         {item ? null : (
-          <Field label="来源">
-            <Select aria-label="来源" value={v.source} onChange={(e) => setV({ ...v, source: e.target.value })}>
+          <Field label="来源" htmlFor={`${fieldId}-source`}>
+            <Select id={`${fieldId}-source`} name="source" className="inbox-dialog-source" value={v.source} onChange={(e) => setV({ ...v, source: e.target.value })}>
               {Object.entries(SOURCES).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -977,14 +1039,15 @@ function EditDialog({
 function FilterDialog({ open, source, sources, onApply, onClose }: { open: boolean; source: string; sources: string[]; onApply(source: string): void; onClose(): void }) {
   const [value, setValue] = useState(source);
   const selectRef = useRef<HTMLSelectElement>(null);
+  const selectId = useId();
   return (
     <FormDialog
       open={open}
+      compact
       dismissOnBackdrop
       initialFocusRef={selectRef}
       testId="inbox-filter-dialog"
       title="筛选收集记录"
-      description="按来源缩小列表范围。"
       onClose={onClose}
       onSubmit={(event) => {
         event.preventDefault();
@@ -992,8 +1055,8 @@ function FilterDialog({ open, source, sources, onApply, onClose }: { open: boole
         onApply(value);
       }}
       main={
-        <Field label="来源">
-          <Select ref={selectRef} aria-label="来源" value={value} onChange={(e) => setValue(e.target.value)}>
+        <Field label="来源" htmlFor={selectId}>
+          <Select ref={selectRef} id={selectId} name="source" className="inbox-dialog-source" value={value} onChange={(e) => setValue(e.target.value)}>
             <option value="">全部来源</option>
             {sources.map((s) => (
               <option key={s} value={s}>

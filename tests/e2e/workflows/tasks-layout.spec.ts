@@ -226,14 +226,24 @@ test("分类轨道与关系图共用依赖", async () => {
     expect(failedRequests.filter((url) => graphAssets.flat().some(({ path }) => path === new URL(url).pathname) || attempts.some((attempt) => attempt.url === url))).toEqual([]);
     await expect(graph.locator(".react-flow__edge")).toHaveCount(2); // 冗余边在图上隐去
     const node = (task: TaskDto) => graph.locator(`[data-testid="graph-node"][data-task-id="${task.id}"]`);
+    const relations = graph.getByTestId("graph-relations");
+    const relationSummary = relations.locator("summary");
+    await expect(relationSummary).toHaveText("查看连线（2）");
+    await expect(relations).not.toHaveAttribute("open", "");
+    await relationSummary.press("Enter");
+    await expect(relations.getByRole("listitem")).toHaveCount(2);
+    await expect(relations.getByText("写文案 → 评审文案", { exact: true })).toBeVisible();
+    await expect(relations.getByText("评审文案 → 发布上线", { exact: true })).toBeVisible();
+    await relationSummary.press("Enter");
 
     // 选节点 = 打开同一个右侧详情；详情里仍能看到全部显式前置。
     await node(publish).press("Enter");
     const detail = page.getByTestId("task-detail");
+    const relation = (task: TaskDto) => detail.getByTestId("task-dependencies").getByRole("button", { name: task.title, exact: true });
     await expect(detail).toBeVisible();
     await expect(node(publish)).toHaveAttribute("aria-current", "true");
-    await expect(detail.getByTestId("task-dependencies").getByText("写文案")).toBeVisible();
-    await expect(detail.getByTestId("task-dependencies").getByText("评审文案")).toBeVisible();
+    await expect(relation(draft)).toBeVisible();
+    await expect(relation(review)).toBeVisible();
 
     // 连线模式：先前置、后续；成环给出路径且不写入；Esc 退出。
     await graph.getByTestId("graph-connect-toggle").click();
@@ -250,6 +260,7 @@ test("分类轨道与关系图共用依赖", async () => {
     await page.keyboard.press("Escape");
     await expect(graph.getByTestId("graph-connect-banner")).toHaveCount(0);
     await expect(detail).toBeVisible();
+    await expect(relation(extra)).toBeVisible();
 
     // 键盘等价入口：选边、取消和确认都走键盘，再通过原生下拉选点并提交。
     const keys = graph.getByTestId("graph-keys");
@@ -262,10 +273,13 @@ test("分类轨道与关系图共用依赖", async () => {
     await page.keyboard.press("Escape");
     await expect(confirm).toBeHidden();
     expect((await read(publish.id)).prerequisiteIds).toContain(extra.id);
+    await expect(relation(extra)).toBeVisible();
     await remove.press("Enter");
     await confirm.getByTestId("graph-unlink-confirm").press("Enter");
     await expect.poll(async () => (await read(publish.id)).prerequisiteIds).not.toContain(extra.id);
-    await expect(detail.getByTestId("task-dependencies").getByText("补充素材")).toHaveCount(0);
+    await expect(relation(extra)).toHaveCount(0);
+    await expect(relation(draft)).toBeVisible();
+    await expect(relation(review)).toBeVisible();
     await expect(confirm).toBeHidden();
 
     const picker = keys.getByTestId("graph-key-before-select");
@@ -278,6 +292,7 @@ test("分类轨道与关系图共用依赖", async () => {
     await expect(picker).toHaveValue(extra.id);
     await keys.getByTestId("graph-key-before-add").press("Enter");
     await expect.poll(async () => (await read(publish.id)).prerequisiteIds).toContain(extra.id);
+    await expect(relation(extra)).toBeVisible();
     await detail.getByTestId("detail-close").press("Enter");
     await expect(node(publish)).toBeFocused();
     await expect(detail).toHaveCount(0);
@@ -324,7 +339,7 @@ test("U04 任务状态写入失败恢复原行，Agent 可手动完成", async (
 });
 
 for (const zoom of [1, 1.25]) {
-  test(`U04 1280×800 ${zoom * 100}% 个人待办和 Agent 双栏键盘创建`, async () => {
+  test(`U04 1280×800 ${zoom * 100}% 个人待办和 Agent 单栏键盘创建`, async () => {
     const { app, page, close } = await openApp();
     try {
       await engineReady(page);
@@ -343,14 +358,16 @@ for (const zoom of [1, 1.25]) {
       const editor = page.getByTestId("task-editor");
       const name = editor.getByRole("textbox", { name: "任务名称" });
       const save = editor.getByTestId("task-save");
+      const body = editor.locator(".hu-modal-body");
       const fits = () =>
-        editor.locator(".hu-form-grid").evaluate((grid) => {
-          const main = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
-          const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
-          const body = grid.closest(".hu-modal-body")!;
+        editor.locator(".hu-form-primary").evaluate((main) => {
+          const form = main.getBoundingClientRect();
+          const fields = [...main.children].map((field) => field.getBoundingClientRect());
+          const body = main.closest(".hu-modal-body")!;
           return {
-            twoColumns: aside.left >= main.right && Math.abs(aside.top - main.top) < 2,
-            verticalOverflow: Math.max(0, body.scrollHeight - body.clientHeight - 1),
+            stacked: fields.every((field, index) => Math.abs(field.left - form.left) < 2 && (index === 0 || field.top >= fields[index - 1]!.bottom - 1)),
+            narrow: main.closest("dialog")!.getBoundingClientRect().width <= 426,
+            fitsInline: body.scrollWidth <= body.clientWidth + 1,
           };
         });
 
@@ -358,7 +375,9 @@ for (const zoom of [1, 1.25]) {
       await expect(name).toBeFocused();
       await expect(editor.getByTestId("task-agent-fields")).toHaveCount(0);
       await expect(editor.getByTestId("task-available-at")).toHaveCount(0);
-      await expect.poll(fits).toEqual({ twoColumns: true, verticalOverflow: 0 });
+      await expect(editor.locator(".hu-form-aside, .hu-form-advanced")).toHaveCount(0);
+      await expect.poll(fits).toEqual({ stacked: true, narrow: true, fitsInline: true });
+      await expect(save).toBeInViewport({ ratio: 1 });
       await name.press("Enter");
       await expect(name).toHaveAttribute("aria-invalid", "true");
       await expect(name).toHaveAccessibleDescription("请填写任务名称");
@@ -388,18 +407,23 @@ for (const zoom of [1, 1.25]) {
       const space = editor.getByRole("combobox", { name: "工作目录（Space）" });
       const cli = editor.getByRole("combobox", { name: "任务 CLI", exact: true });
       const dispatchTime = editor.getByTestId("task-available-at");
-      await expect(dispatchTime).toBeInViewport();
+      await expect(dispatchTime).toBeAttached();
       await expect(space.locator('option[value]:not([value=""])').first()).toBeAttached();
       await chooseLastOption(space);
       await expect(space).not.toHaveValue("");
+      await expect(space).toBeInViewport({ ratio: 1 });
+      const target = editor.getByRole("combobox", { name: "会话目标", exact: true });
+      await target.focus();
+      await expect(target).toBeInViewport({ ratio: 1 });
       await expect(cli.locator('option[value="codex"]')).toBeAttached();
       await chooseLastOption(cli);
       await expect(cli).toHaveValue("codex");
-      await expect.poll(fits).toEqual({ twoColumns: true, verticalOverflow: 0 });
-      await expect(space).toBeInViewport({ ratio: 1 });
-      await expect(editor.getByRole("combobox", { name: "会话目标", exact: true })).toBeInViewport({ ratio: 1 });
       await expect(cli).toBeInViewport({ ratio: 1 });
+      await dispatchTime.scrollIntoViewIfNeeded();
+      await dispatchTime.locator('[data-segment="year"]').focus();
       await expect(dispatchTime).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+      await expect.poll(fits).toEqual({ stacked: true, narrow: true, fitsInline: true });
       await expect(save).toBeInViewport({ ratio: 1 });
       await save.press("Enter");
       await expect(editor).toBeHidden();
@@ -544,7 +568,11 @@ test("多级分类与任务移动", async () => {
     await detail.getByRole("button", { name: "关闭任务详情" }).click();
 
     // 文件夹菜单：居中对话框 → 改名与外观（调用 tasks.folders.update）。
-    await page.getByRole("button", { name: "文件夹操作 工作", exact: true }).click();
+    const workActions = folderLink("工作").locator("..").locator(".tasks-folder-actions");
+    await expect(workActions).toHaveCSS("opacity", "0");
+    await folderLink("工作").hover();
+    await expect(workActions).toHaveCSS("opacity", "1");
+    await workActions.getByRole("button", { name: "文件夹操作 工作", exact: true }).click();
     await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "改名与外观" }).click();
     const edit = page.getByRole("dialog", { name: "编辑分类" });
     await edit.getByLabel("分类名称").fill("团队");
@@ -555,7 +583,10 @@ test("多级分类与任务移动", async () => {
     await expect(row.getByRole("button", { name: "团队 / 网站 / 草稿" })).toBeVisible();
 
     // 移动：把「网站」移到「资料库」下，子树和任务路径随之更新。
-    await page.getByRole("button", { name: "文件夹操作 网站", exact: true }).click();
+    const siteMenu = page.getByRole("button", { name: "文件夹操作 网站", exact: true });
+    await siteMenu.focus();
+    await expect(siteMenu.locator("..")).toHaveCSS("opacity", "1");
+    await siteMenu.press("Enter");
     await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "移动到…" }).click();
     const move = page.getByRole("dialog", { name: "移动分类" });
     await move.getByLabel("父级分类").selectOption({ label: "资料库" });

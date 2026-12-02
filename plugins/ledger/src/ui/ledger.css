@@ -1,4 +1,41 @@
 @layer modules {
+  .ledger-import-source {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+  }
+  .ledger-import-zone-hint {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-block-start: -6px;
+  }
+  .ledger-import-file {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .ledger-import-file-picker {
+    position: relative;
+  }
+  .ledger-import-file-picker > input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .ledger-import-file-picker:has(input:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .ledger-import-file-name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
   .ledger-content {
     container: ledger-page / inline-size;
     display: flex;

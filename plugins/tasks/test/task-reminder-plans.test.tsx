@@ -126,8 +126,15 @@ test("2099 年固定时钟下可添加提醒并在上一个弹窗退场时再次
   try {
     await render(true, "full");
     await click(button("添加提醒"));
-    await fillSchedule("13", "04", "2099");
     const dialog = host.querySelector("dialog")!;
+    const time = dialog.querySelector<HTMLElement>(".tasks-reminder-time")!;
+    expect(time.closest(".hu-form-primary")).not.toBeNull();
+    expect(dialog.querySelector(".hu-form-aside")).toBeNull();
+    expect(time.querySelector(".hu-date-description")?.textContent).toBe("Asia/Taipei");
+    expect(time.dataset["hasTime"]).toBe("false");
+    expect(time.contains(document.activeElement)).toBe(true);
+    await fillSchedule("13", "04", "2099");
+    expect(time.dataset["hasTime"]).toBe("true");
     await click(button("保存提醒", dialog));
     expect(fixture.call).toHaveBeenCalledWith("automations.plans.createTaskReminder", { taskId: task.id, scheduledFor: plan.nextAt, intentId: "2099-intent" }, expect.anything());
     expect(dialog.hasAttribute("data-closing")).toBe(true);
@@ -241,7 +248,7 @@ test.each(["cancel", "escape", "close"] as const)("未知提醒经 %s 离场并�
   await render(true, "full");
   await click(button("添加提醒"));
   const dialog = host.querySelector("dialog")!;
-  expect(document.activeElement).toBe(button("取消", dialog));
+  expect(document.activeElement).toBe(dialog.querySelector("[data-segment]"));
   await fillSchedule("18");
   await click(button("保存提醒", dialog));
   expect(dialog.textContent).toContain("回执丢失");
@@ -253,8 +260,10 @@ test.each(["cancel", "escape", "close"] as const)("未知提醒经 %s 离场并�
   expect(host.querySelector("dialog")).toBeNull();
   expect(button("添加提醒")).toBeUndefined();
   await click(button("核对原提醒"));
-  expect(host.querySelector("dialog")?.textContent).toContain("原提醒");
-  await click(button("核对原提醒", host.querySelector("dialog")!));
+  const reopened = host.querySelector("dialog")!;
+  expect(reopened.textContent).toContain("原提醒");
+  expect(document.activeElement).toBe(button("取消", reopened));
+  await click(button("核对原提醒", reopened));
   expect(fixture.call.mock.calls[0]).toEqual(fixture.call.mock.calls[1]);
   expect(fixture.intent).toHaveBeenCalledOnce();
   expect(fixture.plans.size).toBe(1);

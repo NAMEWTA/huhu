@@ -419,6 +419,7 @@ describe("TasksService（schema 3）", () => {
   test("复制分类子树仅复制普通模板与内部边，编号重名，隔离授权、评论和运行", async () => {
     const { svc, repo, root } = setup();
     const { folder } = await svc.folders.create({ parentId: null, name: "流程", color: "teal", icon: "code" });
+    const { folder: nextFolder } = await svc.folders.create({ parentId: null, name: "后面的同级分类" });
     const { folder: inner } = await svc.folders.create({ parentId: folder.id, name: "交付" });
     const outside = await svc.create(w({ title: "外部前置" }), desktop);
     const first = await svc.create(w({ title: "准备", order: 7, body: "原稿", folderId: folder.id, prerequisiteIds: [outside.id] }), desktop);
@@ -438,6 +439,13 @@ describe("TasksService（schema 3）", () => {
     expect(firstCopy).toMatchObject({ name: "流程 副本", folderCount: 2, taskCount: 2 });
     expect(svc.folders.snapshot().byId.get(firstCopy.folderId)).toMatchObject({ name: "流程 副本", color: "teal", icon: "code" });
     expect(svc.folders.snapshot().byId.get(laterCopy.folderId)?.name).toBe("流程 副本 2");
+    expect(
+      svc.folders
+        .snapshot()
+        .ordered.filter(({ parentId }) => parentId === null)
+        .map(({ id }) => id),
+    ).toEqual([folder.id, laterCopy.folderId, firstCopy.folderId, nextFolder.id]);
+    expect(svc.folders.snapshot().byId.get(nextFolder.id)?.version).not.toBe(nextFolder.version);
     const copied = svc.list({ folderId: firstCopy.folderId, includeDescendants: true });
     const [a, b] = copied;
     expect(a).toMatchObject({ title: "准备", body: "原稿", order: 7, status: "open", completedAt: null, inputRevision: 1, prerequisiteIds: [], comments: [] });
@@ -460,6 +468,16 @@ describe("TasksService（schema 3）", () => {
     expect(svc.read(following.id).prerequisiteIds).toEqual([second.id]);
     expect(readFileSync(marker, "utf8")).toBe(second.id);
     expect(repo.operations.list("tasks-mutation-").map(({ state }) => state)).toEqual(["committed", "committed"]);
+
+    const { folder: destination } = await svc.folders.create({ parentId: null, name: "复制目标" });
+    const { folder: existing } = await svc.folders.create({ parentId: destination.id, name: "已有分类" });
+    const movedCopy = await svc.batch.copy({ folderId: folder.id, parentId: destination.id }, desktop, () => {});
+    expect(
+      svc.folders
+        .snapshot()
+        .ordered.filter(({ parentId }) => parentId === destination.id)
+        .map(({ id }) => id),
+    ).toEqual([existing.id, movedCopy.folderId]);
   });
 
   test("批量串联对叠加后的全图预检，完成确认和移动经多文件提交", async () => {

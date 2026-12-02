@@ -166,6 +166,36 @@ test("selecting a capture leaves the other row previews mounted and skips format
   expect(formatDate.mock.calls.length).toBeLessThanOrEqual(2);
 });
 
+test("a large list is usable on entry and mounts the remaining rows in bounded batches", async () => {
+  store.rows = Array.from({ length: 202 }, (_, index) => row(`capture-${index}`, `收集 ${index}`, "pending"));
+  let nextId = 0;
+  const frames = new Map<number, FrameRequestCallback>();
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    frames.set(++nextId, callback);
+    return nextId;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+  const nextFrame = () =>
+    act(async () => {
+      const callbacks = [...frames.values()];
+      frames.clear();
+      for (const callback of callbacks) callback(performance.now());
+    });
+
+  await mount();
+  const firstRows = rows();
+  expect(firstRows).toHaveLength(96);
+  expect(tab("pending").textContent).toBe("待处理202");
+  click(firstRows[2]!);
+  expect(heading()).toBe("收集 199");
+
+  await nextFrame();
+  expect(rows()).toHaveLength(192);
+  await nextFrame();
+  expect(rows()).toHaveLength(202);
+  expect(rows().slice(0, firstRows.length)).toEqual(firstRows);
+});
+
 test("wide: selecting the same long record keeps the reading position, another record starts at the top", async () => {
   await mount();
   const main = host.querySelector<HTMLElement>(".inbox-knowledge-inbox-main")!;
@@ -215,6 +245,9 @@ test("narrow: the list stays in front, a row pushes the detail and back restores
   expect(back()?.textContent).toBe("返回收件箱");
   expect(document.activeElement).toBe(host.querySelector("h2.inbox-knowledge-inbox-detail-title"));
   expect(host.querySelector(".hu-master-detail-master")?.hasAttribute("inert")).toBe(true);
+  const quickCapture = host.querySelector('input[aria-label="快速捕获想法"]');
+  expect(host.querySelector(".hu-master-detail-master")?.contains(quickCapture)).toBe(true);
+  expect(host.querySelector(".hu-master-detail-detail .inbox-attention")).toBeNull();
 
   click(back()!);
   expect(pane().dataset.detail).toBe("closed");

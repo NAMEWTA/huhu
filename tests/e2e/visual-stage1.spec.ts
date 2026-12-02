@@ -6,10 +6,11 @@ import type { TaskDto, TaskFolderWriteResult } from "@huhu/contracts";
 import { startHcMachineCore } from "../../plugins/homecli/test/fixtures/hc-machine-core.js";
 import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../plugins/ssh/test/fake-server.js";
+import { dateSegment, fillDate } from "./helpers/date-fields.js";
 import { rmTree, root, testEnv } from "./helpers/launch.js";
 import { treeItem } from "./helpers/tree.js";
 import { call, engineReady } from "./knowledge/session-slow-bridge.js";
-import { sshSessionPanel, sshSidebar } from "./ssh/workbench.js";
+import { sshSidebar } from "./ssh/workbench.js";
 
 const output = process.env["HUHU_SHOTS_DIR"];
 const viewport = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false };
@@ -126,17 +127,17 @@ const previewTitle = "生成首页预览";
 const archivedTitle = "归档访谈素材";
 const siteName = "网站改版";
 const emptyName = "待整理";
-const folder = async (page: Page, name: string, parentId: string | null = null) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
+const folder = async (page: Page, name: string, parentId: string | null = null, appearance?: { icon: string; color: string }) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId, ...appearance })).folder;
 
 const day = (offset = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now() + offset * 86_400_000);
 
 async function seedTasks(page: Page) {
-  const work = await folder(page, "工作");
-  const site = await folder(page, siteName, work.id);
-  const review = await folder(page, "周报", work.id);
-  const study = await folder(page, "学习");
-  const life = await folder(page, "生活");
-  await folder(page, "灵感", study.id);
+  const work = await folder(page, "工作", null, { icon: "briefcase", color: "blue" });
+  const site = await folder(page, siteName, work.id, { icon: "laptop", color: "green" });
+  const review = await folder(page, "周报", work.id, { icon: "file", color: "blue" });
+  const study = await folder(page, "学习", null, { icon: "book", color: "purple" });
+  const life = await folder(page, "生活", null, { icon: "coffee", color: "amber" });
+  await folder(page, "灵感", study.id, { icon: "lightbulb", color: "amber" });
   const draft = await call<TaskDto>(page, "tasks.create", {
     title: taskTitle,
     folderId: site.id,
@@ -214,6 +215,8 @@ withTasks("tasks-chain", async (page, { draft }) => {
 });
 withTasks("tasks-rails", async (page) => {
   await openFolder(page);
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".tasks-folderline.active > .tasks-folder-actions")).toHaveCSS("opacity", "0");
   const list = taskView(page).getByTestId("task-rail-list");
   await expect(list).toHaveAttribute("data-rail", "lines");
   await expect(list.locator("svg.tasks-rail path")).toHaveCount(2);
@@ -228,6 +231,7 @@ function graphState(id: string, width?: number) {
       await expect(graph).toHaveAttribute("data-direction", width ? "down" : "across", { timeout: 15_000 });
       await expect(graph.getByTestId("graph-node")).toHaveCount(3, { timeout: 15_000 });
       await expect(graph.locator(".react-flow__edge")).toHaveCount(2, { timeout: 15_000 });
+      await expect(graph.locator(".react-flow__edge-path[marker-end]")).toHaveCount(0);
     },
     width,
   );
@@ -237,6 +241,7 @@ graphState("tasks-graph-narrow", 390);
 withTasks("tasks-completed", async (page, { archived }) => {
   await taskNav(page, "completed").click();
   await title(page, "已完成");
+  await expect(button(taskView(page), "批量选择")).toHaveText("");
   const row = taskRow(page, archived.id);
   await expect(row.getByTestId("task-status")).toHaveAttribute("data-status", "completed");
   const task = row.getByTestId("task-open");
@@ -249,16 +254,24 @@ async function calendar(page: Page) {
   await button(page.getByTestId("task-calendar"), new RegExp(`^${day()}(?: |$)`)).click();
   await expect(page.getByTestId("calendar-day")).toContainText(previewTitle);
 }
-withTasks("tasks-calendar", calendar);
+withTasks("tasks-calendar", async (page) => {
+  await calendar(page);
+  await expect(taskView(page).getByTestId("task-quick-title")).toHaveAttribute("placeholder", new RegExp(`^${day()} ·`));
+});
 withTasks("tasks-reminder", async (page, { preview }) => {
   await calendar(page);
   await openTask(page, preview);
   await button(page.getByTestId("detail-reminders"), "添加提醒").click();
-  await expect(dialog(page, "添加任务提醒")).toBeVisible();
+  const reminder = dialog(page, "添加任务提醒");
+  await fillDate(reminder, `${day(1)}T09:30`);
+  await expect(button(reminder, "保存提醒")).toBeEnabled();
+  await dateSegment(reminder, "year").focus();
 });
 withTasks("tasks-detail", async (page, { draft }) => {
   await openTask(page, draft);
+  await page.mouse.move(0, 0);
   await expect(page.getByTestId("task-pane")).toHaveAttribute("data-layout", "split");
+  await expect(taskRow(page, draft.id).getByTestId("task-chain-toggle")).toBeVisible();
 });
 withTasks(
   "tasks-detail-narrow-dark",
@@ -267,6 +280,9 @@ withTasks(
     const pane = page.getByTestId("task-pane");
     await expect(pane).toHaveAttribute("data-layout", "stack");
     await expect(pane).toHaveAttribute("data-detail", "open");
+    await expect(pane.getByTestId("task-pane-back")).toBeVisible();
+    await expect(pane.getByTestId("detail-body")).toContainText(draft.body.split("\n")[0]!);
+    await expect(pane.getByTestId("task-dependencies").getByRole("button", { name: previewTitle, exact: true })).toBeInViewport({ ratio: 0.75 });
   },
   390,
 );
@@ -284,12 +300,22 @@ function createTaskState(id: string, label: string, agent = false) {
     await editor.getByRole("textbox", { name: "任务名称" }).fill(label);
     if (agent) {
       await editor.getByTestId("task-type").selectOption("agent");
-      const space = editor.getByRole("combobox", { name: "工作目录（Space）" });
+      const execution = editor.getByTestId("task-agent-fields");
+      const space = execution.getByRole("combobox", { name: "工作目录（Space）" });
       const option = space.locator('option[value]:not([value=""])').first();
       await expect(option).toBeAttached();
-      await space.selectOption((await option.getAttribute("value"))!);
-      await editor.getByRole("combobox", { name: "任务 CLI", exact: true }).selectOption("codex");
-      await expect(editor.getByTestId("task-available-at")).toBeVisible();
+      const spaceId = (await option.getAttribute("value"))!;
+      await space.selectOption(spaceId);
+      const cli = execution.getByRole("combobox", { name: "任务 CLI", exact: true });
+      await cli.selectOption("codex");
+      await cli.evaluate((field) => field.scrollIntoView({ block: "nearest" }));
+      await expect(execution.locator("legend")).toBeInViewport({ ratio: 1 });
+      await expect(space).toBeInViewport({ ratio: 1 });
+      await expect(space).toHaveValue(spaceId);
+      await expect(cli).toBeInViewport({ ratio: 1 });
+      await expect(cli).toHaveValue("codex");
+    } else {
+      await expect(editor.getByTestId("task-body")).toBeInViewport({ ratio: 1 });
     }
   });
 }
@@ -298,7 +324,8 @@ createTaskState("tasks-new-agent", "生成验收摘要", true);
 
 withTasks("tasks-batch", async (page) => {
   await openFolder(page);
-  await button(taskView(page), "批量选择").click();
+  await taskView(page).getByTestId("task-folder-menu-open").click();
+  await button(page.getByTestId("task-folder-menu"), "批量选择").click();
   await button(taskView(page), "全选").click();
   await expect(taskView(page).getByRole("checkbox", { checked: true })).toHaveCount(3);
 });
@@ -312,17 +339,34 @@ withTasks("tasks-copy", async (page) => {
   await button(receipt.locator(".hu-modal-footer"), "关闭").click();
   await expect(receipt).toBeHidden();
   await title(page, siteName + " 副本");
+  const names = page.getByTestId("task-folder-link").locator(".tasks-truncate");
+  await expect
+    .poll(async () => {
+      const labels = await names.allTextContents();
+      const source = labels.indexOf(siteName);
+      return source < 0 ? [] : labels.slice(source, source + 3);
+    })
+    .toEqual([siteName, siteName + " 副本", "周报"]);
+  await page.mouse.move(0, 0);
 });
-withTasks("tasks-dispatch", async (page, { preview }) => {
+withTasks("tasks-dispatch", async (page, { draft, preview }) => {
   await openFolder(page);
   await openTask(page, preview);
-  const blocker = page.getByTestId("detail-blockers");
-  await expect(blocker).toContainText(taskTitle);
-  await blocker.scrollIntoViewIfNeeded();
+  const agent = page.getByTestId("detail-agent");
+  const card = agent.getByTestId("task-dispatch-card");
+  await expect(card).toContainText("未派发");
+  await expect(card.getByTestId("task-readiness-reasons").locator("li")).toHaveText([`等待前置「${taskTitle}」`]);
+  await expect(card).not.toContainText(draft.id);
+  await expect(button(card, "派发给 Agent")).toBeDisabled();
+  await card.scrollIntoViewIfNeeded();
+  await expect(agent.getByRole("heading", { name: "Agent 执行" })).toBeInViewport();
+  await expect(button(card, "派发给 Agent")).toBeInViewport();
 });
 withTasks("tasks-empty", async (page) => {
   await folder(page, emptyName);
   await openFolder(page, emptyName);
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".tasks-folderline.active > .tasks-folder-actions")).toHaveCSS("opacity", "0");
   await expect(taskView(page).getByTestId("task-empty")).toBeVisible();
 });
 
@@ -367,6 +411,14 @@ const withInbox = (id: string, enter: (page: Page) => Promise<void>) =>
     seedCoast,
   );
 
+async function expectCoastReading(page: Page) {
+  const pane = inboxPane(page);
+  await expect(pane.getByRole("heading", { name: coastTitle, exact: true })).toBeVisible();
+  const photo = button(pane, `打开关联图片 ${imageName}`).locator("img");
+  await expect(photo).toBeInViewport();
+  await expect.poll(() => photo.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+}
+
 async function readInbox(page: Page, layout: "stack" | "split") {
   if (layout === "stack") await limitModuleWidth(page, "inbox-module", 420);
   const pane = inboxPane(page);
@@ -380,18 +432,23 @@ async function readInbox(page: Page, layout: "stack" | "split") {
 withInbox("motion-01-inbox-push", (page) => readInbox(page, "stack"));
 withInbox("motion-15-inbox-split", (page) => readInbox(page, "split"));
 withInbox("motion-03-tabs", async (page) => {
+  await readInbox(page, "split");
+  await expect(inboxRecord(page)).toHaveAttribute("aria-current", "true");
   await rail(page, "工作台");
   await rail(page, "知识库");
   const tab = page.getByTestId("workbench-tabs").getByRole("tab", { name: "收件箱", exact: true });
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('.shell-page-surface > [data-layer="leaving"]')).toHaveCount(0);
-  await expect(inboxRecord(page)).toBeVisible();
+  await expect(inboxRecord(page)).toHaveAttribute("aria-current", "true");
+  await expectCoastReading(page);
 });
 capture("motion-04-rail", async ({ page }) => {
   await rail(page, "收件箱");
   await rail(page, "邮件");
-  await expect(page.getByTestId("mail-no-accounts")).toBeVisible();
+  const card = page.getByTestId("mail-no-accounts").locator(".hu-mail-account-empty-card");
+  await expect(card.getByRole("heading", { name: "还没有邮箱账户", exact: true })).toBeVisible();
+  await expect.poll(() => card.evaluate((element) => Math.abs(element.getBoundingClientRect().height - 194))).toBeLessThanOrEqual(2);
 });
 withInbox("motion-05-new", async (page) => {
   await button(page, "新建收集条目").click();
@@ -402,8 +459,14 @@ withInbox("motion-05-filter", async (page) => {
   await expect(page.getByTestId("inbox-filter-dialog")).toBeVisible();
 });
 withInbox("motion-06-drawer-dark", async (page) => {
+  await readInbox(page, "split");
   await page.getByTestId("workbench-nav-button").click();
-  await expect(page.getByTestId("workbench-drawer")).toHaveAttribute("data-side", "left");
+  const drawer = page.getByTestId("workbench-drawer");
+  await expect(drawer).toHaveAttribute("data-side", "left");
+  const current = drawer.getByTestId("drawer-module-inbox");
+  await expect(current).toHaveAttribute("aria-current", "page");
+  await expect(current).toHaveCSS("background-color", "rgb(46, 35, 30)");
+  await expect(current).toHaveCSS("color", "rgb(204, 120, 92)");
 });
 
 async function revealDelete(page: Page) {
@@ -418,14 +481,21 @@ withInbox("motion-07-delete", async (page) => {
   await (await revealDelete(page)).click();
   const confirm = page.getByTestId("inbox-delete-dialog");
   await expect(confirm).toBeVisible();
-  await expect(confirm).toContainText(coastTitle);
+  const target = confirm.getByRole("group", { name: "删除对象" });
+  await expect(target.locator("strong")).toHaveText(coastTitle);
+  await expect(target).toHaveText(coastTitle);
   await expect(button(confirm, "取消")).toBeFocused();
 });
 withInbox("motion-08-search", async (page) => {
   await page.getByTestId("search-toggle").click();
   const palette = page.getByTestId("command-palette");
-  await palette.getByRole("combobox", { name: "搜索模块、命令和内容" }).fill("海岸");
-  await expect(palette.getByRole("option").filter({ hasText: /海岸/ }).first()).toBeVisible();
+  const input = palette.getByRole("combobox", { name: "搜索模块、命令和内容" });
+  await input.fill("海岸");
+  const first = palette.getByRole("option").first();
+  await expect(first).toContainText("海岸");
+  await expect(first).toHaveAttribute("aria-selected", "true");
+  await expect(input).toHaveAttribute("aria-activedescendant", (await first.getAttribute("id"))!);
+  await expect(first).toHaveCSS("background-color", "rgb(245, 231, 223)");
 });
 withInbox("motion-09-category", async (page) => {
   const tab = page.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "已归档", exact: true });
@@ -436,12 +506,35 @@ withInbox("motion-09-category", async (page) => {
 withInbox("motion-10-tour", async (page) => {
   await page.getByTestId("workbench-nav-button").click();
   await page.getByTestId("drawer-tour").click();
-  const second = button(page.getByTestId("workbench-tour"), "转到第2页");
+  const tour = page.getByTestId("workbench-tour");
+  const second = button(tour, "转到第2页");
   await second.click();
   await expect(second).toHaveAttribute("aria-current", "step");
+  await expect(tour.getByTestId("tour-pager")).toHaveCSS("scrollbar-width", "none");
+  expect(await tour.evaluate((element) => getComputedStyle(element, "::backdrop").backdropFilter)).toBe("none");
+  expect(await tour.evaluate((element) => getComputedStyle(element, "::backdrop").backgroundColor)).toBe("rgba(20, 20, 19, 0.4)");
 });
 withInbox("motion-13-reveal", async (page) => {
-  await expect(await revealDelete(page)).toBeVisible();
+  await readInbox(page, "split");
+  const record = inboxRecord(page);
+  const more = button(inboxPane(page), coastTitle + "的操作");
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  await expect(record).toHaveAttribute("aria-current", "true");
+  const remove = button(inboxPane(page), "删除 " + coastTitle);
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() =>
+      remove.evaluate((element) => {
+        const action = element.getBoundingClientRect();
+        const scroller = element.parentElement!;
+        const row = scroller.getBoundingClientRect();
+        const face = scroller.querySelector(".hu-swipe-row-face")!.getBoundingClientRect();
+        return Math.max(Math.abs(action.right - row.right), Math.abs(action.top - row.top), Math.abs(action.height - row.height), Math.abs(action.left - face.right));
+      }),
+    )
+    .toBeLessThanOrEqual(1);
+  await expectCoastReading(page);
 });
 
 async function imageDetail(page: Page) {
@@ -456,7 +549,16 @@ async function imageDetail(page: Page) {
   await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator("[data-shared-image]")).toHaveCount(0);
 }
-capture("motion-02-image", ({ page }) => imageDetail(page), seedCoast);
+capture(
+  "motion-02-image",
+  async ({ page }) => {
+    await imageDetail(page);
+    const metadata = page.locator(".notes-image-pane:not([hidden]) .notes-image-metadata");
+    await expect(metadata).toBeInViewport();
+    await expect.poll(() => metadata.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(694);
+  },
+  seedCoast,
+);
 capture(
   "motion-16-image-collapsed",
   async ({ page }) => {
@@ -472,6 +574,8 @@ capture(
       )
       .toBe(true);
     await expect(button(detail, "返回图片目录")).toBeInViewport();
+    await expect(detail.getByRole("heading", { name: "文件信息", exact: true })).toBeInViewport();
+    await expect(detail.locator(".notes-image-metadata")).toBeInViewport({ ratio: 1 });
   },
   seedCoast,
 );
@@ -552,15 +656,25 @@ capture("motion-ssh-drawer", async ({ page, defer }) => {
     credentials: [{ purpose: "password", action: "replace", value: password }],
   });
   await rail(page, "远程连接");
+  const ssh = page.getByTestId("ssh-module");
+  await limitModuleWidth(page, "ssh-module", 840);
+  await expect(ssh).toHaveAttribute("data-narrow", "true");
   await button(await sshSidebar(page), /^海岸归档主机(?: |$)/)
     .first()
     .click();
-  const ssh = page.getByTestId("ssh-module");
   await button(ssh, /^(连接|重新连接)$/).click();
   await button(page.getByTestId("hostkey-dialog"), "信任并连接").click();
   await expect(ssh.getByTestId("terminal-view").first()).toHaveAttribute("data-state", "open");
-  const workspace = await sshSessionPanel(page, "文件");
-  await expect(workspace.getByTestId("files-panel").getByTestId("files-path")).toHaveText("/home/test");
+  const panel = button(ssh.locator(".ssh-connection-workspace"), "面板");
+  await expect(panel).toHaveAttribute("aria-expanded", "false");
+  await panel.click();
+  const drawer = dialog(page, "SSH 面板").and(ssh.locator("dialog:modal"));
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toHaveAttribute("data-side", "left");
+  await expect(drawer.getByRole("tab", { name: "文件", exact: true })).toHaveAttribute("aria-selected", "true");
+  const files = drawer.getByTestId("files-panel");
+  await expect(files.getByTestId("files-path")).toHaveText("/home/test");
+  await expect(button(files, "README.md")).toBeVisible();
 });
 capture(
   "motion-homecli-space",
@@ -588,7 +702,9 @@ capture("motion-ledger-import", async ({ page }) => {
   await expect(create).toBeHidden();
   await page.getByTestId("ledger-nav-backups").click();
   await button(page.getByTestId("ledger-module"), "打开导入向导").click();
-  await expect(dialog(page, "导入账单").getByLabel("账单文件", { exact: true })).toBeVisible();
+  const importDialog = dialog(page, "导入账单");
+  await expect(importDialog.getByLabel("账单文件", { exact: true })).toBeVisible();
+  await expect(importDialog.getByText("选择文件", { exact: true })).toBeVisible();
 });
 capture("motion-safe-entry", async ({ page }) => {
   await rail(page, "保险箱");

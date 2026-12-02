@@ -174,6 +174,8 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
   return (
     <Dialog
       open={open}
+      compact
+      className="shell-tour-dialog"
       title="工作台导览"
       testId="workbench-tour"
       dismissOnBackdrop
@@ -184,6 +186,19 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
       {...(onClosed && { onClosed })}
       actions={
         <>
+          <div className="shell-tour-dots">
+            {PAGES.map(({ title }, index) => (
+              <button
+                key={title}
+                type="button"
+                className="shell-tour-dot"
+                aria-label={`转到第${index + 1}页`}
+                aria-current={index === settled ? "step" : undefined}
+                data-active={index === candidate || undefined}
+                onClick={() => seek(index)}
+              />
+            ))}
+          </div>
           <Button variant="ghost" data-testid="tour-skip" onClick={onClose}>
             跳过
           </Button>
@@ -219,11 +234,6 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
               <h3>{title}</h3>
               <p>{body}</p>
             </div>
-          ))}
-        </div>
-        <div className="shell-tour-dots">
-          {PAGES.map(({ title }, index) => (
-            <button key={title} type="button" className="shell-tour-dot" aria-label={`转到第${index + 1}页`} aria-current={index === settled ? "step" : undefined} data-active={index === candidate || undefined} onClick={() => seek(index)} />
           ))}
         </div>
         <p id={liveId} className="shell-tour-live" aria-live="polite">

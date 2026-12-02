@@ -116,26 +116,29 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
           open={creating === "open"}
           onClosed={() => setCreating((current) => (current === "closing" ? null : current))}
           busy={busy}
+          className="tasks-form-dialog"
           title="添加任务提醒"
-          initialFocusRef={cancel}
+          initialFocusRef={!zone || pending ? cancel : undefined}
           onClose={close}
           error={error}
-          main={<p>{pending ? "提醒保存结果尚待核对。请继续核对原提醒。" : `提醒任务「${task.title}」。`}</p>}
-          aside={
+          main={
             <>
+              {pending ? <p>提醒保存结果尚待核对。请继续核对原提醒。</p> : null}
               <WorkbenchTimeZoneStatus status={settings} />
-              <ScheduledInstantField
-                label="提醒时间"
-                value={pending?.scheduledFor ?? scheduledFor}
-                timeZone={zone}
-                onChange={(value) => {
-                  setScheduledFor(value);
-                  setExpiredOnSubmit(false);
-                  if (error) write.clearError();
-                }}
-                disabled={busy || pending !== null}
-                {...(!pending && (expiredOnSubmit || (scheduledFor && !validTime)) && { error: "请选择未来时刻。" })}
-              />
+              <div className="tasks-reminder-time" data-has-time={Boolean(pending?.scheduledFor ?? scheduledFor)}>
+                <ScheduledInstantField
+                  label="提醒时间"
+                  value={pending?.scheduledFor ?? scheduledFor}
+                  timeZone={zone}
+                  onChange={(value) => {
+                    setScheduledFor(value);
+                    setExpiredOnSubmit(false);
+                    if (error) write.clearError();
+                  }}
+                  disabled={busy || pending !== null}
+                  {...(!pending && (expiredOnSubmit || (scheduledFor && !validTime)) && { error: "请选择未来时刻。" })}
+                />
+              </div>
             </>
           }
           onSubmit={(event) => {

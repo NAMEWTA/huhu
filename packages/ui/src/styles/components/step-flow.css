@@ -47,6 +47,24 @@
   white-space: nowrap;
 }
 
+.hu-step-flow-steps[data-compact] {
+  display: grid;
+  position: relative;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding-block-start: calc(1.5em + 5px);
+  font-size: var(--fs-meta);
+}
+
+.hu-step-flow-steps[data-compact] .hu-step-flow-label {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+
 .hu-step-flow-live {
   position: absolute;
   inline-size: 1px;

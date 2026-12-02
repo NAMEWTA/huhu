@@ -65,6 +65,7 @@ const ctx = (): RowContext => ({
   preview: () => undefined,
   pending: () => false,
   summary: () => undefined,
+  taskById: () => undefined,
   hasFollowing: () => false,
   selectedId: null,
   removing: new Set(),

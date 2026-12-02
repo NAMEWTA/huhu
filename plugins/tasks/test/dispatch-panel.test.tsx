@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { TaskDto } from "@huhu/contracts";
+import type { TaskDispatchSummary, TaskDto } from "@huhu/contracts";
 import type { TaskDispatchView, TaskRunSummary } from "../src/engine/dispatch-store.js";
 import { TaskDispatchPanel } from "../src/ui/TaskDispatchPanel.js";
 
@@ -15,6 +15,7 @@ const fixture = vi.hoisted(() => ({
   refetch: vi.fn(),
   queries: { invalidateQueries: vi.fn(async () => {}) },
   resources: undefined as unknown,
+  summaryState: "dispatched" as TaskDispatchSummary["state"],
   mcpCatalogs: {} as Record<string, unknown>,
 }));
 
@@ -22,7 +23,7 @@ vi.mock("@huhu/workbench", () => ({
   useEngine: () => ({ call: fixture.call, vaultId: "fixture", endpoint: { token: "desktop-fixture" } }),
   useQueryClient: () => fixture.queries,
   useCapability: (name: string) => ({
-    data: name === "tasks.dispatch.resources" ? fixture.resources : name === "tasks.dispatch.summaries" ? [{ state: "dispatched", occupied: false }] : fixture.mcpCatalogs[name],
+    data: name === "tasks.dispatch.resources" ? fixture.resources : name === "tasks.dispatch.summaries" ? [{ state: fixture.summaryState, occupied: false }] : fixture.mcpCatalogs[name],
     refetch: fixture.refetch,
   }),
   createRequestId: () => "intent-fixture",
@@ -104,6 +105,7 @@ beforeEach(() => {
   fixture.call.mockReset();
   fixture.refetch.mockReset();
   fixture.resources = undefined;
+  fixture.summaryState = "dispatched";
   fixture.mcpCatalogs = {};
   container = document.createElement("div");
   document.body.append(container);
@@ -116,12 +118,27 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-function render(runs: TaskRunSummary[] = [run]) {
-  return act(() => root.render(<TaskDispatchPanel task={task} zone="UTC" rows={[receipt]} runs={runs} readError={null} onOpenAgent={() => {}} />));
+function render(runs: TaskRunSummary[] = [run], item = task) {
+  return act(() => root.render(<TaskDispatchPanel task={item} zone="UTC" rows={[receipt]} runs={runs} readError={null} onOpenAgent={() => {}} />));
 }
 
 const button = (text: string) => Array.from(container.querySelectorAll("button")).find((element) => element.textContent?.trim() === text);
 const value = (text: string) => Array.from(container.querySelectorAll("dt")).find((element) => element.textContent === text)?.nextElementSibling;
+
+test("派发卡显示等待资格、禁用派发按钮和一份可读原因", async () => {
+  fixture.summaryState = "unsubmitted";
+  const waiting = "等待前置「核对首页文案」（task-private-id）";
+  await render([], { ...task, availableAt: at, readiness: "waiting", waitingReasons: [waiting], dispatchBlockers: [waiting, "没有选择工作目录（Space）"] });
+  const card = container.querySelector('[data-testid="task-dispatch-card"]')!;
+  expect(value("派发标记")?.textContent).toBe("未派发");
+  expect(value("最早派发")?.querySelector("time")?.dateTime).toBe(at);
+  expect(value("执行资格")?.textContent).toBe("等待前置");
+  expect(button("派发给 Agent")?.disabled).toBe(true);
+  expect([...card.querySelectorAll("li")].map(({ textContent }) => textContent)).toEqual(["等待前置「核对首页文案」", "没有选择工作目录（Space）"]);
+  expect(card.textContent).not.toContain("task-private-id");
+  await act(() => button("派发给 Agent")!.click());
+  expect(fixture.call).not.toHaveBeenCalled();
+});
 
 test("本机派遣资源沿用只读查询，显示原生等待、积压及最早等待时刻", async () => {
   fixture.resources = {

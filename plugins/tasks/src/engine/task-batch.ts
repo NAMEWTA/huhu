@@ -269,16 +269,31 @@ export class TaskBatch {
         const name = input.name ?? copyName(source.name, names);
         if (names.has(name)) throw errors.nameConflict(name);
         const at = this.d.now().toISOString();
-        const lastOrder = siblings.at(-1)?.order ?? -1;
-        const folders: TaskFolder[] = originals.map((folder) => ({
-          ...folder,
-          id: mappings.get(folder.id)!,
-          parentId: folder.id === source.id ? parentId : mappings.get(folder.parentId!)!,
-          ...(folder.id === source.id && { name, order: Math.min(Number.MAX_SAFE_INTEGER, lastOrder + 1) }),
-          version: randomUUID(),
-          createdAt: at,
-          updatedAt: at,
-        }));
+        const beforeId = parentId === source.parentId ? (siblings[siblings.indexOf(source) + 1]?.id ?? null) : null;
+        const { folders: orderedFolders } = this.service.folders.place(
+          tree,
+          {
+            ...source,
+            id: folderId,
+            parentId,
+            name,
+            version: randomUUID(),
+            createdAt: at,
+            updatedAt: at,
+          },
+          { beforeId },
+          at,
+        );
+        const nested: TaskFolder[] = originals
+          .filter(({ id }) => id !== source.id)
+          .map((folder) => ({
+            ...folder,
+            id: mappings.get(folder.id)!,
+            parentId: mappings.get(folder.parentId!)!,
+            version: randomUUID(),
+            createdAt: at,
+            updatedAt: at,
+          }));
         const affected = graph.entities.filter(({ id }) => mappings.has(graph.board.index.byId.get(id)?.folderId ?? ""));
         if (affected.some(({ id, readOnly }) => readOnly || graph.recovery.all || graph.recovery.ids.has(id))) throw new HuhuError("WRITE_PARTIAL", "源分类中有只读或待恢复任务");
         const taskIds = new Map(affected.map(({ id }) => [id, newId("task")]));
@@ -321,10 +336,10 @@ export class TaskBatch {
             taskIds.get(task.id)!,
           ).step;
         });
-        await this.publish("tasks-folders-copy", [...steps, this.service.folders.prepareWrite(tree, [...tree.ordered, ...folders])], graph.graphVersion, beforeCommit);
+        await this.publish("tasks-folders-copy", [...steps, this.service.folders.prepareWrite(tree, [...orderedFolders, ...nested])], graph.graphVersion, beforeCommit);
         for (const id of taskIds.values()) this.d.publish("entity.changed", { kind: "task", id, op: "created" });
         this.d.publish("entity.changed", { kind: "task-folder", id: folderId, op: "created" });
-        return { folderId, name, treeVersion: this.service.folders.snapshot().treeVersion!, folderCount: folders.length, taskCount: taskIds.size };
+        return { folderId, name, treeVersion: this.service.folders.snapshot().treeVersion!, folderCount: originals.length, taskCount: taskIds.size };
       }),
     );
   }

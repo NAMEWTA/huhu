@@ -375,11 +375,13 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await engineReady(page);
       await page.setViewportSize({ width: 480, height: 850 });
       await navigate(page, "邮件");
-      await expect(page.getByTestId("mail-no-accounts")).toBeVisible();
-      const add = page.getByRole("button", { name: "添加第一个邮箱", exact: true });
+      const empty = page.getByTestId("mail-no-accounts");
+      await expect(empty.getByRole("heading", { name: "还没有邮箱账户", exact: true })).toBeVisible();
+      const add = empty.getByRole("button", { name: "添加第一个邮箱", exact: true });
       await add.click();
       const accountDialog = page.getByRole("dialog", { name: "添加邮箱", exact: true });
       await expect(accountDialog).toBeVisible();
+      await expect(accountDialog.getByRole("button", { name: "下一步", exact: true })).toBeInViewport({ ratio: 1 });
       await page.keyboard.press("Escape");
       await expect(add).toBeFocused();
       const settings = page.getByRole("button", { name: "邮件设置", exact: true });
@@ -402,6 +404,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await engineReady(page);
       await page.setViewportSize({ width: 1500, height: 900 });
       await navigate(page, "邮件");
+      await expect(empty).toHaveCount(0);
       const account = page.getByRole("button", { name: "验收邮箱", exact: true });
       await account.click();
       const panes = page.getByRole("separator", { name: "调整联系人栏宽度" });

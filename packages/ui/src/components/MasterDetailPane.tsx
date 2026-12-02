@@ -1,5 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import * as React from "react";
+import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 
 /** split: master and detail side by side. stack: one at a time, the detail is pushed over the master. */
@@ -86,6 +87,7 @@ export function MasterDetailPane({
   testId,
 }: MasterDetailPaneProps) {
   const { reduced } = useMotionPolicy();
+  const paneActive = useCrossfadePaneActive();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const masterRef = React.useRef<HTMLDivElement>(null);
   const detailRef = React.useRef<HTMLDivElement>(null);
@@ -230,8 +232,8 @@ export function MasterDetailPane({
     onBack();
   };
 
-  React.useEffect(() => {
-    if (!stack || !open) return;
+  React.useLayoutEffect(() => {
+    if (!paneActive || !stack || !open) return;
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (document.querySelector("dialog[open], [role='dialog']")) return;
@@ -241,7 +243,7 @@ export function MasterDetailPane({
     };
     document.addEventListener("keydown", onEscape);
     return () => document.removeEventListener("keydown", onEscape);
-  }, [stack, open, onBack]);
+  }, [paneActive, stack, open, onBack]);
 
   const detailActive = !stack || open;
   const body = stack && !open ? (motion?.direction === "closing" ? held.current : null) : detail;

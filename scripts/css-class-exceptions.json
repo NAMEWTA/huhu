@@ -36,6 +36,7 @@
     "notes｜原因：数据驱动 / 与数据字符串同名 / 同义类待合并（card、row、segmented、spin 与已有的 hu- 类并存）": ["knowledge-task-detail"],
     "ssh｜原因：数据驱动 / 与数据字符串同名 / 同义类待合并（card、row、segmented、spin 与已有的 hu- 类并存）": ["execution-fault-control"],
     "editor｜原因：第三方（OK / ProseMirror）编辑器自带的类名，宿主 CSS 只在 .editor-ok-surface 作用域内按它们覆盖变量与字号，无法改名": ["tiptap-editor", "ProseMirror"],
-    "Open Knowledge 样式作用域｜原因：编辑器与浮层共用的根类，宿主基础样式引用该边界以免覆盖 OK 内容": ["ok-root"]
+    "Open Knowledge 样式作用域｜原因：编辑器与浮层共用的根类，宿主基础样式引用该边界以免覆盖 OK 内容": ["ok-root"],
+    "第三方覆盖｜原因：react-grid-layout 运行时在网格项上添加的状态类": ["cssTransforms", "resizing"]
   }
 }

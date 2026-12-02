@@ -5,7 +5,7 @@ import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
 import { Button, CalendarDateField, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
 import { host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
-import { FileText, FolderOpen, X } from "lucide-react";
+import { FolderOpen, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
 import { t } from "./i18n.js";
@@ -105,7 +105,7 @@ function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { fie
   );
 }
 
-/** 新建与编辑共用表单。任务内容与分类在左栏，计划与执行配置在右栏。 */
+/** 新建与编辑共用表单，Agent 执行配置排在通用字段之后。 */
 export function TaskEditor({
   open,
   task,
@@ -132,6 +132,8 @@ export function TaskEditor({
   const composingTag = useRef(false);
   const titleId = useId();
   const folderFieldId = useId();
+  const typeId = useId();
+  const tagId = useId();
   const spaceId = useId();
   const providerId = useId();
   const targetId = useId();
@@ -263,7 +265,7 @@ export function TaskEditor({
       busy={saving}
       dismissOnBackdrop
       onClosed={onClosed}
-      className="tasks-editor"
+      className="tasks-form-dialog tasks-editor"
       testId="task-editor"
       title={task ? t.editor.editTitle : t.editor.newTitle}
       initialFocusRef={titleInput}
@@ -284,10 +286,8 @@ export function TaskEditor({
           </>
         ) : (
           <>
-            <Button variant="ghost" onClick={requestClose}>
-              {t.editor.cancel}
-            </Button>
-            <Button type="submit" form={formId} variant="primary" icon={FileText} loading={saving} data-testid="task-save">
+            <Button onClick={requestClose}>{t.editor.cancel}</Button>
+            <Button type="submit" form={formId} variant="primary" loading={saving} data-testid="task-save">
               {t.editor.save}
             </Button>
           </>
@@ -308,27 +308,19 @@ export function TaskEditor({
               placeholder={t.editor.namePlaceholder}
             />
           </Field>
-          <Field label={t.editor.body}>
-            <div className="tasks-body-editor" data-testid="task-body">
-              <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={setBodyPort} refs={refs} placeholder={t.editor.bodyLabel} />
-            </div>
-            <p className="tasks-hint">{t.editor.bodyHint}</p>
+          <Field label={t.editor.folder} htmlFor={folderFieldId}>
+            <Select id={folderFieldId} value={draft.folderId ?? ""} onChange={(event) => set("folderId", event.currentTarget.value || null)} data-testid="task-folder">
+              {draft.folderId && !folders.some(({ id }) => id === draft.folderId) ? <option value={draft.folderId}>分类不存在</option> : null}
+              <FolderOptions folders={folders} />
+            </Select>
           </Field>
-          <div className="hu-field-row">
-            <Field label={t.editor.folder} htmlFor={folderFieldId}>
-              <Select id={folderFieldId} value={draft.folderId ?? ""} onChange={(event) => set("folderId", event.currentTarget.value || null)} data-testid="task-folder">
-                {draft.folderId && !folders.some(({ id }) => id === draft.folderId) ? <option value={draft.folderId}>分类不存在</option> : null}
-                <FolderOptions folders={folders} />
-              </Select>
-            </Field>
-            <Field label={t.editor.type}>
-              <Select aria-label={t.editor.type} value={draft.type} onChange={(event) => set("type", event.target.value === "agent" ? "agent" : "human")} data-testid="task-type">
-                <option value="human">{t.editor.human}</option>
-                <option value="agent">{t.editor.agent}</option>
-              </Select>
-            </Field>
-          </div>
-          <Field label={t.editor.tags}>
+          <Field label={t.editor.type} htmlFor={typeId}>
+            <Select id={typeId} value={draft.type} onChange={(event) => set("type", event.target.value === "agent" ? "agent" : "human")} data-testid="task-type">
+              <option value="human">{t.editor.human}</option>
+              <option value="agent">{t.editor.agent}</option>
+            </Select>
+          </Field>
+          <Field label={t.editor.tags} htmlFor={tagId}>
             <div className="hu-tw-tag-input" data-testid="task-tags">
               {draft.tags.map((tag) => (
                 <span key={tag} className="tasks-tag">
@@ -348,7 +340,7 @@ export function TaskEditor({
                 </span>
               ))}
               <input
-                aria-label={t.editor.tags}
+                id={tagId}
                 value={tagInput}
                 placeholder={t.editor.tagPlaceholder}
                 onCompositionStart={() => {
@@ -375,11 +367,6 @@ export function TaskEditor({
               />
             </div>
           </Field>
-        </>
-      }
-      aside={
-        <>
-          <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
           <WorkbenchTimeZoneStatus status={timeZone} />
           <DateTimeField
             label="最早可做时间"
@@ -388,12 +375,22 @@ export function TaskEditor({
             field={{ kind: "instant", value: draft.startAt }}
             timeZone={scheduleZone}
             disabled={!timeZone.zone || !scheduleZone}
+            data-testid="task-start-at"
+            data-task-start-time=""
             onChange={(next) => {
               if (next.kind === "instant") set("startAt", next.value);
             }}
           />
+          <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
+          <Field label={t.editor.body}>
+            <div className="tasks-body-editor" data-testid="task-body">
+              <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={setBodyPort} refs={refs} placeholder={t.editor.bodyLabel} />
+            </div>
+            <p className="tasks-hint">{t.editor.bodyHint}</p>
+          </Field>
           {draft.type === "agent" ? (
-            <div className="tasks-execution-fields" data-testid="task-agent-fields">
+            <fieldset className="tasks-execution-fields" data-testid="task-agent-fields">
+              <legend className="hu-field-label">Agent 执行目标</legend>
               <Field label={t.editor.space} htmlFor={spaceId} error={err("space")}>
                 <Select
                   id={spaceId}
@@ -431,7 +428,7 @@ export function TaskEditor({
                 />
               ) : null}
               {newSession ? (
-                <div className="hu-field-row">
+                <>
                   <Field label={t.editor.cli} htmlFor={providerId} error={err("provider")}>
                     <Select
                       id={providerId}
@@ -464,7 +461,7 @@ export function TaskEditor({
                       ))}
                     </Select>
                   </Field>
-                </div>
+                </>
               ) : null}
               <DateTimeField
                 label="最早派遣时间"
@@ -478,38 +475,32 @@ export function TaskEditor({
                   if (next.kind === "instant") set("availableAt", next.value);
                 }}
               />
-            </div>
+              {host()?.pickOpenPath ? (
+                <Button className="tasks-pick-directory" icon={FolderOpen} data-testid="task-pick-dir" onClick={() => void chooseLocalDir()}>
+                  {t.editor.pickDir}
+                </Button>
+              ) : null}
+              {newSession && model && model.efforts.length > 0 ? (
+                <Field label={t.editor.effort}>
+                  <Select aria-label={t.editor.effort} value={draft.effort ?? ""} onChange={(event) => set("effort", event.target.value || null)}>
+                    <option value="">{t.editor.effortDefault}</option>
+                    {model.efforts.map((effort) => (
+                      <option key={effort} value={effort}>
+                        {effort}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : null}
+              {newSession && canFast ? (
+                <label className="row">
+                  <input type="checkbox" checked={draft.fast} onChange={(event) => set("fast", event.target.checked)} />
+                  {t.editor.fast}
+                </label>
+              ) : null}
+            </fieldset>
           ) : null}
         </>
-      }
-      advanced={
-        draft.type === "agent" && (host()?.pickOpenPath || (newSession && model?.efforts.length) || canFast) ? (
-          <div className="tasks-execution-fields">
-            {host()?.pickOpenPath ? (
-              <Button icon={FolderOpen} data-testid="task-pick-dir" onClick={() => void chooseLocalDir()}>
-                {t.editor.pickDir}
-              </Button>
-            ) : null}
-            {newSession && model && model.efforts.length > 0 ? (
-              <Field label={t.editor.effort}>
-                <Select aria-label={t.editor.effort} value={draft.effort ?? ""} onChange={(event) => set("effort", event.target.value || null)}>
-                  <option value="">{t.editor.effortDefault}</option>
-                  {model.efforts.map((effort) => (
-                    <option key={effort} value={effort}>
-                      {effort}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            ) : null}
-            {newSession && canFast ? (
-              <label className="row">
-                <input type="checkbox" checked={draft.fast} onChange={(event) => set("fast", event.target.checked)} />
-                {t.editor.fast}
-              </label>
-            ) : null}
-          </div>
-        ) : undefined
       }
     />
   );

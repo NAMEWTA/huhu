@@ -168,10 +168,16 @@ async function toReview() {
 
 test("导入向导用分步条的四步：选择账单、核对账单、处理账单行、导入结果", async () => {
   await mountWizard();
-  const labels = Array.from(document.querySelectorAll(".hu-step-flow-label")).map((node) => node.textContent);
+  const labels = Array.from(document.querySelectorAll(".hu-step-flow-steps > li")).map((node) => node.textContent);
   expect(labels).toEqual(["1/4 选择账单", "2/4 核对账单", "3/4 处理账单行", "4/4 导入结果"]);
   expect(activePanel()?.getAttribute("data-step")).toBe("source");
+  const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  expect(fileInput.labels?.[0]?.textContent).toBe("账单文件");
+  expect(fileInput.tabIndex).toBe(0);
+  expect(activePanel()?.textContent).toContain("选择文件");
+  expect(activePanel()?.textContent).not.toContain("bill.csv");
   await chooseFile();
+  expect(activePanel()?.textContent?.match(/bill\.csv/g)).toEqual(["bill.csv"]);
   await click(button("预览账单"));
   await settle();
   expect(activePanel()?.getAttribute("data-step")).toBe("review");

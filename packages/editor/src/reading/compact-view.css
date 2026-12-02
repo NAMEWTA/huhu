@@ -63,4 +63,40 @@
       padding-inline: 1rem;
     }
   }
+
+  [class~="ok-root"].editor-ok-compact-view-article {
+    min-inline-size: 0;
+    background: transparent;
+  }
+
+  [class~="ok-root"].editor-ok-compact-view-article .editor-ok-compact-scroll {
+    block-size: auto;
+    overflow: visible;
+  }
+
+  [class~="ok-root"].editor-ok-compact-view-article :is(.editor-ok-compact-grid, .tiptap-editor, .editor-ok-compact-column, [class~="tiptap-editor-portal-content"]) {
+    block-size: auto;
+    --margin-width: 0px;
+  }
+
+  [class~="ok-root"].editor-ok-compact-view-article :is(.editor-ok-compact-paragraphs, .ProseMirror) {
+    block-size: auto;
+    min-block-size: 0;
+    margin-inline: 0;
+    padding: 0;
+    color: var(--huhu-ok-muted-text);
+    font: calc(var(--fs-body) * 15 / 14) / 1.8 var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+
+  [class~="ok-root"].editor-ok-compact-view-article :is(.editor-ok-compact-paragraphs, .ProseMirror) > p {
+    max-inline-size: 64ch;
+  }
+
+  [class~="ok-root"].editor-ok-compact-view-article .ProseMirror [data-testid="image-slot"] > img:not([hidden]) {
+    inline-size: 100%;
+    block-size: clamp(136px, 22dvh, 235px);
+    object-fit: cover;
+    object-position: center 53%;
+  }
 }

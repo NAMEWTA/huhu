@@ -44,6 +44,7 @@ const buttons = () => [...container.querySelectorAll<HTMLButtonElement>(".hu-mod
 test("移到回收站：取消在左，危险操作在右，没有永久删除警告", async () => {
   await act(() => root.render(<SystemDeleteDialog capability="notes.delete" entries={[{ path: "a.md", input: { id: "a" } }]} onClose={() => undefined} />));
   expect(buttons()).toEqual(["取消", "移到系统回收站"]);
+  expect(container.querySelector(".hu-modal-footer .hu-btn-ghost")?.textContent).toBe("取消");
   expect(container.textContent).not.toContain("此操作无法撤销");
 });
 
@@ -53,21 +54,32 @@ test("系统拒收后进入永久删除：仍是取消在左、永久删除在�
   await act(async () => container.querySelector<HTMLButtonElement>(".hu-btn-danger")!.click());
   expect(buttons()).toEqual(["取消", "永久删除"]);
   const warning = container.querySelector(".hu-field-error");
-  expect(warning?.textContent).toBe("此操作无法撤销");
+  expect(warning?.textContent).toBe("回收站不可用。此操作无法撤销。");
   expect(warning?.getAttribute("role")).toBe("alert");
   expect(document.activeElement?.textContent).toBe("取消");
 });
 
-const entries = [{ path: "Inbox/a.md", input: { id: "a", expectedVersion: "1" } }];
+const entries = [{ path: "Inbox/a.md", title: "想法甲", input: { id: "a", expectedVersion: "1" } }];
 const dialogEl = () => container.querySelector<HTMLDialogElement>("dialog")!;
 const danger = () => container.querySelector<HTMLButtonElement>(".hu-btn-danger")!;
 const cancelButton = () => [...container.querySelectorAll<HTMLButtonElement>(".hu-modal-footer button")][0]!;
+const targets = () => container.querySelector('[aria-label="删除对象"]')!;
 
-test("初始焦点固定在取消，名称与路径可见", async () => {
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} description="删除「想法甲」" onClose={() => undefined} />));
+test("初始焦点固定在取消，加粗显示原始标题", async () => {
+  const description = "此前转换生成的笔记、任务或档案会保留。";
+  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} description={description} onClose={() => undefined} />));
   expect(document.activeElement).toBe(cancelButton());
-  expect(container.querySelector("[aria-label=删除路径]")?.textContent).toBe("Inbox/a.md");
-  expect(container.textContent).toContain("删除「想法甲」");
+  expect(targets().querySelector("strong")?.textContent).toBe("想法甲");
+  expect(targets().textContent).toBe("想法甲");
+  expect(targets().querySelector("li")).toBeNull();
+  expect(container.textContent).toContain(description);
+});
+
+test("文件没有单独标题时显示完整路径以区分同名文件", async () => {
+  const paths = ["甲/同名.md", "乙/同名.md"];
+  await act(() => root.render(<SystemDeleteDialog capability="notes.delete" entries={paths.map((path) => ({ path, input: { path } }))} onClose={() => undefined} />));
+  expect([...targets().querySelectorAll("strong")].map((element) => element.textContent)).toEqual(paths);
+  expect(targets().querySelector("li")).toBeNull();
 });
 
 test("遮罩不会关闭，Esc 与取消保留记录且不写入", async () => {
@@ -119,7 +131,7 @@ test("失败保留对象、显示可读错误并可以重试，成功前不回�
   await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
   await act(async () => danger().click());
   expect(container.querySelector(".hu-field-error")?.textContent).toBe("对象版本已变化，请刷新后重试");
-  expect(container.querySelector("[aria-label=删除路径]")?.textContent).toBe("Inbox/a.md");
+  expect(targets().querySelector("strong")?.textContent).toBe("想法甲");
   expect(onRemoved).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   expect(danger().disabled).toBe(false);
@@ -141,8 +153,10 @@ test("拒收后二次确认：先不再写入，焦点回到取消；用户确�
   expect(onRemoved).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(cancelButton());
-  expect(container.querySelector(".hu-field-error")?.textContent).toBe("此操作无法撤销");
+  expect(container.querySelector(".hu-field-error")?.textContent).toBe("回收站不可用。此操作无法撤销。");
   expect(danger().textContent).toBe("永久删除");
+  expect(targets().querySelector("strong")?.textContent).toBe("想法甲");
+  expect(targets().querySelector("small")?.textContent).toBe("Inbox/a.md");
 
   fixture.call.mockResolvedValueOnce({ status: "removed", path: "Inbox/a.md" });
   await act(async () => danger().click());

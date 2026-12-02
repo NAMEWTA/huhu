@@ -21,6 +21,7 @@ const store = vi.hoisted(() => ({
   version: 0,
   listeners: new Set<() => void>(),
   rows: [] as unknown[],
+  pages: [] as { path: string }[],
   notify() {
     store.version++;
     for (const listener of store.listeners) listener();
@@ -59,7 +60,7 @@ vi.mock("@huhu/workbench", () => {
     store.listeners.add(listener);
     return () => store.listeners.delete(listener);
   };
-  const empty: Record<string, unknown> = { "vault.info": { readOnly: false }, "archives.types.list": [], "tasks.attention": [], "mail.outbox.list": { operations: [] } };
+  const empty: Record<string, unknown> = { "vault.info": { readOnly: false }, "archives.types.list": [], "tasks.attention": [], "mail.outbox.list": { operations: [] }, "vault.readBinary": { base64: "AA==" } };
   return {
     SystemDeleteDialog: () => null,
     requestOpenMailDelivery: vi.fn(),
@@ -68,7 +69,7 @@ vi.mock("@huhu/workbench", () => {
     useDiscoveredCapabilities: () => ({ data: [] }),
     useEngine: () => engine,
     useQueryClient: () => ({ invalidateQueries: () => store.notify() }),
-    useReferenceIndex: () => ({ pages: [], search: () => [] }),
+    useReferenceIndex: () => ({ pages: store.pages, search: () => [] }),
     useTaskAutomationViews: () => undefined,
     useCapability: (capability: string) => {
       useSyncExternalStore(subscribe, () => store.version);
@@ -119,6 +120,7 @@ beforeEach(() => {
     return { width, height: 600, top: 0, left: 0, right: width, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   store.rows = [row("c1", "第一条", "pending"), row("c2", "第二条", "pending"), row("c3", "第三条", "pending"), row("p1", "已整理的想法", "processed"), row("d1", "已归档的想法", "dismissed")];
+  store.pages = [];
   paneWidth = 1000;
   observers.clear();
   host = document.body.appendChild(document.createElement("div"));
@@ -160,6 +162,28 @@ test("opening a picture from a record hands Notes the record as its origin and t
   expect(target).toBe("附件/a.png");
   expect(literal).toBe(false);
   expect(origin).toMatchObject({ vaultId: "vault", backLabel: "返回收集记录" });
+});
+
+test("the pushed reader renders a standalone Vault image with its own file strip and keeps the thumbnail as the return trigger", async () => {
+  paneWidth = 420;
+  store.pages = [{ path: "附件/a.png" }, { path: "附件/b.jpg" }];
+  store.rows = [row("c1", "海岸笔记", "pending", "沿步道向下看。\n\n![[a.png|海岸线]]\n\n```md\n![[b.jpg]]\n```")];
+  await mount();
+  await click(host.querySelector('[data-testid="capture-item"]')!);
+  const attachment = host.querySelector<HTMLButtonElement>('.inbox-attachment[aria-label="打开关联图片 a.png"]')!;
+  expect(attachment.querySelector("img")?.getAttribute("alt")).toBe("海岸线");
+  expect(attachment.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,AA==");
+  expect(attachment.textContent).toContain("a.png");
+  expect(host.querySelectorAll(".inbox-attachment")).toHaveLength(1);
+  await click(attachment);
+  expect(requestOpenPath).toHaveBeenLastCalledWith("附件/a.png", false, expect.any(Object));
+
+  let returning!: Promise<HTMLImageElement | null>;
+  await act(async () => {
+    returning = originOfLastOpen().restore();
+  });
+  expect(await returning).toBe(attachment.querySelector("img"));
+  expect(document.activeElement).toBe(attachment);
 });
 
 test("opening something that is not a picture keeps the plain request without an origin", async () => {

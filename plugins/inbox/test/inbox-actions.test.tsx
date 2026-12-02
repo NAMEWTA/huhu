@@ -186,7 +186,8 @@ const byText = (text: string) => Array.from(host.querySelectorAll<HTMLButtonElem
 const click = (element: Element) => act(() => (element as HTMLElement).click());
 const clickAsync = (element: Element) => act(async () => (element as HTMLElement).click());
 const quick = () => host.querySelector<HTMLDialogElement>('[data-testid="quick-capture-dialog"]');
-const titleInput = () => quick()!.querySelector<HTMLInputElement>('input[aria-label="标题"]')!;
+const titleInput = () => quick()!.querySelector<HTMLInputElement>('input[name="title"]')!;
+const sourceSelect = (dialog: Element) => dialog.querySelector<HTMLSelectElement>('select[name="source"]')!;
 const typeInto = (input: HTMLInputElement | HTMLSelectElement, value: string) =>
   act(() => {
     const proto = input instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -200,7 +201,10 @@ test("new opens as a centred dialog with the first field focused; an empty title
   await mount();
   click(byLabel("新建收集条目"));
   expect(quick()?.hasAttribute("open")).toBe(true);
+  expect(quick()?.classList.contains("hu-modal-compact")).toBe(true);
+  expect(quick()?.querySelector(".hu-modal-head p")).toBeNull();
   expect(document.activeElement).toBe(titleInput());
+  expect(titleInput().labels?.item(0)?.textContent).toBe("标题");
   click(byText("收进收件箱"));
   expect(quick()?.textContent).toContain("请输入标题");
   expect(document.activeElement).toBe(titleInput());
@@ -212,13 +216,13 @@ test("closing, Esc and a press on the backdrop only fold the dialog; the draft c
   for (const close of [() => click(byText("关闭（保留草稿）")), () => cancelEvent(quick()!), () => outsidePress(quick()!)]) {
     click(byLabel("新建收集条目"));
     typeInto(titleInput(), "半截想法");
-    typeInto(quick()!.querySelector<HTMLSelectElement>("select[aria-label=来源]")!, "homecli");
+    typeInto(sourceSelect(quick()!), "homecli");
     close();
     expect(quick()).toBeNull();
     expect(store.captures).toHaveLength(0);
     click(byLabel("新建收集条目"));
     expect(titleInput().value).toBe("半截想法");
-    expect(quick()!.querySelector<HTMLSelectElement>("select[aria-label=来源]")!.value).toBe("homecli");
+    expect(sourceSelect(quick()!).value).toBe("homecli");
     close();
   }
 });
@@ -246,7 +250,6 @@ test("a read-only vault disables every write entry", async () => {
   store.readOnly = true;
   await mount();
   expect(byLabel("新建收集条目").disabled).toBe(true);
-  expect(byText("快速捕获").disabled).toBe(true);
   expect(host.querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!.disabled).toBe(true);
   expect(host.querySelector<HTMLInputElement>('input[aria-label="快速捕获想法"]')!.disabled).toBe(true);
 });
@@ -254,9 +257,12 @@ test("a read-only vault disables every write entry", async () => {
 test("the filter applies only on 应用筛选; cancel and Esc drop the pending change", async () => {
   await mount();
   const filter = () => host.querySelector<HTMLDialogElement>('[data-testid="inbox-filter-dialog"]');
-  const source = () => filter()!.querySelector<HTMLSelectElement>("select[aria-label=来源]")!;
+  const source = () => sourceSelect(filter()!);
   click(byLabel("筛选"));
   expect(filter()?.hasAttribute("open")).toBe(true);
+  expect(filter()?.classList.contains("hu-modal-compact")).toBe(true);
+  expect(filter()?.querySelector(".hu-modal-head p")).toBeNull();
+  expect(source().labels?.item(0)?.textContent).toBe("来源");
   expect(document.activeElement).toBe(source());
   typeInto(source(), "homecli");
   click(byText("取消"));
@@ -302,11 +308,15 @@ test("a filter without matches shows the empty state and keeps the filter entry"
 test("every row offers the same delete through its … button, named after the record", async () => {
   await mount();
   const first = rows()[0]!;
-  expect(first.closest(".hu-swipe-row")).not.toBeNull();
+  const swipeRow = first.closest(".hu-swipe-row")!;
+  const record = first.querySelector('[data-testid="capture-item"]')!;
+  expect(record.getAttribute("aria-current")).toBe("true");
   expect(byLabel("第三条的操作")).toBeTruthy();
   expect(byLabel("删除 第三条")).toBeTruthy();
   click(byLabel("第三条的操作"));
   expect(document.activeElement).toBe(byLabel("删除 第三条"));
+  expect(swipeRow.hasAttribute("data-open")).toBe(true);
+  expect(record.getAttribute("aria-current")).toBe("true");
   click(byLabel("删除 第三条"));
   expect(host.querySelector("[data-testid=delete-path]")?.textContent).toBe("Inbox/c3.md");
 });

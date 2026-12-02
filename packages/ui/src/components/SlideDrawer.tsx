@@ -23,6 +23,8 @@ export interface SlideDrawerProps {
   className?: string;
   testId?: string;
   closeLabel?: string;
+  /** Keep session-backed content mounted in the closed native dialog. */
+  keepMounted?: boolean;
 }
 
 interface DrawerHandle {
@@ -49,7 +51,7 @@ const isUnfocused = (active: Element | null, within: HTMLElement) => !active || 
  * It slides in over the enter token and out over the exit token, and lands in the final state at once when
  * motion is reduced, including when the preference flips mid-flight.
  */
-export function SlideDrawer({ open, onClose, onClosed, title, description, side = "left", children, footer, initialFocusRef, returnFocusRef, busy = false, className, testId, closeLabel = "关闭" }: SlideDrawerProps) {
+export function SlideDrawer({ open, onClose, onClosed, title, description, side = "left", children, footer, initialFocusRef, returnFocusRef, busy = false, className, testId, closeLabel = "关闭", keepMounted = false }: SlideDrawerProps) {
   const { reduced } = useMotionPolicy();
   const paneActive = useCrossfadePaneActive();
   const parentActive = useContext(NativeDialogActive);
@@ -179,7 +181,7 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
     return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
   };
 
-  if (!open && !present) return null;
+  if (!open && !present && !keepMounted) return null;
   return (
     <dialog
       ref={dialogRef}

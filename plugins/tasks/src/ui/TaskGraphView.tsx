@@ -1,14 +1,13 @@
-// 文件夹的关系图：节点由 ELK（worker）排版，依赖画成曲线；React Flow 负责平移缩放。
+// 文件夹的关系图：ELK worker 排列节点和连线，React Flow 负责平移缩放。
 // 选节点高亮经过它的整条链并打开同一个详情；「连线」依次选前置与后续；点线或用键盘面板删除前先确认。
 // 本文件、graph-layout.ts 和 task-graph.css 是 @xyflow/react 与 elkjs 唯一的入口，只经 React.lazy 在打开关系图时加载。
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, Dialog, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
+import { Banner, Button, Dialog, IconButton, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { Background, BackgroundVariant, BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type EdgeProps, type Node, type NodeHandle, type NodeProps, type Viewport } from "@xyflow/react";
-import { Check, Clock, Folder, Link } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, CheckCheck, GitBranch, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { wouldCreateCycle, type DependencyEdge, type DependencyIndex } from "../shared/dependency-index.js";
 import { useDependencyEdit } from "./dependency-edit.js";
-import { relativeDay } from "./format.js";
 import { layout, type Layout } from "./graph-layout.js";
 import { edgeKey, lineage, nodeSize, sceneOf, widest, type Size } from "./graph-scene.js";
 import { t } from "./i18n.js";
@@ -23,7 +22,7 @@ const PAN_MS = 300;
 
 function frameGraph(width: number, height: number, graph: Size, minZoom: number): Viewport {
   const zoom = Math.max(minZoom, Math.min(1, width / graph.width, height / graph.height));
-  return { x: Math.max(0, (width - graph.width * zoom) / 2), y: Math.max(0, (height - graph.height * zoom) / 2), zoom };
+  return { x: 0, y: 0, zoom };
 }
 
 export interface TaskGraphViewProps {
@@ -34,7 +33,6 @@ export interface TaskGraphViewProps {
   /** 横排（桌面与 ≥680 的容器）或竖排（更窄）。 */
   across: boolean;
   writable: boolean;
-  today: string;
   onOpen(task: TaskDto): void;
   /** 关系写入后（成功或失败）重读任务，让图、列表和详情回到同一份数据。 */
   onChanged(): void | Promise<void>;
@@ -53,7 +51,7 @@ interface NodeData extends Record<string, unknown> {
   onClick(): void;
 }
 type TaskNode = Node<NodeData, "task">;
-type DepEdge = FlowEdge<{ d: string; marker: string }, "dep">;
+type DepEdge = FlowEdge<{ d: string }, "dep">;
 const nodeTypes = { task: TaskNodeView };
 const edgeTypes = { dep: DepEdgeView };
 
@@ -65,13 +63,12 @@ export default function TaskGraphView(props: TaskGraphViewProps) {
   );
 }
 
-function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, today, onOpen, onChanged }: TaskGraphViewProps) {
+function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, onOpen, onChanged }: TaskGraphViewProps) {
   const flow = useReactFlow();
   const active = useCrossfadePaneActive();
   const { reduced } = useMotionPolicy();
-  const arrows = useId();
   const wrap = useRef<HTMLDivElement>(null);
-  const placed = useRef(false);
+  const placedAcross = useRef<boolean | null>(null);
   const pan = useRef<{ target: Viewport; endsAt: number } | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const unlinkRequest = useRef<symbol | null>(null);
@@ -88,7 +85,8 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
     open: boolean;
   } | null>(null);
   const [layoutAttempt, setLayoutAttempt] = useState(0);
-  const [laid, setLaid] = useState<Layout | null>(null);
+  const [latestLayout, setLatestLayout] = useState<{ across: boolean; graph: Layout } | null>(null);
+  const laid = latestLayout?.across === across ? latestLayout.graph : null;
   const [layoutError, setLayoutError] = useState("");
   const edits = useDependencyEdit(onChanged);
 
@@ -96,7 +94,7 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
   const inScene = (id: string | null): id is string => id !== null && scene.tasks.some((task) => task.id === id);
   const ids = scene.tasks.map((task) => task.id).sort();
   const sorted = [...scene.edges].sort((a, b) => (edgeKey(a) < edgeKey(b) ? -1 : 1));
-  const node = nodeSize(across, widest(ids, sorted), wrap.current?.clientWidth || FALLBACK_WIDTH);
+  const node = { width: across ? 150 : Math.min(116, nodeSize(false, widest(ids, sorted), wrap.current?.clientWidth || FALLBACK_WIDTH).width), height: 54 };
 
   // 只有形状变了才重新排版：标题、状态或列表顺序变化不触发。
   const shape = JSON.stringify([ids, sorted, node, across]);
@@ -108,22 +106,24 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
     void layout(list, links, size, wide, controller.signal).then(
       (next) => {
         if (controller.signal.aborted) return;
-        const element = wrap.current;
-        if (!placed.current && element?.clientWidth && element.clientHeight) {
-          // 首屏：能放下就居中，放不下从最前面的节点开始；缩小不低于 MIN_START_ZOOM。
-          placed.current = true;
-          void flow.setViewport(frameGraph(element.clientWidth, element.clientHeight, next, MIN_START_ZOOM), { duration: 0 });
-        }
-        setLaid(next);
+        setLatestLayout({ across: wide, graph: next });
       },
       (cause: unknown) => {
         if (!controller.signal.aborted) setLayoutError(cause instanceof Error ? cause.message : String(cause));
       },
     );
     return () => controller.abort();
-  }, [shape, flow, layoutAttempt]);
+  }, [shape, layoutAttempt]);
 
   const linking = connect !== null;
+
+  useLayoutEffect(() => {
+    const element = wrap.current;
+    if (!active || !surfaceActive || !laid || placedAcross.current === across || !element?.clientWidth || !element.clientHeight) return;
+    placedAcross.current = across;
+    pan.current = null;
+    void flow.setViewport(frameGraph(element.clientWidth, element.clientHeight, laid, MIN_START_ZOOM), { duration: 0 });
+  }, [active, surfaceActive, across, laid, flow]);
 
   // 详情挤窄画布后，连线需要看到前置和后续。图或画布尺寸变化时重新取景，点选前置不会重置平移。
   useLayoutEffect(() => {
@@ -263,19 +263,7 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
     if (!at || !laid) continue;
     const outside = scene.outside.has(task.id);
     const state: NodeState = task.status === "completed" ? "done" : task.readiness === "ready" ? "ready" : "wait";
-    const waitingOn = (index.before.get(task.id) ?? []).filter((id) => index.byId.get(id)?.status === "open").length;
-    // 一行能放下的：跨夹节点写分类路径，其余依次是完成状态、截止、等待数、可做。
-    const meta = outside
-      ? task.folderPath.join(" / ") || t.folderRoot
-      : state === "done"
-        ? t.graph.done
-        : task.due
-          ? relativeDay(task.due, today)
-          : state === "wait"
-            ? waitingOn > 0
-              ? t.waitingFor(waitingOn)
-              : t.graph.waiting
-            : t.graph.ready;
+    const meta = outside ? task.folderPath.join(" / ") || t.folderRoot : state === "done" ? t.graph.done : state === "wait" ? t.graph.waiting : t.graph.ready;
     const label = connect ? (source ? t.graph.asAfter(task.title) : t.graph.asBefore(task.title)) : t.openTask(task.title);
     nodes.push({
       id: task.id,
@@ -290,7 +278,7 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
     const d = laid?.paths.get(edgeKey(edge));
     if (!d) return [];
     const on = lit(edge);
-    return [{ id: edgeKey(edge), source: edge[0], target: edge[1], type: "dep", className: on ? "is-lit" : chain ? "is-dim" : "", data: { d, marker: `url(#${arrows}${on ? "-lit" : ""})` } }];
+    return [{ id: edgeKey(edge), source: edge[0], target: edge[1], type: "dep", className: on ? "is-lit" : chain ? "is-dim" : "", data: { d } }];
   });
 
   const from = source ? index.byId.get(source) : undefined;
@@ -298,14 +286,14 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
   return (
     <div className="tasks-graph" data-testid="task-graph" data-reduced-motion={reduced ? "" : undefined} data-direction={across ? "across" : "down"} role="group" aria-label={t.graph.label}>
       <div className="tasks-graph-tools">
-        <Button {...(done && { icon: Check })} className="tasks-graph-chip" aria-pressed={done} data-testid="graph-done-toggle" onClick={() => setDone((value) => !value)}>
-          {t.graph.showDone}
-        </Button>
         {writable ? (
-          <Button icon={connect ? Check : Link} className="tasks-graph-chip" aria-pressed={connect !== null} data-testid="graph-connect-toggle" onClick={toggleConnect}>
+          <Button variant="ghost" icon={linking ? Check : GitBranch} className="tasks-graph-chip" aria-pressed={linking} data-testid="graph-connect-toggle" onClick={toggleConnect}>
             {connect ? t.graph.endConnect : t.graph.connect}
           </Button>
         ) : null}
+        <Button variant="ghost" icon={CheckCheck} className="tasks-graph-chip" aria-pressed={done} data-testid="graph-done-toggle" onClick={() => setDone((value) => !value)}>
+          {done ? "隐藏已完成" : t.graph.showDone}
+        </Button>
       </div>
       {notice ? (
         <Banner tone="danger" data-testid="graph-notice">
@@ -330,27 +318,13 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
           {from ? t.graph.pickAfter(from.title) : t.graph.pickBefore}
         </p>
       ) : null}
-      <div className="tasks-graph-wrap" ref={wrap}>
+      <div className="tasks-graph-wrap" ref={wrap} hidden={scene.tasks.length === 0} style={laid ? ({ "--tasks-graph-height": `${laid.height}px` } as CSSProperties) : undefined}>
         {scene.tasks.length > 0 && !laid && !layoutError ? (
           <p className="tasks-graph-banner" role="status">
             {t.graph.loading}
           </p>
         ) : null}
-        <svg className="tasks-graph-defs" aria-hidden="true">
-          <defs>
-            <marker id={arrows} className="tasks-graph-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M1 1.5L8 5 1 8.5" />
-            </marker>
-            <marker id={`${arrows}-lit`} className="tasks-graph-arrow-lit" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M1 1.5L8 5 1 8.5" />
-            </marker>
-          </defs>
-        </svg>
-        {scene.tasks.length === 0 ? (
-          <p className="tasks-empty" data-testid="graph-empty">
-            {t.graph.empty}
-          </p>
-        ) : (
+        {scene.tasks.length > 0 ? (
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -370,11 +344,31 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
             maxZoom={2.5}
             proOptions={{ hideAttribution: true }}
           >
-            <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="var(--line-strong)" />
+            <Background variant={BackgroundVariant.Dots} gap={15} size={0.8} color="var(--line-strong)" />
           </ReactFlow>
-        )}
+        ) : null}
       </div>
-      <GraphKeys key={selected?.id} index={index} selected={selected} candidates={scene.tasks} writable={writable} busy={edits.busy} onLink={(beforeId, afterId) => void link(beforeId, afterId)} onUnlink={requestUnlink} />
+      {scene.tasks.length === 0 ? (
+        <p className="tasks-empty" data-testid="graph-empty">
+          {t.graph.empty}
+        </p>
+      ) : null}
+      {scene.edges.length > 0 ? (
+        <details className="tasks-graph-relations" data-testid="graph-relations">
+          <summary>查看连线（{scene.edges.length}）</summary>
+          <ul>
+            {scene.edges.map(([before, after]) => (
+              <li key={edgeKey([before, after])}>
+                <span>
+                  {title(before)} → {title(after)}
+                </span>
+                {writable && !index.byId.get(after)?.readOnly ? <IconButton icon={X} label={`移除连线 ${title(before)} → ${title(after)}`} disabled={edits.busy} onClick={() => requestUnlink(before, after)} /> : null}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {selected ? <GraphKeys key={selected.id} index={index} selected={selected} candidates={scene.tasks} writable={writable} busy={edits.busy} onLink={(beforeId, afterId) => void link(beforeId, afterId)} onUnlink={requestUnlink} /> : null}
       {unlinking ? (
         <Dialog
           open={active && surfaceActive && unlinking.open}
@@ -427,20 +421,13 @@ function GraphKeys({
   onUnlink,
 }: {
   index: DependencyIndex<TaskDto>;
-  selected: TaskDto | undefined;
+  selected: TaskDto;
   candidates: readonly TaskDto[];
   writable: boolean;
   busy: boolean;
   onLink(beforeId: string, afterId: string): void;
   onUnlink(beforeId: string, afterId: string): void;
 }) {
-  if (!selected) {
-    return (
-      <section className="tasks-graph-keys" aria-label={t.graph.keys.label} data-testid="graph-keys">
-        <p>{t.graph.keys.hint}</p>
-      </section>
-    );
-  }
   const prerequisites = (index.before.get(selected.id) ?? []).filter((id) => index.byId.has(id));
   const dependents = index.after.get(selected.id) ?? [];
   const options = (taken: readonly string[]) => candidates.filter((task) => task.id !== selected.id && !task.readOnly && !taken.includes(task.id));
@@ -522,10 +509,7 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
         onClick={data.onClick}
       >
         <span className="tasks-gnode-title">{data.task.title}</span>
-        <span className="tasks-gnode-meta">
-          {data.outside ? <Folder size={12} aria-hidden /> : data.state === "done" ? <Check size={12} aria-hidden /> : <Clock size={12} aria-hidden />}
-          <span className="tasks-truncate">{data.meta}</span>
-        </span>
+        <span className="tasks-gnode-meta tasks-truncate">{data.meta}</span>
       </button>
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
     </>
@@ -533,5 +517,5 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
 }
 
 function DepEdgeView({ data }: EdgeProps<DepEdge>) {
-  return <BaseEdge path={data!.d} markerEnd={data!.marker} interactionWidth={18} />;
+  return <BaseEdge path={data!.d} interactionWidth={18} />;
 }

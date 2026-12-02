@@ -308,7 +308,7 @@ it("cancels an in-flight verification when the dialog is closed", async () => {
   await click("验证并继续");
   const [test] = callsOf("mail.accounts.testConnection");
   expect(test!.signal?.aborted).toBe(false);
-  await click("取消");
+  await act(async () => document.querySelector<HTMLButtonElement>('dialog button[aria-label="关闭"]')!.click());
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(test!.signal?.aborted).toBe(true);
   expect(callsOf("mail.accounts.save")).toHaveLength(0);
@@ -321,7 +321,7 @@ it("releases a verified but unsaved setup when the dialog is closed", async () =
   await click("下一步");
   await click("验证并继续");
   await waitFor(() => expect(active()).toBe("folders"));
-  await click("取消");
+  await act(async () => document.querySelector<HTMLButtonElement>('dialog button[aria-label="关闭"]')!.click());
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(callsOf("mail.accounts.cancelSetup").map((call) => call.input)).toEqual([{ setupId: "setup-1" }]);
   expect(onSaved).not.toHaveBeenCalled();

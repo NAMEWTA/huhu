@@ -37,6 +37,7 @@ type Rail = NonNullable<ReturnType<typeof useRail>>;
 
 /** 左侧是轨道（实心圆点=可做、虚线=等待，线连到后续），每行固定 64px 与轨道对齐。无轨道时只留一道空的左边距。 */
 export function RailList({ tasks, rail, ctx }: { tasks: readonly TaskDto[]; rail: Rail | null; ctx: RowContext }) {
+  if (ctx.selection) return tasks.map((task) => <TaskRow key={task.id} task={task} ctx={ctx} showPath={false} />);
   const layout = rail ?? { ...plainRail, x: () => plainRail.x, paths: [], height: 0 };
   return (
     <div className="tasks-rail-list" data-testid="task-rail-list" data-rail={rail ? "lines" : "plain"} style={{ "--gutter": `${layout.gutter}px` } as CSSProperties}>

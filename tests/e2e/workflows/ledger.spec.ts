@@ -166,7 +166,7 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     await pane.getByRole("button", { name: "应用处理" }).click();
     await expect(pane.getByRole("status")).toContainText("1 跳过");
     await pane.getByRole("button", { name: "返回修改文件来源" }).click();
-    await expect(pane.getByRole("heading", { name: "选择账单" })).toBeFocused();
+    await expect(pane.getByRole("combobox", { name: "账单来源", exact: true })).toBeFocused();
     await pane.getByRole("button", { name: "返回核对" }).click();
     await expect(pane.getByRole("status")).toContainText("1 跳过");
     const checked = pane.getByRole("checkbox", { name: "导入第 4 行" });

@@ -68,7 +68,7 @@ async function waitFor(assert: () => void) {
   });
 }
 
-async function mount(options: { access?: Promise<Response>; read?: Promise<Response>; firstWrite?: Promise<Response>; accounts?: MailAccount[]; keepMailMounted?: boolean; failDraftSave?: () => boolean } = {}) {
+async function mount(options: { access?: Promise<Response>; read?: Promise<Response>; firstWrite?: Promise<Response>; accounts?: MailAccount[]; desktop?: boolean; keepMailMounted?: boolean; failDraftSave?: () => boolean } = {}) {
   const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
   const writes: Partial<Settings["mail"]>[] = [];
   let stored = defaults;
@@ -121,7 +121,7 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
   const render = (active: boolean) =>
     act(() =>
       root.render(
-        <EngineProvider endpoint={endpoint}>
+        <EngineProvider endpoint={options.desktop ? { ...endpoint, token: "mail-test-token" } : endpoint}>
           <Workspace active={active} />
         </EngineProvider>,
       ),
@@ -129,7 +129,7 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
   await render(true);
   const separator = () => container.querySelector<HTMLElement>('[role="separator"][aria-label="调整账号栏宽度"]');
   await waitFor(() => expect(container.querySelector(options.accounts?.length === 0 ? "[data-testid=mail-no-accounts]" : "[data-mail-account]")).not.toBeNull());
-  if (!options.access) {
+  if (!options.access && options.accounts?.length !== 0) {
     const compose = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "写信");
     await waitFor(() => expect(compose?.disabled).toBe(false));
   }
@@ -141,14 +141,12 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
   return { ui, writes, width, resize, render, cache: () => cache! };
 }
 
-it("keeps the account, conversation and reading columns when the Vault has no mailboxes", async () => {
-  await mount({ accounts: [] });
-  expect(container.querySelector(".hu-mail-account-sidebar")?.textContent).toContain("还没有邮箱");
-  expect(container.querySelector(".hu-mail-conversation-list [data-testid=mail-no-accounts]")?.textContent).toContain("添加第一个邮箱");
-  const reading = container.querySelector(".hu-mail-reading-empty")?.textContent;
-  expect(reading).toContain("添加邮箱后，在这里阅读和回复邮件");
-  expect(reading).not.toContain("选择一段对话");
-  expect(container.querySelector('[aria-label="邮件工作区"]')).toBeNull();
+it("shows a single account empty state when the Vault has no mailboxes", async () => {
+  await mount({ accounts: [], desktop: true });
+  const empty = () => container.querySelector("[data-testid=mail-no-accounts]")!;
+  expect(empty().textContent).toContain("还没有邮箱账户");
+  await waitFor(() => expect(empty().querySelector("[data-mail-add-account]")?.textContent).toBe("添加第一个邮箱"));
+  expect(container.querySelector(".hu-mail-account-columns, .hu-mail-conversation-list, .hu-mail-reading-empty")).toBeNull();
 });
 
 it("collapses Cc and Bcc in the composer until the toggle opens them", async () => {

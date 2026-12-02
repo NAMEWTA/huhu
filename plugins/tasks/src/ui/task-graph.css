@@ -8,13 +8,19 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+    overflow: auto;
+    padding: 0 clamp(14px, 3%, 32px) 42px;
   }
   .tasks-graph-tools {
     display: flex;
     flex: none;
-    gap: var(--space-2);
-    padding: var(--space-3) clamp(14px, 3%, 32px) var(--space-2);
-    overflow-x: auto;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    padding-block: var(--space-2) 0;
+  }
+  .tasks-graph-chip {
+    min-block-size: 28px;
+    padding: 4px 7px;
   }
   .tasks-graph-chip[aria-pressed="true"] {
     background: var(--accent-soft);
@@ -23,31 +29,17 @@
   }
   .tasks-graph > .hu-banner {
     flex: none;
-    margin: 0 clamp(14px, 3%, 32px) var(--space-2);
+    margin: 0 0 var(--space-2);
   }
   .tasks-graph-wrap {
     position: relative;
-    flex: 1;
-    min-height: 280px;
+    flex: none;
+    block-size: min(calc(var(--tasks-graph-height, 84px) + 2px), 26rem);
+    margin-block: var(--space-2);
     overflow: hidden;
-    border-block: 1px solid var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
     background: var(--bg);
-  }
-  .tasks-graph-defs {
-    position: absolute;
-    inline-size: 0;
-    block-size: 0;
-  }
-  .tasks-graph-arrow path,
-  .tasks-graph-arrow-lit path {
-    fill: none;
-    stroke: var(--line-strong);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .tasks-graph-arrow-lit path {
-    stroke: var(--accent-strong);
   }
   .tasks-graph-banner {
     inline-size: fit-content;
@@ -78,12 +70,12 @@
   }
   .tasks-graph .react-flow__edge-path {
     fill: none;
-    stroke: var(--line-strong);
-    stroke-width: 1.6;
+    stroke: var(--success-text);
+    stroke-width: 1.7;
   }
   .tasks-graph .react-flow__edge.is-lit .react-flow__edge-path {
     stroke: var(--accent-strong);
-    stroke-width: 2.2;
+    stroke-width: 1.75;
   }
   .tasks-graph .react-flow__edge.is-dim {
     opacity: 0.2;
@@ -96,7 +88,7 @@
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    padding: 8px 12px;
+    padding: 5px 8px;
     overflow: hidden;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-card);
@@ -111,19 +103,14 @@
     transition: opacity 0.2s;
   }
   .tasks-gnode.is-ready {
-    border-color: transparent;
-    background: var(--accent-soft);
-    color: var(--accent-text);
+    border-color: var(--success-text);
+    background: var(--success-bg);
   }
   .tasks-gnode.is-wait {
-    border-style: dashed;
-    background: var(--muted-bg);
-    color: var(--muted);
+    background: var(--panel);
   }
   .tasks-gnode.is-done {
-    border-color: transparent;
-    background: var(--muted-bg);
-    color: var(--faint);
+    color: var(--muted);
   }
   .tasks-gnode.is-done .tasks-gnode-title {
     text-decoration: line-through;
@@ -142,7 +129,7 @@
     outline-offset: 2px;
   }
   .tasks-gnode.is-dim {
-    opacity: 0.28;
+    opacity: 0.45;
   }
   .tasks-gnode:focus-visible {
     outline: 2px solid var(--focus);
@@ -158,21 +145,37 @@
     -webkit-line-clamp: 2;
   }
   .tasks-gnode-meta {
+    max-inline-size: 100%;
+    color: var(--muted);
+    font-size: max(11px, calc(var(--fs-meta) - 1px));
+  }
+  .tasks-graph-relations {
+    flex: none;
+    font-size: var(--fs-meta);
+  }
+  .tasks-graph-relations > summary {
+    cursor: pointer;
+    inline-size: fit-content;
+    min-block-size: 24px;
+  }
+  .tasks-graph-relations > ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tasks-graph-relations li {
     display: flex;
     align-items: center;
-    gap: 3px;
-    min-width: 0;
-    font-size: var(--fs-meta);
-    white-space: nowrap;
-    opacity: 0.85;
+    justify-content: space-between;
+    gap: var(--space-1);
+    padding: 4px 8px;
+    overflow-wrap: anywhere;
   }
   .tasks-graph-keys {
     display: grid;
     flex: none;
     gap: var(--space-2);
-    max-block-size: 40%;
-    padding: var(--space-3) clamp(14px, 3%, 32px);
-    overflow: auto;
+    padding-block: var(--space-3);
     font-size: var(--fs-meta);
   }
   .tasks-graph-keys p,
@@ -223,10 +226,5 @@
   }
   .tasks-graph-endpoints span {
     color: var(--muted);
-  }
-  @container tasks (max-width: 679px) {
-    .tasks-graph-wrap {
-      min-height: 240px;
-    }
   }
 }
