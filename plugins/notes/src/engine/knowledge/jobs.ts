@@ -403,10 +403,12 @@ export function registerKnowledgeJobs(
     const saved = readKnowledgeRecord(snapshot, resultPath(row.occurrenceId), resultRecord)?.data;
     const processed = maintenance.work.result(snapshot, row.occurrenceId);
     const input = run.input.safeParse(row.frozenInput?.input);
-    const active = row.state === "scheduled" || row.state === "accepted" || row.state === "running";
-    const state = active
-      ? ({ scheduled: "pending", accepted: "pending", running: "running" } as const)[row.state]
-      : (processed?.state ?? saved?.state ?? ({ completed: "no-op", cancelled: "cancelled", failed: "dead-letter", blocked: "blocked", unknown: "retry" } as const)[row.state]);
+    const state =
+      row.state === "scheduled" || row.state === "accepted"
+        ? "pending"
+        : row.state === "running"
+          ? "running"
+          : (processed?.state ?? saved?.state ?? ({ completed: "no-op", cancelled: "cancelled", failed: "dead-letter", blocked: "blocked", unknown: "retry" } as const)[row.state]);
     const sourceId = input.success && input.data.sourceIds?.length === 1 ? input.data.sourceIds[0] : undefined;
     return {
       jobId: row.occurrenceId.replace(/^periodic-/, "job-"),
