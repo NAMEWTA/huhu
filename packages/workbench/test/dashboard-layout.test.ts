@@ -1,6 +1,6 @@
 import { DashboardBoardSchema, defaultDashboardBoard, kernelHomeWidgets } from "@huhu/contracts";
 import { describe, expect, it } from "vitest";
-import { movePlacement, orderPlacements, placementAnnouncement, reorderPlacement, resizePlacement, samePlacement, type Placement } from "../src/home/dashboard-layout.js";
+import { movePlacement, orderPlacements, placementAnnouncement, reorderPlacements, resizePlacement, samePlacement, type Placement } from "../src/home/dashboard-layout.js";
 
 const focus: Placement = { instanceId: "focus", x: 0, y: 0, w: 3, h: 2 };
 const tasks: Placement = { instanceId: "tasks", x: 3, y: 2, w: 3, h: 3 };
@@ -37,7 +37,7 @@ describe("Dashboard grid geometry", () => {
   });
 
   it("keeps narrow reordering and size changes in the same grid coordinates", () => {
-    const reordered = reorderPlacement(original, tasks.instanceId, -1)!;
+    const reordered = reorderPlacements(original, [tasks.instanceId, focus.instanceId, activity.instanceId])!;
     const updated = resizePlacement(reordered, { ...reordered[0]!, h: 4 }, limits, true)!;
     expect(orderPlacements(updated)).toEqual([
       { ...tasks, x: 0, y: 0, h: 4 },
@@ -45,6 +45,18 @@ describe("Dashboard grid geometry", () => {
       { ...activity, y: 4 },
     ]);
     expect(placementAnnouncement("我的任务", updated[0]!)).toBe("我的任务，第 1 列，第 1 行，3 × 4。");
+  });
+
+  it("packs a proposed single-column order and rejects an incomplete proposal", () => {
+    expect(reorderPlacements(original, ["activity", "focus", "tasks"])).toEqual([
+      { ...activity, x: 0, y: 0 },
+      { ...focus, x: 3, y: 0 },
+      { ...tasks, x: 0, y: 3 },
+    ]);
+    expect(reorderPlacements(original, ["tasks", "focus"])).toBeUndefined();
+    expect(reorderPlacements(original, ["tasks", "tasks", "focus"])).toBeUndefined();
+    expect(reorderPlacements(original, ["tasks", "focus", "missing"])).toBeUndefined();
+    expect(original).toEqual([focus, tasks, activity]);
   });
 
   it("honours widget and board size limits for keyboard resizing", () => {

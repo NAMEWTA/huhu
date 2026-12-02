@@ -250,10 +250,6 @@
     block-size: 24px;
   }
 
-  .hu-dashboard-canvas[data-dashboard-narrow] .hu-dashboard-drag {
-    cursor: default;
-  }
-
   .hu-dashboard-grid .react-grid-item > .react-resizable-handle::after {
     border-color: var(--muted);
   }
@@ -318,6 +314,55 @@
     margin: 0;
   }
 
+  /* 翻卡：两个面叠在同一格，沿 Y 轴转 180°。触发器与添加/恢复操作在转动区之外，所以焦点位置不随翻转变化。 */
+  .hu-dashboard-flip {
+    display: grid;
+    flex: 1;
+    perspective: 800px;
+  }
+
+  .hu-dashboard-flip-inner {
+    display: grid;
+    transform-style: preserve-3d;
+  }
+
+  .hu-dashboard-flip-face {
+    display: flex;
+    grid-area: 1 / 1;
+    flex-direction: column;
+    gap: 8px;
+    min-inline-size: 0;
+    backface-visibility: hidden;
+  }
+
+  .hu-dashboard-flip-back {
+    background: var(--accent-soft);
+    transform: rotateY(180deg);
+  }
+
+  .hu-dashboard-flip-trigger {
+    margin-inline-end: auto;
+  }
+
+  .hu-dashboard-catalog-card[data-flipped] .hu-dashboard-flip-inner {
+    transform: rotateY(180deg);
+  }
+
+  /* 中途再次点击时，过渡从当前角度反向，不会等到转完。 */
+  .hu-dashboard-catalog-card:not([data-reduced]) .hu-dashboard-flip-inner {
+    transition: transform var(--motion-move) var(--ease-out);
+  }
+
+  /* 系统或工作台减少动效：不旋转，直接显示当前面。 */
+  .hu-dashboard-catalog-card[data-reduced] .hu-dashboard-flip-inner,
+  .hu-dashboard-catalog-card[data-reduced] .hu-dashboard-flip-back {
+    transform: none;
+  }
+
+  .hu-dashboard-catalog-card[data-reduced] .hu-dashboard-flip-face[inert] {
+    visibility: hidden;
+  }
+
   .hu-dashboard-catalog-card small,
   .hu-dashboard-catalog-size {
     color: var(--muted);
@@ -334,6 +379,11 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  .hu-dashboard-tile[data-sortable-lifted] {
+    border-radius: var(--radius-card);
+    background: var(--panel);
   }
 
   .hu-dashboard-canvas[data-dashboard-narrow] .react-grid-placeholder {
