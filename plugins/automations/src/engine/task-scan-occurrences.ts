@@ -48,6 +48,7 @@ type Stored = { occurrence: Occurrence; version: string };
 type Acceptance = Awaited<ReturnType<TaskRuleDispatch["acceptRule"]>>;
 type ManualIntent = { ruleId: string; expectedVersion: string; intentId: string };
 type ScanTrigger = { ruleId: string; at: string | null; assertCurrent?: () => void };
+type ScanTargetEvidence = Awaited<ReturnType<AutomationsService["prepareTaskScanTargets"]>>;
 
 function digest(parts: readonly string[]): string {
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
@@ -68,6 +69,7 @@ function rejection(error: unknown): { reason: string; detail: string; blockingRu
     reason !== "task_unavailable" &&
     reason !== "not_due" &&
     reason !== "expired" &&
+    reason !== "schedule-revoked" &&
     reason !== "target_unavailable" &&
     reason !== "target_unsupported"
   )
@@ -85,7 +87,7 @@ export class TaskScanOccurrences {
   constructor(
     private readonly files: VaultFiles,
     private readonly vaultId: string,
-    private readonly rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "withTaskGraph" | "classifyTaskScan" | "refreshTaskScanTargets" | "templateIssue">,
+    private readonly rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "withTaskGraph" | "prepareTaskScanTargets" | "classifyTaskScan" | "refreshTaskScanTargets" | "templateIssue">,
     private readonly taskDispatch: () => TaskRuleDispatch | undefined,
     private readonly now: () => Date,
     private readonly onChanged?: (activation: ActivationRecord) => void,
@@ -141,18 +143,22 @@ export class TaskScanOccurrences {
       this.files.assertWritable();
       this.intentRule(input, kind);
       await this.rules.refreshTaskScanTargets();
+      const initial = this.intentRule(input, kind);
+      const evidence = isTaskScanRule(initial) ? await this.rules.prepareTaskScanTargets(initial, this.now(), signal) : undefined;
       await this.rules.withRuleConfiguration(async () => {
         authorize();
         signal.throwIfAborted();
         const existing = this.load(id);
         if (existing) return checkReceipt(existing);
         const rule = this.intentRule(input, kind);
-        const now = this.now();
-        const row = isTaskScanRule(rule) ? await this.freeze(id, rule, null, now, owner, signal) : this.freezeTemplate(id, rule, null, now, owner);
-        await this.persist(row, null, () => {
-          signal.throwIfAborted();
-          authorize();
-        });
+        const commit = (row: Occurrence) =>
+          this.persist(row, null, () => {
+            signal.throwIfAborted();
+            authorize();
+            this.intentRule(input, kind);
+          });
+        const { occurrence: row } =
+          evidence && isTaskScanRule(rule) ? await this.rules.withTaskGraph(() => commit(this.freeze(id, rule, null, this.now(), owner, evidence, signal))) : await commit(this.freezeTemplate(id, rule, null, this.now(), owner));
         this.onChanged?.(this.activation(row));
       });
     }
@@ -343,7 +349,7 @@ export class TaskScanOccurrences {
     if (!stored && trigger) {
       this.files.assertWritable();
       await this.rules.refreshTaskScanTargets();
-      stored = await this.rules.withRuleConfiguration(async () => {
+      const currentRule = () => {
         signal.throwIfAborted();
         trigger.assertCurrent?.();
         const rule = this.rules.rule(trigger.ruleId);
@@ -351,13 +357,22 @@ export class TaskScanOccurrences {
         if (trigger.at && (!this.allowsSchedule(trigger.at) || !rule.data.enabled || Date.parse(trigger.at) <= Date.parse(rule.data.updatedAt))) return null;
         if (trigger.at && Date.parse(trigger.at) > now.getTime()) throw errors.invalidInput("计划派遣时间尚未到达");
         if (this.owner === null) throw errors.invalidInput("无法验证当前 Vault 的本机扫描归属");
+        return rule;
+      };
+      const initial = currentRule();
+      if (!initial) return null;
+      const evidence = isTaskScanRule(initial) ? await this.rules.prepareTaskScanTargets(initial, this.now(), signal) : undefined;
+      stored = await this.rules.withRuleConfiguration(async () => {
+        const rule = currentRule();
+        if (!rule) return null;
+        if (rule.version !== initial.version) throw errors.versionConflict(rule.version);
         const commit = (occurrence: Occurrence) =>
           this.persist(occurrence, null, () => {
-            signal.throwIfAborted();
-            trigger.assertCurrent?.();
+            const latest = currentRule();
+            if (latest?.version !== rule.version) throw errors.versionConflict(latest?.version ?? "");
           });
-        if (isTaskScanRule(rule)) return this.rules.withTaskGraph(async () => commit(await this.freeze(id, rule, trigger.at, this.now(), this.owner!, signal)));
-        return commit(this.freezeTemplate(id, rule, trigger.at, now, this.owner));
+        if (evidence && isTaskScanRule(rule)) return this.rules.withTaskGraph(() => commit(this.freeze(id, rule, trigger.at, this.now(), this.owner!, evidence, signal)));
+        return commit(this.freezeTemplate(id, rule, trigger.at, this.now(), this.owner!));
       });
       if (!stored) return null;
       this.onChanged?.(this.activation(stored.occurrence));
@@ -390,9 +405,9 @@ export class TaskScanOccurrences {
     return completed;
   }
 
-  private async freeze(id: string, rule: TaskScanRule, at: string | null, now: Date, owner: string, signal: AbortSignal): Promise<Occurrence> {
+  private freeze(id: string, rule: TaskScanRule, at: string | null, now: Date, owner: string, evidence: ScanTargetEvidence, signal: AbortSignal): Occurrence {
     if (rule.body.length > TASK_SCAN_INSTRUCTIONS_LIMIT) throw errors.invalidInput("扫描补充指令不能超过 20000 字符");
-    const { tasksDisabled, candidates, skipped } = await this.rules.classifyTaskScan(rule, now, signal);
+    const { tasksDisabled, candidates, skipped } = this.rules.classifyTaskScan(rule, now, evidence, signal);
     const identity = (task: (typeof candidates)[number]["task"]) => ({
       taskId: task.id,
       title: task.title,
@@ -476,7 +491,11 @@ export class TaskScanOccurrences {
       ...(row.maxConcurrent !== undefined && { maxConcurrent: row.maxConcurrent }),
     };
     try {
-      receipt = await this.rules.withRuleConfiguration(() => (this.currentSchedule(row) ? tasks.acceptRule(input, source) : (tasks.readAcceptedRule?.(input, source) ?? null)));
+      receipt = this.currentSchedule(row)
+        ? await tasks.acceptRule(input, source, () => {
+            if (!this.currentSchedule(row)) throw new HuhuError("VERSION_CONFLICT", "原计划已改期、停用或删除", { details: { reason: "schedule-revoked" } });
+          })
+        : (tasks.readAcceptedRule?.(input, source) ?? null);
     } catch (error) {
       const skipped = rejection(error);
       if (!skipped) throw error;

@@ -1061,9 +1061,9 @@ test("扫描预览、发生冻结和首次受理复核已有会话与原生历�
 
   targets.mockResolvedValue([liveSession]);
   const accept = fixture.accept.getMockImplementation()!;
-  fixture.accept.mockImplementationOnce((input, source) => {
+  fixture.accept.mockImplementationOnce((...args) => {
     targets.mockResolvedValue([ended]);
-    return accept(input, source);
+    return accept(...args);
   });
   expect((await scans.invoke(rule.id)).items).toContainEqual(expect.objectContaining({ taskId: existing.id, state: "skipped", reason: "target_unavailable", detail: "所选会话已结束" }));
   expect(dispatchRecords(engine)).toEqual([]);
@@ -1074,6 +1074,106 @@ test("扫描预览、发生冻结和首次受理复核已有会话与原生历�
   const next = await scans.invoke(rule.id);
   expect(next.items).toContainEqual(expect.objectContaining({ taskId: resume.id, state: "accepted" }));
   expect(fixture.dispatch).not.toHaveBeenCalled();
+});
+
+test.each(["preview", "freeze", "accept", "retry", "rule-revoked"] as const)("慢会话预检允许并发写入并复核最新配置（%s）", async (phase) => {
+  const { engine, scans } = await start();
+  const rule = await createRule(engine, "慢目标扫描");
+  const [space] = await invoke<{ id: string; revision: number }[]>(engine, "homecli.workspaces.local.list", {});
+  const target = { mode: "existing", sessionId: "slow-session" } as const;
+  const create = (title: string) => invoke<TaskDto>(engine, "tasks.create", { title, body: title, type: "agent", tags: ["match"], execution: { spaceId: space!.id, provider: null, target } });
+  const task = await create("预检时改绑");
+  const other = await create("同工作区候选");
+  const plain = await invoke<TaskDto>(engine, "tasks.create", { title: "并发普通任务" });
+  const started = deferred<void>();
+  const release = deferred<void>();
+  const gateOnProbe = phase === "retry" || phase === "rule-revoked" ? 2 : 1;
+  const available = { state: "available" } as const;
+  const unsupported = { state: "unsupported", reason: "fixture" } as const;
+  const targets = vi.spyOn(AgentDispatch.prototype, "targets").mockImplementation(async () => {
+    if (targets.mock.calls.length === gateOnProbe) {
+      started.resolve();
+      await release.promise;
+    }
+    return [
+      {
+        ...target,
+        provider: "codex",
+        spaceId: space!.id,
+        spaceRevision: space!.revision,
+        configurationId: null,
+        binding: { machineId: machineId(), sessionId: target.sessionId, coreId: "test-core", coreAddress: "t1", processGeneration: "test-generation", provider: "codex", nativeSessionId: "thread-existing" },
+        available: true,
+        reason: null,
+        profile: "read-only",
+        capabilities: {
+          interactive: available,
+          dispatch: available,
+          liveSession: available,
+          coldResume: unsupported,
+          structuredReply: unsupported,
+          structuredResult: unsupported,
+          stop: unsupported,
+          workspaceRead: unsupported,
+          workspaceWrite: unsupported,
+          command: unsupported,
+          mcp: unsupported,
+        },
+      },
+    ];
+  });
+  const dispatchInput = { taskId: task.id, dispatchId: randomUUID(), expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash };
+  if (phase === "retry") {
+    fixture.ready.mockResolvedValue("unavailable");
+    await invoke(engine, "tasks.dispatch", dispatchInput);
+    await vi.waitFor(() => expect(dispatchRecords(engine)[0]?.receipt).toMatchObject({ state: "blocked", reason: "target_unavailable" }));
+  }
+  if (phase === "rule-revoked") fixture.now = at("01:15:00");
+
+  const result =
+    phase === "preview"
+      ? invoke(engine, "automations.preview", { id: rule.id, expectedVersion: rule.version })
+      : phase === "freeze"
+        ? scans.invoke(rule.id)
+        : phase === "rule-revoked"
+          ? scans.scheduled(rule.id, fixture.now)
+          : phase === "retry"
+            ? call(engine, "tasks.dispatch.retry", { taskId: task.id, dispatchId: dispatchInput.dispatchId, retryId: randomUUID() })
+            : call(engine, "tasks.dispatch", dispatchInput);
+  let mutation: Promise<unknown> | undefined;
+  try {
+    await started.promise;
+    let written = false;
+    mutation = (async () => {
+      await invoke(engine, "tasks.setStatus", { id: plain.id, status: "completed", expectedVersion: plain.version });
+      const { graphVersion } = await invoke<{ graphVersion: string }>(engine, "tasks.dependencies.graph", {});
+      await invoke(engine, "tasks.dependencies.add", { beforeId: plain.id, afterId: other.id, expectedGraphVersion: graphVersion });
+      if (phase === "rule-revoked") await invoke(engine, "automations.setEnabled", { id: rule.id, expectedVersion: rule.version, enabled: false });
+      else await invoke(engine, "tasks.update", { id: task.id, expectedVersion: task.version, patch: { execution: { ...task.execution!, target: { ...target, sessionId: "replacement-session" } } } });
+      written = true;
+    })();
+    await vi.waitFor(() => expect(written).toBe(true));
+    release.resolve();
+    if (phase === "preview") {
+      expect(await result).toMatchObject({ candidates: [{ taskId: other.id }], skipped: expect.arrayContaining([expect.objectContaining({ taskId: task.id, reason: "session-unavailable" })]) });
+    } else if (phase === "freeze") {
+      expect(await result).toMatchObject({
+        items: expect.arrayContaining([expect.objectContaining({ taskId: task.id, state: "skipped", reason: "session-unavailable" }), expect.objectContaining({ taskId: other.id, state: "accepted" })]),
+      });
+    } else if (phase === "rule-revoked") {
+      expect(await result).toMatchObject({
+        items: expect.arrayContaining([task, other].map(({ id }) => expect.objectContaining({ taskId: id, state: "skipped", reason: "schedule-revoked" }))),
+      });
+    } else {
+      expect(await result).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT", details: { reason: "stale_input" } } });
+    }
+    expect(targets).toHaveBeenCalledTimes(phase === "freeze" || gateOnProbe === 2 ? 2 : 1);
+    expect(dispatchRecords(engine).filter(({ receipt }) => receipt.taskId === task.id)).toHaveLength(phase === "retry" ? 1 : 0);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+  } finally {
+    release.resolve();
+    await Promise.allSettled([result, mutation]);
+  }
 });
 
 test("tasks.list 接下来与真实扫描预览共用前置、开始时间和损坏文件的判定", async () => {
@@ -1129,10 +1229,10 @@ test("预览后的前置重开在冻结时跳过，冻结后的失效配置在�
   const done = await status(reopened, "completed");
   expect(done.id).toBe(a.id);
   const original = fixture.accept.getMockImplementation()!;
-  fixture.accept.mockImplementationOnce(async (input, source) => {
+  fixture.accept.mockImplementationOnce(async (...args) => {
     const current = await invoke<TaskDto>(engine, "tasks.read", { id: b.id });
     await invoke(engine, "tasks.update", { id: b.id, expectedVersion: current.version, patch: { execution: null } });
-    return original(input, source);
+    return original(...args);
   });
   const revoked = await scans.invoke(rule.id);
   expect(revoked.items).toContainEqual(expect.objectContaining({ taskId: b.id, state: "skipped", reason: "stale_input" }));
@@ -1145,9 +1245,9 @@ test("冻结候选后关闭任务会明确跳过，同输入的并发人工与�
   const rule = await createRule(engine, "冻结与人工竞争");
   const closed = await createTask(engine, "冻结后关闭");
   const original = fixture.accept.getMockImplementation()!;
-  fixture.accept.mockImplementationOnce(async (input, source) => {
+  fixture.accept.mockImplementationOnce(async (...args) => {
     await invoke(engine, "tasks.setStatus", { id: closed.id, expectedVersion: closed.version, status: "completed" });
-    return original(input, source);
+    return original(...args);
   });
   expect((await scans.invoke(rule.id)).items).toContainEqual(expect.objectContaining({ taskId: closed.id, state: "skipped", reason: "task_unavailable", detail: "任务已完成" }));
   const task = await createTask(engine, "工作台与计划的同一输入");
@@ -1755,7 +1855,7 @@ test("AW6 AU17 同一计划区分源插件停用和只读，外部只发现批�
   expect(readonly).toMatchObject({ planId, revision, actions: [], nextAt: null, availability: { state: "blocked", reason: "read-only" } });
   expect(await update(readonly, "enabled")).toMatchObject({
     ok: false,
-    error: { code: "INVALID_INPUT", message: "此能力需要可写的持久操作记录" },
+    error: { code: "READ_ONLY_VAULT", message: "Vault 以只读方式打开" },
   });
   expect(await read(planId)).toEqual(readonly);
 });

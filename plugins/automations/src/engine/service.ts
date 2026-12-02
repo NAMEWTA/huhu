@@ -13,6 +13,8 @@ import {
   type PlanOccurrenceLink,
   type TaskDispatchSummaryQuery,
   type TaskDto,
+  type TaskTargetEligibility,
+  type TaskTargetPreflight,
 } from "@huhu/contracts";
 import { ModuleCredentials } from "@huhu/kernel";
 import { VaultFiles, type Entity, type SemanticRepository } from "@huhu/vault";
@@ -40,7 +42,8 @@ export interface TaskQueryLike extends TaskDispatchSummaryQuery {
   listAll(now?: Date): TaskDto[];
   snapshot(taskId: string): TaskDto;
   agentDispatchBlocker?(task: TaskDto): string | undefined;
-  targetEligibility?(task: TaskDto, instructions: string, signal: AbortSignal): Promise<{ state: "ready" | "busy" | "unavailable" | "unsupported"; reason?: string }>;
+  targetEligibility?: TaskTargetPreflight;
+  workspaceRevision?(spaceId: string): number | undefined;
 }
 
 export interface AutomationsDeps {
@@ -134,6 +137,11 @@ export type TaskScanRule = {
   version: string;
   body: string;
   data: Omit<RuleData, "action"> & { action: { kind: "agent"; input: TaskScanInput } };
+};
+type TaskScanSource = { body: string; data: Pick<TaskScanRule["data"], "action"> };
+type ScanTargetEvidence = {
+  query: TaskQueryLike | undefined;
+  byTask: Map<string, { inputRevision: number; inputHash: string; workspaceRevision: number | undefined; result: TaskTargetEligibility }>;
 };
 
 export function isTaskScanRule(rule: { data: RuleData }): rule is TaskScanRule {
@@ -309,7 +317,10 @@ export class AutomationsService {
   async preview(ruleId: string, expectedVersion?: string, signal?: AbortSignal) {
     const r = this.rule(ruleId);
     if (expectedVersion !== undefined && expectedVersion !== r.version) throw errors.versionConflict(r.version);
-    return { ruleVersion: r.version, ...(await this.previewDraft(r.data.trigger, r.data.action, r.body, signal)) };
+    const preview = await this.previewDraft(r.data.trigger, r.data.action, r.body, signal);
+    const current = this.rule(ruleId);
+    if (current.version !== r.version) throw errors.versionConflict(current.version);
+    return { ruleVersion: r.version, ...preview };
   }
 
   async previewDraft(trigger: RuleData["trigger"], action: RuleData["action"] | undefined, body: string, signal?: AbortSignal) {
@@ -320,7 +331,9 @@ export class AutomationsService {
     const next = nextRuns(trigger.cron, zone, 3, now);
     if (action?.kind !== "agent" || action.input.source !== "tasks") return { at, next, tasksDisabled: false, candidates: [], skipped: [] };
     const input = action.input;
-    const { tasksDisabled, candidates, skipped } = await this.withTaskGraph(() => this.classifyTaskScan({ data: { action: { kind: "agent", input } }, body }, this.d.now(), signal, zone));
+    const rule: TaskScanSource = { data: { action: { kind: "agent", input } }, body };
+    const evidence = await this.prepareTaskScanTargets(rule, now, signal, zone);
+    const { tasksDisabled, candidates, skipped } = await this.withTaskGraph(async () => this.classifyTaskScan(rule, this.d.now(), evidence, signal, zone));
     return {
       at,
       next,
@@ -334,31 +347,65 @@ export class AutomationsService {
     return this.d.taskQuery()?.withGraph?.(read) ?? read();
   }
 
-  async classifyTaskScan(rule: { body: string; data: Pick<TaskScanRule["data"], "action"> }, now: Date, callerSignal?: AbortSignal, zone = this.d.zone()) {
+  private taskScanSnapshot(rule: TaskScanSource, now: Date, zone: string) {
     const query = this.d.taskQuery();
-    const signal = callerSignal ? AbortSignal.any([this.abort.signal, callerSignal]) : this.abort.signal;
-    signal.throwIfAborted();
     const targets = { holds: this.d.holds, spaceAccessible: (id: string) => this.d.spaceState(id).state, cliAvailable: this.d.cliAvailable };
     const snapshots = query?.listAll(now) ?? [];
     const byId = new Map(snapshots.map((task) => [task.id, task]));
     const inputs = snapshots.filter(({ type, status }) => type === "agent" && status === "open").map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash }));
     const summaries = new Map(query?.summaries(inputs).map((summary) => [summary.taskId, summary]));
-    const { candidates, skipped } = classify(
+    const classified = classify(
       snapshots.map((task) => this.scanSnapshot(task, query, summaries.get(task.id) ?? null)),
       targets,
       taskScanFilter(rule.data.action.input, zone, now),
     );
+    return { query, byId, ...classified };
+  }
+
+  async prepareTaskScanTargets(rule: TaskScanSource, now: Date, callerSignal?: AbortSignal, zone = this.d.zone()): Promise<ScanTargetEvidence> {
+    const signal = callerSignal ? AbortSignal.any([this.abort.signal, callerSignal]) : this.abort.signal;
+    signal.throwIfAborted();
+    const { query, byId, candidates } = this.taskScanSnapshot(rule, now, zone);
+    const pending = candidates.flatMap(({ task }) => {
+      if (!task.execution?.target) return [];
+      const current = byId.get(task.id)!;
+      const { execution, body } = current;
+      if (!execution?.spaceId) return [];
+      return [{ task, request: { execution, body, instructions: rule.body }, workspaceRevision: query?.workspaceRevision?.(execution.spaceId) }];
+    });
+    const results = pending.length
+      ? await query?.targetEligibility?.(
+          pending.map(({ request }) => request),
+          signal,
+        )
+      : undefined;
+    signal.throwIfAborted();
+    const byTask: ScanTargetEvidence["byTask"] = new Map(
+      pending.map(({ task: { id, inputRevision, inputHash }, workspaceRevision }, index) => [id, { inputRevision, inputHash, workspaceRevision, result: results?.[index] ?? { state: "unsupported" } }]),
+    );
+    return { query, byTask };
+  }
+
+  classifyTaskScan(rule: TaskScanSource, now: Date, evidence: ScanTargetEvidence, callerSignal?: AbortSignal, zone = this.d.zone()) {
+    callerSignal?.throwIfAborted();
+    this.abort.signal.throwIfAborted();
+    const { query, candidates, skipped } = this.taskScanSnapshot(rule, now, zone);
     const eligible: typeof candidates = [];
     for (const candidate of candidates) {
-      signal.throwIfAborted();
-      const mode = candidate.task.execution?.target;
+      const { task } = candidate;
+      const mode = task.execution?.target;
+      const proof = evidence.byTask.get(task.id);
       if (!mode) {
-        eligible.push(candidate);
+        if (proof) skipped.push({ task, reason: "task-blocked", detail: "任务输入或执行目标已变化，请重新预览" });
+        else eligible.push(candidate);
         continue;
       }
-      const task = byId.get(candidate.task.id)!;
-      const result = (await query?.targetEligibility?.(task, rule.body, signal)) ?? { state: "unsupported" as const };
-      signal.throwIfAborted();
+      const spaceId = task.execution?.spaceId;
+      const workspaceRevision = spaceId ? query?.workspaceRevision?.(spaceId) : undefined;
+      const result =
+        query === evidence.query && proof && proof.inputRevision === task.inputRevision && proof.inputHash === task.inputHash && proof.workspaceRevision === workspaceRevision
+          ? proof.result
+          : { state: "unavailable" as const, reason: "任务输入或执行目标已变化，请重新预览" };
       if (result.state === "ready") eligible.push(candidate);
       else skipped.push({ task: candidate.task, reason: `${mode === "resume" ? "history" : "session"}-${result.state}`, ...(result.reason && { detail: result.reason }) });
     }

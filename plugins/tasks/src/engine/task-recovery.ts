@@ -10,6 +10,8 @@ const item = z.strictObject({
   retireTemplate: z.boolean(),
   phase: z.enum(["pending", "attempting", "resolved"]),
   revision: z.string().optional(),
+  cleanupVersion: z.string().optional(),
+  confirmationNeedsRefresh: z.literal(true).optional(),
   cleaned: z.boolean(),
   result: TaskDeletionOutcome.optional(),
 });
