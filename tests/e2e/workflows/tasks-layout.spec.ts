@@ -145,7 +145,7 @@ test("分类轨道与关系图共用依赖", async () => {
 
     await openTasks(page);
     await expect(activeView(page).getByTestId("task-page-title")).toHaveText("接下来");
-    await expect(activeList(page).getByText("写文案", { exact: true })).toBeVisible();
+    await expect(activeList(page).getByRole("button", { name: "打开任务 写文案", exact: true })).toBeVisible();
     expect(await readWorkers()).toEqual([]);
     expect(workers).toEqual([]);
     await page.getByTestId("task-folder-link").filter({ hasText: "网站改版" }).click();

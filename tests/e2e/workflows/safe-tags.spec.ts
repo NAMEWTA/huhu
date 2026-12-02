@@ -11,6 +11,7 @@ const draft = "放弃标记5c61";
 const privateNote = "私人备注5c61";
 const privateEmail = "account5c61@example.test";
 const secretWord = "password-only-5c61";
+type ClipboardCleanup = { restoreFixtureText?: () => void };
 
 async function setup(page: Page) {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -179,6 +180,7 @@ test("保险箱标签：复用、随条目保存、改名变色、冲突和解�
 test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁定拦截迟到复制", async () => {
   const { app, page, close } = await openApp();
   const value = "synthetic-third-clipboard-value";
+  const sentinel = `huhu-e2e-clipboard-${crypto.randomUUID()}`;
   try {
     await setup(page);
     const call = await desktopCall(page);
@@ -202,6 +204,18 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
     const copy = page.getByRole("button", { name: "复制密码", exact: true });
     const masked = page.getByTestId("secret-value");
     await expect(masked).toHaveText("••••••••");
+    await app.evaluate(
+      ({ clipboard }, fixtureTexts) => {
+        const previousText = clipboard.readText();
+        const fixtureClipboard = clipboard as typeof clipboard & ClipboardCleanup;
+        fixtureClipboard.restoreFixtureText = () => {
+          if (!fixtureTexts.includes(clipboard.readText())) return;
+          if (previousText) clipboard.writeText(previousText);
+          else clipboard.clear();
+        };
+      },
+      [value, sentinel],
+    );
     await copy.click();
     await expect(page.getByText("已复制密码。", { exact: true })).toBeVisible();
     await expect(masked).toHaveText("••••••••");
@@ -214,7 +228,12 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
     await paste.press(process.platform === "darwin" ? "Meta+V" : "Control+V");
     await expect(paste).toHaveValue(value);
     await paste.evaluate((input) => input.remove());
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    expect(
+      await app.evaluate(({ clipboard }, text) => {
+        clipboard.writeText(text);
+        return clipboard.readText() === text;
+      }, sentinel),
+    ).toBe(true);
 
     await app.evaluate(({ clipboard }) => {
       const write = clipboard.writeText;
@@ -226,14 +245,14 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
     await copy.click();
     await expect(page.getByText("无法复制密码。可重试，或选择「显示密码」后手动复制。")).toBeVisible();
     await expect(masked).toHaveText("••••••••");
-    const ready = Promise.withResolvers<void>();
+    let responseReady: boolean | undefined;
     const release = Promise.withResolvers<void>();
     const finished = Promise.withResolvers<void>();
     await page.route("**/api/v1/call", async (route) => {
       if (route.request().postDataJSON()?.capability !== "safe.accounts.reveal") return route.continue();
       const response = await route.fetch();
-      ready.resolve();
       try {
+        responseReady = (await response.json()).ok === true;
         await release.promise;
         await route.fulfill({ response }).catch(() => undefined);
       } finally {
@@ -243,7 +262,7 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
     });
     try {
       await copy.click();
-      await ready.promise;
+      await expect.poll(() => responseReady).toBe(true);
       const current = await call<{ instanceId: string; generation: number }>("safe.status");
       await call("safe.lock", { session: { instanceId: current.instanceId, generation: current.generation } });
       await expect(page.getByTestId("safe-locked")).toBeVisible();
@@ -251,12 +270,14 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
       release.resolve();
     }
     await finished.promise;
-    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe("");
+    expect(await app.evaluate(({ clipboard }, text) => clipboard.readText() === text, sentinel)).toBe(true);
   } finally {
     await app
-      .evaluate(({ clipboard }, expected) => {
-        if (clipboard.readText() === expected) clipboard.clear();
-      }, value)
+      .evaluate(({ clipboard }) => {
+        const fixtureClipboard = clipboard as typeof clipboard & ClipboardCleanup;
+        fixtureClipboard.restoreFixtureText?.();
+        delete fixtureClipboard.restoreFixtureText;
+      })
       .catch(() => undefined);
     await close();
   }
@@ -336,13 +357,13 @@ test("保险箱标签：多标签交集、账号命中、无标签及锁定清�
     await expect(rows).toHaveCount(3);
     await expect(selectedAccount).toHaveCount(0);
 
-    const fetched = Promise.withResolvers<boolean>();
+    let fetched: boolean | undefined;
     const release = Promise.withResolvers<void>();
     await page.route("**/api/v1/call", async (route) => {
       if (route.request().postDataJSON()?.capability !== "safe.tags.list") return route.continue();
       const response = await route.fetch();
       try {
-        fetched.resolve((await response.json()).ok === true);
+        fetched = (await response.json()).ok === true;
         await release.promise;
         await route.fulfill({ response }).catch(() => undefined);
       } finally {
@@ -350,9 +371,12 @@ test("保险箱标签：多标签交集、账号命中、无标签及锁定清�
       }
     });
     try {
-      await page.getByRole("button", { name: "工作台", exact: true }).first().click();
-      await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
-      expect(await fetched.promise).toBe(true);
+      const tabs = page.getByTestId("workbench-tabs");
+      await tabs.getByRole("tab", { name: "工作台", exact: true }).click();
+      // A quick return can reuse the leaving pane before CrossfadeSwitch unmounts it.
+      await expect(page.locator('[data-pane="safe"]')).toHaveCount(0);
+      await tabs.getByRole("tab", { name: "保险箱", exact: true }).click();
+      await expect.poll(() => fetched).toBe(true);
       await call("safe.lock");
       await expect(page.getByTestId("safe-locked")).toBeVisible();
     } finally {
@@ -443,7 +467,7 @@ test("保险箱离场当帧清除明文，锁库回执前快返也无法复用�
       await route.continue();
     });
     const tabs = page.getByTestId("workbench-tabs");
-    const home = tabs.getByRole("tab", { name: "首页", exact: true });
+    const home = tabs.getByRole("tab", { name: "工作台", exact: true });
     const safe = tabs.getByRole("tab", { name: "保险箱", exact: true });
     await safe.evaluate(
       (button, secrets) => {

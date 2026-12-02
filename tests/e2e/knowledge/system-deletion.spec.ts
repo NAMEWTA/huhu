@@ -72,7 +72,7 @@ test("MO03 收件箱行删除：初始焦点在取消，遮罩与 Esc 保留记�
     await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
     // 居中：弹窗中心落在窗口中心附近
     const box = (await dialog.boundingBox())!;
-    const view = page.viewportSize()!;
+    const view = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
     expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
     expect(Math.abs(box.y + box.height / 2 - view.height / 2)).toBeLessThan(view.height / 4);
 

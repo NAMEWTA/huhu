@@ -18,6 +18,10 @@ async function enterLedger(page: Page) {
   return ledger;
 }
 
+function activeLedgerSection(page: Page) {
+  return page.getByTestId("ledger-module").locator('.ledger-sections > [data-layer="active"]');
+}
+
 async function createBook(page: Page, name: string, account: string, currency = "TWD") {
   const dialog = page.getByRole("dialog", { name: "新建账本" });
   await expect(dialog.getByLabel("账本名称")).toBeFocused();
@@ -843,7 +847,8 @@ test("L9 独立 Web 导出账本包并预览恢复到新账本", async () => {
     browser = await chromium.launch();
     const page = await browser.newPage();
     await page.goto(url);
-    const ledger = await enterLedger(page);
+    await enterLedger(page);
+    const ledger = activeLedgerSection(page);
     await page.getByTestId("ledger-nav-backups").click();
     await ledger.getByRole("button", { name: "准备当前快照" }).click();
     const exporting = page.getByRole("dialog", { name: "导出账本包" });
@@ -1383,7 +1388,8 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
   try {
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));
-    const ledger = await enterLedger(page);
+    await enterLedger(page);
+    const ledger = activeLedgerSection(page);
     const sections = [
       ["overview", "总览"],
       ["records", "流水"],
@@ -1421,7 +1427,7 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
     await expect(summary.getByRole("article")).toHaveCount(4);
     await expect(summary.getByRole("heading", { name: "总资产", exact: true })).toBeVisible();
     await expect(summary.getByText("TWD 0.00", { exact: true })).toHaveCount(4);
-    const header = ledger.locator(".hu-page-head").first();
+    const header = ledger.locator(".hu-page-head");
     await expect
       .poll(() =>
         header.evaluate((element) => {
@@ -1471,7 +1477,8 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
       win.setContentSize(1280, 800);
       win.webContents.setZoomFactor(1.25);
     });
-    const ledger = await enterLedger(page);
+    await enterLedger(page);
+    const ledger = activeLedgerSection(page);
     await ledger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(page, "筛选检查账本", "银行");
     const { activeBookId: bookId } = await call<{ activeBookId: string }>(page, "ledger.books.list", {});
@@ -1548,12 +1555,14 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
 });
 
 test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", async () => {
-  const { page: desktop, close } = await openApp();
+  const { app, page: desktop, close } = await openApp();
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);
-    const railLedger = await enterLedger(desktop);
-    await railLedger.getByRole("button", { name: "创建第一个账本" }).click();
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1400, 900));
+    await enterLedger(desktop);
+    const desktopLedger = activeLedgerSection(desktop);
+    await desktopLedger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(desktop, "多选筛选账本", "银行");
     const { activeBookId: bookId } = await call<{ activeBookId: string }>(desktop, "ledger.books.list", {});
     const read = () => call<{ book: { revision: string }; zone: string; businessDate: string; accounts: { id: string }[] }>(desktop, "ledger.accounts.list", { bookId });
@@ -1595,11 +1604,13 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
       await expect(dialog.getByRole("checkbox").first()).toBeFocused();
       for (const choice of choices) await dialog.getByRole("checkbox", { name: choice, exact: true }).check();
       await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
       await expect(trigger).toBeFocused();
     }
 
     async function filter(page: Page, ledger: Locator) {
       await page.getByTestId("ledger-nav-records").click();
+      await expect(ledger.getByRole("heading", { name: "流水", exact: true, level: 1 })).toBeVisible();
       await pick(page, ledger, "类型", ["收入", "转账"]);
       await pick(page, ledger, "账户", ["银行", "钱包"]);
       await ledger.getByRole("button", { name: "应用筛选", exact: true }).click();
@@ -1612,15 +1623,23 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
       return table;
     }
 
-    await filter(desktop, railLedger);
+    await test.step("桌面流水应用类型和账户组合筛选", () => filter(desktop, desktopLedger));
     const link = await inviteWorkbench(desktop);
     browser = await chromium.launch();
-    const web = await browser.newPage();
+    const web = await browser.newPage({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
     await web.goto(link);
-    const webLedger = await enterLedger(web);
-    const table = await filter(web, webLedger);
-    const [download] = await Promise.all([web.waitForEvent("download"), webLedger.getByRole("button", { name: "导出筛选 CSV", exact: true }).click()]);
-    const csv = readFileSync(await download.path(), "utf8");
+    await enterLedger(web);
+    const webLedger = activeLedgerSection(web);
+    const table = await test.step("独立 Web 应用同一组合筛选", () => filter(web, webLedger));
+    const csv = await test.step("独立 Web 下载当前筛选的 CSV", async () => {
+      const [download, exported] = await Promise.all([
+        web.waitForEvent("download", { timeout: 10_000 }),
+        web.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/call") && response.request().postDataJSON()?.capability === "ledger.exports.csv", { timeout: 10_000 }),
+        webLedger.getByRole("button", { name: "导出筛选 CSV", exact: true }).click(),
+      ]);
+      expect(await exported.json()).toMatchObject({ ok: true });
+      return readFileSync(await download.path(), "utf8");
+    });
     expect(csv).toContain("钱包收入");
     expect(csv.match(/账户间转账/gu)).toHaveLength(1);
     expect(csv).not.toContain("现金收入");

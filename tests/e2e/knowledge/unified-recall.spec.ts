@@ -114,6 +114,7 @@ test("MO08 记忆详情：窄屏推入与返回原行；范围筛选在居中对
     await call<KnowledgeCapabilityOutput<"memory.propose">>(page, "memory.propose", { statement: "窄屏候选乙", type: "fact", scope: {} });
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await page.getByRole("tab", { name: /记忆/ }).click();
     const memory = page.getByTestId("knowledge-memory");
     await memory
       .getByText(/审核队列/)
@@ -155,7 +156,7 @@ test("MO08 记忆详情：窄屏推入与返回原行；范围筛选在居中对
     await scope.click();
     const dialog = page.getByRole("dialog", { name: "筛选：范围" });
     const box = (await dialog.boundingBox())!;
-    const view = page.viewportSize()!;
+    const view = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
     expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
     await dialog.getByLabel("项目").fill("不存在的项目");
     await dialog.getByRole("button", { name: "取消" }).click();

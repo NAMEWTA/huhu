@@ -241,7 +241,9 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     await expect(page.getByText("工作台引擎未连接")).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "重启引擎" }).click();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByTestId("task-nav-completed").click();
     await expect(page.getByTestId("task-row")).toHaveCount(1);
+    await expect(page.getByTestId("task-row").getByTestId("task-status")).toHaveAttribute("data-status", "completed");
   } finally {
     await app.close();
     rmTree(vault);
@@ -1123,7 +1125,12 @@ test("保险箱：窄窗创建三账号，保存回执丢失与编辑冲突", as
     await expect(row).toContainText("3 个账号");
     await row.press("Enter");
     await expect(page.getByRole("heading", { name: entryName })).toBeFocused();
-    await expect(row).toBeHidden();
+    const pane = page.getByTestId("safe-pane");
+    const master = pane.locator(":scope > .hu-master-detail-master").filter({ has: page.getByTestId("safe-item") });
+    await expect(pane).toHaveAttribute("data-layout", "stack");
+    await expect(pane).toHaveAttribute("data-detail", "open");
+    await expect(master).toHaveAttribute("inert", "");
+    await expect(master).toHaveAttribute("aria-hidden", "true");
     await page.getByRole("button", { name: "返回条目" }).press("Enter");
     await expect(row).toBeFocused();
     await row.press("Enter");
@@ -1893,7 +1900,17 @@ test("同步设置用 Versioning 凭据补配旧 HTTPS 目标，换目标后明�
     await remote.fill(first);
     await page.getByTestId("sync-save").click();
     await expect(state).toHaveText("认证已配置");
-    await panel.getByRole("button", { name: "清除认证" }).click();
+    const clearAuth = panel.getByRole("button", { name: "清除认证", exact: true });
+    await clearAuth.click();
+    const confirmClear = page.getByRole("dialog", { name: "清除认证？", exact: true });
+    const cancel = confirmClear.getByRole("button", { name: "取消", exact: true });
+    await expect(cancel).toBeFocused();
+    await cancel.click();
+    await expect(confirmClear).toBeHidden();
+    await expect(state).toHaveText("认证已配置");
+    await clearAuth.click();
+    await confirmClear.getByRole("button", { name: "清除认证", exact: true }).click();
+    await expect(confirmClear).toBeHidden();
     await expect(state).toHaveText("尚未配置认证");
   } finally {
     await app?.close();
@@ -1993,7 +2010,19 @@ test("设置：数据与存储——重建索引、导出数据包（结果带 S
 
     await page.getByTestId("storage-reindex").click();
     await expect(page.getByTestId("storage-reindex-msg")).toHaveText("索引已重建", { timeout: 20_000 });
-    await page.getByTestId("storage-index-clear").click();
+    const clearIndex = page.getByTestId("storage-index-clear");
+    const counts = page.getByTestId("storage-counts");
+    const indexed = await counts.innerText();
+    await clearIndex.click();
+    const confirmClear = page.getByRole("dialog", { name: "清除搜索索引？", exact: true });
+    const cancelClear = confirmClear.getByRole("button", { name: "取消", exact: true });
+    await expect(cancelClear).toBeFocused();
+    await cancelClear.click();
+    await expect(confirmClear).toBeHidden();
+    await expect(counts).toHaveText(indexed);
+    await clearIndex.click();
+    await confirmClear.getByRole("button", { name: "确认清除", exact: true }).click();
+    await expect(confirmClear).toBeHidden();
     await expect(page.getByTestId("storage-reindex-msg")).toContainText("已清除搜索索引");
     await page.getByTestId("storage-reindex").click();
     await expect(page.getByTestId("storage-reindex-msg")).toHaveText("索引已重建", { timeout: 20_000 });
@@ -2213,7 +2242,8 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
     await expect(page.getByTestId("focus-start")).toBeVisible();
     await page.getByTestId("bell").click();
     await expect(page.getByTestId("notification-panel")).toContainText("专注完成");
-    await page.getByTestId("bell").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("notification-panel")).toBeHidden();
 
     // 开始后暂停：显示不再走，状态持久化
     await page.getByTestId("focus-start").click();
@@ -3443,9 +3473,14 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     await expect(spaceField).toHaveAccessibleDescription("Agent 执行需要选择 Space");
     await expect(cliField).toHaveAccessibleDescription("Agent 执行需要选择 CLI");
     await expect(spaceField).toBeFocused();
-    await editor.getByRole("button", { name: "取消" }).click();
-    await editor.getByRole("button", { name: "放弃修改" }).click(); // 有未保存的修改：先确认放弃
+    await editor.getByRole("button", { name: "取消", exact: true }).click();
     await expect(editor).toHaveCount(0);
+    await page.getByTestId("task-new").click();
+    await expect(editor.getByLabel("任务名称")).toHaveValue("让 Agent 整理");
+    await expect(editor.getByTestId("task-type")).toHaveValue("agent");
+    await editor.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    expect(await call(page, "tasks.list", { category: "all" })).toHaveLength(2);
 
     // 接下来显示可行动数；今日分组只包含有截止时间的任务。
     const active = page.locator('.tasks-views > [data-layer="active"]');
@@ -3470,6 +3505,14 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     await page.getByTestId("task-nav-calendar").click();
     await active.getByTestId("calendar-day").getByRole("button", { name: "打开任务 写周报", exact: true }).click();
     const detail = page.getByTestId("task-detail");
+    await expect(detail.getByTestId("detail-title")).toHaveText("写周报");
+
+    // 编辑已有任务时，确认放弃才收起并保留原任务。
+    await detail.getByTestId("detail-edit").click();
+    await editor.getByLabel("任务名称").fill("不应保存的标题");
+    await editor.getByRole("button", { name: "取消", exact: true }).click();
+    await editor.getByRole("button", { name: "放弃修改", exact: true }).click();
+    await expect(editor).toHaveCount(0);
     await expect(detail.getByTestId("detail-title")).toHaveText("写周报");
 
     // 编辑：改标题
@@ -3543,7 +3586,13 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
     await toggle.click();
     await expect(panel).toBeVisible();
     await expect(input).toBeFocused();
-    expect(await toggle.boundingBox()).toEqual(collapsed);
+    await expect
+      .poll(async () => {
+        const expanded = await toggle.boundingBox();
+        if (!expanded) return Infinity;
+        return Math.max(...(["x", "y", "width", "height"] as const).map((key) => Math.abs(expanded[key] - collapsed[key])));
+      })
+      .toBeLessThanOrEqual(1);
     const field = (await panel.locator(".hu-palette-search").boundingBox())!;
     const bar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
     expect(field.x + field.width).toBeGreaterThan(collapsed.x + collapsed.width - 2);
@@ -3817,7 +3866,17 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     const token = (await page.getByTestId("fresh-token").locator("code").innerText()).trim();
     expect(readFileSync(path.join(vault, ".huhu/gateways.json"), "utf8")).not.toContain(token); // 只存哈希
     await expect(page.getByTestId("token-row")).toHaveCount(1);
-    await page.getByRole("button", { name: "撤销 自动化脚本" }).click();
+    const revoke = page.getByRole("button", { name: "撤销 自动化脚本", exact: true });
+    await revoke.click();
+    const confirmRevoke = page.getByRole("dialog", { name: "撤销访问令牌「自动化脚本」？", exact: true });
+    const cancelRevoke = confirmRevoke.getByRole("button", { name: "取消", exact: true });
+    await expect(cancelRevoke).toBeFocused();
+    await cancelRevoke.click();
+    await expect(confirmRevoke).toBeHidden();
+    await expect(page.getByTestId("token-row")).toHaveCount(1);
+    await revoke.click();
+    await confirmRevoke.getByRole("button", { name: "确认撤销", exact: true }).click();
+    await expect(confirmRevoke).toBeHidden();
     await expect(page.getByTestId("token-row")).toHaveCount(0);
 
     await page.getByRole("tab", { name: "MCP" }).click();

@@ -298,7 +298,7 @@ test("E01/E04 档案标签随 Vault 记录：重载后恢复；档案删除后�
     await expect(page.getByTestId("document-tab")).toHaveCount(3);
     await expect(page.getByTestId("archive-view")).toContainText("李四");
     // 在档案视图里删除该档案：记录标签关闭，回到类型页
-    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByTestId("archive-view").getByRole("button", { name: "更多", exact: true }).click();
     await page.getByRole("menuitem", { name: /删除/ }).click();
     await page
       .getByRole("button", { name: /删除|移到系统回收站/ })

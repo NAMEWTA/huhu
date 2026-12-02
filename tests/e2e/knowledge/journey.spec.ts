@@ -409,9 +409,12 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
     await expect(dialog).toBeVisible();
     expect(await names()).toEqual(["电话", "生日"]);
 
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await expect.poll(async () => Math.abs(((await handle.boundingBox())?.y ?? Infinity) - from.y)).toBeLessThan(1);
+    const restoredHandle = (await handle.boundingBox())!;
+    const restoredTarget = (await target.boundingBox())!;
+    await page.mouse.move(restoredHandle.x + restoredHandle.width / 2, restoredHandle.y + restoredHandle.height / 2);
     await page.mouse.down();
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height + 12, { steps: 8 });
+    await page.mouse.move(restoredTarget.x + restoredTarget.width / 2, restoredTarget.y + restoredTarget.height + 12, { steps: 8 });
     await page.mouse.up();
     await expect.poll(names).toEqual(["生日", "电话"]);
 

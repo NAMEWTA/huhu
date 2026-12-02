@@ -58,7 +58,7 @@ export function testEnv(): Record<string, string | undefined> {
 }
 
 /** 以临时 Vault 启动桌面应用；返回应用、首个窗口与清理函数。 */
-export async function openApp(extraEnv: Record<string, string> = {}, prepareVault?: (vault: string) => void, applicationRoot = root): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
+export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (vault: string) => void, applicationRoot = root): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   let app: ElectronApplication | undefined;
   let page: Page;
