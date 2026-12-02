@@ -43,7 +43,7 @@ vi.mock("@huhu/workbench", () => {
     store.listeners.add(listener);
     return () => store.listeners.delete(listener);
   };
-  const empty: Record<string, unknown> = { "vault.info": { readOnly: true }, "archives.types.list": [], "tasks.attention": [], "mail.outbox.list": { operations: [] } };
+  const empty: Record<string, unknown> = { "vault.info": { readOnly: false }, "archives.types.list": [], "tasks.attention": [], "mail.outbox.list": { operations: [] } };
   return {
     SystemDeleteDialog: () => null,
     requestOpenMailDelivery: vi.fn(),

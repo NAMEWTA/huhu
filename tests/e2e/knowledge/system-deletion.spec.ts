@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
-import { engineReady } from "./session-slow-bridge.js";
+import { call, engineReady } from "./session-slow-bridge.js";
 
 test("U03 Linux 笔记和文件夹进入系统回收站，系统外部还原后重新出现在文件树", async () => {
   test.skip(process.platform !== "linux", "此用例核对 Linux 的 XDG Trash 目录");
@@ -48,5 +48,120 @@ test("U03 Linux 笔记和文件夹进入系统回收站，系统外部还原后�
     }
   } finally {
     rmTree(dataHome);
+  }
+});
+
+const captureRow = (page: Page, title: string) => page.getByTestId("capture-item").filter({ has: page.getByText(title, { exact: true }) });
+const openRowDelete = async (page: Page, title: string) => {
+  await page.getByRole("button", { name: `${title}的操作`, exact: true }).click();
+  await page.getByRole("button", { name: `删除 ${title}`, exact: true }).click();
+  return page.getByTestId("inbox-delete-dialog");
+};
+const pendingTab = (page: Page) => page.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "待处理", exact: true });
+
+test("MO03 收件箱行删除：初始焦点在取消，遮罩与 Esc 保留记录，回执后只有该行折叠，计数与列表一致", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    for (const title of ["删除甲", "删除乙", "删除丙"]) await call(page, "inbox.capture", { title, body: `${title}的正文` });
+    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
+    await expect(pendingTab(page)).toContainText("3");
+
+    const dialog = await openRowDelete(page, "删除乙");
+    await expect(dialog).toContainText("删除乙");
+    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+    // 居中：弹窗中心落在窗口中心附近
+    const box = (await dialog.boundingBox())!;
+    const view = page.viewportSize()!;
+    expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
+    expect(Math.abs(box.y + box.height / 2 - view.height / 2)).toBeLessThan(view.height / 4);
+
+    // 遮罩不关闭，Esc 关闭且记录仍在
+    await page.mouse.click(4, 4);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(captureRow(page, "删除乙")).toHaveCount(1);
+    await expect(pendingTab(page)).toContainText("3");
+    await expect(page.getByRole("button", { name: "删除乙的操作" })).toBeFocused();
+
+    // 确认：回执后计数立即减一，只有被删除的行折叠，折叠结束后从列表移除
+    await openRowDelete(page, "删除乙");
+    await dialog.getByRole("button", { name: "移到系统回收站" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(pendingTab(page)).toContainText("2");
+    await expect(captureRow(page, "删除乙")).toHaveCount(0);
+    await expect(captureRow(page, "删除甲")).toBeVisible();
+    await expect(captureRow(page, "删除丙")).toBeVisible();
+    await expect(page.locator(".hu-swipe-row[data-collapsing]")).toHaveCount(0);
+    expect((await call<{ title: string }[]>(page, "inbox.list", { status: "pending" })).map(({ title }) => title).sort()).toEqual(["删除丙", "删除甲"]);
+
+    // 减少动效：行立即消失
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openRowDelete(page, "删除丙");
+    await dialog.getByRole("button", { name: "移到系统回收站" }).click();
+    await expect(captureRow(page, "删除丙")).toHaveCount(0);
+    await expect(pendingTab(page)).toContainText("1");
+  } finally {
+    await close();
+  }
+});
+
+test("MO03 收件箱行删除：系统拒收后焦点回到取消，取消保留记录，二次确认永久删除后才折叠", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await app.evaluate(({ shell }) => {
+      shell.trashItem = async () => {
+        throw new Error("fixture refuses trash");
+      };
+    });
+    await engineReady(page);
+    for (const title of ["拒收甲", "拒收乙"]) await call(page, "inbox.capture", { title, body: `${title}的正文` });
+    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
+
+    const dialog = await openRowDelete(page, "拒收甲");
+    await dialog.getByRole("button", { name: "移到系统回收站" }).click();
+    await expect(dialog).toContainText("此操作无法撤销");
+    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+    await expect(captureRow(page, "拒收甲")).toHaveCount(1);
+    await expect(pendingTab(page)).toContainText("2");
+
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(captureRow(page, "拒收甲")).toHaveCount(1);
+    expect(await call<unknown[]>(page, "inbox.list", { status: "pending" })).toHaveLength(2);
+
+    await openRowDelete(page, "拒收甲");
+    await dialog.getByRole("button", { name: "移到系统回收站" }).click();
+    await expect(dialog).toContainText("此操作无法撤销");
+    await expect(pendingTab(page)).toContainText("2");
+    await dialog.getByRole("button", { name: "永久删除", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(pendingTab(page)).toContainText("1");
+    await expect(captureRow(page, "拒收甲")).toHaveCount(0);
+    await expect(captureRow(page, "拒收乙")).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
+test("MO03 收件箱行删除：对象版本已变化时保留对象与记录，显示可读错误", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const { id } = await call<{ id: string }>(page, "inbox.capture", { title: "版本冲突", body: "正文" });
+    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
+    const dialog = await openRowDelete(page, "版本冲突");
+    // 对话框打开后记录在别处被改动：按实际版本拒绝，不删除
+    await call(page, "inbox.dismiss", { id });
+    await dialog.getByRole("button", { name: "移到系统回收站" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(dialog).toContainText("版本冲突");
+    await expect(dialog.getByRole("button", { name: "移到系统回收站" })).toBeEnabled();
+    expect(await call<{ id: string }[]>(page, "inbox.list", { status: "dismissed" })).toEqual([expect.objectContaining({ id })]);
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await expect(dialog).toBeHidden();
+  } finally {
+    await close();
   }
 });

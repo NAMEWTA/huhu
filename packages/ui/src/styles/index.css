@@ -26,5 +26,6 @@
 @import "./components/tabs.css" layer(components);
 @import "./components/master-detail.css" layer(components);
 @import "./components/swipe-categories.css" layer(components);
+@import "./components/swipe-row.css" layer(components);
 @import "./components/feedback.css" layer(components);
 @import "./vendor-overrides.css";

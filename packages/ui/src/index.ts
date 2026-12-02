@@ -16,6 +16,7 @@ export * from "./components/CrossfadeSwitch.js";
 export * from "./components/SlideDrawer.js";
 export * from "./components/MasterDetailPane.js";
 export * from "./components/SwipeCategoryBar.js";
+export * from "./components/SwipeActionRow.js";
 export * as Popover from "@radix-ui/react-popover";
 export * from "./components/ReviewDiff.js";
 export * from "./components/Combobox.js";

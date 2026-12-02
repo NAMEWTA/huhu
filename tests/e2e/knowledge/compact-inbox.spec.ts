@@ -441,3 +441,133 @@ test("MO02 收件箱状态分类：点击、方向键、横向拖动与减少动
     await close();
   }
 });
+
+const quickDialog = (page: Page) => page.getByTestId("quick-capture-dialog");
+
+for (const [layout, width] of [
+  ["宽屏", 1500],
+  ["窄屏", 760],
+] as const) {
+  test(`MO03 收件箱新建弹窗（${layout}）：居中、焦点在标题，关闭保留草稿，空标题报错，写入后草稿清空`, async () => {
+    const { app, page, close } = await openApp();
+    try {
+      await engineReady(page);
+      await call(page, "inbox.capture", { title: "已有一条", body: "正文" });
+      await resizeWindow(app, width);
+      await openInbox(page);
+      const opener = page.getByRole("button", { name: "新建收集条目" });
+      const title = quickDialog(page).getByRole("textbox", { name: "标题" });
+      const tab = page.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "待处理", exact: true });
+
+      await opener.click();
+      await expect(quickDialog(page)).toBeVisible();
+      await expect(title).toBeFocused();
+      const box = (await quickDialog(page).boundingBox())!;
+      const view = page.viewportSize()!;
+      expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
+
+      // 空标题：提示并回到标题，不写入
+      await quickDialog(page).getByRole("button", { name: "收进收件箱" }).click();
+      await expect(quickDialog(page)).toContainText("请输入标题");
+      await expect(title).toBeFocused();
+      await expect(tab).toContainText("1");
+
+      // Esc、关闭按钮、遮罩都只收起弹窗，草稿在重新打开时恢复，焦点回到触发按钮
+      await title.fill("半截想法");
+      await page.keyboard.press("Escape");
+      await expect(quickDialog(page)).toBeHidden();
+      await expect(opener).toBeFocused();
+      await opener.click();
+      await expect(title).toHaveValue("半截想法");
+      await quickDialog(page).getByRole("button", { name: "关闭（保留草稿）" }).click();
+      await expect(quickDialog(page)).toBeHidden();
+      await opener.click();
+      await expect(title).toHaveValue("半截想法");
+      await page.mouse.click(4, 4);
+      await expect(quickDialog(page)).toBeHidden();
+      await opener.click();
+      await expect(title).toHaveValue("半截想法");
+
+      // 保存成功：多一条记录，计数更新，草稿清空
+      await quickDialog(page).getByRole("button", { name: "收进收件箱" }).click();
+      await expect(quickDialog(page)).toBeHidden();
+      await expect(tab).toContainText("2");
+      await expect(captureRow(page, "半截想法")).toHaveCount(1);
+      await opener.click();
+      await expect(title).toHaveValue("");
+    } finally {
+      await close();
+    }
+  });
+}
+
+test("MO03 收件箱筛选弹窗：应用才生效，取消与 Esc 丢弃，无匹配时显示空状态并保留筛选入口", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await call(page, "inbox.capture", { title: "来自快捷", source: "quick" });
+    await call(page, "inbox.capture", { title: "来自终端", source: "homecli" });
+    await resizeWindow(app, 1500);
+    await openInbox(page);
+    const filterDialog = page.getByTestId("inbox-filter-dialog");
+    const source = filterDialog.getByLabel("来源", { exact: true });
+    const tab = page.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "待处理", exact: true });
+    await expect(page.getByTestId("capture-item")).toHaveCount(2);
+
+    await page.getByRole("button", { name: "筛选", exact: true }).click();
+    await expect(source).toBeFocused();
+    await source.selectOption("homecli");
+    await filterDialog.getByRole("button", { name: "取消" }).click();
+    await expect(filterDialog).toBeHidden();
+    await expect(page.getByTestId("capture-item")).toHaveCount(2);
+
+    await page.getByRole("button", { name: "筛选", exact: true }).click();
+    await source.selectOption("homecli");
+    await page.keyboard.press("Escape");
+    await expect(filterDialog).toBeHidden();
+    await expect(page.getByTestId("capture-item")).toHaveCount(2);
+
+    await page.getByRole("button", { name: "筛选", exact: true }).click();
+    await source.selectOption("homecli");
+    await filterDialog.getByRole("button", { name: "应用筛选" }).click();
+    await expect(page.getByTestId("capture-item")).toHaveCount(1);
+    await expect(captureRow(page, "来自终端")).toBeVisible();
+    await expect(tab).toContainText("1");
+
+    // 已整理分类下没有 homecli 记录：空状态，筛选入口仍在，可以清除
+    await page.getByRole("tab", { name: /已整理/ }).click();
+    await expect(page.getByText("没有匹配的内容")).toBeVisible();
+    await expect(page.getByRole("button", { name: "筛选", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /清除来源筛选/ }).click();
+    await page.getByRole("tab", { name: /待处理/ }).click();
+    await expect(page.getByTestId("capture-item")).toHaveCount(2);
+  } finally {
+    await close();
+  }
+});
+
+test("MO03 收件箱行的 … 入口在键盘上可达，Enter 展开并把焦点交给删除按钮，Esc 不触发删除", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await call(page, "inbox.capture", { title: "键盘可达", body: "正文" });
+    await resizeWindow(app, 1500);
+    await openInbox(page);
+    const more = page.getByRole("button", { name: "键盘可达的操作", exact: true });
+    await expect(more).toBeVisible();
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "删除 键盘可达", exact: true })).toBeFocused();
+    // 展开只是露出按钮，不会自己删除
+    expect(await call<unknown[]>(page, "inbox.list", { status: "pending" })).toHaveLength(1);
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("inbox-delete-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("inbox-delete-dialog")).toBeHidden();
+    expect(await call<unknown[]>(page, "inbox.list", { status: "pending" })).toHaveLength(1);
+  } finally {
+    await close();
+  }
+});

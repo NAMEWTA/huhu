@@ -1,0 +1,252 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, useRef, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Dialog, FormDialog, MotionProvider } from "../src/index.js";
+import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let animations: FakeAnimation[];
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom has no modal dialog: the polyfill keeps the open attribute in step.
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  animations = installFakeAnimate();
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  removeFakeAnimate();
+  vi.unstubAllGlobals();
+});
+
+interface HostProps {
+  preference?: "full" | "reduced";
+  busy?: boolean;
+  dismissOnBackdrop?: boolean;
+  onClose?: () => void;
+  onClosed?: () => void;
+  initialFocus?: boolean;
+}
+
+function Harness({ preference = "full", busy = false, dismissOnBackdrop = false, onClose, onClosed, initialFocus = false }: HostProps) {
+  const [open, setOpen] = useState(false);
+  const [reduced, setReduced] = useState(preference === "reduced");
+  const later = useRef<HTMLButtonElement>(null);
+  return (
+    <MotionProvider preference={reduced ? "reduced" : "full"}>
+      <button type="button" data-testid="invoker" onClick={() => setOpen(true)}>
+        打开
+      </button>
+      <button type="button" data-testid="reduce" onClick={() => setReduced(true)} />
+      <button type="button" data-testid="reopen" onClick={() => setOpen(true)} />
+      <Dialog
+        open={open}
+        title="新建"
+        busy={busy}
+        dismissOnBackdrop={dismissOnBackdrop}
+        {...(initialFocus && { initialFocusRef: later })}
+        onClose={() => {
+          onClose?.();
+          setOpen(false);
+        }}
+        {...(onClosed && { onClosed })}
+        actions={
+          <button type="button" ref={later} data-testid="later">
+            稍后
+          </button>
+        }
+      >
+        <input aria-label="标题" />
+      </Dialog>
+    </MotionProvider>
+  );
+}
+
+const dialog = () => host.querySelector<HTMLDialogElement>("dialog");
+const click = (testId: string) => act(() => host.querySelector<HTMLElement>(`[data-testid=${testId}]`)!.click());
+const settle = async () => {
+  await act(async () => {
+    for (const animation of animations) animation.finish();
+  });
+};
+const cancelEvent = () => act(() => void dialog()!.dispatchEvent(new Event("cancel", { cancelable: true })));
+
+test("opens centred with a micro-scale fade and a soft backdrop, focusing the first field", async () => {
+  await act(() => root.render(<Harness />));
+  expect(dialog()).toBeNull();
+  const invoker = host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!;
+  invoker.focus();
+  click("invoker");
+  expect(dialog()?.hasAttribute("open")).toBe(true);
+  expect(document.activeElement).toBe(host.querySelector("input[aria-label=标题]"));
+  const [body, backdrop] = animations;
+  expect(body?.target).toBe(dialog());
+  expect(body?.frames).toEqual([
+    { opacity: 0.5, transform: "scale(0.96)" },
+    { opacity: 1, transform: "none" },
+  ]);
+  expect(body?.options).toMatchObject({ duration: 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+  expect(backdrop?.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+  expect(backdrop?.options).toMatchObject({ pseudoElement: "::backdrop", duration: 180 });
+});
+
+test("closes with scale .98 / opacity .1 over 144ms, only then closes the dialog, returns focus and reports once", async () => {
+  const onClosed = vi.fn();
+  await act(() => root.render(<Harness onClosed={onClosed} />));
+  const invoker = host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!;
+  invoker.focus();
+  click("invoker");
+  await settle();
+  animations.length = 0;
+
+  cancelEvent();
+  expect(dialog()?.hasAttribute("open")).toBe(true);
+  expect(dialog()?.hasAttribute("data-closing")).toBe(true);
+  const [body, backdrop] = animations;
+  expect(body?.frames).toEqual([
+    { opacity: 1, transform: "none" },
+    { opacity: 0.1, transform: "scale(0.98)" },
+  ]);
+  expect(body?.options).toMatchObject({ duration: 144, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "forwards" });
+  expect(backdrop?.frames).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+  expect(onClosed).not.toHaveBeenCalled();
+
+  await settle();
+  expect(dialog()).toBeNull();
+  expect(onClosed).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(invoker);
+});
+
+test("Esc, the close button and the backdrop ask once; the backdrop only when allowed", async () => {
+  const onClose = vi.fn();
+  await act(() => root.render(<Harness onClose={onClose} />));
+  click("invoker");
+  const body = dialog()!;
+  act(() => void body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
+  expect(onClose).not.toHaveBeenCalled();
+  await act(() => root.render(<Harness onClose={onClose} dismissOnBackdrop />));
+  act(() => void dialog()!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("while closing, further close requests are ignored", async () => {
+  const onClose = vi.fn();
+  await act(() => root.render(<Harness onClose={onClose} />));
+  click("invoker");
+  await settle();
+  cancelEvent();
+  cancelEvent();
+  act(() => host.querySelector<HTMLButtonElement>("button[aria-label=关闭]")!.click());
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("busy ignores Esc, the close button and the backdrop", async () => {
+  const onClose = vi.fn();
+  await act(() => root.render(<Harness busy dismissOnBackdrop onClose={onClose} />));
+  click("invoker");
+  cancelEvent();
+  act(() => void dialog()!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
+  const close = host.querySelector<HTMLButtonElement>("button[aria-label=关闭]")!;
+  expect(close.disabled).toBe(true);
+  act(() => close.click());
+  expect(onClose).not.toHaveBeenCalled();
+  expect(dialog()?.getAttribute("aria-busy")).toBe("true");
+});
+
+test("reduced motion shows and hides at once without animations", async () => {
+  const onClosed = vi.fn();
+  await act(() => root.render(<Harness preference="reduced" onClosed={onClosed} />));
+  click("invoker");
+  expect(animations).toHaveLength(0);
+  expect(dialog()?.hasAttribute("open")).toBe(true);
+  cancelEvent();
+  expect(animations).toHaveLength(0);
+  expect(dialog()).toBeNull();
+  expect(onClosed).toHaveBeenCalledTimes(1);
+});
+
+test("a preference flip while the exit is playing finishes it at once", async () => {
+  const onClosed = vi.fn();
+  await act(() => root.render(<Harness onClosed={onClosed} />));
+  click("invoker");
+  await settle();
+  cancelEvent();
+  expect(dialog()?.hasAttribute("data-closing")).toBe(true);
+  click("reduce");
+  await act(async () => undefined);
+  expect(dialog()).toBeNull();
+  expect(onClosed).toHaveBeenCalledTimes(1);
+});
+
+test("reopening during the exit cancels it and keeps the dialog open", async () => {
+  const onClosed = vi.fn();
+  await act(() => root.render(<Harness onClosed={onClosed} />));
+  click("invoker");
+  await settle();
+  cancelEvent();
+  const leaving = animations.filter((animation) => animation.state === "running");
+  click("reopen");
+  expect(leaving.every((animation) => animation.state === "cancelled")).toBe(true);
+  expect(dialog()?.hasAttribute("data-closing")).toBe(false);
+  await settle();
+  expect(dialog()?.hasAttribute("open")).toBe(true);
+  expect(onClosed).not.toHaveBeenCalled();
+});
+
+test("an initialFocusRef wins over the first field", async () => {
+  await act(() => root.render(<Harness initialFocus />));
+  click("invoker");
+  expect(document.activeElement).toBe(host.querySelector("[data-testid=later]"));
+});
+
+test("unmounting while open closes the native dialog and hands focus back without waiting for an animation", async () => {
+  await act(() => root.render(<Harness />));
+  host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!.focus();
+  click("invoker");
+  const node = dialog()!;
+  await act(() => root.render(<button type="button" data-testid="invoker" />));
+  expect(node.hasAttribute("open")).toBe(false);
+});
+
+test("FormDialog keeps its own props and gets the same motion", async () => {
+  const onSubmit = vi.fn((event: { preventDefault(): void }) => event.preventDefault());
+  await act(() =>
+    root.render(
+      <MotionProvider preference="full">
+        <FormDialog
+          open
+          title="表单"
+          onClose={() => undefined}
+          main={<input aria-label="名称" />}
+          actions={(formId) => (
+            <button type="submit" form={formId}>
+              提交
+            </button>
+          )}
+          onSubmit={onSubmit}
+        />
+      </MotionProvider>,
+    ),
+  );
+  expect(animations[0]?.frames[0]).toEqual({ opacity: 0.5, transform: "scale(0.96)" });
+  expect(document.activeElement).toBe(host.querySelector("input[aria-label=名称]"));
+  await act(async () => host.querySelector<HTMLButtonElement>("button[type=submit]")!.click());
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+});

@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type FormEventHandler, type ReactNode, type RefObject } from "react";
+import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
 export interface DialogProps {
@@ -20,52 +21,142 @@ export interface DialogProps {
   dismissOnBackdrop?: boolean;
   /** 对话框内操作失败的提示：显示在对话框里（页面上的提示会被遮罩盖住）。 */
   error?: string | null | undefined;
+  /** 忙碌时 Esc、关闭按钮和遮罩都被忽略，防止写入中途收起。 */
+  busy?: boolean;
+  /** 退出动画结束、原生 dialog 已关闭、焦点已交还之后只调用一次。需要在动画后卸载的调用方在这里清理。 */
+  onClosed?(): void;
 }
 
-/** 模态对话框（原型 .modal 结构）：基于原生 <dialog>，焦点陷阱、Esc、背景惰性由浏览器提供。 */
-export function Dialog({ open, title, ariaLabel, description, onClose, children, actions, initialFocusRef, returnFocusRef, testId, className, wide = false, dismissOnBackdrop = false, error }: DialogProps) {
+const isUnfocused = (active: Element | null, within: HTMLElement) => !active || active === document.body || active === document.documentElement || within.contains(active);
+
+/**
+ * 模态对话框（原型 .modal 结构）：基于原生 <dialog>，焦点陷阱、Esc、背景惰性由浏览器提供。
+ * 居中微缩放淡入（scale .96 + opacity .5 → 1，进入时长），退出为 scale .98 + opacity .1（离开时长）后才 close()；
+ * 遮罩同步淡入淡出。减少动效（含播放途中翻转）直达终态。需要退出动画的调用方让 Dialog 保持挂载并切换 open。
+ */
+export function Dialog({ open, title, ariaLabel, description, onClose, children, actions, initialFocusRef, returnFocusRef, testId, className, wide = false, dismissOnBackdrop = false, error, busy = false, onClosed }: DialogProps) {
+  const { reduced } = useMotionPolicy();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [present, setPresent] = useState(open);
+  const latest = useRef({ onClose, onClosed, busy, reduced, initialFocusRef, returnFocusRef });
+  useLayoutEffect(() => {
+    latest.current = { onClose, onClosed, busy, reduced, initialFocusRef, returnFocusRef };
+  });
+  const run = useRef(0);
+  const animations = useRef<Animation[]>([]);
+  const invoker = useRef<Element | null>(null);
+  const node = useRef<HTMLDialogElement | null>(null);
+
   useLayoutEffect(() => {
     const d = ref.current;
     if (!d) return;
-    const previousFocus = d.ownerDocument.activeElement;
-    const invoker = returnFocusRef?.current ?? previousFocus;
-    if (open && !d.open) {
-      d.showModal();
-      const body = d.querySelector(".hu-modal-body");
-      const initial =
-        initialFocusRef?.current ??
-        body?.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])');
-      initial?.focus();
+    node.current = d;
+    const token = ++run.current;
+    for (const animation of animations.current) animation.cancel();
+    animations.current = [];
+    const play = (frames: Keyframe[], backdrop: Keyframe[], options: KeyframeAnimationOptions) => {
+      if (latest.current.reduced || typeof d.animate !== "function") return [];
+      const next = [d.animate(frames, options)];
+      try {
+        next.push(d.animate(backdrop, { ...options, pseudoElement: "::backdrop" }));
+      } catch {
+        // 不支持给 ::backdrop 做 Web Animations 的环境里遮罩直接出现。
+      }
+      animations.current = next;
+      return next;
+    };
+
+    if (open) {
+      d.removeAttribute("data-closing");
+      if (!d.open) {
+        invoker.current = latest.current.returnFocusRef?.current ?? d.ownerDocument.activeElement;
+        d.showModal();
+        const body = d.querySelector(".hu-modal-body");
+        const initial =
+          latest.current.initialFocusRef?.current ??
+          body?.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])');
+        initial?.focus();
+      }
+      setPresent(true);
+      play(
+        [
+          { opacity: 0.5, transform: "scale(0.96)" },
+          { opacity: 1, transform: "none" },
+        ],
+        [{ opacity: 0 }, { opacity: 1 }],
+        { duration: MOTION_TOKENS.enter, easing: MOTION_TOKENS.easeOut },
+      );
+      return;
     }
-    if (!open && d.open) d.close();
-    setPresent(open);
+
+    if (!d.open) {
+      setPresent(false);
+      return;
+    }
+    const finish = () => {
+      if (token !== run.current) return;
+      animations.current = [];
+      d.close();
+      d.removeAttribute("data-closing");
+      setPresent(false);
+      const target = invoker.current;
+      // 原生 close() 通常已把焦点交还；触发器在 showModal 之前就失焦或被异步替换时补一次，且不抢走用户已转移的焦点。
+      if (target instanceof HTMLElement && target.isConnected && !target.closest("[inert]") && isUnfocused(d.ownerDocument.activeElement, d)) target.focus({ preventScroll: true });
+      latest.current.onClosed?.();
+    };
+    d.setAttribute("data-closing", "");
+    const exit = play(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0.1, transform: "scale(0.98)" },
+      ],
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: MOTION_TOKENS.exit, easing: MOTION_TOKENS.easeInOut, fill: "forwards" },
+    );
+    if (exit.length > 0) void Promise.allSettled(exit.map((animation) => animation.finished)).then(finish);
+    else finish();
+  }, [open]);
+
+  // 播放途中偏好翻转：立刻到终态，退出由 finished 收尾。
+  useLayoutEffect(() => {
+    if (reduced) for (const animation of animations.current) animation.finish();
+  }, [reduced]);
+
+  // 组件在打开状态下被卸载（调用方用 open && <Dialog/>）：不播放动画，直接关闭并补焦点。
+  useLayoutEffect(() => {
     return () => {
-      if (!open) return;
-      if (d.open) d.close();
-      // Native focus return can miss a dialog removed in this commit or an async invoker that lost focus before showModal().
+      run.current++;
+      for (const animation of animations.current) animation.cancel();
+      const d = node.current;
+      if (!d) return;
+      const wasOpen = d.open;
+      if (wasOpen) d.close();
+      const target = invoker.current;
       queueMicrotask(() => {
         const active = d.ownerDocument.activeElement;
-        if (!d.open && invoker instanceof HTMLElement && invoker.isConnected && active !== invoker && (active === d.ownerDocument.body || active === previousFocus || d.contains(active))) {
-          invoker.focus();
-        }
+        if (wasOpen && !d.open && target instanceof HTMLElement && target.isConnected && active !== target && (active === d.ownerDocument.body || d.contains(active))) target.focus();
       });
     };
-  }, [open, initialFocusRef, returnFocusRef]);
+  }, []);
+
   if (!open && !present) return null;
+  const request = () => {
+    if (latest.current.busy || ref.current?.hasAttribute("data-closing")) return;
+    onClose();
+  };
   return (
     <dialog
       ref={ref}
       className={`hu-modal${wide ? " hu-modal-wide" : ""}${className ? ` ${className}` : ""}`}
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
+      aria-busy={busy || undefined}
       data-testid={testId}
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault(); // 由 open 状态统一关闭，避免 DOM 与状态不一致
-        onClose();
+        request();
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
@@ -75,7 +166,7 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
           ? (event) => {
               if (event.target !== event.currentTarget) return;
               const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
-              if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onClose();
+              if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) request();
             }
           : undefined
       }
@@ -85,7 +176,7 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
           <h2 id={titleId}>{title}</h2>
           {description ? <p>{description}</p> : null}
         </div>
-        <IconButton icon={X} label="关闭" onClick={onClose} />
+        <IconButton icon={X} label="关闭" onClick={request} disabled={busy} />
       </div>
       <div className="hu-modal-body">
         {error ? (

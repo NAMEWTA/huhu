@@ -250,6 +250,14 @@ dialog.hu-modal > :is(.hu-modal-head, .hu-modal-footer) {
 dialog.hu-modal::backdrop {
   background: var(--overlay-scrim);
   backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+}
+dialog.hu-modal:modal {
+  overscroll-behavior: contain;
+}
+/* 退出动画期间遮罩和对话框都不再接收指针，避免二次点击落到下面的页面或重复触发。 */
+dialog.hu-modal[data-closing] {
+  pointer-events: none;
 }
 [role="dialog"] {
   border-radius: 16px;
