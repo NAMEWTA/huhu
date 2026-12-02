@@ -7,4 +7,96 @@
     width: 100%;
     border: 0;
   }
+
+  /* 图片查看器：目录与详情共用一块区域，隐藏的一块不占位 */
+  .notes-image-pane {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .notes-image-pane[hidden] {
+    display: none;
+  }
+
+  .notes-image-cover-empty {
+    display: grid;
+    place-items: center;
+    block-size: 100%;
+    padding: var(--space-4);
+  }
+
+  .notes-image-original {
+    display: block;
+    inline-size: 100%;
+    block-size: min(65dvh, 768px);
+    object-fit: contain;
+  }
+
+  .notes-image-catalog {
+    flex: 1;
+    min-block-size: 0;
+    overflow-y: auto;
+    padding: var(--space-4);
+  }
+
+  .notes-image-catalog-title {
+    margin: 0 0 var(--space-3);
+    font-size: var(--fs-section);
+  }
+
+  .notes-image-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .notes-image-tile {
+    display: grid;
+    inline-size: 100%;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+    color: var(--text);
+    text-align: start;
+  }
+
+  .notes-image-tile[aria-current="true"] {
+    border-color: var(--line-strong);
+  }
+
+  .notes-image-tile[aria-disabled="true"] {
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+
+  .notes-image-tile img,
+  .notes-image-placeholder {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: var(--space-1);
+    inline-size: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    color: var(--muted);
+  }
+
+  .notes-image-caption {
+    display: grid;
+    gap: 2px;
+    padding: var(--space-2) var(--space-3);
+    overflow-wrap: anywhere;
+  }
+
+  .notes-image-caption small,
+  .notes-image-placeholder small {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
 }

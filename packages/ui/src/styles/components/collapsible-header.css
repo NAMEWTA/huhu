@@ -1,0 +1,139 @@
+/* 折叠头图（CollapsibleHeader）：封面 sticky 在顶部，随滚动进度从底部收起；标题栏吸顶，字号收紧。
+   --hu-fold（0..1）由脚本写入；浏览器支持滚动驱动动画时改由时间线直接驱动，脚本不再参与。 */
+.hu-collapsible-header {
+  --hu-cover-h: clamp(205px, 38vh, 350px);
+  --hu-bar-h: 48px;
+  --hu-fold: 0;
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block-start: var(--hu-bar-h);
+  background: var(--bg);
+}
+
+.hu-collapsible-header-cover {
+  position: sticky;
+  inset-block-start: 0;
+  block-size: var(--hu-cover-h);
+  overflow: hidden;
+  clip-path: inset(0 0 calc(var(--hu-fold) * 100%) 0);
+  background: var(--panel);
+}
+
+.hu-collapsible-header-cover > :where(img) {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.hu-collapsible-header-bar {
+  position: sticky;
+  inset-block-start: -1px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--hu-bar-h);
+  padding: var(--space-2) var(--space-4);
+  border-block-end: 1px solid var(--line);
+  background: var(--chrome);
+}
+
+.hu-collapsible-header-title {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: calc(var(--fs-page) - (var(--fs-page) - var(--fs-section)) * var(--hu-fold));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hu-collapsible-header-title:focus-visible {
+  outline-offset: 2px;
+}
+
+.hu-collapsible-header-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.hu-collapsible-header-body {
+  position: relative;
+  /* 正文很短时也要有足够的滚动距离把头图收完。 */
+  min-block-size: 100dvh;
+  max-inline-size: 790px;
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+  background: var(--bg);
+}
+
+/* 浏览器自带滚动驱动动画：封面与标题由 CSS 直接按滚动进度推进。 */
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  .hu-collapsible-header:not([data-reduced]) .hu-collapsible-header-cover {
+    animation: hu-collapsible-cover linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0 var(--hu-cover-h);
+  }
+
+  .hu-collapsible-header:not([data-reduced]) .hu-collapsible-header-title {
+    animation: hu-collapsible-title linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0 var(--hu-cover-h);
+  }
+}
+
+@keyframes hu-collapsible-cover {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@keyframes hu-collapsible-title {
+  from {
+    font-size: var(--fs-page);
+  }
+
+  to {
+    font-size: var(--fs-section);
+  }
+}
+
+/* 共享图片过渡（runSharedImageTransition）：只作用于带 hu-shared-image 类的那一组，不影响其他视图过渡。 */
+::view-transition-group(*.hu-shared-image) {
+  animation-duration: var(--motion-move);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(*.hu-shared-image),
+::view-transition-new(*.hu-shared-image) {
+  block-size: 100%;
+  inline-size: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*.hu-shared-image),
+  ::view-transition-old(*.hu-shared-image),
+  ::view-transition-new(*.hu-shared-image) {
+    animation: none;
+  }
+}
+
+/* 减少动效：封面不再粘住与裁剪，随内容滚走；只保留吸顶的紧凑标题栏与返回按钮。 */
+.hu-collapsible-header[data-reduced] .hu-collapsible-header-cover {
+  position: relative;
+  clip-path: none;
+}
+
+.hu-collapsible-header[data-reduced] .hu-collapsible-header-title {
+  font-size: var(--fs-section);
+}

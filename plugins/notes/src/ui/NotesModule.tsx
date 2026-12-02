@@ -798,7 +798,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
               <>
                 {attachmentInspector}
                 <Suspense fallback={<p role="status">{t.loading}</p>}>
-                  <FileViewer ownsCommands={active} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} />
+                  <FileViewer ownsCommands={active} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} onOpenFile={openLinked} />
                 </Suspense>
                 {detail}
               </>
@@ -806,7 +806,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
               <>
                 {!restrictedFile && attachmentInspector}
                 <Suspense fallback={<p role="status">{t.loading}</p>}>
-                  <UnindexedFileViewer ownsCommands={active} key={tab.path} path={tab.path} />
+                  <UnindexedFileViewer ownsCommands={active} key={tab.path} path={tab.path} onOpenFile={openLinked} />
                 </Suspense>
                 {detail}
               </>
