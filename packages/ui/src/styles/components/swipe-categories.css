@@ -1,0 +1,100 @@
+/* SwipeCategoryBar：分类栏与内容轨道共用一个进度值。进度由组件写入 transform，这里只放静态布局与可见状态。 */
+.hu-swipe-categories {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.hu-swipe-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--hu-swipe-count, 3), minmax(0, 1fr));
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  touch-action: pan-y;
+  user-select: none;
+}
+.hu-swipe-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.hu-swipe-tab:hover:not(:disabled) {
+  color: var(--text);
+}
+.hu-swipe-tab[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+.hu-swipe-tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.hu-swipe-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+  border-radius: var(--radius-control);
+}
+.hu-swipe-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hu-swipe-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--muted-bg);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+.hu-swipe-tab[aria-selected="true"] .hu-swipe-count {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.hu-swipe-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: calc(100% / var(--hu-swipe-count, 3));
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  will-change: transform;
+}
+.hu-swipe-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.hu-swipe-track {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.hu-swipe-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  transform: translateX(calc(var(--hu-swipe-index, 0) * 100%));
+}

@@ -674,6 +674,82 @@ test("F06：树、标签、引用、搜索与详情使用同一组本地图形",
   }
 });
 
+test("图片查看器：折叠头图保留返回，返回图片目录恢复缩略图焦点，两张图轮流打开不串图，超限图有稳定说明", async () => {
+  const { page, vault, close } = await launch();
+  try {
+    writeFileSync(`${vault}/甲.png`, PNG_1PX);
+    writeFileSync(`${vault}/乙.png`, PNG_1PX);
+    writeFileSync(`${vault}/大图.png`, Buffer.alloc(11 * 1024 * 1024)); // 超过 10 MiB：不读取、不预览
+    await openKnowledge(page);
+    await page.setViewportSize({ width: 390, height: 700 });
+
+    const image = (name: string) => page.getByRole("region", { name: `${name} 图片详情` });
+    const tile = (name: string) => page.locator(`[data-image-tile][data-image-path="${name}"]`);
+    const back = page.getByRole("button", { name: "返回图片目录" });
+    const naturalWidth = () => page.getByTestId("file-image").evaluate((img: HTMLImageElement) => img.naturalWidth);
+
+    await openFile(page, "甲");
+    await expect(image("甲.png")).toBeVisible();
+    await expect.poll(naturalWidth).toBeGreaterThan(0);
+    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "甲.png");
+
+    // 折叠头图：滚到底后封面收起，标题栏吸顶，窄屏下返回按钮仍在视口内
+    const cover = image("甲.png").locator(".hu-collapsible-header-cover");
+    await expect.poll(() => cover.evaluate((el) => getComputedStyle(el).clipPath)).not.toContain("100%");
+    await image("甲.png").evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect.poll(() => cover.evaluate((el) => getComputedStyle(el).clipPath)).toContain("100%");
+    await expect(back).toBeInViewport();
+    await expect(image("甲.png").locator("header h1")).toBeInViewport();
+    // 键盘滚动：焦点在滚动区域内，Home 回到顶部并恢复封面
+    await image("甲.png").focus();
+    await page.keyboard.press("Home");
+    await expect.poll(() => cover.evaluate((el) => getComputedStyle(el).clipPath)).not.toContain("100%");
+    // 查看原图仍然可用，并把焦点还给按钮
+    const original = page.getByRole("button", { name: "查看原图" });
+    await original.click();
+    await expect(page.getByRole("dialog", { name: "甲.png" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(original).toBeFocused();
+
+    // 返回图片目录：同目录的图都在，自己的缩略图拿到焦点，超限图只给说明
+    await back.click();
+    await expect(tile("甲.png")).toBeFocused();
+    await expect(tile("乙.png")).toBeVisible();
+    await expect(tile("大图.png")).toHaveAttribute("aria-disabled", "true");
+    await expect(tile("大图.png")).toContainText("超过 10 MiB，不在应用内预览");
+    await expect(tile("甲.png").locator("img")).toBeVisible();
+    await expect.poll(() => tile("甲.png").locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.locator("[data-shared-image]")).toHaveCount(0);
+
+    // 两张图轮流打开：每次详情只显示被点开的那一张
+    await tile("乙.png").click();
+    await expect(image("乙.png")).toBeVisible();
+    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "乙.png");
+    await back.click();
+    await expect(tile("乙.png")).toBeFocused();
+    await openFile(page, "甲");
+    await expect(image("甲.png")).toBeVisible();
+    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "甲.png");
+    await openFile(page, "乙");
+    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "乙.png");
+
+    // 超限的图直接从文件树打开：仍是原来的元信息说明，不读取字节
+    await openFile(page, "大图");
+    await expect(page.getByTestId("file-unknown")).toContainText("文件超过 10 MiB");
+
+    // 减少动效：缩略图与头图之间直接切换，焦点规则不变，没有残留的共享名称
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openFile(page, "甲");
+    await back.click();
+    await expect(tile("甲.png")).toBeFocused();
+    await expect(page.locator("[data-shared-image]")).toHaveCount(0);
+    await tile("甲.png").click();
+    await expect(image("甲.png")).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
 test("F10（查看器部分）：反复打开 / 关闭 PDF 与 HTML，DOM 里的 pdfViewer / iframe 不持续增长", async () => {
   const { page, vault, close } = await launch();
   try {

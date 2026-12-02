@@ -1,4 +1,5 @@
 import { DASHBOARD_COLUMNS, type HomeWidgetDefinition } from "@huhu/contracts";
+import { useSortable, type SortableItemControls, type UseSortableOptions } from "@huhu/ui";
 import { calcGridItemPosition, cloneLayout, GridLayout, noCompactor, type EventCallback, type Layout, type LayoutItem } from "react-grid-layout";
 import { defaultConstraints, transformStrategy, type LayoutConstraint, type PositionStrategy } from "react-grid-layout/core";
 import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type TouchEvent as ReactTouchEvent } from "react";
@@ -42,14 +43,19 @@ interface DashboardGridProps {
   definitionFor(id: string): HomeWidgetDefinition | undefined;
   onChange(next: Placement[] | undefined, id: string): void;
   onCancel(): void;
-  children: ReactElement[];
+  /** Single-column order edits go through the shared sortable primitive. Wide layouts keep the grid gestures. */
+  sorting: Pick<UseSortableOptions, "labelFor" | "onReorder" | "onAnnounce" | "announcements">;
+  /** The sortable controls are supplied while narrow. Tiles spread `itemProps` so the primitive can find them. */
+  renderTile(placement: Placement, sort: SortableItemControls | undefined): ReactElement;
 }
 
-export function DashboardGrid({ width, narrow, editable, items, definitionFor, onChange, onCancel, children }: DashboardGridProps) {
+export function DashboardGrid({ width, narrow, editable, items, definitionFor, onChange, onCancel, sorting, renderTile }: DashboardGridProps) {
   const canvas = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState<{ id: string; drop?: LayoutItem } | null>(null);
   const interactive = editable && !narrow;
+  const sortable = useSortable({ ...sorting, ids: items.map((item) => item.instanceId), disabled: !(editable && narrow), containerRef: canvas });
+  const children = items.map((item) => renderTile(item, narrow ? sortable.controls(item.instanceId) : undefined));
   const drop = interactive ? preview?.drop : undefined;
   const encoded: Layout = useMemo(
     () =>
@@ -175,7 +181,7 @@ export function DashboardGrid({ width, narrow, editable, items, definitionFor, o
   }
 
   return (
-    <div ref={canvas} className="hu-dashboard-canvas" data-dashboard-narrow={narrow || undefined} data-dashboard-drop-preview={Boolean(drop) || undefined} onTouchCancel={cancelTouch}>
+    <div ref={canvas} className="hu-dashboard-canvas" data-dashboard-narrow={narrow || undefined} data-dashboard-drop-preview={Boolean(drop) || undefined} onTouchCancel={cancelTouch} {...sortable.containerProps}>
       <GridLayout
         className="hu-dashboard-grid"
         width={width}
@@ -197,6 +203,7 @@ export function DashboardGrid({ width, narrow, editable, items, definitionFor, o
         {/* RGL keeps pixel offsets in refs. Refresh its memoized active item between snapped grid units, keeping the tile key and DOM. */}
         {preview ? children.map((child) => (child.key === preview.id ? cloneElement(child) : child)) : children}
       </GridLayout>
+      {sortable.liveRegion}
       {drop && <div aria-hidden className="hu-dashboard-drop-preview" style={transformStrategy.calcStyle(calcGridItemPosition({ ...gridConfig, containerWidth: width }, drop.x, drop.y, drop.w, drop.h))} />}
     </div>
   );

@@ -1,0 +1,461 @@
+// @vitest-environment jsdom
+import { EngineProvider, requestOpenPath, takeOpenRequest, type OpenOrigin } from "@huhu/workbench";
+import { announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui";
+import { createRequire } from "node:module";
+import { setTimeout as delay } from "node:timers/promises";
+import { URL as FileURL } from "node:url";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ImageView } from "../src/ui/viewers/ImageAndUnknown.js";
+
+// Use the repository's desktop renderer without adding a second renderer dependency to Notes.
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+const ok = (data: unknown) => Response.json({ ok: true, data });
+const fail = (message: string) => Response.json({ ok: false, error: { code: "INTERNAL", message } });
+const MIB = 1024 * 1024;
+const png = (tag: string) => "data:image/png;base64," + tag;
+const entry = (name: string, size = 100, extra: Record<string, unknown> = {}) => ({ name, path: "shots/" + name, kind: "file", size, mtimeMs: 7, ...extra });
+
+type Call = { capability: string; input: Record<string, unknown> };
+type Handler = (input: Record<string, unknown>) => Response | Promise<Response>;
+
+let root: ReturnType<typeof createRoot>;
+let container: HTMLDivElement;
+let calls: Call[];
+let handlers: Record<string, Handler>;
+let reduced = false;
+const opened = vi.fn();
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  reduced = false;
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") ? reduced : false, addEventListener() {}, removeEventListener() {} }));
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  calls = [];
+  handlers = {};
+  opened.mockClear();
+  vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+    const { capability, input } = JSON.parse(String(init.body)) as Call;
+    calls.push({ capability, input });
+    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(() => root.unmount());
+  container.remove();
+  Reflect.deleteProperty(document, "startViewTransition");
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const readsOf = () => calls.filter((call) => call.capability === "vault.readBinary").map((call) => call.input.path);
+const flush = () => act(() => delay(0));
+async function waitFor(assert: () => void) {
+  await vi.waitFor(async () => {
+    await act(() => delay(0));
+    assert();
+  });
+}
+
+// The viewer remembers recently read images per Vault, so every test gets its own Vault.
+let vaultSerial = 0;
+let vaultName = "notes-image-0";
+beforeEach(() => {
+  vaultName = "notes-image-" + ++vaultSerial;
+});
+
+function view(path = "shots/a.png", vault = vaultName, size = 100) {
+  return (
+    <EngineProvider endpoint={{ baseUrl: "http://notes-image.test", vaultId: vault }}>
+      <ImageView key={vault + path} path={path} ext="png" size={size} mtimeMs={7} onOpenFile={opened} />
+    </EngineProvider>
+  );
+}
+const show = (node: ReactNode) => act(() => root.render(node));
+const cover = () => container.querySelector<HTMLImageElement>('img[data-testid="file-image"]');
+const button = (name: string) => [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === name || item.getAttribute("aria-label") === name)!;
+const tiles = () => [...container.querySelectorAll<HTMLButtonElement>("[data-image-tile]")];
+const tile = (name: string) => tiles().find((item) => item.dataset.imagePath === "shots/" + name)!;
+const detailPane = () => container.querySelector<HTMLElement>(".hu-collapsible-header")!.parentElement!;
+
+it("reads the image through vault.readBinary and shows it as the cover of a labelled detail", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  await show(view());
+  await waitFor(() => expect(cover()).not.toBeNull());
+  expect(cover()!.getAttribute("src")).toBe(png("AAAA"));
+  expect(cover()!.getAttribute("alt")).toBe("a.png");
+  expect(readsOf()).toEqual(["shots/a.png"]);
+  expect(container.querySelector('[role="region"]')!.getAttribute("aria-label")).toBe("a.png 图片详情");
+  expect(container.querySelector("h1")!.textContent).toBe("a.png");
+  expect(container.textContent).toContain("shots/a.png");
+  expect(button("返回图片目录")).toBeDefined();
+});
+
+it("never shows an earlier image after a later one was opened, whichever read answers first", async () => {
+  const slowA = deferred<Response>();
+  const slowB = deferred<Response>();
+  handlers["vault.readBinary"] = (input) => (input.path === "shots/a.png" ? slowA.promise : slowB.promise);
+  await show(view("shots/a.png"));
+  await show(view("shots/b.png"));
+  await act(async () => slowB.resolve(ok({ base64: "BBBB" })));
+  await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("BBBB")));
+  // The abandoned read finishes last and must be dropped.
+  await act(async () => slowA.resolve(ok({ base64: "AAAA" })));
+  await flush();
+  expect(cover()!.getAttribute("src")).toBe(png("BBBB"));
+  expect(cover()!.getAttribute("alt")).toBe("b.png");
+  expect(container.innerHTML).not.toContain("AAAA");
+});
+
+it("drops an older answer that arrives before the newer one as well", async () => {
+  const slowA = deferred<Response>();
+  const slowB = deferred<Response>();
+  handlers["vault.readBinary"] = (input) => (input.path === "shots/a.png" ? slowA.promise : slowB.promise);
+  await show(view("shots/a.png"));
+  await show(view("shots/b.png"));
+  await act(async () => slowA.resolve(ok({ base64: "AAAA" })));
+  await flush();
+  expect(cover()).toBeNull();
+  expect(container.innerHTML).not.toContain("AAAA");
+  await act(async () => slowB.resolve(ok({ base64: "BBBB" })));
+  await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("BBBB")));
+});
+
+it("drops the answer of the previous vault after switching vaults", async () => {
+  const oldVault = deferred<Response>();
+  handlers["vault.readBinary"] = () => (calls.filter((call) => call.capability === "vault.readBinary").length === 1 ? oldVault.promise : ok({ base64: "NEWV" }));
+  await show(view("shots/a.png", "vault-one"));
+  await show(view("shots/a.png", "vault-two"));
+  await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWV")));
+  await act(async () => oldVault.resolve(ok({ base64: "OLDV" })));
+  await flush();
+  expect(cover()!.getAttribute("src")).toBe(png("NEWV"));
+  expect(container.innerHTML).not.toContain("OLDV");
+});
+
+it("ignores a read that finishes after the tab was closed", async () => {
+  const late = deferred<Response>();
+  handlers["vault.readBinary"] = () => late.promise;
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await show(view());
+  await show(null);
+  await act(async () => late.resolve(ok({ base64: "AAAA" })));
+  await flush();
+  expect(container.innerHTML).toBe("");
+  expect(errors).not.toHaveBeenCalled();
+});
+
+it("keeps a readable error, a way back and a disabled original button when the read fails", async () => {
+  handlers["vault.readBinary"] = () => fail("文件已不存在");
+  await show(view());
+  await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("文件已不存在"));
+  expect(cover()).toBeNull();
+  expect(button("查看原图").disabled).toBe(true);
+  expect(button("返回图片目录").disabled).toBe(false);
+});
+
+it("shows the full frame in a dialog and returns focus to the button", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  await show(view());
+  await waitFor(() => expect(button("查看原图").disabled).toBe(false));
+  const trigger = button("查看原图");
+  trigger.focus();
+  await act(async () => trigger.click());
+  const dialog = document.querySelector("dialog")!;
+  expect(dialog.hasAttribute("open")).toBe(true);
+  expect(dialog.querySelector("img.notes-image-original")!.getAttribute("src")).toBe(png("AAAA"));
+});
+
+async function openCatalog(listing: unknown[], reads: Record<string, Handler | string> = {}) {
+  handlers["vault.readBinary"] = (input) => {
+    const answer = reads[String(input.path)];
+    if (typeof answer === "function") return answer(input);
+    return ok({ base64: answer ?? "THMB" });
+  };
+  handlers["vault.list"] = () => ok({ entries: listing });
+  await show(view("shots/a.png"));
+  await waitFor(() => expect(cover()).not.toBeNull());
+  await act(async () => button("返回图片目录").click());
+  await waitFor(() => expect(tiles().length).toBeGreaterThan(0));
+}
+
+it("goes back to a catalog of the images next to this one and puts focus on its own thumbnail", async () => {
+  await openCatalog([entry("b.png"), entry("a.png"), entry("notes.md"), { name: "sub", path: "shots/sub", kind: "dir" }, entry("secret.png", 10, { protected: "git" }), entry("c.jpg")]);
+  expect(tiles().map((item) => item.dataset.imagePath)).toEqual(["shots/a.png", "shots/b.png", "shots/c.jpg"]);
+  expect(calls.find((call) => call.capability === "vault.list")!.input).toMatchObject({ dir: "shots" });
+  expect(detailPane().hidden).toBe(true);
+  await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
+  expect(tile("a.png").getAttribute("aria-current")).toBe("true");
+  await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img")).toHaveLength(3));
+});
+
+it("keeps a stable, readable end state for images that are too large, have no thumbnail or cannot be read", async () => {
+  await openCatalog([entry("a.png"), entry("huge.png", 11 * MIB), entry("big.png", 3 * MIB), entry("gone.png")], { "shots/gone.png": () => fail("读取失败") });
+  await waitFor(() => expect(tile("gone.png").textContent).toContain("无法读取"));
+  expect(tile("huge.png").getAttribute("aria-disabled")).toBe("true");
+  expect(tile("huge.png").textContent).toContain("超过 10 MiB，不在应用内预览");
+  expect(tile("big.png").textContent).toContain("无缩略图");
+  // Neither the oversized image nor the one past the thumbnail limit was read for a thumbnail.
+  expect(readsOf()).not.toContain("shots/huge.png");
+  expect(readsOf()).not.toContain("shots/big.png");
+  await act(async () => tile("huge.png").click());
+  expect(opened).not.toHaveBeenCalled();
+  expect(tiles()).toHaveLength(4);
+});
+
+it("labels every image past the 60 thumbnail budget as having no thumbnail instead of reading forever", async () => {
+  const listing = Array.from({ length: 61 }, (_, index) => entry(`img-${String(index).padStart(2, "0")}.png`));
+  await openCatalog([entry("a.png"), ...listing]);
+  await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img")).toHaveLength(60));
+  expect(tiles()).toHaveLength(62);
+  // Only the first 60 (sorted by name) were read for a thumbnail, plus the detail's own read.
+  expect(readsOf().filter((path) => path !== "shots/a.png")).toHaveLength(59);
+  const rest = tiles().filter((item) => !item.querySelector("img"));
+  expect(rest).toHaveLength(2);
+  for (const item of rest) {
+    expect(item.textContent).toContain("无缩略图");
+    expect(item.textContent).not.toContain("正在读取");
+  }
+  expect(container.querySelector('[data-testid="image-catalog"]')!.textContent).not.toContain("正在读取");
+});
+
+it("turns a thumbnail the browser cannot decode into a readable terminal state that can still be opened", async () => {
+  await openCatalog([entry("a.png"), entry("bad.png")]);
+  await waitFor(() => expect(tile("bad.png").querySelector("img")).not.toBeNull());
+  await act(async () => tile("bad.png").querySelector("img")!.dispatchEvent(new Event("error")));
+  expect(tile("bad.png").querySelector("img")).toBeNull();
+  expect(tile("bad.png").textContent).toContain("无法读取");
+  expect(tile("a.png").querySelector("img")).not.toBeNull();
+  await act(async () => tile("bad.png").click());
+  expect(opened).toHaveBeenCalledWith("shots/bad.png");
+});
+
+it("shows a readable error, keeps the way back and disables the original when the picture cannot be decoded", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  await show(view());
+  await waitFor(() => expect(cover()).not.toBeNull());
+  await act(async () => cover()!.dispatchEvent(new Event("error")));
+  expect(cover()).toBeNull();
+  expect(container.querySelector('[data-testid="file-image-error"] [role="alert"]')?.textContent).toBe("无法显示这张图片：文件已损坏或格式不受支持。");
+  expect(button("查看原图").disabled).toBe(true);
+  expect(button("返回图片目录").disabled).toBe(false);
+  // Opening another picture is not blocked by the earlier failure.
+  handlers["vault.readBinary"] = () => ok({ base64: "BBBB" });
+  await show(view("shots/b.png"));
+  await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("BBBB")));
+  expect(button("查看原图").disabled).toBe(false);
+});
+
+it("reports a catalog that cannot be listed and still lets the user get back to the picture", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  handlers["vault.list"] = () => fail("目录不可读");
+  await show(view());
+  await waitFor(() => expect(cover()).not.toBeNull());
+  await act(async () => button("返回图片目录").click());
+  await waitFor(() => expect(container.querySelector('[data-testid="image-catalog"] [role="alert"]')?.textContent).toContain("目录不可读"));
+});
+
+it("opens its own thumbnail back into the detail and another image through the tab opener", async () => {
+  await openCatalog([entry("a.png"), entry("b.png")]);
+  await act(async () => tile("a.png").click());
+  await waitFor(() => expect(detailPane().hidden).toBe(false));
+  await waitFor(() => expect(document.activeElement).toBe(container.querySelector("h1")));
+  await act(async () => button("返回图片目录").click());
+  await waitFor(() => expect(detailPane().hidden).toBe(true));
+  await act(async () => tile("b.png").click());
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(opened).toHaveBeenCalledWith("shots/b.png");
+  // The catalog stays as the source until the opener swaps the viewer.
+  expect(tile("a.png")).toBeDefined();
+});
+
+it("reuses the thumbnail that was already decoded as the cover of the next open while the real read is pending", async () => {
+  handlers["vault.readBinary"] = (input) => (input.path === "shots/b.png" ? new Promise<Response>(() => undefined) : ok({ base64: "THMB" }));
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png"), entry("b.png")] });
+  await show(view("shots/a.png"));
+  await act(async () => button("返回图片目录").click());
+  await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img").length).toBeGreaterThan(0));
+  await waitFor(() => expect(tile("b.png").querySelector("img")).toBeNull());
+  // b never produced a thumbnail here, so a fresh viewer for b has nothing to reuse.
+  await show(view("shots/b.png"));
+  expect(cover()).toBeNull();
+  // a did: a viewer for a shows its cached bytes immediately.
+  await show(view("shots/a.png", vaultName, 100));
+  expect(cover()?.getAttribute("src")).toBe(png("THMB"));
+});
+
+function fakeViewTransitions() {
+  const started: { names: (string | undefined)[]; finish(): void }[] = [];
+  Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => true });
+  Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true, get: () => 640 });
+  HTMLElement.prototype.getBoundingClientRect = () => ({ width: 100, height: 80, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON() {} }) as DOMRect;
+  Object.assign(document, {
+    startViewTransition(callback: () => Promise<void>) {
+      const finished = deferred<void>();
+      const record = { names: [] as (string | undefined)[], finish: () => finished.resolve() };
+      started.push(record);
+      const update = Promise.resolve().then(() => callback());
+      return { ready: Promise.resolve(), finished: finished.promise, updateCallbackDone: update, skipTransition: () => finished.resolve() };
+    },
+  });
+  return started;
+}
+
+it("morphs the cover into its own thumbnail on return and restores focus there", async () => {
+  const started = fakeViewTransitions();
+  await openCatalogWithTransition();
+  const last = started.at(-1)!;
+  const thumb = tile("a.png").querySelector("img")!;
+  // While the transition runs the old image has given up its name and the new one carries it.
+  expect(thumb.style.viewTransitionName).toMatch(/^hu-shared-image-/);
+  expect(cover()!.style.viewTransitionName).toBe("");
+  expect(document.activeElement).toBe(tile("a.png"));
+  await act(async () => last.finish());
+  await flush();
+  expect(document.querySelectorAll("[data-shared-image]")).toHaveLength(0);
+  expect(document.activeElement).toBe(tile("a.png"));
+});
+
+async function openCatalogWithTransition() {
+  handlers["vault.readBinary"] = () => ok({ base64: "THMB" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png"), entry("b.png")] });
+  await show(view("shots/a.png"));
+  await waitFor(() => expect(cover()).not.toBeNull());
+  // Load the catalog once so the thumbnail exists before the morph.
+  await act(async () => button("返回图片目录").click());
+  await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img")).toHaveLength(2));
+  await act(async () => tile("a.png").click());
+  await waitFor(() => expect(detailPane().hidden).toBe(false));
+  await act(async () => button("返回图片目录").click());
+  await flush();
+}
+
+it("switches directly without any view transition when motion is reduced", async () => {
+  const started = fakeViewTransitions();
+  reduced = true;
+  handlers["vault.readBinary"] = () => ok({ base64: "THMB" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  await show(view("shots/a.png"));
+  await waitFor(() => expect(cover()).not.toBeNull());
+  await act(async () => button("返回图片目录").click());
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  expect(started).toHaveLength(0);
+  expect(detailPane().hidden).toBe(true);
+  await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
+});
+
+it("works the same when the browser has no view transitions", async () => {
+  await openCatalog([entry("a.png")]);
+  expect(detailPane().hidden).toBe(true);
+  await act(async () => tile("a.png").click());
+  await waitFor(() => expect(detailPane().hidden).toBe(false));
+});
+
+function originView(origin: OpenOrigin | undefined, onLeaveOrigin = vi.fn(), path = "shots/a.png", vault = vaultName) {
+  return (
+    <EngineProvider endpoint={{ baseUrl: "http://notes-image.test", vaultId: vault }}>
+      <ImageView key={vault + path} path={path} ext="png" size={100} mtimeMs={7} onOpenFile={opened} origin={origin} onLeaveOrigin={onLeaveOrigin} />
+    </EngineProvider>
+  );
+}
+
+it("carries the origin through the open request, and only for a file, not a folder", () => {
+  const origin: OpenOrigin = { vaultId: "v", backLabel: "返回收集记录", restore: async () => null };
+  requestOpenPath("shots/a.png#frag", false, origin);
+  expect(takeOpenRequest()).toEqual({ kind: "path", path: "shots/a.png", folder: false, origin });
+  requestOpenPath("shots/");
+  expect(takeOpenRequest()).toEqual({ kind: "path", path: "shots", folder: true });
+  requestOpenPath("shots/", false, origin);
+  expect(takeOpenRequest()).toEqual({ kind: "path", path: "shots", folder: true });
+});
+
+it("a record that opened the picture is where the back button goes: named after it, through the shared transition, not the catalog", async () => {
+  const started = fakeViewTransitions();
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  const recordImage = document.createElement("img");
+  document.body.append(recordImage);
+  const restore = vi.fn(async () => recordImage);
+  const leave = vi.fn();
+  requestOpenPath("shots/a.png", false, { vaultId: vaultName, backLabel: "返回收集记录", restore });
+  const request = takeOpenRequest();
+  const origin = request && request.kind === "path" ? request.origin : undefined;
+  await show(originView(origin, leave));
+  await waitFor(() => expect(cover()).not.toBeNull());
+  expect(container.querySelector(".hu-collapsible-header button[aria-label='返回收集记录']")).not.toBeNull();
+  expect(container.textContent).not.toContain("返回图片目录");
+  await act(async () => button("返回收集记录").click());
+  await flush();
+  expect(restore).toHaveBeenCalledTimes(1);
+  expect(leave).toHaveBeenCalledTimes(1);
+  expect(started).toHaveLength(1);
+  // It went back to the record, not to the catalog of neighbouring files.
+  expect(calls.some((call) => call.capability === "vault.list")).toBe(false);
+  expect(container.querySelector('[data-testid="image-catalog"]')).toBeNull();
+  recordImage.remove();
+});
+
+it("without a transition API the return still happens once and immediately", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  const restore = vi.fn(async () => null);
+  await show(originView({ vaultId: vaultName, backLabel: "返回收集记录", restore }));
+  await waitFor(() => expect(cover()).not.toBeNull());
+  await act(async () => button("返回收集记录").click());
+  expect(restore).toHaveBeenCalledTimes(1);
+});
+
+it("an origin from another vault is ignored and the catalog return stays", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  const restore = vi.fn(async () => null);
+  await show(originView({ vaultId: "somewhere-else", backLabel: "返回收集记录", restore }));
+  await waitFor(() => expect(cover()).not.toBeNull());
+  expect(container.textContent).not.toContain("返回收集记录");
+  await act(async () => button("返回图片目录").click());
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  expect(restore).not.toHaveBeenCalled();
+});
+
+it("a picture opened from another module reports its cover to the waiting transition and takes focus", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  // The source module registers for the arrival before the request is even delivered.
+  const arriving = awaitImageArrival(imageArrivalKey("detail", vaultName, "shots/a.png"));
+  await show(originView({ vaultId: vaultName, backLabel: "返回收集记录", restore: async () => null }));
+  await waitFor(() => expect(cover()).not.toBeNull());
+  expect(await arriving).toBe(cover());
+  await waitFor(() => expect(document.activeElement).toBe(container.querySelector("h1")));
+  // Nobody waits any more: a second announcement finds no one.
+  expect(announceImageArrival(imageArrivalKey("detail", vaultName, "shots/a.png"), cover())).toBe(false);
+});

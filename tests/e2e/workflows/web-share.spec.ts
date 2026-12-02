@@ -335,11 +335,46 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
     await expect(rows.filter({ hasText: "1 个会话" })).toHaveCount(1);
     const browserTitlebar = other!.getByTestId("window-titlebar");
     await expect(browserTitlebar.getByTestId("app-menu-button")).toHaveCount(0);
-    await browserTitlebar.getByRole("button", { name: "搜索与命令", exact: true }).click();
-    const palette = other!.getByRole("dialog", { name: "命令面板" });
+    const searchToggle = browserTitlebar.getByRole("button", { name: "搜索与命令", exact: true });
+    const palette = other!.getByTestId("command-palette");
+    await searchToggle.click();
     await expect(palette).toBeVisible();
+    await expect(palette.getByRole("combobox")).toBeFocused();
     await other!.keyboard.press("Escape");
     await expect(palette).toHaveCount(0);
+    await expect(searchToggle).toBeFocused();
+    await other!.keyboard.press("ControlOrMeta+k");
+    await expect(palette).toBeVisible();
+    await other!.keyboard.press("ControlOrMeta+k");
+    await expect(palette).toHaveCount(0);
+
+    const navButton = browserTitlebar.getByTestId("workbench-nav-button");
+    const drawer = other!.getByTestId("workbench-drawer");
+    await navButton.click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator('[aria-current="page"]')).toHaveCount(1);
+    await other!.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(navButton).toBeFocused();
+
+    // MO06：获邀 Web 同样从抽屉打开同一份导览，完成后焦点回到导航按钮，原页面与邀请会话不受影响
+    await navButton.click();
+    await drawer.getByTestId("drawer-tour").click();
+    const tour = other!.getByTestId("workbench-tour");
+    await expect(tour).toBeVisible();
+    await expect(tour.locator(".shell-tour-dot")).toHaveCount(3);
+    await other!.keyboard.press("End");
+    await expect(tour.locator(".shell-tour-dot").nth(2)).toHaveAttribute("aria-current", "step");
+    await expect(tour.getByTestId("tour-next")).toHaveText("完成");
+    await tour.getByTestId("tour-next").click();
+    await expect(tour).toBeHidden();
+    await expect(navButton).toBeFocused();
+    await expect(other!.getByTestId("workbench-tabs")).toBeVisible();
+
+    await navButton.click();
+    await drawer.getByTestId("drawer-module-notes").click();
+    await expect(drawer).toHaveCount(0);
+    await expect(other!.getByTestId("workbench-tabs").getByRole("tab", { name: /知识库/ })).toBeFocused();
 
     await test.step("Web 深链接刷新与桌面双向编辑使用同一文档", async () => {
       const link = new URL("/notes/" + encodeURIComponent(noteName), url).href;

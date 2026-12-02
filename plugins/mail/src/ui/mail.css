@@ -650,6 +650,29 @@
     color: var(--muted);
   }
 
+  .hu-mail-step {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    min-inline-size: 0;
+  }
+
+  .hu-mail-summary {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 12px;
+    margin: 0;
+  }
+
+  .hu-mail-summary dt {
+    color: var(--muted);
+  }
+
+  .hu-mail-summary dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
   .hu-mail-compose {
     overflow: auto;
     max-block-size: 46%;

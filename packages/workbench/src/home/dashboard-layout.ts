@@ -45,14 +45,13 @@ export function appendPlacement(layout: readonly Placement[], item: Pick<Placeme
   return { ...item, x: 0, y: layout.reduce((bottom, p) => Math.max(bottom, p.y + p.h), 0) };
 }
 
-export function reorderPlacement(layout: readonly Placement[], id: string, offset: -1 | 1): Placement[] | undefined {
-  const ordered = orderPlacements(layout);
-  const from = ordered.findIndex((item) => item.instanceId === id);
-  const to = from + offset;
-  if (from < 0 || to < 0 || to >= ordered.length) return;
-  const [item] = ordered.splice(from, 1);
-  ordered.splice(to, 0, item!);
-  return packPlacements(ordered);
+/** Pack the single-column order proposed by the sortable list. The proposal must name every card exactly once. */
+export function reorderPlacements(layout: readonly Placement[], ids: readonly string[]): Placement[] | undefined {
+  const byId = new Map(layout.map((item) => [item.instanceId, item]));
+  if (ids.length !== layout.length || new Set(ids).size !== ids.length) return;
+  const ordered = ids.map((id) => byId.get(id));
+  if (ordered.some((item) => !item)) return;
+  return packPlacements(ordered as Placement[]);
 }
 
 export function packPlacements(ordered: readonly Placement[]): Placement[] {

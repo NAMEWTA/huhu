@@ -1,0 +1,89 @@
+/* SwipeActionRow：用浏览器自带的横向滚动吸附揭示操作。触屏/粗指针才可手势滑动，鼠标拖动不会移动行；「…」按钮在所有设备等价。 */
+.hu-swipe-row {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+.hu-swipe-row[data-collapsing] {
+  pointer-events: none;
+}
+.hu-swipe-row-scroller {
+  display: flex;
+  overflow-x: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+.hu-swipe-row-scroller::-webkit-scrollbar {
+  display: none;
+}
+@media (any-pointer: coarse) {
+  .hu-swipe-row-scroller {
+    overflow-x: auto;
+  }
+}
+.hu-swipe-row-face {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  min-width: 0;
+  scroll-snap-align: start;
+  background: inherit;
+}
+.hu-swipe-row-content {
+  flex: 1;
+  min-width: 0;
+}
+.hu-swipe-row-more {
+  flex: none;
+  margin-right: 8px;
+}
+.hu-swipe-row-delete {
+  display: flex;
+  flex: 0 0 96px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--danger);
+  color: var(--danger-fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  scroll-snap-align: end;
+}
+.hu-swipe-row-delete:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.hu-swipe-row-delete:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.hu-swipe-row-delete-label {
+  font-weight: 600;
+}
+.hu-swipe-row-delete-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+.hu-swipe-row-lead {
+  display: flex;
+  flex: 0 0 var(--hu-swipe-lead, 126px);
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 18px;
+  background: var(--success);
+  color: var(--accent-fg);
+  font-size: 12px;
+  font-weight: 600;
+}

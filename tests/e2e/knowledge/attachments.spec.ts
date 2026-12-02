@@ -146,6 +146,38 @@ test("文件树拖入外部文件：落在被拖到的目录；类型不支持�
   }
 });
 
+test("附件图片从文件树打开为折叠头图详情，返回图片目录后缩略图可读并拿到焦点", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    mkdirSync(path.join(vault, "docs", "attachments"), { recursive: true });
+    writeFileSync(path.join(vault, "docs", "attachments", "图.png"), PNG);
+    writeFileSync(path.join(vault, "docs", "attachments", "图二.png"), PNG);
+    writeFileSync(path.join(vault, "docs", "说明.md"), "# 说明\n\n![图](attachments/图.png)\n");
+    await gotoNotes(page);
+    await treeFolder(page, "docs").first().click();
+    await treeFolder(page, "attachments").first().click();
+    await treeItem(page, "图.png").click();
+
+    const detail = page.getByRole("region", { name: "图.png 图片详情" });
+    await expect(detail).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.getByTestId("file-image").evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect(detail.getByText("docs/attachments/图.png")).toBeVisible();
+
+    await page.getByRole("button", { name: "返回图片目录" }).click();
+    const tile = page.locator('[data-image-tile][data-image-path="docs/attachments/图.png"]');
+    await expect(tile).toBeFocused();
+    await expect(page.locator("[data-image-tile]")).toHaveCount(2);
+    await expect.poll(() => tile.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 20_000 }).toBeGreaterThan(0);
+
+    // 同目录另一张：作为新的文件标签打开，详情只显示它
+    await page.locator('[data-image-tile][data-image-path="docs/attachments/图二.png"]').click();
+    await expect(page.getByRole("region", { name: "图二.png 图片详情" })).toBeVisible();
+    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "图二.png");
+  } finally {
+    await close();
+  }
+});
+
 test("笔记改名后附件引用仍有效；附件被删除后笔记原文不变且不崩溃", async () => {
   const { page, vault, close } = await openApp();
   try {

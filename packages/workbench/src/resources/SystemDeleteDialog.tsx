@@ -28,6 +28,8 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
   const [remaining, setRemaining] = useState(entries);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // 关闭先收起对话框（退出动画），动画结束后才通知调用方卸载；调用方的 onClose 契约不变。
+  const [open, setOpen] = useState(true);
   const active = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const permanent = remaining.length > 0 && remaining.every((entry) => entry.refusal);
@@ -36,7 +38,8 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
   }, [permanent, busy]);
 
   async function submit() {
-    if (active.current) return;
+    // 关闭已生效（退出动画中）时不再提交：取消之后的 Enter 不能发起删除。
+    if (active.current || !open) return;
     active.current = true;
     setBusy(true);
     setError("");
@@ -56,7 +59,7 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
         else onRemoved?.(result);
       }
       setRemaining(pending);
-      if (!pending.length) onClose();
+      if (!pending.length) setOpen(false);
     } catch (error) {
       setRemaining([...pending, ...remaining.slice(index)]);
       setError(error instanceof Error ? error.message : String(error));
@@ -68,7 +71,7 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
 
   const actionSize = { minInlineSize: "8rem" };
   const cancelAction = (
-    <Button key="cancel" ref={cancel} onClick={onClose} disabled={busy} style={actionSize}>
+    <Button key="cancel" ref={cancel} onClick={() => setOpen(false)} disabled={busy} style={actionSize}>
       取消
     </Button>
   );
@@ -80,14 +83,16 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
 
   return (
     <Dialog
-      open
+      open={open}
+      busy={busy}
+      onClosed={onClose}
       {...(testId && { testId })}
       title={permanent ? "永久删除？" : "移到系统回收站？"}
       description={permanent ? "无法放入回收站，将永久删除下列路径。" : "确认后将下列路径移到系统回收站。"}
       error={error}
       initialFocusRef={cancel}
       onClose={() => {
-        if (!active.current) onClose();
+        if (!active.current) setOpen(false);
       }}
       actions={[cancelAction, deleteAction]}
     >

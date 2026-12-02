@@ -3,7 +3,7 @@ import { host, type WindowChromeState } from "../settings/host.js";
 import { AppMenuButton } from "./AppMenuButton.js";
 import { BrandMark } from "./BrandMark.js";
 
-export function WindowTitleBar({ onHome, center, actions }: { onHome?: () => void; center?: ReactNode; actions?: ReactNode }) {
+export function WindowTitleBar({ onHome, navigation, center, actions }: { onHome?: () => void; /** 左上角的工作台导航按钮。 */ navigation?: ReactNode; center?: ReactNode; actions?: ReactNode }) {
   const chrome = host()?.windowChrome;
   const [state, setState] = useState<WindowChromeState>();
   useEffect(() => {
@@ -54,6 +54,7 @@ export function WindowTitleBar({ onHome, center, actions }: { onHome?: () => voi
     >
       <div className="shell-window-titlebar-content">
         <div className="shell-window-titlebar-controls">
+          {navigation}
           <AppMenuButton />
           {onHome ? (
             <button className="brand" type="button" onClick={onHome} aria-label="huhu workbench 首页">

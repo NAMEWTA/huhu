@@ -2,7 +2,7 @@ import { SystemDeleteDialog } from "@huhu/workbench";
 import { Button, Dialog, EmptyState, stripTabId } from "@huhu/ui";
 import type { EventPayload, KnowledgeCapabilityOutput, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
+import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
 import { BookOpen, Brain, FileText, Folder, Layers, PanelRight, Plus } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { n, t } from "./i18n.js";
@@ -90,6 +90,8 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const [sourceLocation, setSourceLocation] = useState<{ path: string; quote: string }>();
   const completeSourceLocation = useCallback(() => setSourceLocation(undefined), []);
   const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
+  // 从别的模块（例如收集记录）点进图片时带来的来源：只对紧接着打开的那个标签有效，用过一次或切到别的标签就丢掉。
+  const [imageOrigin, setImageOrigin] = useState<{ path: string; origin: OpenOrigin } | null>(null);
   const [searchRequest, setSearchRequest] = useState<{ vaultId: string; query: string; sequence: number }>();
   useEffect(() => {
     if (active && takeAutomationSource(vaultId, "notes")) setKnowledgeView("memory");
@@ -539,6 +541,9 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   /** 档案记录标签 → 同一文件的 Markdown 标签。 */
   const openAsMarkdown = (path: string) => openNote(path);
 
+  useEffect(() => {
+    if (imageOrigin && (tab?.kind !== "file" || tab.path !== imageOrigin.path)) setImageOrigin(null);
+  }, [tab, imageOrigin]);
   const everyRef = useRef(every.data);
   everyRef.current = every.data;
   // 其他模块（例如任务里的 [[路径]]）请求打开某个路径：文件直接打开，文件夹在文件树里展开并定位
@@ -555,6 +560,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
         return;
       }
       setKnowledgeView("files");
+      setImageOrigin(r.origin && !r.folder ? { path: r.path, origin: r.origin } : null);
       if (!r.folder) return openLinked(r.path);
       const folderNote = (everyRef.current ?? []).find((x) => x.path.toLowerCase() === `${r.path.toLowerCase()}/index.md`);
       if (folderNote) return openLinked(folderNote.path); // 文件夹笔记：直接打开 index.md（档案则是档案记录标签）
@@ -798,7 +804,15 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
               <>
                 {attachmentInspector}
                 <Suspense fallback={<p role="status">{t.loading}</p>}>
-                  <FileViewer ownsCommands={active} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} />
+                  <FileViewer
+                    ownsCommands={active}
+                    path={selectedFile.path}
+                    size={selectedFile.file.size}
+                    mtimeMs={selectedFile.file.mtimeMs}
+                    onOpenFile={openLinked}
+                    origin={imageOrigin?.path === selectedFile.path ? imageOrigin.origin : undefined}
+                    onLeaveOrigin={() => setImageOrigin(null)}
+                  />
                 </Suspense>
                 {detail}
               </>
@@ -806,7 +820,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
               <>
                 {!restrictedFile && attachmentInspector}
                 <Suspense fallback={<p role="status">{t.loading}</p>}>
-                  <UnindexedFileViewer ownsCommands={active} key={tab.path} path={tab.path} />
+                  <UnindexedFileViewer ownsCommands={active} key={tab.path} path={tab.path} onOpenFile={openLinked} origin={imageOrigin?.path === tab.path ? imageOrigin.origin : undefined} onLeaveOrigin={() => setImageOrigin(null)} />
                 </Suspense>
                 {detail}
               </>

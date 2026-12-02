@@ -1,0 +1,58 @@
+/* 长按排序原语（SortableList / useSortable）。条目由 data-sortable-id 识别，手柄由 data-sortable-handle 识别，位移全部走 translate，不触发布局。 */
+.hu-sortable-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hu-sortable-item {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.hu-sortable-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+[data-sortable-handle] {
+  cursor: grab;
+  /* 拾起之前手柄仍可纵向滚动；长按拾起后由 touchmove 的 preventDefault 接管拖动。 */
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[data-sortable-sorting],
+[data-sortable-sorting] [data-sortable-handle] {
+  cursor: grabbing;
+}
+
+[data-sortable-sorting] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-sortable-id][data-sortable-lifted] {
+  z-index: 2;
+  scale: 1.02;
+  box-shadow: var(--shadow-popover);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+
+.hu-sortable-live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

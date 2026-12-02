@@ -2,14 +2,27 @@
  * 跨模块请求笔记打开文件、定位目录或检索当前 Vault。
  * 请求先存起来（笔记模块可能还没挂载），笔记模块挂载或收到通知后取走。
  */
-export type OpenRequest = { kind: "path"; path: string; folder: boolean } | { kind: "knowledge-search"; vaultId: string; query: string };
+export type OpenRequest = { kind: "path"; path: string; folder: boolean; origin?: OpenOrigin | undefined } | { kind: "knowledge-search"; vaultId: string; query: string };
+
+/**
+ * 打开请求的来源。目标模块据此把「返回」交还给来源，而不必认识来源模块的内部：
+ * 来源提供返回按钮的名称和一个 restore，restore 负责回到来源界面并把焦点还给触发它的那个位置，
+ * 返回的 Promise 解析为来源界面里同一张图（没有则 null），目标模块用它做共享图片过渡的另一端。
+ */
+export interface OpenOrigin {
+  /** 来源所在的 Vault。目标模块只在同一 Vault 里使用它。 */
+  vaultId: string;
+  /** 返回动作的名称，例如「返回收集记录」。 */
+  backLabel: string;
+  restore(): Promise<HTMLImageElement | null>;
+}
 
 let pending: OpenRequest | null = null;
 const listeners = new Set<() => void>();
 
-export function requestOpenPath(target: string, literal = false): void {
+export function requestOpenPath(target: string, literal = false, origin?: OpenOrigin): void {
   const folder = target.endsWith("/");
-  open({ kind: "path", path: folder ? target.slice(0, -1) : literal ? target : target.replace(/#.*$/, ""), folder });
+  open({ kind: "path", path: folder ? target.slice(0, -1) : literal ? target : target.replace(/#.*$/, ""), folder, ...(origin && !folder && { origin }) });
 }
 
 export function requestKnowledgeSearch(vaultId: string, query: string): void {

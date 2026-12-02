@@ -1,4 +1,4 @@
-import { Dialog, FileIcon } from "@huhu/ui";
+import { FileIcon, IconButton } from "@huhu/ui";
 import { ArrowUpRight, Command, Search } from "lucide-react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
@@ -45,7 +45,10 @@ const readRecents = (): string[] => {
   }
 };
 
-/** 命令面板：`Mod+K` 打开；↑↓ 选择，Enter 执行，Esc 关闭。 */
+/**
+ * 顶栏展开搜索：点放大镜或按 `Mod+K` 在原位向左展开；↑↓ 选择，Enter 执行，Esc 收回放大镜。
+ * 展开状态仍由 UI store 的 `paletteOpen` 持有，其他入口（功能标签「+」、应用菜单）照旧调用 `setPaletteOpen(true)`。
+ */
 export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPaletteProps) {
   const { modules, commands } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const s = useStore(ui);
@@ -65,6 +68,18 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     };
   }, [client]);
   const listId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** Esc、再次点放大镜和 Mod+K 把焦点还给放大镜；点外部、失焦和执行结果不抢焦点。 */
+  const restoreFocus = useRef(false);
+  const close = useCallback(
+    (restore: boolean) => {
+      restoreFocus.current = restore;
+      setOpen(false);
+    },
+    [setOpen],
+  );
   const [recents, setRecents] = useState<string[]>(readRecents);
   const resetSearch = useCallback(() => {
     latest.current.cancel();
@@ -88,13 +103,34 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey) return;
         if (e.target instanceof Element && e.target.closest('[data-editor-link-shortcut] .ProseMirror[contenteditable="true"]')) return;
+        // A modal dialog or drawer makes the title bar inert; the shortcut must not open a search nobody can reach.
+        if (document.querySelector("dialog[open]")) return;
         e.preventDefault();
-        setOpen(!ui.getState().paletteOpen);
+        if (ui.getState().paletteOpen) close(true);
+        else setOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setOpen, ui]);
+  }, [close, setOpen, ui]);
+  useLayoutEffect(() => {
+    if (open) {
+      inputRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!restoreFocus.current) return;
+    restoreFocus.current = false;
+    buttonRef.current?.focus({ preventScroll: true });
+  }, [open]);
+  // 点击外部或焦点离开面板：干净收起。窗口失焦（relatedTarget 为空）不算离开。
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) close(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [close, open]);
   useLayoutEffect(() => {
     if (open || !pendingAction.current) return;
     const perform = pendingAction.current;
@@ -104,6 +140,10 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
 
   // 外部扩展注册的命令：打开面板时读取（扩展启停后下次打开即更新）
   const [pluginCommands, setPluginCommands] = useState<ExternalCommandRef[]>([]);
+  // 换了客户端（切 Vault / 端点）就立刻放掉旧端点的命令，新清单回来之前不显示也不执行它们
+  useLayoutEffect(() => {
+    setPluginCommands([]);
+  }, [client]);
   useEffect(() => {
     if (!open || !client) return;
     let alive = true;
@@ -209,6 +249,13 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     }
     return items;
   }, [base, q, recents, results, client, modules, registry, ui]);
+  // 键盘移动选中项时让它进入滚动区可视范围（输入框一直持有焦点，列表不会自己滚动）；鼠标悬停不触发
+  const keyboardMove = useRef(false);
+  useEffect(() => {
+    if (!keyboardMove.current) return;
+    keyboardMove.current = false;
+    document.getElementById(`${listId}-option-${sel}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [sel, listId]);
   const run = (it: PaletteItem) => {
     if (it.isCurrent?.() === false) return;
     const next = [it.id, ...recents.filter((r) => r !== it.id)].slice(0, 8);
@@ -218,83 +265,112 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     } catch {
       /* 隐私模式下不可用 */
     }
-    pendingAction.current = () => it.run();
-    setOpen(false);
+    pendingAction.current = () => {
+      it.run();
+      // 命令没有把焦点交给别处时，回到放大镜而不是落在 body。
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body) buttonRef.current?.focus({ preventScroll: true });
+      });
+    };
+    close(false);
   };
   return (
-    <Dialog open={open} title="搜索与命令" ariaLabel="命令面板" testId="command-palette" className="hu-command-palette" wide dismissOnBackdrop onClose={() => setOpen(false)}>
-      <div className="hu-palette-search">
-        <Search size={20} aria-hidden />
-        <input
-          role="combobox"
-          aria-expanded
-          aria-autocomplete="list"
-          aria-controls={listId}
-          aria-activedescendant={items[sel] ? `${listId}-option-${sel}` : undefined}
-          aria-label="搜索模块、命令和内容"
-          placeholder="搜索笔记、任务、功能，或输入命令…"
-          value={q}
-          onChange={(e) => {
-            resetSearch();
-            setQ(e.target.value);
-          }}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setSel((x) => Math.min(Math.max(0, items.length - 1), x + 1));
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setSel((x) => Math.max(0, x - 1));
-            } else if (e.key === "Home" || e.key === "End") {
-              e.preventDefault();
-              setSel(e.key === "Home" ? 0 : Math.max(0, items.length - 1));
-            } else if (e.key === "Enter") {
-              // Enter 与 Mod+Enter 都执行并在标签里打开（模块与笔记本来就是在新标签里打开）
-              e.preventDefault();
-              const it = items[sel];
-              if (it) run(it);
-            } // IME 组合期间 Enter 不执行
-          }}
-        />
-        <kbd>ESC</kbd>
-      </div>
-      <div id={listId} className="shell-command-results" role="listbox" aria-label="搜索结果">
-        {items.map((it, i) => (
-          <Fragment key={it.id}>
-            {it.groupLabel && items[i - 1]?.groupLabel !== it.groupLabel ? (
-              <div className="shell-command-group" role="presentation" data-testid="palette-group">
-                {it.groupLabel}
-              </div>
-            ) : null}
-            <button
-              id={`${listId}-option-${i}`}
-              type="button"
-              role="option"
-              tabIndex={-1}
-              aria-selected={i === sel}
-              className={i === sel ? "selected" : ""}
-              data-testid="palette-item"
-              data-group={it.group}
-              onPointerMove={() => setSel(i)}
-              onClick={() => run(it)}
-            >
-              <span className="shell-command-icon">{it.icon ?? <Command size={18} aria-hidden />}</span>
-              <span className="hu-flex-fill">
-                <strong>{it.title}</strong>
-                {it.hint ? <small>{it.hint}</small> : null}
-              </span>
-              <ArrowUpRight size={15} aria-hidden />
-            </button>
-          </Fragment>
-        ))}
-        {items.length === 0 ? <p className="shell-tw-empty-group">{searching ? "搜索中…" : "没有找到结果"}</p> : null}
-      </div>
-      <div className="shell-palette-foot">
-        <span>↑ ↓ 选择 · Enter 打开</span>
-        <span>ESC 关闭</span>
-        <span>所有结果遵循当前插件状态</span>
-      </div>
-    </Dialog>
+    <div
+      ref={rootRef}
+      className="shell-search"
+      data-open={open || undefined}
+      onBlur={(event) => {
+        if (open && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) close(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        event.preventDefault();
+        close(true);
+      }}
+    >
+      <IconButton ref={buttonRef} icon={Search} label="搜索与命令" aria-expanded={open} aria-controls={open ? listId : undefined} data-testid="search-toggle" onClick={() => (open ? close(true) : setOpen(true))} />
+      {open ? (
+        <div className="shell-search-panel" role="search" aria-label="搜索与命令" data-testid="command-palette">
+          <div className="hu-palette-search">
+            <input
+              ref={inputRef}
+              role="combobox"
+              aria-expanded
+              aria-autocomplete="list"
+              aria-controls={listId}
+              aria-activedescendant={items[sel] ? `${listId}-option-${sel}` : undefined}
+              aria-label="搜索模块、命令和内容"
+              placeholder="搜索笔记、任务、功能，或输入命令…"
+              value={q}
+              onChange={(e) => {
+                resetSearch();
+                setQ(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  keyboardMove.current = true;
+                  setSel((x) => Math.min(Math.max(0, items.length - 1), x + 1));
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  keyboardMove.current = true;
+                  setSel((x) => Math.max(0, x - 1));
+                } else if (e.key === "Home" || e.key === "End") {
+                  e.preventDefault();
+                  keyboardMove.current = true;
+                  setSel(e.key === "Home" ? 0 : Math.max(0, items.length - 1));
+                } else if (e.key === "Enter") {
+                  // Enter 与 Mod+Enter 都执行并在标签里打开（模块与笔记本来就是在新标签里打开）
+                  e.preventDefault();
+                  const it = items[sel];
+                  if (it) run(it);
+                } // IME 组合期间 Enter 不执行
+              }}
+            />
+            <kbd>ESC</kbd>
+          </div>
+          <div className="shell-search-popover">
+            <div id={listId} className="shell-command-results" role="listbox" aria-label="搜索结果">
+              {items.map((it, i) => (
+                <Fragment key={it.id}>
+                  {it.groupLabel && items[i - 1]?.groupLabel !== it.groupLabel ? (
+                    <div className="shell-command-group" role="presentation" data-testid="palette-group">
+                      {it.groupLabel}
+                    </div>
+                  ) : null}
+                  <button
+                    id={`${listId}-option-${i}`}
+                    type="button"
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={i === sel}
+                    className={i === sel ? "selected" : ""}
+                    data-testid="palette-item"
+                    data-group={it.group}
+                    onPointerMove={() => setSel(i)}
+                    onClick={() => run(it)}
+                  >
+                    <span className="shell-command-icon">{it.icon ?? <Command size={18} aria-hidden />}</span>
+                    <span className="hu-flex-fill">
+                      <strong>{it.title}</strong>
+                      {it.hint ? <small>{it.hint}</small> : null}
+                    </span>
+                    <ArrowUpRight size={15} aria-hidden />
+                  </button>
+                </Fragment>
+              ))}
+              {items.length === 0 ? <p className="shell-tw-empty-group">{searching ? "搜索中…" : "没有找到结果"}</p> : null}
+            </div>
+            <div className="shell-palette-foot">
+              <span>↑ ↓ 选择 · Enter 打开</span>
+              <span>ESC 关闭</span>
+              <span>所有结果遵循当前插件状态</span>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }

@@ -1,9 +1,10 @@
 import { Button, IconButton } from "@huhu/ui";
-import { AlertCircle, BookOpen, ChevronRight, FileText, Folder, FolderOpen, HardDrive, Plus, Upload } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertCircle, BookOpen, ChevronRight, Compass, FileText, Folder, FolderOpen, HardDrive, Plus, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "../shell/BrandMark.js";
 import { WindowTitleBar } from "../shell/WindowTitleBar.js";
 import { host, type VaultHostState, type VaultOpenResult } from "../settings/host.js";
+import { WorkbenchTourDialog } from "./WorkbenchTourDialog.js";
 
 /**
  * 启动页（未打开 Vault）：原型 vault.jsx 的结构——品牌区 + 打开卡片。
@@ -12,6 +13,8 @@ import { host, type VaultHostState, type VaultOpenResult } from "../settings/hos
 export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpened(): void }) {
   const h = host();
   const [busy, setBusy] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const tourButtonRef = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<{ message: string; code: string; target: string } | null>(state.error ? { message: state.error, code: "INTERNAL", target: "" } : null);
   useEffect(() =>
     h?.appMenu?.onAction((action) => {
@@ -134,6 +137,9 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
                 导入数据包
               </Button>
             </div>
+            <Button ref={tourButtonRef} variant="ghost" icon={Compass} className="shell-vault-launch-tour" disabled={busy} data-testid="vault-tour" onClick={() => setTourOpen(true)}>
+              工作台导览
+            </Button>
           </div>
           <p className="shell-vault-privacy">
             最近记录仅留在本次运行。关闭应用后不保存目录列表。
@@ -161,6 +167,7 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
           ) : null}
         </section>
       </main>
+      <WorkbenchTourDialog open={tourOpen} returnFocusRef={tourButtonRef} onClose={() => setTourOpen(false)} />
       <footer className="shell-vault-launch-footer">
         <span>huhu · 插件优先的个人工作台</span>
         <span>Markdown + JSON 为原始数据 · 数据随 Vault 迁移</span>

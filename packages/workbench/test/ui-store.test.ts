@@ -22,6 +22,39 @@ describe("ui-store", () => {
     s.getState().openModule("tasks");
     expect(s.getState().sidebarCollapsed).toBe(true);
   });
+  test("04 来源只随真实切换落库：图标带坐标、标签与命令不带；仅带坐标的再点当前模块仍切换侧栏", async () => {
+    const s = createUiStore({ activeModule: "home", openTabs: ["home"] });
+    expect(s.getState().navigationOrigin).toBeNull();
+    s.getState().openModule("notes", { origin: { x: 28, y: 140 } });
+    expect(s.getState()).toMatchObject({ activeModule: "notes", navigationOrigin: { x: 28, y: 140 }, sidebarCollapsed: false });
+    s.getState().openModule("notes", { origin: { x: 28, y: 140 } });
+    expect(s.getState().sidebarCollapsed).toBe(true);
+    s.getState().openModule("home");
+    expect(s.getState()).toMatchObject({ activeModule: "home", navigationOrigin: null });
+
+    const opened = vi.fn();
+    s.getState().openModule("mail", { origin: { x: 1, y: 2 } });
+    s.getState().openModule("tasks", { onOpen: opened });
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(s.getState().navigationOrigin).toBeNull();
+
+    s.getState().openModule("mail", { origin: { x: 1, y: 2 } });
+    s.getState().closeTabs(["mail"]);
+    expect(s.getState().navigationOrigin).toBeNull();
+
+    const guarded = createUiStore({ activeModule: "home", openTabs: ["home"] });
+    registerModuleLeaveGuard(guarded, "home", () => false);
+    expect(guarded.getState().openModule("notes", { origin: { x: 9, y: 9 } })).toBe(false);
+    expect(guarded.getState()).toMatchObject({ activeModule: "home", navigationOrigin: null });
+    const later = createUiStore({ activeModule: "home", openTabs: ["home"] });
+    let allow!: (allowed: boolean) => void;
+    registerModuleLeaveGuard(later, "home", () => new Promise<boolean>((resolve) => (allow = resolve)));
+    const pending = later.getState().openModule("notes", { origin: { x: 5, y: 6 } });
+    expect(later.getState().navigationOrigin).toBeNull();
+    allow(true);
+    await pending;
+    expect(later.getState().navigationOrigin).toEqual({ x: 5, y: 6 });
+  });
   test("关闭标签只关闭视图并切到相邻标签", () => {
     const s = createUiStore({ activeModule: "b", openTabs: ["a", "b"] });
     s.getState().closeTabs(["b"]);

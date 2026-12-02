@@ -42,6 +42,7 @@ import {
   TaskAutomationViewsContext,
   useCapability,
   useEngine,
+  WorkbenchTourDialog,
   createUiStore,
   type EngineEndpoint,
 } from "@huhu/workbench";
@@ -317,22 +318,28 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   }, [client]);
 
   const shellState: EngineState = endpoint ? state : state === "ready" ? "starting" : state;
+  const [tourOpen, setTourOpen] = useState(false);
   const shell = (
-    <AppShell
-      registry={registry}
-      ui={ui}
-      engineState={shellState}
-      {...(onRestartEngine ? { onRestartEngine } : {})}
-      vaultName={vaultName}
-      statusSlot={
-        <>
-          <ThemeToggle />
-          <NotificationBell onOpenModule={(id) => ui.getState().openModule(id)} onOpenNotification={openNotification} />
-        </>
-      }
-      statusBar={<ShellStatusBar ui={ui} />}
-      {...(version ? { version } : {})}
-    />
+    <>
+      <AppShell
+        registry={registry}
+        ui={ui}
+        engineState={shellState}
+        {...(onRestartEngine ? { onRestartEngine } : {})}
+        vaultName={vaultName}
+        statusSlot={
+          <>
+            <ThemeToggle />
+            <NotificationBell onOpenModule={(id) => ui.getState().openModule(id)} onOpenNotification={openNotification} />
+          </>
+        }
+        statusBar={<ShellStatusBar ui={ui} />}
+        search={endpoint ? <WorkbenchCommandPalette registry={registry} ui={ui} /> : <CommandPalette registry={registry} ui={ui} />}
+        {...(version ? { version } : {})}
+        onOpenTour={() => setTourOpen(true)}
+      />
+      <WorkbenchTourDialog open={tourOpen} onClose={() => setTourOpen(false)} />
+    </>
   );
   const withFilter = (
     <>
@@ -349,7 +356,6 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
           {...(!browser && { onDesktopNotification: (notice, vaultId) => void window.huhuHost?.showAutomationNotification(notice, vaultId).catch(() => undefined) })}
         />
       ) : null}
-      <WorkbenchCommandPalette registry={registry} ui={ui} />
     </>
   );
   return endpoint ? (
@@ -357,9 +363,6 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
       <TaskAutomationViewsContext.Provider value={taskAutomationViews}>{withFilter}</TaskAutomationViewsContext.Provider>
     </EngineProvider>
   ) : (
-    <>
-      {shell}
-      <CommandPalette registry={registry} ui={ui} />
-    </>
+    shell
   );
 }

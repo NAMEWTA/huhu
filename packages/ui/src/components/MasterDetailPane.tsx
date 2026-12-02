@@ -1,0 +1,245 @@
+import { ChevronLeft } from "lucide-react";
+import * as React from "react";
+import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
+
+/** split: master and detail side by side. stack: one at a time, the detail is pushed over the master. */
+export type MasterDetailLayout = "split" | "stack";
+
+export interface MasterDetailPaneProps {
+  /** The pane switches by its own measured width, never by the window: at or above this width it is split. */
+  breakpoint: number;
+  /** A detail is requested. In split the detail is always visible and this only matters once the pane narrows. */
+  open: boolean;
+  master: React.ReactNode;
+  /** Rendered in both layouts. The owner shows its own empty state in split when nothing is selected. */
+  detail: React.ReactNode;
+  /** Back button, Esc inside the detail and any other "leave the detail" request in stack. */
+  onBack(): void;
+  /** Name of the view the back button returns to; the visible and accessible label is "返回" + this. */
+  backLabel: string;
+  /**
+   * Called when the row that opened the detail no longer exists or can no longer take focus.
+   * Return the element that should receive focus (an adjacent row, the "new" button). Without an answer
+   * the first focusable element of the master receives it; focus never falls to the body.
+   */
+  resolveReturnFocus?(trigger: HTMLElement | null): HTMLElement | null | undefined;
+  onLayoutChange?(layout: MasterDetailLayout): void;
+  /** CSS width of the master column in split, for example "292px". */
+  masterWidth?: string;
+  className?: string;
+  masterClassName?: string;
+  detailClassName?: string;
+  testId?: string;
+}
+
+type Moving = { direction: "opening" | "closing"; token: number } | null;
+
+const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+/** How far the master slides left (percent of its width) and how much it dims while the detail covers it. */
+const SHIFT = 7;
+const DIM = 0.18;
+const round = (value: number) => Math.round(value * 1e4) / 1e4;
+
+const isUnfocused = (active: Element | null, detail: HTMLElement) => !active || active === document.body || active === document.documentElement || detail.contains(active);
+const usable = (element: Element | null | undefined): element is HTMLElement => element instanceof HTMLElement && element.isConnected && !element.closest("[inert]") && !element.hasAttribute("disabled");
+
+/** Reads how far (0 = in place, 1 = fully off to the right) the detail currently is from its computed transform. */
+function readOffset(element: HTMLElement, fallback: number) {
+  const transform = getComputedStyle(element).transform;
+  const match = /^matrix\(([^)]+)\)$/.exec(transform);
+  const width = element.getBoundingClientRect().width;
+  if (!match || width <= 0) return fallback;
+  const tx = Number(match[1]?.split(",")[4]);
+  return Number.isFinite(tx) ? Math.min(1, Math.max(0, tx / width)) : fallback;
+}
+
+const detailFrame = (offset: number) => ({ transform: `translateX(${round(offset * 100)}%)` });
+const masterFrame = (offset: number) => ({ transform: `translateX(${round(-SHIFT * (1 - offset)) || 0}%)`, filter: `brightness(${round(1 - DIM * (1 - offset))})` });
+
+/**
+ * Master list and detail reader that follow the width of their own box.
+ * Split keeps both visible. Stack pushes the detail in from the right edge while the master slides 7% away and
+ * dims, and plays the same motion backwards on return. The master node is never remounted, so its scroll position
+ * and its trigger row survive the round trip. The layer that is out of view is inert and aria-hidden at once.
+ */
+export function MasterDetailPane({ breakpoint, open, master, detail, onBack, backLabel, resolveReturnFocus, onLayoutChange, masterWidth, className = "", masterClassName = "", detailClassName = "", testId }: MasterDetailPaneProps) {
+  const { reduced } = useMotionPolicy();
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const masterRef = React.useRef<HTMLDivElement>(null);
+  const detailRef = React.useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = React.useState<MasterDetailLayout>("split");
+  const [trackedOpen, setTrackedOpen] = React.useState(open);
+  const [moving, setMoving] = React.useState<Moving>(null);
+  const held = React.useRef<React.ReactNode>(null);
+  const animations = React.useRef<Animation[]>([]);
+  const trigger = React.useRef<HTMLElement | null>(null);
+  const settled = React.useRef(open);
+  const layoutRef = React.useRef<MasterDetailLayout>("split");
+  /** Which layer held focus when the layout flipped; the layout effect hands it to the layer that is still reachable. */
+  const handoff = React.useRef<"master" | "detail" | null>(null);
+  const latest = React.useRef({ onLayoutChange, resolveReturnFocus, breakpoint, reduced });
+  React.useLayoutEffect(() => {
+    latest.current = { onLayoutChange, resolveReturnFocus, breakpoint, reduced };
+  });
+
+  const stack = layout === "stack";
+  // A change of intent is derived while rendering so the first painted frame already has the old detail to leave with.
+  if (trackedOpen !== open) {
+    setTrackedOpen(open);
+    setMoving(stack && !reduced ? { direction: open ? "opening" : "closing", token: (moving?.token ?? 0) + 1 } : null);
+  }
+  if (open) held.current = detail;
+  const motion = stack ? moving : null;
+
+  // The container's own width decides the layout. A hidden or not yet laid out box (width 0) keeps the last answer.
+  React.useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const apply = (width: number) => {
+      if (!(width > 0)) return;
+      const next: MasterDetailLayout = width >= latest.current.breakpoint ? "split" : "stack";
+      if (layoutRef.current === next) return;
+      layoutRef.current = next;
+      const active = document.activeElement;
+      const detailElement = detailRef.current;
+      const masterElement = masterRef.current;
+      handoff.current = active && detailElement?.contains(active) ? "detail" : active && masterElement?.contains(active) ? "master" : null;
+      setLayout(next);
+      latest.current.onLayoutChange?.(next);
+    };
+    apply(root.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (entry) apply(entry.contentRect.width);
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [breakpoint]);
+
+  const cancelAnimations = () => {
+    for (const animation of animations.current) animation.cancel();
+    animations.current = [];
+  };
+
+  const focusReturn = () => {
+    const detailElement = detailRef.current;
+    const masterElement = masterRef.current;
+    if (!detailElement || !masterElement || !isUnfocused(document.activeElement, detailElement)) return;
+    const original = trigger.current;
+    const target = usable(original) && masterElement.contains(original) ? original : (latest.current.resolveReturnFocus?.(original) ?? null);
+    const fallback = usable(target) ? target : Array.from(masterElement.querySelectorAll<HTMLElement>(FOCUSABLE)).find(usable);
+    fallback?.focus({ preventScroll: true });
+  };
+
+  // Crossing the breakpoint lands in the final state of the new layout at once, and focus never goes down with the
+  // layer that disappears: the narrowing list row moves to the detail, the back button that goes away moves to the
+  // detail's focus target (or the row that opened it).
+  React.useLayoutEffect(() => {
+    cancelAnimations();
+    setMoving(null);
+    const from = handoff.current;
+    handoff.current = null;
+    const detailElement = detailRef.current;
+    const masterElement = masterRef.current;
+    if (!from || !detailElement || !masterElement) return;
+    const detailTarget = () => detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? detailElement;
+    if (layout === "stack") {
+      if (open && from === "master") detailTarget().focus({ preventScroll: true });
+      else if (!open && from === "detail") focusReturn();
+    } else if (from === "detail") {
+      const original = trigger.current;
+      const target = detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? (usable(original) && masterElement.contains(original) ? original : null);
+      (target ?? Array.from(masterElement.querySelectorAll<HTMLElement>(FOCUSABLE)).find(usable))?.focus({ preventScroll: true });
+    }
+  }, [layout]);
+
+  // Intent changes: move focus to the right layer and play the push/back motion from wherever the last one stopped.
+  React.useLayoutEffect(() => {
+    if (!motion && settled.current === open) return;
+    const detailElement = detailRef.current;
+    const masterElement = masterRef.current;
+    const wasOpen = settled.current;
+    settled.current = open;
+    if (!stack || !detailElement || !masterElement || wasOpen === open) return;
+
+    const start = animations.current.length > 0 ? readOffset(detailElement, open ? 1 : 0) : open ? 1 : 0;
+    cancelAnimations();
+    const end = open ? 0 : 1;
+    const distance = Math.abs(start - end);
+    let finished = true;
+    if (!latest.current.reduced && distance > 0 && typeof detailElement.animate === "function" && typeof masterElement.animate === "function") {
+      const options = { duration: Math.max(1, Math.round(MOTION_TOKENS.move * distance)), easing: MOTION_TOKENS.easeOut };
+      animations.current = [detailElement.animate([detailFrame(start), detailFrame(end)], options), masterElement.animate([masterFrame(start), masterFrame(end)], options)];
+      finished = false;
+    }
+    if (open) {
+      const body = detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? detailElement;
+      body.focus({ preventScroll: true });
+    } else {
+      focusReturn();
+    }
+    if (finished) {
+      setMoving(null);
+      return;
+    }
+    const token = moving?.token;
+    let live = true;
+    void Promise.allSettled(animations.current.map((animation) => animation.finished)).then(() => {
+      if (live) setMoving((current) => (current?.token === token ? null : current));
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, motion?.token]);
+
+  // A preference change in flight must not leave the push half-way.
+  React.useLayoutEffect(() => {
+    if (!reduced) return;
+    for (const animation of animations.current) animation.finish();
+    setMoving(null);
+  }, [reduced]);
+
+  React.useLayoutEffect(() => () => cancelAnimations(), []);
+
+  const remember = (event: React.SyntheticEvent) => {
+    const target = event.target instanceof Element ? event.target.closest<HTMLElement>(FOCUSABLE) : null;
+    if (target && masterRef.current?.contains(target)) trigger.current = target;
+  };
+
+  const onDetailKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== "Escape" || !stack || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (event.target instanceof Element && event.target.closest("dialog, [role='dialog']")) return;
+    event.preventDefault();
+    onBack();
+  };
+
+  const detailActive = !stack || open;
+  const body = stack && !open ? (motion?.direction === "closing" ? held.current : null) : detail;
+  const state = !stack ? undefined : open ? "open" : "closed";
+
+  return (
+    <div
+      ref={rootRef}
+      className={`hu-master-detail ${className}`.trim()}
+      data-layout={layout}
+      data-detail={state}
+      data-moving={motion?.direction}
+      style={masterWidth ? ({ "--hu-master-width": masterWidth } as React.CSSProperties) : undefined}
+      data-testid={testId}
+    >
+      <div ref={masterRef} className={`hu-master-detail-master ${masterClassName}`.trim()} inert={stack && open} aria-hidden={stack && open ? true : undefined} onClickCapture={remember} onFocusCapture={remember}>
+        {master}
+      </div>
+      <div ref={detailRef} className={`hu-master-detail-detail ${detailClassName}`.trim()} tabIndex={-1} inert={!detailActive} aria-hidden={!detailActive ? true : undefined} onKeyDown={onDetailKeyDown}>
+        {stack ? (
+          <button type="button" className="hu-master-detail-back" onClick={onBack} data-testid={testId ? `${testId}-back` : undefined}>
+            <ChevronLeft size={16} aria-hidden />
+            <span>返回{backLabel}</span>
+          </button>
+        ) : null}
+        <div className="hu-master-detail-body">{body}</div>
+      </div>
+    </div>
+  );
+}

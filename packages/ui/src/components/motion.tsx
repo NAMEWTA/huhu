@@ -17,6 +17,7 @@ export const MOTION_TOKENS = Object.freeze({
   enter: 180,
   exit: 144,
   move: 220,
+  peer: 200,
   reducedFade: 80,
   stagger: 30,
   maximumStaggerItems: 5,

@@ -250,6 +250,14 @@ dialog.hu-modal > :is(.hu-modal-head, .hu-modal-footer) {
 dialog.hu-modal::backdrop {
   background: var(--overlay-scrim);
   backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+}
+dialog.hu-modal:modal {
+  overscroll-behavior: contain;
+}
+/* 退出动画期间遮罩和对话框都不再接收指针，避免二次点击落到下面的页面或重复触发。 */
+dialog.hu-modal[data-closing] {
+  pointer-events: none;
 }
 [role="dialog"] {
   border-radius: 16px;
@@ -261,4 +269,114 @@ dialog.hu-modal::backdrop {
   border-radius: 0;
   background: var(--panel);
   box-shadow: none;
+}
+.hu-crossfade {
+  position: relative;
+}
+.hu-crossfade-pane {
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.hu-crossfade-pane[hidden] {
+  display: none;
+}
+.hu-crossfade-pane[data-layer="leaving"] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.hu-crossfade[data-transition] > .hu-crossfade-pane[data-layer="active"] {
+  position: relative;
+  z-index: 2;
+}
+.hu-slide-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 0;
+  height: 100dvh;
+  max-height: none;
+  width: min(320px, calc(100vw - 28px));
+  max-width: none;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.hu-slide-drawer[data-side="left"] {
+  left: 0;
+  right: auto;
+  border-radius: 0 12px 12px 0;
+}
+.hu-slide-drawer[data-side="right"] {
+  left: auto;
+  right: 0;
+  border-radius: 12px 0 0 12px;
+}
+.hu-slide-drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.hu-slide-drawer[data-closing] {
+  pointer-events: none;
+}
+.hu-slide-drawer::backdrop {
+  background: var(--overlay-scrim);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.hu-slide-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.hu-slide-drawer-head h2 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.hu-slide-drawer-head p {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  margin-top: 4px;
+}
+.hu-slide-drawer-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+.hu-slide-drawer-footer {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  background: var(--sidebar);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduced"]) .hu-slide-drawer[open]::backdrop {
+    animation: huhu-drawer-backdrop-in var(--motion-enter) ease-out both;
+  }
+  html:not([data-motion="reduced"]) .hu-slide-drawer[data-closing]::backdrop {
+    animation: huhu-drawer-backdrop-out var(--motion-exit) ease-in both;
+  }
+}
+@keyframes huhu-drawer-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes huhu-drawer-backdrop-out {
+  to {
+    opacity: 0;
+  }
 }
