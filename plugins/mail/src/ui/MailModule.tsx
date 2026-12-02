@@ -1,5 +1,5 @@
 import type { Settings } from "@huhu/contracts";
-import { Banner, Button, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
+import { Banner, Button, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, useCrossfadePaneActive, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import {
   CapabilityError,
   host,
@@ -146,6 +146,8 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const [rowSync, setRowSync] = useState<ReadonlyMap<string, { busy: boolean; failure?: string; failedAt?: number }>>(() => new Map());
   const [collapsed, setCollapsed] = useState<Set<MailProvider>>(() => new Set());
   const [composer, setComposer] = useState<{ draft: Draft | null; seed?: DraftContent } | null>(null);
+  const approvedComposer = useRef<typeof composer>(null);
+  const paneActive = useCrossfadePaneActive();
   const [readingMessage, setReadingMessage] = useState<string | null>(null);
   const [accountEpoch, setAccountEpoch] = useState(0);
   const composing = useRef(false);
@@ -163,11 +165,20 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const checkLeave = useCallback<ExitParticipant>(
     async (request) => {
       if ((await composerGuard.current?.(request)) === false) return false;
-      return drainPaneSaves();
+      if (!(await drainPaneSaves()) || request.signal.aborted) return false;
+      if (request.reason === "navigation") approvedComposer.current = composer;
+      return true;
     },
-    [drainPaneSaves],
+    [composer, drainPaneSaves],
   );
   useLayoutEffect(() => registerLeaveGuard?.(checkLeave), [registerLeaveGuard, checkLeave]);
+  useLayoutEffect(() => {
+    if (paneActive || !composer || approvedComposer.current !== composer) return;
+    approvedComposer.current = null;
+    composing.current = false;
+    composerSender.current = null;
+    setComposer(null);
+  }, [paneActive, composer]);
   useLayoutEffect(() => {
     const offExit = registerExitParticipant(checkLeave);
     const offFlush = registerFlusher(async () => {
@@ -367,15 +378,20 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   async function locate(target: MailLocationTarget, signal: AbortSignal) {
     const result = await engine.call<LocatedMessage | null>("mail.conversations.findMessage", { target, limit: conversationPageSize }, { signal });
     const owner = rows.find(({ accountId }) => accountId === target.accountId);
-    if (!result || !owner || signal.aborted) return false;
-    rememberedConversations.current.set(JSON.stringify([target.accountId, undefined]), { id: result.conversationId, offset: result.contactOffset });
-    chooseAccount(owner);
-    if (result.message.source !== "sent") setSelectedFolder({ accountId: owner.accountId, path: result.message.folder });
-    setError("");
-    setLibrary(null);
-    setPeriod("all");
-    setNavigation(({ revision }) => ({ revision: revision + 1, location: result }));
-    return true;
+    if (!result || !owner || signal.aborted) return null;
+    return () => {
+      rememberedConversations.current.set(JSON.stringify([target.accountId, undefined]), { id: result.conversationId, offset: result.contactOffset });
+      expandProvider(owner.definition.settings.provider);
+      setAccountId(owner.accountId);
+      const message = result.message;
+      if (message.source === "sent") setSelectedFolder((current) => (current?.accountId === owner.accountId ? current : null));
+      else setSelectedFolder({ accountId: owner.accountId, path: message.folder });
+      setAccountsOpen(false);
+      setError("");
+      setLibrary(null);
+      setPeriod("all");
+      setNavigation(({ revision }) => ({ revision: revision + 1, location: result }));
+    };
   }
 
   const locateNotice = useRef(locate);
@@ -389,7 +405,11 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
       void (async () => {
         try {
           const target = await engine.call<MailLocationTarget | null>("mail.notifications.target", { id }, { signal: controller.signal });
-          if (target && (await locateNotice.current(target, controller.signal))) return;
+          const location = target && (await locateNotice.current(target, controller.signal));
+          if (location && !controller.signal.aborted) {
+            location();
+            return;
+          }
         } catch {
           // Show one unavailable state for a retired account, folder or message.
         }
@@ -552,20 +572,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
             <MailSubsetSettings readOnly={readOnly} canRestore={accounts.data?.available === true} accounts={accountNames} />
           </div>
         </Dialog>
-        <MailSearch
-          open={searchOpen}
-          zone={zone}
-          accounts={rows}
-          sourceRevision={`${accountEpoch}:${accountVersions}`}
-          onClose={(located) => {
-            setSearchOpen(false);
-            if (!located)
-              requestAnimationFrame(() => {
-                if (document.activeElement === document.body) searchTrigger.current?.focus();
-              });
-          }}
-          onLocate={locate}
-        />
+        <MailSearch open={searchOpen} zone={zone} accounts={rows} sourceRevision={`${accountEpoch}:${accountVersions}`} returnFocusRef={searchTrigger} onClose={() => setSearchOpen(false)} onLocate={locate} />
         <WorkbenchToaster scope={feedbackScope} />
         {error && !library && <Banner tone="danger">{error}</Banner>}
         {paneSaveFailed && (

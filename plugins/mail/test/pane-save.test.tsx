@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { mergeSettings, SettingsSchema, type Settings } from "@huhu/contracts";
+import { CrossfadeSwitch } from "@huhu/ui";
 import { checkExitParticipants, createUiStore, EngineProvider, localExitRequest, queryKey, registerModuleLeaveGuard, useQueryClient } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
@@ -7,6 +8,7 @@ import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MailAccount } from "../src/engine/accounts.js";
+import type { Draft } from "../src/engine/drafts.js";
 import { MailModule } from "../src/ui/MailModule.js";
 
 // Use the repository's desktop renderer without adding a second renderer dependency to Mail.
@@ -66,14 +68,15 @@ async function waitFor(assert: () => void) {
   });
 }
 
-async function mount(options: { access?: Promise<Response>; read?: Promise<Response>; firstWrite?: Promise<Response>; accounts?: MailAccount[] } = {}) {
+async function mount(options: { access?: Promise<Response>; read?: Promise<Response>; firstWrite?: Promise<Response>; accounts?: MailAccount[]; keepMailMounted?: boolean; failDraftSave?: () => boolean } = {}) {
   const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
   const writes: Partial<Settings["mail"]>[] = [];
   let stored = defaults;
+  let draft: Draft | null = null;
   let cache: ReturnType<typeof useQueryClient> | undefined;
 
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
-    const { capability, input } = JSON.parse(String(init.body)) as { capability: string; input: { patch: { mail: Partial<Settings["mail"]> } } };
+    const { capability, input } = JSON.parse(String(init.body)) as { capability: string; input: { patch: { mail: Partial<Settings["mail"]> }; draftId: string; draft: Draft } };
     switch (capability) {
       case "vault.info":
         return options.access ?? ok({ readOnly: false });
@@ -86,6 +89,14 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
         return ok(stored);
       case "mail.accounts.list":
         return ok({ available: true, accounts: options.accounts ?? [account] });
+      case "mail.drafts.save":
+        if (options.failDraftSave?.()) return failedWrite();
+        draft = { ...input.draft, draftId: input.draftId, revision: "saved-draft", attachments: [] };
+        return ok(draft);
+      case "mail.drafts.get":
+        return ok({ draft });
+      case "mail.drafts.list":
+        return ok({ drafts: draft ? [draft] : [] });
       default:
         return ok(null);
     }
@@ -93,7 +104,18 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
 
   function Workspace({ active }: { active: boolean }) {
     cache = useQueryClient();
-    return active ? <MailModule registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, "mail", guard)} /> : null;
+    const mail = <MailModule registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, "mail", guard)} />;
+    return options.keepMailMounted ? (
+      <CrossfadeSwitch
+        activeKey={active ? "mail" : "tasks"}
+        panes={[
+          { key: "mail", node: mail },
+          { key: "tasks", node: <button data-testid="tasks-target">任务</button> },
+        ]}
+      />
+    ) : active ? (
+      mail
+    ) : null;
   }
 
   const render = (active: boolean) =>
@@ -151,6 +173,57 @@ it("collapses Cc and Bcc in the composer until the toggle opens them", async () 
   expect(document.querySelector('input[name="cc"]')).not.toBeNull();
   expect(document.querySelector('input[name="bcc"]')).not.toBeNull();
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
+});
+
+it("successful module departure closes only the saved composer and lets Mail resume the draft from its library", async () => {
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+  let failDraftSave = true;
+  const mail = await mount({ keepMailMounted: true, failDraftSave: () => failDraftSave });
+  const button = (text: string) => Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === text)!;
+  const composer = () => container.querySelector<HTMLDialogElement>("dialog.hu-mail-compose-modal");
+  const subject = () => composer()?.querySelector<HTMLInputElement>('input[name="subject"]');
+  const editSubject = (value: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(subject(), value);
+      subject()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const go = async (id: string) => {
+    let allowed: boolean | undefined;
+    await act(async () => (allowed = await mail.ui.getState().openModule(id)));
+    return allowed;
+  };
+  await act(() => button("写信").click());
+  await waitFor(() => expect(composer()?.open).toBe(true));
+  await editSubject("切换后继续编辑");
+  expect(await go("tasks")).toBe(false);
+  expect(composer()?.open).toBe(true);
+  expect(subject()?.value).toBe("切换后继续编辑");
+
+  failDraftSave = false;
+  await act(async () => expect(await checkExitParticipants({ ...localExitRequest("vault"), reason: "window" })).toBe(true));
+  expect(composer()?.open).toBe(true);
+  await editSubject("离开时保存的主题");
+  expect(await go("tasks")).toBe(true);
+  await mail.render(false);
+  const tasksTarget = container.querySelector<HTMLButtonElement>('[data-testid="tasks-target"]')!;
+  tasksTarget.focus();
+  await act(async () => delay(0));
+  expect(document.activeElement).toBe(tasksTarget);
+
+  expect(await go("mail")).toBe(true);
+  await mail.render(true);
+  expect(composer()).toBeNull();
+  await act(() => button("草稿").click());
+  await waitFor(() => expect(button("继续编辑")).toBeDefined());
+  await act(() => button("继续编辑").click());
+  await waitFor(() => expect(subject()?.value).toBe("离开时保存的主题"));
 });
 
 it("persists the first resize once the Vault is confirmed writable", async () => {

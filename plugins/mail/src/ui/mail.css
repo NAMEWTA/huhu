@@ -43,15 +43,12 @@
     background: var(--panel);
   }
 
-  .hu-mail-contact-columns .hu-master-detail-master {
-    position: relative;
-  }
-
   .hu-mail-contact-columns .hu-master-detail-master > .hu-mail-conversation-list {
     flex: 1 1 0%;
   }
 
   .hu-mail-contact-columns .hu-master-detail[data-layout="split"] > .hu-master-detail-master {
+    position: relative;
     padding-inline-end: 12px;
     border-inline-end: 0;
   }
