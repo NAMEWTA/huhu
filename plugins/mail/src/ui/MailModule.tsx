@@ -1,5 +1,5 @@
 import type { Settings } from "@huhu/contracts";
-import { Banner, Button, Dialog, EmptyState, PageLayout, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
+import { Banner, Button, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import {
   CapabilityError,
   host,
@@ -889,7 +889,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   );
 }
 
-function Mailbox({
+export function Mailbox({
   account,
   folder,
   accounts,
@@ -943,11 +943,7 @@ function Mailbox({
   const [offset, setOffset] = useState(location?.contactOffset ?? remembered?.offset ?? 0);
   const [conversationId, setConversationId] = useState(location?.conversationId ?? remembered?.id ?? "");
   const request = useRef<{ controller: AbortController; accountId: string } | null>(null);
-  const messageTrigger = useRef<HTMLButtonElement | null>(null);
-  const backMessages = useRef<HTMLButtonElement>(null);
-  const readingColumn = useRef<HTMLDivElement>(null);
   const contactsHeading = useRef<HTMLHeadingElement>(null);
-  const conversationTrigger = useRef<HTMLButtonElement | null>(null);
   const [showConversation, setShowConversation] = useState(!!location);
   const previousFolder = useRef(folder);
   const sync = useCapability<MailFolderSyncStatus | null>("mail.sync.status", { accountId: account?.accountId, folder }, { enabled: !!account });
@@ -1046,202 +1042,197 @@ function Mailbox({
     contactsHeading.current?.focus();
   }
 
-  return (
-    <div ref={contactColumn.attachGrid} className="hu-mail-contact-columns" style={{ "--mail-contact-width": `${contactColumn.width}px` } as CSSProperties} data-reading={reading}>
-      <aside id={contactPaneId} className="hu-mail-conversation-list" aria-label="联系人对话">
-        {listActions}
-        <div className="hu-mail-conversation-scroll">
-          <div className="hu-mail-list-filters">
-            <h2 ref={contactsHeading} tabIndex={-1}>
-              {account ? accountTitle(account) : "全部账号"}
-            </h2>
-            <div className="hu-mail-row">
-              <label>
-                时间{" "}
-                <select ref={periodControl} value={period} onChange={(event) => onPeriod(event.target.value as MailPeriod)}>
-                  <option value="all">全部时间</option>
-                  <option value="today">今天</option>
-                  <option value="yesterday">昨天</option>
-                  <option value="last3">近三天</option>
-                </select>
-              </label>
-            </div>
-            {account && (
-              <>
-                <p className="hu-mail-help">
-                  {account.definition.settings.email}
-                  {account.definition.oauth && " · OAuth"}
-                  {account.definition.settings.smtpEnabled ? "" : " · 只接收"}
-                </p>
-                <div className="hu-mail-row">
-                  <span title={folder}>{folder}</span>
-                  <Button loading={refreshing} disabled={readOnly || externalSyncing || account.authState["account-password"] !== "configured"} onClick={() => void refresh()}>
-                    同步目录
-                  </Button>
-                  <FolderLatestButton
-                    accountId={account.accountId}
-                    folder={folder}
-                    onOpen={(message, trigger) => {
-                      setOpened(null);
-                      messageTrigger.current = trigger;
-                      setOrdinary(message);
-                      requestAnimationFrame(() => {
-                        if (backMessages.current?.getClientRects().length) backMessages.current.focus();
-                      });
-                    }}
-                  />
-                </div>
-                <p role="status">
-                  {sync.isError ? "无法读取目录同步状态" : syncLabel(sync.data, account.definition.settings.provider === "outlook" && !!account.definition.oauth)}
-                  {account.definition.oauth?.graphFallback && ` · ${graphFallbackLabels[account.definition.oauth.graphFallback]}`}
-                </p>
-                {account.authState["account-password"] !== "configured" && <p>本机邮箱凭据当前不可用，已有缓存仍可查看。</p>}
-              </>
-            )}
-            {error && <Banner tone="danger">{error}</Banner>}
-            {list.isError && (
-              <Banner tone="danger" action={<Button onClick={() => void list.refetch()}>重试读取</Button>}>
-                无法读取本机邮件缓存。
-              </Banner>
-            )}
-          </div>
-          {list.isPending && <p role="status">正在读取联系人。</p>}
-          <ul className="hu-mail-conversation-rows" role="list">
-            {conversations.map((row) => {
-              const participants = row.participants.join("、");
-              return (
-                <li key={row.conversationId}>
-                  <button
-                    type="button"
-                    className="hu-mail-conversation-row"
-                    aria-current={row.conversationId === conversation?.conversationId ? "true" : undefined}
-                    onClick={(event) => {
-                      setOpened(null);
-                      setOrdinary(null);
-                      setConversationId(row.conversationId);
-                      onConversation({ id: row.conversationId, offset });
-                      conversationTrigger.current = event.currentTarget;
-                      setShowConversation(true);
-                      requestAnimationFrame(() => {
-                        if (backMessages.current?.getClientRects().length) backMessages.current.focus();
-                      });
-                    }}
-                  >
-                    <MailAvatar name={row.participants[0] ?? ""} group={row.participants.length > 1} unread={row.unread} />
-                    <span className="hu-mail-contact-label">
-                      <span className="hu-mail-contact-heading">
-                        <strong title={participants}>{participants}</strong>
-                        <MailTime date={row.latest.date} zone={zone} />
-                      </span>
-                      <span className="hu-mail-contact-subject" title={row.latest.subject}>
-                        {row.latest.subject || "无主题"}
-                      </span>
-                      <span className="hu-mail-help">
-                        {row.count} 封邮件 · {row.latest.source === "sent" ? "本机已发" : row.latest.folder}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {list.data && !conversations.length && <p>{period === "all" ? "此邮箱暂无已缓存的公开对话。" : "所选时间没有缓存对话，可切换到全部时间。"}</p>}
-          {list.data && (offset > 0 || list.data.nextOffset !== null) && (
-            <nav className="hu-mail-row" aria-label="联系人分页">
-              <Button disabled={!offset} onClick={() => changePage(Math.max(0, offset - conversationPageSize))}>
-                上页
-              </Button>
-              <Button disabled={list.data.nextOffset === null} onClick={() => changePage(list.data!.nextOffset!)}>
-                下页
-              </Button>
-            </nav>
-          )}
+  // 阅读栏的三种同级内容：本目录里单封邮件、联系人对话、空占位。按种类淡入淡出，同一种类内换对象就地更新。
+  const readingKind = ordinaryMessage ? "message" : conversation ? "conversation" : "empty";
+  const readingNode = (
+    <>
+      {ordinaryMessage ? (
+        <MailReader
+          key={JSON.stringify([ordinaryMessage.accountId, ordinaryMessage.folder, ordinaryMessage.localMessageId])}
+          view="mailbox"
+          message={ordinaryMessage}
+          readOnly={readOnly}
+          onCompose={onCompose}
+          onRefresh={refresh}
+          onRevoked={() => setOrdinary(null)}
+          onRead={async () => {
+            const latest = await engine.call<{ message: MessageSummary | null }>("mail.messages.latest", { accountId: ordinaryMessage.accountId, folder: ordinaryMessage.folder });
+            setOrdinary((current) => (current?.localMessageId === latest.message?.localMessageId ? latest.message : current));
+            return list.refetch();
+          }}
+        />
+      ) : conversation ? (
+        <ConversationTimeline
+          key={conversation.conversationId}
+          conversation={conversation}
+          accountId={account?.accountId}
+          accounts={accounts}
+          time={time}
+          zone={zone}
+          location={location?.conversationId === conversation.conversationId ? location : null}
+          opened={activeMessage}
+          readOnly={readOnly}
+          onCompose={onCompose}
+          onCheckDelivery={onCheckDelivery}
+          onRefresh={refresh}
+          onChanged={list.refetch}
+          onRevoked={revokeOpened}
+          onOpen={(message) => {
+            setConversationId(conversation.conversationId);
+            onConversation({ id: conversation.conversationId, offset });
+            setOpened(message);
+          }}
+        />
+      ) : (
+        <div className="hu-mail-reading-empty">
+          <EmptyState icon={Mail} title="选择一段对话" />
         </div>
-      </aside>
-      <MailPaneSeparator label="调整联系人栏宽度" controls={contactPaneId} column={contactColumn} onResize={onContactWidth} />
-      <div ref={readingColumn} className="hu-mail-reading-column">
-        {reading && (
-          <div className="hu-mail-narrow-back">
-            <button
-              type="button"
-              className="hu-btn"
-              ref={backMessages}
-              onClick={() => {
-                setShowConversation(false);
-                setOpened(null);
-                setOrdinary(null);
-                requestAnimationFrame(() => {
-                  const trigger = messageTrigger.current;
-                  if (trigger?.getClientRects().length) trigger.focus();
-                  else if (conversationTrigger.current?.isConnected) conversationTrigger.current.focus();
-                  else contactsHeading.current?.focus();
-                });
-              }}
-            >
-              返回邮件列表
-            </button>
+      )}
+    </>
+  );
+
+  // 单栏时「返回邮件列表」：目录一直挂着，滚动位置与选中项不变，焦点由 MasterDetailPane 交还给打开它的那一行。
+  function leaveReading() {
+    setShowConversation(false);
+    setOpened(null);
+    setOrdinary(null);
+  }
+
+  return (
+    <div ref={contactColumn.attachGrid} className="hu-mail-contact-columns" style={{ "--mail-contact-width": `${contactColumn.width}px` } as CSSProperties}>
+      <MasterDetailPane
+        breakpoint={700}
+        containerSelector=".hu-mail-workspace"
+        masterWidth={`calc(min(${contactColumn.width}px, 55%) + 12px)`}
+        open={reading}
+        backLabel="邮件列表"
+        onBack={leaveReading}
+        resolveReturnFocus={() => contactsHeading.current}
+        testId="mail-pane"
+        master={
+          <>
+            <aside id={contactPaneId} className="hu-mail-conversation-list" aria-label="联系人对话">
+              {listActions}
+              <div className="hu-mail-conversation-scroll">
+                <div className="hu-mail-list-filters">
+                  <h2 ref={contactsHeading} tabIndex={-1}>
+                    {account ? accountTitle(account) : "全部账号"}
+                  </h2>
+                  <div className="hu-mail-row">
+                    <label>
+                      时间{" "}
+                      <select ref={periodControl} value={period} onChange={(event) => onPeriod(event.target.value as MailPeriod)}>
+                        <option value="all">全部时间</option>
+                        <option value="today">今天</option>
+                        <option value="yesterday">昨天</option>
+                        <option value="last3">近三天</option>
+                      </select>
+                    </label>
+                  </div>
+                  {account && (
+                    <>
+                      <p className="hu-mail-help">
+                        {account.definition.settings.email}
+                        {account.definition.oauth && " · OAuth"}
+                        {account.definition.settings.smtpEnabled ? "" : " · 只接收"}
+                      </p>
+                      <div className="hu-mail-row">
+                        <span title={folder}>{folder}</span>
+                        <Button loading={refreshing} disabled={readOnly || externalSyncing || account.authState["account-password"] !== "configured"} onClick={() => void refresh()}>
+                          同步目录
+                        </Button>
+                        <FolderLatestButton
+                          accountId={account.accountId}
+                          folder={folder}
+                          onOpen={(message) => {
+                            setOpened(null);
+                            setOrdinary(message);
+                          }}
+                        />
+                      </div>
+                      <p role="status">
+                        {sync.isError ? "无法读取目录同步状态" : syncLabel(sync.data, account.definition.settings.provider === "outlook" && !!account.definition.oauth)}
+                        {account.definition.oauth?.graphFallback && ` · ${graphFallbackLabels[account.definition.oauth.graphFallback]}`}
+                      </p>
+                      {account.authState["account-password"] !== "configured" && <p>本机邮箱凭据当前不可用，已有缓存仍可查看。</p>}
+                    </>
+                  )}
+                  {error && <Banner tone="danger">{error}</Banner>}
+                  {list.isError && (
+                    <Banner tone="danger" action={<Button onClick={() => void list.refetch()}>重试读取</Button>}>
+                      无法读取本机邮件缓存。
+                    </Banner>
+                  )}
+                </div>
+                {list.isPending && <p role="status">正在读取联系人。</p>}
+                <ul className="hu-mail-conversation-rows" role="list">
+                  {conversations.map((row) => {
+                    const participants = row.participants.join("、");
+                    return (
+                      <li key={row.conversationId}>
+                        <button
+                          type="button"
+                          className="hu-mail-conversation-row"
+                          aria-current={row.conversationId === conversation?.conversationId ? "true" : undefined}
+                          onClick={() => {
+                            setOpened(null);
+                            setOrdinary(null);
+                            setConversationId(row.conversationId);
+                            onConversation({ id: row.conversationId, offset });
+                            setShowConversation(true);
+                          }}
+                        >
+                          <MailAvatar name={row.participants[0] ?? ""} group={row.participants.length > 1} unread={row.unread} />
+                          <span className="hu-mail-contact-label">
+                            <span className="hu-mail-contact-heading">
+                              <strong title={participants}>{participants}</strong>
+                              <MailTime date={row.latest.date} zone={zone} />
+                            </span>
+                            <span className="hu-mail-contact-subject" title={row.latest.subject}>
+                              {row.latest.subject || "无主题"}
+                            </span>
+                            <span className="hu-mail-help">
+                              {row.count} 封邮件 · {row.latest.source === "sent" ? "本机已发" : row.latest.folder}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {list.data && !conversations.length && <p>{period === "all" ? "此邮箱暂无已缓存的公开对话。" : "所选时间没有缓存对话，可切换到全部时间。"}</p>}
+                {list.data && (offset > 0 || list.data.nextOffset !== null) && (
+                  <nav className="hu-mail-row" aria-label="联系人分页">
+                    <Button disabled={!offset} onClick={() => changePage(Math.max(0, offset - conversationPageSize))}>
+                      上页
+                    </Button>
+                    <Button disabled={list.data.nextOffset === null} onClick={() => changePage(list.data!.nextOffset!)}>
+                      下页
+                    </Button>
+                  </nav>
+                )}
+              </div>
+            </aside>
+            <MailPaneSeparator label="调整联系人栏宽度" controls={contactPaneId} column={contactColumn} onResize={onContactWidth} />
+          </>
+        }
+        detail={
+          <div className="hu-mail-reading-column">
+            <CrossfadeSwitch className="hu-mail-reading-switch" activeKey={readingKind} panes={[{ key: readingKind, node: readingNode }]} />
           </div>
-        )}
-        {ordinaryMessage ? (
-          <MailReader
-            key={JSON.stringify([ordinaryMessage.accountId, ordinaryMessage.folder, ordinaryMessage.localMessageId])}
-            view="mailbox"
-            message={ordinaryMessage}
-            readOnly={readOnly}
-            onCompose={onCompose}
-            onRefresh={refresh}
-            onRevoked={() => setOrdinary(null)}
-            onRead={async () => {
-              const latest = await engine.call<{ message: MessageSummary | null }>("mail.messages.latest", { accountId: ordinaryMessage.accountId, folder: ordinaryMessage.folder });
-              setOrdinary((current) => (current?.localMessageId === latest.message?.localMessageId ? latest.message : current));
-              return list.refetch();
-            }}
-          />
-        ) : conversation ? (
-          <ConversationTimeline
-            key={conversation.conversationId}
-            conversation={conversation}
-            accountId={account?.accountId}
-            accounts={accounts}
-            time={time}
-            zone={zone}
-            location={location?.conversationId === conversation.conversationId ? location : null}
-            opened={activeMessage}
-            readOnly={readOnly}
-            onCompose={onCompose}
-            onCheckDelivery={onCheckDelivery}
-            onRefresh={refresh}
-            onChanged={list.refetch}
-            onRevoked={revokeOpened}
-            onOpen={(message, trigger) => {
-              setConversationId(conversation.conversationId);
-              onConversation({ id: conversation.conversationId, offset });
-              messageTrigger.current = trigger;
-              setOpened(message);
-              if (message)
-                requestAnimationFrame(() => {
-                  if (!backMessages.current?.getClientRects().length) return;
-                  if (!readingColumn.current?.contains(document.activeElement)) backMessages.current.focus();
-                });
-            }}
-          />
-        ) : (
-          <div className="hu-mail-reading-empty">
-            <EmptyState icon={Mail} title="选择一段对话" />
-          </div>
-        )}
-      </div>
+        }
+      />
     </div>
   );
 }
 
-function FolderLatestButton({ accountId, folder, onOpen }: { accountId: string; folder: string; onOpen(message: MessageSummary, trigger: HTMLButtonElement): void }) {
+function FolderLatestButton({ accountId, folder, onOpen }: { accountId: string; folder: string; onOpen(message: MessageSummary): void }) {
   const latest = useCapability<{ message: MessageSummary | null }>("mail.messages.latest", { accountId, folder });
   return (
     <Button
       disabled={!latest.data?.message}
-      onClick={(event) => {
-        if (latest.data?.message) onOpen(latest.data.message, event.currentTarget);
+      onClick={() => {
+        if (latest.data?.message) onOpen(latest.data.message);
       }}
     >
       阅读目录最新邮件

@@ -4,7 +4,7 @@ import { AgentInputSchema, AutomationRuleFrontmatterSchema, errors, HuhuError, i
 import { filesystemIdentity, machineId, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import type { TaskRuleDispatch } from "@huhu/contracts";
-import { isTaskScanRule, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsService, type TaskScanRule } from "./service.js";
+import { isTaskScanRule, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsService, type TaskScanRule, type TaskScanSelection } from "./service.js";
 
 const dir = "automations/task-scan-occurrences";
 export const TaskScanOccurrenceId = z.string().regex(/^(occ-[a-f0-9]{64}|inv-[a-f0-9-]{36}|inv-(?:ext|wb)-[a-f0-9]{64})$/);
@@ -61,7 +61,18 @@ function rejection(error: unknown): { reason: string; detail: string; blockingRu
   if (!isHuhuError(error)) return null;
   if (error.code === "NOT_FOUND") return { reason: "task-not-found", detail: error.message };
   const reason = error.details?.reason;
-  if (reason !== "task_occupied" && reason !== "task_already_submitted" && reason !== "stale_input" && reason !== "task_unavailable" && reason !== "not_due" && reason !== "expired") return null;
+  if (
+    reason !== "task_occupied" &&
+    reason !== "task_already_submitted" &&
+    reason !== "stale_input" &&
+    reason !== "task_unavailable" &&
+    reason !== "not_due" &&
+    reason !== "expired" &&
+    reason !== "schedule-revoked" &&
+    reason !== "target_unavailable" &&
+    reason !== "target_unsupported"
+  )
+    return null;
   const runId = error.details?.runId;
   return { reason, detail: error.message, ...(typeof runId === "string" && { blockingRunId: runId }) };
 }
@@ -75,7 +86,7 @@ export class TaskScanOccurrences {
   constructor(
     private readonly files: VaultFiles,
     private readonly vaultId: string,
-    private readonly rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "withTaskGraph" | "classifyTaskScan" | "refreshTaskScanTargets" | "templateIssue">,
+    private readonly rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "withTaskScanSelection" | "refreshTaskScanTargets" | "templateIssue">,
     private readonly taskDispatch: () => TaskRuleDispatch | undefined,
     private readonly now: () => Date,
     private readonly onChanged?: (activation: ActivationRecord) => void,
@@ -131,20 +142,30 @@ export class TaskScanOccurrences {
       this.files.assertWritable();
       this.intentRule(input, kind);
       await this.rules.refreshTaskScanTargets();
-      await this.rules.withRuleConfiguration(async () => {
-        authorize();
-        signal.throwIfAborted();
-        const existing = this.load(id);
-        if (existing) return checkReceipt(existing);
-        const rule = this.intentRule(input, kind);
-        const now = this.now();
-        const row = isTaskScanRule(rule) ? await this.freeze(id, rule, null, now, owner, signal) : this.freezeTemplate(id, rule, null, now, owner);
-        await this.persist(row, null, () => {
+      const initial = this.intentRule(input, kind);
+      const stored = await this.freezeCurrent(
+        id,
+        initial,
+        null,
+        owner,
+        () => {
+          authorize();
+          signal.throwIfAborted();
+          const existing = this.load(id);
+          if (existing) {
+            checkReceipt(existing);
+            return false;
+          }
+          this.intentRule(input, kind);
+          return true;
+        },
+        () => {
           signal.throwIfAborted();
           authorize();
-        });
-        this.onChanged?.(this.activation(row));
-      });
+          this.intentRule(input, kind);
+        },
+      );
+      if (stored) this.onChanged?.(this.activation(stored.occurrence));
     }
     // The durable occurrence owns completion even if the request is interrupted.
     const occurrence = await this.run(id);
@@ -333,7 +354,7 @@ export class TaskScanOccurrences {
     if (!stored && trigger) {
       this.files.assertWritable();
       await this.rules.refreshTaskScanTargets();
-      stored = await this.rules.withRuleConfiguration(async () => {
+      const currentRule = () => {
         signal.throwIfAborted();
         trigger.assertCurrent?.();
         const rule = this.rules.rule(trigger.ruleId);
@@ -341,14 +362,26 @@ export class TaskScanOccurrences {
         if (trigger.at && (!this.allowsSchedule(trigger.at) || !rule.data.enabled || Date.parse(trigger.at) <= Date.parse(rule.data.updatedAt))) return null;
         if (trigger.at && Date.parse(trigger.at) > now.getTime()) throw errors.invalidInput("计划派遣时间尚未到达");
         if (this.owner === null) throw errors.invalidInput("无法验证当前 Vault 的本机扫描归属");
-        const commit = (occurrence: Occurrence) =>
-          this.persist(occurrence, null, () => {
-            signal.throwIfAborted();
-            trigger.assertCurrent?.();
-          });
-        if (isTaskScanRule(rule)) return this.rules.withTaskGraph(async () => commit(await this.freeze(id, rule, trigger.at, this.now(), this.owner!, signal)));
-        return commit(this.freezeTemplate(id, rule, trigger.at, now, this.owner));
-      });
+        return rule;
+      };
+      const initial = currentRule();
+      if (!initial) return null;
+      stored = await this.freezeCurrent(
+        id,
+        initial,
+        trigger.at,
+        this.owner!,
+        () => {
+          const current = currentRule();
+          if (!current) return false;
+          if (current.version !== initial.version) throw errors.versionConflict(current.version);
+          return true;
+        },
+        () => {
+          const latest = currentRule();
+          if (latest?.version !== initial.version) throw errors.versionConflict(latest?.version ?? "");
+        },
+      );
       if (!stored) return null;
       this.onChanged?.(this.activation(stored.occurrence));
     }
@@ -380,9 +413,17 @@ export class TaskScanOccurrences {
     return completed;
   }
 
-  private async freeze(id: string, rule: TaskScanRule, at: string | null, now: Date, owner: string, signal: AbortSignal): Promise<Occurrence> {
+  private freezeCurrent(id: string, rule: ReturnType<AutomationsService["rule"]>, at: string | null, owner: string, current: () => boolean, beforeCommit: () => void): Promise<Stored | null> {
+    const commit = (row: Occurrence) => this.persist(row, null, beforeCommit);
+    if (!isTaskScanRule(rule)) return this.rules.withRuleConfiguration(() => (current() ? commit(this.freezeTemplate(id, rule, at, this.now(), owner)) : null));
+    return this.rules.withTaskScanSelection<Stored | null>(rule, (selection, now) => commit(this.freeze(id, rule, at, now, owner, selection)), {
+      signal: this.shutdown.signal,
+      guard: { current, skipped: null },
+    });
+  }
+
+  private freeze(id: string, rule: TaskScanRule, at: string | null, now: Date, owner: string, { tasksDisabled, candidates, skipped }: TaskScanSelection): Occurrence {
     if (rule.body.length > TASK_SCAN_INSTRUCTIONS_LIMIT) throw errors.invalidInput("扫描补充指令不能超过 20000 字符");
-    const { tasksDisabled, candidates, skipped } = await this.rules.classifyTaskScan(rule, now, signal);
     const identity = (task: (typeof candidates)[number]["task"]) => ({
       taskId: task.id,
       title: task.title,
@@ -466,7 +507,11 @@ export class TaskScanOccurrences {
       ...(row.maxConcurrent !== undefined && { maxConcurrent: row.maxConcurrent }),
     };
     try {
-      receipt = await this.rules.withRuleConfiguration(() => (this.currentSchedule(row) ? tasks.acceptRule(input, source) : (tasks.readAcceptedRule?.(input, source) ?? null)));
+      receipt = this.currentSchedule(row)
+        ? await tasks.acceptRule(input, source, () => {
+            if (!this.currentSchedule(row)) throw new HuhuError("VERSION_CONFLICT", "原计划已改期、停用或删除", { details: { reason: "schedule-revoked" } });
+          })
+        : (tasks.readAcceptedRule?.(input, source) ?? null);
     } catch (error) {
       const skipped = rejection(error);
       if (!skipped) throw error;

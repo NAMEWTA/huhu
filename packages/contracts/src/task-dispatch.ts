@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { TaskDto } from "./dto/task.js";
 import { ExecutionBindingSchema, NativeStopIdSchema, NativeStopStatusSchema, type ExecutionBinding } from "./execution-receipt.js";
 import { TaskRunAttemptSchema } from "./kinds/task-run.js";
+import type { TaskExecution } from "./kinds/task.js";
 
 const Id = z.string().trim().min(1).max(256);
 const Instant = z.iso.datetime();
@@ -21,6 +22,12 @@ export interface TaskDispatchSummaryQuery {
   /** 每个输入包含一条对应摘要，顺序与请求一致。 */
   summaries(inputs: readonly TaskDispatchKey[]): TaskDispatchSummary[];
 }
+
+export type TaskTargetRequest = { execution: TaskExecution; body: string; instructions?: string };
+export type TaskTargetEligibility = { state: "ready" | "busy" | "unavailable" | "unsupported"; reason?: string };
+/** Results correspond to requests in order. A workspace listing belongs to this batch only. */
+export type TaskTargetPreflight = (requests: readonly TaskTargetRequest[], signal: AbortSignal) => Promise<TaskTargetEligibility[]>;
+
 const ContextSelection = z.strictObject({
   messageIds: z.array(Id).max(8).default([]),
   artifacts: z
@@ -128,7 +135,7 @@ type DispatchReceipt = z.infer<typeof TaskDispatchReceiptSchema>;
 export type TaskScheduleAdmission = (source: RuleSource | FollowUpSource, taskId: string) => boolean;
 
 export interface TaskRuleDispatch {
-  acceptRule(input: DispatchInput, source: RuleSource): Promise<DispatchReceipt>;
+  acceptRule(input: DispatchInput, source: RuleSource, beforeCommit?: () => void): Promise<DispatchReceipt>;
   readAcceptedRule?(input: DispatchInput, source: RuleSource): DispatchReceipt | null;
   createFromRule(input: RuleTemplateTask): Promise<TaskDto>;
 }

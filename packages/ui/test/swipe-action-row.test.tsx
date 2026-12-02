@@ -187,7 +187,8 @@ test("without swipeRight there is no leading panel and release does nothing", as
 
 test("swipeRight: the row rests on its face, a release past the threshold triggers once and springs back", async () => {
   const onTrigger = vi.fn();
-  await mount(<Row name="第一条" swipeRight={{ label: "完成", onTrigger }} />);
+  const onOpenRow = vi.fn();
+  await mount(<Row name="第一条" onOpenRow={onOpenRow} swipeRight={{ label: "完成", onTrigger }} />);
   const lead = row("第一条").querySelector<HTMLElement>(".hu-swipe-row-lead")!;
   expect(lead.getAttribute("aria-hidden")).toBe("true");
   expect(lead.textContent).toBe("完成");
@@ -198,11 +199,17 @@ test("swipeRight: the row rests on its face, a release past the threshold trigge
   touchEnd("第一条");
   expect(onTrigger).not.toHaveBeenCalled();
   touchStart("第一条");
-  scrollTo_("第一条", 126 - 100);
+  scrollTo_("第一条", 126 - 90);
+  touchEnd("第一条");
+  expect(onTrigger).not.toHaveBeenCalled();
+  touchStart("第一条");
+  scrollTo_("第一条", 126 - 91);
   scrollTo.mockClear();
   touchEnd("第一条");
   expect(onTrigger).toHaveBeenCalledTimes(1);
   expect(scrollTo).toHaveBeenLastCalledWith({ left: 126, behavior: "smooth" });
+  act(() => host.querySelector<HTMLElement>("[data-testid=face-第一条]")!.click());
+  expect(onOpenRow).not.toHaveBeenCalled();
 });
 
 test("swipeRight honours a custom threshold and springs back instantly under reduced motion", async () => {
@@ -247,11 +254,12 @@ test("collapse under reduced motion is immediate and a preference flip mid-way e
   expect(flipped).toHaveBeenCalledTimes(1);
 });
 
-test("the stylesheet gates the swipe to coarse pointers: a mouse can neither drag nor wheel the row", () => {
+test("the stylesheet gates the swipe to coarse pointers and keeps native vertical panning", () => {
   const css = readFileSync(new FileURL("../src/styles/components/swipe-row.css", import.meta.url), "utf8");
   expect(css).toMatch(/\.hu-swipe-row-scroller \{[^}]*overflow-x: hidden;/);
   expect(css).toMatch(/@media \(any-pointer: coarse\) \{\s*\.hu-swipe-row-scroller \{\s*overflow-x: auto;/);
   expect(css).toContain("scroll-snap-type: x mandatory");
+  expect(css).toContain("touch-action: pan-x pan-y;");
 });
 
 test("swipeRight: touchcancel past the threshold only springs back, and a release without a start does nothing", async () => {

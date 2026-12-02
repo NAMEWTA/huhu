@@ -1,7 +1,8 @@
 import { readdirSync } from "node:fs";
-import { idFromFilename, versionOf, type SemanticRepository, type VaultFiles } from "@huhu/vault";
+import { versionOf, type SemanticRepository, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
-import { TaskDeletionOutcome, TaskFolderDeletePreviewResult } from "@huhu/contracts";
+import { isId, TaskDeletionOutcome, TaskFolderDeletePreviewResult } from "@huhu/contracts";
+import { TASK_FOLDERS_PATH } from "./folders.js";
 
 const directory = ".huhu/tasks/deletions";
 const item = z.strictObject({
@@ -9,6 +10,8 @@ const item = z.strictObject({
   retireTemplate: z.boolean(),
   phase: z.enum(["pending", "attempting", "resolved"]),
   revision: z.string().optional(),
+  cleanupVersion: z.string().optional(),
+  confirmationNeedsRefresh: z.literal(true).optional(),
   cleaned: z.boolean(),
   result: TaskDeletionOutcome.optional(),
 });
@@ -77,10 +80,11 @@ export class TaskRecovery {
         }
       }
       for (const operation of this.repo.operations.list(TASK_MUTATION_PREFIX)) {
-        if (operation.state !== "prepared" && operation.state !== "needs_attention") continue;
+        if (operation.state === "committed" || operation.state === "rolled_back") continue;
         for (const step of operation.steps) {
-          const id = idFromFilename(step.path);
-          if (id) ids.add(id);
+          if (step.path === TASK_FOLDERS_PATH) continue;
+          if (typeof step.entityId !== "string" || !isId(step.entityId, "task")) return { ids, all: true };
+          ids.add(step.entityId);
         }
       }
       return { ids, all: false };

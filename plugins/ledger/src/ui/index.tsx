@@ -1,4 +1,4 @@
-import { Banner, Button, Card, Dialog, EmptyState, Select, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
+import { Banner, Button, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
 import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings, Target, Wallet } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -147,132 +147,140 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
     </>
   );
 
+  // 子页切换（总览/流水/账户/预算/固定收支/…）：同一页面里新旧子页同时交叉渐变 200ms，离场层不接收输入。
+  const pageKey = section || "overview";
+  const page = (
+    <>
+      {section === "backups" ? (
+        <LedgerBackupsSection
+          key={current?.id ?? "no-book"}
+          book={current}
+          readOnly={readOnly}
+          restored={(book) => {
+            setSource(undefined);
+            feedback(`已恢复为新账本「${book.name}」。`);
+            onSection("overview");
+          }}
+        />
+      ) : books.length === 0 ? (
+        <LedgerLayout
+          title={ledgerSections.find(({ id }) => id === section)?.label ?? "总览"}
+          empty={
+            <EmptyState
+              icon={BookOpen}
+              title="还没有账本"
+              hint="账本保存账户、流水、预算与报表。先创建一个，再添加第一项资金账户。"
+              action={
+                <Button icon={Plus} variant="primary" disabled={locked} onClick={() => edit({ mode: "create" })}>
+                  创建第一个账本
+                </Button>
+              }
+            />
+          }
+        />
+      ) : section === "books" ? (
+        <LedgerLayout title="账本设置">
+          <div className="ledger-chart-grid">
+            {books.map((book) => (
+              <Card
+                key={book.id}
+                title={book.name}
+                actions={
+                  <div className="hu-toolbar">
+                    <Button disabled={locked} onClick={() => edit({ mode: "rename", book })}>
+                      重命名
+                    </Button>
+                    <Button disabled={locked} onClick={() => void run(book.status === "archived" ? "ledger.books.restore" : "ledger.books.archive", version(book))}>
+                      {book.status === "archived" ? "恢复账本" : "归档账本"}
+                    </Button>
+                    <Button
+                      disabled={working}
+                      onClick={async () => {
+                        const preview = await run<RemovalPreview>("ledger.books.previewRemoval", { bookId: book.id }, false);
+                        if (preview) edit({ mode: "remove", preview });
+                      }}
+                    >
+                      预览删除
+                    </Button>
+                  </div>
+                }
+              >
+                <dl className="ledger-book-details">
+                  <dt>默认币种</dt>
+                  <dd>{book.defaultCurrency}</dd>
+                  <dt>状态</dt>
+                  <dd>{book.status === "archived" ? "已归档" : "使用中"}</dd>
+                </dl>
+              </Card>
+            ))}
+          </div>
+        </LedgerLayout>
+      ) : current ? (
+        section === "accounts" ? (
+          <AccountsSection key={current.id} book={current} readOnly={readOnly} />
+        ) : section === "records" ? (
+          <RecordsSection
+            key={current.id}
+            book={current}
+            readOnly={readOnly}
+            openResource={openResource}
+            quickEntry={quickEntry}
+            consumeQuickEntry={() => quick.set(false)}
+            linkedRecordId={linkedRecord?.bookId === current.id ? linkedRecord.recordId : undefined}
+            closeLinkedRecord={() => setLinkedRecord(undefined)}
+          />
+        ) : section === "budgets" ? (
+          <LedgerBudgets key={current.id} book={current} readOnly={readOnly} openResource={openResource} />
+        ) : section === "calendar" ? (
+          <LedgerCalendar key={current.id} book={current} readOnly={readOnly} />
+        ) : section === "reports" ? (
+          <LedgerReports key={current.id} book={current} readOnly={readOnly} openResource={openResource} />
+        ) : section === "recurring" ? (
+          <LedgerRecurringPage
+            key={current.id}
+            book={current}
+            readOnly={readOnly}
+            onNavigate={onNavigate}
+            linkedPlanId={source?.planId}
+            target={target}
+            headingRef={target === "fixed" ? cycleHeading : undefined}
+            registerLeaveGuard={registerLeaveGuard}
+            loans={
+              <LedgerLoans
+                book={current}
+                readOnly={readOnly}
+                headingRef={target === "loan" ? cycleHeading : undefined}
+                onRecord={(recordId) => {
+                  setLinkedRecord({ bookId: current.id, recordId });
+                  onSection("records");
+                }}
+              />
+            }
+          />
+        ) : (
+          <Overview
+            key={current.id}
+            book={current}
+            readOnly={readOnly}
+            openResource={openResource}
+            onSection={onSection}
+            onCycle={(target) => {
+              setCycleJump({ bookId: current.id, target });
+              onSection("recurring");
+            }}
+          />
+        )
+      ) : (
+        <LedgerLayout title={ledgerSections.find(({ id }) => id === section)?.label ?? "总览"} />
+      )}
+    </>
+  );
+
   return (
     <div className="hu-module-layout" data-testid="ledger-module">
       <WorkbenchToaster scope="ledger" />
       <LedgerHeader.Provider value={{ controls, status }}>
-        {section === "backups" ? (
-          <LedgerBackupsSection
-            key={current?.id ?? "no-book"}
-            book={current}
-            readOnly={readOnly}
-            restored={(book) => {
-              setSource(undefined);
-              feedback(`已恢复为新账本「${book.name}」。`);
-              onSection("overview");
-            }}
-          />
-        ) : books.length === 0 ? (
-          <LedgerLayout
-            title={ledgerSections.find(({ id }) => id === section)?.label ?? "总览"}
-            empty={
-              <EmptyState
-                icon={BookOpen}
-                title="还没有账本"
-                hint="账本保存账户、流水、预算与报表。先创建一个，再添加第一项资金账户。"
-                action={
-                  <Button icon={Plus} variant="primary" disabled={locked} onClick={() => edit({ mode: "create" })}>
-                    创建第一个账本
-                  </Button>
-                }
-              />
-            }
-          />
-        ) : section === "books" ? (
-          <LedgerLayout title="账本设置">
-            <div className="ledger-chart-grid">
-              {books.map((book) => (
-                <Card
-                  key={book.id}
-                  title={book.name}
-                  actions={
-                    <div className="hu-toolbar">
-                      <Button disabled={locked} onClick={() => edit({ mode: "rename", book })}>
-                        重命名
-                      </Button>
-                      <Button disabled={locked} onClick={() => void run(book.status === "archived" ? "ledger.books.restore" : "ledger.books.archive", version(book))}>
-                        {book.status === "archived" ? "恢复账本" : "归档账本"}
-                      </Button>
-                      <Button
-                        disabled={working}
-                        onClick={async () => {
-                          const preview = await run<RemovalPreview>("ledger.books.previewRemoval", { bookId: book.id }, false);
-                          if (preview) edit({ mode: "remove", preview });
-                        }}
-                      >
-                        预览删除
-                      </Button>
-                    </div>
-                  }
-                >
-                  <dl className="ledger-book-details">
-                    <dt>默认币种</dt>
-                    <dd>{book.defaultCurrency}</dd>
-                    <dt>状态</dt>
-                    <dd>{book.status === "archived" ? "已归档" : "使用中"}</dd>
-                  </dl>
-                </Card>
-              ))}
-            </div>
-          </LedgerLayout>
-        ) : current ? (
-          section === "accounts" ? (
-            <AccountsSection key={current.id} book={current} readOnly={readOnly} />
-          ) : section === "records" ? (
-            <RecordsSection
-              key={current.id}
-              book={current}
-              readOnly={readOnly}
-              openResource={openResource}
-              quickEntry={quickEntry}
-              consumeQuickEntry={() => quick.set(false)}
-              linkedRecordId={linkedRecord?.bookId === current.id ? linkedRecord.recordId : undefined}
-              closeLinkedRecord={() => setLinkedRecord(undefined)}
-            />
-          ) : section === "budgets" ? (
-            <LedgerBudgets key={current.id} book={current} readOnly={readOnly} openResource={openResource} />
-          ) : section === "calendar" ? (
-            <LedgerCalendar key={current.id} book={current} readOnly={readOnly} />
-          ) : section === "reports" ? (
-            <LedgerReports key={current.id} book={current} readOnly={readOnly} openResource={openResource} />
-          ) : section === "recurring" ? (
-            <LedgerRecurringPage
-              key={current.id}
-              book={current}
-              readOnly={readOnly}
-              onNavigate={onNavigate}
-              linkedPlanId={source?.planId}
-              target={target}
-              headingRef={target === "fixed" ? cycleHeading : undefined}
-              registerLeaveGuard={registerLeaveGuard}
-              loans={
-                <LedgerLoans
-                  book={current}
-                  readOnly={readOnly}
-                  headingRef={target === "loan" ? cycleHeading : undefined}
-                  onRecord={(recordId) => {
-                    setLinkedRecord({ bookId: current.id, recordId });
-                    onSection("records");
-                  }}
-                />
-              }
-            />
-          ) : (
-            <Overview
-              key={current.id}
-              book={current}
-              readOnly={readOnly}
-              openResource={openResource}
-              onSection={onSection}
-              onCycle={(target) => {
-                setCycleJump({ bookId: current.id, target });
-                onSection("recurring");
-              }}
-            />
-          )
-        ) : (
-          <LedgerLayout title={ledgerSections.find(({ id }) => id === section)?.label ?? "总览"} />
-        )}
+        <CrossfadeSwitch className="ledger-sections" activeKey={pageKey} panes={[{ key: pageKey, node: page }]} />
       </LedgerHeader.Provider>
       {editor && (
         <Dialog

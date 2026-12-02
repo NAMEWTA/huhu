@@ -1,10 +1,10 @@
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { Badge, Button, Dialog, EmptyState, Field, IconButton, SearchBox } from "@huhu/ui";
+import { Badge, Button, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient } from "@huhu/workbench";
-import { ArrowLeft, ChevronRight, Copy, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { ChevronRight, Copy, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList } from "../engine/personal.js";
+import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
 import { EntryEditor, type EditTarget, type SaveReceipt } from "./EntryEditor.js";
 import { TagBadge, TagManager } from "./SafeTags.js";
 
@@ -14,6 +14,13 @@ type Selection = { entryId: string; accountId?: string };
 type RemoveTarget = Extract<EditTarget, { kind: "entry" | "account" }>;
 type TagFilter = string[] | null;
 type Pane = "entries" | "accounts" | "detail";
+/** 已收起、但转场层仍可能保留的详情不得再显示明文：由工作区在每次渲染里决定，沿上下文穿过转场保留的旧节点。 */
+const SecretGate = createContext(false);
+/** 已从目录移除的行，仅为收缩动画保留原位置。 */
+type Leaving = { kind: "entry"; row: PersonalEntry; index: number } | { kind: "account"; entryId: string; row: PersonalEntry["accounts"][number]; index: number };
+const OUTER_BREAKPOINT = 768;
+const INNER_BREAKPOINT = 480;
+const NEVER_SPLIT = Number.MAX_SAFE_INTEGER;
 
 function matchesTags(entry: PersonalEntry, filter: TagFilter): boolean {
   return filter === null ? entry.tagIds.length === 0 : filter.every((id) => entry.tagIds.includes(id));
@@ -53,6 +60,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   const engine = useEngine();
   const session = { instanceId, generation };
   const lifetime = useRef<AbortController | null>(null);
+  const catalogEpoch = useRef(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -65,6 +73,10 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   const [removal, setRemoval] = useState<RemoveTarget | null>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const [outerLayout, setOuterLayout] = useState<MasterDetailLayout>("split");
+  const [innerLayout, setInnerLayout] = useState<MasterDetailLayout>("split");
+  const keepRemoval = useRef<HTMLButtonElement>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
   const search = useRef<HTMLDivElement>(null);
   const entryHeading = useRef<HTMLHeadingElement>(null);
@@ -73,8 +85,20 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   const returnTo = useRef<string | null>(null);
   const focusWithin = useRef<"entry-heading" | "account-heading" | "account-row" | null>(null);
 
-  function endSession() {
+  /** 锁库或会话结束：同一次提交里丢掉目录、选择和所有对话框，离场层与分栏里不会留下明文。 */
+  function clearSensitive() {
     lifetime.current?.abort();
+    setCatalog(null);
+    setSelection(null);
+    setPane("entries");
+    setEditor(null);
+    setRemoval(null);
+    setManagingTags(false);
+    setLeaving(null);
+  }
+
+  function endSession() {
+    clearSensitive();
     onSessionEnded();
   }
 
@@ -88,7 +112,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
     if (event.vaultId !== engine.vaultId) return;
     if (event.type === "safe.locked") {
       const lock = EVENT_PAYLOADS["safe.locked"].safeParse(event.payload);
-      if (lock.success && instanceId === lock.data.instanceId && generation <= lock.data.generation) lifetime.current?.abort();
+      if (lock.success && instanceId === lock.data.instanceId && generation <= lock.data.generation) clearSensitive();
     }
     if (event.type === "engine.closing") endSession();
     if (event.type === "plugin.stateChanged") {
@@ -98,8 +122,10 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   });
 
   async function reload(signal: AbortSignal) {
+    const epoch = catalogEpoch.current;
     const current = await readCatalog(engine, session, signal);
     signal.throwIfAborted();
+    if (epoch !== catalogEpoch.current) return current;
     setCatalog(current);
     const available = new Set(current.tags.map((tag) => tag.tagId));
     setTagFilter((filter) => filter?.filter((id) => available.has(id)) ?? null);
@@ -161,13 +187,17 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
 
   const term = query.trim().toLowerCase();
   const matches = (value: string) => value.toLowerCase().includes(term);
-  const list = (catalog?.entries ?? []).flatMap((item) => {
+  const entryRows = catalog?.entries ?? [];
+  const shownEntries = leaving?.kind === "entry" ? entryRows.toSpliced(leaving.index, 0, leaving.row) : entryRows;
+  const list = shownEntries.flatMap((item) => {
     if (!matchesTags(item, tagFilter)) return [];
     const hitIndex = term ? item.accounts.findIndex((candidate) => [candidate.account, candidate.phone, candidate.email, candidate.note].some(matches)) : -1;
     const hit = item.accounts[hitIndex];
     const tagMatches = item.tagIds.some((id) => matches(tagsById.get(id)?.name ?? ""));
     return matches(item.name) || matches(item.url) || tagMatches || hit ? [{ item, hit, hitIndex }] : [];
   });
+  const accountRows = entry?.accounts ?? [];
+  const shownAccounts = leaving?.kind === "account" && leaving.entryId === entry?.entryId ? accountRows.toSpliced(leaving.index, 0, leaving.row) : accountRows;
 
   function filterTags(filter: TagFilter) {
     if (entry && !matchesTags(entry, filter)) {
@@ -224,22 +254,32 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
     setRemoving(true);
     setRemoveError(null);
     try {
-      if (removal.kind === "account") {
-        await engine.call("safe.accounts.delete", { ...input, accountId: removal.account.accountId }, { write: true, signal });
-      } else {
-        await engine.call("safe.entries.delete", { ...input, confirmedAccountCount: target.accounts.length }, { write: true, signal });
-      }
-      signal.throwIfAborted();
       if (removal.kind === "entry") {
-        returnTo.current = target.entryId;
+        await engine.call("safe.entries.delete", { ...input, confirmedAccountCount: target.accounts.length }, { write: true, signal });
+        signal.throwIfAborted();
+        catalogEpoch.current++;
+        setCatalog((current) => current && { ...current, entries: current.entries.filter(({ entryId }) => entryId !== target.entryId) });
         setSelection(null);
         setPane("entries");
+        setLeaving({ kind: "entry", row: target, index: entryRows.findIndex(({ entryId }) => entryId === target.entryId) });
       } else {
+        const { account: removed } = removal;
+        const receipt = await engine.call<z.output<typeof UpdateEntryReceipt>>("safe.accounts.delete", { ...input, accountId: removed.accountId }, { write: true, signal });
+        signal.throwIfAborted();
+        catalogEpoch.current++;
+        setCatalog(
+          (current) =>
+            current && {
+              ...current,
+              entries: current.entries.map((item) =>
+                item.entryId === target.entryId ? { ...item, revision: Math.max(item.revision, receipt.revision), accounts: item.accounts.filter(({ accountId }) => accountId !== removed.accountId) } : item,
+              ),
+            },
+        );
         select({ entryId: target.entryId }, "accounts");
+        setLeaving({ kind: "account", entryId: target.entryId, row: removed, index: target.accounts.findIndex(({ accountId }) => accountId === removed.accountId) });
       }
-      setCatalog(null);
       setRemoval(null);
-      load(signal);
     } catch (error) {
       if (signal.aborted || handleError(error)) return;
       if (error instanceof CapabilityError && (error.code === "VERSION_CONFLICT" || error.code === "NOT_FOUND")) {
@@ -251,7 +291,46 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
     }
   }
 
+  function finishLeaving() {
+    const signal = lifetime.current?.signal;
+    if (leaving?.kind === "entry" && document.activeElement === document.body) search.current?.querySelector("input")?.focus();
+    setLeaving(null);
+    if (signal && !signal.aborted) load(signal);
+  }
+
+  function backToEntries() {
+    if (entry) returnTo.current = entry.entryId;
+    setPane("entries");
+  }
+
+  function backToAccounts() {
+    focusWithin.current = "account-row";
+    setPane("accounts");
+  }
+
   const lastAccount = removal?.kind === "account" && removal.entry.accounts.length === 1;
+  // 分栏时三列都在屏幕上；单栏时只有当前层可见。已收起的层不再显示明文，转场留下的旧节点同样如此。
+  const outerVisible = outerLayout === "split" || view !== "entries";
+  const innerVisible = innerLayout === "split" || view === "detail";
+  const secretsVisible = outerVisible && innerVisible && editor === null && !managingTags && removal === null;
+  const entriesVisible = outerLayout === "split" || view === "entries";
+  const catalogError = loadError ? (
+    <div className="hu-stack hu-safe-detail-body">
+      <p role="alert" className="hu-field-error">
+        {saved ? "已保存，暂时无法刷新条目。" : "暂时无法读取保险箱条目。"}
+      </p>
+      <Button
+        onClick={() => {
+          const signal = lifetime.current?.signal;
+          if (!signal || signal.aborted) return;
+          setLoadError(false);
+          load(signal);
+        }}
+      >
+        重新读取
+      </Button>
+    </div>
+  ) : null;
 
   return (
     <div className="safe-layout">
@@ -261,200 +340,217 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
         </Button>
         <div role="status">{saved ? "已保存到保险箱" : null}</div>
       </div>
-      <div className="safe-grid" data-view={view} data-testid="safe-unlocked">
-        <section className="hu-panel-frame safe-list">
-          <div className="shell-card-head">
-            <h2>
-              个人条目 <Badge>{catalog?.entries.length ?? 0}</Badge>
-            </h2>
-            <IconButton icon={Plus} label="新建条目" disabled={!catalog} data-testid="safe-new" onClick={() => catalog && openEditor({ kind: "create", revision: catalog.revision })} />
-          </div>
-          <div ref={search} className="hu-system-pane-search">
-            <SearchBox value={query} onChange={setQuery} placeholder="搜索名称、账号、标签或备注…" />
-          </div>
-          {catalog ? (
-            <div className="safe-tag-strip safe-tag-filters" role="group" aria-label="筛选标签">
-              <Button aria-pressed={tagFilter?.length === 0} onClick={() => filterTags([])}>
-                全部
-              </Button>
-              <Button aria-pressed={tagFilter === null} onClick={() => filterTags(tagFilter === null ? [] : null)}>
-                无标签
-              </Button>
-              {tags.map((tag) => (
-                <Button key={tag.tagId} aria-pressed={tagFilter?.includes(tag.tagId) ?? false} onClick={() => filterTags(tagFilter?.includes(tag.tagId) ? tagFilter.filter((id) => id !== tag.tagId) : [...(tagFilter ?? []), tag.tagId])}>
-                  <TagBadge tag={tag} />
-                </Button>
-              ))}
-            </div>
-          ) : null}
-          {loadError ? (
-            <div className="hu-stack hu-safe-detail-body">
-              <p role="alert" className="hu-field-error">
-                {saved ? "已保存，暂时无法刷新条目。" : "暂时无法读取保险箱条目。"}
-              </p>
-              <Button
-                onClick={() => {
-                  const signal = lifetime.current?.signal;
-                  if (!signal || signal.aborted) return;
-                  setLoadError(false);
-                  load(signal);
-                }}
-              >
-                重新读取
-              </Button>
-            </div>
-          ) : !catalog ? (
-            <p role="status" className="hu-safe-detail-body">
-              正在读取条目…
-            </p>
-          ) : null}
-          {catalog && !list.length ? <EmptyState icon={KeyRound} title={catalog.entries.length ? "没有符合条件的条目" : "还没有个人条目"} /> : null}
-          {list.map(({ item, hit, hitIndex }) => (
-            <button
-              key={item.entryId}
-              ref={(node) => {
-                if (node) rows.current.set(item.entryId, node);
-                else rows.current.delete(item.entryId);
-              }}
-              type="button"
-              className={`safe-secret-row ${item.entryId === entry?.entryId ? "active" : ""}`}
-              aria-current={item.entryId === entry?.entryId || undefined}
-              data-testid="safe-item"
-              onClick={() => {
-                const accountId = hit?.accountId ?? (selection?.entryId === item.entryId ? selection.accountId : undefined);
-                select({ entryId: item.entryId, ...(accountId ? { accountId } : {}) }, hit ? "detail" : "accounts");
-              }}
-            >
-              <KeyRound size={18} aria-hidden />
-              <span className="hu-flex-fill">
-                <strong>{item.name}</strong>
-                <small>
-                  {item.url || "未填网址"} · {item.accounts.length} 个账号
-                </small>
-                {item.tagIds.length ? <span className="safe-tag-strip safe-row-tags">{renderTags(item)}</span> : null}
-                {hit ? (
-                  <small>
-                    命中账号 · {hitIndex + 1}. {hit.account}
-                  </small>
-                ) : null}
-              </span>
-              <ChevronRight size={14} aria-hidden />
-            </button>
-          ))}
-        </section>
-        <section className="hu-panel-frame safe-summary" aria-label="条目和账号" data-testid="safe-accounts">
-          {entry ? (
-            <>
-              <div className="shell-card-head">
-                <Button
-                  className="safe-back"
-                  variant="ghost"
-                  icon={ArrowLeft}
-                  onClick={() => {
-                    returnTo.current = entry.entryId;
-                    setPane("entries");
-                  }}
-                >
-                  返回条目
-                </Button>
-                <h2 ref={entryHeading} tabIndex={-1}>
-                  {entry.name}
-                </h2>
-                <div className="safe-panel-actions">
-                  <Button onClick={() => openEditor({ kind: "entry", entry })}>编辑条目</Button>
-                  <Button variant="ghost" onClick={() => confirmRemove({ kind: "entry", entry })}>
-                    删除条目
-                  </Button>
+      <SecretGate.Provider value={secretsVisible}>
+        <div className="safe-grid" data-view={view} data-testid="safe-unlocked">
+          <MasterDetailPane
+            testId="safe-pane"
+            breakpoint={OUTER_BREAKPOINT}
+            masterWidth="clamp(11rem, 28%, 20rem)"
+            open={view !== "entries"}
+            backLabel="条目"
+            onBack={backToEntries}
+            onLayoutChange={setOuterLayout}
+            resolveReturnFocus={() => search.current?.querySelector("input")}
+            master={
+              <section className="hu-panel-frame" aria-label="个人条目">
+                <div className="shell-card-head">
+                  <h2>
+                    个人条目 <Badge>{catalog?.entries.length ?? 0}</Badge>
+                  </h2>
+                  <IconButton icon={Plus} label="新建条目" disabled={!catalog} data-testid="safe-new" onClick={() => catalog && openEditor({ kind: "create", revision: catalog.revision })} />
                 </div>
-              </div>
-              <div className="hu-stack hu-safe-detail-body">
-                <div className="safe-read-value">{entry.url || "未填网址"}</div>
-                {entry.tagIds.length ? <div className="safe-tag-strip">{renderTags(entry)}</div> : null}
-                <div className="safe-account-head">
-                  <h3>
-                    账号 <Badge>{entry.accounts.length}</Badge>
-                  </h3>
-                  <Button icon={Plus} onClick={() => openEditor({ kind: "add-account", entry })}>
-                    新增账号
-                  </Button>
+                <div ref={search} className="hu-system-pane-search">
+                  <SearchBox value={query} onChange={setQuery} placeholder="搜索名称、账号、标签或备注…" />
                 </div>
-                <ul className="safe-account-list" aria-label="账号列表">
-                  {entry.accounts.map((item, index) => (
-                    <li key={item.accountId}>
-                      <button
-                        type="button"
-                        className="safe-account-row"
-                        ref={item.accountId === account?.accountId ? selectedAccount : undefined}
-                        aria-pressed={item.accountId === account?.accountId}
-                        data-testid="safe-account-row"
-                        data-account-id={item.accountId}
-                        onClick={() => select({ entryId: entry.entryId, accountId: item.accountId }, "detail")}
+                {catalog ? (
+                  <div className="safe-tag-strip safe-tag-filters" role="group" aria-label="筛选标签">
+                    <Button aria-pressed={tagFilter?.length === 0} onClick={() => filterTags([])}>
+                      全部
+                    </Button>
+                    <Button aria-pressed={tagFilter === null} onClick={() => filterTags(tagFilter === null ? [] : null)}>
+                      无标签
+                    </Button>
+                    {tags.map((tag) => (
+                      <Button
+                        key={tag.tagId}
+                        aria-pressed={tagFilter?.includes(tag.tagId) ?? false}
+                        onClick={() => filterTags(tagFilter?.includes(tag.tagId) ? tagFilter.filter((id) => id !== tag.tagId) : [...(tagFilter ?? []), tag.tagId])}
                       >
-                        <strong>
-                          {index + 1}. {item.account}
-                        </strong>
-                        <small>{item.hasPassword ? "密码 · ••••••••" : "未设置密码"}</small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </>
-          ) : (
-            <EmptyState icon={KeyRound} title="选择一个条目查看账号" />
-          )}
-        </section>
-        <section className="hu-panel-frame hu-safe-detail" aria-label="账号详情" data-testid="safe-account-detail">
-          {entry && account ? (
-            <>
-              <div className="shell-card-head">
-                <Button
-                  className="safe-back"
-                  variant="ghost"
-                  icon={ArrowLeft}
-                  onClick={() => {
-                    focusWithin.current = "account-row";
-                    setPane("accounts");
-                  }}
-                >
-                  返回账号
-                </Button>
-                <h2 ref={accountHeading} tabIndex={-1}>
-                  {account.account}
-                </h2>
-                <div className="safe-panel-actions">
-                  <Button onClick={() => openEditor({ kind: "account", entry, account })}>编辑账号</Button>
-                  <Button variant="ghost" onClick={() => confirmRemove({ kind: "account", entry, account })}>
-                    删除账号
-                  </Button>
-                </div>
-              </div>
-              <div className="hu-stack hu-safe-detail-body">
-                <Field label="密码">
-                  <PasswordValue
-                    key={`${entry.entryId}:${account.accountId}:${view}:${editor !== null || managingTags || removal !== null}`}
-                    hasPassword={account.hasPassword}
-                    getSessionSignal={() => lifetime.current?.signal}
-                    onSessionEnded={endSession}
-                    request={(signal) => engine.call("safe.accounts.reveal", { session, entryId: entry.entryId, accountId: account.accountId }, { signal })}
-                  />
-                </Field>
-                <Field label="手机号">
-                  <div className="safe-read-value">{account.phone || "未设置"}</div>
-                </Field>
-                <Field label="邮箱">
-                  <div className="safe-read-value">{account.email || "未设置"}</div>
-                </Field>
-                <Field label="备注">
-                  <div className="safe-read-value">{account.note || "未填写"}</div>
-                </Field>
-              </div>
-            </>
-          ) : (
-            <EmptyState icon={KeyRound} title="选择一个账号查看详情" />
-          )}
-        </section>
-      </div>
+                        <TagBadge tag={tag} />
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+                {entriesVisible && catalogError}
+                {!loadError && !catalog ? (
+                  <p role="status" className="hu-safe-detail-body">
+                    正在读取条目…
+                  </p>
+                ) : null}
+                {catalog && !list.length ? <EmptyState icon={KeyRound} title={catalog.entries.length ? "没有符合条件的条目" : "还没有个人条目"} /> : null}
+                {list.map(({ item, hit, hitIndex }) => (
+                  <SwipeActionRow
+                    key={item.entryId}
+                    className="safe-swipe-row"
+                    label={item.name}
+                    testId="safe-entry-row"
+                    collapsing={leaving?.kind === "entry" && leaving.row.entryId === item.entryId}
+                    onCollapsed={finishLeaving}
+                    onDelete={() => confirmRemove({ kind: "entry", entry: item })}
+                  >
+                    <button
+                      ref={(node) => {
+                        if (node) rows.current.set(item.entryId, node);
+                        else rows.current.delete(item.entryId);
+                      }}
+                      type="button"
+                      className={`safe-secret-row ${item.entryId === entry?.entryId ? "active" : ""}`}
+                      aria-current={item.entryId === entry?.entryId || undefined}
+                      data-testid="safe-item"
+                      onClick={() => {
+                        const accountId = hit?.accountId ?? (selection?.entryId === item.entryId ? selection.accountId : undefined);
+                        select({ entryId: item.entryId, ...(accountId ? { accountId } : {}) }, hit ? "detail" : "accounts");
+                      }}
+                    >
+                      <KeyRound size={18} aria-hidden />
+                      <span className="hu-flex-fill">
+                        <strong>{item.name}</strong>
+                        <small>
+                          {item.url || "未填网址"} · {item.accounts.length} 个账号
+                        </small>
+                        {item.tagIds.length ? <span className="safe-tag-strip safe-row-tags">{renderTags(item)}</span> : null}
+                        {hit ? (
+                          <small>
+                            命中账号 · {hitIndex + 1}. {hit.account}
+                          </small>
+                        ) : null}
+                      </span>
+                      <ChevronRight size={14} aria-hidden />
+                    </button>
+                  </SwipeActionRow>
+                ))}
+              </section>
+            }
+            detail={
+              <MasterDetailPane
+                testId="safe-account-pane"
+                breakpoint={outerLayout === "split" ? INNER_BREAKPOINT : NEVER_SPLIT}
+                masterWidth="clamp(11rem, 40%, 18rem)"
+                open={view === "detail"}
+                backLabel="账号"
+                onBack={backToAccounts}
+                onLayoutChange={setInnerLayout}
+                resolveReturnFocus={() => selectedAccount.current}
+                master={
+                  <section className="hu-panel-frame safe-summary" aria-label="条目和账号" data-testid="safe-accounts">
+                    {entry ? (
+                      <>
+                        <div className="shell-card-head">
+                          <h2 ref={entryHeading} tabIndex={-1} data-detail-focus="">
+                            {entry.name}
+                          </h2>
+                          <div className="safe-panel-actions">
+                            <Button onClick={() => openEditor({ kind: "entry", entry })}>编辑条目</Button>
+                            <Button variant="ghost" onClick={() => confirmRemove({ kind: "entry", entry })}>
+                              删除条目
+                            </Button>
+                          </div>
+                        </div>
+                        {!entriesVisible && view === "accounts" && catalogError}
+                        <div className="hu-stack hu-safe-detail-body">
+                          <div className="safe-read-value">{entry.url || "未填网址"}</div>
+                          {entry.tagIds.length ? <div className="safe-tag-strip">{renderTags(entry)}</div> : null}
+                          <div className="safe-account-head">
+                            <h3>
+                              账号 <Badge>{entry.accounts.length}</Badge>
+                            </h3>
+                            <Button icon={Plus} onClick={() => openEditor({ kind: "add-account", entry })}>
+                              新增账号
+                            </Button>
+                          </div>
+                          <ul className="safe-account-list" aria-label="账号列表">
+                            {shownAccounts.map((item, index) => (
+                              <li key={item.accountId}>
+                                <SwipeActionRow
+                                  className="safe-swipe-row"
+                                  label={item.account}
+                                  testId="safe-account-swipe-row"
+                                  collapsing={leaving?.kind === "account" && leaving.row.accountId === item.accountId}
+                                  onCollapsed={finishLeaving}
+                                  onDelete={() => confirmRemove({ kind: "account", entry, account: item })}
+                                >
+                                  <button
+                                    type="button"
+                                    className="safe-account-row"
+                                    ref={item.accountId === account?.accountId ? selectedAccount : undefined}
+                                    aria-pressed={item.accountId === account?.accountId}
+                                    data-testid="safe-account-row"
+                                    data-account-id={item.accountId}
+                                    onClick={() => select({ entryId: entry.entryId, accountId: item.accountId }, "detail")}
+                                  >
+                                    <strong>
+                                      {index + 1}. {item.account}
+                                    </strong>
+                                    <small>{item.hasPassword ? "密码 · ••••••••" : "未设置密码"}</small>
+                                  </button>
+                                </SwipeActionRow>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </>
+                    ) : (
+                      <EmptyState icon={KeyRound} title="选择一个条目查看账号" />
+                    )}
+                  </section>
+                }
+                detail={
+                  <section className="hu-panel-frame hu-safe-detail" aria-label="账号详情" data-testid="safe-account-detail">
+                    {entry && account ? (
+                      <>
+                        <div className="shell-card-head">
+                          <h2 ref={accountHeading} tabIndex={-1} data-detail-focus="">
+                            {account.account}
+                          </h2>
+                          <div className="safe-panel-actions">
+                            <Button onClick={() => openEditor({ kind: "account", entry, account })}>编辑账号</Button>
+                            <Button variant="ghost" onClick={() => confirmRemove({ kind: "account", entry, account })}>
+                              删除账号
+                            </Button>
+                          </div>
+                        </div>
+                        {!entriesVisible && view === "detail" && catalogError}
+                        <div className="hu-stack hu-safe-detail-body">
+                          <Field label="密码">
+                            <PasswordValue
+                              key={`${entry.entryId}:${account.accountId}`}
+                              hasPassword={account.hasPassword}
+                              getSessionSignal={() => lifetime.current?.signal}
+                              onSessionEnded={endSession}
+                              request={(signal) => engine.call("safe.accounts.reveal", { session, entryId: entry.entryId, accountId: account.accountId }, { signal })}
+                            />
+                          </Field>
+                          <Field label="手机号">
+                            <div className="safe-read-value">{account.phone || "未设置"}</div>
+                          </Field>
+                          <Field label="邮箱">
+                            <div className="safe-read-value">{account.email || "未设置"}</div>
+                          </Field>
+                          <Field label="备注">
+                            <div className="safe-read-value">{account.note || "未填写"}</div>
+                          </Field>
+                        </div>
+                      </>
+                    ) : (
+                      <EmptyState icon={KeyRound} title="选择一个账号查看详情" />
+                    )}
+                  </section>
+                }
+              />
+            }
+          />
+        </div>
+      </SecretGate.Provider>
       {managingTags && catalog ? (
         <TagManager tags={tags} counts={tagCounts} revision={catalog.revision} session={session} getSignal={() => lifetime.current?.signal} reload={reload} onError={handleError} onClose={() => setManagingTags(false)} />
       ) : null}
@@ -466,12 +562,14 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
           title={removal.kind === "entry" ? "删除整个条目" : "删除账号"}
           testId="safe-remove-confirmation"
           error={removeError}
+          busy={removing}
+          initialFocusRef={keepRemoval}
           onClose={() => {
             if (!removing) setRemoval(null);
           }}
           actions={
             <>
-              <Button autoFocus disabled={removing} onClick={() => setRemoval(null)}>
+              <Button ref={keepRemoval} disabled={removing} onClick={() => setRemoval(null)}>
                 取消
               </Button>
               {lastAccount ? (
@@ -508,10 +606,28 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
   const [pending, setPending] = useState<"reveal" | "copy" | null>(null);
   const [feedback, setFeedback] = useState("");
   const active = useRef<AbortController | null>(null);
-  useLayoutEffect(() => () => active.current?.abort(), []);
+  const visible = useContext(SecretGate);
+  useLayoutEffect(
+    () => () => {
+      const controller = active.current;
+      active.current = null;
+      controller?.abort();
+    },
+    [],
+  );
+  // 这一层不再可见（返回上一层、打开对话框、锁库）：同一次渲染里丢掉明文，转场保留的旧节点也读到这个上下文。
+  if (!visible && password !== null) setPassword(null);
+  useLayoutEffect(() => {
+    if (!visible && active.current) {
+      const controller = active.current;
+      active.current = null;
+      controller.abort();
+      setPending(null);
+    }
+  }, [visible]);
 
   async function act(action: "reveal" | "copy") {
-    if (active.current) return;
+    if (!visible || active.current) return;
     if (action === "reveal" && password !== null) {
       setPassword(null);
       return;
@@ -562,9 +678,11 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
       else if (cause instanceof DOMException && cause.name === "NotAllowedError") setFeedback("剪贴板访问被拒绝。可选择「显示密码」后手动复制。");
       else setFeedback("无法复制密码。可重试，或选择「显示密码」后手动复制。");
     } finally {
-      if (!signal.aborted) setPending(null);
       controller.abort();
-      active.current = null;
+      if (active.current === controller) {
+        active.current = null;
+        setPending(null);
+      }
     }
   }
 

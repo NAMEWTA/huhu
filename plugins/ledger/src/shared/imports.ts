@@ -108,7 +108,11 @@ export const ImportMapping = z.strictObject({
   recordType: RecordKind.nullable().default(null),
 });
 export const MappingList = z.strictObject({ revision: z.string(), rules: z.array(ImportMapping) });
-export const SaveMapping = BookVersion.extend({ rules: z.array(ImportMapping).max(256) });
+export const SaveMapping = BookVersion.extend({
+  rules: z.array(ImportMapping).max(256),
+  resolution: ResolveImport.pick({ previewId: true, rows: true }).optional(),
+});
+export const SaveMappingResult = MappingList.extend({ preview: ImportPreview.optional() });
 export const ExportCsv = BookRef.extend({ filters: RecordFilters.default({}) });
 export const CsvResult = z.strictObject({ fileName: BookName, csv: z.string(), count: z.int().nonnegative() });
 export type BillSource = z.infer<typeof BillSource>;

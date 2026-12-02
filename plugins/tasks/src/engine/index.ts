@@ -46,6 +46,7 @@ import {
   type TaskDto,
   type TaskExecution,
   type TaskOrigin,
+  type TaskTargetPreflight,
 } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapability, defineCapabilityDescriptor, ExposureStore, systemDeletionOptions, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
@@ -77,7 +78,8 @@ export interface TaskQuery extends TaskDispatchSummaryQuery {
   listAll(now?: Date): TaskDto[];
   snapshot(taskId: string): TaskDto;
   agentDispatchBlocker: typeof agentDispatchBlocker;
-  resumeEligibility(task: TaskDto, instructions: string, signal: AbortSignal): ReturnType<NonNullable<TaskDispatchExecutor["resumeEligibility"]>>;
+  targetEligibility: TaskTargetPreflight;
+  workspaceRevision(spaceId: string): number | undefined;
 }
 
 const Id = z.object({ id: z.string() });
@@ -724,6 +726,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   const publishRun = (runId: string, op: "created" | "updated" = "updated") => api.events.publish("entity.changed", { kind: "task-run", id: runId, op });
   const store = new DispatchStore(files, api.vault.vaultId, machine, ({ runId }, op) => publishRun(runId, op));
   const executor = opts.dispatchExecutor === undefined ? createAgentDispatchExecutor(api, machine) : opts.dispatchExecutor;
+  const workspace = (spaceId: string | null) =>
+    api
+      .service<{ spaces: { list(includeRemote: boolean): Space[] } }>("homecli")
+      ?.spaces.list(true)
+      .find(({ id }) => id === spaceId);
+  const workspaceRevision = (spaceId: string) => workspace(spaceId)?.revision;
   const inbox = new TaskReceiptInbox(files, now, publishRun);
   const replies = new TaskNativeReplies(files, svc, inbox, now, executor ?? undefined, publishRun);
   const dispatch: TaskDispatch = new TaskDispatch(
@@ -750,13 +758,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     },
     opts.dispatchBudget,
     (source, taskId) => api.service<TaskScheduleAdmission>("taskScheduleAdmission")?.(source, taskId) ?? false,
-    (task) => {
-      const execution = task.execution;
-      const space = api
-        .service<{ spaces: { list(includeRemote: boolean): Space[] } }>("homecli")
-        ?.spaces.list(true)
-        .find(({ id }) => id === execution?.spaceId);
+    (execution, target) => {
+      const space = workspace(execution.spaceId);
       if (!space || !spaceCanLaunch(space)) return "执行工作区不存在或需要重新绑定";
+      if (target && target.mode !== "resume" && target.host && (space.id !== target.spaceId || space.revision !== target.spaceRevision || space.machineId !== target.host.machineId)) {
+        return "远端执行工作区已重新绑定，请重新选择目标";
+      }
       if (space.machineId === machine) {
         try {
           if (!statSync(space.root).isDirectory()) return "执行工作区不可访问";
@@ -764,8 +771,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
           return "执行工作区不可访问";
         }
       }
-      if (execution?.target?.mode !== "existing" && (!execution?.provider || !agentById(execution.provider))) return "所选 CLI 配置已失效";
+      if (execution.target?.mode !== "existing" && (!execution.provider || !agentById(execution.provider))) return "所选 CLI 配置已失效";
     },
+    workspaceRevision,
   );
   const committedResult = (taskId: string, receiptId: string) => dispatch.committedResult(taskId, receiptId);
   const githubSources = new GitHubSources(files, svc, dispatch, now, new GitHubDeliveries(files, committedResult));
@@ -830,11 +838,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     if (target?.mode !== "existing" && (!provider || !agentById(provider))) throw errors.invalidInput("请选择已知的 Agent");
     if (model?.startsWith("-") || effort?.startsWith("-")) throw errors.invalidInput("模型或推理强度不能以命令选项开头");
   };
-  const validateExecutionSelection = async (c: CapabilityContext, execution: TaskExecution | null | undefined, previous?: TaskExecution | null) => {
+  const validateWorkspaceWriteSelection = (c: CapabilityContext, execution: TaskExecution | null | undefined, previous?: TaskExecution | null) => {
     if (execution?.profile === "workspace-write") {
       if (execution.provider !== "codex" || (execution.target && execution.target.mode !== "new")) throw errors.invalidInput("工作区写入只支持受控 Codex 新会话");
       if (c.caller !== "desktop" && JSON.stringify(execution) !== JSON.stringify(previous)) throw errors.permissionDenied("需要在本机桌面选择工作区写入 profile");
     }
+  };
+  const validateExecutionSelection = async (c: CapabilityContext, execution: TaskExecution | null | undefined, previous?: TaskExecution | null) => {
+    validateWorkspaceWriteSelection(c, execution, previous);
     const target = execution?.target;
     if (execution?.spaceId && target?.mode === "existing" && !isWorkbenchCaller(c.caller)) {
       const targets = z.array(AgentDispatchTargetInfoSchema).parse(await api.call("homecli.workspaces.targets", { vaultId: api.vault.vaultId, machineId: machine, spaceId: execution.spaceId, includeResume: false }, { signal: c.signal }));
@@ -936,7 +947,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatch, async (c, i) => {
       if (!isTaskToolCaller(c.caller) || (!isWorkbenchCaller(c.caller) && i.allowEarly === true)) throw errors.permissionDenied("任务派遣或提前派遣");
-      const receipt = await dispatch.accept(i, isWorkbenchCaller(c.caller) ? { kind: "desktop" } : { kind: "tool", owner: toolOwner(c)! }, () => {
+      const receipt = await dispatch.accept(i, isWorkbenchCaller(c.caller) ? { kind: "desktop" } : { kind: "tool", owner: toolOwner(c)! }, c.signal, () => {
         c.signal.throwIfAborted();
         c.assertCapabilityCurrent?.();
       });
@@ -1030,8 +1041,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.provide("taskDispatch", {
     createFromRule: (input) => svc.createFromRule(input),
     readAcceptedRule: (input, source) => dispatch.readAcceptedRule(input, source),
-    acceptRule: async (input, source) => {
-      const receipt = await dispatch.acceptRule(input, source);
+    acceptRule: async (input, source, beforeCommit) => {
+      const receipt = await dispatch.acceptRule(input, source, beforeCommit);
       void dispatch.check();
       return receipt;
     },
@@ -1080,7 +1091,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.foldersCopy, (c, input) => {
       if (!isWorkbenchCaller(c.caller)) throw errors.permissionDenied("复制任务分类");
-      return svc.batch.copy(input, originOf(c.caller), fence(c));
+      return svc.batch.copy(input, originOf(c.caller), (execution) => validateWorkspaceWriteSelection(c, execution), fence(c));
     }),
   );
   api.defineCapability(bindCapability(taskToolDescriptors.foldersDeletePreview, (_c, { folderId }) => svc.removal.preview(folderId)));
@@ -1249,9 +1260,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     summaries: (inputs) => dispatch.summaries(inputs),
     snapshot: (taskId: string) => svc.read(taskId),
     agentDispatchBlocker,
-    async resumeEligibility(task, instructions, signal) {
-      if (!task.execution || !executor?.resumeEligibility) return { state: "unsupported", reason: "native_resume_evidence_unavailable" };
-      return executor.resumeEligibility(task.execution, task.body, instructions, signal);
+    workspaceRevision,
+    async targetEligibility(requests, signal) {
+      return executor?.targetEligibility?.(requests, signal) ?? requests.map(() => ({ state: "unsupported", reason: "target_unverified" }));
     },
   } satisfies TaskQuery);
   api.provide("taskObservation", {

@@ -4,6 +4,11 @@ import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { dispatchWindow } from "../src/engine/dispatch-window.js";
 import { classify, type ScanEnv, type SnapshotTask } from "../src/engine/scan.js";
+import { t } from "../src/ui/i18n.js";
+
+test.each(["session-busy", "session-unavailable", "session-unsupported"] as const)("已有会话跳过原因 %s 有中文文案", (reason) => {
+  expect(t.reasons[reason]).toMatch(/^\p{Script=Han}+/u);
+});
 
 const dirs: string[] = [];
 afterEach(() => {

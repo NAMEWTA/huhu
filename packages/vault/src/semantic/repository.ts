@@ -141,7 +141,7 @@ export class SemanticRepository {
     const yamlText = stringify(full, { lineWidth: 0 });
     const text = joinDocument({ bom: "", eol: "\n", yaml: yamlText, body: body.length && !body.startsWith("\n") ? `\n${body}` : body });
     const bytes = Buffer.from(text);
-    const step = { action: "write", path: rel, bytes, expectedVersion: null } as const;
+    const step = { action: "write", path: rel, entityId: id, bytes, expectedVersion: null } as const;
     const entity: Entity = { kind, id, path: rel, version: versionOf(bytes), data: parsed.data as Record<string, unknown>, body: splitDocument(text).body, readOnly: false };
     return { entity, step };
   }
@@ -206,7 +206,7 @@ export class SemanticRepository {
     const bytes = Buffer.from(next);
     return {
       entity: { ...cur, version: versionOf(bytes), data: check.data as Record<string, unknown>, body: splitDocument(next).body },
-      step: { action: "write", path: cur.path, bytes, expectedVersion } as const,
+      step: { action: "write", path: cur.path, entityId: cur.id, bytes, expectedVersion } as const,
     };
   }
 

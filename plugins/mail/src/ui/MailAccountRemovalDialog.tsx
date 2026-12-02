@@ -8,16 +8,12 @@ export type RemovalTarget = { accountId: string; expectedRevision: string; label
 
 export function MailAccountRemovalDialog({ target, onClose, onProgress }: { target: RemovalTarget; onClose(): void; onProgress(state?: "removed" | "pending"): void }) {
   const engine = useEngine();
-  const cancelTarget = useRef<HTMLSpanElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState<AccountRemovalPreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
-  useEffect(() => {
-    cancelTarget.current?.querySelector("button")?.focus();
-  }, []);
-
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -69,17 +65,17 @@ export function MailAccountRemovalDialog({ target, onClose, onProgress }: { targ
       open
       title="删除本地邮箱"
       description="删除仅影响此 Vault 中选定的邮箱。服务商邮箱和其他本地邮箱保留。"
+      initialFocusRef={cancel}
+      busy={working}
       onClose={() => {
         if (!working) onClose();
       }}
       error={error}
       actions={
         <>
-          <span ref={cancelTarget}>
-            <Button type="button" disabled={working} onClick={onClose}>
-              {preview?.pending ? "关闭" : "取消"}
-            </Button>
-          </span>
+          <Button ref={cancel} type="button" disabled={working} onClick={onClose}>
+            {preview?.pending ? "关闭" : "取消"}
+          </Button>
           {!loading && !preview && (
             <Button type="button" onClick={() => setReload((value) => value + 1)}>
               刷新预览

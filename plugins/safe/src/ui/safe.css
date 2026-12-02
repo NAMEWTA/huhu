@@ -33,34 +33,38 @@
     font-size: 12px;
   }
   .safe-layout {
-    container: safe-workspace / inline-size;
+    container-type: inline-size;
   }
+  /* 分栏与推入由 MasterDetailPane 按自身宽度决定；推入需要确定的高度，列表与详情各自滚动。 */
   .safe-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    block-size: clamp(26rem, calc(100dvh - 15rem), 52rem);
+    min-inline-size: 0;
+  }
+  .safe-grid .hu-panel-frame {
+    min-inline-size: 0;
+    min-block-size: 0;
+    margin: 0;
+    flex: 1 1 0%;
+    overflow: auto;
+  }
+  .safe-grid .hu-master-detail {
     gap: 12px;
   }
-  .safe-grid > .hu-panel-frame {
+  .safe-grid .hu-master-detail-master {
+    background: transparent;
+  }
+  .safe-grid .hu-master-detail-detail {
+    background: transparent;
+  }
+  /* 单栏时账号详情推在账号列表上，条目层的返回键留在下面一层，不重复出现。 */
+  .safe-grid[data-view="detail"] > .hu-master-detail > .hu-master-detail-detail > .hu-master-detail-back {
     display: none;
-    min-width: 0;
-    align-self: start;
-    margin: 0;
   }
-  .safe-grid[data-view="entries"] > .safe-list,
-  .safe-grid[data-view="accounts"] > .safe-summary,
-  .safe-grid[data-view="detail"] > .hu-safe-detail {
-    display: block;
+  .safe-swipe-row {
+    border-block-start: 1px solid var(--line);
   }
-  @container safe-workspace (min-width: 48rem) {
-    .safe-grid {
-      grid-template-columns: minmax(11rem, 0.85fr) minmax(13rem, 1fr) minmax(18rem, 1.25fr);
-    }
-    .safe-grid > .hu-panel-frame {
-      display: block;
-    }
-    .safe-grid .safe-back {
-      display: none;
-    }
+  .safe-swipe-row .safe-secret-row {
+    border-block-start: 0;
   }
   .safe-secret-row {
     display: flex;

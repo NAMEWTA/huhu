@@ -1,7 +1,7 @@
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import type { PlanSummary, PlanWrite, PlanWriteResult } from "@huhu/contracts";
-import { Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, IconButton, SearchBox, Select } from "@huhu/ui";
+import { Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, IconButton, MasterDetailPane, SearchBox, Select } from "@huhu/ui";
 import {
   readAutomationPlanLink,
   requestAutomationSource,
@@ -16,7 +16,7 @@ import {
   useQueryClient,
   type ModuleProps,
 } from "@huhu/workbench";
-import { ArrowLeft, ArrowUpRight, Ellipsis, Layers, Pencil, Play, Plus, RefreshCw, Workflow } from "lucide-react";
+import { ArrowUpRight, Ellipsis, Layers, Pencil, Play, Plus, RefreshCw, Workflow } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ObservationConfiguration } from "../engine/observations.js";
 import { planSourceName, planStates } from "../shared/plan-directory.js";
@@ -108,10 +108,8 @@ export function PlanDirectory({
   const submitted = useRef(false);
   const detailRef = useRef<HTMLHeadingElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const origin = useRef<HTMLElement | null>(null);
   const sourceLookup = useRef<AbortController | null>(null);
   const focusDetail = useRef(selected !== null);
-  const scrollBeforeDetail = useRef(0);
   const cursor = cursors.at(-1);
   const plans = useCapability<Page>(
     "automations.plans.list",
@@ -139,7 +137,6 @@ export function PlanDirectory({
   useEffect(() => {
     if (!selectedPlan || !focusDetail.current) return;
     detailRef.current?.focus({ preventScroll: true });
-    detailRef.current?.scrollIntoView({ block: "nearest" });
     focusDetail.current = false;
   }, [selectedPlan]);
   useEffect(() => () => sourceLookup.current?.abort(), [active, selected]);
@@ -155,16 +152,8 @@ export function PlanDirectory({
     writeAutomationPlanLink(engine.vaultId, planId);
   }
 
-  function back() {
-    select(null);
-    const previous = origin.current;
-    requestAnimationFrame(() => {
-      const target = previous?.isConnected ? previous : searchRef.current;
-      const scroller = target?.closest("main");
-      if (scroller) scroller.scrollTop = scrollBeforeDetail.current;
-      target?.focus({ preventScroll: true });
-    });
-  }
+  // 离开详情：目录节点一直挂着，滚动位置原样保留；焦点由 MasterDetailPane 还给打开它的那一行，行已不存在（如刚删除）时落到搜索框。
+  const back = () => select(null);
 
   function filterBy(next: Filter) {
     setFilter(next);
@@ -366,134 +355,147 @@ export function PlanDirectory({
         ) : null}
         <AutomaticRunControl compact />
       </div>
-      <div className={`automations-plan-columns${selected ? " automations-plan-has-detail" : ""}`}>
-        <section className="automations-plan-list-panel" aria-label="计划目录">
-          <DataTable
-            label="计划列表"
-            rows={rows}
-            loading={plans.isPending}
-            rowKey={(plan) => plan.planId}
-            rowAttrs={(plan) => ({ "data-plan-id": plan.planId })}
-            selectedKey={selected}
-            empty={!plans.isError ? <EmptyState icon={Workflow} title={allEmpty ? "尚无计划" : "没有匹配的计划"} hint={allEmpty ? "可新建计划，或从模板开始。" : "调整筛选条件或返回上一页。"} /> : "暂时无法读取计划"}
-            columns={[
-              {
-                id: "title",
-                header: "规则",
-                cell: (plan) => (
-                  <button
-                    type="button"
-                    className="automations-plan-row-main"
-                    data-testid="rule-row"
-                    aria-label={`打开自动化 ${plan.title}`}
-                    aria-current={selected === plan.planId ? "true" : undefined}
-                    onClick={(event) => {
-                      origin.current = event.currentTarget;
-                      scrollBeforeDetail.current = event.currentTarget.closest("main")?.scrollTop ?? 0;
-                      focusDetail.current = plan.planId !== selected;
-                      select(plan.planId);
-                    }}
-                  >
-                    <strong title={plan.title}>{plan.title}</strong>
-                    <PlanBadges plan={plan} />
-                    {plan.needsAttention ? <Badge tone="warning">子运行待处理</Badge> : null}
-                  </button>
-                ),
-              },
-              {
-                id: "schedule",
-                header: "何时",
-                className: "automations-plan-schedule",
-                cell: (plan) => <span title={plan.nextAt ? `下次 ${formatMoment(plan.nextAt, zone)}` : undefined}>{plan.businessSchedule?.label ?? describeTrigger(plan.trigger, zone)}</span>,
-              },
-              {
-                id: "action",
-                header: "动作",
-                cell: (plan) => <Badge>{plan.action.summary}</Badge>,
-              },
-              {
-                id: "last",
-                header: "上次运行",
-                cell: (plan) =>
-                  plan.lastOccurrence ? (
-                    <span data-occurrence-state={plan.lastOccurrence.state}>
-                      <time dateTime={plan.lastOccurrence.at}>{formatMoment(plan.lastOccurrence.at, zone)}</time> · {occurrenceLabel[plan.lastOccurrence.state]}
-                    </span>
-                  ) : (
-                    "—"
-                  ),
-              },
-              {
-                id: "enabled",
-                header: "启用",
-                headerContent: <span className="automations-plan-toggle">启用</span>,
-                width: 64,
-                compact: true,
-                cell: (plan) => (
-                  <div className="automations-plan-toggle">
-                    <ChoiceSwitch checked={plan.intent === "enabled"} label={`启用 ${plan.title}`} disabled={busy || write !== null || !plan.actions.includes(plan.intent === "enabled" ? "pause" : "resume")} onChange={() => toggle(plan)} />
-                  </div>
-                ),
-              },
-              {
-                // 菜单按钮自成一列并保留空表头（读屏器仍读到「更多操作」），「启用」才能正对开关。
-                id: "more",
-                header: "更多操作",
-                headerContent: <span className="automations-hidden-header">更多操作</span>,
-                width: 44,
-                compact: true,
-                cell: (plan) => (
-                  <div className="automations-plan-row-actions">
-                    <IconButton icon={Ellipsis} label={`更多操作 · ${plan.title}`} onClick={() => openSheet({ kind: "menu", plan })} />
-                  </div>
-                ),
-              },
-            ]}
-          />
-          <div className="row">
-            {cursor ? <Button onClick={() => setCursors((prev) => prev.slice(0, -1))}>上一页</Button> : null}
-            {plans.data?.nextCursor ? <Button onClick={() => setCursors([...cursors, plans.data!.nextCursor!])}>下一页</Button> : null}
-          </div>
-        </section>
-        {selected ? (
-          <section className="automations-plan-inspector" aria-label="计划详情" data-testid="rule-detail">
-            <Button variant="ghost" icon={ArrowLeft} onClick={back}>
-              返回计划目录
-            </Button>
-            {detail.error ? <p role="alert">{detail.error.message}</p> : null}
-            {detail.isPending ? <p role="status">正在读取计划详情…</p> : null}
-            {selectedPlan === null ? <p>原计划已移除或不可访问。</p> : null}
-            {selectedPlan ? (
-              <>
-                {!rows.some(({ planId }) => planId === selected) ? <p role="status">此计划在当前列表页之外。</p> : null}
-                <PlanBadges plan={selectedPlan} />
-                <h2 ref={detailRef} tabIndex={-1}>
-                  {selectedPlan.title}
-                </h2>
-                <PlanInspector
-                  key={selected}
-                  plan={selectedPlan}
-                  busy={busy || write !== null}
-                  onEdit={() => void openEditor(selectedPlan)}
-                  onToggle={() => toggle(selectedPlan)}
-                  onRun={() => void submit({ change: "run-now", planId: selectedPlan.planId, expectedRevision: selectedPlan.revision, intentId: planIntentId() })}
-                  onMenu={() => openSheet({ kind: "menu", plan: selectedPlan })}
-                  onOccurrence={(id) => openSheet({ kind: "occurrence", id, plan: selectedPlan })}
-                  onSource={
-                    onNavigate &&
-                    selectedPlan.source.plugin !== "automations" &&
-                    (selectedPlan.source.plugin !== "ssh" || !engine.endpoint.browserSessionId) &&
-                    (selectedPlan.source.plugin === "kernel" || modules[selectedPlan.source.plugin])
-                      ? () => void openSource(selectedPlan)
-                      : undefined
-                  }
-                  refresh={refresh}
-                  registerLeaveGuard={registerLeaveGuard}
-                />
-              </>
-            ) : null}
-          </section>
-        ) : null}
+      <div className="automations-plan-columns" data-has-detail={selected ? "" : undefined}>
+        <MasterDetailPane
+          breakpoint={736}
+          masterWidth="54%"
+          open={selected !== null}
+          backLabel="计划目录"
+          onBack={back}
+          resolveReturnFocus={() => searchRef.current}
+          testId="plan-pane"
+          master={
+            <section className="automations-plan-list-panel" aria-label="计划目录">
+              <DataTable
+                label="计划列表"
+                rows={rows}
+                loading={plans.isPending}
+                rowKey={(plan) => plan.planId}
+                rowAttrs={(plan) => ({ "data-plan-id": plan.planId })}
+                selectedKey={selected}
+                empty={!plans.isError ? <EmptyState icon={Workflow} title={allEmpty ? "尚无计划" : "没有匹配的计划"} hint={allEmpty ? "可新建计划，或从模板开始。" : "调整筛选条件或返回上一页。"} /> : "暂时无法读取计划"}
+                columns={[
+                  {
+                    id: "title",
+                    header: "规则",
+                    cell: (plan) => (
+                      <button
+                        type="button"
+                        className="automations-plan-row-main"
+                        data-testid="rule-row"
+                        aria-label={`打开自动化 ${plan.title}`}
+                        aria-current={selected === plan.planId ? "true" : undefined}
+                        onClick={() => {
+                          focusDetail.current = plan.planId !== selected;
+                          select(plan.planId);
+                        }}
+                      >
+                        <strong title={plan.title}>{plan.title}</strong>
+                        <PlanBadges plan={plan} />
+                        {plan.needsAttention ? <Badge tone="warning">子运行待处理</Badge> : null}
+                      </button>
+                    ),
+                  },
+                  {
+                    id: "schedule",
+                    header: "何时",
+                    className: "automations-plan-schedule",
+                    cell: (plan) => <span title={plan.nextAt ? `下次 ${formatMoment(plan.nextAt, zone)}` : undefined}>{plan.businessSchedule?.label ?? describeTrigger(plan.trigger, zone)}</span>,
+                  },
+                  {
+                    id: "action",
+                    header: "动作",
+                    cell: (plan) => <Badge>{plan.action.summary}</Badge>,
+                  },
+                  {
+                    id: "last",
+                    header: "上次运行",
+                    cell: (plan) =>
+                      plan.lastOccurrence ? (
+                        <span data-occurrence-state={plan.lastOccurrence.state}>
+                          <time dateTime={plan.lastOccurrence.at}>{formatMoment(plan.lastOccurrence.at, zone)}</time> · {occurrenceLabel[plan.lastOccurrence.state]}
+                        </span>
+                      ) : (
+                        "—"
+                      ),
+                  },
+                  {
+                    id: "enabled",
+                    header: "启用",
+                    headerContent: <span className="automations-plan-toggle">启用</span>,
+                    width: 64,
+                    compact: true,
+                    cell: (plan) => (
+                      <div className="automations-plan-toggle">
+                        <ChoiceSwitch
+                          checked={plan.intent === "enabled"}
+                          label={`启用 ${plan.title}`}
+                          disabled={busy || write !== null || !plan.actions.includes(plan.intent === "enabled" ? "pause" : "resume")}
+                          onChange={() => toggle(plan)}
+                        />
+                      </div>
+                    ),
+                  },
+                  {
+                    // 菜单按钮自成一列并保留空表头（读屏器仍读到「更多操作」），「启用」才能正对开关。
+                    id: "more",
+                    header: "更多操作",
+                    headerContent: <span className="automations-hidden-header">更多操作</span>,
+                    width: 44,
+                    compact: true,
+                    cell: (plan) => (
+                      <div className="automations-plan-row-actions">
+                        <IconButton icon={Ellipsis} label={`更多操作 · ${plan.title}`} onClick={() => openSheet({ kind: "menu", plan })} />
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+              <div className="row">
+                {cursor ? <Button onClick={() => setCursors((prev) => prev.slice(0, -1))}>上一页</Button> : null}
+                {plans.data?.nextCursor ? <Button onClick={() => setCursors([...cursors, plans.data!.nextCursor!])}>下一页</Button> : null}
+              </div>
+            </section>
+          }
+          detail={
+            selected ? (
+              <section className="automations-plan-inspector" aria-label="计划详情" data-testid="rule-detail">
+                {detail.error ? <p role="alert">{detail.error.message}</p> : null}
+                {detail.isPending ? <p role="status">正在读取计划详情…</p> : null}
+                {selectedPlan === null ? <p>原计划已移除或不可访问。</p> : null}
+                {selectedPlan ? (
+                  <>
+                    {!rows.some(({ planId }) => planId === selected) ? <p role="status">此计划在当前列表页之外。</p> : null}
+                    <PlanBadges plan={selectedPlan} />
+                    <h2 ref={detailRef} tabIndex={-1} data-detail-focus>
+                      {selectedPlan.title}
+                    </h2>
+                    <PlanInspector
+                      key={selected}
+                      plan={selectedPlan}
+                      busy={busy || write !== null}
+                      onEdit={() => void openEditor(selectedPlan)}
+                      onToggle={() => toggle(selectedPlan)}
+                      onRun={() => void submit({ change: "run-now", planId: selectedPlan.planId, expectedRevision: selectedPlan.revision, intentId: planIntentId() })}
+                      onMenu={() => openSheet({ kind: "menu", plan: selectedPlan })}
+                      onOccurrence={(id) => openSheet({ kind: "occurrence", id, plan: selectedPlan })}
+                      onSource={
+                        onNavigate &&
+                        selectedPlan.source.plugin !== "automations" &&
+                        (selectedPlan.source.plugin !== "ssh" || !engine.endpoint.browserSessionId) &&
+                        (selectedPlan.source.plugin === "kernel" || modules[selectedPlan.source.plugin])
+                          ? () => void openSource(selectedPlan)
+                          : undefined
+                      }
+                      refresh={refresh}
+                      registerLeaveGuard={registerLeaveGuard}
+                    />
+                  </>
+                ) : null}
+              </section>
+            ) : null
+          }
+        />
       </div>
       {sheet?.kind === "templates" ? (
         <Dialog open wide title="从模板新建" onClose={() => setSheet(null)}>
@@ -542,6 +544,7 @@ export function PlanDirectory({
         <Dialog
           open
           title="恢复默认扫描"
+          busy={busy}
           error={error}
           onClose={() => {
             if (!busy) setSheet(null);
@@ -655,6 +658,7 @@ function DeletePlan({ plan, pending, busy, error, onClose, onSubmit }: { plan: P
       open
       title="删除计划"
       initialFocusRef={keep}
+      busy={busy}
       onClose={() => {
         if (!busy) onClose();
       }}

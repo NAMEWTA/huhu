@@ -6,8 +6,10 @@ import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 export type MasterDetailLayout = "split" | "stack";
 
 export interface MasterDetailPaneProps {
-  /** The pane switches by its own measured width, never by the window: at or above this width it is split. */
+  /** At or above this width the pane is split. By default, it measures its own box. */
   breakpoint: number;
+  /** Selector for the ancestor that also owns the surrounding CSS container queries. */
+  containerSelector?: string;
   /** A detail is requested. In split the detail is always visible and this only matters once the pane narrows. */
   open: boolean;
   master: React.ReactNode;
@@ -62,7 +64,22 @@ const masterFrame = (offset: number) => ({ transform: `translateX(${round(-SHIFT
  * dims, and plays the same motion backwards on return. The master node is never remounted, so its scroll position
  * and its trigger row survive the round trip. The layer that is out of view is inert and aria-hidden at once.
  */
-export function MasterDetailPane({ breakpoint, open, master, detail, onBack, backLabel, resolveReturnFocus, onLayoutChange, masterWidth, className = "", masterClassName = "", detailClassName = "", testId }: MasterDetailPaneProps) {
+export function MasterDetailPane({
+  breakpoint,
+  containerSelector,
+  open,
+  master,
+  detail,
+  onBack,
+  backLabel,
+  resolveReturnFocus,
+  onLayoutChange,
+  masterWidth,
+  className = "",
+  masterClassName = "",
+  detailClassName = "",
+  testId,
+}: MasterDetailPaneProps) {
   const { reduced } = useMotionPolicy();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const masterRef = React.useRef<HTMLDivElement>(null);
@@ -91,10 +108,11 @@ export function MasterDetailPane({ breakpoint, open, master, detail, onBack, bac
   if (open) held.current = detail;
   const motion = stack ? moving : null;
 
-  // The container's own width decides the layout. A hidden or not yet laid out box (width 0) keeps the last answer.
+  // A hidden or not yet laid out container (width 0) keeps the last answer.
   React.useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
+    const pane = rootRef.current;
+    if (!pane) return;
+    const container = (containerSelector && pane.closest(containerSelector)) || pane;
     const apply = (width: number) => {
       if (!(width > 0)) return;
       const next: MasterDetailLayout = width >= latest.current.breakpoint ? "split" : "stack";
@@ -107,15 +125,15 @@ export function MasterDetailPane({ breakpoint, open, master, detail, onBack, bac
       setLayout(next);
       latest.current.onLayoutChange?.(next);
     };
-    apply(root.getBoundingClientRect().width);
+    apply(container.getBoundingClientRect().width);
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
       if (entry) apply(entry.contentRect.width);
     });
-    observer.observe(root);
+    observer.observe(container);
     return () => observer.disconnect();
-  }, [breakpoint]);
+  }, [breakpoint, containerSelector]);
 
   const cancelAnimations = () => {
     for (const animation of animations.current) animation.cancel();

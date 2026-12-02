@@ -80,7 +80,7 @@ function setup(
   opts: {
     tasks?: TaskDto[];
     tasksEnabled?: boolean;
-    resumeEligibility?: NonNullable<import("../src/engine/service.js").TaskQueryLike["resumeEligibility"]>;
+    targetEligibility?: NonNullable<import("../src/engine/service.js").TaskQueryLike["targetEligibility"]>;
     cliAvailable?: boolean;
     /** 假 homecli：按命令返回会话；output 为命令的“输出”。 */
     terminal?: { exitCode?: number | null; output?: string; stayRunning?: boolean; launchError?: string; lostReply?: Error; unavailable?: () => boolean; releaseUnavailable?: () => boolean; hasEnv?: boolean };
@@ -102,18 +102,16 @@ function setup(
   const open = (owner = terminalOwner) => {
     const files = new VaultFiles(root);
     const repo = new SemanticRepository(files, new OperationLog(files, path.join(d, "ops")));
+    const taskQuery: import("../src/engine/service.js").TaskQueryLike = {
+      listAll: () => tasks,
+      summaries: (inputs) => inputs.map((input) => ({ ...input, state: "unsubmitted", occupied: false, occupiedByOtherInput: false })),
+      snapshot: (id) => tasks.find((t) => t.id === id) as TaskDto,
+      ...(opts.targetEligibility && { targetEligibility: opts.targetEligibility }),
+    };
     const svc = new AutomationsService({
       repo,
       activationsDir: path.join(d, "act"),
-      taskQuery: () =>
-        opts.tasksEnabled === false
-          ? undefined
-          : {
-              listAll: () => tasks,
-              summaries: (inputs) => inputs.map((input) => ({ ...input, state: "unsubmitted", occupied: false, occupiedByOtherInput: false })),
-              snapshot: (id) => tasks.find((t) => t.id === id) as TaskDto,
-              ...(opts.resumeEligibility && { resumeEligibility: opts.resumeEligibility }),
-            },
+      taskQuery: () => (opts.tasksEnabled === false ? undefined : taskQuery),
       terminalPollMs: 5,
       spaceState: () => ({ state: opts.spaceState ?? "ok", root: "/work" }),
       cliAvailable: () => opts.cliAvailable ?? true,
@@ -990,7 +988,7 @@ describe("agent 动作：任务输入", () => {
     const row = { ...target, provider: "codex", spaceId: "space-1", spaceRevision: 1, configurationId: "c".repeat(64), binding: null, available: true, reason: null, structuredReply: false, structuredResult: false, cancel: false };
     const call = vi.fn<HuhuApi["call"]>();
     const executor = createAgentDispatchExecutor({ vault: { vaultId: "vault" }, call }, machineId);
-    const { root, svc } = setup({ tasks: [saved], cliAvailable: false, resumeEligibility: (task, instructions, signal) => executor.resumeEligibility!(task.execution!, task.body, instructions, signal) });
+    const { root, svc } = setup({ tasks: [saved], cliAvailable: false, targetEligibility: executor.targetEligibility! });
     const id = await scanRule(svc);
     const scans = new TaskScanOccurrences(
       new VaultFiles(root),

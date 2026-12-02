@@ -6,7 +6,7 @@ import { isFolderIcon, normalizeFolderColor } from "../shared/folder-look.js";
 import { compareTaskOrder } from "../shared/folders.js";
 import { WriteQueue } from "./write-queue.js";
 
-const FILE = ".huhu/tasks/folders.json";
+export const TASK_FOLDERS_PATH = ".huhu/tasks/folders.json";
 const Store = z.strictObject({ schema: z.literal(1), folders: z.array(TaskFolderSchema) });
 type Create = z.infer<typeof CreateTaskFolderSchema>;
 type Update = z.infer<typeof UpdateTaskFolderSchema>;
@@ -96,19 +96,19 @@ export class TaskFolders {
   ) {}
 
   snapshot(): TaskFolderSnapshot {
-    const file = this.files.read(FILE);
+    const file = this.files.read(TASK_FOLDERS_PATH);
     const version = file?.version ?? null;
     if (this.cached?.treeVersion === version) return this.cached;
     try {
       const folders = file ? Store.parse(JSON.parse(file.bytes.toString("utf8"))).folders : [];
       return (this.cached = new TaskFolderSnapshot(version, folders));
     } catch (error) {
-      throw new HuhuError("WRITE_PARTIAL", "任务分类树无法读取", { details: { path: FILE, reason: error instanceof Error ? error.message : String(error) } });
+      throw new HuhuError("WRITE_PARTIAL", "任务分类树无法读取", { details: { path: TASK_FOLDERS_PATH, reason: error instanceof Error ? error.message : String(error) } });
     }
   }
 
   withWrite<T>(write: () => Promise<T>): Promise<T> {
-    return this.writes.run(FILE, write);
+    return this.writes.run(TASK_FOLDERS_PATH, write);
   }
 
   drainWrites(): Promise<void> {
@@ -118,7 +118,7 @@ export class TaskFolders {
   prepareWrite(tree: TaskFolderSnapshot, folders: TaskFolder[]) {
     const parsed = Store.parse({ schema: 1, folders });
     new TaskFolderSnapshot(tree.treeVersion, parsed.folders);
-    return { action: "write", path: FILE, bytes: Buffer.from(JSON.stringify(parsed, null, 2) + "\n"), expectedVersion: tree.treeVersion } as const;
+    return { action: "write", path: TASK_FOLDERS_PATH, bytes: Buffer.from(JSON.stringify(parsed, null, 2) + "\n"), expectedVersion: tree.treeVersion } as const;
   }
 
   create(input: Create, beforeCommit?: () => void): Promise<TaskFolderWriteResult> {
@@ -223,7 +223,7 @@ export class TaskFolders {
       const tree = this.snapshot();
       if (expectedTreeVersion !== undefined && tree.treeVersion !== expectedTreeVersion) throw errors.versionConflict(tree.treeVersion ?? "");
       const { folder, folders } = edit(tree, this.now().toISOString());
-      const result = await this.files.write(FILE, Buffer.from(JSON.stringify({ schema: 1, folders }, null, 2) + "\n"), { expectedVersion: tree.treeVersion, ...(beforeCommit && { beforeCommit }) });
+      const result = await this.files.write(TASK_FOLDERS_PATH, Buffer.from(JSON.stringify({ schema: 1, folders }, null, 2) + "\n"), { expectedVersion: tree.treeVersion, ...(beforeCommit && { beforeCommit }) });
       this.changed(folder.id, op);
       return { folder, treeVersion: result.version };
     });

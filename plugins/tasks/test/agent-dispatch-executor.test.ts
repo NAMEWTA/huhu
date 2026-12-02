@@ -54,6 +54,10 @@ test("the bound input uses the frozen body and requires a matching provider ACK"
   call.mockResolvedValueOnce({ ...receipt, providerAcceptance: { id: "fixture-ack", execution, inputSha256: createHash("sha256").update(input).digest("hex") } });
   expect(await executor.inspect(work, signal)).toEqual({ state: "accepted", execution });
   expect(call).toHaveBeenLastCalledWith("homecli.runs.inspect", { ...key, machineId: "machine-fixture" }, { signal });
+  const revoked = { status: "not_sent", reason: "task_admission_revoked", detail: "工作区已变更", acceptedAt: null, execution: null, ownerActive: false, coreWrite: "not_sent", nativeWrite: "not_sent", providerAcceptance: null };
+  call.mockResolvedValue(revoked);
+  expect(await executor.dispatch(work, signal)).toEqual({ state: "blocked", detail: revoked.detail });
+  expect(await executor.inspect(work, signal)).toEqual({ state: "blocked", detail: revoked.detail });
 });
 
 test("an ended bound session is unavailable while an unverified binding remains pending", async () => {
