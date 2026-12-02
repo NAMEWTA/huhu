@@ -11,23 +11,35 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
   const [username, setUsername] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
   const cancelClear = useRef<HTMLButtonElement>(null);
-  const [clearing, setClearing] = useState(false);
+  const [clearing, setClearing] = useState<{ remote: string; revision: GitAuthSummary["revision"]; invalid: boolean } | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string }>();
   const current = auth.isFetching ? undefined : auth.data;
+  const changed = clearing !== null && (clearing.remote !== remote || (auth.data !== undefined && auth.data.revision !== clearing.revision));
+  if (clearing && changed && !clearing.invalid) setClearing({ ...clearing, invalid: true });
 
-  async function save(credential: ConfigureGitAuth["credential"]) {
-    if (!current || busy || readOnly) return;
+  function closeClear() {
+    if (pending.current) return;
+    setClearing(null);
+    setFeedback(undefined);
+  }
+
+  async function save(target: { remote: string; revision: GitAuthSummary["revision"] }, credential: ConfigureGitAuth["credential"]) {
+    if (pending.current || readOnly) return;
+    pending.current = true;
     setBusy(true);
     setFeedback(undefined);
-    const result = await call<GitAuthSummary>("sync.auth.configure", { remote, expectedRevision: current.revision, credential });
+    const result = await call<GitAuthSummary>("sync.auth.configure", { remote: target.remote, expectedRevision: target.revision, credential });
+    pending.current = false;
     setBusy(false);
     if (result.ok) {
-      setClearing(false);
+      setClearing(null);
       setUsername("");
       setToken("");
       setFeedback({ ok: true, text: credential.action === "clear" ? t.sync.credentialCleared : t.sync.credentialSaved });
     } else {
+      if (credential.action === "clear" && result.code === "VERSION_CONFLICT") setClearing((value) => value && { ...value, invalid: true });
       setFeedback({ ok: false, text: result.code === "VERSION_CONFLICT" ? t.sync.credentialConflict : t.sync.credentialSaveError });
     }
   }
@@ -39,8 +51,8 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
       data-testid="sync-auth-panel"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!username.trim() || !token) return;
-        void save({ action: "replace", username: username.trim(), token, ...(current?.state === "needs-reconfiguration" && { reconfigure: true }) });
+        if (!current || !username.trim() || !token) return;
+        void save({ remote, revision: current.revision }, { action: "replace", username: username.trim(), token, ...(current.state === "needs-reconfiguration" && { reconfigure: true }) });
       }}
     >
       <fieldset disabled={!current || auth.isError || busy || readOnly}>
@@ -66,7 +78,7 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
               type="button"
               onClick={() => {
                 setFeedback(undefined);
-                setClearing(true);
+                setClearing({ remote, revision: current.revision, invalid: false });
               }}
             >
               {t.sync.credentialClear}
@@ -84,24 +96,26 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
       ) : null}
       {feedback && !clearing ? <p role={feedback.ok ? "status" : "alert"}>{feedback.text}</p> : null}
       <Dialog
-        open={clearing}
+        open={clearing !== null}
         title={`${t.sync.credentialClear}？`}
         initialFocusRef={cancelClear}
         busy={busy}
-        error={feedback?.ok === false ? feedback.text : null}
-        onClose={() => setClearing(false)}
+        error={clearing?.invalid ? "认证配置已变化。请关闭此对话框，核对远端和凭据状态后重新确认。" : feedback?.ok === false ? feedback.text : null}
+        onClose={closeClear}
         actions={
           <>
-            <Button ref={cancelClear} disabled={busy} onClick={() => setClearing(false)}>
+            <Button ref={cancelClear} disabled={busy} onClick={closeClear}>
               取消
             </Button>
-            <Button variant="danger" loading={busy} onClick={() => void save({ action: "clear" })}>
+            <Button variant="danger" loading={busy} disabled={!current || readOnly || auth.isError || clearing?.invalid} onClick={() => clearing && !clearing.invalid && void save(clearing, { action: "clear" })}>
               {t.sync.credentialClear}
             </Button>
           </>
         }
       >
-        <p>将删除这台设备上为该远端保存的 Git 凭据。</p>
+        <p>
+          将删除这台设备上为 <code>{clearing?.remote}</code> 保存的 Git 凭据。
+        </p>
       </Dialog>
     </form>
   );

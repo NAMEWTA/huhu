@@ -29,11 +29,11 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   const cancelDelete = useRef<HTMLButtonElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "error" | "stale"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ sessionId: string; tone: "ok" | "error" | "stale"; text: string } | null>(null);
 
   async function resync() {
     setBusy(true);
-    setMsg(null);
+    setMessage(null);
     await call("sync.run", { mode: "sync" });
     setBusy(false);
     setBlocks({});
@@ -43,6 +43,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
 
   const conflict = list.data?.conflict ?? null;
   const conflictId = conflict?.id;
+  const msg = message && (!conflictId || message.sessionId === conflictId) ? message : null;
   const [trackedConflict, setTrackedConflict] = useState(conflictId);
   if (conflictId !== trackedConflict) {
     setTrackedConflict(conflictId);
@@ -90,19 +91,20 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   const deleting = files.filter((file) => file.kind === "whole" && whole[file.path] === "delete");
 
   async function apply() {
+    if (!conflictId || busy || msg?.tone === "stale") return;
     setBusy(true);
-    setMsg(null);
+    setMessage(null);
     const resolutions = files.map((f) => (f.kind === "blocks" ? { path: f.path, blocks: Array.from({ length: f.blocks }, (_, i) => (blocks[f.path] ?? [])[i] as Choice) } : { path: f.path, whole: whole[f.path] as WholePick }));
-    const r = await call<{ commit: string; pushed: boolean; syncError?: string }>("conflicts.resolve", { sessionId: conflict!.id, resolutions });
+    const r = await call<{ commit: string; pushed: boolean; syncError?: string }>("conflicts.resolve", { sessionId: conflictId, resolutions });
     setBusy(false);
     if (r.ok) {
       setConfirmDelete(false);
       setBlocks({});
       setWhole({});
       setSel(null);
-      setMsg({ tone: "ok", text: `${t.conflicts.resolved}${r.data.pushed ? t.conflicts.pushed : ""}${r.data.syncError ? t.conflicts.syncFailed(r.data.syncError) : ""}` });
-    } else if (r.code === "VERSION_CONFLICT") setMsg({ tone: "stale", text: t.conflicts.stale });
-    else setMsg({ tone: "error", text: r.message });
+      setMessage({ sessionId: conflictId, tone: "ok", text: `${t.conflicts.resolved}${r.data.pushed ? t.conflicts.pushed : ""}${r.data.syncError ? t.conflicts.syncFailed(r.data.syncError) : ""}` });
+    } else if (r.code === "VERSION_CONFLICT") setMessage({ sessionId: conflictId, tone: "stale", text: t.conflicts.stale });
+    else setMessage({ sessionId: conflictId, tone: "error", text: r.message });
   }
 
   async function cancel() {
@@ -113,7 +115,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
       setBlocks({});
       setWhole({});
       setSel(null);
-      setMsg({ tone: "ok", text: t.conflicts.cancelled });
+      setMessage({ sessionId: conflict!.id, tone: "ok", text: t.conflicts.cancelled });
     }
   }
 
@@ -159,7 +161,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
         <span data-testid="conflict-progress" role="status">
           {t.conflicts.progress(done, total)}
         </span>
-        <Button variant="primary" disabled={!complete || busy} loading={busy} onClick={() => (deleting.length ? setConfirmDelete(true) : void apply())} data-testid="conflict-apply">
+        <Button variant="primary" disabled={!complete || busy || msg?.tone === "stale"} loading={busy} onClick={() => (deleting.length ? setConfirmDelete(true) : void apply())} data-testid="conflict-apply">
           {busy ? t.conflicts.applying : t.conflicts.apply}
         </Button>
         <Button disabled={busy} onClick={() => void cancel()} data-testid="conflict-cancel">

@@ -17,12 +17,14 @@ const labels: Record<string, string> = {
 
 type Profile = AgentEnvironmentProfile;
 type Variable = { id: number; name: string; value: string; protected: boolean; clear: boolean; reconfigure: boolean };
+type EnvironmentDraft = { name: string; provider: Profile["provider"]; rows: Variable[] };
 
 export function AgentEnvironmentSettings() {
   const engine = useEngine();
   const desktop = Boolean(host());
   const list = useCapability<{ localAvailable: boolean; profiles: Profile[] }>(listCapability, {}, { enabled: desktop });
   const [editing, setEditing] = useState<Profile | "new" | null>(null);
+  const [draft, setDraft] = useState<EnvironmentDraft>();
   const [deleting, setDeleting] = useState<Profile | null>(null);
   const [deletingNow, setDeletingNow] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -100,8 +102,13 @@ export function AgentEnvironmentSettings() {
         <EnvironmentForm
           key={editing === "new" ? "new" : editing.id}
           profile={editing === "new" ? null : editing}
-          close={() => setEditing(null)}
+          {...(editing === "new" && { draft })}
+          close={(snapshot) => {
+            if (editing === "new") setDraft(snapshot);
+            setEditing(null);
+          }}
           saved={() => {
+            if (editing === "new") setDraft(undefined);
             setEditing(null);
             void list.refetch();
           }}
@@ -134,19 +141,26 @@ export function AgentEnvironmentSettings() {
   );
 }
 
-function EnvironmentForm({ profile, close, saved }: { profile: Profile | null; close(): void; saved(): void }) {
+function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | null; draft?: EnvironmentDraft | undefined; close(draft?: EnvironmentDraft): void; saved(): void }) {
   const engine = useEngine();
   const form = useId();
-  const [name, setName] = useState(profile?.name ?? "");
-  const [provider, setProvider] = useState<Profile["provider"]>(profile?.provider ?? "codex");
-  const [sequence, setSequence] = useState(256);
-  const [rows, setRows] = useState<Variable[]>(() => [
-    ...(profile?.ordinary ?? []).map((item, id) => ({ ...item, id, protected: false, clear: false, reconfigure: false })),
-    ...(profile?.protectedNames ?? []).map((name, id) => ({ id: id + 128, name, value: "", protected: true, clear: false, reconfigure: false })),
-  ]);
+  const [name, setName] = useState(draft?.name ?? profile?.name ?? "");
+  const [provider, setProvider] = useState<Profile["provider"]>(draft?.provider ?? profile?.provider ?? "codex");
+  const [sequence, setSequence] = useState(() => Math.max(255, ...(draft?.rows.map(({ id }) => id) ?? [])) + 1);
+  const [rows, setRows] = useState<Variable[]>(
+    () =>
+      draft?.rows ?? [
+        ...(profile?.ordinary ?? []).map((item, id) => ({ ...item, id, protected: false, clear: false, reconfigure: false })),
+        ...(profile?.protectedNames ?? []).map((name, id) => ({ id: id + 128, name, value: "", protected: true, clear: false, reconfigure: false })),
+      ],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const edit = (id: number, changes: Partial<Variable>) => setRows((previous) => previous.map((row) => (row.id === id ? { ...row, ...changes } : row)));
+  const dismiss = () => {
+    if (busy) return;
+    close(profile ? undefined : { name, provider, rows: rows.map((row) => (row.protected ? { ...row, value: "", clear: false, reconfigure: false } : row)) });
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -186,14 +200,14 @@ function EnvironmentForm({ profile, close, saved }: { profile: Profile | null; c
     <Dialog
       open
       title={profile ? "编辑启动环境" : "新建启动环境"}
+      dismissOnBackdrop={!profile}
+      busy={busy}
       wide
       error={error}
-      onClose={() => {
-        if (!busy) close();
-      }}
+      onClose={dismiss}
       actions={
         <>
-          <Button disabled={busy} onClick={close}>
+          <Button disabled={busy} onClick={dismiss}>
             取消
           </Button>
           <Button type="submit" form={form} variant="primary" loading={busy}>

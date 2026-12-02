@@ -19,7 +19,7 @@ import { ConnectionProgress, ConnectionWorkspace, type Shell } from "./Connectio
 import { FileWorkspace } from "./FileWorkspace.js";
 import { ForwardingPanel } from "./ForwardingPanel.js";
 import { HostDirectory } from "./HostDirectory.js";
-import { HostEditorDialog } from "./HostEditorDialog.js";
+import { HostEditorDialog, type HostCreateDraft } from "./HostEditorDialog.js";
 import { HostImportDialog } from "./HostImportDialog.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
 import { HostOverview, type SshAuditEntry } from "./HostOverview.js";
@@ -118,6 +118,8 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const [drawer, setDrawer] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const [directoryHost, setDirectoryHost] = useState<string>();
+  const directoryRef = useRef<HTMLElement>(null);
+  const directoryNeighbours = useRef<string[]>([]);
   const [palette, showPalette] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [transfers, showTransfers] = useState(false);
@@ -141,6 +143,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const [openingFiles, setOpeningFiles] = useState<{ hostId: string; controller: AbortController }>();
   const [fileFocus, setFileFocus] = useState<{ id: string; path: string }>();
   const [hostAction, setHostAction] = useState<HostAction | null>(null);
+  const [hostDraft, setHostDraft] = useState<HostCreateDraft>();
   const [quickTarget, setQuickTarget] = useState<string>();
   const [importOpen, setImportOpen] = useState(false);
   const [importResult, setImportResult] = useState<{ text: string; pending: boolean }>();
@@ -550,6 +553,11 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         masterClassName="ssh-directory-master"
         open={Boolean(directoryHost && hosts.some(({ id }) => id === directoryHost))}
         onBack={() => setDirectoryHost(undefined)}
+        resolveReturnFocus={() => {
+          const directory = directoryRef.current;
+          const targets = new Map(Array.from(directory?.querySelectorAll<HTMLButtonElement>("[data-host-detail]") ?? [], (button) => [button.dataset.hostDetail, button]));
+          return directoryNeighbours.current.map((id) => targets.get(id)).find(Boolean) ?? directory?.querySelector<HTMLInputElement>('[data-testid="ssh-directory-search"]');
+        }}
         backLabel="主机目录"
         testId="ssh-directory-detail"
         master={
@@ -557,7 +565,11 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
             directory={directory.data}
             hosts={hosts}
             statuses={byHost}
-            onOpen={(host) => setDirectoryHost(host.id)}
+            directoryRef={directoryRef}
+            onOpen={(host, neighbours) => {
+              directoryNeighbours.current = neighbours;
+              setDirectoryHost(host.id);
+            }}
             onConnect={(host) => void connect(host)}
             onFiles={(host) => void openHostFiles(host)}
             onWorkspace={(ids, temporary) => {
@@ -945,8 +957,10 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           hosts={hosts}
           directory={directory.data}
           routeMode={hostAction.kind === "edit" && hostAction.route ? "parent" : "address"}
+          {...(hostAction.kind === "create" && { createDraft: hostDraft, onKeepDraft: setHostDraft })}
           onClose={() => setHostAction(null)}
           onSaved={async (id, connectAfterSave, warning) => {
+            if (hostAction.kind === "create") setHostDraft(undefined);
             await hostApplied(id);
             if (connectAfterSave) await connect({ id });
             if (warning) setError(warning);

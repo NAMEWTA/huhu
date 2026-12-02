@@ -74,6 +74,12 @@ const esc = () =>
     dialog().dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
   });
 const noop = () => {};
+const pointer = (element: Element, type: string, x: number, y = 0) =>
+  act(() => {
+    const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    Object.assign(event, { pointerId: 1, isPrimary: true });
+    element.dispatchEvent(event);
+  });
 
 test("SSH、通知中心与工作台导航共用互斥 SlideDrawer，Esc 归还焦点且旧弹层无挂载", async () => {
   function Shell() {
@@ -136,10 +142,20 @@ test("设置仅保留已访问页的 DOM，减少动效时可即时返回未保�
 test("插件中心状态可用方向键筛选，发现详情返回原卡片并在减少动效下直接落位", async () => {
   const one = { id: "one", title: "甲", description: "甲说明", version: "1", origin: "builtin", state: "active", dependsOn: [], permissions: [] };
   fixtures.data.set("plugins.list", [one, { ...one, id: "two", title: "乙", state: "disabled" }]);
-  fixtures.data.set("plugins.examples", [{ id: one.id, manifest: one, publisher: "Huhu", tags: [], installed: true, source: "sample" }]);
+  const example = { id: one.id, manifest: one, publisher: "Huhu", tags: [], installed: true, source: "sample" };
+  const neighbour = { ...example, id: "two", manifest: { ...one, id: "two", title: "乙" } };
+  fixtures.data.set("plugins.examples", [example, neighbour]);
   const render = (section: string) => mount(<PluginCenterModule section={section} onSection={noop} />);
   await render("installed");
   const filter = container.querySelector<HTMLElement>('[role="tablist"][aria-label="状态筛选"] [role="tab"]')!;
+  const bar = filter.parentElement!;
+  bar.getBoundingClientRect = () => new DOMRect(0, 0, 300, 40);
+  await pointer(bar, "pointerdown", 100);
+  await pointer(bar, "pointermove", 150);
+  expect(bar.querySelector<HTMLElement>(".hu-swipe-indicator")!.style.transform).toBe("translateX(50%)");
+  expect(container.querySelector<HTMLElement>(".hu-swipe-track")!.style.transform).toBe("translateX(-50%)");
+  expect(container.querySelector('[role="tabpanel"][data-value="enabled"]')?.textContent).toContain("甲");
+  await pointer(bar, "pointercancel", 150);
   await act(() => {
     filter.focus();
     filter.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
@@ -155,6 +171,50 @@ test("插件中心状态可用方向键筛选，发现详情返回原卡片并�
   expect(pane.dataset["detail"]).not.toBe("open");
   expect(document.activeElement).toBe(detail);
   expect(container.querySelector("[data-transition]")).toBeNull();
+  await click(detail);
+  fixtures.data.set("plugins.examples", [neighbour]);
+  await render("discover");
+  expect(pane.dataset["detail"]).not.toBe("open");
+  const next = button("查看详情");
+  expect(document.activeElement).toBe(next);
+  await click(next);
+  fixtures.data.set("plugins.examples", []);
+  await render("discover");
+  expect(document.activeElement).toBe(container.querySelector('input[aria-label="搜索扩展"]'));
+});
+
+test("卸载扩展写入期间冻结操作，失败后显示错误并允许重试", async () => {
+  const extension = { id: "one", title: "扩展甲", description: "", version: "1", origin: "external", state: "active", dependsOn: [], permissions: [] };
+  fixtures.data.set("plugins.list", [extension]);
+  let reject!: (reason: unknown) => void;
+  fixtures.call.mockReturnValueOnce(new Promise<unknown>((_resolve, fail) => (reject = fail)));
+  await mount(<PluginCenterModule section="installed" onSection={noop} />);
+  await click(container.querySelector<HTMLElement>(".shell-plugin-origin-tabs button:nth-child(2)")!);
+  await click(button("卸载扩展"));
+  const confirm = () => button("卸载", dialog());
+  const erase = () => dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const cancel = () => button("取消", dialog());
+  expect(document.activeElement).toBe(cancel());
+  await pointer(dialog(), "pointerdown", -10, -10);
+  expect(dialog()).not.toBeNull();
+  const action = confirm();
+  await act(() => {
+    action.click();
+    action.click();
+  });
+  expect(fixtures.call).toHaveBeenCalledExactlyOnceWith("plugins.uninstall", { id: "one", eraseData: false }, { write: true });
+  expect(erase().disabled).toBe(true);
+  expect(cancel().disabled).toBe(true);
+  expect(action.disabled).toBe(true);
+  await esc();
+  expect(dialog().getAttribute("aria-busy")).toBe("true");
+  await act(async () => reject(new Error("卸载暂不可用")));
+  expect(dialog().querySelector('[role="alert"]')?.textContent).toBe("卸载暂不可用");
+  expect(erase().disabled).toBe(false);
+  await click(erase());
+  await act(async () => confirm().click());
+  expect(fixtures.call).toHaveBeenLastCalledWith("plugins.uninstall", { id: "one", eraseData: true }, { write: true });
+  expect(dialog()).toBeNull();
 });
 
 test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择，应用才刷新结果", async () => {
@@ -171,6 +231,11 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   const box = () => dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   await click(box());
   await esc();
+  await click(button("状态"));
+  expect(box().checked).toBe(false);
+  await click(box());
+  await pointer(dialog(), "pointerdown", -10, -10);
+  expect(dialog()).toBeNull();
   await click(button("状态"));
   expect(box().checked).toBe(false);
   await click(box());

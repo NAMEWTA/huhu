@@ -43,6 +43,7 @@ test("G8.2 同包批量授权拒绝陈旧策略，Web 缺资源和缺入口返�
     await share.getByRole("combobox", { name: "分享范围" }).selectOption("local");
     await share.getByRole("button", { name: "启动分享" }).click();
     await share.getByRole("button", { name: "创建邀请" }).click();
+    await page.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
     const invitation = page.getByRole("dialog", { name: "Web 邀请链接" });
     const link = await invitation.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
     await invitation.getByRole("button", { name: "完成" }).click();

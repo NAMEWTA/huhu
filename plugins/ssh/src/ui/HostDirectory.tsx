@@ -1,7 +1,7 @@
 import { Badge, Button, Dialog, EmptyState, Field, PageHead, Popover, SearchBox, Segmented, Select, SortableControls, SortableList } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { Server } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type Ref } from "react";
 import type { z } from "zod";
 import type { DirectoryUpdate, DirectoryView } from "../engine/directory-schema.js";
 import { maxRouteEditTargets } from "../shared/route.js";
@@ -32,6 +32,7 @@ export function HostDirectory({
   directory,
   hosts,
   statuses,
+  directoryRef,
   onOpen,
   onConnect,
   onFiles,
@@ -43,7 +44,8 @@ export function HostDirectory({
   directory: Directory | undefined;
   hosts: Host[];
   statuses: ReadonlyMap<string, ConnectionStatus>;
-  onOpen(host: Host): void;
+  directoryRef?: Ref<HTMLElement>;
+  onOpen(host: Host, neighbours: string[]): void;
   onConnect(host: Host): void;
   onFiles(host: Host): void;
   onWorkspace(ids: string[], temporary: boolean): void;
@@ -79,6 +81,18 @@ export function HostDirectory({
     if (group === "") return entry.groupId === null;
     return !scope || (entry.groupId !== null && scope.has(entry.groupId));
   });
+  function openDetails(host: Host, entry: DirectoryEntry) {
+    const siblings = visible.filter(({ groupId }) => groupId === entry.groupId);
+    const index = siblings.indexOf(entry);
+    const neighbours = siblings
+      .map(({ hostId }, i) => ({ hostId, i }))
+      .filter(({ hostId }) => hostId !== host.id)
+      .sort((a, b) => Math.abs(a.i - index) - Math.abs(b.i - index) || b.i - a.i);
+    onOpen(
+      host,
+      neighbours.map(({ hostId }) => hostId),
+    );
+  }
   const selected = entries.filter(({ hostId }) => checked.has(hostId)).map(({ hostId }) => hostId);
   const selectedPinned = selected.length > 0 && entries.filter(({ hostId }) => checked.has(hostId)).every(({ pinned }) => pinned);
   const visibleIds = new Set(visible.map(({ hostId }) => hostId));
@@ -207,10 +221,10 @@ export function HostDirectory({
   }
 
   return (
-    <section className="hu-view-content" aria-label="SSH 主机目录">
+    <section ref={directoryRef} className="hu-view-content" aria-label="SSH 主机目录">
       <PageHead title="分组管理" />
       <div className="ssh-directory-controls row">
-        <SearchBox value={query} onChange={setQuery} placeholder="搜索主机名称、地址、用户或标签…" />
+        <SearchBox value={query} onChange={setQuery} placeholder="搜索主机名称、地址、用户或标签…" data-testid="ssh-directory-search" />
         <Select aria-label="按主机分组筛选" value={scope || group === "" ? group : "all"} onChange={(event) => setGroup(event.target.value)}>
           <option value="all">全部分组</option>
           <option value="">未分组</option>
@@ -322,7 +336,7 @@ export function HostDirectory({
                       ))}
                     </div>
                     <div className="row">
-                      <Button variant="ghost" aria-label={`打开主机详情 ${host.name}`} onClick={() => onOpen(host)}>
+                      <Button variant="ghost" aria-label={`打开主机详情 ${host.name}`} data-host-detail={host.id} onClick={() => openDetails(host, entry)}>
                         详情
                       </Button>
                       {!openConnection ? (
@@ -339,7 +353,7 @@ export function HostDirectory({
                         </Popover.Trigger>
                         <Popover.Portal>
                           <Popover.Content className="ssh-directory-actions" align="end" sideOffset={4} collisionPadding={8} aria-label={`${host.name}的操作`}>
-                            <Button variant="ghost" disabled={!one} onClick={menuAction(() => onOpen(host))}>
+                            <Button variant="ghost" disabled={!one} onClick={menuAction(() => openDetails(host, entry))}>
                               详情
                             </Button>
                             <Button variant="ghost" disabled={!one} onClick={menuAction(() => onFiles(host))}>

@@ -266,6 +266,10 @@
     min-inline-size: 0;
     font-size: 12px;
   }
+  .homecli-history-section .hu-swipe-track,
+  .homecli-history-section .hu-swipe-panel:not([inert]) {
+    position: relative;
+  }
   .homecli-history-controls {
     display: grid;
     gap: 5px;
@@ -342,10 +346,8 @@
     overflow-wrap: anywhere;
   }
   .homecli-history-preview > small,
-  .homecli-history-section > p {
+  .homecli-history-section .hu-swipe-panel > p {
     color: var(--muted);
-  }
-  .homecli-history-section > p {
     padding-inline: 9px;
   }
   .homecli-history-actions {

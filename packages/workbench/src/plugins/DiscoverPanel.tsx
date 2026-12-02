@@ -26,6 +26,9 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
   const examples = useCapability<Example[]>("plugins.examples", {});
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>();
+  const search = useRef<HTMLInputElement>(null);
+  const details = useRef(new Map<string, HTMLButtonElement>());
+  const neighbours = useRef<string[]>([]);
   const selected = examples.data?.find(({ id }) => id === selectedId);
   const [pending, setPending] = useState<{ source: string; info: Inspected } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,12 +79,21 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
     setError(null);
   }
 
+  function openDetails(id: string, index: number) {
+    neighbours.current = visible
+      .map((entry, i) => ({ id: entry.id, distance: Math.abs(index - i), i }))
+      .filter((entry) => entry.id !== id)
+      .sort((a, b) => a.distance - b.distance || b.i - a.i)
+      .map((entry) => entry.id);
+    setSelectedId(id);
+  }
+
   const master = (
     <div className="hu-discover-list">
       {error && !pending ? <Banner tone="danger">{error}</Banner> : null}
       <div className="hu-discover-toolbar">
         <search className="hu-discover-search">
-          <SearchBox value={query} onChange={setQuery} placeholder="搜索扩展" />
+          <SearchBox inputRef={search} value={query} onChange={setQuery} placeholder="搜索扩展" />
         </search>
         {h ? (
           <>
@@ -124,14 +136,21 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
       )}
       {visible.length ? (
         <ul className="hu-card-grid hu-discover-grid" role="list">
-          {visible.map((entry) => (
+          {visible.map((entry, index) => (
             <li key={entry.id} data-testid="plugin-example" data-plugin={entry.id}>
               <Card
                 title={entry.manifest.title}
                 metadata={<Badge>v{entry.manifest.version}</Badge>}
                 actions={
                   <>
-                    <Button aria-pressed={selectedId === entry.id} onClick={() => setSelectedId(entry.id)}>
+                    <Button
+                      ref={(element) => {
+                        if (element) details.current.set(entry.id, element);
+                        else details.current.delete(entry.id);
+                      }}
+                      aria-pressed={selectedId === entry.id}
+                      onClick={() => openDetails(entry.id, index)}
+                    >
                       查看详情
                     </Button>
                     {entry.installed ? (
@@ -222,6 +241,7 @@ export function DiscoverPanel({ onInstalled }: { onInstalled(id: string): void }
           </div>
         }
         onBack={() => setSelectedId(undefined)}
+        resolveReturnFocus={() => neighbours.current.map((id) => details.current.get(id)).find(Boolean) ?? search.current}
         backLabel="发现"
         testId="plugin-discover-detail"
       />

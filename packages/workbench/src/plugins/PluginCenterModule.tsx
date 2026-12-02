@@ -37,6 +37,9 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
   const [filter, setFilter] = useState<Filter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const cancelUninstall = useRef<HTMLButtonElement>(null);
+  const uninstallPending = useRef(false);
+  const [uninstalling, setUninstalling] = useState(false);
+  const [uninstallError, setUninstallError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ id: string; alsoDisabled: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,8 +50,10 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
 
   const byOrigin = useMemo(() => plugins.filter((p) => (origin === "builtin" ? p.origin === "builtin" : p.origin !== "builtin")), [plugins, origin]);
-  const visible = byOrigin.filter((p) => (filter === "all" || (filter === "enabled" ? p.state === "active" : p.state !== "active")) && `${p.title}${p.id}${p.description}`.toLowerCase().includes(query.toLowerCase()));
+  const visibleFor = (status: Filter) => byOrigin.filter((p) => (status === "all" || (status === "enabled" ? p.state === "active" : p.state !== "active")) && `${p.title}${p.id}${p.description}`.toLowerCase().includes(query.toLowerCase()));
+  const visible = visibleFor(filter);
   const current = visible.find((p) => p.id === selectedId) ?? visible[0] ?? null;
+  const installedSection = section === "installed" || !TITLE[section];
   const counts = { builtin: plugins.filter((p) => p.origin === "builtin").length, external: plugins.filter((p) => p.origin !== "builtin").length };
 
   async function setEnabled(id: string, enabled: boolean) {
@@ -63,6 +68,26 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
       await refresh();
     } finally {
       setBusy(false);
+    }
+  }
+  function closeUninstall() {
+    if (!uninstallPending.current) setUninstall(null);
+  }
+  async function submitUninstall() {
+    if (!uninstall || uninstallPending.current) return;
+    uninstallPending.current = true;
+    setUninstalling(true);
+    setUninstallError(null);
+    try {
+      await engine.call("plugins.uninstall", { id: uninstall.id, eraseData: uninstall.erase }, { write: true });
+      setUninstall(null);
+      setSelectedId(null);
+      await refresh();
+    } catch (e) {
+      setUninstallError(e instanceof Error ? e.message : String(e));
+    } finally {
+      uninstallPending.current = false;
+      setUninstalling(false);
     }
   }
   /** 依赖它的、当前启用的插件（传递闭包）。 */
@@ -85,6 +110,26 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
     else void setEnabled(p.id, false);
   };
 
+  function renderPluginList(status: Filter) {
+    const rows = status === filter ? visible : visibleFor(status);
+    const selected = rows.find((p) => p.id === selectedId) ?? rows[0];
+    return (
+      <div className="hu-resource-list shell-system-resource-list">
+        {rows.map((p) => (
+          <button key={p.id} type="button" className={`shell-plugin-list-row ${p.id === selected?.id ? "active" : ""}`} data-testid="plugin-row" data-plugin={p.id} onClick={() => setSelectedId(p.id)}>
+            <span className="shell-plugin-mini-icon">{icons[p.id] ?? <Blocks size={17} aria-hidden />}</span>
+            <span className="hu-flex-fill">
+              <strong>{p.title}</strong>
+              <small>{p.id}</small>
+            </span>
+            <span className={`shell-tiny-status ${p.state === "active" ? "on" : p.state === "failed" ? "failed" : ""}`} aria-label={t.plugins.states[p.state]} />
+          </button>
+        ))}
+        {rows.length === 0 ? <EmptyState icon={origin === "builtin" ? ShieldCheck : PackageOpen} title={query ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "此筛选下没有插件"} /> : null}
+      </div>
+    );
+  }
+
   return (
     <div className="hu-module-layout shell-system-layout shell-plugin-v3" data-testid="plugin-center">
       <aside className="hu-resource-pane">
@@ -103,19 +148,22 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
         <div className="hu-system-pane-search">
           <SearchBox value={query} onChange={setQuery} placeholder={origin === "builtin" ? "搜索内置功能…" : "搜索外部扩展…"} />
         </div>
-        <div className="hu-resource-list shell-system-resource-list">
-          {visible.map((p) => (
-            <button key={p.id} type="button" className={`shell-plugin-list-row ${p.id === current?.id ? "active" : ""}`} data-testid="plugin-row" data-plugin={p.id} onClick={() => setSelectedId(p.id)}>
-              <span className="shell-plugin-mini-icon">{icons[p.id] ?? <Blocks size={17} aria-hidden />}</span>
-              <span className="hu-flex-fill">
-                <strong>{p.title}</strong>
-                <small>{p.id}</small>
-              </span>
-              <span className={`shell-tiny-status ${p.state === "active" ? "on" : p.state === "failed" ? "failed" : ""}`} aria-label={t.plugins.states[p.state]} />
-            </button>
-          ))}
-          {visible.length === 0 ? <EmptyState icon={origin === "builtin" ? ShieldCheck : PackageOpen} title={query ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "此筛选下没有插件"} /> : null}
-        </div>
+        {installedSection ? (
+          <SwipeCategoryBar<Filter>
+            label="状态筛选"
+            barClassName="shell-plugin-filter-row"
+            value={filter}
+            onChange={setFilter}
+            categories={[
+              { value: "all", label: "全部" },
+              { value: "enabled", label: "已启用" },
+              { value: "disabled", label: "已停用" },
+            ]}
+            renderPanel={renderPluginList}
+          />
+        ) : (
+          renderPluginList(filter)
+        )}
         <div className="shell-resource-footer">
           <ShieldCheck size={13} aria-hidden />
           <span>{origin === "builtin" ? "随应用交付 · 可停用，不可卸载" : "独立安装 · 可停用与卸载"}</span>
@@ -250,21 +298,9 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                     </>
                   ) : (
                     <>
-                      <div className="shell-plugin-filter-row">
-                        <SwipeCategoryBar<Filter>
-                          label="状态筛选"
-                          value={filter}
-                          onChange={setFilter}
-                          categories={[
-                            { value: "all", label: "全部" },
-                            { value: "enabled", label: "已启用" },
-                            { value: "disabled", label: "已停用" },
-                          ]}
-                        />
-                        <span className="small muted">
-                          {origin === "builtin" ? "内置功能" : "外部扩展"} · {visible.length} 项
-                        </span>
-                      </div>
+                      <p className="small muted">
+                        {origin === "builtin" ? "内置功能" : "外部扩展"} · {visible.length} 项
+                      </p>
                       {current ? (
                         <article className="shell-plugin-detail hu-card" data-testid="plugin-detail">
                           <div className="hu-plugin-detail-top">
@@ -302,7 +338,15 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                                 <Lock size={13} aria-hidden /> 内置功能不可卸载
                               </span>
                             ) : (
-                              <Button variant="danger" data-testid="plugin-uninstall" onClick={() => setUninstall({ id: current.id, title: current.title, erase: false })}>
+                              <Button
+                                variant="danger"
+                                data-testid="plugin-uninstall"
+                                disabled={uninstalling}
+                                onClick={() => {
+                                  setUninstallError(null);
+                                  setUninstall({ id: current.id, title: current.title, erase: false });
+                                }}
+                              >
                                 卸载扩展
                               </Button>
                             )}
@@ -402,39 +446,31 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
           open
           title={`卸载「${uninstall.title}」？`}
           description="扩展包会被删除；它保存的数据默认保留，重新安装后可继续使用。"
-          error={error}
+          error={uninstallError}
+          busy={uninstalling}
           testId="plugin-uninstall-dialog"
           initialFocusRef={cancelUninstall}
-          onClose={() => setUninstall(null)}
+          onClose={closeUninstall}
           actions={
             <>
-              <Button ref={cancelUninstall} onClick={() => setUninstall(null)}>
+              <Button ref={cancelUninstall} disabled={uninstalling} onClick={closeUninstall}>
                 取消
               </Button>
-              <Button
-                variant="danger"
-                data-testid="plugin-uninstall-confirm"
-                onClick={() =>
-                  void (async () => {
-                    setError(null);
-                    try {
-                      await engine.call("plugins.uninstall", { id: uninstall.id, eraseData: uninstall.erase }, { write: true });
-                      setUninstall(null);
-                      setSelectedId(null);
-                      await refresh();
-                    } catch (e) {
-                      setError(e instanceof Error ? e.message : String(e));
-                    }
-                  })()
-                }
-              >
+              <Button variant="danger" data-testid="plugin-uninstall-confirm" loading={uninstalling} onClick={() => void submitUninstall()}>
                 卸载
               </Button>
             </>
           }
         >
           <label className="shell-knowledge-inline-check">
-            <input type="checkbox" checked={uninstall.erase} onChange={(e) => setUninstall({ ...uninstall, erase: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={uninstall.erase}
+              disabled={uninstalling}
+              onChange={(e) => {
+                if (!uninstallPending.current) setUninstall({ ...uninstall, erase: e.target.checked });
+              }}
+            />
             同时擦除扩展数据（不可恢复）
           </label>
         </Dialog>

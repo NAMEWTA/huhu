@@ -65,6 +65,7 @@ function Filter({ label, options, value, onChange }: { label: string; options: C
       <Dialog
         open={draft !== null}
         title={`按${label}筛选`}
+        dismissOnBackdrop
         onClose={close}
         returnFocusRef={trigger}
         actions={

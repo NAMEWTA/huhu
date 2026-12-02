@@ -31,12 +31,24 @@ function EditorField({ label, children }: { label: string; children: (id: string
 }
 
 const initialTags = (host: Host | null) => host?.tags.join("，") ?? "";
+const draftFields = ["port", "tags", "outboundProxy", "connectTimeoutSec", "keepaliveIntervalSec", "keepaliveCountMax"] as const;
+export type HostCreateDraft = {
+  identity: { name: string; host: string; port: number; user: string };
+  groupId: string;
+  authKind: AuthKind;
+  jump: string;
+  routeDisabled: boolean;
+  useJump: boolean;
+  fields: Partial<Record<(typeof draftFields)[number], string>>;
+};
 
 export function HostEditorDialog({
   editing: original,
   hosts,
   directory,
   routeMode = "address",
+  createDraft,
+  onKeepDraft,
   onClose,
   onSaved,
   onTemporary,
@@ -45,12 +57,14 @@ export function HostEditorDialog({
   hosts: readonly Host[];
   directory: z.output<typeof DirectoryView> | undefined;
   routeMode?: "address" | "parent" | "remove" | "direct";
+  createDraft?: HostCreateDraft | undefined;
+  onKeepDraft?(draft: HostCreateDraft): void;
   onClose(): void;
   onSaved(hostId: string, connect: boolean, warning?: string): Promise<void>;
   onTemporary(input: ConfigureHost, password: string | undefined): Promise<void>;
 }) {
   const [editing, setEditing] = useState(original);
-  const [groupId, setGroupId] = useState(directory?.hosts.find(({ hostId }) => hostId === editing?.id)?.groupId ?? "");
+  const [groupId, setGroupId] = useState(createDraft?.groupId ?? directory?.hosts.find(({ hostId }) => hostId === editing?.id)?.groupId ?? "");
   const [versionConflict, setVersionConflict] = useState(false);
   const [visiblePassword, setVisiblePassword] = useState(false);
   const routeControl = useRef<HTMLInputElement>(null);
@@ -72,14 +86,15 @@ export function HostEditorDialog({
   const [confirmation, setConfirmation] = useState<{ impact: Omit<HostRouteImpact, "revision">; previewRevision?: string; input: ConfigureHost; connect: boolean }>();
   const [editingHop, setEditingHop] = useState<{ host: Host; mode: "address" | "parent" | "remove" | "direct" }>();
   const [staleTest, setStaleTest] = useState(false);
-  const [authKind, setAuthKind] = useState<AuthKind>(editing?.auth.kind ?? defaultAuthKind);
+  const [authKind, setAuthKind] = useState<AuthKind>(createDraft?.authKind ?? editing?.auth.kind ?? defaultAuthKind);
   const [keyId, setKeyId] = useState(editing?.keyId ?? "");
   const [values, setValues] = useState<Partial<Record<Purpose, string>>>({});
   const [cleared, setCleared] = useState<Partial<Record<Purpose, boolean>>>({});
-  const [jump, setJump] = useState(routeMode === "remove" ? "" : (editing?.jumpHostIds[0] ?? ""));
-  const [routeDisabled, setRouteDisabled] = useState(Boolean(routeMode === "direct" ? jump : editing?.routeDisabled && jump));
-  const [useJump, setUseJump] = useState(Boolean(jump && !routeDisabled));
-  const [identity, setIdentity] = useState({ name: editing?.name ?? "", host: editing?.host ?? "", port: editing?.port ?? 22, user: editing?.user ?? "" });
+  const [jump, setJump] = useState(createDraft?.jump ?? (routeMode === "remove" ? "" : (editing?.jumpHostIds[0] ?? "")));
+  const [routeDisabled, setRouteDisabled] = useState(createDraft?.routeDisabled ?? Boolean(routeMode === "direct" ? jump : editing?.routeDisabled && jump));
+  const [useJump, setUseJump] = useState(createDraft?.useJump ?? Boolean(jump && !routeDisabled));
+  const [identity, setIdentity] = useState(createDraft?.identity ?? { name: editing?.name ?? "", host: editing?.host ?? "", port: editing?.port ?? 22, user: editing?.user ?? "" });
+  const fields = useRef({ ...createDraft?.fields });
   const originalProxy = editing?.outboundProxy?.mode === "profile" ? editing.outboundProxy.profileId : (editing?.outboundProxy?.mode ?? "inherit");
   const draftRun = useRef<AbortController | null>(null);
   const [testing, setTesting] = useState(false);
@@ -126,6 +141,7 @@ export function HostEditorDialog({
   function close() {
     if (working.current || picking.current) return;
     clearTest();
+    onKeepDraft?.({ identity, groupId, authKind, jump, routeDisabled, useJump, fields: fields.current });
     onClose();
   }
 
@@ -360,7 +376,9 @@ export function HostEditorDialog({
         <div className="ssh-host-endpoint-fields">
           <EditorField label={t.address}>{(id) => <input id={id} name="host" required value={identity.host} onChange={(event) => setIdentity({ ...identity, host: event.currentTarget.value })} />}</EditorField>
           <EditorField label={t.port}>
-            {(id) => <input id={id} name="port" type="number" min={1} max={65535} required defaultValue={identity.port} onChange={(event) => setIdentity({ ...identity, port: event.currentTarget.valueAsNumber })} />}
+            {(id) => (
+              <input id={id} name="port" type="number" min={1} max={65535} required defaultValue={createDraft?.fields.port ?? identity.port} onChange={(event) => setIdentity({ ...identity, port: event.currentTarget.valueAsNumber })} />
+            )}
           </EditorField>
         </div>
         <EditorField label={t.user}>{(id) => <input id={id} name="user" autoComplete="username" required value={identity.user} onChange={(event) => setIdentity({ ...identity, user: event.currentTarget.value })} />}</EditorField>
@@ -660,11 +678,11 @@ export function HostEditorDialog({
         </EditorField>
       )}
       <EditorField label="终端类型">{(id) => <input id={id} value="xterm-256color" readOnly />}</EditorField>
-      <EditorField label="标签">{(id) => <input id={id} name="tags" placeholder="用逗号分隔" defaultValue={initialTags(editing)} />}</EditorField>
+      <EditorField label="标签">{(id) => <input id={id} name="tags" placeholder="用逗号分隔" defaultValue={createDraft?.fields.tags ?? initialTags(editing)} />}</EditorField>
       {desktop ? (
         <EditorField label="首段出站代理">
           {(id) => (
-            <select id={id} name="outboundProxy" defaultValue={originalProxy}>
+            <select id={id} name="outboundProxy" defaultValue={createDraft?.fields.outboundProxy ?? originalProxy}>
               <option value="inherit">沿用 Vault 默认</option>
               <option value="direct">直接连接首段</option>
               {editing?.outboundProxy?.mode === "profile" && !proxies.data?.profiles.some(({ id }) => id === originalProxy) ? <option value={originalProxy}>原代理配置不可用</option> : null}
@@ -678,9 +696,15 @@ export function HostEditorDialog({
         </EditorField>
       ) : null}
       <div className="hu-field-grid">
-        <EditorField label="连接超时（秒）">{(id) => <input id={id} name="connectTimeoutSec" type="number" min={1} max={300} step="any" placeholder="使用库内默认值" defaultValue={editing?.connectTimeoutSec} />}</EditorField>
-        <EditorField label="协议保活间隔（秒）">{(id) => <input id={id} name="keepaliveIntervalSec" type="number" min={0} max={3600} placeholder="使用库内默认值" defaultValue={editing?.keepaliveIntervalSec} />}</EditorField>
-        <EditorField label="协议保活最大次数">{(id) => <input id={id} name="keepaliveCountMax" type="number" min={0} max={1000} placeholder="使用库内默认值" defaultValue={editing?.keepaliveCountMax} />}</EditorField>
+        <EditorField label="连接超时（秒）">
+          {(id) => <input id={id} name="connectTimeoutSec" type="number" min={1} max={300} step="any" placeholder="使用库内默认值" defaultValue={createDraft?.fields.connectTimeoutSec ?? editing?.connectTimeoutSec} />}
+        </EditorField>
+        <EditorField label="协议保活间隔（秒）">
+          {(id) => <input id={id} name="keepaliveIntervalSec" type="number" min={0} max={3600} placeholder="使用库内默认值" defaultValue={createDraft?.fields.keepaliveIntervalSec ?? editing?.keepaliveIntervalSec} />}
+        </EditorField>
+        <EditorField label="协议保活最大次数">
+          {(id) => <input id={id} name="keepaliveCountMax" type="number" min={0} max={1000} placeholder="使用库内默认值" defaultValue={createDraft?.fields.keepaliveCountMax ?? editing?.keepaliveCountMax} />}
+        </EditorField>
       </div>
     </fieldset>
   );
@@ -689,10 +713,18 @@ export function HostEditorDialog({
       <FormDialog
         open
         title={editing ? "编辑主机" : "新建主机"}
+        dismissOnBackdrop={!editing}
         className="ssh-host-editor"
         {...(routeMode !== "address" && { initialFocusRef: routeControl })}
         testId="ssh-host-dialog"
         onClose={close}
+        onChange={(event) => {
+          if (!onKeepDraft) return;
+          const field = event.target;
+          if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
+          const name = draftFields.find((key) => key === field.name);
+          if (name) fields.current[name] = field.value;
+        }}
         onSubmit={save}
         main={main}
         aside={aside}

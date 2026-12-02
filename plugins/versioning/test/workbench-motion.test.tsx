@@ -5,14 +5,27 @@ import { MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VersioningModule } from "../src/ui/VersioningModule.js";
+import { GitAuthPanel } from "../src/ui/sync/GitAuthPanel.js";
+import { ConflictView } from "../src/ui/conflicts/ConflictView.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const data = vi.hoisted(() => new Map<string, unknown>());
-const call = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
+const call = vi.hoisted(() => vi.fn(async (_capability: string, _input: unknown): Promise<unknown> => ({ ok: true })));
+const CapabilityError = vi.hoisted(
+  () =>
+    class extends Error {
+      constructor(
+        readonly code: string,
+        message: string,
+      ) {
+        super(message);
+      }
+    },
+);
 vi.mock("@huhu/workbench", () => ({
-  CapabilityError: class CapabilityError extends Error {},
+  CapabilityError,
   useEngine: () => ({ vaultId: "fixture", call }),
   useQueryClient: () => ({ invalidateQueries: async () => undefined }),
   useCapability: (name: string) => ({ data: data.get(name), refetch: async () => undefined }),
@@ -23,7 +36,8 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
   data.clear();
-  call.mockClear();
+  call.mockReset();
+  call.mockResolvedValue({ ok: true });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
@@ -55,6 +69,10 @@ const mount = () =>
     ),
   );
 const unit = { path: "draft.md", kind: "blocks", blocks: 1 };
+const button = (label: string, within: ParentNode = container) => [...within.querySelectorAll("button")].find((item) => item.textContent?.trim() === label)!;
+const clickButton = (element: HTMLButtonElement) => act(async () => element.click());
+const dialog = () => container.querySelector<HTMLDialogElement>("dialog[open]")!;
+const render = (node: ReactNode) => act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
 
 test("版本历史与 Git、同步切换即时落位，历史草稿和冲突手工编辑保持同一节点", async () => {
   data.set("sync.get", { remote: "fixture" });
@@ -108,4 +126,54 @@ test("冲突选择删除文件时应用前先确认，取消保留选择且不�
   expect(container.querySelector("dialog[open]")).toBeNull();
   expect(container.querySelector('[data-testid="whole-pick-theirs"]')?.getAttribute("aria-checked")).toBe("true");
   expect(call).not.toHaveBeenCalled();
+});
+
+test.each(["查询刷新", "远端切换", "写入冲突"])("Git 清除认证因%s失效，只有重新确认才可提交最新修订", async (change) => {
+  let remote = "https://git.example/first";
+  data.set("sync.auth.get", { state: "configured", revision: "rev-1" });
+  const rerender = () => render(<GitAuthPanel remote={remote} readOnly={false} />);
+  await rerender();
+  await clickButton(button("清除认证"));
+  const confirm = () => button("清除认证", dialog());
+  if (change === "写入冲突") {
+    call.mockRejectedValueOnce(new CapabilityError("VERSION_CONFLICT", "凭据已更新"));
+    await clickButton(confirm());
+    expect(call).toHaveBeenCalledExactlyOnceWith("sync.auth.configure", { remote, expectedRevision: "rev-1", credential: { action: "clear" } }, { write: true });
+  }
+  if (change === "远端切换") remote = "https://git.example/second";
+  else data.set("sync.auth.get", { state: "configured", revision: "rev-2" });
+  await rerender();
+  expect(dialog().textContent).toContain("重新确认");
+  expect(confirm().disabled).toBe(true);
+  await clickButton(confirm());
+  expect(call).toHaveBeenCalledTimes(change === "写入冲突" ? 1 : 0);
+  await clickButton(button("取消", dialog()));
+  await clickButton(button("清除认证"));
+  await clickButton(confirm());
+  expect(call).toHaveBeenLastCalledWith("sync.auth.configure", { remote, expectedRevision: change === "远端切换" ? "rev-1" : "rev-2", credential: { action: "clear" } }, { write: true });
+});
+
+test.each(["VERSION_CONFLICT", "INTERNAL"])("会话 A 的晚到 %s 不影响会话 B 的删除确认", async (code) => {
+  const useSession = (id: string) => data.set("conflicts.list", { conflict: { id, files: [{ ...unit, kind: "whole", blocks: 0 }] } });
+  useSession("A");
+  data.set("conflicts.read", { path: "draft.md", kind: "whole", ours: { exists: true, preview: "本地" }, theirs: { exists: false } });
+  let reject!: (reason: unknown) => void;
+  call.mockReturnValueOnce(new Promise<unknown>((_resolve, fail) => (reject = fail)));
+  const rerender = () => render(<ConflictView onBack={() => {}} />);
+  await rerender();
+  await click("whole-pick-theirs");
+  await click("conflict-apply");
+  await clickButton(button("删除并同步", dialog()));
+  useSession("B");
+  await rerender();
+  await act(async () => reject(new CapabilityError(code, "A 的旧错误")));
+  expect(container.querySelector('[data-testid="conflict-message"]')).toBeNull();
+  await click("whole-pick-theirs");
+  await click("conflict-apply");
+  expect(button("删除并同步", dialog()).disabled).toBe(false);
+  await clickButton(button("删除并同步", dialog()));
+  expect(call.mock.calls.map(([, input]) => input)).toEqual([
+    { sessionId: "A", resolutions: [{ path: "draft.md", whole: "delete" }] },
+    { sessionId: "B", resolutions: [{ path: "draft.md", whole: "delete" }] },
+  ]);
 });

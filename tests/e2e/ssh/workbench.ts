@@ -14,6 +14,7 @@ export async function localWebLink(page: Page) {
   await share.getByRole("button", { name: "启动分享" }).click();
   await expect(share.getByText("运行中", { exact: true })).toBeVisible();
   await share.getByRole("button", { name: "创建邀请" }).click();
+  await page.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
   const invite = page.getByRole("dialog", { name: "Web 邀请链接" });
   const link = await invite.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
   if (new URL(link).hostname !== "127.0.0.1") throw new Error("Web 测试需要回环地址");

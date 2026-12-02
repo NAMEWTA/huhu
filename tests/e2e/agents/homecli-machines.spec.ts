@@ -221,7 +221,7 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
         .click();
       if (name === "box") await workbench.getByRole("button", { name: "历史", exact: true }).click();
       const history = workbench.getByRole("region", { name: "目标机会话历史" });
-      await expect(history.getByRole("group", { name: "历史提供方" }).getByRole("button")).toHaveText(["全部", "Claude Code", "Codex", "Pi", "Antigravity (agy)"]);
+      await expect(history.getByRole("tablist", { name: "历史提供方" }).getByRole("tab")).toHaveText(["全部", "Claude Code", "Codex", "Pi", "Antigravity (agy)"]);
       const row = history.getByTestId("history-item").filter({ hasText: `host-${name} 原句` });
       await row.getByRole("button").click();
       await expect(history.getByTestId("transcript-message").first()).toContainText(`host-${name} 原句`);

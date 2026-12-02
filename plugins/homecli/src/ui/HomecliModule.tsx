@@ -121,6 +121,19 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const writeReceipt = useRef<Promise<boolean> | null>(null);
   const navigation = useRef(0);
   const [spaceForm, setSpaceForm] = useState<{ discovered?: { spaceId: string; agentId: string; root: string | null }; id?: string; revision?: number; name: string; folder: string; machine?: MachineStatus } | null>(null);
+  const newSpaceDrafts = useRef(new Map<string | undefined, { name: string; folder: string }>());
+  const openNewSpace = useCallback((machine?: MachineStatus) => {
+    const draft = newSpaceDrafts.current.get(machine?.id) ?? { name: "", folder: "" };
+    setSpaceForm({ ...draft, ...(machine && { machine }) });
+  }, []);
+  function closeSpaceForm() {
+    if (savingSpace.current) return;
+    if (spaceForm && !spaceForm.id && !spaceForm.discovered) {
+      newSpaceDrafts.current.set(spaceForm.machine?.id, { name: spaceForm.name, folder: spaceForm.folder });
+    }
+    setSpaceForm(null);
+    setSpaceError(null);
+  }
   const [requestSpaceClose, setRequestSpaceClose] = useState<string>();
   const [worktreeSpace, setWorktreeSpace] = useState<string>();
   const [renamingPane, setRenamingPane] = useState<{ id: string; name: string }>();
@@ -229,11 +242,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       event.stopPropagation();
       if (key === "k") setPalette("search");
       else if (key === "p") setPalette("commands");
-      else setSpaceForm({ name: "", folder: "", ...(remote && machine && { machine }) });
+      else openNewSpace(remote ? machine : undefined);
     };
     window.addEventListener("keydown", key, { capture: true });
     return () => window.removeEventListener("keydown", key, { capture: true });
-  }, [workspaceActive, remote, machine]);
+  }, [workspaceActive, remote, machine, openNewSpace]);
   const view = workspace.data;
   const recovery = space ? recoveries[space.id] : null;
   const inSpace = space ? selections[space.id] : null;
@@ -1007,7 +1020,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }, [requestSpaceClose, space?.id, remote, editable]);
 
   const quickActions: WorkbenchCommand[] = [
-    { id: "new-space", label: "新建 Space", run: () => (remote && machine ? setSpaceForm({ machine, name: "", folder: "" }) : setSpaceForm({ name: "", folder: "" })) },
+    { id: "new-space", label: "新建 Space", run: () => openNewSpace(remote ? machine : undefined) },
     ...(toolSpace
       ? [
           { id: "files", label: "工作区文件", run: () => setAux("files") },
@@ -1115,7 +1128,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 localKeep={hosts.data?.local?.keepsRunningAfterLogout}
                 desktop={desktop}
                 writable={localWritable}
-                onNew={(machine) => setSpaceForm({ name: "", folder: "", ...(machine && { machine }) })}
+                onNew={openNewSpace}
                 onDerived={openSpace}
                 onMachineTerminal={setTemplate}
                 onChanged={() => void hosts.refetch()}
@@ -1573,15 +1586,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           <Dialog
             open
             title={spaceForm.discovered ? "保存为常用 Space" : spaceForm.id ? "编辑 Space" : "新建 Space"}
+            dismissOnBackdrop={!spaceForm.id && !spaceForm.discovered}
+            busy={isSavingSpace}
             description="为 homecli 选择工作目录。这里不会创建或删除磁盘文件。"
             error={spaceError}
             testId="space-dialog"
-            onClose={() => {
-              if (!savingSpace.current) {
-                setSpaceForm(null);
-                setSpaceError(null);
-              }
-            }}
+            onClose={closeSpaceForm}
             actions={
               <>
                 {spaceForm.id && space?.id === spaceForm.id && (
@@ -1596,7 +1606,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     删除 Space 配置
                   </Button>
                 )}
-                <Button disabled={isSavingSpace} onClick={() => (setSpaceForm(null), setSpaceError(null))}>
+                <Button disabled={isSavingSpace} onClick={closeSpaceForm}>
                   取消
                 </Button>
                 <Button
@@ -1648,6 +1658,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                               { name: spaceForm.name.trim(), root: spaceForm.folder.trim(), ...(spaceForm.id && { id: spaceForm.id, expectedRevision: spaceForm.revision ?? 0 }) },
                               { write: true },
                             );
+                        if (!spaceForm.id) newSpaceDrafts.current.delete(spaceForm.machine?.id);
                         setSpaceForm(null);
                         if (spaceForm.machine) selectTarget(created);
                         else selectSpace(created.id);

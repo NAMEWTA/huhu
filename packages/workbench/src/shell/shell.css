@@ -1953,11 +1953,20 @@
   .shell-tiny-status.failed {
     background: var(--danger);
   }
-  .shell-plugin-filter-row {
+  .shell-plugin-filter-row .hu-swipe-tab {
+    padding-inline: 0;
+  }
+  .hu-focus-mode .shell-plugin-v3:has(.shell-plugin-filter-row) {
+    flex-direction: column;
+  }
+  .hu-focus-mode .shell-plugin-v3:has(.shell-plugin-filter-row) > .hu-resource-pane {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 17px;
+    width: auto;
+    flex: none;
+  }
+  .hu-focus-mode .shell-plugin-v3 > .hu-resource-pane:has(.shell-plugin-filter-row) > :not(.hu-swipe-categories),
+  .hu-focus-mode .shell-plugin-v3 > .hu-resource-pane > .hu-swipe-categories > .hu-swipe-viewport {
+    display: none;
   }
   .hu-plugin-detail-top {
     display: flex;
@@ -2669,12 +2678,6 @@
   @media (max-width: 760px) {
     .hu-plugin-detail-actions {
       padding: 0 16px 16px;
-    }
-  }
-  @media (max-width: 760px) {
-    .shell-plugin-filter-row {
-      gap: 9px;
-      flex-wrap: wrap;
     }
   }
   @media (max-width: 760px) {
