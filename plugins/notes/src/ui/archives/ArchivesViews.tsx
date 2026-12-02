@@ -2,7 +2,7 @@ import { SystemDeleteDialog } from "@huhu/workbench";
 import { replaceBody, splitDocument } from "@huhu/vault/markdown";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import type { ArchiveDetailDto, ArchiveDto, ArchiveFieldDef, ArchiveTypeDto } from "@huhu/contracts";
-import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, IconButton, SearchBox, type DataTableColumn } from "@huhu/ui";
+import { Badge, Banner, Button, Dialog, EmptyState, Field, IconButton, SearchBox, SwipeActionRow } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient, useReferenceIndex } from "@huhu/workbench";
 import { ArrowUpRight, FilePlus2, FileText, Folder, MoreHorizontal, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
@@ -108,7 +108,21 @@ export function ArchivesHome({ onOpenType }: { onOpenType(path: string): void })
 }
 
 // ---------------------------------------------------------------- 类型视图
-export function ArchiveTypeView({ path, onOpenArchive, onOpenHome }: { path: string; onOpenArchive(path: string): void; onOpenHome(): void }) {
+export function ArchiveTypeView({
+  path,
+  activePath = null,
+  onOpenArchive,
+  onOpenHome,
+  onArchiveRemoved,
+}: {
+  path: string;
+  /** The record currently open beside (or over) this list; its row is marked. */
+  activePath?: string | null;
+  onOpenArchive(path: string): void;
+  onOpenHome(): void;
+  /** A record was moved to the system trash from its row. */
+  onArchiveRemoved?(path: string): void;
+}) {
   const call = useArchiveCall();
   const types = useCapability<ArchiveTypeDto[]>("archives.types.list", {});
   const [query, setQuery] = useState("");
@@ -120,6 +134,26 @@ export function ArchiveTypeView({ path, onOpenArchive, onOpenHome }: { path: str
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const close = () => (setDialog(null), setError(null), setName(""));
+  // 07 → 13: a row asks for the confirmation, and only the "removed" receipt lets it collapse.
+  const [deleting, setDeleting] = useState<ArchiveDto | null>(null);
+  /** Rows whose receipt arrived: they leave the list data at once, and stay in the DOM only while they collapse. */
+  const [collapsing, setCollapsing] = useState<ReadonlySet<string>>(new Set());
+  /** Removed on the business side, until the refreshed list no longer returns them. */
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const listRef = useRef<HTMLDivElement>(null);
+  const lastIndex = useRef(0);
+  useEffect(() => {
+    if (removed.size === 0 || !rows.data) return;
+    const present = new Set(rows.data.map((row) => row.path));
+    const still = [...removed].filter((removedPath) => present.has(removedPath));
+    if (still.length !== removed.size) setRemoved(new Set(still));
+  }, [rows.data, removed]);
+  const visible = (rows.data ?? []).filter((row) => !removed.has(row.path) || collapsing.has(row.path));
+  /** After the row is gone focus goes to its neighbour, never to the page. */
+  const focusNeighbour = () => {
+    const faces = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-testid="archive-row"]') ?? []);
+    (faces[Math.min(lastIndex.current, faces.length - 1)] ?? listRef.current?.closest("section")?.querySelector<HTMLElement>("input[type=search], input"))?.focus({ preventScroll: true });
+  };
   if (types.data && !type)
     return (
       <section className="notes-document-area notes-archive-view">
@@ -127,21 +161,6 @@ export function ArchiveTypeView({ path, onOpenArchive, onOpenHome }: { path: str
       </section>
     );
   const defs: ArchiveFieldDef[] = type?.fields ?? [];
-  const columns: DataTableColumn<ArchiveDto>[] = [
-    {
-      id: "name",
-      header: a.columnName,
-      width: 220,
-      cell: (r) => (
-        <>
-          <strong>{r.name}</strong>
-          {r.encodingIssue ? <small className="hu-field-error"> {r.encodingIssue.message}</small> : null}
-        </>
-      ),
-    },
-    ...defs.map((f): DataTableColumn<ArchiveDto> => ({ id: `f:${f.name}`, header: f.name, cell: (r) => <FieldCell row={r} field={f} /> })),
-    { id: "updatedAt", header: a.columnUpdated, width: 160, cell: (r) => <span className="muted">{r.updatedAt.replace("T", " ").replace("Z", "")}</span> },
-  ];
   const Icon = archiveIcon(type?.icon ?? "folder");
   const run = async (fn: () => Promise<unknown>) => {
     try {
@@ -197,16 +216,62 @@ export function ArchiveTypeView({ path, onOpenArchive, onOpenHome }: { path: str
           />
         </div>
       ) : null}
-      <DataTable
-        label={a.homeTitle}
-        columns={columns}
-        rows={rows.data ?? []}
-        rowKey={(r) => r.path}
-        rowTestId="archive-row"
-        onOpen={(r) => onOpenArchive(r.path)}
-        onSelect={(r) => onOpenArchive(r.path)}
-        empty={<EmptyState icon={Folder} title={a.noArchives} />}
-      />
+      <div ref={listRef} className="notes-archive-rows" role="list" aria-label={a.homeTitle}>
+        {visible.map((r) => (
+          <SwipeActionRow
+            key={r.path}
+            role="listitem"
+            className="notes-archive-swipe"
+            label={r.name}
+            collapsing={collapsing.has(r.path)}
+            onCollapsed={() => {
+              setCollapsing((current) => {
+                const next = new Set(current);
+                next.delete(r.path);
+                return next;
+              });
+              requestAnimationFrame(focusNeighbour);
+            }}
+            onDelete={() => {
+              lastIndex.current = Math.max(
+                0,
+                visible.findIndex((row) => row.path === r.path),
+              );
+              setDeleting(r);
+            }}
+          >
+            <button type="button" className="notes-archive-row" data-testid="archive-row" aria-current={r.path === activePath ? "true" : undefined} onClick={() => onOpenArchive(r.path)}>
+              <span className="notes-archive-row-name">
+                <strong>{r.name}</strong>
+                {r.encodingIssue ? <small className="hu-field-error"> {r.encodingIssue.message}</small> : null}
+              </span>
+              <span className="notes-archive-row-fields">
+                {defs.map((f) => (
+                  <FieldCell key={f.name} row={r} field={f} />
+                ))}
+              </span>
+              <time className="muted" dateTime={r.updatedAt}>
+                {r.updatedAt.replace("T", " ").replace("Z", "")}
+              </time>
+            </button>
+          </SwipeActionRow>
+        ))}
+        {visible.length === 0 && !rows.isLoading ? <EmptyState icon={Folder} title={a.noArchives} /> : null}
+      </div>
+      {deleting ? (
+        <SystemDeleteDialog
+          capability="archives.delete"
+          entries={[{ path: deleting.path, input: { path: deleting.path } }]}
+          onClose={() => setDeleting(null)}
+          onRemoved={() => {
+            const gone = deleting.path;
+            setRemoved((current) => new Set(current).add(gone));
+            setCollapsing((current) => new Set(current).add(gone));
+            onArchiveRemoved?.(gone);
+          }}
+          confirmTestId="archive-row-delete-confirm"
+        />
+      ) : null}
       {dialog === "new" ? (
         <Dialog
           open
@@ -268,10 +333,10 @@ export function ArchiveTypeView({ path, onOpenArchive, onOpenHome }: { path: str
 function FieldCell({ row, field }: { row: ArchiveDto; field: ArchiveFieldDef }) {
   const v = row.fields[field.name];
   const bad = row.invalidFields.find((x) => x.name === field.name);
-  if (v === undefined || v === "") return <span className="muted">—</span>;
+  if (v === undefined || v === "") return null;
   return (
     <span className={bad ? "notes-archive-invalid" : undefined} title={bad?.reason}>
-      {String(v)}
+      <span className="muted">{field.name}</span> {String(v)}
     </span>
   );
 }
@@ -332,7 +397,7 @@ export function ArchiveView({
   if (!d) return <p>{a.loading}</p>;
   if (d.encodingIssue)
     return (
-      <section className="notes-document-area notes-archive-view" data-testid="archive-view">
+      <section className="notes-document-area notes-archive-view" data-testid="archive-view" tabIndex={-1} data-detail-focus>
         <button type="button" className="notes-archive-crumb" onClick={() => onOpenType(d.type)}>
           {folderName(d.type)}
         </button>
@@ -382,7 +447,7 @@ export function ArchiveView({
   const defs = type?.fields ?? [];
   const draft = snapshot.draft;
   return (
-    <section className="notes-document-area notes-archive-view" data-testid="archive-view">
+    <section className="notes-document-area notes-archive-view" data-testid="archive-view" tabIndex={-1} data-detail-focus>
       <header className="notes-archive-head">
         <div>
           <button type="button" className="notes-archive-crumb" onClick={() => onOpenType(d.type)} data-testid="archive-category-link">

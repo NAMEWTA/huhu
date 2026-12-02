@@ -1,0 +1,291 @@
+// @vitest-environment jsdom
+import { MotionProvider } from "@huhu/ui";
+import { EngineProvider } from "@huhu/workbench";
+import { createRequire } from "node:module";
+import { setTimeout as delay } from "node:timers/promises";
+import { URL as FileURL } from "node:url";
+import { act, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
+import { NoteInspector, type InspectorTab } from "../src/ui/NoteInspector.js";
+import { HtmlView } from "../src/ui/viewers/HtmlPreview.js";
+
+// The comments host, the source list and the text editor are other surfaces with their own tests.
+vi.mock("../src/ui/comments/CommentsHost.js", () => ({ CommentsHost: () => <div data-testid="comments-host" /> }));
+vi.mock("../src/ui/KnowledgeSources.js", () => ({ KnowledgeSources: () => <div data-testid="sources-host" /> }));
+vi.mock("../src/ui/viewers/TextFileView.js", () => ({
+  TextFileView: ({ toolbarLead }: { toolbarLead?: ReactNode }) => (
+    <div data-testid="file-text-view">
+      {toolbarLead}
+      <textarea data-testid="source-editor" />
+    </div>
+  ),
+}));
+const session = { flush: vi.fn(async () => true) };
+vi.mock("../src/ui/documents/useDocumentSession.js", () => ({ useDocumentSession: () => ({ session, snap: { baseVersion: "v1", hasUnsaved: false, loaded: true } }) }));
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+const ok = (data: unknown) => Response.json({ ok: true, data });
+type Call = { capability: string; input: Record<string, unknown> };
+let root: ReturnType<typeof createRoot>;
+let container: HTMLDivElement;
+let calls: Call[];
+let handlers: Record<string, (input: Record<string, unknown>) => Response | Promise<Response>>;
+let preference: "full" | "reduced" = "full";
+/** Animations stay running until a test releases them, so the "both layers present" state can be observed. */
+const running: (() => void)[] = [];
+const animate = vi.fn(() => ({ finished: new Promise<void>((resolve) => running.push(resolve)), cancel() {}, finish() {} }));
+const release = () => act(async () => running.splice(0).forEach((resolve) => resolve()));
+let serial = 0;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  Object.assign(HTMLElement.prototype, { animate });
+  animate.mockClear();
+  running.length = 0;
+  session.flush.mockClear();
+  preference = "full";
+  calls = [];
+  handlers = {
+    "notes.backlinks": () => ok([{ path: "A.md", title: "甲" }]),
+    "tasks.list": () => ok([]),
+    "settings.get": () => ok({ editor: { autosave: true } }),
+  };
+  vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+    const { capability, input } = JSON.parse(String(init.body)) as Call;
+    calls.push({ capability, input });
+    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(() => root.unmount());
+  container.remove();
+  Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  vi.unstubAllGlobals();
+});
+
+async function waitFor(assert: () => void) {
+  await vi.waitFor(async () => {
+    await act(() => delay(0));
+    assert();
+  });
+}
+const wrap = (node: ReactNode) => (
+  <MotionProvider preference={preference}>
+    <EngineProvider endpoint={{ baseUrl: "http://crossfade.test", vaultId: "crossfade-" + ++serial }}>{node}</EngineProvider>
+  </MotionProvider>
+);
+const click = (element: Element) => act(async () => (element as HTMLElement).click());
+const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+const type = (input: HTMLInputElement, value: string) =>
+  act(async () => {
+    setValue.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const tab = (name: string) => [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === name)!;
+const panes = (scope: ParentNode = container) => [...scope.querySelectorAll<HTMLElement>(".hu-crossfade-pane")];
+const layers = (scope?: ParentNode) => panes(scope).map((pane) => pane.dataset["layer"]);
+
+function Inspector() {
+  const [current, setCurrent] = useState<InspectorTab>("outline");
+  return (
+    <div>
+      <textarea data-testid="editor" defaultValue="正文里的一些文字" />
+      <NoteInspector
+        id="inspector"
+        path="Note.md"
+        headings={[{ line: 1, level: 1, title: "标题" } as never]}
+        tab={current}
+        onTab={setCurrent}
+        notePaths={[]}
+        flush={async () => true}
+        readOnly={false}
+        onClose={() => undefined}
+        onOpen={() => undefined}
+        onJump={() => undefined}
+        onOpenHistory={() => undefined}
+      />
+    </div>
+  );
+}
+
+test("文档详情分区 03：200ms 淡入淡出，离场分区立刻惰性，结束后只剩当前分区；编辑器选区与焦点不动", async () => {
+  await act(async () => root.render(wrap(<Inspector />)));
+  const editor = container.querySelector<HTMLTextAreaElement>('[data-testid="editor"]')!;
+  await act(async () => {
+    editor.focus();
+    editor.setSelectionRange(2, 5);
+  });
+  await click(tab("关联"));
+  expect(layers(container.querySelector(".notes-inspector-switch")!).sort()).toEqual(["active", "leaving"]);
+  const leaving = container.querySelector<HTMLElement>('.hu-crossfade-pane[data-layer="leaving"]')!;
+  expect(leaving.hasAttribute("inert")).toBe(true);
+  expect(leaving.getAttribute("aria-hidden")).toBe("true");
+  expect(leaving.textContent).toContain("标题");
+  expect(animate).toHaveBeenCalled();
+  await release();
+  await waitFor(() => expect(panes(container.querySelector(".notes-inspector-switch")!)).toHaveLength(1));
+  expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("甲");
+  expect(container.querySelector('[data-testid="editor"]')).toBe(editor);
+  expect(document.activeElement).toBe(editor);
+  expect([editor.selectionStart, editor.selectionEnd]).toEqual([2, 5]);
+});
+
+test("文档详情分区：快速连续切换只保留最后一次意图，没有残留分区", async () => {
+  await act(async () => root.render(wrap(<Inspector />)));
+  await click(tab("关联"));
+  await click(tab("批注"));
+  await click(tab("大纲"));
+  expect(panes(container.querySelector(".notes-inspector-switch")!).length).toBeLessThanOrEqual(2);
+  await release();
+  await waitFor(() => expect(panes(container.querySelector(".notes-inspector-switch")!)).toHaveLength(1));
+  expect(container.querySelector('[role="tabpanel"]')?.getAttribute("aria-label")).toBe("大纲");
+});
+
+test("文档详情分区：减少动效直接换成目标分区", async () => {
+  preference = "reduced";
+  await act(async () => root.render(wrap(<Inspector />)));
+  await click(tab("关联"));
+  expect(panes(container.querySelector(".notes-inspector-switch")!)).toHaveLength(1);
+  expect(animate).not.toHaveBeenCalled();
+});
+
+const result = (title: string) => ({
+  route: { reason: "explicit_view", used: ["memory"] },
+  hits: [
+    {
+      ref: "huhu://knowledge/memory/memory-aaaa1?revision=rev-aaaa1",
+      corpus: "memory",
+      title,
+      snippet: "",
+      freshness: { state: "current" },
+      time: { recordedAt: "2026-01-01T00:00:00Z" },
+      rootEvidenceIds: [],
+      relevance: { lanes: ["fts"] },
+      sourceRefs: [],
+      trust: { status: "active", epistemic: "verified" },
+    },
+  ],
+  coverage: { state: "complete" },
+  index: { partial: false, vector: "sqlite-vec", relaxed: false },
+  budget: { budgetExceeded: false },
+});
+const sessions = { status: "exact", sessions: [{ sourceId: "source-aaaa1", session: { machine: "dev", sessionId: "s1" }, status: "exact", updatedAt: "2026-01-02T00:00:00Z", hits: [] }] };
+const searches = () => calls.filter((call) => call.capability === "knowledge.search").map((call) => call.input);
+const submit = () => click([...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.trim() === "检索")!);
+
+test("知识检索视图 03：文档结果与会话结果互相淡入淡出，减少动效时直接替换", async () => {
+  handlers["knowledge.search"] = () => ok(result("深色主题"));
+  handlers["knowledge.sessions.search"] = () => ok(sessions);
+  await act(async () => root.render(wrap(<KnowledgeSearch open={() => undefined} />)));
+  await type(container.querySelector<HTMLInputElement>('input[aria-label="知识查询"]')!, "主题");
+  await submit();
+  await waitFor(() => expect(container.textContent).toContain("深色主题"));
+  const results = () => container.querySelector<HTMLElement>(".notes-kn-results")!;
+  expect(layers(results())).toEqual(["active"]);
+
+  await click(tab("会话"));
+  await submit();
+  await waitFor(() => expect(container.textContent).toContain("dev · s1"));
+  expect(animate).toHaveBeenCalled();
+  expect(layers(results()).sort()).toEqual(["active", "leaving"]);
+  await release();
+  await waitFor(() => expect(layers(results())).toEqual(["active"]));
+  expect(container.textContent).not.toContain("深色主题");
+});
+
+test("知识检索：作用域在居中对话框里编辑，「应用」之前不触发也不改变查询；对话框里回车不会提交外层检索", async () => {
+  handlers["knowledge.search"] = () => ok(result("深色主题"));
+  await act(async () => root.render(wrap(<KnowledgeSearch open={() => undefined} />)));
+  const trigger = [...container.querySelectorAll<HTMLButtonElement>("button.notes-kn-filter")].find((item) => item.textContent?.includes("作用域"))!;
+  await click(trigger);
+  const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+  expect(container.contains(dialog)).toBe(false);
+  const project = dialog.querySelector<HTMLInputElement>("input")!;
+  await type(project, "huhu");
+  // Enter in the dialog submits the dialog's own form only.
+  await act(async () => dialog.querySelector("form")!.requestSubmit());
+  await release();
+  expect(searches()).toEqual([]);
+  expect(trigger.hasAttribute("data-active")).toBe(true);
+  expect(document.querySelector("dialog[open]")).toBeNull();
+
+  await type(container.querySelector<HTMLInputElement>('input[aria-label="知识查询"]')!, "主题");
+  await submit();
+  await waitFor(() => expect(searches().at(-1)).toMatchObject({ scope: { projectId: "huhu" } }));
+
+  await click(trigger);
+  await type(document.querySelector<HTMLInputElement>("dialog[open] input")!, "other");
+  await act(async () => document.querySelector("dialog[open]")!.dispatchEvent(new Event("cancel", { cancelable: true })));
+  await release();
+  expect(document.querySelector("dialog[open]")).toBeNull();
+  expect(trigger.hasAttribute("data-active")).toBe(true);
+  await click(trigger);
+  expect(document.querySelector<HTMLInputElement>("dialog[open] input")!.value).toBe("huhu");
+});
+
+test("HTML 查看器模式 03：预览与源码互相淡入淡出，模式按钮的焦点交给新视图里的同一按钮", async () => {
+  await act(async () => root.render(wrap(<HtmlView path="page.html" />)));
+  const overlay = () => container.querySelector<HTMLElement>(".notes-viewer-switch .notes-viewer-switch")!;
+  expect(layers(overlay())).toEqual(["active"]);
+  const preview = tab("预览");
+  await act(async () => preview.focus());
+  await click(tab("源码"));
+  await waitFor(() => expect(container.querySelector('[data-testid="source-editor"]')).not.toBeNull());
+  expect(animate).toHaveBeenCalled();
+  expect(layers(overlay()).sort()).toEqual(["active", "leaving"]);
+  await release();
+  await waitFor(() => expect(layers(overlay())).toEqual(["active"]));
+  const active = document.activeElement as HTMLElement;
+  expect(active.getAttribute("role")).toBe("tab");
+  expect(active.textContent?.trim()).toBe("源码");
+  expect(active.getAttribute("aria-selected")).toBe("true");
+  expect(active.closest("[inert]")).toBeNull();
+  expect(container.querySelector('[data-testid="html-preview"]')).toBeNull();
+  // Back to the preview: unsaved edits are flushed first, and the same button is focused again.
+  await click(tab("预览"));
+  await release();
+  await waitFor(() => expect(container.querySelector('[data-testid="html-preview"]')).not.toBeNull());
+  expect(session.flush).toHaveBeenCalled();
+  await waitFor(() => expect(layers(overlay())).toEqual(["active"]));
+  expect((document.activeElement as HTMLElement).textContent?.trim()).toBe("预览");
+});
+
+test("HTML 查看器：减少动效直接切换", async () => {
+  preference = "reduced";
+  await act(async () => root.render(wrap(<HtmlView path="page.html" />)));
+  await click(tab("源码"));
+  await waitFor(() => expect(container.querySelector('[data-testid="source-editor"]')).not.toBeNull());
+  expect(animate).not.toHaveBeenCalled();
+  expect(container.querySelectorAll(".hu-crossfade-pane")).toHaveLength(1);
+});

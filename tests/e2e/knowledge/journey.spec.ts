@@ -326,3 +326,106 @@ test("A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启
     rmTree(vault);
   }
 });
+
+test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（搜索词与原行焦点保留）；字段排序的按钮、键盘与鼠标拖动结果一致", async () => {
+  const { page, close } = await openApp();
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    const call = await caller(page);
+    await call("archives.types.save", {
+      name: "通讯录",
+      fields: [
+        { name: "电话", type: "text" },
+        { name: "生日", type: "date" },
+      ],
+    });
+    for (const name of ["张三", "李四", "王五"]) await call("archives.create", { type: "通讯录", name, fields: { 电话: "123" } });
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await page.getByTestId("notes-open-archives").click();
+    await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
+
+    // 宽屏：列表在左，右侧是空状态；点行后记录页填入右侧，记录标签照常打开，列表和当前行仍在
+    const browser = page.getByTestId("archive-browser");
+    await expect(browser).toHaveAttribute("data-layout", "split");
+    await expect(browser).toContainText("选择一条档案查看");
+    await page.getByTestId("archive-row").filter({ hasText: "张三" }).click();
+    await expect(page.locator('[data-tab-kind="archive-record"]')).toHaveCount(1);
+    await expect(page.getByTestId("archive-view")).toContainText("张三");
+    await expect(page.getByTestId("archive-category-view")).toBeVisible();
+    await expect(page.getByTestId("archive-row").filter({ hasText: "张三" })).toHaveAttribute("aria-current", "true");
+
+    // 窄屏：记录页被推入，返回后回到同一份列表（搜索词、原来那一行的焦点都在）
+    await page.setViewportSize({ width: 560, height: 800 });
+    await expect(browser).toHaveAttribute("data-layout", "stack");
+    await expect(browser).toHaveAttribute("data-detail", "open");
+    await page.getByTestId("archive-browser-back").click();
+    await expect(browser).toHaveAttribute("data-detail", "closed");
+    await expect(page.getByTestId("archive-row").filter({ hasText: "张三" })).toBeFocused();
+    await page.getByLabel("搜索档案").fill("李");
+    await expect(page.getByTestId("archive-row")).toHaveCount(1);
+    await page.getByTestId("archive-row").filter({ hasText: "李四" }).click();
+    await expect(browser).toHaveAttribute("data-detail", "open");
+    await page.getByTestId("archive-browser-back").click();
+    await expect(page.getByLabel("搜索档案")).toHaveValue("李");
+    await expect(page.getByTestId("archive-row").filter({ hasText: "李四" })).toBeFocused();
+    // Esc 同样返回
+    await page.keyboard.press("Enter");
+    await expect(browser).toHaveAttribute("data-detail", "open");
+    await page.keyboard.press("Escape");
+    await expect(browser).toHaveAttribute("data-detail", "closed");
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.getByLabel("搜索档案").fill("");
+
+    // 字段排序：按钮、手柄方向键、鼠标拖动得到同一顺序；取消后顺序恢复
+    const fieldNames = (dialog: ReturnType<Page["getByTestId"]>) => dialog.getByTestId("archive-field-row").locator('input[aria-label="字段名"]');
+    await page.getByTestId("archive-edit-fields").click();
+    const dialog = page.getByTestId("archive-category-dialog");
+    const names = async () => fieldNames(dialog).evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+    expect(await names()).toEqual(["电话", "生日"]);
+    await dialog.getByRole("button", { name: "上移生日" }).click();
+    await expect.poll(names).toEqual(["生日", "电话"]);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    await page.getByTestId("archive-edit-fields").click();
+    expect(await names()).toEqual(["电话", "生日"]);
+    await dialog.getByRole("button", { name: "调整电话的位置" }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(names).toEqual(["生日", "电话"]);
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(names).toEqual(["电话", "生日"]);
+
+    // 鼠标拖动手柄：电话拖到生日下面；拖动途中 Esc 只取消拖动，不关闭对话框
+    const handle = dialog.getByRole("button", { name: "调整电话的位置" });
+    const target = dialog.getByRole("button", { name: "调整生日的位置" });
+    const from = (await handle.boundingBox())!;
+    const to = (await target.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height + 12, { steps: 8 });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(dialog).toBeVisible();
+    expect(await names()).toEqual(["电话", "生日"]);
+
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height + 12, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(names).toEqual(["生日", "电话"]);
+
+    // 减少动效：同样直接到最终顺序
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await dialog.getByRole("button", { name: "上移电话" }).click();
+    await expect.poll(names).toEqual(["电话", "生日"]);
+    await dialog.getByRole("button", { name: "下移电话" }).click();
+    await expect.poll(names).toEqual(["生日", "电话"]);
+    await dialog.getByTestId("archive-category-save").click();
+    await expect(dialog).toBeHidden();
+    const saved = await call("archives.types.list");
+    expect(saved.data.find((type: { name: string }) => type.name === "通讯录").fields.map((field: { name: string }) => field.name)).toEqual(["生日", "电话"]);
+  } finally {
+    await close();
+  }
+});
