@@ -1182,4 +1182,89 @@
       min-height: 44px;
     }
   }
+
+  /* ───────── 文件夹列表的依赖轨道（每行固定 64px，与 task-rail 的坐标一致） ───────── */
+  .tasks-rail-list {
+    position: relative;
+  }
+  .tasks-rail {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .tasks-rail path {
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .tasks-rail path.is-live {
+    stroke: color-mix(in srgb, var(--accent-strong), transparent 35%);
+  }
+  .tasks-rail-list .tasks-row-wrap {
+    position: relative;
+  }
+  .tasks-rail-list .tasks-row-wrap + .tasks-row-wrap {
+    border-block-start: 0;
+  }
+  .tasks-rail-list .tasks-row-wrap + .tasks-row-wrap::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: var(--gutter) 0;
+    z-index: 3;
+    block-size: 1px;
+    background: var(--line);
+    pointer-events: none;
+  }
+  .tasks-rail-list .tasks-swipe {
+    background: transparent;
+  }
+  .tasks-rail-list .tasks-swipe:hover {
+    background: color-mix(in srgb, var(--muted-bg), transparent 40%);
+  }
+  .tasks-rail-list .tasks-swipe:has(.tasks-row.selected) {
+    background: color-mix(in srgb, var(--selection), transparent 30%);
+  }
+  .tasks-row.is-rail {
+    position: relative;
+    block-size: 64px;
+    min-block-size: 0;
+    padding-inline-start: var(--gutter);
+  }
+  .tasks-row.is-rail > .tasks-tick {
+    position: absolute;
+    inset-block-start: 10px;
+    inset-inline-start: calc(var(--rail-x) - 20px);
+    z-index: 2;
+  }
+  .tasks-rail-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-block-end: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-scroll.is-fill {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
+  .tasks-graph-loading {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: center;
+    padding: var(--space-8) var(--space-4);
+    color: var(--muted);
+  }
 }

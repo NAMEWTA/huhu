@@ -92,6 +92,92 @@ test("接下来、快速收集与完成历史", async () => {
   }
 });
 
+test("分类轨道与关系图共用依赖", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
+    const site = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "网站改版" })).folder;
+    const make = (title: string, order?: number) => call<TaskDto>(page, "tasks.create", { title, folderId: site.id, ...(order === undefined ? {} : { order }) });
+    const [draft, review, publish, extra] = [await make("写文案"), await make("评审文案"), await make("发布上线"), await make("补充素材")];
+    const read = (id: string) => call<TaskDto>(page, "tasks.read", { id });
+    const link = async (before: TaskDto, after: TaskDto) => call(page, "tasks.dependencies.add", { beforeId: before.id, afterId: after.id, expectedGraphVersion: (await read(before.id)).graphVersion });
+    await link(draft, review);
+    await link(review, publish);
+    await link(draft, publish); // 被 写文案→评审文案→发布上线 隐含的冗余边
+
+    await openTasks(page);
+    await page.getByTestId("task-folder-link").filter({ hasText: "网站改版" }).click();
+    await expect(page.getByTestId("task-page-title")).toHaveText("网站改版");
+
+    // 列表：沿拓扑次序，左侧是依赖轨道，传递冗余的线不画。
+    const rail = page.getByTestId("task-rail-list");
+    await expect(rail).toHaveAttribute("data-rail", "lines");
+    await expect(rail.locator("svg.tasks-rail path")).toHaveCount(2);
+    await expect(rail.getByTestId("task-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"]))).resolves.toEqual(expect.arrayContaining([draft.id, review.id, publish.id]));
+    const order = await rail.getByTestId("task-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"]));
+    expect(order.indexOf(draft.id)).toBeLessThan(order.indexOf(review.id));
+    expect(order.indexOf(review.id)).toBeLessThan(order.indexOf(publish.id));
+
+    // 关系图按需加载：没打开前不下载 React Flow / ELK 相关脚本。
+    const graphScripts = () => page.evaluate(() => performance.getEntriesByType("resource").some((entry) => /TaskGraphView|elk-worker/.test(entry.name)));
+    expect(await graphScripts()).toBe(false);
+    await page.getByTestId("task-folder-view").getByText("关系图", { exact: true }).click();
+    const graph = page.getByTestId("task-graph");
+    await expect(graph).toBeVisible({ timeout: 15_000 });
+    expect(await graphScripts()).toBe(true);
+    await expect(graph).toHaveAttribute("data-direction", "across");
+    await expect(graph.getByTestId("graph-node")).toHaveCount(4);
+    await expect(graph.locator(".react-flow__edge")).toHaveCount(2); // 冗余边在图上隐去
+    const node = (task: TaskDto) => graph.locator(`[data-testid="graph-node"][data-task-id="${task.id}"]`);
+
+    // 选节点 = 打开同一个右侧详情；详情里仍能看到全部显式前置。
+    await node(publish).click();
+    const detail = page.getByTestId("task-detail");
+    await expect(detail).toBeVisible();
+    await expect(node(publish)).toHaveAttribute("aria-current", "true");
+    await expect(detail.getByTestId("task-dependencies").getByText("写文案")).toBeVisible();
+    await expect(detail.getByTestId("task-dependencies").getByText("评审文案")).toBeVisible();
+
+    // 连线模式：先前置、后续；成环给出路径且不写入；Esc 退出。
+    await graph.getByTestId("graph-connect-toggle").click();
+    await expect(graph.getByTestId("graph-connect-banner")).toContainText("请先点选前置事项");
+    await node(extra).click();
+    await node(publish).click();
+    await expect.poll(async () => (await read(publish.id)).prerequisiteIds).toContain(extra.id);
+    await node(publish).click();
+    await node(draft).click();
+    await expect(graph.getByTestId("graph-notice")).toContainText("环路");
+    expect((await read(draft.id)).prerequisiteIds).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(graph.getByTestId("graph-connect-banner")).toHaveCount(0);
+    await expect(detail).toBeVisible();
+
+    // 键盘等价入口 + 删边确认：选中后移除，对话框列出两个端点，初始焦点在取消。
+    await graph.getByTestId("graph-keys").getByRole("button", { name: "移除与 补充素材 的依赖" }).click();
+    const confirm = page.getByTestId("graph-unlink-dialog");
+    await expect(confirm).toContainText("补充素材");
+    await expect(confirm).toContainText("发布上线");
+    await expect(confirm.getByTestId("graph-unlink-cancel")).toBeFocused();
+    await confirm.getByTestId("graph-unlink-cancel").click();
+    expect((await read(publish.id)).prerequisiteIds).toContain(extra.id);
+    await graph.getByTestId("graph-keys").getByRole("button", { name: "移除与 补充素材 的依赖" }).click();
+    await page.getByTestId("graph-unlink-confirm").click();
+    await expect.poll(async () => (await read(publish.id)).prerequisiteIds).not.toContain(extra.id);
+    await expect(detail.getByTestId("task-dependencies").getByText("补充素材")).toHaveCount(0);
+
+    // 显隐已完成项；窄屏竖排。
+    await call(page, "tasks.setStatus", { id: draft.id, status: "completed", expectedVersion: (await read(draft.id)).version });
+    await expect(graph.getByTestId("graph-node")).toHaveCount(3);
+    await graph.getByTestId("graph-done-toggle").click();
+    await expect(graph.getByTestId("graph-node")).toHaveCount(4);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(620, 800));
+    await expect(page.getByTestId("task-graph")).toHaveAttribute("data-direction", "down");
+  } finally {
+    await close();
+  }
+});
+
 test("U04 任务状态写入失败恢复原行，Agent 可手动完成", async () => {
   const { page, close } = await openApp();
   try {

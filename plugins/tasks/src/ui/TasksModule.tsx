@@ -2,6 +2,7 @@ import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@hu
 import { Banner, CrossfadeSwitch, MasterDetailPane, WorkbenchToaster, useWorkbenchFeedback } from "@huhu/ui";
 import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { computeTaskBoard } from "../shared/task-board.js";
 import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
 import { COLUMN_WIDTHS, MID_SIDEBAR, resolveColumns, tierOf, useColumnWidths, useElementWidth } from "./columns.js";
 import { ColumnSeparator } from "./ColumnSeparator.js";
@@ -14,7 +15,8 @@ import { TaskEditor } from "./TaskEditor.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
 import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
 import { TaskFolderMenu } from "./TaskFolderMenu.js";
-import { CalendarBody, CompletedBody, FolderBody, FolderHeaderActions, NavToggle, NextBody, NextHeaderActions, PageShell, SearchBody, type FoldState, type ListStatus } from "./TaskPages.js";
+import { FolderViewSwitch, GraphBody, MAX_LANES, type FolderView } from "./TaskFolderViews.js";
+import { CalendarBody, CompletedBody, FolderBody, FolderHeaderActions, GraphPage, NavToggle, NextBody, NextHeaderActions, PageShell, SearchBody, type FoldState, type ListStatus } from "./TaskPages.js";
 import { TaskQuickAdd } from "./TaskQuickAdd.js";
 import type { RowContext } from "./TaskRows.js";
 import { AutomationsLink, TasksNav, type PageKey } from "./TasksNav.js";
@@ -68,6 +70,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   // 视图状态
   const [page, setPage] = useState<PageKey>("next");
   const [folderId, setFolderId] = useState<string | null>(null);
+  const [folderView, setFolderView] = useState<FolderView>("list");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [taskDestination, setTaskDestination] = useState<{ taskId: string; destination: TaskDestination } | null>(null);
@@ -122,6 +125,8 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const agentInputs = useMemo(() => tasks.filter((task) => task.type === "agent").map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash })), [tasks]);
   const summaryQuery = useCapability<TaskDispatchSummary[]>("tasks.dispatch.summaries", { inputs: agentInputs }, { enabled: agentInputs.length > 0 });
   const summaries = useMemo(() => new Map((summaryQuery.data ?? []).map((summary) => [`${summary.taskId}:${summary.inputRevision}:${summary.inputHash}`, summary])), [summaryQuery.data]);
+  // 先后关系的本地推导（轨道、关系图与环路预检共用）：就绪状态以服务端为准，这里只用到边与次序。
+  const board = useMemo(() => computeTaskBoard(tasks, new Date(), zone), [tasks, zone, today]);
   const openIds = useMemo(() => new Set(tasks.filter((task) => task.status === "open").map(({ id }) => id)), [tasks]);
 
   const sections = useMemo(() => nextSections(tasks, today, filter, folders), [tasks, today, filter, folders]);
@@ -257,7 +262,12 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       onCreated={created}
     />
   );
-  const filterLabel = filter.folders.map((id) => folders.find((folder) => folder.id === id)?.name).filter(Boolean).slice(0, 2).join("、") + (filter.folders.length > 2 ? "等" : "");
+  const filterLabel =
+    filter.folders
+      .map((id) => folders.find((folder) => folder.id === id)?.name)
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("、") + (filter.folders.length > 2 ? "等" : "");
   const navButton = (
     <NavToggle
       label={narrow ? t.nav.open : sidebarHidden ? t.nav.expand : t.nav.collapse}
@@ -285,7 +295,16 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     );
   } else if (page === "next") {
     pageNode = (
-      <PageShell page="next" crumb={longDate(today)} title={pageTitle} titleRef={titleRef} navButton={navButton} actions={<NextHeaderActions active={filtered} label={filterLabel} onOpen={() => setFiltering(true)} />} entry={entry} busy={isLoading}>
+      <PageShell
+        page="next"
+        crumb={longDate(today)}
+        title={pageTitle}
+        titleRef={titleRef}
+        navButton={navButton}
+        actions={<NextHeaderActions active={filtered} label={filterLabel} onOpen={() => setFiltering(true)} />}
+        entry={entry}
+        busy={isLoading}
+      >
         <NextBody sections={sections} ctx={ctx} fresh={fresh} folds={folds} filtered={filtered} status={status} onClearFilter={() => setFilter(NO_FILTER)} />
       </PageShell>
     );
@@ -309,15 +328,33 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
         title={pageTitle}
         titleRef={titleRef}
         navButton={navButton}
-        actions={<FolderHeaderActions disabled={!writable || !tree} onMenu={() => setFolderMenu({ folder: folder ?? null })} />}
+        actions={<FolderHeaderActions slots={{ headerActions: <FolderViewSwitch value={folderView} onChange={setFolderView} /> }} disabled={!writable || !tree} onMenu={() => setFolderMenu({ folder: folder ?? null })} />}
         entry={entry}
         busy={isLoading}
+        fill={folderView === "graph"}
       >
-        <FolderBody folder={folder ?? null} children={folders.filter((entry) => entry.parentId === folderId)} tasks={tasks} ctx={ctx} folds={folds} status={status} onOpenFolder={openFolder} />
+        {folderView === "graph" ? (
+          <GraphPage status={status}>
+            <GraphBody folderId={folderId} board={board} selectedId={selectedId} across={!narrow} writable={writable} today={today} onOpen={open} onChanged={() => void refresh()} />
+          </GraphPage>
+        ) : (
+          <FolderBody
+            folder={folder ?? null}
+            children={folders.filter((entry) => entry.parentId === folderId)}
+            tasks={tasks}
+            board={board}
+            lanes={MAX_LANES[narrow ? "narrow" : "wide"]}
+            ctx={ctx}
+            folds={folds}
+            status={status}
+            onOpenFolder={openFolder}
+            onGraph={() => setFolderView("graph")}
+          />
+        )}
       </PageShell>
     );
   }
-  const viewKey = searching ? "search" : page === "folder" ? `folder:${folderId ?? "root"}` : page;
+  const viewKey = searching ? "search" : page === "folder" ? `folder:${folderId ?? "root"}:${folderView}` : page;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
@@ -420,10 +457,28 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
           />
         </main>
         {tier === "wide" && showSidebar ? (
-          <ColumnSeparator column="sidebar" label={t.nav.sidebarEdge} controls={navId} value={columns.sidebar} max={columns.sidebarMax} style={{ insetInlineStart: `calc(var(--tasks-sidebar-width) - 4px)` }} onChange={(value) => choose("sidebar", value)} onReset={() => choose("sidebar", COLUMN_WIDTHS.sidebar.standard)} />
+          <ColumnSeparator
+            column="sidebar"
+            label={t.nav.sidebarEdge}
+            controls={navId}
+            value={columns.sidebar}
+            max={columns.sidebarMax}
+            style={{ insetInlineStart: `calc(var(--tasks-sidebar-width) - 4px)` }}
+            onChange={(value) => choose("sidebar", value)}
+            onReset={() => choose("sidebar", COLUMN_WIDTHS.sidebar.standard)}
+          />
         ) : null}
         {tier === "wide" && selected ? (
-          <ColumnSeparator column="detail" label={t.nav.detailEdge} controls={detailId} value={columns.detail} max={columns.detailMax} style={{ insetInlineEnd: `calc(var(--tasks-detail-width) - 4px)` }} onChange={(value) => choose("detail", value)} onReset={() => choose("detail", COLUMN_WIDTHS.detail.standard)} />
+          <ColumnSeparator
+            column="detail"
+            label={t.nav.detailEdge}
+            controls={detailId}
+            value={columns.detail}
+            max={columns.detailMax}
+            style={{ insetInlineEnd: `calc(var(--tasks-detail-width) - 4px)` }}
+            onChange={(value) => choose("detail", value)}
+            onReset={() => choose("detail", COLUMN_WIDTHS.detail.standard)}
+          />
         ) : null}
       </div>
       <WorkbenchToaster scope={TASK_STATUS_FEEDBACK} />
@@ -506,5 +561,4 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       ) : null}
     </div>
   );
-
 }

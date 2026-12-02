@@ -2,7 +2,7 @@ import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus }
 import { IconButton, SwipeActionRow } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Bell, Bot, CalendarClock, Check, ChevronDown, ChevronRight, Clock, CornerDownRight, Folder, GitBranch } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
 import { t } from "./i18n.js";
 
@@ -30,7 +30,21 @@ export interface RowContext {
 }
 
 /** 行首完成圆圈：实心轮廓=可做，虚线=等待，打勾=已完成。与标题各自命中、各自聚焦。 */
-export function TaskCompletion({ task, status = task.status, previewing = false, pending, readOnly = false, onStatus }: { task: TaskDto; status?: TaskStatus | undefined; previewing?: boolean; pending: boolean; readOnly?: boolean; onStatus: (task: TaskDto, next: TaskStatus) => void }) {
+export function TaskCompletion({
+  task,
+  status = task.status,
+  previewing = false,
+  pending,
+  readOnly = false,
+  onStatus,
+}: {
+  task: TaskDto;
+  status?: TaskStatus | undefined;
+  previewing?: boolean;
+  pending: boolean;
+  readOnly?: boolean;
+  onStatus: (task: TaskDto, next: TaskStatus) => void;
+}) {
   const completed = status === "completed";
   const disabled = pending || readOnly || task.readOnly;
   const waiting = !completed && task.readiness !== "ready";
@@ -126,8 +140,18 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
   const [all, setAll] = useState(false);
   const rows = query.data?.dependents ?? [];
   const shown = all ? rows : rows.slice(0, 8);
-  if (query.isLoading) return <p className="tasks-chain-note" role="status">{t.loading}</p>;
-  if (query.error) return <p className="tasks-chain-note is-danger" role="alert">{query.error.message}</p>;
+  if (query.isLoading)
+    return (
+      <p className="tasks-chain-note" role="status">
+        {t.loading}
+      </p>
+    );
+  if (query.error)
+    return (
+      <p className="tasks-chain-note is-danger" role="alert">
+        {query.error.message}
+      </p>
+    );
   return (
     <div className="tasks-chain" data-testid="task-chain">
       {shown.map((next) => (
@@ -159,6 +183,7 @@ export function TaskRow({
   showChain = false,
   fresh = false,
   calendar,
+  railX,
 }: {
   task: TaskDto;
   ctx: RowContext;
@@ -166,6 +191,8 @@ export function TaskRow({
   showChain?: boolean;
   fresh?: boolean;
   calendar?: string;
+  /** 在依赖轨道里：圆圈放在这条横坐标上，行高固定 64px 与轨道对齐。 */
+  railX?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
   const chainId = useId();
@@ -179,7 +206,13 @@ export function TaskRow({
   const canSwipeComplete = !done && !ctx.pending(task) && !readOnly;
   const state = done ? "done" : task.readiness === "ready" ? "ready" : "wait";
   const row = (
-    <div className={`tasks-row is-${state}${ctx.selectedId === task.id ? " selected" : ""}${fresh ? " is-fresh" : ""}`} data-task-id={task.id} data-testid="task-row" data-state={state}>
+    <div
+      className={`tasks-row is-${state}${ctx.selectedId === task.id ? " selected" : ""}${fresh ? " is-fresh" : ""}${railX === undefined ? "" : " is-rail"}`}
+      style={railX === undefined ? undefined : ({ "--rail-x": `${railX}px` } as CSSProperties)}
+      data-task-id={task.id}
+      data-testid="task-row"
+      data-state={state}
+    >
       <TaskCompletion task={task} status={status} previewing={previewing} pending={ctx.pending(task)} readOnly={readOnly} onStatus={ctx.onStatus} />
       <div className="tasks-row-body">
         <button type="button" className="tasks-row-open" data-testid="task-open" aria-label={t.openTask(task.title)} title={task.title} aria-current={ctx.selectedId === task.id ? "true" : undefined} onClick={() => ctx.onOpen(task)}>

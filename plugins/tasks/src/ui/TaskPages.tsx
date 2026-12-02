@@ -1,8 +1,11 @@
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { Banner, Button, IconButton } from "@huhu/ui";
 import { Ellipsis, PanelLeft, SlidersHorizontal } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import { useMemo, type ReactNode, type Ref } from "react";
+import { topologicalFolderTasks } from "../shared/task-graph.js";
 import { FolderGlyph } from "./FolderGlyph.js";
+import type { TaskBoard } from "./graph-scene.js";
+import { RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
 import { TaskGroup, TaskRow, type RowContext } from "./TaskRows.js";
 import { relativeDay } from "./format.js";
@@ -33,6 +36,7 @@ export function PageShell({
   actions,
   entry,
   busy,
+  fill = false,
   children,
 }: {
   page: string;
@@ -43,6 +47,8 @@ export function PageShell({
   actions?: ReactNode;
   entry?: ReactNode;
   busy: boolean;
+  /** 内容自己撑满并滚动（关系图）：去掉内边距，不由页面滚动。 */
+  fill?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -60,7 +66,7 @@ export function PageShell({
         </div>
       </header>
       {entry}
-      <div className="tasks-scroll" tabIndex={-1} aria-busy={busy} data-testid="task-list">
+      <div className={fill ? "tasks-scroll is-fill" : "tasks-scroll"} tabIndex={-1} aria-busy={busy} data-testid="task-list">
         {children}
       </div>
     </div>
@@ -128,7 +134,23 @@ export function NextHeaderActions({ active, label, onOpen }: { active: boolean; 
   );
 }
 
-export function NextBody({ sections, ctx, fresh, folds, filtered, status, onClearFilter }: { sections: NextSection[]; ctx: RowContext; fresh: ReadonlySet<string>; folds: FoldState; filtered: boolean; status: ListStatus; onClearFilter(): void }) {
+export function NextBody({
+  sections,
+  ctx,
+  fresh,
+  folds,
+  filtered,
+  status,
+  onClearFilter,
+}: {
+  sections: NextSection[];
+  ctx: RowContext;
+  fresh: ReadonlySet<string>;
+  folds: FoldState;
+  filtered: boolean;
+  status: ListStatus;
+  onClearFilter(): void;
+}) {
   return (
     <Content status={status}>
       {sections.length === 0 ? (
@@ -144,7 +166,15 @@ export function NextBody({ sections, ctx, fresh, folds, filtered, status, onClea
         />
       ) : (
         sections.map(({ group, tasks }) => (
-          <TaskGroup key={group} id={group} label={t.groups[group]} count={tasks.length} collapsed={folds.isCollapsed(`next-${group}`)} onToggle={() => folds.toggle(`next-${group}`)} {...(group in TONE && { tone: TONE[group as keyof typeof TONE] })}>
+          <TaskGroup
+            key={group}
+            id={group}
+            label={t.groups[group]}
+            count={tasks.length}
+            collapsed={folds.isCollapsed(`next-${group}`)}
+            onToggle={() => folds.toggle(`next-${group}`)}
+            {...(group in TONE && { tone: TONE[group as keyof typeof TONE] })}
+          >
             {tasks.map((task) => (
               <TaskRow key={task.id} task={task} ctx={ctx} showChain fresh={fresh.has(task.id)} />
             ))}
@@ -207,14 +237,46 @@ export interface FolderSlots {
   selectionBar?: ReactNode;
 }
 
-export function FolderBody({ folder, children, tasks, ctx, folds, status, slots, onOpenFolder }: { folder: Folder | null; children: readonly Folder[]; tasks: readonly TaskDto[]; ctx: RowContext; folds: FoldState; status: ListStatus; slots?: FolderSlots | undefined; onOpenFolder(id: string): void }) {
+export function FolderBody({
+  folder,
+  children,
+  tasks,
+  board,
+  lanes,
+  ctx,
+  folds,
+  status,
+  slots,
+  onOpenFolder,
+  onGraph,
+}: {
+  folder: Folder | null;
+  children: readonly Folder[];
+  tasks: readonly TaskDto[];
+  board: TaskBoard;
+  /** 依赖轨道最多几道（桌面 5，窄屏 3）。 */
+  lanes: number;
+  ctx: RowContext;
+  folds: FoldState;
+  status: ListStatus;
+  slots?: FolderSlots | undefined;
+  onOpenFolder(id: string): void;
+  /** 轨道过密时「前往关系图查看」。 */
+  onGraph(): void;
+}) {
   const key = folder?.id ?? "root";
-  const { open, done } = folderTasks(tasks, folder?.id ?? null);
+  const { open: manual, done } = useMemo(() => folderTasks(tasks, folder?.id ?? null), [tasks, folder?.id]);
+  // 未完成项沿拓扑次序排列：前置在前，后续在后；无关系的任务保持手动顺序。
+  const open = useMemo(() => topologicalFolderTasks(board.index, manual).filter((task) => task.status === "open"), [board, manual]);
+  const rail = useRail(open, board, lanes);
   const empty = children.length === 0 && open.length === 0 && done.length === 0;
   return (
     <Content status={status}>
       <div data-slot="folder-selection">{slots?.selectionBar}</div>
-      <div data-slot="folder-before-list">{slots?.beforeList}</div>
+      <div data-slot="folder-before-list">
+        {slots?.beforeList}
+        {open.length > 0 && rail === null ? <RailNote onGraph={onGraph} /> : null}
+      </div>
       {children.length > 0 ? (
         <TaskGroup id={`folders-${key}`} label={t.subfolders} count={children.length} collapsed={folds.isCollapsed(`folders-${key}`)} onToggle={() => folds.toggle(`folders-${key}`)}>
           {children.map((child) => (
@@ -228,9 +290,7 @@ export function FolderBody({ folder, children, tasks, ctx, folds, status, slots,
       ) : null}
       {open.length > 0 ? (
         <TaskGroup id={`active-${key}`} label={t.openGroup} count={open.length} collapsed={folds.isCollapsed(`active-${key}`)} onToggle={() => folds.toggle(`active-${key}`)}>
-          {open.map((task) => (
-            <TaskRow key={task.id} task={task} ctx={ctx} showPath={false} />
-          ))}
+          <RailList tasks={open} rail={rail} ctx={ctx} />
         </TaskGroup>
       ) : null}
       {done.length > 0 ? (
@@ -243,6 +303,11 @@ export function FolderBody({ folder, children, tasks, ctx, folds, status, slots,
       {empty ? <EmptyNote text={t.folderEmpty} /> : null}
     </Content>
   );
+}
+
+/** 关系图页：读取中与读取失败沿用列表页的状态，其余交给关系图。 */
+export function GraphPage({ status, children }: { status: ListStatus; children: ReactNode }) {
+  return <Content status={status}>{children}</Content>;
 }
 
 export function FolderHeaderActions({ slots, disabled, onMenu }: { slots?: FolderSlots | undefined; disabled: boolean; onMenu(): void }) {
@@ -263,4 +328,3 @@ export function CalendarBody({ tasks, today, status, onOpen }: { tasks: readonly
     </Content>
   );
 }
-

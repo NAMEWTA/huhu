@@ -15,6 +15,7 @@ const fixture = vi.hoisted(() => ({
   tasks: [] as TaskDto[],
   listError: null as Error | null,
   readOnly: false,
+  tree: undefined as unknown,
   refetch: vi.fn(),
   width: 1280,
 }));
@@ -25,7 +26,7 @@ vi.mock("@huhu/workbench", () => ({
   createRequestId: () => "intent",
   SystemDeleteDialog: () => null,
   useCapability: (capability: string) => ({
-    data: capability === "tasks.list" ? fixture.tasks : capability === "vault.info" ? { name: "库", readOnly: fixture.readOnly } : undefined,
+    data: capability === "tasks.list" ? fixture.tasks : capability === "vault.info" ? { name: "库", readOnly: fixture.readOnly } : capability === "tasks.folders.list" ? fixture.tree : undefined,
     isLoading: false,
     error: capability === "tasks.list" ? fixture.listError : null,
     refetch: fixture.refetch,
@@ -48,6 +49,13 @@ vi.mock("../src/ui/TaskDetail.js", () => ({
       {task.title}
       <button data-testid="detail-close" onClick={onClose} />
     </section>
+  ),
+}));
+vi.mock("../src/ui/TaskGraphView.js", () => ({
+  default: (props: { folderId: string | null; across: boolean; selectedId: string | null; onOpen(task: TaskDto): void }) => (
+    <div data-testid="graph-stub" data-folder={String(props.folderId)} data-across={String(props.across)} data-selected={String(props.selectedId)}>
+      <button data-testid="graph-stub-open" onClick={() => props.onOpen(fixture.tasks[0]!)} />
+    </div>
   ),
 }));
 vi.mock("../src/ui/TaskEditor.js", () => ({
@@ -73,7 +81,14 @@ class FakeResizeObserver {
   unobserve() {}
 }
 
-const render = () => act(() => root.render(<MotionProvider preference="full"><TasksModule section="" onSection={vi.fn()} /></MotionProvider>));
+const render = () =>
+  act(() =>
+    root.render(
+      <MotionProvider preference="full">
+        <TasksModule section="" onSection={vi.fn()} />
+      </MotionProvider>,
+    ),
+  );
 const get = <T extends HTMLElement>(id: string) => host.querySelector<T>(`[data-testid="${id}"]`)!;
 const all = (id: string) => [...host.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
 const circle = (taskId: string) => host.querySelector<HTMLButtonElement>(`[data-task-id="${taskId}"] [data-testid="task-status"]`)!;
@@ -97,6 +112,7 @@ beforeEach(() => {
   fixture.tasks = [];
   fixture.listError = null;
   fixture.readOnly = false;
+  fixture.tree = undefined;
   fixture.width = 1280;
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -269,4 +285,52 @@ test("窄容器进入详情后返回，焦点回到列表里的任务标题", as
   await act(() => vi.advanceTimersByTimeAsync(50));
   expect(document.activeElement?.getAttribute("data-testid")).toBe("task-open");
   expect(host.contains(document.activeElement)).toBe(true);
+});
+
+const folderTree = {
+  treeVersion: "t1",
+  root: { id: null, openCount: 2, directOpenCount: 0 },
+  folders: [{ id: "f", parentId: null, name: "网站", order: 0, color: null, icon: null, version: "v1", createdAt: "", updatedAt: "", path: ["网站"], openCount: 2, directOpenCount: 2 }],
+};
+
+test("文件夹页的列表/关系图切换：默认列表（带依赖轨道），切到关系图才加载并与列表共用同一选中任务和详情", async () => {
+  fixture.tree = folderTree;
+  fixture.tasks = [makeTask("a", { title: "甲", folderId: "f" }), makeTask("b", { title: "乙", folderId: "f", prerequisiteIds: ["a"] })];
+  render();
+  act(() =>
+    all("task-folder-link")
+      .find((link) => link.textContent?.includes("网站"))!
+      .click(),
+  );
+  expect(get("task-page-title").textContent).toBe("网站");
+  expect(get("task-rail-list").dataset["rail"]).toBe("lines");
+  expect(get("graph-stub")).toBeNull();
+  const graphRadio = [...get("task-folder-view").querySelectorAll<HTMLElement>("[role='radio'], button")].find((element) => element.textContent?.includes("关系图"))!;
+  await act(async () => graphRadio.click());
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(get("graph-stub").dataset).toMatchObject({ folder: "f", across: "true", selected: "null" });
+  // 列表与关系图是交叉渐变：动画结束后旧的页面才卸载。
+  await settle();
+  expect(get("task-rail-list")).toBeNull();
+  // 在图上点节点 = 打开同一个右侧详情。
+  await act(async () => get("graph-stub-open").click());
+  expect(get("test-detail").textContent).toContain("甲");
+  expect(get("graph-stub").dataset["selected"]).toBe("a");
+});
+
+test("窄容器里关系图竖排", async () => {
+  fixture.width = 600;
+  fixture.tree = folderTree;
+  fixture.tasks = [makeTask("a", { title: "甲", folderId: "f" })];
+  render();
+  act(() => get("task-nav-toggle").click());
+  act(() =>
+    all("task-folder-link")
+      .find((link) => link.textContent?.includes("网站"))!
+      .click(),
+  );
+  const graphRadio = [...get("task-folder-view").querySelectorAll<HTMLElement>("[role='radio'], button")].find((element) => element.textContent?.includes("关系图"))!;
+  await act(async () => graphRadio.click());
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(get("graph-stub").dataset["across"]).toBe("false");
 });
