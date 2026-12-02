@@ -1,5 +1,5 @@
 import { useEngine, useQueryClient } from "@huhu/workbench";
-import { cloneElement, useId, useState, type ReactElement } from "react";
+import { cloneElement, useId, useLayoutEffect, useState, type ReactElement } from "react";
 import type { Book } from "../shared/books.js";
 export { displayMoney } from "../shared/money.js";
 
@@ -36,6 +36,31 @@ export function LedgerField({ label, children }: { label: string; children: Reac
       {cloneElement(children, { id })}
     </div>
   );
+}
+
+/**
+ * 账本页面自己的容器宽度（与 ledger.css 的 ledger-page 容器同一个盒子）。`attach` 挂在页面里任意一个节点上，
+ * 宽度不大于 `maxWidth` 时 `narrow` 为真。零宽度（尚未布局或被隐藏）保留上一次的答案。
+ */
+export function useNarrowContainer(maxWidth: number) {
+  const [element, attach] = useState<HTMLElement | null>(null);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const root = element?.closest<HTMLElement>(".ledger-content");
+    if (!root) return;
+    const apply = (width: number) => {
+      if (width > 0) setNarrow(width <= maxWidth);
+    };
+    apply(root.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (entry) apply(entry.contentRect.width);
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [element, maxWidth]);
+  return { narrow, attach };
 }
 
 export function useLedgerAction() {

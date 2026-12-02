@@ -156,6 +156,14 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     await pane.getByRole("button", { name: "取消导入" }).click();
     await expect(ledger.getByRole("status").filter({ hasText: /^5 笔$/ })).toBeVisible();
     pane = await selectBill("csv", "generic.csv");
+    const checked = pane.getByRole("checkbox", { name: "导入第 4 行" });
+    const readyBefore = await checked.isChecked();
+    await pane.getByRole("button", { name: "处理第 3 行" }).click();
+    // 第 3 步返回第 2 步：已核对的行与勾选原样保留，没有重新读取账单。
+    await expect(pane.getByRole("heading", { name: "处理账单行" })).toBeFocused();
+    await pane.getByRole("button", { name: "返回核对" }).click();
+    await expect(pane.getByRole("heading", { name: "核对账单" })).toBeFocused();
+    expect(await checked.isChecked()).toBe(readyBefore);
     await pane.getByRole("button", { name: "处理第 3 行" }).click();
     await pane.getByLabel("资金账户", { exact: true }).selectOption({ label: "银行" });
     await pane.getByLabel("保存所选账户和分类映射").check();
@@ -400,7 +408,12 @@ test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡�
     await ledger.getByRole("button", { name: "调整总览卡片" }).click();
     const preferences = page.getByRole("dialog", { name: "调整总览卡片" });
     await preferences.getByRole("checkbox", { name: "最近流水" }).uncheck();
-    await preferences.getByRole("button", { name: "上移 账户余额" }).click();
+    await preferences.getByRole("button", { name: "上移账户余额" }).click();
+    // 键盘与按钮走同一条移动路径：上移后第一项的「上移」不可用，「下移」可把它放回去。
+    const moveUp = preferences.getByRole("button", { name: "上移账户余额" });
+    while (await moveUp.isEnabled()) await moveUp.click();
+    await expect(moveUp).toBeDisabled();
+    await preferences.getByRole("button", { name: "下移账户余额" }).click();
     await preferences.getByRole("button", { name: "保存卡片" }).click();
     await expect(ledger.getByRole("heading", { name: "最近流水" })).toHaveCount(0);
   } finally {

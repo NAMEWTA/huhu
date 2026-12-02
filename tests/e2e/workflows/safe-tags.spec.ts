@@ -365,3 +365,44 @@ test("保险箱标签：多标签交集、账号命中、无标签及锁定清�
     await close();
   }
 });
+
+test("保险箱条目行：揭示删除键后先确认，取消保留条目，确认后行高收起，锁定后明文清空", async () => {
+  const { page, close } = await openApp();
+  try {
+    await setup(page);
+    const call = await desktopCall(page);
+    const session = await call<{ instanceId: string; generation: number }>("safe.status");
+    await call("safe.entries.create", { session, expectedRevision: 0, name: "待删除条目", accounts: [{ account: "唯一账号", password: secretWord }] });
+    await page.getByRole("button", { name: "手动锁定" }).click();
+    await unlock(page);
+    const rows = page.getByTestId("safe-item");
+    await expect(rows).toHaveCount(1);
+
+    // 07：「…」揭示删除键（键盘可达），删除键只请求确认，初始焦点在取消上。
+    await page.getByRole("button", { name: "待删除条目的操作" }).click();
+    await page.getByRole("button", { name: "删除 待删除条目" }).click();
+    const confirmation = page.getByTestId("safe-remove-confirmation");
+    await expect(confirmation.getByRole("button", { name: "取消" })).toBeFocused();
+    await confirmation.getByRole("button", { name: "取消" }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(rows).toHaveCount(1);
+
+    // 展开账号并显示明文后锁定：任何转场层里都不能残留明文。
+    await rows.click();
+    await page.getByTestId("safe-accounts").getByTestId("safe-account-row").first().click();
+    await page.getByRole("button", { name: "显示密码", exact: true }).click();
+    await expect(page.getByTestId("secret-value")).toHaveText(secretWord);
+    await page.getByRole("button", { name: "手动锁定" }).click();
+    await expect(page.getByTestId("safe-locked")).toBeVisible();
+    await expect(page.getByText(secretWord)).toHaveCount(0);
+    await expect(page.getByTestId("safe-item")).toHaveCount(0);
+
+    await unlock(page);
+    await page.getByRole("button", { name: "待删除条目的操作" }).click();
+    await page.getByRole("button", { name: "删除 待删除条目" }).click();
+    await page.getByTestId("safe-remove-confirmation").getByRole("button", { name: "确认删除条目" }).click();
+    await expect(rows).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});

@@ -1,6 +1,6 @@
-import { Button, DataTable, Dialog, Select } from "@huhu/ui";
+import { Button, DataTable, Dialog, Select, StepFlow, useRetainedValue } from "@huhu/ui";
 import { createRequestId, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import type { AccountsView } from "../shared/entries.js";
 import { maxStatementBytes, type BillSource, type CsvColumns, type ImportPreview, type ImportResult } from "../shared/imports.js";
 import { recordKinds } from "./RecordEditor.js";
@@ -30,19 +30,15 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
   const [preview, setPreview] = useState<ImportPreview>();
   const [selected, setSelected] = useState<string[]>([]);
   const [fix, setFix] = useState<Row>();
+  const [fixSession, setFixSession] = useState(0);
   const [result, setResult] = useState<ImportResult>();
   const [reading, setReading] = useState(false);
   const confirmKey = useRef<{ body: string; key: string }>(null);
   const formId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
   const busy = reading || action.working;
   const { book } = view;
-  const step = result ? "导入结果" : fix ? "处理账单行" : preview ? "核对账单" : "选择账单";
   const accounts = view.accounts.filter(({ status }) => status === "active");
   const categories = view.dictionary.filter(({ status, kind }) => status === "active" && kind === "category");
-  useEffect(() => {
-    heading.current?.focus();
-  }, [step]);
 
   function updatePreview(next: ImportPreview, preserveChoices: boolean) {
     setSelected((before) => {
@@ -149,6 +145,215 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
     if (outcome) setResult(outcome);
   }
 
+  const steps = [
+    { id: "source", label: "选择账单" },
+    { id: "review", label: "核对账单" },
+    { id: "fix", label: "处理账单行" },
+    { id: "result", label: "导入结果" },
+  ] as const;
+  // 四步同时挂载：回到上一步时已核对的行、已勾选的行和已选文件都还在。
+  const activeStep = result ? 3 : fix ? 2 : preview ? 1 : 0;
+  const shownPreview = useRetainedValue(preview);
+  const shownFix = useRetainedValue(fix);
+  const stepForm = (id: (typeof steps)[number]["id"]) => `${formId}-${id}`;
+
+  function openFix(row: Row) {
+    setFixSession((value) => value + 1);
+    setFix(row);
+  }
+
+  function renderSource() {
+    return (
+      <form id={stepForm("source")} className="hu-stack" onSubmit={submit}>
+        <h3 data-step-focus tabIndex={-1}>
+          选择账单
+        </h3>
+        <LedgerField label="账单来源">
+          <Select
+            value={source}
+            onChange={(event) => {
+              setSource(event.currentTarget.value as BillSource);
+              setSourceZone(null);
+              setFile(undefined);
+            }}
+          >
+            {Object.entries(names).map(([value, label]) => (
+              <option value={value} key={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </LedgerField>
+        <LedgerField label="导入数据来源时区">
+          <Select name="zone" required value={sourceZone ?? settings.zone ?? ""} onChange={(event) => setSourceZone(event.currentTarget.value)} disabled={!settings.zone}>
+            {!settings.zone && <option value="" />}
+            {workbenchTimeZoneOptions(settings.zone).map((zone) => (
+              <option key={zone} value={zone}>
+                {zone}
+              </option>
+            ))}
+          </Select>
+        </LedgerField>
+        <Button type="button" variant="ghost" disabled={sourceZone === null} onClick={() => setSourceZone(null)}>
+          跟随全局
+        </Button>
+        <p className="muted">仅用于解释外部无时区原始记录</p>
+        <WorkbenchTimeZoneStatus status={settings} />
+        <LedgerField label="账单文件">
+          <input type="file" key={source} accept={source === "wechat" ? ".xlsx" : ".csv,text/csv"} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
+        </LedgerField>
+        {file && <p>{file.name}</p>}
+        {source === "csv" && (
+          <label>
+            <input type="checkbox" checked={custom} onChange={(event) => setCustom(event.currentTarget.checked)} /> 手工映射列和类型
+          </label>
+        )}
+        {source === "csv" && custom && (
+          <fieldset className="hu-stack">
+            <legend>通用 CSV 列号（从 1 开始）</legend>
+            <LedgerField label="表头所在行">
+              <input name="headerLine" type="number" defaultValue={1} min={1} max={200} required />
+            </LedgerField>
+            <div className="hu-toolbar">
+              {Object.entries(typeLabels).map(([key, label], index) => (
+                <LedgerField key={key} label={label + "列"}>
+                  <input name={key} type="number" min={1} max={128} required={index < 5} defaultValue={index < 5 ? index + 1 : undefined} />
+                </LedgerField>
+              ))}
+            </div>
+            <div className="hu-toolbar">
+              {Object.entries(recordKinds).map(([key, label]) => (
+                <LedgerField key={key} label={label + "字段值"}>
+                  <input name={key} required defaultValue={label} />
+                </LedgerField>
+              ))}
+            </div>
+          </fieldset>
+        )}
+      </form>
+    );
+  }
+
+  function renderFix(fix: Row) {
+    return (
+      <form key={`${fix.rowId}:${fixSession}`} id={stepForm("fix")} className="hu-stack" onSubmit={submit}>
+        <h3 data-step-focus tabIndex={-1}>
+          处理账单行
+        </h3>
+        <p>
+          第 {fix.line} 行 · {fix.title} · {fix.diagnostic}
+        </p>
+        <LedgerField label="交易类型">
+          <Select name="kind" defaultValue={fix.kind ?? ""}>
+            <option value="">待选择</option>
+            {Object.entries(recordKinds).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </LedgerField>
+        <LedgerField label="资金账户">
+          <Select name="accountId" defaultValue={fix.accountId ?? ""}>
+            <option value="">待选择</option>
+            {accounts.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </LedgerField>
+        <LedgerField label="转入账户">
+          <Select name="toAccountId" defaultValue={fix.toAccountId ?? ""}>
+            <option value="">待选择</option>
+            {accounts.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </LedgerField>
+        <LedgerField label="转入实际金额">
+          <input name="toAmount" defaultValue={fix.toAmount} inputMode="decimal" />
+        </LedgerField>
+        <LedgerField label="分类">
+          <Select name="categoryId" defaultValue={fix.categoryId ?? ""}>
+            <option value="">未分类</option>
+            {categories.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </LedgerField>
+        <LedgerField label="重复时刻">
+          <Select name="disambiguation">
+            <option value="">按来源时间核对</option>
+            <option value="earlier">采用较早时刻</option>
+            <option value="later">采用较晚时刻</option>
+          </Select>
+        </LedgerField>
+        <label>
+          <input name="remember" type="checkbox" /> 保存所选账户和分类映射
+        </label>
+        <label>
+          <input name="skip" type="checkbox" defaultChecked={fix.state === "skipped"} /> 跳过此行
+        </label>
+        <Button onClick={() => setFix(undefined)}>返回核对</Button>
+      </form>
+    );
+  }
+
+  function renderReview(preview: ImportPreview) {
+    return (
+      <form id={stepForm("review")} className="hu-stack" onSubmit={submit}>
+        <h3 data-step-focus tabIndex={-1}>
+          核对账单
+        </h3>
+        <p role="status">
+          {preview.encoding} · {preview.counts.ready} 可导入 · {preview.counts.duplicate} 疑似重复 · {preview.counts.pending} 待处理 · {preview.counts.invalid} 无效 · {preview.counts.skipped} 跳过 · {preview.counts.imported} 已导入
+        </p>
+        {preview.proposedAccounts.length > 0 && <p>待映射账户 · {preview.proposedAccounts.join("、")}</p>}
+        <DataTable
+          label="账单预览"
+          rows={preview.rows}
+          rowKey={(row) => row.rowId}
+          columns={[
+            {
+              id: "select",
+              header: "选择",
+              width: 65,
+              cell: (row) => (
+                <input
+                  type="checkbox"
+                  aria-label={`导入第 ${row.line} 行`}
+                  checked={selected.includes(row.rowId)}
+                  disabled={!canSelect(row)}
+                  onChange={(event) => setSelected(event.currentTarget.checked ? [...selected, row.rowId] : selected.filter((id) => id !== row.rowId))}
+                />
+              ),
+            },
+            { id: "title", header: "来源行", cell: (row) => `${row.line} · ${row.title}` },
+            { id: "when", header: "来源日期 / 账本业务日", cell: (row) => row.sourceDate + " / " + (row.businessDate ?? "—") },
+            { id: "amount", header: "原始金额", width: 105, cell: (row) => row.amount },
+            { id: "state", header: "状态", cell: (row) => statuses[row.state] + (row.diagnostic ? " · " + row.diagnostic : "") },
+            {
+              id: "actions",
+              header: "操作",
+              width: 100,
+              cell: (row) =>
+                row.state !== "imported" && (
+                  <Button aria-label={`处理第 ${row.line} 行`} onClick={() => openFix(row)}>
+                    处理
+                  </Button>
+                ),
+            },
+          ]}
+        />
+      </form>
+    );
+  }
+
   return (
     <Dialog
       open
@@ -175,192 +380,38 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
             {result ? "完成" : "取消导入"}
           </Button>
           {!result && (
-            <Button type="submit" form={formId} variant="primary" disabled={busy || (!preview ? !file : !fix && selected.length === 0)}>
+            <Button type="submit" form={stepForm(steps[activeStep]!.id)} variant="primary" disabled={busy || (!preview ? !file : !fix && selected.length === 0)}>
               {fix ? "应用处理" : preview ? "确认导入" : "预览账单"}
             </Button>
           )}
         </>
       }
     >
-      <form id={formId} className="hu-stack" onSubmit={submit}>
-        <h3 ref={heading} tabIndex={-1}>
-          {step}
-        </h3>
-        {result ? (
-          <p role="status">已导入 {result.imported} 笔流水。</p>
-        ) : !preview ? (
-          <>
-            <LedgerField label="账单来源">
-              <Select
-                value={source}
-                onChange={(event) => {
-                  setSource(event.currentTarget.value as BillSource);
-                  setSourceZone(null);
-                  setFile(undefined);
-                }}
-              >
-                {Object.entries(names).map(([value, label]) => (
-                  <option value={value} key={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </LedgerField>
-            <LedgerField label="导入数据来源时区">
-              <Select name="zone" required value={sourceZone ?? settings.zone ?? ""} onChange={(event) => setSourceZone(event.currentTarget.value)} disabled={!settings.zone}>
-                {!settings.zone && <option value="" />}
-                {workbenchTimeZoneOptions(settings.zone).map((zone) => (
-                  <option key={zone} value={zone}>
-                    {zone}
-                  </option>
-                ))}
-              </Select>
-            </LedgerField>
-            <Button type="button" variant="ghost" disabled={sourceZone === null} onClick={() => setSourceZone(null)}>
-              跟随全局
-            </Button>
-            <p className="muted">仅用于解释外部无时区原始记录</p>
-            <WorkbenchTimeZoneStatus status={settings} />
-            <LedgerField label="账单文件">
-              <input type="file" key={source} accept={source === "wechat" ? ".xlsx" : ".csv,text/csv"} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
-            </LedgerField>
-            {file && <p>{file.name}</p>}
-            {source === "csv" && (
-              <label>
-                <input type="checkbox" checked={custom} onChange={(event) => setCustom(event.currentTarget.checked)} /> 手工映射列和类型
-              </label>
-            )}
-            {source === "csv" && custom && (
-              <fieldset className="hu-stack">
-                <legend>通用 CSV 列号（从 1 开始）</legend>
-                <LedgerField label="表头所在行">
-                  <input name="headerLine" type="number" defaultValue={1} min={1} max={200} required />
-                </LedgerField>
-                <div className="hu-toolbar">
-                  {Object.entries(typeLabels).map(([key, label], index) => (
-                    <LedgerField key={key} label={label + "列"}>
-                      <input name={key} type="number" min={1} max={128} required={index < 5} defaultValue={index < 5 ? index + 1 : undefined} />
-                    </LedgerField>
-                  ))}
-                </div>
-                <div className="hu-toolbar">
-                  {Object.entries(recordKinds).map(([key, label]) => (
-                    <LedgerField key={key} label={label + "字段值"}>
-                      <input name={key} required defaultValue={label} />
-                    </LedgerField>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-          </>
-        ) : fix ? (
-          <>
-            <p>
-              第 {fix.line} 行 · {fix.title} · {fix.diagnostic}
-            </p>
-            <LedgerField label="交易类型">
-              <Select name="kind" defaultValue={fix.kind ?? ""}>
-                <option value="">待选择</option>
-                {Object.entries(recordKinds).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </LedgerField>
-            <LedgerField label="资金账户">
-              <Select name="accountId" defaultValue={fix.accountId ?? ""}>
-                <option value="">待选择</option>
-                {accounts.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </LedgerField>
-            <LedgerField label="转入账户">
-              <Select name="toAccountId" defaultValue={fix.toAccountId ?? ""}>
-                <option value="">待选择</option>
-                {accounts.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </LedgerField>
-            <LedgerField label="转入实际金额">
-              <input name="toAmount" defaultValue={fix.toAmount} inputMode="decimal" />
-            </LedgerField>
-            <LedgerField label="分类">
-              <Select name="categoryId" defaultValue={fix.categoryId ?? ""}>
-                <option value="">未分类</option>
-                {categories.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </LedgerField>
-            <LedgerField label="重复时刻">
-              <Select name="disambiguation">
-                <option value="">按来源时间核对</option>
-                <option value="earlier">采用较早时刻</option>
-                <option value="later">采用较晚时刻</option>
-              </Select>
-            </LedgerField>
-            <label>
-              <input name="remember" type="checkbox" /> 保存所选账户和分类映射
-            </label>
-            <label>
-              <input name="skip" type="checkbox" defaultChecked={fix.state === "skipped"} /> 跳过此行
-            </label>
-            <Button onClick={() => setFix(undefined)}>返回核对</Button>
-          </>
-        ) : (
-          <>
-            <p role="status">
-              {preview.encoding} · {preview.counts.ready} 可导入 · {preview.counts.duplicate} 疑似重复 · {preview.counts.pending} 待处理 · {preview.counts.invalid} 无效 · {preview.counts.skipped} 跳过 · {preview.counts.imported} 已导入
-            </p>
-            {preview.proposedAccounts.length > 0 && <p>待映射账户 · {preview.proposedAccounts.join("、")}</p>}
-            <DataTable
-              label="账单预览"
-              rows={preview.rows}
-              rowKey={(row) => row.rowId}
-              columns={[
-                {
-                  id: "select",
-                  header: "选择",
-                  width: 65,
-                  cell: (row) => (
-                    <input
-                      type="checkbox"
-                      aria-label={`导入第 ${row.line} 行`}
-                      checked={selected.includes(row.rowId)}
-                      disabled={!canSelect(row)}
-                      onChange={(event) => setSelected(event.currentTarget.checked ? [...selected, row.rowId] : selected.filter((id) => id !== row.rowId))}
-                    />
-                  ),
-                },
-                { id: "title", header: "来源行", cell: (row) => `${row.line} · ${row.title}` },
-                { id: "when", header: "来源日期 / 账本业务日", cell: (row) => row.sourceDate + " / " + (row.businessDate ?? "—") },
-                { id: "amount", header: "原始金额", width: 105, cell: (row) => row.amount },
-                { id: "state", header: "状态", cell: (row) => statuses[row.state] + (row.diagnostic ? " · " + row.diagnostic : "") },
-                {
-                  id: "actions",
-                  header: "操作",
-                  width: 100,
-                  cell: (row) =>
-                    row.state !== "imported" && (
-                      <Button aria-label={`处理第 ${row.line} 行`} onClick={() => setFix(row)}>
-                        处理
-                      </Button>
-                    ),
-                },
-              ]}
-            />
-          </>
-        )}
-      </form>
+      <StepFlow
+        steps={steps}
+        activeStep={activeStep}
+        ariaLabel="导入步骤"
+        renderStep={(step) =>
+          step.id === "source" ? (
+            renderSource()
+          ) : step.id === "review" ? (
+            shownPreview ? (
+              renderReview(shownPreview)
+            ) : null
+          ) : step.id === "fix" ? (
+            shownFix ? (
+              renderFix(shownFix)
+            ) : null
+          ) : result ? (
+            <div className="hu-stack">
+              <h3 data-step-focus tabIndex={-1}>
+                导入结果
+              </h3>
+              <p role="status">已导入 {result.imported} 笔流水。</p>
+            </div>
+          ) : null
+        }
+      />
     </Dialog>
   );
 }
