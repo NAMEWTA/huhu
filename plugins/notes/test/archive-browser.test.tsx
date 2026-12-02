@@ -7,15 +7,17 @@ import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ArchiveBrowser } from "../src/ui/archives/ArchiveBrowser.js";
+import { ArchiveView } from "../src/ui/archives/ArchivesViews.js";
+import { DocumentSession } from "../src/ui/documents/DocumentSession.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
 const ok = (data: unknown) => Response.json({ ok: true, data });
-const fail = (message: string) => Response.json({ ok: false, error: { code: "INTERNAL", message } });
+const fail = (message: string, code = "INTERNAL") => Response.json({ ok: false, error: { code, message } });
 const TYPE = "Archives/通讯录/";
-const record = (name: string, phone: string) => ({ path: TYPE + name + "/", name, type: TYPE, updatedAt: "2026-01-02T03:04:05Z", fields: { 电话: phone }, invalidFields: [], version: "v1" });
+const record = (name: string, phone: string) => ({ path: TYPE + name + "/", name, type: TYPE, updatedAt: "2026-01-02T03:04:05Z", fields: { 电话: phone }, invalidFields: [], version: "v1", deletionRevision: `dir-${phone}` });
 const contacts = [record("张三", "123"), record("李四", "456")];
 const type = { path: TYPE, name: "通讯录", icon: "folder", count: 2, fields: [{ name: "电话", type: "text" }] };
 
@@ -31,6 +33,7 @@ const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel() {}, finish(
 const opened = vi.fn();
 const removed = vi.fn();
 let serial = 0;
+let socket: WebSocket;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -53,6 +56,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "WebSocket",
     class {
+      constructor() {
+        socket = this as unknown as WebSocket;
+      }
       close() {}
     },
   );
@@ -142,7 +148,10 @@ async function mount(initial: string | null = null) {
     ),
   );
   await waitFor(() => expect(rowButtons().length).toBeGreaterThan(0));
+  return id;
 }
+const archiveChange = (vaultId: string, path: string, op: "updated" | "deleted") =>
+  act(async () => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ seq: 1, type: "entity.changed", vaultId, payload: { kind: "archive", id: path, path, op } }) })));
 const setWidth = (width: number) => {
   paneWidth = width;
   return act(async () => observers.forEach((callback) => callback([{ contentRect: { width } }])));
@@ -247,6 +256,7 @@ test("行上的删除先进入确认：焦点在取消，取消后行与对象�
   await flush();
   expect(calls.some((call) => call.capability === "archives.delete")).toBe(false);
   expect(row("张三")).toBeTruthy();
+  expect(row("张三").closest("[inert]")).toBeNull();
   expect(removed).not.toHaveBeenCalled();
 });
 
@@ -258,6 +268,7 @@ test("删除失败：行不收起，错误留在确认框里", async () => {
   await flush();
   expect(dialog()?.textContent).toContain("磁盘只读");
   expect(row("张三")).toBeTruthy();
+  expect(row("张三").closest("[inert]")).toBeNull();
   expect(container.querySelector("[data-collapsing]")).toBeNull();
   expect(removed).not.toHaveBeenCalled();
 });
@@ -270,7 +281,48 @@ test("回收站不可用：只进入永久删除确认，行保持", async () =>
   await flush();
   expect(dialog()?.textContent).toContain("永久删除");
   expect(row("张三")).toBeTruthy();
+  expect(row("张三").closest("[inert]")).toBeNull();
   expect(container.querySelector("[data-collapsing]")).toBeNull();
+});
+
+test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询刷新后仍提交原修订", async (entry) => {
+  const original = contacts[0]!;
+  const replacement = record(original.name, "789");
+  let id: string;
+  if (entry === "列表") {
+    id = await mount();
+    await askDelete(original.name);
+  } else {
+    id = vault();
+    handlers["archives.read"] = () => ok({ ...original, undefinedFields: [], files: [], outgoing: [], backlinks: [] });
+    const session = new DocumentSession({ id: { vaultId: id, path: original.path + "index.md", epoch: 1 }, engine: { call: vi.fn() } });
+    const noop = () => undefined;
+    await act(async () => {
+      root.render(
+        <EngineProvider endpoint={{ baseUrl: "http://archive-browser.test", vaultId: id }}>
+          <ArchiveView path={original.path} session={session} snapshot={session.getSnapshot()} autosave onOpenType={noop} onOpenFile={noop} onOpenFolder={noop} onGone={removed} />
+        </EngineProvider>,
+      );
+    });
+    await waitFor(() => expect(container.querySelector("h2")?.textContent).toBe(original.name));
+    await click(buttonNamed("更多"));
+    await click(buttonNamed("删除档案"));
+  }
+
+  handlers["archives.list"] = () => ok([replacement, contacts[1]]);
+  handlers["archives.read"] = () => ok({ ...replacement, undefinedFields: [], files: [], outgoing: [], backlinks: [] });
+  handlers["archives.delete"] = (input) => (input.expectedVersion === replacement.deletionRevision ? ok({ status: "removed" }) : fail("档案已变化，请关闭对话框并重新确认删除", "VERSION_CONFLICT"));
+  const replacementVisible = () => {
+    if (entry === "详情") expect(container.querySelector<HTMLInputElement>('[data-testid="archive-fields"] input')?.value).toBe("789");
+    else expect(row(original.name).textContent).toContain("789");
+  };
+  await archiveChange(id, original.path, "updated");
+  await waitFor(replacementVisible);
+  await click(document.querySelector('dialog[open] [data-testid$="delete-confirm"]')!);
+  await waitFor(() => expect(dialog()?.textContent).toContain("重新确认删除"));
+  expect(calls.filter(({ capability }) => capability === "archives.delete")).toEqual([{ capability: "archives.delete", input: { path: original.path, expectedVersion: original.deletionRevision } }]);
+  expect(removed).not.toHaveBeenCalled();
+  replacementVisible();
 });
 
 test("收到 removed 回执后才收起：先标记收起，动画结束后卸载并把焦点交给相邻行", async () => {
@@ -290,12 +342,52 @@ test("收到 removed 回执后才收起：先标记收起，动画结束后卸�
   await waitFor(() => expect(document.activeElement).toBe(row("李四")));
 });
 
+test("档案变化事件先刷新列表、回执后到：原行保持位置并在成功后完成收缩和回焦", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const collapse = Promise.withResolvers<void>();
+  const dialogExit = Promise.withResolvers<void>();
+  const startCollapse = vi.fn();
+  HTMLElement.prototype.animate = function (frames) {
+    let finished: Promise<void> = Promise.resolve();
+    if (this instanceof HTMLDialogElement && this.hasAttribute("data-closing")) finished = dialogExit.promise;
+    if (this.classList.contains("hu-swipe-row")) {
+      startCollapse(frames);
+      finished = collapse.promise;
+    }
+    return { finished, cancel() {}, finish() {} } as unknown as Animation;
+  };
+  handlers["archives.delete"] = () => pending.promise;
+  const id = await mount();
+  const original = row("张三");
+  await askDelete("张三");
+  await click(document.querySelector('[data-testid="archive-row-delete-confirm"]')!);
+  await waitFor(() => expect(calls.some(({ capability }) => capability === "archives.delete")).toBe(true));
+  handlers["archives.list"] = () => ok([record("李四", "987")]);
+  await archiveChange(id, contacts[0]!.path, "deleted");
+  await waitFor(() => expect(row("李四").textContent).toContain("987"));
+  expect(rowButtons()).toEqual([original, row("李四")]);
+  expect(original.closest("[inert]")).not.toBeNull();
+  expect(startCollapse).not.toHaveBeenCalled();
+
+  await act(async () => pending.resolve(ok({ status: "removed", path: contacts[0]!.path, disposition: "trash" })));
+  expect(startCollapse).toHaveBeenCalledExactlyOnceWith(expect.arrayContaining([{ height: "0px", opacity: 0 }]));
+  expect(rowButtons()[0]).toBe(original);
+  await act(async () => collapse.resolve());
+  expect(rowButtons()).toEqual([row("李四")]);
+  expect(document.activeElement).not.toBe(row("李四"));
+  await act(async () => dialogExit.resolve());
+  expect(document.activeElement).toBe(row("李四"));
+  expect(removed).toHaveBeenCalledExactlyOnceWith(contacts[0]!.path);
+});
+
 test("减少动效：回执之后行直接移除", async () => {
   preference = "reduced";
+  handlers["archives.list"] = () => ok([contacts[0]]);
   handlers["archives.delete"] = () => ok({ status: "removed", path: TYPE + "张三/", disposition: "trash" });
   await mount();
   await askDelete("张三");
   await click(document.querySelector('[data-testid="archive-row-delete-confirm"]')!);
-  await waitFor(() => expect(rowButtons()).toHaveLength(1));
+  await waitFor(() => expect(rowButtons()).toHaveLength(0));
+  expect(document.activeElement).toBe(container.querySelector('input[aria-label="搜索档案"]'));
   expect(animate).not.toHaveBeenCalled();
 });

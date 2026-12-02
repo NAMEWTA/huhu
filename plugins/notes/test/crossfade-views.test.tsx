@@ -40,6 +40,7 @@ const running: (() => void)[] = [];
 const animate = vi.fn(() => ({ finished: new Promise<void>((resolve) => running.push(resolve)), cancel() {}, finish() {} }));
 const release = () => act(async () => running.splice(0).forEach((resolve) => resolve()));
 let serial = 0;
+let socket: WebSocket;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -54,6 +55,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "WebSocket",
     class {
+      constructor() {
+        socket = this as unknown as WebSocket;
+      }
       close() {}
     },
   );
@@ -222,6 +226,48 @@ test("知识检索视图 03：文档结果与会话结果互相淡入淡出，�
   await release();
   await waitFor(() => expect(layers(results())).toEqual(["active"]));
   expect(container.textContent).not.toContain("深色主题");
+});
+
+test("原文、Wiki 与记忆按已执行的视图渐变 200ms，晚到结果不会重新出现", async () => {
+  const wiki = Promise.withResolvers<Response>();
+  handlers["knowledge.search"] = (input) => {
+    if (input.view === "wiki") return wiki.promise;
+    return ok(result(input.view === "raw" ? "原文结果" : "记忆结果"));
+  };
+  await act(async () => root.render(wrap(<KnowledgeSearch open={() => undefined} />)));
+  await type(container.querySelector<HTMLInputElement>('input[aria-label="知识查询"]')!, "主题");
+  await click(tab("原文"));
+  await submit();
+  const results = () => container.querySelector<HTMLElement>(".notes-kn-results")!;
+  const active = () => results().querySelector<HTMLElement>('[data-layer="active"]')!;
+  const outgoing = () => results().querySelector<HTMLElement>('[data-layer="leaving"]');
+  await waitFor(() => expect(active().textContent).toContain("原文结果"));
+  expect(active().dataset.pane).toBe("raw");
+
+  await click(tab("Wiki"));
+  expect(active().dataset.pane).toBe("raw");
+  expect(animate).not.toHaveBeenCalled();
+  await submit();
+  expect(active().dataset.pane).toBe("wiki");
+  expect(outgoing()?.dataset.pane).toBe("raw");
+  expect(outgoing()?.hasAttribute("inert")).toBe(true);
+  expect(animate.mock.calls).toHaveLength(2);
+  for (const [, timing] of vi.mocked(HTMLElement.prototype.animate).mock.calls) expect(timing).toMatchObject({ duration: 200, easing: "linear" });
+
+  await click(tab("记忆"));
+  await submit();
+  expect(active().dataset.pane).toBe("memory");
+  expect(outgoing()?.dataset.pane).toBe("wiki");
+  await act(async () => wiki.resolve(ok(result("晚到的 Wiki"))));
+  await waitFor(() => expect(active().textContent).toContain("记忆结果"));
+  expect(results().textContent).not.toContain("晚到的 Wiki");
+  await release();
+  expect(layers(results())).toEqual(["active"]);
+
+  await act(async () => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ seq: 1, type: "knowledge.policyChanged", vaultId: "crossfade-" + serial, payload: {} }) })));
+  expect(active().dataset.pane).toBe("idle");
+  expect(outgoing()).toBeNull();
+  expect(results().textContent).not.toContain("记忆结果");
 });
 
 test("知识检索：作用域在居中对话框里编辑，「应用」之前不触发也不改变查询；对话框里回车不会提交外层检索", async () => {

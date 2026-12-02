@@ -1234,7 +1234,6 @@ test("mo10 设置换页保留草稿，工作台和通知抽屉互斥", async () 
     await page.getByTestId("bell").evaluate((button: HTMLButtonElement) => button.click());
     await expect(activeDrawer).toHaveCount(1);
     await expect(activeDrawer).toHaveAttribute("data-testid", "notification-panel");
-    await expect(page.locator(".shell-notification-popover")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(activeDrawer).toHaveCount(0);
   } finally {

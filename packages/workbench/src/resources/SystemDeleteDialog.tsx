@@ -18,12 +18,14 @@ interface Props {
   onClose(): void;
   beforeDelete?(paths: string[]): Promise<boolean>;
   onRemoved?(result: Removal): void;
+  /** Runs after each submission, including a refusal that opens the permanent confirmation. */
+  onSettled?(): void;
   description?: string;
   testId?: string;
   confirmTestId?: string;
 }
 
-export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete, onRemoved, description, testId, confirmTestId }: Props) {
+export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete, onRemoved, onSettled, description, testId, confirmTestId }: Props) {
   const engine = useEngine();
   const [remaining, setRemaining] = useState(entries);
   const [error, setError] = useState("");
@@ -66,6 +68,7 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
     } finally {
       active.current = false;
       setBusy(false);
+      onSettled?.();
     }
   }
 

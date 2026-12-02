@@ -37,6 +37,10 @@ function useRefetchOnFocus(refetch: () => unknown): void {
 
 // 档案正文用紧凑 OK 编辑器，按需加载：档案首屏不带编辑器闭包
 const CompactInput = lazy(() => import("@huhu/editor/rich").then((m) => ({ default: m.CompactMarkdownInput })));
+const deletionUnavailable = "无法安全地将此档案移到回收站";
+
+type ArchiveDeletion = { path: string; expectedVersion: string };
+type RowDeletion = { row: ArchiveDto; index: number; input: ArchiveDeletion };
 
 // ---------------------------------------------------------------- 首页
 export function ArchivesHome({ onOpenType }: { onOpenType(path: string): void }) {
@@ -134,26 +138,28 @@ export function ArchiveTypeView({
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const close = () => (setDialog(null), setError(null), setName(""));
-  // 07 → 13: a row asks for the confirmation, and only the "removed" receipt lets it collapse.
-  const [deleting, setDeleting] = useState<ArchiveDto | null>(null);
-  /** Rows whose receipt arrived: they leave the list data at once, and stay in the DOM only while they collapse. */
-  const [collapsing, setCollapsing] = useState<ReadonlySet<string>>(new Set());
-  /** Removed on the business side, until the refreshed list no longer returns them. */
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [deleting, setDeleting] = useState<RowDeletion | null>(null);
+  // The event-driven refresh can drop the row before the deletion receipt arrives.
+  const [snapshot, setSnapshot] = useState<(RowDeletion & { collapsing: boolean }) | null>(null);
+  const [removed, setRemoved] = useState<ReadonlyMap<string, string>>(new Map());
   const listRef = useRef<HTMLDivElement>(null);
-  const lastIndex = useRef(0);
+  const focusIndex = useRef<number | null>(null);
   useEffect(() => {
     if (removed.size === 0 || !rows.data) return;
-    const present = new Set(rows.data.map((row) => row.path));
-    const still = [...removed].filter((removedPath) => present.has(removedPath));
-    if (still.length !== removed.size) setRemoved(new Set(still));
+    const present = new Map(rows.data.map((row) => [row.path, row.deletionRevision]));
+    const still = [...removed].filter(([path, revision]) => present.get(path) === revision);
+    if (still.length !== removed.size) setRemoved(new Map(still));
   }, [rows.data, removed]);
-  const visible = (rows.data ?? []).filter((row) => !removed.has(row.path) || collapsing.has(row.path));
-  /** After the row is gone focus goes to its neighbour, never to the page. */
-  const focusNeighbour = () => {
-    const faces = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-testid="archive-row"]') ?? []);
-    (faces[Math.min(lastIndex.current, faces.length - 1)] ?? listRef.current?.closest("section")?.querySelector<HTMLElement>("input[type=search], input"))?.focus({ preventScroll: true });
-  };
+  const visible = (rows.data ?? []).filter((row) => row.path !== snapshot?.row.path && removed.get(row.path) !== row.deletionRevision);
+  if (snapshot) visible.splice(snapshot.index, 0, snapshot.row);
+  useEffect(() => {
+    // The native modal can still own focus when the row finishes collapsing.
+    if (deleting || snapshot || focusIndex.current === null) return;
+    const faces = listRef.current?.querySelectorAll<HTMLElement>('[data-testid="archive-row"]');
+    const neighbour = faces?.[Math.min(focusIndex.current, faces.length - 1)];
+    (neighbour ?? listRef.current?.closest("section")?.querySelector<HTMLElement>("input[type=search], input"))?.focus({ preventScroll: true });
+    focusIndex.current = null;
+  }, [deleting, snapshot]);
   if (types.data && !type)
     return (
       <section className="notes-document-area notes-archive-view">
@@ -217,27 +223,22 @@ export function ArchiveTypeView({
         </div>
       ) : null}
       <div ref={listRef} className="notes-archive-rows" role="list" aria-label={a.homeTitle}>
-        {visible.map((r) => (
+        {visible.map((r, index) => (
           <SwipeActionRow
             key={r.path}
             role="listitem"
             className="notes-archive-swipe"
             label={r.name}
-            collapsing={collapsing.has(r.path)}
+            inert={snapshot?.row === r}
+            disabled={!r.deletionRevision || snapshot !== null}
+            {...(!r.deletionRevision && { disabledReason: deletionUnavailable })}
+            collapsing={snapshot?.row === r && snapshot.collapsing}
             onCollapsed={() => {
-              setCollapsing((current) => {
-                const next = new Set(current);
-                next.delete(r.path);
-                return next;
-              });
-              requestAnimationFrame(focusNeighbour);
+              focusIndex.current = index;
+              setSnapshot(null);
             }}
             onDelete={() => {
-              lastIndex.current = Math.max(
-                0,
-                visible.findIndex((row) => row.path === r.path),
-              );
-              setDeleting(r);
+              if (r.deletionRevision) setDeleting({ row: r, index, input: { path: r.path, expectedVersion: r.deletionRevision } });
             }}
           >
             <button type="button" className="notes-archive-row" data-testid="archive-row" aria-current={r.path === activePath ? "true" : undefined} onClick={() => onOpenArchive(r.path)}>
@@ -261,12 +262,17 @@ export function ArchiveTypeView({
       {deleting ? (
         <SystemDeleteDialog
           capability="archives.delete"
-          entries={[{ path: deleting.path, input: { path: deleting.path } }]}
+          entries={[{ path: deleting.row.path, input: deleting.input }]}
           onClose={() => setDeleting(null)}
+          beforeDelete={async () => {
+            setSnapshot({ ...deleting, collapsing: false });
+            return true;
+          }}
+          onSettled={() => setSnapshot((current) => (current?.collapsing ? current : null))}
           onRemoved={() => {
-            const gone = deleting.path;
-            setRemoved((current) => new Set(current).add(gone));
-            setCollapsing((current) => new Set(current).add(gone));
+            const gone = deleting.row.path;
+            setRemoved((current) => new Map(current).set(gone, deleting.input.expectedVersion));
+            setSnapshot({ ...deleting, collapsing: true });
             onArchiveRemoved?.(gone);
           }}
           confirmTestId="archive-row-delete-confirm"
@@ -373,7 +379,8 @@ export function ArchiveView({
   const d = detail.data ?? null;
   const type = d ? ((types.data ?? []).find((t) => t.path === d.type) ?? null) : null;
   const [error, setError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<null | "rename" | "move" | "delete" | "note">(null);
+  const [dialog, setDialog] = useState<null | "rename" | "move" | "note">(null);
+  const [deleting, setDeleting] = useState<ArchiveDeletion | null>(null);
   const [confirmReload, setConfirmReload] = useState(false);
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
@@ -465,7 +472,15 @@ export function ArchiveView({
               <button type="button" role="menuitem" onClick={() => (setTarget((types.data ?? []).find((t) => t.path !== d.type)?.path ?? ""), setDialog("move"))}>
                 {a.moveToType}
               </button>
-              <button type="button" role="menuitem" onClick={() => setDialog("delete")}>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!d.deletionRevision}
+                title={!d.deletionRevision ? deletionUnavailable : undefined}
+                onClick={() => {
+                  if (d.deletionRevision) setDeleting({ path: d.path, expectedVersion: d.deletionRevision });
+                }}
+              >
                 {a.deleteArchive}
               </button>
             </div>
@@ -646,7 +661,7 @@ export function ArchiveView({
           </Field>
         </Dialog>
       ) : null}
-      {dialog === "delete" ? <SystemDeleteDialog capability="archives.delete" entries={[{ path: d.path, input: { path: d.path } }]} onClose={close} onRemoved={onGone} confirmTestId="archive-delete-confirm" /> : null}
+      {deleting ? <SystemDeleteDialog capability="archives.delete" entries={[{ path: deleting.path, input: deleting }]} onClose={() => setDeleting(null)} onRemoved={onGone} confirmTestId="archive-delete-confirm" /> : null}
       {dialog === "note" ? (
         <Dialog
           open

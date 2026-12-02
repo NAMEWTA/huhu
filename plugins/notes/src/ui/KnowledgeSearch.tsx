@@ -112,8 +112,7 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
   const error = active?.view === "sessions" ? history.error : active ? normal.error : null;
   const loading = active && (active.view === "sessions" ? history.isFetching : normal.isFetching);
   const next = data?.nextCursor ?? sessions?.nextCursor;
-  // Document hits and session hits are siblings of one results surface: switching the view family cross-fades them.
-  const resultView = active?.view === "sessions" ? "sessions" : "documents";
+  const resultView = active?.view ?? "idle";
   const documentResults = (
     <>
       {loading && !data && (
@@ -305,7 +304,13 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
         </div>
       </form>
       {error && <Banner tone="danger">{error.message}</Banner>}
-      <CrossfadeSwitch className="notes-kn-results" paneClassName="notes-kn-results-pane" activeKey={resultView} panes={[{ key: resultView, node: resultView === "sessions" ? sessionResults : documentResults }]} />
+      <CrossfadeSwitch
+        key={active ? "search" : "idle"}
+        className="notes-kn-results"
+        paneClassName="notes-kn-results-pane"
+        activeKey={resultView}
+        panes={[{ key: resultView, node: resultView === "sessions" ? sessionResults : documentResults }]}
+      />
       {active && next && (
         <Button
           onClick={() => {

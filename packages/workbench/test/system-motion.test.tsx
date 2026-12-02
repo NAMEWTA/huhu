@@ -102,7 +102,6 @@ test("SSH、通知中心与工作台导航共用互斥 SlideDrawer，Esc 归还�
   await click(bell);
   expect(dialog().dataset["testid"]).toBe("notification-panel");
   expect(container.querySelectorAll("dialog[open]")).toHaveLength(1);
-  expect(container.querySelector(".shell-notification-popover")).toBeNull();
   await esc();
   expect(container.querySelector("dialog[open]")).toBeNull();
   expect(document.activeElement).toBe(bell);

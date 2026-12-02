@@ -63,6 +63,8 @@ export const ArchiveDtoSchema = z.object({
   noteId: z.string().nullable(),
   encodingIssue: ArchiveEncodingIssueSchema.optional(),
   updatedAt: z.string(),
+  /** 指纹包含目录身份和整个子树的版本。不可回收的目录没有删除修订。 */
+  deletionRevision: z.string().nullable(),
 });
 export type ArchiveDto = z.infer<typeof ArchiveDtoSchema>;
 

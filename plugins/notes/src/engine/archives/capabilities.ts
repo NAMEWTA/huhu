@@ -111,11 +111,11 @@ export const archiveCapabilityDescriptors = {
   delete: descriptor({
     name: "archives.delete",
     title: "删除档案",
-    description: "删除档案。",
+    description: "删除档案。先读取档案，将 deletionRevision 作为 expectedVersion 提交。",
     ...publicTool,
     scope: "write",
     risk: "high",
-    input: Path.extend({ confirmation: PermanentDeletionConfirmation.optional() }),
+    input: Path.extend({ expectedVersion: z.string().min(1), confirmation: PermanentDeletionConfirmation.optional() }),
     output: SystemDeletionResult,
   }),
 };
@@ -182,5 +182,5 @@ export function registerArchiveCapabilities(api: HuhuApi, svc: ArchivesService, 
       return svc.addFile(i);
     }),
   );
-  api.defineCapability(bind(archiveCapabilityDescriptors.delete, (c, i) => svc.delete(i.path, systemDeletionOptions(c, archiveCapabilityDescriptors.delete.name, i))));
+  api.defineCapability(bind(archiveCapabilityDescriptors.delete, (c, i) => svc.delete(i.path, { ...systemDeletionOptions(c, archiveCapabilityDescriptors.delete.name, i), expectedVersion: i.expectedVersion })));
 }
