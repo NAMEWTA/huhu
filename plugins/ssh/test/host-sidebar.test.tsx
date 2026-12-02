@@ -65,7 +65,6 @@ test("SSH 目录按分组收起主机，搜索仍能显示命中，清空后恢�
   await act(() =>
     root.render(
       <HostSidebar
-        id="directory"
         hosts={hosts}
         temporary={[]}
         directory={{
@@ -132,4 +131,49 @@ test("SSH 模块只有用户发起连接才添加会话页签", async () => {
   expect(fake.call).toHaveBeenCalledWith("ssh.connect", { hostId: gateway.id }, { write: true });
   expect(container.querySelector('[role="tab"]')?.textContent).toContain(gateway.name);
   expect(container.querySelector('[data-testid="ssh-connection-progress"]')).not.toBeNull();
+});
+
+test("SSH 主机目录在容器窄侧推入详情，返回保留目录节点、滚动与原行焦点", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(740);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 740, 500));
+  fake.data.set("ssh.hosts.list", hosts);
+  fake.data.set("ssh.hosts.directory", {
+    version: "v1",
+    sort: "name-asc",
+    groups: [],
+    hosts: hosts.map(({ id, host, name, user, port, tags }) => ({ hostId: id, host, name, user, port, tags, groupId: null, pinned: false })),
+  });
+  await act(() => root.render(<SshModule />));
+  const click = (node: HTMLElement) =>
+    act(() => {
+      node.focus();
+      node.click();
+    });
+  const byText = (label: string) => [...container.querySelectorAll("button")].find((node) => node.textContent?.trim() === label)!;
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  await click(byText("主机目录"));
+  await click(byText("设置"));
+  await click(byText("分组管理"));
+  const detail = container.querySelector<HTMLElement>('[data-testid="ssh-directory-detail"]')!;
+  const master = detail.querySelector<HTMLElement>('[aria-label="SSH 主机目录"]')!;
+  const row = master.querySelector<HTMLElement>('[aria-label="打开主机详情 生产"]')!;
+  master.scrollTop = 180;
+  expect(detail.dataset["layout"]).toBe("stack");
+  await click(row);
+  expect(detail.dataset["detail"]).toBe("open");
+  expect(detail.querySelector(".ssh-host-overview")?.textContent).toContain("生产");
+  await click(detail.querySelector<HTMLButtonElement>(".hu-master-detail-back")!);
+  expect(detail.dataset["detail"]).not.toBe("open");
+  expect(detail.querySelector('[aria-label="SSH 主机目录"]')).toBe(master);
+  expect(master.scrollTop).toBe(180);
+  expect(document.activeElement).toBe(row);
+  expect(fake.call).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
 });

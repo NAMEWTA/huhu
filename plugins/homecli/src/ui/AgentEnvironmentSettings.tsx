@@ -1,7 +1,7 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Button, Dialog, SwipeActionRow } from "@huhu/ui";
 import { host, useCapability, useEngine } from "@huhu/workbench";
-import { Plus, Trash2 } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { Plus } from "lucide-react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import type { AgentEnvironmentProfile } from "../engine/launch-environment.js";
 import { AGENT_CATALOG } from "../shared/catalog.js";
 
@@ -26,6 +26,12 @@ export function AgentEnvironmentSettings() {
   const [deleting, setDeleting] = useState<Profile | null>(null);
   const [deletingNow, setDeletingNow] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [exit, setExit] = useState<{ profile: Profile; index: number; done: boolean }>();
+  const cancelRemove = useRef<HTMLButtonElement>(null);
+  const profiles = list.data?.profiles ?? [];
+  const rows = profiles.filter(({ id }) => id !== exit?.profile.id);
+  if (exit && !exit.done) rows.splice(exit.index, 0, exit.profile);
+  if (exit?.done && rows.length === profiles.length) setExit(undefined);
   if (!desktop) return null;
 
   async function remove() {
@@ -34,8 +40,16 @@ export function AgentEnvironmentSettings() {
     setRemoveError(null);
     try {
       await engine.call("homecli.sessions.environments.remove", { id: deleting.id, expectedRevision: deleting.revision }, { write: true });
-      await list.refetch();
+      setExit({
+        profile: deleting,
+        index: Math.max(
+          0,
+          rows.findIndex(({ id }) => id === deleting.id),
+        ),
+        done: false,
+      });
       setDeleting(null);
+      await list.refetch();
     } catch (error) {
       setRemoveError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -52,34 +66,35 @@ export function AgentEnvironmentSettings() {
       </div>
       {list.isError ? <p role="alert">{list.error.message}</p> : null}
       {list.data && !list.data.localAvailable ? <p className="hu-hint-text">当前 Vault 的本机凭据保护不可用。</p> : null}
-      {list.data?.profiles.map((profile) => (
-        <div key={profile.id} className="hu-setting-row">
-          <div>
-            <strong>{profile.name}</strong>
-            <p>{providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider}</p>
-            {profile.protectedNames.map((name) => (
-              <p key={name}>
-                {name} · {labels[profile.states[name] ?? "unconfigured"]}
-              </p>
-            ))}
+      {rows.map((profile) => (
+        <SwipeActionRow
+          key={profile.id}
+          label={profile.name}
+          disabled={deletingNow || Boolean(exit && !exit.done)}
+          collapsing={exit?.profile.id === profile.id}
+          onCollapsed={() => setExit((current) => current && { ...current, done: true })}
+          onDelete={() => {
+            setRemoveError(null);
+            setDeleting(profile);
+          }}
+        >
+          <div className="hu-setting-row">
+            <div>
+              <strong>{profile.name}</strong>
+              <p>{providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider}</p>
+              {profile.protectedNames.map((name) => (
+                <p key={name}>
+                  {name} · {labels[profile.states[name] ?? "unconfigured"]}
+                </p>
+              ))}
+            </div>
+            <div className="row">
+              <Button onClick={() => setEditing(profile)} aria-label={`编辑启动环境 ${profile.name}`}>
+                编辑
+              </Button>
+            </div>
           </div>
-          <div className="row">
-            <Button onClick={() => setEditing(profile)} aria-label={`编辑启动环境 ${profile.name}`}>
-              编辑
-            </Button>
-            <Button
-              icon={Trash2}
-              variant="ghost"
-              aria-label={`删除启动环境 ${profile.name}`}
-              onClick={() => {
-                setRemoveError(null);
-                setDeleting(profile);
-              }}
-            >
-              删除
-            </Button>
-          </div>
-        </div>
+        </SwipeActionRow>
       ))}
       {editing ? (
         <EnvironmentForm
@@ -97,12 +112,13 @@ export function AgentEnvironmentSettings() {
           open
           title={`删除“${deleting.name}”？`}
           error={removeError}
+          initialFocusRef={cancelRemove}
           onClose={() => {
             if (!deletingNow) setDeleting(null);
           }}
           actions={
             <>
-              <Button disabled={deletingNow} onClick={() => setDeleting(null)}>
+              <Button ref={cancelRemove} disabled={deletingNow} onClick={() => setDeleting(null)}>
                 取消
               </Button>
               <Button variant="danger" loading={deletingNow} onClick={() => void remove()}>

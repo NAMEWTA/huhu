@@ -42,6 +42,7 @@ export function HcMachinesDialog({
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [interactive, setInteractive] = useState<{ target: MachineAddInput; id: string }>();
+  const cancelRemove = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState<{ action: "rename" | "remove" | "update" | "shell"; machine: MachineStatus; id: string }>();
   const [workspaceMachine, setWorkspaceMachine] = useState<string>();
   const [terminal, setTerminal] = useState<MachineTerminalView>();
@@ -266,8 +267,8 @@ export function HcMachinesDialog({
                     <Button
                       disabled={busy}
                       onClick={() => {
+                        setError(undefined);
                         setSelection({ machine, action: "remove", id: terminalId() });
-                        setOpen(true);
                       }}
                     >
                       移除
@@ -339,7 +340,7 @@ export function HcMachinesDialog({
             })}
           />
         ) : null}
-        {selection ? (
+        {selection && selection.action !== "remove" ? (
           <form className="homecli-hc-machine-form" aria-label={`${selection.machine.name} 的操作`} onSubmit={submitSelection}>
             {selection.action === "shell" ? (
               <label className="hu-field">
@@ -354,7 +355,6 @@ export function HcMachinesDialog({
               </label>
             ) : null}
             {selection.action === "update" ? <p>将在 {selection.machine.name} 上复制并更新 HC，现有终端由 HC 保留。</p> : null}
-            {selection.action === "remove" ? <p>将从当前 Core 移除 {selection.machine.name} 的连接条目，远端终端仍继续运行。</p> : null}
             <div className="row">
               <Button onClick={() => setSelection(undefined)}>取消</Button>
               <Button type="submit" disabled={busy}>
@@ -461,6 +461,36 @@ export function HcMachinesDialog({
             </ul>
           </details>
         ) : null}
+      </Dialog>
+      <Dialog
+        open={selection?.action === "remove"}
+        title={`移除机器「${selection?.machine.name ?? ""}」？`}
+        initialFocusRef={cancelRemove}
+        busy={busy}
+        error={error ?? null}
+        onClose={() => {
+          setSelection(undefined);
+          setError(undefined);
+        }}
+        actions={
+          <>
+            <Button
+              ref={cancelRemove}
+              disabled={busy}
+              onClick={() => {
+                setSelection(undefined);
+                setError(undefined);
+              }}
+            >
+              取消
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => submitSelection()}>
+              确认移除
+            </Button>
+          </>
+        }
+      >
+        <p>将从当前 Core 移除机器连接，远端终端仍继续运行。</p>
       </Dialog>
     </>
   );

@@ -1,5 +1,5 @@
 import { McpLocalPortSchema, type CapabilityCatalogEntry, type GatewayMcpStatus, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
+import { Badge, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
 import { Activity, BookOpen, Blocks, Code2, Command, Copy, Database, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
@@ -41,6 +41,10 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const tokens = useCapability<{ id: string; name: string; createdAt: string }[]>("gateway.tokens.list", {});
   const [name, setName] = useState("");
+  const cancelDanger = useRef<HTMLButtonElement>(null);
+  const [revokingToken, setRevokingToken] = useState<{ id: string; name: string }>();
+  const [clearingAudit, setClearingAudit] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mcpTab, setMcpTab] = useState<McpTab>("tools");
@@ -234,279 +238,349 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
               <p>{error}</p>
             </div>
           ) : null}
-          {section === "cli" ? (
-            <CliSection />
-          ) : section === "server" ? (
-            <>
-              {engine.endpoint.token ? <WebSharePanel /> : null}
-              <section className="hu-card hu-gateway-overview">
-                <div className="row">
-                  <span className="shell-plugin-large-icon">
-                    <Server size={24} aria-hidden />
-                  </span>
-                  <div className="hu-flex-fill">
-                    <h2>HUHU 本地服务</h2>
-                    <p>127.0.0.1 · Bearer 令牌 · 与 CLI、MCP 共享同一套能力</p>
-                  </div>
-                  <Badge tone="success">随引擎运行</Badge>
-                </div>
-              </section>
-              <section className="hu-settings-section hu-card">
-                <div className="shell-card-head">
-                  <h2>{g.tokens}</h2>
-                </div>
-                <form
-                  className="hu-form-body"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (name.trim())
-                      void act<{ token: string }>("gateway.tokens.create", { name: name.trim() }).then((r) => {
-                        if (r) {
-                          setFresh(r.token);
-                          setName("");
-                        }
-                      });
-                  }}
-                >
-                  <Field label={g.tokenName}>
-                    <div className="row">
-                      <input aria-label={g.tokenName} placeholder={g.tokenName} value={name} onChange={(e) => setName(e.target.value)} />
-                      <Button type="submit" variant="primary" disabled={!name.trim()}>
-                        {g.createToken}
-                      </Button>
-                    </div>
-                  </Field>
-                </form>
-                {fresh ? (
-                  <div role="status" data-testid="fresh-token" className="hu-callout">
-                    <p>
-                      {g.tokenOnce}
-                      <code>{fresh}</code>
-                    </p>
-                  </div>
-                ) : null}
-                {(tokens.data ?? []).length === 0 ? (
-                  <EmptyState title={g.noTokens} />
-                ) : (
-                  <DataTable
-                    label="访问令牌"
-                    rows={tokens.data ?? []}
-                    rowKey={(t) => t.id}
-                    rowTestId="token-row"
-                    columns={[
-                      { id: "name", header: "名称", width: 260, cell: (t) => <strong>{t.name}</strong> },
-                      { id: "createdAt", header: "创建时间", width: 200, className: "mono", cell: (t) => new Date(t.createdAt).toLocaleString("zh-CN") },
-                      {
-                        id: "revoke",
-                        header: "",
-                        width: 120,
-                        cell: (t) => (
-                          <Button variant="danger" aria-label={`${g.revoke} ${t.name}`} onClick={() => void act("gateway.tokens.revoke", { id: t.id }).then(() => setFresh(null))}>
-                            {g.revoke}
-                          </Button>
-                        ),
-                      },
-                    ]}
-                  />
-                )}
-              </section>
-              <section className="hu-panel-frame" data-testid="gateway-audit">
-                <div className="shell-card-head">
-                  <h2>调用记录</h2>
-                  <Button disabled={(audit.data ?? []).length === 0} data-testid="audit-clear" onClick={() => void act("gateway.audit.clear", {})}>
-                    清空
-                  </Button>
-                </div>
-                <p className="hu-hint-text">只记录外部入口（CLI / MCP / HTTP）的调用：时间、入口、能力、结果与耗时，不含输入内容。</p>
-                {(audit.data ?? []).length === 0 ? (
-                  <EmptyState icon={Activity} title="还没有外部调用" />
-                ) : (
-                  <DataTable
-                    label="外部调用记录"
-                    rows={(audit.data ?? []).slice(0, 500)}
-                    rowKey={(r) => `${r.at}-${r.capability}-${r.entry}-${r.ms}`}
-                    rowTestId="audit-row"
-                    columns={[
-                      { id: "at", header: "时间", width: 150, cell: (r) => r.at.slice(5, 19).replace("T", " ") },
-                      { id: "entry", header: "入口", width: 90, cell: (r) => r.entry },
-                      { id: "capability", header: "能力", width: 260, cell: (r) => <code>{r.capability}</code> },
-                      { id: "code", header: "结果", width: 130, cell: (r) => <Badge tone={r.code === "OK" ? "success" : "danger"}>{r.code}</Badge> },
-                      { id: "ms", header: "耗时", width: 90, cell: (r) => `${r.ms} ms` },
-                    ]}
-                  />
-                )}
-              </section>
-              {tester}
-            </>
-          ) : section === "desktop" ? (
-            <>
-              <section className="hu-card hu-gateway-overview">
-                <div className="row">
-                  <span className="shell-plugin-large-icon">
-                    <Monitor size={26} aria-hidden />
-                  </span>
-                  <div className="hu-flex-fill">
-                    <h2>Electron Desktop</h2>
-                    <p>React Renderer → Typed Preload → Main Adapter → Engine（HTTP 能力调度）</p>
-                  </div>
-                  <Badge tone="success">Electron Vault 端口已接入</Badge>
-                </div>
-              </section>
-              <div className="shell-desktop-layer-grid">
-                {[
-                  ["Renderer", Monitor, "React 视图与交互状态", "不直接访问文件、数据库、凭据或进程。"],
-                  ["Preload Bridge", ShieldCheck, "窄接口 / 输入验证", "按能力提供类型化入口，禁止暴露任意 invoke。"],
-                  ["Main / Runtime", Blocks, "装配 / 调度 / 生命周期", "Engine 在独立进程里托管插件与能力调度，Main 只负责窗口与系统集成。"],
-                  ["Infrastructure", Database, "文件 / 进程 / 网络", "通过端口注入。其他宿主可以替换适配实现。"],
-                ].map(([title, Icon, strong, text]) => {
-                  const I = Icon as typeof Monitor;
-                  return (
-                    <div className="hu-card shell-desktop-layer" key={String(title)}>
-                      <I size={24} aria-hidden />
-                      <h3>{String(title)}</h3>
-                      <strong>{String(strong)}</strong>
-                      <p>{String(text)}</p>
-                    </div>
-                  );
-                })}
-              </div>
-              <section className="hu-panel-frame shell-system-section">
-                <div className="shell-card-head">
-                  <h2>桌面交互入口</h2>
-                </div>
-                <div className="shell-desktop-action-grid">
-                  <Button icon={Folder} onClick={() => openSettings(ui, "vault")}>
-                    Vault配置
-                  </Button>
-                  <Button icon={Command} onClick={() => ui.getState().setPaletteOpen(true)}>
-                    命令面板
-                  </Button>
-                  <Button icon={Blocks} onClick={() => ui.getState().openModule("plugins")}>
-                    插件生命周期
-                  </Button>
-                  <Button icon={HeartPulse} onClick={() => ui.getState().openModule("health")}>
-                    宿主诊断
-                  </Button>
-                </div>
-              </section>
-            </>
-          ) : (
-            <>
-              <section className="hu-card hu-gateway-overview">
-                <div className="row">
-                  <span className="shell-plugin-large-icon">
-                    <Plug size={24} aria-hidden />
-                  </span>
-                  <div className="hu-flex-fill">
-                    <h2>MCP Server</h2>
-                    <p>当前 Vault · Streamable HTTP · 能力按模块授权</p>
-                  </div>
-                  <Badge tone={open ? "success" : "neutral"}>{`可调用工具 ${open}/${eligible}`}</Badge>
-                  <ChoiceSwitch checked={mcp?.enabled ?? false} label={g.mcpEnabled} onChange={(enabled) => void act("gateway.mcp.update", { enabled })} />
-                </div>
-                <p className="small muted">
-                  {mcp?.enabled ? "本机端点已启用。请从运行 Engine 的机器使用服务端令牌连接。" : "MCP 服务当前关闭。"}
-                  {mcp?.url && (
+          <CrossfadeSwitch
+            activeKey={TITLE[section] ? section : "mcp"}
+            paneClassName="hu-stack"
+            panes={[
+              {
+                key: TITLE[section] ? section : "mcp",
+                node:
+                  section === "cli" ? (
+                    <CliSection />
+                  ) : section === "server" ? (
                     <>
-                      {" "}
-                      <code>{mcp.url}</code>
+                      {engine.endpoint.token ? <WebSharePanel /> : null}
+                      <section className="hu-card hu-gateway-overview">
+                        <div className="row">
+                          <span className="shell-plugin-large-icon">
+                            <Server size={24} aria-hidden />
+                          </span>
+                          <div className="hu-flex-fill">
+                            <h2>HUHU 本地服务</h2>
+                            <p>127.0.0.1 · Bearer 令牌 · 与 CLI、MCP 共享同一套能力</p>
+                          </div>
+                          <Badge tone="success">随引擎运行</Badge>
+                        </div>
+                      </section>
+                      <section className="hu-settings-section hu-card">
+                        <div className="shell-card-head">
+                          <h2>{g.tokens}</h2>
+                        </div>
+                        <form
+                          className="hu-form-body"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (name.trim())
+                              void act<{ token: string }>("gateway.tokens.create", { name: name.trim() }).then((r) => {
+                                if (r) {
+                                  setFresh(r.token);
+                                  setName("");
+                                }
+                              });
+                          }}
+                        >
+                          <Field label={g.tokenName}>
+                            <div className="row">
+                              <input aria-label={g.tokenName} placeholder={g.tokenName} value={name} onChange={(e) => setName(e.target.value)} />
+                              <Button type="submit" variant="primary" disabled={!name.trim()}>
+                                {g.createToken}
+                              </Button>
+                            </div>
+                          </Field>
+                        </form>
+                        {fresh ? (
+                          <div role="status" data-testid="fresh-token" className="hu-callout">
+                            <p>
+                              {g.tokenOnce}
+                              <code>{fresh}</code>
+                            </p>
+                          </div>
+                        ) : null}
+                        {(tokens.data ?? []).length === 0 ? (
+                          <EmptyState title={g.noTokens} />
+                        ) : (
+                          <DataTable
+                            label="访问令牌"
+                            rows={tokens.data ?? []}
+                            rowKey={(t) => t.id}
+                            rowTestId="token-row"
+                            columns={[
+                              { id: "name", header: "名称", width: 260, cell: (t) => <strong>{t.name}</strong> },
+                              { id: "createdAt", header: "创建时间", width: 200, className: "mono", cell: (t) => new Date(t.createdAt).toLocaleString("zh-CN") },
+                              {
+                                id: "revoke",
+                                header: "",
+                                width: 120,
+                                cell: (t) => (
+                                  <Button
+                                    variant="danger"
+                                    aria-label={`${g.revoke} ${t.name}`}
+                                    onClick={() => {
+                                      setError(null);
+                                      setRevokingToken(t);
+                                    }}
+                                  >
+                                    {g.revoke}
+                                  </Button>
+                                ),
+                              },
+                            ]}
+                          />
+                        )}
+                      </section>
+                      <section className="hu-panel-frame" data-testid="gateway-audit">
+                        <div className="shell-card-head">
+                          <h2>调用记录</h2>
+                          <Button
+                            disabled={(audit.data ?? []).length === 0}
+                            data-testid="audit-clear"
+                            onClick={() => {
+                              setError(null);
+                              setClearingAudit(true);
+                            }}
+                          >
+                            清空
+                          </Button>
+                        </div>
+                        <p className="hu-hint-text">只记录外部入口（CLI / MCP / HTTP）的调用：时间、入口、能力、结果与耗时，不含输入内容。</p>
+                        {(audit.data ?? []).length === 0 ? (
+                          <EmptyState icon={Activity} title="还没有外部调用" />
+                        ) : (
+                          <DataTable
+                            label="外部调用记录"
+                            rows={(audit.data ?? []).slice(0, 500)}
+                            rowKey={(r) => `${r.at}-${r.capability}-${r.entry}-${r.ms}`}
+                            rowTestId="audit-row"
+                            columns={[
+                              { id: "at", header: "时间", width: 150, cell: (r) => r.at.slice(5, 19).replace("T", " ") },
+                              { id: "entry", header: "入口", width: 90, cell: (r) => r.entry },
+                              { id: "capability", header: "能力", width: 260, cell: (r) => <code>{r.capability}</code> },
+                              { id: "code", header: "结果", width: 130, cell: (r) => <Badge tone={r.code === "OK" ? "success" : "danger"}>{r.code}</Badge> },
+                              { id: "ms", header: "耗时", width: 90, cell: (r) => `${r.ms} ms` },
+                            ]}
+                          />
+                        )}
+                      </section>
+                      {tester}
                     </>
-                  )}
-                </p>
-                {mcp?.restartRequired && (
-                  <p role="status" className="small muted">
-                    重启 Engine 后将使用端口 {mcp.configuredPort}。
-                  </p>
-                )}
-                <div className="shell-gateway-meta">
-                  <button
-                    type="button"
-                    data-testid="gateway-mcp-config"
-                    disabled={!mcp}
-                    onClick={() => {
-                      setPortDraft(String(mcp?.configuredPort ?? mcp?.activePort ?? ""));
-                      setInvalidPort(false);
-                      setError(null);
-                      setConfigOpen(true);
-                    }}
-                  >
-                    <Settings size={14} aria-hidden /> 配置本机端点
-                  </button>
-                  <button type="button" data-testid="gateway-mcp-copy" disabled={!mcp?.enabled || !mcp.url} onClick={() => void copyClientConfig()}>
-                    <Copy size={14} aria-hidden /> 复制客户端配置
-                  </button>
-                  <button type="button" onClick={() => ui.getState().openModule("plugins")}>
-                    <Blocks size={14} aria-hidden /> 管理所属插件
-                  </button>
-                </div>
-                {copied ? (
-                  <p role="status" className="small muted">
-                    {copied === "ok" ? "客户端配置已复制" : "复制失败：剪贴板不可用"}
-                  </p>
-                ) : null}
-              </section>
-              <Dialog
-                open={configOpen}
-                title="MCP 配置"
-                description="端口设置在 Engine 下次启动时生效。"
-                error={error}
-                onClose={() => setConfigOpen(false)}
-                testId="gateway-mcp-dialog"
-                actions={
-                  <Button type="submit" form={portId}>
-                    保存端口
-                  </Button>
-                }
-              >
-                <form
-                  id={portId}
-                  className="hu-field"
-                  noValidate
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void configurePort();
-                  }}
-                >
-                  <label className="hu-field-label" htmlFor={`${portId}-value`}>
-                    本机端口
-                  </label>
-                  <input
-                    id={`${portId}-value`}
-                    ref={portInput}
-                    type="number"
-                    required
-                    min={1}
-                    max={65535}
-                    step={1}
-                    aria-invalid={invalidPort || undefined}
-                    value={portDraft}
-                    onChange={(event) => {
-                      setPortDraft(event.target.value);
-                      if (invalidPort) {
-                        setInvalidPort(false);
-                        setError(null);
-                      }
-                    }}
-                  />
-                </form>
-              </Dialog>
-              <div className="hu-capabilities-toolbar">
-                <Segmented<McpTab> label="MCP 条目类型" value={mcpTab} onChange={setMcpTab} options={MCP_TABS} />
-              </div>
-              <McpSourcesPanel
-                kind={MCP_KIND[mcpTab]}
-                published={mcp?.enabled ?? false}
-                builtin={{ entries: caps.data, catalogFailed: caps.isError, policy: gw.data?.toolAccess, restriction: toolPolicyRestriction }}
-                resourcePanels={<SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault} desktop={!!engine.endpoint.token} tokens={tokens.data} />}
-              />
-              <div className="hu-callout shell-system-note">
-                <ShieldCheck size={17} aria-hidden />
-                <p>发现工具与调用都会检查模块状态和工具开放设置。任务派遣需要单独授权，执行回执由所属模块签收。</p>
-              </div>
-              {tester}
-            </>
-          )}
+                  ) : section === "desktop" ? (
+                    <>
+                      <section className="hu-card hu-gateway-overview">
+                        <div className="row">
+                          <span className="shell-plugin-large-icon">
+                            <Monitor size={26} aria-hidden />
+                          </span>
+                          <div className="hu-flex-fill">
+                            <h2>Electron Desktop</h2>
+                            <p>React Renderer → Typed Preload → Main Adapter → Engine（HTTP 能力调度）</p>
+                          </div>
+                          <Badge tone="success">Electron Vault 端口已接入</Badge>
+                        </div>
+                      </section>
+                      <div className="shell-desktop-layer-grid">
+                        {[
+                          ["Renderer", Monitor, "React 视图与交互状态", "不直接访问文件、数据库、凭据或进程。"],
+                          ["Preload Bridge", ShieldCheck, "窄接口 / 输入验证", "按能力提供类型化入口，禁止暴露任意 invoke。"],
+                          ["Main / Runtime", Blocks, "装配 / 调度 / 生命周期", "Engine 在独立进程里托管插件与能力调度，Main 只负责窗口与系统集成。"],
+                          ["Infrastructure", Database, "文件 / 进程 / 网络", "通过端口注入。其他宿主可以替换适配实现。"],
+                        ].map(([title, Icon, strong, text]) => {
+                          const I = Icon as typeof Monitor;
+                          return (
+                            <div className="hu-card shell-desktop-layer" key={String(title)}>
+                              <I size={24} aria-hidden />
+                              <h3>{String(title)}</h3>
+                              <strong>{String(strong)}</strong>
+                              <p>{String(text)}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <section className="hu-panel-frame shell-system-section">
+                        <div className="shell-card-head">
+                          <h2>桌面交互入口</h2>
+                        </div>
+                        <div className="shell-desktop-action-grid">
+                          <Button icon={Folder} onClick={() => openSettings(ui, "vault")}>
+                            Vault配置
+                          </Button>
+                          <Button icon={Command} onClick={() => ui.getState().setPaletteOpen(true)}>
+                            命令面板
+                          </Button>
+                          <Button icon={Blocks} onClick={() => ui.getState().openModule("plugins")}>
+                            插件生命周期
+                          </Button>
+                          <Button icon={HeartPulse} onClick={() => ui.getState().openModule("health")}>
+                            宿主诊断
+                          </Button>
+                        </div>
+                      </section>
+                    </>
+                  ) : (
+                    <>
+                      <section className="hu-card hu-gateway-overview">
+                        <div className="row">
+                          <span className="shell-plugin-large-icon">
+                            <Plug size={24} aria-hidden />
+                          </span>
+                          <div className="hu-flex-fill">
+                            <h2>MCP Server</h2>
+                            <p>当前 Vault · Streamable HTTP · 能力按模块授权</p>
+                          </div>
+                          <Badge tone={open ? "success" : "neutral"}>{`可调用工具 ${open}/${eligible}`}</Badge>
+                          <ChoiceSwitch checked={mcp?.enabled ?? false} label={g.mcpEnabled} onChange={(enabled) => void act("gateway.mcp.update", { enabled })} />
+                        </div>
+                        <p className="small muted">
+                          {mcp?.enabled ? "本机端点已启用。请从运行 Engine 的机器使用服务端令牌连接。" : "MCP 服务当前关闭。"}
+                          {mcp?.url && (
+                            <>
+                              {" "}
+                              <code>{mcp.url}</code>
+                            </>
+                          )}
+                        </p>
+                        {mcp?.restartRequired && (
+                          <p role="status" className="small muted">
+                            重启 Engine 后将使用端口 {mcp.configuredPort}。
+                          </p>
+                        )}
+                        <div className="shell-gateway-meta">
+                          <button
+                            type="button"
+                            data-testid="gateway-mcp-config"
+                            disabled={!mcp}
+                            onClick={() => {
+                              setPortDraft(String(mcp?.configuredPort ?? mcp?.activePort ?? ""));
+                              setInvalidPort(false);
+                              setError(null);
+                              setConfigOpen(true);
+                            }}
+                          >
+                            <Settings size={14} aria-hidden /> 配置本机端点
+                          </button>
+                          <button type="button" data-testid="gateway-mcp-copy" disabled={!mcp?.enabled || !mcp.url} onClick={() => void copyClientConfig()}>
+                            <Copy size={14} aria-hidden /> 复制客户端配置
+                          </button>
+                          <button type="button" onClick={() => ui.getState().openModule("plugins")}>
+                            <Blocks size={14} aria-hidden /> 管理所属插件
+                          </button>
+                        </div>
+                        {copied ? (
+                          <p role="status" className="small muted">
+                            {copied === "ok" ? "客户端配置已复制" : "复制失败：剪贴板不可用"}
+                          </p>
+                        ) : null}
+                      </section>
+                      <Dialog
+                        open={configOpen}
+                        title="MCP 配置"
+                        description="端口设置在 Engine 下次启动时生效。"
+                        error={error}
+                        onClose={() => setConfigOpen(false)}
+                        testId="gateway-mcp-dialog"
+                        actions={
+                          <Button type="submit" form={portId}>
+                            保存端口
+                          </Button>
+                        }
+                      >
+                        <form
+                          id={portId}
+                          className="hu-field"
+                          noValidate
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            void configurePort();
+                          }}
+                        >
+                          <label className="hu-field-label" htmlFor={`${portId}-value`}>
+                            本机端口
+                          </label>
+                          <input
+                            id={`${portId}-value`}
+                            ref={portInput}
+                            type="number"
+                            required
+                            min={1}
+                            max={65535}
+                            step={1}
+                            aria-invalid={invalidPort || undefined}
+                            value={portDraft}
+                            onChange={(event) => {
+                              setPortDraft(event.target.value);
+                              if (invalidPort) {
+                                setInvalidPort(false);
+                                setError(null);
+                              }
+                            }}
+                          />
+                        </form>
+                      </Dialog>
+                      <div className="hu-capabilities-toolbar">
+                        <Segmented<McpTab> label="MCP 条目类型" value={mcpTab} onChange={setMcpTab} options={MCP_TABS} />
+                      </div>
+                      <McpSourcesPanel
+                        kind={MCP_KIND[mcpTab]}
+                        published={mcp?.enabled ?? false}
+                        builtin={{ entries: caps.data, catalogFailed: caps.isError, policy: gw.data?.toolAccess, restriction: toolPolicyRestriction }}
+                        resourcePanels={<SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault} desktop={!!engine.endpoint.token} tokens={tokens.data} />}
+                      />
+                      <div className="hu-callout shell-system-note">
+                        <ShieldCheck size={17} aria-hidden />
+                        <p>发现工具与调用都会检查模块状态和工具开放设置。任务派遣需要单独授权，执行回执由所属模块签收。</p>
+                      </div>
+                      {tester}
+                    </>
+                  ),
+              },
+            ]}
+          />
         </div>
+        <Dialog
+          open={Boolean(revokingToken || clearingAudit)}
+          title={revokingToken ? `撤销访问令牌「${revokingToken.name}」？` : "清空网关调用记录？"}
+          initialFocusRef={cancelDanger}
+          error={error}
+          busy={deleting}
+          onClose={() => {
+            setRevokingToken(undefined);
+            setClearingAudit(false);
+          }}
+          actions={
+            <>
+              <Button
+                ref={cancelDanger}
+                disabled={deleting}
+                onClick={() => {
+                  setRevokingToken(undefined);
+                  setClearingAudit(false);
+                }}
+              >
+                取消
+              </Button>
+              <Button
+                variant="danger"
+                loading={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    const result = revokingToken ? await act("gateway.tokens.revoke", { id: revokingToken.id }) : await act("gateway.audit.clear", {});
+                    if (result !== null) {
+                      if (revokingToken) setFresh(null);
+                      setRevokingToken(undefined);
+                      setClearingAudit(false);
+                    }
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              >
+                {revokingToken ? "确认撤销" : "确认清空"}
+              </Button>
+            </>
+          }
+        >
+          <p>{revokingToken ? "撤销后，使用此令牌的客户端将无法继续访问。" : "该操作会移除现有调用记录。"}</p>
+        </Dialog>
       </div>
     </div>
   );

@@ -125,8 +125,8 @@ export function HistoryPanel({
       {history.data && !history.data.entries.length ? <p role="status">当前 Space 没有匹配的会话。</p> : null}
       {history.data?.skipped ? <p data-testid="history-skipped">已跳过 {history.data.skipped} 个不可读取的记录。</p> : null}
       {offset || history.data?.nextOffset != null ? (
-        <div className="homecli-history-filters" role="group" aria-label="历史分页">
-          <button
+        <div className="row" role="group" aria-label="历史分页">
+          <Button
             type="button"
             disabled={!offset}
             onClick={() => {
@@ -135,8 +135,8 @@ export function HistoryPanel({
             }}
           >
             上一页
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             disabled={history.data?.nextOffset == null}
             onClick={() => {
@@ -145,7 +145,7 @@ export function HistoryPanel({
             }}
           >
             下一页
-          </button>
+          </Button>
         </div>
       ) : null}
       {entry ? (

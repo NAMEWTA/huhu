@@ -1,7 +1,8 @@
-import { Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
+import { SwipeActionRow, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { KeyRound } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
+import { useRemovedRows } from "./useRemovedRows.js";
 import type { AddSshKey, SshKeySummary } from "../shared/key-library.js";
 
 function AddKeyDialog({ action, onClose, save }: { action: AddSshKey["action"]; onClose(): void; save(input: AddSshKey): Promise<void> }) {
@@ -102,7 +103,9 @@ export function KeyLibraryPanel() {
   const engine = useEngine();
   const keys = useCapability<SshKeySummary[]>("ssh.keys.list", {});
   const [add, setAdd] = useState<AddSshKey["action"]>();
+  const cancelRemove = useRef<HTMLButtonElement>(null);
   const [remove, setRemove] = useState<SshKeySummary>();
+  const removingRows = useRemovedRows(keys.data ?? [], (key) => key.id);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -125,6 +128,7 @@ export function KeyLibraryPanel() {
     setError("");
     try {
       await engine.call("ssh.keys.remove", { id: key.id, revision: key.revision }, { write: true });
+      removingRows.remove(key);
       setRemove(undefined);
       await keys.refetch();
     } catch (reason) {
@@ -144,33 +148,36 @@ export function KeyLibraryPanel() {
       <p role="status">{status}</p>
       {(keys.error || (error && !remove)) && <p role="alert">{error || keys.error?.message}</p>}
       {keys.isPending && <p role="status">正在读取已保存的 SSH 密钥…</p>}
-      {keys.data?.length === 0 && <EmptyState icon={KeyRound} title="尚无已保存的 SSH 密钥" hint="导入已有私钥或生成新的 Ed25519 密钥后，可以在主机配置的认证方式里选择。" />}
+      {keys.data && removingRows.rows.length === 0 && <EmptyState icon={KeyRound} title="尚无已保存的 SSH 密钥" hint="导入已有私钥或生成新的 Ed25519 密钥后，可以在主机配置的认证方式里选择。" />}
       <ul className="hu-stack">
-        {keys.data?.map((key) => (
-          <li key={key.id} className="hu-stack">
-            <strong>{key.name}</strong>
-            <code>
-              {key.keyType} {key.fingerprint}
-            </code>
-            <p>
-              {key.encrypted ? "需要私钥口令" : "无私钥口令"} · {key.available ? "本机可用" : "本机不可用"}
-              {key.referenced ? " · 已被主机引用" : ""}
-            </p>
-            <div className="ssh-workspace-controls">
-              <Button onClick={() => void copy(key)} aria-label={`复制「${key.name}」公钥`}>
-                复制公钥
-              </Button>
-              <Button
-                disabled={key.referenced}
-                onClick={() => {
-                  setError("");
-                  setRemove(key);
-                }}
-                aria-label={`删除「${key.name}」`}
-              >
-                删除
-              </Button>
-            </div>
+        {removingRows.rows.map((key) => (
+          <li key={key.id}>
+            <SwipeActionRow
+              label={key.name}
+              disabled={busy || key.referenced}
+              collapsing={removingRows.isCollapsing(key)}
+              onCollapsed={() => removingRows.finish(key)}
+              onDelete={() => {
+                setError("");
+                setRemove(key);
+              }}
+            >
+              <div className="hu-stack">
+                <strong>{key.name}</strong>
+                <code>
+                  {key.keyType} {key.fingerprint}
+                </code>
+                <p>
+                  {key.encrypted ? "需要私钥口令" : "无私钥口令"} · {key.available ? "本机可用" : "本机不可用"}
+                  {key.referenced ? " · 已被主机引用" : ""}
+                </p>
+                <div className="ssh-workspace-controls">
+                  <Button onClick={() => void copy(key)} aria-label={`复制「${key.name}」公钥`}>
+                    复制公钥
+                  </Button>
+                </div>
+              </div>
+            </SwipeActionRow>
           </li>
         ))}
       </ul>
@@ -189,15 +196,17 @@ export function KeyLibraryPanel() {
         <Dialog
           open
           title={`删除「${remove.name}」`}
+          initialFocusRef={cancelRemove}
+          busy={busy}
           onClose={() => {
             if (!busy) setRemove(undefined);
           }}
           actions={
             <>
-              <Button disabled={busy} onClick={() => setRemove(undefined)}>
+              <Button ref={cancelRemove} disabled={busy} onClick={() => setRemove(undefined)}>
                 取消
               </Button>
-              <Button loading={busy} onClick={() => void removeKey(remove)}>
+              <Button variant="danger" loading={busy} onClick={() => void removeKey(remove)}>
                 删除密钥
               </Button>
             </>

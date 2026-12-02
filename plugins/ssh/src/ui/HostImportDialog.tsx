@@ -1,4 +1,4 @@
-import { Badge, Button, Dialog } from "@huhu/ui";
+import { StepFlow, Badge, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
@@ -115,6 +115,7 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [encoding, setEncoding] = useState<Source["encoding"]>();
   const [preview, setPreview] = useState<{ source: Source; data: Preview } | null>(null);
+  const [step, setStep] = useState(0);
   const [picked, setPicked] = useState(() => new Set<number>());
   const [renames, setRenames] = useState(() => new Map<number, string>());
   const [stale, setStale] = useState(false);
@@ -125,6 +126,7 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
   useEffect(() => () => previewRequest.current?.abort(), []);
 
   function clearPreview() {
+    setStep(0);
     setPreview(null);
     setPicked(new Set());
     setRenames(new Map());
@@ -163,6 +165,7 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
       const data = await engine.call<Preview>("ssh.hosts.import.preview", source, { signal: request.signal });
       request.signal.throwIfAborted();
       setPreview({ source, data });
+      setStep(1);
       setPicked(new Set(data.rows.filter((row) => row.state === "ready").map((row) => row.index)));
     } catch (e) {
       if (!request.signal.aborted) setError(errorMessage(e, "读取或预览文件失败，请重新选择文件后再试。"));
@@ -198,6 +201,7 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
     } catch (e) {
       if (e instanceof CapabilityError && e.code === "VERSION_CONFLICT") {
         setStale(true);
+        setStep(0);
         setError(retry ? "主机目录有所变动，原请求暂时无法补齐分组。已导入的主机仍保留。" : "预览已过期。请重新预览并检查每一项。");
       } else setError(errorMessage(e, "无法取得导入结果。请检查主机列表，再用相同选项重试。"));
     } finally {
@@ -208,7 +212,7 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || stale || !preview) return;
+    if (step !== 1 || busy || stale || !preview) return;
     let selected: Confirmation["selected"];
     try {
       selected = selectedRows(preview.data, picked, renames);
@@ -242,10 +246,16 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
             </Button>
           ) : (
             <>
-              <Button variant={preview && !stale ? "secondary" : "primary"} disabled={!file || busy === "confirm"} loading={busy === "preview"} onClick={() => void loadPreview()}>
-                {preview ? "重新预览" : "预览文件"}
-              </Button>
-              {preview && !stale ? (
+              {step === 1 ? (
+                <Button disabled={busy !== null} onClick={() => setStep(0)}>
+                  返回选文件
+                </Button>
+              ) : (
+                <Button variant="primary" disabled={!file || busy === "confirm"} loading={busy === "preview"} onClick={() => (preview && !stale ? setStep(1) : void loadPreview())}>
+                  {stale ? "重新预览" : preview ? "继续核对" : "预览文件"}
+                </Button>
+              )}
+              {step === 1 && preview && !stale ? (
                 <Button form={formId} type="submit" variant="primary" loading={busy === "confirm"} disabled={picked.size === 0}>
                   导入所选主机
                 </Button>
@@ -262,163 +272,180 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
         </div>
       ) : (
         <form id={formId} method="post" className="hu-form-body ssh-import-body" onSubmit={submit}>
-          <div className="hu-field-grid">
-            <label className="hu-field">
-              <span className="hu-field-label">来源格式</span>
-              <select
-                name="format"
-                value={format}
-                disabled={busy !== null}
-                onChange={(e) => {
-                  setFormat(e.target.value as HostImportFormat);
-                  setEncoding(undefined);
-                  clearPreview();
-                }}
-              >
-                {importFormats.map((value) => (
-                  <option key={value} value={value}>
-                    {formatLabels[value]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="hu-field">
-              <span className="hu-field-label">配置文件</span>
-              <input
-                type="file"
-                name="source"
-                disabled={busy !== null}
-                onChange={(e) => {
-                  setFile(e.target.files?.[0] ?? null);
-                  clearPreview();
-                }}
-              />
-            </label>
-          </div>
-          {format === "mobaxterm" ? (
-            <label className="hu-field">
-              <span className="hu-field-label">文件编码</span>
-              <select
-                name="encoding"
-                value={encoding ?? ""}
-                disabled={busy !== null}
-                onChange={(e) => {
-                  setEncoding(e.target.value ? "gb18030" : undefined);
-                  clearPreview();
-                }}
-              >
-                <option value="">自动（UTF-8 或带 BOM 的 UTF-16）</option>
-                <option value="gb18030">GB18030</option>
-              </select>
-            </label>
-          ) : null}
-          <div role="status">
-            {preview ? (
-              <p className="ssh-import-summary">
-                <strong>
-                  {formatLabels[preview.data.format]} · {preview.data.filename}
-                </strong>
-                <span>
-                  {newHosts} 项可导入 · {conflictCount} 项冲突 · {skipped} 项已跳过 · 已选 {picked.size} 项
-                </span>
-              </p>
-            ) : null}
-          </div>
-          {preview ? <Issues issues={preview.data.issues} showLocation /> : null}
-          {preview && preview.data.rows.length > 0 ? (
-            <div className="ssh-import-table" role="region" aria-labelledby={`${formId}-items`} tabIndex={0}>
-              <table className="hu-table">
-                <caption id={`${formId}-items`}>导入条目</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">选择</th>
-                    <th scope="col">来源与主机</th>
-                    <th scope="col">状态与说明</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.data.rows.map((row) => {
-                    const label = locationLabel(row.location);
-                    const blocked = !row.profile || existingEndpoint(row);
-                    const disabled = blocked || stale || busy !== null;
-                    const nameConflict = row.conflicts?.some(({ field }) => field === "name") ?? false;
-                    return (
-                      <tr key={row.index} data-testid="ssh-import-row">
-                        <td>
-                          <label className="ssh-import-choice">
-                            <input
-                              type="checkbox"
-                              name="selected"
-                              value={row.index}
-                              disabled={disabled}
-                              checked={picked.has(row.index)}
-                              aria-label={`导入 #${row.index} ${row.profile?.name ?? label}`}
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                setPicked((current) => {
-                                  const next = new Set(current);
-                                  if (checked) next.add(row.index);
-                                  else next.delete(row.index);
-                                  return next;
-                                });
-                                setError(null);
-                              }}
-                            />
-                          </label>
-                        </td>
-                        <th scope="row">
-                          <span className="muted small">
-                            #{row.index} · {label}
-                          </span>
-                          {row.profile ? (
-                            <>
-                              <strong>{row.profile.name}</strong>
-                              <span className="mono">
-                                {row.profile.user}@{row.profile.host}:{row.profile.port}
-                              </span>
-                              {row.group?.length ? <span className="muted">{row.group.join(" / ")}</span> : null}
-                            </>
-                          ) : null}
-                        </th>
-                        <td>
-                          {row.state === "ready" ? <Badge tone="success">可导入</Badge> : row.state === "conflict" ? <Badge tone="warning">有冲突</Badge> : <Badge tone="neutral">已跳过</Badge>}
-                          {row.conflicts?.length ? (
-                            <ul className="ssh-import-details">
-                              {row.conflicts.map((conflict) => (
-                                <li key={`${conflict.kind}-${conflict.field}`}>
-                                  {conflict.field === "name" ? "名称" : "端点"}
-                                  {conflict.kind === "existing" ? "与已保存主机冲突" : `与文件内条目 #${conflict.index} 冲突`}
-                                  {conflict.kind === "existing" && conflict.field === "endpoint" ? "，须跳过" : ""}
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                          <Issues issues={row.issues} />
-                          {nameConflict && !blocked ? (
-                            <label className="hu-field">
-                              <span className="hu-field-label">更名为</span>
-                              <input
-                                name={`rename-${row.index}`}
-                                aria-label={`更名 #${row.index} ${row.profile?.name}`}
-                                maxLength={200}
-                                disabled={disabled}
-                                value={renames.get(row.index) ?? ""}
-                                onChange={(e) => {
-                                  const name = e.target.value;
-                                  setRenames((current) => new Map(current).set(row.index, name));
-                                  setError(null);
-                                }}
-                              />
-                            </label>
-                          ) : null}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
+          <StepFlow
+            ariaLabel="导入步骤"
+            steps={[
+              { id: "source", label: "选择文件" },
+              { id: "preview", label: "核对并导入" },
+            ]}
+            activeStep={step}
+            renderStep={({ id }) =>
+              id === "source" ? (
+                <div className="hu-stack">
+                  <div className="hu-field-grid">
+                    <label className="hu-field">
+                      <span className="hu-field-label">来源格式</span>
+                      <select
+                        name="format"
+                        value={format}
+                        disabled={busy !== null}
+                        onChange={(e) => {
+                          setFormat(e.target.value as HostImportFormat);
+                          setEncoding(undefined);
+                          clearPreview();
+                        }}
+                      >
+                        {importFormats.map((value) => (
+                          <option key={value} value={value}>
+                            {formatLabels[value]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="hu-field">
+                      <span className="hu-field-label">配置文件</span>
+                      <input
+                        type="file"
+                        name="source"
+                        disabled={busy !== null}
+                        onChange={(e) => {
+                          setFile(e.target.files?.[0] ?? null);
+                          clearPreview();
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {format === "mobaxterm" ? (
+                    <label className="hu-field">
+                      <span className="hu-field-label">文件编码</span>
+                      <select
+                        name="encoding"
+                        value={encoding ?? ""}
+                        disabled={busy !== null}
+                        onChange={(e) => {
+                          setEncoding(e.target.value ? "gb18030" : undefined);
+                          clearPreview();
+                        }}
+                      >
+                        <option value="">自动（UTF-8 或带 BOM 的 UTF-16）</option>
+                        <option value="gb18030">GB18030</option>
+                      </select>
+                    </label>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="hu-stack">
+                  <div role="status">
+                    {preview ? (
+                      <p className="ssh-import-summary">
+                        <strong>
+                          {formatLabels[preview.data.format]} · {preview.data.filename}
+                        </strong>
+                        <span>
+                          {newHosts} 项可导入 · {conflictCount} 项冲突 · {skipped} 项已跳过 · 已选 {picked.size} 项
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                  {preview ? <Issues issues={preview.data.issues} showLocation /> : null}
+                  {preview && preview.data.rows.length > 0 ? (
+                    <div className="ssh-import-table" role="region" aria-labelledby={`${formId}-items`} tabIndex={0}>
+                      <table className="hu-table">
+                        <caption id={`${formId}-items`}>导入条目</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">选择</th>
+                            <th scope="col">来源与主机</th>
+                            <th scope="col">状态与说明</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {preview.data.rows.map((row) => {
+                            const label = locationLabel(row.location);
+                            const blocked = !row.profile || existingEndpoint(row);
+                            const disabled = blocked || stale || busy !== null;
+                            const nameConflict = row.conflicts?.some(({ field }) => field === "name") ?? false;
+                            return (
+                              <tr key={row.index} data-testid="ssh-import-row">
+                                <td>
+                                  <label className="ssh-import-choice">
+                                    <input
+                                      type="checkbox"
+                                      name="selected"
+                                      value={row.index}
+                                      disabled={disabled}
+                                      checked={picked.has(row.index)}
+                                      aria-label={`导入 #${row.index} ${row.profile?.name ?? label}`}
+                                      onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setPicked((current) => {
+                                          const next = new Set(current);
+                                          if (checked) next.add(row.index);
+                                          else next.delete(row.index);
+                                          return next;
+                                        });
+                                        setError(null);
+                                      }}
+                                    />
+                                  </label>
+                                </td>
+                                <th scope="row">
+                                  <span className="muted small">
+                                    #{row.index} · {label}
+                                  </span>
+                                  {row.profile ? (
+                                    <>
+                                      <strong>{row.profile.name}</strong>
+                                      <span className="mono">
+                                        {row.profile.user}@{row.profile.host}:{row.profile.port}
+                                      </span>
+                                      {row.group?.length ? <span className="muted">{row.group.join(" / ")}</span> : null}
+                                    </>
+                                  ) : null}
+                                </th>
+                                <td>
+                                  {row.state === "ready" ? <Badge tone="success">可导入</Badge> : row.state === "conflict" ? <Badge tone="warning">有冲突</Badge> : <Badge tone="neutral">已跳过</Badge>}
+                                  {row.conflicts?.length ? (
+                                    <ul className="ssh-import-details">
+                                      {row.conflicts.map((conflict) => (
+                                        <li key={`${conflict.kind}-${conflict.field}`}>
+                                          {conflict.field === "name" ? "名称" : "端点"}
+                                          {conflict.kind === "existing" ? "与已保存主机冲突" : `与文件内条目 #${conflict.index} 冲突`}
+                                          {conflict.kind === "existing" && conflict.field === "endpoint" ? "，须跳过" : ""}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : null}
+                                  <Issues issues={row.issues} />
+                                  {nameConflict && !blocked ? (
+                                    <label className="hu-field">
+                                      <span className="hu-field-label">更名为</span>
+                                      <input
+                                        name={`rename-${row.index}`}
+                                        aria-label={`更名 #${row.index} ${row.profile?.name}`}
+                                        maxLength={200}
+                                        disabled={disabled}
+                                        value={renames.get(row.index) ?? ""}
+                                        onChange={(e) => {
+                                          const name = e.target.value;
+                                          setRenames((current) => new Map(current).set(row.index, name));
+                                          setError(null);
+                                        }}
+                                      />
+                                    </label>
+                                  ) : null}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+                </div>
+              )
+            }
+          />
         </form>
       )}
     </Dialog>

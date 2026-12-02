@@ -1,10 +1,12 @@
-import { Button, DataTable, Dialog, EmptyState } from "@huhu/ui";
+import { Button, Dialog, EmptyState, SwipeActionRow } from "@huhu/ui";
 import { queryKey, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Fingerprint } from "lucide-react";
 import { useRef, useState } from "react";
 import type { HostKeyPrompt, KnownHostKey } from "../shared/trust.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
 import { HostAuthoritiesPanel } from "./HostAuthoritiesPanel.js";
+
+import { useRemovedRows } from "./useRemovedRows.js";
 
 const KEY_LIST = "ssh.knownHosts.list";
 const rowKey = (key: KnownHostKey) => JSON.stringify([key.host, key.port, key.keyType, key.fingerprint, key.routeScope]);
@@ -13,6 +15,7 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
   const engine = useEngine();
   const qc = useQueryClient();
   const keys = useCapability<KnownHostKey[]>(KEY_LIST, {});
+  const cancelRemove = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState<KnownHostKey | null>(null);
   const removing = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -31,8 +34,9 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
     setError(null);
     try {
       await engine.call("ssh.knownHosts.forget", key, { write: true });
-      await keys.refetch();
+      removingRows.remove(key);
       setSelected(null);
+      await keys.refetch();
       setRemoved(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "无法移除指纹，请重新核对。");
@@ -45,6 +49,12 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
 
   const matchesReview = (key: KnownHostKey) => key.host === review?.server.host && key.port === review.server.port && review.recorded.includes(key.fingerprint);
   const rows = [...(keys.data ?? [])].sort((a, b) => Number(matchesReview(b)) - Number(matchesReview(a)));
+  const removingRows = useRemovedRows(rows, rowKey);
+  function choose(key: KnownHostKey) {
+    setRemoved(false);
+    setError(null);
+    setSelected(key);
+  }
   return (
     <div className="hu-scroll ssh-pad" data-testid="ssh-known-hosts">
       {review ? (
@@ -62,56 +72,47 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
         </div>
       ) : keys.isPending ? (
         <p>正在读取已知主机…</p>
+      ) : removingRows.rows.length ? (
+        <div className="hu-stack" role="table" aria-label="已知主机指纹">
+          {removingRows.rows.map((key) => (
+            <SwipeActionRow
+              key={rowKey(key)}
+              role="row"
+              label={`${hostEndpoint(key)} · ${key.keyType}`}
+              disabled={!desktop || busy}
+              collapsing={removingRows.isCollapsing(key)}
+              onCollapsed={() => removingRows.finish(key)}
+              onDelete={() => choose(key)}
+            >
+              <div className="row">
+                <span role="cell">
+                  {hostEndpoint(key)} {key.routeScope && <small>跳板路径 {key.routeScope.slice(0, 8)}</small>}
+                </span>
+                <span role="cell">{key.keyType}</span>
+                <code role="cell" className="ssh-fingerprint">
+                  {key.fingerprint}
+                </code>
+                {desktop && (
+                  <span role="cell">
+                    <Button disabled={busy} onClick={() => choose(key)}>
+                      移除指纹
+                    </Button>
+                  </span>
+                )}
+              </div>
+            </SwipeActionRow>
+          ))}
+        </div>
       ) : (
-        <DataTable<KnownHostKey>
-          label="已知主机指纹"
-          rows={rows}
-          rowKey={rowKey}
-          empty={<EmptyState icon={Fingerprint} title="尚无已保存的主机指纹" />}
-          columns={[
-            {
-              id: "endpoint",
-              header: "主机地址",
-              width: 150,
-              cell: (key) =>
-                key.routeScope ? (
-                  <>
-                    {hostEndpoint(key)} <small>跳板路径 {key.routeScope.slice(0, 8)}</small>
-                  </>
-                ) : (
-                  hostEndpoint(key)
-                ),
-            },
-            { id: "keyType", header: "密钥类型", width: 105, cell: (key) => key.keyType },
-            { id: "fingerprint", header: "已保存指纹", width: 280, cell: (key) => <code className="ssh-fingerprint">{key.fingerprint}</code> },
-            ...(desktop
-              ? [
-                  {
-                    id: "actions",
-                    header: "操作",
-                    width: 115,
-                    cell: (key: KnownHostKey) => (
-                      <Button
-                        onClick={() => {
-                          setRemoved(false);
-                          setError(null);
-                          setSelected(key);
-                        }}
-                      >
-                        移除指纹
-                      </Button>
-                    ),
-                  },
-                ]
-              : []),
-          ]}
-        />
+        <EmptyState icon={Fingerprint} title="尚无已保存的主机指纹" />
       )}
       {desktop && <HostAuthoritiesPanel />}
       {selected ? (
         <Dialog
           open
           title="移除保存的指纹"
+          initialFocusRef={cancelRemove}
+          busy={busy}
           description="请先独立核对主机身份。下次连接会请求重新确认。"
           onClose={() => {
             if (!removing.current) setSelected(null);
@@ -119,7 +120,7 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
           error={error}
           actions={
             <>
-              <Button autoFocus disabled={busy} onClick={() => setSelected(null)}>
+              <Button ref={cancelRemove} disabled={busy} onClick={() => setSelected(null)}>
                 取消
               </Button>
               <Button variant="danger" loading={busy} onClick={() => void forget(selected)}>

@@ -1,0 +1,235 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { MotionProvider, SlideDrawer } from "@huhu/ui";
+import { act, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { SshModule } from "../../../plugins/ssh/src/ui/SshModule.js";
+import { SettingsPagesContext } from "../src/contributions.js";
+import { GatewayModule } from "../src/gateway/GatewayModule.js";
+import { SshHostGrants } from "../src/gateway/SshHostGrants.js";
+import { NotificationBell } from "../src/notifications/NotificationBell.js";
+import { PluginCenterModule } from "../src/plugins/PluginCenterModule.js";
+import { SettingsModule } from "../src/settings/SettingsModule.js";
+import { createUiStore } from "../src/state/ui-store.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+const fixtures = vi.hoisted(() => ({
+  data: new Map<string, unknown>(),
+  call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({ revision: 2 })),
+  invalidateQueries: vi.fn(async () => undefined),
+}));
+vi.mock("../src/engine-client/react.js", () => ({
+  useEngine: () => ({ vaultId: "fixture", endpoint: { baseUrl: "http://localhost", token: "fixture", vaultId: "fixture" }, call: fixtures.call }),
+  useCapability: (name: string) => ({ data: fixtures.data.get(name), isSuccess: fixtures.data.has(name), refetch: async () => undefined }),
+  useEngineEvents: () => undefined,
+  useQueryClient: () => ({ invalidateQueries: fixtures.invalidateQueries }),
+}));
+
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let width: number;
+
+beforeEach(() => {
+  fixtures.data.clear();
+  fixtures.call.mockReset();
+  fixtures.call.mockResolvedValue({ revision: 2 });
+  fixtures.invalidateQueries.mockClear();
+  width = 650;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, width, 520));
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      if (this.classList.contains("hu-slide-drawer")) expect(document.querySelector("dialog.hu-slide-drawer[open]")).toBeNull();
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(() => root.unmount());
+  container.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const mount = (node: ReactNode, mode: "reduced" | "full" = "reduced") => act(() => root.render(<MotionProvider preference={mode}>{node}</MotionProvider>));
+const button = (label: string, within: ParentNode = container) => [...within.querySelectorAll("button")].find((item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label)!;
+const click = (target: HTMLElement) =>
+  act(() => {
+    target.focus();
+    target.click();
+  });
+const dialog = () => container.querySelector<HTMLDialogElement>("dialog[open]")!;
+const esc = () =>
+  act(() => {
+    dialog().dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
+  });
+const noop = () => {};
+
+test("SSH、通知中心与工作台导航共用互斥 SlideDrawer，Esc 归还焦点且旧弹层无挂载", async () => {
+  function Shell() {
+    const [nav, setNav] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setNav(true)}>
+          工作台导航
+        </button>
+        <SlideDrawer testId="workbench-drawer" open={nav} title="工作台导航" onClose={() => setNav(false)}>
+          导航内容
+        </SlideDrawer>
+        <SshModule />
+        <NotificationBell />
+      </>
+    );
+  }
+  fixtures.data.set("notifications.list", []);
+  await mount(<Shell />);
+  await click(button("工作台导航"));
+  expect(dialog().dataset["testid"]).toBe("workbench-drawer");
+  await click(button("主机目录"));
+  expect(dialog().dataset["testid"]).toBe("ssh-sidebar-drawer");
+  expect(container.querySelector(".ssh-sidebar-backdrop")).toBeNull();
+  const bell = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
+  await click(bell);
+  expect(dialog().dataset["testid"]).toBe("notification-panel");
+  expect(container.querySelectorAll("dialog[open]")).toHaveLength(1);
+  expect(container.querySelector(".shell-notification-popover")).toBeNull();
+  await esc();
+  expect(container.querySelector("dialog[open]")).toBeNull();
+  expect(document.activeElement).toBe(bell);
+  expect(fixtures.call).not.toHaveBeenCalled();
+});
+
+test("设置仅保留已访问页的 DOM，减少动效时可即时返回未保存内容", async () => {
+  fixtures.data.set("settings.get", {});
+  const pages = [
+    { id: "one", title: "甲", component: () => <input aria-label="设置草稿" /> },
+    { id: "two", title: "乙", component: () => <p>乙内容</p> },
+  ].map((page, order) => ({ ...page, plugin: "kernel", order, icon: null }));
+  const render = (section: string) =>
+    mount(
+      <SettingsPagesContext.Provider value={pages}>
+        <SettingsModule section={section} onSection={noop} />
+      </SettingsPagesContext.Provider>,
+    );
+  await render("one");
+  const input = container.querySelector<HTMLInputElement>('[aria-label="设置草稿"]')!;
+  input.value = "未保存";
+  await render("two");
+  expect(input.closest("[data-pane]")?.hasAttribute("hidden")).toBe(true);
+  expect(input.closest("[data-pane]")?.hasAttribute("inert")).toBe(true);
+  expect(container.querySelector("[data-transition]")).toBeNull();
+  await render("one");
+  expect(container.querySelector("input")).toBe(input);
+  expect(input.value).toBe("未保存");
+  expect(fixtures.call).not.toHaveBeenCalled();
+});
+
+test("插件中心状态可用方向键筛选，发现详情返回原卡片并在减少动效下直接落位", async () => {
+  const one = { id: "one", title: "甲", description: "甲说明", version: "1", origin: "builtin", state: "active", dependsOn: [], permissions: [] };
+  fixtures.data.set("plugins.list", [one, { ...one, id: "two", title: "乙", state: "disabled" }]);
+  fixtures.data.set("plugins.examples", [{ id: one.id, manifest: one, publisher: "Huhu", tags: [], installed: true, source: "sample" }]);
+  const render = (section: string) => mount(<PluginCenterModule section={section} onSection={noop} />);
+  await render("installed");
+  const filter = container.querySelector<HTMLElement>('[role="tablist"][aria-label="状态筛选"] [role="tab"]')!;
+  await act(() => {
+    filter.focus();
+    filter.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+  });
+  expect(container.querySelector('[data-testid="plugin-detail"]')?.textContent).toContain("乙");
+  await render("discover");
+  const pane = container.querySelector<HTMLElement>('[data-testid="plugin-discover-detail"]')!;
+  expect(pane.dataset["layout"]).toBe("stack");
+  const detail = button("查看详情");
+  await click(detail);
+  expect(pane.dataset["detail"]).toBe("open");
+  await click(button("返回发现"));
+  expect(pane.dataset["detail"]).not.toBe("open");
+  expect(document.activeElement).toBe(detail);
+  expect(container.querySelector("[data-transition]")).toBeNull();
+});
+
+test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择，应用才刷新结果", async () => {
+  fixtures.data.set("gateway.get", { toolAccess: { state: "ready", revision: 1 }, mcp: { enabled: false } });
+  const ui = createUiStore();
+  const render = (section: string) => mount(<GatewayModule section={section} onSection={noop} ui={ui} />);
+  await render("mcp");
+  expect(container.querySelector('[data-pane="mcp"][data-layer="active"]')).not.toBeNull();
+  const selectTab = (label: string) => click([...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === label)!);
+  await selectTab("Resources");
+  expect(container.querySelector('[data-pane="resource"][data-layer="active"]')).not.toBeNull();
+  await selectTab("Tools");
+  await click(button("状态"));
+  const box = () => dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  await click(box());
+  await esc();
+  await click(button("状态"));
+  expect(box().checked).toBe(false);
+  await click(box());
+  await click(button("应用", dialog()));
+  expect(container.querySelector('button[aria-label="移除筛选 已开放"]')).not.toBeNull();
+  await render("server");
+  expect(container.querySelector('[data-pane="server"][data-layer="active"]')).not.toBeNull();
+  expect(container.querySelector("[data-transition]")).toBeNull();
+  expect(fixtures.call).not.toHaveBeenCalled();
+});
+
+test("网关授权行通过行尾入口确认撤销，失败和取消保留授权，成功才隐藏", async () => {
+  const policy = { state: "ready" as const, revision: 1, choices: {}, resources: { "ssh.management": [{ subject: "cli" as const, expiresOn: null }] } };
+  await mount(<SshHostGrants policy={policy} writable desktop tokens={[]} />);
+  const removal = async () => {
+    await click(button("CLI（本机）的操作"));
+    await click(button("删除 CLI（本机）"));
+    expect(document.activeElement).toBe(button("取消", dialog()));
+  };
+  await removal();
+  await esc();
+  expect(fixtures.call).not.toHaveBeenCalled();
+  await removal();
+  fixtures.call.mockRejectedValueOnce(new Error("拒绝写入"));
+  await click(button("确认撤销", dialog()));
+  expect(dialog().textContent).toContain("拒绝写入");
+  expect(button("CLI（本机）的操作")).toBeDefined();
+  await click(button("确认撤销", dialog()));
+  expect(fixtures.call.mock.calls.map(([cap]) => cap)).toEqual(["gateway.policy.preview", "gateway.policy.preview", "gateway.policy.update"]);
+  expect(button("CLI（本机）的操作")).toBeUndefined();
+});
+
+test("设置普通动效使用两层 200ms 交叉渐变，减少动效立即回到一层", async () => {
+  fixtures.data.set("settings.get", {});
+  const animations = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({ finished: new Promise(() => {}), cancel() {} }));
+  Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animations });
+  try {
+    const pages = [
+      { id: "one", title: "甲", component: () => <p>甲</p> },
+      { id: "two", title: "乙", component: () => <p>乙</p> },
+    ].map((page, order) => ({ ...page, plugin: "kernel", order, icon: null }));
+    const render = (section: string, mode: "reduced" | "full") =>
+      mount(
+        <SettingsPagesContext.Provider value={pages}>
+          <SettingsModule section={section} onSection={noop} />
+        </SettingsPagesContext.Provider>,
+        mode,
+      );
+    await render("one", "full");
+    await render("two", "full");
+    expect(animations).toHaveBeenCalledTimes(2);
+    for (const [, options] of animations.mock.calls) expect(options.duration).toBe(200);
+    const leaving = container.querySelector('[data-pane="one"][data-layer="leaving"]');
+    expect(leaving?.hasAttribute("inert")).toBe(true);
+    await render("two", "reduced");
+    expect(container.querySelector("[data-transition]")).toBeNull();
+    expect(container.querySelectorAll('[data-layer="active"]')).toHaveLength(1);
+  } finally {
+    Reflect.deleteProperty(Element.prototype, "animate");
+  }
+});

@@ -1,7 +1,7 @@
-import { Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, type DateRange } from "@huhu/ui";
+import { MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, type DateRange } from "@huhu/ui";
 import { Folder, List, Play } from "lucide-react";
 import { createRequestId, host as desktopHost, queryKey, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { ConfigureHost } from "../engine/auth-profile.js";
 import type { DirectoryView } from "../engine/directory-schema.js";
@@ -114,9 +114,10 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const { refetch: refetchConnections } = connections;
   const root = useRef<HTMLDivElement>(null);
   const drawerButton = useRef<HTMLButtonElement>(null);
-  const drawerId = useId();
   const tabsId = useId();
   const [drawer, setDrawer] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const [directoryHost, setDirectoryHost] = useState<string>();
   const [palette, showPalette] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [transfers, showTransfers] = useState(false);
@@ -152,7 +153,8 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const byHost = new Map(connections.data?.filter(({ source, purpose }) => source !== "external" && !purpose).map((entry) => [entry.hostId, entry]));
   const currentTab = tabs.find(({ id }) => id === activeTab);
   const currentHost = hosts.find(({ id }) => id === (openingFiles?.hostId ?? currentTab?.hostId ?? selected)) ?? hosts[0] ?? null;
-  const outbound = useCapability<OutboundProxySummary>("ssh.outboundProxies.preview", currentHost ? { hostId: currentHost.id } : {}, { enabled: Boolean(currentHost) });
+  const overviewHostId = settings === "directory" ? directoryHost : currentHost?.id;
+  const outbound = useCapability<OutboundProxySummary>("ssh.outboundProxies.preview", overviewHostId ? { hostId: overviewHostId } : {}, { enabled: Boolean(overviewHostId) });
   const currentStatus = currentHost ? byHost.get(currentHost.id) : undefined;
   const purpose = openingFiles ? "files" : "shell";
   const purposeStatus = connections.data?.find((status) => status.hostId === currentHost?.id && status.purpose === purpose && ["waiting", "key-changed", "auth-waiting"].includes(status.state));
@@ -206,9 +208,20 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     }
   }, [connections.data, tabs.length]);
 
-  useEffect(() => {
-    if (drawer) document.getElementById(drawerId)?.querySelector("input")?.focus();
-  }, [drawer, drawerId]);
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const measure = () => {
+      if (!element.clientWidth) return;
+      setNarrow(element.clientWidth <= 900);
+      if (element.clientWidth > 900) setDrawer(false);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!active) return;
@@ -220,14 +233,10 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         setCommandQuery("");
         showPalette(true);
       }
-      if (event.key === "Escape" && drawer) {
-        setDrawer(false);
-        drawerButton.current?.focus();
-      }
     }
     window.addEventListener("keydown", keys, true);
     return () => window.removeEventListener("keydown", keys, true);
-  }, [active, drawer]);
+  }, [active]);
 
   useEngineEvents((event) => {
     if (event.type === "ssh.hostKeyPrompt" || event.type === "ssh.connectionChanged") {
@@ -535,28 +544,40 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     );
   if (settingsPage === "directory")
     settingsContent = (
-      <HostDirectory
-        directory={directory.data}
-        hosts={hosts}
-        statuses={byHost}
-        onOpen={chooseHost}
-        onConnect={(host) => void connect(host)}
-        onFiles={(host) => void openHostFiles(host)}
-        onWorkspace={(ids, temporary) => {
-          openSetting("tools");
-          setWorkspaceSeed({ ids, temporary });
-          setTool("workspaces");
-        }}
-        onRoute={
-          desktop
-            ? (ids) => {
-                openSetting("routes");
-                setRouteTargets(ids);
-              }
-            : undefined
+      <MasterDetailPane
+        breakpoint={901}
+        masterWidth="min(55%, 560px)"
+        masterClassName="ssh-directory-master"
+        open={Boolean(directoryHost && hosts.some(({ id }) => id === directoryHost))}
+        onBack={() => setDirectoryHost(undefined)}
+        backLabel="主机目录"
+        testId="ssh-directory-detail"
+        master={
+          <HostDirectory
+            directory={directory.data}
+            hosts={hosts}
+            statuses={byHost}
+            onOpen={(host) => setDirectoryHost(host.id)}
+            onConnect={(host) => void connect(host)}
+            onFiles={(host) => void openHostFiles(host)}
+            onWorkspace={(ids, temporary) => {
+              openSetting("tools");
+              setWorkspaceSeed({ ids, temporary });
+              setTool("workspaces");
+            }}
+            onRoute={
+              desktop
+                ? (ids) => {
+                    openSetting("routes");
+                    setRouteTargets(ids);
+                  }
+                : undefined
+            }
+            onHostAction={(kind, host) => setHostAction({ kind, host })}
+            onChanged={refresh}
+          />
         }
-        onHostAction={(kind, host) => setHostAction({ kind, host })}
-        onChanged={refresh}
+        detail={hostOverview(hosts.find(({ id }) => id === directoryHost) ?? null)}
       />
     );
 
@@ -644,44 +665,107 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     );
   }
 
+  function hostOverview(host: Host | null) {
+    return (
+      <HostOverview
+        host={host}
+        hosts={hosts}
+        group={host ? group(host.id) : ""}
+        state={host ? byHost.get(host.id)?.state : undefined}
+        outbound={outbound.data}
+        audit={audit.data ?? []}
+        tunnels={host ? tunnels(host.id) : null}
+        extra={
+          host && connections.data?.some(({ source, hostId }) => source === "external" && hostId === host.id) ? (
+            <section className="hu-card ssh-host-card ssh-host-wide">
+              <h2>外部工具连接</h2>
+              {connections.data
+                .filter(({ source, hostId, state }) => source === "external" && hostId === host.id && (state === "connected" || state === "connecting"))
+                .map(({ attemptId, state }) => (
+                  <div key={attemptId} className="ssh-workspace-controls">
+                    <code>{attemptId}</code>
+                    <span>{state === "connected" ? "已连接" : "连接中"}</span>
+                    <Button aria-label={`断开 ${attemptId}`} onClick={() => void disconnect(host.id, attemptId).catch((cause) => setError(message(cause)))}>
+                      断开
+                    </Button>
+                  </div>
+                ))}
+              {shells.data
+                ?.filter(({ source, hostId, state }) => source === "external" && hostId === host.id && state === "running")
+                .map(({ id }) => (
+                  <div key={id} className="ssh-workspace-controls">
+                    <code>{id}</code>
+                    <Button
+                      aria-label={`结束外部终端 ${id}`}
+                      onClick={() =>
+                        void engine.call("ssh.shells.close", { id }, { write: true }).then(
+                          () => shells.refetch(),
+                          (cause: unknown) => setError(message(cause)),
+                        )
+                      }
+                    >
+                      结束外部终端
+                    </Button>
+                  </div>
+                ))}
+            </section>
+          ) : null
+        }
+        onConnect={(host) => void connect(host)}
+        onFiles={(host) => void openHostFiles(host)}
+        onAction={setHostAction}
+        onImport={
+          desktop
+            ? () => {
+                openSetting("import");
+                setImportOpen(true);
+              }
+            : undefined
+        }
+      />
+    );
+  }
+
+  const sidebar = (
+    <HostSidebar
+      temporary={tabs.flatMap((tab) => (tab.quick ? [{ id: tab.id, name: tab.quick.endpoint, selected: !settings && activeTab === tab.id, activate: () => openTab(tab) }] : []))}
+      hosts={hosts}
+      directory={directory.data}
+      statuses={byHost}
+      pending={pending}
+      recent={recent}
+      selected={settings ? undefined : currentHost?.id}
+      settings={Boolean(settings)}
+      onSelect={chooseHost}
+      onConnect={(host) => void connect(host)}
+      onAction={(action) => {
+        setDrawer(false);
+        setHostAction(action);
+      }}
+      onQuick={() => {
+        setDrawer(false);
+        setQuickTarget("");
+      }}
+      onSettings={() => {
+        setDrawer(false);
+        openSetting(lastSetting ?? "grants");
+      }}
+      onCommands={() => {
+        setCommandQuery("");
+        setDrawer(false);
+        showPalette(true);
+      }}
+    />
+  );
+
   const reviewAllowed = active && !transfers && !palette && !execHost && !currentTab?.quick && !settings && !hostAction && !importOpen && quickTarget === undefined && Boolean(activeTab || openingFiles);
   return (
-    <div ref={root} className="ssh-workbench" data-testid="ssh-module" data-drawer={drawer}>
+    <div ref={root} className="ssh-workbench" data-testid="ssh-module" data-narrow={narrow}>
       <div className="ssh-workbench-grid">
-        <HostSidebar
-          id={drawerId}
-          temporary={tabs.flatMap((tab) => (tab.quick ? [{ id: tab.id, name: tab.quick.endpoint, selected: !settings && activeTab === tab.id, activate: () => openTab(tab) }] : []))}
-          hosts={hosts}
-          directory={directory.data}
-          statuses={byHost}
-          pending={pending}
-          recent={recent}
-          selected={settings ? undefined : currentHost?.id}
-          settings={Boolean(settings)}
-          onSelect={chooseHost}
-          onConnect={(host) => void connect(host)}
-          onAction={setHostAction}
-          onQuick={() => setQuickTarget("")}
-          onSettings={() => openSetting(lastSetting ?? "grants")}
-          onCommands={() => {
-            setCommandQuery("");
-            showPalette(true);
-          }}
-        />
-        {drawer && (
-          <button
-            type="button"
-            className="ssh-sidebar-backdrop ssh-drawer-backdrop"
-            aria-label="关闭主机目录"
-            onClick={() => {
-              setDrawer(false);
-              drawerButton.current?.focus();
-            }}
-          />
-        )}
+        {!narrow && sidebar}
         <main className="ssh-workbench-main">
           <div className="ssh-sidebar-toggle">
-            <Button ref={drawerButton} icon={List} aria-expanded={drawer} aria-controls={drawerId} onClick={() => setDrawer(!drawer)}>
+            <Button ref={drawerButton} icon={List} aria-expanded={drawer} aria-haspopup="dialog" onClick={() => setDrawer(true)}>
               主机目录
             </Button>
           </div>
@@ -741,7 +825,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           )}
           <div className="ssh-workbench-content">
             {settingsPage && (
-              <section hidden={!settings} className="ssh-settings-view" aria-label="SSH 设置">
+              <section hidden={!settings} className="ssh-settings-view" data-section={settingsPage} aria-label="SSH 设置">
                 <header>
                   <h1>设置</h1>
                   <IconButton icon={List} label="返回主机" onClick={() => setSettings(undefined)} />
@@ -764,68 +848,14 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 <div className="ssh-settings-content">{settingsContent}</div>
               </section>
             )}
-            {!settings && !currentTab && (
-              <HostOverview
-                host={currentHost}
-                hosts={hosts}
-                group={currentHost ? group(currentHost.id) : ""}
-                state={currentStatus?.state}
-                outbound={outbound.data}
-                audit={audit.data ?? []}
-                tunnels={currentHost ? tunnels(currentHost.id) : null}
-                extra={
-                  currentHost && connections.data?.some(({ source, hostId }) => source === "external" && hostId === currentHost.id) ? (
-                    <section className="hu-card ssh-host-card ssh-host-wide">
-                      <h2>外部工具连接</h2>
-                      {connections.data
-                        .filter(({ source, hostId, state }) => source === "external" && hostId === currentHost.id && (state === "connected" || state === "connecting"))
-                        .map(({ attemptId, state }) => (
-                          <div key={attemptId} className="ssh-workspace-controls">
-                            <code>{attemptId}</code>
-                            <span>{state === "connected" ? "已连接" : "连接中"}</span>
-                            <Button aria-label={`断开 ${attemptId}`} onClick={() => void disconnect(currentHost.id, attemptId).catch((cause) => setError(message(cause)))}>
-                              断开
-                            </Button>
-                          </div>
-                        ))}
-                      {shells.data
-                        ?.filter(({ source, hostId, state }) => source === "external" && hostId === currentHost.id && state === "running")
-                        .map(({ id }) => (
-                          <div key={id} className="ssh-workspace-controls">
-                            <code>{id}</code>
-                            <Button
-                              aria-label={`结束外部终端 ${id}`}
-                              onClick={() =>
-                                void engine.call("ssh.shells.close", { id }, { write: true }).then(
-                                  () => shells.refetch(),
-                                  (cause: unknown) => setError(message(cause)),
-                                )
-                              }
-                            >
-                              结束外部终端
-                            </Button>
-                          </div>
-                        ))}
-                    </section>
-                  ) : null
-                }
-                onConnect={(host) => void connect(host)}
-                onFiles={(host) => void openHostFiles(host)}
-                onAction={setHostAction}
-                onImport={
-                  desktop
-                    ? () => {
-                        openSetting("import");
-                        setImportOpen(true);
-                      }
-                    : undefined
-                }
-              />
-            )}
+            {!settings && !currentTab && hostOverview(currentHost)}
             {tabs.map(workspaceTab)}
           </div>
         </main>
       </div>
+      <SlideDrawer open={active && narrow && drawer} onClose={() => setDrawer(false)} title="主机目录" returnFocusRef={drawerButton} testId="ssh-sidebar-drawer" closeLabel="关闭主机目录">
+        {sidebar}
+      </SlideDrawer>
       <footer className="ssh-module-status">
         <span className="ssh-dot" data-tone={connections.isError ? "off" : connections.isPending ? "busy" : "on"} />
         <span>{connections.isError ? "引擎不可用" : connections.isPending ? "正在读取引擎" : "引擎就绪"}</span>

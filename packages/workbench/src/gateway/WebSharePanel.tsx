@@ -1,6 +1,6 @@
 import { Badge, Button, Dialog, Field, IconButton } from "@huhu/ui";
 import { Copy, Globe } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCapability, useEngine } from "../engine-client/react.js";
 import { host } from "../settings/host.js";
 
@@ -27,7 +27,11 @@ export function WebSharePanel() {
   const [portInput, setPortInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [links, setLinks] = useState<(InvitationLinks & { generation: string }) | null>(null);
+  const cancelCreate = useRef<HTMLButtonElement>(null);
+  const [creating, setCreating] = useState(false);
+  const cancelRevoke = useRef<HTMLButtonElement>(null);
   const [revoke, setRevoke] = useState<Invitation | null>(null);
+  const cancelStop = useRef<HTMLButtonElement>(null);
   const [stopping, setStopping] = useState(false);
   const [notice, setNotice] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
@@ -84,7 +88,10 @@ export function WebSharePanel() {
     if (!generation) return;
     setCopyStatus("");
     const entry = id ? await operation<InvitationLinks>("web.invitations.get", { id }, false) : await operation<InvitationLinks>("web.invitations.create");
-    if (entry) setLinks({ ...entry, generation });
+    if (entry) {
+      setLinks({ ...entry, generation });
+      setCreating(false);
+    }
   }
 
   async function confirmRevoke() {
@@ -123,7 +130,14 @@ export function WebSharePanel() {
             <p>
               {active.config.mode === "lan" ? "局域网" : "仅本机"} · 端口 {active.port}
             </p>
-            <Button variant="primary" disabled={busy} onClick={() => void showLinks()}>
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() => {
+                setError("");
+                setCreating(true);
+              }}
+            >
               创建邀请
             </Button>
             <Button disabled={busy} onClick={() => setStopping(true)}>
@@ -202,7 +216,7 @@ export function WebSharePanel() {
           {shareError[status.data.reason]}
         </p>
       ) : null}
-      {error && !revoke && !stopping ? (
+      {error && !revoke && !stopping && !creating ? (
         <p role="alert" className="hu-field-error">
           {error}
         </p>
@@ -217,6 +231,26 @@ export function WebSharePanel() {
           {invitations.error.message}
         </p>
       ) : null}
+      <Dialog
+        open={creating}
+        title="创建 Web 邀请"
+        initialFocusRef={cancelCreate}
+        busy={busy}
+        error={creating ? error : null}
+        onClose={() => setCreating(false)}
+        actions={
+          <>
+            <Button ref={cancelCreate} disabled={busy} onClick={() => setCreating(false)}>
+              取消
+            </Button>
+            <Button variant="primary" loading={busy} onClick={() => void showLinks()}>
+              创建邀请
+            </Button>
+          </>
+        }
+      >
+        <p>持有链接的人可以访问当前工作台。撤销邀请会断开由它建立的会话。</p>
+      </Dialog>
       <Dialog open={!!shownLinks} title="Web 邀请链接" description="同一邀请可以重复打开。撤销后，由它建立的会话会一起断开。" onClose={() => setLinks(null)} actions={<Button onClick={() => setLinks(null)}>完成</Button>}>
         <div className="hu-stack">
           {shownLinks?.links.map((link) => (
@@ -235,13 +269,14 @@ export function WebSharePanel() {
       <Dialog
         open={revoke !== null}
         title="撤销这份邀请"
+        initialFocusRef={cancelRevoke}
         onClose={() => {
           if (!busy) setRevoke(null);
         }}
         error={revoke ? error : null}
         actions={
           <>
-            <Button disabled={busy} onClick={() => setRevoke(null)}>
+            <Button ref={cancelRevoke} disabled={busy} onClick={() => setRevoke(null)}>
               取消
             </Button>
             <Button variant="danger" loading={busy} disabled={busy} onClick={() => void confirmRevoke()}>
@@ -257,13 +292,14 @@ export function WebSharePanel() {
       <Dialog
         open={stopping}
         title="停止 Web 分享"
+        initialFocusRef={cancelStop}
         onClose={() => {
           if (!busy) setStopping(false);
         }}
         error={stopping ? error : null}
         actions={
           <>
-            <Button disabled={busy} onClick={() => setStopping(false)}>
+            <Button ref={cancelStop} disabled={busy} onClick={() => setStopping(false)}>
               取消
             </Button>
             <Button variant="danger" loading={busy} disabled={busy} onClick={() => void stop()}>

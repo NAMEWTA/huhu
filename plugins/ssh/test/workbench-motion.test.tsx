@@ -1,0 +1,245 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { MotionProvider, SORTABLE_LONG_PRESS_MS } from "@huhu/ui";
+import { act, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { HostDirectory } from "../src/ui/HostDirectory.js";
+import { HostImportDialog } from "../src/ui/HostImportDialog.js";
+import { MonitorDashboard } from "../src/ui/MonitorDashboard.js";
+import { ShortcutPanel } from "../src/ui/ShortcutPanel.js";
+import { TerminalHighlightSettings } from "../src/ui/TerminalHighlightSettings.js";
+import { WorkspaceLibrary } from "../src/ui/WorkspaceLibrary.js";
+import type { Host } from "../src/ui/host-record.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+const fixtures = vi.hoisted(() => ({ data: new Map<string, unknown>(), call: vi.fn(async (_cap: string, _input?: unknown): Promise<unknown> => ({ ok: true })) }));
+vi.mock("@huhu/workbench", async (original) => ({
+  ...(await original<typeof import("@huhu/workbench")>()),
+  host: () => ({}),
+  useEngine: () => ({ vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1", token: "fixture" }, call: fixtures.call }),
+  useEngineEvents: () => undefined,
+  useQueryClient: () => ({ invalidateQueries: async () => undefined }),
+  useCapability: (name: string) => ({ data: fixtures.data.get(name), refetch: async () => undefined }),
+}));
+
+const hosts: Host[] = ["a", "b"].map((id) => ({
+  id,
+  revision: id,
+  name: id.toUpperCase(),
+  host: id + ".test",
+  user: "fixture",
+  port: 22,
+  tags: [],
+  jumpHostIds: [],
+  auth: { source: "ssh", kind: "agent" },
+  authState: {},
+  configured: true,
+}));
+const directory = {
+  version: "v1",
+  sort: "manual" as const,
+  groups: [],
+  hosts: hosts.map(({ id, host, name, port, user, tags }) => ({ hostId: id, groupId: null, pinned: false, host, name, port, user, tags })),
+};
+const noop = () => {};
+const preferences = ["a", "b"].map((id) => ({ id, pattern: id.toUpperCase(), mode: "literal" as const, enabled: true }));
+
+function HighlightFixture({ change = noop }: { change?(next: typeof preferences): void }) {
+  const [rules, setRules] = useState<typeof preferences>(preferences);
+  return (
+    <TerminalHighlightSettings
+      label="高亮规则"
+      rules={rules}
+      change={(next) => {
+        setRules(next as typeof preferences);
+        change(next as typeof preferences);
+      }}
+    />
+  );
+}
+
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  fixtures.data.clear();
+  fixtures.call.mockClear();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(() => root.unmount());
+  container.remove();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const button = (label: string, within: ParentNode = container) => [...within.querySelectorAll("button")].find((item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label)!;
+const click = (item: HTMLElement) => act(() => item.click());
+async function render(node: ReactNode) {
+  await act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
+}
+const order = () => [...container.querySelectorAll<HTMLElement>("[data-sortable-id]")].map((item) => item.dataset["sortableId"]);
+const handle = () => container.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-handle]')!;
+
+function layoutRows() {
+  for (const item of container.querySelectorAll<HTMLElement>("[data-sortable-id]")) {
+    item.getBoundingClientRect = () => {
+      const top = 300 + [...item.parentElement!.children].indexOf(item) * 60;
+      return new DOMRect(0, top, 200, 50);
+    };
+  }
+}
+
+function pointer(target: HTMLElement, type: string, clientY: number) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY });
+  Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: "touch" }, isPrimary: { value: true } });
+  return act(() => {
+    target.dispatchEvent(event);
+  });
+}
+
+const lists: { name: string; mount(): Promise<void>; savedCapability?: string; ids?(input: unknown): readonly string[] }[] = [
+  {
+    name: "主机目录",
+    mount: () => render(<HostDirectory directory={directory} hosts={hosts} statuses={new Map()} onOpen={noop} onConnect={noop} onFiles={noop} onWorkspace={noop} onChanged={async () => {}} />),
+    savedCapability: "ssh.hosts.organize",
+    ids: (input) => (input as { operation: { hostIds: string[] } }).operation.hostIds,
+  },
+  {
+    name: "工作区面板",
+    mount: () => render(<WorkspaceLibrary shown onHosts={noop} onFiles={noop} connections={[]} seed={{ ids: ["a", "b"], temporary: false }} />),
+  },
+  {
+    name: "监控面板",
+    async mount() {
+      fixtures.data.set("ssh.monitor.panels.list", [{ id: "panel", name: "主机监控", revision: 1, interval: 10, retention: 0, hostIds: ["a", "b"] }]);
+      await render(<MonitorDashboard directory={directory} initialPanelId="panel" onNavigate={undefined} onBack={noop} onReview={noop} />);
+      await click(button("编辑面板"));
+    },
+  },
+  {
+    name: "快捷命令",
+    mount: () => render(<ShortcutPanel />),
+    savedCapability: "ssh.shortcuts.save",
+    ids: (input) => (input as { shortcuts: { id: string }[] }).shortcuts.map(({ id }) => id),
+  },
+  { name: "高亮规则", mount: () => render(<HighlightFixture />) },
+];
+
+test.each(lists)("$name 触屏长按拖动、方向键和下移按钮产生相同顺序，取消不提交", async ({ mount, savedCapability, ids }) => {
+  vi.useFakeTimers();
+  fixtures.data.set("ssh.hosts.directory", directory);
+  fixtures.data.set("ssh.shortcuts.list", { revision: "v1", shortcuts: hosts.map(({ id, name }) => ({ id, name, text: name })) });
+  async function reset() {
+    await render(null);
+    await mount();
+    fixtures.call.mockClear();
+    layoutRows();
+    expect(order()).toEqual(["a", "b"]);
+  }
+  const result = () => (savedCapability ? fixtures.call.mock.calls.filter(([cap]) => cap === savedCapability).map(([, input]) => ids?.(input)) : [order()]);
+  await reset();
+  const grip = handle();
+  await pointer(grip, "pointerdown", 325);
+  await act(() => vi.advanceTimersByTime(SORTABLE_LONG_PRESS_MS - 1));
+  expect(grip.closest("[data-sortable-id]")?.hasAttribute("data-sortable-lifted")).toBe(false);
+  await act(() => vi.advanceTimersByTime(1));
+  expect(grip.closest("[data-sortable-id]")?.hasAttribute("data-sortable-lifted")).toBe(true);
+  await pointer(grip, "pointermove", 406);
+  await act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await pointer(grip, "pointerup", 406);
+  expect(result()).toEqual(savedCapability ? [] : [["a", "b"]]);
+
+  await pointer(grip, "pointerdown", 325);
+  await act(() => vi.advanceTimersByTime(SORTABLE_LONG_PRESS_MS));
+  await pointer(grip, "pointermove", 406);
+  await pointer(grip, "pointerup", 406);
+  expect(result()).toEqual([["b", "a"]]);
+
+  await reset();
+  await act(() => {
+    handle().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  });
+  expect(result()).toEqual([["b", "a"]]);
+
+  await reset();
+  await click(container.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-move="down"]')!);
+  expect(result()).toEqual([["b", "a"]]);
+});
+
+test("高亮规则的行尾入口要求确认，取消和 Esc 无写入", async () => {
+  const change = vi.fn();
+  await render(<HighlightFixture change={change} />);
+  const row = container.querySelector<HTMLElement>('[data-sortable-id="a"]')!;
+  const ask = async () => {
+    await click(button("A的操作", row));
+    await click(button("删除 A", row));
+    const dialog = container.querySelector<HTMLDialogElement>("dialog[open]")!;
+    expect(dialog.textContent).toContain("删除高亮规则「A」");
+    expect(document.activeElement).toBe(button("取消", dialog));
+    return dialog;
+  };
+  await click(button("取消", await ask()));
+  await act(() => {
+    (container.querySelector("dialog[open]") ?? row).dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
+  });
+  expect(change).not.toHaveBeenCalled();
+  const dialog = await ask();
+  await act(() => {
+    dialog.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
+  });
+  expect(change).not.toHaveBeenCalled();
+  await click(button("删除高亮规则", await ask()));
+  expect(change).toHaveBeenCalledOnce();
+  expect(change.mock.calls[0]?.[0]).toEqual([preferences[1]]);
+  expect(order()).toEqual(["b"]);
+});
+
+test("主机导入保留选中的文件并通过 StepFlow 往返，关闭不发确认写入", async () => {
+  const close = vi.fn();
+  fixtures.call.mockResolvedValueOnce({ format: "openssh", filename: "config", token: "preview", issues: [], rows: [] });
+  await render(<HostImportDialog open onClose={close} onResult={async () => {}} />);
+  const currentStep = () => container.querySelector('[aria-current="step"]')?.textContent;
+  expect(currentStep()).toContain("选择文件");
+  const file = container.querySelector('input[type="file"]')!;
+  Object.defineProperty(file, "files", { value: [new File(["Host fixture"], "config")] });
+  await act(() => {
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => {
+    button("预览文件").click();
+    await vi.waitFor(() => expect(fixtures.call).toHaveBeenCalledOnce());
+  });
+  expect(currentStep()).toContain("核对并导入");
+  await click(button("返回选文件"));
+  expect(currentStep()).toContain("选择文件");
+  expect(container.querySelector('input[type="file"]')).toBe(file);
+  await click(button("继续核对"));
+  expect(currentStep()).toContain("核对并导入");
+  await click(button("取消"));
+  expect(close).toHaveBeenCalledOnce();
+  expect(fixtures.call.mock.calls.map(([name]) => name)).toEqual(["ssh.hosts.import.preview"]);
+});

@@ -105,7 +105,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const closeWaiting = useRef(false);
   const closeResolution = useRef<((result: boolean) => void) | null>(null);
   const focusByTab = useRef(new Map<string, ViewSelection>());
-  const [recentTabs, setRecentTabs] = useState<string[]>([]);
+  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(() => new Set());
   const [settledTabs, setSettledTabs] = useState<ReadonlySet<string>>(() => new Set());
   const settledSignals = useRef(new Map<string, Map<string, number>>());
   const [hiddenSpaces, setHiddenSpaces] = useState<ReadonlySet<string>>(() => new Set());
@@ -124,6 +124,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [requestSpaceClose, setRequestSpaceClose] = useState<string>();
   const [worktreeSpace, setWorktreeSpace] = useState<string>();
   const [renamingPane, setRenamingPane] = useState<{ id: string; name: string }>();
+  const cancelDeleteSpace = useRef<HTMLButtonElement>(null);
   const [spaceDelete, setSpaceDelete] = useState<Space | null>(null);
   const [spaceError, setSpaceError] = useState<string | null>(null);
   const [aux, setAux] = useState<"files" | "history" | "changes" | null>(null);
@@ -246,16 +247,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
   const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
   const editable = Boolean(view?.writable && !busy && !workspace.isFetching && !workspace.isError);
-  useEffect(() => {
-    if (tab) setRecentTabs((prior) => [tab.id, ...prior.filter((id) => id !== tab.id)].slice(0, 3));
-  }, [tab?.id]);
-  const cached = recentTabs
-    .filter((id) => id !== tab?.id)
-    .flatMap((id) => {
-      const previous = tabOrder.find((entry) => entry.id === id);
-      return previous ? leaves(previous.pane) : [];
-    })
-    .slice(0, 8);
+  if (tab && !visitedTabs.has(tab.id)) setVisitedTabs(new Set([...visitedTabs, tab.id]));
+  const cached = tabOrder.filter(({ id }) => id !== tab?.id && visitedTabs.has(id)).flatMap(({ pane }) => leaves(pane));
 
   useEffect(() => {
     const check = (request: ExitRequest) => {
@@ -1528,19 +1521,27 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           <Dialog
             open
             title={`删除 Space “${spaceDelete.name}”`}
+            initialFocusRef={cancelDeleteSpace}
             description="只删除 Space 配置，不会删除工作目录里的任何文件；已结束会话的历史记录保留。"
             error={spaceError}
             testId="space-delete-dialog"
+            busy={isSavingSpace}
             onClose={() => (setSpaceDelete(null), setSpaceError(null))}
             actions={
               <>
-                <Button onClick={() => (setSpaceDelete(null), setSpaceError(null))}>取消</Button>
+                <Button ref={cancelDeleteSpace} disabled={isSavingSpace} onClick={() => (setSpaceDelete(null), setSpaceError(null))}>
+                  取消
+                </Button>
                 <Button
                   variant="danger"
                   icon={Trash2}
                   data-testid="space-delete-confirm"
+                  loading={isSavingSpace}
                   onClick={() =>
                     void (async () => {
+                      if (savingSpace.current) return;
+                      savingSpace.current = true;
+                      setSavingSpace(true);
                       setSpaceError(null);
                       try {
                         await engine.call("homecli.workspaces.local.delete", { id: spaceDelete.id }, { write: true });

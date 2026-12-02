@@ -1,6 +1,6 @@
-import { Badge, Button, EmptyState, type TerminalControl } from "@huhu/ui";
+import { Badge, Button, Dialog, EmptyState, type TerminalControl } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";
 
 interface DiffLine {
@@ -51,6 +51,8 @@ export function ReviewPanel({ spaceId, sessionId, running, provider, control }: 
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const cancelRemove = useRef<HTMLButtonElement>(null);
+  const [removing, setRemoving] = useState<Comment>();
   const [preview, setPreview] = useState<string | null>(null);
   const c = t.review;
 
@@ -263,7 +265,14 @@ export function ReviewPanel({ spaceId, sessionId, running, provider, control }: 
                                       {x.text}
                                     </span>{" "}
                                     <Badge tone={x.sentAt ? "success" : "neutral"}>{x.sentAt ? c.sentBadge : x.sending ? c.sendingBadge : c.pendingBadge}</Badge>
-                                    <Button variant="ghost" aria-label={c.deleteComment(x.text)} onClick={() => void act(() => engine.call("homecli.workspaces.review.comment.delete", { sessionId, commentId: x.id }, { write: true }))}>
+                                    <Button
+                                      variant="ghost"
+                                      aria-label={c.deleteComment(x.text)}
+                                      onClick={() => {
+                                        setError(null);
+                                        setRemoving(x);
+                                      }}
+                                    >
                                       ×
                                     </Button>
                                   </td>
@@ -318,6 +327,36 @@ export function ReviewPanel({ spaceId, sessionId, running, provider, control }: 
           </div>
         </div>
       )}
+      <Dialog
+        open={Boolean(removing)}
+        busy={busy}
+        title="删除审查意见？"
+        initialFocusRef={cancelRemove}
+        error={error}
+        onClose={() => setRemoving(undefined)}
+        actions={
+          <>
+            <Button ref={cancelRemove} disabled={busy} onClick={() => setRemoving(undefined)}>
+              {c.cancel}
+            </Button>
+            <Button
+              variant="danger"
+              loading={busy}
+              onClick={() => {
+                if (!removing) return;
+                void act(async () => {
+                  await engine.call("homecli.workspaces.review.comment.delete", { sessionId, commentId: removing.id }, { write: true });
+                  setRemoving(undefined);
+                });
+              }}
+            >
+              删除意见
+            </Button>
+          </>
+        }
+      >
+        <p>{removing?.text}</p>
+      </Dialog>
     </section>
   );
 }

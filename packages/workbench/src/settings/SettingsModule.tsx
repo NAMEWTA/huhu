@@ -1,4 +1,4 @@
-import { Button, ChoiceSwitch, PageHead, Select, WorkbenchToaster, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
+import { Button, ChoiceSwitch, CrossfadeSwitch, PageHead, Select, WorkbenchToaster, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
 import { RangeField } from "./RangeField.js";
 import type { Settings } from "@huhu/contracts";
 import { NotebookPen } from "lucide-react";
@@ -25,7 +25,8 @@ export function useSettingsData(): SettingsData {
 export function SettingsModule({ section, onNavigate }: ModuleProps) {
   const pages = useSettingsPages();
   const page = pages.find((p) => p.id === section);
-  const Page = page?.component;
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
+  if (page && !visited.has(page.id)) setVisited(new Set([...visited, page.id]));
   const engine = useEngine();
   const qc = useQueryClient();
   const settings = useCapability<Settings>("settings.get", {});
@@ -65,7 +66,9 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
               {error}
             </div>
           ) : null}
-          <SettingsDataContext.Provider value={{ s, update }}>{Page ? <Page {...(onNavigate && { onNavigate })} /> : null}</SettingsDataContext.Provider>
+          <SettingsDataContext.Provider value={{ s, update }}>
+            <CrossfadeSwitch activeKey={page?.id ?? null} paneClassName="hu-stack" panes={pages.filter(({ id }) => visited.has(id)).map(({ id, component: Page }) => ({ key: id, node: <Page {...(onNavigate && { onNavigate })} /> }))} />
+          </SettingsDataContext.Provider>
         </div>
       </div>
     </div>

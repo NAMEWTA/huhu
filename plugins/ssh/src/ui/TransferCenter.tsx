@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState, Segmented } from "@huhu/ui";
+import { Button, Dialog, EmptyState, SwipeCategoryBar } from "@huhu/ui";
 import { Download, Upload } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
@@ -102,7 +102,7 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
   return (
     <section aria-label="传输中心" data-testid="ssh-transfer-center" className="ssh-panel-stack">
       <header className="ssh-panel-head">
-        <Segmented<Filter> label="传输状态" value={filter} options={(Object.keys(filters) as Filter[]).map((value) => ({ value, label: filters[value].label }))} onChange={setFilter} />
+        <SwipeCategoryBar<Filter> label="传输状态" value={filter} categories={(Object.keys(filters) as Filter[]).map((value) => ({ value, label: filters[value].label }))} onChange={setFilter} />
         <Button variant="ghost" disabled={saving || !queue.data?.jobs.some(({ state }) => ended.includes(state))} onClick={() => void action("ssh.transfers.clearHistory", {})}>
           清理已结束记录
         </Button>

@@ -1,59 +1,120 @@
-import { Button, validTerminalPattern } from "@huhu/ui";
+import { useRef, useState } from "react";
+import { Button, Dialog, SortableControls, SortableList, SwipeActionRow, validTerminalPattern } from "@huhu/ui";
 import { maxHighlightRules, type DevicePreferences } from "./device-preferences.js";
 
 type Rules = DevicePreferences["terminalHighlightRules"];
 
+const ruleName = (rule: Rules[number], index: number) => rule.pattern.trim() || `规则 ${index + 1}`;
+
 export function TerminalHighlightSettings({ label, rules, change }: { label: string; rules: Rules; change(next: Rules): void }) {
+  const [deleting, setDeleting] = useState<{ id: string; name: string }>();
+  const [exit, setExit] = useState<{ row: Rules[number]; index: number }>();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const invoker = useRef<HTMLElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const rows = [...rules];
+  if (exit) rows.splice(exit.index, 0, exit.row);
+
   function patch(id: string, next: Partial<Rules[number]>) {
     change(rules.map((rule) => (rule.id === id ? { ...rule, ...next } : rule)));
   }
-  function move(index: number, target: number) {
-    if (!rules[target]) return;
-    const next = [...rules];
-    [next[index], next[target]] = [next[target]!, next[index]!];
-    change(next);
+
+  function remove() {
+    const index = rules.findIndex(({ id }) => id === deleting?.id);
+    const row = rules[index];
+    if (row) {
+      setExit({ row, index });
+      change(rules.filter(({ id }) => id !== row.id));
+    }
+    setDeleting(undefined);
   }
+
   return (
     <fieldset className="hu-stack">
       <legend>{label}</legend>
-      {rules.map((rule, index) => {
-        const error = rule.pattern !== "" && !validTerminalPattern(rule);
-        const errorId = `ssh-highlight-${rule.id}-error`;
-        return (
-          <fieldset key={rule.id} className="hu-stack">
-            <legend>规则 {index + 1}</legend>
-            <label className="hu-setting-row">
-              启用
-              <input type="checkbox" checked={rule.enabled} onChange={(event) => patch(rule.id, { enabled: event.currentTarget.checked })} />
-            </label>
-            <label className="hu-setting-row">
-              匹配方式
-              <select value={rule.mode} onChange={(event) => patch(rule.id, { mode: event.currentTarget.value === "regex" ? "regex" : "literal" })}>
-                <option value="literal">字面文本</option>
-                <option value="regex">正则表达式</option>
-              </select>
-            </label>
-            <label className="hu-setting-row">
-              规则内容
-              <textarea required rows={2} maxLength={160} value={rule.pattern} aria-invalid={error || undefined} aria-describedby={error ? errorId : undefined} onChange={(event) => patch(rule.id, { pattern: event.currentTarget.value })} />
-            </label>
-            {error && <p id={errorId}>请输入有效的匹配内容。</p>}
-            <div className="ssh-workspace-controls">
-              <Button type="button" disabled={index === 0} onClick={() => move(index, index - 1)}>
-                上移
+      <SortableList
+        as="div"
+        aria-label={label}
+        className="hu-stack"
+        items={rows}
+        getId={(rule) => rule.id}
+        getLabel={(rule) => ruleName(rule, rows.indexOf(rule))}
+        disabled={Boolean(exit)}
+        onReorder={(ids) => change(ids.map((id) => rules.find((rule) => rule.id === id)!))}
+        renderItem={(rule, controls) => {
+          const index = rows.indexOf(rule);
+          const name = ruleName(rule, index);
+          const error = rule.pattern !== "" && !validTerminalPattern(rule);
+          const errorId = `ssh-highlight-${rule.id}-error`;
+          return (
+            <SwipeActionRow
+              label={name}
+              disabled={Boolean(exit)}
+              collapsing={exit?.row.id === rule.id}
+              onCollapsed={() => {
+                setExit(undefined);
+                addButton.current?.focus();
+              }}
+              onDelete={(trigger) => {
+                invoker.current = trigger;
+                setDeleting({ id: rule.id, name });
+              }}
+            >
+              <fieldset className="hu-stack" disabled={exit?.row.id === rule.id}>
+                <legend>规则 {index + 1}</legend>
+                <label className="hu-setting-row">
+                  启用
+                  <input type="checkbox" checked={rule.enabled} onChange={(event) => patch(rule.id, { enabled: event.currentTarget.checked })} />
+                </label>
+                <label className="hu-setting-row">
+                  匹配方式
+                  <select value={rule.mode} onChange={(event) => patch(rule.id, { mode: event.currentTarget.value === "regex" ? "regex" : "literal" })}>
+                    <option value="literal">字面文本</option>
+                    <option value="regex">正则表达式</option>
+                  </select>
+                </label>
+                <label className="hu-setting-row">
+                  规则内容
+                  <textarea
+                    required
+                    rows={2}
+                    maxLength={160}
+                    value={rule.pattern}
+                    aria-invalid={error || undefined}
+                    aria-describedby={error ? errorId : undefined}
+                    onChange={(event) => patch(rule.id, { pattern: event.currentTarget.value })}
+                  />
+                </label>
+                {error && <p id={errorId}>请输入有效的匹配内容。</p>}
+                <SortableControls controls={controls} label={name} />
+              </fieldset>
+            </SwipeActionRow>
+          );
+        }}
+      />
+      {deleting && (
+        <Dialog
+          open
+          title={`删除高亮规则「${deleting.name}」？`}
+          initialFocusRef={cancel}
+          returnFocusRef={invoker}
+          onClose={() => setDeleting(undefined)}
+          actions={
+            <>
+              <Button ref={cancel} type="button" onClick={() => setDeleting(undefined)}>
+                取消
               </Button>
-              <Button type="button" disabled={index === rules.length - 1} onClick={() => move(index, index + 1)}>
-                下移
+              <Button type="button" variant="danger" onClick={remove}>
+                删除高亮规则
               </Button>
-              <Button type="button" onClick={() => change(rules.filter(({ id }) => id !== rule.id))}>
-                删除
-              </Button>
-            </div>
-          </fieldset>
-        );
-      })}
+            </>
+          }
+        >
+          <p>确认后会从当前设置草稿移除该规则。点击页面的保存按钮后生效。</p>
+        </Dialog>
+      )}
       <div>
-        <Button type="button" disabled={rules.length >= maxHighlightRules} onClick={() => change([...rules, { id: crypto.randomUUID(), pattern: "", mode: "literal", enabled: true }])}>
+        <Button ref={addButton} type="button" disabled={rules.length >= maxHighlightRules} onClick={() => change([...rules, { id: crypto.randomUUID(), pattern: "", mode: "literal", enabled: true }])}>
           添加高亮规则
         </Button>
       </div>

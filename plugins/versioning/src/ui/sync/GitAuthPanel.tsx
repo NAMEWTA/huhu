@@ -1,6 +1,6 @@
-import { Button } from "@huhu/ui";
+import { Button, Dialog } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ConfigureGitAuth, GitAuthSummary } from "../../engine/remote-auth.js";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
@@ -11,6 +11,8 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
   const [username, setUsername] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
+  const cancelClear = useRef<HTMLButtonElement>(null);
+  const [clearing, setClearing] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string }>();
   const current = auth.isFetching ? undefined : auth.data;
 
@@ -21,6 +23,7 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
     const result = await call<GitAuthSummary>("sync.auth.configure", { remote, expectedRevision: current.revision, credential });
     setBusy(false);
     if (result.ok) {
+      setClearing(false);
       setUsername("");
       setToken("");
       setFeedback({ ok: true, text: credential.action === "clear" ? t.sync.credentialCleared : t.sync.credentialSaved });
@@ -59,7 +62,13 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
             {t.sync.credentialSave}
           </Button>
           {current?.state === "configured" ? (
-            <Button type="button" onClick={() => void save({ action: "clear" })}>
+            <Button
+              type="button"
+              onClick={() => {
+                setFeedback(undefined);
+                setClearing(true);
+              }}
+            >
               {t.sync.credentialClear}
             </Button>
           ) : null}
@@ -73,7 +82,27 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
           </Button>
         </div>
       ) : null}
-      {feedback ? <p role={feedback.ok ? "status" : "alert"}>{feedback.text}</p> : null}
+      {feedback && !clearing ? <p role={feedback.ok ? "status" : "alert"}>{feedback.text}</p> : null}
+      <Dialog
+        open={clearing}
+        title={`${t.sync.credentialClear}？`}
+        initialFocusRef={cancelClear}
+        busy={busy}
+        error={feedback?.ok === false ? feedback.text : null}
+        onClose={() => setClearing(false)}
+        actions={
+          <>
+            <Button ref={cancelClear} disabled={busy} onClick={() => setClearing(false)}>
+              取消
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => void save({ action: "clear" })}>
+              {t.sync.credentialClear}
+            </Button>
+          </>
+        }
+      >
+        <p>将删除这台设备上为该远端保存的 Git 凭据。</p>
+      </Dialog>
     </form>
   );
 }
