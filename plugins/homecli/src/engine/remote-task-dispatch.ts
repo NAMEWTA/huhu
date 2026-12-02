@@ -48,6 +48,7 @@ const entrySchema = z.object({
   execution: ExecutionBindingSchema.nullable(),
   sending: z.boolean(),
   finalDelivered: z.boolean(),
+  admissionBlocker: z.string().optional(),
   stopId: z.string().optional(),
   resultMode: z.literal("allow_no_update").optional(),
 });
@@ -100,6 +101,10 @@ export class RemoteTaskDispatch {
       nativeWrite: proof ? "provider_accepted" : entry?.sending ? "unknown" : "not_sent",
       providerAcceptance: proof ?? null,
     };
+  }
+
+  private blocked(entry: Entry): Response {
+    return { ...this.info(entry, "not_sent", "task_admission_revoked"), detail: entry.admissionBlocker };
   }
 
   private async connect(host: Worker["host"], signal?: AbortSignal) {
@@ -200,6 +205,7 @@ export class RemoteTaskDispatch {
     const hash = launchHash(input);
     const previous = this.records().find(({ key }) => key.dispatchId === input.dispatchId);
     if (previous && previous.requestHash !== hash) throw errors.idempotencyMismatch();
+    if (previous?.admissionBlocker) return this.blocked(previous);
     if (this.active.has(input.dispatchId)) return this.info(previous, "unknown", "dispatch_in_progress");
     const result = this.advance(input, previous, hash, signal).finally(() => this.active.delete(input.dispatchId));
     this.active.set(input.dispatchId, result);
@@ -244,7 +250,7 @@ export class RemoteTaskDispatch {
                 configurationId,
                 options,
               };
-        if (!worker || worker.spaceId !== space.id || worker.spaceRevision !== space.revision) throw errors.permissionDenied("原远端 worker 与工作区不匹配");
+        if (!worker || worker.spaceId !== space.id || worker.spaceRevision !== space.revision || worker.root !== space.root) throw errors.permissionDenied("原远端 worker 与工作区不匹配");
         const next: Entry = {
           worker,
           key: scope(input),
@@ -259,6 +265,7 @@ export class RemoteTaskDispatch {
         records.push(next);
         return next;
       }));
+    if (entry.admissionBlocker) return this.blocked(entry);
     if (entry.sending) return this.inspect(input, signal);
     const { worker } = entry;
     if (target.mode === "new") {
@@ -286,13 +293,13 @@ export class RemoteTaskDispatch {
     signal.throwIfAborted();
     const reserved = await this.update((records) => {
       const original = records.find(({ key: current }) => current.dispatchId === input.dispatchId);
-      if (!original || original.sending || records.some((other) => other.worker.id === worker.id && other.sending && !other.finalDelivered)) return undefined;
+      if (!original || original.sending || original.admissionBlocker || records.some((other) => other.worker.id === worker.id && other.sending && !other.finalDelivered)) return undefined;
       original.execution = execution;
       original.sending = true;
       return original;
     });
     if (!reserved) return this.info(entry, "busy", "input_owned");
-    const blocked = signal.aborted ? undefined : this.deps.finalAdmission?.(execution);
+    const blocked = signal.aborted ? undefined : (this.deps.finalAdmission?.(execution) ?? this.workspaceIssue(worker));
     if (signal.aborted || blocked) {
       // No submission was attempted. Release this exact reservation even though its caller is gone.
       const released = await this.update((records) => {
@@ -300,13 +307,24 @@ export class RemoteTaskDispatch {
         if (!current || !current.sending || current.finalDelivered || !same(current.execution, execution)) return undefined;
         current.execution = null;
         current.sending = false;
+        if (blocked) current.admissionBlocker = blocked;
         return current;
       });
       if (!released) throw errors.versionConflict("远端输入预留已变化");
-      return blocked ? { ...this.info(released, "not_sent", "task_admission_revoked"), detail: blocked } : this.info(released, "not_sent", "cancelled_before_submit");
+      return released.admissionBlocker ? this.blocked(released) : this.info(released, "not_sent", "cancelled_before_submit");
     }
     await remoteCodexCall(machine, worker.root, "submit", worker.namespace, { pid: live.pid, data: { execution: inner(execution), input: input.input, resultMode: input.resultMode } }).catch(() => undefined);
     return this.inspect(input, signal);
+  }
+
+  private workspaceIssue(worker: Worker): string | undefined {
+    try {
+      const { machineId, coreId, root } = this.deps.spaces.remote(worker.spaceId, worker.spaceRevision);
+      if (machineId === worker.host.machineId && coreId === worker.host.coreId && root === worker.root) return;
+    } catch {
+      // A removed or rebound space can no longer authorize this reservation.
+    }
+    return "远端执行工作区已变更，原派发尚未发送";
   }
 
   private async observed(entry: Entry, signal: AbortSignal, reports = false) {
@@ -337,6 +355,7 @@ export class RemoteTaskDispatch {
     signal.throwIfAborted();
     const entry = this.records().find(({ key }) => key.dispatchId === input.dispatchId);
     if (entry && !same(scope(input), entry.key)) throw errors.idempotencyMismatch();
+    if (entry?.admissionBlocker) return this.blocked(entry);
     const current = entry && (await this.observed(entry, signal).catch(() => undefined));
     return current ? this.info(entry, "accepted", "provider_accepted", current.proof) : this.info(entry, entry && !entry.sending ? "not_sent" : "unknown", "remote_receipt_pending");
   }

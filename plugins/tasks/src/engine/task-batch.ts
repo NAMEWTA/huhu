@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { errors, HuhuError, newId, type TaskBatchChainInput, type TaskBatchMoveInput, type TaskBatchStatusInput, type TaskFolder, type TaskFolderCopyInput, type TaskOrigin } from "@huhu/contracts";
+import { errors, HuhuError, newId, type TaskBatchChainInput, type TaskBatchMoveInput, type TaskBatchStatusInput, type TaskExecution, type TaskFolder, type TaskFolderCopyInput, type TaskOrigin } from "@huhu/contracts";
 import { buildTaskBody, parseTaskBody, type Entity, type OpStep } from "@huhu/vault";
 import type { z } from "zod";
 import { findCycle, indexDependencies } from "../shared/dependency-index.js";
@@ -141,7 +141,7 @@ export class TaskBatch {
     );
   }
 
-  copy(input: z.infer<typeof TaskFolderCopyInput>, origin: TaskOrigin, beforeCommit?: () => void) {
+  copy(input: z.infer<typeof TaskFolderCopyInput>, origin: TaskOrigin, validateExecution: (execution: TaskExecution | null) => void, beforeCommit?: () => void) {
     return this.service.dependencies.withWrite(() =>
       this.service.folders.withWrite(async () => {
         this.d.files.assertWritable();
@@ -186,7 +186,8 @@ export class TaskBatch {
           const task = this.service.project(entity, tree, graph);
           const parsed = parseTaskBody(entity.body);
           if (parsed.task === null || parsed.problems.length) throw errors.invalidInput(`无法复制任务 ${task.id} 的正文`);
-          const execution = task.execution ? { ...task.execution, target: { mode: "new" } } : null;
+          const execution: TaskExecution | null = task.execution ? { ...task.execution, target: { mode: "new" } } : null;
+          validateExecution(execution);
           return this.d.repo.prepareCreate(
             "task",
             {

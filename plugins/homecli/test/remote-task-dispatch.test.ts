@@ -149,6 +149,25 @@ test("lost native reply reconciles on the stored host once and the verified work
       ["host-box", "原生输入一"],
       ["host-box", "原生输入二"],
     ]);
+    finished.add(second.dispatchId);
+    await port.drain({ call } as unknown as HuhuApi, signal);
+    const reboundFiles = new VaultFiles(root);
+    const commitBeforeRebind = reboundFiles.withCommit.bind(reboundFiles);
+    let rebindWrites = 0;
+    vi.spyOn(reboundFiles, "withCommit").mockImplementation(async (paths, write) => {
+      const result = await commitBeforeRebind(paths, write);
+      if (++rebindWrites === 2) {
+        const rebound = spaces.saveRemote({ id: box.id, revision: box.revision, name: box.name }, { machineId: "host-lab", coreId: hostId, root: "/srv/rebound", os: "linux", arch: "x86_64" });
+        expect(rebound).toMatchObject({ id: box.id, revision: box.revision + 1, machineId: "host-lab", root: "/srv/rebound" });
+      }
+      return result;
+    });
+    const stale = { ...second, taskId: "task-rebound", runId: "run-rebound", dispatchId: "dispatch-rebound" };
+    expect(await open(reboundFiles).dispatch(stale, signal)).toMatchObject({ status: "not_sent", reason: "task_admission_revoked", detail: expect.stringContaining("工作区已变更"), nativeWrite: "not_sent", ownerActive: false });
+    const blocked = { status: "not_sent", reason: "task_admission_revoked", detail: expect.stringContaining("工作区已变更"), execution: null };
+    expect(await open().inspect(stale, signal)).toMatchObject(blocked);
+    expect(await open().dispatch(stale, signal)).toMatchObject(blocked);
+    expect(submissions).toHaveLength(2);
     expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => params.on)).toEqual(["host-lab", "host-box"]);
   } finally {
     core.dispose();

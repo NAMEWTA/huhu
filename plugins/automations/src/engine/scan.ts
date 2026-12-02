@@ -8,8 +8,7 @@ export interface SnapshotTask {
   dispatch: Pick<TaskDispatchSummary, "state" | "occupied" | "occupiedByOtherInput"> | null;
   tags: string[];
   availableAt?: string | null;
-  execution: { spaceId: string | null; provider: string | null; target?: "resume" | undefined } | null;
-  usesExistingSession?: boolean;
+  execution: { spaceId: string | null; provider: string | null; target?: "existing" | "resume" | undefined } | null;
   inputRevision: number;
   inputHash: string;
   /** 任务自身原因导致的不可派发原因（结构错误、缺少执行配置、引用越界等）。 */
@@ -34,7 +33,10 @@ export type SkipReason =
   | "held-after-restore"
   | "history-busy"
   | "history-unavailable"
-  | "history-unsupported";
+  | "history-unsupported"
+  | "session-busy"
+  | "session-unavailable"
+  | "session-unsupported";
 
 export interface ScanEnv {
   holds(taskId: string, inputHash: string): boolean;
@@ -133,7 +135,7 @@ export function classify<T extends SnapshotTask>(tasks: T[], env: ScanEnv, filte
       skip(sp === "missing" ? "missing-space" : "space-inaccessible");
       continue;
     }
-    if (!task.usesExistingSession && task.execution?.target !== "resume" && (!task.execution?.provider || !env.cliAvailable(task.execution.provider))) {
+    if (task.execution?.target === undefined && (!task.execution?.provider || !env.cliAvailable(task.execution.provider))) {
       skip("cli-missing");
       continue;
     }

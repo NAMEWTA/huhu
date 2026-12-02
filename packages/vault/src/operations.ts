@@ -6,14 +6,16 @@ import { CREATION_STAGE_PREFIX, normalizeRelPath } from "./paths.js";
 import { renameNoReplace } from "./rename.js";
 import { fileIdentity, publicationIdentity, VaultFiles, versionOf } from "./write.js";
 
-export type OpStep =
+export type OpStep = { entityId?: string } & (
   | { action: "write"; path: string; bytes: Uint8Array; expectedVersion?: string | null }
   | { action: "rename"; from: string; path: string; caseOnly?: true; expectedVersion?: string }
-  | { action: "delete"; path: string; expectedVersion?: string };
+  | { action: "delete"; path: string; expectedVersion?: string }
+);
 
 interface StepRecord {
   action: "write" | "rename" | "delete";
   path: string;
+  entityId?: string;
   from?: string;
   creationStage?: string;
   creationStageIdentity?: string;
@@ -160,6 +162,7 @@ export class OperationLog {
       return {
         action: s.action,
         path: s.path,
+        ...(s.entityId !== undefined && { entityId: s.entityId }),
         ...(s.action === "rename" ? { from: s.from, renameIdentity: null } : {}),
         ...(create ? { creationStage: path.posix.join(path.posix.dirname(s.path), `${CREATION_STAGE_PREFIX}${randomUUID()}`) } : {}),
         ...(s.action === "rename" && s.caseOnly ? { renameStage: path.posix.join(path.posix.dirname(s.from), `.huhu-case-${randomUUID()}`, "entry") } : {}),

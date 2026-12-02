@@ -95,7 +95,7 @@ vi.mock("../../tasks/src/engine/index.js", async (original) => {
           dispatchCheckMs: 50,
           dispatchExecutor: {
             ready: fixture.ready,
-            resumeEligibility: createAgentDispatchExecutor(api, machineId()).resumeEligibility!,
+            targetEligibility: createAgentDispatchExecutor(api, machineId()).targetEligibility!,
             dispatch: fixture.dispatch,
             inspect: async () => "unknown",
           },
@@ -974,7 +974,7 @@ test("写入发送边界时停用计划，原派遣从未调用 Agent", async ()
   }
 });
 
-test("扫描预览与发生共同使用 Tasks 的原生历史资格", async () => {
+test("扫描预览、发生冻结和首次受理复核已有会话与原生历史资格", async () => {
   const { engine, scans } = await start();
   const rule = await createRule(engine, "扫描绑定目标");
   const [space] = await invoke<{ id: string; revision: number }[]>(engine, "homecli.workspaces.local.list", {});
@@ -1007,7 +1007,16 @@ test("扫描预览与发生共同使用 Tasks 的原生历史资格", async () =
       mcp: unsupported,
     },
   } satisfies Awaited<ReturnType<AgentDispatch["targets"]>>[number];
-  const targets = vi.spyOn(AgentDispatch.prototype, "targets").mockResolvedValue([targetInfo]);
+  const liveSession = {
+    ...targetInfo,
+    ...existingTarget,
+    history: undefined,
+    nativeSessionId: "thread-existing",
+    configurationId: null,
+    binding: { machineId: machineId(), sessionId: existingTarget.sessionId, coreId: "test-core", coreAddress: "t1", processGeneration: "test-generation", provider: "codex", nativeSessionId: "thread-existing" },
+  } satisfies Awaited<ReturnType<AgentDispatch["targets"]>>[number];
+  const ended = { ...liveSession, binding: null, available: false, reason: "session_ended" };
+  const targets = vi.spyOn(AgentDispatch.prototype, "targets").mockResolvedValue([targetInfo, liveSession]);
   const create = (title: string, execution: Omit<NonNullable<TaskDto["execution"]>, "spaceId" | "model" | "effort" | "fast">) =>
     invoke<TaskDto>(engine, "tasks.create", { title, body: title, type: "agent", tags: ["match"], execution: { spaceId: space!.id, ...execution } });
   const existing = await create("已有会话", { provider: null, target: existingTarget });
@@ -1016,26 +1025,48 @@ test("扫描预览与发生共同使用 Tasks 的原生历史资格", async () =
   const input = { id: rule.id, expectedVersion: rule.version };
   type Preview = { ruleVersion: string; candidates: { taskId: string }[]; skipped: { taskId: string; reason: string; detail?: string }[] };
 
-  targets.mockResolvedValue([{ ...targetInfo, available: false, reason: "input_owned" }]);
+  targets.mockResolvedValue([
+    { ...targetInfo, available: false, reason: "input_owned" },
+    { ...liveSession, available: false, reason: "input_owned" },
+  ]);
   const busy = await call<Preview>(engine, "automations.preview", input, true);
   expect(busy.data).toMatchObject({
     ruleVersion: rule.version,
-    candidates: [{ taskId: existing.id }],
-    skipped: [{ taskId: resume.id, reason: "history-busy", detail: "input_owned" }],
+    candidates: [],
+    skipped: expect.arrayContaining([expect.objectContaining({ taskId: existing.id, reason: "session-busy", detail: "input_owned" }), expect.objectContaining({ taskId: resume.id, reason: "history-busy", detail: "input_owned" })]),
   });
   expect(await call(engine, "automations.preview", { ...input, expectedVersion: "stale" }, true)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   expect(fixture.refresh).not.toHaveBeenCalled();
   expect(scans.list()).toEqual([]);
   expect(dispatchRecords(engine)).toEqual([]);
 
-  // A changed rollout between preview and activation is rechecked while freezing the occurrence.
-  targets.mockResolvedValue([{ ...targetInfo, history: { ...history, historyRevision: "e".repeat(64) } }]);
-  const stale = await call<Preview>(engine, "automations.preview", input, true);
-  const skipped = { taskId: resume.id, reason: "history-unavailable", detail: "history_selection_changed" };
-  expect(stale.data?.skipped).toEqual([expect.objectContaining(skipped)]);
+  targets.mockResolvedValue([targetInfo, liveSession]);
+  expect((await call<Preview>(engine, "automations.preview", input, true)).data?.candidates.map(({ taskId }) => taskId)).toEqual(expect.arrayContaining([existing.id, resume.id]));
+  targets.mockResolvedValue([{ ...targetInfo, history: { ...history, historyRevision: "e".repeat(64) } }, ended]);
+  const skipped = [
+    { taskId: resume.id, reason: "history-unavailable", detail: "history_selection_changed" },
+    { taskId: existing.id, reason: "session-unavailable", detail: "session_ended" },
+  ];
+  expect((await call<Preview>(engine, "automations.preview", input, true)).data?.skipped).toEqual(expect.arrayContaining(skipped.map((item) => expect.objectContaining(item))));
   const row = await scans.invoke(rule.id);
-  expect(row.items).toEqual([expect.objectContaining({ taskId: existing.id, state: "accepted" }), expect.objectContaining({ ...skipped, state: "skipped" })]);
-  expect(dispatchRecords(engine).map(({ receipt }) => receipt.taskId)).toEqual([existing.id]);
+  expect(row.items).toEqual(expect.arrayContaining(skipped.map((item) => expect.objectContaining({ ...item, state: "skipped" }))));
+  expect(fixture.accept).not.toHaveBeenCalled();
+  expect(dispatchRecords(engine)).toEqual([]);
+  const manual = { taskId: existing.id, dispatchId: randomUUID(), expectedVersion: existing.version, inputRevision: existing.inputRevision, inputHash: existing.inputHash };
+  const rejected = { ok: false, error: { message: "所选会话已结束", details: { reason: "target_unavailable" } } };
+  expect(await call(engine, "tasks.dispatch", manual)).toMatchObject(rejected);
+  await expose(engine, "tasks.dispatch");
+  expect(await call(engine, "tasks.dispatch", { ...manual, dispatchId: randomUUID() }, true)).toMatchObject(rejected);
+  expect(dispatchRecords(engine)).toEqual([]);
+
+  targets.mockResolvedValue([liveSession]);
+  const accept = fixture.accept.getMockImplementation()!;
+  fixture.accept.mockImplementationOnce((input, source) => {
+    targets.mockResolvedValue([ended]);
+    return accept(input, source);
+  });
+  expect((await scans.invoke(rule.id)).items).toContainEqual(expect.objectContaining({ taskId: existing.id, state: "skipped", reason: "target_unavailable", detail: "所选会话已结束" }));
+  expect(dispatchRecords(engine)).toEqual([]);
 
   targets.mockResolvedValue([targetInfo]);
   const ready = await call<Preview>(engine, "automations.preview", input, true);

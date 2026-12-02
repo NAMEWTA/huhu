@@ -6,11 +6,8 @@ import { TaskFolderIdSchema, TaskFolderNameSchema } from "./task-folder.js";
 const Id = z.string().min(1).max(256);
 const TreeVersion = z.string().nullable();
 const ExpectedGraph = { expectedGraphVersion: z.string().min(1).optional() };
-const tasks = z
-  .array(z.strictObject({ id: Id, expectedVersion: z.string().min(1) }))
-  .min(1)
-  .max(1_000)
-  .refine((items) => new Set(items.map(({ id }) => id)).size === items.length, "同一任务只能选择一次");
+const taskVersions = z.array(z.strictObject({ id: Id, expectedVersion: z.string().min(1) })).refine((items) => new Set(items.map(({ id }) => id)).size === items.length, "同一任务只能选择一次");
+const tasks = taskVersions.min(1).max(1_000);
 const batch = { tasks, ...ExpectedGraph };
 const confirmations = z
   .array(z.strictObject({ id: Id, confirmation: PermanentDeletionConfirmation }))
@@ -34,7 +31,7 @@ export const TaskFolderDeletePreviewResult = z.strictObject({
   treeVersion: TreeVersion,
   graphVersion: z.string(),
 });
-export const TaskFolderDeleteInput = TaskFolderDeletePreviewInput.extend({ expectedTreeVersion: TreeVersion, ...ExpectedGraph, confirmations });
+export const TaskFolderDeleteInput = TaskFolderDeletePreviewInput.extend({ expectedTreeVersion: TreeVersion, expectedGraphVersion: z.string().min(1), tasks: taskVersions, confirmations });
 export const TaskBatchStatusInput = z.strictObject({ ...batch, status: TaskStatusSchema, confirmEarlyCompletion: z.boolean().optional() });
 export const TaskBatchMoveInput = z.strictObject({ ...batch, folderId: TaskFolderIdSchema.nullable() });
 export const TaskBatchChainInput = z.strictObject({ ...batch, tasks: tasks.refine((rows) => rows.length >= 2, "至少选择两个任务") });

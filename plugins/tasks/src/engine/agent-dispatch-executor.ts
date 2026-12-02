@@ -12,6 +12,7 @@ const InputText = AgentDispatchInputSchema.shape.input;
 const Unsupported = new Set(["provider_acceptance_unavailable", "provider_generation_unavailable", "native_resume_evidence_unavailable"]);
 const Busy = new Set(["input_owned", "binding_unverified", "history_writer_busy"]);
 const StopResult = z.strictObject({ status: AgentNativeStopStatusSchema });
+type TargetReadiness = { state: Extract<TaskDispatchReadiness, string>; reason?: string; target?: NonNullable<TaskDispatchWork["agentTarget"]> };
 
 function executionText(body: string, instructions?: string): string {
   const text = instructions ? `${body}\n\n${instructions}` : body;
@@ -42,7 +43,9 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
     });
 
   const outcome = (receipt: z.infer<typeof AgentDispatchResponseSchema>, work: TaskDispatchWork): Exclude<TaskDispatchResult, "unsupported"> => {
-    if (receipt.status === "not_sent" && definitelyUnsent(receipt)) return "not_sent";
+    if (receipt.status === "not_sent" && definitelyUnsent(receipt)) {
+      return receipt.reason === "task_admission_revoked" && receipt.detail ? { state: "blocked", detail: receipt.detail } : "not_sent";
+    }
     const { execution, providerAcceptance } = receipt;
     if (receipt.status !== "accepted" || !execution || !providerAcceptance || !work.agentTarget) return "unknown";
     const confirmed = receipt.nativeWrite === undefined ? receipt.coreWrite !== "not_sent" : receipt.nativeWrite === "provider_accepted" && providerAcceptance.nativeTurnId && execution.sessionBinding.nativeSessionId;
@@ -107,52 +110,53 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
     return { state: "unavailable" as const, reason };
   }
 
+  async function targetReadiness(execution: TaskExecution, text: string, frozen: TaskDispatchWork["agentTarget"], signal: AbortSignal): Promise<TargetReadiness> {
+    const preference = execution.target ?? { mode: "new" };
+    const { spaceId, provider, model, effort, fast, profile } = execution;
+    if (preference.mode === "resume") return historyReadiness(execution, text, frozen, signal);
+    if (!spaceId || !InputText.safeParse(text).success) return { state: "unavailable", reason: "invalid_dispatch_input" };
+    const options = preference.mode === "new" ? { ...(model != null && { model }), ...(effort != null && { effort }), fast, ...(profile && { profile }) } : undefined;
+    let listing: z.infer<typeof Targets>;
+    try {
+      listing = Targets.parse(await api.call("homecli.workspaces.targets", { ...scope, spaceId, includeResume: false, ...(options && { options }) }, { signal }));
+    } catch (error) {
+      signal.throwIfAborted();
+      const code = errorCode(error);
+      if (code === "PLUGIN_DISABLED" || code === "ENGINE_CLOSING" || code === "HERDR_UNAVAILABLE") return { state: "busy", reason: code };
+      if (code === "NOT_FOUND" || code === "INVALID_INPUT" || code === "PERMISSION_DENIED") return { state: frozen ? "busy" : "unavailable", reason: code };
+      throw error;
+    }
+    signal.throwIfAborted();
+    const matches = listing.filter((item) => {
+      if (item.mode !== preference.mode || item.spaceId !== spaceId) return false;
+      if (preference.mode === "existing") return item.sessionId === preference.sessionId && (!provider || item.provider === provider);
+      return item.provider === provider;
+    });
+    const target = matches.length === 1 ? matches[0] : undefined;
+    const reason = target?.reason ?? (preference.mode === "existing" ? "session_unavailable" : "configuration_unavailable");
+    if (!target) return { state: frozen ? "busy" : "unavailable", reason };
+    if (reason === "session_ended") return { state: "unavailable", reason };
+    if (Unsupported.has(reason)) return { state: frozen ? "busy" : "unsupported", reason };
+    const selected = AgentDispatchTargetSchema.safeParse(
+      preference.mode === "existing"
+        ? { mode: "existing", spaceId, spaceRevision: target.spaceRevision, binding: target.binding, ...(target.host && { host: target.host }) }
+        : { mode: "new", spaceId, provider, spaceRevision: target.spaceRevision, configurationId: target.configurationId, ...options, ...(target.host && { host: target.host }) },
+    );
+    if (frozen && selected.success && fingerprint(frozen) !== fingerprint(selected.data)) return { state: "busy", reason: "binding_unverified" };
+    if (target.available && selected.success) return { state: "ready", target: selected.data };
+    if (Busy.has(reason)) return { state: "busy", reason, ...(selected.success && { target: selected.data }) };
+    return { state: frozen ? "busy" : "unavailable", reason };
+  }
+
   return {
     async ready(work, signal): Promise<TaskDispatchReadiness> {
-      const { execution } = work.snapshot;
-      const preference = execution.target ?? { mode: "new" };
-      const { spaceId, provider, model, effort, fast, profile } = execution;
-      const text = textOf(work);
-      if (preference.mode === "resume") {
-        const result = await historyReadiness(execution, text, work.agentTarget, signal);
-        return result.target && (result.state === "ready" || result.state === "busy") ? { state: result.state, target: result.target } : result.state;
-      }
-      if (!spaceId || !InputText.safeParse(text).success) return "unavailable";
-      const options = preference.mode === "new" ? { ...(model != null && { model }), ...(effort != null && { effort }), fast, ...(profile && { profile }) } : undefined;
-      let listing: z.infer<typeof Targets>;
-      try {
-        listing = Targets.parse(await api.call("homecli.workspaces.targets", { ...scope, spaceId, includeResume: false, ...(options && { options }) }, { signal }));
-      } catch (error) {
-        signal.throwIfAborted();
-        const code = errorCode(error);
-        if (code === "PLUGIN_DISABLED" || code === "ENGINE_CLOSING" || code === "HERDR_UNAVAILABLE") return "busy";
-        if (code === "NOT_FOUND" || code === "INVALID_INPUT" || code === "PERMISSION_DENIED") return work.agentTarget ? "busy" : "unavailable";
-        throw error;
-      }
-      signal.throwIfAborted();
-      const matches = listing.filter((item) => {
-        if (item.mode !== preference.mode || item.spaceId !== spaceId) return false;
-        if (preference.mode === "existing") return item.sessionId === preference.sessionId;
-        return item.provider === provider;
-      });
-      const target = matches.length === 1 ? matches[0] : undefined;
-      if (!target) return work.agentTarget ? "busy" : "unavailable";
-      if (target.reason === "session_ended") return "unavailable";
-      if (target.reason && Unsupported.has(target.reason)) return work.agentTarget ? "busy" : "unsupported";
-      const selected = AgentDispatchTargetSchema.safeParse(
-        preference.mode === "existing"
-          ? { mode: "existing", spaceId, spaceRevision: target.spaceRevision, binding: target.binding, ...(target.host && { host: target.host }) }
-          : { mode: "new", spaceId, provider, spaceRevision: target.spaceRevision, configurationId: target.configurationId, ...options, ...(target.host && { host: target.host }) },
-      );
-      if (!selected.success) return work.agentTarget || target.reason === "binding_unverified" ? "busy" : "unavailable";
-      if (work.agentTarget && fingerprint(work.agentTarget) !== fingerprint(selected.data)) return "busy";
-      if (target.available) return { state: "ready", target: selected.data };
-      if (target.reason === "input_owned" || target.reason === "binding_unverified") return { state: "busy", target: selected.data };
-      return work.agentTarget ? "busy" : "unavailable";
+      const result = await targetReadiness(work.snapshot.execution, textOf(work), work.agentTarget, signal);
+      return result.target && (result.state === "ready" || result.state === "busy") ? { state: result.state, target: result.target } : result.state;
     },
 
-    resumeEligibility(execution, body, instructions, signal) {
-      return historyReadiness(execution, executionText(body, instructions), undefined, signal);
+    async targetEligibility(execution, body, instructions, signal) {
+      const { state, reason } = await targetReadiness(execution, executionText(body, instructions), undefined, signal);
+      return { state, ...(reason && { reason }) };
     },
 
     async prepareResume(work, signal) {
@@ -180,7 +184,6 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
         signal.throwIfAborted();
         const receipt = AgentDispatchResponseSchema.parse(value);
         if (definitelyUnsent(receipt)) {
-          if (receipt.reason === "task_admission_revoked" && receipt.detail) return { state: "blocked", detail: receipt.detail };
           if (receipt.status === "unsupported") return "unsupported";
           if (receipt.status === "busy") return "not_sent";
         }
