@@ -31,6 +31,11 @@ export interface WorkbenchTourDialogProps {
  * apart on purpose: `candidate` follows the scroll position and only drives the dots, while `settled` is the page the
  * pager has landed on and drives the semantics (`aria-current`, the live announcement, the buttons, inert pages).
  * Nothing moves unless the user turns a page.
+ *
+ * A third number, `pending`, is the page a button, dot or key asked for while the smooth scroll towards it is still
+ * running. It only exists to keep the dots on the user's decision during that scroll, so it is dropped the moment the
+ * user takes the pager over (pointer, touch, wheel, or a scroll that turns away from the goal), when the landing is
+ * reported, when the tour closes, and when reduced motion switches on mid-flight.
  */
 export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }: WorkbenchTourDialogProps) {
   const { reduced } = useMotionPolicy();
@@ -54,16 +59,26 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
   /** The page a button, dot or key asked for while the scroll towards it is still running. */
   const pending = useRef<number | null>(null);
   const settleTimer = useRef<number | null>(null);
+  /** Scroll offset at the previous scroll event, to tell a scroll towards the goal from one turning away. */
+  const lastLeft = useRef(0);
   useEffect(() => {
     settledRef.current = settled;
     candidateRef.current = candidate;
   });
-  useEffect(
-    () => () => {
-      if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
-    },
-    [],
-  );
+  const clearSettleTimer = () => {
+    if (settleTimer.current === null) return;
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = null;
+  };
+  // Closing (and unmounting) drops the command state and the no-scrollend fallback, so the next opening starts clean
+  // and a late timer can never announce a landing on the new pager.
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      pending.current = null;
+      clearSettleTimer();
+    };
+  }, [open]);
   const liveId = useId();
 
   const indexAt = () => {
@@ -83,6 +98,7 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
     const index = Math.min(LAST, Math.max(0, target));
     const left = pager.clientWidth * index;
     const aligned = Math.abs(pager.scrollLeft - left) < 1;
+    lastLeft.current = pager.scrollLeft;
     pager.scrollTo({ left, behavior: reduced ? "instant" : "smooth" });
     // Reduced motion or an already aligned pager has no scroll to wait for (and fires no scrollend).
     if (reduced || aligned) settle(index, index !== settledRef.current);
@@ -92,6 +108,18 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
       setCandidate(index);
     }
   };
+
+  // Reduced motion switched on while a smooth scroll is under way: stop it where it is by jumping to the page it was
+  // heading for, and make that page the semantic one at once.
+  useEffect(() => {
+    const target = pending.current;
+    const pager = pagerRef.current;
+    if (!reduced || target === null || !pager) return;
+    pending.current = null;
+    pager.scrollTo({ left: pager.clientWidth * target, behavior: "instant" });
+    clearSettleTimer();
+    settle(target, target !== settledRef.current);
+  }, [reduced]);
 
   // Keep the current page when the width changes: the pixel offset would otherwise land between pages.
   useEffect(() => {
@@ -107,14 +135,27 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
     return () => observer.disconnect();
   }, [open]);
 
+  /** The user grabs the pager while a button's scroll is under way: the dots go back to following the real position. */
+  const takeOver = () => {
+    if (pending.current === null) return;
+    pending.current = null;
+    setCandidate(indexAt());
+  };
   const onScroll = () => {
+    const pager = pagerRef.current;
+    if (pager && pending.current !== null) {
+      const goal = pager.clientWidth * pending.current;
+      // A smooth scroll only ever approaches its goal; moving away means the user took over (e.g. dragged back).
+      if (Math.abs(pager.scrollLeft - goal) > Math.abs(lastLeft.current - goal) + 1) pending.current = null;
+    }
+    if (pager) lastLeft.current = pager.scrollLeft;
     if (pending.current === null) {
       const index = indexAt();
       if (index !== candidateRef.current) setCandidate(index);
     }
     // Browsers without `scrollend` settle shortly after the scrolling stops.
     if (pagerRef.current && !("onscrollend" in pagerRef.current)) {
-      if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
+      clearSettleTimer();
       settleTimer.current = window.setTimeout(() => {
         settleTimer.current = null;
         if (pagerRef.current?.isConnected) settle(indexAt());
@@ -155,7 +196,20 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
       }
     >
       <div className="shell-tour" onKeyDown={onKeyDown}>
-        <div ref={pagerRef} className="shell-tour-pager" tabIndex={0} role="group" aria-label="导览页面" aria-describedby={liveId} data-testid="tour-pager" onScroll={onScroll} onScrollEnd={() => settle(indexAt())}>
+        <div
+          ref={pagerRef}
+          className="shell-tour-pager"
+          tabIndex={0}
+          role="group"
+          aria-label="导览页面"
+          aria-describedby={liveId}
+          data-testid="tour-pager"
+          onScroll={onScroll}
+          onPointerDown={takeOver}
+          onTouchStart={takeOver}
+          onWheel={takeOver}
+          onScrollEnd={() => settle(indexAt())}
+        >
           {PAGES.map(({ icon: Icon, title, body }, index) => (
             <div key={title} className="shell-tour-page" role="group" aria-roledescription="页面" aria-label={`${index + 1} / ${PAGES.length}`} inert={index !== settled}>
               <div className="shell-tour-visual">

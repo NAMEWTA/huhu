@@ -58,6 +58,8 @@ beforeEach(() => {
     writable: true,
     value(this: HTMLElement, options: ScrollToOptions) {
       scrollCalls.push(options);
+      // A smooth scroll arrives later, in steps the test drives itself; an instant one lands right away.
+      if (options.behavior === "smooth") return;
       offset = options.left ?? 0;
       this.dispatchEvent(new Event("scroll"));
     },
@@ -309,4 +311,105 @@ test("pressing 上一页 on the first page or an arrow at an end does not wait f
   // A later user swipe is followed again once nothing is pending.
   await scrollTo(WIDTH * 0.4);
   expect(lit()).toBe(0);
+});
+
+const mid = async (index: number) => {
+  // A button asks for page `index`; the smooth scroll is under way when the test takes over.
+  await click(dots()[index]!);
+  expect(lit()).toBe(index);
+};
+
+test.each([
+  ["pointerdown", () => new Event("pointerdown", { bubbles: true })],
+  ["touchstart", () => new Event("touchstart", { bubbles: true })],
+  ["wheel", () => new Event("wheel", { bubbles: true })],
+])("a %s on the pager during a button's scroll gives the dots back to the real position", async (_name, make) => {
+  supportScrollEnd();
+  await open();
+  await mid(2);
+  await scrollTo(WIDTH * 0.3);
+  expect(lit()).toBe(2);
+  await act(async () => void pager().dispatchEvent(make()));
+  expect(lit()).toBe(0);
+  expect(current()).toBe(0);
+  // The user drags on: the dots now follow the finger instead of the abandoned command.
+  await scrollTo(WIDTH * 0.7);
+  expect(lit()).toBe(1);
+  await scrollTo(WIDTH);
+  await scrollEnd();
+  expect(current()).toBe(1);
+  expect(lit()).toBe(1);
+});
+
+test("a scroll that turns away from the button's goal ends the command even without a pointer event", async () => {
+  supportScrollEnd();
+  await open();
+  await mid(2);
+  await scrollTo(WIDTH * 0.8);
+  expect(lit()).toBe(2);
+  await scrollTo(WIDTH * 0.4);
+  expect(lit()).toBe(0);
+  await scrollTo(WIDTH * 0.9);
+  expect(lit()).toBe(1);
+});
+
+test("skipping during a button's scroll and reopening leaves no pending target or late timer behind", async () => {
+  expect("onscrollend" in HTMLElement.prototype).toBe(false);
+  await open();
+  await mid(2);
+  await scrollTo(WIDTH * 0.5);
+  await click(q("tour-skip"));
+  // Even a landing that is still due must not reach the next opening.
+  await act(async () => void vi.advanceTimersByTime(1000));
+  offset = 0;
+  await click(q("invoker"));
+  expect(current()).toBe(0);
+  expect(lit()).toBe(0);
+  expect(live()).toBe("");
+  await act(async () => void vi.advanceTimersByTime(1000));
+  expect(live()).toBe("");
+  expect(current()).toBe(0);
+  // The first drag of the new opening is tracked at once: nothing is left from the old command.
+  await scrollTo(WIDTH * 0.7);
+  expect(lit()).toBe(1);
+  expect(current()).toBe(0);
+});
+
+test("unmounting during a button's scroll cancels the fallback timer", async () => {
+  await open();
+  await mid(2);
+  const before = vi.getTimerCount();
+  await scrollTo(WIDTH * 0.5);
+  expect(vi.getTimerCount()).toBe(before + 1);
+  await act(async () => root.render(null));
+  expect(vi.getTimerCount()).toBeLessThan(before + 1);
+});
+
+test("reduced motion switching on during a smooth scroll jumps to the target page and settles it", async () => {
+  supportScrollEnd();
+  await open();
+  await mid(2);
+  await scrollTo(WIDTH * 0.5);
+  expect(current()).toBe(0);
+  expect(live()).toBe("");
+  await mount({ preference: "reduced" });
+  expect(scrollCalls.at(-1)).toEqual({ left: WIDTH * 2, behavior: "instant" });
+  expect(offset).toBe(WIDTH * 2);
+  expect(current()).toBe(2);
+  expect(lit()).toBe(2);
+  expect(live()).toBe("第 3 页，共 3 页：从记录回到资料");
+  expect(pages().map((page) => page.hasAttribute("inert"))).toEqual([true, true, false]);
+  expect(q("tour-next").textContent).toBe("完成");
+  // The late landing of the abandoned smooth scroll changes nothing.
+  await scrollEnd();
+  expect(current()).toBe(2);
+});
+
+test("reduced motion switching on with no scroll under way moves nothing", async () => {
+  await open();
+  const before = scrollCalls.length;
+  await mount({ preference: "reduced" });
+  expect(scrollCalls).toHaveLength(before);
+  expect(current()).toBe(0);
+  expect(live()).toBe("");
 });
