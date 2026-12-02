@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="claude" data-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Huhu 工作台 · 交互原型</title>
+  <link rel="icon" href="assets/huhu-mark-128.png">
+  <link rel="stylesheet" href="assets/themes.generated.css">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="workbench.css">
+  <script defer src="icons.js"></script>
+  <script defer src="workbench.js"></script>
+  <script defer src="inbox.js"></script>
+  <script defer src="library.js"></script>
+  <script defer src="dashboard.js"></script>
+  <script defer src="setup.js"></script>
+  <script defer src="review.js"></script>
+</head>
+<body>
+  <a class="skip" href="#stage">跳到工作区</a>
+  <div id="workbench">
+    <header class="titlebar">
+      <button id="menu-key" class="icon" aria-label="打开工作台导航" aria-haspopup="dialog"><i data-icon="Menu"></i></button>
+      <button class="brand" data-open="home" aria-label="huhu workbench 首页"><img src="assets/huhu-mark-128.png" alt="">huhu<span>workbench</span></button>
+      <div class="vault"><i data-icon="Folder"></i>田野手记</div>
+      <div id="search-wrap">
+        <input id="search" type="search" placeholder="搜索记录、文件或功能…" aria-label="搜索与命令" role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" hidden>
+        <button id="search-key" class="icon" aria-label="展开搜索与命令" aria-expanded="false"><i data-icon="Search"></i></button>
+        <div id="search-pop" hidden><ul id="results" role="listbox" aria-label="匹配结果"></ul><small>↑ ↓ 选择　Enter 打开　Esc 关闭</small></div>
+      </div>
+    </header>
+    <div class="shell">
+      <nav id="rail" aria-label="功能图标栏"></nav>
+      <div class="work-area">
+        <nav id="module-tabs" aria-label="已打开的功能"></nav>
+        <main id="stage" tabindex="-1" aria-label="工作区">
+          <section class="page" id="page-inbox" aria-label="收件箱">
+            <div id="inbox-shell">
+              <div id="inbox-master">
+                <header class="list-head">
+                  <div class="title-line"><h1 tabindex="-1">收件箱</h1><button class="primary compact-button" id="new-key"><i data-icon="Plus"></i>新建</button></div>
+                  <div class="list-tools"><span id="capture-count"></span><button class="text-button" id="filter-key"><i data-icon="ListFilter"></i><span>筛选</span></button></div>
+                  <div id="status-tabs" role="tablist" aria-label="收集状态"><span id="status-line" aria-hidden="true"></span></div>
+                </header>
+                <div id="status-pages" aria-label="收件记录"></div>
+              </div>
+              <div id="reader" tabindex="-1"></div>
+            </div>
+          </section>
+          <section class="page" id="page-notes" aria-label="知识库" hidden>
+            <div class="page-scroll" id="gallery">
+              <div class="measure"><p class="crumb"><i data-icon="BookOpen"></i>知识库 <i data-icon="ChevronRight"></i> 附件</p>
+                <h1 tabindex="-1">海岸影像</h1><p class="subhead">海岸踏查的照片与取景记录</p>
+                <div class="gallery-grid" id="photos"></div>
+              </div>
+            </div>
+            <article id="photo-detail" hidden></article>
+          </section>
+          <section class="page page-scroll" id="page-home" aria-label="首页" hidden>
+            <div class="measure"><p class="crumb"><i data-icon="LayoutDashboard"></i>工作台</p>
+              <div class="title-line"><h1 tabindex="-1">首页</h1><button id="edit-board" class="secondary"><i data-icon="Settings2"></i>编辑布局</button></div>
+              <h2 class="section-title">我的卡片</h2>
+              <div id="board-actions" hidden><span>长按手柄拖动，或用上下方向键调整。</span><button class="secondary" id="cancel-board">取消</button><button class="primary" id="save-board">保存布局</button></div>
+              <ol id="board-list" aria-label="首页卡片顺序"></ol>
+              <h2 class="section-title">卡片目录</h2><div id="catalog"></div>
+            </div>
+          </section>
+          <section class="page page-scroll" id="page-mail" aria-label="邮件" hidden>
+            <div class="measure"><p class="crumb"><i data-icon="Mail"></i>邮件 <i data-icon="ChevronRight"></i> 账户管理</p>
+              <div class="title-line"><h1 tabindex="-1">邮箱账户</h1><button class="primary" id="add-account"><i data-icon="Plus"></i>添加账户</button></div>
+              <div id="accounts"></div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <footer class="statusbar"><span><b class="status-dot"></b><span id="vault-mode">示例 Vault</span> <span class="extra">· 仅使用模拟数据</span></span><div>
+      <button id="viewport-key" aria-pressed="false"><i data-icon="Smartphone"></i>窄屏预览</button>
+      <button id="review-key"><i data-icon="SlidersHorizontal"></i>走查设置</button>
+    </div></footer>
+    <div id="announcer" role="status" aria-live="polite" class="sr"></div>
+    <dialog id="overlay" aria-labelledby="dialog-title"></dialog>
+  </div>
+</body>
+</html>
