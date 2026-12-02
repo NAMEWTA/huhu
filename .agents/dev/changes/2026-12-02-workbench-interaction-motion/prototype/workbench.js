@@ -134,23 +134,21 @@ function openDialog(kind, title, body, options = {}) {
   const view = {kind, invoker: options.invoker || document.activeElement, busy:false, closing:false, after:options.after};
   app.dialog = view;
   overlay.dataset.kind = kind;
-  overlay.innerHTML = (kind === 'sheet' ? '<div class="sheet-handle" title="向下拖动关闭" aria-hidden="true"></div>' : '') +
-    '<div class="dialog-head"><h2 id="dialog-title">' + escapeText(title) + '</h2><button class="icon dialog-close" aria-label="关闭">' + icon('X') + '</button></div><div class="dialog-body">' + body + '</div>';
+  overlay.innerHTML = '<div class="dialog-head"><h2 id="dialog-title">' + escapeText(title) + '</h2><button class="icon dialog-close" aria-label="关闭">' + icon('X') + '</button></div><div class="dialog-body">' + body + '</div>';
   const initial = options.focus && $(options.focus, overlay);
   if (initial) initial.setAttribute('autofocus','');
   overlay.showModal();
   focusAt(initial || $('.dialog-close', overlay));
   $('.dialog-close',overlay).onclick = () => dismiss();
-  const from = kind === 'sheet' ? 'translateY(100%)' : kind === 'drawer' ? 'translateX(-100%)' : 'scale(.96)';
+  const from = kind === 'drawer' ? 'translateX(-100%)' : 'scale(.96)';
   play(overlay,[{opacity:.5,transform:from},{opacity:1,transform:'none'}],cssTime('enter'));
-  if (kind === 'sheet') sheetGesture($('.sheet-handle'));
 }
 async function dismiss(focus = true) {
   const view = app.dialog;
   if (view?.busy && view.cancelActivity) view.cancelActivity();
   if (!view || view.busy || view.closing) return false;
   view.closing = true;
-  const target = view.kind === 'sheet' ? 'translateY(100%)' : view.kind === 'drawer' ? 'translateX(-100%)' : 'scale(.98)';
+  const target = view.kind === 'drawer' ? 'translateX(-100%)' : 'scale(.98)';
   await play(overlay,[{opacity:1,transform:overlay.style.transform || 'none'},{opacity:.1,transform:target}],cssTime('exit'));
   if (app.dialog !== view) return false;
   overlay.close();
@@ -169,31 +167,9 @@ const outside = event => {
 };
 overlay.addEventListener('pointerdown', e => { outsideDown = e.target === overlay && outside(e); });
 overlay.addEventListener('pointerup', e => {
-  if (outsideDown && outside(e) && ['drawer','sheet'].includes(app.dialog?.kind)) dismiss();
+  if (outsideDown && outside(e) && ['drawer','form'].includes(app.dialog?.kind)) dismiss();
   outsideDown = false;
 });
-function sheetGesture(handle) {
-  let start = null;
-  handle.onpointerdown = e => {
-    if (e.button || start || app.dialog?.busy) return;
-    overlay.getAnimations().forEach(a => a.finish());
-    start = {id:e.pointerId,y:e.clientY};
-    handle.setPointerCapture(e.pointerId);
-  };
-  handle.onpointermove = e => {
-    if (start?.id === e.pointerId && !reduced()) overlay.style.transform = 'translateY(' + Math.max(0,e.clientY-start.y) + 'px)';
-  };
-  function end(e, cancelled) {
-    if (start?.id !== e.pointerId) return;
-    const distance = e.clientY - start.y;
-    start = null;
-    if (!cancelled && distance >= 64) { dismiss(); return; }
-    play(overlay,[{transform:overlay.style.transform || 'none'},{transform:'none'}],cssTime('exit'));
-    overlay.style.removeProperty('transform');
-  }
-  handle.onpointerup = e => end(e,false);
-  handle.onpointercancel = handle.onlostpointercapture = e => end(e,true);
-}
 function drawer() {
   openDialog('drawer','工作台导航','<nav class="drawer-nav" aria-label="工作台导航">' + Object.entries(modules).map(([id,[label,img]]) =>
     '<button data-dest="' + id + '"' + (app.module === id ? ' aria-current="page"' : '') + '>' + icon(img) + label + '</button>').join('') +

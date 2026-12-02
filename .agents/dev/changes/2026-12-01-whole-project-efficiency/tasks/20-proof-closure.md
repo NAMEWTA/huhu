@@ -11,4 +11,6 @@
 
 现有代码与验证入口包括 [src](../../../../../packages/kernel/src)、[src](../../../../../packages/vault/src)、[engine](../../../../../plugins/automations/src/engine)、[knowledge](../../../../../plugins/notes/src/engine/knowledge)。
 
+在阶段一提交上重跑 `inventory.mjs` 作为新分母，最终候选再跑一次差集，纳入 `tasks.folders.*`、`tasks.dependencies.*`，并登记 T2（依赖图并发无环）与 T3（前置未满足不首发、同一 dispatchId 至多投递一次）（[B7](../../2026-12-02-tasks-motion-efficiency-program/decisions.md#b7)）。
+
 执行结果和未验证项写入[同名验收报告](../evidences/20-proof-closure.md)，按[测量协议](../measurement.md)记录提交、范围和副作用。

@@ -6,7 +6,7 @@
 
 **直接依赖**　无。
 
-**代码入口与归属**　packages/workbench/src/shell/AppShell.tsx、WindowTitleBar.tsx、AppMenuButton.tsx。command-palette/CommandPalette.tsx。packages/ui/src/components/motion.tsx。共享时长仍由 UI 包维护。
+**代码入口与归属**　packages/workbench/src/shell/AppShell.tsx、WindowTitleBar.tsx、AppMenuButton.tsx。command-palette/CommandPalette.tsx。packages/ui/src/components/motion.tsx。共享时长仍由 UI 包维护。同级渐变与侧边抽屉导出为 UI 包原语，08–10 与 tasks-nexttodo 04 直接调用（[B1](../../2026-12-02-tasks-motion-efficiency-program/decisions.md#b1)）。
 
 **界面依据**　[外壳与搜索](../prototype/workbench.js) 中 go / swap / drawer / openSearch。可见行为以用户实际确认的候选版本为准。
 

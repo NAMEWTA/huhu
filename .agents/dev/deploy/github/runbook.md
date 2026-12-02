@@ -1,6 +1,6 @@
 # GitHub 预览版交付
 
-仓库为 NAMEWTA/huhu，代码直接交付 main。当前预览版为 [v0.0.4-rc.2](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.4-rc.2)，[发布记录](releases/2026-12-01-0.0.4-rc.2.md)。
+仓库为 NAMEWTA/huhu，代码直接交付 main。当前正式版为 [v0.0.2](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.2)，[发布记录](releases/2026-12-02-0.0.2.md)（由 `.github/workflows/release.yml` 监听 `v*` 标签一次构建 Windows x64、macOS arm64、Linux x64 三平台制品并执行冒烟与包内 E2E，核验 5 项资产与 `SHA256SUMS.txt` 后由 `gh release edit <tag> --draft=false` 公开）。
 
 沿用根目录 `pnpm build`，再由 `apps/desktop` 的 electron-builder 生成制品。脚本 `scripts/accept-linux-candidate.sh` 绑定源码提交、制品哈希和固定 provider，按模式串行验证。分别记录 GitHub CI 和本机验收结果。
 

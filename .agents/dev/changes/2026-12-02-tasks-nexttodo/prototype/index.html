@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>任务 · Huhu 待办原型</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="icons.js"></script>
+    <script defer src="model.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="actions.js"></script>
+    <script defer src="motion.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#page-title">跳到任务列表</a>
+    <header class="chrome">
+      <img src="huhu-mark.svg" alt="" /><strong>Huhu</strong><span class="divider"></span><span>工作台</span
+      ><span aria-hidden="true">/</span><span>任务</span>
+      <div class="tools">
+        <span class="sample">原型 · 示例数据</span><button id="demo-open" type="button">演练</button
+        ><button id="theme" type="button" aria-label="切换深浅色"></button>
+      </div>
+    </header>
+    <div id="surface">
+      <div id="layout">
+        <nav id="sidebar" aria-label="任务导航"></nav>
+        <main id="main">
+          <div id="heading"></div>
+          <div id="entry"></div>
+          <div id="scroll" tabindex="-1"></div>
+        </main>
+        <aside id="detail" aria-label="任务详情" hidden></aside>
+        <div
+          id="sidebar-edge"
+          class="column-edge"
+          role="separator"
+          tabindex="0"
+          aria-label="调整导航栏宽度"
+          aria-controls="sidebar"
+          aria-orientation="vertical"
+          aria-valuemin="200"
+          aria-valuemax="400"
+          aria-valuenow="272"
+        ></div>
+        <div
+          id="detail-edge"
+          class="column-edge"
+          role="separator"
+          tabindex="0"
+          aria-label="调整详情栏宽度"
+          aria-controls="detail"
+          aria-orientation="vertical"
+          aria-valuemin="320"
+          aria-valuemax="600"
+          aria-valuenow="400"
+        ></div>
+      </div>
+    </div>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <form id="dialog-form">
+        <header>
+          <h1 id="modal-title"></h1>
+          <button type="button" id="dismiss" aria-label="关闭对话框"></button>
+        </header>
+        <div id="fields"></div>
+        <p class="problem" id="problem" role="alert"></p>
+        <footer id="modal-actions"></footer>
+      </form>
+    </dialog>
+    <div id="notice" role="status" aria-live="polite"></div>
+  </body>
+</html>

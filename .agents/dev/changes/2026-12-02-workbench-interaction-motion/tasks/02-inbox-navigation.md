@@ -6,7 +6,7 @@
 
 **直接依赖**　无。
 
-**代码入口与归属**　plugins/inbox/src/ui/InboxModule.tsx、inbox.css。复用 packages/ui 的分段选择语义。选中状态归 Inbox，回执中的对象可离开当前状态组。
+**代码入口与归属**　plugins/inbox/src/ui/InboxModule.tsx、inbox.css。复用 packages/ui 的分段选择语义。推入/分栏与滑动分类以 `packages/ui` 原语交付，供 08–10 与 tasks-nexttodo 调用。选中状态归 Inbox，回执中的对象可离开当前状态组。
 
 **界面依据**　[列表与阅读](../prototype/inbox.js) 中 selectRecord / backInbox / selectCategory。可见行为以用户实际确认的候选版本为准。
 

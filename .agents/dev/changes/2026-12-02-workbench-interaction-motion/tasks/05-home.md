@@ -6,7 +6,7 @@
 
 **直接依赖**　无。
 
-**代码入口与归属**　packages/workbench/src/home/Dashboard.tsx、DashboardGrid.tsx、DashboardCatalog.tsx、dashboard-layout.ts、useDashboard.ts。保留网格尺寸、碰撞规则和草稿所有者。
+**代码入口与归属**　packages/workbench/src/home/Dashboard.tsx、DashboardGrid.tsx、DashboardCatalog.tsx、dashboard-layout.ts、useDashboard.ts。保留网格尺寸、碰撞规则和草稿所有者。长按排序以 `packages/ui` 原语交付，供 SSH、Ledger、档案与 Tasks 调用。
 
 **界面依据**　[首页原型](../prototype/dashboard.js) 中 initBoard / bindGrip / moveWidget。可见行为以用户实际确认的候选版本为准。
 

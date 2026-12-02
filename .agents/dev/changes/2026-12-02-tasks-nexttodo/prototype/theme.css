@@ -1,0 +1,63 @@
+/* Snapshot of the Huhu Claude theme roles used by this prototype. */
+[data-mode="light"] {
+  color-scheme: light;
+  --bg: #faf9f5;
+  --sidebar: #f5f0e8;
+  --panel: #faf9f5;
+  --elevated: #faf9f5;
+  --muted-bg: #efe9de;
+  --text: #141413;
+  --muted: #62605a;
+  --faint: #696761;
+  --line: #e6dfd8;
+  --line-strong: #d4cbbd;
+  --accent: #cc785c;
+  --accent-strong: #a9583e;
+  --accent-fg: #ffffff;
+  --focus: #cc785c;
+  --tag-1: #e8a55a;
+  --tag-2: #d97a9a;
+  --tag-4: #8e6fc4;
+  --tag-5: #5b8fd1;
+  --accent-soft: #f5e7df;
+  --accent-text: #a3624d;
+  --selection: #f2dcd2;
+  --success-bg: #e5f0e2;
+  --success-text: #40714a;
+  --warning-bg: #f5eddb;
+  --warning-text: #806324;
+  --danger-bg: #f6e0db;
+  --danger-text: #a93f3d;
+  --info-text: #417066;
+}
+[data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #181715;
+  --sidebar: #1f1e1b;
+  --panel: #1f1e1b;
+  --elevated: #252320;
+  --muted-bg: #252320;
+  --text: #faf9f5;
+  --muted: #a09d96;
+  --faint: #8e8c87;
+  --line: #2e2c28;
+  --line-strong: #45423c;
+  --accent: #cc785c;
+  --accent-strong: #cc785c;
+  --accent-fg: #141413;
+  --focus: #cc785c;
+  --tag-1: #e8a55a;
+  --tag-2: #d97a9a;
+  --tag-4: #8e6fc4;
+  --tag-5: #5b8fd1;
+  --accent-soft: #2e231e;
+  --accent-text: #cc785c;
+  --selection: #3b2b24;
+  --success-bg: #283628;
+  --success-text: #5db872;
+  --warning-bg: #3c321e;
+  --warning-text: #d4a017;
+  --danger-bg: #3b231f;
+  --danger-text: #d8756f;
+  --info-text: #5db8a6;
+}

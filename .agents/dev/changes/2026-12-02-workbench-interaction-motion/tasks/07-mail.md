@@ -6,7 +6,7 @@
 
 **直接依赖**　无。
 
-**代码入口与归属**　plugins/mail/src/ui/MailAccountDialog.tsx、MailOAuthControls.tsx、MailModule.tsx。plugins/mail/src/engine/account-setup.ts 的 setupId 生命周期。
+**代码入口与归属**　plugins/mail/src/ui/MailAccountDialog.tsx、MailOAuthControls.tsx、MailModule.tsx。plugins/mail/src/engine/account-setup.ts 的 setupId 生命周期。分步条与横向换页以 `packages/ui` 原语交付，供 Ledger 导入与 SSH 主机导入调用。
 
 **界面依据**　[分步原型](../prototype/setup.js) 中 accountWizard / paint / showAccounts。可见行为以用户实际确认的候选版本为准。
 

@@ -142,13 +142,13 @@ function noiseOutcome() {
   app.outcome = 'ok';
   return outcome;
 }
-function createSheet() {
+function createForm() {
   if (app.readonly) return;
-  openDialog('sheet','新建收集记录','<form id="capture-form"><label class="field">标题<input id="capture-title" required maxlength="160"></label><label class="field">内容<textarea id="capture-body" rows="3"></textarea></label><label class="field">来源<select id="capture-source">' + sources.map(s => '<option>' + s + '</option>').join('') + '</select></label><p class="form-error" role="alert"></p><div class="dialog-foot"><button type="button" class="secondary" id="cancel-sheet">收起草稿</button><button class="primary">保存记录</button></div></form>',{focus:'#capture-title'});
+  openDialog('form','新建收集记录','<form id="capture-form"><label class="field">标题<input id="capture-title" required maxlength="160"></label><label class="field">内容<textarea id="capture-body" rows="3"></textarea></label><label class="field">来源<select id="capture-source">' + sources.map(s => '<option>' + s + '</option>').join('') + '</select></label><p class="form-error" role="alert"></p><div class="dialog-foot"><button type="button" class="secondary" id="cancel-form">关闭（保留草稿）</button><button class="primary">保存记录</button></div></form>',{focus:'#capture-title'});
   const title = $('#capture-title'), body = $('#capture-body'), source = $('#capture-source'), form = $('#capture-form');
   title.value = captureDraft.title; body.value = captureDraft.body; source.value = captureDraft.source;
   form.oninput = () => { captureDraft = {title:title.value,body:body.value,source:source.value}; title.setCustomValidity(''); };
-  $('#cancel-sheet').onclick = () => dismiss();
+  $('#cancel-form').onclick = () => dismiss();
   form.onsubmit = async e => {
     e.preventDefault();
     if (app.dialog.busy || app.dialog.closing) return;
@@ -167,8 +167,8 @@ function createSheet() {
     focusAt($('.record[aria-current="true"]')); announce('已保存 ' + r.title);
   };
 }
-function filterSheet() {
-  openDialog('sheet','按来源筛选','<form id="filter-form"><label class="field">来源<select id="filter-source"><option value="">全部来源</option>' + sources.map(s => '<option>' + s + '</option>').join('') + '</select></label><div class="dialog-foot"><button type="button" id="filter-cancel" class="secondary">取消</button><button class="primary">应用筛选</button></div></form>',{focus:'#filter-source'});
+function filterForm() {
+  openDialog('form','按来源筛选','<form id="filter-form"><label class="field">来源<select id="filter-source"><option value="">全部来源</option>' + sources.map(s => '<option>' + s + '</option>').join('') + '</select></label><div class="dialog-foot"><button type="button" id="filter-cancel" class="secondary">取消</button><button class="primary">应用筛选</button></div></form>',{focus:'#filter-source'});
   $('#filter-source').value = sourceFilter;
   $('#filter-cancel').onclick = () => dismiss();
   $('#filter-form').onsubmit = async e => {
@@ -248,6 +248,6 @@ function initInbox() {
   tabs.onpointercancel = tabs.onlostpointercapture = e => finish(e,true);
   tabs.addEventListener('pointerleave',e => { if (!tabs.hasPointerCapture(e.pointerId) && !drag?.moved) drag = null; });
   tabs.addEventListener('click',e => { if (suppress) e.stopImmediatePropagation(); },true);
-  $('#new-key').onclick = createSheet; $('#filter-key').onclick = filterSheet;
+  $('#new-key').onclick = createForm; $('#filter-key').onclick = filterForm;
   renderRecords(); selectCategory(0,false);
 }

@@ -5,8 +5,8 @@
 | 交付约定 | 本票范围 |
 | --- | --- |
 | 来源与覆盖 | R2、R3、R5、R7；T1、S2。[行为规格](../spec.md) · [插件归属](../boundaries.md) · [证明登记](../invariants.md) |
-| 直接前置 | 无前置票，可从固定提交和现有夹具开始 |
-| 实施与取证 | 用固定 1k 任务滚动/筛选，比较普通评论、人工状态更改和同一派遣重交。只为被证明重复的读取共享版本。 |
+| 直接前置 | 批次阶段一提交（[D10](../decisions.md)）及 [02](02-baselines.md) 在该提交上的正式基线。基线已是 tasks-nexttodo 的 v3 任务模型 |
+| 实施与取证 | 用固定 1k 任务（含多级分类与跨夹依赖）在接下来、文件夹列表和派发摘要上滚动/筛选，比较普通评论、人工状态更改和同一派遣重交。只为被证明重复的读取共享版本。 |
 | 验收判据 | 列表、排序、执行输入修订、一次受理和原回执一致；旧回复被拒绝。输出操作 p50/p95、扫描文件数与写入数。 |
 
 现有代码与验证入口包括 [service.ts](../../../../../plugins/tasks/src/engine/service.ts)、[dispatch.ts](../../../../../plugins/tasks/src/engine/dispatch.ts)、[receipt-inbox.ts](../../../../../plugins/tasks/src/engine/receipt-inbox.ts)、[task-journey.spec.ts](../../../../../tests/e2e/workflows/task-journey.spec.ts)。
