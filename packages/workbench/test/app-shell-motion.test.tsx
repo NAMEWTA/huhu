@@ -1,0 +1,302 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { AppShell, ContributionRegistry, createUiStore, registerModuleLeaveGuard, type ModuleContribution, type ModuleProps } from "../src/index.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+interface FakeAnimation {
+  target: Element;
+  options: KeyframeAnimationOptions;
+  state: "running" | "finished" | "cancelled";
+  finish(): void;
+  cancel(): void;
+}
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let animations: FakeAnimation[];
+let ui: ReturnType<typeof createUiStore>;
+let registry: ContributionRegistry;
+
+function Counter({ id }: ModuleProps & { id: string }) {
+  const [count, setCount] = useState(0);
+  return (
+    <section data-testid={`module-${id}`}>
+      <h1>{id}</h1>
+      <input aria-label={`${id} 输入`} />
+      <button type="button" data-testid={`count-${id}`} onClick={() => setCount(count + 1)}>
+        {count}
+      </button>
+    </section>
+  );
+}
+const module = (id: string, title: string, order: number, group: ModuleContribution["group"] = "primary"): ModuleContribution => ({
+  id,
+  plugin: "kernel",
+  title,
+  group,
+  order,
+  icon: <i data-icon={id} />,
+  component: (props: ModuleProps) => <Counter id={id} {...props} />,
+});
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  animations = [];
+  Object.defineProperty(Element.prototype, "animate", {
+    configurable: true,
+    writable: true,
+    value(this: Element, _frames: Keyframe[], options: KeyframeAnimationOptions) {
+      let settle!: (ok: boolean) => void;
+      const finished = new Promise<unknown>((resolve, reject) => (settle = (ok) => (ok ? resolve(undefined) : reject(new DOMException("cancelled", "AbortError")))));
+      finished.catch(() => undefined);
+      const animation: FakeAnimation & { finished: Promise<unknown> } = {
+        target: this,
+        options,
+        state: "running",
+        finished,
+        finish() {
+          if (animation.state !== "running") return;
+          animation.state = "finished";
+          settle(true);
+        },
+        cancel() {
+          if (animation.state !== "running") return;
+          animation.state = "cancelled";
+          settle(false);
+        },
+      };
+      animations.push(animation);
+      return animation;
+    },
+  });
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  registry = new ContributionRegistry();
+  registry.register({ modules: [module("home", "首页", 1), module("inbox", "收件箱", 2), module("mail", "邮件", 3), module("notes", "知识库", 4), module("settings", "设置", 9, "system")] });
+  ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  delete (Element.prototype as { animate?: unknown }).animate;
+  vi.unstubAllGlobals();
+});
+
+const mount = (props: { onOpenTour?: () => void } = {}) =>
+  act(async () => {
+    root.render(
+      <AppShell
+        registry={registry}
+        ui={ui}
+        vaultName="田野手记"
+        engineState="ready"
+        search={
+          <button type="button" data-testid="search-slot">
+            搜索
+          </button>
+        }
+        {...props}
+      />,
+    );
+  });
+const surface = () => host.querySelector<HTMLElement>(".shell-page-surface")!;
+const panes = () => Object.fromEntries([...surface().querySelectorAll<HTMLElement>("[data-pane]")].map((pane) => [pane.dataset.pane, pane.dataset.layer]));
+const rail = (title: string) => host.querySelector<HTMLButtonElement>(`.shell-rail-item[aria-label="${title}"]`)!;
+const tab = (title: string) => [...host.querySelectorAll<HTMLElement>('[data-testid="workbench-tabs"] [role="tab"]')].find((element) => element.textContent?.includes(title))!;
+const settle = () => act(async () => animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()));
+const click = (element: Element) => act(async () => (element as HTMLElement).click());
+const box = (element: Element, rect: { left: number; top: number; width: number; height: number }) => {
+  element.getBoundingClientRect = () => ({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height, x: rect.left, y: rect.top, toJSON: () => ({}) });
+};
+const drawer = () => document.querySelector<HTMLDialogElement>('[data-testid="workbench-drawer"]');
+
+test("03 顶部标签切换：同级 200ms 线性交叉渐变，不带来源；离场视图 inert 且不截留焦点", async () => {
+  await mount();
+  await click(rail("收件箱"));
+  await settle();
+  expect(panes()).toEqual({ inbox: "active" });
+  animations.length = 0;
+
+  host.querySelector<HTMLInputElement>('input[aria-label="inbox 输入"]')!.focus();
+  await click(tab("首页"));
+  expect(ui.getState()).toMatchObject({ activeModule: "home", navigationOrigin: null });
+  expect(surface().dataset.transition).toBe("peer");
+  expect(panes()).toEqual({ home: "active", inbox: "leaving" });
+  expect(animations.map((animation) => [(animation.target as HTMLElement).dataset.pane, animation.options.duration, animation.options.easing])).toEqual([
+    ["inbox", 200, "linear"],
+    ["home", 200, "linear"],
+  ]);
+  expect(surface().querySelector('[data-pane="inbox"]')!.hasAttribute("inert")).toBe(true);
+  expect(host.querySelector('[data-testid="workbench-tabs"]')).not.toBeNull();
+  expect(host.querySelector('[data-testid="window-titlebar"]')).not.toBeNull();
+  await settle();
+  expect(panes()).toEqual({ home: "active" });
+});
+
+test("连续切三次：只有最终目标可见、可获得焦点，旧动画被取消", async () => {
+  await mount();
+  await click(rail("收件箱"));
+  await click(rail("邮件"));
+  await settle();
+  await click(tab("收件箱"));
+  await click(tab("首页"));
+  await click(tab("邮件"));
+  expect(ui.getState().activeModule).toBe("mail");
+  expect(Object.entries(panes()).filter(([, layer]) => layer === "active")).toEqual([["mail", "active"]]);
+  expect(animations.filter((animation) => animation.state === "cancelled").length).toBeGreaterThan(0);
+  await settle();
+  expect(panes()).toEqual({ mail: "active" });
+  await act(async () => host.querySelector<HTMLInputElement>('input[aria-label="mail 输入"]')!.focus());
+  expect(document.activeElement).toBe(host.querySelector('input[aria-label="mail 输入"]'));
+  expect(surface().querySelectorAll("[inert]")).toHaveLength(0);
+});
+
+test("04 功能栏图标：以按钮实际中心相对工作区的坐标展开，每个图标起点不同；同模块再点只切换侧栏", async () => {
+  await mount();
+  box(surface(), { left: 56, top: 80, width: 900, height: 600 });
+  box(rail("邮件"), { left: 10, top: 300, width: 36, height: 36 });
+  await click(rail("邮件"));
+  expect(ui.getState().navigationOrigin).toEqual({ x: 28, y: 318 });
+  expect(surface().dataset.transition).toBe("zoom");
+  expect(surface().querySelector<HTMLElement>('[data-pane="mail"]')!.style.transformOrigin).toBe("-28px 238px");
+  expect(animations.map((animation) => animation.options.duration)).toEqual([220, 220]);
+  await settle();
+
+  box(rail("收件箱"), { left: 10, top: 200, width: 36, height: 36 });
+  await click(rail("收件箱"));
+  expect(surface().querySelector<HTMLElement>('[data-pane="inbox"]')!.style.transformOrigin).toBe("-28px 138px");
+  await settle();
+
+  const collapsed = ui.getState().sidebarCollapsed;
+  animations.length = 0;
+  await click(rail("收件箱"));
+  expect(ui.getState().sidebarCollapsed).toBe(!collapsed);
+  expect(animations).toHaveLength(0);
+});
+
+test("04 键盘激活同样取按钮中心；命令面板或深链没有来源，回到同级切换", async () => {
+  await mount();
+  box(surface(), { left: 56, top: 80, width: 900, height: 600 });
+  box(rail("邮件"), { left: 10, top: 300, width: 36, height: 36 });
+  await act(async () => {
+    rail("邮件").focus();
+    rail("邮件").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    rail("邮件").click();
+  });
+  expect(ui.getState().navigationOrigin).toEqual({ x: 28, y: 318 });
+  await settle();
+
+  const opened = vi.fn();
+  await act(async () => void ui.getState().openModule("inbox", { onOpen: opened }));
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(surface().dataset.transition).toBe("peer");
+  expect(ui.getState().navigationOrigin).toBeNull();
+});
+
+test("退出守卫拒绝时不发生任何转场；Notes 在首页与设置后面保持挂载并保留编辑状态", async () => {
+  await mount();
+  await click(rail("知识库"));
+  await settle();
+  await click(host.querySelector('[data-testid="count-notes"]')!);
+  expect(host.querySelector('[data-testid="count-notes"]')!.textContent).toBe("1");
+  const notes = host.querySelector('[data-testid="module-notes"]');
+
+  await click(tab("知识库"));
+  await click(rail("首页"));
+  await settle();
+  expect(panes()).toEqual({ notes: "hidden", home: "active" });
+  expect(host.querySelector('[data-testid="module-notes"]')).toBe(notes);
+  expect(surface().querySelector<HTMLElement>('[data-pane="notes"]')!.hidden).toBe(true);
+
+  await click(rail("设置"));
+  await settle();
+  await click(rail("知识库"));
+  await settle();
+  expect(host.querySelector('[data-testid="module-notes"]')).toBe(notes);
+  expect(host.querySelector('[data-testid="count-notes"]')!.textContent).toBe("1");
+
+  await click(rail("首页"));
+  await settle();
+  registerModuleLeaveGuard(ui, "home", () => false);
+  animations.length = 0;
+  await click(rail("邮件"));
+  expect(ui.getState().activeModule).toBe("home");
+  expect(panes()).toEqual({ notes: "hidden", home: "active" });
+  expect(animations).toHaveLength(0);
+});
+
+test("06 工作台导航：左缘抽屉列出全部模块并标记当前页，Esc 收起并把焦点还给导航按钮", async () => {
+  await mount();
+  const trigger = host.querySelector<HTMLButtonElement>('[data-testid="workbench-nav-button"]')!;
+  trigger.focus();
+  await click(trigger);
+  expect(drawer()!.hasAttribute("open")).toBe(true);
+  expect(drawer()!.dataset.side).toBe("left");
+  const items = [...drawer()!.querySelectorAll<HTMLElement>(".shell-drawer-item")];
+  expect(items.map((item) => item.textContent)).toEqual(["首页", "收件箱", "邮件", "知识库", "设置"]);
+  expect(items.filter((item) => item.getAttribute("aria-current") === "page").map((item) => item.textContent)).toEqual(["首页"]);
+  expect(document.activeElement).toBe(items[0]);
+  expect(drawer()!.querySelector('[data-testid="drawer-tour"]')).toBeNull();
+
+  await act(async () => void drawer()!.dispatchEvent(new Event("cancel", { cancelable: true })));
+  await settle();
+  expect(drawer()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+
+test("06 选择目的地：抽屉收起后才打开模块，焦点交给目标模块的标签", async () => {
+  await mount();
+  await click(host.querySelector('[data-testid="workbench-nav-button"]')!);
+  await settle();
+  await click(drawer()!.querySelector('[data-testid="drawer-module-mail"]')!);
+  expect(ui.getState().activeModule).toBe("home");
+  await settle();
+  expect(drawer()).toBeNull();
+  expect(ui.getState().activeModule).toBe("mail");
+  expect(ui.getState().navigationOrigin).toBeNull();
+  await act(async () => void (await new Promise((resolve) => requestAnimationFrame(resolve))));
+  expect(document.activeElement).toBe(tab("邮件"));
+  expect(tab("邮件").getAttribute("aria-selected")).toBe("true");
+});
+
+test("06 工作台导览入口只在提供回调时出现，点击后抽屉收起再调用一次", async () => {
+  const onOpenTour = vi.fn();
+  await mount({ onOpenTour });
+  await click(host.querySelector('[data-testid="workbench-nav-button"]')!);
+  await settle();
+  await click(drawer()!.querySelector('[data-testid="drawer-tour"]')!);
+  expect(onOpenTour).not.toHaveBeenCalled();
+  await settle();
+  expect(onOpenTour).toHaveBeenCalledTimes(1);
+  expect(drawer()).toBeNull();
+});
+
+test("打开导航会收起展开中的搜索；搜索槽位位于顶栏右侧", async () => {
+  await mount();
+  expect(host.querySelector('[data-testid="window-titlebar"] [data-testid="search-slot"]')).not.toBeNull();
+  await act(async () => ui.getState().setPaletteOpen(true));
+  await click(host.querySelector('[data-testid="workbench-nav-button"]')!);
+  expect(ui.getState().paletteOpen).toBe(false);
+});

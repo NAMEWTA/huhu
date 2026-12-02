@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { CommandPalette, ContributionRegistry, createUiStore, type EngineClient, type ModuleContribution } from "../src/index.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+type Hit = { path: string; kind: string; title: string };
+interface Pending {
+  query: string;
+  signal: AbortSignal;
+  resolve(hits: Hit[]): void;
+}
+
+const module = (id: string, title: string): ModuleContribution => ({ id, plugin: "kernel", title, group: "primary", order: 1, icon: null, component: () => null });
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let registry: ContributionRegistry;
+let ui: ReturnType<typeof createUiStore>;
+let pending: Pending[];
+let opened: string[];
+
+const clientNamed = (name: string) =>
+  ({
+    vaultId: name,
+    call: vi.fn((method: string, params: { query?: string }, options?: { signal: AbortSignal }) => {
+      if (method !== "vault.search") return Promise.resolve([]);
+      return new Promise((resolve) => pending.push({ query: params.query ?? "", signal: options!.signal, resolve: (hits) => resolve({ indexing: false, hits }) }));
+    }),
+  }) as unknown as EngineClient;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const store = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (name: string) => store.get(name) ?? null, setItem: (name: string, value: string) => void store.set(name, value), removeItem: (name: string) => void store.delete(name) });
+  pending = [];
+  opened = [];
+  registry = new ContributionRegistry();
+  registry.register({ modules: [module("inbox", "收件箱"), module("mail", "邮件")] });
+  ui = createUiStore({ activeModule: "inbox", openTabs: ["inbox"] });
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const mount = (client: EngineClient | null = clientNamed("vault-a")) =>
+  act(async () => {
+    root.render(<CommandPalette registry={registry} ui={ui} client={client} onOpenResult={(hit) => opened.push(hit.title)} />);
+  });
+const toggle = () => host.querySelector<HTMLButtonElement>('[data-testid="search-toggle"]')!;
+const panel = () => host.querySelector<HTMLElement>('[data-testid="command-palette"]');
+const input = () => host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+const options = () => [...host.querySelectorAll<HTMLElement>('[data-testid="palette-item"]')].map((option) => option.querySelector("strong")!.textContent);
+const key = (target: EventTarget, init: KeyboardEventInit & { keyCode?: number }) =>
+  act(async () => {
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  });
+const modK = (target: EventTarget = document.body) => key(target, { key: "k", ctrlKey: true });
+const type = (value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
+    input().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const debounce = () => act(async () => void vi.advanceTimersByTime(200));
+
+test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居中弹窗", async () => {
+  await mount();
+  expect(panel()).toBeNull();
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  await act(async () => toggle().click());
+  expect(panel()).not.toBeNull();
+  expect(panel()!.getAttribute("role")).toBe("search");
+  expect(document.activeElement).toBe(input());
+  expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  expect(host.querySelector("dialog")).toBeNull();
+  expect(options()).toEqual(["收件箱", "邮件"]);
+});
+
+test("Mod+K 展开、再按收起并把焦点还给放大镜；被模态对话框遮住或在编辑器链接快捷键里时忽略", async () => {
+  await mount();
+  await modK();
+  expect(panel()).not.toBeNull();
+  expect(document.activeElement).toBe(input());
+  await modK(input());
+  expect(panel()).toBeNull();
+  expect(document.activeElement).toBe(toggle());
+
+  const dialog = document.body.appendChild(document.createElement("dialog"));
+  dialog.setAttribute("open", "");
+  await modK();
+  expect(panel()).toBeNull();
+  dialog.remove();
+
+  const editor = document.body.appendChild(document.createElement("div"));
+  editor.setAttribute("data-editor-link-shortcut", "");
+  editor.innerHTML = '<div class="ProseMirror" contenteditable="true"></div>';
+  await modK(editor.querySelector(".ProseMirror")!);
+  expect(panel()).toBeNull();
+  editor.remove();
+
+  await key(document.body, { key: "k", ctrlKey: true, isComposing: true });
+  expect(panel()).toBeNull();
+});
+
+test("Esc 收起并恢复放大镜焦点；输入法合成中的 Esc 和 Enter 都留给输入法", async () => {
+  await mount();
+  await modK();
+  await type("邮");
+  await key(input(), { key: "Enter", isComposing: true });
+  await key(input(), { key: "Enter", keyCode: 229 });
+  expect(ui.getState().activeModule).toBe("inbox");
+  await key(input(), { key: "Escape", isComposing: true });
+  await key(input(), { key: "Escape", keyCode: 229 });
+  expect(panel()).not.toBeNull();
+
+  await key(input(), { key: "Escape" });
+  expect(panel()).toBeNull();
+  expect(document.activeElement).toBe(toggle());
+});
+
+test("↑↓ 选择，Enter 打开对应模块；执行后收起且不把焦点留在 body 之外的旧位置", async () => {
+  await mount();
+  await modK();
+  await key(input(), { key: "ArrowDown" });
+  expect(host.querySelector('[role="option"][aria-selected="true"] strong')!.textContent).toBe("邮件");
+  await key(input(), { key: "Enter" });
+  expect(ui.getState().activeModule).toBe("mail");
+  expect(panel()).toBeNull();
+  expect(ui.getState().paletteOpen).toBe(false);
+  expect(ui.getState().navigationOrigin).toBeNull();
+});
+
+test("点击外部或焦点离开时干净收起，重新展开没有残留查询与高亮", async () => {
+  await mount();
+  await modK();
+  await type("邮");
+  await key(input(), { key: "ArrowDown" });
+  const outside = document.body.appendChild(document.createElement("button"));
+  await act(async () => void outside.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
+  expect(panel()).toBeNull();
+  expect(document.activeElement).not.toBe(toggle());
+
+  await modK();
+  expect(input().value).toBe("");
+  expect(host.querySelector('[role="option"][aria-selected="true"] strong')!.textContent).toBe("收件箱");
+
+  await act(async () => {
+    outside.focus();
+    input().dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
+  });
+  expect(panel()).toBeNull();
+  outside.remove();
+});
+
+test("旧查询的晚到响应不会改写新查询的结果，并且旧请求被中止", async () => {
+  await mount();
+  await modK();
+  await type("蜻蜓");
+  await debounce();
+  expect(pending.map((request) => request.query)).toEqual(["蜻蜓"]);
+  await type("蜻蜓观察");
+  expect(pending[0]!.signal.aborted).toBe(true);
+  await debounce();
+  expect(pending.map((request) => request.query)).toEqual(["蜻蜓", "蜻蜓观察"]);
+
+  await act(async () => pending[1]!.resolve([{ path: "notes/new.md", kind: "note", title: "新的命中" }]));
+  expect(options()).toContain("新的命中");
+  await act(async () => pending[0]!.resolve([{ path: "notes/old.md", kind: "note", title: "旧的命中" }]));
+  expect(options()).toContain("新的命中");
+  expect(options()).not.toContain("旧的命中");
+});
+
+test("切换 Vault 的客户端后，旧 Vault 的响应被丢弃；关闭后迟到响应也不出现", async () => {
+  const first = clientNamed("vault-a");
+  await mount(first);
+  await modK();
+  await type("档案");
+  await debounce();
+  expect(pending).toHaveLength(1);
+
+  await mount(clientNamed("vault-b"));
+  await act(async () => pending[0]!.resolve([{ path: "a/old.md", kind: "note", title: "旧库命中" }]));
+  expect(options()).not.toContain("旧库命中");
+
+  await type("档案库");
+  await debounce();
+  await key(input(), { key: "Escape" });
+  await act(async () => pending.at(-1)!.resolve([{ path: "b/late.md", kind: "note", title: "迟到命中" }]));
+  expect(panel()).toBeNull();
+  await modK();
+  expect(options()).not.toContain("迟到命中");
+  expect(input().value).toBe("");
+});
+
+test("选中命中项交给 onOpenResult，并随之收起", async () => {
+  await mount();
+  await modK();
+  await type("观察");
+  await debounce();
+  await act(async () => pending[0]!.resolve([{ path: "notes/dragonfly.md", kind: "note", title: "蜻蜓观察" }]));
+  const hit = [...host.querySelectorAll<HTMLElement>('[data-testid="palette-item"]')].find((item) => item.textContent?.includes("蜻蜓观察"))!;
+  await act(async () => hit.click());
+  expect(opened).toEqual(["蜻蜓观察"]);
+  expect(panel()).toBeNull();
+});

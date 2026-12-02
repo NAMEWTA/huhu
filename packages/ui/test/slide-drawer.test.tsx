@@ -1,0 +1,215 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, createRef, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { MotionProvider, SlideDrawer, type SlideDrawerProps } from "../src/index.js";
+import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let animations: FakeAnimation[];
+let trigger: HTMLButtonElement;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  animations = installFakeAnimate();
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  host = document.body.appendChild(document.createElement("div"));
+  trigger = host.appendChild(document.createElement("button"));
+  trigger.textContent = "打开";
+  trigger.focus();
+  root = createRoot(host.appendChild(document.createElement("div")));
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  removeFakeAnimate();
+  vi.unstubAllGlobals();
+});
+
+const dialog = () => document.querySelector<HTMLDialogElement>("dialog");
+const base: Omit<SlideDrawerProps, "open" | "children"> = { title: "工作台导航", onClose: () => undefined };
+async function render(props: Partial<SlideDrawerProps> & { open: boolean }, preference: "system" | "reduced" | "full" = "full") {
+  await act(async () => {
+    root.render(
+      <MotionProvider preference={preference}>
+        <SlideDrawer {...base} {...props}>
+          <button type="button" data-testid="first">
+            首页
+          </button>
+          <button type="button" data-testid="second">
+            邮件
+          </button>
+        </SlideDrawer>
+      </MotionProvider>,
+    );
+  });
+}
+const settle = () => act(async () => animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()));
+const rect = (element: Element, box: { left: number; right: number; top: number; bottom: number }) => {
+  element.getBoundingClientRect = () => ({ ...box, width: box.right - box.left, height: box.bottom - box.top, x: box.left, y: box.top, toJSON: () => ({}) });
+};
+const press = (target: Element, type: string, clientX: number, clientY = 20) => act(async () => void target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY })));
+
+test("06 打开：左缘滑入 180ms ease-out，初始焦点由调用方指定", async () => {
+  const initial = createRef<HTMLButtonElement>();
+  await render({ open: true });
+  expect(dialog()!.hasAttribute("open")).toBe(true);
+  expect(dialog()!.dataset.side).toBe("left");
+  expect(animations[0]).toMatchObject({ frames: [{ transform: "translateX(-100%)" }, { transform: "none" }], options: { duration: 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" } });
+
+  await render({ open: false });
+  await settle();
+  await render({ open: true, side: "right", initialFocusRef: initial });
+  expect(dialog()!.dataset.side).toBe("right");
+  expect(animations.at(-1)!.frames[0]).toEqual({ transform: "translateX(100%)" });
+});
+
+test("初始焦点引用生效", async () => {
+  const ref = createRef<HTMLButtonElement>();
+  await act(() =>
+    root.render(
+      <MotionProvider preference="full">
+        <SlideDrawer {...base} open initialFocusRef={ref}>
+          <button type="button">甲</button>
+          <button type="button" ref={ref}>
+            乙
+          </button>
+        </SlideDrawer>
+      </MotionProvider>,
+    ),
+  );
+  expect(document.activeElement).toBe(ref.current);
+});
+
+test("Esc 只发出关闭请求；父级关闭后滑出 144ms，结束才关闭对话框、恢复触发器焦点并通知 onClosed", async () => {
+  const onClose = vi.fn();
+  const onClosed = vi.fn();
+  const returnFocusRef = { current: trigger };
+  await render({ open: true, onClose, onClosed, returnFocusRef });
+  await settle();
+  dialog()!.querySelector<HTMLElement>('[data-testid="first"]')!.focus();
+
+  const cancel = new Event("cancel", { cancelable: true });
+  await act(async () => void dialog()!.dispatchEvent(cancel));
+  expect(cancel.defaultPrevented).toBe(true);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(dialog()!.hasAttribute("open")).toBe(true);
+
+  await render({ open: false, onClose, onClosed, returnFocusRef });
+  const exit = animations.at(-1)!;
+  expect(exit).toMatchObject({ frames: [{ transform: "none" }, { transform: "translateX(-100%)" }], options: { duration: 144, easing: "cubic-bezier(0.65, 0, 0.35, 1)" } });
+  expect(dialog()!.hasAttribute("data-closing")).toBe(true);
+  expect(onClosed).not.toHaveBeenCalled();
+
+  await settle();
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  expect(onClosed).toHaveBeenCalledTimes(1);
+});
+
+test("遮罩与关闭按钮关闭；点在抽屉内部不关闭；忙碌时全部忽略", async () => {
+  const onClose = vi.fn();
+  await render({ open: true, onClose });
+  const element = dialog()!;
+  rect(element, { left: 0, right: 320, top: 0, bottom: 600 });
+
+  await press(element, "pointerdown", 200);
+  await press(element, "pointerup", 200);
+  expect(onClose).not.toHaveBeenCalled();
+
+  await press(element, "pointerdown", 500);
+  await press(element, "pointerup", 500);
+  expect(onClose).toHaveBeenCalledTimes(1);
+
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!.click());
+  expect(onClose).toHaveBeenCalledTimes(2);
+
+  await render({ open: true, onClose, busy: true });
+  await press(element, "pointerdown", 500);
+  await press(element, "pointerup", 500);
+  const cancel = new Event("cancel", { cancelable: true });
+  await act(async () => void element.dispatchEvent(cancel));
+  expect(cancel.defaultPrevented).toBe(true);
+  expect(document.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!.disabled).toBe(true);
+  expect(onClose).toHaveBeenCalledTimes(2);
+});
+
+test("输入法合成期间的 Esc 留给输入法", async () => {
+  await render({ open: true });
+  const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing: true });
+  await act(async () => void dialog()!.dispatchEvent(event));
+  expect(event.defaultPrevented).toBe(true);
+});
+
+test("减少动效：没有动画，关闭立即完成并恢复焦点", async () => {
+  const onClosed = vi.fn();
+  const returnFocusRef = { current: trigger };
+  await render({ open: true, onClosed, returnFocusRef }, "reduced");
+  expect(animations).toHaveLength(0);
+  await render({ open: false, onClosed, returnFocusRef }, "reduced");
+  expect(animations).toHaveLength(0);
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  expect(onClosed).toHaveBeenCalledTimes(1);
+});
+
+test("滑出途中偏好改为减少动效：立刻完成", async () => {
+  const onClosed = vi.fn();
+  await render({ open: true, onClosed });
+  await settle();
+  await render({ open: false, onClosed });
+  expect(dialog()).not.toBeNull();
+  await render({ open: false, onClosed }, "reduced");
+  await act(async () => undefined);
+  expect(dialog()).toBeNull();
+  expect(onClosed).toHaveBeenCalledTimes(1);
+});
+
+test("滑出途中重新打开：取消离场，不触发 onClosed", async () => {
+  const onClosed = vi.fn();
+  await render({ open: true, onClosed });
+  await settle();
+  await render({ open: false, onClosed });
+  const exit = animations.at(-1)!;
+  await render({ open: true, onClosed });
+  expect(exit.state).toBe("cancelled");
+  expect(dialog()!.hasAttribute("open")).toBe(true);
+  expect(dialog()!.hasAttribute("data-closing")).toBe(false);
+  await settle();
+  expect(onClosed).not.toHaveBeenCalled();
+});
+
+test("同屏互斥：后打开的抽屉请求先打开的抽屉关闭", async () => {
+  const closeFirst = vi.fn();
+  const closeSecond = vi.fn();
+  const pair = (firstOpen: boolean, secondOpen: boolean) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <SlideDrawer {...base} title="导航" open={firstOpen} onClose={closeFirst}>
+            内容
+          </SlideDrawer>
+          <SlideDrawer {...base} title="通知" side="right" open={secondOpen} onClose={closeSecond}>
+            内容
+          </SlideDrawer>
+        </MotionProvider>,
+      ),
+    );
+  await pair(true, false);
+  await pair(true, true);
+  expect(closeFirst).toHaveBeenCalledTimes(1);
+  expect(closeSecond).not.toHaveBeenCalled();
+});

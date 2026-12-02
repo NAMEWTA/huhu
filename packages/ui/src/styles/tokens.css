@@ -51,6 +51,7 @@
   --motion-enter: 180ms;
   --motion-exit: 144ms;
   --motion-move: 220ms;
+  --motion-peer: 200ms;
   --motion-reduced-fade: 80ms;
   --motion-stagger: 30ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);

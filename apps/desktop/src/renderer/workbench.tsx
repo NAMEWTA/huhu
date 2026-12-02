@@ -331,6 +331,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
         </>
       }
       statusBar={<ShellStatusBar ui={ui} />}
+      search={endpoint ? <WorkbenchCommandPalette registry={registry} ui={ui} /> : <CommandPalette registry={registry} ui={ui} />}
       {...(version ? { version } : {})}
     />
   );
@@ -349,7 +350,6 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
           {...(!browser && { onDesktopNotification: (notice, vaultId) => void window.huhuHost?.showAutomationNotification(notice, vaultId).catch(() => undefined) })}
         />
       ) : null}
-      <WorkbenchCommandPalette registry={registry} ui={ui} />
     </>
   );
   return endpoint ? (
@@ -357,9 +357,6 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
       <TaskAutomationViewsContext.Provider value={taskAutomationViews}>{withFilter}</TaskAutomationViewsContext.Provider>
     </EngineProvider>
   ) : (
-    <>
-      {shell}
-      <CommandPalette registry={registry} ui={ui} />
-    </>
+    shell
   );
 }

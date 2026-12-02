@@ -1,5 +1,5 @@
-import { Badge, Banner, ControlsProvider, EmptyState, Hint, IconButton, MotionProvider, Segmented, TabLayoutContext, TabStrip, stripTabId } from "@huhu/ui";
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Folder, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { Badge, Banner, ControlsProvider, CrossfadeSwitch, EmptyState, Hint, IconButton, MotionProvider, Segmented, SlideDrawer, TabLayoutContext, TabStrip, stripTabId, type CrossfadePane } from "@huhu/ui";
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Compass, Folder, LayoutGrid, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import { Component, Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -7,6 +7,7 @@ import { ModuleIconsContext, SettingsPagesContext, type ContributionRegistry, ty
 import { host } from "../settings/host.js";
 import { useRegionCycle } from "./region-cycle.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
+import { focusOpenedModule } from "./destination-focus.js";
 import { VaultMenu } from "./VaultMenu.js";
 import { VaultSwitchDialog } from "./VaultSwitchDialog.js";
 import { registerModuleLeaveGuard, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type UiState } from "../state/ui-store.js";
@@ -52,13 +53,19 @@ export interface AppShellProps {
   statusBar?: ReactNode;
   /** 版本号，显示在窗口栏右侧。 */
   version?: string;
+  /** 顶栏右侧的展开搜索（CommandPalette）。它需要宿主提供的引擎客户端，所以由宿主装配。 */
+  search?: ReactNode;
+  /** 提供后，工作台导航抽屉底部出现「工作台导览」入口。 */
+  onOpenTour?(): void;
 }
+
+const EMPTY_PANE = "__empty__";
 
 type NavSection = NonNullable<ModuleContribution["sections"]>[number];
 const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stopped: "引擎已停止", crashed: "引擎已停止" } as const;
 
 /** 应用外壳（原型 App）：窗口栏 → 左侧图标栏 + 主区（标签条 → 面包屑栏 → 模块页面）。模块各自带自己的导航栏。 */
-export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, statusSlot, statusBar, version }: AppShellProps) {
+export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, statusSlot, statusBar, version, search, onOpenTour }: AppShellProps) {
   const { modules, settingsPages } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const s = useStore(ui);
   const moduleTabId = useId();
@@ -72,6 +79,10 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     [s.openTabs, modules],
   );
   const [switchOpen, setSwitchOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const navButtonRef = useRef<HTMLButtonElement>(null);
+  const currentNavItemRef = useRef<HTMLButtonElement>(null);
+  const afterNavClosed = useRef<(() => void) | null>(null);
   useRegionCycle();
   const [switchTarget, setSwitchTarget] = useState<{ path: string; name: string } | undefined>(undefined);
   const [vaultWritable, setVaultWritable] = useState(false);
@@ -176,13 +187,63 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     const on = m.id === s.activeModule;
     return (
       <Hint key={m.id} label={m.title} side="right">
-        <button className={`shell-rail-item${on ? " active" : ""}`} type="button" aria-label={m.title} aria-current={on ? "page" : undefined} onClick={() => s.openModule(m.id)}>
+        <button
+          className={`shell-rail-item${on ? " active" : ""}`}
+          type="button"
+          aria-label={m.title}
+          aria-current={on ? "page" : undefined}
+          onClick={(event) => {
+            // Pointer and keyboard activation both expand from the icon's measured centre, relative to the workspace later.
+            const box = event.currentTarget.getBoundingClientRect();
+            void s.openModule(m.id, { origin: { x: box.left + box.width / 2, y: box.top + box.height / 2 } });
+          }}
+        >
           {m.icon}
           {badge ? <span className="shell-rail-dot" aria-label={`${badge} 项待处理`} /> : null}
         </button>
       </Hint>
     );
   };
+
+  // Notes stays mounted behind Home and Settings so an open editor survives; every other module exists only while active or while its exit plays.
+  const panes: CrossfadePane[] = [];
+  if (Notes && engineState === "ready") {
+    panes.push({
+      key: "notes",
+      node: (
+        <ModuleBoundary moduleId="notes">
+          <Notes active={showNotes || active?.id === "home"} section={s.sections.notes ?? ""} onSection={(id) => s.setSection("notes", id)} onNavigate={navigate} />
+        </ModuleBoundary>
+      ),
+    });
+  }
+  if (!showNotes) {
+    if (Active && active && engineState === "ready") {
+      panes.push({
+        key: active.id,
+        node: (
+          <ModuleBoundary moduleId={active.id}>
+            <Active section={section} onSection={setSection} onNavigate={navigate} registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, active.id, guard)} />
+          </ModuleBoundary>
+        ),
+      });
+    } else if (!active) {
+      panes.push({
+        key: EMPTY_PANE,
+        node: (
+          <EmptyState
+            title="没有打开的功能"
+            hint="选择左侧的模块开始。"
+            action={
+              <button type="button" className="hu-btn" onClick={() => s.setPaletteOpen(true)}>
+                打开功能标签
+              </button>
+            }
+          />
+        ),
+      });
+    }
+  }
 
   const shell = (
     <MotionProvider preference="system">
@@ -192,6 +253,20 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
             <div className={`hu-app${s.focusMode ? " hu-focus-mode" : ""}`}>
               <WindowTitleBar
                 onHome={() => home && s.openModule(home.id)}
+                navigation={
+                  <IconButton
+                    ref={navButtonRef}
+                    icon={LayoutGrid}
+                    label="工作台导航"
+                    aria-haspopup="dialog"
+                    aria-expanded={navOpen}
+                    data-testid="workbench-nav-button"
+                    onClick={() => {
+                      s.setPaletteOpen(false);
+                      setNavOpen(true);
+                    }}
+                  />
+                }
                 center={
                   host()?.vault ? (
                     <VaultMenu vaultName={vaultName} onSwitch={requestVaultSwitch} />
@@ -205,7 +280,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 }
                 actions={
                   <>
-                    <IconButton icon={Search} label="搜索与命令" onClick={() => s.setPaletteOpen(true)} />
+                    {search}
                     {version ? (
                       <span className="shell-window-titlebar-version">
                         <Badge tone="neutral">{version}</Badge>
@@ -214,6 +289,60 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   </>
                 }
               />
+              <SlideDrawer
+                open={navOpen}
+                side="left"
+                title="工作台导航"
+                testId="workbench-drawer"
+                returnFocusRef={navButtonRef}
+                initialFocusRef={currentNavItemRef}
+                onClose={() => setNavOpen(false)}
+                onClosed={() => {
+                  const next = afterNavClosed.current;
+                  afterNavClosed.current = null;
+                  next?.();
+                }}
+                footer={
+                  onOpenTour ? (
+                    <button
+                      type="button"
+                      className="shell-drawer-item"
+                      data-testid="drawer-tour"
+                      onClick={() => {
+                        afterNavClosed.current = onOpenTour;
+                        setNavOpen(false);
+                      }}
+                    >
+                      <Compass size={16} aria-hidden />
+                      <span>工作台导览</span>
+                    </button>
+                  ) : undefined
+                }
+              >
+                <nav className="shell-drawer-nav" aria-label="工作台导航">
+                  {[...main, ...system].map((m) => {
+                    const on = m.id === s.activeModule;
+                    return (
+                      <button
+                        key={m.id}
+                        ref={on ? currentNavItemRef : undefined}
+                        type="button"
+                        className="shell-drawer-item"
+                        data-testid={`drawer-module-${m.id}`}
+                        aria-current={on ? "page" : undefined}
+                        onClick={() => {
+                          // The destination opens after the drawer is gone, so focus lands on the module and not on a closing dialog.
+                          afterNavClosed.current = () => void ui.getState().openModule(m.id, { onOpen: () => focusOpenedModule(ui, m.id) });
+                          setNavOpen(false);
+                        }}
+                      >
+                        {m.icon}
+                        <span>{m.title}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              </SlideDrawer>
               {host()?.vault ? <VaultSwitchDialog open={switchOpen} {...(switchTarget ? { target: switchTarget } : {})} onClose={() => setSwitchOpen(false)} /> : null}
               <div className="workbench">
                 {!s.focusMode ? (
@@ -335,31 +464,15 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                         />
                       ) : null}
                       <div className={`shell-main-body hu-module-${active?.id ?? "none"} hu-module-section-${section}`}>
-                        <div className="shell-page-surface" role={active ? "tabpanel" : undefined} aria-labelledby={active ? stripTabId(moduleTabId, active.id) : undefined}>
-                          {Notes && engineState === "ready" ? (
-                            <div style={{ display: showNotes ? "contents" : "none" }}>
-                              <ModuleBoundary moduleId="notes">
-                                <Notes active={showNotes || active?.id === "home"} section={s.sections.notes ?? ""} onSection={(id) => s.setSection("notes", id)} onNavigate={navigate} />
-                              </ModuleBoundary>
-                            </div>
-                          ) : null}
-                          {!showNotes &&
-                            (Active && active && engineState === "ready" ? (
-                              <ModuleBoundary moduleId={active.id}>
-                                <Active section={section} onSection={setSection} onNavigate={navigate} registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, active.id, guard)} />
-                              </ModuleBoundary>
-                            ) : !active ? (
-                              <EmptyState
-                                title="没有打开的功能"
-                                hint="选择左侧的模块开始。"
-                                action={
-                                  <button type="button" className="hu-btn" onClick={() => s.setPaletteOpen(true)}>
-                                    打开功能标签
-                                  </button>
-                                }
-                              />
-                            ) : null)}
-                        </div>
+                        <CrossfadeSwitch
+                          className="shell-page-surface"
+                          role={active ? "tabpanel" : undefined}
+                          aria-labelledby={active ? stripTabId(moduleTabId, active.id) : undefined}
+                          activeKey={active?.id ?? EMPTY_PANE}
+                          panes={panes}
+                          mode={s.navigationOrigin ? "zoom" : "peer"}
+                          origin={s.navigationOrigin}
+                        />
                       </div>
                     </main>
                   </div>

@@ -3381,6 +3381,245 @@ test("命令面板：Ctrl+K 打开，搜索并跳转模块，Esc 关闭；内容
   }
 });
 
+test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部点击干净收起，输入法合成保护回车和退出，窄窗不溢出", async () => {
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  const app = await launch(vault);
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    const titlebar = page.getByTestId("window-titlebar");
+    const toggle = titlebar.getByTestId("search-toggle");
+    const panel = page.getByTestId("command-palette");
+    const input = panel.getByRole("combobox");
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "命令面板" })).toHaveCount(0);
+
+    const collapsed = (await toggle.boundingBox())!;
+    await toggle.click();
+    await expect(panel).toBeVisible();
+    await expect(input).toBeFocused();
+    expect(await toggle.boundingBox()).toEqual(collapsed);
+    const field = (await panel.locator(".hu-palette-search").boundingBox())!;
+    const bar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
+    expect(field.x + field.width).toBeGreaterThan(collapsed.x + collapsed.width - 2);
+    expect(field.x).toBeLessThan(collapsed.x - 100);
+    expect(field.x).toBeGreaterThanOrEqual(bar.x);
+    expect(field.x + field.width).toBeLessThanOrEqual(bar.x + bar.width + 1);
+
+    // 输入法合成：回车和 Esc 归输入法，面板与输入内容保持不变。
+    await input.fill("收件");
+    await input.evaluate((element) => {
+      for (const init of [
+        { key: "Enter", isComposing: true },
+        { key: "Escape", isComposing: true },
+        { key: "Enter", keyCode: 229 },
+      ])
+        element.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    });
+    await expect(panel).toBeVisible();
+    await expect(input).toHaveValue("收件");
+    await expect(page.getByTestId("inbox-module")).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+
+    // 外部点击：收起，不抢焦点，临时输入不残留。
+    await page.keyboard.press("Control+K");
+    await input.fill("残留");
+    await page.getByTestId("engine-state").click();
+    await expect(panel).toHaveCount(0);
+    await expect(toggle).not.toBeFocused();
+    await page.keyboard.press("Control+K");
+    await expect(input).toHaveValue("");
+    await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
+
+    // 窄窗：输入框随标题栏容器收缩，不越过原生窗控。
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(480, 720));
+    await expect.poll(async () => (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!.width).toBeLessThanOrEqual(480);
+    const narrowField = (await panel.locator(".hu-palette-search").boundingBox())!;
+    const narrowBar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
+    expect(narrowField.x).toBeGreaterThanOrEqual(narrowBar.x);
+    expect(narrowField.x + narrowField.width).toBeLessThanOrEqual(narrowBar.x + narrowBar.width + 1);
+  } finally {
+    await app.close();
+    rmTree(vault);
+  }
+});
+
+test("08 Notes 编辑态：选区内 Mod+K 编辑链接，编辑器外与源码里打开顶栏搜索，Esc 后文档与保存内容不变", async () => {
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  const note = path.join(vault, "search-shortcut.md");
+  writeFileSync(note, "# Search shortcut\n\nSelect this phrase\n");
+  const app = await launch(vault);
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeItem(page, "search-shortcut.md").click();
+    const editor = page.getByTestId("markdown-editor");
+    const text = editor.locator(".ProseMirror:visible").getByText("Select this phrase", { exact: true });
+    const panel = page.getByTestId("command-palette");
+    const link = page.getByRole("combobox", { name: "链接 URL" });
+    await text.click();
+    await text.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    await page.keyboard.press("Control+K");
+    await expect(link).toBeFocused();
+    await expect(panel).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).focus();
+    await page.keyboard.press("Control+K");
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("combobox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByTestId("window-titlebar").getByTestId("search-toggle")).toBeFocused();
+
+    await page.getByTestId("note-toolbar").getByRole("tab", { name: "源码" }).click();
+    const source = editor.locator(".cm-content[contenteditable]");
+    await source.click();
+    await source.press("Control+K");
+    await expect(panel).toBeVisible();
+    await expect(link).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(source).toContainText("Select this phrase");
+    expect(readFileSync(note, "utf8")).toContain("Select this phrase");
+  } finally {
+    await app.close();
+    rmTree(vault);
+  }
+});
+
+type MotionRecord = { pane: string; duration: number; easing: string; origin: string; inert: boolean; hidden: string | null };
+const recordMotion = (page: Page) =>
+  page.evaluate(() => {
+    const records: MotionRecord[] = [];
+    (window as unknown as { __huhuMotion: MotionRecord[] }).__huhuMotion = records;
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: HTMLElement, keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) {
+      const timing = typeof options === "object" ? options : {};
+      records.push({ pane: this.dataset["pane"] ?? "", duration: Number(timing.duration), easing: String(timing.easing), origin: this.style.transformOrigin, inert: this.hasAttribute("inert"), hidden: this.getAttribute("aria-hidden") });
+      return animate.call(this, keyframes, options);
+    } as typeof animate;
+  });
+const motionRecords = (page: Page) => page.evaluate(() => (window as unknown as { __huhuMotion: MotionRecord[] }).__huhuMotion.splice(0));
+
+test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实际中心展开，连续切换只留最后意图，减少动效直达终态", async () => {
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  const app = await launch(vault);
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const surface = page.locator(".shell-page-surface");
+    await recordMotion(page);
+
+    // 04：每个图标的缩放中心都是它自己相对工作区的实际中心。
+    const origins: string[] = [];
+    for (const name of ["收件箱", "知识库"]) {
+      const icon = page.locator(`.shell-rail-item[aria-label="${name}"]`);
+      const iconBox = (await icon.boundingBox())!;
+      const areaBox = (await surface.boundingBox())!;
+      await icon.click();
+      const zoom = (await motionRecords(page)).filter((record) => record.duration === 220 && record.origin);
+      expect(zoom).toHaveLength(1);
+      const [x, y] = zoom[0]!.origin.split(" ").map((part) => Number.parseFloat(part));
+      expect(x).toBeCloseTo(iconBox.x + iconBox.width / 2 - areaBox.x, 0);
+      expect(y).toBeCloseTo(iconBox.y + iconBox.height / 2 - areaBox.y, 0);
+      origins.push(zoom[0]!.origin);
+      await expect(surface.locator("[data-pane]")).toHaveCount(1);
+    }
+    expect(new Set(origins).size).toBe(2);
+
+    // 03：顶部标签是同级切换，新旧层同时 200ms，离场层创建时已 inert 且对读屏隐藏。
+    await page
+      .getByTestId("workbench-tabs")
+      .getByRole("tab", { name: /收件箱/ })
+      .click();
+    const peer = await motionRecords(page);
+    expect(peer.map((record) => [record.duration, record.easing])).toEqual([
+      [200, "linear"],
+      [200, "linear"],
+    ]);
+    expect(peer.find((record) => record.pane === "notes")).toMatchObject({ inert: true, hidden: "true" });
+    await expect(surface.locator("[data-pane]")).toHaveCount(1);
+    await expect(page.getByTestId("window-titlebar")).toBeVisible();
+
+    // 连续快速切三次再返回：只保留最后一次意图，没有残留 inert，输入焦点可达。
+    await page.evaluate(() => {
+      for (const name of ["知识库", "收件箱", "知识库", "收件箱"]) document.querySelector<HTMLElement>(`.shell-rail-item[aria-label="${name}"]`)!.click();
+    });
+    await expect(surface.locator("[data-pane]")).toHaveCount(1, { timeout: 2_000 });
+    await expect(surface.locator("[inert]")).toHaveCount(0);
+    await expect(page.getByTestId("inbox-module")).toBeVisible();
+    const focusable = surface.locator('[data-layer="active"] :is(button, input, textarea, a[href]):visible').first();
+    await focusable.focus();
+    await expect(focusable).toBeFocused();
+
+    // 系统减少动效：不创建脚本动画，直达终态。
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await motionRecords(page);
+    await page
+      .getByTestId("workbench-tabs")
+      .getByRole("tab", { name: /知识库/ })
+      .click();
+    await page.locator('.shell-rail-item[aria-label="收件箱"]').click();
+    expect(await motionRecords(page)).toEqual([]);
+    await expect(surface.locator("[data-pane]")).toHaveCount(1);
+  } finally {
+    await app.close();
+    rmTree(vault);
+  }
+});
+
+test("06 工作台导航抽屉：左缘进入并标记当前页，Esc 与遮罩收起并恢复焦点，选择目的地后焦点交给目标模块，原生菜单独立存在", async () => {
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  const app = await launch(vault);
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const trigger = page.getByTestId("workbench-nav-button");
+    const drawer = page.getByTestId("workbench-drawer");
+    await expect(page.getByTestId("app-menu-button")).toHaveCount(1);
+
+    await trigger.focus();
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    await expect.poll(async () => (await drawer.boundingBox())!.x).toBeLessThanOrEqual(1);
+    expect(await drawer.evaluate((element) => element.matches(":modal"))).toBe(true);
+    await expect(drawer.locator('[aria-current="page"]')).toHaveCount(1);
+    await expect(drawer.locator('[aria-current="page"]')).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    const viewport = page.viewportSize() ?? (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));
+    await page.mouse.click(viewport.width - 16, viewport.height / 2);
+    await expect(drawer).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await drawer.getByTestId("drawer-module-inbox").click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId("inbox-module")).toBeVisible();
+    await expect(page.getByTestId("workbench-tabs").getByRole("tab", { name: /收件箱/ })).toBeFocused();
+  } finally {
+    await app.close();
+    rmTree(vault);
+  }
+});
+
 test("能力网关：开放/关闭能力开关、不可开放的能力无开关；创建令牌只显示一次并可撤销；MCP 开关", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
