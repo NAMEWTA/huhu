@@ -193,14 +193,13 @@ test("Esc 取消后的回位尚未结束时，可立即再次拖动并按正常�
   const offsets = new Map<HTMLElement, number>();
   Object.assign(HTMLElement.prototype, {
     animate(this: HTMLElement, frames: { translate: string[] }) {
-      const element = this;
-      offsets.set(element, Number.parseFloat(frames.translate[0]!.split(" ")[1]!));
+      offsets.set(this, Number.parseFloat(frames.translate[0]!.split(" ")[1]!));
       let resolve!: () => void;
       const finished = new Promise<void>((done) => (resolve = done));
       return {
         finished,
-        finish() {
-          offsets.delete(element);
+        finish: () => {
+          offsets.delete(this);
           resolve();
         },
       };
