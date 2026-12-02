@@ -219,11 +219,6 @@
   .tasks-body-editor > [data-ok-root] {
     block-size: 100%;
   }
-  .tasks-body-editor .tiptap-editor .ProseMirror {
-    min-block-size: 60px;
-    margin-inline: calc(-1 * var(--space-2));
-    padding-inline: var(--space-2);
-  }
   /* 由原型样式按“类名实际被哪个包使用”拆分而来；只使用 token（颜色见 themes.generated.css）。 */
   .tasks-time-zone-status {
     padding: var(--space-2) var(--space-4);
@@ -1649,5 +1644,14 @@
     justify-items: center;
     padding: var(--space-8) var(--space-4);
     color: var(--muted);
+  }
+}
+
+/* OK 编辑器自身的类（tiptap-editor、ProseMirror）只在宿主适配层调整，以任务正文编辑框为锚点，不与 modules 层的 Huhu 类互相污染（check:ok-css 的 A/C 类）。 */
+@layer vendor.ok-host {
+  [data-task-body-editor] .ProseMirror:where(.ok-root *) {
+    min-block-size: 60px;
+    margin-inline: calc(-1 * var(--space-2));
+    padding-inline: var(--space-2);
   }
 }

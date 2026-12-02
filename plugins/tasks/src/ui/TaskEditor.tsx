@@ -383,7 +383,7 @@ export function TaskEditor({
           />
           <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
           <Field label={t.editor.body}>
-            <div className="tasks-body-editor" data-testid="task-body">
+            <div className="tasks-body-editor" data-task-body-editor="" data-testid="task-body">
               <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={setBodyPort} refs={refs} placeholder={t.editor.bodyLabel} />
             </div>
             <p className="tasks-hint">{t.editor.bodyHint}</p>
