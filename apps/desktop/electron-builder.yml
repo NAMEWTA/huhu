@@ -4,6 +4,7 @@ directories:
   output: release
 icon: ../../assets/brand/huhu-icon-1024.png
 beforePack: scripts/before-pack.cjs
+afterPack: scripts/after-pack.cjs
 npmRebuild: false # 没有需要针对 Electron ABI 编译的模块（@parcel/watcher 用预编译包；ssh2 的原生加速可选）
 asarUnpack:
   - "**/keyring.*.node"
@@ -20,6 +21,8 @@ extraResources:
     to: protected-launch/helper.cjs
   - from: resources/bin
     to: bin
+  - from: dist/skills
+    to: skills
   - from: ../cli/dist/cli.mjs
     to: cli/cli.mjs
     filter: ["**/*"]

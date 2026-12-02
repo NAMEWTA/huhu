@@ -5,17 +5,27 @@ import { bindCapability, defineCapabilityDescriptor as descriptor, durableExtern
 import { OperationLog } from "@huhu/vault";
 import path from "node:path";
 import { z } from "zod";
-import { GUIDE_PATHS, type GuideCapability } from "../shared/guide-files.js";
 import { GuideService, type GuideVersions } from "./service.js";
 
 export { GuideService } from "./service.js";
 
 const publicTool = { plugin: "agent-guide", risk: "normal", exposable: true, defaultExposed: false } as const;
 const Status = z.enum(["current", "missing", "outdated", "conflict", "preserved", "needs-check", "error"]);
-const PathEnum = z.enum(GUIDE_PATHS);
-const StatusDto = z.object({ version: z.string(), readOnly: z.boolean(), overall: Status, files: z.array(z.object({ path: PathEnum, status: Status, contentVersion: z.string().nullable() })) });
-const Versions = z.partialRecord(PathEnum, z.string().nullable());
-const Opt = z.object({ path: PathEnum.optional(), expectedVersions: Versions.optional() });
+const FilePath = z.string().min(1).describe("guide.status 返回的自带技能文件路径");
+const FileInfo = z.object({ path: FilePath, status: Status, contentVersion: z.string().nullable(), error: z.string().nullable() });
+const SkillInfo = z.object({
+  name: z.string(),
+  title: z.string(),
+  description: z.string(),
+  directory: z.string(),
+  status: Status,
+  owned: z.boolean(),
+  collision: z.boolean(),
+  error: z.string().nullable(),
+});
+const StatusDto = z.object({ version: z.string(), readOnly: z.boolean(), overall: Status, skills: z.array(SkillInfo), files: z.array(FileInfo) });
+const Versions = z.record(FilePath, z.string().nullable());
+const Opt = z.object({ path: FilePath.optional(), expectedVersions: Versions.optional() });
 
 export const guideCapabilityDescriptors = {
   status: descriptor({
@@ -34,8 +44,8 @@ export const guideCapabilityDescriptors = {
     ...publicTool,
     scope: "read",
     risk: "high",
-    input: z.object({ path: PathEnum }),
-    output: z.object({ path: PathEnum, current: z.string().nullable(), builtin: z.string(), status: Status, contentVersion: z.string().nullable() }),
+    input: z.object({ path: FilePath }),
+    output: FileInfo.extend({ current: z.string().nullable(), builtin: z.string().nullable(), binary: z.boolean() }),
   }),
   check: descriptor({
     name: "guide.check",
@@ -65,7 +75,7 @@ export const guideCapabilityDescriptors = {
     scope: "write",
     risk: "high",
     ...durableExternal,
-    input: Opt,
+    input: Opt.extend({ skill: z.string().min(1).optional().describe("按名称恢复整套技能，同名自建目录需要明确选择整套恢复") }),
     output: StatusDto.extend({ backupId: z.string().nullable() }),
   }),
   backupsList: descriptor({
@@ -75,7 +85,7 @@ export const guideCapabilityDescriptors = {
     ...publicTool,
     scope: "read",
     input: z.object({}),
-    output: z.array(z.object({ id: z.string(), files: z.array(PathEnum) })),
+    output: z.array(z.object({ id: z.string(), files: z.array(FilePath) })),
   }),
   backupsRestore: descriptor({
     name: "guide.backups.restore",
@@ -90,13 +100,11 @@ export const guideCapabilityDescriptors = {
   }),
 };
 
-/** Agent 指南维护（plugins §4）。自动补写 / 升级由宿主在所有插件启用之后调用 `maintain()`（指南里的能力表取决于完整的注册表）。 */
-export function apply(_ctx: Context, api: HuhuApi, opts: { version: string; capabilities(): GuideCapability[] }): GuideService {
+export function apply(_ctx: Context, api: HuhuApi, version: string): GuideService {
   const svc = new GuideService({
     files: api.vault.files,
     operations: new OperationLog(api.vault.files, path.join(api.vault.stateDir, "operations")),
-    version: opts.version,
-    capabilities: opts.capabilities,
+    version,
   });
   api.provide("agent-guide", svc);
   const versions = (c: CapabilityContext, expected: GuideVersions | undefined) => {
@@ -108,11 +116,11 @@ export function apply(_ctx: Context, api: HuhuApi, opts: { version: string; capa
   api.defineCapability(
     bindCapability(guideCapabilityDescriptors.check, (c) => {
       if (!isWorkbenchCaller(c.caller)) api.vault.files.assertWritable();
-      return svc.check();
+      return svc.check(isWorkbenchCaller(c.caller));
     }),
   );
   api.defineCapability(bindCapability(guideCapabilityDescriptors.preserve, (c, i) => svc.preserve(i.path, versions(c, i.expectedVersions))));
-  api.defineCapability(bindCapability(guideCapabilityDescriptors.restoreBuiltin, (c, i) => svc.restoreBuiltin(i.path, versions(c, i.expectedVersions))));
+  api.defineCapability(bindCapability(guideCapabilityDescriptors.restoreBuiltin, (c, i) => svc.restoreBuiltin(i.path, versions(c, i.expectedVersions), i.skill)));
   api.defineCapability(bindCapability(guideCapabilityDescriptors.backupsList, () => svc.backups()));
   api.defineCapability(bindCapability(guideCapabilityDescriptors.backupsRestore, (c, i) => svc.restoreBackup(i.id, versions(c, i.expectedVersions))));
   return svc;

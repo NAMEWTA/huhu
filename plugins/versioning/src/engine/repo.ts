@@ -32,10 +32,9 @@ export function allowToolPath(rel: string): boolean {
   return !protectedKindOf(rel) && !rel.split("/").some((part) => part.startsWith(CREATION_STAGE_PREFIX));
 }
 
-export function assertToolPath(root: string, value: string, allowGuide = false): string {
+export function assertToolPath(root: string, value: string, allowBundledFile?: (path: string) => boolean): string {
   const rel = normalizeRelPath(value);
-  const guideRoot = ".agents/skills/huhu/";
-  if (!allowToolPath(rel) && !(allowGuide && rel.startsWith(guideRoot) && allowToolPath(rel.slice(guideRoot.length)))) throw errors.permissionDenied(rel);
+  if (!allowToolPath(rel) && !allowBundledFile?.(rel)) throw errors.permissionDenied(rel);
   const parts = rel.split("/");
   for (let i = 1; i <= parts.length; i++) {
     const prefix = parts.slice(0, i).join("/");

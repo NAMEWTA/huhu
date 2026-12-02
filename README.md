@@ -73,6 +73,7 @@ pnpm dev
 | [`apps/`](apps/) | Electron 桌面端及 Web 入口、Engine 与 CLI。 |
 | [`packages/`](packages/) | 共享契约、Vault、Kernel、编辑器、UI、工作台与 Herdr 客户端。 |
 | [`plugins/`](plugins/) | 知识库、任务、自动化、SSH、账本等内置模块。 |
+| [`skills/`](skills/) | 随应用分发的 Agent 技能，包含 CLI / MCP 操作指南和带可运行示例的插件开发指南。 |
 | [`native/`](native/) | Linux 原生 PTY 辅助程序。 |
 | [`vendor/`](vendor/) | 保留来源和许可的上游源码。 |
 | [`docs/`](docs/) | MCP 接入与上游来源文档。 |

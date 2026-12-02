@@ -195,7 +195,7 @@ test("打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell
   }
 });
 
-test("打包后：随包命令行 huhu --version 与应用版本一致，huhu call vault.info 返回 ok", async () => {
+test("打包后：CLI 版本、离线操作手册、Vault 自带技能与 vault.info", async () => {
   const s = await start();
   try {
     // 随包命令行的位置：Windows / Linux 在可执行文件旁的 resources/bin；macOS 在 HUHU.app/Contents/Resources/bin
@@ -207,6 +207,12 @@ test("打包后：随包命令行 huhu --version 与应用版本一致，huhu ca
     const info = await s.page.evaluate(() => window.huhuHost.appInfo());
     const version = run(["--version"]).trim();
     expect(version).toBe(info.version);
+    const manual = run(["--skill"]);
+    for (const rel of ["huhu-guide/SKILL.md", "huhu-guide/references/cli.md", "huhu-guide/references/mcp.md", "huhu-dev/agents/openai.yaml", "huhu-dev/assets/meeting-inbox/main.mjs"]) {
+      const asset = readFileSync(path.join(resources, "skills", rel));
+      expect(readFileSync(path.join(s.vault, ".agents/skills", rel))).toEqual(asset);
+      if (rel.startsWith("huhu-guide/")) expect(manual).toContain(asset.toString("utf8"));
+    }
     expect((await s.call("gateway.update", { capability: "vault.info", exposed: true })).ok).toBe(true);
     const out = run(["call", "vault.info", "--vault", process.platform === "win32" ? `"${s.vault}"` : s.vault, "--json"]);
     expect(JSON.parse(out).ok).toBe(true);

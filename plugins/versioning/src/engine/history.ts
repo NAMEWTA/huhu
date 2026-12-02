@@ -1,8 +1,9 @@
+import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
-import { normalizeRelPath, type VaultFiles } from "@huhu/vault";
+import { normalizeRelPath, protectedKindOf, type VaultFiles } from "@huhu/vault";
 import { ManagedHistory, type ResolveManagedHistory } from "./managed-history.js";
 import { purgeShadowHistory } from "./shadow-cleanup.js";
 import { GitRunner } from "./git.js";
@@ -22,7 +23,7 @@ export interface HistoryEntry {
 export const HISTORY_MAX_BYTES = 10 * 1024 * 1024;
 const TEXT = /\.(md|txt|json|ya?ml|csv|ndjson)$/i;
 const SKIP_PREFIX = [".huhu/"];
-export const historyPathSupported = (rel: string) => TEXT.test(rel) && !SKIP_PREFIX.some((prefix) => rel.startsWith(prefix));
+const historyPathSupported = (rel: string) => TEXT.test(rel) && !SKIP_PREFIX.some((prefix) => rel.startsWith(prefix));
 
 /** 文件历史：`.huhu/history/git` shadow 仓库，与用户自己的 Git 互不影响。 */
 export class FileHistory {
@@ -38,6 +39,7 @@ export class FileHistory {
     private readonly now: () => Date = () => new Date(),
     private readonly resolveManaged: ResolveManagedHistory = () => undefined,
     private readonly permitsContent: (path: string, bytes: Uint8Array) => boolean = () => true,
+    private readonly isBundledText: (rel: string) => boolean = () => false,
   ) {
     this.managed = new ManagedHistory(files, now);
     const dir = path.join(files.root, ".huhu", "history", "git");
@@ -69,8 +71,12 @@ export class FileHistory {
     return this.ready;
   }
 
+  supportsPath(rel: string): boolean {
+    return protectedKindOf(rel) === "agents" ? this.isBundledText(rel) : historyPathSupported(rel);
+  }
+
   recordable(rel: string): boolean {
-    if (!historyPathSupported(rel)) return false;
+    if (!this.supportsPath(rel)) return false;
     try {
       const file = statSync(this.files.abs(rel));
       return file.isFile() && file.size <= HISTORY_MAX_BYTES;
@@ -239,6 +245,7 @@ export class FileHistory {
   }
 
   canRecord(path: string, bytes: Uint8Array) {
+    if (protectedKindOf(path) === "agents" && (!this.isBundledText(path) || bytes.includes(0) || !isUtf8(bytes))) return false;
     const governed = this.resolveManaged(path);
     if ((governed ? governed.blocked : this.forgottenPaths.has(path)) || !this.permitsContent(path, bytes)) return false;
     return ![...this.redactions].some(({ sources, sensitive }) => sources.has(path) && sensitive(Buffer.from(bytes).toString("utf8")));

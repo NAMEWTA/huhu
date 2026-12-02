@@ -4,7 +4,7 @@ import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
 import { normalizeRelPath, readAsset, versionOf, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
-import { HISTORY_MAX_BYTES, historyPathSupported, type FileHistory } from "./history.js";
+import { HISTORY_MAX_BYTES, type FileHistory } from "./history.js";
 
 const revision = z.strictObject({
   id: z.uuidv4(),
@@ -51,7 +51,7 @@ export class PendingHistory {
     const id = randomUUID();
     try {
       const file = normalizeRelPath(rel);
-      if (!historyPathSupported(file)) return;
+      if (!this.history.supportsPath(file)) return;
       const stat = statSync(this.files.abs(file), { throwIfNoEntry: false });
       if (saved === undefined && (!stat?.isFile() || stat.size > HISTORY_MAX_BYTES)) return;
       const bytes = saved === undefined ? readAsset(this.files.root, file, 0, HISTORY_MAX_BYTES, undefined, HISTORY_MAX_BYTES).bytes : Buffer.from(saved);
@@ -146,7 +146,7 @@ export class PendingHistory {
       try {
         const recovered = journal.parse(JSON.parse(readFileSync(this.files.abs(`${this.directory}/${name}`), "utf8")));
         const rel = normalizeRelPath(recovered.path);
-        if (!historyPathSupported(rel) || name !== `${pathKey(rel)}.json`) throw new Error("Invalid history journal identity");
+        if (!this.history.supportsPath(rel) || name !== `${pathKey(rel)}.json`) throw new Error("Invalid history journal identity");
         const rows = recovered.rows.filter(({ bytes }) => this.history.canRecord(rel, Buffer.from(bytes, "base64")));
         if (rows.length !== recovered.rows.length) this.persist(rel, rows);
         if (!rows.length) continue;

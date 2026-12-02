@@ -6,6 +6,7 @@
     ".": {
       "entry": [
         "scripts/*.mjs",
+        "skills/*/assets/**/*.mjs",
         "native/agent-pty/tests/*.cjs",
         "tests/fixtures/*.cjs",
         "tests/e2e/*.spec.ts",
@@ -24,10 +25,10 @@
     },
     "apps/desktop": {
       "ignoreDependencies": ["@napi-rs/keyring", "@parcel/watcher", "imapflow", "koffi", "nodemailer", "ssh2"],
-      "entry": ["scripts/before-pack.cjs", "src/index.ts"]
+      "entry": ["scripts/before-pack.cjs", "scripts/after-pack.cjs", "src/index.ts"]
     },
     "apps/cli": {
-      "entry": ["src/bin.ts"],
+      "entry": ["src/bin.ts", "scripts/bundle-skills.ts"],
       "ignoreDependencies": ["tsx"]
     },
     "plugins/homecli": {

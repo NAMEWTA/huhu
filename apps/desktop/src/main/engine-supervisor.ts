@@ -193,6 +193,7 @@ export class EngineSupervisor {
         ...inheritedEnv,
         ...(mailGoogleClientSecret && { HUHU_MAIL_GOOGLE_CLIENT_SECRET: mailGoogleClientSecret }),
         HUHU_EXAMPLES_DIR: examplesDir(),
+        ...(app.isPackaged && { HUHU_BUNDLED_SKILLS_DIR: path.join(process.resourcesPath, "skills") }),
         HUHU_WEB_ASSETS_DIR: path.join(import.meta.dirname, "../web"),
         HUHU_DESKTOP_USER_DATA: app.getPath("userData"),
         HUHU_KNOWLEDGE_VECTOR_RESOURCES: app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), "resources"),

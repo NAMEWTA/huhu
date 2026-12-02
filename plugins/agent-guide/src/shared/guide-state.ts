@@ -1,4 +1,4 @@
-import type { GuidePath } from "./guide-files.js";
+import type { SkillInfo } from "./bundled-skills.js";
 
 /** 单个文件的状态（plugins §4）。disabled 由界面在插件停用时显示，引擎只在启用时回答。 */
 export type FileStatus = "current" | "missing" | "outdated" | "conflict" | "preserved" | "needs-check" | "error";
@@ -20,10 +20,10 @@ export interface FileFacts {
 export function judgeFile(f: FileFacts): FileStatus {
   if (f.error) return "error";
   if (f.current === null) return "missing";
-  if (f.current === f.builtin) return "current";
   if (f.needsCheck) return "needs-check";
-  if (f.baseline !== null && f.current === f.baseline) return "outdated";
+  if (f.current === f.builtin) return "current";
   if (f.preserved) return "preserved";
+  if (f.baseline !== null && f.current === f.baseline) return "outdated";
   return "conflict";
 }
 
@@ -34,9 +34,25 @@ export function overall(statuses: readonly FileStatus[]): FileStatus {
 }
 
 export interface GuideStateFile {
+  installed: Record<string, boolean>;
   /** 每个文件上一次由 HUHU 写入的内容哈希。 */
-  baseline: Partial<Record<GuidePath, string>>;
-  preserved: Partial<Record<GuidePath, boolean>>;
-  needsCheck: Partial<Record<GuidePath, boolean>>;
+  baseline: Partial<Record<string, string>>;
+  preserved: Partial<Record<string, boolean>>;
+  needsCheck: Partial<Record<string, boolean>>;
 }
-export const emptyState = (): GuideStateFile => ({ baseline: {}, preserved: {}, needsCheck: {} });
+export const emptyState = (): GuideStateFile => ({ installed: {}, baseline: {}, preserved: {}, needsCheck: {} });
+
+export interface GuideFileInfo {
+  path: string;
+  status: FileStatus;
+  contentVersion: string | null;
+  error: string | null;
+}
+export interface GuideStatusDto {
+  version: string;
+  readOnly: boolean;
+  overall: FileStatus;
+  skills: (SkillInfo & { status: FileStatus; owned: boolean; collision: boolean; error: string | null })[];
+  files: GuideFileInfo[];
+}
+export type GuideView = GuideFileInfo & { current: string | null; builtin: string | null; binary: boolean };

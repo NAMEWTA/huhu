@@ -589,7 +589,7 @@ async function launchBare(): Promise<{ app: ElectronApplication; pick(...paths: 
   };
 }
 
-test("ACC-WB-01 打开含 3 篇 Markdown 的普通文件夹：新增 .huhu/vault.json 与 Agent 指南三份文件，3 篇笔记字节与 mtime 不变", async () => {
+test("ACC-WB-01 打开含 3 篇 Markdown 的普通文件夹：新增 .huhu/vault.json 与两个自带 Agent 技能，3 篇笔记字节与 mtime 不变", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-wb01-"));
   const names = ["一.md", "二.md", "三.md"];
   const raw = new Map<string, Buffer>();
@@ -610,7 +610,9 @@ test("ACC-WB-01 打开含 3 篇 Markdown 的普通文件夹：新增 .huhu/vault
     await page.getByRole("button", { name: "知识库" }).first().click();
     await expect(treeFileRows(page)).toHaveCount(3);
     expect(existsSync(path.join(dir, ".huhu/vault.json"))).toBe(true);
-    await expect.poll(() => (existsSync(path.join(dir, ".agents/skills/huhu")) ? readdirSync(path.join(dir, ".agents/skills/huhu"), { recursive: true }).filter((f) => String(f).endsWith(".md")).length : 0)).toBeGreaterThanOrEqual(3);
+    for (const rel of ["huhu-guide/SKILL.md", "huhu-guide/references/mcp.md", "huhu-dev/SKILL.md", "huhu-dev/assets/meeting-inbox/main.mjs"]) {
+      await expect.poll(() => existsSync(path.join(dir, ".agents/skills", rel))).toBe(true);
+    }
     await page.waitForTimeout(1500);
     for (const n of names) {
       expect(readFileSync(path.join(dir, n)).equals(raw.get(n)!)).toBe(true);
