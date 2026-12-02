@@ -1,6 +1,6 @@
 import type { TaskDto } from "@huhu/contracts";
 import { describe, expect, test } from "vitest";
-import { groupByDue, monthGrid, shiftMonth } from "../src/shared/calendar.js";
+import { projectCalendar, monthGrid, shiftMonth } from "../src/shared/calendar.js";
 import { DEFAULT_FOLDER_COLOR, folderColorHex, parseFolderHex } from "../src/shared/folder-look.js";
 import { buildCandidates, scorePath, searchCandidates } from "../src/shared/references.js";
 import { matchesQuery } from "../src/shared/search.js";
@@ -19,10 +19,16 @@ describe("月历", () => {
     expect(g[0]?.[6]).toEqual({ date: "2026-11-01", inMonth: true });
     expect(g.flat().filter((c) => c.inMonth)).toHaveLength(30);
   });
-  test("月份加减跨年；按 due 投影，无截止日的不出现", () => {
+  test("月份加减跨年，按自身截止及工作台时区内的完成日投影", () => {
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
-    const m = groupByDue([{ due: "2026-11-10" }, { due: null }, { due: "2026-11-10" }]);
+    const both = { due: "2026-11-10", completedAt: "2026-11-09T18:00:00Z" };
+    const all = [both, { due: null, completedAt: null, effectiveDue: "2026-11-10" }, { due: "2026-11-10", completedAt: null }];
+    const m = projectCalendar(all, "Asia/Taipei");
+    expect(m.get("2026-11-10")?.[0]).toEqual({ task: both, due: true, completed: true });
+    const utc = projectCalendar(all, "UTC");
+    expect(utc.get("2026-11-09")).toEqual([{ task: both, due: false, completed: true }]);
+    expect(utc.get("2026-11-10")?.[0]).toEqual({ task: both, due: true, completed: false });
     expect(m.get("2026-11-10")).toHaveLength(2);
     expect(m.size).toBe(1);
   });

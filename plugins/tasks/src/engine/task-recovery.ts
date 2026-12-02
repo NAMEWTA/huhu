@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
-import { versionOf, type SemanticRepository, type VaultFiles } from "@huhu/vault";
+import { parseFrontmatter, versionOf, type Entity, type OpRecord, type SemanticRepository, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
-import { isId, TaskDeletionOutcome, TaskFolderDeletePreviewResult } from "@huhu/contracts";
+import { HuhuError, isId, TaskDeletionOutcome, TaskFolderDeletePreviewResult } from "@huhu/contracts";
 import { TASK_FOLDERS_PATH } from "./folders.js";
 
 const directory = ".huhu/tasks/deletions";
@@ -26,12 +26,14 @@ const Record = z.strictObject({
   items: z.array(item),
   relatedIds: z.array(z.string()),
   recoveryProblem: z.string().optional(),
+  folderConflictReason: z.string().optional(),
 });
 export type TaskDeleteRecord = z.infer<typeof Record>;
 export type TaskDeleteItem = z.infer<typeof item>;
 
 export const TASK_MUTATION_PREFIX = "tasks-mutation-";
 export const TASK_RECOVERY_PROBLEM = "任务相关的写入或删除正在恢复，派发已暂停";
+export const TASK_ORDER_RECOVERY_PROBLEM = "排序或移动待恢复，列表沿用原位置，派发已暂停";
 
 export class TaskRecovery {
   constructor(
@@ -70,8 +72,10 @@ export class TaskRecovery {
   }
 
   /** A prepared or ambiguous operation is authoritative even after an Engine restart. */
-  frozen(): { ids: Set<string>; all: boolean } {
+  frozen() {
     const ids = new Set<string>();
+    const orderOperations: OpRecord[] = [];
+    const orderRecoveryIds = new Set<string>();
     try {
       for (const { record } of this.list()) {
         if (record.recoveryProblem || record.items.some(({ phase, result, cleaned }) => phase === "attempting" || result?.status === "uncertain" || (result?.status === "removed" && !cleaned))) {
@@ -81,16 +85,36 @@ export class TaskRecovery {
       }
       for (const operation of this.repo.operations.list(TASK_MUTATION_PREFIX)) {
         if (operation.state === "committed" || operation.state === "rolled_back") continue;
+        const order = operation.kind === "tasks-batch-reorder" || operation.kind === "tasks-batch-move";
+        if (order) orderOperations.push(operation);
         for (const step of operation.steps) {
           if (step.path === TASK_FOLDERS_PATH) continue;
-          if (typeof step.entityId !== "string" || !isId(step.entityId, "task")) return { ids, all: true };
+          if (typeof step.entityId !== "string" || !isId(step.entityId, "task")) return { ids, all: true, orderOperations, orderRecoveryIds };
           ids.add(step.entityId);
+          if (order && operation.state === "needs_attention") orderRecoveryIds.add(step.entityId);
         }
       }
-      return { ids, all: false };
+      return { ids, all: false, orderOperations, orderRecoveryIds };
     } catch {
       // A damaged receipt cannot establish which tasks are safe.
-      return { ids, all: true };
+      return { ids, all: true, orderOperations, orderRecoveryIds };
     }
+  }
+
+  /** Apply only the old placement to list rows. The live entity and graph remain authoritative. */
+  displayEntities(entities: Entity[], { orderOperations } = this.frozen()): Entity[] {
+    if (!orderOperations.length) return entities;
+    const byId = new Map(entities.map((entity) => [entity.id, entity]));
+    for (const operation of orderOperations) {
+      for (const step of operation.steps) {
+        const entity = step.entityId && byId.get(step.entityId);
+        if (!entity || !step.retained || entity.version === step.beforeVersion) continue;
+        const original = this.repo.operations.retainedOriginal(step);
+        if (!original) throw new HuhuError("WRITE_PARTIAL", "无法核对排序或移动前的位置，请查看待恢复操作", { details: { opId: operation.opId, taskId: entity.id } });
+        const { data } = parseFrontmatter(original.toString("utf8"));
+        byId.set(entity.id, { ...entity, data: { ...entity.data, folderId: data["folderId"] ?? null, order: data["order"] ?? 0 } });
+      }
+    }
+    return [...byId.values()];
   }
 }

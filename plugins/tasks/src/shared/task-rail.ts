@@ -1,6 +1,6 @@
+import type { TaskDto } from "@huhu/contracts";
 // Adapted from NextTodo apps/web/src/domain/rail.ts at 6d9f9316.
-import type { DependencyEdge as Edge, TaskGraphNode } from "./dependency-index.js";
-import type { TaskBoardSnapshot } from "./task-board.js";
+import type { DependencyEdge as Edge, DependencyIndex, TaskGraphNode } from "./dependency-index.js";
 import { edgesAmong } from "./task-graph.js";
 
 const ROW = 64;
@@ -26,10 +26,10 @@ const bend = (x0: number, x1: number, y0: number, y1: number) => `C${x0} ${y0 + 
  * of a task with several after it, branching off to each, and those into a task from tasks with one
  * after them, merging. Of sharing both ways, one, or neither, the layout with the fewest crossings
  * is taken, then the one with the fewest lanes. */
-export function railLayout(list: readonly TaskGraphNode[], board: TaskBoardSnapshot, max: number, row = folderRow) {
+export function railLayout(list: readonly (TaskGraphNode & { readiness: TaskDto["readiness"] })[], dependencies: DependencyIndex, max: number, row = folderRow) {
   const index = new Map(list.map((t, i) => [t.id, i]));
   if (!list.length) return null;
-  const edges = edgesAmong(board.index, new Set(index.keys()));
+  const edges = edgesAmong(dependencies, new Set(index.keys()));
   if (edges.some(([a, b]) => index.get(a)! >= index.get(b)!)) return null;
   const outs = new Map<string, number>();
   for (const [a] of edges) outs.set(a, (outs.get(a) ?? 0) + 1);
@@ -51,7 +51,7 @@ export function railLayout(list: readonly TaskGraphNode[], board: TaskBoardSnaps
       d += ` L${xl} ${v.top}`;
       if (xl !== xv) d += ` ${bend(xl, xv, v.top, v.mid - v.clear)}`;
       d += ` L${xv} ${v.mid}`;
-      return { key: `${a}>${b}`, d, live: board.byId.get(a)?.readiness === "ready" };
+      return { key: `${a}>${b}`, d, live: list[index.get(a)!]?.readiness === "ready" };
     })
     // Over the others where they share a lane.
     .sort((p, q) => Number(p.live) - Number(q.live));

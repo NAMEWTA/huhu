@@ -47,7 +47,7 @@ import { TaskFolders, type TaskFolderSnapshot } from "./folders.js";
 import { TaskDependencies, type DependencyEdit, type DependencySnapshot } from "./task-dependencies.js";
 import { WriteQueue } from "./write-queue.js";
 import { TaskBatch, taskStamp as iso } from "./task-batch.js";
-import { TaskRecovery, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
+import { TaskRecovery, TASK_ORDER_RECOVERY_PROBLEM, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
 import { retiredTemplatePath, TaskDeletion } from "./task-deletion.js";
 
 export interface TasksDeps {
@@ -169,7 +169,7 @@ function toDto(e: Entity, pathKind: TasksDeps["pathKind"], tree: TaskFolderSnaps
       nextGroup: null,
     } satisfies TaskDependencyProjection);
   const dispatchBlockers: string[] = [];
-  const recoveryProblem = graph.recovery.all || graph.recovery.ids.has(e.id) ? TASK_RECOVERY_PROBLEM : null;
+  const recoveryProblem = graph.recovery.orderRecoveryIds.has(e.id) ? TASK_ORDER_RECOVERY_PROBLEM : graph.recovery.all || graph.recovery.ids.has(e.id) ? TASK_RECOVERY_PROBLEM : null;
   if (recoveryProblem) dispatchBlockers.push(recoveryProblem);
   if (folderProblem) dispatchBlockers.push(folderProblem);
   if (d.status === "open" && projected.readiness !== "ready") dispatchBlockers.push(...projected.dependencyProblems, ...projected.waitingReasons);
@@ -286,8 +286,8 @@ export class TasksService {
   folderTree(): TaskFolderTree {
     const tree = this.folders.snapshot();
     return tree.list(
-      this.d.repo
-        .list("task")
+      this.dependencies
+        .listEntities()
         .filter(({ data }) => data["status"] === "open")
         .map(({ data }) => (data as unknown as TaskData).folderId ?? null),
     );
@@ -302,7 +302,8 @@ export class TasksService {
     const { folderId } = q;
     if (folderId !== undefined) tree.assertFolder(folderId);
     const folderRank = new Map<string | null, number>([[null, 0], ...tree.ordered.map(({ id }, index): [string, number] => [id, index + 1])]);
-    const tasks = graph.entities
+    const tasks = this.dependencies
+      .listEntities(graph)
       .map((entity) => this.project(entity, tree, graph))
       .filter((t) => folderId === undefined || tree.includes(folderId, t.folderId, q.includeDescendants ?? false))
       .filter((t) => inCategory(t, category, graph.board.today))

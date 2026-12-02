@@ -139,6 +139,18 @@ export class OperationLog {
       .map((f) => JSON.parse(readFileSync(path.join(this.dir, f), "utf8")) as OpRecord);
   }
 
+  /** Read the verified pre-operation bytes while an original entry is still retained. */
+  retainedOriginal(step: OpRecord["steps"][number]): Buffer | null {
+    if (!step.retained) return null;
+    const { dir, dirIdentity, originalIdentity } = step.retained;
+    const directory = this.entryPath(dir);
+    if (!ownsEntry(directory, dirIdentity)) return null;
+    const original = path.join(directory, "original");
+    if (!lstatSync(original, { throwIfNoEntry: false })?.isFile() || !ownsEntry(original, originalIdentity)) return null;
+    const bytes = readFileSync(original);
+    return versionOf(bytes) === step.beforeVersion ? bytes : null;
+  }
+
   /** 执行一个多文件操作。失败时回滚已完成步骤并抛 WRITE_PARTIAL（附 opId）。 */
   async run(opId: string, kind: string, steps: OpStep[], hooks: OperationHooks = {}): Promise<OpRecord> {
     this.files.assertWritable();

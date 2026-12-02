@@ -39,9 +39,15 @@ export class TaskReminderPlans {
     return { plans: row ? Store.parse(JSON.parse(row.bytes.toString("utf8"))) : [], version: row?.version ?? null };
   }
 
-  private async save(plans: TaskReminderPlan[], version: string | null, signal?: AbortSignal): Promise<void> {
-    signal?.throwIfAborted();
-    await this.files.write(file, Buffer.from(JSON.stringify(plans) + "\n"), { expectedVersion: version, ...(signal && { beforeCommit: () => signal.throwIfAborted() }) });
+  private async save(plans: TaskReminderPlan[], version: string | null, signal: AbortSignal, validate?: () => void): Promise<void> {
+    signal.throwIfAborted();
+    await this.files.write(file, Buffer.from(JSON.stringify(plans) + "\n"), {
+      expectedVersion: version,
+      beforeCommit: () => {
+        signal.throwIfAborted();
+        validate?.();
+      },
+    });
   }
 
   task(taskId: string) {
@@ -113,6 +119,16 @@ export class TaskReminderPlans {
     return plan ? this.summary(plan) : null;
   }
 
+  /** Confirm absence after expiry using the same lock as creation and the Engine clock. */
+  confirmCreation(planId: string, scheduledFor: string, signal: AbortSignal): Promise<PlanSummary | null> {
+    return this.rules.withRuleConfiguration(() => {
+      signal.throwIfAborted();
+      const plan = this.read(planId);
+      if (!plan && Date.parse(scheduledFor) > this.now().getTime()) throw errors.invalidInput("引擎尚未到原提醒时间，请稍后继续核对。");
+      return plan;
+    });
+  }
+
   async create({ taskId, scheduledFor, intentId, startPaused }: z.infer<typeof TaskReminderPlanInput>, signal: AbortSignal): Promise<PlanSummary> {
     const result = await this.rules.withRuleConfiguration(async () => {
       const { plans, version } = this.load();
@@ -124,18 +140,24 @@ export class TaskReminderPlans {
       }
       const task = this.task(taskId);
       if (!task || task.readOnly || task.status === "completed" || !this.deliveries()) throw errors.invalidInput("当前任务无法设置提醒");
-      const stamp = this.now().toISOString();
+      const now = this.now();
+      const instant = new Date(scheduledFor);
+      const assertFuture = (at: Date) => {
+        if (!startPaused && instant.getTime() <= at.getTime()) throw errors.invalidInput("请选择未来时刻。");
+      };
+      assertFuture(now);
+      const stamp = now.toISOString();
       const plan: TaskReminderPlan = {
         planId,
         revision: randomUUID(),
         taskId,
         title: `任务提醒：${task.title}`,
-        scheduledFor: new Date(scheduledFor).toISOString(),
+        scheduledFor: instant.toISOString(),
         intent: startPaused ? "paused" : "enabled",
         createdAt: stamp,
         updatedAt: stamp,
       };
-      await this.save([...plans, plan], version, signal);
+      await this.save([...plans, plan], version, signal, () => assertFuture(this.now()));
       this.changed(taskId);
       return this.summary(plan);
     });

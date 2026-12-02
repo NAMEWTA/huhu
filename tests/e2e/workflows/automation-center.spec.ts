@@ -1,4 +1,4 @@
-import { fillTime } from "../helpers/date-fields.js";
+import { fillDate, fillTime } from "../helpers/date-fields.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -930,6 +930,98 @@ test("任务解锁至自动派发仅受理一次", async () => {
       dispatches: [{ taskId: task.id, dispatchId: dispatch!.dispatchId, runId: dispatch!.runId, state: "accepted" }],
     });
     expect((await call<TaskDto>(page, "tasks.read", { id: task.id })).status).toBe("open");
+  } finally {
+    await close();
+  }
+});
+
+test("任务月历选日创建和统一提醒", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    await engineReady(page);
+    await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    const fixedNow = new Date("2099-04-10T04:00:00Z");
+    const today = "2099-04-10";
+    await page.clock.setFixedTime(fixedNow);
+    await page.reload();
+    await engineReady(page);
+    const historical = await call<TaskDto>(page, "tasks.create", { title: "今日截止并完成", due: today });
+    await call(page, "tasks.setStatus", { id: historical.id, expectedVersion: historical.version, status: "completed" });
+    // The Engine has its own clock. Pin the completed fixture to the renderer's calendar day.
+    const file = path.join(vault, historical.path);
+    const originalFile = readFileSync(file, "utf8");
+    const completedAt = new Date(fixedNow.getTime() - 60_000).toISOString();
+    const fixedFile = originalFile.replace(/^completedAt: .*$/m, `completedAt: "${completedAt}"`);
+    expect(fixedFile).not.toBe(originalFile);
+    writeFileSync(file, fixedFile);
+    expect(await call<TaskDto>(page, "tasks.read", { id: historical.id })).toMatchObject({ completedAt });
+
+    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+    await page.getByTestId("task-nav-calendar").click();
+    const active = page.locator('.tasks-views > [data-layer="active"]');
+    const calendar = active.getByTestId("task-calendar");
+    const day = active.getByTestId("calendar-day");
+    await expect(calendar.locator('[aria-current="date"]')).toHaveAttribute("data-date", today);
+    const both = day.locator(`[data-task-id="${historical.id}"]`);
+    await expect(both).toHaveCount(1);
+    await expect(both.locator("[data-calendar-mark]")).toHaveText(["● 截止", "✓ 完成"]);
+    await expect(calendar.locator(`[data-date="${today}"]`)).toHaveAccessibleName(`${today} 有截止 有完成`);
+
+    const initialMonth = await calendar.getByTestId("calendar-month").textContent();
+    await calendar.getByRole("button", { name: "下个月" }).click();
+    await expect(calendar.getByTestId("calendar-month")).not.toHaveText(initialMonth!);
+    const selected = calendar.locator('[data-date$="-04"]');
+    await selected.click();
+    const due = (await selected.getAttribute("data-date"))!;
+    expect(due.slice(0, 7)).not.toBe(today.slice(0, 7));
+    const title = "选日新建的两条提醒";
+    await active.getByTestId("task-quick-title").fill(title);
+    await active.getByTestId("task-quick-send").click();
+    const taskButton = day.getByRole("button", { name: `打开任务 ${title}` });
+    await expect(taskButton).toBeVisible();
+    const source = (await call<TaskDto[]>(page, "tasks.list", { query: title }))[0]!;
+    expect(source).toMatchObject({ title, due });
+    await taskButton.click();
+    const reminders = page.getByTestId("detail-reminders");
+    const scope = { source: { plugin: "tasks", object: { kind: "task", id: source.id } } };
+    const taskPlans = async () => (await call<{ plans: PlanSummary[] }>(page, "automations.plans.list", scope)).plans;
+    const initial = { wall: "2099-04-13T09:30", instant: "2099-04-13T01:30:00.000Z" };
+    const second = { wall: "2099-04-14T09:30", instant: "2099-04-14T01:30:00.000Z" };
+    const revised = { wall: "2099-04-15T09:30", instant: "2099-04-15T01:30:00.000Z" };
+    for (const { wall } of [initial, second]) {
+      await reminders.getByRole("button", { name: "添加提醒", exact: true }).click();
+      const add = page.getByRole("dialog", { name: "添加任务提醒" });
+      await fillDate(add, wall);
+      await add.getByRole("button", { name: "保存提醒", exact: true }).click();
+      await expect(add).toBeHidden();
+    }
+    await expect.poll(async () => (await taskPlans()).length).toBe(2);
+    const plans = await taskPlans();
+    const original = plans.find(({ trigger }) => trigger.kind === "once" && trigger.scheduledFor === initial.instant)!;
+    const other = plans.find(({ trigger }) => trigger.kind === "once" && trigger.scheduledFor === second.instant)!;
+    expect(original.planId).not.toBe(other.planId);
+    const reminder = reminders.locator(`[data-plan-id="${original.planId}"]`);
+    await reminder.getByRole("button", { name: "改期", exact: true }).click();
+    const reschedule = page.getByRole("dialog", { name: "更改计划时间" });
+    await fillDate(reschedule, revised.wall);
+    await reschedule.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(reminder.locator("time")).toHaveAttribute("datetime", revised.instant);
+    const updated = await readPlan(page, original.planId);
+    expect(updated?.revision).not.toBe(original.revision);
+    await reminder.getByRole("button", { name: "暂停", exact: true }).click();
+    await expect(reminder).toContainText("已暂停");
+    const paused = await readPlan(page, original.planId);
+    expect(paused).toMatchObject({ planId: original.planId, intent: "paused", trigger: { kind: "once", scheduledFor: revised.instant } });
+    expect(paused?.revision).not.toBe(updated?.revision);
+    expect(await readPlan(page, other.planId)).toMatchObject({ revision: other.revision, trigger: { kind: "once", scheduledFor: second.instant } });
+    await reminder.getByRole("button", { name: /在中心管理/ }).click();
+    const detail = page.getByTestId("rule-detail");
+    await expect(detail).toContainText(`任务提醒：${title}`);
+    const schedule = detail.locator("section").filter({ has: page.getByRole("heading", { name: "何时执行", exact: true }) });
+    await expect(schedule.locator("p").first()).toHaveText("一次性 · 2099/4/15 09:30:00 (GMT+8)");
+    await expect(detail.getByText("未安排", { exact: true })).toBeVisible();
+    await expect(detail.getByRole("button", { name: "启用", exact: true })).toBeVisible();
+    expect(await readPlan(page, original.planId)).toMatchObject({ planId: original.planId, revision: paused!.revision });
   } finally {
     await close();
   }

@@ -655,6 +655,49 @@ test("提醒任务创建后落盘失败，重启只读回原任务和已发通�
   expect(await invoke(reopened.engine, "notifications.list", {})).toEqual([expect.objectContaining({ title: "保留确认身份" })]);
 });
 
+test("启用提醒由引擎拒绝过去和恰好到期的时刻，已落盘原意图在到期后仍可读回", async () => {
+  const { engine } = await start();
+  const task = await createTask(engine, "按引擎时钟校验的提醒");
+  const create = vi.spyOn(TaskReminderPlans.prototype, "create");
+  for (const scheduledFor of [at("00:59:59").toISOString(), fixture.now.toISOString()]) {
+    const intentId = randomUUID();
+    expect(await call(engine, "automations.plans.createTaskReminder", { taskId: task.id, scheduledFor, intentId }, false, intentId)).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT", message: "请选择未来时刻。" },
+    });
+  }
+  const atCommit = at("01:05:00");
+  const originalWrite = VaultFiles.prototype.write;
+  const delayed = vi.spyOn(VaultFiles.prototype, "write").mockImplementation(function (this: VaultFiles, file, bytes, options) {
+    if (file === "automations/task-reminder-plans.json") fixture.now = atCommit;
+    return originalWrite.call(this, file, bytes, options);
+  });
+  try {
+    const intentId = randomUUID();
+    expect(await call(engine, "automations.plans.createTaskReminder", { taskId: task.id, scheduledFor: atCommit.toISOString(), intentId }, false, intentId)).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT", message: "请选择未来时刻。" },
+    });
+    expect(await invoke(engine, "automations.plans.read", { planId: `task-reminder-${intentId}` })).toBeNull();
+  } finally {
+    delayed.mockRestore();
+  }
+  const scheduledFor = at("01:15:00").toISOString();
+  const missing = { planId: `task-reminder-${randomUUID()}`, taskReminderScheduledFor: scheduledFor };
+  expect(await call(engine, "automations.plans.read", missing)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  const intentId = randomUUID();
+  const input = { taskId: task.id, scheduledFor, intentId };
+  const saved = await call<PlanSummary>(engine, "automations.plans.createTaskReminder", input, false, intentId);
+  expect(saved).toMatchObject({ ok: true, data: { nextAt: scheduledFor, intent: "enabled" } });
+  fixture.now = at("01:16:00");
+  const reminderPlans = create.mock.contexts.at(-1);
+  if (!(reminderPlans instanceof TaskReminderPlans)) throw new Error("未捕获提醒服务实例");
+  const plan = await reminderPlans.create(input, new AbortController().signal);
+  expect(plan).toMatchObject({ planId: saved.data.planId, revision: saved.data.revision });
+  expect(await call(engine, "automations.plans.read", { ...missing, planId: plan.planId })).toMatchObject({ ok: true, data: { planId: plan.planId, revision: plan.revision } });
+  expect(await call(engine, "automations.plans.read", missing)).toMatchObject({ ok: true, data: null });
+});
+
 test.each((["reschedule", "set-intent", "delete"] as const).flatMap((change) => (["selected", "claimed"] as const).map((point) => ({ change, point }))))("关联任务提醒在 $point 时 $change，旧排期不递送", async ({ change, point }) => {
   const { engine } = await start();
   const task = await createTask(engine, "关联提醒的原任务");
@@ -683,8 +726,8 @@ test.each((["reschedule", "set-intent", "delete"] as const).flatMap((change) => 
     queued.resolve();
     return pending;
   });
+  const tick = vi.spyOn(TaskReminderPlans.prototype, "tick");
   const scheduledFor = at("01:15:00").toISOString();
-  fixture.now = at("01:15:00");
   const intentId = randomUUID();
   const { data: original } = await call<PlanSummary>(
     engine,
@@ -699,6 +742,11 @@ test.each((["reschedule", "set-intent", "delete"] as const).flatMap((change) => 
   );
   try {
     expect(original).toMatchObject({ intent: "enabled", nextAt: scheduledFor });
+    const reminderPlans = tick.mock.contexts.at(-1);
+    if (!(reminderPlans instanceof TaskReminderPlans)) throw new Error("未捕获提醒服务实例");
+    await reminderPlans.tick();
+    fixture.now = at("01:15:00");
+    void reminderPlans.tick();
     const candidate = await selected.promise;
     expect(candidate).toMatchObject({ planId: original.planId, revision: original.revision, taskId: task.id, scheduledFor });
     const ref = { planId: original.planId, expectedRevision: original.revision, intentId: randomUUID() };

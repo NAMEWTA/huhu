@@ -90,7 +90,7 @@ export const planDescriptors = {
     ...workbench,
     name: "automations.plans.read",
     scope: "read",
-    input: PlanRefSchema.pick({ planId: true }),
+    input: PlanRefSchema.pick({ planId: true }).extend({ taskReminderScheduledFor: z.iso.datetime().optional() }),
     output: PlanSummarySchema.nullable(),
     title: "查看计划",
     description: "按稳定身份查询一条计划。",
@@ -459,7 +459,11 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
     }),
   );
   api.defineCapability(
-    bindCapability(planDescriptors.read, async (context, { planId }) => {
+    bindCapability(planDescriptors.read, async (context, { planId, taskReminderScheduledFor }) => {
+      if (taskReminderScheduledFor !== undefined) {
+        if (!planId.startsWith("task-reminder-")) throw errors.invalidInput("只能核对任务提醒的创建结果");
+        return withAvailableSchedule(await deps.taskReminders.confirmCreation(planId, taskReminderScheduledFor, context.signal));
+      }
       const plan = await directory.read(planId, context.signal);
       return plan && visiblePlan(context.caller, plan);
     }),

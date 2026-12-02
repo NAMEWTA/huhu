@@ -135,9 +135,19 @@ test("菱形可达后续去重，截止同日优先自身，轨道和图只隐�
   const scene = buildGraphScene(board.index, new Set(["f"]));
   expect(scene.outside).toEqual(new Set(["x"]));
   expect(scene.edges).not.toContainEqual(["a", "d"]);
-  const rail = railLayout(topologicalFolderTasks(board.index, tasks.slice(0, 4)), board, 5);
+  const rail = railLayout(
+    topologicalFolderTasks(board.index, tasks.slice(0, 4)).map((task) => ({ ...task, readiness: board.byId.get(task.id)!.readiness })),
+    board.index,
+    5,
+  );
   expect(rail?.paths).toHaveLength(4);
-  expect(railLayout(tasks.slice(0, 4), board, 0)).toBeNull();
+  expect(
+    railLayout(
+      tasks.slice(0, 4).map((task) => ({ ...task, readiness: board.byId.get(task.id)!.readiness })),
+      board.index,
+      0,
+    ),
+  ).toBeNull();
 });
 
 test("环路径、悬空前置、损坏前置及其后续关闭可做准入", () => {

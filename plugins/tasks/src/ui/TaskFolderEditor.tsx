@@ -8,7 +8,7 @@ import { folderScope } from "../shared/folders.js";
 type Folder = TaskFolderTree["folders"][number];
 export type FolderEdit = { mode: "create"; parentId: string | null } | { mode: "edit" | "move"; folder: Folder };
 
-export function FolderOptions({ folders }: { folders: Folder[] }) {
+export function FolderOptions({ folders }: { folders: readonly Folder[] }) {
   return (
     <>
       <option value="">根目录</option>
@@ -21,13 +21,14 @@ export function FolderOptions({ folders }: { folders: Folder[] }) {
   );
 }
 
-export function TaskFolderEditor({ edit, tree, onClose, onSaved }: { edit: FolderEdit; tree: TaskFolderTree; onClose(): void; onSaved(id: string): void }) {
+export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved }: { edit: FolderEdit; open: boolean; tree: TaskFolderTree; onClose(): void; onClosed(): void; onSaved(id: string): void }) {
   const engine = useEngine();
   const treeVersion = useRef(tree.treeVersion).current;
   const folder = edit.mode === "create" ? undefined : edit.folder;
   const [parentId, setParent] = useState<string | null>(edit.mode === "create" ? edit.parentId : edit.folder.parentId);
   const [color, setColor] = useState(folder?.color?.startsWith("#") ? "custom" : (folder?.color ?? ""));
   const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
   const [error, setError] = useState("");
   const intent = useRef<{ input: string; key: string } | null>(null);
   const nameId = useId();
@@ -38,19 +39,25 @@ export function TaskFolderEditor({ edit, tree, onClose, onSaved }: { edit: Folde
   const iconId = useId();
   const blocked = edit.mode === "move" ? folderScope(tree.folders, edit.folder.id, true) : undefined;
   const parents = tree.folders.filter(({ id }) => !blocked?.has(id));
+  const duplicate = (name: string) => tree.folders.some((entry) => entry.id !== folder?.id && entry.parentId === parentId && entry.name === name.trim());
   const peers = tree.folders.filter((entry) => entry.id !== folder?.id && entry.parentId === parentId);
   const title = edit.mode === "create" ? "新建分类" : edit.mode === "edit" ? "编辑分类" : "移动分类";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (!open || writing.current) return;
     const data = new FormData(event.currentTarget);
     const details = { name: String(data.get("name") ?? ""), color: color === "custom" ? String(data.get("customColor") ?? "") : color || null, icon: String(data.get("icon") ?? "") || null };
+    if (duplicate(edit.mode === "move" ? edit.folder.name : details.name)) {
+      setError("目标分类已有同名子分类。");
+      return;
+    }
     const placement = { beforeId: String(data.get("before") ?? "") || null };
     const preconditions = folder ? { id: folder.id, expectedVersion: folder.version, expectedTreeVersion: treeVersion } : { expectedTreeVersion: treeVersion };
     const input = edit.mode === "create" ? { ...preconditions, parentId, ...details, placement } : edit.mode === "edit" ? { ...preconditions, patch: details } : { ...preconditions, parentId, placement };
     const encoded = JSON.stringify(input);
     if (intent.current?.input !== encoded) intent.current = { input: encoded, key: createRequestId() };
+    writing.current = true;
     setError("");
     setBusy(true);
     try {
@@ -59,14 +66,17 @@ export function TaskFolderEditor({ edit, tree, onClose, onSaved }: { edit: Folde
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
+      writing.current = false;
       setBusy(false);
     }
   }
 
   return (
     <FormDialog
-      open
+      open={open}
+      onClosed={onClosed}
       title={title}
+      busy={busy}
       onClose={onClose}
       onSubmit={(event) => void submit(event)}
       actions={(form) => (

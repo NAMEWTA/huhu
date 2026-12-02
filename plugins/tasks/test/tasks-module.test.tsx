@@ -1,0 +1,1160 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
+import { filterStorageKey } from "../src/ui/device-prefs.js";
+import { deferred, makeTask } from "./ui-task-fixture.js";
+
+const fixture = vi.hoisted(() => ({
+  zone: { zone: "Asia/Taipei" as string | null, lastKnownZone: "Asia/Taipei" as string | null, error: null as Error | null, retry: vi.fn() },
+  engine: { vaultId: "vault", call: vi.fn() },
+  cache: { invalidateQueries: vi.fn(), getQueryData: vi.fn(), getQueryState: vi.fn(), setQueryData: vi.fn() },
+  tasks: [] as TaskDto[],
+  listError: null as Error | null,
+  readOnly: false,
+  tree: undefined as TaskFolderTree | undefined,
+  deletions: [] as unknown[],
+  deletionPreview: undefined as unknown,
+  refetch: vi.fn(),
+  width: 1280,
+}));
+
+const MockCapabilityError = vi.hoisted(
+  () =>
+    class extends Error {
+      constructor(
+        readonly code: string,
+        message: string,
+        readonly details?: Record<string, unknown>,
+      ) {
+        super(message);
+      }
+    },
+);
+
+vi.mock("../../../packages/workbench/src/engine-client/react.js", () => ({ useEngine: () => fixture.engine }));
+vi.mock("@huhu/workbench", async () => ({
+  SystemDeleteDialog: (await import("../../../packages/workbench/src/resources/SystemDeleteDialog.js")).SystemDeleteDialog,
+  host: () => undefined,
+  CapabilityError: MockCapabilityError,
+  onOpenTaskRequest: () => () => undefined,
+  queryKey: (...args: unknown[]) => args,
+  createRequestId: () => "intent",
+  useCapability: (capability: string) => ({
+    data:
+      capability === "tasks.list"
+        ? fixture.tasks
+        : capability === "vault.info"
+          ? { name: "库", readOnly: fixture.readOnly }
+          : capability === "tasks.folders.list"
+            ? fixture.tree
+            : capability === "tasks.deletions.list"
+              ? fixture.deletions
+              : capability === "tasks.folders.deletePreview"
+                ? fixture.deletionPreview
+                : undefined,
+    isLoading: false,
+    error: capability === "tasks.list" ? fixture.listError : null,
+    refetch: fixture.refetch,
+  }),
+  useEngine: () => fixture.engine,
+  useQueryClient: () => fixture.cache,
+  registerFlusher: () => () => undefined,
+  useWorkbenchTimeZone: () => fixture.zone,
+  WorkbenchTimeZoneStatus: ({ status }: { status: { error: Error | null; retry(): void } }) =>
+    status.error ? (
+      <div data-testid="zone-status">
+        <p role="alert">{status.error.message}</p>
+        <button onClick={() => status.retry()}>重试</button>
+      </div>
+    ) : null,
+}));
+vi.mock("../src/ui/TaskReminderPlans.js", () => ({ TaskReminderPlans: () => null }));
+vi.mock("../src/ui/TaskGraphView.js", () => ({
+  default: (props: { folderId: string | null; across: boolean; selectedId: string | null; surfaceActive: boolean; onOpen(task: TaskDto): void }) => (
+    <div data-testid="graph-stub" data-folder={String(props.folderId)} data-across={String(props.across)} data-selected={String(props.selectedId)} data-surface-active={String(props.surfaceActive)}>
+      <button data-testid="graph-node" data-task-id={fixture.tasks[0]?.id} onClick={() => props.onOpen(fixture.tasks[0]!)} />
+    </div>
+  ),
+}));
+vi.mock("../src/ui/references.js", () => ({ useReferenceIndex: () => new Map() }));
+vi.mock("../src/ui/compact.js", () => ({
+  TaskMarkdownView: ({ value }: { value: string }) => <p>{value}</p>,
+  TaskMarkdownInput: ({ value, onChange }: { value: string; onChange(value: string): void }) => <textarea aria-label="正文" value={value} onChange={(event) => onChange(event.currentTarget.value)} />,
+}));
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+const { MotionProvider } = await import("@huhu/ui");
+const { TasksModule } = await import("../src/ui/TasksModule.js");
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let animations: FakeAnimation[];
+
+class FakeResizeObserver {
+  observe() {}
+  disconnect() {}
+  unobserve() {}
+}
+
+const render = () =>
+  act(() =>
+    root.render(
+      <MotionProvider preference="full">
+        <TasksModule section="" onSection={vi.fn()} />
+      </MotionProvider>,
+    ),
+  );
+const get = <T extends HTMLElement>(id: string) => host.querySelector<T>(`[data-testid="${id}"]`)!;
+const all = (id: string) => [...host.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+const circle = (taskId: string) => host.querySelector<HTMLButtonElement>(`[data-task-id="${taskId}"] [data-testid="task-status"]`)!;
+const settle = () => act(async () => void animations.forEach((animation) => animation.finish()));
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function () {
+    this.open = false;
+  };
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+  vi.setSystemTime(new Date("2026-12-01T23:45:00Z"));
+  vi.clearAllMocks();
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const width = this.classList.contains("tasks-workspace") || this.classList.contains("hu-master-detail") ? fixture.width : 0;
+    return { width, height: 700, top: 0, left: 0, right: width, bottom: 700, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+  });
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0));
+  animations = installFakeAnimate();
+  const store = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key), clear: () => store.clear() });
+  fixture.zone = { zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei", error: null, retry: vi.fn() };
+  fixture.tasks = [];
+  fixture.listError = null;
+  fixture.readOnly = false;
+  fixture.tree = undefined;
+  fixture.deletions = [];
+  fixture.deletionPreview = undefined;
+  fixture.engine.call.mockReset();
+  fixture.cache.getQueryData.mockImplementation(() => fixture.tasks);
+  fixture.cache.invalidateQueries.mockReset();
+  fixture.width = 1280;
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  removeFakeAnimate();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+test("首次读取时区失败只显示读取状态与重试，不渲染工作台", () => {
+  fixture.zone = { zone: null, lastKnownZone: null, error: new Error("settings 失败"), retry: fixture.zone.retry };
+  render();
+  expect(get("zone-status")).not.toBeNull();
+  expect(get("task-workspace")).toBeNull();
+});
+
+test("后台刷新时区失败不卸载工作台：编辑草稿与撤销窗口存活，显示重试条且沿用全局时区", async () => {
+  fixture.tasks = [makeTask("demo", { title: "待完成的任务", due: "2026-12-02", effectiveDue: "2026-12-02" })];
+  render();
+  act(() => circle("demo").click());
+  expect(circle("demo").getAttribute("aria-label")).toBe("撤销完成 待完成的任务");
+  act(() => get("task-new").click());
+  const input = editorTitle();
+  typeInput(input, "未保存的标题");
+  // 台北已是 12-02：今天组而不是浏览器时区的 12-01。
+  expect(host.querySelector('[data-group="today"]')).not.toBeNull();
+
+  fixture.zone = { zone: null, lastKnownZone: "Asia/Taipei", error: new Error("后台刷新失败"), retry: fixture.zone.retry };
+  render();
+  expect(get("task-workspace")).not.toBeNull();
+  expect(get("zone-status").textContent).toContain("后台刷新失败");
+  expect(editorTitle()).toBe(input);
+  expect(input.value).toBe("未保存的标题");
+  expect(circle("demo").getAttribute("aria-label")).toBe("撤销完成 待完成的任务");
+
+  act(() => circle("demo").click());
+  expect(circle("demo").getAttribute("aria-label")).toBe("完成 待完成的任务");
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+});
+
+test("已有时区的工作台在后台读取失败后仍能重试", () => {
+  render();
+  fixture.zone = { ...fixture.zone, zone: null, error: new Error("后台刷新失败") };
+  render();
+  act(() => get<HTMLButtonElement>("zone-status").querySelector("button")!.click());
+  expect(fixture.zone.retry).toHaveBeenCalledOnce();
+});
+
+test("接下来只显示非空分组，顺序为已逾期、今天、7 天内、以后、无截止时间，组标题带条数", () => {
+  fixture.tasks = [
+    makeTask("none"),
+    makeTask("later", { effectiveDue: "2027-03-01" }),
+    makeTask("week", { effectiveDue: "2026-12-06" }),
+    makeTask("today", { effectiveDue: "2026-12-02" }),
+    makeTask("over-1", { effectiveDue: "2026-11-20" }),
+    makeTask("over-2", { effectiveDue: "2026-11-25" }),
+  ];
+  render();
+  const groups = all("task-group");
+  expect(groups.map((group) => group.dataset["group"])).toEqual(["overdue", "today", "week", "later", "none"]);
+  expect(groups[0]!.querySelector(".tasks-group-title")!.textContent).toContain("2 项");
+  expect(groups[0]!.querySelector("button")!.className).toContain("is-danger");
+  expect(groups[1]!.querySelector("button")!.className).toContain("is-warn");
+  expect(all("task-row").map((row) => row.dataset["taskId"])).toEqual(["over-1", "over-2", "today", "week", "later", "none"]);
+  // 点整行标题折叠。
+  act(() => groups[0]!.querySelector("button")!.click());
+  expect(groups[0]!.querySelector<HTMLElement>(".tasks-groupbox")!.hidden).toBe(true);
+});
+
+test("筛选后没有可做任务：显示筛选空状态，「看全部」清除筛选", () => {
+  fixture.tasks = [makeTask("a")];
+  localStorage.setItem(filterStorageKey("vault"), JSON.stringify({ folders: [], type: "agent", tags: [] }));
+  render();
+  expect(all("task-row")).toHaveLength(0);
+  expect(get("task-empty").textContent).toContain("这些条件下暂时没有可做的任务");
+  act(() => get("task-filter-clear").click());
+  expect(all("task-row")).toHaveLength(1);
+  expect(JSON.parse(localStorage.getItem(filterStorageKey("vault"))!)).toEqual({ folders: [], type: "", tags: [] });
+});
+
+test("完成预览不写盘；5 秒到期后才写入 tasks.setStatus", async () => {
+  fixture.tasks = [makeTask("demo", { title: "发布" })];
+  fixture.engine.call.mockResolvedValue({ ...fixture.tasks[0]!, status: "completed", completedAt: "2026-12-01T23:45:05Z" });
+  render();
+  act(() => circle("demo").click());
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await act(() => vi.advanceTimersByTimeAsync(4900));
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await act(() => vi.advanceTimersByTimeAsync(200));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  expect(fixture.engine.call.mock.calls[0]![0]).toBe("tasks.setStatus");
+  expect(fixture.engine.call.mock.calls[0]![1]).toMatchObject({ id: "demo", status: "completed" });
+});
+
+test("已完成页按完成日分组，新到旧", () => {
+  fixture.tasks = [
+    makeTask("old", { status: "completed", completedAt: "2026-11-30T03:00:00Z" }),
+    makeTask("new", { status: "completed", completedAt: "2026-12-01T20:00:00Z" }),
+    makeTask("mid", { status: "completed", completedAt: "2026-12-01T01:00:00Z" }),
+  ];
+  render();
+  act(() => get("task-nav-completed").click());
+  expect(all("task-group").map((group) => group.dataset["group"])).toEqual(["done-2026-12-02", "done-2026-12-01", "done-2026-11-30"]);
+  expect(all("task-row").map((row) => row.dataset["taskId"])).toEqual(["new", "mid", "old"]);
+});
+
+test("只读 Vault：提示只读，快速添加与圆圈都不可用", () => {
+  fixture.readOnly = true;
+  fixture.tasks = [makeTask("demo")];
+  render();
+  expect(host.textContent).toContain("只读");
+  expect(get<HTMLInputElement>("task-quick-title").disabled).toBe(true);
+  expect(circle("demo").getAttribute("aria-disabled")).toBe("true");
+  act(() => circle("demo").click());
+  expect(circle("demo").dataset["status"]).toBe("open");
+});
+
+test("任务读取失败：显示原因与重新读取，重试重新请求列表", () => {
+  fixture.listError = new Error("读取失败 503");
+  render();
+  expect(get("task-load-error").textContent).toContain("读取失败 503");
+  act(() => get("task-load-error").querySelector("button")!.click());
+  expect(fixture.refetch).toHaveBeenCalled();
+});
+
+test("三栏按容器宽度：≥980 有两条分隔线，中等宽度没有，窄容器单栏", () => {
+  fixture.tasks = [makeTask("a", { title: "甲" })];
+  render();
+  expect(get("task-workspace").dataset["tier"]).toBe("wide");
+  expect(host.querySelectorAll('[role="separator"][data-column="sidebar"]')).toHaveLength(1);
+  expect(host.querySelectorAll('[role="separator"][data-column="detail"]')).toHaveLength(0);
+  act(() => get("task-open").click());
+  expect(host.querySelectorAll('[role="separator"][data-column="detail"]')).toHaveLength(1);
+  expect(get("task-detail").textContent).toContain("甲");
+  expect(get("task-workspace").style.getPropertyValue("--tasks-detail-width")).toBe("400px");
+
+  fixture.width = 800;
+  act(() => root.unmount());
+  root = createRoot(host);
+  render();
+  expect(get("task-workspace").dataset["tier"]).toBe("mid");
+  expect(host.querySelectorAll('[role="separator"]')).toHaveLength(0);
+
+  fixture.width = 600;
+  act(() => root.unmount());
+  root = createRoot(host);
+  render();
+  expect(get("task-workspace").dataset["tier"]).toBe("narrow");
+});
+
+test("窄容器进入详情后返回，焦点回到列表里的任务标题", async () => {
+  fixture.width = 600;
+  fixture.tasks = [makeTask("a", { title: "甲" }), makeTask("b", { title: "乙" })];
+  render();
+  const row = all("task-open")[1]!;
+  row.focus();
+  act(() => row.click());
+  await settle();
+  expect(get("task-detail")).not.toBeNull();
+  act(() => get("detail-close").click());
+  await settle();
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(document.activeElement?.getAttribute("data-testid")).toBe("task-open");
+  expect(host.contains(document.activeElement)).toBe(true);
+});
+
+const folderTree = {
+  treeVersion: "t1",
+  root: { id: null, openCount: 2, directOpenCount: 0 },
+  folders: [{ id: "f", parentId: null, name: "网站", order: 0, color: null, icon: null, version: "v1", createdAt: "", updatedAt: "", path: ["网站"], openCount: 2, directOpenCount: 2 }],
+};
+
+test("文件夹页的列表/关系图切换：默认列表（带依赖轨道），切到关系图才加载并与列表共用同一选中任务和详情", async () => {
+  fixture.tree = folderTree;
+  fixture.tasks = [makeTask("a", { title: "甲", folderId: "f" }), makeTask("b", { title: "乙", folderId: "f", prerequisiteIds: ["a"] })];
+  render();
+  act(() =>
+    all("task-folder-link")
+      .find((link) => link.textContent?.includes("网站"))!
+      .click(),
+  );
+  expect(get("task-page-title").textContent).toBe("网站");
+  expect(get("task-rail-list").dataset["rail"]).toBe("lines");
+  expect(get("graph-stub")).toBeNull();
+  const graphRadio = [...get("task-folder-view").querySelectorAll<HTMLElement>("[role='radio'], button")].find((element) => element.textContent?.includes("关系图"))!;
+  const heading = get("task-page-title");
+  act(() => graphRadio.focus());
+  await act(async () => graphRadio.click());
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(document.activeElement).toBe(graphRadio);
+  expect(get("task-page-title")).toBe(heading);
+  expect(get("graph-stub").dataset).toMatchObject({ folder: "f", across: "true", selected: "null" });
+  // 列表与关系图是交叉渐变：动画结束后旧的页面才卸载。
+  await settle();
+  expect(get("task-rail-list")).toBeNull();
+  // 在图上点节点 = 打开同一个右侧详情。
+  await act(async () => get("graph-node").click());
+  expect(get("task-detail").textContent).toContain("甲");
+  expect(get("graph-stub").dataset["selected"]).toBe("a");
+  await click(get("detail-close"));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(document.activeElement).toBe(get("graph-node"));
+});
+
+test("窄容器里关系图竖排", async () => {
+  fixture.width = 600;
+  fixture.tree = folderTree;
+  fixture.tasks = [makeTask("a", { title: "甲", folderId: "f" })];
+  render();
+  act(() => get("task-nav-toggle").click());
+  act(() =>
+    all("task-folder-link")
+      .find((link) => link.textContent?.includes("网站"))!
+      .click(),
+  );
+  const graphRadio = [...get("task-folder-view").querySelectorAll<HTMLElement>("[role='radio'], button")].find((element) => element.textContent?.includes("关系图"))!;
+  await act(async () => graphRadio.click());
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(get("graph-stub").dataset["across"]).toBe("false");
+});
+
+test.each(["导航", "堆叠详情"] as const)("窄屏%s覆盖关系图时，Esc 交给当前可交互表面", async (surface) => {
+  fixture.width = 600;
+  fixture.tree = folderTree;
+  fixture.tasks = [makeTask("a", { title: "甲", folderId: "f" })];
+  render();
+  await click(get("task-nav-toggle"));
+  await click(element<HTMLElement>('[data-folder-drop="f"]'));
+  await settle();
+  await click(button("关系图", get("task-folder-view")));
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(get("graph-stub").dataset["surfaceActive"]).toBe("true");
+
+  const navigation = surface === "导航";
+  await click(get(navigation ? "task-nav-toggle" : "graph-node"));
+  const visibleControl = get(navigation ? "task-nav-next" : "task-pane-back");
+  expect(get("graph-stub").dataset["surfaceActive"]).toBe("false");
+  await act(async () => visibleControl.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  expect(get("task-workspace").dataset[navigation ? "sidebar" : "detail"]).toBe("closed");
+  expect(get("graph-stub").dataset["surfaceActive"]).toBe("true");
+});
+
+type Folder = TaskFolderTree["folders"][number];
+const folderFixture = (id: string, fields: Partial<Folder> = {}): Folder => ({
+  id,
+  name: id,
+  parentId: null,
+  order: 0,
+  color: null,
+  icon: null,
+  version: `version-${id}`,
+  path: [id],
+  openCount: 0,
+  directOpenCount: 0,
+  createdAt: "",
+  updatedAt: "",
+  ...fields,
+});
+
+function organizeFolders(folders: Folder[]) {
+  fixture.tree = { root: { id: null, openCount: 0, directOpenCount: 0 }, treeVersion: "tree-v1", folders };
+}
+const element = <T extends HTMLElement = HTMLElement>(selector: string) => host.querySelector<T>(selector)!;
+const row = (id: string) => element(`[data-task-id="${id}"]`);
+const folderLine = (id: string) => element(`[data-folder-id="${id}"]`);
+const button = (name: string, within: ParentNode = host) => [...within.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim() === name || entry.getAttribute("aria-label") === name)!;
+const click = (target: HTMLElement) => act(async () => target.click());
+const change = (target: HTMLSelectElement, value: string) =>
+  act(() => {
+    target.value = value;
+    target.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+const openFolder = async (id: string) => {
+  await click(folderLine(id).querySelector<HTMLElement>('[data-testid="task-folder-link"]')!);
+  await settle();
+};
+const openMenu = async (action: string, treeId?: string) => {
+  await click(treeId ? folderLine(treeId).querySelector<HTMLElement>(".tasks-folder-more")! : get("task-folder-menu-open"));
+  const menu = get("task-folder-menu");
+  await click(button(action, menu));
+  expect(menu.hasAttribute("data-closing")).toBe(true);
+  await settle();
+};
+const group = (id: string) => element(`[data-group="${id}"]`);
+const pickedIds = () => [...host.querySelectorAll<HTMLInputElement>("[data-task-id] input[type=checkbox]:checked")].map((input) => input.closest<HTMLElement>("[data-task-id]")?.dataset["taskId"]);
+
+test("分类复制、移动校验、删除预览版本及刷新后原操作恢复", async () => {
+  const source = folderFixture("源");
+  const child = folderFixture("子", { parentId: source.id, path: [source.name, "子"] });
+  const destination = folderFixture("目标");
+  const duplicate = folderFixture("同名", { name: source.name, parentId: destination.id, path: [destination.name, source.name] });
+  organizeFolders([source, child, destination, duplicate]);
+  const task = makeTask("inside", { folderId: source.id, recoveryProblem: "任务相关的写入或删除正在恢复，派发已暂停" });
+  fixture.tasks = [task];
+  const preview = {
+    folderIds: [source.id, child.id],
+    tasks: [{ id: task.id, expectedVersion: "preview-task-version", path: task.path, title: task.title }],
+    crossingEdges: [[task.id, "outside"]],
+    folderCount: 2,
+    taskCount: 1,
+    crossingEdgeCount: 1,
+    treeVersion: "preview-tree",
+    graphVersion: "preview-graph",
+  };
+  fixture.deletionPreview = preview;
+  const receipt = {
+    operationId: "69790048-428d-4d54-b339-153cb1f90b92",
+    folderId: source.id,
+    foldersRemoved: [],
+    state: "needs_attention",
+    items: [
+      { id: task.id, result: { status: "confirm-permanent", path: task.path, revision: "trash-revision", token: "9079e090-46fd-40cc-8dc7-00a06280c458" } },
+      { id: "old", result: { status: "removed", path: "Tasks/old.md", disposition: "trash" } },
+      { id: "conflict", result: { status: "conflict", path: "Tasks/conflict.md", reason: "版本已变化" } },
+    ],
+  };
+  fixture.engine.call.mockImplementation(async (capability: string) => {
+    if (capability === "tasks.folders.copy") {
+      organizeFolders([source, child, destination, duplicate, folderFixture("new-root", { name: "源 副本" })]);
+      return { folderId: "new-root", name: "源 副本", folderCount: 2, taskCount: 1 };
+    }
+    if (capability === "tasks.folders.delete") {
+      fixture.deletions = [receipt];
+      return receipt;
+    }
+    if (capability === "tasks.deletions.resume") return { ...receipt, state: "complete", items: [{ id: task.id, result: { status: "removed", path: task.path, disposition: "deleted" } }] };
+    return { folder: source };
+  });
+  render();
+  await openMenu("复制分类", source.id);
+  await click(button("复制", get("task-copy-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.copy", { folderId: source.id, parentId: null, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent" });
+  expect(get("task-copy-dialog").hasAttribute("data-closing")).toBe(true);
+  expect(get("task-copy-receipt")).toBeNull();
+  await settle();
+  const copied = get("task-copy-receipt");
+  expect(copied.textContent).toContain("源 副本");
+  expect(copied.querySelector("p")?.getAttribute("data-folder-id")).toBe("new-root");
+  expect(get("task-page-title").textContent).toBe("源 副本");
+  expect(fixture.refetch).toHaveBeenCalled();
+  await click(button("关闭", copied));
+  expect(copied.hasAttribute("data-closing")).toBe(true);
+  await settle();
+
+  await openMenu("移动到…", source.id);
+  const parent = [...host.querySelectorAll<HTMLSelectElement>("dialog select")][0]!;
+  expect([...parent.options].map((option) => option.value)).not.toContain(child.id);
+  change(parent, destination.id);
+  await click(button("保存分类"));
+  expect(host.textContent).toContain("目标分类已有同名子分类");
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+  change(parent, duplicate.id);
+  await click(button("保存分类"));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.folders.move",
+    { id: source.id, parentId: duplicate.id, expectedVersion: source.version, expectedTreeVersion: "tree-v1", placement: { beforeId: null } },
+    { write: true, intentKey: "intent" },
+  );
+
+  await settle();
+  await openFolder(source.id);
+  expect(row(task.id).textContent).toContain(task.recoveryProblem);
+  await openMenu("删除分类");
+  expect(get("task-folder-delete-dialog").textContent).toContain("2 个分类、1 项待办、1 条跨界关系");
+  await click(button("取消", get("task-folder-delete-dialog")));
+  await settle();
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+  await openMenu("删除分类");
+  await click(button("确认", get("task-folder-delete-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.folders.delete",
+    { folderId: source.id, expectedTreeVersion: "preview-tree", expectedGraphVersion: "preview-graph", tasks: [{ id: task.id, expectedVersion: "preview-task-version" }] },
+    { write: true, intentKey: "intent" },
+  );
+  await settle();
+  expect(get("task-delete-receipt").textContent).toContain("回收站拒收");
+  expect(get("task-delete-receipt").textContent).toContain("已移入回收站");
+  expect(get("task-delete-receipt").textContent).toContain("未处理，发生冲突（版本已变化）");
+
+  act(() => root.unmount());
+  root = createRoot(host);
+  render();
+  await click(element(`[data-testid="task-deletion-recovery"] [data-operation-id="${receipt.operationId}"]`));
+  expect(get("task-deletion-recovery").textContent).toContain("暂停自动派发");
+  await click(button("确认永久删除…", get("task-delete-receipt")));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(3);
+  await click(button("永久删除", get("task-delete-receipt")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.deletions.resume",
+    { operationId: receipt.operationId, confirmations: [{ id: task.id, confirmation: { revision: "trash-revision", token: "9079e090-46fd-40cc-8dc7-00a06280c458" } }] },
+    { write: true, intentKey: "intent" },
+  );
+  await settle();
+  expect(get("task-delete-receipt").textContent).toContain("已永久删除");
+});
+
+test("批量仅全选当前可见行，串联按顺序，成环与冲突可见，混合状态可完成、重开及移动", async () => {
+  organizeFolders([folderFixture("f"), folderFixture("target")]);
+  const a = makeTask("a", { folderId: "f", order: 0 });
+  const b = makeTask("b", { folderId: "f", order: 1, readiness: "waiting", startAt: "2027-01-01T00:00:00Z", waitingReasons: ["等待前置「a」（a）", "最早可做时间未到（2027-01-01T00:00:00Z）"] });
+  const done = makeTask("done", { folderId: "f", status: "completed", readiness: "completed", completedAt: "2026-12-01T23:00:00Z" });
+  fixture.tasks = [b, makeTask("outside"), done, a];
+  fixture.engine.call
+    .mockRejectedValueOnce(new MockCapabilityError("INVALID_INPUT", "不能成环", { cycle: ["a", "b", "a"] }))
+    .mockResolvedValueOnce({ changedIds: ["b"] })
+    .mockResolvedValueOnce({ changedIds: ["a", "b"] })
+    .mockResolvedValueOnce({ changedIds: ["done"] })
+    .mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "版本已变化", { taskId: "b" }))
+    .mockResolvedValueOnce({ changedIds: ["a", "b"] });
+  render();
+  await openFolder("f");
+  const select = async () => {
+    await click(button("批量选择"));
+    await click(button("全选"));
+  };
+  await select();
+  expect(pickedIds()).toEqual(["a", "b"]);
+  expect(row("a").querySelector('[data-testid="task-status"]')).toBeNull();
+  await click(row("a").querySelector<HTMLElement>('[data-testid="task-open"]')!);
+  expect(pickedIds()).toEqual(["b"]);
+  expect(get("task-detail")).toBeNull();
+  await click(button("全选"));
+  await click(button("按可见顺序串联"));
+  await click(button("确认", get("task-chain-dialog")));
+  expect(get("task-chain-dialog").textContent).toContain("a → b → a");
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.batch.chain",
+    {
+      tasks: [
+        { id: a.id, expectedVersion: a.version },
+        { id: b.id, expectedVersion: b.version },
+      ],
+      expectedGraphVersion: a.graphVersion,
+    },
+    { write: true, intentKey: "intent" },
+  );
+  await click(button("确认", get("task-chain-dialog")));
+  expect(get("task-chain-dialog").hasAttribute("data-closing")).toBe(true);
+  await settle();
+  expect(get("task-chain-dialog")).toBeNull();
+
+  await click(group("ended-f").querySelector("button")!);
+  await select();
+  expect(pickedIds()).toEqual(["a", "b", "done"]);
+  await click(button("批量完成"));
+  expect(get("task-status-dialog").textContent).toContain("最早可做时间未到（1月1日 08:00）");
+  expect(get("task-status-dialog").textContent).toContain("等待前置「a」");
+  await click(button("取消", get("task-status-dialog")));
+  await settle();
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+  await click(button("批量完成"));
+  await click(button("确认", get("task-status-dialog")));
+  await settle();
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.batch.setStatus",
+    { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed", confirmedEarlyTasks: [{ id: b.id, reasons: b.waitingReasons }] },
+    { write: true, intentKey: "intent" },
+  );
+
+  await select();
+  await click(button("批量重开"));
+  await click(button("确认", get("task-status-dialog")));
+  await settle();
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.setStatus", { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "open" }, { write: true, intentKey: "intent" });
+
+  await click(group("ended-f").querySelector("button")!);
+  await select();
+  await click(button("批量移动"));
+  change(get("task-move-dialog").querySelector("select")!, "target");
+  await click(button("确认", get("task-move-dialog")));
+  expect(get("task-move-dialog").textContent).toContain("涉及：b");
+  expect(fixture.refetch).toHaveBeenCalled();
+  await click(button("取消", get("task-move-dialog")));
+  await settle();
+  await click(button("批量移动"));
+  change(get("task-move-dialog").querySelector("select")!, "");
+  await click(button("确认", get("task-move-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.move", { tasks: [a, b].map(({ id, version }) => ({ id, expectedVersion: version })), folderId: null }, { write: true, intentKey: "intent" });
+
+  await settle();
+  await click(get("task-nav-completed"));
+  await settle();
+  await select();
+  const actions = element('[aria-label="批量操作"]');
+  expect([...actions.querySelectorAll("button")].map((entry) => entry.textContent)).toEqual(["批量重开", "批量删除"]);
+  await click(button("批量删除"));
+  await click(button("取消", get("task-batch-delete-dialog")));
+  await settle();
+  expect(fixture.engine.call).toHaveBeenCalledTimes(6);
+  fixture.engine.call.mockResolvedValueOnce({
+    operationId: "2f92394c-0bee-4273-a4d7-2bf8cebf1f12",
+    folderId: null,
+    foldersRemoved: [],
+    state: "complete",
+    items: [{ id: done.id, result: { status: "removed", path: done.path, disposition: "trash" } }],
+  });
+  await click(button("批量删除"));
+  await click(button("确认", get("task-batch-delete-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.delete", { tasks: [{ id: done.id, expectedVersion: done.version }], expectedGraphVersion: done.graphVersion }, { write: true, intentKey: "intent" });
+  await settle();
+  expect(get("task-delete-receipt").textContent).toContain("已移入回收站");
+});
+
+const sortable = (id: string) => element(`[data-sortable-id="${id}"]`);
+const handle = (id: string) => sortable(id).querySelector<HTMLButtonElement>("[data-sortable-handle]")!;
+const pointer = async (type: string, id: string, y: number, pointerType = "mouse") => {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY: y });
+  Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: pointerType }, isPrimary: { value: true } });
+  await act(async () => void handle(id).dispatchEvent(event));
+};
+const press = (target: EventTarget, key: string) => act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+
+function positionRows() {
+  for (const item of host.querySelectorAll<HTMLElement>("[data-sortable-id]")) {
+    item.getBoundingClientRect = () => {
+      const top = 200 + [...item.parentElement!.children].indexOf(item) * 60;
+      return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200, x: 0, y: top, toJSON: () => ({}) };
+    };
+  }
+}
+
+test("夹内手工顺序用共享长按排序，Esc / pointercancel 不提交，方向键和按钮均按版本写入", async () => {
+  organizeFolders([folderFixture("f")]);
+  fixture.tasks = [makeTask("a", { folderId: "f", order: 10 }), makeTask("b", { folderId: "f", order: 20 }), makeTask("c", { folderId: "f", order: 30 })];
+  fixture.engine.call.mockResolvedValue({});
+  render();
+  await openFolder("f");
+  await click(button("手工排序"));
+  positionRows();
+  await pointer("pointerdown", "a", 225, "touch");
+  await act(() => vi.advanceTimersByTimeAsync(279));
+  expect(sortable("a").hasAttribute("data-sortable-lifted")).toBe(false);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(sortable("a").hasAttribute("data-sortable-lifted")).toBe(true);
+  await pointer("pointermove", "a", 290, "touch");
+  await press(document, "Escape");
+  await pointer("pointerup", "a", 290, "touch");
+
+  await pointer("pointerdown", "a", 225);
+  await pointer("pointermove", "a", 290);
+  await pointer("pointercancel", "a", 290);
+  await pointer("pointerup", "a", 290);
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+
+  await pointer("pointerdown", "a", 225);
+  await pointer("pointermove", "a", 290);
+  await pointer("pointerup", "a", 290);
+  const update = { write: true, intentKey: "intent" };
+  const reorder = (movedId: string, ids: string[]) => ({ folderId: "f", movedId, tasks: ids.map((id) => ({ id, expectedVersion: "v1" })) });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.reorder", reorder("a", ["b", "a", "c"]), update);
+  await press(handle("b"), "ArrowDown");
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.reorder", reorder("b", ["a", "c", "b"]), update);
+  await click(sortable("c").querySelector<HTMLButtonElement>('[data-sortable-move="up"]')!);
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.reorder", reorder("c", ["a", "c", "b"]), update);
+  fixture.engine.call.mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "邻项已变化"));
+  await press(handle("a"), "ArrowDown");
+  expect(fixture.engine.call).toHaveBeenCalledTimes(4);
+  expect(host.textContent).toContain("邻项已变化");
+  expect(fixture.refetch).toHaveBeenCalled();
+});
+
+test("同级分类拖拽、方向键和按钮提交相同的同级锚点，拖到分类名内可跨父移动", async () => {
+  organizeFolders([folderFixture("a"), folderFixture("b", { order: 1 }), folderFixture("c", { order: 2 })]);
+  fixture.engine.call.mockResolvedValue({});
+  render();
+  positionRows();
+  const moved = { id: "a", expectedVersion: "version-a", expectedTreeVersion: "tree-v1" };
+  const expected = { ...moved, parentId: null, placement: { beforeId: "c" } };
+  const options = { write: true, intentKey: "intent" };
+  await press(handle("a"), "ArrowDown");
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", expected, options);
+  await click(sortable("a").querySelector<HTMLButtonElement>('[data-sortable-move="down"]')!);
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", expected, options);
+  await pointer("pointerdown", "a", 225);
+  await pointer("pointermove", "a", 290);
+  await pointer("pointerup", "a", 290);
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", expected, options);
+  expect(fixture.engine.call).toHaveBeenCalledTimes(3);
+
+  handle("a").hasPointerCapture = () => true;
+  Object.defineProperty(document, "elementsFromPoint", { configurable: true, value: () => [folderLine("b").querySelector("[data-folder-drop]")] });
+  try {
+    await pointer("pointerdown", "a", 225);
+    await pointer("pointermove", "a", 290);
+    await pointer("pointerup", "a", 290);
+    expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", { ...moved, parentId: "b", placement: { beforeId: null } }, options);
+    expect(fixture.engine.call).toHaveBeenCalledTimes(4);
+  } finally {
+    Reflect.deleteProperty(document, "elementsFromPoint");
+  }
+});
+
+test("月历跨月、工作台时区切换与选日预填，截止完成同日只列一行", async () => {
+  fixture.tasks = [makeTask("both", { due: "2026-12-02", status: "completed", readiness: "completed", completedAt: "2026-12-01T23:30:00Z" }), makeTask("inherited", { due: null, effectiveDue: "2026-12-04", effectiveDueSourceId: "both" })];
+  const created = makeTask("new-calendar", { due: "2027-01-04" });
+  fixture.engine.call.mockImplementation(async () => {
+    fixture.tasks = [...fixture.tasks, created];
+    return created;
+  });
+  render();
+  await click(get("task-nav-calendar"));
+  await settle();
+  const date = (day: string) => element<HTMLButtonElement>(`[data-date="${day}"]`);
+  const marks = (id: string) => [...row(id).querySelectorAll<HTMLElement>("[data-calendar-mark]")].map((entry) => entry.dataset["calendarMark"]);
+  expect(get("calendar-month").textContent).toMatch(/2026.*12/);
+  expect(date("2026-12-02").getAttribute("aria-label")).toBe("2026-12-02 有截止 有完成");
+  expect(get("calendar-day").querySelectorAll('[data-task-id="both"]')).toHaveLength(1);
+  expect(marks("both")).toEqual(["due", "completed"]);
+  expect(date("2026-12-04").getAttribute("aria-label")).toBe("2026-12-04");
+  await click(row("both").querySelector<HTMLElement>('[data-testid="task-open"]')!);
+  expect(get("task-detail").textContent).toContain("both");
+  await click(get("detail-close"));
+
+  await click(date("2026-12-02"));
+  fixture.zone = { ...fixture.zone, zone: "UTC", lastKnownZone: "UTC" };
+  render();
+  expect(marks("both")).toEqual(["due"]);
+  await click(date("2026-12-01"));
+  expect(marks("both")).toEqual(["completed"]);
+  expect([...date("2026-12-01").querySelectorAll("[data-calendar-mark]")].map((node) => [node.getAttribute("data-calendar-mark"), node.textContent])).toEqual([["completed", "✓"]]);
+  expect(date("2026-12-01").getAttribute("aria-label")).toBe("2026-12-01 有完成");
+  expect(date("2026-12-02").querySelector('[data-calendar-mark="due"]')?.textContent).toBe("●");
+  await click(button("下个月"));
+  expect(get("calendar-month").textContent).toMatch(/2027.*01/);
+  await click(date("2027-01-04"));
+  const input = get<HTMLInputElement>("task-quick-title");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, created.title);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(get("task-quick-send"));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.create", { title: created.title, folderId: null, due: "2027-01-04" }, { write: true, intentKey: "intent" });
+  render();
+  expect(marks(created.id)).toEqual(["due"]);
+  await click(button("回到今天"));
+  expect(date("2026-12-01").getAttribute("aria-pressed")).toBe("true");
+  await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
+  expect(date("2026-12-02").getAttribute("aria-pressed")).toBe("true");
+});
+
+const editorTitle = () => get("task-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!;
+function typeInput(control: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  act(() => {
+    const type = control instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement;
+    Object.getOwnPropertyDescriptor(type.prototype, "value")!.set!.call(control, value);
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+test.each(["success", "error"] as const)("日历日期切换后，迟到的 %s 回执只影响提交日草稿", async (result) => {
+  const first = "2026-12-02";
+  const second = "2026-12-03";
+  const date = (day: string) => element<HTMLButtonElement>(`[data-date="${day}"]`);
+  const response = deferred<TaskDto>();
+  const created = makeTask("new", { title: "同名任务", due: first });
+  fixture.engine.call.mockReturnValueOnce(response.promise).mockResolvedValueOnce(created);
+  render();
+  await click(get("task-nav-calendar"));
+  await settle();
+  const quick = get<HTMLInputElement>("task-quick-title");
+  typeInput(quick, created.title);
+  await click(get("task-quick-send"));
+  await click(date(second));
+  expect(quick.value).toBe("");
+  typeInput(quick, created.title);
+  await act(async () => {
+    if (result === "success") response.resolve(created);
+    else response.reject(new Error("回执丢失"));
+  });
+  expect(quick.value).toBe(created.title);
+  expect(host.textContent).not.toContain("回执丢失");
+  expect(get<HTMLButtonElement>("task-quick-send").disabled).toBe(false);
+
+  await click(date(first));
+  if (result === "success") {
+    expect(quick.value).toBe("");
+  } else {
+    expect(quick.value).toBe(created.title);
+    expect(host.textContent).toContain("回执丢失");
+    await click(get("task-quick-send"));
+    expect(fixture.engine.call.mock.calls[1]).toEqual(fixture.engine.call.mock.calls[0]);
+  }
+  expect(fixture.engine.call).toHaveBeenNthCalledWith(1, "tasks.create", { title: created.title, folderId: null, due: first }, { write: true, intentKey: "intent" });
+});
+
+test("滤选取消和应用都保留共享离场，取消丢弃未应用选项", async () => {
+  render();
+  await click(get("task-filter-open"));
+  const filter = get<HTMLDialogElement>("task-filter-dialog");
+  const type = filter.querySelector("select")!;
+  change(type, "agent");
+  await click(button("取消", filter));
+  expect(filter.hasAttribute("data-closing")).toBe(true);
+  await settle();
+  expect(get("task-filter-dialog")).toBeNull();
+  await click(get("task-filter-open"));
+  expect(get("task-filter-dialog").querySelector("select")!.value).toBe("");
+  await click(get("task-filter-apply"));
+  expect(get("task-filter-dialog").hasAttribute("data-closing")).toBe(true);
+  await settle();
+  expect(get("task-filter-dialog")).toBeNull();
+});
+
+test.each(["cancel", "esc", "backdrop"] as const)("详细新建经 %s 关闭且恢复字段，保存后清空", async (entry) => {
+  organizeFolders([folderFixture("work")]);
+  fixture.engine.call.mockResolvedValue(makeTask("created"));
+  render();
+  await click(get("task-new"));
+  const editor = get<HTMLDialogElement>("task-editor");
+  typeInput(editorTitle(), "详细草稿");
+  typeInput(editor.querySelector("textarea")!, "待恢复正文");
+  change(get<HTMLSelectElement>("task-folder"), "work");
+  if (entry === "cancel") await click(button("取消", editor));
+  else if (entry === "esc") await act(async () => editor.dispatchEvent(new Event("cancel", { cancelable: true })));
+  else
+    await act(async () => {
+      editor.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -1 }));
+      editor.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  expect(editor.hasAttribute("data-closing")).toBe(true);
+  await settle();
+  expect(get("task-editor")).toBeNull();
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("详细草稿");
+  expect(get("task-editor").querySelector("textarea")!.value).toBe("待恢复正文");
+  expect(get<HTMLSelectElement>("task-folder").value).toBe("work");
+  await click(get("task-save"));
+  expect(get("task-editor").hasAttribute("data-closing")).toBe(true);
+  await settle();
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("");
+  expect(get("task-editor").querySelector("textarea")!.value).toBe("");
+  expect(get<HTMLSelectElement>("task-folder").value).toBe("");
+});
+
+test.each(["Esc", "Enter"])("单栏导航搜索 %s 后焦点回到当前页标题", async (key) => {
+  fixture.width = 600;
+  render();
+  await click(get("task-nav-toggle"));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  const search = get<HTMLInputElement>("task-search");
+  expect(document.activeElement).toBe(search);
+  if (key === "Esc") await act(async () => search.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  else {
+    typeInput(search, "测试");
+    await act(async () => search.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  }
+  await settle();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(document.activeElement).toBe(get("task-page-title"));
+  expect(get("task-workspace").dataset["sidebar"]).toBe("closed");
+});
+
+test("详情来源被删除时避开折叠组，返焦到仍可见的相邻任务", async () => {
+  fixture.width = 600;
+  fixture.tasks = [makeTask("hidden", { effectiveDue: "2026-11-01" }), makeTask("origin"), makeTask("neighbor", { order: 10 })];
+  render();
+  await click(group("overdue").querySelector("button")!);
+  const original = row("origin").querySelector<HTMLButtonElement>('[data-testid="task-open"]')!;
+  original.focus();
+  await click(original);
+  await settle();
+  fixture.tasks = fixture.tasks.filter(({ id }) => id !== "origin");
+  render();
+  await settle();
+  expect(document.activeElement).toBe(row("neighbor").querySelector('[data-testid="task-open"]'));
+});
+
+test("行删除事件先于回执，原位保留至收缩结束后交接焦点", async () => {
+  const response = deferred<unknown>();
+  fixture.engine.call.mockReturnValueOnce(response.promise);
+  fixture.tasks = [makeTask("before", { order: 1 }), makeTask("origin", { order: 2 }), makeTask("after", { order: 3 })];
+  render();
+  const original = row("origin");
+  const shell = original.closest<HTMLElement>(".tasks-swipe")!;
+  const deleteButton = shell.querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!;
+  deleteButton.focus();
+  await click(deleteButton);
+  await click(button("移到系统回收站", get("task-row-delete-dialog")));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+
+  fixture.tasks = fixture.tasks.filter(({ id }) => id !== "origin");
+  render();
+  expect(all("task-row").map((task) => task.dataset["taskId"])).toEqual(["before", "origin", "after"]);
+  expect(row("origin")).toBe(original);
+  expect(shell.hasAttribute("data-collapsing")).toBe(false);
+  await act(async () => response.resolve({ status: "removed" }));
+  expect(shell.hasAttribute("data-collapsing")).toBe(true);
+  expect(shell.hasAttribute("inert")).toBe(true);
+  await settle();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(row("origin")).toBeNull();
+  expect(document.activeElement).toBe(row("after").querySelector('[data-testid="task-open"]'));
+});
+
+test("行内标题沿用进入编辑时的版本和编辑摘要，冲突保留本地草稿直到用户放弃", async () => {
+  const original = makeTask("name", { title: "原始标题", version: "old", editHash: "old-hash" });
+  fixture.tasks = [original];
+  fixture.engine.call.mockRejectedValueOnce(new Error("版本冲突"));
+  render();
+  await click(get("task-open"));
+  await click(get("detail-title").querySelector("button")!);
+  const title = get("detail-title").querySelector("textarea")!;
+  typeInput(title, "我的草稿");
+  fixture.tasks = [{ ...original, title: "外部修改", version: "new", editHash: "new-hash" }];
+  render();
+  await act(async () => title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.update", { id: original.id, expectedVersion: "old", baseEditHash: "old-hash", patch: { title: "我的草稿" } }, { write: true });
+  expect(get("detail-title").querySelector("textarea")).toBe(title);
+  expect(title.value).toBe("我的草稿");
+  expect(title.getAttribute("aria-invalid")).toBe("true");
+  expect(host.textContent).toContain("版本冲突");
+  act(() => title.blur());
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => title.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  expect(get("detail-title").querySelector("button")?.textContent).toBe("外部修改");
+});
+
+test("完成前置的回执后仍显示原投影，权威列表到齐才一起移走前置并解锁后续", async () => {
+  const prerequisite = makeTask("first", { dependentIds: ["second"], unlocksCount: 1 });
+  const following = makeTask("second", { prerequisiteIds: ["first"], readiness: "waiting" });
+  fixture.tasks = [prerequisite, following];
+  const refresh = deferred<void>();
+  fixture.cache.invalidateQueries.mockReturnValueOnce(refresh.promise);
+  fixture.engine.call.mockResolvedValueOnce({ ...prerequisite, status: "completed" });
+  render();
+  await click(circle("first"));
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(row("first")).not.toBeNull();
+  expect(row("second")).toBeNull();
+  expect(circle("first").getAttribute("aria-disabled")).toBe("true");
+  fixture.tasks = [
+    { ...prerequisite, status: "completed" },
+    { ...following, readiness: "ready" },
+  ];
+  await act(async () => refresh.resolve());
+  render();
+  expect(row("first")).toBeNull();
+  expect(row("second")).not.toBeNull();
+});
+
+test.each(["cancel", "refuse", "error"] as const)("取消、拒收或失败（%s）不执行删除收缩", async (entry) => {
+  fixture.tasks = [makeTask("keep")];
+  const failure = entry === "error" ? new Error("磁盘失败") : null;
+  if (failure) fixture.engine.call.mockRejectedValueOnce(failure);
+  else fixture.engine.call.mockResolvedValueOnce({ status: "confirm-permanent", path: "Tasks/keep.md", token: "token", revision: "version" });
+  render();
+  const original = row("keep");
+  const shell = original.closest<HTMLElement>(".tasks-swipe")!;
+  await click(shell.querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!);
+  const dialog = get("task-row-delete-dialog");
+  if (entry !== "cancel") await click(button("移到系统回收站", dialog));
+  if (entry === "refuse") expect(dialog.textContent).toContain("永久删除");
+  if (failure) expect(dialog.textContent).toContain(failure.message);
+  expect(shell.hasAttribute("data-collapsing")).toBe(false);
+  await click(button("取消", dialog));
+  await settle();
+  expect(get("task-row-delete-dialog")).toBeNull();
+  expect(row("keep")).toBe(original);
+});
+
+test("未修改详细表单时，重新打开使用当前快速草稿", async () => {
+  render();
+  const quick = get<HTMLInputElement>("task-quick-title");
+  typeInput(quick, "第一次草稿");
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("第一次草稿");
+  await click(button("取消", get("task-editor")));
+  await settle();
+  typeInput(quick, "当前草稿");
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("当前草稿");
+});
+
+test.each(["甲", "乙"])("恢复详细草稿后保存，只在胶囊仍是来源版本时清空（%s）", async (capsule) => {
+  fixture.engine.call.mockResolvedValue(makeTask("created"));
+  render();
+  const quick = get<HTMLInputElement>("task-quick-title");
+  typeInput(quick, "甲");
+  await click(get("task-new"));
+  typeInput(editorTitle(), "甲的详细草稿");
+  await click(button("取消", get("task-editor")));
+  await settle();
+  if (capsule !== "甲") typeInput(quick, capsule);
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("甲的详细草稿");
+  await click(get("task-save"));
+  expect(quick.value).toBe(capsule === "甲" ? "" : capsule);
+});
+
+test("分类删除首次无缓存，预览到达后冻结版本和计数，刷新后仍提交首次范围", async () => {
+  organizeFolders([folderFixture("f")]);
+  const old = {
+    folderIds: ["f"],
+    folderCount: 1,
+    taskCount: 1,
+    crossingEdgeCount: 0,
+    crossingEdges: [],
+    treeVersion: "tree-initial",
+    graphVersion: "graph-initial",
+    tasks: [{ id: "a", path: "Tasks/a.md", title: "甲", expectedVersion: "v1" }],
+  };
+  const fresh = {
+    ...old,
+    treeVersion: "tree-fresh",
+    graphVersion: "graph-fresh",
+    taskCount: 2,
+    tasks: [
+      { ...old.tasks[0]!, expectedVersion: "v2" },
+      { id: "b", path: "Tasks/b.md", title: "乙", expectedVersion: "v1" },
+    ],
+  };
+  fixture.engine.call.mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "版本已变化")).mockResolvedValueOnce(fresh);
+  render();
+  await openFolder("f");
+  await openMenu("删除分类");
+  const dialog = get("task-folder-delete-dialog");
+  expect(dialog.textContent).toContain("正在读取删除预览");
+  expect(button("确认", dialog).disabled).toBe(true);
+  fixture.deletionPreview = old;
+  render();
+  expect(dialog.textContent).toContain("1 项待办");
+  fixture.deletionPreview = fresh;
+  render();
+  expect(dialog.textContent).toContain("1 项待办");
+  await click(button("确认", dialog));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.folders.delete",
+    {
+      folderId: "f",
+      expectedTreeVersion: "tree-initial",
+      expectedGraphVersion: "graph-initial",
+      tasks: [{ id: "a", expectedVersion: "v1" }],
+    },
+    { write: true, intentKey: "intent" },
+  );
+  expect(dialog.textContent).toContain("请重新预览后确认删除");
+  await click(button("重新预览删除", dialog));
+  expect(dialog.textContent).toContain("2 项待办");
+  expect(button("确认", dialog).disabled).toBe(false);
+  expect(document.activeElement).toBe(button("取消", dialog));
+});
+
+test.each(["新增等待项", "同项新增等待原因"] as const)("批量完成遇到%s时重新披露，等再次确认才提交新集合", async (change) => {
+  organizeFolders([folderFixture("f")]);
+  const a = makeTask("a", { folderId: "f", waitingReasons: ["最早可做时间未到（2027-01-01T00:00:00Z）"], order: 0 });
+  const b = makeTask("b", { folderId: "f", order: 1 });
+  const external = "等待前置「外部」（external）";
+  const waiting =
+    change === "新增等待项"
+      ? [
+          { id: a.id, reasons: a.waitingReasons },
+          { id: b.id, reasons: [external] },
+        ]
+      : [{ id: a.id, reasons: [...a.waitingReasons, external] }];
+  fixture.tasks = [a, b];
+  fixture.engine.call
+    .mockRejectedValueOnce(
+      new MockCapabilityError("INVALID_INPUT", "需重新确认", {
+        reason: "early_completion_required",
+        waiting,
+      }),
+    )
+    .mockResolvedValueOnce({ changedIds: ["a", "b"] });
+  render();
+  await openFolder("f");
+  await click(button("批量选择"));
+  await click(button("全选"));
+  await click(button("批量完成"));
+  const dialog = get("task-status-dialog");
+  expect(document.activeElement).toBe(button("取消", dialog));
+  expect(dialog.textContent).toContain("1月1日 08:00");
+  await click(button("确认", dialog));
+  expect(fixture.engine.call.mock.calls[0]![1]).toMatchObject({ confirmedEarlyTasks: [{ id: a.id, reasons: a.waitingReasons }] });
+  expect(dialog.textContent).toContain("等待任务已变化");
+  expect(dialog.textContent).toContain("等待前置「外部」");
+  expect(document.activeElement).toBe(button("取消", dialog));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await click(button("确认", dialog));
+  expect(fixture.engine.call.mock.calls[1]![1]).toMatchObject({ confirmedEarlyTasks: waiting });
+});
+
+test("已清边但分类仍在的删除操作刷新后可打开回执，并重新预览该分类", async () => {
+  organizeFolders([folderFixture("f")]);
+  const operationId = "69790048-428d-4d54-b339-153cb1f90b92";
+  fixture.deletions = [
+    {
+      operationId,
+      folderId: "f",
+      foldersRemoved: [],
+      state: "partial",
+      folderConflictReason: "分类结构已变化。分类未移除，请重新预览后确认删除。",
+      items: [{ id: "old", result: { status: "removed", path: "Tasks/old.md", disposition: "trash" } }],
+    },
+  ];
+  const preview = { folderIds: ["f"], folderCount: 1, taskCount: 0, crossingEdgeCount: 0, crossingEdges: [], treeVersion: "now", graphVersion: "now-graph", tasks: [] };
+  fixture.engine.call.mockResolvedValueOnce(preview);
+  render();
+  await click(get("task-deletion-recovery").querySelector<HTMLElement>(`[data-operation-id="${operationId}"]`)!);
+  const receipt = get("task-delete-receipt");
+  expect(receipt.textContent).toContain("分类未移除");
+  await click(button("重新预览删除", receipt));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.folders.deletePreview", { folderId: "f" });
+  expect(receipt.hasAttribute("data-closing")).toBe(true);
+  await settle();
+  expect(get("task-folder-delete-dialog").textContent).toContain("0 项待办");
+  expect(document.activeElement).toBe(button("取消", get("task-folder-delete-dialog")));
+});

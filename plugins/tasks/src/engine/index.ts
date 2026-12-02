@@ -30,6 +30,7 @@ import {
   TaskFolderDeletePreviewResult,
   TaskBatchStatusInput,
   TaskBatchMoveInput,
+  TaskBatchReorderInput,
   TaskBatchChainInput,
   TaskBatchDeleteInput,
   TaskBatchResult,
@@ -258,6 +259,14 @@ export const taskToolDescriptors = {
     title: "批量移动任务",
     description: "按版本将任务归入同一分类。",
     input: TaskBatchMoveInput,
+    output: TaskBatchResult,
+  }),
+  batchReorder: defineCapabilityDescriptor({
+    ...taskMutation,
+    name: "tasks.batch.reorder",
+    title: "调整夹内任务顺序",
+    description: "校验夹内未完成任务的完整版本集并一次提交手工顺序。",
+    input: TaskBatchReorderInput,
     output: TaskBatchResult,
   }),
   batchChain: defineCapabilityDescriptor({
@@ -1098,6 +1107,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(bindCapability(taskToolDescriptors.foldersDelete, (c, input) => svc.removal.folder(input, deletionOptions(c))));
   api.defineCapability(bindCapability(taskToolDescriptors.batchSetStatus, (c, input) => svc.batch.setStatus(input, fence(c))));
   api.defineCapability(bindCapability(taskToolDescriptors.batchMove, (c, input) => svc.batch.move(input, fence(c))));
+  api.defineCapability(bindCapability(taskToolDescriptors.batchReorder, (c, input) => svc.batch.reorder(input, fence(c))));
   api.defineCapability(bindCapability(taskToolDescriptors.batchChain, (c, input) => svc.batch.chain(input, fence(c))));
   api.defineCapability(bindCapability(taskToolDescriptors.batchDelete, (c, input) => svc.removal.batch(input, deletionOptions(c))));
   api.defineCapability(bindCapability(taskToolDescriptors.deletionList, (c) => svc.removal.list(deletionOptions(c).owner)));

@@ -1834,3 +1834,152 @@ test("前置解锁、有效截止与循环拒绝", async () => {
     await close();
   }
 });
+
+test("复制分类、批量串联和删除恢复", async () => {
+  const { app, page, vault, close } = await openApp();
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    const call = caller(page);
+    const read = (id: string) => call<TaskDto>("tasks.read", { id });
+    const folder = (name: string, parentId: string | null = null) => call<{ folder: { id: string } }>("tasks.folders.create", { name, parentId });
+    const { folder: source } = await folder("交付模板");
+    const { folder: child } = await folder("后续", source.id);
+    const { folder: inbox } = await folder("待整理");
+    const external = await call<TaskDto>("tasks.create", { title: "外部前置" });
+    const a = await call<TaskDto>("tasks.create", { title: "完成验收", folderId: source.id, prerequisiteIds: [external.id] });
+    await call("tasks.setStatus", { id: external.id, status: "completed", expectedVersion: external.version });
+    const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+    const b = await call<TaskDto>("tasks.agent.create", {
+      title: "生成归档文件",
+      folderId: child.id,
+      prerequisiteIds: [a.id],
+      execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" }, profile: "read-only" },
+    });
+    const currentA = await read(a.id);
+    await call("tasks.setStatus", { id: a.id, status: "completed", expectedVersion: currentA.version });
+    const first = await call<TaskDto>("tasks.create", { title: "批量甲", folderId: inbox.id, order: 1 });
+    const second = await call<TaskDto>("tasks.create", { title: "批量乙", folderId: inbox.id, order: 2 });
+    const historical = await call<TaskDto>("tasks.create", { title: "已归档旧项", folderId: inbox.id, order: 3 });
+    await call("tasks.setStatus", { id: historical.id, status: "completed", expectedVersion: historical.version });
+
+    const showTasks = () => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+    const folderLink = (id: string) => page.locator(`[data-folder-id="${id}"]`).getByTestId("task-folder-link");
+    const active = page.locator('.tasks-views > [data-layer="active"]');
+    const menu = page.getByTestId("tasks-module").getByTestId("task-folder-menu");
+    const action = (name: string) => active.getByRole("button", { name, exact: true });
+    const row = (id: string) => active.getByTestId("task-list").locator(`[data-task-id="${id}"]`);
+    const confirm = (testId: string) => page.getByTestId(testId).getByRole("button", { name: "确认", exact: true }).click();
+    const startBatch = async () => {
+      await action("批量选择").click();
+      await action("全选").click();
+    };
+    await showTasks();
+    await folderLink(source.id).click();
+    await active.getByTestId("task-folder-menu-open").click();
+    await menu.getByRole("button", { name: "复制分类", exact: true }).click();
+    await page.getByTestId("task-copy-dialog").getByRole("button", { name: "复制", exact: true }).click();
+    const copied = page.getByTestId("task-copy-receipt");
+    await expect(copied).toContainText("交付模板 副本");
+    const copiedId = (await copied.locator("[data-folder-id]").getAttribute("data-folder-id"))!;
+    await expect(active.getByTestId("task-page-title")).toHaveText("交付模板 副本");
+    expect(copiedId).not.toBe(source.id);
+    await copied.getByRole("button", { name: "关闭", exact: true }).last().click();
+    await expect(folderLink(copiedId)).toBeVisible();
+    const copiedTasks = await call<TaskDto[]>("tasks.list", { folderId: copiedId, includeDescendants: true });
+    const aCopy = copiedTasks.find(({ title }) => title === a.title)!;
+    const bCopy = copiedTasks.find(({ title }) => title === b.title)!;
+    expect(copiedTasks).toHaveLength(2);
+    expect(aCopy).toMatchObject({ status: "open", completedAt: null, prerequisiteIds: [] });
+    expect(bCopy).toMatchObject({ type: "agent", status: "open", prerequisiteIds: [aCopy.id], execution: { target: { mode: "new" } }, comments: [] });
+    expect([aCopy.id, bCopy.id]).not.toContain(a.id);
+    expect([aCopy.id, bCopy.id]).not.toContain(b.id);
+    expect(bCopy.folderId).not.toBe(child.id);
+    expect(await listDispatches(call, bCopy.id)).toEqual([]);
+
+    await folderLink(inbox.id).click();
+    await startBatch();
+    await expect(row(first.id).getByRole("checkbox")).toBeChecked();
+    await expect(row(second.id).getByRole("checkbox")).toBeChecked();
+    await expect(row(historical.id).getByRole("checkbox")).toHaveCount(0);
+    await action("按可见顺序串联").click();
+    await confirm("task-chain-dialog");
+    await expect.poll(async () => (await read(second.id)).prerequisiteIds).toEqual([first.id]);
+    await expect(row(second.id)).toHaveAttribute("data-state", "wait");
+    const ended = active.locator(`[data-group="ended-${inbox.id}"] > h2 > button`);
+    await ended.click();
+    await startBatch();
+    await expect(row(historical.id).getByRole("checkbox")).toBeChecked();
+    await action("批量完成").click();
+    const early = page.getByTestId("task-status-dialog");
+    await expect(early).toContainText("等待前置「批量甲」");
+    await early.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(early).toBeHidden();
+    expect((await read(second.id)).status).toBe("open");
+    await action("批量完成").click();
+    await confirm("task-status-dialog");
+    await expect.poll(async () => (await read(second.id)).status).toBe("completed");
+    await expect(row(second.id)).toHaveAttribute("data-state", "done");
+    await startBatch();
+    await action("批量重开").click();
+    await confirm("task-status-dialog");
+    await expect.poll(async () => (await read(first.id)).status).toBe("open");
+    await expect(row(first.id)).toHaveAttribute("data-state", "ready");
+    await startBatch();
+    await action("批量移动").click();
+    await page.getByTestId("task-move-dialog").getByLabel("目标分类").selectOption("");
+    await confirm("task-move-dialog");
+    await expect.poll(async () => (await read(first.id)).folderId).toBeNull();
+    expect((await read(second.id)).folderId).toBeNull();
+    const moved = await Promise.all([read(first.id), read(second.id), read(external.id)]);
+    expect(moved[0].order).toBeGreaterThan(moved[2].order);
+    expect(moved[1].order).toBeGreaterThan(moved[0].order);
+
+    await app.evaluate(
+      ({ shell }, input) => {
+        const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
+        const path = process.getBuiltinModule("node:path") as typeof import("node:path");
+        fs.mkdirSync(input.trash, { recursive: true });
+        shell.trashItem = async (file) => {
+          if (path.basename(file) === input.refuse) throw new Error("任务夹具拒收");
+          fs.renameSync(file, path.join(input.trash, path.basename(file)));
+        };
+      },
+      { trash: path.join(vault, ".huhu", "task-trash-fixture"), refuse: path.basename(aCopy.path) },
+    );
+    await folderLink(copiedId).click();
+    const openDelete = async () => {
+      await active.getByTestId("task-folder-menu-open").click();
+      await menu.getByRole("button", { name: "删除分类", exact: true }).click();
+      await expect(page.getByTestId("task-folder-delete-dialog")).toContainText("2 个分类、2 项待办、0 条跨界关系");
+    };
+    const deletion = page.getByTestId("task-folder-delete-dialog");
+    await openDelete();
+    await deletion.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(deletion).toBeHidden();
+    expect(await call("tasks.deletions.list")).toEqual([]);
+    expect((await read(aCopy.id)).id).toBe(aCopy.id);
+    expect((await read(bCopy.id)).prerequisiteIds).toEqual([aCopy.id]);
+    await openDelete();
+    await confirm("task-folder-delete-dialog");
+    const receipt = page.getByTestId("task-delete-receipt");
+    await expect(receipt.locator('[data-deletion-status="removed"]')).toContainText("已移入回收站");
+    await expect(receipt.locator('[data-deletion-status="confirm-permanent"]')).toContainText("回收站拒收");
+    const operationId = await receipt.locator("[data-operation-id]").getAttribute("data-operation-id");
+
+    await page.reload();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await showTasks();
+    await page.getByTestId("task-deletion-recovery").locator(`[data-operation-id="${operationId}"]`).click();
+    await receipt.getByRole("button", { name: "确认永久删除…" }).click();
+    await expect(receipt).toContainText("此操作无法撤销");
+    expect((await read(aCopy.id)).id).toBe(aCopy.id);
+    await receipt.getByRole("button", { name: "永久删除", exact: true }).click();
+    await expect(receipt.locator(`[data-operation-id="${operationId}"]`)).toContainText("已永久删除");
+    await expect(receipt.locator('[data-deletion-status="removed"]')).toHaveCount(2);
+    await expect.poll(async () => (await call<{ operationId: string; state: string }[]>("tasks.deletions.list")).filter((entry) => entry.operationId === operationId)).toMatchObject([{ operationId, state: "complete" }]);
+    await expect(folderLink(copiedId)).toHaveCount(0);
+    expect((await read(b.id)).prerequisiteIds).toEqual([a.id]);
+  } finally {
+    await close();
+  }
+});

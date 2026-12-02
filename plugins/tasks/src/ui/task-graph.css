@@ -1,0 +1,226 @@
+/* 关系图专用样式：React Flow 自带的基础样式放在 vendor 层，低于应用样式；本文件随关系图一起懒加载。 */
+@import "@xyflow/react/dist/base.css" layer(vendor);
+
+@layer modules {
+  .tasks-graph {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tasks-graph-tools {
+    display: flex;
+    flex: none;
+    gap: var(--space-2);
+    padding: var(--space-3) clamp(14px, 3%, 32px) var(--space-2);
+    overflow-x: auto;
+  }
+  .tasks-graph-chip[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: transparent;
+    color: var(--accent-text);
+  }
+  .tasks-graph > .hu-banner {
+    flex: none;
+    margin: 0 clamp(14px, 3%, 32px) var(--space-2);
+  }
+  .tasks-graph-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 280px;
+    overflow: hidden;
+    border-block: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .tasks-graph-defs {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+  }
+  .tasks-graph-arrow path,
+  .tasks-graph-arrow-lit path {
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tasks-graph-arrow-lit path {
+    stroke: var(--accent-strong);
+  }
+  .tasks-graph-banner {
+    position: absolute;
+    inset-block-start: var(--space-2);
+    inset-inline: 0;
+    z-index: 5;
+    inline-size: fit-content;
+    max-inline-size: calc(100% - 32px);
+    margin-inline: auto;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--line-strong);
+    border-radius: 20px;
+    background: var(--panel);
+    color: var(--text);
+    font-size: var(--fs-meta);
+  }
+  .tasks-graph .react-flow__handle {
+    visibility: hidden;
+  }
+  .tasks-graph .react-flow__edge {
+    cursor: pointer;
+  }
+  .tasks-graph .react-flow__edge-path {
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 1.6;
+  }
+  .tasks-graph .react-flow__edge.is-lit .react-flow__edge-path {
+    stroke: var(--accent-strong);
+    stroke-width: 2.2;
+  }
+  .tasks-graph .react-flow__edge.is-dim {
+    opacity: 0.2;
+  }
+  .tasks-graph .react-flow__node .tasks-gnode {
+    pointer-events: auto;
+  }
+  .tasks-gnode {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 12px;
+    overflow: hidden;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .tasks-graph:not([data-reduced-motion]) .react-flow__edge,
+  .tasks-graph:not([data-reduced-motion]) .tasks-gnode {
+    transition: opacity 0.2s;
+  }
+  .tasks-gnode.is-ready {
+    border-color: transparent;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .tasks-gnode.is-wait {
+    border-style: dashed;
+    background: var(--muted-bg);
+    color: var(--muted);
+  }
+  .tasks-gnode.is-done {
+    border-color: transparent;
+    background: var(--muted-bg);
+    color: var(--faint);
+  }
+  .tasks-gnode.is-done .tasks-gnode-title {
+    text-decoration: line-through;
+  }
+  .tasks-gnode.is-outside {
+    border-style: dashed;
+    background: transparent;
+    color: var(--muted);
+  }
+  .tasks-gnode.is-selected {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 2px;
+  }
+  .tasks-gnode.is-source {
+    outline: 2px dashed var(--accent-strong);
+    outline-offset: 2px;
+  }
+  .tasks-gnode.is-dim {
+    opacity: 0.28;
+  }
+  .tasks-gnode:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .tasks-gnode-title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: var(--fs-list);
+    font-weight: 550;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .tasks-gnode-meta {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    font-size: var(--fs-meta);
+    white-space: nowrap;
+    opacity: 0.85;
+  }
+  .tasks-graph-keys {
+    display: grid;
+    flex: none;
+    gap: var(--space-2);
+    max-block-size: 40%;
+    padding: var(--space-3) clamp(14px, 3%, 32px);
+    overflow: auto;
+    font-size: var(--fs-meta);
+  }
+  .tasks-graph-keys p,
+  .tasks-graph-keys h3 {
+    margin: 0;
+  }
+  .tasks-graph-keys h3 {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-graph-keys ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tasks-graph-keys li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 32px;
+  }
+  .tasks-graph-selected {
+    font-weight: 600;
+  }
+  .tasks-graph-none {
+    color: var(--muted);
+  }
+  .tasks-graph-add {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .tasks-graph-add select {
+    flex: 1;
+    min-width: 0;
+  }
+  .tasks-graph-endpoints {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tasks-graph-endpoints li {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .tasks-graph-endpoints span {
+    color: var(--muted);
+  }
+  @container tasks (max-width: 679px) {
+    .tasks-graph-wrap {
+      min-height: 240px;
+    }
+  }
+}

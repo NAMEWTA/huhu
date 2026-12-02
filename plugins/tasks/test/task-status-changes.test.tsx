@@ -5,15 +5,17 @@ import type { TaskDto } from "@huhu/contracts";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useTaskStatusChanges } from "../src/ui/useTaskStatusChanges.js";
+import { deferred } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => {
   const engine = { vaultId: "vault", call: vi.fn() };
-  const cache = { setQueryData: vi.fn(), invalidateQueries: vi.fn() };
+  const cache = { setQueryData: vi.fn(), getQueryData: vi.fn(), getQueryState: vi.fn(), invalidateQueries: vi.fn() };
   const feedback = vi.fn(() => "toast");
   const registerFlusher = vi.fn((_flush: () => Promise<void>) => () => undefined);
-  return { engine, cache, feedback, registerFlusher };
+  const globalFeedback = vi.fn<typeof import("@huhu/ui").showWorkbenchFeedback>(() => "global-toast");
+  return { engine, cache, feedback, globalFeedback, registerFlusher, active: true };
 });
-vi.mock("@huhu/ui", () => ({ useWorkbenchFeedback: () => fixture.feedback }));
+vi.mock("@huhu/ui", () => ({ useCrossfadePaneActive: () => fixture.active, useWorkbenchFeedback: () => fixture.feedback, showWorkbenchFeedback: fixture.globalFeedback }));
 vi.mock("@huhu/workbench", () => ({
   queryKey: (...args: unknown[]) => args,
   useEngine: () => fixture.engine,
@@ -67,15 +69,21 @@ const task: TaskDto = {
 let root: ReturnType<typeof createRoot>;
 let current: ReturnType<typeof useTaskStatusChanges>;
 
+function Probe() {
+  current = useTaskStatusChanges();
+  return null;
+}
+
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   vi.clearAllMocks();
+  fixture.engine = { vaultId: "vault", call: vi.fn() };
   root = createRoot(document.createElement("div"));
-  function Probe() {
-    current = useTaskStatusChanges();
-    return null;
-  }
+  fixture.active = true;
+  fixture.cache.invalidateQueries.mockReset();
+  fixture.cache.getQueryData.mockReset();
+  fixture.cache.getQueryState.mockReset();
   await act(async () => root.render(<Probe />));
 });
 afterEach(async () => {
@@ -84,7 +92,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-test("完成在原分组预览五秒，最终只提交一次并采用引擎回执", async () => {
+test("完成在原分组预览五秒，最终只提交一次并重读完整投影", async () => {
   const saved = { ...task, status: "completed", version: "saved" };
   fixture.engine.call.mockResolvedValueOnce(saved);
   await act(async () => current.changeStatus(task, "completed", true));
@@ -98,7 +106,8 @@ test("完成在原分组预览五秒，最终只提交一次并采用引擎回�
     await vi.advanceTimersByTimeAsync(1);
   });
   expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: task.version }, { write: true });
-  expect((fixture.cache.setQueryData.mock.calls[0]![1] as (rows: TaskDto[]) => TaskDto[])([task])).toEqual([saved]);
+  expect(fixture.cache.setQueryData).not.toHaveBeenCalled();
+  expect(fixture.cache.invalidateQueries).toHaveBeenCalledOnce();
   expect(current.changes.size).toBe(0);
 });
 
@@ -165,4 +174,150 @@ test("Agent 完成预览可以从同一个圆圈撤销", async () => {
   await act(async () => current.changeStatus(agent, "open", true));
   expect(current.changes.has(agent.id)).toBe(false);
   expect(fixture.engine.call).not.toHaveBeenCalled();
+});
+
+test("状态回执后等待权威列表，期间不单独替换前置或允许重复提交", async () => {
+  const read = deferred<void>();
+  fixture.engine.call.mockResolvedValueOnce({ ...task, status: "completed", version: "saved" });
+  fixture.cache.invalidateQueries.mockReturnValueOnce(read.promise);
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(fixture.cache.setQueryData).not.toHaveBeenCalled();
+  expect(current.changes.get(task.id)).toMatchObject({ next: "completed", write: expect.any(Promise) });
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => read.resolve());
+  expect(current.changes.size).toBe(0);
+});
+
+test("冲突撤去预览但阻止旧版本重试，等待列表读回后允许新版本", async () => {
+  const read = deferred<void>();
+  fixture.engine.call.mockRejectedValueOnce(new Error("版本变化")).mockResolvedValueOnce({});
+  fixture.cache.invalidateQueries.mockReturnValueOnce(read.promise);
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(current.changes.get(task.id)).toMatchObject({ failed: true, write: expect.any(Promise) });
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  const fresh = { ...task, version: "fresh" };
+  fixture.cache.getQueryData.mockReturnValue([fresh]);
+  await act(async () => read.resolve());
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => current.changeStatus(fresh, "completed"));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: "fresh" }, { write: true });
+});
+
+test("离场即提交，快返、计时和桌面 flush 共享一次写入，离场错误保留反馈", async () => {
+  const write = deferred<unknown>();
+  fixture.engine.call.mockReturnValueOnce(write.promise);
+  await act(async () => current.changeStatus(task, "completed", true));
+  fixture.active = false;
+  await act(async () => root.render(<Probe />));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => write.reject(new Error("磁盘拒写")));
+  expect(fixture.globalFeedback).toHaveBeenCalledWith("reminders", "任务状态保存失败：磁盘拒写", "error", {});
+  fixture.active = true;
+  await act(async () => root.render(<Probe />));
+  expect(current.departureFailure).toContain("磁盘拒写");
+  const flush = fixture.registerFlusher.mock.calls.at(-1)![0];
+  await act(async () => {
+    await flush();
+    await vi.advanceTimersByTimeAsync(5000);
+  });
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => current.dismissDepartureFailure());
+  expect(current.departureFailure).toBeUndefined();
+});
+
+test("模块卸载重挂后接管原写入及冲突重读，拒绝旧版本重复提交", async () => {
+  const write = deferred<unknown>();
+  const read = deferred<void>();
+  fixture.engine.call.mockReturnValueOnce(write.promise).mockResolvedValueOnce({});
+  fixture.cache.invalidateQueries.mockReturnValueOnce(read.promise);
+  await act(async () => current.changeStatus(task, "completed", true));
+  await act(async () => root.render(null));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => root.render(<Probe />));
+  expect(current.changes.get(task.id)?.write).toBeInstanceOf(Promise);
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+
+  await act(async () => write.reject(new Error("版本冲突")));
+  expect(fixture.cache.invalidateQueries).toHaveBeenCalledOnce();
+  await act(async () => root.render(null));
+  await act(async () => root.render(<Probe />));
+  expect(current.changes.get(task.id)?.failed).toBe(true);
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+
+  const fresh = { ...task, version: "refreshed" };
+  fixture.cache.getQueryData.mockReturnValue([fresh]);
+  await act(async () => read.resolve());
+  expect(current.changes.size).toBe(0);
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => current.changeStatus(fresh, "completed"));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: fresh.version }, { write: true });
+});
+
+test.each(["vault", "other-vault"])("替换 Engine（%s）清除旧会话的状态写锁", async (vaultId) => {
+  const write = deferred<unknown>();
+  fixture.engine.call.mockReturnValueOnce(write.promise);
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(current.changes.has(task.id)).toBe(true);
+  fixture.engine = { vaultId, call: vi.fn().mockResolvedValue({}) };
+  await act(async () => root.render(<Probe />));
+  expect(current.changes.has(task.id)).toBe(false);
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => write.resolve({}));
+  expect(current.changes.size).toBe(0);
+});
+
+test("保存在离场结束前失败，卸载后常驻 Toaster 仍显示错误，重挂可见恢复状态", async () => {
+  const { WorkbenchToaster, showWorkbenchFeedback } = await vi.importActual<typeof import("@huhu/ui")>("@huhu/ui");
+  fixture.globalFeedback.mockImplementationOnce(showWorkbenchFeedback);
+  const host = document.body.appendChild(document.createElement("div"));
+  const shell = createRoot(host);
+  const write = deferred<unknown>();
+  fixture.engine.call.mockReturnValueOnce(write.promise);
+  try {
+    await act(async () => shell.render(<WorkbenchToaster scope="reminders" />));
+    await act(async () => current.changeStatus(task, "completed", true));
+    fixture.active = false;
+    await act(async () => root.render(<Probe />));
+    await act(async () => write.reject(new Error("离场保存失败")));
+    await act(async () => root.render(null));
+    await act(async () => vi.advanceTimersByTimeAsync(200));
+    expect(host.querySelector('[data-sonner-toast][data-removed="false"]')?.textContent).toContain("离场保存失败");
+    fixture.active = true;
+    await act(async () => root.render(<Probe />));
+    expect(current.departureFailure).toContain("离场保存失败");
+    expect(current.changes.has(task.id)).toBe(false);
+  } finally {
+    await act(async () => shell.unmount());
+    host.remove();
+  }
+});
+
+test("重读失败时状态仍锁定，重试只读列表并在成功后释放", async () => {
+  fixture.engine.call.mockRejectedValueOnce(new Error("文件已变更"));
+  fixture.cache.invalidateQueries.mockRejectedValueOnce(new Error("暂时离线"));
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(current.changes.has(task.id)).toBe(true);
+  await act(async () => current.changeStatus(task, "completed"));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => expect(current.retryStatusReads()).toBe(true));
+  expect(fixture.cache.invalidateQueries).toHaveBeenCalledTimes(2);
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  expect(current.changes.has(task.id)).toBe(false);
+});
+
+test("详情评论后读取的新版本可进入等待完成确认，即使列表还没更新", async () => {
+  const afterComment: TaskDto = { ...task, version: "comment-saved", waitingReasons: ["等待前置"] };
+  fixture.cache.getQueryData.mockReturnValue([task]);
+  fixture.engine.call.mockResolvedValueOnce({});
+  await act(async () => current.changeStatus(afterComment, "completed"));
+  expect(current.earlyCompletion).toBe(afterComment);
+  await act(async () => current.confirmEarlyCompletion());
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: "comment-saved", confirmEarlyCompletion: true }, { write: true });
 });

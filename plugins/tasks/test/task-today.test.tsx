@@ -47,36 +47,55 @@ test("今天只由全局时区决定，同一时刻在不同时区得到不同�
   expect(show("America/New_York")).toBe("2026-12-01");
 });
 
-test("到达下一个日历日后每分钟刷新", () => {
+test("在工作台时区的午夜刷新日期", () => {
   expect(show("UTC")).toBe("2026-12-01");
   act(() => {
-    vi.advanceTimersByTime(31 * 60_000);
+    vi.advanceTimersByTime(15 * 60_000 - 1);
+  });
+  expect(container.querySelector("output")!.textContent).toBe("2026-12-01");
+  act(() => {
+    vi.advanceTimersByTime(1);
   });
   expect(container.querySelector("output")!.textContent).toBe("2026-12-02");
 });
 
-test("迟到的等待快照立即复核，同一时间点连续回传等待也只查一次", () => {
-  const refresh = vi.fn();
-  type Snapshot = Pick<TaskDto, "id" | "status" | "readiness" | "startAt">;
-  const waiting: Snapshot = { id: "task-a", status: "open", readiness: "waiting", startAt: "2026-12-01T23:45:02Z" };
-  function Readiness({ tasks }: { tasks: Snapshot[] | undefined }) {
-    useTaskReadinessClock(tasks, "2026-12-01", refresh);
-    return null;
-  }
-  const show = (tasks: Snapshot[] | undefined) => act(() => root.render(<Readiness tasks={tasks} />));
-  show(undefined);
-  act(() => vi.advanceTimersByTime(2_500));
-  show([waiting]);
-  act(() => vi.advanceTimersByTime(0));
-  expect(refresh).toHaveBeenCalledTimes(1);
-  show([{ ...waiting }]);
-  act(() => vi.advanceTimersByTime(0));
-  expect(refresh).toHaveBeenCalledTimes(1);
+type Snapshot = Pick<TaskDto, "id" | "status" | "waitingReasons" | "startAt">;
+const startAt = "2026-12-01T23:45:02Z";
+const waiting: Snapshot = { id: "task-a", status: "open", startAt, waitingReasons: [`最早可做时间未到（${startAt}）`] };
 
-  show([waiting, { ...waiting, id: "task-b", startAt: "2026-12-01T23:45:03Z" }]);
-  act(() => vi.advanceTimersByTime(500));
+function Readiness({ tasks, refresh }: { tasks: Snapshot[] | undefined; refresh(): void }) {
+  useTaskReadinessClock(tasks, "2026-12-01", refresh);
+  return <output>{tasks?.[0]?.waitingReasons.length ? "等待" : "可做"}</output>;
+}
+
+test("浏览器时钟快数秒，首次刷新服务端仍等待，后续复查解锁", () => {
+  // Client is already past startAt while the Engine is still three seconds away.
+  vi.setSystemTime(new Date("2026-12-01T23:45:02.500Z"));
+  const engineReadyAt = Date.now() + 3_000;
+  const stableSnapshot = [waiting];
+  const refresh = vi.fn(() => show(Date.now() < engineReadyAt ? stableSnapshot : [{ ...waiting, waitingReasons: [] }]));
+  const show = (tasks: Snapshot[]) => root.render(<Readiness tasks={tasks} refresh={refresh} />);
+  act(() => show(stableSnapshot));
+  act(() => vi.advanceTimersByTime(0));
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toBe("等待");
+  act(() => vi.advanceTimersByTime(1_000));
   expect(refresh).toHaveBeenCalledTimes(2);
-  show([{ ...waiting, readiness: "ready" }]);
+  expect(container.textContent).toBe("等待");
+  act(() => vi.advanceTimersByTime(2_000));
+  expect(refresh).toHaveBeenCalledTimes(3);
+  expect(container.textContent).toBe("可做");
   act(() => vi.advanceTimersByTime(60_000));
-  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(refresh).toHaveBeenCalledTimes(3);
+});
+
+test("超过偏移窗口后停止复查，单纯前置等待不安排复查", () => {
+  const refresh = vi.fn();
+  act(() => root.render(<Readiness tasks={[waiting, { ...waiting, id: "prerequisite", waitingReasons: ["等待前置"] }]} refresh={refresh} />));
+  for (let i = 0; i < 62; i++) act(() => vi.advanceTimersByTime(1_000));
+  const calls = refresh.mock.calls.length;
+  expect(calls).toBeGreaterThan(2);
+  expect(calls).toBeLessThan(12);
+  act(() => vi.advanceTimersByTime(120_000));
+  expect(refresh).toHaveBeenCalledTimes(calls);
 });

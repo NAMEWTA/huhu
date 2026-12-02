@@ -5,6 +5,7 @@ import { compareTaskOrder } from "./folders.js";
 
 type Readiness = Pick<TaskDependencyProjection, "readiness" | "waitingReasons" | "dependencyProblems">;
 type Due = { effectiveDue: string; effectiveDueSourceId: string };
+export const startTimeWaitingReason = (startAt: string) => `最早可做时间未到（${startAt}）`;
 const startReached = (task: TaskGraphNode, now: number) => task.startAt === null || Date.parse(task.startAt) <= now;
 
 // Adapted from NextTodo apps/web/src/domain/board.ts: forward readiness, reverse effective due, and longest paths.
@@ -26,7 +27,7 @@ export function computeReadiness(index: DependencyIndex, order: readonly string[
       if (previous.problem || result.get(prerequisite)?.dependencyProblems.length) dependencyProblems.push(`前置任务有依赖或文件问题（${prerequisite}）`);
       if (previous.status !== "completed") waitingReasons.push(`等待前置「${previous.title}」（${prerequisite}）`);
     }
-    if (!startReached(task, now)) waitingReasons.push(`最早可做时间未到（${task.startAt}）`);
+    if (task.startAt && !startReached(task, now)) waitingReasons.push(startTimeWaitingReason(task.startAt));
     result.set(id, {
       readiness: task.status === "completed" ? "completed" : dependencyProblems.length ? "broken" : waitingReasons.length ? "waiting" : "ready",
       waitingReasons: task.status === "completed" ? [] : waitingReasons,
@@ -147,7 +148,7 @@ export function reachableDependents(board: TaskBoardSnapshot, id: string): TaskR
       const prerequisite = board.index.byId.get(before);
       if (prerequisite?.status === "open") reasons.push(`另需前置「${prerequisite.title}」（${before}）`);
     }
-    if (!startReached(task, board.instant)) reasons.push(`最早可做时间未到（${task.startAt}）`);
+    if (task.startAt && !startReached(task, board.instant)) reasons.push(startTimeWaitingReason(task.startAt));
     result.push({
       id: next,
       title: task.title,

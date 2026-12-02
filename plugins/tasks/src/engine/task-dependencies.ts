@@ -59,6 +59,10 @@ export class TaskDependencies {
     return graphWrites.drain(this.key);
   }
 
+  listEntities(graph?: DependencySnapshot) {
+    return this.recovery.displayEntities(graph?.entities ?? this.repo.list("task"), graph?.recovery);
+  }
+
   snapshot(now = this.clock()) {
     const entities = this.repo.list("task");
     const nodes = entities.map(node);

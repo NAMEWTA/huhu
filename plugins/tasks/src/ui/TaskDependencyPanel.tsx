@@ -1,31 +1,18 @@
 import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, Field, Select } from "@huhu/ui";
-import { useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
+import { useDependencyEdit } from "./dependency-edit.js";
 
 export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }: { task: TaskDto; tasks: readonly TaskDto[]; writable: boolean; onOpen(id: string): void; onChanged(): void }) {
-  const engine = useEngine();
   const [beforeId, setBefore] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, run } = useDependencyEdit(onChanged);
   const inputId = useId();
   const byId = new Map(tasks.map((row) => [row.id, row]));
   const blocked = new Set([task.id, ...task.prerequisiteIds]);
   const options = tasks.filter((row) => !row.readOnly && !blocked.has(row.id));
 
-  async function edit(action: "add" | "remove", beforeId: string, afterId: string) {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await engine.call(`tasks.dependencies.${action}`, { beforeId, afterId, expectedGraphVersion: task.graphVersion }, { write: true });
-      if (action === "add") setBefore("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      onChanged();
-      setBusy(false);
-    }
+  async function edit(action: "add" | "remove", before: string, afterId: string) {
+    if ((await run(action, before, afterId, task.graphVersion)) && action === "add") setBefore("");
   }
 
   const relations = (ids: string[], before: boolean) =>
