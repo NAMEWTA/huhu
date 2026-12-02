@@ -198,7 +198,10 @@ export function MasterDetailPane({
     }
     const token = moving?.token;
     let live = true;
-    void Promise.allSettled(animations.current.map((animation) => animation.finished)).then(() => {
+    const running = animations.current;
+    void Promise.allSettled(running.map((animation) => animation.finished)).then(() => {
+      // Finished animations have no fill. The next gesture can start at rest without measuring the DOM.
+      if (animations.current === running) animations.current = [];
       if (live) setMoving((current) => (current?.token === token ? null : current));
     });
     return () => {

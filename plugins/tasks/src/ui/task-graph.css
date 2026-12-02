@@ -50,19 +50,25 @@
     stroke: var(--accent-strong);
   }
   .tasks-graph-banner {
-    position: absolute;
-    inset-block-start: var(--space-2);
-    inset-inline: 0;
-    z-index: 5;
     inline-size: fit-content;
     max-inline-size: calc(100% - 32px);
-    margin-inline: auto;
     padding: var(--space-2) var(--space-4);
     border: 1px solid var(--line-strong);
     border-radius: 20px;
     background: var(--panel);
     color: var(--text);
     font-size: var(--fs-meta);
+  }
+  .tasks-graph > .tasks-graph-banner {
+    flex: none;
+    margin: 0 auto var(--space-2);
+  }
+  .tasks-graph-wrap > .tasks-graph-banner {
+    position: absolute;
+    inset-block-start: var(--space-2);
+    inset-inline: 0;
+    z-index: 5;
+    margin: 0 auto;
   }
   .tasks-graph .react-flow__handle {
     visibility: hidden;

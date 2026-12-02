@@ -30,7 +30,7 @@ import {
 } from "@huhu/ui";
 import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
 import { Archive, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleCheck, FileText, Inbox, ListFilter, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
-import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { onOpenCaptureRequest, requestOpenCapture } from "./open-capture.js";
 
@@ -134,6 +134,61 @@ function InboxAttention({ onNavigate }: { onNavigate: ModuleProps["onNavigate"] 
 const TARGET_TEXT: Record<Target, string> = { task: "任务", note: "笔记", archive: "档案" };
 const shortDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("zh-CN") : "");
 
+interface CaptureListRowProps {
+  item: Capture;
+  selected: boolean;
+  checked: boolean;
+  readOnly: boolean;
+  collapsing: boolean;
+  onSelect(id: string): void;
+  onCheck(id: string, checked: boolean): void;
+  onDelete(item: Capture, invoker: HTMLElement): void;
+  onCollapsed(id: string): void;
+}
+
+const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, readOnly, collapsing, onSelect, onCheck, onDelete, onCollapsed }: CaptureListRowProps) {
+  return (
+    <SwipeActionRow
+      className="inbox-knowledge-inbox-row"
+      label={item.title}
+      disabled={readOnly}
+      disabledReason="当前 Vault 为只读"
+      collapsing={collapsing}
+      onCollapsed={() => onCollapsed(item.id)}
+      onDelete={(invoker) => onDelete(item, invoker)}
+    >
+      <div className={`inbox-knowledge-inbox-item${selected ? " active" : ""}`} data-record-id={item.id}>
+        <input type="checkbox" aria-label={`选择收集记录 ${item.title}`} checked={checked} onChange={(event) => onCheck(item.id, event.currentTarget.checked)} />
+        <button type="button" data-testid="capture-item" onClick={() => onSelect(item.id)}>
+          <div className="inbox-knowledge-inbox-item-meta">
+            <span>{item.source}</span>
+            <time>{shortDate(item.createdAt)}</time>
+          </div>
+          <strong>{item.title}</strong>
+          <p>{item.body.slice(0, 90)}</p>
+          {item.result ? (
+            <span className="inbox-knowledge-inbox-converted">
+              <Check size={12} aria-hidden /> 已转为{TARGET_TEXT[item.result.kind as Target] ?? "关联内容"}
+            </span>
+          ) : null}
+        </button>
+      </div>
+    </SwipeActionRow>
+  );
+});
+
+interface CaptureRowsProps extends Pick<CaptureListRowProps, "readOnly" | "onSelect" | "onCheck" | "onDelete" | "onCollapsed"> {
+  rows: readonly Capture[];
+  selected: string | null;
+  checked: ReadonlySet<string>;
+  goneIds: ReadonlySet<string>;
+}
+
+// Returning from a detail or switching workbench tabs can leave the entire list unchanged.
+const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds, ...actions }: CaptureRowsProps) {
+  return rows.map((item) => <CaptureListRow key={item.id} item={item} selected={item.id === selected} checked={checked.has(item.id)} collapsing={goneIds.has(item.id)} {...actions} />);
+});
+
 /** 收件箱（原型 InboxView）：左侧状态分段 + 搜索 + 来源筛选 + 批量归档的列表；右侧快速捕获条与详情（待处理的三种整理方式 / 已处理的结果 / 已归档的恢复）。 */
 export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps, "onNavigate" | "registerLeaveGuard">) {
   const InboxScheduleDialog = useTaskAutomationViews()?.InboxScheduleDialog;
@@ -171,13 +226,16 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   // 弹窗收起时保留最后一次内容，让它播完退出动画再卸载
   const shown = useRetainedValue(dialog);
   const [dialogKey, setDialogKey] = useState(0);
-  const openDialog = (next: NonNullable<typeof dialog>) => {
-    // 已知只读：删除与新建不发请求
-    if (readOnly && (next.kind === "delete" || (next.kind === "edit" && !next.item))) return;
-    setDialogKey((key) => key + 1);
-    setError(null);
-    setDialog(next);
-  };
+  const openDialog = useCallback(
+    (next: NonNullable<typeof dialog>) => {
+      // 已知只读：删除与新建不发请求
+      if (readOnly && (next.kind === "delete" || (next.kind === "edit" && !next.item))) return;
+      setDialogKey((key) => key + 1);
+      setError(null);
+      setDialog(next);
+    },
+    [readOnly],
+  );
   // 已获删除回执、正在收起高度的行：从计数和列表数据里立即排除，行本身保留到收起结束
   const [gone, setGone] = useState<{ item: Capture; index: number }[]>([]);
   // 业务上已删除、等列表缓存追上的 id：与行收起的 DOM 生命周期（gone）分开，直到 inbox.list 不再返回它才放手
@@ -200,19 +258,28 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   );
   const types = useCapability<ArchiveType[]>("archives.types.list", {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
-  const all = (every.data ?? []).filter(({ id }) => !removedIds.has(id));
+  const { all, byId, sources } = useMemo(() => {
+    const all = (every.data ?? []).filter(({ id }) => !removedIds.has(id));
+    return { all, byId: new Map(all.map((item) => [item.id, item])), sources: [...new Set(all.map(({ source }) => source))] };
+  }, [every.data, removedIds]);
   // 选中项按全量列表查找：处理后它会离开当前状态分组，但详情仍需显示（并提供撤销）
-  const cur = all.find((c) => c.id === selected) ?? null;
+  const cur = selected === null ? null : (byId.get(selected) ?? null);
   const convertedTaskId = cur?.result?.kind === "task" ? cur.result.id : undefined;
-  const sources = [...new Set(all.map((c) => c.source))];
-  const goneIds = new Set(gone.map(({ item }) => item.id));
-  const matching = all.filter((c) => (!source || c.source === source) && `${c.title}${c.body}`.toLowerCase().includes(query.toLowerCase())).reverse();
-  const lists: Record<Status, Capture[]> = {
-    pending: matching.filter((c) => c.status === "pending"),
-    processed: matching.filter((c) => c.status === "processed"),
-    dismissed: matching.filter((c) => c.status === "dismissed"),
-  };
+  const goneIds = useMemo(() => new Set(gone.map(({ item }) => item.id)), [gone]);
+  const lists = useMemo(() => {
+    const term = query.toLowerCase();
+    const grouped: Record<Status, Capture[]> = { pending: [], processed: [], dismissed: [] };
+    for (const item of all.toReversed()) {
+      if ((!source || item.source === source) && (!term || `${item.title}${item.body}`.toLowerCase().includes(term))) grouped[item.status].push(item);
+    }
+    return grouped;
+  }, [all, source, query]);
   const items = lists[status];
+  // Row callbacks read the committed selection and order without changing identity on every click.
+  const listState = useRef({ selected, items });
+  useLayoutEffect(() => {
+    listState.current = { selected, items };
+  }, [selected, items]);
   // 宽屏进入收件箱默认选中第一条，右侧直接显示详情；窄屏停在列表，不自动推入详情
   const firstId = items[0]?.id ?? null;
   useEffect(() => {
@@ -296,7 +363,8 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     setSelected(null);
     setReading(false);
   };
-  const select = (id: string) => {
+  const select = useCallback((id: string) => {
+    const { selected, items } = listState.current;
     if (id !== selected) {
       readingScroll.current = null;
       if (mainRef.current) mainRef.current.scrollTop = 0;
@@ -307,21 +375,43 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     );
     setSelected(id);
     setReading(true);
-  };
-  const finishGone = (id: string) => {
-    setGone((rows) => rows.filter(({ item }) => item.id !== id));
-    // 删除确认关闭后焦点原本回到这一行的按钮；行收起卸载后补到相邻行或「新建」，不落到 body
-    queueMicrotask(() => {
-      const active = document.activeElement;
-      if (!active || active === document.body) resolveReturnFocus()?.focus({ preventScroll: true });
-    });
-  };
+  }, []);
   // 触发行已离开当前分组（归档、转换）时，焦点落到同组相邻行，列表空了就落到「新建」
-  const resolveReturnFocus = () => {
+  const resolveReturnFocus = useCallback(() => {
     const rows = rootRef.current?.querySelectorAll<HTMLElement>('[role="tabpanel"]:not([inert]) [data-testid="capture-item"]');
     const row = rows?.[Math.min(lastIndex.current, (rows?.length ?? 0) - 1)];
     return row ?? rootRef.current?.querySelector<HTMLElement>('button[aria-label="新建收集条目"]');
-  };
+  }, []);
+  const finishGone = useCallback(
+    (id: string) => {
+      setGone((rows) => rows.filter(({ item }) => item.id !== id));
+      // 删除确认关闭后焦点原本回到这一行的按钮；行收起卸载后补到相邻行或「新建」，不落到 body
+      queueMicrotask(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body) resolveReturnFocus()?.focus({ preventScroll: true });
+      });
+    },
+    [resolveReturnFocus],
+  );
+  const checkRow = useCallback((id: string, checked: boolean) => {
+    setChecked((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const deleteRow = useCallback(
+    (item: Capture, invoker: HTMLElement) => {
+      deleteReturnFocus.current = invoker.closest(".hu-swipe-row")?.querySelector<HTMLElement>(".hu-swipe-row-more") ?? invoker;
+      lastIndex.current = Math.max(
+        0,
+        listState.current.items.findIndex(({ id }) => id === item.id),
+      );
+      openDialog({ kind: "delete", item });
+    },
+    [openDialog],
+  );
 
   async function act(capability: string, input: unknown): Promise<boolean> {
     setError(null);
@@ -335,11 +425,12 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       return false;
     }
   }
-  const liveConvert = dialog?.kind === "convert" ? all.find(({ id }) => id === dialog.item.id) : undefined;
+  const liveConvert = dialog?.kind === "convert" ? byId.get(dialog.item.id) : undefined;
   const noTypes = (types.data ?? []).length === 0;
 
   // 已获回执、仍在收起高度的行放回它原来的位置，直到收起结束
   const rowsOf = (s: Status) => {
+    if (gone.length === 0) return lists[s];
     const rows = lists[s].slice();
     for (const { item, index } of gone) if (item.status === s) rows.splice(Math.min(index, rows.length), 0, item);
     return rows;
@@ -370,54 +461,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           </div>
         ) : null}
         <div className="hu-resource-list">
-          {rowsOf(s).map((c) => (
-            <SwipeActionRow
-              key={c.id}
-              className="inbox-knowledge-inbox-row"
-              label={c.title}
-              disabled={readOnly}
-              disabledReason="当前 Vault 为只读"
-              collapsing={goneIds.has(c.id)}
-              onCollapsed={() => finishGone(c.id)}
-              onDelete={(invoker) => {
-                deleteReturnFocus.current = invoker.closest(".hu-swipe-row")?.querySelector<HTMLElement>(".hu-swipe-row-more") ?? invoker;
-                lastIndex.current = Math.max(
-                  0,
-                  items.findIndex((entry) => entry.id === c.id),
-                );
-                openDialog({ kind: "delete", item: c });
-              }}
-            >
-              <div className={`inbox-knowledge-inbox-item ${c.id === selected ? "active" : ""}`} data-record-id={c.id}>
-                <input
-                  type="checkbox"
-                  aria-label={`选择收集记录 ${c.title}`}
-                  checked={checked.has(c.id)}
-                  onChange={(e) =>
-                    setChecked((set) => {
-                      const n = new Set(set);
-                      if (e.target.checked) n.add(c.id);
-                      else n.delete(c.id);
-                      return n;
-                    })
-                  }
-                />
-                <button type="button" data-testid="capture-item" onClick={() => select(c.id)}>
-                  <div className="inbox-knowledge-inbox-item-meta">
-                    <span>{c.source}</span>
-                    <time>{shortDate(c.createdAt)}</time>
-                  </div>
-                  <strong>{c.title}</strong>
-                  <p>{c.body.slice(0, 90)}</p>
-                  {c.result ? (
-                    <span className="inbox-knowledge-inbox-converted">
-                      <Check size={12} aria-hidden /> 已转为{TARGET_TEXT[c.result.kind as Target] ?? "关联内容"}
-                    </span>
-                  ) : null}
-                </button>
-              </div>
-            </SwipeActionRow>
-          ))}
+          <CaptureRows rows={rowsOf(s)} selected={selected} checked={checked} goneIds={goneIds} readOnly={readOnly} onSelect={select} onCheck={checkRow} onDelete={deleteRow} onCollapsed={finishGone} />
           {list.length === 0 ? (
             <EmptyState
               icon={Inbox}

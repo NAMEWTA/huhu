@@ -1,0 +1,107 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+type Handler = (event: { senderFrame: { url: string } }, value: unknown, clearAfterMs: unknown) => Promise<void> | undefined;
+
+const mocks = vi.hoisted(() => ({
+  ready: undefined as (() => void) | undefined,
+  handlers: new Map<string, Handler>(),
+  clipboard: {
+    writeText: vi.fn<(text: string) => Promise<void>>(),
+    readText: vi.fn<() => Promise<string>>(),
+    clear: vi.fn(),
+  },
+}));
+
+vi.mock("electron", () => ({
+  app: {
+    commandLine: { getSwitchValue: () => "", appendSwitch: vi.fn() },
+    requestSingleInstanceLock: () => true,
+    whenReady: () => ({ then: (start: () => void) => (mocks.ready = start) }),
+    on: vi.fn(),
+  },
+  BrowserWindow: class {
+    on = vi.fn();
+    webContents = { on: vi.fn(), setWindowOpenHandler: vi.fn() };
+    loadURL = vi.fn(async () => undefined);
+  },
+  clipboard: mocks.clipboard,
+  protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() },
+  ipcMain: { handle: (channel: string, handler: Handler) => mocks.handlers.set(channel, handler) },
+  powerMonitor: { on: vi.fn() },
+  dialog: {},
+}));
+vi.mock("../src/main/app-menu.js", () => ({ installAppMenu: () => undefined }));
+vi.mock("../src/main/window-chrome.js", () => ({ installWindowChrome: () => ({ attach() {} }), nativeTitleOptions: () => ({}) }));
+vi.mock("../src/main/preview-session.js", () => ({ previewSchemePrivileges: {}, registerPreviewHandlers: vi.fn(), hardenWindowForPreview: vi.fn() }));
+
+await import("../src/main/index.js");
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubEnv("HUHU_VAULT", undefined);
+  mocks.clipboard.writeText.mockReset().mockResolvedValue(undefined);
+  mocks.clipboard.readText.mockReset().mockResolvedValue("");
+  mocks.clipboard.clear.mockReset();
+  mocks.ready!();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+const copy = (value: string, clearAfterMs = 30_000) => mocks.handlers.get("huhu:copyText")!({ senderFrame: { url: "huhu-app://workbench/index.html" } }, value, clearAfterMs)!;
+
+test("复制 IPC 等待异步写入，从成功时起计时并等待异步读回", async () => {
+  const write = Promise.withResolvers<void>();
+  const read = Promise.withResolvers<string>();
+  const finished = vi.fn();
+  mocks.clipboard.writeText.mockReturnValueOnce(write.promise);
+  mocks.clipboard.readText.mockReturnValueOnce(read.promise);
+  const copied = copy("合成密码").then(finished);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(finished).not.toHaveBeenCalled();
+  expect(mocks.clipboard.readText).not.toHaveBeenCalled();
+
+  write.resolve();
+  await copied;
+  await vi.advanceTimersByTimeAsync(29_999);
+  expect(mocks.clipboard.readText).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(mocks.clipboard.readText).toHaveBeenCalledTimes(1);
+  expect(mocks.clipboard.clear).not.toHaveBeenCalled();
+
+  read.resolve("合成密码");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(mocks.clipboard.clear).toHaveBeenCalledTimes(1);
+});
+
+test("异步拒绝返回给 IPC 调用者，成功重试且保留用户后来复制的内容", async () => {
+  const denied = new Error("剪贴板拒绝写入");
+  mocks.clipboard.writeText.mockRejectedValueOnce(denied);
+  await expect(copy("写入失败")).rejects.toBe(denied);
+  expect(vi.getTimerCount()).toBe(0);
+
+  await copy("合成密码");
+  mocks.clipboard.readText.mockResolvedValueOnce("用户随后复制的内容");
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(mocks.clipboard.readText).toHaveBeenCalledTimes(1);
+  expect(mocks.clipboard.clear).not.toHaveBeenCalled();
+});
+
+test("旧计时器正在读取时重复制同一值，旧清理发生在新写入之前", async () => {
+  const read = Promise.withResolvers<string>();
+  mocks.clipboard.readText.mockReturnValueOnce(read.promise);
+  await copy("同一合成密码");
+  await vi.advanceTimersByTimeAsync(30_000);
+
+  const newer = copy("同一合成密码", 0);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(mocks.clipboard.writeText).toHaveBeenCalledTimes(1);
+
+  read.resolve("同一合成密码");
+  await newer;
+  expect(mocks.clipboard.clear).toHaveBeenCalledTimes(1);
+  expect(mocks.clipboard.clear.mock.invocationCallOrder[0]).toBeLessThan(mocks.clipboard.writeText.mock.invocationCallOrder[1]!);
+  expect(vi.getTimerCount()).toBe(0);
+});

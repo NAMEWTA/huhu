@@ -276,7 +276,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   }
 
   const shell = (
-    <MotionProvider preference="system">
+    <MotionProvider>
       <ControlsProvider>
         <ModuleIconsContext.Provider value={moduleIcons}>
           <SettingsPagesContext.Provider value={settingsPages}>

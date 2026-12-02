@@ -238,6 +238,8 @@ test("分类轨道与关系图共用依赖", async () => {
     // 连线模式：先前置、后续；成环给出路径且不写入；Esc 退出。
     await graph.getByTestId("graph-connect-toggle").click();
     await expect(graph.getByTestId("graph-connect-banner")).toContainText("请先点选前置事项");
+    await expect(node(extra)).toBeInViewport({ ratio: 1 });
+    await expect(node(publish)).toBeInViewport({ ratio: 1 });
     await node(extra).click();
     await node(publish).click();
     await expect.poll(async () => (await read(publish.id)).prerequisiteIds).toContain(extra.id);

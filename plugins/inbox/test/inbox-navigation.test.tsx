@@ -34,8 +34,7 @@ vi.mock("@huhu/editor/rich", () => ({ CompactMarkdownView: () => null, CompactMa
 vi.mock("@huhu/workbench", () => {
   const call = vi.fn(async (capability: string, input: { id: string }) => {
     if (capability === "inbox.dismiss") {
-      const row = (store.rows as Row[]).find((entry) => entry.id === input.id);
-      if (row) row.status = "dismissed";
+      store.rows = (store.rows as Row[]).map((entry) => (entry.id === input.id ? { ...entry, status: "dismissed" } : entry));
     }
   });
   const engine = { vaultId: "vault", call };
@@ -150,6 +149,21 @@ test("wide: rows keep a stable identity and a click only swaps the detail", asyn
   expect(host.querySelector(".hu-resource-list")).toBe(list);
   expect(back()).toBeNull();
   expect(rowOf("第一条").closest(".inbox-knowledge-inbox-item")?.classList.contains("active")).toBe(true);
+});
+
+test("selecting a capture leaves the other row previews mounted and skips formatting them again", async () => {
+  store.rows = Array.from({ length: 60 }, (_, index) => row(`capture-${index}`, `收集 ${index}`, "pending"));
+  const formatDate = vi.spyOn(Date.prototype, "toLocaleDateString");
+  await mount();
+  const before = rows();
+  expect(before).toHaveLength(60);
+  formatDate.mockClear();
+
+  click(rowOf("收集 42"));
+
+  expect(heading()).toBe("收集 42");
+  expect(rows()).toEqual(before);
+  expect(formatDate.mock.calls.length).toBeLessThanOrEqual(2);
 });
 
 test("wide: selecting the same long record keeps the reading position, another record starts at the top", async () => {

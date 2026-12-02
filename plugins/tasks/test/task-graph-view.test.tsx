@@ -66,6 +66,8 @@ let root: ReturnType<typeof createRoot>;
 const onOpen = vi.fn();
 const onChanged = vi.fn();
 const parentKey = vi.fn();
+const systemMotion = Object.assign(new EventTarget(), { matches: false });
+const systemColor = Object.assign(new EventTarget(), { matches: false });
 
 class FakeResizeObserver {
   observe() {}
@@ -76,6 +78,8 @@ class FakeResizeObserver {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  // 外观控制器持有首次读取的 MediaQueryList；同一窗口内用同一个对象送系统事件。
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(prefers-reduced-motion: reduce)" ? systemMotion : systemColor));
   vi.stubGlobal(
     "DOMMatrixReadOnly",
     class {
@@ -112,6 +116,10 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(() => root.unmount());
+  if (systemMotion.matches) {
+    systemMotion.matches = false;
+    systemMotion.dispatchEvent(new Event("change"));
+  }
   host.remove();
   removeFakeAnimate();
   vi.restoreAllMocks();
@@ -200,6 +208,27 @@ test("连线：先点前置再点后续，调用 tasks.dependencies.add 并带 e
   // 连线继续等下一对，直到退出。
   expect(get("graph-connect-banner").textContent).toContain("请先点选前置事项");
   expect(onOpen).not.toHaveBeenCalled();
+});
+
+test("详情打开后进入连线按变窄的画布取景，并在关系重排后重新取景", async () => {
+  await mount();
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(560);
+  const selectedId = "z";
+  await mount({ selectedId });
+  // 打开详情时，画布把偏右的选中节点移回视野，左侧候选可能随之移出画布。
+  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.any(Number) }), { duration: 300 });
+  fixture.viewport.mockClear();
+  await click(get("graph-connect-toggle"));
+  expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 235, zoom: 0.5 }, { duration: 0 });
+
+  fixture.viewport.mockClear();
+  await click(node("e"));
+  expect(fixture.viewport).not.toHaveBeenCalled();
+  await click(node("b"));
+  const updated = indexDependencies(tasks.map((task) => (task.id === "b" ? { ...task, prerequisiteIds: ["a", "e"] } : task)));
+  await mount({ index: updated, selectedId });
+  expect(fixture.layouts.at(-1)!.edges).toContain("e>b");
+  expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 235, zoom: 0.5 }, { duration: 0 });
 });
 
 test("Esc 退出连线，不触发详情的 Esc，也不写入", async () => {
@@ -466,8 +495,6 @@ test("减少动效：视野外节点立即平移，图节点和边停止高亮�
 });
 
 test("系统减少动效在平移途中启用，即使节点已进入视口也立即落到记录的终点", async () => {
-  const preference = Object.assign(new EventTarget(), { matches: false });
-  vi.stubGlobal("matchMedia", () => preference);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(500);
   const animation = deferred<boolean>();
   fixture.viewport.mockImplementation((_target, options) => (options.duration === 300 ? animation.promise : undefined));
@@ -476,8 +503,8 @@ test("系统减少动效在平移途中启用，即使节点已进入视口也�
   expect(options).toEqual({ duration: 300 });
   fixture.getViewport.mockReturnValue({ ...target, x: target.x + 20 });
   await act(async () => {
-    preference.matches = true;
-    preference.dispatchEvent(new Event("change"));
+    systemMotion.matches = true;
+    systemMotion.dispatchEvent(new Event("change"));
   });
   expect(get("task-graph").hasAttribute("data-reduced-motion")).toBe(true);
   expect(fixture.viewport).toHaveBeenLastCalledWith(target, { duration: 0 });

@@ -165,7 +165,7 @@ async function seedTasks(page: Page) {
   await call(page, "tasks.create", { title: "安排周末徒步路线", folderId: life.id, due: day(4) });
   await call(page, "tasks.create", { title: "整理冬季阅读清单", folderId: study.id, due: day(13) });
   await call(page, "tasks.create", { title: "整理桌面的收件", folderId: review.id });
-  return { draft, preview };
+  return { draft, preview, archived };
 }
 
 async function tasks(page: Page, width?: number) {
@@ -234,10 +234,14 @@ function graphState(id: string, width?: number) {
 }
 graphState("tasks-graph");
 graphState("tasks-graph-narrow", 390);
-withTasks("tasks-completed", async (page) => {
+withTasks("tasks-completed", async (page, { archived }) => {
   await taskNav(page, "completed").click();
   await title(page, "已完成");
-  await expect(taskView(page).getByText(archivedTitle, { exact: true })).toBeVisible();
+  const row = taskRow(page, archived.id);
+  await expect(row.getByTestId("task-status")).toHaveAttribute("data-status", "completed");
+  const task = row.getByTestId("task-open");
+  await expect(task).toHaveText(archived.title);
+  await expect(task).toBeInViewport();
 });
 
 async function calendar(page: Page) {
@@ -367,9 +371,11 @@ async function readInbox(page: Page, layout: "stack" | "split") {
   if (layout === "stack") await limitModuleWidth(page, "inbox-module", 420);
   const pane = inboxPane(page);
   await expect(pane).toHaveAttribute("data-layout", layout);
-  await inboxRecord(page).click();
-  await expect(pane).toHaveAttribute("data-detail", "open");
-  await expect(pane.locator(".inbox-knowledge-inbox-detail-title")).toHaveText(coastTitle);
+  const record = inboxRecord(page);
+  await record.click();
+  if (layout === "stack") await expect(pane).toHaveAttribute("data-detail", "open");
+  else await expect(record).toBeVisible();
+  await expect(pane.getByRole("heading", { name: coastTitle, exact: true })).toBeVisible();
 }
 withInbox("motion-01-inbox-push", (page) => readInbox(page, "stack"));
 withInbox("motion-15-inbox-split", (page) => readInbox(page, "split"));
@@ -515,13 +521,19 @@ capture("motion-12-flip", async ({ page }) => {
 });
 capture("motion-14-sort", async ({ page }) => {
   const home = await editHome(page);
-  const tiles = home.locator(".hu-dashboard-tile[data-sortable-id]");
+  // The prototype reorders a list. The production board exposes those controls in its single-column layout.
+  await limitModuleWidth(page, "home-module", 620);
+  const canvas = home.locator(".hu-dashboard-canvas");
+  await expect(canvas).toHaveAttribute("data-dashboard-narrow", "true");
+  const tiles = canvas.locator("[data-sortable-id]");
   await expect(tiles.nth(1)).toBeVisible();
   const firstId = (await tiles.nth(0).getAttribute("data-sortable-id"))!;
   const secondId = (await tiles.nth(1).getAttribute("data-sortable-id"))!;
   await tiles.nth(0).locator("[data-sortable-handle]").press("ArrowDown");
   await expect(tiles.nth(0)).toHaveAttribute("data-sortable-id", secondId);
   await expect(tiles.nth(1)).toHaveAttribute("data-sortable-id", firstId);
+  await expect(canvas.locator("[data-sortable-lifted]")).toHaveCount(0);
+  await expect(home.getByTestId("home-dashboard-save")).toBeEnabled();
 });
 
 capture("motion-ssh-drawer", async ({ page, defer }) => {

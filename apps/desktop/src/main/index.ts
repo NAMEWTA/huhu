@@ -685,20 +685,32 @@ if (!gotLock) {
     });
     // 复制敏感文本：到点后只在剪贴板里仍是这段文本时才清除，不动用户之后复制的内容
     let clipboardTimer: ReturnType<typeof setTimeout> | null = null;
+    let clipboardQueue = Promise.resolve();
+    const queueClipboard = (operation: () => Promise<void>) => {
+      const result = clipboardQueue.then(operation);
+      clipboardQueue = result.catch(() => undefined);
+      return result;
+    };
     ipcMain.handle("huhu:copyText", (event, value: unknown, clearAfterMs: unknown) => {
       assertTrusted(event.senderFrame?.url);
       if (typeof value !== "string" || value.length > 100_000) return;
-      clipboard.writeText(value);
-      if (clipboardTimer) clearTimeout(clipboardTimer);
       const ms = typeof clearAfterMs === "number" && clearAfterMs > 0 ? Math.min(clearAfterMs, 600_000) : 0;
-      if (ms === 0) return;
-      clipboardTimer = setTimeout(() => {
+      // Serialize writes and expiry checks so an old read cannot clear a newer copy.
+      return queueClipboard(async () => {
+        await clipboard.writeText(value);
+        if (clipboardTimer) clearTimeout(clipboardTimer);
         clipboardTimer = null;
-        void Promise.resolve(clipboard.readText()).then((now) => {
-          if (now === value) clipboard.clear();
-        });
-      }, ms);
-      clipboardTimer.unref();
+        if (ms === 0) return;
+        const timer = setTimeout(() => {
+          void queueClipboard(async () => {
+            if (clipboardTimer !== timer) return;
+            clipboardTimer = null;
+            if ((await clipboard.readText()) === value) clipboard.clear();
+          });
+        }, ms);
+        clipboardTimer = timer;
+        timer.unref();
+      });
     });
     // 扩展命令返回 saveFile：由用户选保存位置，内容经本进程写出（扩展本身不拿到路径）
     ipcMain.handle("huhu:saveTextFile", async (event, name: unknown, content: unknown) => {

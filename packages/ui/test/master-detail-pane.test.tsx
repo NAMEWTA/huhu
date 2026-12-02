@@ -163,7 +163,9 @@ test("back plays the push in reverse, keeps the old detail while leaving and ret
   await settle();
   animations.length = 0;
 
+  const readStyle = vi.spyOn(window, "getComputedStyle");
   click(back()!);
+  expect(readStyle.mock.calls.some(([element]) => element === detailEl())).toBe(false);
   expect(pane().dataset.detail).toBe("closed");
   expect(pane().dataset.moving).toBe("closing");
   expect(detailEl().hasAttribute("inert")).toBe(true);

@@ -3,7 +3,14 @@ import { DEFAULT_THEME, THEME_IDS, type ThemeId } from "./themes/schema.js";
 export const MODES = ["light", "dark", "system"] as const;
 export type Mode = (typeof MODES)[number];
 export type Motion = "system" | "standard" | "reduced";
+export type MotionPreference = "system" | "reduced" | "full";
 export type Density = "comfortable" | "compact";
+
+export interface MotionPolicy {
+  preference: MotionPreference;
+  systemReduced: boolean;
+  reduced: boolean;
+}
 
 export interface Appearance {
   theme: ThemeId;
@@ -34,15 +41,22 @@ export function resolveMode(mode: Mode, prefersDark: boolean): "light" | "dark" 
   return mode === "system" ? (prefersDark ? "dark" : "light") : mode;
 }
 
-export function applyAppearance(root: HTMLElement, a: Raw, prefersDark: boolean): Appearance {
-  const n = normalizeAppearance(a);
-  root.dataset["theme"] = n.theme;
-  root.dataset["mode"] = resolveMode(n.mode, prefersDark);
-  root.dataset["motion"] = n.motion;
-  root.dataset["density"] = n.density;
-  root.style.setProperty("--font-size", `${n.fontSize}px`);
-  root.style.setProperty("--sidebar-w", `${n.navWidth}px`);
-  return n;
+export function resolveMotionPreference(preference: MotionPreference, systemReduced: boolean): MotionPolicy {
+  return { preference, systemReduced, reduced: systemReduced || preference === "reduced" };
+}
+
+function motionForSetting(motion: Motion, systemReduced: boolean): MotionPolicy {
+  return resolveMotionPreference(motion === "standard" ? "full" : motion, systemReduced);
+}
+
+export function applyAppearance(root: HTMLElement, appearance: Appearance, prefersDark: boolean, motion: MotionPolicy): void {
+  root.dataset["theme"] = appearance.theme;
+  root.dataset["mode"] = resolveMode(appearance.mode, prefersDark);
+  root.dataset["motion"] = motion.reduced ? "reduced" : "full";
+  root.dataset["motionPreference"] = appearance.motion;
+  root.dataset["density"] = appearance.density;
+  root.style.setProperty("--font-size", `${appearance.fontSize}px`);
+  root.style.setProperty("--sidebar-w", `${appearance.navWidth}px`);
 }
 
 /** 外观应用后派发：终端、Mermaid 等不能只靠 CSS 变量的部分订阅它来更新。 */
@@ -61,23 +75,28 @@ export function readCachedAppearance(): Appearance | null {
 
 /**
  * 外观状态的唯一所有者：所有地方（启动、设置页、顶栏明暗切换）都经过它；
- * 只安装一个 matchMedia 监听，mode=system 时系统明暗变化会实时生效。
+ * CSS 和 React 共用当前动效策略，系统设置变化即时应用。
  */
 export class AppearanceController {
   private current: Appearance;
-  private readonly media: MediaQueryList | null;
+  private motionPolicy: MotionPolicy;
+  private readonly colorMedia: MediaQueryList | null;
+  private readonly motionMedia: MediaQueryList | null;
   constructor(
     private readonly root: HTMLElement = document.documentElement,
-    win: Pick<Window, "matchMedia" | "dispatchEvent"> = window,
+    private readonly win: Pick<Window, "matchMedia" | "dispatchEvent"> = window,
   ) {
-    this.media = typeof win.matchMedia === "function" ? win.matchMedia("(prefers-color-scheme: dark)") : null;
+    this.colorMedia = win.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
+    this.motionMedia = win.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
     this.current = readCachedAppearance() ?? normalizeAppearance({});
-    this.media?.addEventListener("change", () => this.current.mode === "system" && this.apply());
-    this.win = win;
+    this.motionPolicy = motionForSetting(this.current.motion, this.motionMedia?.matches === true);
+    this.colorMedia?.addEventListener("change", () => this.current.mode === "system" && this.apply());
+    this.motionMedia?.addEventListener("change", () => this.apply());
   }
-  private readonly win: Pick<Window, "dispatchEvent">;
   private apply(): void {
-    this.current = applyAppearance(this.root, this.current, this.media?.matches === true);
+    const motion = motionForSetting(this.current.motion, this.motionMedia?.matches === true);
+    if (this.motionPolicy.preference !== motion.preference || this.motionPolicy.systemReduced !== motion.systemReduced) this.motionPolicy = motion;
+    applyAppearance(this.root, this.current, this.colorMedia?.matches === true, this.motionPolicy);
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify(this.current));
     } catch {
@@ -96,6 +115,9 @@ export class AppearanceController {
   }
   get(): Appearance {
     return this.current;
+  }
+  getMotionPolicy(): MotionPolicy {
+    return this.motionPolicy;
   }
 }
 

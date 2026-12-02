@@ -45,7 +45,7 @@ vi.mock("@huhu/workbench", () => {
       store.failNext = false;
       throw new Error("写入失败，请重试");
     }
-    (store.rows as Row[]).push({
+    const created: Row = {
       path: `Inbox/new-${store.captures.length}.md`,
       id: `new-${store.captures.length}`,
       title: input.title ?? "",
@@ -55,7 +55,8 @@ vi.mock("@huhu/workbench", () => {
       result: null,
       version: "1",
       createdAt: "2026-12-02T08:00:00.000Z",
-    });
+    };
+    store.rows = [...store.rows, created];
     store.notify();
   });
   const engine = { vaultId: "vault", call };

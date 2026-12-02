@@ -17,8 +17,14 @@ import "./task-graph.css";
 
 /** 首屏最多缩小到这个倍数以显示全部，标题仍可读。 */
 const MIN_START_ZOOM = 0.8;
+const MIN_ZOOM = 0.35;
 const FALLBACK_WIDTH = 360;
 const PAN_MS = 300;
+
+function frameGraph(width: number, height: number, graph: Size, minZoom: number): Viewport {
+  const zoom = Math.max(minZoom, Math.min(1, width / graph.width, height / graph.height));
+  return { x: Math.max(0, (width - graph.width * zoom) / 2), y: Math.max(0, (height - graph.height * zoom) / 2), zoom };
+}
 
 export interface TaskGraphViewProps {
   folderId: string | null;
@@ -106,8 +112,7 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
         if (!placed.current && element?.clientWidth && element.clientHeight) {
           // 首屏：能放下就居中，放不下从最前面的节点开始；缩小不低于 MIN_START_ZOOM。
           placed.current = true;
-          const zoom = Math.max(MIN_START_ZOOM, Math.min(1, element.clientWidth / next.width, element.clientHeight / next.height));
-          void flow.setViewport({ x: Math.max(0, (element.clientWidth - next.width * zoom) / 2), y: Math.max(0, (element.clientHeight - next.height * zoom) / 2), zoom }, { duration: 0 });
+          void flow.setViewport(frameGraph(element.clientWidth, element.clientHeight, next, MIN_START_ZOOM), { duration: 0 });
         }
         setLaid(next);
       },
@@ -118,8 +123,31 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
     return () => controller.abort();
   }, [shape, flow, layoutAttempt]);
 
-  // 选中的节点不在视野里时平移过去，缩放不变。
+  const linking = connect !== null;
+
+  // 详情挤窄画布后，连线需要看到前置和后续。图或画布尺寸变化时重新取景，点选前置不会重置平移。
   useLayoutEffect(() => {
+    const element = wrap.current;
+    if (!active || !surfaceActive || !linking || !laid || !element) return;
+    let width = 0;
+    let height = 0;
+    const fit = () => {
+      if (width === element.clientWidth && height === element.clientHeight) return;
+      width = element.clientWidth;
+      height = element.clientHeight;
+      if (!width || !height) return;
+      pan.current = null;
+      void flow.setViewport(frameGraph(width, height, laid, MIN_ZOOM), { duration: 0 });
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [active, surfaceActive, linking, laid, flow]);
+
+  // 浏览详情时，选中的节点不在视野里就平移过去，缩放不变。
+  useLayoutEffect(() => {
+    if (linking) return;
     if (reduced && pan.current) {
       const { target, endsAt } = pan.current;
       pan.current = null;
@@ -141,10 +169,9 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
         if (pan.current === movement) pan.current = null;
       });
     }
-  }, [selectedId, laid, flow, reduced]);
+  }, [selectedId, laid, flow, reduced, linking]);
 
   // Native popups and text editing can consume Esc before the canvas cancels connection mode.
-  const linking = connect !== null;
   useLayoutEffect(() => {
     if (!active || !surfaceActive || !linking) return;
     const key = (event: KeyboardEvent) => {
@@ -298,12 +325,12 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
           <Button onClick={() => setLayoutAttempt((attempt) => attempt + 1)}>{t.retry}</Button>
         </div>
       ) : null}
+      {linking ? (
+        <p className="tasks-graph-banner" role="status" data-testid="graph-connect-banner">
+          {from ? t.graph.pickAfter(from.title) : t.graph.pickBefore}
+        </p>
+      ) : null}
       <div className="tasks-graph-wrap" ref={wrap}>
-        {connect ? (
-          <div className="tasks-graph-banner" role="status" data-testid="graph-connect-banner">
-            {from ? t.graph.pickAfter(from.title) : t.graph.pickBefore}
-          </div>
-        ) : null}
         {scene.tasks.length > 0 && !laid && !layoutError ? (
           <p className="tasks-graph-banner" role="status">
             {t.graph.loading}
@@ -339,7 +366,7 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
             edgesFocusable={false}
             elementsSelectable={false}
             panOnScroll
-            minZoom={0.35}
+            minZoom={MIN_ZOOM}
             maxZoom={2.5}
             proOptions={{ hideAttribution: true }}
           >

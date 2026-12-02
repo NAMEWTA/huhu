@@ -2,15 +2,7 @@ import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Presence } from "@radix-ui/react-presence";
 import { X } from "lucide-react";
-
-/** Presentation policy only. Its owner persists a preference in the current Vault. */
-export type MotionPreference = "system" | "reduced" | "full";
-
-export interface MotionPolicy {
-  preference: MotionPreference;
-  systemReduced: boolean;
-  reduced: boolean;
-}
+import { APPEARANCE_CHANGED, appearanceController, resolveMotionPreference, type MotionPolicy, type MotionPreference } from "../theme.js";
 
 export const MOTION_TOKENS = Object.freeze({
   feedback: 120,
@@ -25,64 +17,40 @@ export const MOTION_TOKENS = Object.freeze({
   easeInOut: "cubic-bezier(0.65, 0, 0.35, 1)",
 });
 
-const reducedQuery = "(prefers-reduced-motion: reduce)";
 const MotionContext = React.createContext<MotionPolicy | null>(null);
+const serverMotionPolicy = resolveMotionPreference("system", true);
 
-function subscribeToSystemPreference(notify: () => void) {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
-  const query = window.matchMedia(reducedQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
+function subscribeToAppearance(notify: () => void) {
+  window.addEventListener(APPEARANCE_CHANGED, notify);
+  return () => window.removeEventListener(APPEARANCE_CHANGED, notify);
 }
 
-function readSystemPreference() {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(reducedQuery).matches : false;
+function readAppearanceMotion() {
+  return appearanceController().getMotionPolicy();
 }
 
 function subscribeToNothing() {
   return () => {};
 }
 
-function readNoPreference() {
-  return false;
+function readServerMotion() {
+  return serverMotionPolicy;
 }
 
-export function useSystemReducedMotion() {
-  return React.useSyncExternalStore(subscribeToSystemPreference, readSystemPreference, () => true);
+function useAppearanceMotion(enabled: boolean) {
+  return React.useSyncExternalStore(enabled ? subscribeToAppearance : subscribeToNothing, enabled ? readAppearanceMotion : readServerMotion, readServerMotion);
 }
 
-export function resolveMotionPreference(preference: MotionPreference, systemReduced: boolean): MotionPolicy {
-  // A Vault preference cannot undo the current user's OS accessibility setting.
-  return { preference, systemReduced, reduced: systemReduced || preference === "reduced" };
-}
-
-export function MotionProvider({ preference = "system", children }: React.PropsWithChildren<{ preference?: MotionPreference }>) {
-  const systemReduced = useSystemReducedMotion();
-  const policy = React.useMemo(() => resolveMotionPreference(preference, systemReduced), [preference, systemReduced]);
-
-  React.useLayoutEffect(() => {
-    const root = document.documentElement;
-    const previousMotion = root.getAttribute("data-motion");
-    const previousPreference = root.getAttribute("data-motion-preference");
-    root.dataset.motion = policy.reduced ? "reduced" : "full";
-    root.dataset.motionPreference = policy.preference;
-    return () => {
-      if (previousMotion === null) root.removeAttribute("data-motion");
-      else root.setAttribute("data-motion", previousMotion);
-      if (previousPreference === null) root.removeAttribute("data-motion-preference");
-      else root.setAttribute("data-motion-preference", previousPreference);
-    };
-  }, [policy]);
-
+export function MotionProvider({ preference, children }: React.PropsWithChildren<{ preference?: MotionPreference }>) {
+  const appearance = useAppearanceMotion(true);
+  const policy = React.useMemo(() => (preference === undefined ? appearance : resolveMotionPreference(preference, appearance.systemReduced)), [preference, appearance]);
   return <MotionContext.Provider value={policy}>{children}</MotionContext.Provider>;
 }
 
 export function useMotionPolicy(): MotionPolicy {
   const policy = React.useContext(MotionContext);
-  // Inside a provider, one shared media-query subscription is sufficient for
-  // every dialog and panel. Standalone primitives still respect the OS.
-  const systemReduced = React.useSyncExternalStore(policy ? subscribeToNothing : subscribeToSystemPreference, policy ? readNoPreference : readSystemPreference, () => true);
-  return policy ?? resolveMotionPreference("system", systemReduced);
+  const appearance = useAppearanceMotion(policy === null);
+  return policy ?? appearance;
 }
 
 /**

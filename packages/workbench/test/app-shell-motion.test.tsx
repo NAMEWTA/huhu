@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appearanceController } from "@huhu/ui";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
@@ -132,6 +133,31 @@ const box = (element: Element, rect: { left: number; top: number; width: number;
   element.getBoundingClientRect = () => ({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height, x: rect.left, y: rect.top, toJSON: () => ({}) });
 };
 const drawer = () => document.querySelector<HTMLDialogElement>('[data-testid="workbench-drawer"]');
+
+test("工作台动效设置即时更新根属性和真实模块转场", async () => {
+  const appearance = appearanceController();
+  const original = appearance.get();
+  try {
+    await act(() => appearance.set({ ...original, motion: "system" }));
+    await mount();
+    expect(document.documentElement.dataset.motion).toBe("full");
+
+    await act(() => appearance.set({ ...original, motion: "reduced" }));
+    expect(document.documentElement.dataset.motion).toBe("reduced");
+    await click(rail("收件箱"));
+    expect(panes()).toEqual({ inbox: "active" });
+    expect(animations).toEqual([]);
+
+    await act(() => appearance.set({ ...original, motion: "standard" }));
+    expect(document.documentElement.dataset.motion).toBe("full");
+    await click(tab("首页"));
+    expect(panes()).toEqual({ home: "active", inbox: "leaving" });
+    expect(animations.map((animation) => animation.options.duration)).toEqual([200, 200]);
+    await settle();
+  } finally {
+    await act(() => appearance.set(original));
+  }
+});
 
 test("03 顶部标签切换：同级 200ms 线性交叉渐变，不带来源；离场视图 inert 且不截留焦点", async () => {
   await mount();

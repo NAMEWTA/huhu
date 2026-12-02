@@ -270,6 +270,11 @@
   .inbox-knowledge-inbox-row {
     background: var(--panel);
   }
+  .inbox-knowledge-inbox-row:nth-child(n + 13):not([data-collapsing]) {
+    /* Leave the first screen ready and remember each deeper row's height after it has been laid out. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 110px;
+  }
   .inbox-knowledge-inbox-row .inbox-knowledge-inbox-item {
     padding-right: 4px;
   }
