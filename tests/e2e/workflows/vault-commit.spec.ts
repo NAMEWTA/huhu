@@ -111,8 +111,13 @@ test("F04 获邀 Web 在系统拒收后可取消，按同一修订确认才永�
       const row = treeItem(web, name);
       await treeMenu(web, row, /删除|移到/);
       const dialog = web.getByTestId("notes-delete-dialog");
-      await dialog.getByTestId("notes-delete-confirm").click();
-      await expect(dialog).toContainText("无法放入回收站");
+      const confirmPermanent = async () => {
+        await dialog.getByTestId("notes-delete-confirm").click();
+        await expect(dialog).toHaveAccessibleName("永久删除？");
+        await expect(dialog.getByRole("alert")).toHaveText("回收站不可用。此操作无法撤销。");
+        await expect(dialog.getByRole("group", { name: "删除对象" })).toHaveText(name);
+      };
+      await confirmPermanent();
       await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
       await dialog.getByRole("button", { name: "取消" }).click();
       await expect(dialog).toBeHidden();
@@ -126,8 +131,7 @@ test("F04 获邀 Web 在系统拒收后可取消，按同一修订确认才永�
       expect(readFileSync(file, "utf8")).toBe("外部改动\n");
 
       await treeMenu(web, row, /删除|移到/);
-      await dialog.getByTestId("notes-delete-confirm").click();
-      await expect(dialog).toContainText("无法放入回收站");
+      await confirmPermanent();
       await dialog.getByRole("button", { name: "永久删除", exact: true }).click();
       await expect(dialog).toBeHidden();
       await expect(row).toHaveCount(0);

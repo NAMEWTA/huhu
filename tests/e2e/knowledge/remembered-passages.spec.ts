@@ -27,11 +27,11 @@ test("M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提�
     await expect(form.getByLabel("记忆内容")).toHaveValue(quote);
     await form.getByLabel("记忆内容").fill("发布准备检查");
     await form.getByRole("button", { name: "写入记忆" }).click();
-    const drawer = page.getByRole("complementary", { name: "记忆详情" });
-    await expect(drawer.getByRole("heading", { name: "发布准备检查" })).toBeVisible();
-    await drawer.getByRole("tab", { name: /^证据/ }).click();
-    await expect(drawer.getByText(quote, { exact: true })).toBeVisible();
-    await drawer.getByRole("button", { name: "在来源笔记中定位" }).click();
+    const detail = page.getByRole("region", { name: "记忆详情", exact: true });
+    await expect(detail.getByRole("heading", { name: "发布准备检查" })).toBeVisible();
+    await detail.getByRole("tab", { name: /^证据/ }).click();
+    await expect(detail.getByText(quote, { exact: true })).toBeVisible();
+    await detail.getByRole("button", { name: "在来源笔记中定位" }).click();
     await expect(editor).toHaveAttribute("data-editor-mode", "source");
 
     await page.getByRole("tab", { name: "全部资料", exact: true }).click();

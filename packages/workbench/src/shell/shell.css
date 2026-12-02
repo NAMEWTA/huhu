@@ -3830,12 +3830,13 @@
   .shell-command-results > button:hover {
     background: var(--muted-bg);
   }
-  .shell-drawer-item[aria-current="page"],
-  .shell-command-results > button[aria-selected="true"] {
+  .shell-drawer-item[aria-current="page"] {
     background: var(--accent-soft);
     color: var(--accent-text);
   }
   .shell-command-results > button[aria-selected="true"] {
+    background: var(--accent-soft);
+    color: var(--text);
     border-block-end-color: transparent;
     border-radius: var(--radius-control);
   }

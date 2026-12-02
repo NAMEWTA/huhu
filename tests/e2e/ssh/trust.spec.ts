@@ -466,6 +466,8 @@ test("SSH 首次指纹可重新打开，拒绝与仅本次信任均不写记录"
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     await expect(moduleView(page)).toBeHidden();
     await openSsh(page);
+    await expect(modal).toBeHidden();
+    await moduleView(page).getByRole("button", { name: "核对主机指纹", exact: true }).click();
     await expect(modal).toBeVisible();
     expect(await promptFor(page, hostId)).toEqual(first);
     await page.reload();

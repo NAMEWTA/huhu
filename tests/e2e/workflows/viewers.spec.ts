@@ -25,6 +25,7 @@ const launch = (extra: Record<string, string> = {}, prepareVault?: (vault: strin
 const PDF_EXTERNAL_CHANGE_TIMEOUT = 40_000;
 
 const PNG_1PX = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const PNG_2PX = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGOQqDjxn4GB4T8ADrsDVzIHTfAAAAAASUVORK5CYII=", "base64");
 
 async function openKnowledge(page: Page): Promise<void> {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -610,7 +611,7 @@ for (const mode of MODES)
     }
   });
 
-test("F06：树、标签、引用、搜索与详情使用同一组本地图形", async () => {
+test("F06：树、标签、引用与详情的本地图标一致，搜索打开对应文件", async () => {
   const { page, vault, close } = await launch();
   const requests: string[] = [];
   page.on("request", (request) => {
@@ -645,14 +646,20 @@ test("F06：树、标签、引用、搜索与详情使用同一组本地图形",
       } else {
         await expect(page.getByTestId("file-card").locator(`[data-file-icon="${kind}"]`).first()).toBeVisible();
       }
+      await treeItem(page, "来源笔记.md").click();
       const activeTab = page.locator('[aria-selected="true"][data-testid="document-tab"]');
+      await expect(activeTab).toHaveAttribute("title", "来源笔记.md");
       await activeTab.focus();
       await page.keyboard.press("ControlOrMeta+k");
       const palette = page.getByTestId("command-palette");
       await palette.getByRole("combobox").fill(name.split(".")[0]!);
-      const result = palette.getByTestId("palette-item").filter({ hasText: name });
-      await expect(result.locator("[data-file-icon]")).toHaveAttribute("data-file-icon", kind);
-      await page.keyboard.press("Escape");
+      const result = palette.getByRole("option").filter({ has: page.getByText(name, { exact: true }) });
+      await expect(result).toHaveAttribute("data-group", "result");
+      await expect(result.locator("[data-file-icon]")).toHaveCount(0);
+      await result.click();
+      await expect(palette).toBeHidden();
+      await expect(activeTab).toHaveAttribute("title", name);
+      await expect(activeTab.locator("[data-file-icon]")).toHaveAttribute("data-file-icon", kind);
     }
     const folder = tree.locator('[data-item-path="图标目录/"]');
     await expect(folder.locator("[data-huhu-folder-icon] use")).toHaveAttribute("href", "#huhu-tree-folder");
@@ -678,7 +685,7 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
   const { page, vault, close } = await launch();
   try {
     writeFileSync(`${vault}/甲.png`, PNG_1PX);
-    writeFileSync(`${vault}/乙.png`, PNG_1PX);
+    writeFileSync(`${vault}/乙.png`, PNG_2PX);
     writeFileSync(`${vault}/大图.png`, Buffer.alloc(11 * 1024 * 1024)); // 超过 10 MiB：不读取、不预览
     await openKnowledge(page);
     await page.setViewportSize({ width: 390, height: 700 });
@@ -690,7 +697,7 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
 
     await openFile(page, "甲");
     await expect(image("甲.png")).toBeVisible();
-    await expect.poll(naturalWidth).toBeGreaterThan(0);
+    await expect.poll(naturalWidth).toBe(1);
     await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "甲.png");
 
     // 折叠头图：滚到底后封面收起，标题栏吸顶，窄屏下返回按钮仍在视口内
@@ -731,15 +738,22 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
     await tile("乙.png").click();
     await expect(image("乙.png")).toBeVisible();
     await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "乙.png");
+    await expect.poll(naturalWidth).toBe(2);
     await back.click();
     await expect(tile("乙.png")).toBeFocused();
     await openFile(page, "甲");
     await expect(image("甲.png")).toBeVisible();
     await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "甲.png");
-    await openFile(page, "乙");
+    await expect.poll(naturalWidth).toBe(1);
+    await back.click();
+    await expect(tile("甲.png")).toBeFocused();
+    await tile("乙.png").click();
     await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "乙.png");
+    await expect.poll(naturalWidth).toBe(2);
 
     // 超限的图直接从文件树打开：仍是原来的元信息说明，不读取字节
+    await back.click();
+    await expect(tile("乙.png")).toBeFocused();
     await openFile(page, "大图");
     await expect(page.getByTestId("file-unknown")).toContainText("文件超过 10 MiB");
 
@@ -779,6 +793,7 @@ test("F10（查看器部分）：反复打开 / 关闭 PDF 与 HTML，DOM 里的
     expect(await tabKind("乙")).toBe("html");
     expect(await tabKind("丙")).toBe("text");
     expect(await tabKind("图")).toBe("image");
+    await page.getByRole("button", { name: "返回图片目录" }).click();
     expect(await tabKind("无扩展名")).toBe("file");
     for (let i = 0; i < 20; i++) {
       await openFile(page, "甲");

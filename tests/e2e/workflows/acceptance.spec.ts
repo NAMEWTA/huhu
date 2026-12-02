@@ -1982,8 +1982,10 @@ test("F32：桌面和两个获邀 Web 页面切离专注卡片后由 Engine 到�
     const { planId, revision } = view.data.plan;
     const rows = [];
     for (const client of clients) {
+      const focusCard = client.getByTestId("card-focus");
+      await expect(focusCard).toBeVisible();
       await client.getByRole("button", { name: "自动化", exact: true }).first().click();
-      await expect(client.getByTestId("card-focus")).toHaveCount(0);
+      await expect(focusCard).toBeHidden();
       await client.getByRole("button", { name: "计划", exact: true }).click();
       const row = client.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`);
       await expect(row).toContainText("专注计时");
@@ -2255,15 +2257,24 @@ test("知识库查看器：文本 / JSON（带语法诊断）/ 图片 / SVG 直�
     await expect(page.getByTestId("file-open-external")).toBeVisible();
     await open("数据");
     await expect(page.getByTestId("file-diagnostic")).toContainText("JSON 语法错误");
+    await expect(page.getByTestId("file-open-external")).toBeVisible();
     await open("图");
     await expect(page.getByTestId("file-image")).toBeVisible();
     await expect.poll(() => page.getByTestId("file-image").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-    await open("矢量");
+    await expect(page.getByTestId("file-open-external")).toBeVisible();
+    const returnToPictures = page.getByRole("button", { name: "返回图片目录" });
+    await returnToPictures.click();
+    await page.getByTestId("image-catalog").locator('[data-image-path="矢量.svg"]').click();
     await expect(page.getByTestId("file-image")).toBeVisible();
+    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "矢量.svg");
+    await expect.poll(() => page.getByTestId("file-image").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(10);
     expect(await page.evaluate(() => (window as unknown as { __svgpwn?: number }).__svgpwn)).toBeUndefined(); // SVG 里的脚本不会执行
+    await expect(page.getByTestId("file-open-external")).toBeVisible();
+    await returnToPictures.click();
     await open("二进制");
     await expect(page.getByTestId("file-size")).toHaveText("6 B");
     await expect(page.getByTestId("file-text-view")).toHaveCount(0);
+    await expect(page.getByTestId("file-open-external")).toBeVisible();
   } finally {
     await close();
   }

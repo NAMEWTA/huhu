@@ -70,8 +70,10 @@ test("A01 SSH 主机目录在桌面和 Web 按账号标签筛选，网格保留�
       await search.fill("BUILDER 编译");
       await expect(rows.getByRole("listitem")).toHaveCount(1);
       await view.getByRole("checkbox", { name: "选择 构建节点", exact: true }).check();
-      await view.getByRole("tab", { name: "网格", exact: true }).click();
-      await expect(rows).toHaveAttribute("data-layout", "grid");
+      const grid = view.getByRole("tab", { name: "网格", exact: true });
+      await grid.click();
+      await expect(grid).toHaveAttribute("aria-selected", "true");
+      await expect(view.locator(".ssh-directory-lists")).toHaveAttribute("data-layout", "grid");
       await expect(view.getByRole("checkbox", { name: "选择 构建节点", exact: true })).toBeChecked();
       await search.fill("reviewer");
       await expect(view.getByRole("status")).toContainText("其中 1 台在筛选结果之外");
@@ -137,7 +139,7 @@ test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", 
     await row("Alpha").getByRole("checkbox").check();
     await row("Beta").getByRole("checkbox").check();
 
-    await row("Gamma").click({ button: "right" });
+    await row("Gamma").getByText("Gamma", { exact: true }).click({ button: "right" });
     await expect(menu("Gamma").getByRole("button", { name: "编辑", exact: true })).toBeEnabled();
     await menu("Gamma").getByRole("button", { name: "置顶", exact: true }).click();
     await expect.poll(async () => (await directory(page)).hosts.filter(({ pinned }) => pinned).map(({ hostId }) => hostId)).toEqual([gamma.hostId]);
@@ -148,8 +150,13 @@ test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", 
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await view.getByRole("combobox", { name: "主机排序", exact: true }).selectOption("manual");
-    await row("Beta").getByRole("button", { name: "拖动 Beta", exact: true }).dragTo(row("Alpha"));
-    await expect.poll(async () => (await directory(page)).hosts.map(({ hostId }) => hostId)).toEqual([gamma.hostId, beta.hostId, alpha.hostId]);
+    const grip = row("Beta").getByRole("button", { name: "调整Beta的位置", exact: true });
+    await expect(grip).toBeEnabled();
+    const hostOrder = async () => (await directory(page)).hosts.map(({ hostId }) => hostId);
+    await expect.poll(hostOrder).toEqual([gamma.hostId, alpha.hostId, beta.hostId]);
+    // 释放在目标行上部，让拖动行越过目标行中线。
+    await grip.dragTo(row("Alpha"), { steps: 8, targetPosition: { x: 16, y: 12 } });
+    await expect.poll(hostOrder).toEqual([gamma.hostId, beta.hostId, alpha.hostId]);
     await view.getByRole("button", { name: "删除所选", exact: true }).click();
     const confirmation = page.getByRole("dialog", { name: "删除所选主机", exact: true });
     await expect(confirmation.getByRole("listitem")).toHaveCount(2);

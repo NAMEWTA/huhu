@@ -144,10 +144,13 @@ test("H10.2 非预期断线显示下一次重连并允许取消", async () => {
       if (waiting?.state !== "waiting") throw new Error("回环指纹不可用");
       await call("ssh.hostKey.decide", { attemptId: waiting.attemptId, hop: 0, promptId: waiting.prompt.promptId, accept: true });
       await expect.poll(async () => (await current())?.state).toBe("connected");
+      await module.getByRole("tab", { name: "自动重连夹具", exact: true }).click();
+      const connection = module.getByRole("tabpanel", { name: "自动重连夹具", exact: true });
+      await expect(connection).toBeVisible();
       await server.close();
-      await expect(module.getByText(/第 2 \/ 3 次重试安排在/)).toBeVisible({ timeout: 6000 });
-      await module.getByRole("button", { name: "取消自动重连", exact: true }).click();
-      await expect(module.getByText(/次重试安排在/)).toHaveCount(0);
+      await expect(connection.getByText(/第 2 \/ 3 次重试安排在/)).toBeVisible({ timeout: 6000 });
+      await connection.getByRole("button", { name: "取消自动重连", exact: true }).click();
+      await expect(connection.getByText(/次重试安排在/)).toHaveCount(0);
       expect(await current()).toMatchObject({ state: "disconnected" });
       expect((await current())?.reconnect).toBeUndefined();
     } finally {
@@ -245,8 +248,13 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
       await search.fill("终端关键词高亮");
       await expect(rule(1).getByLabel("规则内容")).toHaveValue(String.raw`welcome\nrange-\d+`);
       await expect(rule(2).getByLabel("规则内容")).toHaveValue("welcome");
+      await expect(rule(3).getByLabel("规则内容")).toHaveValue("range-42");
       await expect(rule(3).getByLabel("启用")).not.toBeChecked();
-      await rule(3).getByRole("button", { name: "删除" }).click();
+      await settings.getByRole("button", { name: "range-42的操作", exact: true }).click();
+      await settings.getByRole("button", { name: "删除 range-42", exact: true }).click();
+      const confirm = page.getByRole("dialog", { name: "删除高亮规则「range-42」？", exact: true });
+      await expect(confirm.getByRole("button", { name: "取消", exact: true })).toBeFocused();
+      await confirm.getByRole("button", { name: "删除高亮规则", exact: true }).click();
       await expect(rule(3)).toHaveCount(0);
       await settings.getByRole("button", { name: "恢复本类默认", exact: true }).click();
       await expect(rule(1)).toHaveCount(0);

@@ -987,8 +987,16 @@ test("任务月历选日创建和统一提醒", async () => {
     await expect(calendar.locator('[aria-current="date"]')).toHaveAttribute("data-date", today);
     const both = day.locator(`[data-task-id="${historical.id}"]`);
     await expect(both).toHaveCount(1);
-    await expect(both.locator("[data-calendar-mark]")).toHaveText(["● 截止", "✓ 完成"]);
-    await expect(calendar.locator(`[data-date="${today}"]`)).toHaveAccessibleName(`${today} 有截止 有完成`);
+    const dueMark = both.locator('[data-calendar-mark="due"]');
+    const completedMark = both.locator('[data-calendar-mark="completed"]');
+    await expect(dueMark).toHaveText("截止");
+    await expect(completedMark).toHaveText("完成");
+    await expect(dueMark).toBeVisible();
+    await expect(completedMark).toBeVisible();
+    const todayCell = calendar.locator(`[data-date="${today}"]`);
+    await expect(todayCell).toHaveAccessibleName(`${today} 有截止 有完成`);
+    await expect(todayCell.locator('[data-calendar-mark="due"]')).toBeVisible();
+    await expect(todayCell.locator('[data-calendar-mark="completed"]')).toBeVisible();
 
     const initialMonth = await calendar.getByTestId("calendar-month").textContent();
     await calendar.getByRole("button", { name: "下个月" }).click();

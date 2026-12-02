@@ -952,6 +952,10 @@ test("P4 桌面来源页面完成回环 OAuth 登录并注销", async () => {
     await login.getByRole("button", { name: "完成" }).click();
     await expect(detail).toContainText("已绑定 · 工作账号");
     await detail.getByRole("button", { name: "注销 OAuth" }).click();
+    const logout = page.getByRole("dialog", { name: "注销 OAuth？", exact: true });
+    await expect(logout).toContainText("回环授权");
+    await logout.getByRole("button", { name: "确认", exact: true }).click();
+    await expect(logout).toBeHidden();
     await expect(detail).toContainText("未绑定");
     expect(issuer.exchanges).toBe(1);
   } finally {

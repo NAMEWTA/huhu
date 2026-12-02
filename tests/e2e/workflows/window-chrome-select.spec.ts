@@ -201,7 +201,11 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     await expect(page.locator(".hu-date-navigation select.hu-date-month-picker")).toBeHidden();
     await expect(due.locator('[data-segment="year"]')).toHaveAttribute("aria-valuenow", String(shownYear));
     await page.keyboard.press("Escape");
-    await editor.getByRole("button", { name: "放弃修改", exact: true }).click();
+    await expect(editor).toBeHidden();
+    await page.getByTestId("task-new").click();
+    await expect(type).toHaveValue("agent");
+    await expect(due.locator('[data-segment="year"]')).toHaveAttribute("aria-valuenow", String(shownYear));
+    await page.keyboard.press("Escape");
     await expect(editor).toBeHidden();
 
     // Notes 窄容器（<=330px）的 44px 模式选择器：在同一容器查询下实测盒坐标，而不是只看宽容器下的普通选择框。

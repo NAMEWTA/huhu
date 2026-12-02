@@ -337,11 +337,21 @@ test("E05 档案附件使用统一查看器，笔记 @ 引用与档案反链使�
     ]) {
       await page.getByTestId("archive-file").filter({ hasText: name }).click();
       await expect(viewer).toHaveAttribute("data-viewer", kind!);
-      await expect(page.getByTestId("document-tab").filter({ hasText: name })).toHaveAttribute("title", `${dir}/${name}`);
+      const attachmentTab = page.getByTestId("document-tab").filter({ hasText: name });
+      await expect(attachmentTab).toHaveAttribute("title", `${dir}/${name}`);
       if (kind === "html") await expect(page.frameLocator('[data-testid="html-preview-frame"]').getByRole("heading")).toHaveText("档案 HTML 附件");
       if (kind === "pdf") await expect(page.getByTestId("pdf-error")).toContainText("受密码保护");
-      if (kind === "image") await expect(viewer.locator("img")).toBeVisible();
+      if (kind === "image") {
+        await expect(viewer.getByTestId("file-image")).toHaveAttribute("alt", name!);
+        await expect(viewer.getByTestId("file-image")).toBeVisible();
+        await page.getByRole("button", { name: "返回图片目录" }).click();
+        await expect(page.getByTestId("image-catalog").locator(`[data-image-path="${dir}/${name}"]`)).toBeFocused();
+        // Closing the source note later selects its neighbour. Dismiss the image preview before testing backlinks.
+        await page.getByRole("button", { name: `关闭 ${name}`, exact: true }).click();
+        await expect(attachmentTab).toHaveCount(0);
+      }
       await record.click();
+      await expect(record).toHaveAttribute("aria-selected", "true");
     }
 
     await page.getByTestId("archive-file-input").setInputFiles({ name: "可引用.html", mimeType: "text/html", buffer: Buffer.from("<h1>双链目标</h1>") });
@@ -358,6 +368,7 @@ test("E05 档案附件使用统一查看器，笔记 @ 引用与档案反链使�
     await expect.poll(readSource).toContain(`[[${attachment}]]`);
     await page.getByRole("button", { name: "关闭 引用来源", exact: true }).click();
     await record.click();
+    await expect(record).toHaveAttribute("aria-selected", "true");
     const backlink = page.getByTestId("archive-backlink").filter({ hasText: "引用来源" });
     await backlink.click();
     const wikiLink = prose.locator(`[data-wiki-link][data-target="${attachment}"]`);
