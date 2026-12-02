@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import type { TaskReachableDependent } from "@huhu/contracts";
+import { MotionProvider } from "@huhu/ui";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
+import { TaskGroup, TaskRow, type RowContext } from "../src/ui/TaskRows.js";
+import { baseTask, makeTask } from "./ui-task-fixture.js";
+
+const fixture = vi.hoisted(() => ({ dependents: [] as TaskReachableDependent[] }));
+vi.mock("@huhu/workbench", () => ({
+  useCapability: (capability: string) => ({ data: capability === "tasks.dependencies.reachable" ? { dependents: fixture.dependents } : undefined, isLoading: false, error: null }),
+}));
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+const scrollTo = vi.fn(function (this: HTMLElement, options: ScrollToOptions) {
+  this.scrollLeft = options.left ?? 0;
+});
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let ctx: RowContext;
+
+const context = (patch: Partial<RowContext> = {}): RowContext => ({
+  today: "2026-12-02",
+  zone: "Asia/Taipei",
+  now: Date.parse("2026-12-02T01:00:00Z"),
+  readOnly: false,
+  preview: () => undefined,
+  pending: () => false,
+  summary: () => undefined,
+  hasFollowing: () => false,
+  selectedId: null,
+  removing: new Set(),
+  onStatus: vi.fn(),
+  onOpen: vi.fn(),
+  onOpenFolder: vi.fn(),
+  onDelete: vi.fn(),
+  onRemoved: vi.fn(),
+  onOpenTask: vi.fn(),
+  ...patch,
+});
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains("hu-swipe-row-delete") ? 96 : this.classList.contains("hu-swipe-row-lead") ? 126 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains("hu-swipe-row-scroller") ? 400 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains("hu-swipe-row-scroller") ? 400 + 96 + 126 : 0;
+  });
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, writable: true, value: scrollTo });
+  scrollTo.mockClear();
+  installFakeAnimate();
+  fixture.dependents = [];
+  ctx = context();
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  removeFakeAnimate();
+  delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const mount = (node: ReactNode) => act(() => root.render(<MotionProvider preference="full">{node}</MotionProvider>));
+const rowOf = (id: string) => host.querySelector<HTMLElement>(`[data-task-id="${id}"]`)!;
+const circle = (id: string) => rowOf(id).querySelector<HTMLButtonElement>('[data-testid="task-status"]')!;
+const title = (id: string) => rowOf(id).querySelector<HTMLButtonElement>('[data-testid="task-open"]')!;
+const scroller = (id: string) => rowOf(id).closest(".hu-swipe-row")!.querySelector<HTMLElement>(".hu-swipe-row-scroller")!;
+const touch = (id: string, type: string) => act(() => void scroller(id).dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { changedTouches: [{ identifier: 1 }] })));
+const scrollTo_ = (id: string, left: number) =>
+  act(() => {
+    scroller(id).scrollLeft = left;
+    scroller(id).dispatchEvent(new Event("scroll"));
+  });
+
+test("圆圈和标题是两个独立命中目标：圆圈只切换状态，标题只打开详情", async () => {
+  const done = makeTask("t2", { title: "已发布", status: "completed", completedAt: "2026-12-02T00:00:00Z" });
+  await mount([baseTask, done].map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />));
+  expect(circle("t1").getAttribute("aria-label")).toBe("完成 写发布说明");
+  expect(circle("t2").getAttribute("aria-label")).toBe("重新打开 已发布");
+  expect(rowOf("t1").querySelectorAll('[data-testid="task-status"]')).toHaveLength(1);
+  expect(circle("t1").contains(title("t1"))).toBe(false);
+
+  await act(async () => circle("t1").click());
+  await act(async () => circle("t2").click());
+  expect(ctx.onStatus).toHaveBeenNthCalledWith(1, baseTask, "completed");
+  expect(ctx.onStatus).toHaveBeenNthCalledWith(2, done, "open");
+  expect(ctx.onOpen).not.toHaveBeenCalled();
+
+  await act(async () => title("t1").click());
+  expect(ctx.onOpen).toHaveBeenCalledExactlyOnceWith(baseTask);
+  expect(ctx.onStatus).toHaveBeenCalledTimes(2);
+});
+
+test("只读和写入中的圆圈仍可聚焦，激活时不提交", async () => {
+  ctx = context({ pending: (task) => task.id === "p1" });
+  await mount([makeTask("r1", { readOnly: true }), makeTask("p1")].map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />));
+  for (const id of ["r1", "p1"]) {
+    const button = circle(id);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => button.click());
+  }
+  expect(ctx.onStatus).not.toHaveBeenCalled();
+});
+
+test("完成预览期间圆圈显示为已勾选，名称变为「撤销完成」，再次点击回到未完成", async () => {
+  ctx = context({ preview: () => "completed" });
+  await mount(<TaskRow task={baseTask} ctx={ctx} />);
+  expect(circle("t1").dataset.status).toBe("completed");
+  expect(circle("t1").getAttribute("aria-label")).toBe("撤销完成 写发布说明");
+  await act(async () => circle("t1").click());
+  expect(ctx.onStatus).toHaveBeenCalledWith(baseTask, "open");
+});
+
+test("次行：分类路径可点进文件夹，逾期用危险色，等待前置、解锁数与 Agent 状态各自成段", async () => {
+  ctx = context({ summary: () => ({ state: "queued", occupied: false, occupiedByOtherInput: false }) as never });
+  const task = makeTask("t3", {
+    type: "agent",
+    folderId: "work",
+    folderPath: ["工作", "发布"],
+    due: "2026-12-01",
+    effectiveDue: "2026-12-01",
+    unlocksCount: 2,
+  });
+  await mount(<TaskRow task={task} ctx={ctx} />);
+  const meta = rowOf("t3").querySelector(".tasks-row-meta")!;
+  expect(meta.querySelector('[data-testid="task-path"]')?.textContent).toBe("工作 / 发布");
+  expect(meta.querySelector(".tasks-piece.is-danger")?.textContent).toBe("昨天");
+  expect(meta.textContent).toContain("解锁 2 项");
+  expect(meta.querySelector('[data-testid="task-agent-mark"]')?.textContent).toBe("待派发");
+  await act(async () => meta.querySelector<HTMLButtonElement>('[data-testid="task-path"]')!.click());
+  expect(ctx.onOpenFolder).toHaveBeenCalledWith("work");
+});
+
+test("后续展开：先列 8 项，其余折成「还有 N 项」，展开点击打开对应后续", async () => {
+  fixture.dependents = Array.from({ length: 10 }, (_, index) => ({ id: `n${index}`, title: `后续${index}`, reasons: ["完成后可做"], unlocksOnCompletion: true }) as unknown as TaskReachableDependent);
+  ctx = context({ hasFollowing: () => true });
+  await mount(<TaskRow task={baseTask} ctx={ctx} showChain />);
+  const toggle = rowOf("t1").querySelector<HTMLButtonElement>('[data-testid="task-chain-toggle"]')!;
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  const lines = () => host.querySelectorAll(".tasks-chain-line");
+  expect(lines()).toHaveLength(8);
+  expect(host.querySelector(".tasks-chain > .tasks-text-button")?.textContent).toBe("还有 2 项");
+  await act(async () => host.querySelector<HTMLButtonElement>(".tasks-chain > .tasks-text-button")!.click());
+  expect(lines()).toHaveLength(10);
+  await act(async () => lines()[0]!.querySelector("button")!.click());
+  expect(ctx.onOpenTask).toHaveBeenCalledWith("n0");
+});
+
+test("触屏右滑超过 90px 走完成，不足不触发；没有触摸的滚动（鼠标拖拽）不触发", async () => {
+  await mount(<TaskRow task={baseTask} ctx={ctx} />);
+  expect(scroller("t1").scrollLeft).toBe(126);
+  // 没有 touchstart：鼠标拖拽改变滚动位置也不会提交。
+  scrollTo_("t1", 126 - 120);
+  touch("t1", "touchend");
+  expect(ctx.onStatus).not.toHaveBeenCalled();
+  scrollTo_("t1", 126);
+  touch("t1", "touchstart");
+  scrollTo_("t1", 126 - 60);
+  touch("t1", "touchend");
+  expect(ctx.onStatus).not.toHaveBeenCalled();
+  touch("t1", "touchstart");
+  scrollTo_("t1", 126 - 100);
+  touch("t1", "touchend");
+  expect(ctx.onStatus).toHaveBeenCalledExactlyOnceWith(baseTask, "completed");
+});
+
+test("已完成、只读或正在写入的行没有右滑完成，只留删除", async () => {
+  ctx = context({ pending: (task) => task.id === "p1" });
+  await mount(
+    [makeTask("d1", { status: "completed", completedAt: "2026-12-02T00:00:00Z" }), makeTask("r1", { readOnly: true }), makeTask("p1")].map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />),
+  );
+  for (const id of ["d1", "r1", "p1"]) expect(rowOf(id).closest(".hu-swipe-row")?.querySelector(".hu-swipe-row-lead")).toBeNull();
+});
+
+test("左滑只揭示删除，删除经 onDelete 交给系统删除对话框", async () => {
+  await mount(<TaskRow task={baseTask} ctx={ctx} />);
+  const wrap = rowOf("t1").closest(".hu-swipe-row")!;
+  const remove = wrap.querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!;
+  expect(remove).not.toBeNull();
+  await act(async () => remove.click());
+  expect(ctx.onDelete).toHaveBeenCalledOnce();
+  expect(vi.mocked(ctx.onDelete).mock.calls[0]?.[0]).toBe(baseTask);
+  expect(ctx.onStatus).not.toHaveBeenCalled();
+});
+
+test("分组标题整行可折叠并显示条数", async () => {
+  const toggle = vi.fn();
+  await mount(
+    <TaskGroup id="today" label="今天" count={3} collapsed={false} onToggle={toggle} tone="warn">
+      <p>内容</p>
+    </TaskGroup>,
+  );
+  const button = host.querySelector<HTMLButtonElement>(".tasks-group-title button")!;
+  expect(button.textContent).toContain("今天");
+  expect(button.textContent).toContain("3 项");
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  await act(async () => button.click());
+  expect(toggle).toHaveBeenCalledOnce();
+  await mount(
+    <TaskGroup id="today" label="今天" count={3} collapsed onToggle={toggle}>
+      <p>内容</p>
+    </TaskGroup>,
+  );
+  expect(host.querySelector<HTMLElement>(".tasks-groupbox")!.hidden).toBe(true);
+  expect(host.querySelector(".tasks-group-title button")?.getAttribute("aria-expanded")).toBe("false");
+});
+

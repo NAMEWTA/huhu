@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, useState, type ComponentProps, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { confirmsComposition, titleProblem } from "../src/ui/TaskQuickAdd.js";
+import { makeTask } from "./ui-task-fixture.js";
+
+const fixture = vi.hoisted(() => ({ call: vi.fn(), ids: 0 }));
+vi.mock("@huhu/workbench", () => ({
+  useEngine: () => ({ call: fixture.call }),
+  createRequestId: () => `intent-${++fixture.ids}`,
+}));
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+const { TaskQuickAdd } = await import("../src/ui/TaskQuickAdd.js");
+
+const folder = { version: "v1", createdAt: "", updatedAt: "", color: null, icon: null, id: "work", parentId: null, name: "工作", order: 0, openCount: 0, directOpenCount: 0, path: ["工作"] };
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+const onCreated = vi.fn();
+const onDetailed = vi.fn();
+
+function Harness(props: Partial<ComponentProps<typeof TaskQuickAdd>>) {
+  const [draft, setDraft] = useState("");
+  const [folderId, setFolderId] = useState<string | null>("work");
+  return <TaskQuickAdd draft={draft} onDraft={setDraft} folderId={folderId} folders={[folder]} readOnly={false} scope="next" onTarget={setFolderId} onDetailed={onDetailed} onCreated={onCreated} {...props} />;
+}
+
+const input = () => host.querySelector<HTMLInputElement>('[data-testid="task-quick-title"]')!;
+const send = () => host.querySelector<HTMLButtonElement>('[data-testid="task-quick-send"]')!;
+const type = (value: string) =>
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
+    input().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const keydown = (init: KeyboardEventInit & { keyCode?: number }) => {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  if (init.keyCode !== undefined) Object.defineProperty(event, "keyCode", { value: init.keyCode });
+  act(() => void input().dispatchEvent(event));
+  return event;
+};
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  fixture.call.mockReset();
+  fixture.ids = 0;
+  onCreated.mockClear();
+  onDetailed.mockClear();
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
+
+test("标题去首尾空格后须是 1–200 个字符", () => {
+  expect(titleProblem("   ")).not.toBeNull();
+  expect(titleProblem(" a ")).toBeNull();
+  expect(titleProblem("字".repeat(200))).toBeNull();
+  expect(titleProblem("字".repeat(201))).not.toBeNull();
+  expect(titleProblem(` ${"字".repeat(200)} `)).toBeNull();
+});
+
+test("输入法合成期间的 Enter（isComposing 或 keyCode 229）只确认候选，不提交", async () => {
+  fixture.call.mockResolvedValue(makeTask("new"));
+  await act(async () => root.render(<Harness />));
+  type("写周报");
+  expect(confirmsComposition({ key: "Enter", nativeEvent: { isComposing: true, keyCode: 13 } as KeyboardEvent })).toBe(true);
+  expect(confirmsComposition({ key: "Enter", nativeEvent: { isComposing: false, keyCode: 229 } as KeyboardEvent })).toBe(true);
+  expect(confirmsComposition({ key: "Enter", nativeEvent: { isComposing: false, keyCode: 13 } as KeyboardEvent })).toBe(false);
+  expect(keydown({ key: "Enter", isComposing: true }).defaultPrevented).toBe(true);
+  expect(keydown({ key: "Enter", keyCode: 229 }).defaultPrevented).toBe(true);
+  expect(keydown({ key: "Enter" }).defaultPrevented).toBe(false);
+  expect(fixture.call).not.toHaveBeenCalled();
+});
+
+test("空标题与超长标题不能发送，并给出原因；发送按钮同步禁用", async () => {
+  await act(async () => root.render(<Harness />));
+  expect(send().disabled).toBe(true);
+  type("   ");
+  expect(send().disabled).toBe(true);
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("1 至 200");
+  type("字".repeat(201));
+  expect(send().disabled).toBe(true);
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("不能超过 200");
+  type("正常标题");
+  expect(send().disabled).toBe(false);
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+test("成功创建：带上目标分类与去空格标题，清空输入并通知调用方", async () => {
+  const created = makeTask("new", { title: "写周报" });
+  fixture.call.mockResolvedValue(created);
+  await act(async () => root.render(<Harness />));
+  expect(host.querySelector('[data-testid="task-quick-target"]')?.textContent).toBe("工作");
+  type("  写周报  ");
+  await act(async () => send().click());
+  expect(fixture.call).toHaveBeenCalledExactlyOnceWith("tasks.create", { title: "写周报", folderId: "work" }, { write: true, intentKey: "intent-1" });
+  expect(onCreated).toHaveBeenCalledWith(created);
+  expect(input().value).toBe("");
+});
+
+test("创建失败：输入、目标和同一个意图键都保留，重试不重复创建，成功后才清空", async () => {
+  fixture.call.mockRejectedValueOnce(new Error("磁盘忙")).mockResolvedValueOnce(makeTask("new"));
+  await act(async () => root.render(<Harness />));
+  type("写周报");
+  await act(async () => send().click());
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("磁盘忙");
+  expect(input().value).toBe("写周报");
+  expect(host.querySelector('[data-testid="task-quick-target"]')?.textContent).toBe("工作");
+  expect(onCreated).not.toHaveBeenCalled();
+  await act(async () => send().click());
+  expect(fixture.call.mock.calls.map((call) => call[2].intentKey)).toEqual(["intent-1", "intent-1"]);
+  expect(input().value).toBe("");
+  expect(onCreated).toHaveBeenCalledOnce();
+});
+
+test("改动标题后意图键重新生成；只读时输入与发送都禁用；详细新建走 onDetailed", async () => {
+  fixture.call.mockRejectedValue(new Error("失败"));
+  await act(async () => root.render(<Harness />));
+  type("甲");
+  await act(async () => send().click());
+  type("乙");
+  await act(async () => send().click());
+  expect(fixture.call.mock.calls.map((call) => call[2].intentKey)).toEqual(["intent-1", "intent-2"]);
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="task-new"]')!.click());
+  expect(onDetailed).toHaveBeenCalledOnce();
+  await act(async () => root.render(<Harness readOnly />));
+  expect(input().disabled).toBe(true);
+  expect(send().disabled).toBe(true);
+});

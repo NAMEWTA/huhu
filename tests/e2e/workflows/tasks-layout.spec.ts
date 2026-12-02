@@ -4,49 +4,89 @@ import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const openTasks = (page: Page) => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
-test("U04 完成原位停留、撤销恢复未完成、到期写入并可重开", async () => {
+test("接下来、快速收集与完成历史", async () => {
   const { app, page, close } = await openApp();
   try {
     await engineReady(page);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
+    const folder = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "发布" })).folder;
     const created = await call<TaskDto>(page, "tasks.create", { title: "核对发布说明" });
-    for (let index = 1; index <= 7; index++) {
-      await call(page, "tasks.create", { title: `候选任务 ${index}`, due: "2026-12-02", tags: ["发布", "核对"] });
-    }
+    await call(page, "tasks.create", { title: "已逾期任务", due: "2020-01-01" });
+    await call(page, "tasks.create", { title: "远期任务", due: "2099-01-01" });
+    await call(page, "tasks.create", { title: "放进发布文件夹", folderId: folder.id });
     const read = () => call<TaskDto>(page, "tasks.read", { id: created.id });
     await openTasks(page);
-    const list = page.getByTestId("task-list");
-    const ongoing = list.locator('[data-group="open"]');
-    const done = list.locator('[data-group="completed"]');
-    const row = ongoing.locator(`[data-task-id="${created.id}"]`);
-    const status = row.getByTestId("task-status");
-    const rows = list.getByTestId("task-row");
-    await expect(rows).toHaveCount(8);
-    for (const taskRow of await rows.all()) await expect(taskRow).toBeInViewport();
-    await expect(status).toHaveAttribute("data-status", "open");
-    await expect(row.getByRole("checkbox")).toHaveCount(0);
-    await expect.poll(() => row.evaluate((element) => element.getBoundingClientRect().height)).toBe(36);
-    await expect(row.locator(".tasks-row-meta")).toHaveCount(0);
-    await expect(done.getByRole("button")).toHaveAttribute("aria-expanded", "false");
-    await expect(done.getByTestId("task-row")).toHaveCount(0);
-    expect(await done.getByRole("button").evaluate((button) => button.getBoundingClientRect().width === button.closest("section")!.getBoundingClientRect().width)).toBe(true);
-    await status.press("Space");
-    await expect(status).toHaveAttribute("data-status", "completed");
-    await expect(row).toHaveClass(/is-completed/);
-    await expect(done.getByTestId("task-row")).toHaveCount(0);
-    await page.getByRole("button", { name: "撤销", exact: true }).click();
-    await expect(status).toHaveAttribute("data-status", "open");
-    expect(await read()).toMatchObject({ status: "open", version: created.version });
-    await ongoing.getByRole("button", { name: /未完成 · 8/ }).click();
-    await expect(row).toBeHidden();
-    await ongoing.getByRole("button", { name: /未完成 · 8/ }).click();
 
+    // 三栏：左侧导航与文件夹树、中间列表、选中任务后右侧详情；中栏不小于 320。
+    const workspace = page.getByTestId("task-workspace");
+    await expect(workspace).toHaveAttribute("data-tier", "wide");
+    await expect(page.getByTestId("task-nav-next")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("task-page-title")).toHaveText("接下来");
+
+    // 只显示非空分组：已逾期在前，无截止时间在后；组标题整行可折叠并显示条数。
+    const list = page.getByTestId("task-list");
+    const groups = list.getByTestId("task-group");
+    await expect(groups.first()).toHaveAttribute("data-group", "overdue");
+    await expect(groups.last()).toHaveAttribute("data-group", "none");
+    await expect(list.locator('[data-group="today"]')).toHaveCount(0);
+    const none = list.locator('[data-group="none"]');
+    await expect(none.getByRole("button", { name: /无截止时间/ })).toContainText("项");
+    await none.getByRole("button", { name: /无截止时间/ }).click();
+    await expect(none.getByTestId("task-row").first()).toBeHidden();
+    await none.getByRole("button", { name: /无截止时间/ }).click();
+
+    // 快速收集：目标可见，Enter 提交，成功后清空并留在输入框。
+    const quick = page.getByTestId("task-quick-title");
+    await expect(page.getByTestId("task-quick-target")).toContainText("根目录");
+    await quick.fill("   ");
+    await expect(page.getByTestId("task-quick-send")).toBeDisabled();
+    await quick.fill("快速收集的任务");
+    await quick.press("Enter");
+    await expect(list.getByTestId("task-row").filter({ hasText: "快速收集的任务" })).toHaveCount(1);
+    await expect(quick).toHaveValue("");
+    await expect(quick).toBeFocused();
+
+    // 圆圈与标题是两个独立目标；勾选后行原位停留 5 秒，可撤销，到期后写入并移出接下来。
+    const row = list.locator(`[data-task-id="${created.id}"]`);
+    const status = row.getByTestId("task-status");
+    await expect(status).toHaveAccessibleName("完成 核对发布说明");
+    await status.press("Space");
+    await expect(status).toHaveAccessibleName("撤销完成 核对发布说明");
+    await expect(page.getByTestId("task-pane").getByTestId("task-detail")).toHaveCount(0);
+    expect(await read()).toMatchObject({ status: "open", version: created.version });
     await status.click();
-    await expect(done.getByTestId("task-row")).toHaveCount(1, { timeout: 10_000 });
+    await expect(status).toHaveAccessibleName("完成 核对发布说明");
+    await status.click();
+    await expect(row).toHaveCount(0, { timeout: 10_000 });
     expect(await read()).toMatchObject({ status: "completed" });
-    await done.getByTestId("task-status").click();
+
+    // 已完成：按完成日分组、新到旧；点圆圈重新打开。
+    await page.getByTestId("task-nav-completed").click();
+    await expect(page.getByTestId("task-page-title")).toHaveText("已完成");
+    const doneRow = list.locator(`[data-task-id="${created.id}"]`);
+    await expect(list.getByTestId("task-group").first()).toHaveAttribute("data-group", /^done-\d{4}-\d{2}-\d{2}$/);
+    await expect(doneRow.getByTestId("task-status")).toHaveAttribute("data-status", "completed");
+    await doneRow.getByTestId("task-status").click();
     await expect.poll(async () => (await read()).status).toBe("open");
-    await expect(list.locator('[data-group="open"]').locator(`[data-task-id="${created.id}"]`).getByTestId("task-status")).toHaveAttribute("data-status", "open");
+    await page.getByTestId("task-nav-next").click();
+    await expect(list.locator(`[data-task-id="${created.id}"]`).getByTestId("task-status")).toHaveAttribute("data-status", "open");
+
+    // 点标题打开右侧详情，圆圈状态与列表一致；Esc 关闭，焦点回到该行标题。
+    await list.locator(`[data-task-id="${created.id}"]`).getByTestId("task-open").click();
+    await expect(page.getByTestId("task-detail")).toBeVisible();
+    await expect(workspace.locator('[role="separator"]')).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("task-detail")).toHaveCount(0);
+    await expect(list.locator(`[data-task-id="${created.id}"]`).getByTestId("task-open")).toBeFocused();
+
+    // 分隔线：方向键 16px，Home 回标准宽度。
+    const sidebarEdge = workspace.locator('[role="separator"][data-column="sidebar"]');
+    await sidebarEdge.focus();
+    await expect(sidebarEdge).toHaveAttribute("aria-valuenow", "272");
+    await sidebarEdge.press("ArrowRight");
+    await expect(sidebarEdge).toHaveAttribute("aria-valuenow", "288");
+    await sidebarEdge.press("Home");
+    await expect(sidebarEdge).toHaveAttribute("aria-valuenow", "272");
   } finally {
     await close();
   }
@@ -70,7 +110,7 @@ test("U04 任务状态写入失败恢复原行，Agent 可手动完成", async (
       if (request?.capability !== "tasks.setStatus" || request.input?.id !== task.id) return route.continue();
       return route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "模拟磁盘拒写" } } });
     });
-    const row = list.locator('[data-group="open"]').locator(`[data-task-id="${task.id}"]`);
+    const row = list.locator(`[data-task-id="${task.id}"]`);
     await row.getByTestId("task-status").click();
     await expect(row.getByTestId("task-status")).toHaveAttribute("data-status", "completed");
     await expect(page.getByText("任务状态保存失败：模拟磁盘拒写", { exact: true })).toBeVisible({ timeout: 10_000 });
@@ -246,7 +286,7 @@ test("P03 键盘完成与只读行", async () => {
     expect(writes).toBe(1);
 
     // 标题仍打开详情。
-    await row.getByRole("button", { name: "打开任务 键盘完成个人任务" }).click();
+    await row.getByTestId("task-open").click();
     await expect(page.getByTestId("task-detail")).toBeVisible();
   } finally {
     await close();
@@ -265,12 +305,22 @@ test("多级分类与任务移动", async () => {
     const task = await call<TaskDto>(page, "tasks.create", { title: "核对网站预览", folderId: site.id, tags: ["本周"] });
     const read = () => call<TaskDto>(page, "tasks.read", { id: task.id });
     await openTasks(page);
-    const filter = page.getByTestId("task-folder-filter");
-    await expect(filter.getByRole("option", { name: "工作 / 网站 / 草稿 · 0" })).toHaveCount(1);
-    await filter.selectOption({ label: "工作 · 1" });
-    const row = page.getByTestId("task-list").getByTestId("task-row").filter({ hasText: task.title });
+    const nav = page.getByTestId("task-nav");
+    const folderLink = (name: string) => nav.getByTestId("task-folder-link").filter({ hasText: name });
+    const list = page.getByTestId("task-list");
+    const row = list.getByTestId("task-row").filter({ hasText: task.title });
+
+    // 接下来里的分类路径可点进文件夹；筛选按分类（含子树）。
     await expect(row.getByRole("button", { name: "工作 / 网站" })).toBeVisible();
-    await row.getByRole("button", { name: `打开任务 ${task.title}` }).click();
+    await page.getByTestId("task-filter-open").click();
+    const filterDialog = page.getByRole("dialog", { name: "筛选任务" });
+    await filterDialog.getByRole("checkbox", { name: "工作" }).check();
+    await filterDialog.getByTestId("task-filter-apply").click();
+    await expect(row).toHaveCount(1);
+    await page.getByTestId("task-filter-open").click();
+    await page.getByRole("dialog", { name: "筛选任务" }).getByRole("button", { name: "清除筛选" }).click();
+
+    await row.getByRole("button", { name: "打开任务 核对网站预览" }).click();
     await page.getByTestId("detail-edit").click();
     await page.getByTestId("task-folder").selectOption({ label: "工作 / 网站 / 草稿" });
     await page.getByTestId("task-save").click();
@@ -280,23 +330,23 @@ test("多级分类与任务移动", async () => {
     await expect(detail.getByRole("button", { name: "工作 / 网站 / 草稿" })).toBeVisible();
     await detail.getByRole("button", { name: "关闭任务详情" }).click();
 
-    await page.getByRole("button", { name: "编辑分类", exact: true }).click();
+    // 文件夹菜单：居中对话框 → 改名与外观（调用 tasks.folders.update）。
+    await page.getByRole("button", { name: "文件夹操作 工作", exact: true }).click();
+    await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "改名与外观" }).click();
     const edit = page.getByRole("dialog", { name: "编辑分类" });
     await edit.getByLabel("分类名称").fill("团队");
     await edit.getByLabel("颜色").selectOption("teal");
     await edit.getByLabel("图标").selectOption("briefcase");
     await edit.getByRole("button", { name: "保存分类" }).click();
+    await expect(folderLink("团队")).toBeVisible();
     await expect(row.getByRole("button", { name: "团队 / 网站 / 草稿" })).toBeVisible();
 
-    await filter.selectOption({ label: "团队 / 网站 · 1" });
-    await page.getByRole("button", { name: "移动分类", exact: true }).click();
+    // 移动：把「网站」移到「资料库」下，子树和任务路径随之更新。
+    await page.getByRole("button", { name: "文件夹操作 网站", exact: true }).click();
+    await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "移动到…" }).click();
     const move = page.getByRole("dialog", { name: "移动分类" });
     await move.getByLabel("父级分类").selectOption({ label: "资料库" });
     await move.getByRole("button", { name: "保存分类" }).click();
-    await expect(row.getByRole("button", { name: "资料库 / 网站 / 草稿" })).toBeVisible();
-    await filter.selectOption({ label: "团队 · 0" });
-    await expect(row).toHaveCount(0);
-    await filter.selectOption({ label: "资料库 · 1" });
     await expect(row.getByRole("button", { name: "资料库 / 网站 / 草稿" })).toBeVisible();
     const tree = await call<TaskFolderTree>(page, "tasks.folders.list", {});
     expect(tree.folders.find(({ id }) => id === work.id)).toMatchObject({ name: "团队", color: "teal", icon: "briefcase", openCount: 0 });
