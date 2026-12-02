@@ -358,10 +358,30 @@ test("批量能力严格校验逐项版本，复制意图跨重启重放且只�
   engine = await start(root);
   expect(await copy()).toEqual(copied);
   expect(await call(engine, "tasks.folders.deletePreview", { folderId: copied.data.folderId })).toMatchObject({ ok: true, data: { taskCount: 2, crossingEdgeCount: 0 } });
+  expect(await call(engine, "tasks.folders.delete", { folderId: copied.data.folderId, expectedTreeVersion: treeVersion, expectedGraphVersion: b.graphVersion })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   expect(await call(engine, "tasks.folders.copy", { folderId: folder.id }, engine.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
   await stop(engine);
   engine = await start(root, false, true);
   expect(await call(engine, "tasks.batch.move", { tasks: [{ id: a.id, expectedVersion: a.version }], folderId: null })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+});
+
+test("Web 工作台复制子树时不能继承桌面选定的 workspace-write", async () => {
+  const engine = await start(tempVault(), true);
+  const {
+    data: { folder },
+  } = await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: null, name: "模板" });
+  const {
+    data: { folder: nested },
+  } = await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: folder.id, name: "执行" });
+  const [space] = (await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
+  const execution = { spaceId: space!.id, provider: "codex", profile: "workspace-write", target: { mode: "new" } };
+  expect(await call(engine, "tasks.create", { title: "授权任务", type: "agent", body: "核对", folderId: nested.id, execution })).toMatchObject({ ok: true, data: { execution } });
+  const before = await call(engine, "tasks.folders.list", {});
+  const input = { folderId: folder.id };
+  const result = await engine.dispatcher.call("web:fixture", { capability: "tasks.folders.copy", input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  expect(result).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED", message: expect.stringContaining("本机桌面") } });
+  expect(await call(engine, "tasks.folders.list", {})).toEqual(before);
+  expect(await call(engine, "tasks.folders.copy", input)).toMatchObject({ ok: true, data: { folderCount: 2, taskCount: 1 } });
 });
 
 test("完整编辑请求合并评论与区段外的 Markdown 字节", { timeout: 30_000 }, async () => {
@@ -714,7 +734,7 @@ test("提前派遣只覆盖 availableAt，已领取后重新读取前置与开�
   expect(await summaries(engine, b)).toMatchObject({ ok: true, data: [{ state: "not_delivered", occupied: false, latest: { dispatchId: queued.data.dispatchId, detail: expect.stringContaining("等待前置") } }] });
 });
 
-test("记录发送态后仍在执行器手边复核外部修改，原派发重交保持一次", async () => {
+test.each([false, true])("记录发送态后仍在执行器手边复核外部修改（重试 %s）", async (retrying) => {
   const fake = executor();
   fixture.executor = fake;
   const engine = await start(tempVault(), true);
@@ -722,6 +742,15 @@ test("记录发送态后仍在执行器手边复核外部修改，原派发重�
   const done = (await call<TaskDto>(engine, "tasks.setStatus", { id: prerequisite.id, status: "completed", expectedVersion: prerequisite.version })).data;
   const [space] = (await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
   const task = (await call<TaskDto>(engine, "tasks.create", { title: "待发送", type: "agent", body: "执行", execution: { spaceId: space!.id, provider: "codex" }, prerequisiteIds: [done.id] })).data;
+  const request = intent(task);
+  let retryInput: { taskId: string; dispatchId: string; retryId: string } | undefined;
+  if (retrying) {
+    vi.mocked(fake.ready).mockResolvedValue("unavailable");
+    const first = await acceptDispatch(engine, request);
+    await waitDispatch(engine, first, { state: "blocked", reason: "target_unavailable" });
+    retryInput = { taskId: task.id, dispatchId: first.dispatchId, retryId: randomUUID() };
+    vi.mocked(fake.ready).mockResolvedValue("ready");
+  }
   const original = VaultFiles.prototype.write;
   let changed = false;
   const spy = vi.spyOn(VaultFiles.prototype, "write").mockImplementation(async function (this: VaultFiles, rel, bytes, options) {
@@ -734,19 +763,20 @@ test("记录发送态后仍在执行器手边复核外部修改，原派发重�
     return result;
   });
   try {
-    const request = intent(task);
-    const accepted = await acceptDispatch(engine, request);
+    const submit = () => call<DispatchReceipt>(engine, retryInput ? "tasks.dispatch.retry" : "tasks.dispatch", retryInput ?? request);
+    const { ok, data: accepted } = await submit();
+    expect(ok).toBe(true);
     await waitDispatch(engine, accepted, { state: "blocked", detail: expect.stringContaining("等待前置") });
     expect(changed).toBe(true);
     expect(fake.dispatch).not.toHaveBeenCalled();
-    expect(await call(engine, "tasks.dispatch", request)).toMatchObject({ ok: true, data: { dispatchId: request.dispatchId, runId: accepted.runId, state: "blocked" } });
-    expect(readdirSync(path.join(engine.vault.stateDir, "tasks", "dispatches")).filter((name) => name.endsWith(".json"))).toHaveLength(1);
+    expect(await submit()).toMatchObject({ ok: true, data: { dispatchId: accepted.dispatchId, runId: accepted.runId, state: "blocked" } });
+    expect(readdirSync(path.join(engine.vault.stateDir, "tasks", "dispatches")).filter((name) => name.endsWith(".json"))).toHaveLength(retrying ? 2 : 1);
   } finally {
     spy.mockRestore();
   }
 });
 
-test("已进入执行器准备但尚未提交输入时，最后一道资格回调可以拒绝新开始时间", async () => {
+test.each([false, true])("已进入执行器准备时，最后一道资格回调可以拒绝新开始时间（重试 %s）", async (retrying) => {
   const fake = executor();
   let reached = false;
   let release!: () => void;
@@ -767,7 +797,18 @@ test("已进入执行器准备但尚未提交输入时，最后一道资格回�
   const engine = await start(tempVault(), true);
   const task = await createDispatchable(engine);
   try {
-    const sent = await acceptDispatch(engine, intent(task));
+    let sent: DispatchReceipt;
+    if (retrying) {
+      vi.mocked(fake.ready).mockResolvedValue("unavailable");
+      const first = await acceptDispatch(engine, intent(task));
+      await waitDispatch(engine, first, { state: "blocked", reason: "target_unavailable" });
+      vi.mocked(fake.ready).mockResolvedValue("ready");
+      const retry = await call<DispatchReceipt>(engine, "tasks.dispatch.retry", { taskId: task.id, dispatchId: first.dispatchId, retryId: randomUUID() });
+      expect(retry).toMatchObject({ ok: true, data: { attempt: 2 } });
+      sent = retry.data;
+    } else {
+      sent = await acceptDispatch(engine, intent(task));
+    }
     await vi.waitFor(() => expect(reached).toBe(true));
     await waitDispatch(engine, sent, { state: "sending" });
     expect(await call(engine, "tasks.update", { id: task.id, expectedVersion: task.version, patch: { startAt: "2030-02-01T01:00:00Z" } })).toMatchObject({ ok: true });
@@ -1105,6 +1146,64 @@ test("目标预检明确未发送时可用原快照重试，领取前关联当�
   await waitDispatch(engine, retry.data, { state: "running" });
   expect(recordOf(engine, retry.data).snapshot.body).toBe(task.body);
   expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ data: { status: "open", body: "保存新的正文" } });
+});
+
+test("明确未发送的重试受理与领取均复核前置和开始时间", async () => {
+  fixture.now = new Date("2030-02-01T00:00:00Z");
+  const fake = executor();
+  vi.mocked(fake.ready).mockResolvedValue("unavailable");
+  fixture.executor = fake;
+  const engine = await start(tempVault(), true);
+  const prerequisite = (await call<TaskDto>(engine, "tasks.create", { title: "前置" })).data;
+  const setStatus = (task: TaskDto, status: TaskDto["status"]) => call<TaskDto>(engine, "tasks.setStatus", { id: task.id, status, expectedVersion: task.version });
+  const done = (await setStatus(prerequisite, "completed")).data;
+  const [space] = (await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
+  const task = (await call<TaskDto>(engine, "tasks.create", { title: "待重试", type: "agent", body: "执行", execution: { spaceId: space!.id, provider: "codex" }, prerequisiteIds: [done.id] })).data;
+  const first = await acceptDispatch(engine, intent(task));
+  await waitDispatch(engine, first, { state: "blocked", reason: "target_unavailable" });
+  const retry = () => call<DispatchReceipt>(engine, "tasks.dispatch.retry", { taskId: task.id, dispatchId: first.dispatchId, retryId: randomUUID() });
+  const reopened = (await setStatus(done, "open")).data;
+  expect(await retry()).toMatchObject({ ok: false, error: { message: expect.stringContaining("等待前置") } });
+  expect(await setStatus(reopened, "completed")).toMatchObject({ ok: true });
+  const prerequisitePath = path.join(engine.vault.root, done.path);
+  const prerequisiteBytes = readFileSync(prerequisitePath, "utf8");
+  writeFileSync(prerequisitePath, prerequisiteBytes.replace("schema: 3", "schema: 999"));
+  expect(await retry()).toMatchObject({ ok: false, error: { message: expect.stringContaining("前置任务有依赖或文件问题") } });
+  writeFileSync(prerequisitePath, prerequisiteBytes);
+  const taskPath = path.join(engine.vault.root, task.path);
+  const taskBytes = readFileSync(taskPath, "utf8");
+  writeFileSync(taskPath, patchFrontmatter(taskBytes, { execution: { ...task.execution, spaceId: "no-longer-bound" } }));
+  expect(await retry()).toMatchObject({ ok: false, error: { message: expect.stringContaining("执行工作区不存在") } });
+  writeFileSync(taskPath, taskBytes);
+  const changeStart = (item: TaskDto, startAt: string | null) => call<TaskDto>(engine, "tasks.update", { id: item.id, expectedVersion: item.version, patch: { startAt } });
+  const future = "2030-02-01T01:00:00Z";
+  const postponed = (await changeStart(task, future)).data;
+  expect(await retry()).toMatchObject({ ok: false, error: { message: expect.stringContaining("最早可做时间") } });
+  const current = (await changeStart(postponed, null)).data;
+  let reached!: () => void;
+  const checked = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.mocked(fake.ready).mockImplementationOnce(async () => {
+    reached();
+    await gate;
+    return "ready";
+  });
+  try {
+    const accepted = await retry();
+    expect(accepted).toMatchObject({ ok: true, data: { attempt: 2 } });
+    await checked;
+    expect(await changeStart(current, future)).toMatchObject({ ok: true });
+    release();
+    await waitDispatch(engine, accepted.data, { state: "blocked", reason: "task_unavailable", detail: expect.stringContaining("最早可做时间") });
+    expect(fake.dispatch).not.toHaveBeenCalled();
+  } finally {
+    release();
+  }
 });
 
 test("命令行分别授权 Agent 任务创建与派遣，不能替换工作区或提前发送", { timeout: 30_000 }, async () => {

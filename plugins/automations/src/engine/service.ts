@@ -40,7 +40,7 @@ export interface TaskQueryLike extends TaskDispatchSummaryQuery {
   listAll(now?: Date): TaskDto[];
   snapshot(taskId: string): TaskDto;
   agentDispatchBlocker?(task: TaskDto): string | undefined;
-  resumeEligibility?(task: TaskDto, instructions: string, signal: AbortSignal): Promise<{ state: "ready" | "busy" | "unavailable" | "unsupported"; reason?: string }>;
+  targetEligibility?(task: TaskDto, instructions: string, signal: AbortSignal): Promise<{ state: "ready" | "busy" | "unavailable" | "unsupported"; reason?: string }>;
 }
 
 export interface AutomationsDeps {
@@ -351,15 +351,16 @@ export class AutomationsService {
     const eligible: typeof candidates = [];
     for (const candidate of candidates) {
       signal.throwIfAborted();
-      if (candidate.task.execution?.target !== "resume") {
+      const mode = candidate.task.execution?.target;
+      if (!mode) {
         eligible.push(candidate);
         continue;
       }
       const task = byId.get(candidate.task.id)!;
-      const result = (await query?.resumeEligibility?.(task, rule.body, signal)) ?? { state: "unsupported" as const };
+      const result = (await query?.targetEligibility?.(task, rule.body, signal)) ?? { state: "unsupported" as const };
       signal.throwIfAborted();
       if (result.state === "ready") eligible.push(candidate);
-      else skipped.push({ task: candidate.task, reason: `history-${result.state}`, ...(result.reason && { detail: result.reason }) });
+      else skipped.push({ task: candidate.task, reason: `${mode === "resume" ? "history" : "session"}-${result.state}`, ...(result.reason && { detail: result.reason }) });
     }
     return { tasksDisabled: !query, candidates: eligible, skipped };
   }
@@ -389,12 +390,11 @@ export class AutomationsService {
       dispatch,
       tags: t.tags,
       availableAt: t.availableAt ?? null,
-      execution: t.execution ? { spaceId: t.execution.spaceId, provider: t.execution.provider, ...(t.execution.target?.mode === "resume" && { target: "resume" as const }) } : null,
+      execution: t.execution ? { spaceId: t.execution.spaceId, provider: t.execution.provider, ...(t.execution.target?.mode !== "new" && { target: t.execution.target?.mode }) } : null,
       inputRevision: t.inputRevision,
       inputHash: t.inputHash,
       dispatchBlockers: query?.agentDispatchBlocker ? (blocker ? [blocker] : []) : t.dispatchBlockers,
       ...(readinessBlocker && { readinessBlocker }),
-      usesExistingSession: t.execution?.target?.mode === "existing",
     };
   }
 

@@ -1,29 +1,16 @@
 import { createHash, randomUUID } from "node:crypto";
-import {
-  errors,
-  HuhuError,
-  isHuhuError,
-  SystemDeletionResult,
-  type TaskBatchDeleteInput,
-  type TaskDeletionOutcome,
-  type TaskDeletionResumeInput,
-  type TaskDeletionResult,
-  type TaskFolderDeleteInput,
-  type TaskFolderDeletePreviewResult,
-} from "@huhu/contracts";
+import { errors, HuhuError, isHuhuError, SystemDeletionResult, type TaskBatchDeleteInput, type TaskDeletionResumeInput, type TaskDeletionResult, type TaskFolderDeleteInput, type TaskFolderDeletePreviewResult } from "@huhu/contracts";
 import { idFromFilename, inspectSystemDeletion, type DeletionOptions, type Entity, type OpStep } from "@huhu/vault";
 import type { z } from "zod";
 import { taskStamp } from "./task-batch.js";
 import { TASK_MUTATION_PREFIX, type TaskDeleteItem, type TaskDeleteRecord, type TaskRecovery } from "./task-recovery.js";
 import type { TasksDeps, TasksService } from "./service.js";
 import type { DependencySnapshot } from "./task-dependencies.js";
-import type { TaskFolderSnapshot } from "./folders.js";
 
 type Resume = z.infer<typeof TaskDeletionResumeInput>;
 type FolderDelete = z.infer<typeof TaskFolderDeleteInput>;
 type BatchDelete = z.infer<typeof TaskBatchDeleteInput>;
 type Result = z.infer<typeof TaskDeletionResult>;
-type Outcome = z.infer<typeof TaskDeletionOutcome>;
 type Stored = { record: TaskDeleteRecord; version: string };
 const ownerKey = (owner: string) => createHash("sha256").update(owner).digest("hex");
 export const retiredTemplatePath = (id: string) => `.huhu/tasks/retired-templates/${id}.json`;
@@ -90,10 +77,11 @@ export class TaskDeletion {
       const tree = this.service.folders.snapshot();
       if (tree.treeVersion !== input.expectedTreeVersion) throw errors.versionConflict(tree.treeVersion ?? "");
       const graph = this.service.dependencies.snapshot();
-      if (input.expectedGraphVersion !== undefined && input.expectedGraphVersion !== graph.graphVersion) throw errors.versionConflict(graph.graphVersion);
+      if (input.expectedGraphVersion !== graph.graphVersion) throw errors.versionConflict(graph.graphVersion);
       const plan = this.preview(input.folderId, tree, graph);
-      const ids = new Set(plan.tasks.map(({ id }) => id));
-      const items = graph.entities.filter(({ id }) => ids.has(id)).map((entity) => taskItem(entity));
+      const versions = new Map(input.tasks.map(({ id, expectedVersion }) => [id, expectedVersion]));
+      if (input.tasks.length !== plan.tasks.length || plan.tasks.some(({ id }) => !versions.has(id))) throw errors.versionConflict(graph.graphVersion);
+      const items = graph.entities.filter(({ id }) => versions.has(id)).map((entity) => taskItem(entity, versions.get(entity.id)!));
       return this.advance(await this.start("folder", items, graph, options, plan), options, input.confirmations);
     });
   }
@@ -208,7 +196,7 @@ export class TaskDeletion {
         continue;
       }
       options.beforeCommit?.();
-      await this.attempt(item, persist, options, tokens.get(item.id));
+      await this.attempt(record, item, persist, options, tokens.get(item.id));
     }
     await persist();
     try {
@@ -219,7 +207,7 @@ export class TaskDeletion {
         for (const id of record.relatedIds) this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
       }
     } catch (error) {
-      if (!isHuhuError(error) || !["WRITE_PARTIAL", "VERSION_CONFLICT", "NAME_CONFLICT"].includes(error.code)) throw error;
+      if (!isHuhuError(error) || !["WRITE_PARTIAL", "VERSION_CONFLICT", "NAME_CONFLICT", "INVALID_INPUT", "NOT_FOUND"].includes(error.code)) throw error;
       record.recoveryProblem = error.message;
       await persist();
     }
@@ -243,7 +231,22 @@ export class TaskDeletion {
     }
   }
 
-  private async attempt(item: TaskDeleteItem, persist: () => Promise<void>, options: DeletionOptions, token: DeletionOptions["confirmation"]): Promise<void> {
+  private dependentConflict(record: TaskDeleteRecord, entity: Entity): string | undefined {
+    if (entity.readOnly) return `后续任务 ${entity.id} 只读，无法清理依赖`;
+    const selected = record.kind === "folder" ? record.items.find(({ id }) => id === entity.id) : undefined;
+    if (selected && entity.version !== selected.expectedVersion) return `后续任务 ${entity.id} 在删除预览后已变更，保留其依赖`;
+  }
+
+  private assertDependentsWritable(record: TaskDeleteRecord, id: string) {
+    for (const entity of this.d.repo.list("task")) {
+      const prerequisites = entity.data["prerequisiteIds"];
+      if (!Array.isArray(prerequisites) || !prerequisites.includes(id)) continue;
+      const conflict = this.dependentConflict(record, entity);
+      if (conflict) throw errors.invalidInput(conflict);
+    }
+  }
+
+  private async attempt(record: TaskDeleteRecord, item: TaskDeleteItem, persist: () => Promise<void>, options: DeletionOptions, token: DeletionOptions["confirmation"]): Promise<void> {
     const current = this.currentTask(item.id);
     if (!current || current.readOnly || current.version !== item.expectedVersion || current.path !== item.path) {
       item.phase = "resolved";
@@ -252,6 +255,7 @@ export class TaskDeletion {
       return;
     }
     try {
+      this.assertDependentsWritable(record, item.id);
       item.revision = inspectSystemDeletion(this.d.files.root, item.path).revision;
     } catch (error) {
       item.phase = "resolved";
@@ -271,6 +275,7 @@ export class TaskDeletion {
         beforeCommit: () => {
           options.beforeCommit?.();
           if (!this.sameEntry(item)) throw errors.versionConflict(this.d.files.currentVersion(item.path) ?? "");
+          this.assertDependentsWritable(record, item.id);
         },
       });
       item.result = result.status === "removed" && this.taskPresent(item) ? { status: "uncertain", path: item.path, reason: "系统回执与当前任务条目不一致" } : result;
@@ -283,7 +288,7 @@ export class TaskDeletion {
         item.phase = "pending";
         delete item.result;
         await persist();
-        return this.attempt(item, persist, options, undefined);
+        return this.attempt(record, item, persist, options, undefined);
       } else {
         item.phase = "resolved";
         item.result = { status: "conflict", path: item.path, reason: error instanceof Error ? error.message : "系统删除失败" };
@@ -316,17 +321,22 @@ export class TaskDeletion {
       });
       const ids = new Set(confirmed.map(({ id }) => id));
       const graph = this.service.dependencies.snapshot();
-      const update: { id: string; step: OpStep }[] = [];
-      const updatedAt = taskStamp(this.d.now());
-      for (const entity of graph.entities) {
+      const affected = graph.entities.flatMap((entity) => {
         const before = graph.board.index.before.get(entity.id) ?? [];
         const prerequisiteIds = before.filter((id) => !ids.has(id));
-        if (before.length !== prerequisiteIds.length) update.push({ id: entity.id, step: this.d.repo.preparePatch(entity, { prerequisiteIds, updatedAt }).step });
-      }
-      const steps = update.map(({ step }) => step);
+        return before.length !== prerequisiteIds.length ? [{ entity, prerequisiteIds }] : [];
+      });
+      record.relatedIds = [...new Set([...record.relatedIds, ...affected.map(({ entity }) => entity.id)])];
+      const updatedAt = taskStamp(this.d.now());
+      const update = affected.map(({ entity, prerequisiteIds }) => {
+        const conflict = this.dependentConflict(record, entity);
+        if (conflict) throw errors.invalidInput(conflict);
+        return { id: entity.id, step: this.d.repo.preparePatch(entity, { prerequisiteIds, updatedAt }).step };
+      });
+      const steps: OpStep[] = update.map(({ step }) => step);
       for (const item of confirmed) {
         const path = retiredTemplatePath(item.id);
-        if (item.retireTemplate && !this.d.files.exists(path)) steps.push({ action: "write", path, bytes: Buffer.from(JSON.stringify({ id: item.id })), expectedVersion: null });
+        if (item.retireTemplate && !this.d.files.exists(path)) steps.push({ action: "write", path, entityId: item.id, bytes: Buffer.from(JSON.stringify({ id: item.id })), expectedVersion: null });
       }
       if (steps.length) {
         await this.d.repo.operations.run(editId, "tasks-delete-edges", steps, {
@@ -357,7 +367,12 @@ export class TaskDeletion {
         tree,
         tree.ordered.filter(({ id }) => !removedIds.has(id)),
       );
-      await this.d.repo.operations.run(treeId, "tasks-delete-folders", [step], { beforeCommit: () => options.beforeCommit?.() });
+      const assertEmpty = () => {
+        options.beforeCommit?.();
+        const current = this.preview(record.folderId!);
+        if (current.treeVersion !== tree.treeVersion || current.taskCount > 0) throw errors.versionConflict(current.graphVersion);
+      };
+      await this.d.repo.operations.run(treeId, "tasks-delete-folders", [step], { beforeCommit: assertEmpty, beforePublish: assertEmpty });
     }
     record.foldersRemoved = record.folderIds;
     await persist();
