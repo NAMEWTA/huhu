@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { errors, HcObservationTarget, PlanRefSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
+import { errors, HcObservationTarget, PlanRefSchema, type PlanSummary, type PlanWrite, type TaskActivity } from "@huhu/contracts";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { planReminderOccurrenceId, type ReminderDeliveries } from "./reminder-deliveries.js";
@@ -7,7 +7,7 @@ import type { AutomationsService } from "./service.js";
 
 const file = "automations/observation-plans.json";
 const Target = z.union([z.strictObject({ kind: z.enum(["task", "homecli-session"]), id: z.string().min(1).max(256) }), HcObservationTarget]);
-const Status = z.enum(["not_started", "running", "waiting_input", "completed", "failed", "unknown"]);
+const Status = z.enum(["open", "not_started", "running", "waiting_input", "completed", "succeeded", "failed", "unknown"]);
 const Cadence = z.int().positive().max(86_400);
 const Condition = z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("change") }), z.strictObject({ kind: z.literal("threshold"), status: Status.exclude(["unknown"]), seconds: Cadence })]);
 const Settings = z.strictObject({
@@ -48,10 +48,23 @@ const Store = z.array(
 type Observation = z.infer<typeof Store>[number];
 export type ObservationStatus = z.infer<typeof Status>;
 type ObservationTarget = z.infer<typeof Target>;
-type ReadStatus = (target: ObservationTarget, signal: AbortSignal) => Promise<ObservationStatus>;
+type ObservationFact = ObservationStatus | TaskActivity;
+type ReadStatus = (target: ObservationTarget, signal: AbortSignal) => Promise<ObservationFact>;
 
-function validateEffect(input: z.output<typeof Settings>): void {
+function observationStatus(condition: ObservationConfiguration["condition"], fact: ObservationFact): ObservationStatus {
+  if (typeof fact === "string") return fact;
+  if (condition.kind === "change" || condition.status === "open" || condition.status === "completed") return fact.status;
+  const state = fact.execution.state;
+  if (state === "none") return "unknown";
+  if (state === "completed") return "succeeded";
+  return state === "waiting-input" ? "waiting_input" : state;
+}
+
+function validateSettings(input: z.output<typeof Settings>): void {
   if (input.effect === "comment" && input.target.kind !== "task") throw errors.invalidInput("只有任务观察能向原任务追加评论");
+  if (input.condition.kind !== "threshold") return;
+  const { status } = input.condition;
+  if (input.target.kind === "task" ? status === "not_started" : status === "open" || status === "succeeded") throw errors.invalidInput("观察状态与目标类型不匹配");
 }
 
 export class ObservationPlans {
@@ -162,7 +175,7 @@ export class ObservationPlans {
       const existing = plans.find((plan) => plan.planId === planId);
       if (existing) return this.summary(existing);
       if (!this.deliveries()) throw errors.invalidInput("当前无法递送观察结果");
-      validateEffect(input);
+      validateSettings(input);
       const stamp = this.instant();
       const plan: Observation = {
         ...input,
@@ -193,7 +206,7 @@ export class ObservationPlans {
       if (plan.machineId && plan.machineId !== this.owner.machineId) throw errors.permissionDenied("只能在来源设备修改会话观察");
       if (plan.lastEditIntent === intentId) return this.summary(plan);
       if (plan.revision !== expectedRevision) throw errors.versionConflict(plan.revision);
-      validateEffect(input);
+      validateSettings(input);
       const stamp = this.instant();
       const next: Observation = {
         ...plan,
@@ -273,7 +286,7 @@ export class ObservationPlans {
     const deliveries = this.deliveries();
     if (!deliveries) return;
     const stamp = this.instant();
-    const facts = new Map<string, Promise<ObservationStatus>>();
+    const facts = new Map<string, Promise<ObservationFact>>();
     for (const plan of this.load().plans) {
       if (!this.eligible(plan) || plan.nextAt > stamp) continue;
       const target = Target.parse(plan.target);
@@ -303,7 +316,7 @@ export class ObservationPlans {
         const key = JSON.stringify(target);
         const fact = facts.get(key) ?? this.observe(target, this.lifetime.signal);
         facts.set(key, fact);
-        await this.check(plan, deliveries, await fact);
+        await this.check(plan, deliveries, observationStatus(plan.condition, await fact));
       } catch {
         // A problem with one target leaves that observation available for the next tick.
       }
@@ -336,7 +349,7 @@ export class ObservationPlans {
     await this.rules.withRuleConfiguration(async () => {
       if (!this.allowsSchedule(slot.scheduledFor) || !this.current(slot.planId, slot.revision, slot.scheduledFor)) return;
       const { plans, version } = this.load();
-      const stopped = plan.stopAtTerminal && (status === "completed" || status === "failed");
+      const stopped = plan.stopAtTerminal && (status === "completed" || status === "succeeded" || status === "failed");
       const next: Observation = {
         ...plan,
         status: status === "unknown" ? plan.status : status,
@@ -356,10 +369,12 @@ export class ObservationPlans {
 }
 
 const statusLabel: Record<ObservationStatus, string> = {
+  open: "未完成",
   not_started: "未开始",
   running: "运行中",
   waiting_input: "等待输入",
   completed: "已完成",
+  succeeded: "Agent 已返回",
   failed: "失败",
   unknown: "待核实",
 };

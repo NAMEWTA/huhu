@@ -1,4 +1,20 @@
-import { HuhuError, errors, isHuhuError, isTaskAvailable, newId, type ExecutionBinding, type ExecutionReceipt, type TaskActivity, type TaskDto, type TaskExecution, type TaskRunReference, type TaskScheduleAdmission } from "@huhu/contracts";
+import {
+  HuhuError,
+  errors,
+  isHuhuError,
+  isTaskAvailable,
+  newId,
+  type ExecutionBinding,
+  type ExecutionReceipt,
+  type TaskActivity,
+  type TaskDispatchKey,
+  type TaskFinalDispatchAdmission,
+  type TaskDispatchSummary,
+  type TaskDto,
+  type TaskExecution,
+  type TaskRunReference,
+  type TaskScheduleAdmission,
+} from "@huhu/contracts";
 import { AgentDispatchInputSchema, type AgentNativeStopInputSchema, type AgentNativeStopStatusSchema } from "@huhu/plugin-homecli/engine";
 import type { DeviceDispatchBudget } from "@huhu/vault";
 import {
@@ -57,7 +73,7 @@ export type TaskDispatchWork = Readonly<{
 }>;
 
 export type TaskDispatchReadiness = "ready" | "busy" | "unavailable" | "unsupported" | { state: "ready" | "busy"; target: NonNullable<DispatchRecord["agentTarget"]> };
-export type TaskDispatchResult = "accepted" | "not_sent" | "unknown" | "unsupported" | { state: "accepted"; execution: ExecutionBinding };
+export type TaskDispatchResult = "accepted" | "not_sent" | "unknown" | "unsupported" | { state: "accepted"; execution: ExecutionBinding } | { state: "blocked"; detail: string };
 type NativeStopInput = z.infer<typeof AgentNativeStopInputSchema>;
 type NativeStopStatus = z.infer<typeof AgentNativeStopStatusSchema>;
 type StopRecord = NonNullable<OwnedRecord["stop"]>;
@@ -157,7 +173,7 @@ export interface TaskDispatchExecutor {
   inspectStop?(input: NativeStopInput, signal: AbortSignal): Promise<NativeStopStatus>;
 }
 
-type Rejection = NonNullable<DispatchReceipt["reason"]> | "stale_input" | "not_due" | "expired" | ReturnType<DispatchStore["ownerIssue"]>;
+type Rejection = NonNullable<DispatchReceipt["reason"]> | "task_already_submitted" | "stale_input" | "not_due" | "expired" | ReturnType<DispatchStore["ownerIssue"]>;
 
 function rejectDispatch(reason: Rejection, message: string, existing?: DispatchReceipt): never {
   const code = reason === "stale_input" ? "VERSION_CONFLICT" : "INVALID_INPUT";
@@ -168,15 +184,26 @@ function maySend(task: TaskDto, receipt: DispatchReceipt, now: Date): boolean {
   return (isTaskAvailable(task.availableAt, new Date(receipt.acceptedAt)) && isTaskAvailable(task.availableAt, now)) || task.availableAt === receipt.overriddenAvailableAt;
 }
 
-function holdsRun(record: DispatchRecord, outcomes: ReadonlyMap<string, RunOutcome>, task: TaskDto | null): boolean {
-  if (!holdsTask(record.receipt)) return false;
-  if (record.receipt.state !== "running" || !executionEnded(record, outcomes)) return true;
-  // The terminal receipt can race the initial task link. Keep that accepted input occupied until linked.
-  return task !== null && task.status === "not_started" && sameInput(task, record.retryOf?.taskInput ?? record.snapshot);
+function holdsRun(record: DispatchRecord, outcomes: ReadonlyMap<string, RunOutcome>): boolean {
+  return holdsTask(record.receipt) && (record.receipt.state !== "running" || !executionEnded(record, outcomes));
 }
 
+const summaryStateByReceipt: Record<DispatchReceipt["state"], TaskDispatchSummary["state"]> = {
+  pending: "queued",
+  claimed: "queued",
+  sending: "sending",
+  unknown: "unknown",
+  running: "dispatched",
+  cancelled: "not_delivered",
+  stale_input: "not_delivered",
+  expired: "not_delivered",
+  blocked: "not_delivered",
+};
+
+const summaryPriority: Record<TaskDispatchSummary["state"], number> = { unsubmitted: 0, not_delivered: 1, dispatched: 2, queued: 3, sending: 4, unknown: 5 };
+
 function executionEnded(record: DispatchRecord, outcomes: ReadonlyMap<string, RunOutcome>): boolean {
-  return record.stop?.status === "stopped" || !!outcomes.get(record.receipt.dispatchId)?.finishedAt;
+  return record.stop?.status === "stopped" || record.stop?.status === "completed" || !!outcomes.get(record.receipt.dispatchId)?.finishedAt;
 }
 
 function stopView({ receipt }: DispatchRecord, stop: StopRecord): StopReceipt {
@@ -220,6 +247,7 @@ export class TaskDispatch {
     private readonly readArtifact?: (path: string) => { version: string; text: string } | null,
     private readonly budget?: DeviceDispatchBudget,
     private readonly scheduleAdmission?: TaskScheduleAdmission,
+    private readonly configurationIssue?: (task: TaskDto) => string | undefined,
   ) {
     this.store.watch(() => this.wakeAfterReceipt());
     this.receipts.watch(() => this.wakeAfterReceipt());
@@ -391,7 +419,7 @@ export class TaskDispatch {
 
   private assertContinuationSlot(task: TaskDto, records: DispatchRecord[], parentDispatchId: string): void {
     const { outcomes } = this.receipts.history(task.id, this.matchesExecution, this.onError);
-    if (records.some((record) => record.receipt.dispatchId !== parentDispatchId && holdsRun(record, outcomes, task))) rejectDispatch("task_occupied", "该任务已有待派或活动运行");
+    if (records.some((record) => record.receipt.dispatchId !== parentDispatchId && holdsRun(record, outcomes))) rejectDispatch("task_occupied", "该任务已有待派或活动运行");
   }
 
   private saveContinuation(task: TaskDto, parent: DispatchRecord, source: ContinuationSource, dispatchId: string, body: string) {
@@ -522,11 +550,43 @@ export class TaskDispatch {
     return { ...history, questions };
   }
 
-  hasActiveRun(taskId: string): boolean {
-    const running = this.recordsFor(taskId).filter((record) => record.receipt.state === "running" && this.store.owns(record));
-    if (!running.length) return false;
-    const { outcomes } = this.receipts.history(taskId, this.matchesExecution, this.onError);
-    return running.some(({ receipt, stop }) => stop?.status !== "stopped" && !outcomes.get(receipt.dispatchId)?.finishedAt);
+  summaries(inputs: readonly TaskDispatchKey[]): TaskDispatchSummary[] {
+    if (inputs.length === 0) return [];
+    const byTask = new Map<string, DispatchRecord[]>();
+    const bindings = new Map<string, string>();
+    for (const record of this.store.forTasks(new Set(inputs.map(({ taskId }) => taskId)))) {
+      const { receipt, boundExecution, claim } = record;
+      const group = byTask.get(receipt.taskId);
+      if (group) group.push(record);
+      else byTask.set(receipt.taskId, [record]);
+      if (receipt.state === "running" && boundExecution && claim?.machineId === this.machineId && this.store.owns(record)) {
+        bindings.set(receipt.dispatchId, fingerprint(boundExecution));
+      }
+    }
+    const outcomes = this.receipts.outcomesFor(bindings, this.onError);
+    return inputs.map((input) => this.summarize(input, byTask.get(input.taskId) ?? [], outcomes));
+  }
+
+  private summarize(input: TaskDispatchKey, records: DispatchRecord[], outcomes: ReadonlyMap<string, RunOutcome>): TaskDispatchSummary {
+    const summary: TaskDispatchSummary = { taskId: input.taskId, inputRevision: input.inputRevision, inputHash: input.inputHash, state: "unsubmitted", occupied: false, occupiedByOtherInput: false };
+    for (const record of records) {
+      const occupied = holdsRun(record, outcomes);
+      summary.occupied ||= occupied;
+      if (!sameInput(input, record.snapshot)) {
+        summary.occupiedByOtherInput ||= occupied;
+        continue;
+      }
+      // An unverified receipt can block a second send but cannot prove that the Agent received input.
+      const state = this.store.owns(record) ? summaryStateByReceipt[record.receipt.state] : "unknown";
+      if (summaryPriority[state] < summaryPriority[summary.state]) continue;
+      if (state === summary.state && summary.latest && record.receipt.acceptedAt <= summary.latest.acceptedAt) continue;
+      summary.state = state;
+      if (this.store.owns(record)) {
+        const { dispatchId, runId, acceptedAt, reason, detail } = record.receipt;
+        summary.latest = { dispatchId, runId, acceptedAt, reason, ...(detail && { detail }) };
+      } else delete summary.latest;
+    }
+    return summary;
   }
 
   private recordsFor(taskId: string): DispatchRecord[] {
@@ -635,7 +695,8 @@ export class TaskDispatch {
     if (Date.parse(scheduledFor) > this.now().getTime()) rejectDispatch("not_due", "尚未到达跟进时间");
     const task = this.tasks.read(taskId);
     const source = { kind: "follow-up", followUpId, scheduledFor } as const;
-    if (task.status === "not_started") {
+    const [summary] = this.summaries([{ taskId, inputRevision: task.inputRevision, inputHash: task.inputHash }]);
+    if (summary?.state !== "dispatched") {
       return this.accept({ taskId, dispatchId, expectedVersion: task.version, inputHash: input.inputHash, inputRevision: input.inputRevision }, source);
     }
     return this.tasks.withTaskWrite(taskId, async () => {
@@ -644,85 +705,106 @@ export class TaskDispatch {
       if (replay) return replay;
       this.store.assertNewDispatchSafe();
       const current = this.tasks.read(taskId);
-      if (current.status !== "in_progress" || current.type !== "agent") rejectDispatch("task_unavailable", "当前任务无法跟进");
+      if (current.status !== "open" || current.type !== "agent") rejectDispatch("task_unavailable", "当前任务无法跟进");
       if (!sameInput(current, input)) rejectDispatch("stale_input", "任务输入已变化");
       if (!isTaskAvailable(current.availableAt, this.now())) rejectDispatch("not_due", "尚未到达最早派遣时间");
       const records = this.recordsFor(taskId);
-      const parent = records.filter(({ boundExecution }) => boundExecution && this.matchesExecution(boundExecution)).sort((a, b) => b.receipt.acceptedAt.localeCompare(a.receipt.acceptedAt))[0];
+      const parent = records.filter(({ boundExecution, snapshot }) => boundExecution && sameInput(current, snapshot) && this.matchesExecution(boundExecution)).sort((a, b) => b.receipt.acceptedAt.localeCompare(a.receipt.acceptedAt))[0];
       if (!parent?.boundExecution) rejectDispatch("target_unavailable", "无法确认原任务的会话");
       this.assertContinuationSlot(current, records, parent.receipt.dispatchId);
       return (await this.saveContinuation(current, parent, { ...source, parent: parent.boundExecution }, dispatchId, selectedInput(current, current.body, []))).receipt;
     });
   }
 
-  async accept(input: DispatchInput, source: DispatchSource): Promise<DispatchReceipt> {
+  async accept(input: DispatchInput, source: DispatchSource, beforeCommit?: () => void): Promise<DispatchReceipt> {
     const eventId = eventIdOf(input.dispatchId);
     const requestHash = fingerprint({ input, source });
     return this.acceptance.run(eventId, () =>
-      this.tasks.withTaskWrite(input.taskId, async () => {
-        this.abort.signal.throwIfAborted();
-        const prior = this.store.read(eventId);
-        if (prior) {
-          const legacyToolIntent = source.kind === "tool" && prior.record.snapshot.source.kind === "tool" && prior.record.snapshot.source.owner === undefined && prior.record.requestHash === fingerprint({ input, source: { kind: "tool" } });
-          if (legacyToolIntent) throw new HuhuError("RUN_UNKNOWN", "旧派遣缺少可核实的外部会话归属");
-          if (prior.record.requestHash !== requestHash) throw errors.idempotencyMismatch();
-          return prior.record.receipt;
-        }
-        this.store.assertNewDispatchSafe();
-        const task = this.tasks.read(input.taskId);
-        const acceptedAt = this.now();
-        if ((input.newRound || input.context) && source.kind !== "desktop") throw errors.permissionDenied("在工作台选取上下文或明确开始新轮次");
-        if (input.newRound && (task.status !== "in_progress" || (task.execution?.target?.mode ?? "new") !== "new")) throw errors.invalidInput("新轮次需要进行中的任务和新会话目标");
-        const { outcomes } = this.receipts.history(task.id, this.matchesExecution, this.onError);
-        const priorRuns = this.recordsFor(task.id);
-        const existing = priorRuns.find((record) => holdsRun(record, outcomes, task));
-        if (existing) rejectDispatch("task_occupied", "该任务已有待派或活动运行", existing.receipt);
-        if (task.mcpAuthorization && source.kind === "desktop" && task.version !== input.expectedVersion) throw errors.versionConflict(task.version);
-        if (!sameInput(task, input)) rejectDispatch("stale_input", "任务输入已变化，请重新读取任务");
-        const execution = this.dispatchable(task, input.newRound);
-        if (!execution) rejectDispatch("task_unavailable", "只有配置齐全且未开始的 Agent 任务可以派遣");
-        const early = !isTaskAvailable(task.availableAt, acceptedAt);
-        if (early && (source.kind !== "desktop" || input.allowEarly !== true)) rejectDispatch("not_due", "尚未到最早派遣时间");
-        if (source.kind === "automation") {
-          if (source.notBefore && Date.parse(source.notBefore) > acceptedAt.getTime()) rejectDispatch("not_due", "派遣时刻尚未到达");
-          if (source.expiresAt && Date.parse(source.expiresAt) <= acceptedAt.getTime()) rejectDispatch("expired", "派遣窗口已结束");
-        }
-        const parent = input.newRound
-          ? priorRuns.filter((record) => this.store.owns(record) && executionEnded(record, outcomes)).sort((a, b) => b.receipt.acceptedAt.localeCompare(a.receipt.acceptedAt) || b.receipt.runId.localeCompare(a.receipt.runId))[0]
-          : undefined;
-        const snapshot: DispatchSnapshot = {
-          taskId: task.id,
-          expectedVersion: input.expectedVersion,
-          taskVersion: task.version,
-          inputRevision: task.inputRevision,
-          inputHash: task.inputHash,
-          body: task.body,
-          execution,
-          ...(source.kind !== "tool" && task.mcpAuthorization && { mcpAuthorization: task.mcpAuthorization }),
-          references: task.references.filter((ref) => ref.from === "task").map((ref) => ref.path),
-          source,
-          ...(input.allowEarly !== undefined && { allowEarly: input.allowEarly }),
-          ...(input.newRound && { newRound: input.newRound }),
-          ...(parent && { previousRunId: parent.receipt.runId }),
-          ...(input.context && { context: this.freezeContext(task, input.context) }),
-        };
-        if (snapshot.context && !AgentDispatchInputSchema.shape.input.safeParse(dispatchSnapshotText(snapshot)).success) throw errors.invalidInput("任务与所选上下文超出可派遣输入范围");
-        const receipt: DispatchReceipt = {
-          taskId: task.id,
-          dispatchId: input.dispatchId,
-          eventId,
-          runId: newId("run", acceptedAt.getTime()),
-          attempt: 1,
-          acceptedAt: acceptedAt.toISOString(),
-          state: "pending",
-          reason: null,
-          cancelRequested: false,
-          ...(parent && { parentRunId: parent.receipt.runId }),
-          ...(early && task.availableAt && { overriddenAvailableAt: task.availableAt }),
-        };
-        // 只要求旧版本的执行输入仍一致。评论或不参与执行的字段可在新文件版本上受理。
-        return (await this.store.create({ receipt, requestHash, snapshot, snapshotHash: fingerprint(snapshot), claim: null, startedAt: null, finishedAt: null })).receipt;
-      }),
+      this.tasks.dependencies.withWrite(() =>
+        this.tasks.withTaskWrite(input.taskId, async () => {
+          this.abort.signal.throwIfAborted();
+          const prior = this.store.read(eventId);
+          if (prior) {
+            const legacyToolIntent =
+              source.kind === "tool" && prior.record.snapshot.source.kind === "tool" && prior.record.snapshot.source.owner === undefined && prior.record.requestHash === fingerprint({ input, source: { kind: "tool" } });
+            if (legacyToolIntent) throw new HuhuError("RUN_UNKNOWN", "旧派遣缺少可核实的外部会话归属");
+            if (prior.record.requestHash !== requestHash) throw errors.idempotencyMismatch();
+            return prior.record.receipt;
+          }
+          this.store.assertNewDispatchSafe();
+          const task = this.tasks.read(input.taskId);
+          const acceptedAt = this.now();
+          if ((input.newRound || input.context) && source.kind !== "desktop") throw errors.permissionDenied("在工作台选取上下文或明确开始新轮次");
+          const { outcomes } = this.receipts.history(task.id, this.matchesExecution, this.onError);
+          const priorRuns = this.recordsFor(task.id);
+          const existing = priorRuns.find((record) => holdsRun(record, outcomes));
+          if (existing) rejectDispatch("task_occupied", "该任务已有待派或活动运行", existing.receipt);
+          if (task.mcpAuthorization && source.kind === "desktop" && task.version !== input.expectedVersion) throw errors.versionConflict(task.version);
+          if (!sameInput(task, input)) rejectDispatch("stale_input", "任务输入或执行配置已变化，请重新读取任务");
+          const blocker = this.firstDispatchBlocker(task);
+          if (blocker) rejectDispatch("task_unavailable", blocker);
+          const execution = this.dispatchable(task);
+          if (!execution) rejectDispatch("task_unavailable", "只有配置齐全且未完成的 Agent 任务可以派遣");
+          const summary = this.summarize(input, priorRuns, outcomes);
+          if (!input.newRound && (summary.state === "dispatched" || summary.state === "unknown" || (summary.state === "not_delivered" && source.kind === "automation"))) {
+            rejectDispatch("task_already_submitted", "当前输入已有派遣记录，请从原记录重试或明确开始新轮次");
+          }
+          const early = !isTaskAvailable(task.availableAt, acceptedAt);
+          if (early && (source.kind !== "desktop" || input.allowEarly !== true)) rejectDispatch("not_due", "尚未到最早派遣时间");
+          if (source.kind === "automation") {
+            if (source.notBefore && Date.parse(source.notBefore) > acceptedAt.getTime()) rejectDispatch("not_due", "派遣时刻尚未到达");
+            if (source.expiresAt && Date.parse(source.expiresAt) <= acceptedAt.getTime()) rejectDispatch("expired", "派遣窗口已结束");
+          }
+          const parent = input.newRound
+            ? priorRuns
+                .filter((record) => this.store.owns(record) && record.receipt.state === "running" && executionEnded(record, outcomes))
+                .sort((a, b) => b.receipt.acceptedAt.localeCompare(a.receipt.acceptedAt) || b.receipt.runId.localeCompare(a.receipt.runId))[0]
+            : undefined;
+          if (input.newRound && (!parent || execution.target?.mode !== "new")) throw errors.invalidInput("新轮次需要已结束的执行和新会话目标");
+          const snapshot: DispatchSnapshot = {
+            taskId: task.id,
+            expectedVersion: input.expectedVersion,
+            taskVersion: task.version,
+            inputRevision: task.inputRevision,
+            inputHash: task.inputHash,
+            body: task.body,
+            execution,
+            ...(source.kind !== "tool" && task.mcpAuthorization && { mcpAuthorization: task.mcpAuthorization }),
+            references: task.references.filter((ref) => ref.from === "task").map((ref) => ref.path),
+            source,
+            ...(input.allowEarly !== undefined && { allowEarly: input.allowEarly }),
+            ...(input.newRound && { newRound: input.newRound }),
+            ...(parent && { previousRunId: parent.receipt.runId }),
+            ...(input.context && { context: this.freezeContext(task, input.context) }),
+          };
+          if (snapshot.context && !AgentDispatchInputSchema.shape.input.safeParse(dispatchSnapshotText(snapshot)).success) throw errors.invalidInput("任务与所选上下文超出可派遣输入范围");
+          const receipt: DispatchReceipt = {
+            taskId: task.id,
+            dispatchId: input.dispatchId,
+            eventId,
+            runId: newId("run", acceptedAt.getTime()),
+            attempt: 1,
+            acceptedAt: acceptedAt.toISOString(),
+            state: "pending",
+            reason: null,
+            cancelRequested: false,
+            ...(parent && { parentRunId: parent.receipt.runId }),
+            ...(early && task.availableAt && { overriddenAvailableAt: task.availableAt }),
+          };
+          // 只要求旧版本的执行输入仍一致。评论或不参与执行的字段可在新文件版本上受理。
+          return (
+            await this.store.create({ receipt, requestHash, snapshot, snapshotHash: fingerprint(snapshot), claim: null, startedAt: null, finishedAt: null }, () => {
+              this.abort.signal.throwIfAborted();
+              beforeCommit?.();
+              const current = this.tasks.read(input.taskId);
+              const issue = this.firstDispatchBlocker(current);
+              if (issue) rejectDispatch("task_unavailable", issue);
+              if (!sameInput(current, input)) rejectDispatch("stale_input", "任务输入或执行配置已变化，请重新读取任务");
+              if (!maySend(current, receipt, this.now())) rejectDispatch("not_due", "尚未到最早派遣时间");
+            })
+          ).receipt;
+        }),
+      ),
     );
   }
 
@@ -773,7 +855,7 @@ export class TaskDispatch {
         throw new HuhuError("RUN_UNKNOWN", "尚未证实原执行失败并结束");
       }
       const { outcomes } = this.receipts.history(task.id, this.matchesExecution, this.onError);
-      if (this.recordsFor(task.id).some((item) => holdsRun(item, outcomes, task))) rejectDispatch("task_occupied", "该任务已有待派或活动运行");
+      if (this.recordsFor(task.id).some((item) => holdsRun(item, outcomes))) rejectDispatch("task_occupied", "该任务已有待派或活动运行");
       if (this.replies.list(task.id, this.matchesExecution).some((reply) => reply.runId === receipt.runId && ["pending", "sending", "unknown"].includes(reply.status))) {
         rejectDispatch("task_occupied", "原执行还有未决的回答意图");
       }
@@ -834,7 +916,7 @@ export class TaskDispatch {
     const task = this.tasks.read(taskId);
     const records = this.recordsFor(taskId);
     const { outcomes } = this.receipts.history(taskId, this.matchesExecution, this.onError);
-    const retryTask = this.retryTaskOpen(task) && !records.some((record) => holdsRun(record, outcomes, task));
+    const retryTask = this.retryTaskOpen(task) && !records.some((record) => holdsRun(record, outcomes));
     const superseded = new Set(records.flatMap(({ retryOf }) => (retryOf ? [retryOf.intent.dispatchId] : [])));
     return records
       .filter((record) => this.visibleDispatch(record, toolOwner))
@@ -1116,10 +1198,14 @@ export class TaskDispatch {
     return { record, version };
   }
 
-  private dispatchable(task: TaskDto, newRound = false): DispatchSnapshot["execution"] | null {
+  private dispatchable(task: TaskDto): DispatchSnapshot["execution"] | null {
     const config = task.execution;
-    if (!config || agentDispatchBlocker(task, newRound)) return null;
+    if (!config || this.firstDispatchBlocker(task)) return null;
     return { ...config, target: config.target ?? { mode: "new" } };
+  }
+
+  private firstDispatchBlocker(task: TaskDto): string | undefined {
+    return agentDispatchBlocker(task) ?? this.configurationIssue?.(task);
   }
 
   private task(taskId: string): TaskDto | null {
@@ -1197,8 +1283,8 @@ export class TaskDispatch {
         if (!(await this.prepare(record, nativeReady))) return;
       }
       // claimed 独立落盘。进程在此中断时，可以证明尚未开始派遣。
-      if (!(await this.beginSending(record))) return;
-      await this.finishSending(record, () => (this.scheduleAllows(record) ? executor.dispatch(prepared, signal) : Promise.resolve("not_sent")));
+      const delivery = await this.beginSending(record, () => executor.dispatch(prepared, signal));
+      if (delivery) await this.finishSending(record, () => delivery.result);
       return;
     }
     if (executor && (receipt.state === "sending" || receipt.state === "unknown")) await this.finishSending(record, () => executor.inspect(work, signal));
@@ -1244,72 +1330,135 @@ export class TaskDispatch {
 
   private async prepare(event: OwnedRecord, readiness: "check" | TaskDispatchReadiness): Promise<boolean> {
     const { taskId } = event.receipt;
-    return this.tasks.withTaskWrite(taskId, async () => {
-      if (this.abort.signal.aborted) return false;
-      const current = this.current(event);
-      if (!current) return false;
-      const { record, version } = current;
-      const { receipt, snapshot } = record;
-      if (receipt.state !== "pending" && receipt.state !== "claimed") return false;
-      const task = this.task(taskId);
-      const now = this.now();
-      const source = snapshot.source;
-      const continuation = !record.retryOf && hasParent(source) ? this.continuation(source) : null;
-      const validateInput = continuation === null || source.kind === "follow-up";
-      const next = { ...receipt };
-      let claim = record.claim;
-      let agentTarget = record.agentTarget;
-      const state = typeof readiness === "object" ? readiness.state : readiness;
-      if (receipt.cancelRequested) Object.assign(next, { state: "cancelled", reason: null });
-      else if (!this.scheduleAllows(record)) Object.assign(next, { state: "stale_input", reason: "waiting_schedule" });
-      else if (!record.retryOf && source.kind === "automation" && source.expiresAt && Date.parse(source.expiresAt) <= now.getTime()) Object.assign(next, { state: "expired", reason: null });
-      else if (task?.status === "completed") Object.assign(next, { state: "cancelled", reason: "task_closed" });
-      else if (continuation === "stale" || (!record.retryOf && validateInput && task && !sameInput(task, snapshot))) Object.assign(next, { state: "stale_input", reason: null });
-      else if (!task || (record.retryOf ? !this.retryTaskOpen(task) : continuation === null ? !this.dispatchable(task, snapshot.newRound) : task.type !== "agent")) Object.assign(next, { state: "blocked", reason: "task_unavailable" });
-      else if (!this.retrySourceSafe(record)) next.reason = "awaiting_confirmation";
-      else if (continuation === "waiting") next.reason = "waiting_resource";
-      else if (receipt.reason === "waiting_schedule" || (validateInput && !maySend(task, receipt, now))) Object.assign(next, { state: "stale_input", reason: "waiting_schedule" });
-      else if (state === "unavailable" || state === "unsupported") Object.assign(next, { state: "blocked", reason: state === "unsupported" ? "target_unsupported" : "target_unavailable" });
-      else if (state === "busy" || state === "ready") {
-        if (typeof readiness === "object") agentTarget ??= readiness.target;
-        if (state === "busy") next.reason = "waiting_resource";
-        else {
-          next.state = "claimed";
-          next.reason = null;
-          claim ??= { machineId: this.machineId, at: now.toISOString() };
-        }
-      } else return true;
-      const changed = next.reason !== receipt.reason || next.state !== receipt.state || agentTarget !== record.agentTarget;
-      if (changed) await this.store.write({ ...record, receipt: next, claim, ...(agentTarget && { agentTarget }), finishedAt: holdsTask(next) ? null : now.toISOString() }, version);
-      return next.state === "claimed" && next.reason === null;
-    });
+    return this.tasks.dependencies.withWrite(() =>
+      this.tasks.withTaskWrite(taskId, async () => {
+        if (this.abort.signal.aborted) return false;
+        const current = this.current(event);
+        if (!current) return false;
+        const { record, version } = current;
+        const { receipt, snapshot } = record;
+        if (receipt.state !== "pending" && receipt.state !== "claimed") return false;
+        const task = this.task(taskId);
+        const now = this.now();
+        const source = snapshot.source;
+        const continuation = !record.retryOf && hasParent(source) ? this.continuation(source) : null;
+        const validateInput = continuation === null || source.kind === "follow-up";
+        const next = { ...receipt };
+        let claim = record.claim;
+        let agentTarget = record.agentTarget;
+        const state = typeof readiness === "object" ? readiness.state : readiness;
+        if (receipt.cancelRequested) Object.assign(next, { state: "cancelled", reason: null });
+        else if (!this.scheduleAllows(record)) Object.assign(next, { state: "stale_input", reason: "waiting_schedule" });
+        else if (!record.retryOf && source.kind === "automation" && source.expiresAt && Date.parse(source.expiresAt) <= now.getTime()) Object.assign(next, { state: "expired", reason: null });
+        else if (task?.status === "completed") Object.assign(next, { state: "cancelled", reason: "task_closed" });
+        else if (continuation === "stale" || (validateInput && task && !sameInput(task, record.retryOf?.taskInput ?? snapshot))) Object.assign(next, { state: "stale_input", reason: null, detail: "任务输入或执行配置已变化" });
+        else if (!task || (record.retryOf ? !this.retryTaskOpen(task) : continuation === null ? !this.dispatchable(task) : task.type !== "agent")) {
+          Object.assign(next, { state: "blocked", reason: "task_unavailable", detail: task ? (this.firstDispatchBlocker(task) ?? "任务执行配置失效") : "任务已删除或无法读取" });
+        } else if (!this.retrySourceSafe(record)) next.reason = "awaiting_confirmation";
+        else if (continuation === "waiting") next.reason = "waiting_resource";
+        else if (receipt.reason === "waiting_schedule" || (validateInput && !maySend(task, receipt, now))) Object.assign(next, { state: "stale_input", reason: "waiting_schedule" });
+        else if (state === "unavailable" || state === "unsupported") Object.assign(next, { state: "blocked", reason: state === "unsupported" ? "target_unsupported" : "target_unavailable" });
+        else if (state === "busy" || state === "ready") {
+          if (typeof readiness === "object") agentTarget ??= readiness.target;
+          if (state === "busy") next.reason = "waiting_resource";
+          else {
+            next.state = "claimed";
+            next.reason = null;
+            claim ??= { machineId: this.machineId, at: now.toISOString() };
+          }
+        } else return true;
+        const changed = next.reason !== receipt.reason || next.state !== receipt.state || agentTarget !== record.agentTarget;
+        if (changed) await this.store.write({ ...record, receipt: next, claim, ...(agentTarget && { agentTarget }), finishedAt: holdsTask(next) ? null : now.toISOString() }, version);
+        return next.state === "claimed" && next.reason === null;
+      }),
+    );
   }
 
-  private async beginSending(event: OwnedRecord): Promise<boolean> {
+  private sendingIssue(record: OwnedRecord): Partial<DispatchReceipt> | null {
+    const { source } = record.snapshot;
+    const { taskId } = record.receipt;
+    const validateInput = record.retryOf !== undefined || !hasParent(source) || source.kind === "follow-up";
+    const task = this.task(taskId);
+    const now = this.now();
+    if (!this.scheduleAllows(record)) return { state: "stale_input", reason: "waiting_schedule" };
+    if (!record.retryOf && source.kind === "automation" && source.expiresAt && Date.parse(source.expiresAt) <= now.getTime()) return { state: "expired", reason: null };
+    if (!task) return { state: "blocked", reason: "task_unavailable", detail: "任务已删除或无法读取" };
+    if (task.status === "completed") return { state: "cancelled", reason: "task_closed" };
+    if (task.recoveryProblem) return { state: "blocked", reason: "task_unavailable", detail: task.recoveryProblem };
+    const blocker = record.retryOf
+      ? this.retryTaskOpen(task)
+        ? undefined
+        : "任务无法重试"
+      : hasParent(source)
+        ? task.type === "agent" && this.continuation(source) === "ready"
+          ? undefined
+          : "原执行目标已失效"
+        : this.firstDispatchBlocker(task);
+    if (blocker) return { state: "blocked", reason: "task_unavailable", detail: blocker };
+    if (validateInput && !sameInput(task, record.retryOf?.taskInput ?? record.snapshot)) return { state: "stale_input", reason: null, detail: "任务输入或执行配置已变化" };
+    if (validateInput && !maySend(task, record.receipt, now)) return { state: "stale_input", reason: "waiting_schedule", detail: "尚未到最早派遣时间" };
+    return null;
+  }
+
+  finalAdmission: TaskFinalDispatchAdmission = (key) => {
+    try {
+      const record = this.store.read(eventIdOf(key.dispatchId))?.record;
+      if (
+        this.abort.signal.aborted ||
+        !record ||
+        !this.store.owns(record) ||
+        record.claim?.machineId !== this.machineId ||
+        record.receipt.state !== "sending" ||
+        record.receipt.cancelRequested ||
+        record.receipt.taskId !== key.taskId ||
+        record.receipt.runId !== key.runId ||
+        record.receipt.attempt !== key.attempt
+      )
+        return "原任务发送身份已失效";
+      const issue = this.sendingIssue(record);
+      if (issue) return issue.detail ?? (issue.reason === "task_closed" ? "任务已完成" : "原派遣计划已失效或过期");
+      if (!this.retrySourceSafe(record)) return "原派遣还需核实";
+    } catch (error) {
+      this.onError?.(error);
+      return "无法核对任务的当前派遣资格";
+    }
+  };
+
+  private async beginSending(event: OwnedRecord, start: () => Promise<TaskDispatchResult>): Promise<{ result: Promise<TaskDispatchResult> } | null> {
     const { taskId } = event.receipt;
-    return this.tasks.withTaskWrite(taskId, async () => {
-      if (this.abort.signal.aborted) return false;
-      const current = this.current(event);
-      if (!current) return false;
-      const { record, version } = current;
-      if (record.receipt.state !== "claimed" || record.receipt.cancelRequested) return false;
-      // 任务编辑可以在领取落盘与本步骤之间取得写锁。
-      const task = this.task(taskId);
-      const source = record.snapshot.source;
-      if (!task) return false;
-      if (!this.scheduleAllows(record)) return false;
-      if (record.retryOf ? !this.retryTaskOpen(task) : hasParent(source) ? task.type !== "agent" || task.status === "completed" || this.continuation(source) !== "ready" : !this.dispatchable(task, record.snapshot.newRound)) return false;
-      if (!this.retrySourceSafe(record)) return false;
-      const validateInput = record.retryOf !== undefined || !hasParent(source) || source.kind === "follow-up";
-      const now = this.now();
-      if (validateInput && ((!record.retryOf && !sameInput(task, record.snapshot)) || !maySend(task, record.receipt, now))) return false;
-      if (!record.retryOf && source.kind === "automation" && source.expiresAt && Date.parse(source.expiresAt) <= now.getTime()) return false;
-      await this.store.write({ ...record, receipt: { ...record.receipt, state: "sending" } }, version, () => {
-        this.abort.signal.throwIfAborted();
-        if (!this.scheduleAllows(record)) throw errors.versionConflict(version);
-      });
-      return !this.abort.signal.aborted;
-    });
+    return this.tasks.dependencies.withWrite(() =>
+      this.tasks.withTaskWrite(taskId, async () => {
+        if (this.abort.signal.aborted) return null;
+        const current = this.current(event);
+        if (!current) return null;
+        const { record, version } = current;
+        if (record.receipt.state !== "claimed" || record.receipt.cancelRequested) return null;
+        const settle = (receipt: Partial<DispatchReceipt>, expected: string) => this.store.write({ ...record, receipt: { ...record.receipt, ...receipt }, finishedAt: this.now().toISOString() }, expected);
+        const blocked = this.sendingIssue(record);
+        if (blocked) {
+          await settle(blocked, version);
+          return null;
+        }
+        if (!this.retrySourceSafe(record)) return null;
+        await this.store.write({ ...record, receipt: { ...record.receipt, state: "sending" } }, version, () => {
+          this.abort.signal.throwIfAborted();
+        });
+        if (this.abort.signal.aborted) return null;
+        const finalIssue = this.sendingIssue(record);
+        if (finalIssue) {
+          const sending = this.current(event);
+          if (sending) await settle(finalIssue, sending.version);
+          return null;
+        }
+        // Invoke synchronously under the same graph reservation as the last read. Native I/O finishes
+        // outside the reservation so an active execution cannot hold the graph queue.
+        try {
+          return { result: start().catch(() => "unknown" as const) };
+        } catch {
+          return { result: Promise.resolve("unknown") };
+        }
+      }),
+    );
   }
 
   private scheduleAllows(record: OwnedRecord): boolean {
@@ -1335,6 +1484,9 @@ export class TaskDispatch {
       const { record, version } = current;
       const receipt = { ...record.receipt };
       if (receipt.state !== "sending" && receipt.state !== "unknown") return null;
+      if (typeof result === "object" && result.state === "blocked") {
+        return this.store.write({ ...record, receipt: { ...receipt, state: "blocked", reason: "task_unavailable", detail: result.detail }, finishedAt: this.now().toISOString() }, version);
+      }
       const source = record.snapshot.source;
       if (hasParent(source) && (result === "accepted" || (typeof result === "object" && fingerprint(result.execution.sessionBinding) !== fingerprint(source.parent.sessionBinding)))) result = "unknown";
       const now = this.now().toISOString();
@@ -1363,9 +1515,14 @@ export class TaskDispatch {
     if (this.abort.signal.aborted) return;
     const record = this.current(event)?.record;
     if (!record || record.receipt.state !== "running") return;
-    const { receipt, snapshot } = record;
+    const { receipt, startedAt } = record;
     const task = this.task(receipt.taskId);
-    const linkInput = record.retryOf?.taskInput ?? snapshot;
-    if (task && sameInput(task, linkInput) && task.status === "not_started") await this.tasks.recordDispatchAccepted(task.id, linkInput, receipt.runId, this.abort.signal);
+    const id = `sys-${receipt.runId}-dispatched`;
+    if (!task || task.readOnly || task.comments.some((comment) => comment.id === id)) return;
+    try {
+      await this.tasks.addComment(task.id, { id, at: startedAt ?? receipt.acceptedAt, source: "system", run: receipt.runId, event: "dispatched", body: "已派发" }, () => this.abort.signal.throwIfAborted());
+    } catch (error) {
+      if (!isHuhuError(error) || error.code !== "NOT_FOUND") throw error;
+    }
   }
 }

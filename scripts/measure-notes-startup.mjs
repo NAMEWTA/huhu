@@ -55,10 +55,11 @@ const earlyNavigation = [
     locatorMetric: "tasksEarlyNavDataLocatorMs",
     fixtureDir: "Tasks",
     frontmatter: {
-      huhu: { kind: "task", id: "task-startupprobe", schema: 2 },
+      huhu: { kind: "task", id: "task-startupprobe", schema: 3 },
       title: taskTitle,
       type: "human",
-      status: "not_started",
+      status: "open",
+      completedAt: null,
       origin: { kind: "desktop" },
       createdAt: fixtureDate,
       updatedAt: fixtureDate,

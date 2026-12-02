@@ -10,9 +10,9 @@ const UNDO_MS = 5000;
 interface Change {
   task: TaskDto;
   next: TaskStatus;
-  holdGroup: boolean;
   timer: ReturnType<typeof setTimeout> | null;
   toast?: string | number;
+  confirmEarlyCompletion?: boolean;
   write?: Promise<boolean>;
 }
 
@@ -34,8 +34,7 @@ export function useTaskStatusChanges() {
       const { task, next } = change;
       change.write = Promise.resolve().then(async () => {
         try {
-          const saved = await engine.call<TaskDto>("tasks.setStatus", { id: task.id, status: next, expectedVersion: task.version }, { write: true });
-          // Keep the authoritative receipt, including a reopen that Engine converted to in_progress.
+          const saved = await engine.call<TaskDto>("tasks.setStatus", { id: task.id, status: next, expectedVersion: task.version, ...(change.confirmEarlyCompletion && { confirmEarlyCompletion: true }) }, { write: true });
           // A changed version in the cache belongs to a separate event and will be reconciled by the refresh.
           query.setQueryData<TaskDto[]>(key, (current) => current?.map((row) => (row.id === task.id && row.version === task.version ? saved : row)));
           if (mounted.current && change.toast !== undefined) feedback(t.completed(task.title), "success", { id: change.toast, action: null, duration: 1800 });
@@ -79,22 +78,21 @@ export function useTaskStatusChanges() {
     if (change.toast !== undefined) feedback(t.completionUndone, "info", { id: change.toast, action: null });
   }
 
-  function changeStatus(task: TaskDto, next: TaskStatus, offerUndo = false) {
+  const [earlyCompletion, setEarlyCompletion] = useState<{ task: TaskDto; offerUndo: boolean } | null>(null);
+  function changeStatus(task: TaskDto, next: TaskStatus, offerUndo = false, confirmed = false) {
     const current = changes.current.get(task.id);
     if (current) {
       if (next !== "completed") undo(current);
       return;
     }
     if (task.readOnly || next === task.status) return;
-    if (task.type === "agent" && task.status === "not_started" && next === "in_progress") {
-      feedback(t.agentStartRejected, "error");
+    if (next === "completed" && task.waitingReasons.length && !confirmed) {
+      setEarlyCompletion({ task, offerUndo });
       return;
     }
-
-    const holdGroup = offerUndo && next === "completed";
-    const change: Change = { task, next, holdGroup, timer: null };
+    const change: Change = { task, next, timer: null, ...(confirmed && { confirmEarlyCompletion: true }) };
     changes.current.set(task.id, change);
-    if (!holdGroup) {
+    if (!offerUndo || next !== "completed") {
       void commit(change);
       return;
     }
@@ -108,5 +106,14 @@ export function useTaskStatusChanges() {
     publish();
   }
 
-  return { changes: snapshot, changeStatus };
+  return {
+    changes: snapshot,
+    changeStatus,
+    earlyCompletion: earlyCompletion?.task ?? null,
+    cancelEarlyCompletion: () => setEarlyCompletion(null),
+    confirmEarlyCompletion: () => {
+      if (earlyCompletion) changeStatus(earlyCompletion.task, "completed", earlyCompletion.offerUndo, true);
+      setEarlyCompletion(null);
+    },
+  };
 }

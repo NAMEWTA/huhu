@@ -1,10 +1,12 @@
+import { t } from "./i18n.js";
 import type { Settings, TaskDto } from "@huhu/contracts";
 import { Badge, EmptyState, IconButton, Segmented } from "@huhu/ui";
 import { CapabilityError, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
 import { ArrowRight, CheckCircle2, ChevronRight, Plus, Square } from "lucide-react";
-import { useState, type ComponentProps } from "react";
+import { useCallback, useState, type ComponentProps } from "react";
 import { inCategory } from "../shared/categories.js";
-import { useTaskToday } from "./useTaskToday.js";
+import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
+import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
 
 type Filter = "all" | "today";
 type Props = ComponentProps<HomeWidgetContribution["component"]>;
@@ -18,24 +20,32 @@ export function TasksHomeWidget({ config, onNavigate }: Props) {
 function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavigate: Props["onNavigate"] }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const tasks = useCapability<TaskDto[]>("tasks.list", { status: ["not_started", "in_progress"] });
+  const tasks = useCapability<TaskDto[]>("tasks.list", { status: ["open"] });
   const settings = useCapability<Pick<Settings, "dateTime">>("settings.get");
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const capabilities = useDiscoveredCapabilities();
   const [filter, setFilter] = useState(initialFilter);
   const [completing, setCompleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [earlyCompletion, setEarlyCompletion] = useState<TaskDto | null>(null);
   const today = useTaskToday(settings.isError ? null : settings.data?.dateTime.zone);
+  const { refetch } = tasks;
+  const reread = useCallback(() => void refetch(), [refetch]);
+  useTaskReadinessClock(tasks.data, today, reread);
   const canComplete = vault.isSuccess && !vault.data.readOnly && capabilities.isSuccess && capabilities.data.some(({ name }) => name === "tasks.setStatus");
   const matching = tasks.data?.filter((task) => filter === "all" || (today !== null && inCategory(task, filter, today))) ?? [];
   const datePending = filter === "today" && today === null;
 
-  async function complete(task: TaskDto) {
+  async function complete(task: TaskDto, confirmEarlyCompletion = false) {
     if (!canComplete || completing) return;
+    if (task.waitingReasons.length && !confirmEarlyCompletion) {
+      setEarlyCompletion(task);
+      return;
+    }
     setCompleting(task.id);
     setError(null);
     try {
-      await engine.call("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: task.version }, { write: true });
+      await engine.call("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: task.version, ...(confirmEarlyCompletion && { confirmEarlyCompletion }) }, { write: true });
       await qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId });
     } catch (error) {
       if (error instanceof CapabilityError && error.code === "VERSION_CONFLICT") {
@@ -51,6 +61,16 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
 
   return (
     <div className="hu-home-task-card" data-testid="card-tasks">
+      {earlyCompletion ? (
+        <EarlyTaskCompletionDialog
+          task={earlyCompletion}
+          onCancel={() => setEarlyCompletion(null)}
+          onConfirm={() => {
+            setEarlyCompletion(null);
+            void complete(earlyCompletion, true);
+          }}
+        />
+      ) : null}
       <div className="shell-card-head">
         <span>待办 {tasks.data && !datePending ? <Badge>{matching.length}</Badge> : null}</span>
         <div className="row">
@@ -81,7 +101,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
               <div className="hu-flex-fill tasks-home-widget-task">
                 <strong>{task.title}</strong>
                 <span>
-                  {task.project ?? "个人任务"}
+                  {task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot}
                   {task.due ? ` · ${task.due}` : ""}
                 </span>
               </div>

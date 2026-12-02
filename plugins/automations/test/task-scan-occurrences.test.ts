@@ -1,6 +1,6 @@
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors, type CapabilityCatalogEntry, type PlanOccurrence, type PlanSummary, type PlanWrite, type TaskDto, type TaskRuleDispatch } from "@huhu/contracts";
@@ -617,7 +617,7 @@ test("三种提醒效果对同一发生各自至多一次，重启保持任务�
     expect(tasks).toContainEqual(
       expect.objectContaining({
         type: "human",
-        status: "not_started",
+        status: "open",
         origin: { kind: "automation", ruleId: row!.ruleId, activationId: row!.activationId },
       }),
     );
@@ -747,7 +747,7 @@ test.each(["before", "after"] as const)("观察评论在提交 %s 中断后按�
       target: { kind: "task", id: task.id },
       effect: "comment",
       everySeconds: 60,
-      condition: { kind: "threshold", status: "not_started", seconds: 60 },
+      condition: { kind: "threshold", status: "open", seconds: 60 },
     },
     false,
     intentId,
@@ -1042,6 +1042,91 @@ test("扫描预览与发生共同使用 Tasks 的原生历史资格", async () =
   expect(ready.data?.candidates.map(({ taskId }) => taskId)).toContain(resume.id);
   const next = await scans.invoke(rule.id);
   expect(next.items).toContainEqual(expect.objectContaining({ taskId: resume.id, state: "accepted" }));
+  expect(fixture.dispatch).not.toHaveBeenCalled();
+});
+
+test("tasks.list 接下来与真实扫描预览共用前置、开始时间和损坏文件的判定", async () => {
+  const { engine } = await start();
+  const rule = await createRule(engine, "依赖扫描");
+  const prerequisite = await invoke<TaskDto>(engine, "tasks.create", { title: "准备文件" });
+  const [space] = await invoke<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
+  const startAt = new Date(fixture.now.getTime() + 60_000).toISOString();
+  const task = await invoke<TaskDto>(engine, "tasks.create", {
+    title: "发送文件",
+    body: "核对再发送",
+    type: "agent",
+    tags: ["match"],
+    execution: { spaceId: space!.id, provider: "codex" },
+    prerequisiteIds: [prerequisite.id],
+    startAt,
+  });
+  type Preview = { candidates: { taskId: string }[]; skipped: { taskId: string; reason: string; detail?: string }[] };
+  const preview = () => invoke<Preview>(engine, "automations.preview", { id: rule.id, expectedVersion: rule.version });
+  const next = async () => (await invoke<TaskDto[]>(engine, "tasks.list", { category: "next", type: "agent" })).map(({ id }) => id);
+  const skipped = async (reason: string) => {
+    expect(await next()).toEqual([]);
+    expect(await preview()).toMatchObject({ candidates: [], skipped: expect.arrayContaining([{ taskId: task.id, reason: "task-blocked", detail: expect.stringContaining(reason), title: task.title }]) });
+  };
+  await skipped("等待前置");
+  const done = await invoke<TaskDto>(engine, "tasks.setStatus", { id: prerequisite.id, status: "completed", expectedVersion: prerequisite.version });
+  await skipped("最早可做时间");
+  fixture.now = new Date(startAt);
+  expect(await next()).toEqual([task.id]);
+  expect((await preview()).candidates).toMatchObject([{ taskId: task.id }]);
+
+  const file = path.join(engine.vault.root, done.path);
+  writeFileSync(file, readFileSync(file, "utf8").replace("<task>", "<broken>"));
+  await skipped(prerequisite.id);
+  rmSync(file);
+  await skipped(prerequisite.id);
+});
+
+test("预览后的前置重开在冻结时跳过，冻结后的失效配置在受理时跳过", async () => {
+  const { engine, scans } = await start();
+  const rule = await createRule(engine, "复核发生");
+  const a = await invoke<TaskDto>(engine, "tasks.create", { title: "前置" });
+  const b = await createTask(engine, "有前置的扫描任务");
+  const graph = await invoke<{ graphVersion: string }>(engine, "tasks.dependencies.graph", {});
+  await invoke(engine, "tasks.dependencies.add", { beforeId: a.id, afterId: b.id, expectedGraphVersion: graph.graphVersion });
+  const status = (task: TaskDto, status: TaskDto["status"]) => invoke<TaskDto>(engine, "tasks.setStatus", { id: task.id, expectedVersion: task.version, status });
+  const completed = await status(a, "completed");
+  expect(await invoke(engine, "automations.preview", { id: rule.id, expectedVersion: rule.version })).toMatchObject({ candidates: [{ taskId: b.id }] });
+  const reopened = await status(completed, "open");
+  const waiting = await scans.invoke(rule.id);
+  expect(waiting.items).toContainEqual(expect.objectContaining({ taskId: b.id, state: "skipped", reason: "task-blocked", detail: expect.stringContaining("等待前置") }));
+  expect(fixture.accept).not.toHaveBeenCalled();
+  const done = await status(reopened, "completed");
+  expect(done.id).toBe(a.id);
+  const original = fixture.accept.getMockImplementation()!;
+  fixture.accept.mockImplementationOnce(async (input, source) => {
+    const current = await invoke<TaskDto>(engine, "tasks.read", { id: b.id });
+    await invoke(engine, "tasks.update", { id: b.id, expectedVersion: current.version, patch: { execution: null } });
+    return original(input, source);
+  });
+  const revoked = await scans.invoke(rule.id);
+  expect(revoked.items).toContainEqual(expect.objectContaining({ taskId: b.id, state: "skipped", reason: "stale_input" }));
+  expect(fixture.dispatch).not.toHaveBeenCalled();
+  expect(dispatchRecords(engine)).toEqual([]);
+});
+
+test("冻结候选后关闭任务会明确跳过，同输入的并发人工与扫描只留一条记录", async () => {
+  const { engine, scans } = await start();
+  const rule = await createRule(engine, "冻结与人工竞争");
+  const closed = await createTask(engine, "冻结后关闭");
+  const original = fixture.accept.getMockImplementation()!;
+  fixture.accept.mockImplementationOnce(async (input, source) => {
+    await invoke(engine, "tasks.setStatus", { id: closed.id, expectedVersion: closed.version, status: "completed" });
+    return original(input, source);
+  });
+  expect((await scans.invoke(rule.id)).items).toContainEqual(expect.objectContaining({ taskId: closed.id, state: "skipped", reason: "task_unavailable", detail: "任务已完成" }));
+  const task = await createTask(engine, "工作台与计划的同一输入");
+  const [occurrence, manual] = await Promise.all([
+    scans.invoke(rule.id),
+    call<DispatchReceipt>(engine, "tasks.dispatch", { taskId: task.id, dispatchId: randomUUID(), expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash }),
+  ]);
+  const item = occurrence.items.find(({ taskId }) => taskId === task.id)!;
+  expect(Number(manual.ok) + Number(item.state === "accepted")).toBe(1);
+  expect(dispatchRecords(engine).filter(({ receipt }) => receipt.taskId === task.id)).toHaveLength(1);
   expect(fixture.dispatch).not.toHaveBeenCalled();
 });
 
@@ -1667,7 +1752,8 @@ test("切换设置时区改变任务扫描的今天和 00:15 预览，已受理�
   await changeZone("Asia/Taipei");
   expect(await preview()).toMatchObject({
     next: ["2026-12-02T16:15:00.000Z", "2026-12-03T16:15:00.000Z", "2026-12-04T16:15:00.000Z"],
-    skipped: expect.arrayContaining([expect.objectContaining({ taskId: first.id, reason: "outside-window" })]),
+    candidates: [],
+    skipped: expect.arrayContaining([expect.objectContaining({ taskId: first.id, reason: "outside-window" }), expect.objectContaining({ taskId: second.id, reason: "task-occupied" })]),
   });
   expect(scans.list()).toContainEqual(accepted);
   const plan = await invoke<{ nextAt: string }>(engine, "automations.plans.read", { planId: rule.id });

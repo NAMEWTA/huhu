@@ -325,7 +325,7 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     await expect(drawer).toContainText("原会话未连接或已不可用");
     await drawer.getByRole("button", { name: "打开原任务" }).click();
     await expect(page.getByTestId("managed-task-run")).toHaveAttribute("data-run-id", runId);
-    expect((await call("tasks.read", { id: taskId })).data.status).toBe("not_started");
+    expect((await call("tasks.read", { id: taskId })).data.status).toBe("open");
     expect((await call("homecli.sessions.list", { spaceId })).data).toEqual([]);
     expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
   } finally {

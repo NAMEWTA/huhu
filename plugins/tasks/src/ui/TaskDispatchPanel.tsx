@@ -1,4 +1,4 @@
-import { isTaskAvailable, type TaskDto } from "@huhu/contracts";
+import { isTaskAvailable, type TaskDispatchSummary, type TaskDto } from "@huhu/contracts";
 import { Badge, Button, Dialog, Field } from "@huhu/ui";
 import { CapabilityError, createRequestId, host, requestOpenAgentSession, requestOpenMailDelivery, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { History } from "lucide-react";
@@ -37,7 +37,7 @@ const receiptReason: Record<NonNullable<DispatchReceipt["reason"]>, string> = {
   waiting_resource: "等原会话可用。",
   waiting_schedule: "等最早派遣时间。",
   task_occupied: "此任务已有活动运行。",
-  task_closed: "任务已关闭。",
+  task_closed: "任务已完成。",
   task_unavailable: "任务当前不可派遣。",
   target_unavailable: "原会话未连接或已不可用。",
   target_unsupported: "此 Agent 或会话目标不支持受控派遣。",
@@ -92,6 +92,10 @@ export function TaskDispatchPanel({
   const qc = useQueryClient();
   // Observe the list query that supplies this task without starting a second request.
   const { isFetching: taskRefreshing } = useCapability<TaskDto[]>("tasks.list", { category: "all" }, { enabled: false });
+  const { data: summaries, error: summaryError } = useCapability<TaskDispatchSummary[]>("tasks.dispatch.summaries", {
+    inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }],
+  });
+  const summary = summaries?.[0];
   const [opened, setOpened] = useState<string | null>(null);
   const runList = useRef<HTMLElement>(null);
   const destinationUsed = useRef<TaskDestination>(null);
@@ -114,19 +118,23 @@ export function TaskDispatchPanel({
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const finishedRuns = new Set(runs.filter(({ finishedAt }) => finishedAt).map(({ id }) => id));
-  const busyTask =
-    rows?.some(({ state, runId, stop, superseded }) => !superseded && (["pending", "claimed", "sending", "unknown"].includes(state) || (state === "running" && stop?.status !== "stopped" && !finishedRuns.has(runId)))) ?? false;
-  const ready = task.type === "agent" && !task.readOnly && !busyTask && !retry && rows !== undefined && !readError && task.dispatchBlockers.length === 0;
-  const canDispatch = ready && task.status === "not_started";
-  const hasEndedRound = rows?.some(({ superseded, state, reason, stop, runId }) => !superseded && state === "running" && reason !== "foreign_machine" && (stop?.status === "stopped" || finishedRuns.has(runId)));
-  const showNewRound = task.status === "in_progress" && !task.readOnly && (task.execution?.target?.mode ?? "new") === "new" && hasEndedRound === true;
+  const busyTask = summary?.occupied ?? false;
+  const firstDispatch = summary?.state === "unsubmitted" || summary?.state === "not_delivered";
+  const ready = task.type === "agent" && !task.readOnly && summary !== undefined && !summaryError && !busyTask && !retry && rows !== undefined && !readError && task.dispatchBlockers.length === 0;
+  const canDispatch = ready && task.status === "open" && firstDispatch;
+  const hasEndedRound = rows?.some(
+    ({ superseded, state, reason, stop, runId }) => !superseded && state === "running" && reason !== "foreign_machine" && (stop?.status === "stopped" || stop?.status === "completed" || finishedRuns.has(runId)),
+  );
+  const showNewRound = task.status === "open" && !task.readOnly && (task.execution?.target?.mode ?? "new") === "new" && hasEndedRound === true;
   const canStartRound = showNewRound && ready && !request && !submitting;
   const early = !isTaskAvailable(task.availableAt, new Date());
 
   useEffect(() => {
     if (!busyTask) return;
     const timer = setInterval(() => {
-      void qc.invalidateQueries({ predicate: ({ queryKey: [vault, capability] }) => vault === engine.vaultId && ["tasks.dispatch.list", "tasks.dispatch.resources", "tasks.questions.list", "tasks.runs"].includes(String(capability)) });
+      void qc.invalidateQueries({
+        predicate: ({ queryKey: [vault, capability] }) => vault === engine.vaultId && ["tasks.dispatch.summaries", "tasks.dispatch.list", "tasks.dispatch.resources", "tasks.questions.list", "tasks.runs"].includes(String(capability)),
+      });
     }, 1_500);
     return () => clearInterval(timer);
   }, [busyTask, engine.vaultId, qc]);
@@ -195,13 +203,15 @@ export function TaskDispatchPanel({
         <Button loading={submitting} onClick={() => void submit(request)}>
           核对原请求
         </Button>
-      ) : task.status === "not_started" ? (
+      ) : task.status === "open" && (summary === undefined || firstDispatch) ? (
         <div className="row">
           <Button variant="primary" disabled={!canDispatch || submitting} onClick={() => (early ? setEarlyDialog(true) : void submit(newRequest(false)))}>
             {early ? "提前派遣" : "立即派遣"}
           </Button>
         </div>
       ) : null}
+      {summaryError ? <p role="status">暂时无法读取派遣摘要。</p> : null}
+      {summary?.occupiedByOtherInput ? <p role="status">旧输入仍有派遣占用。</p> : null}
       {showNewRound ? (
         <Button
           variant="primary"
@@ -446,7 +456,7 @@ export function TaskRunDetails({
         .map((question) => (
           <RunQuestion key={`${question.requestId}:${question.requestVersion}`} task={task} question={question} focusRequest={questionFocus?.questionId === question.requestId ? questionFocus : undefined} refresh={refresh} />
         ))}
-      {session && task.status === "in_progress" && run?.state === "running" && !task.readOnly ? <RunSupplement task={task} row={row} refresh={refresh} /> : null}
+      {session && task.status === "open" && run?.state === "running" && !task.readOnly ? <RunSupplement task={task} row={row} refresh={refresh} /> : null}
       <div data-testid={run?.finishedAt ? "managed-run-result" : undefined}>
         <div role="status">{deliveryNotice ? <p>{deliveryNotice}</p> : null}</div>
         {run?.finishedAt ? messages.map((message) => <TaskRunMarkdownView key={message.id} id={`run-result-${message.id}`} value={message.body} refs={refs} />) : null}

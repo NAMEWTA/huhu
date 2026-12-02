@@ -133,7 +133,7 @@ describe("VaultIndex.applyChanges", () => {
     await ix.build();
     const paths = Array.from({ length: 24 }, (_, i) => `Tasks/task-${i}.md`);
     for (const [i, p] of paths.entries()) {
-      writeFileSync(path.join(root, p), `---\nhuhu: {kind: task, id: task-${i}, schema: 1}\n---\n批量创建任务\n`);
+      writeFileSync(path.join(root, p), `---\nhuhu: {kind: task, id: task-${i}, schema: 3}\n---\n批量创建任务\n`);
     }
 
     vi.clearAllMocks();
@@ -395,7 +395,7 @@ describe("VaultIndex", () => {
     expect(ix.counts()).toEqual({ files: 3, notes: 2 });
   });
   test("语义文件带 kind 过滤且不当作普通笔记", async () => {
-    const root = vault({ "Tasks/t--task-1.md": "---\nhuhu: {kind: task, id: task-1, schema: 1}\ntitle: 写周报\n---\n" });
+    const root = vault({ "Tasks/t--task-1.md": "---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: 写周报\n---\n" });
     const ix = new VaultIndex(root);
     await ix.build();
     expect(ix.query("周报", { kind: "task" }).hits).toHaveLength(1);

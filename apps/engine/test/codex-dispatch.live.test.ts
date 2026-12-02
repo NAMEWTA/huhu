@@ -169,7 +169,7 @@ test.skipIf(!bin)(
           serviceTier: "priority",
         }),
       );
-      expect(await taskStatus(late)).toMatchObject({ status: "not_started", comments: [] });
+      expect(await taskStatus(late)).toMatchObject({ status: "open", comments: [] });
       expect(await internal("homecli.workspaces.targets", { ...scope, spaceId: space!.id })).toMatchObject({
         ok: true,
         data: expect.arrayContaining([expect.objectContaining({ provider: "codex", mode: "existing", sessionId: session!.id, available: false, reason: "input_owned" })]),
@@ -184,10 +184,10 @@ test.skipIf(!bin)(
       await engine.shutdown();
       writeFileSync(path.join(sandbox, "release"), "");
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection });
-      expect(await taskStatus(late)).toMatchObject({ status: "not_started", comments: [] });
+      expect(await taskStatus(late)).toMatchObject({ status: "open", comments: [] });
       await enable("homecli", true);
       await poll(initial, "running");
-      await expect.poll(() => taskStatus(late)).toMatchObject({ status: "in_progress", comments: [expect.objectContaining({ source: "system", run: initial.runId })] });
+      await expect.poll(() => taskStatus(late)).toMatchObject({ status: "open", comments: [expect.objectContaining({ source: "system", run: initial.runId })] });
       expect(await inspect(initial)).toMatchObject({
         ok: true,
         data: { status: "accepted", coreWrite: "not_sent", nativeWrite: "provider_accepted", ownerActive: false, execution, providerAcceptance: { nativeTurnId: turn!.turnId } },
@@ -223,7 +223,7 @@ test.skipIf(!bin)(
       await enable("tasks", true);
       await poll(revokedReceipt, "running");
       expect(turns("tasks-disabled-before-submit")).toHaveLength(1);
-      expect(await taskStatus(missing)).toMatchObject({ status: "not_started", comments: [] });
+      expect(await taskStatus(missing)).toMatchObject({ status: "open", comments: [] });
       expect(turns("missing-native-response")).toHaveLength(1);
       expect(ptyInputs).toBe(0);
       expect(events().some((e) => e.event === "unsupported-server-request")).toBe(true);

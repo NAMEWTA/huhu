@@ -137,35 +137,8 @@
     width: 26px;
     flex: none;
   }
-  .tasks-status-icon[data-status="in_progress"] {
-    color: var(--info-text);
-  }
   .tasks-status-icon[data-status="completed"] {
     color: var(--success-text);
-  }
-  .tasks-status-menu {
-    z-index: 120;
-    display: grid;
-    min-width: 132px;
-    padding: var(--space-1);
-    border: 1px solid var(--line);
-    background: var(--panel);
-  }
-  .tasks-status-menu > button {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: 30px;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-control);
-    text-align: start;
-    font-size: var(--fs-list);
-  }
-  .tasks-status-menu > button:is(:hover, :focus-visible):not(:disabled) {
-    background: var(--accent-soft);
-  }
-  .tasks-status-menu > button > svg:nth-of-type(2) {
-    margin-inline-start: auto;
   }
   .tasks-row-skeleton > span {
     block-size: 10px;
@@ -335,31 +308,6 @@
     line-height: 1.8;
     color: var(--muted);
     margin: 0;
-  }
-  .hu-tw-reminders-editor {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    border-top: 1px solid var(--line);
-    padding-top: 18px;
-  }
-  .hu-tw-reminder-config {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 10px;
-    background: var(--panel);
-  }
-  .hu-tw-reminder-config > div {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .hu-tw-reminder-config select {
-    min-width: 0;
-    flex: 1;
   }
   .tasks-board-card {
     display: grid;
@@ -591,10 +539,6 @@
     font-size: 10px;
     color: var(--muted);
   }
-  .hu-tw-reminder-config > small {
-    font-size: 10px;
-    color: var(--muted);
-  }
   .tasks-board {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -706,9 +650,6 @@
     padding: 0 9px 4px;
     font-size: var(--fs-meta);
     color: var(--faint);
-  }
-  .tasks-board-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .tasks-attention {
     margin-left: 6px;

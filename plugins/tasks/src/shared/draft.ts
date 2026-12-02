@@ -10,7 +10,8 @@ export interface TaskDraft {
   tags: string[];
   due: string | null;
   availableAt: string | null;
-  project: string;
+  startAt: string | null;
+  folderId: string | null;
   spaceId: string | null;
   provider: string | null;
   model: string | null;
@@ -26,7 +27,8 @@ export const emptyDraft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
   tags: [],
   due: null,
   availableAt: null,
-  project: "",
+  startAt: null,
+  folderId: null,
   spaceId: null,
   provider: null,
   model: null,
@@ -44,7 +46,8 @@ export function draftFromTask(t: TaskDto): TaskDraft {
     tags: t.tags,
     due: t.due,
     availableAt: t.availableAt ?? null,
-    project: t.project ?? "",
+    startAt: t.startAt,
+    folderId: t.folderId,
     spaceId: t.execution?.spaceId ?? null,
     provider: t.execution?.provider ?? null,
     model: t.execution?.model ?? null,
@@ -78,10 +81,11 @@ export function draftToWritable(d: TaskDraft) {
     tags: normalizeTags(d.tags),
     due: d.due,
     availableAt: d.availableAt,
-    project: d.project.trim() || null,
+    startAt: d.startAt,
+    folderId: d.folderId,
     execution: hasExecution ? { spaceId: d.spaceId, provider: d.provider, model: d.model, effort: d.effort, fast: d.fast, ...(d.target && { target: d.target }) } : null,
   };
 }
 
-/** 三种状态的显示顺序（看板三列）。 */
-export const STATUS_ORDER: readonly TaskStatus[] = ["not_started", "in_progress", "completed"];
+/** 完成状态的显示顺序。 */
+export const STATUS_ORDER: readonly TaskStatus[] = ["open", "completed"];

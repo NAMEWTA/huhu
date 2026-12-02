@@ -210,10 +210,9 @@ const tasks = (page: Page) => page.getByTestId("task-list");
 const taskTitle = "123";
 async function taskList(page: Page, seeded = true) {
   if (seeded) {
-    await call(page, "tasks.create", { title: taskTitle, project: "Huhu", due: "2026-12-02", tags: ["发布"] });
-    const reviewing = await call<{ id: string; version: string }>(page, "tasks.create", { title: "复核工作台", project: "Huhu", tags: ["核对"] });
-    const completed = await call<{ id: string; version: string }>(page, "tasks.create", { title: "确认任务分组", project: "个人" });
-    await call(page, "tasks.setStatus", { id: reviewing.id, status: "in_progress", expectedVersion: reviewing.version });
+    await call(page, "tasks.create", { title: taskTitle, due: "2026-12-02", tags: ["发布"] });
+    await call(page, "tasks.create", { title: "复核工作台", tags: ["核对"] });
+    const completed = await call<{ id: string; version: string }>(page, "tasks.create", { title: "确认任务分组" });
     await call(page, "tasks.setStatus", { id: completed.id, status: "completed", expectedVersion: completed.version });
   }
   await enterModule(page, "任务");
@@ -231,8 +230,8 @@ async function taskStatus(page: Page, single: boolean) {
   await taskList(page);
   const row = tasks(page).getByTestId("task-row").filter({ hasText: taskTitle }).first();
   if (single) await expect(row.getByRole("checkbox")).toHaveCount(0, { timeout: 2_000 });
-  await row.getByTestId("task-status").press("ArrowDown");
-  await expect(page.getByRole("menu", { name: /任务状态/ }).getByRole("menuitemradio")).toHaveCount(3);
+  await row.getByTestId("task-status").focus();
+  await expect(row.getByTestId("task-status")).toHaveAccessibleName(`完成 ${taskTitle}`);
 }
 
 const ledger = (page: Page) => page.getByTestId("ledger-module");
@@ -418,7 +417,6 @@ test.describe("已确认工作台修复", () => {
   capture("ux-tasks-complete", async ({ page }) => {
     await taskList(page);
     await tasks(page).getByTestId("task-row").filter({ hasText: taskTitle }).first().getByTestId("task-status").click();
-    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
     await confirm(button(page, "撤销"));
   });
   capture("ux-tasks-dialog", async ({ page }) => {

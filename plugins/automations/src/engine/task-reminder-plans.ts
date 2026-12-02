@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { errors, isHuhuError, PlanRefSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
@@ -21,7 +21,6 @@ export const TaskReminderPlanInput = z.strictObject({ taskId: z.string().min(1),
 
 export class TaskReminderPlans {
   private tickInFlight: Promise<void> | undefined;
-  private readLegacy = false;
   private closed = false;
 
   constructor(
@@ -185,44 +184,11 @@ export class TaskReminderPlans {
   }
 
   private async scan(): Promise<void> {
-    const tasks = this.tasks();
     const deliveries = this.deliveries();
-    if (!tasks || !deliveries) return;
+    if (!this.taskSourceAvailable() || !deliveries) return;
     const stamp = this.now().toISOString();
-    const due = await this.rules.withRuleConfiguration(async () => {
-      const { plans, version } = this.load();
-      const existing = new Set(plans.map(({ planId }) => planId));
-      const imported = (this.readLegacy ? [] : tasks.listAll()).flatMap((task) =>
-        task.reminders.flatMap((reminder) => {
-          const planId =
-            "task-reminder-legacy-" +
-            createHash("sha256")
-              .update(JSON.stringify([task.id, reminder.id]))
-              .digest("hex");
-          if (existing.has(planId) || reminder.deliveredAt || task.readOnly || !Number.isFinite(Date.parse(reminder.at))) return [];
-          existing.add(planId);
-          return [
-            {
-              planId,
-              revision: randomUUID(),
-              taskId: task.id,
-              title: `任务提醒：${task.title}`,
-              scheduledFor: new Date(reminder.at).toISOString(),
-              intent: reminder.enabled ? ("enabled" as const) : ("paused" as const),
-              createdAt: stamp,
-              updatedAt: stamp,
-            },
-          ];
-        }),
-      );
-      const next = [...plans, ...imported];
-      if (imported.length) {
-        await this.save(next, version);
-        for (const taskId of new Set(imported.map((plan) => plan.taskId))) this.changed(taskId);
-      }
-      this.readLegacy = true;
-      return next.filter((plan) => plan.intent === "enabled" && plan.scheduledFor <= stamp && this.allowsSchedule(plan.scheduledFor));
-    });
+    const { plans } = this.load();
+    const due = plans.filter((plan) => plan.intent === "enabled" && plan.scheduledFor <= stamp && this.allowsSchedule(plan.scheduledFor));
     for (const plan of due) {
       if (this.closed) break;
       if (!this.current(plan.planId, plan.revision, plan.scheduledFor)) continue;

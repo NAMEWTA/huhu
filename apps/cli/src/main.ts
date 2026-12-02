@@ -2,7 +2,7 @@ import { Command, CommanderError, Option } from "commander";
 import { callCapability, discoverCapabilities, readCallFile, readCapabilityOperation, render } from "./commands/call.js";
 import { downloadSshFile, uploadSshFile } from "./commands/ssh-files.js";
 import { ConnectError, connect, connectCapabilityEndpoint, engineLifecycle, type CapabilityConnection } from "./connect.js";
-import { CapabilityIntentKeySchema, CapabilityOperationLookupSchema, errors, type CapabilityResult } from "@huhu/contracts";
+import { CapabilityIntentKeySchema, CapabilityOperationLookupSchema, errors, TaskCategorySchema, type CapabilityResult } from "@huhu/contracts";
 import { buildGuideFiles, guideManual } from "@huhu/plugin-agent-guide/shared";
 import type { EngineMode } from "@huhu/vault";
 
@@ -144,7 +144,7 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
       }
     });
 
-  type Shortcut = (conn: CapabilityConnection, options: Record<string, unknown>, args: string[]) => Promise<CapabilityResult<unknown>>;
+  type Shortcut = (conn: CapabilityConnection, options: Record<string, unknown>, args: string[], intentKey: string | undefined) => Promise<CapabilityResult<unknown>>;
   const shortcut = (cmd: Command, capability: string | Shortcut, build: (opts: Record<string, unknown>, args: string[]) => unknown = () => ({})) => {
     cmd
       .option("--vault <path>", "Vault 路径")
@@ -153,9 +153,16 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
         const command = a[a.length - 1] as Command;
         const opts = command.opts() as Record<string, unknown>;
         const args = a.slice(0, -2) as string[];
+        const intent = CapabilityIntentKeySchema.optional().safeParse(opts["intentKey"]);
+        if (!intent.success) {
+          const r = render({ ok: false, error: errors.invalidInput("--intent-key 无效").toJSON() }, opts["json"] === true);
+          io.out(r.out);
+          code = r.code;
+          return;
+        }
         try {
           const conn = await connectCapabilityEndpoint(opts["vault"] as string | undefined, opts["engine"] as string | undefined);
-          const result = typeof capability === "string" ? await callCapability(conn, capability, build(opts, args)) : await capability(conn, opts, args);
+          const result = typeof capability === "string" ? await callCapability(conn, capability, build(opts, args), intent.data) : await capability(conn, opts, args, intent.data);
           const r = render(result, opts["json"] === true);
           io.out(r.out);
           code = r.code;
@@ -177,12 +184,12 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
       .requiredOption("--intent-key <key>", "保留并重用上传意图键")
       .addOption(explicitEngine())
       .option("--expected-revision <revision>", "核对原目标修订后覆盖"),
-    (conn, opts, [localPath, remotePath]) =>
+    (conn, opts, [localPath, remotePath], intentKey) =>
       uploadSshFile(conn, {
         localPath: localPath!,
         remotePath: remotePath!,
         fileSessionId: opts["session"] as string,
-        intentKey: opts["intentKey"] as string,
+        intentKey: intentKey!,
         ...(opts["expectedRevision"] !== undefined && { expectedRevision: opts["expectedRevision"] as string }),
       }),
   );
@@ -207,16 +214,23 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
   shortcut(program.command("capabilities").description("能力发现").command("list").addOption(explicitEngine()), discoverCapabilities);
   shortcut(program.command("notes").description("笔记").command("list"), "notes.list", () => ({}));
   const tasks = program.command("tasks").description("任务");
+  const folder = (value: unknown) => (value === "root" ? null : value);
   shortcut(
     tasks
       .command("list")
-      .option("--category <c>", "all|today|tomorrow|week|ended")
-      .option("--status <s>", "not_started|in_progress|completed（可用逗号分隔多个）")
+      .addOption(new Option("--category <c>", "全部、可做、自身截止是今天、已完成").choices(TaskCategorySchema.options))
+      .option("--status <s>", "open|completed（可用逗号分隔多个）")
       .option("--type <t>", "human|agent")
-      .option("--tag <tags>", "标签，逗号分隔，全部匹配"),
+      .option("--tag <tags>", "标签，逗号分隔，全部匹配")
+      .option("--query <text>", "搜索标题、正文和分类路径")
+      .option("--folder <folderId|root>", "限定分类，root 默认只查根目录直属任务")
+      .option("--include-descendants", "包含所选分类的子孙"),
     "tasks.list",
     (o) => ({
       ...(o["category"] ? { category: o["category"] } : {}),
+      ...(o["folder"] === undefined ? {} : { folderId: folder(o["folder"]) }),
+      ...(o["includeDescendants"] ? { includeDescendants: true } : {}),
+      ...(o["query"] ? { query: o["query"] } : {}),
       ...(o["status"]
         ? {
             status: String(o["status"])
@@ -236,27 +250,43 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
         : {}),
     }),
   );
-  shortcut(tasks.command("create").requiredOption("--title <t>").option("--due <date>"), "tasks.create", (o) => ({ title: o["title"], ...(o["due"] ? { due: o["due"] } : {}) }));
-  tasks
-    .command("status <id> <status>")
-    .description("修改任务状态：not_started | in_progress | completed")
-    .option("--vault <path>")
-    .option("--json")
-    .action(async (id: string, status: string, o: { vault?: string; json?: boolean }) => {
-      try {
-        const conn = await connect(o.vault);
-        const cur = await callCapability(conn, "tasks.read", { id });
-        const r = cur.ok ? await callCapability(conn, "tasks.setStatus", { id, status, expectedVersion: (cur.data as { version: string }).version }) : cur;
-        const out = render(r, o.json === true);
-        io.out(out.out);
-        code = out.code;
-      } catch (e) {
-        if (e instanceof ConnectError) {
-          io.err(e.message);
-          code = e.exitCode;
-        } else throw e;
+  shortcut(
+    tasks
+      .command("create")
+      .description("新建未完成的人工待办")
+      .requiredOption("--title <t>")
+      .option("--due <date>", "截止日期，YYYY-MM-DD")
+      .option("--folder <folderId|root>", "归入指定分类，默认根目录")
+      .option("--start-at <iso>", "最早可做时间，须含时区偏移或 Z")
+      .option("--prerequisite <id...>", "直接前置任务 ID，可重复指定")
+      .option("--intent-key <key>", "重试时沿用同一个稳定意图键"),
+    "tasks.create",
+    (o) => ({
+      title: o["title"],
+      ...(o["due"] ? { due: o["due"] } : {}),
+      ...(o["folder"] === undefined ? {} : { folderId: folder(o["folder"]) }),
+      ...(o["startAt"] ? { startAt: o["startAt"] } : {}),
+      ...(o["prerequisite"] ? { prerequisiteIds: o["prerequisite"] } : {}),
+    }),
+  );
+  shortcut(
+    tasks
+      .command("status <id> <status>")
+      .description("将任务设为 open 或 completed")
+      .option("--confirm-early-completion", "确认提前完成等待中的任务")
+      .option("--expected-version <version>", "原任务版本，默认为当前版本")
+      .option("--intent-key <key>", "与 --expected-version 同用，重试时沿用原值"),
+    async (conn, o, [id, status], intentKey) => {
+      let expectedVersion = o["expectedVersion"];
+      if (intentKey && !expectedVersion) return { ok: false, error: errors.invalidInput("--intent-key 需与 --expected-version 一起使用").toJSON() };
+      if (expectedVersion === undefined) {
+        const current = await callCapability(conn, "tasks.read", { id });
+        if (!current.ok) return current;
+        expectedVersion = (current.data as { version: string }).version;
       }
-    });
+      return callCapability(conn, "tasks.setStatus", { id, status, expectedVersion, ...(o["confirmEarlyCompletion"] === true && { confirmEarlyCompletion: true }) }, intentKey);
+    },
+  );
   shortcut(program.command("inbox").description("收件箱").command("capture").requiredOption("--title <t>").option("--body <text>"), "inbox.capture", (o) => ({ title: o["title"], body: (o["body"] as string | undefined) ?? o["title"] }));
 
   try {

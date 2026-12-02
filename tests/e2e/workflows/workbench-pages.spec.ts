@@ -250,7 +250,7 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
     const [processed] = await captureList();
     expect(processed).toMatchObject({ id: capture.id, status: "processed", result: { kind: "task", id: expect.any(String) } });
     const task = await call<TaskDto>(page, "tasks.read", { id: processed!.result!.id });
-    expect(task).toMatchObject({ title: capture.title, origin: { kind: "inbox", captureId: capture.id }, status: "not_started", due: "2026-12-18" });
+    expect(task).toMatchObject({ title: capture.title, origin: { kind: "inbox", captureId: capture.id }, status: "open", due: "2026-12-18" });
     await page.getByRole("button", { name: "打开原任务", exact: true }).click();
     await expect(page.getByTestId("detail-title")).toHaveText(task.title);
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
@@ -340,7 +340,7 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
     await web.getByRole("button", { name: "归档记录", exact: true }).click();
     await expect(web.getByText("这条记录已归档", { exact: true })).toBeVisible();
     expect(await captureList(web)).toMatchObject([{ id: capture.id, status: "dismissed", result: processed!.result }]);
-    expect(await call<TaskDto>(web, "tasks.read", { id: task.id })).toMatchObject({ status: "not_started", origin: task.origin });
+    expect(await call<TaskDto>(web, "tasks.read", { id: task.id })).toMatchObject({ status: "open", origin: task.origin });
     expect(await call(web, "tasks.questions.list", { taskId: agentTask.id })).toMatchObject([{ runId, requestId, status: "awaiting" }]);
     expect(await call(web, "mail.outbox.list", {})).toEqual(initialOutbox);
     const remaining = await openAttention(web);

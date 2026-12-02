@@ -278,8 +278,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
 
     if (name === "electron") {
       for (let index = 1; index <= 14; index++) {
-        const project = `UX12 项目${String(index).padStart(2, "0")}`;
-        await call(page, "tasks.create", { title: project, project, type: "human", tags: [] });
+        await call(page, "tasks.folders.create", { parentId: null, name: `UX12 分类${String(index).padStart(2, "0")}` });
       }
     }
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
@@ -288,24 +287,9 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     const task = page.getByTestId("task-editor");
     await expect(task).toBeVisible();
     await expect(dateSegment(page.getByTestId("task-due"), "year")).toHaveAttribute("data-placeholder", "true");
-    const project = task.getByTestId("task-project");
-    await project.focus();
-    const projectList = task.getByRole("listbox", { name: "任务项目" });
-    await expect(projectList.getByRole("option")).toHaveCount(14);
-    await page.keyboard.press("ArrowUp");
-    const lastOption = projectList.getByRole("option").last();
-    await expect(project).toHaveAttribute("aria-activedescendant", (await lastOption.getAttribute("id"))!);
-    await expect
-      .poll(() =>
-        lastOption.evaluate((option) => {
-          const scroller = option.closest(".hu-combobox-list")!;
-          return scroller.scrollTop > 0 && option.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().bottom + 1;
-        }),
-      )
-      .toBe(true);
-    await page.keyboard.press("Escape");
-    await expect(task.getByRole("listbox", { name: "任务项目" })).toBeHidden();
-    await expect(task.getByTestId("task-project")).toBeFocused();
+    const folder = task.getByTestId("task-folder");
+    await expect(folder.getByRole("option")).toHaveCount(15);
+    await folder.selectOption({ label: "UX12 分类14" });
 
     const dateButton = task.getByRole("button", { name: "选择截止日期" });
     await dateButton.click();

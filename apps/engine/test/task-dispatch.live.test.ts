@@ -97,7 +97,7 @@ test("Tasks production dispatch keeps providers without acceptance evidence unsu
       const task = await create(engine, "new", space!.id, { mode: "new" });
       const receipt = await call<DispatchReceipt>(engine, "tasks.dispatch", intent(task, "new"));
       await pollReceipt(engine, receipt, { state: "blocked", reason: "target_unsupported" });
-      expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ status: "not_started", comments: [] });
+      expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ status: "open", comments: [] });
       expect(await call(engine, "homecli.sessions.list", {})).toEqual([]);
       expect(readFixtureJson(path.join(engine.vault.stateDir, "homecli", "dispatches", createHash("sha256").update(JSON.stringify("new")).digest("hex") + ".json"))).toBeNull();
       await expect(create(engine, "resume", space!.id, { mode: "resume", nativeSessionId: "old-history" })).rejects.toThrow("INVALID_INPUT");
@@ -152,7 +152,7 @@ test.skipIf(!bin)(
         await pollReceipt(engine, receipt, { state: "running", reason: null });
         await expect
           .poll(() => taskRead(task))
-          .toMatchObject({ body: task.body, status: "in_progress", comments: expect.arrayContaining([expect.objectContaining({ id: `sys-${receipt.runId}-dispatched`, source: "system", run: receipt.runId })]) });
+          .toMatchObject({ body: task.body, status: "open", comments: expect.arrayContaining([expect.objectContaining({ id: `sys-${receipt.runId}-dispatched`, source: "system", run: receipt.runId })]) });
         expect((await taskRead(task)).comments.filter(({ id }) => id === `sys-${receipt.runId}-dispatched`)).toHaveLength(1);
       };
       const hold = async (sessionId: string) => {
@@ -208,7 +208,7 @@ test.skipIf(!bin)(
           fault.mockRestore();
         }
         await expect.poll(() => [lostLaunches, lostWrites, count(id)]).toEqual([1, 1, 1]);
-        expect(await taskRead(task)).toMatchObject({ status: "not_started", comments: [{ source: "human" }] });
+        expect(await taskRead(task)).toMatchObject({ status: "open", comments: [{ source: "human" }] });
         const [original] = await call<Session[]>(engine, "homecli.sessions.list", { spaceId: space!.id });
         expect(original?.spaceId).toBe(space!.id);
         const originalPid = pidOf(original!.terminalId);
@@ -243,7 +243,7 @@ test.skipIf(!bin)(
         release();
         await pollReceipt(engine, existingReceipt, { state: "unknown", reason: "awaiting_confirmation" });
         expect(await inspect(existingReceipt)).toMatchObject({ ok: true, data: { status: "unknown", coreWrite: "core_written", providerAcceptance: null } });
-        expect(await taskRead(existing)).toMatchObject({ status: "not_started", comments: [] });
+        expect(await taskRead(existing)).toMatchObject({ status: "open", comments: [] });
         controls.allowProof = true;
         await checkTask(existing, existingReceipt);
         expect(readers(selected.terminalId).map((entry) => entry.dispatchId)).toEqual(["explicit-existing"]);
@@ -262,7 +262,7 @@ test.skipIf(!bin)(
         await pollReceipt(engine, reusedReceipt, { state: "pending", reason: "waiting_resource" });
         expect(recordOf(engine, reusedReceipt)!.agentTarget).toEqual(frozen);
         expect(count("address-reused")).toBe(0);
-        expect(await taskRead(reused)).toMatchObject({ status: "not_started" });
+        expect(await taskRead(reused)).toMatchObject({ status: "open" });
 
         const oldDir = path.join(sandbox, "old-dir");
         const newDir = path.join(sandbox, "new-dir");

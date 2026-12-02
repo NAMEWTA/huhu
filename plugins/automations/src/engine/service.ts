@@ -1,7 +1,19 @@
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { errors, isHuhuError, newId, type AutomationRuleFrontmatter, type AutomationRunFrontmatter, type EventPayload, type EventType, type PlanOccurrenceLink, type TaskDto } from "@huhu/contracts";
+import {
+  errors,
+  isHuhuError,
+  newId,
+  taskReadinessBlocker,
+  type AutomationRuleFrontmatter,
+  type AutomationRunFrontmatter,
+  type EventPayload,
+  type EventType,
+  type PlanOccurrenceLink,
+  type TaskDispatchSummaryQuery,
+  type TaskDto,
+} from "@huhu/contracts";
 import { ModuleCredentials } from "@huhu/kernel";
 import { VaultFiles, type Entity, type SemanticRepository } from "@huhu/vault";
 import { z } from "zod";
@@ -23,10 +35,9 @@ export function sameDir(a: string, b: string): boolean {
   return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
 }
 
-export interface TaskQueryLike {
-  listAll(): TaskDto[];
-  /** 可以派发的 agent 任务：type=agent 且未开始。 */
-  listDispatchable(): TaskDto[];
+export interface TaskQueryLike extends TaskDispatchSummaryQuery {
+  withGraph?<T>(read: () => Promise<T>): Promise<T>;
+  listAll(now?: Date): TaskDto[];
   snapshot(taskId: string): TaskDto;
   agentDispatchBlocker?(task: TaskDto): string | undefined;
   resumeEligibility?(task: TaskDto, instructions: string, signal: AbortSignal): Promise<{ state: "ready" | "busy" | "unavailable" | "unsupported"; reason?: string }>;
@@ -308,7 +319,8 @@ export class AutomationsService {
     const zone = this.d.zone();
     const next = nextRuns(trigger.cron, zone, 3, now);
     if (action?.kind !== "agent" || action.input.source !== "tasks") return { at, next, tasksDisabled: false, candidates: [], skipped: [] };
-    const { tasksDisabled, candidates, skipped } = await this.classifyTaskScan({ data: { action: { kind: "agent", input: action.input } }, body }, now, signal, zone);
+    const input = action.input;
+    const { tasksDisabled, candidates, skipped } = await this.withTaskGraph(() => this.classifyTaskScan({ data: { action: { kind: "agent", input } }, body }, this.d.now(), signal, zone));
     return {
       at,
       next,
@@ -318,15 +330,21 @@ export class AutomationsService {
     };
   }
 
+  withTaskGraph<T>(read: () => Promise<T>): Promise<T> {
+    return this.d.taskQuery()?.withGraph?.(read) ?? read();
+  }
+
   async classifyTaskScan(rule: { body: string; data: Pick<TaskScanRule["data"], "action"> }, now: Date, callerSignal?: AbortSignal, zone = this.d.zone()) {
     const query = this.d.taskQuery();
     const signal = callerSignal ? AbortSignal.any([this.abort.signal, callerSignal]) : this.abort.signal;
     signal.throwIfAborted();
     const targets = { holds: this.d.holds, spaceAccessible: (id: string) => this.d.spaceState(id).state, cliAvailable: this.d.cliAvailable };
-    const snapshots = query?.listAll() ?? [];
+    const snapshots = query?.listAll(now) ?? [];
     const byId = new Map(snapshots.map((task) => [task.id, task]));
+    const inputs = snapshots.filter(({ type, status }) => type === "agent" && status === "open").map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash }));
+    const summaries = new Map(query?.summaries(inputs).map((summary) => [summary.taskId, summary]));
     const { candidates, skipped } = classify(
-      snapshots.map((task) => this.scanSnapshot(task, query)),
+      snapshots.map((task) => this.scanSnapshot(task, query, summaries.get(task.id) ?? null)),
       targets,
       taskScanFilter(rule.data.action.input, zone, now),
     );
@@ -359,20 +377,23 @@ export class AutomationsService {
     return undefined;
   }
 
-  private scanSnapshot(t: TaskDto, query: TaskQueryLike | undefined): SnapshotTask & { version: string } {
+  private scanSnapshot(t: TaskDto, query: TaskQueryLike | undefined, dispatch: SnapshotTask["dispatch"]): SnapshotTask & { version: string } {
     const blocker = query?.agentDispatchBlocker?.(t);
+    const readinessBlocker = t.readOnly ? "任务或 Vault 只读" : (t.recoveryProblem ?? taskReadinessBlocker(t));
     return {
       id: t.id,
       version: t.version,
       title: t.title,
       type: t.type,
       status: t.status,
+      dispatch,
       tags: t.tags,
       availableAt: t.availableAt ?? null,
       execution: t.execution ? { spaceId: t.execution.spaceId, provider: t.execution.provider, ...(t.execution.target?.mode === "resume" && { target: "resume" as const }) } : null,
       inputRevision: t.inputRevision,
       inputHash: t.inputHash,
       dispatchBlockers: query?.agentDispatchBlocker ? (blocker ? [blocker] : []) : t.dispatchBlockers,
+      ...(readinessBlocker && { readinessBlocker }),
       usesExistingSession: t.execution?.target?.mode === "existing",
     };
   }

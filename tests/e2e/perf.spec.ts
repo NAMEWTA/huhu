@@ -280,7 +280,7 @@ test("任务列表 1,000 行滚动：没有超过 50 ms 的长任务", async () 
     expect(result.total).toBeGreaterThan(0);
     // 目标：没有 >50 ms 的卡顿；帧间隔量化为 16.7 ms，>50 ms 即至少 4 帧（>66 ms）才会被算作一次卡顿
     if (STRICT) expect(result.longs).toEqual([]);
-    const pendingRows = page.locator('[data-group="not_started"]').getByTestId("task-row");
+    const pendingRows = page.locator('[data-group="open"]').getByTestId("task-row");
     await pendingRows.nth(39).getByRole("button").last().focus();
     await page.keyboard.press("Tab");
     await expect(pendingRows.nth(40).getByRole("checkbox")).toBeFocused();

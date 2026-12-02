@@ -1,7 +1,7 @@
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
-import { Badge, IconButton, Popover } from "@huhu/ui";
-import { AlertTriangle, Bot, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, Contrast, Folder, Pencil, Trash2 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { Badge, IconButton } from "@huhu/ui";
+import { AlertTriangle, Bot, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, Folder, Pencil, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
 import { groupByDue, monthGrid, shiftMonth } from "../shared/calendar.js";
 import { isOverdue } from "../shared/categories.js";
 import { STATUS_ORDER } from "../shared/draft.js";
@@ -15,97 +15,27 @@ export interface ViewProps {
   onOpen(task: TaskDto): void;
 }
 
-const GROUP_ORDER = ["in_progress", "not_started", "completed"] as const;
-const STATUS_ICON = { not_started: CircleDashed, in_progress: Contrast, completed: CircleCheck };
-
-export function TaskStatusMenu({ task, pending, onStatus }: { task: TaskDto; pending: boolean; onStatus: ViewProps["onStatus"] }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const initial = useRef<"first" | "last">("first");
-  const options = () => Array.from(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
+export function TaskCompletion({ task, status = task.status, pending, onStatus }: { task: TaskDto; status?: TaskStatus | undefined; pending: boolean; onStatus: ViewProps["onStatus"] }) {
+  const completed = status === "completed";
+  const disabled = pending || task.readOnly;
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <IconButton
-          icon={STATUS_ICON[task.status]}
-          label={`${t.statusOf(task.title)} · ${t.status[task.status]}`}
-          className="tasks-status-icon"
-          data-status={task.status}
-          data-testid="task-status"
-          aria-haspopup="menu"
-          aria-disabled={pending || task.readOnly || undefined}
-          onClick={(event) => {
-            initial.current = "first";
-            if (pending || task.readOnly) event.preventDefault();
-          }}
-          onKeyDown={(event) => {
-            if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !pending && !task.readOnly) {
-              event.preventDefault();
-              initial.current = event.key === "ArrowUp" ? "last" : "first";
-              setOpen(true);
-            }
-          }}
-        />
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          ref={ref}
-          role="menu"
-          aria-label={t.statusOf(task.title)}
-          className="tasks-status-menu"
-          sideOffset={4}
-          align="start"
-          collisionPadding={8}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            options()
-              .at(initial.current === "first" ? 0 : -1)
-              ?.focus();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Tab") {
-              setOpen(false);
-              return;
-            }
-            if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-            const items = options();
-            if (!items.length) return;
-            const index = items.indexOf(event.target as HTMLButtonElement);
-            const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-            event.preventDefault();
-            items[next]?.focus();
-          }}
-        >
-          {STATUS_ORDER.map((status) => {
-            const Icon = STATUS_ICON[status];
-            const selected = task.status === status;
-            return (
-              <button
-                key={status}
-                type="button"
-                role="menuitemradio"
-                aria-checked={selected}
-                tabIndex={-1}
-                disabled={pending || task.readOnly || (status === "in_progress" && task.type === "agent" && task.status === "not_started")}
-                onClick={() => {
-                  setOpen(false);
-                  onStatus(task, status);
-                }}
-              >
-                <Icon size={15} aria-hidden />
-                {t.status[status]}
-                {selected ? <Check size={14} aria-hidden /> : null}
-              </button>
-            );
-          })}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <IconButton
+      icon={completed ? CircleCheck : Circle}
+      label={t.statusAction(task.title, status)}
+      className="tasks-status-icon"
+      data-status={status}
+      data-testid="task-status"
+      aria-disabled={disabled || undefined}
+      onClick={() => {
+        if (!disabled) onStatus(task, completed ? "open" : "completed");
+      }}
+    />
   );
 }
 
 function TaskRow({
   task,
+  previewStatus,
   pending,
   selected,
   today,
@@ -113,8 +43,10 @@ function TaskRow({
   onOpen,
   onEdit,
   onDelete,
+  onOpenFolder,
 }: {
   task: TaskDto;
+  previewStatus: TaskStatus | undefined;
   pending: boolean;
   selected: boolean;
   today: string;
@@ -122,34 +54,54 @@ function TaskRow({
   onOpen(): void;
   onEdit(): void;
   onDelete(): void;
+  onOpenFolder(id: string): void;
 }) {
   const agent = task.type === "agent";
-  const complete = task.status === "completed";
+  const complete = (previewStatus ?? task.status) === "completed";
   const attention = task.comments.filter((comment) => comment.source === "agent" && comment.ask).length;
-  const meta = task.due || agent || task.project || task.tags.length > 0 || task.references.length > 0;
+  const folder = task.folderPath.join(" / ");
+  const inherited = task.effectiveDueSourceId !== task.id ? task.effectiveDue : null;
+  const readiness = task.dependencyProblems[0] ?? task.waitingReasons[0];
+  const meta = task.due || inherited || readiness || task.unlocksCount || agent || folder || task.folderProblem || task.tags.length > 0 || task.references.length > 0;
   return (
     <li className={`tasks-task-row${selected ? " selected" : ""}${complete ? " is-completed" : ""}`} data-task-id={task.id} data-testid="task-row">
-      <TaskStatusMenu task={task} pending={pending} onStatus={onStatus} />
+      <TaskCompletion task={task} status={previewStatus} pending={pending} onStatus={onStatus} />
       <button type="button" className="tasks-task-name" aria-label={t.openTask(task.title)} title={task.title} onClick={onOpen}>
         <span>{task.title}</span>
-        {task.dispatchBlockers.length > 0 && agent && task.status === "not_started" ? <AlertTriangle size={12} aria-label={t.blocked} /> : null}
+        {task.dispatchBlockers.length > 0 && agent && task.status === "open" ? <AlertTriangle size={12} aria-label={t.blocked} /> : null}
         {attention > 0 ? <span className="tasks-attention">{t.attention(attention)}</span> : null}
       </button>
       {meta ? (
-        <div className="tasks-row-meta" title={[task.due, agent && t.agent, task.project, ...task.tags.map((tag) => `#${tag}`), task.references.length && t.resourceCount(task.references.length)].filter(Boolean).join(" · ")}>
+        <div className="tasks-row-meta" title={[task.due, agent && t.agent, folder, ...task.tags.map((tag) => `#${tag}`), task.references.length && t.resourceCount(task.references.length)].filter(Boolean).join(" · ")}>
           {task.due ? (
             <time className="tasks-due" dateTime={task.due} data-overdue={isOverdue(task, today) || undefined}>
               <CalendarDays size={12} aria-hidden />
               {task.due.slice(5).replace("-", "/")}
             </time>
           ) : null}
+          {inherited ? (
+            <time className="tasks-due" dateTime={inherited}>
+              后续 {inherited}
+            </time>
+          ) : null}
+          {readiness ? (
+            <span className="tasks-tag" title={readiness}>
+              {readiness}
+            </span>
+          ) : null}
+          {task.unlocksCount > 0 ? <span className="tasks-tag">解锁 {task.unlocksCount} 项</span> : null}
           {agent ? (
             <Badge tone="blue">
               <Bot size={12} aria-hidden />
               {t.agent}
             </Badge>
           ) : null}
-          {task.project ? <Badge>{task.project}</Badge> : null}
+          {task.folderId && folder ? (
+            <button type="button" className="tasks-tag" onClick={() => onOpenFolder(task.folderId!)}>
+              {folder}
+            </button>
+          ) : null}
+          {task.folderProblem ? <Badge tone="warning">{t.folderMissing}</Badge> : null}
           {task.tags.slice(0, 2).map((tag) => (
             <span key={tag} className="tasks-tag" data-testid="task-tag">
               {tag}
@@ -180,24 +132,26 @@ export function TaskTable({
   tasks,
   pending,
   selectedId,
-  groupStatus,
+  previewStatus,
   today,
   loading,
   onStatus,
   onOpen,
   onEdit,
   onDelete,
+  onOpenFolder,
 }: ViewProps & {
-  groupStatus(task: TaskDto): TaskStatus;
+  previewStatus(task: TaskDto): TaskStatus | undefined;
   today: string;
   loading: boolean;
   onEdit(task: TaskDto): void;
   onDelete(task: TaskDto): void;
+  onOpenFolder(id: string): void;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<TaskStatus>>(() => new Set());
   const id = useId();
-  const groups = { in_progress: [] as TaskDto[], not_started: [] as TaskDto[], completed: [] as TaskDto[] };
-  for (const task of tasks) groups[groupStatus(task)].push(task);
+  const groups = { open: [] as TaskDto[], completed: [] as TaskDto[] };
+  for (const task of tasks) groups[task.status].push(task);
   if (loading) {
     return (
       <div className="tasks-task-table" aria-busy="true" role="status" aria-label={t.loading}>
@@ -212,7 +166,7 @@ export function TaskTable({
   }
   return (
     <div className="tasks-task-table" data-testid="task-list">
-      {GROUP_ORDER.map((status) => {
+      {STATUS_ORDER.map((status) => {
         const rows = groups[status];
         const heading = `${id}-${status}`;
         const body = `${heading}-list`;
@@ -240,7 +194,19 @@ export function TaskTable({
             </h2>
             <ul id={body} className="tasks-group-rows" role="list" hidden={collapsed || rows.length === 0}>
               {rows.map((task) => (
-                <TaskRow key={task.id} task={task} pending={pending.has(task.id)} selected={task.id === selectedId} today={today} onStatus={onStatus} onOpen={() => onOpen(task)} onEdit={() => onEdit(task)} onDelete={() => onDelete(task)} />
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  previewStatus={previewStatus(task)}
+                  pending={pending.has(task.id)}
+                  selected={task.id === selectedId}
+                  today={today}
+                  onStatus={onStatus}
+                  onOpen={() => onOpen(task)}
+                  onEdit={() => onEdit(task)}
+                  onDelete={() => onDelete(task)}
+                  onOpenFolder={onOpenFolder}
+                />
               ))}
             </ul>
           </section>
@@ -255,11 +221,11 @@ export function TaskTable({
   );
 }
 
-/** 看板：未开始 / 进行中 / 已完成三列；卡片拖到另一列就是修改状态（拖到“未开始”等同于重开；agent 任务不能手动拖进“进行中”）。 */
+/** 看板：未完成和已完成之间拖动卡片可切换完成态。 */
 export function TaskBoard({ tasks, pending, onStatus, onOpen }: ViewProps) {
   const byId = new Map(tasks.map((x) => [x.id, x]));
   return (
-    <div className="tasks-board tasks-board-3" data-testid="task-board">
+    <div className="tasks-board" data-testid="task-board">
       {STATUS_ORDER.map((status) => {
         const rows = tasks.filter((x) => x.status === status);
         return (
@@ -271,7 +237,7 @@ export function TaskBoard({ tasks, pending, onStatus, onOpen }: ViewProps) {
             onDrop={(e) => {
               e.preventDefault();
               const task = byId.get(e.dataTransfer.getData("text/plain"));
-              if (task && task.status !== status) onStatus(task, status);
+              if (task && !task.readOnly && !pending.has(task.id) && task.status !== status) onStatus(task, status);
             }}
           >
             <h3>
@@ -280,7 +246,7 @@ export function TaskBoard({ tasks, pending, onStatus, onOpen }: ViewProps) {
             </h3>
             {rows.map((task) => (
               <div key={task.id} className="tasks-board-card" data-testid="board-card" draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", task.id)}>
-                <TaskStatusMenu task={task} pending={pending.has(task.id)} onStatus={onStatus} />
+                <TaskCompletion task={task} pending={pending.has(task.id)} onStatus={onStatus} />
                 <button type="button" onClick={() => onOpen(task)}>
                   {task.title}
                 </button>

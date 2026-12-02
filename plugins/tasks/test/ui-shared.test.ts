@@ -1,8 +1,14 @@
 import type { TaskDto } from "@huhu/contracts";
 import { describe, expect, test } from "vitest";
 import { groupByDue, monthGrid, shiftMonth } from "../src/shared/calendar.js";
+import { DEFAULT_FOLDER_COLOR, folderColorHex, parseFolderHex } from "../src/shared/folder-look.js";
 import { buildCandidates, scorePath, searchCandidates } from "../src/shared/references.js";
 import { matchesQuery } from "../src/shared/search.js";
+
+test("自定义分类色的默认值与蓝色预设一致，且可直接保存", () => {
+  expect(DEFAULT_FOLDER_COLOR).toBe(folderColorHex("blue"));
+  expect(parseFolderHex(DEFAULT_FOLDER_COLOR)).toBe(DEFAULT_FOLDER_COLOR);
+});
 
 describe("月历", () => {
   test("2026-11：周一起、6 行 7 列，11 月 1 日是周日所以排在第一行末尾", () => {
@@ -23,8 +29,8 @@ describe("月历", () => {
 });
 
 describe("搜索", () => {
-  test("多个词都要命中；标题、正文、项目都参与；不区分大小写", () => {
-    const t = { title: "写周报", body: "整理 Notes", project: "工作" };
+  test("多个词都要命中；标题、正文、分类路径都参与；不区分大小写", () => {
+    const t = { title: "写周报", body: "整理 Notes", folderPath: ["工作", "周报"] };
     expect(matchesQuery(t, "")).toBe(true);
     expect(matchesQuery(t, "周报 工作")).toBe(true);
     expect(matchesQuery(t, "notes")).toBe(true);
@@ -60,10 +66,10 @@ describe("@ 引用候选搜索", () => {
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft } from "../src/shared/draft.js";
 
 describe("编辑表单", () => {
-  test("human 任务：标题必填；保存内容裁掉首尾空白，项目为空存 null，不带执行配置", () => {
+  test("human 任务：标题必填；保存内容裁掉首尾空白，根目录存 null，不带执行配置", () => {
     expect(validateDraft(emptyDraft())).toEqual(["title"]);
-    const w = draftToWritable(emptyDraft({ title: "  买菜 ", project: " ", tags: ["#家务", "家务"] }));
-    expect(w).toMatchObject({ title: "买菜", type: "human", project: null, execution: null, tags: ["家务"] });
+    const w = draftToWritable(emptyDraft({ title: "  买菜 ", tags: ["#家务", "家务"] }));
+    expect(w).toMatchObject({ title: "买菜", type: "human", folderId: null, execution: null, tags: ["家务"] });
   });
   test("agent 任务必须有 Space 和 CLI", () => {
     expect(validateDraft(emptyDraft({ title: "x", type: "agent" }))).toEqual(["space", "provider"]);
@@ -85,15 +91,29 @@ describe("编辑表单", () => {
       title: "T",
       body: "正文 [[Notes/a.md]]",
       type: "agent",
-      status: "not_started",
+      status: "open",
       completedAt: null,
       tags: ["周报"],
       due: "2026-11-12",
       availableAt: "2026-11-11T22:30:42.000Z",
-      project: "工作",
+      folderId: "folder-work",
+      order: 1,
+      folderPath: ["工作"],
+      folderProblem: null,
+      prerequisiteIds: [],
+      startAt: null,
+      graphVersion: "graph-v1",
+      dependentIds: [],
+      readiness: "ready",
+      waitingReasons: [],
+      dependencyProblems: [],
+      effectiveDue: null,
+      effectiveDueSourceId: null,
+      unlocksCount: 0,
+      chainProgress: null,
+      nextGroup: "none",
       origin: { kind: "desktop" },
       execution: { spaceId: "s", provider: "codex", model: null, effort: null, fast: false },
-      reminders: [{ id: "r", channel: "in_app", at: "2026-11-12T01:00:00Z", enabled: true, deliveredAt: null }],
       inputRevision: 1,
       inputHash: "h",
       createdAt: "",
@@ -113,7 +133,7 @@ describe("编辑表单", () => {
       tags: ["周报"],
       due: "2026-11-12",
       availableAt: task.availableAt,
-      project: "工作",
+      folderId: "folder-work",
       execution: { spaceId: "s", provider: "codex" },
     });
   });

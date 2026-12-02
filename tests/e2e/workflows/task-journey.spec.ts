@@ -7,7 +7,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CapabilityResult, ExecutionReceipt, ExecutionReceiptAck, TaskDto, TaskHistorySelection, TaskMcpTool, McpCatalogView, McpSource, TasksReceiptConsumption } from "../../../packages/contracts/src/index.js";
+import type { CapabilityResult, ExecutionReceipt, ExecutionReceiptAck, TaskDto, TaskHistorySelection, TaskMcpTool, McpCatalogView, McpSource, TasksReceiptConsumption, TaskDispatchSummary } from "../../../packages/contracts/src/index.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
@@ -137,8 +137,7 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
     expect(await call("homecli.sessions.list", { spaceId: space!.id })).toEqual([]);
     expect(await readdir(vault)).not.toContain("Task Runs");
     await detail.getByTestId("task-status").click();
-    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
-    await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status).toBe("completed");
+    await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status, { timeout: 10_000 }).toBe("completed");
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByRole("button", { name: "激活记录", exact: true }).click();
     await page.getByRole("combobox", { name: /^发生状态/ }).selectOption("attention");
@@ -152,7 +151,7 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
   }
 });
 
-test("TW1 已受理的 Codex 失败显示在原任务且业务任务仍打开", async ({ browserName }) => {
+test("完成与重开独立于 Agent 回执", async ({ browserName }) => {
   void browserName;
   test.setTimeout(120_000);
   const binary = process.env["HUHU_CODEX_DISPATCH_BIN"];
@@ -160,7 +159,13 @@ test("TW1 已受理的 Codex 失败显示在原任务且业务任务仍打开", 
   const provider = await realpath(binary!);
   const home = await realpath(await mkdtemp(path.join(tmpdir(), "huhu-task-terminal-")));
   const failure = "Huhu isolated provider failure";
-  const responses = await startCodexResponsesFixture({ failedTurn: failure });
+  const finish = holdFixture();
+  const responses = await startCodexResponsesFixture({
+    step: async () => {
+      await finish.promise;
+      return { error: failure };
+    },
+  });
   let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     await writeFile(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
@@ -181,13 +186,38 @@ test("TW1 已受理的 Codex 失败显示在原任务且业务任务仍打开", 
     await detail.getByRole("button", { name: "立即派遣", exact: true }).click();
     await expect.poll(() => listDispatches(call, task.id), { timeout: 20_000 }).toHaveLength(1);
     const [run] = await listDispatches(call, task.id);
+    const read = () => call<TaskDto>("tasks.read", { id: task.id });
+    const summarize = ({ inputRevision, inputHash }: TaskDto) => call<TaskDispatchSummary[]>("tasks.dispatch.summaries", { inputs: [{ taskId: task.id, inputRevision, inputHash }] });
+    await expect.poll(() => summarize(task), { timeout: 30_000 }).toMatchObject([{ state: "dispatched", occupied: true }]);
+    const before = await read();
+    expect(before).toMatchObject({ status: "open", completedAt: null });
+
+    const completion = detail.getByTestId("task-status");
+    await completion.click();
+    await expect(completion).toHaveAttribute("data-status", "completed");
+    await expect.poll(read, { timeout: 10_000 }).toMatchObject({ status: "completed", completedAt: expect.any(String) });
+    await completion.click();
+    await expect.poll(read).toMatchObject({ status: "open", completedAt: null, inputRevision: before.inputRevision });
+    expect(await summarize(await read())).toMatchObject([{ state: "dispatched", occupied: true }]);
+    expect(await listDispatches(call, task.id)).toMatchObject([{ runId: run!.runId }]);
+
+    await completion.click();
+    await expect.poll(read, { timeout: 10_000 }).toMatchObject({ status: "completed", completedAt: expect.any(String) });
+    const completedAt = (await read()).completedAt;
+    finish.resolve();
     await expect.poll(() => call("tasks.runs", { id: task.id }), { timeout: 45_000 }).toMatchObject([{ id: run!.runId, state: "failed", finishedAt: expect.any(String) }]);
     const managed = detail.getByTestId("managed-task-run");
-    await managed.getByRole("button", { name: "展开结果" }).click();
+    const expand = managed.getByRole("button", { name: "展开结果" });
+    if (await expand.isVisible()) await expand.click();
     await expect(managed.getByTestId("managed-run-result")).toContainText(failure);
-    expect(await call<TaskDto>("tasks.read", { id: task.id })).toMatchObject({ status: "in_progress" });
+    expect(await read()).toMatchObject({ status: "completed", completedAt });
+    await completion.click();
+    await expect.poll(read).toMatchObject({ status: "open", completedAt: null, inputRevision: before.inputRevision + 1 });
+    expect(await summarize(await read())).toMatchObject([{ state: "unsubmitted", occupied: false }]);
+    expect(await listDispatches(call, task.id)).toMatchObject([{ runId: run!.runId }]);
     expect(responses.requests).toHaveLength(1);
   } finally {
+    finish.resolve();
     await withFixtureCleanup(async () => {}, [
       ["关闭桌面", () => desktop?.close()],
       ["停止本地模型夹具", () => responses.close()],
@@ -877,15 +907,14 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
         )
         .toEqual([held]);
       expect(held).toEqual({ stage: "tasks_consumed", receipt: saved.consumption.delivery.receipt });
-      expect((await call<TaskDto>("tasks.read", { id: task.id })).status).toBe("in_progress");
+      expect((await call<TaskDto>("tasks.read", { id: task.id })).status).toBe("open");
       const restoredDetail = await openTask(page, task.title);
       const visibleResult = restoredDetail.getByTestId("task-timeline").locator(`[data-comment-id="${result.id}"]`);
       await expect(visibleResult).toHaveCount(1);
       await expect(visibleResult).toContainText(responses.result);
       expect((await timeline()).filter(({ event }) => event === "result")).toHaveLength(1);
       await restoredDetail.getByTestId("task-status").click();
-      await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
-      await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status).toBe("completed");
+      await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status, { timeout: 10_000 }).toBe("completed");
       await testInfo.attach("T7.2 原生任务回执身份", {
         contentType: "application/json",
         body: JSON.stringify({
@@ -1198,8 +1227,7 @@ esac
     await expect.poll(async () => (await sessions(homeSpace!.id)).filter(({ id, state }) => id === session.id && state === "running")).toEqual([]);
     const finalTask = await openTask(page, title);
     await finalTask.getByTestId("task-status").click();
-    await page.getByRole("menuitemradio", { name: "已完成", exact: true }).click();
-    await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status).toBe("completed");
+    await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status, { timeout: 10_000 }).toBe("completed");
     expect((await listDispatches(call, task.id))[0]).toMatchObject({ runId: run.runId, dispatchId, attempt: 1 });
 
     await agent();
@@ -1595,7 +1623,7 @@ test("TW1 各可信终态显示独立运行结果并释放已证结束的占用"
         const proof = async (task: TaskDto, runId: string, state: string) => {
           await expect.poll(() => call("tasks.runs", { id: task.id }), { timeout: 40_000 }).toMatchObject([{ id: runId, state, finishedAt: expect.any(String) }]);
           await expect.poll(() => call("tasks.dispatch.resources"), { timeout: 15_000 }).toMatchObject({ vault: { active: 0 }, device: { active: { occupied: 0 } } });
-          expect(await call<TaskDto>("tasks.read", { id: task.id })).toMatchObject({ status: "in_progress" });
+          expect(await call<TaskDto>("tasks.read", { id: task.id })).toMatchObject({ status: "open" });
           const row = await openRun(page, task.title);
           await expect(row).toHaveAttribute("data-run-id", runId);
           return row;
@@ -1680,7 +1708,7 @@ test("停用时已受理的手动和定时运行继续收尾，未受理队列�
         expect(await listDispatches(call, skipped.id)).toEqual([]);
         expect(await listDispatches(call, manual.id)).toMatchObject([{ runId: originalManual.runId, attempt: originalManual.attempt }]);
         expect(await listDispatches(call, timed.id)).toMatchObject([{ runId: originalTimed.runId, attempt: originalTimed.attempt }]);
-        expect((await call<TaskDto>("tasks.read", { id: skipped.id })).status).toBe("not_started");
+        expect((await call<TaskDto>("tasks.read", { id: skipped.id })).status).toBe("open");
         expect(responses.requests).toHaveLength(2);
       },
     );
@@ -1758,5 +1786,51 @@ test("受控 Task 经公开入口使用 SSH 和账本，撤权后原运行仍可
     );
   } finally {
     done.resolve();
+  }
+});
+
+test("前置解锁、有效截止与循环拒绝", async () => {
+  const { page, close } = await openApp();
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    const call = caller(page);
+    await call("settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    const due = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format();
+    const first = await call<{ folder: { id: string } }>("tasks.folders.create", { parentId: null, name: "准备" });
+    const second = await call<{ folder: { id: string } }>("tasks.folders.create", { parentId: null, name: "交付" });
+    const a = await call<TaskDto>("tasks.create", { title: "核对首页文案", folderId: first.folder.id });
+    const b = await call<TaskDto>("tasks.create", { title: "生成首页预览", due, folderId: second.folder.id });
+    const read = (id: string) => call<TaskDto>("tasks.read", { id });
+    const next = () => call<TaskDto[]>("tasks.list", { category: "next" });
+    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+    const row = (id: string) => page.getByTestId("task-list").locator(`[data-task-id="${id}"]`);
+    await row(b.id).getByRole("button", { name: "打开任务 生成首页预览" }).click();
+    const panel = page.getByTestId("task-dependencies");
+    await panel.getByLabel("选择前置任务").selectOption(a.id);
+    await panel.getByRole("button", { name: "添加前置" }).click();
+    await expect(page.getByTestId("task-readiness-reasons")).toContainText("等待前置「核对首页文案」");
+    await page.getByRole("button", { name: "关闭任务详情" }).click();
+
+    const graph = await call<{ graphVersion: string; edges: [string, string][] }>("tasks.dependencies.graph");
+    expect(graph.edges).toEqual([[a.id, b.id]]);
+    await expect(call("tasks.dependencies.add", { beforeId: b.id, afterId: a.id, expectedGraphVersion: graph.graphVersion })).rejects.toThrow("任务依赖不能成环");
+    const list = page.getByRole("navigation", { name: "任务筛选" });
+    await list.getByRole("button", { name: /接下来/ }).click();
+    await expect(row(b.id)).toHaveCount(0);
+    await expect(row(a.id)).toContainText(`后续 ${due}`);
+    await expect(row(a.id)).toContainText("解锁 1 项");
+    expect(await next()).toMatchObject([{ id: a.id, due: null, effectiveDue: due, effectiveDueSourceId: b.id, nextGroup: "today" }]);
+
+    await row(a.id).getByTestId("task-status").click();
+    await expect.poll(async () => (await read(a.id)).status, { timeout: 10_000 }).toBe("completed");
+    await expect(row(b.id)).toBeVisible();
+    expect(await next()).toMatchObject([{ id: b.id, readiness: "ready" }]);
+    const completed = await read(a.id);
+    await call("tasks.setStatus", { id: a.id, status: "open", expectedVersion: completed.version });
+    await expect(row(b.id)).toHaveCount(0);
+    await expect(row(a.id)).toContainText("解锁 1 项");
+    expect((await read(b.id)).inputRevision).toBe(b.inputRevision);
+  } finally {
+    await close();
   }
 });

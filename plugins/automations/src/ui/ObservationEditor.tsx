@@ -165,7 +165,7 @@ export function ObservationEditor({
           <label>
             触发条件{" "}
             <select value={threshold ? "threshold" : "change"} onChange={(event) => setThreshold(event.target.value === "threshold")}>
-              <option value="change">状态变化</option>
+              <option value="change">{kind === "task" ? "完成状态变化" : "状态变化"}</option>
               <option value="threshold">状态持续超过约定时间</option>
             </select>
           </label>
@@ -173,11 +173,12 @@ export function ObservationEditor({
             <>
               <label>
                 状态{" "}
-                <select name="status" defaultValue={initialThreshold?.status ?? "waiting_input"}>
-                  <option value="not_started">未开始</option>
+                <select key={kind} name="status" defaultValue={original?.target.kind === kind ? (initialThreshold?.status ?? "waiting_input") : "waiting_input"}>
+                  {kind === "task" ? <option value="open">未完成</option> : <option value="not_started">未开始</option>}
                   <option value="running">运行中</option>
                   <option value="waiting_input">等待输入</option>
                   <option value="completed">已完成</option>
+                  {kind === "task" ? <option value="succeeded">Agent 已返回</option> : null}
                   <option value="failed">失败</option>
                 </select>
               </label>

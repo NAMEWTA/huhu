@@ -436,12 +436,41 @@ describe("CLI", () => {
     expect(await run1("capabilities", "list")).toEqual({ code: 0, out: { ok: true, data: [] } });
     expect((await run1("call", "capabilities.list")).code).toBe(1);
     await allowTools(e, "tasks.create", "tasks.read", "tasks.setStatus", "tasks.list", "plugins.list", "guide.status", "inbox.capture", "notes.list");
-    const created2 = await run1("tasks", "create", "--title", "写周报");
+    const create = ["tasks", "create", "--title", "写周报", "--folder", "root", "--intent-key", randomUUID()];
+    const created2 = await run1(...create);
     expect(created2.code).toBe(0);
-    const id = (created2.out.data as { id: string }).id;
-    const done = await run1("tasks", "status", id, "completed");
+    expect(created2.out.data).toMatchObject({ type: "human", status: "open", origin: { kind: "external", caller: "cli" } });
+    expect(await run1(...create)).toEqual(created2);
+    const { id, version } = created2.out.data as { id: string; version: string };
+    const complete = ["tasks", "status", id, "completed", "--expected-version", version, "--intent-key", randomUUID()];
+    const done = await run1(...complete);
     expect(done.code).toBe(0);
-    expect((done.out.data as { status: string }).status).toBe("completed");
+    expect(done.out.data).toMatchObject({ status: "completed", completedAt: expect.any(String) });
+    const reopened = await run1("tasks", "status", id, "open");
+    expect(reopened.code).toBe(0);
+    expect(reopened.out.data).toMatchObject({ id, status: "open", completedAt: null });
+    expect(await run1(...complete)).toEqual(done);
+    expect(await run1("tasks", "list", "--category", "completed")).toMatchObject({ code: 0, out: { data: [] } });
+    const createFolder = async (name: string, parentId: string | null) => {
+      const result = await e.dispatcher.call("desktop", { capability: "tasks.folders.create", input: { name, parentId }, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error(result.error.message);
+      return (result.data as { folder: { id: string } }).folder.id;
+    };
+    const parent = await createFolder("工作", null);
+    const folderId = await createFolder("站点", parent);
+    const deploy = await run1("tasks", "create", "--title", "部署清单", "--folder", folderId);
+    expect(deploy).toMatchObject({ code: 0, out: { data: { folderId, folderPath: ["工作", "站点"] } } });
+    const deployId = (deploy.out.data as { id: string }).id;
+    expect(await run1("tasks", "list", "--folder", parent)).toMatchObject({ code: 0, out: { data: [] } });
+    expect(await run1("tasks", "list", "--folder", parent, "--include-descendants", "--query", "工作 部署")).toMatchObject({ code: 0, out: { data: [{ title: "部署清单" }] } });
+    expect(await run1("tasks", "list", "--folder", "root")).toMatchObject({ code: 0, out: { data: [{ id, folderId: null }] } });
+    const waiting = await run1("tasks", "create", "--title", "待发布", "--prerequisite", id, "--prerequisite", deployId, "--start-at", "2099-12-02T09:00:00+08:00");
+    expect(waiting).toMatchObject({ code: 0, out: { data: { readiness: "waiting", prerequisiteIds: [id, deployId].sort(), startAt: "2099-12-02T01:00:00.000Z" } } });
+    const waitingId = (waiting.out.data as { id: string }).id;
+    expect(await run1("tasks", "list", "--category", "next", "--query", "待发布")).toMatchObject({ code: 0, out: { data: [] } });
+    expect((await run1("tasks", "status", waitingId, "completed")).code).toBe(1);
+    expect(await run1("tasks", "status", waitingId, "completed", "--confirm-early-completion")).toMatchObject({ code: 0, out: { data: { status: "completed" } } });
     // 不可开放的能力永远不能被网关开放
     const bad = await fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
       method: "POST",
@@ -461,10 +490,11 @@ describe("CLI", () => {
     const lines: string[] = [];
     expect(await run(["--skill"], { out: (l) => lines.push(l), err: () => undefined })).toBe(0);
     expect(lines.join("\n")).toContain("HUHU Vault 操作指南");
+    for (const flag of ["--folder <folderId|root>", "--prerequisite <id>", "--start-at <iso>", "--confirm-early-completion", "huhu.dev/intent-key"]) expect(lines.join("\n")).toContain(flag);
     const cap = await run1("inbox", "capture", "--title", "来自命令行");
     expect(cap.code).toBe(0);
     expect((cap.out.data as { source: string }).source).toBe("cli");
-    expect((await run1("tasks", "list", "--status", "not_started,in_progress", "--tag", "周报")).code).toBe(0);
+    expect((await run1("tasks", "list", "--status", "open", "--tag", "周报")).code).toBe(0);
     expect((await run1("notes", "list")).code).toBe(0);
   });
   test("旧服务命令已移除，停用 HTTP MCP 后普通 CLI 仍可读取 Vault", async () => {

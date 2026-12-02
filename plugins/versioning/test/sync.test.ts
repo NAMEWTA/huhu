@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { taskSyncValidation } from "../../tasks/src/engine/task-sync-validation.js";
 import { VaultGit } from "../src/engine/repo.js";
 import { DEFAULT_SYNC, VaultSync, classify } from "../src/engine/sync.js";
 
@@ -29,7 +30,7 @@ const git = (root: string, ...args: string[]) =>
     env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
   });
 
-async function twoVaults() {
+async function twoVaults(validateTasks = false) {
   const remote = tmp();
   execFileSync("git", ["init", "--bare", "-q", "--initial-branch=main", remote]);
   const a = (() => {
@@ -38,15 +39,95 @@ async function twoVaults() {
   })();
   await new VaultGit(a.root).init();
   git(a.root, "checkout", "-q", "-b", "main");
-  const asy = new VaultSync(a.root);
+  const sync = (root: string) => new VaultSync(root, undefined, {}, undefined, false, undefined, undefined, undefined, validateTasks ? taskSyncValidation(root) : undefined);
+  const asy = sync(a.root);
   asy.update({ remote, branch: "main", mode: "full" });
   // B 是另一台设备上的空副本：只做 git init，首次拉取时不能与本地同名文件冲突
   const broot = tmp();
   execFileSync("git", ["init", "-q", "--initial-branch=main", broot]);
-  const bsy = new VaultSync(broot);
+  const bsy = sync(broot);
   bsy.update({ remote, branch: "main", mode: "full" });
   return { remote, a: { root: a.root, sync: asy }, b: { root: broot, sync: bsy } };
 }
+
+const taskMarkdown = (id: string, prerequisites: string[] = []) => `---
+huhu: { kind: task, id: ${id}, schema: 3 }
+title: ${id}
+type: human
+status: open
+completedAt: null
+prerequisiteIds: ${JSON.stringify(prerequisites)}
+origin: { kind: desktop }
+createdAt: 2026-12-02T00:00:00Z
+updatedAt: 2026-12-02T00:00:00Z
+---
+
+<task>
+
+正文
+
+</task>
+`;
+
+test.each(["cycle", "orphan"] as const)("两份有效离线任务图合出 %s 时，阻止发布并按整文件解决冲突", async (issue) => {
+  const { a, b, remote } = await twoVaults(true);
+  const first = "Tasks/A.md";
+  const second = "Tasks/B.md";
+  put(a.root, first, taskMarkdown("task-a"));
+  put(a.root, second, taskMarkdown("task-b"));
+  await a.sync.run("sync");
+  await b.sync.run("pull");
+
+  // A adds A → B, while B adds B → A or deletes A. Each local graph is valid by itself.
+  put(a.root, second, taskMarkdown("task-b", ["task-a"]));
+  if (issue === "cycle") put(b.root, first, taskMarkdown("task-a", ["task-b"]));
+  else rmSync(path.join(b.root, first));
+  await b.sync.run("sync");
+  const remoteHead = git(remote, "rev-parse", "HEAD").trim();
+  const localBytes = readFileSync(path.join(a.root, second));
+  const reason = issue === "cycle" ? "依赖成环" : "不存在或无法读取";
+
+  await expect(a.sync.run("sync")).rejects.toMatchObject({ code: "GIT_CONFLICT", message: expect.stringContaining(reason), details: { files: expect.arrayContaining([first, second]) } });
+  const session = (await a.sync.conflicts())!;
+  expect(a.sync.status().name).toBe("conflict");
+  expect(git(a.root, "rev-parse", "HEAD").trim()).toBe(session.localHead);
+  expect(git(remote, "rev-parse", "HEAD").trim()).toBe(session.remoteHead);
+  expect(session.remoteHead).toBe(remoteHead);
+  expect(readFileSync(path.join(a.root, first), "utf8")).toBe(taskMarkdown("task-a"));
+  expect(readFileSync(path.join(a.root, second))).toEqual(localBytes);
+  expect(await a.sync.conflictFile(first)).toMatchObject({ kind: "whole", reason: expect.stringContaining(reason), ours: { exists: true }, theirs: { exists: issue === "cycle" } });
+  expect(await a.sync.conflictFile(second)).toMatchObject({ kind: "whole", ours: { preview: expect.stringContaining('prerequisiteIds: ["task-a"]') } });
+
+  const invalid = [
+    { path: first, whole: "theirs" },
+    { path: second, whole: "ours" },
+  ] as const;
+  await expect(a.sync.resolveConflicts(session.id, [...invalid])).rejects.toMatchObject({ code: "INVALID_INPUT", message: expect.stringContaining(reason) });
+  expect((await a.sync.conflicts())?.id).toBe(session.id);
+  const resolved = await a.sync.resolveConflicts(session.id, [
+    { path: first, whole: "ours" },
+    { path: second, whole: "ours" },
+  ]);
+  expect(resolved.pushed).toBe(true);
+  expect(git(a.root, "rev-list", "--parents", "-1", "HEAD").trim().split(" ")).toEqual([resolved.commit, session.localHead, session.remoteHead]);
+  expect(await a.sync.conflicts()).toBeNull();
+  expect(git(remote, "rev-parse", "HEAD").trim()).toBe(resolved.commit);
+});
+
+test("拉取不改变任务图的提交，允许保留本地未提交的任务编辑", async () => {
+  const { a, b } = await twoVaults(true);
+  const localPath = "Tasks/A.md";
+  put(a.root, localPath, taskMarkdown("task-a"));
+  await a.sync.run("sync");
+  await b.sync.run("pull");
+  const edited = taskMarkdown("task-a").replace("正文", "尚未提交的内容");
+  put(b.root, localPath, edited);
+  put(a.root, "Notes/remote.md", "远端笔记");
+  await a.sync.run("sync");
+  expect(await b.sync.run("pull")).toMatchObject({ pulled: true });
+  expect(readFileSync(path.join(b.root, localPath), "utf8")).toBe(edited);
+  expect(readFileSync(path.join(b.root, "Notes/remote.md"), "utf8")).toBe("远端笔记");
+});
 
 describe("纳入范围（ACC-VS-06）", () => {
   test("default sync exclusions keep private managed knowledge local and retain ordinary Wiki paths", () => {
@@ -56,13 +137,14 @@ describe("纳入范围（ACC-VS-06）", () => {
     expect(classify("Wiki/page.md", DEFAULT_SYNC.exclude).include).toBe(true);
   });
   test("Markdown/附件与白名单内的 .huhu 文件纳入；runtime/cache/drafts/operations/claims/history 跳过", () => {
-    for (const p of ["笔记/a.md", "img/x.png", ".huhu/vault.json", ".huhu/settings.json", ".huhu/notes/identities.json", ".huhu/ssh/known_hosts"]) expect(classify(p, []).include, p).toBe(true);
+    for (const p of ["笔记/a.md", "img/x.png", ".huhu/vault.json", ".huhu/settings.json", ".huhu/notes/identities.json", ".huhu/ssh/known_hosts", ".huhu/tasks/folders.json"]) expect(classify(p, []).include, p).toBe(true);
     for (const p of [
       ".huhu/runtime/m/engine.json",
       ".huhu/cache/x",
       ".huhu/drafts/note.json",
       ".huhu/operations/op.json",
       ".huhu/automations/claims/k.json",
+      ".huhu/tasks/dispatches/k.json",
       ".huhu/history/git/HEAD",
       ".huhu/ui/state.json",
       ".huhu/safe/keyring.json",

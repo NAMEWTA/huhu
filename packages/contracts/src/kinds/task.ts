@@ -1,17 +1,18 @@
 import { z } from "zod";
 import { DateOnly, IsoTime, dateLike } from "./common.js";
 import { TaskMcpAuthorizationSchema } from "../mcp-routing.js";
+import { TaskFolderIdSchema, TaskOrderSchema } from "../task-folder.js";
+import { TaskPrerequisiteIdsSchema, TaskStartAtSchema } from "../task-dependencies.js";
 import { normalizeTags } from "../tags.js";
 
-/** schema 2：human / agent 两类、三种状态。不兼容 schema 1（项目约束：0→1，不读取旧格式）。 */
-export const TASK_SCHEMA_VERSION = 2;
+export const TASK_SCHEMA_VERSION = 3;
 
 export const TaskTypeSchema = z.enum(["human", "agent"]);
-export const TaskStatusSchema = z.enum(["not_started", "in_progress", "completed"]);
+export const TaskStatusSchema = z.enum(["open", "completed"]);
 export type TaskType = z.infer<typeof TaskTypeSchema>;
 export type TaskStatus = z.infer<typeof TaskStatusSchema>;
 
-export const TaskAvailableAtSchema = z.iso.datetime({ offset: true });
+export const TaskAvailableAtSchema = IsoTime;
 
 export function isTaskAvailable(availableAt: string | null | undefined, now: Date): boolean {
   return availableAt == null || Date.parse(availableAt) <= now.getTime();
@@ -69,39 +70,41 @@ export const TaskOriginSchema = z.discriminatedUnion("kind", [
 ]);
 export type TaskOrigin = z.infer<typeof TaskOriginSchema>;
 
-export const TaskReminderSchema = z.object({
-  id: z.string(),
-  channel: z.literal("in_app"),
-  at: dateLike(IsoTime),
-  enabled: z.boolean(),
-  deliveredAt: dateLike(IsoTime).nullable().default(null),
-});
+export const taskCompletionMatches = ({ status, completedAt }: { status: TaskStatus; completedAt: string | null }) => (status === "completed") === (completedAt !== null);
+export const taskCompletionIssue = { path: ["completedAt"], message: "已完成的任务必须有完成时间，未完成的任务完成时间必须为 null" };
 
 const TaskHeaderSchema = z.object({
   kind: z.literal("task"),
   id: z.string().min(1),
-  schema: z.literal(TASK_SCHEMA_VERSION, { message: "旧版任务文件（schema 1）不再支持" }),
+  schema: z.literal(TASK_SCHEMA_VERSION, { message: "任务文件需要 schema 3" }),
 });
 
-export const TaskFrontmatterSchema = z.object({
-  huhu: TaskHeaderSchema,
-  title: z.string().min(1).max(200),
-  /** 没有默认值：缺失即文件错误。 */
-  type: TaskTypeSchema,
-  status: TaskStatusSchema,
-  completedAt: dateLike(IsoTime).nullable().default(null),
-  tags: z.preprocess(normalizeTags, z.array(z.string())).default([]),
-  due: dateLike(DateOnly).nullable().default(null),
-  availableAt: dateLike(z.iso.datetime()).nullable().default(null),
-  project: z.string().nullable().default(null),
-  origin: TaskOriginSchema,
-  execution: TaskExecutionSchema.nullable().default(null),
-  mcpAuthorization: TaskMcpAuthorizationSchema.nullable().optional(),
-  reminders: z.array(TaskReminderSchema).default([]),
-  inputRevision: z.number().int().min(1).default(1),
-  createdAt: dateLike(IsoTime),
-  updatedAt: dateLike(IsoTime),
-});
+export const TaskFrontmatterSchema = z
+  .looseObject({
+    huhu: TaskHeaderSchema,
+    title: z.string().min(1).max(200),
+    /** 没有默认值：缺失即文件错误。 */
+    type: TaskTypeSchema,
+    status: TaskStatusSchema,
+    completedAt: IsoTime.nullable(),
+    tags: z.preprocess(normalizeTags, z.array(z.string())).default([]),
+    // Validate the original strings. YAML timestamp tags can normalize an impossible date before validation.
+    due: DateOnly.nullable().default(null),
+    availableAt: TaskAvailableAtSchema.nullable().default(null),
+    folderId: TaskFolderIdSchema.nullable().default(null),
+    order: TaskOrderSchema.default(0),
+    prerequisiteIds: TaskPrerequisiteIdsSchema.default([]),
+    startAt: TaskStartAtSchema.nullable().default(null),
+    origin: TaskOriginSchema,
+    execution: TaskExecutionSchema.nullable().default(null),
+    mcpAuthorization: TaskMcpAuthorizationSchema.nullable().optional(),
+    inputRevision: z.number().int().min(1).default(1),
+    createdAt: dateLike(IsoTime),
+    updatedAt: dateLike(IsoTime),
+  })
+  .refine(taskCompletionMatches, taskCompletionIssue)
+  .refine((data) => !Object.hasOwn(data, "project"), { path: ["project"], message: "任务文件包含已移除的分类字段 project" })
+  .refine((data) => !Object.hasOwn(data, "reminders"), { path: ["reminders"], message: "任务文件包含已移除的提醒字段 reminders" });
 export type TaskFrontmatter = z.infer<typeof TaskFrontmatterSchema>;
 
 export const TaskAttentionSchema = z.object({

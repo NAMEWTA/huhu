@@ -519,8 +519,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
           const r = await callHomeDependency(hc, cap, input);
           return r?.ok ? (r.data as T) : fallback;
         };
-        const open = await ask<{ id: string }[]>("tasks.list", { status: ["not_started", "in_progress"] }, []);
-        const today = await ask<{ id: string }[]>("tasks.list", { category: "today", status: ["not_started", "in_progress"] }, []);
+        const open = await ask<{ id: string }[]>("tasks.list", { status: ["open"] }, []);
+        const today = await ask<{ id: string }[]>("tasks.list", { category: "today", status: ["open"] }, []);
         const inbox = await ask<{ id: string }[]>("inbox.list", { status: "pending" }, []);
         const notesList = await ask<{ path: string; title: string }[]>("notes.list", { filter: "all" }, []);
         const rules = await ask<{ data: { enabled: boolean } }[]>("automations.list", {}, []);
@@ -658,6 +658,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         safeSnapshots: safe.safeGitSnapshots(api.vault.files),
         managedHistory: notes.managedKnowledgeHistory(knowledgeWriter),
         knowledgeSync: notes.knowledgeSyncPolicy(vault.files, knowledgeWriter, () => plugins.isEnabled("notes")),
+        candidateValidation: tasks.taskSyncValidation(vault.root),
         notifyHistoryFailure: (id, title) => {
           notifications.create({ title, module: "versioning", body: "请检查本机 Git 和存储。保留的版本会自动重试，也可重新启用「版本与同步」后重试。" }, id);
         },
@@ -691,6 +692,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     registry,
     knowledgeAccess,
     audit: gatewayAudit,
+    readOnly: vault.files.readOnly,
     idempotency: new IdempotencyStore(path.join(runtime, "idempotency.ndjson")),
     ...(!vault.files.readOnly &&
       rootIdentity && {

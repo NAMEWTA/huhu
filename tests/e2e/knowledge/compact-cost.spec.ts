@@ -17,7 +17,7 @@ test("S2c：任务评论 30 条的紧凑阅读实例成本", async () => {
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
-    const { id } = await call<{ id: string }>(page, "tasks.create", { title: "成本测量", type: "human", body: "正文 **粗体**", due: null, project: null, tags: [], reminders: [] });
+    const { id } = await call<{ id: string }>(page, "tasks.create", { title: "成本测量", type: "human", body: "正文 **粗体**", due: null, tags: [] });
     const N = 30;
     for (let i = 0; i < N; i++) await call(page, "tasks.comments.add", { taskId: id, body: `第 ${i + 1} 条评论，含 **粗体**、\`代码\` 与列表：\n\n- 甲\n- 乙` });
 

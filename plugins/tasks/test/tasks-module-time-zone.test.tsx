@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { TaskDto } from "@huhu/contracts";
-import { act, useState, type ReactNode } from "react";
+import { act, useState, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({
@@ -10,6 +10,7 @@ const fixture = vi.hoisted(() => ({
   engine: { vaultId: "vault", call: vi.fn() },
   cache: { invalidateQueries: vi.fn(), setQueryData: vi.fn() },
   tasks: [] as TaskDto[],
+  refetch: vi.fn(),
   feedback: vi.fn((_message: string, _tone: string, _options?: { action?: { onClick(): void } | null }) => "toast"),
 }));
 
@@ -22,13 +23,14 @@ vi.mock("@huhu/ui", () => ({
   ),
   EmptyState: ({ title }: { title: string }) => <div>{title}</div>,
   IconButton: ({ label }: { label: string }) => <button aria-label={label} />,
-  PageLayout: ({ children, actions, empty }: { children?: ReactNode; actions?: ReactNode; empty?: ReactNode }) => (
+  PageLayout: ({ children, actions, empty, toolbarStart }: { children?: ReactNode; actions?: ReactNode; empty?: ReactNode; toolbarStart?: ReactNode }) => (
     <section>
       {actions}
+      {toolbarStart}
       {empty ?? children}
     </section>
   ),
-  SearchBox: () => <input />,
+  SearchBox: ({ value, onChange }: { value: string; onChange: (text: string) => void }) => <input data-testid="test-search" value={value} onInput={(e) => onChange(e.currentTarget.value)} />,
   Segmented: () => <div />,
   Select: ({ children }: { children?: ReactNode }) => <select>{children}</select>,
   useWorkbenchFeedback: () => fixture.feedback,
@@ -38,7 +40,7 @@ vi.mock("@huhu/workbench", () => ({
   onOpenTaskRequest: () => () => undefined,
   queryKey: (...args: unknown[]) => args,
   SystemDeleteDialog: () => null,
-  useCapability: (capability: string) => ({ data: capability === "tasks.list" ? fixture.tasks : undefined, isLoading: false, error: null }),
+  useCapability: (capability: string) => ({ data: capability === "tasks.list" ? fixture.tasks : undefined, isLoading: false, error: null, refetch: fixture.refetch }),
   useEngine: () => fixture.engine,
   useQueryClient: () => fixture.cache,
   registerFlusher: () => () => undefined,
@@ -51,16 +53,17 @@ vi.mock("@huhu/workbench", () => ({
       </div>
     ) : null,
 }));
-vi.mock("../src/ui/TaskDetail.js", () => ({ TaskDetail: () => null }));
+vi.mock("../src/ui/TaskDetail.js", () => ({ TaskDetail: ({ task }: { task: TaskDto }) => <aside data-testid="test-detail">{`${task.title}:${task.dependentIds.join(",")}`}</aside> }));
 vi.mock("../src/ui/TaskViews.js", () => ({
   TaskBoard: () => null,
   TaskCalendar: () => null,
-  TaskTable: ({ today, tasks, onStatus }: Pick<import("../src/ui/TaskViews.js").ViewProps, "tasks" | "onStatus"> & { today: string }) => (
+  TaskTable: ({ today, tasks, onOpen, onStatus, previewStatus }: ComponentProps<typeof import("../src/ui/TaskViews.js").TaskTable>) => (
     <>
       <output>{today}</output>
       <button data-testid="finish" onClick={() => onStatus(tasks[0]!, "completed")}>
-        {tasks[0]?.status}
+        {tasks[0] && (previewStatus(tasks[0]) ?? tasks[0].status)}
       </button>
+      {tasks[0] && <button data-testid="test-open" onClick={() => onOpen(tasks[0]!)} />}
     </>
   ),
 }));
@@ -83,14 +86,28 @@ const task: TaskDto = {
   title: "待完成的任务",
   body: "",
   type: "human",
-  status: "not_started",
+  status: "open",
   completedAt: null,
   tags: [],
   due: "2026-12-02",
-  project: null,
+  folderId: null,
+  order: 0,
+  folderPath: [],
+  folderProblem: null,
+  prerequisiteIds: [],
+  startAt: null,
+  graphVersion: "graph-v1",
+  dependentIds: [],
+  readiness: "ready",
+  waitingReasons: [],
+  dependencyProblems: [],
+  effectiveDue: null,
+  effectiveDueSourceId: null,
+  unlocksCount: 0,
+  chainProgress: null,
+  nextGroup: "none",
   origin: { kind: "desktop" },
   execution: null,
-  reminders: [],
   inputRevision: 1,
   inputHash: "body",
   createdAt: "",
@@ -115,7 +132,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-01T23:45:00Z"));
   vi.clearAllMocks();
   fixture.zone = { zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei", error: null, retry: vi.fn() };
-  fixture.tasks.length = 0;
+  fixture.tasks = [];
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -161,7 +178,7 @@ test("后台刷新时区失败不卸载工作台：编辑草稿与撤销窗口�
   expect(completion().textContent).toBe("completed");
   const undo = fixture.feedback.mock.calls[0]![2]!.action!;
   act(() => undo.onClick());
-  expect(completion().textContent).toBe("not_started");
+  expect(completion().textContent).toBe("open");
   await act(() => vi.advanceTimersByTimeAsync(5000));
   expect(fixture.engine.call).not.toHaveBeenCalled();
 });
@@ -174,4 +191,36 @@ test("已有时区的空工作台在后台读取失败后仍能重试", () => {
   expect(retry).not.toBeNull();
   act(() => retry!.click());
   expect(fixture.zone.retry).toHaveBeenCalledOnce();
+});
+
+test("外部刷新保留查询、详情和编辑草稿，删除后关闭详情并说明原因", () => {
+  fixture.tasks = [task];
+  render();
+  const get = <T extends HTMLElement>(id: string) => container.querySelector<T>(`[data-testid="${id}"]`)!;
+  act(() => get("test-open").click());
+  act(() => get("task-new").click());
+  const draft = get<HTMLInputElement>("draft");
+  const search = get<HTMLInputElement>("test-search");
+  act(() => {
+    draft.value = "未保存的稿件";
+    draft.dispatchEvent(new Event("input", { bubbles: true }));
+    search.value = "待完成";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  const detail = get("test-detail");
+  fixture.tasks = [{ ...task, dependentIds: ["task-b"], graphVersion: "graph-v2" }];
+  render();
+  expect(get("test-detail")).toBe(detail);
+  expect(detail.textContent).toContain("task-b");
+  expect(get("draft")).toBe(draft);
+  expect(draft.value).toBe("未保存的稿件");
+  expect(search.value).toBe("待完成");
+
+  fixture.tasks = [];
+  render();
+  expect(get("test-detail")).toBeNull();
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("详情已关闭");
+  expect(get("draft")).toBe(draft);
+  expect(draft.value).toBe("未保存的稿件");
 });

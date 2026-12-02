@@ -5,7 +5,8 @@ import { NoteIndexDeltaSchema, type HuhuEvent, type NoteIndexDelta, type VaultIn
 export const queryKey = (vaultId: string, capability: string, input: unknown = {}): readonly unknown[] => [vaultId, capability, input];
 
 const ENTITY_CAPS: Record<string, string[]> = {
-  task: ["tasks.", "automations.plans."],
+  task: ["tasks.", "automations.plans.", "automations.preview"],
+  "task-folder": ["tasks."],
   "task-run": ["tasks.", "automations.plans."],
   "task-follow-up": ["automations.followUps.get", "automations.plans."],
   "automation-rule": ["automations.list", "automations.read", "automations.plans."],
@@ -187,7 +188,7 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
       prefixes.push(...PERIODIC_SOURCE_CAPS[p["sourcePlugin"]]!);
     }
   } else if (e.type === "vault.dirChanged") prefixes.push("vault.", "notes.", "ledger.references.");
-  else if (e.type === "task.statusChanged" || e.type === "task.inputChanged") prefixes.push("tasks.");
+  else if (e.type === "task.statusChanged" || e.type === "task.inputChanged") prefixes.push(...ENTITY_CAPS.task!);
   else if (e.type === "vault.fileChanged") prefixes.push("vault.", "notes.", "tasks.", "automations.", "archives.", "ledger.references.");
   else if (e.type === "plugin.stateChanged") {
     prefixes.push("plugins.", "capabilities.");

@@ -139,9 +139,9 @@ describe("恢复保护（ACC-VS-04）", () => {
     expect(guardRestoredContent("Automations//r--rule-1.md", rule)).toContain("enabled: false");
     expect(guardRestoredContent("automations/r--rule-1.md", rule)).toContain("enabled: false");
     expect(() => guardRestoredContent("../x.md", rule)).toThrow();
-    const task = "---\nhuhu: {kind: task, id: task-1, schema: 2}\ntitle: t\n---\n";
+    const task = "---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: t\n---\n";
     expect(guardRestoredContent("Tasks/t.md", task)).toBe(task);
-    expect(() => guardRestoredContent("Tasks/t.md", task.replace("schema: 2", "schema: 1"))).toThrow(/schema 1/);
+    expect(() => guardRestoredContent("Tasks/t.md", task.replace("schema: 3", "schema: 1"))).toThrow(/schema 3/);
   });
   test("restore 钩子：先 transform 再写入，写入后触发 afterWrite", async () => {
     const { root, files, h } = setup();
@@ -183,8 +183,8 @@ describe("审计回归", () => {
   });
   test("ACC-VS-03：任务恢复旧输入，但 status / completedAt / origin / <comments> 保持当前值", async () => {
     const { guardRestoredContent } = await import("../src/engine/index.js");
-    const head = (title: string, status: string, done: string, origin: string) => `---\nhuhu: {kind: task, id: task-1, schema: 2}\ntitle: ${title}\ntype: human\nstatus: ${status}\ncompletedAt: ${done}\norigin: {kind: ${origin}}\n---\n`;
-    const old = `${head("旧标题", "not_started", "null", "desktop")}\n<task>\n\n旧正文\n\n</task>\n`;
+    const head = (title: string, status: string, done: string, origin: string) => `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: ${title}\ntype: human\nstatus: ${status}\ncompletedAt: ${done}\norigin: {kind: ${origin}}\n---\n`;
+    const old = `${head("旧标题", "open", "null", "desktop")}\n<task>\n\n旧正文\n\n</task>\n`;
     const cur = `${head("新标题", "completed", "2026-11-10T00:00:00Z", "inbox")}\n<task>\n\n新正文\n\n</task>\n\n<comments>\n\n<comment id="c1" at="2026-11-10T00:00:00Z" source="human">\n\n保留我\n\n</comment>\n\n</comments>\n`;
     const out = guardRestoredContent("Tasks/t--task-1.md", old, cur);
     expect(out).toContain("title: 旧标题");
@@ -198,6 +198,16 @@ describe("审计回归", () => {
   test("恢复到旧版（schema 1）任务文件被拒绝", async () => {
     const { guardRestoredContent } = await import("../src/engine/index.js");
     const v1 = "---\nhuhu: {kind: task, id: task-1, schema: 1}\ntitle: 旧\ncompleted: false\n---\n正文\n";
-    expect(() => guardRestoredContent("Tasks/t--task-1.md", v1, "")).toThrow(/schema 1/);
+    expect(() => guardRestoredContent("Tasks/t--task-1.md", v1, "")).toThrow(/schema 3/);
+  });
+  test("恢复任务历史保留当前依赖和开始时间，新恢复的文件不写入历史边", async () => {
+    const { guardRestoredContent } = await import("../src/engine/index.js");
+    const task = (before: string, start: string) => `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: t\nstatus: open\nprerequisiteIds: [${before}]\nstartAt: ${start}\n---\n`;
+    const history = task("task-old", "2026-11-10T00:00:00Z");
+    const restored = guardRestoredContent("Tasks/t--task-1.md", history, task("task-current", "2026-11-11T00:00:00Z"));
+    expect(restored).toContain("task-current");
+    expect(restored).toContain("2026-11-11T00:00:00Z");
+    expect(restored).not.toContain("task-old");
+    expect(guardRestoredContent("tasks/t--task-1.md", history)).not.toContain("task-old");
   });
 });

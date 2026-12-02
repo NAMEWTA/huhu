@@ -7,7 +7,7 @@ huhu:
   kind: task
   id: task-abc12345
   schema: 1
-status: not_started   # 行尾注释
+status: open   # 行尾注释
 custom: { a: 1 }
 due: 2026-11-12
 ---
@@ -24,11 +24,11 @@ describe("frontmatter", () => {
     expect(p.doc.body.startsWith("# 正文")).toBe(true);
   });
   test("无变化原样返回", () => {
-    expect(patchFrontmatter(SRC, { status: "not_started" })).toBe(SRC);
+    expect(patchFrontmatter(SRC, { status: "open" })).toBe(SRC);
   });
   test("只改变化的键，保留注释/顺序/未知键/正文", () => {
     const out = patchFrontmatter(SRC, { status: "completed" });
-    expect(out).toBe(SRC.replace("status: not_started   # 行尾注释", "status: completed   # 行尾注释"));
+    expect(out).toBe(SRC.replace("status: open   # 行尾注释", "status: completed   # 行尾注释"));
   });
   test("新增与删除键", () => {
     const out = patchFrontmatter(SRC, { priority: "high", custom: undefined });
@@ -43,7 +43,7 @@ describe("frontmatter", () => {
     const out = patchFrontmatter(crlf, { status: "completed" });
     expect(out.startsWith("﻿---\r\n")).toBe(true);
     expect(out.includes("\n") && !/[^\r]\n/.test(out)).toBe(true);
-    expect(out).toBe(crlf.replace("status: not_started   #", "status: completed   #"));
+    expect(out).toBe(crlf.replace("status: open   #", "status: completed   #"));
   });
   test("无 frontmatter 的文件加键", () => {
     const out = patchFrontmatter("# 标题\n", { a: 1 });

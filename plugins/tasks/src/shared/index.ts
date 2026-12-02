@@ -4,3 +4,7 @@ export * from "./calendar.js";
 export * from "./references.js";
 export * from "./search.js";
 export * from "./draft.js";
+export * from "./dependency-index.js";
+export * from "./task-board.js";
+export * from "./task-graph.js";
+export * from "./task-rail.js";

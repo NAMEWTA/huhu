@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
-import { ExecutionBindingSchema, HuhuError, isHuhuError, isId, TaskExecutionSchema, type TaskDto } from "@huhu/contracts";
+import { ExecutionBindingSchema, HuhuError, isHuhuError, isId, TaskExecutionSchema } from "@huhu/contracts";
 import {
   TaskDispatchInputIdentitySchema as InputIdentity,
   TaskDispatchInputSchema,
@@ -157,7 +157,7 @@ export function holdsTask({ state }: DispatchReceipt): boolean {
   return state === "pending" || state === "claimed" || state === "sending" || state === "running" || state === "unknown";
 }
 
-export function sameInput(task: TaskDto, input: Pick<DispatchInput, "inputRevision" | "inputHash">): boolean {
+export function sameInput(task: Pick<DispatchInput, "inputRevision" | "inputHash">, input: Pick<DispatchInput, "inputRevision" | "inputHash">): boolean {
   return task.inputRevision === input.inputRevision && task.inputHash === input.inputHash;
 }
 
@@ -202,8 +202,8 @@ export class DispatchStore {
     return groups;
   }
 
-  private selected(group: string, onError?: (error: unknown) => void): DispatchRecord[] {
-    return this.index.paths(group, onError).flatMap((file) => {
+  private selected(groups: Iterable<string>, onError?: (error: unknown) => void): DispatchRecord[] {
+    return this.index.pathsFor(groups, onError).flatMap((file) => {
       try {
         const record = this.read(this.eventId(file))?.record;
         return record ? [record] : [];
@@ -216,11 +216,16 @@ export class DispatchStore {
   }
 
   forTask(taskId: string, onError?: (error: unknown) => void): DispatchRecord[] {
-    return this.selected(`task:${taskId}`, onError);
+    return this.selected([`task:${taskId}`], onError);
+  }
+
+  forTasks(taskIds: ReadonlySet<string>): DispatchRecord[] {
+    this.index.assertHealthy();
+    return this.selected(Array.from(taskIds, (taskId) => `task:${taskId}`));
   }
 
   active(onError: (error: unknown) => void): DispatchRecord[] {
-    return this.selected("active", onError);
+    return this.selected(["active"], onError);
   }
 
   hasActive(): boolean {
@@ -366,7 +371,7 @@ export class DispatchStore {
       });
   }
 
-  async create(fields: z.infer<typeof RecordFields>): Promise<OwnedRecord> {
+  async create(fields: z.infer<typeof RecordFields>, beforeCommit?: () => void): Promise<OwnedRecord> {
     // Vault ZIP 保留业务记录。只有同一 Vault 的本机 runtime 保存签名密钥。
     let key = this.readKey();
     if (!key) {
@@ -381,7 +386,7 @@ export class DispatchStore {
       }
     }
     const record = { ...fields, schema: 2 as const, owner: { vaultId: this.vaultId, storageId: storageIdOf(key) } };
-    return this.writeSealed({ ...record, identityHash: identityOf(record) }, key, null);
+    return this.writeSealed({ ...record, identityHash: identityOf(record) }, key, null, beforeCommit);
   }
 
   async write({ seal: _priorSeal, ...record }: OwnedRecord, expectedVersion: string, beforeCommit?: () => void): Promise<OwnedRecord> {
