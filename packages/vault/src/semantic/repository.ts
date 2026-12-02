@@ -155,8 +155,8 @@ export class SemanticRepository {
     const cur = this.read(kind, id);
     if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
     const { entity, step } = this.preparePatch(cur, changes, body);
-    const title = String(entity.data[spec.titleField] ?? "");
-    const wantPath = `${path.posix.dirname(cur.path)}/${semanticFilename(title, id)}`;
+    const title = entity.data[spec.titleField];
+    const wantPath = title === cur.data[spec.titleField] ? cur.path : `${path.posix.dirname(cur.path)}/${semanticFilename(String(title ?? ""), id)}`;
     if (wantPath === cur.path) {
       const { version } = await this.files.write(cur.path, step.bytes, { expectedVersion, ...(beforeCommit && { beforeCommit }) });
       this.onWritten?.([cur.path]);

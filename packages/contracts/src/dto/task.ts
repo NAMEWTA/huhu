@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DateOnly, IsoTime } from "../kinds/common.js";
 import { TaskAvailableAtSchema, taskCompletionIssue, taskCompletionMatches, TaskExecutionSchema, TaskOriginSchema, TaskStatusSchema, TaskTypeSchema } from "../kinds/task.js";
 import { TaskMcpAuthorizationSchema } from "../mcp-routing.js";
 import { TaskFolderIdSchema, TaskOrderSchema } from "../task-folder.js";
@@ -44,10 +45,10 @@ export const TaskDtoSchema = z
     body: z.string(),
     type: TaskTypeSchema,
     status: TaskStatusSchema,
-    completedAt: z.string().min(1).nullable(),
+    completedAt: IsoTime.nullable(),
     tags: z.array(z.string()),
-    due: z.string().nullable(),
-    availableAt: z.iso.datetime().nullable().optional(),
+    due: DateOnly.nullable(),
+    availableAt: TaskAvailableAtSchema.nullable().optional(),
     folderId: TaskFolderIdSchema.nullable(),
     order: TaskOrderSchema,
     folderPath: z.array(z.string()),
@@ -83,10 +84,7 @@ const TaskFields = z.strictObject({
   // 禁止 UTF-8 写盘时会被替换的孤立代理项，确保入参 JSON Schema 也有同一约束。
   body: z.string().regex(/^(?:[^\uD800-\uDFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF])*$/, "正文包含不成对的 UTF-16 代理项"),
   tags: z.array(z.string()).transform((t) => normalizeTags(t)),
-  due: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .nullable(),
+  due: DateOnly.nullable(),
   availableAt: TaskAvailableAtSchema.nullable().optional(),
   folderId: TaskFolderIdSchema.nullable(),
   order: TaskOrderSchema.optional(),

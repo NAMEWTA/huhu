@@ -67,6 +67,7 @@ import { ResponseActor } from "./response-actor.js";
 import { agentDispatchBlocker, TasksService } from "./service.js";
 
 export { TasksService, readConvertedTaskId } from "./service.js";
+export { taskSyncValidation } from "./task-sync-validation.js";
 export type { TaskDispatchExecutor } from "./dispatch.js";
 export type { TaskFollowUpDispatch, TaskRuleDispatch, TaskScheduleAdmission } from "@huhu/contracts";
 
@@ -103,7 +104,7 @@ export const taskToolDescriptors = {
     name: "tasks.list",
     plugin: "tasks",
     title: "列出任务",
-    description: "按状态、类型、分类、标签或文字查询任务。",
+    description: "查询全部（all）、当前可做（next）、自身截止是今天（today）或已完成（completed）的任务。folderId 为 null 时仅查根目录直属项；指定分类后可用 includeDescendants 纳入子分类。",
     risk: "normal",
     scope: "read",
     exposable: true,
@@ -309,7 +310,7 @@ export const taskToolDescriptors = {
     name: "tasks.create",
     plugin: "tasks",
     title: "新建任务",
-    description: "在当前 Vault 创建任务，并可按原受理意图核实结果。",
+    description: "创建未完成的人工待办，可指定分类、直接前置和最早可做时间。外部 Agent 任务通过 tasks.agent.create 创建。",
     risk: "normal",
     scope: "write",
     exposable: true,
@@ -559,6 +560,7 @@ export const taskToolDescriptors = {
     scope: "write",
     exposable: true,
     defaultExposed: false,
+    idempotency: "durable",
     input: TaskWritableSchema.extend({ type: z.literal("agent").default("agent"), execution: TaskExecutionSchema }),
     output: TaskDtoSchema,
     title: "新建 Agent 任务",
@@ -571,11 +573,12 @@ export const taskToolDescriptors = {
     scope: "write",
     exposable: true,
     defaultExposed: false,
+    idempotency: "durable",
     input: Versioned.extend({
       patch: TaskPatchSchema,
       baseInputHash: z.string().optional(),
       baseEditHash: z.string().optional(),
-    }),
+    }).strict(),
     output: TaskDtoSchema,
     title: "更新任务",
     description: "按任务版本更新任务字段。",
@@ -611,10 +614,11 @@ export const taskToolDescriptors = {
     scope: "write",
     exposable: true,
     defaultExposed: false,
-    input: Versioned.extend({ status: TaskStatusSchema, confirmEarlyCompletion: z.boolean().optional() }),
+    idempotency: "durable",
+    input: Versioned.extend({ status: TaskStatusSchema, confirmEarlyCompletion: z.boolean().optional() }).strict(),
     output: TaskDtoSchema,
     title: "变更任务状态",
-    description: "按版本流转指定任务的状态。",
+    description: "按版本完成或重开任务。等待中的任务须经用户确认后传入 confirmEarlyCompletion。",
     risk: "high",
   }),
   commentsAdd: defineCapabilityDescriptor({
@@ -655,8 +659,8 @@ export const taskToolDescriptors = {
   }),
 };
 
-/** 创建来源：种类由网关根据受信的 caller 推导（请求体里自报的来源一律忽略）。明细 ID 由 T02 的 onBehalfOf 补上。 */
-export function originOf(caller: string): TaskOrigin {
+/** 创建来源由受信的调用身份与传输会话决定。 */
+export function originOf(caller: string, session?: CapabilityContext["session"]): TaskOrigin {
   if (isWorkbenchCaller(caller)) return { kind: "desktop" };
   if (caller.startsWith("plugin:")) {
     const id = caller.slice("plugin:".length);
@@ -665,7 +669,7 @@ export function originOf(caller: string): TaskOrigin {
     if (id === "homecli") return { kind: "session" };
     return { kind: "plugin", id };
   }
-  return { kind: "external", caller };
+  return { kind: "external", caller: session ? "mcp" : caller };
 }
 
 const isExternalTool = (caller: string) => caller === "cli" || caller === "mcp" || caller === "http";
@@ -832,6 +836,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       if (c.caller !== "desktop" && JSON.stringify(execution) !== JSON.stringify(previous)) throw errors.permissionDenied("需要在本机桌面选择工作区写入 profile");
     }
     const target = execution?.target;
+    if (execution?.spaceId && target?.mode === "existing" && !isWorkbenchCaller(c.caller)) {
+      const targets = z.array(AgentDispatchTargetInfoSchema).parse(await api.call("homecli.workspaces.targets", { vaultId: api.vault.vaultId, machineId: machine, spaceId: execution.spaceId, includeResume: false }, { signal: c.signal }));
+      const selected = targets.find((row) => row.mode === "existing" && row.sessionId === target.sessionId && (!execution.provider || row.provider === execution.provider));
+      if (!selected || (!selected.available && selected.reason !== "input_owned")) throw errors.permissionDenied("所选 Agent 会话不属于该工作区或不可使用");
+    }
     if (!execution || target?.mode !== "resume") return;
     if (execution.provider !== "codex" || target.history?.machineId !== machine || !execution.spaceId || target.history.spaceId !== execution.spaceId || execution.model || execution.effort || execution.fast) {
       throw errors.invalidInput("请重新选择受控 Codex 历史会话");
@@ -1093,8 +1102,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   );
   api.defineCapability(bindCapability(taskToolDescriptors.dependenciesGraph, () => svc.dependencyGraph()));
   api.defineCapability(bindCapability(taskToolDescriptors.dependenciesReachable, (_c, i) => svc.reachable(i.id)));
-  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesAdd, (c, i) => svc.editDependency(i, "add", () => c.signal.throwIfAborted())));
-  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesRemove, (c, i) => svc.editDependency(i, "remove", () => c.signal.throwIfAborted())));
+  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesAdd, (c, i) => svc.editDependency(i, "add", fence(c))));
+  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesRemove, (c, i) => svc.editDependency(i, "remove", fence(c))));
   api.defineCapability(
     bindCapability(taskToolDescriptors.foldersCreate, (context, input) => {
       if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied("新建任务分类");
@@ -1141,13 +1150,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       if ((i.inboxConversionId || i.inboxCaptureId) && !fromInbox) throw errors.permissionDenied("收件转换标识");
       if (i.inboxCaptureId && !i.inboxConversionId) throw errors.invalidInput("缺少收件转换标识");
       if (!isWorkbenchCaller(c.caller) && (i.type === "agent" || i.execution)) {
-        authorizeAgentEdit(c);
-        if (i.type !== "agent") throw errors.permissionDenied("人工任务不能设置 Agent 执行目标");
-        validateAgentTarget(i.execution);
+        throw errors.permissionDenied("外部普通待办不能携带 Agent 配置，请使用 tasks.agent.create");
       }
       if (i.type === "agent") await validateExecutionSelection(c, i.execution);
-      const origin: TaskOrigin = i.inboxCaptureId ? { kind: "inbox", captureId: i.inboxCaptureId } : originOf(c.caller);
-      const task = await svc.create(i, origin, i.inboxConversionId, () => c.signal.throwIfAborted());
+      const origin: TaskOrigin = i.inboxCaptureId ? { kind: "inbox", captureId: i.inboxCaptureId } : originOf(c.caller, c.session);
+      const task = await svc.create(i, origin, i.inboxConversionId, fence(c));
       // 受信 Inbox 转换只需要任务 ID：不让下游幂等账本持久化任务正文
       if (fromInbox) return { id: task.id };
       return agentWriteResult(c.caller, task);
@@ -1156,30 +1163,42 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.agentCreate, async (c, input) => {
       const { caller } = c;
-      if (!isTaskToolCaller(caller)) throw errors.permissionDenied("创建 Agent 任务");
+      toolOwner(c);
       validateAgentTarget(input.execution);
       await validateExecutionSelection(c, input.execution);
-      return agentWriteResult(caller, await svc.create(input, originOf(caller)));
+      return agentWriteResult(caller, await svc.create(input, originOf(caller, c.session), undefined, fence(c)));
     }),
   );
   api.defineCapability(
     bindCapability(taskToolDescriptors.update, async (c, i) => {
       let includesAgentInput = false;
-      const task = await svc.update(i.id, i.expectedVersion, i.patch, i.baseInputHash, i.baseEditHash, async (current, type, execution) => {
-        if (!isWorkbenchCaller(c.caller) && (current.type === "agent" || type === "agent" || execution)) {
-          authorizeAgentEdit(c);
-          if (current.version !== i.expectedVersion) throw errors.versionConflict(current.version);
-          if (type === "agent") validateAgentTarget(execution);
-          includesAgentInput = true;
-        }
-        if (type === "agent" && (i.patch.execution !== undefined || current.type !== type)) await validateExecutionSelection(c, execution, current.type === "agent" ? current.execution : undefined);
-      });
+      const check = fence(c);
+      const task = await svc.update(
+        i.id,
+        i.expectedVersion,
+        i.patch,
+        i.baseInputHash,
+        i.baseEditHash,
+        async (current, type, execution) => {
+          if (!isWorkbenchCaller(c.caller) && (current.type === "agent" || type === "agent" || execution)) {
+            authorizeAgentEdit(c);
+            if (current.version !== i.expectedVersion) throw errors.versionConflict(current.version);
+            if (type === "agent") validateAgentTarget(execution);
+            includesAgentInput = true;
+          }
+          if (type === "agent" && (i.patch.execution !== undefined || current.type !== type)) await validateExecutionSelection(c, execution, current.type === "agent" ? current.execution : undefined);
+        },
+        () => {
+          check();
+          if (includesAgentInput) authorizeAgentEdit(c);
+        },
+      );
       return agentWriteResult(c.caller, task, includesAgentInput);
     }),
   );
   api.defineCapability(
     bindCapability(taskToolDescriptors.duplicate, async (c, i) => {
-      const task = await svc.duplicate(i.id, originOf(c.caller), async (current) => {
+      const task = await svc.duplicate(i.id, originOf(c.caller, c.session), async (current) => {
         if (current.type !== "agent") return;
         if (!isWorkbenchCaller(c.caller)) {
           authorizeAgentEdit(c);
@@ -1196,7 +1215,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       return svc.delete(i.id, systemDeletionOptions(c, taskToolDescriptors.delete.name, i));
     }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.setStatus, (_c, i) => svc.setStatus(i.id, i.status, i.expectedVersion, i.confirmEarlyCompletion)));
+  api.defineCapability(bindCapability(taskToolDescriptors.setStatus, (c, i) => svc.setStatus(i.id, i.status, i.expectedVersion, i.confirmEarlyCompletion, fence(c))));
   api.defineCapability(
     bindCapability(taskToolDescriptors.commentsAdd, (c, i) => {
       const internal = c.caller.startsWith("plugin:");

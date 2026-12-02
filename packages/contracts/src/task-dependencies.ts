@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { DateOnly, IsoTime } from "./kinds/common.js";
 
 export const TaskPrerequisiteIdsSchema = z.array(z.string().min(1)).transform((ids) => [...new Set(ids)].sort());
-export const TaskStartAtSchema = z.iso.datetime({ offset: true });
+export const TaskStartAtSchema = IsoTime;
 export const TaskReadinessSchema = z.enum(["ready", "waiting", "completed", "broken"]);
 export const TaskNextGroupSchema = z.enum(["overdue", "today", "week", "later", "none"]);
 export type TaskNextGroup = z.infer<typeof TaskNextGroupSchema>;
@@ -11,7 +12,7 @@ export const TaskDependencyProjectionSchema = z.object({
   readiness: TaskReadinessSchema,
   waitingReasons: z.array(z.string()),
   dependencyProblems: z.array(z.string()),
-  effectiveDue: z.string().nullable(),
+  effectiveDue: DateOnly.nullable(),
   effectiveDueSourceId: z.string().nullable(),
   unlocksCount: z.int().nonnegative(),
   chainProgress: z.object({ depth: z.int().positive(), total: z.int().positive(), ratio: z.number().min(0).max(1) }).nullable(),

@@ -498,12 +498,18 @@ describe("查询失效", () => {
   test("entity.changed(task) 刷新同 Vault 的任务、计划及扫描预览", async () => {
     const qc = new QueryClient();
     qc.setQueryData(queryKey("vault-a", "tasks.list"), []);
+    const graph = queryKey("vault-a", "tasks.dependencies.graph");
+    const receipt = queryKey("vault-a", "tasks.dispatch.read", { taskId: "task-1", dispatchId: "dispatch-1" });
+    qc.setQueryData(graph, { graphVersion: "old", edges: [] });
+    qc.setQueryData(receipt, { dispatchId: "dispatch-1" });
     qc.setQueryData(queryKey("vault-a", "automations.plans.list"), []);
     qc.setQueryData(queryKey("vault-a", "automations.preview"), []);
     qc.setQueryData(queryKey("vault-a", "notes.list"), []);
     qc.setQueryData(queryKey("vault-b", "tasks.list"), []);
     await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "task", id: "task-1", op: "updated" } });
     expect(qc.getQueryState(queryKey("vault-a", "tasks.list"))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(graph)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(receipt)?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("vault-a", "automations.plans.list"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("vault-a", "automations.preview"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("vault-a", "notes.list"))?.isInvalidated).toBe(false);

@@ -209,6 +209,80 @@ test("分类创建意图跨 Engine 重启重放，版本、权限与旧字段校
   expect(await call(engine, "tasks.folders.move", { id: child.folder.id, expectedVersion: moved.data.folder.version, parentId: null })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
 });
 
+test("无效的真实日历日期、时区和时刻在写入前被拒绝", async () => {
+  const engine = await start(tempVault(), true);
+  const { data: original } = await call<TaskDto>(engine, "tasks.create", { title: "检查日历", due: "2024-02-29" });
+  const file = path.join(engine.vault.root, original.path);
+  const bytes = readFileSync(file);
+  for (const patch of [{ due: "2026-99-99" }, { due: "2026-02-30" }, { startAt: "2026-02-30T12:00:00Z" }, { availableAt: "2026-12-02T12:00:00+08:99" }]) {
+    expect(await call(engine, "tasks.create", { title: "拒绝写入", ...patch })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call(engine, "tasks.update", { id: original.id, expectedVersion: original.version, patch })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  }
+  expect(readFileSync(file)).toEqual(bytes);
+  expect(await call(engine, "tasks.list", {})).toMatchObject({ ok: true, data: [{ id: original.id, version: original.version }] });
+});
+
+test("HTTP MCP 普通待办和依赖管理沿原意图重试，拒绝伪造来源、回执及执行目标", async () => {
+  const root = tempVault();
+  let engine = await start(root, true);
+  fixture.executor = executor();
+  await call(engine, "gateway.mcp.update", { enabled: true });
+  const credential = await issueMcpCredential(engine);
+  const openEntry = (recovery: string | null) => externalToolEntry("HTTP MCP", engine, credential, recovery);
+  let mcp = await openEntry(null);
+  const recovery = mcp.recovery!;
+  const input = { title: "MCP 人工待办" };
+  expect(await mcp.call("tasks.create", input)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+  for (const capability of ["tasks.create", "tasks.agent.create", "tasks.list", "tasks.setStatus", "tasks.dependencies.graph", "tasks.dependencies.add"]) {
+    expect(await call(engine, "gateway.update", { capability, exposed: true })).toMatchObject({ ok: true });
+  }
+  expect(await mcp.list()).toEqual(expect.arrayContaining(["tasks.list", "tasks.dependencies.graph", "tasks.dependencies.add"]));
+  for (const injected of [{ origin: { kind: "desktop" } }, { status: "completed" }, { receipt: { accepted: true } }]) {
+    expect(await mcp.call("tasks.create", { ...input, ...injected }, randomUUID())).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  }
+  expect(await mcp.call("tasks.create", { ...input, type: "agent" })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+  expect(await mcp.call("tasks.agent.create", { ...input, execution: { provider: "codex", spaceId: "unknown-space" } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  const {
+    data: [space],
+  } = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
+  expect(await mcp.call("tasks.agent.create", { ...input, execution: { spaceId: space!.id, target: { mode: "existing", sessionId: "fake-session" } } })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+  expect(await mcp.call("tasks.list", { category: "all" })).toEqual({ ok: true, data: [] });
+
+  const intentKey = randomUUID();
+  const first = await mcp.call<TaskDto>("tasks.create", input, intentKey);
+  expect(first).toMatchObject({ ok: true, opId: expect.any(String), data: { type: "human", status: "open", origin: { kind: "external", caller: "mcp" } } });
+  if (!first.ok) throw new Error(first.error.message);
+  expect(await mcp.call("tasks.create", input, intentKey)).toEqual(first);
+  expect(await mcp.call("tasks.create", { title: "同键不同内容" }, intentKey)).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
+  expect(await mcp.call("tasks.setStatus", { id: first.data.id, expectedVersion: first.data.version, status: "completed", completedAt: "2026-12-02T12:00:00Z" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+
+  const second = await call<TaskDto>(engine, "tasks.create", { title: "后续" });
+  const graph = await mcp.call<{ graphVersion: string }>("tasks.dependencies.graph", {});
+  if (!graph.ok) throw new Error(graph.error.message);
+  const edge = { beforeId: first.data.id, afterId: second.data.id, expectedGraphVersion: graph.data.graphVersion };
+  const relationKey = randomUUID();
+  const added = await mcp.call("tasks.dependencies.add", edge, relationKey);
+  expect(added).toMatchObject({ ok: true, data: { changed: true } });
+  expect(await mcp.call("tasks.dependencies.add", edge, relationKey)).toEqual(added);
+  await stop(engine);
+  engine = await start(root);
+  mcp = await openEntry(recovery);
+  expect(await mcp.call("tasks.create", input, intentKey)).toEqual(first);
+  expect(await mcp.call("tasks.dependencies.add", edge, relationKey)).toEqual(added);
+  expect(await mcp.call("tasks.list", { category: "all", folderId: null })).toMatchObject({
+    ok: true,
+    data: expect.arrayContaining([
+      expect.objectContaining({ id: first.data.id, dependentIds: [second.data.id], graphVersion: expect.any(String), unlocksCount: 1 }),
+      expect.objectContaining({ id: second.data.id, prerequisiteIds: [first.data.id], readiness: "waiting" }),
+    ]),
+  });
+  expect(readdirSync(path.join(root, "Tasks"))).toHaveLength(2);
+  await stop(engine);
+  engine = await start(root, false, true);
+  expect(await call(engine, "tasks.create", input, engine.cliToken, randomUUID(), intentKey)).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+  expect(readdirSync(path.join(root, "Tasks"))).toHaveLength(2);
+});
+
 test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP 入口生效", async () => {
   const root = tempVault();
   let engine = await start(root, true);
@@ -1049,15 +1123,15 @@ test("命令行分别授权 Agent 任务创建与派遣，不能替换工作区�
   expect(await call(engine, "tasks.agent.create", { ...input, execution: { ...input.execution, spaceId: "伪造工作区" } }, token)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   const task = await call<TaskDto>(engine, "tasks.agent.create", input, token);
   expect(task).toMatchObject({ ok: true, data: { type: "agent", origin: { kind: "external", caller: "cli" }, body: "" } });
-  const generic = await call<TaskDto>(engine, "tasks.create", { ...input, type: "agent" }, token);
-  expect(generic).toMatchObject({ ok: true, data: { type: "agent", body: "" } });
-  expect(await call(engine, "tasks.read", { id: generic.data.id })).toMatchObject({ ok: true, data: { body: input.body } });
+  expect(await call(engine, "tasks.create", { ...input, type: "agent" }, token)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+  expect(await call(engine, "tasks.read", { id: task.data.id })).toMatchObject({ ok: true, data: { body: input.body } });
   for (const capability of ["tasks.update", "tasks.duplicate"]) expect(await call(engine, "gateway.update", { capability, exposed: true })).toMatchObject({ ok: true });
-  const update = { id: generic.data.id, expectedVersion: generic.data.version, patch: { execution: { ...input.execution, spaceId: "未知 Space" } } };
+  const update = { id: task.data.id, expectedVersion: task.data.version, patch: { execution: { ...input.execution, spaceId: "未知 Space" } } };
   expect(await call(engine, "tasks.update", update, token)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  expect(await call(engine, "tasks.update", { ...update, patch: { body: "已编辑 Agent 任务" } }, token)).toMatchObject({ ok: true, data: { body: "" } });
-  expect(await call(engine, "tasks.duplicate", { id: generic.data.id }, token)).toMatchObject({ ok: true, data: { type: "agent", body: "" } });
-  const attempt = intent(task.data);
+  const patched = await call<TaskDto>(engine, "tasks.update", { ...update, patch: { body: "已编辑 Agent 任务" } }, token);
+  expect(patched).toMatchObject({ ok: true, data: { body: "" } });
+  expect(await call(engine, "tasks.duplicate", { id: task.data.id }, token)).toMatchObject({ ok: true, data: { type: "agent", body: "" } });
+  const attempt = intent(patched.data);
   expect(await call(engine, "tasks.dispatch", attempt, token)).toMatchObject(denied);
   expect(await call(engine, "gateway.update", { capability: "tasks.dispatch", exposed: true })).toMatchObject({ ok: true });
   expect(await call(engine, "tasks.dispatch", { ...attempt, allowEarly: true }, token)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
@@ -1206,13 +1280,17 @@ test("持久验收原回执后才 ACK，重开补送原评论一次且不重新�
 test("UX06 / TW8 转换保留原捕获身份，待回答问题通过原运行投影", async () => {
   const engine = await start(tempVault(), true);
   const title = "待处理源任务";
+  const {
+    data: { folder },
+  } = await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { name: "收件任务", parentId: null });
   const { data: capture } = await call<{ id: string; version: string }>(engine, "inbox.capture", { title });
-  const conversion = { id: capture.id, expectedVersion: capture.version, target: "task", fields: { title } };
+  const conversion = { id: capture.id, expectedVersion: capture.version, target: "task", fields: { title, folderId: folder.id } };
   const { data: processed } = await call<{ result: { kind: string; id: string } }>(engine, "inbox.convert", conversion);
   expect(processed).toMatchObject({ id: capture.id, status: "processed", result: { kind: "task", id: expect.any(String) } });
   expect(await call(engine, "inbox.convert", conversion)).toMatchObject({ ok: true, data: { result: processed.result } });
   const { data: sourceTask } = await call<TaskDto>(engine, "tasks.read", { id: processed.result.id });
-  expect(sourceTask).toMatchObject({ status: "open", origin: { kind: "inbox", captureId: capture.id } });
+  expect(sourceTask).toMatchObject({ type: "human", status: "open", folderId: folder.id, origin: { kind: "inbox", captureId: capture.id } });
+  expect(await call(engine, "tasks.list", { folderId: folder.id })).toMatchObject({ ok: true, data: [{ id: sourceTask.id }] });
   expect(await call(engine, "tasks.create", { title, inboxCaptureId: capture.id })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
   const {
     data: [space],

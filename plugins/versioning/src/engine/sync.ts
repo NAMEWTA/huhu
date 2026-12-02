@@ -132,6 +132,12 @@ export interface KnowledgeSyncPolicy {
   assertCurrent(): void;
 }
 
+export interface SyncTreeValidation {
+  matches(path: string): boolean;
+  withWrite<T>(write: () => Promise<T>): Promise<T>;
+  validate(files: readonly { path: string; read: () => Promise<Uint8Array> }[]): Promise<{ paths: string[]; reason: string } | undefined>;
+}
+
 /** 远端同步：纳入范围只含指定文件；冲突时回退合并并报告，不留下半合并状态。 */
 export class VaultSync {
   private git: GitRunner;
@@ -150,6 +156,7 @@ export class VaultSync {
     snapshots?: SafeGitSnapshots,
     private readonly planConfig?: () => AutoSyncConfig,
     private readonly knowledgeSync?: () => KnowledgeSyncPolicy,
+    private readonly candidateValidation?: SyncTreeValidation,
   ) {
     // 文件名里的 * ? [ 不是通配符：否则排除的 xsecret.md 会被纳入文件 `x*` 的 pathspec 一并加入
     this.git = new GitRunner({ workTree: root, env: { GIT_LITERAL_PATHSPECS: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
@@ -164,6 +171,9 @@ export class VaultSync {
         if (differentSafePaths(ours, theirs).length) await this.safeGit.validate(expected);
         await this.verifyMergedSafe(tree, expected, ours);
         await this.verifyIncomingKnowledge(tree, localParent, this.knowledgeSync?.());
+        const issue = await this.validateCandidate(await gitTree(this.git, tree));
+        if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
+        await this.assertCandidateWorktree(tree, localParent);
       },
     });
   }
@@ -707,6 +717,43 @@ export class VaultSync {
     }
   }
 
+  private validateCandidate(tree: Awaited<ReturnType<typeof gitTree>>) {
+    const validator = this.candidateValidation;
+    if (!validator) return;
+    const files = [...tree].flatMap(([path, { mode, oid }]) => ((mode === "100644" || mode === "100755") && validator.matches(path) ? [{ path, read: () => this.git.runBuffer(["cat-file", "blob", oid]) }] : []));
+    return validator.validate(files);
+  }
+
+  private async assertCandidateWorktree(tree: string, localHead: string | null): Promise<void> {
+    const validator = this.candidateValidation;
+    if (!validator) return;
+    if (localHead) {
+      const { stdout } = await this.git.run(["diff", "--name-only", "--no-renames", "-z", localHead, tree, "--"]);
+      if (!stdout.split("\0").some(validator.matches)) return;
+    }
+    if ((await this.changedPaths()).some(validator.matches)) throw errors.invalidInput("本地任务图有尚未提交的改动，请保存 Git 版本后重试同步");
+  }
+
+  private withCandidateWrite<T>(write: () => Promise<T>): Promise<T> {
+    return this.candidateValidation ? this.candidateValidation.withWrite(write) : write();
+  }
+
+  private async verifyIncomingCandidate(tree: string, localHead: string | null, remoteHead: string, remoteRef: string, base: string | null): Promise<void> {
+    const validator = this.candidateValidation;
+    if (!validator) return;
+    const candidate = await gitTree(this.git, tree);
+    const issue = await this.validateCandidate(candidate);
+    if (!issue) return;
+    if (!localHead) throw new HuhuError("GIT_CONFLICT", issue.reason, { details: { files: issue.paths } });
+    const [parent, local, remote] = await Promise.all([gitTree(this.git, base), gitTree(this.git, localHead), gitTree(this.git, remoteHead)]);
+    // Include removed task files so an orphan can be resolved by restoring its prerequisite.
+    const removed = [...parent.keys()].filter((path) => !candidate.has(path) && (local.has(path) || remote.has(path)) && validator.matches(path));
+    const paths = [...new Set([...issue.paths, ...removed])];
+    const files = paths.map((path) => ({ path, base: parent.get(path) ?? null, ours: local.get(path) ?? null, theirs: remote.get(path) ?? null, wholeReason: issue.reason }));
+    const session = await this.cf.record(localHead, remoteHead, remoteRef, files);
+    throw new HuhuError("GIT_CONFLICT", issue.reason, { details: { files: paths, sessionId: session.id } });
+  }
+
   private async mergeRemote(remoteRef: string, remoteHead: string, policy: KnowledgeSyncPolicy | undefined): Promise<boolean> {
     const localHead = await this.head();
     if (localHead && (await this.git.run(["merge-base", "--is-ancestor", remoteHead, localHead], { okCodes: [1] })).code === 0) return false;
@@ -743,9 +790,11 @@ export class VaultSync {
       if (merge) {
         await this.verifyMergedSafe(merge.tree, expected, ours);
         await this.verifyIncomingKnowledge(merge.tree, localHead, policy);
-        if (changed.length || (policy && !fastForward)) verifiedTree = merge.tree;
-      } else if (ours.size || theirs.size || (policy && !fastForward)) throw errors.invalidInput("无法核对受管内容的 Git 合并结果");
+        if (changed.length || ((policy || this.candidateValidation) && !fastForward)) verifiedTree = merge.tree;
+      } else if (ours.size || theirs.size || ((policy || this.candidateValidation) && !fastForward)) throw errors.invalidInput("无法核对受管内容的 Git 合并结果");
     }
+    await this.verifyIncomingCandidate(verifiedTree ?? remoteHead, localHead, remoteHead, remoteRef, base);
+    await this.assertCandidateWorktree(verifiedTree ?? remoteHead, localHead);
     if ((await this.head()) !== localHead || (await this.head("MERGE_HEAD"))) throw errors.invalidInput("本地 Git 状态已变化，请处理当前操作后重试");
     policy?.assertCurrent();
     if (localHead && verifiedTree) {
@@ -753,7 +802,7 @@ export class VaultSync {
       return true;
     }
     try {
-      await this.git.run(["-c", `user.name=${this.identity.name}`, "-c", `user.email=${this.identity.email}`, "merge", "--no-edit", "--no-overwrite-ignore", ...(safeFastForward ? ["--ff-only"] : []), remoteHead]);
+      await this.git.run(["-c", `user.name=${this.identity.name}`, "-c", `user.email=${this.identity.email}`, "merge", "--no-edit", "--no-overwrite-ignore", ...(fastForward ? ["--ff-only"] : []), remoteHead]);
       return true;
     } catch {
       const files = (await this.git.run(["diff", "--name-only", "--diff-filter=U", "-z"]).catch(() => ({ stdout: "" }))).stdout.split("\0").filter(Boolean);
@@ -810,18 +859,22 @@ export class VaultSync {
       }
       const auth = fixedAuth === undefined ? (preparedAuth ?? (await this.networkAuth(stored))) : fixedAuth;
       const policy = this.knowledgeSync?.();
-      const candidate = mode === "pull" ? null : await this.safeGit.withLock(() => this.commitIncluded("HUHU 同步", c.exclude, policy));
+      const candidate = mode === "pull" ? null : await this.withCandidateWrite(() => this.safeGit.withLock(() => this.commitIncluded("HUHU 同步", c.exclude, policy)));
       await this.network(c, auth, signal, undefined, Boolean(expected));
       const remoteRef = `refs/remotes/origin/${c.branch}`;
       const upstream = await this.head(remoteRef);
       if (signal.aborted) throw gitCancelled();
       if (candidate && (await this.head()) !== candidate.head) throw errors.invalidInput("本地 Git 提交已变化，请重新同步");
       if (!candidate && expected && (await this.head()) !== expected.head) throw errors.versionConflict("Git HEAD");
-      const pulled = mode !== "push" && upstream !== null && (await this.safeGit.withLock(() => this.mergeRemote(remoteRef, upstream, policy)));
+      const pulled = mode !== "push" && upstream !== null && (await this.withCandidateWrite(() => this.safeGit.withLock(() => this.mergeRemote(remoteRef, upstream, policy))));
       let pushed = false;
       if (candidate) {
         const source = pulled ? await this.head() : candidate.head;
         if (!source) throw errors.invalidInput("没有可推送的 Git 提交");
+        if (this.candidateValidation) {
+          const issue = await this.validateCandidate(await gitTree(this.git, source));
+          if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
+        }
         // Only subtract history known to be at the destination of the push.
         const fetchUrl = (await this.git.run(["remote", "get-url", "origin"])).stdout;
         const pushUrl = (await this.git.run(["remote", "get-url", "--push", "--all", "origin"])).stdout;
@@ -890,7 +943,7 @@ export class VaultSync {
         }
       }
       check?.();
-      const commit = await this.safeGit.withLock(() => this.cf.resolve(sessionId, resolutions));
+      const commit = await this.withCandidateWrite(() => this.safeGit.withLock(() => this.cf.resolve(sessionId, resolutions)));
       this._status = { name: "idle", detail: "" };
       if (this.config().mode !== "full") return { commit, pushed: false };
       try {

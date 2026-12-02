@@ -9,6 +9,15 @@ import { TaskRecovery, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
 
 const graphWrites = new WriteQueue();
 
+export function taskGraphKey(root: string): string {
+  const key = realpathSync(root);
+  return process.platform === "win32" ? key.toLowerCase() : key;
+}
+
+export function withTaskGraphWrite<T>(key: string, write: () => Promise<T>): Promise<T> {
+  return graphWrites.run(key, write);
+}
+
 function node(entity: Entity): TaskGraphNode {
   const { data, id, readOnly, body } = entity;
   const prerequisites = TaskPrerequisiteIdsSchema.safeParse(data["prerequisiteIds"] ?? []);
@@ -39,12 +48,11 @@ export class TaskDependencies {
     private readonly zone: () => string,
     private readonly recovery: TaskRecovery,
   ) {
-    const key = realpathSync(root);
-    this.key = process.platform === "win32" ? key.toLowerCase() : key;
+    this.key = taskGraphKey(root);
   }
 
   withWrite<T>(write: () => Promise<T>): Promise<T> {
-    return graphWrites.run(this.key, write);
+    return withTaskGraphWrite(this.key, write);
   }
 
   drainWrites() {

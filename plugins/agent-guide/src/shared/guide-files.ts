@@ -79,11 +79,14 @@ metadata:
 
 \`huhu tasks list --category next --json\` 列出当前可做项及其有效截止。其它范围为 \`all\`、\`today\`（自身截止是今天）和 \`completed\`。
 
-创建时可用 \`--prerequisite <id>\` 和 \`--start-at <instant>\`。关系通过 \`tasks.dependencies.graph\` 取图版本，再调用 \`tasks.dependencies.add\` 或 \`tasks.dependencies.remove\`，参数为 \`beforeId\`、\`afterId\`、\`expectedGraphVersion\`。等待中的任务需用户明确同意后才可提前完成。
+\`huhu tasks create --title <标题>\` 创建未完成的人工待办。可重复指定 \`--prerequisite <id>\`，用 \`--start-at <iso>\` 指定含时区偏移或 Z 的最早可做时间。创建可派发任务须使用获授权的 \`tasks.agent.create\` 并提供可用执行目标。创建来源由网关记录。
+
+关系通过 \`tasks.dependencies.graph\` 取图版本，再调用 \`tasks.dependencies.add\` 或 \`tasks.dependencies.remove\`，参数为 \`beforeId\`、\`afterId\`、\`expectedGraphVersion\`。用 \`huhu tasks status <id> completed\` 完成，用 \`huhu tasks status <id> open\` 重开。等待中的任务需用户明确同意后才加 \`--confirm-early-completion\`。
 
 有权限时用 \`huhu call tasks.folders.list --input-json '{}' --json\` 获取分类 ID。
-查询时可用 \`--folder-id <id>\` 选择分类，加 \`--include-descendants\` 纳入子分类。用 \`--root\` 只看根目录。
-用 \`huhu tasks create --title <标题> --folder-id <id>\` 归入已有分类。分类路径可用 \`--query\` 搜索。
+创建或查询时用 \`--folder <folderId|root>\` 选择已有分类或根目录。查询可用 \`--include-descendants\` 纳入所选分类的子孙，或用 \`--query\` 搜索分类路径。通过 MCP 查询时用 \`folderId: null\` 表示根目录，通过 Inbox 转任务时用 \`fields.folderId\` 归类。
+
+创建和状态写入可用 \`--intent-key <key>\` 保留同一意图，状态写入同时固定 \`--expected-version\` 为第一次读取的任务版本。MCP 中支持持久意图的工具会在目录标明 \`huhu.dev/intent-key\`，调用时把键放在 \`_meta\`，重试须沿用原参数及同一个键。HTTP MCP 的持久回执归原会话身份，断线后使用会话恢复入口查原回执。
 
 \`huhu inbox capture --title "想法" --json\`
 
@@ -168,6 +171,8 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 连接失败先检查服务状态与传输配置；能力缺失先重新获取目录。超时后核对操作回执，不重复执行结果未知的写操作。
 
 ### 查询同一任务和原操作
+
+用 \`tasks_list\` 的 \`category\` 查询 \`all\`、\`next\`、\`today\` 或 \`completed\`。省略 \`folderId\` 查全树，传 \`null\` 选择根目录，可加 \`includeDescendants\` 纳入子分类。用 \`tasks_create\` 新建人工待办，可提供 \`folderId\`、\`prerequisiteIds\` 和 \`startAt\`。依赖增删先通过 \`tasks_dependencies_graph\` 读取 \`graphVersion\`，再把它作为 \`expectedGraphVersion\` 交给 \`tasks_dependencies_add\` 或 \`tasks_dependencies_remove\`。
 
 例如在 \`tools/list\` 确认开放后，用 \`tasks_read\` 读取任务，再用 \`tasks_questions_list\` 查看原请求。参见 [CLI 手册的任务章节](cli.md#任务派遣与投递)，沿用同一 Vault 的任务、运行、请求和结果身份。
 

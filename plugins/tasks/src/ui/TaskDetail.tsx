@@ -22,6 +22,23 @@ interface Space {
 
 const fmt = (v: string | null, zone?: string): string => (v ? new Date(v).toLocaleString(undefined, zone ? { timeZone: zone } : {}) : t.detail.none);
 
+function creationSource(origin: TaskDto["origin"]): string {
+  switch (origin.kind) {
+    case "desktop":
+      return "工作台";
+    case "inbox":
+      return "收件箱";
+    case "automation":
+      return "自动化";
+    case "session":
+      return "Agent 会话";
+    case "plugin":
+      return `插件（${origin.id}）`;
+    case "external":
+      return `外部 ${origin.caller.toUpperCase()}`;
+  }
+}
+
 /**
  * 任务详情（Issue 式）：标题、类型、状态、标签 → 不可派发原因 / 文件问题 → `<task>` 渲染 → 引用列表（带失效标记）→ 评论时间线 → 运行记录 → 底部评论输入框（支持 `@` 补全）。
  * 列表、看板、详情读的是同一份数据。
@@ -169,12 +186,10 @@ export function TaskDetail({
             <dt>{t.detail.execution}</dt>
             <dd>{agent ? t.detail.targetAgent(space ? `${space.name} · ${space.root}` : (agent.spaceId ?? t.detail.none), agent.provider ?? t.detail.none) : t.manual}</dd>
           </div>
-          {task.origin.kind === "inbox" ? (
-            <div>
-              <dt>任务来源</dt>
-              <dd>收件箱</dd>
-            </div>
-          ) : null}
+          <div>
+            <dt>创建来源</dt>
+            <dd data-testid="task-creation-source">{creationSource(task.origin)}</dd>
+          </div>
           <div>
             <dt>{t.detail.folder}</dt>
             <dd>

@@ -1,4 +1,6 @@
 // NextTodo folder-look.tsx, folder-color.ts and color.ts at 6d9f93169e39d186b02be752bd1e374c4bd7dcb7.
+export const DEFAULT_FOLDER_COLOR = "#2071f3";
+
 export const FOLDER_COLORS = [
   ["red", "红", "#f52027"],
   ["orange", "橙", "#fb7c05"],
@@ -8,7 +10,7 @@ export const FOLDER_COLORS = [
   ["green", "绿", "#05b047"],
   ["teal", "青绿", "#0eb09e"],
   ["cyan", "青", "#03b5e4"],
-  ["blue", "蓝", "#2071f3"],
+  ["blue", "蓝", DEFAULT_FOLDER_COLOR],
   ["indigo", "靛蓝", "#5e44e6"],
   ["purple", "紫", "#a23de4"],
   ["pink", "粉", "#f43d99"],

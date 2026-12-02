@@ -100,6 +100,7 @@ export class SyncConflicts {
 
   private async analyze(f: ConflictFile): Promise<Analysis> {
     if (isSafePath(f.path)) return { kind: "whole", reason: "保险箱资料属于整代冲突，需在同步前保全同一侧的完整版本" };
+    if (f.wholeReason) return { kind: "whole", reason: f.wholeReason };
     if (!f.base || !f.ours || !f.theirs) return { kind: "whole", reason: !f.ours || !f.theirs ? "一方删除了该文件" : "双方各自新增了该文件" };
     if (f.base.mode !== f.ours.mode || f.ours.mode !== f.theirs.mode) return { kind: "whole", reason: "文件类型或权限发生了变化" };
     if (f.ours.mode !== "100644" && f.ours.mode !== "100755") return { kind: "whole", reason: "符号链接或子模块" };
@@ -181,9 +182,10 @@ export class SyncConflicts {
       throw stale();
     }
     const mt = await this.git.run(["merge-tree", "--write-tree", "--name-only", "-z", s.localHead, s.remoteHead], { okCodes: [1] }).catch(() => null);
-    const now = mt && mt.code === 1 ? parseConflictNames(mt.stdout) : null;
+    const semantic = s.files.every((f) => f.wholeReason);
+    const now = mt?.code === 1 ? parseConflictNames(mt.stdout) : null;
     const want = s.files.map((f) => f.path).sort((a, b) => a.localeCompare(b));
-    if (!mt || !now || now.length !== want.length || now.some((n, i) => n !== want[i])) {
+    if (!mt || (semantic ? mt.code !== 0 : !now || now.length !== want.length || now.some((n, i) => n !== want[i]))) {
       clearSession(this.root);
       throw stale();
     }

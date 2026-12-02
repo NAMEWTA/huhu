@@ -658,6 +658,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         safeSnapshots: safe.safeGitSnapshots(api.vault.files),
         managedHistory: notes.managedKnowledgeHistory(knowledgeWriter),
         knowledgeSync: notes.knowledgeSyncPolicy(vault.files, knowledgeWriter, () => plugins.isEnabled("notes")),
+        candidateValidation: tasks.taskSyncValidation(vault.root),
         notifyHistoryFailure: (id, title) => {
           notifications.create({ title, module: "versioning", body: "请检查本机 Git 和存储。保留的版本会自动重试，也可重新启用「版本与同步」后重试。" }, id);
         },
@@ -691,6 +692,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     registry,
     knowledgeAccess,
     audit: gatewayAudit,
+    readOnly: vault.files.readOnly,
     idempotency: new IdempotencyStore(path.join(runtime, "idempotency.ndjson")),
     ...(!vault.files.readOnly &&
       rootIdentity && {

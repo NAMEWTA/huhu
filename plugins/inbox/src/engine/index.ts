@@ -63,7 +63,7 @@ export const inboxCapabilityDescriptors = {
   convert: descriptor({
     name: "inbox.convert",
     title: "转换收件项",
-    description: "转换收件项。",
+    description: "将收件项转换为任务、笔记或档案。转换为任务时可在 fields 中提供 folderId，重交同一转换返回原任务 ID。",
     ...publicTool,
     scope: "write",
     ...durableExternal,

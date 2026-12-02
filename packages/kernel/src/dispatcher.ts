@@ -34,6 +34,7 @@ export interface DispatcherDeps {
   /** 插件来源：内置插件与第三方插件的授权规则不同（见 permissionsAllow）。 */
   pluginOrigin(pluginId: string): "builtin" | "external";
   idempotency: IdempotencyStore;
+  readOnly?: boolean;
   operations?: { ledger: OperationReceipts; vaultInstance: string };
   knowledgeAccess?: KnowledgeAccessGate;
   audit: GatewayAudit;
@@ -239,7 +240,7 @@ export class Dispatcher {
     mode: "ordinary" | "command" | "step" = "ordinary",
   ): Promise<CapabilityResult<unknown>> {
     const ledger = this.d.operations?.ledger;
-    if (!ledger) return this.fail(errors.invalidInput("此能力需要可写的持久操作记录"));
+    if (!ledger) return this.fail(this.d.readOnly ? errors.readOnlyVault() : errors.invalidInput("此能力需要可写的持久操作记录"));
     if (signal.aborted) return this.cancelled();
     try {
       const { entry, mismatch, fresh } = ledger.claim(claim.owner, claim.capability, claim.key, claim.input, undefined, claim.knowledge);

@@ -2,7 +2,7 @@ import type { TaskFolderTree, TaskFolderWriteResult } from "@huhu/contracts";
 import { Banner, Button, Field, FormDialog, Select } from "@huhu/ui";
 import { createRequestId, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { FOLDER_COLORS, FOLDER_ICONS } from "../shared/folder-look.js";
+import { DEFAULT_FOLDER_COLOR, FOLDER_COLORS, FOLDER_ICONS } from "../shared/folder-look.js";
 import { folderScope } from "../shared/folders.js";
 
 type Folder = TaskFolderTree["folders"][number];
@@ -100,7 +100,7 @@ export function TaskFolderEditor({ edit, tree, onClose, onSaved }: { edit: Folde
               </Field>
               {color === "custom" ? (
                 <Field label="自定义颜色" htmlFor={customColorId}>
-                  <input id={customColorId} name="customColor" defaultValue={folder?.color?.startsWith("#") ? folder.color : "#2071f3"} required />
+                  <input id={customColorId} name="customColor" defaultValue={folder?.color?.startsWith("#") ? folder.color : DEFAULT_FOLDER_COLOR} required />
                 </Field>
               ) : null}
               <Field label="图标" htmlFor={iconId}>

@@ -443,6 +443,7 @@ export class TasksService {
     baseInputHash?: string,
     baseEditHash?: string,
     authorize?: (current: TaskDto, type: TaskDto["type"], execution: TaskDto["execution"]) => void | Promise<void>,
+    beforeCommit?: () => void,
   ): Promise<TaskDto> {
     const write = () =>
       this.withRetriedTaskWrite(id, async () => {
@@ -480,7 +481,7 @@ export class TasksService {
         const nextBody = body === undefined ? cur.body : (parseTaskBody(body).task ?? "");
         const inputDidChange = taskInputHash(nextBody, nextExec) !== cur.inputHash;
         if (inputDidChange) changes["inputRevision"] = cur.inputRevision + 1;
-        const e = await this.d.repo.patch("task", id, changes, cur.version, body);
+        const e = await this.d.repo.patch("task", id, changes, cur.version, body, beforeCommit);
         const dto = this.project(e);
         this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
         if (inputDidChange) this.d.publish("task.inputChanged", { taskId: id, inputRevision: dto.inputRevision, inputHash: dto.inputHash });
@@ -504,7 +505,7 @@ export class TasksService {
   }
 
   /** 完成或重开任务。派发占用只决定重开是否创建新的执行意图。 */
-  async setStatus(id: string, status: TaskStatus, expectedVersion: string, confirmEarlyCompletion = false): Promise<TaskDto> {
+  async setStatus(id: string, status: TaskStatus, expectedVersion: string, confirmEarlyCompletion = false, beforeCommit?: () => void): Promise<TaskDto> {
     return this.dependencies.withWrite(() =>
       this.withTaskWrite(id, async () => {
         this.d.files.assertWritable();
@@ -520,7 +521,7 @@ export class TasksService {
           throw new HuhuError("INVALID_INPUT", reasons.join("；"), { details: { reason: "early_completion_required", reasons } });
         }
         const { changes, body, bump } = this.statusEdit(entity, cur, status);
-        const e = await this.d.repo.patch("task", id, changes, expectedVersion, body);
+        const e = await this.d.repo.patch("task", id, changes, expectedVersion, body, beforeCommit);
         const dto = this.project(e);
         this.publishStatus(cur, status, bump);
         return dto;

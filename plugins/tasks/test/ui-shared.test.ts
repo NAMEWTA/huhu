@@ -1,8 +1,14 @@
 import type { TaskDto } from "@huhu/contracts";
 import { describe, expect, test } from "vitest";
 import { groupByDue, monthGrid, shiftMonth } from "../src/shared/calendar.js";
+import { DEFAULT_FOLDER_COLOR, folderColorHex, parseFolderHex } from "../src/shared/folder-look.js";
 import { buildCandidates, scorePath, searchCandidates } from "../src/shared/references.js";
 import { matchesQuery } from "../src/shared/search.js";
+
+test("自定义分类色的默认值与蓝色预设一致，且可直接保存", () => {
+  expect(DEFAULT_FOLDER_COLOR).toBe(folderColorHex("blue"));
+  expect(parseFolderHex(DEFAULT_FOLDER_COLOR)).toBe(DEFAULT_FOLDER_COLOR);
+});
 
 describe("月历", () => {
   test("2026-11：周一起、6 行 7 列，11 月 1 日是周日所以排在第一行末尾", () => {

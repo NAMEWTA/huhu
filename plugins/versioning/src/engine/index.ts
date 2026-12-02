@@ -11,7 +11,7 @@ import { PendingHistory } from "./pending-history.js";
 import { allowToolPath, assertToolPath, VaultGit, type RepositoryBaseline } from "./repo.js";
 import { GitRemoteCredentials, httpTarget, type GitAuthSummary, type GitCredentialHost } from "./remote-auth.js";
 import type { SafeGitSnapshots } from "./safe-git.js";
-import { VaultSync, type KnowledgeSyncPolicy } from "./sync.js";
+import { VaultSync, type KnowledgeSyncPolicy, type SyncTreeValidation } from "./sync.js";
 import { GitSyncPlans, gitPlanMode } from "./sync-plans.js";
 
 export { versioningCapabilityDescriptors } from "./descriptors.js";
@@ -27,6 +27,7 @@ export interface VersioningOptions {
   credentialHost?: GitCredentialHost;
   safeSnapshots?: SafeGitSnapshots;
   knowledgeSync?: () => KnowledgeSyncPolicy;
+  candidateValidation?: SyncTreeValidation;
   notifyHistoryFailure?: (id: string, title: string) => void;
   /** 恢复任务文件后通知 automations：该输入不应被重复处理（缺省时从 `automations` 服务取）。 */
   holdRestoredInput?: (taskId: string, inputHash: string) => void;
@@ -248,6 +249,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     opts.safeSnapshots,
     () => plans.config(),
     opts.knowledgeSync,
+    opts.candidateValidation,
   );
   let publishStatus = () => {};
   const auto = new AutoSync({

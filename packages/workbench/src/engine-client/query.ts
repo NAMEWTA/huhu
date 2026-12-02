@@ -188,7 +188,7 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
       prefixes.push(...PERIODIC_SOURCE_CAPS[p["sourcePlugin"]]!);
     }
   } else if (e.type === "vault.dirChanged") prefixes.push("vault.", "notes.", "ledger.references.");
-  else if (e.type === "task.statusChanged" || e.type === "task.inputChanged") prefixes.push("tasks.");
+  else if (e.type === "task.statusChanged" || e.type === "task.inputChanged") prefixes.push(...ENTITY_CAPS.task!);
   else if (e.type === "vault.fileChanged") prefixes.push("vault.", "notes.", "tasks.", "automations.", "archives.", "ledger.references.");
   else if (e.type === "plugin.stateChanged") {
     prefixes.push("plugins.", "capabilities.");

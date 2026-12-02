@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { TaskOrigin, TaskWritable } from "@huhu/contracts";
-import { OperationLog, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
+import { newId, TaskDtoSchema, type TaskOrigin, type TaskWritable } from "@huhu/contracts";
+import { OperationLog, patchFrontmatter, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TaskFolders } from "../src/engine/folders.js";
 import { agentDispatchBlocker, TasksService, type TasksDeps } from "../src/engine/service.js";
@@ -42,6 +42,71 @@ const agentExec = { spaceId: "space-1", provider: "codex", model: null, effort: 
 const w = (over: Partial<TaskWritable> = {}): TaskWritable => ({ title: "A", type: "human", body: "", tags: [], due: null, folderId: null, prerequisiteIds: [], execution: null, ...over });
 
 describe("TasksService（schema 3）", () => {
+  test("只改任务分类时保留自定义物理文件名及原双链", async () => {
+    const { svc, root } = setup();
+    const task = await svc.create(w({ title: "归档材料" }), desktop);
+    const folder = (await svc.folders.create({ name: "工作", parentId: null })).folder;
+    const customPath = "Tasks/用户起的文件名.md";
+    renameSync(path.join(root, task.path), path.join(root, customPath));
+    const link = await svc.create(w({ title: "引用原任务", body: `[[${customPath}]]` }), desktop);
+
+    const changed = await svc.update(task.id, task.version, { folderId: folder.id, title: task.title });
+    expect(changed).toMatchObject({ path: customPath, folderId: folder.id, inputRevision: task.inputRevision });
+    expect(existsSync(path.join(root, task.path))).toBe(false);
+    expect(svc.read(link.id).references).toMatchObject([{ path: customPath, exists: true }]);
+  });
+
+  test.each([
+    { due: "2026-99-99" },
+    { due: "2026-02-30" },
+    { status: "completed", completedAt: "2026-99-99T12:00" },
+    { status: "completed", completedAt: "2026-02-30T12:00:00Z" },
+    { startAt: "2026-02-30T12:00:00+08:00" },
+    { availableAt: "2026-12-02T25:00:00Z" },
+  ])("无效日期或时刻 %j 进入文件问题并保留原字节", async (patch) => {
+    const { svc, root, repo } = setup();
+    const task = await svc.create(w({ due: "2024-02-29", startAt: "2026-12-02T12:00:00+08:00" }), desktop);
+    expect(TaskDtoSchema.parse(task).due).toBe("2024-02-29");
+    expect(TaskDtoSchema.safeParse({ ...task, ...patch }).success).toBe(false);
+    const file = path.join(root, task.path);
+    const invalid = Buffer.from(patchFrontmatter(readFileSync(file, "utf8"), patch));
+    writeFileSync(file, invalid);
+    expect(svc.list()).toEqual([]);
+    expect(repo.problemList()).toMatchObject([{ path: task.path, code: "INVALID_SCHEMA" }]);
+    expect(readFileSync(file)).toEqual(invalid);
+  });
+
+  test("schema 3 拒绝已退役的 reminders，保留用户原文件", async () => {
+    const { svc, root, repo } = setup();
+    const task = await svc.create(w(), desktop);
+    const file = path.join(root, task.path);
+    const retired = Buffer.from(patchFrontmatter(readFileSync(file, "utf8"), { reminders: [] }));
+    writeFileSync(file, retired);
+    expect(svc.list()).toEqual([]);
+    expect(repo.problemList()).toMatchObject([{ path: task.path, code: "INVALID_SCHEMA", message: expect.stringContaining("reminders") }]);
+    expect(readFileSync(file)).toEqual(retired);
+  });
+
+  test("YAML timestamp 标签无法把无效截止日期归一成有效日期", async () => {
+    const { svc, root, repo } = setup();
+    const task = await svc.create(w(), desktop);
+    const file = path.join(root, task.path);
+    const invalid = readFileSync(file, "utf8").replace(/^due: null$/m, "due: !!timestamp 2026-02-30");
+    writeFileSync(file, invalid);
+    expect(svc.list()).toEqual([]);
+    expect(repo.problemList()).toMatchObject([{ path: task.path, code: "INVALID_SCHEMA" }]);
+    expect(readFileSync(file, "utf8")).toBe(invalid);
+  });
+
+  test("规则模板重交同一发生只创建一项任务并发布一次创建事件", async () => {
+    const { svc, events } = setup();
+    const template = { taskId: newId("task"), ruleId: "rule-1", occurrenceId: "occ-1", title: "规则待办", body: "正文", execution: null };
+    const [first, retry] = await Promise.all([svc.createFromRule(template), svc.createFromRule(template)]);
+    expect(retry).toEqual(first);
+    expect(first).toMatchObject({ id: template.taskId, type: "human", status: "open", origin: { kind: "automation", ruleId: "rule-1", activationId: "occ-1" } });
+    expect(svc.list()).toHaveLength(1);
+    expect(events.filter(([type]) => type === "entity.changed")).toEqual([["entity.changed", { kind: "task", id: first.id, op: "created" }]]);
+  });
   test("A01/ACC-TK-01 创建 agent 任务：status=open，frontmatter 与 <task> 区段符合模型，不启动任何进程", async () => {
     const { svc, root, events } = setup();
     const t = await svc.create(w({ title: "整理研究摘要", type: "agent", body: "需求正文，参考 [[Research/]]", due: "2026-11-11", tags: ["#周报", "周报", " 接口 "], execution: agentExec }), desktop);

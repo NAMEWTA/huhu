@@ -2,7 +2,7 @@ import { matchesTags, type TaskDto, type TaskFolderTree, type TaskStatus } from 
 import { Banner, Button, EmptyState, IconButton, PageLayout, SearchBox, Segmented, Select, WorkbenchToaster } from "@huhu/ui";
 import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, FolderPlus, List, ListTodo, Plus, Tag, Workflow } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { categoryCount, inCategory, type TaskCategory } from "../shared/categories.js";
 import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
 import { compareTaskOrder, folderScope } from "../shared/folders.js";
@@ -65,6 +65,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
   const [folderFilter, setFolderFilter] = useState<string | null>();
   const [folderEdit, setFolderEdit] = useState<FolderEdit | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const lastSeenSelection = useRef<string | null>(null);
   const [editor, setEditor] = useState<EditorState>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
   const { changes, changeStatus, earlyCompletion, cancelEarlyCompletion, confirmEarlyCompletion } = useTaskStatusChanges();
@@ -99,6 +100,15 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
     return [...count.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [tasks]);
   const selected = tasks.find((x) => x.id === selectedId) ?? null;
+  useEffect(() => {
+    if (!data || error) return;
+    if (selectedId && !selected && lastSeenSelection.current === selectedId) {
+      setSelectedId(null);
+      setTaskDestination(null);
+      setFailure("这项待办已被删除或已无法读取，详情已关闭。");
+    }
+    lastSeenSelection.current = selected?.id ?? null;
+  }, [data, error, selected, selectedId]);
   const selectedFolder = folders.find(({ id }) => id === folderFilter);
   const rank = new Map<string | null, number>([[null, 0], ...folders.map(({ id }, index): [string, number] => [id, index + 1])]);
   if (category === "next") {

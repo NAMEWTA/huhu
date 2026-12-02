@@ -10,6 +10,8 @@ export interface ConflictFile {
   base: Stage | null;
   ours: Stage | null;
   theirs: Stage | null;
+  /** 内容可自动合并，但合并候选违反领域约束时，要求重新选择整文件。 */
+  wholeReason?: string;
   summary?: { kind: "blocks" | "whole"; blocks: number; reason?: string };
 }
 
