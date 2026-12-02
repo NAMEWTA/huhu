@@ -407,7 +407,10 @@ const openFolder = async (id: string) => {
 };
 const openMenu = async (action: string, treeId?: string) => {
   await click(treeId ? folderLine(treeId).querySelector<HTMLElement>(".tasks-folder-more")! : get("task-folder-menu-open"));
-  await click(button(action, get("task-folder-menu")));
+  const menu = get("task-folder-menu");
+  await click(button(action, menu));
+  expect(menu.hasAttribute("data-closing")).toBe(true);
+  await settle();
 };
 const group = (id: string) => element(`[data-group="${id}"]`);
 const pickedIds = () => [...host.querySelectorAll<HTMLInputElement>("[data-task-id] input[type=checkbox]:checked")].map((input) => input.closest<HTMLElement>("[data-task-id]")?.dataset["taskId"]);
@@ -443,7 +446,10 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
     ],
   };
   fixture.engine.call.mockImplementation(async (capability: string) => {
-    if (capability === "tasks.folders.copy") return { folderId: "new-root", folderCount: 2, taskCount: 1 };
+    if (capability === "tasks.folders.copy") {
+      organizeFolders([source, child, destination, duplicate, folderFixture("new-root", { name: "源 副本" })]);
+      return { folderId: "new-root", name: "源 副本", folderCount: 2, taskCount: 1 };
+    }
     if (capability === "tasks.folders.delete") {
       fixture.deletions = [receipt];
       return receipt;
@@ -455,9 +461,17 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
   await openMenu("复制分类", source.id);
   await click(button("复制", get("task-copy-dialog")));
   expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.copy", { folderId: source.id, parentId: null, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent" });
-  expect(host.textContent).toContain("新分类 ID：new-root");
+  expect(get("task-copy-dialog").hasAttribute("data-closing")).toBe(true);
+  expect(get("task-copy-receipt")).toBeNull();
+  await settle();
+  const copied = get("task-copy-receipt");
+  expect(copied.textContent).toContain("源 副本");
+  expect(copied.querySelector("p")?.getAttribute("data-folder-id")).toBe("new-root");
+  expect(get("task-page-title").textContent).toBe("源 副本");
   expect(fixture.refetch).toHaveBeenCalled();
-  await click([...host.querySelectorAll<HTMLButtonElement>("dialog button")].find((entry) => entry.textContent === "关闭")!);
+  await click(button("关闭", copied));
+  expect(copied.hasAttribute("data-closing")).toBe(true);
+  await settle();
 
   await openMenu("移动到…", source.id);
   const parent = [...host.querySelectorAll<HTMLSelectElement>("dialog select")][0]!;
@@ -474,11 +488,13 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
     { write: true, intentKey: "intent" },
   );
 
+  await settle();
   await openFolder(source.id);
   expect(row(task.id).textContent).toContain("删除恢复保护");
   await openMenu("删除分类");
   expect(get("task-folder-delete-dialog").textContent).toContain("2 个分类、1 项待办、1 条跨界关系");
   await click(button("取消", get("task-folder-delete-dialog")));
+  await settle();
   expect(fixture.engine.call).toHaveBeenCalledTimes(2);
   await openMenu("删除分类");
   await click(button("确认", get("task-folder-delete-dialog")));
@@ -487,6 +503,7 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
     { folderId: source.id, expectedTreeVersion: "preview-tree", expectedGraphVersion: "preview-graph", tasks: [{ id: task.id, expectedVersion: "preview-task-version" }] },
     { write: true, intentKey: "intent" },
   );
+  await settle();
   expect(get("task-delete-receipt").textContent).toContain("回收站拒收");
   expect(get("task-delete-receipt").textContent).toContain("已移入回收站");
   expect(get("task-delete-receipt").textContent).toContain("未处理，发生冲突（版本已变化）");
@@ -504,6 +521,7 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
     { operationId: receipt.operationId, confirmations: [{ id: task.id, confirmation: { revision: "trash-revision", token: "9079e090-46fd-40cc-8dc7-00a06280c458" } }] },
     { write: true, intentKey: "intent" },
   );
+  await settle();
   expect(get("task-delete-receipt").textContent).toContain("已永久删除");
 });
 
@@ -548,27 +566,32 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
     { write: true, intentKey: "intent" },
   );
   await click(button("确认", get("task-chain-dialog")));
+  expect(get("task-chain-dialog").hasAttribute("data-closing")).toBe(true);
+  await settle();
   expect(get("task-chain-dialog")).toBeNull();
 
   await click(group("ended-f").querySelector("button")!);
   await select();
   expect(pickedIds()).toEqual(["a", "b", "done"]);
   await click(button("批量完成"));
-  expect(get("task-status-dialog").textContent).toContain("最早可做时间未到");
+  expect(get("task-status-dialog").textContent).toContain("最早可做时间未到（1月1日 08:00）");
   expect(get("task-status-dialog").textContent).toContain("等待前置「a」");
   await click(button("取消", get("task-status-dialog")));
+  await settle();
   expect(fixture.engine.call).toHaveBeenCalledTimes(2);
   await click(button("批量完成"));
   await click(button("确认", get("task-status-dialog")));
+  await settle();
   expect(fixture.engine.call).toHaveBeenLastCalledWith(
     "tasks.batch.setStatus",
-    { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed", confirmEarlyCompletion: true },
+    { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed", confirmedEarlyTaskIds: ["b"] },
     { write: true, intentKey: "intent" },
   );
 
   await select();
   await click(button("批量重开"));
   await click(button("确认", get("task-status-dialog")));
+  await settle();
   expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.setStatus", { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "open" }, { write: true, intentKey: "intent" });
 
   await click(group("ended-f").querySelector("button")!);
@@ -579,11 +602,13 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   expect(get("task-move-dialog").textContent).toContain("涉及：b");
   expect(fixture.refetch).toHaveBeenCalled();
   await click(button("取消", get("task-move-dialog")));
+  await settle();
   await click(button("批量移动"));
   change(get("task-move-dialog").querySelector("select")!, "");
   await click(button("确认", get("task-move-dialog")));
   expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.move", { tasks: [a, b].map(({ id, version }) => ({ id, expectedVersion: version })), folderId: null }, { write: true, intentKey: "intent" });
 
+  await settle();
   await click(get("task-nav-completed"));
   await settle();
   await select();
@@ -591,6 +616,7 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   expect([...actions.querySelectorAll("button")].map((entry) => entry.textContent)).toEqual(["批量重开", "批量删除"]);
   await click(button("批量删除"));
   await click(button("取消", get("task-batch-delete-dialog")));
+  await settle();
   expect(fixture.engine.call).toHaveBeenCalledTimes(6);
   fixture.engine.call.mockResolvedValueOnce({
     operationId: "2f92394c-0bee-4273-a4d7-2bf8cebf1f12",
@@ -602,6 +628,7 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   await click(button("批量删除"));
   await click(button("确认", get("task-batch-delete-dialog")));
   expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.delete", { tasks: [{ id: done.id, expectedVersion: done.version }], expectedGraphVersion: done.graphVersion }, { write: true, intentKey: "intent" });
+  await settle();
   expect(get("task-delete-receipt").textContent).toContain("已移入回收站");
 });
 
@@ -650,11 +677,17 @@ test("夹内手工顺序用共享长按排序，Esc / pointercancel 不提交，
   await pointer("pointermove", "a", 290);
   await pointer("pointerup", "a", 290);
   const update = { write: true, intentKey: "intent" };
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.update", { id: "a", expectedVersion: "v1", patch: { order: 25 } }, update);
+  const reorder = (movedId: string, ids: string[]) => ({ folderId: "f", movedId, tasks: ids.map((id) => ({ id, expectedVersion: "v1" })) });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.reorder", reorder("a", ["b", "a", "c"]), update);
   await press(handle("b"), "ArrowDown");
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.update", { id: "b", expectedVersion: "v1", patch: { order: 1054 } }, update);
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.reorder", reorder("b", ["a", "c", "b"]), update);
   await click(sortable("c").querySelector<HTMLButtonElement>('[data-sortable-move="up"]')!);
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.update", { id: "c", expectedVersion: "v1", patch: { order: 15 } }, update);
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.reorder", reorder("c", ["a", "c", "b"]), update);
+  fixture.engine.call.mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "邻项已变化"));
+  await press(handle("a"), "ArrowDown");
+  expect(fixture.engine.call).toHaveBeenCalledTimes(4);
+  expect(host.textContent).toContain("邻项已变化");
+  expect(fixture.refetch).toHaveBeenCalled();
 });
 
 test("同级分类拖拽、方向键和按钮提交相同的同级锚点，拖到分类名内可跨父移动", async () => {
@@ -715,6 +748,9 @@ test("月历跨月、工作台时区切换与选日预填，截止完成同日�
   expect(marks("both")).toEqual(["due"]);
   await click(date("2026-12-01"));
   expect(marks("both")).toEqual(["completed"]);
+  expect([...date("2026-12-01").querySelectorAll("[data-calendar-mark]")].map((node) => [node.getAttribute("data-calendar-mark"), node.textContent])).toEqual([["completed", "✓"]]);
+  expect(date("2026-12-01").getAttribute("aria-label")).toBe("2026-12-01 有完成");
+  expect(date("2026-12-02").querySelector('[data-calendar-mark="due"]')?.textContent).toBe("●");
   await click(button("下个月"));
   expect(get("calendar-month").textContent).toMatch(/2027.*01/);
   await click(date("2027-01-04"));
@@ -929,4 +965,118 @@ test("未修改详细表单时，重新打开使用当前快速草稿", async ()
   typeInput(quick, "当前草稿");
   await click(get("task-new"));
   expect(editorTitle().value).toBe("当前草稿");
+});
+
+test("分类删除首次无缓存，预览到达后冻结版本和计数，刷新后仍提交首次范围", async () => {
+  organizeFolders([folderFixture("f")]);
+  const old = {
+    folderIds: ["f"],
+    folderCount: 1,
+    taskCount: 1,
+    crossingEdgeCount: 0,
+    crossingEdges: [],
+    treeVersion: "tree-initial",
+    graphVersion: "graph-initial",
+    tasks: [{ id: "a", path: "Tasks/a.md", title: "甲", expectedVersion: "v1" }],
+  };
+  const fresh = {
+    ...old,
+    treeVersion: "tree-fresh",
+    graphVersion: "graph-fresh",
+    taskCount: 2,
+    tasks: [
+      { ...old.tasks[0]!, expectedVersion: "v2" },
+      { id: "b", path: "Tasks/b.md", title: "乙", expectedVersion: "v1" },
+    ],
+  };
+  fixture.engine.call.mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "版本已变化")).mockResolvedValueOnce(fresh);
+  render();
+  await openFolder("f");
+  await openMenu("删除分类");
+  const dialog = get("task-folder-delete-dialog");
+  expect(dialog.textContent).toContain("正在读取删除预览");
+  expect(button("确认", dialog).disabled).toBe(true);
+  fixture.deletionPreview = old;
+  render();
+  expect(dialog.textContent).toContain("1 项待办");
+  fixture.deletionPreview = fresh;
+  render();
+  expect(dialog.textContent).toContain("1 项待办");
+  await click(button("确认", dialog));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.folders.delete",
+    {
+      folderId: "f",
+      expectedTreeVersion: "tree-initial",
+      expectedGraphVersion: "graph-initial",
+      tasks: [{ id: "a", expectedVersion: "v1" }],
+    },
+    { write: true, intentKey: "intent" },
+  );
+  expect(dialog.textContent).toContain("请重新预览后确认删除");
+  await click(button("重新预览删除", dialog));
+  expect(dialog.textContent).toContain("2 项待办");
+  expect(button("确认", dialog).disabled).toBe(false);
+  expect(document.activeElement).toBe(button("取消", dialog));
+});
+
+test("批量完成新增等待项时重报完整等待原因，等待重新确认才提交新集合", async () => {
+  organizeFolders([folderFixture("f")]);
+  const a = makeTask("a", { folderId: "f", waitingReasons: ["最早可做时间未到（2027-01-01T00:00:00Z）"], order: 0 });
+  const b = makeTask("b", { folderId: "f", order: 1 });
+  fixture.tasks = [a, b];
+  fixture.engine.call
+    .mockRejectedValueOnce(
+      new MockCapabilityError("INVALID_INPUT", "需重新确认", {
+        reason: "early_completion_required",
+        waiting: [
+          { id: a.id, reasons: a.waitingReasons },
+          { id: b.id, reasons: ["等待前置「外部」 （external）"] },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce({ changedIds: ["a", "b"] });
+  render();
+  await openFolder("f");
+  await click(button("批量选择"));
+  await click(button("全选"));
+  await click(button("批量完成"));
+  const dialog = get("task-status-dialog");
+  expect(document.activeElement).toBe(button("取消", dialog));
+  expect(dialog.textContent).toContain("1月1日 08:00");
+  await click(button("确认", dialog));
+  expect(fixture.engine.call.mock.calls[0]![1]).toMatchObject({ confirmedEarlyTaskIds: ["a"] });
+  expect(dialog.textContent).toContain("等待任务已变化");
+  expect(dialog.textContent).toContain("b：等待前置「外部」");
+  expect(document.activeElement).toBe(button("取消", dialog));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await click(button("确认", dialog));
+  expect(fixture.engine.call.mock.calls[1]![1]).toMatchObject({ confirmedEarlyTaskIds: ["a", "b"] });
+});
+
+test("已清边但分类仍在的删除操作刷新后可打开回执，并重新预览该分类", async () => {
+  organizeFolders([folderFixture("f")]);
+  const operationId = "69790048-428d-4d54-b339-153cb1f90b92";
+  fixture.deletions = [
+    {
+      operationId,
+      folderId: "f",
+      foldersRemoved: [],
+      state: "partial",
+      folderConflictReason: "分类结构已变化。分类未移除，请重新预览后确认删除。",
+      items: [{ id: "old", result: { status: "removed", path: "Tasks/old.md", disposition: "trash" } }],
+    },
+  ];
+  const preview = { folderIds: ["f"], folderCount: 1, taskCount: 0, crossingEdgeCount: 0, crossingEdges: [], treeVersion: "now", graphVersion: "now-graph", tasks: [] };
+  fixture.engine.call.mockResolvedValueOnce(preview);
+  render();
+  await click(get("task-deletion-recovery").querySelector<HTMLElement>(`[data-operation-id="${operationId}"]`)!);
+  const receipt = get("task-delete-receipt");
+  expect(receipt.textContent).toContain("分类未移除");
+  await click(button("重新预览删除", receipt));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.folders.deletePreview", { folderId: "f" });
+  expect(receipt.hasAttribute("data-closing")).toBe(true);
+  await settle();
+  expect(get("task-folder-delete-dialog").textContent).toContain("0 项待办");
+  expect(document.activeElement).toBe(button("取消", get("task-folder-delete-dialog")));
 });

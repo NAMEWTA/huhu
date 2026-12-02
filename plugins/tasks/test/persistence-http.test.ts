@@ -365,6 +365,19 @@ test("批量能力严格校验逐项版本，复制意图跨重启重放且只�
   expect(await call(engine, "tasks.batch.move", { tasks: [{ id: a.id, expectedVersion: a.version }], folderId: null })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
 });
 
+test("HTTP 批量重排支持完整读集和一次发布，拒绝过期邻项及已退役的批量布尔确认", async () => {
+  const engine = await start(tempVault(), true);
+  const { folder } = (await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: null, name: "顺序" })).data;
+  const first = (await call<TaskDto>(engine, "tasks.create", { title: "甲", folderId: folder.id, order: 1 })).data;
+  const second = (await call<TaskDto>(engine, "tasks.create", { title: "乙", folderId: folder.id, order: 2 })).data;
+  const tasks = [second, first].map(({ id, version }) => ({ id, expectedVersion: version }));
+  const input = { folderId: folder.id, movedId: second.id, tasks };
+  expect(await call(engine, "tasks.batch.setStatus", { tasks, status: "completed", confirmEarlyCompletion: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await call(engine, "tasks.batch.reorder", input)).toMatchObject({ ok: true, data: { changedIds: [second.id] } });
+  expect((await call<TaskDto[]>(engine, "tasks.list", { folderId: folder.id })).data.map(({ id }) => id)).toEqual([second.id, first.id]);
+  expect(await call(engine, "tasks.batch.reorder", input)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+});
+
 test("Web 工作台复制子树时不能继承桌面选定的 workspace-write", async () => {
   const engine = await start(tempVault(), true);
   const {

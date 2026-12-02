@@ -28,6 +28,7 @@
       "tasks.folders.delete",
       "tasks.batch.setStatus",
       "tasks.batch.move",
+      "tasks.batch.reorder",
       "tasks.batch.chain",
       "tasks.batch.delete",
       "tasks.deletions.list",

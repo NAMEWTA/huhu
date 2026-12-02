@@ -267,8 +267,11 @@
     gap: var(--space-1);
     font-size: var(--fs-meta);
   }
-  .tasks-calendar-marks > span:first-child:not([data-calendar-mark="completed"]) {
+  .tasks-calendar-marks > [data-calendar-mark="due"] {
     color: var(--warning-text);
+  }
+  .tasks-calendar-marks > [data-calendar-mark="completed"] {
+    color: var(--success-text);
   }
   .tasks-calendar-day {
     margin-block-start: var(--space-3);

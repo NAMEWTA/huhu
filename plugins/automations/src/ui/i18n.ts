@@ -78,6 +78,7 @@ export const t = {
     "not-agent": "执行方式非 Agent",
     "missing-space": "缺少 Space",
     "space-inaccessible": "Space 目录不可访问",
+    "target-preflight-incomplete": "并发变化频繁，目标预检尚未完成",
     "cli-missing": "CLI 未安装",
     "session-busy": "所选会话正被占用或暂时无法核实",
     "session-unavailable": "所选会话已结束或当前不可用",

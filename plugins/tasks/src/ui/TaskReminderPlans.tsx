@@ -1,7 +1,7 @@
-import type { PlanSummary, TaskDto } from "@huhu/contracts";
+import { createTaskReminderWrite, futureReminderTime, type PlanSummary, type TaskDto } from "@huhu/contracts";
 import { Button, FormDialog, ScheduledInstantField } from "@huhu/ui";
 import { AutomationPlanLink, CapabilityError, createPlanIntentId, useCapability, useDiscoveredCapabilities, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 type PlanPage = { plans: PlanSummary[]; nextCursor: string | null };
 
@@ -20,41 +20,31 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
   const settings = useWorkbenchTimeZone();
   const { zone } = settings;
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [pending, setPending] = useState<{ intentId: string; scheduledFor: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const submitted = useRef(false);
-  const [error, setError] = useState("");
+  const [creating, setCreating] = useState<"open" | "closing" | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const [write] = useState(() => createTaskReminderWrite(createPlanIntentId, CapabilityError));
+  const { pending, error, busy } = useSyncExternalStore(write.subscribe, write.snapshot);
   const block = !writable
     ? "当前任务或资料库只读，无法修改提醒。"
     : canList === false
       ? "自动化计划不可用，无法读取提醒。"
       : (capabilities.error?.message ?? plans.error?.message ?? (canCreate === false || (Boolean(capabilities.data) && !canChange) ? "当前会话的自动化计划能力受限。" : ""));
-  const canSave = scheduledFor !== null && zone !== null && writable && canCreate;
+  const [expiredOnSubmit, setExpiredOnSubmit] = useState(false);
+  const validTime = futureReminderTime(scheduledFor);
+  const canSave = zone !== null && validTime;
+  const close = () => setCreating("closing");
 
   async function save() {
-    if (submitted.current || !writable || !canCreate || (!pending && !canSave)) return;
-    const input = pending ?? { intentId: createPlanIntentId(), scheduledFor: scheduledFor! };
-    submitted.current = true;
-    setBusy(true);
-    setPending(input);
-    setError("");
-    try {
-      await engine.call<PlanSummary>("automations.plans.createTaskReminder", { ...input, taskId: task.id }, { write: true, idempotencyKey: input.intentId, intentKey: input.intentId });
-      setCreating(false);
-      setPending(null);
-      setCursors([]);
-      await plans.refetch();
-    } catch (failure) {
-      if (failure instanceof CapabilityError) {
-        const outcome = failure.details?.["outcome"];
-        if (outcome === "not-accepted" || (outcome !== "unknown" && !["INTERNAL", "UNAUTHENTICATED", "WRITE_PARTIAL"].includes(failure.code))) setPending(null);
-      }
-      setError(failure instanceof Error ? failure.message : "暂时无法确认提醒是否已保存。");
-    } finally {
-      submitted.current = false;
-      setBusy(false);
+    if (creating !== "open" || busy || !writable || !canCreate) return;
+    if (!pending && scheduledFor && !futureReminderTime(scheduledFor)) {
+      setExpiredOnSubmit(true);
+      return;
     }
+    const saved = await write.save(engine.call.bind(engine), canSave && scheduledFor && task.status !== "completed" ? { taskId: task.id, scheduledFor } : null);
+    if (!saved) return;
+    close();
+    setCursors([]);
+    void plans.refetch();
   }
 
   return (
@@ -91,34 +81,43 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
           </Button>
         </div>
       ) : null}
-      {writable && canCreate && task.status !== "completed" && plans.data ? (
+      {writable && canCreate && (pending || (task.status !== "completed" && plans.data)) ? (
         <Button
           onClick={() => {
-            setScheduledFor(null);
-            setError("");
-            setCreating(true);
+            if (creating) return;
+            setScheduledFor(pending?.scheduledFor ?? null);
+            setExpiredOnSubmit(false);
+            if (!pending) write.clearError();
+            setCreating("open");
           }}
         >
-          添加提醒
+          {pending ? "核对原提醒" : "添加提醒"}
         </Button>
       ) : null}
       {creating ? (
         <FormDialog
-          open
+          open={creating === "open"}
+          onClosed={() => setCreating(null)}
           busy={busy}
           title="添加任务提醒"
-          onClose={() => {
-            if (!busy) {
-              setCreating(false);
-              setPending(null);
-            }
-          }}
+          initialFocusRef={cancel}
+          onClose={close}
           error={error}
-          main={<p>提醒任务「{task.title}」。</p>}
+          main={<p>{pending ? "提醒保存结果尚待核对。请继续核对原提醒。" : `提醒任务「${task.title}」。`}</p>}
           aside={
             <>
               <WorkbenchTimeZoneStatus status={settings} />
-              <ScheduledInstantField label="提醒时间" value={scheduledFor} timeZone={zone} onChange={setScheduledFor} disabled={busy || pending !== null} />
+              <ScheduledInstantField
+                label="提醒时间"
+                value={pending?.scheduledFor ?? scheduledFor}
+                timeZone={zone}
+                onChange={(value) => {
+                  setScheduledFor(value);
+                  setExpiredOnSubmit(false);
+                }}
+                disabled={busy || pending !== null}
+                {...(!pending && (expiredOnSubmit || (scheduledFor && !validTime)) && { error: "请选择未来时刻。" })}
+              />
             </>
           }
           onSubmit={(event) => {
@@ -127,13 +126,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
           }}
           actions={(formId) => (
             <>
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  setCreating(false);
-                  setPending(null);
-                }}
-              >
+              <Button ref={cancel} disabled={busy} onClick={close}>
                 取消
               </Button>
               <Button type="submit" form={formId} variant="primary" disabled={!writable || !canCreate || (!pending && !canSave) || busy}>

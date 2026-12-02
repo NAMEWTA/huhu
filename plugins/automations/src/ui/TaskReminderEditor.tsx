@@ -1,12 +1,8 @@
-import type { PlanSummary } from "@huhu/contracts";
+import { createTaskReminderWrite, futureReminderTime } from "@huhu/contracts";
 import { Button, Field, FormDialog, ScheduledInstantField, Select } from "@huhu/ui";
-import { useCapability, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
-import { useId, useRef, useState } from "react";
-import { uncertainPlanWrite } from "./plan-write.js";
+import { CapabilityError, createPlanIntentId, useCapability, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
+import { useId, useState, useSyncExternalStore } from "react";
 import { useDraftDismissal } from "./use-draft-dismissal.js";
-import { planIntentId } from "./PlanScheduleControls.js";
-
-type Input = { taskId: string; scheduledFor: string; intentId: string; startPaused: true };
 
 export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { onClose(): void; onSaved(planId: string): void; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
   const engine = useEngine();
@@ -16,35 +12,15 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
   const { zone } = settings;
   const [taskId, setTaskId] = useState("");
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
-  const [pending, setPending] = useState<Input | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submitted = useRef(false);
+  const [write] = useState(() => createTaskReminderWrite(createPlanIntentId, CapabilityError));
+  const { pending, error, busy } = useSyncExternalStore(write.subscribe, write.snapshot);
   const { dismiss, confirmation } = useDraftDismissal({ dirty: Boolean(taskId || scheduledFor), locked: busy || pending !== null, saving: busy, close: onClose, registerLeaveGuard });
-  const validTime = scheduledFor !== null && Date.parse(scheduledFor) > Date.now();
+  const validTime = futureReminderTime(scheduledFor);
   const canSave = !!taskId && validTime && zone !== null;
 
   async function save() {
-    if (submitted.current || !scheduledFor || (!pending && !canSave)) return;
-    submitted.current = true;
-    setBusy(true);
-    setError("");
-    const input = pending ?? { taskId, scheduledFor, intentId: planIntentId(), startPaused: true };
-    setPending(input);
-    try {
-      const plan = await engine.call<PlanSummary>("automations.plans.createTaskReminder", input, {
-        write: true,
-        intentKey: input.intentId,
-        idempotencyKey: input.intentId,
-      });
-      onSaved(plan.planId);
-    } catch (failure) {
-      if (!uncertainPlanWrite(failure)) setPending(null);
-      setError(failure instanceof Error ? failure.message : "暂时无法确认提醒是否已保存。");
-    } finally {
-      setBusy(false);
-      submitted.current = false;
-    }
+    const plan = await write.save(engine.call.bind(engine), scheduledFor && taskId && zone && futureReminderTime(scheduledFor) ? { taskId, scheduledFor, startPaused: true } : null);
+    if (plan) onSaved(plan.planId);
   }
 
   return (

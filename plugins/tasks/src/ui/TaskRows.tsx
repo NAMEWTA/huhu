@@ -106,7 +106,7 @@ function RowMeta({ task, ctx, showPath, showInherited, done }: { task: TaskDto; 
         </Piece>
       ) : null}
       {!done && prerequisites > 0 ? (
-        <Piece icon={GitBranch} title={task.waitingReasons.map(readableReason).join("；")}>
+        <Piece icon={GitBranch} title={task.waitingReasons.map((reason) => readableReason(reason, ctx.zone)).join("；")}>
           {t.waitingFor(prerequisites)}
         </Piece>
       ) : null}
@@ -161,7 +161,7 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
             <CornerDownRight size={13} aria-hidden />
             <span className="tasks-truncate">{next.title}</span>
           </button>
-          <small className={next.unlocksOnCompletion ? "is-good" : undefined}>{readableReason(next.reasons[0] ?? t.waitingGeneric)}</small>
+          <small className={next.unlocksOnCompletion ? "is-good" : undefined}>{readableReason(next.reasons[0] ?? t.waitingGeneric, ctx.zone)}</small>
         </div>
       ))}
       {rows.length > shown.length ? (

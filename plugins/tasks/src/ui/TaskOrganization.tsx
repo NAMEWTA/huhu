@@ -1,20 +1,26 @@
 import type { TaskBatchResult, TaskDeletionResult, TaskDto, TaskFolderCopyResult, TaskFolderDeletePreviewResult, TaskFolderTree, TaskStatus } from "@huhu/contracts";
 import { Banner, Button, Dialog, Field, Select } from "@huhu/ui";
 import { CapabilityError, createRequestId, useCapability, useEngine } from "@huhu/workbench";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { readableReason } from "./format.js";
 import { FolderOptions } from "./TaskFolderEditor.js";
 
 type Folder = TaskFolderTree["folders"][number];
 export type TaskDeleteReceipt = z.infer<typeof TaskDeletionResult>;
+export type TaskCopyReceipt = z.infer<typeof TaskFolderCopyResult>;
+type TaskCopyResult = { kind: "copy-result"; receipt: TaskCopyReceipt };
+type DeletionResult = { kind: "receipt"; receipt: TaskDeleteReceipt };
+export type OrganizationOutcome = string | TaskCopyResult | DeletionResult;
 type Preview = z.infer<typeof TaskFolderDeletePreviewResult>;
 type StatusCommand = { kind: "status"; tasks: readonly TaskDto[]; status: TaskStatus };
 export type TaskOperation =
   | StatusCommand
   | { kind: "chain" | "move" | "batch-delete"; tasks: readonly TaskDto[] }
-  | { kind: "copy" | "folder-delete"; folder: Folder; treeVersion: TaskFolderTree["treeVersion"] }
-  | { kind: "receipt"; receipt: TaskDeleteReceipt };
+  | { kind: "copy"; folder: Folder; treeVersion: TaskFolderTree["treeVersion"] }
+  | { kind: "folder-delete"; folder: Folder; preview?: Preview }
+  | TaskCopyResult
+  | DeletionResult;
 
 export interface TaskSelection {
   selected: ReadonlySet<string>;
@@ -26,7 +32,7 @@ export function canOrganize(task: TaskDto) {
 }
 
 const versions = (tasks: readonly TaskDto[]) => tasks.map(({ id, version }) => ({ id, expectedVersion: version }));
-const resumable = (receipt: TaskDeleteReceipt) => receipt.state === "needs_attention" || receipt.items.some(({ result }) => ["confirm-permanent", "pending", "uncertain"].includes(result.status));
+const resumable = (receipt: TaskDeleteReceipt) => Boolean(receipt.folderConflictReason) || receipt.state === "needs_attention" || receipt.items.some(({ result }) => ["confirm-permanent", "pending", "uncertain"].includes(result.status));
 
 export function TaskDeletionRecovery({ records, writable, onOpen }: { records: readonly TaskDeleteReceipt[]; writable: boolean; onOpen(receipt: TaskDeleteReceipt): void }) {
   const pending = records.filter(resumable);
@@ -100,6 +106,7 @@ const titleFor = {
   copy: "复制分类",
   "folder-delete": "删除分类",
   receipt: "删除结果",
+  "copy-result": "分类已复制",
 } as const;
 
 type Waiting = { id: string; reasons: readonly string[] };
@@ -108,24 +115,34 @@ const waitingFor = ({ tasks, status }: StatusCommand): Waiting[] =>
 
 export function TaskOrganizationDialog({
   operation,
+  open,
+  zone,
   folders,
   tasks,
   writable,
   onClose,
+  onClosed,
   onChanged,
+  onRepreview,
   onRefresh,
 }: {
   operation: TaskOperation;
+  open: boolean;
+  zone: string;
   folders: readonly Folder[];
   tasks: readonly TaskDto[];
   writable: boolean;
   onClose(): void;
-  onChanged(result: string | TaskDeleteReceipt): void;
+  onClosed(): void;
+  onChanged(result: OrganizationOutcome): void;
+  onRepreview(operation: Extract<TaskOperation, { kind: "folder-delete" }>): void;
   onRefresh(): void;
 }) {
   const engine = useEngine();
   const preview = useCapability<Preview>("tasks.folders.deletePreview", operation.kind === "folder-delete" ? { folderId: operation.folder.id } : {}, { enabled: operation.kind === "folder-delete" });
-  const [deletePreview, setDeletePreview] = useState<Preview | null>(preview.data ?? null);
+  const [deletePreview, setDeletePreview] = useState<Preview | null>(() => (operation.kind === "folder-delete" ? (operation.preview ?? preview.data ?? null) : null));
+  // Capture the first snapshot that can actually render, even when opening with an empty cache.
+  if (open && operation.kind === "folder-delete" && !deletePreview && preview.data) setDeletePreview(preview.data);
   const [destination, setDestination] = useState<string | null>(operation.kind === "copy" ? operation.folder.parentId : operation.kind === "move" ? (operation.tasks[0]?.folderId ?? null) : null);
   const [name, setName] = useState("");
   const [waiting, setWaiting] = useState<Waiting[]>(() => (operation.kind === "status" ? waitingFor(operation) : []));
@@ -137,6 +154,13 @@ export function TaskOrganizationDialog({
   const [permanent, setPermanent] = useState(false);
   const intent = useRef<{ signature: string; key: string } | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const refocusCancel = useRef(false);
+  useLayoutEffect(() => {
+    if (!busy && refocusCancel.current) {
+      refocusCancel.current = false;
+      cancel.current?.focus();
+    }
+  }, [busy]);
   const formId = useId();
   const destinationId = useId();
   const nameId = useId();
@@ -144,13 +168,15 @@ export function TaskOrganizationDialog({
   const title = operation.kind === "status" ? (operation.status === "open" ? "批量重开任务" : waiting.length ? "提前完成任务" : "批量完成任务") : titleFor[operation.kind];
   const receipt = operation.kind === "receipt" ? operation.receipt : null;
   const selected = "tasks" in operation ? operation.tasks : [];
-  const plan = deletePreview ?? preview.data;
+  const copy = operation.kind === "copy-result" ? operation.receipt : null;
+  const plan = deletePreview;
+  const folderToPreview = receipt?.folderConflictReason ? folders.find(({ id }) => id === receipt.folderId) : undefined;
   const version = selected[0]?.graphVersion;
   const permanentItems = receipt?.items.flatMap(({ id, result }) => (result.status === "confirm-permanent" ? [{ id, confirmation: { revision: result.revision, token: result.token } }] : [])) ?? [];
   const canResume = receipt && (receipt.state === "needs_attention" || receipt.items.some(({ result }) => result.status === "pending" || result.status === "uncertain"));
-  const showConfirm = !receipt || permanent || canResume;
-  const readError = operation.kind === "folder-delete" ? preview.error?.message : undefined;
-  const ready = !stale && writable && (operation.kind !== "folder-delete" || Boolean(plan)) && ((operation.kind !== "chain" && operation.kind !== "batch-delete") || Boolean(version));
+  const showConfirm = !copy && (!receipt || permanent || canResume);
+  const readError = operation.kind === "folder-delete" && !plan ? preview.error?.message : undefined;
+  const ready = open && !stale && writable && (operation.kind !== "folder-delete" || Boolean(plan)) && ((operation.kind !== "chain" && operation.kind !== "batch-delete") || Boolean(version));
 
   async function write<T>(capability: string, input: unknown) {
     const signature = JSON.stringify([capability, input]);
@@ -159,7 +185,7 @@ export function TaskOrganizationDialog({
   }
 
   async function submit() {
-    if (writing.current || !ready) return;
+    if (!showConfirm || writing.current || !ready) return;
     if (receipt && !permanent && !canResume) return;
     writing.current = true;
     setError("");
@@ -167,26 +193,29 @@ export function TaskOrganizationDialog({
     try {
       if (operation.kind === "copy") {
         const result = await write<z.infer<typeof TaskFolderCopyResult>>("tasks.folders.copy", { folderId: operation.folder.id, parentId: destination, ...(name.trim() && { name: name.trim() }), expectedTreeVersion: operation.treeVersion });
-        onChanged(`已复制 ${result.folderCount} 个分类和 ${result.taskCount} 项待办。新分类 ID：${result.folderId}`);
+        onChanged({ kind: "copy-result", receipt: result });
       } else if (operation.kind === "folder-delete" && plan) {
-        setDeletePreview(plan);
-        onChanged(
-          await write<TaskDeleteReceipt>("tasks.folders.delete", {
+        onChanged({
+          kind: "receipt",
+          receipt: await write<TaskDeleteReceipt>("tasks.folders.delete", {
             folderId: operation.folder.id,
             expectedTreeVersion: plan.treeVersion,
             expectedGraphVersion: plan.graphVersion,
             tasks: plan.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })),
           }),
-        );
+        });
       } else if (operation.kind === "batch-delete") {
-        onChanged(await write<TaskDeleteReceipt>("tasks.batch.delete", { tasks: versions(selected), expectedGraphVersion: version }));
+        onChanged({ kind: "receipt", receipt: await write<TaskDeleteReceipt>("tasks.batch.delete", { tasks: versions(selected), expectedGraphVersion: version }) });
       } else if (receipt) {
-        onChanged(await write<TaskDeleteReceipt>("tasks.deletions.resume", { operationId: receipt.operationId, ...(permanent && { confirmations: permanentItems }), ...(verified.length && { verifiedRemovedIds: verified }) }));
+        onChanged({
+          kind: "receipt",
+          receipt: await write<TaskDeleteReceipt>("tasks.deletions.resume", { operationId: receipt.operationId, ...(permanent && { confirmations: permanentItems }), ...(verified.length && { verifiedRemovedIds: verified }) }),
+        });
       } else if (operation.kind === "status" || operation.kind === "move" || operation.kind === "chain") {
         const base = { tasks: versions(selected) };
         const result =
           operation.kind === "status"
-            ? await write<z.infer<typeof TaskBatchResult>>("tasks.batch.setStatus", { ...base, status: operation.status, ...(waiting.length > 0 && { confirmEarlyCompletion: true }) })
+            ? await write<z.infer<typeof TaskBatchResult>>("tasks.batch.setStatus", { ...base, status: operation.status, ...(waiting.length > 0 && { confirmedEarlyTaskIds: waiting.map(({ id }) => id) }) })
             : operation.kind === "move"
               ? await write<z.infer<typeof TaskBatchResult>>("tasks.batch.move", { ...base, folderId: destination })
               : await write<z.infer<typeof TaskBatchResult>>("tasks.batch.chain", { ...base, expectedGraphVersion: version });
@@ -196,11 +225,13 @@ export function TaskOrganizationDialog({
       const details = cause instanceof CapabilityError ? cause.details : undefined;
       if (details?.["reason"] === "early_completion_required" && Array.isArray(details["waiting"])) {
         setWaiting(details["waiting"] as Waiting[]);
+        setError("等待任务已变化，请核对更新后的原因并重新确认。");
+        refocusCancel.current = true;
       } else if (cause instanceof CapabilityError && (cause.code === "VERSION_CONFLICT" || cause.code === "NOT_FOUND")) {
         setStale(true);
         const id = details?.["taskId"];
         const affected = typeof id === "string" ? titleOf(id) : "folder" in operation ? operation.folder.name : selected.map((task) => task.title).join("、");
-        setError(`${cause.message}${affected ? `。涉及：${affected}` : ""}。已重新读取列表，请关闭后重新选择。`);
+        setError(`${cause.message}${affected ? `。涉及：${affected}` : ""}。${operation.kind === "folder-delete" ? "请重新预览后确认删除。" : "已重新读取列表，请关闭后重新选择。"}`);
       } else if (Array.isArray(details?.["cycle"])) {
         setError(`任务依赖不能成环：${(details["cycle"] as string[]).map(titleOf).join(" → ")}`);
       } else {
@@ -213,16 +244,39 @@ export function TaskOrganizationDialog({
     }
   }
 
+  async function repreview(folder: Folder) {
+    if (!open || writing.current) return;
+    writing.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const snapshot = await engine.call<Preview>("tasks.folders.deletePreview", { folderId: folder.id });
+      if (operation.kind === "folder-delete") {
+        setDeletePreview(snapshot);
+        setStale(false);
+        refocusCancel.current = true;
+      } else {
+        onRepreview({ kind: "folder-delete", folder, preview: snapshot });
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  }
+
   return (
     <Dialog
-      open
+      open={open}
+      onClosed={onClosed}
       title={permanent ? "确认永久删除" : title}
       {...("folder" in operation && { description: operation.folder.path.join(" / ") })}
       busy={busy}
       error={error || readError}
       initialFocusRef={cancel}
       onClose={onClose}
-      testId={receipt ? "task-delete-receipt" : `task-${operation.kind}-dialog`}
+      testId={receipt ? "task-delete-receipt" : copy ? "task-copy-receipt" : `task-${operation.kind}-dialog`}
       actions={
         <>
           <Button ref={cancel} disabled={busy} onClick={onClose}>
@@ -238,6 +292,17 @@ export function TaskOrganizationDialog({
               }}
             >
               确认永久删除…
+            </Button>
+          ) : null}
+          {folderToPreview || (stale && operation.kind === "folder-delete") ? (
+            <Button
+              disabled={busy || !writable}
+              onClick={() => {
+                const folder = folderToPreview ?? (operation.kind === "folder-delete" ? operation.folder : undefined);
+                if (folder) void repreview(folder);
+              }}
+            >
+              重新预览删除
             </Button>
           ) : null}
           {showConfirm ? (
@@ -267,6 +332,11 @@ export function TaskOrganizationDialog({
             <input id={nameId} value={name} onChange={(event) => setName(event.currentTarget.value)} placeholder="自动生成副本名称" disabled={busy} />
           </Field>
         ) : null}
+        {copy ? (
+          <p data-folder-id={copy.folderId}>
+            已复制「{copy.name}」，共 {copy.folderCount} 个分类和 {copy.taskCount} 项待办。
+          </p>
+        ) : null}
         {operation.kind === "folder-delete" ? (
           plan ? (
             <p>
@@ -284,7 +354,7 @@ export function TaskOrganizationDialog({
           <ul>
             {waiting.map(({ id, reasons }) => (
               <li key={id}>
-                {titleOf(id)}：{reasons.map(readableReason).join("、")}
+                {titleOf(id)}：{reasons.map((reason) => readableReason(reason, zone)).join("、")}
               </li>
             ))}
           </ul>
@@ -295,6 +365,7 @@ export function TaskOrganizationDialog({
               删除操作 {receipt.operationId}。已移除 {receipt.foldersRemoved.length} 个分类。
             </p>
             {receipt.state === "needs_attention" ? <p>删除结果待核实，相关任务处于恢复保护，暂停自动派发。</p> : null}
+            {receipt.folderConflictReason ? <p role="alert">{receipt.folderConflictReason}</p> : null}
             {receipt.recoveryProblem ? <p role="alert">{receipt.recoveryProblem}</p> : null}
             {permanent ? <p>以下回收站拒收的任务将永久删除。此操作无法撤销。</p> : null}
             <ul>

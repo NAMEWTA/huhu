@@ -54,8 +54,8 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
                         >
                           {Number(date.slice(8))}
                           <span className="tasks-calendar-marks" aria-hidden="true">
-                            {due ? <span>●</span> : null}
-                            {completed ? <span>✓</span> : null}
+                            {due ? <span data-calendar-mark="due">●</span> : null}
+                            {completed ? <span data-calendar-mark="completed">✓</span> : null}
                           </span>
                         </button>
                       ) : null}

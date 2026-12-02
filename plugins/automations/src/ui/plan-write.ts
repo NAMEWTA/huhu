@@ -1,7 +1,6 @@
+import { uncertainPlanWriteOutcome } from "@huhu/contracts";
 import { CapabilityError } from "@huhu/workbench";
 
 export function uncertainPlanWrite(failure: unknown): boolean {
-  if (!(failure instanceof CapabilityError)) return true;
-  if (failure.details?.["outcome"] === "not-accepted") return false;
-  return failure.details?.["outcome"] === "unknown" || ["INTERNAL", "UNAUTHENTICATED", "WRITE_PARTIAL"].includes(failure.code);
+  return !(failure instanceof CapabilityError) || uncertainPlanWriteOutcome(failure.code, failure.details?.["outcome"]);
 }

@@ -1,3 +1,4 @@
+import { startTimeWaitingReason } from "../shared/task-board.js";
 import { addCalendarDays, todayIn } from "../shared/categories.js";
 
 /** 把日历日期写成「今天 / 明天 / 昨天 / 12月2日」，没有日期写「未设置」。 */
@@ -28,6 +29,8 @@ export function formatInstant(instant: string, zone: string): string {
 }
 
 /** 引擎给的原因带「（任务 ID）」后缀，界面只显示可读部分。 */
-export function readableReason(reason: string): string {
+export function readableReason(reason: string, zone: string): string {
+  const start = /^最早可做时间未到（(.+)）$/.exec(reason)?.[1];
+  if (start && Number.isFinite(Date.parse(start))) return startTimeWaitingReason(formatInstant(start, zone));
   return reason.replace(/（[^（）]*）$/, "");
 }

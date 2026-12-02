@@ -1864,8 +1864,10 @@ test("复制分类、批量串联和删除恢复", async () => {
 
     const showTasks = () => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
     const folderLink = (id: string) => page.locator(`[data-folder-id="${id}"]`).getByTestId("task-folder-link");
-    const action = (name: string) => page.getByRole("button", { name, exact: true });
-    const row = (id: string) => page.getByTestId("task-list").locator(`[data-task-id="${id}"]`);
+    const active = page.locator('.tasks-views > [data-layer="active"]');
+    const menu = page.getByTestId("tasks-module").getByTestId("task-folder-menu");
+    const action = (name: string) => active.getByRole("button", { name, exact: true });
+    const row = (id: string) => active.getByTestId("task-list").locator(`[data-task-id="${id}"]`);
     const confirm = (testId: string) => page.getByTestId(testId).getByRole("button", { name: "确认", exact: true }).click();
     const startBatch = async () => {
       await action("批量选择").click();
@@ -1873,12 +1875,13 @@ test("复制分类、批量串联和删除恢复", async () => {
     };
     await showTasks();
     await folderLink(source.id).click();
-    await page.getByTestId("task-folder-menu-open").click();
-    await action("复制分类").click();
+    await active.getByTestId("task-folder-menu-open").click();
+    await menu.getByRole("button", { name: "复制分类", exact: true }).click();
     await page.getByTestId("task-copy-dialog").getByRole("button", { name: "复制", exact: true }).click();
-    const copied = page.getByRole("dialog", { name: "分类已复制" });
-    await expect(copied).toContainText("新分类 ID：");
-    const copiedId = (await copied.locator("p").textContent())!.split("ID：")[1]!;
+    const copied = page.getByTestId("task-copy-receipt");
+    await expect(copied).toContainText("交付模板 副本");
+    const copiedId = (await copied.locator("[data-folder-id]").getAttribute("data-folder-id"))!;
+    await expect(active.getByTestId("task-page-title")).toHaveText("交付模板 副本");
     expect(copiedId).not.toBe(source.id);
     await copied.getByRole("button", { name: "关闭", exact: true }).last().click();
     await expect(folderLink(copiedId)).toBeVisible();
@@ -1902,7 +1905,7 @@ test("复制分类、批量串联和删除恢复", async () => {
     await confirm("task-chain-dialog");
     await expect.poll(async () => (await read(second.id)).prerequisiteIds).toEqual([first.id]);
     await expect(row(second.id)).toHaveAttribute("data-state", "wait");
-    const ended = page.locator(`[data-group="ended-${inbox.id}"] > h2 > button`);
+    const ended = active.locator(`[data-group="ended-${inbox.id}"] > h2 > button`);
     await ended.click();
     await startBatch();
     await expect(row(historical.id).getByRole("checkbox")).toBeChecked();
@@ -1910,6 +1913,7 @@ test("复制分类、批量串联和删除恢复", async () => {
     const early = page.getByTestId("task-status-dialog");
     await expect(early).toContainText("等待前置「批量甲」");
     await early.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(early).toBeHidden();
     expect((await read(second.id)).status).toBe("open");
     await action("批量完成").click();
     await confirm("task-status-dialog");
@@ -1926,6 +1930,9 @@ test("复制分类、批量串联和删除恢复", async () => {
     await confirm("task-move-dialog");
     await expect.poll(async () => (await read(first.id)).folderId).toBeNull();
     expect((await read(second.id)).folderId).toBeNull();
+    const moved = await Promise.all([read(first.id), read(second.id), read(external.id)]);
+    expect(moved[0].order).toBeGreaterThan(moved[2].order);
+    expect(moved[1].order).toBeGreaterThan(moved[0].order);
 
     await app.evaluate(
       ({ shell }, input) => {
@@ -1941,13 +1948,14 @@ test("复制分类、批量串联和删除恢复", async () => {
     );
     await folderLink(copiedId).click();
     const openDelete = async () => {
-      await page.getByTestId("task-folder-menu-open").click();
-      await action("删除分类").click();
+      await active.getByTestId("task-folder-menu-open").click();
+      await menu.getByRole("button", { name: "删除分类", exact: true }).click();
       await expect(page.getByTestId("task-folder-delete-dialog")).toContainText("2 个分类、2 项待办、0 条跨界关系");
     };
     const deletion = page.getByTestId("task-folder-delete-dialog");
     await openDelete();
     await deletion.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(deletion).toBeHidden();
     expect(await call("tasks.deletions.list")).toEqual([]);
     expect((await read(aCopy.id)).id).toBe(aCopy.id);
     expect((await read(bCopy.id)).prerequisiteIds).toEqual([aCopy.id]);

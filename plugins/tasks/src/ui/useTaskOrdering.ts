@@ -2,7 +2,6 @@ import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { createRequestId, useEngine } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import { folderScope } from "../shared/folders.js";
-import { canOrganize } from "./TaskOrganization.js";
 
 type Folder = TaskFolderTree["folders"][number];
 
@@ -21,9 +20,12 @@ export function useTaskOrdering(tree: TaskFolderTree | undefined, refresh: () =>
     } catch (cause) {
       onError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      await refresh();
-      running.current = false;
-      setBusy(false);
+      try {
+        await refresh();
+      } finally {
+        running.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -43,32 +45,12 @@ export function useTaskOrdering(tree: TaskFolderTree | undefined, refresh: () =>
     });
   }
 
-  function reorderTasks(tasks: readonly TaskDto[], ids: readonly string[], movedId: string) {
+  function reorderTasks(folderId: string | null, tasks: readonly TaskDto[], ids: readonly string[], movedId: string) {
     const byId = new Map(tasks.map((task) => [task.id, task]));
-    const rows = ids.map((id) => byId.get(id)!);
-    const index = ids.indexOf(movedId);
-    const moved = rows[index];
-    if (!moved || rows.length !== tasks.length || rows.some((row) => !row)) return;
-    const lower = rows[index - 1]?.order ?? -1;
-    const upper = rows[index + 1]?.order ?? Number.MAX_SAFE_INTEGER;
-    const gap = upper - lower;
-    // Sparse ranks usually require one write. Equal or adjacent ranks are compacted in the requested order.
-    const updates = gap > 1 ? [{ task: moved, order: lower + Math.min(1024, Math.floor(gap / 2)) }] : rows.map((task, position) => ({ task, order: (position + 1) * 1024 })).filter(({ task, order }) => task.order !== order);
-    if (updates.some(({ task }) => !canOrganize(task))) {
-      onError("顺序涉及只读或处于恢复保护的任务，无法调整。");
-      return;
-    }
+    if (ids.length !== tasks.length || new Set(ids).size !== ids.length || ids.some((id) => !byId.has(id)) || !ids.includes(movedId)) return;
     void write(async () => {
-      const changed: string[] = [];
-      for (const { task, order } of updates) {
-        try {
-          await engine.call("tasks.update", { id: task.id, expectedVersion: task.version, patch: { order } }, { write: true, intentKey: createRequestId() });
-          changed.push(task.title);
-        } catch (cause) {
-          if (!changed.length) throw cause;
-          throw new Error(`已调整 ${changed.join("、")}。未能调整「${task.title}」：${cause instanceof Error ? cause.message : String(cause)}。列表已重新读取。`);
-        }
-      }
+      const selection = ids.map((id) => ({ id, expectedVersion: byId.get(id)!.version }));
+      await engine.call("tasks.batch.reorder", { folderId, tasks: selection, movedId }, { write: true, intentKey: createRequestId() });
     });
   }
 

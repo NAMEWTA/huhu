@@ -26,6 +26,7 @@ const Record = z.strictObject({
   items: z.array(item),
   relatedIds: z.array(z.string()),
   recoveryProblem: z.string().optional(),
+  folderConflictReason: z.string().optional(),
 });
 export type TaskDeleteRecord = z.infer<typeof Record>;
 export type TaskDeleteItem = z.infer<typeof item>;

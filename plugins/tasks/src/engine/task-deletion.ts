@@ -153,23 +153,27 @@ export class TaskDeletion {
   }
 
   private versions() {
-    return { graphVersion: this.service.dependencies.snapshot().graphVersion, treeVersion: this.service.folders.snapshot().treeVersion };
+    return { graphVersion: this.service.dependencies.snapshot().graphVersion, tree: this.service.folders.snapshot() };
   }
 
   private result(record: TaskDeleteRecord, versions = this.versions()): Result {
     const needsAttention = record.recoveryProblem || record.items.some(({ phase, cleaned, result }) => phase === "attempting" || result?.status === "uncertain" || (result?.status === "removed" && !cleaned));
+    const folderRemains = record.folderId !== null && versions.tree.byId.has(record.folderId);
     const complete = record.items.every(({ result }) => result?.status === "removed") && (!record.folderId || record.foldersRemoved.length > 0);
+    const folderConflictReason = folderRemains ? record.folderConflictReason : undefined;
     return {
       operationId: record.id,
       folderId: record.folderId,
       foldersRemoved: record.foldersRemoved,
       state: needsAttention ? "needs_attention" : complete ? "complete" : "partial",
       ...(record.recoveryProblem && { recoveryProblem: record.recoveryProblem }),
+      ...(folderConflictReason && { folderConflictReason }),
       items: record.items.map(({ id, path, phase, result }) => ({
         id,
         result: result ?? (phase === "attempting" ? { status: "uncertain", path, reason: "系统删除结果待核实" } : { status: "pending", path, reason: "尚未请求系统删除" }),
       })),
-      ...versions,
+      graphVersion: versions.graphVersion,
+      treeVersion: versions.tree.treeVersion,
     };
   }
 
@@ -390,9 +394,14 @@ export class TaskDeletion {
       options.beforeCommit?.();
       this.recoverStep(treeId);
       const tree = this.service.folders.snapshot();
-      if (tree.treeVersion !== record.treeVersion) return;
+      if (!tree.byId.has(record.folderId)) return;
+      const conflict = async (message: string) => {
+        record.folderConflictReason = message;
+        await persist();
+      };
+      if (tree.treeVersion !== record.treeVersion) return conflict("分类结构已变化。分类未移除，请重新预览后确认删除。");
       const plan = this.preview(record.folderId, tree);
-      if (plan.taskCount > 0) return;
+      if (plan.taskCount > 0) return conflict("分类中出现新的任务。分类未移除，请重新预览后确认删除。");
       const removedIds = new Set(record.folderIds);
       const step = this.service.folders.prepareWrite(
         tree,
@@ -403,8 +412,14 @@ export class TaskDeletion {
         const current = this.preview(record.folderId!);
         if (current.treeVersion !== tree.treeVersion || current.taskCount > 0) throw errors.versionConflict(current.graphVersion);
       };
-      await this.d.repo.operations.run(treeId, "tasks-delete-folders", [step], { beforeCommit: assertEmpty, beforePublish: assertEmpty });
+      try {
+        await this.d.repo.operations.run(treeId, "tasks-delete-folders", [step], { beforeCommit: assertEmpty, beforePublish: assertEmpty });
+      } catch (error) {
+        if (!isHuhuError(error) || !["VERSION_CONFLICT", "NOT_FOUND"].includes(error.code)) throw error;
+        return conflict("删除前分类或任务有变化。分类未移除，请重新预览后确认删除。");
+      }
     }
+    delete record.folderConflictReason;
     record.foldersRemoved = record.folderIds;
     await persist();
     for (const id of record.folderIds) this.d.publish("entity.changed", { kind: "task-folder", id, op: "deleted" });

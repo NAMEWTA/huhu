@@ -10,6 +10,8 @@ type Folder = TaskFolderTree["folders"][number];
  */
 export function TaskFolderMenu({
   folder,
+  open,
+  onClosed,
   onNew,
   onEdit,
   onMove,
@@ -18,6 +20,8 @@ export function TaskFolderMenu({
   onClose,
 }: {
   folder: Folder | null;
+  open: boolean;
+  onClosed(): void;
   onNew(parentId: string | null): void;
   onEdit(folder: Folder): void;
   onMove(folder: Folder): void;
@@ -26,7 +30,7 @@ export function TaskFolderMenu({
   onClose(): void;
 }) {
   return (
-    <Dialog open title={t.folderMenu.title} description={folder ? folder.path.join(" / ") : t.folderRoot} testId="task-folder-menu" onClose={onClose}>
+    <Dialog open={open} onClosed={onClosed} title={t.folderMenu.title} description={folder ? folder.path.join(" / ") : t.folderRoot} testId="task-folder-menu" onClose={onClose}>
       <div className="tasks-menu-list" data-testid="task-folder-menu-items">
         <Button icon={FolderPlus} onClick={() => onNew(folder?.id ?? null)}>
           {t.folderMenu.create}

@@ -286,8 +286,8 @@ export class TasksService {
   folderTree(): TaskFolderTree {
     const tree = this.folders.snapshot();
     return tree.list(
-      this.d.repo
-        .list("task")
+      this.dependencies
+        .publishedEntities()
         .filter(({ data }) => data["status"] === "open")
         .map(({ data }) => (data as unknown as TaskData).folderId ?? null),
     );
