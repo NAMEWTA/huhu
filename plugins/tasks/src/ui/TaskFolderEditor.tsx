@@ -8,7 +8,7 @@ import { folderScope } from "../shared/folders.js";
 type Folder = TaskFolderTree["folders"][number];
 export type FolderEdit = { mode: "create"; parentId: string | null } | { mode: "edit" | "move"; folder: Folder };
 
-export function FolderOptions({ folders }: { folders: Folder[] }) {
+export function FolderOptions({ folders }: { folders: readonly Folder[] }) {
   return (
     <>
       <option value="">根目录</option>
@@ -38,6 +38,7 @@ export function TaskFolderEditor({ edit, tree, onClose, onSaved }: { edit: Folde
   const iconId = useId();
   const blocked = edit.mode === "move" ? folderScope(tree.folders, edit.folder.id, true) : undefined;
   const parents = tree.folders.filter(({ id }) => !blocked?.has(id));
+  const duplicate = (name: string) => tree.folders.some((entry) => entry.id !== folder?.id && entry.parentId === parentId && entry.name === name.trim());
   const peers = tree.folders.filter((entry) => entry.id !== folder?.id && entry.parentId === parentId);
   const title = edit.mode === "create" ? "新建分类" : edit.mode === "edit" ? "编辑分类" : "移动分类";
 
@@ -46,6 +47,10 @@ export function TaskFolderEditor({ edit, tree, onClose, onSaved }: { edit: Folde
     if (busy) return;
     const data = new FormData(event.currentTarget);
     const details = { name: String(data.get("name") ?? ""), color: color === "custom" ? String(data.get("customColor") ?? "") : color || null, icon: String(data.get("icon") ?? "") || null };
+    if (duplicate(edit.mode === "move" ? edit.folder.name : details.name)) {
+      setError("目标分类已有同名子分类。");
+      return;
+    }
     const placement = { beforeId: String(data.get("before") ?? "") || null };
     const preconditions = folder ? { id: folder.id, expectedVersion: folder.version, expectedTreeVersion: treeVersion } : { expectedTreeVersion: treeVersion };
     const input = edit.mode === "create" ? { ...preconditions, parentId, ...details, placement } : edit.mode === "edit" ? { ...preconditions, patch: details } : { ...preconditions, parentId, placement };
@@ -67,6 +72,7 @@ export function TaskFolderEditor({ edit, tree, onClose, onSaved }: { edit: Folde
     <FormDialog
       open
       title={title}
+      busy={busy}
       onClose={onClose}
       onSubmit={(event) => void submit(event)}
       actions={(form) => (

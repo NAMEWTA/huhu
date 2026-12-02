@@ -1,3 +1,5 @@
+import { todayIn } from "./categories.js";
+
 /** 月历：周一为一周的第一天，固定 6 行 × 7 列；日期都是 YYYY-MM-DD，纯 UTC 日历运算（与进程时区无关）。 */
 export interface CalendarCell {
   date: string;
@@ -27,9 +29,17 @@ export function shiftMonth(ym: string, delta: number): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
 }
 
-/** 按 due 把任务投影到日期格：date → 任务。无截止日的任务不出现。 */
-export function groupByDue<T extends { due: string | null }>(tasks: readonly T[]): Map<string, T[]> {
-  const m = new Map<string, T[]>();
-  for (const t of tasks) if (t.due) m.set(t.due, [...(m.get(t.due) ?? []), t]);
-  return m;
+/** 截止已经是日历日期，只有完成时刻需要投影到工作台时区。 */
+export function projectCalendar<T extends { due: string | null; completedAt: string | null }>(tasks: readonly T[], zone: string) {
+  const days = new Map<string, { task: T; due: boolean; completed: boolean }[]>();
+  for (const task of tasks) {
+    const completedDay = task.completedAt ? todayIn(zone, new Date(task.completedAt)) : null;
+    for (const day of new Set([task.due, completedDay])) {
+      if (day === null) continue;
+      const rows = days.get(day) ?? [];
+      rows.push({ task, due: task.due === day, completed: completedDay === day });
+      days.set(day, rows);
+    }
+  }
+  return days;
 }

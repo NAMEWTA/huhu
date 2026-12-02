@@ -138,7 +138,7 @@ export const t = {
   navHintA: "Agent 任务由自动化派发",
   navHintB: "完成状态由本人关闭",
   noDue: "无截止日期",
-  calendar: { prev: "上个月", next: "下个月", month: (y: number, m: number) => `${y} 年 ${String(m).padStart(2, "0")} 月`, weekdays: ["一", "二", "三", "四", "五", "六", "日"], hint: "月历按任务截止日展示；提醒时间另设。" },
+  calendar: { prev: "上个月", next: "下个月", month: (y: number, m: number) => `${y} 年 ${String(m).padStart(2, "0")} 月`, weekdays: ["一", "二", "三", "四", "五", "六", "日"] },
   board: { dropHint: "卡片可拖到另一列来修改状态；拖到“未开始”等同于重开" },
   detail: {
     label: (title: string) => `任务详情 ${title}`,

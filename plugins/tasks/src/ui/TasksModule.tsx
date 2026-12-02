@@ -1,8 +1,9 @@
 import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
-import { Banner, CrossfadeSwitch, MasterDetailPane, WorkbenchToaster, useWorkbenchFeedback } from "@huhu/ui";
+import { Banner, Button, CrossfadeSwitch, Dialog, MasterDetailPane, WorkbenchToaster, useWorkbenchFeedback } from "@huhu/ui";
 import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { computeTaskBoard } from "../shared/task-board.js";
+import { topologicalFolderTasks } from "../shared/task-graph.js";
 import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
 import { COLUMN_WIDTHS, MID_SIDEBAR, resolveColumns, tierOf, useColumnWidths, useElementWidth } from "./columns.js";
 import { ColumnSeparator } from "./ColumnSeparator.js";
@@ -16,11 +17,13 @@ import { TaskFilterDialog } from "./TaskFilterDialog.js";
 import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
 import { TaskFolderMenu } from "./TaskFolderMenu.js";
 import { FolderViewSwitch, GraphBody, MAX_LANES, type FolderView } from "./TaskFolderViews.js";
-import { CalendarBody, CompletedBody, FolderBody, FolderHeaderActions, GraphPage, NavToggle, NextBody, NextHeaderActions, PageShell, SearchBody, type FoldState, type ListStatus } from "./TaskPages.js";
+import { CalendarBody, CompletedBody, FolderBody, FolderMenuButton, GraphPage, NavToggle, NextBody, NextHeaderActions, PageShell, SearchBody, type FoldState, type ListStatus } from "./TaskPages.js";
 import { TaskQuickAdd } from "./TaskQuickAdd.js";
 import type { RowContext } from "./TaskRows.js";
 import { AutomationsLink, TasksNav, type PageKey } from "./TasksNav.js";
-import { isFiltered, NO_FILTER, nextCount, nextSections, searchTasks } from "./task-lists.js";
+import { completedDays, folderTasks, isFiltered, NO_FILTER, nextCount, nextSections, searchTasks } from "./task-lists.js";
+import { BatchHeader, BatchToolbar, canOrganize, TaskDeletionRecovery, TaskOrganizationDialog, type TaskDeleteReceipt, type TaskOperation } from "./TaskOrganization.js";
+import { useTaskOrdering } from "./useTaskOrdering.js";
 import { TASK_STATUS_FEEDBACK, useTaskStatusChanges } from "./useTaskStatusChanges.js";
 
 type Folder = TaskFolderTree["folders"][number];
@@ -29,7 +32,7 @@ const EMPTY_TASKS: TaskDto[] = [];
 const FRESH_MS = 1500;
 const SCOPE_ALL = { category: "all" } as const;
 
-type EditorState = { mode: "new"; initial: { title: string; folderId: string | null } } | { mode: "edit"; task: TaskDto } | null;
+type EditorState = { mode: "new"; initial: { title: string; folderId: string | null; due?: string } } | { mode: "edit"; task: TaskDto } | null;
 
 /**
  * 「今天」只按工作台全局时区计算，从不退回浏览器时区。首次读取未完成或失败时只显示读取状态与重试；
@@ -71,6 +74,12 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const [page, setPage] = useState<PageKey>("next");
   const [folderId, setFolderId] = useState<string | null>(null);
   const [folderView, setFolderView] = useState<FolderView>("list");
+  const [manualSorting, setManualSorting] = useState(false);
+  const [picks, setPicks] = useState<ReadonlySet<string> | null>(null);
+  const [calendarDay, setCalendarDay] = useState<string | null>(null);
+  const [operation, setOperation] = useState<TaskOperation | null>(null);
+  const [copyResult, setCopyResult] = useState<string | null>(null);
+  const [operationRevision, setOperationRevision] = useState(0);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [taskDestination, setTaskDestination] = useState<{ taskId: string; destination: TaskDestination } | null>(null);
@@ -136,6 +145,11 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const key = queryKey(engine.vaultId, "tasks.list", SCOPE_ALL);
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: key }), [qc, key]);
   const refreshFolders = () => void folderQuery.refetch();
+  const deletionQuery = useCapability<TaskDeleteReceipt[]>("tasks.deletions.list", {}, { enabled: Boolean(vault.data) });
+  const refreshOrganization = async () => {
+    await Promise.all([refetch(), folderQuery.refetch(), deletionQuery.refetch()]);
+  };
+  const ordering = useTaskOrdering(tree, refreshOrganization, setFailure);
 
   // 选中项被其他入口删除：关闭详情并说明原因
   useEffect(() => {
@@ -162,7 +176,13 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const pageTitle = searching ? t.searchTitle : page === "folder" ? (folderId === null ? t.folderRoot : (folders.find(({ id }) => id === folderId)?.name ?? t.folderMissing)) : t.categories[page];
   const focusTitle = () => requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
 
+  const resetListMode = () => {
+    setPicks(null);
+    setManualSorting(false);
+  };
+
   function go(next: Exclude<PageKey, "folder">) {
+    resetListMode();
     setPage(next);
     setQuery("");
     setSelectedId(null);
@@ -172,6 +192,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     if (narrow) focusTitle();
   }
   function openFolder(id: string | null) {
+    resetListMode();
     setPage("folder");
     setFolderId(id);
     setQuery("");
@@ -206,6 +227,8 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     return rows[0] ?? titleRef.current;
   };
 
+  const day = calendarDay ?? today;
+  const due = page === "calendar" ? day : undefined;
   const draftScope = page === "folder" ? `folder:${folderId ?? "root"}` : page;
   const defaultTarget = page === "folder" ? folderId : page === "next" ? (folders.find(({ id }) => filter.folders.includes(id))?.id ?? null) : null;
   const target = targetOverride?.scope === draftScope ? targetOverride.folderId : defaultTarget;
@@ -221,16 +244,42 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     feedback(t.quick.added(task.title, targetName(task.folderId)), "success", { duration: 2400 });
   }
 
+  const dayGroups = useMemo(() => (page === "completed" ? completedDays(tasks, zone) : []), [page, tasks, zone]);
+  const folderRows = useMemo(() => folderTasks(page === "folder" ? tasks : EMPTY_TASKS, folderId), [tasks, page, folderId]);
+  const folderOpen = useMemo(() => topologicalFolderTasks(board.index, folderRows.open), [board, folderRows]);
+  const folderKey = folderId ?? "root";
+  const selectable = picks !== null && writable && !searching && !error && !isLoading;
+  const visible = selectable
+    ? (page === "completed"
+        ? dayGroups.flatMap(({ day: completed, tasks: rows }) => (folds.isCollapsed(`done-${completed}`) ? [] : rows))
+        : [...(folds.isCollapsed(`active-${folderKey}`) ? [] : folderOpen), ...(folds.isCollapsed(`ended-${folderKey}`, true) ? [] : folderRows.done)]
+      ).filter((task) => canOrganize(task) && !pending.has(task.id) && !previewOf(task))
+    : [];
+  const picked = visible.filter((task) => picks?.has(task.id));
+  const selection = selectable
+    ? {
+        selected: new Set(picked.map(({ id }) => id)),
+        toggle(task: TaskDto) {
+          setPicks((current) => {
+            if (!current) return null;
+            const next = new Set(current);
+            if (!next.delete(task.id)) next.add(task.id);
+            return next;
+          });
+        },
+      }
+    : undefined;
+
   const ctx: RowContext = {
     today,
     zone,
-    now: Date.now(),
     readOnly: !writable,
     preview: previewOf,
     pending: (task) => pending.has(task.id),
     summary: (task) => summaries.get(summaryKey(task)),
     hasFollowing: (task) => task.dependentIds.some((id) => openIds.has(id)),
     selectedId,
+    selection,
     removing,
     onStatus: (task, next) => changeStatus(task, next, true),
     onOpen: open,
@@ -254,11 +303,12 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       draft={draft}
       onDraft={(value) => setDrafts((current) => ({ ...current, [draftScope]: value }))}
       folderId={target}
+      due={due}
       folders={folders}
       readOnly={!writable}
       scope={draftScope}
       onTarget={(id) => setTargetOverride({ scope: draftScope, folderId: id })}
-      onDetailed={() => setEditor({ mode: "new", initial: { title: draft.trim(), folderId: target } })}
+      onDetailed={() => setEditor({ mode: "new", initial: { title: draft.trim(), folderId: target, ...(due && { due }) } })}
       onCreated={created}
     />
   );
@@ -286,6 +336,43 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const folder = page === "folder" && folderId !== null ? folders.find(({ id }) => id === folderId) : undefined;
   const readOnlyBanner = !writable && vault.data ? <Banner tone="warning">{t.readOnlyVault}</Banner> : null;
 
+  const batchHeader = (
+    <BatchHeader
+      active={Boolean(selection)}
+      disabled={!writable || status.loading || Boolean(status.error) || ordering.busy}
+      visible={visible}
+      picked={picked}
+      onToggle={() => {
+        if (picks) {
+          setPicks(null);
+          return;
+        }
+        setSelectedId(null);
+        setTaskDestination(null);
+        setManualSorting(false);
+        setPicks(new Set());
+      }}
+      onSelectAll={() => setPicks(picked.length === visible.length ? new Set() : new Set(visible.map(({ id }) => id)))}
+    />
+  );
+  const toolbar = selection ? <BatchToolbar tasks={picked} completed={page === "completed"} disabled={!writable || ordering.busy} onAction={setOperation} /> : null;
+
+  function organizationChanged(result: string | TaskDeleteReceipt) {
+    setFailure(null);
+    setPicks(null);
+    setOperationRevision((revision) => revision + 1);
+    if (typeof result === "string") {
+      if (operation?.kind === "copy") setCopyResult(result);
+      else feedback(result, "success", { duration: 4000 });
+      setOperation(null);
+    } else {
+      setOperation({ kind: "receipt", receipt: result });
+      if (selectedId && result.items.some(({ id, result: outcome }) => id === selectedId && outcome.status === "removed")) closeDetail();
+      if (folderId && result.foldersRemoved.includes(folderId)) openFolder(null);
+    }
+    void refreshOrganization();
+  }
+
   let pageNode;
   if (searching) {
     pageNode = (
@@ -310,14 +397,14 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     );
   } else if (page === "completed") {
     pageNode = (
-      <PageShell page="completed" crumb={longDate(today)} title={pageTitle} titleRef={titleRef} navButton={navButton} busy={isLoading}>
-        <CompletedBody tasks={tasks} zone={zone} today={today} ctx={ctx} folds={folds} status={status} />
+      <PageShell page="completed" crumb={longDate(today)} title={pageTitle} titleRef={titleRef} navButton={navButton} actions={batchHeader} busy={isLoading}>
+        <CompletedBody days={dayGroups} today={today} ctx={ctx} folds={folds} status={status} toolbar={toolbar} />
       </PageShell>
     );
   } else if (page === "calendar") {
     pageNode = (
-      <PageShell page="calendar" crumb={longDate(today)} title={pageTitle} titleRef={titleRef} navButton={navButton} busy={isLoading}>
-        <CalendarBody tasks={tasks} today={today} status={status} onOpen={open} />
+      <PageShell page="calendar" crumb={longDate(today)} title={pageTitle} titleRef={titleRef} navButton={navButton} entry={entry} busy={isLoading}>
+        <CalendarBody tasks={tasks} day={day} ctx={ctx} status={status} onDay={setCalendarDay} />
       </PageShell>
     );
   } else {
@@ -328,8 +415,31 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
         title={pageTitle}
         titleRef={titleRef}
         navButton={navButton}
-        actions={<FolderHeaderActions slots={{ headerActions: <FolderViewSwitch value={folderView} onChange={setFolderView} /> }} disabled={!writable || !tree} onMenu={() => setFolderMenu({ folder: folder ?? null })} />}
-        entry={entry}
+        actions={
+          selection ? (
+            batchHeader
+          ) : (
+            <>
+              <FolderViewSwitch
+                value={folderView}
+                onChange={(view) => {
+                  resetListMode();
+                  setFolderView(view);
+                }}
+              />
+              {folderView === "list" ? (
+                <>
+                  {batchHeader}
+                  <Button aria-pressed={manualSorting} disabled={!writable || ordering.busy || folderRows.open.length < 2} onClick={() => setManualSorting(!manualSorting)}>
+                    手工排序
+                  </Button>
+                </>
+              ) : null}
+              <FolderMenuButton disabled={!writable || !tree || ordering.busy} onMenu={() => setFolderMenu({ folder: folder ?? null })} />
+            </>
+          )
+        }
+        entry={selection ? undefined : entry}
         busy={isLoading}
         fill={folderView === "graph"}
       >
@@ -341,10 +451,15 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
           <FolderBody
             folder={folder ?? null}
             children={folders.filter((entry) => entry.parentId === folderId)}
-            tasks={tasks}
+            open={folderOpen}
+            done={folderRows.done}
+            manual={folderRows.open}
+            sorting={manualSorting && !selection}
+            toolbar={toolbar}
+            onReorder={(ids, id) => ordering.reorderTasks(folderRows.open, ids, id)}
             board={board}
             lanes={MAX_LANES[narrow ? "narrow" : "wide"]}
-            ctx={ctx}
+            ctx={manualSorting ? { ...ctx, readOnly: ctx.readOnly || ordering.busy } : ctx}
             folds={folds}
             status={status}
             onOpenFolder={openFolder}
@@ -360,6 +475,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
     if (event.target instanceof Element && event.target.closest("dialog, [role='dialog']")) return;
     if (narrow && navOpen) setNavOpen(false);
+    else if (picks) setPicks(null);
     else if (selectedId) closeDetail();
     else if (query) setQuery("");
     else return;
@@ -391,15 +507,19 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
             nextCount={nextCount(sections)}
             tree={tree}
             collapsed={collapsedFolders}
-            writable={writable}
+            writable={writable && !ordering.busy}
             closable={narrow}
             footer={onNavigate ? <AutomationsLink onClick={() => onNavigate("automations")} /> : null}
-            onQuery={setQuery}
+            onQuery={(value) => {
+              resetListMode();
+              setQuery(value);
+            }}
             onPage={go}
             onFolder={openFolder}
             onCollapsed={setCollapsedFolders}
             onNewFolder={(parentId) => setFolderEdit({ mode: "create", parentId })}
             onFolderMenu={(entryFolder) => setFolderMenu({ folder: entryFolder })}
+            onMoveFolder={ordering.moveFolder}
             onClose={() => setNavOpen(false)}
           />
         </aside>
@@ -411,6 +531,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
           ) : null}
           {failure ? <Banner tone="danger">{failure}</Banner> : null}
           {readOnlyBanner}
+          <TaskDeletionRecovery records={deletionQuery.data ?? []} writable={writable} onOpen={(receipt) => setOperation({ kind: "receipt", receipt })} />
           {folderQuery.error ? <Banner tone="danger">{folderQuery.error.message}</Banner> : null}
           <MasterDetailPane
             className={`tasks-pane${selected ? "" : " is-detail-empty"}`}
@@ -431,7 +552,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
                   id={detailId}
                   task={selected}
                   tasks={tasks}
-                  writable={writable && !selected.readOnly}
+                  writable={writable && canOrganize(selected)}
                   destination={taskDestination?.taskId === selected.id ? taskDestination.destination : undefined}
                   pending={pending.has(selected.id)}
                   previewStatus={previewOf(selected)}
@@ -514,6 +635,14 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       {folderMenu && tree ? (
         <TaskFolderMenu
           folder={folderMenu.folder}
+          onCopy={(entryFolder) => {
+            setFolderMenu(null);
+            setOperation({ kind: "copy", folder: entryFolder, treeVersion: tree.treeVersion });
+          }}
+          onDelete={(entryFolder) => {
+            setFolderMenu(null);
+            setOperation({ kind: "folder-delete", folder: entryFolder, treeVersion: tree.treeVersion });
+          }}
           onClose={() => setFolderMenu(null)}
           onNew={(parentId) => {
             setFolderMenu(null);
@@ -542,6 +671,23 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
             void refresh();
           }}
         />
+      ) : null}
+      {operation ? (
+        <TaskOrganizationDialog
+          key={operationRevision}
+          operation={operation}
+          folders={folders}
+          tasks={tasks}
+          writable={writable}
+          onClose={() => setOperation(null)}
+          onChanged={organizationChanged}
+          onRefresh={() => void refreshOrganization()}
+        />
+      ) : null}
+      {copyResult ? (
+        <Dialog open title="分类已复制" onClose={() => setCopyResult(null)} actions={<Button onClick={() => setCopyResult(null)}>关闭</Button>}>
+          <p>{copyResult}</p>
+        </Dialog>
       ) : null}
       {editor ? (
         <TaskEditor

@@ -28,7 +28,6 @@ let ctx: RowContext;
 const context = (patch: Partial<RowContext> = {}): RowContext => ({
   today: "2026-12-02",
   zone: "Asia/Taipei",
-  now: Date.parse("2026-12-02T01:00:00Z"),
   readOnly: false,
   preview: () => undefined,
   pending: () => false,
@@ -183,9 +182,7 @@ test("触屏右滑超过 90px 走完成，不足不触发；没有触摸的滚�
 
 test("已完成、只读或正在写入的行没有右滑完成，只留删除", async () => {
   ctx = context({ pending: (task) => task.id === "p1" });
-  await mount(
-    [makeTask("d1", { status: "completed", completedAt: "2026-12-02T00:00:00Z" }), makeTask("r1", { readOnly: true }), makeTask("p1")].map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />),
-  );
+  await mount([makeTask("d1", { status: "completed", completedAt: "2026-12-02T00:00:00Z" }), makeTask("r1", { readOnly: true }), makeTask("p1")].map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />));
   for (const id of ["d1", "r1", "p1"]) expect(rowOf(id).closest(".hu-swipe-row")?.querySelector(".hu-swipe-row-lead")).toBeNull();
 });
 
@@ -221,4 +218,3 @@ test("分组标题整行可折叠并显示条数", async () => {
   expect(host.querySelector<HTMLElement>(".tasks-groupbox")!.hidden).toBe(true);
   expect(host.querySelector(".tasks-group-title button")?.getAttribute("aria-expanded")).toBe("false");
 });
-

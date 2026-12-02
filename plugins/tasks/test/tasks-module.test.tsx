@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import type { TaskDto } from "@huhu/contracts";
+import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
@@ -15,18 +15,45 @@ const fixture = vi.hoisted(() => ({
   tasks: [] as TaskDto[],
   listError: null as Error | null,
   readOnly: false,
-  tree: undefined as unknown,
+  tree: undefined as TaskFolderTree | undefined,
+  deletions: [] as unknown[],
+  deletionPreview: undefined as unknown,
   refetch: vi.fn(),
   width: 1280,
 }));
 
+const MockCapabilityError = vi.hoisted(
+  () =>
+    class extends Error {
+      constructor(
+        readonly code: string,
+        message: string,
+        readonly details?: Record<string, unknown>,
+      ) {
+        super(message);
+      }
+    },
+);
+
 vi.mock("@huhu/workbench", () => ({
+  CapabilityError: MockCapabilityError,
   onOpenTaskRequest: () => () => undefined,
   queryKey: (...args: unknown[]) => args,
   createRequestId: () => "intent",
   SystemDeleteDialog: () => null,
   useCapability: (capability: string) => ({
-    data: capability === "tasks.list" ? fixture.tasks : capability === "vault.info" ? { name: "库", readOnly: fixture.readOnly } : capability === "tasks.folders.list" ? fixture.tree : undefined,
+    data:
+      capability === "tasks.list"
+        ? fixture.tasks
+        : capability === "vault.info"
+          ? { name: "库", readOnly: fixture.readOnly }
+          : capability === "tasks.folders.list"
+            ? fixture.tree
+            : capability === "tasks.deletions.list"
+              ? fixture.deletions
+              : capability === "tasks.folders.deletePreview"
+                ? fixture.deletionPreview
+                : undefined,
     isLoading: false,
     error: capability === "tasks.list" ? fixture.listError : null,
     refetch: fixture.refetch,
@@ -96,6 +123,12 @@ const settle = () => act(async () => void animations.forEach((animation) => anim
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function () {
+    this.open = false;
+  };
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   vi.setSystemTime(new Date("2026-12-01T23:45:00Z"));
@@ -113,6 +146,9 @@ beforeEach(() => {
   fixture.listError = null;
   fixture.readOnly = false;
   fixture.tree = undefined;
+  fixture.deletions = [];
+  fixture.deletionPreview = undefined;
+  fixture.engine.call.mockReset();
   fixture.width = 1280;
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -333,4 +369,366 @@ test("窄容器里关系图竖排", async () => {
   await act(async () => graphRadio.click());
   await act(() => vi.advanceTimersByTimeAsync(50));
   expect(get("graph-stub").dataset["across"]).toBe("false");
+});
+
+type Folder = TaskFolderTree["folders"][number];
+const folderFixture = (id: string, fields: Partial<Folder> = {}): Folder => ({
+  id,
+  name: id,
+  parentId: null,
+  order: 0,
+  color: null,
+  icon: null,
+  version: `version-${id}`,
+  path: [id],
+  openCount: 0,
+  directOpenCount: 0,
+  createdAt: "",
+  updatedAt: "",
+  ...fields,
+});
+
+function organizeFolders(folders: Folder[]) {
+  fixture.tree = { root: { id: null, openCount: 0, directOpenCount: 0 }, treeVersion: "tree-v1", folders };
+}
+const element = <T extends HTMLElement = HTMLElement>(selector: string) => host.querySelector<T>(selector)!;
+const row = (id: string) => element(`[data-task-id="${id}"]`);
+const folderLine = (id: string) => element(`[data-folder-id="${id}"]`);
+const button = (name: string, within: ParentNode = host) => [...within.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim() === name || entry.getAttribute("aria-label") === name)!;
+const click = (target: HTMLElement) => act(async () => target.click());
+const change = (target: HTMLSelectElement, value: string) =>
+  act(() => {
+    target.value = value;
+    target.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+const openFolder = async (id: string) => {
+  await click(folderLine(id).querySelector<HTMLElement>('[data-testid="task-folder-link"]')!);
+  await settle();
+};
+const openMenu = async (action: string, treeId?: string) => {
+  await click(treeId ? folderLine(treeId).querySelector<HTMLElement>(".tasks-folder-more")! : get("task-folder-menu-open"));
+  await click(button(action, get("task-folder-menu")));
+};
+const group = (id: string) => element(`[data-group="${id}"]`);
+const pickedIds = () => [...host.querySelectorAll<HTMLInputElement>("[data-task-id] input[type=checkbox]:checked")].map((input) => input.closest<HTMLElement>("[data-task-id]")?.dataset["taskId"]);
+
+test("分类复制、移动校验、删除预览版本及刷新后原操作恢复", async () => {
+  const source = folderFixture("源");
+  const child = folderFixture("子", { parentId: source.id, path: [source.name, "子"] });
+  const destination = folderFixture("目标");
+  const duplicate = folderFixture("同名", { name: source.name, parentId: destination.id, path: [destination.name, source.name] });
+  organizeFolders([source, child, destination, duplicate]);
+  const task = makeTask("inside", { folderId: source.id, recoveryProblem: "任务相关的写入或删除正在恢复，派发已暂停" });
+  fixture.tasks = [task];
+  const preview = {
+    folderIds: [source.id, child.id],
+    tasks: [{ id: task.id, expectedVersion: "preview-task-version", path: task.path, title: task.title }],
+    crossingEdges: [[task.id, "outside"]],
+    folderCount: 2,
+    taskCount: 1,
+    crossingEdgeCount: 1,
+    treeVersion: "preview-tree",
+    graphVersion: "preview-graph",
+  };
+  fixture.deletionPreview = preview;
+  const receipt = {
+    operationId: "69790048-428d-4d54-b339-153cb1f90b92",
+    folderId: source.id,
+    foldersRemoved: [],
+    state: "needs_attention",
+    items: [
+      { id: task.id, result: { status: "confirm-permanent", path: task.path, revision: "trash-revision", token: "9079e090-46fd-40cc-8dc7-00a06280c458" } },
+      { id: "old", result: { status: "removed", path: "Tasks/old.md", disposition: "trash" } },
+      { id: "conflict", result: { status: "conflict", path: "Tasks/conflict.md", reason: "版本已变化" } },
+    ],
+  };
+  fixture.engine.call.mockImplementation(async (capability: string) => {
+    if (capability === "tasks.folders.copy") return { folderId: "new-root", folderCount: 2, taskCount: 1 };
+    if (capability === "tasks.folders.delete") {
+      fixture.deletions = [receipt];
+      return receipt;
+    }
+    if (capability === "tasks.deletions.resume") return { ...receipt, state: "complete", items: [{ id: task.id, result: { status: "removed", path: task.path, disposition: "deleted" } }] };
+    return { folder: source };
+  });
+  render();
+  await openMenu("复制分类", source.id);
+  await click(button("复制", get("task-copy-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.copy", { folderId: source.id, parentId: null, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent" });
+  expect(host.textContent).toContain("新分类 ID：new-root");
+  expect(fixture.refetch).toHaveBeenCalled();
+  await click([...host.querySelectorAll<HTMLButtonElement>("dialog button")].find((entry) => entry.textContent === "关闭")!);
+
+  await openMenu("移动到…", source.id);
+  const parent = [...host.querySelectorAll<HTMLSelectElement>("dialog select")][0]!;
+  expect([...parent.options].map((option) => option.value)).not.toContain(child.id);
+  change(parent, destination.id);
+  await click(button("保存分类"));
+  expect(host.textContent).toContain("目标分类已有同名子分类");
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+  change(parent, duplicate.id);
+  await click(button("保存分类"));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.folders.move",
+    { id: source.id, parentId: duplicate.id, expectedVersion: source.version, expectedTreeVersion: "tree-v1", placement: { beforeId: null } },
+    { write: true, intentKey: "intent" },
+  );
+
+  await openFolder(source.id);
+  expect(row(task.id).textContent).toContain("删除恢复保护");
+  await openMenu("删除分类");
+  expect(get("task-folder-delete-dialog").textContent).toContain("2 个分类、1 项待办、1 条跨界关系");
+  await click(button("取消", get("task-folder-delete-dialog")));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+  await openMenu("删除分类");
+  await click(button("确认", get("task-folder-delete-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.folders.delete",
+    { folderId: source.id, expectedTreeVersion: "preview-tree", expectedGraphVersion: "preview-graph", tasks: [{ id: task.id, expectedVersion: "preview-task-version" }] },
+    { write: true, intentKey: "intent" },
+  );
+  expect(get("task-delete-receipt").textContent).toContain("回收站拒收");
+  expect(get("task-delete-receipt").textContent).toContain("已移入回收站");
+  expect(get("task-delete-receipt").textContent).toContain("未处理，发生冲突（版本已变化）");
+
+  act(() => root.unmount());
+  root = createRoot(host);
+  render();
+  await click(element(`[data-testid="task-deletion-recovery"] [data-operation-id="${receipt.operationId}"]`));
+  expect(get("task-deletion-recovery").textContent).toContain("暂停自动派发");
+  await click(button("确认永久删除…", get("task-delete-receipt")));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(3);
+  await click(button("永久删除", get("task-delete-receipt")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.deletions.resume",
+    { operationId: receipt.operationId, confirmations: [{ id: task.id, confirmation: { revision: "trash-revision", token: "9079e090-46fd-40cc-8dc7-00a06280c458" } }] },
+    { write: true, intentKey: "intent" },
+  );
+  expect(get("task-delete-receipt").textContent).toContain("已永久删除");
+});
+
+test("批量仅全选当前可见行，串联按顺序，成环与冲突可见，混合状态可完成、重开及移动", async () => {
+  organizeFolders([folderFixture("f"), folderFixture("target")]);
+  const a = makeTask("a", { folderId: "f", order: 0 });
+  const b = makeTask("b", { folderId: "f", order: 1, readiness: "waiting", startAt: "2027-01-01T00:00:00Z", waitingReasons: ["等待前置「a」（a）", "最早可做时间未到（2027-01-01T00:00:00Z）"] });
+  const done = makeTask("done", { folderId: "f", status: "completed", readiness: "completed", completedAt: "2026-12-01T23:00:00Z" });
+  fixture.tasks = [b, makeTask("outside"), done, a];
+  fixture.engine.call
+    .mockRejectedValueOnce(new MockCapabilityError("INVALID_INPUT", "不能成环", { cycle: ["a", "b", "a"] }))
+    .mockResolvedValueOnce({ changedIds: ["b"] })
+    .mockResolvedValueOnce({ changedIds: ["a", "b"] })
+    .mockResolvedValueOnce({ changedIds: ["done"] })
+    .mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "版本已变化", { taskId: "b" }))
+    .mockResolvedValueOnce({ changedIds: ["a", "b"] });
+  render();
+  await openFolder("f");
+  const select = async () => {
+    await click(button("批量选择"));
+    await click(button("全选"));
+  };
+  await select();
+  expect(pickedIds()).toEqual(["a", "b"]);
+  expect(row("a").querySelector('[data-testid="task-status"]')).toBeNull();
+  await click(row("a").querySelector<HTMLElement>('[data-testid="task-open"]')!);
+  expect(pickedIds()).toEqual(["b"]);
+  expect(get("test-detail")).toBeNull();
+  await click(button("全选"));
+  await click(button("按可见顺序串联"));
+  await click(button("确认", get("task-chain-dialog")));
+  expect(get("task-chain-dialog").textContent).toContain("a → b → a");
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.batch.chain",
+    {
+      tasks: [
+        { id: a.id, expectedVersion: a.version },
+        { id: b.id, expectedVersion: b.version },
+      ],
+      expectedGraphVersion: a.graphVersion,
+    },
+    { write: true, intentKey: "intent" },
+  );
+  await click(button("确认", get("task-chain-dialog")));
+  expect(get("task-chain-dialog")).toBeNull();
+
+  await click(group("ended-f").querySelector("button")!);
+  await select();
+  expect(pickedIds()).toEqual(["a", "b", "done"]);
+  await click(button("批量完成"));
+  expect(get("task-status-dialog").textContent).toContain("最早可做时间未到");
+  expect(get("task-status-dialog").textContent).toContain("等待前置「a」");
+  await click(button("取消", get("task-status-dialog")));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+  await click(button("批量完成"));
+  await click(button("确认", get("task-status-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.batch.setStatus",
+    { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed", confirmEarlyCompletion: true },
+    { write: true, intentKey: "intent" },
+  );
+
+  await select();
+  await click(button("批量重开"));
+  await click(button("确认", get("task-status-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.setStatus", { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "open" }, { write: true, intentKey: "intent" });
+
+  await click(group("ended-f").querySelector("button")!);
+  await select();
+  await click(button("批量移动"));
+  change(get("task-move-dialog").querySelector("select")!, "target");
+  await click(button("确认", get("task-move-dialog")));
+  expect(get("task-move-dialog").textContent).toContain("涉及：b");
+  expect(fixture.refetch).toHaveBeenCalled();
+  await click(button("取消", get("task-move-dialog")));
+  await click(button("批量移动"));
+  change(get("task-move-dialog").querySelector("select")!, "");
+  await click(button("确认", get("task-move-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.move", { tasks: [a, b].map(({ id, version }) => ({ id, expectedVersion: version })), folderId: null }, { write: true, intentKey: "intent" });
+
+  await click(get("task-nav-completed"));
+  await settle();
+  await select();
+  const actions = element('[aria-label="批量操作"]');
+  expect([...actions.querySelectorAll("button")].map((entry) => entry.textContent)).toEqual(["批量重开", "批量删除"]);
+  await click(button("批量删除"));
+  await click(button("取消", get("task-batch-delete-dialog")));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(6);
+  fixture.engine.call.mockResolvedValueOnce({
+    operationId: "2f92394c-0bee-4273-a4d7-2bf8cebf1f12",
+    folderId: null,
+    foldersRemoved: [],
+    state: "complete",
+    items: [{ id: done.id, result: { status: "removed", path: done.path, disposition: "trash" } }],
+  });
+  await click(button("批量删除"));
+  await click(button("确认", get("task-batch-delete-dialog")));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.delete", { tasks: [{ id: done.id, expectedVersion: done.version }], expectedGraphVersion: done.graphVersion }, { write: true, intentKey: "intent" });
+  expect(get("task-delete-receipt").textContent).toContain("已移入回收站");
+});
+
+const sortable = (id: string) => element(`[data-sortable-id="${id}"]`);
+const handle = (id: string) => sortable(id).querySelector<HTMLButtonElement>("[data-sortable-handle]")!;
+const pointer = async (type: string, id: string, y: number, pointerType = "mouse") => {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY: y });
+  Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: pointerType }, isPrimary: { value: true } });
+  await act(async () => void handle(id).dispatchEvent(event));
+};
+const press = (target: EventTarget, key: string) => act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+
+function positionRows() {
+  for (const item of host.querySelectorAll<HTMLElement>("[data-sortable-id]")) {
+    item.getBoundingClientRect = () => {
+      const top = 200 + [...item.parentElement!.children].indexOf(item) * 60;
+      return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200, x: 0, y: top, toJSON: () => ({}) };
+    };
+  }
+}
+
+test("夹内手工顺序用共享长按排序，Esc / pointercancel 不提交，方向键和按钮均按版本写入", async () => {
+  organizeFolders([folderFixture("f")]);
+  fixture.tasks = [makeTask("a", { folderId: "f", order: 10 }), makeTask("b", { folderId: "f", order: 20 }), makeTask("c", { folderId: "f", order: 30 })];
+  fixture.engine.call.mockResolvedValue({});
+  render();
+  await openFolder("f");
+  await click(button("手工排序"));
+  positionRows();
+  await pointer("pointerdown", "a", 225, "touch");
+  await act(() => vi.advanceTimersByTimeAsync(279));
+  expect(sortable("a").hasAttribute("data-sortable-lifted")).toBe(false);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(sortable("a").hasAttribute("data-sortable-lifted")).toBe(true);
+  await pointer("pointermove", "a", 290, "touch");
+  await press(document, "Escape");
+  await pointer("pointerup", "a", 290, "touch");
+
+  await pointer("pointerdown", "a", 225);
+  await pointer("pointermove", "a", 290);
+  await pointer("pointercancel", "a", 290);
+  await pointer("pointerup", "a", 290);
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+
+  await pointer("pointerdown", "a", 225);
+  await pointer("pointermove", "a", 290);
+  await pointer("pointerup", "a", 290);
+  const update = { write: true, intentKey: "intent" };
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.update", { id: "a", expectedVersion: "v1", patch: { order: 25 } }, update);
+  await press(handle("b"), "ArrowDown");
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.update", { id: "b", expectedVersion: "v1", patch: { order: 1054 } }, update);
+  await click(sortable("c").querySelector<HTMLButtonElement>('[data-sortable-move="up"]')!);
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.update", { id: "c", expectedVersion: "v1", patch: { order: 15 } }, update);
+});
+
+test("同级分类拖拽、方向键和按钮提交相同的同级锚点，拖到分类名内可跨父移动", async () => {
+  organizeFolders([folderFixture("a"), folderFixture("b", { order: 1 }), folderFixture("c", { order: 2 })]);
+  fixture.engine.call.mockResolvedValue({});
+  render();
+  positionRows();
+  const moved = { id: "a", expectedVersion: "version-a", expectedTreeVersion: "tree-v1" };
+  const expected = { ...moved, parentId: null, placement: { beforeId: "c" } };
+  const options = { write: true, intentKey: "intent" };
+  await press(handle("a"), "ArrowDown");
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", expected, options);
+  await click(sortable("a").querySelector<HTMLButtonElement>('[data-sortable-move="down"]')!);
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", expected, options);
+  await pointer("pointerdown", "a", 225);
+  await pointer("pointermove", "a", 290);
+  await pointer("pointerup", "a", 290);
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", expected, options);
+  expect(fixture.engine.call).toHaveBeenCalledTimes(3);
+
+  handle("a").hasPointerCapture = () => true;
+  Object.defineProperty(document, "elementsFromPoint", { configurable: true, value: () => [folderLine("b").querySelector("[data-folder-drop]")] });
+  try {
+    await pointer("pointerdown", "a", 225);
+    await pointer("pointermove", "a", 290);
+    await pointer("pointerup", "a", 290);
+    expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", { ...moved, parentId: "b", placement: { beforeId: null } }, options);
+    expect(fixture.engine.call).toHaveBeenCalledTimes(4);
+  } finally {
+    Reflect.deleteProperty(document, "elementsFromPoint");
+  }
+});
+
+test("月历跨月、工作台时区切换与选日预填，截止完成同日只列一行", async () => {
+  fixture.tasks = [makeTask("both", { due: "2026-12-02", status: "completed", readiness: "completed", completedAt: "2026-12-01T23:30:00Z" }), makeTask("inherited", { due: null, effectiveDue: "2026-12-04", effectiveDueSourceId: "both" })];
+  const created = makeTask("new-calendar", { due: "2027-01-04" });
+  fixture.engine.call.mockImplementation(async () => {
+    fixture.tasks = [...fixture.tasks, created];
+    return created;
+  });
+  render();
+  await click(get("task-nav-calendar"));
+  await settle();
+  const date = (day: string) => element<HTMLButtonElement>(`[data-date="${day}"]`);
+  const marks = (id: string) => [...row(id).querySelectorAll<HTMLElement>("[data-calendar-mark]")].map((entry) => entry.dataset["calendarMark"]);
+  expect(get("calendar-month").textContent).toMatch(/2026.*12/);
+  expect(date("2026-12-02").getAttribute("aria-label")).toBe("2026-12-02 有截止 有完成");
+  expect(get("calendar-day").querySelectorAll('[data-task-id="both"]')).toHaveLength(1);
+  expect(marks("both")).toEqual(["due", "completed"]);
+  expect(date("2026-12-04").getAttribute("aria-label")).toBe("2026-12-04");
+  await click(row("both").querySelector<HTMLElement>('[data-testid="task-open"]')!);
+  expect(get("test-detail").textContent).toContain("both");
+  await click(get("detail-close"));
+
+  await click(date("2026-12-02"));
+  fixture.zone = { ...fixture.zone, zone: "UTC", lastKnownZone: "UTC" };
+  render();
+  expect(marks("both")).toEqual(["due"]);
+  await click(date("2026-12-01"));
+  expect(marks("both")).toEqual(["completed"]);
+  await click(button("下个月"));
+  expect(get("calendar-month").textContent).toMatch(/2027.*01/);
+  await click(date("2027-01-04"));
+  const input = get<HTMLInputElement>("task-quick-title");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, created.title);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(get("task-quick-send"));
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.create", { title: created.title, folderId: null, due: "2027-01-04" }, { write: true, intentKey: "intent" });
+  render();
+  expect(marks(created.id)).toEqual(["due"]);
+  await click(button("回到今天"));
+  expect(date("2026-12-01").getAttribute("aria-pressed")).toBe("true");
+  await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
+  expect(date("2026-12-02").getAttribute("aria-pressed")).toBe("true");
 });

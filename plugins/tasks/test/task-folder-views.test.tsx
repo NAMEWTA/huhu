@@ -7,6 +7,8 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { computeTaskBoard } from "../src/shared/task-board.js";
+import { topologicalFolderTasks } from "../src/shared/task-graph.js";
+import { folderTasks } from "../src/ui/task-lists.js";
 import { FolderBody, type FoldState } from "../src/ui/TaskPages.js";
 import type { RowContext } from "../src/ui/TaskRows.js";
 import { makeTask } from "./ui-task-fixture.js";
@@ -59,7 +61,6 @@ afterEach(async () => {
 const ctx = (): RowContext => ({
   today: "2026-12-02",
   zone: "Asia/Taipei",
-  now: Date.parse("2026-12-02T01:00:00Z"),
   readOnly: false,
   preview: () => undefined,
   pending: () => false,
@@ -79,10 +80,27 @@ const status = { loading: false, error: null, retry: () => undefined };
 
 async function mountBody(tasks: TaskDto[], lanes: number) {
   const board = computeTaskBoard(tasks, new Date("2026-12-02T01:00:00Z"), "Asia/Taipei");
+  const { open, done } = folderTasks(tasks, folder.id);
   await act(async () =>
     root.render(
       <MotionProvider preference="full">
-        <FolderBody folder={folder} children={[]} tasks={tasks} board={board} lanes={lanes} ctx={ctx()} folds={folds} status={status} onOpenFolder={vi.fn()} onGraph={onGraph} />
+        <FolderBody
+          folder={folder}
+          children={[]}
+          open={topologicalFolderTasks(board.index, open)}
+          done={done}
+          manual={open}
+          toolbar={null}
+          sorting={false}
+          onReorder={vi.fn()}
+          board={board}
+          lanes={lanes}
+          ctx={ctx()}
+          folds={folds}
+          status={status}
+          onOpenFolder={vi.fn()}
+          onGraph={onGraph}
+        />
       </MotionProvider>,
     ),
   );
@@ -133,7 +151,7 @@ test("桌面超过 5 道：不画连线，列表前给「前往关系图查看�
   expect(list.dataset["rail"]).toBe("plain");
   expect(list.querySelector("svg.tasks-rail")).toBeNull();
   expect(rowIds()).toHaveLength(10);
-  const before = host.querySelector('[data-slot="folder-before-list"]')!;
+  const before = host.querySelector('[data-testid="task-rail-note"]')!;
   expect(before.textContent).toContain("关系较密");
   await act(async () => before.querySelector<HTMLButtonElement>('[data-testid="task-rail-to-graph"]')!.click());
   expect(onGraph).toHaveBeenCalledOnce();

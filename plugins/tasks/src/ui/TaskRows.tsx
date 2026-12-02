@@ -3,14 +3,14 @@ import { IconButton, SwipeActionRow } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Bell, Bot, CalendarClock, Check, ChevronDown, ChevronRight, Clock, CornerDownRight, Folder, GitBranch } from "lucide-react";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { startTimeWaitingReason } from "../shared/task-board.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
 import { t } from "./i18n.js";
+import { canOrganize, type TaskSelection } from "./TaskOrganization.js";
 
 export interface RowContext {
   today: string;
   zone: string;
-  /** 工作台时刻，用来判断「可做时间」是否已到。 */
-  now: number;
   readOnly: boolean;
   /** 完成预览中（5 秒撤销窗口）的任务 → 目标状态。 */
   preview(task: TaskDto): TaskStatus | undefined;
@@ -20,6 +20,7 @@ export interface RowContext {
   /** 还有未完成的直接后续（行尾才有展开按钮）。 */
   hasFollowing(task: TaskDto): boolean;
   selectedId: string | null;
+  selection?: TaskSelection | undefined;
   removing: ReadonlySet<string>;
   onStatus(task: TaskDto, next: TaskStatus): void;
   onOpen(task: TaskDto): void;
@@ -82,7 +83,7 @@ function RowMeta({ task, ctx, showPath, showInherited, done }: { task: TaskDto; 
   const summary = agent ? ctx.summary(task) : undefined;
   const inherited = showInherited && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.effectiveDue !== null;
   const prerequisites = task.waitingReasons.filter((reason) => reason.startsWith("等待前置")).length;
-  const timed = task.startAt !== null && Date.parse(task.startAt) > ctx.now;
+  const pendingStart = task.startAt && task.waitingReasons.includes(startTimeWaitingReason(task.startAt)) ? task.startAt : null;
   const path = task.folderPath.join(" / ") || t.folderRoot;
   const problem = task.folderProblem ?? task.dependencyProblems[0];
   const blockers = agent && !done && task.dispatchBlockers.length > 0 ? task.dispatchBlockers.join("；") : undefined;
@@ -109,9 +110,9 @@ function RowMeta({ task, ctx, showPath, showInherited, done }: { task: TaskDto; 
           {t.waitingFor(prerequisites)}
         </Piece>
       ) : null}
-      {!done && timed ? (
+      {!done && pendingStart ? (
         <Piece icon={CalendarClock}>
-          <time dateTime={task.startAt!}>{t.availableAt(formatInstant(task.startAt!, ctx.zone))}</time>
+          <time dateTime={pendingStart}>{t.availableAt(formatInstant(pendingStart, ctx.zone))}</time>
         </Piece>
       ) : null}
       {!done && task.readiness === "ready" && task.unlocksCount > 0 ? (
@@ -190,7 +191,7 @@ export function TaskRow({
   showPath?: boolean;
   showChain?: boolean;
   fresh?: boolean;
-  calendar?: string;
+  calendar?: ReactNode;
   /** 在依赖轨道里：圆圈放在这条横坐标上，行高固定 64px 与轨道对齐。 */
   railX?: number;
 }) {
@@ -202,25 +203,43 @@ export function TaskRow({
   const status = preview ?? task.status;
   const done = status === "completed";
   const attention = task.comments.filter((comment) => comment.source === "agent" && comment.ask).length;
-  const readOnly = ctx.readOnly || task.readOnly;
+  const readOnly = ctx.readOnly || !canOrganize(task);
+  const selection = ctx.selection;
+  const chosen = selection?.selected.has(task.id) ?? false;
+  const canPick = !readOnly && !ctx.pending(task) && !preview;
   const canSwipeComplete = !done && !ctx.pending(task) && !readOnly;
   const state = done ? "done" : task.readiness === "ready" ? "ready" : "wait";
   const row = (
     <div
-      className={`tasks-row is-${state}${ctx.selectedId === task.id ? " selected" : ""}${fresh ? " is-fresh" : ""}${railX === undefined ? "" : " is-rail"}`}
+      className={`tasks-row is-${state}${chosen || ctx.selectedId === task.id ? " selected" : ""}${fresh ? " is-fresh" : ""}${railX === undefined ? "" : " is-rail"}`}
       style={railX === undefined ? undefined : ({ "--rail-x": `${railX}px` } as CSSProperties)}
       data-task-id={task.id}
       data-testid="task-row"
       data-state={state}
     >
-      <TaskCompletion task={task} status={status} previewing={previewing} pending={ctx.pending(task)} readOnly={readOnly} onStatus={ctx.onStatus} />
+      {selection ? (
+        <input className="tasks-row-pick" type="checkbox" aria-label={`选择 ${task.title}`} checked={chosen} disabled={!canPick} onChange={() => selection.toggle(task)} />
+      ) : (
+        <TaskCompletion task={task} status={status} previewing={previewing} pending={ctx.pending(task)} readOnly={readOnly} onStatus={ctx.onStatus} />
+      )}
       <div className="tasks-row-body">
-        <button type="button" className="tasks-row-open" data-testid="task-open" aria-label={t.openTask(task.title)} title={task.title} aria-current={ctx.selectedId === task.id ? "true" : undefined} onClick={() => ctx.onOpen(task)}>
+        <button
+          type="button"
+          className="tasks-row-open"
+          data-testid="task-open"
+          aria-label={selection ? undefined : t.openTask(task.title)}
+          title={task.title}
+          aria-current={!selection && ctx.selectedId === task.id ? "true" : undefined}
+          aria-pressed={selection ? chosen : undefined}
+          disabled={Boolean(selection) && !canPick}
+          onClick={() => (selection ? selection.toggle(task) : ctx.onOpen(task))}
+        >
           <span className="tasks-row-title">{task.title}</span>
           {attention > 0 ? <span className="tasks-attention">{t.attention(attention)}</span> : null}
         </button>
-        <RowMeta task={task} ctx={ctx} showPath={showPath} showInherited={showChain} done={done} />
-        {calendar ? <small className="tasks-row-note">{calendar}</small> : null}
+        <RowMeta task={task} ctx={ctx} showPath={!selection && showPath} showInherited={showChain} done={done} />
+        {calendar ? <small className="tasks-row-note tasks-calendar-marks">{calendar}</small> : null}
+        {task.recoveryProblem ? <small className="tasks-row-note">删除恢复保护 · {task.recoveryProblem}</small> : null}
       </div>
       {showChain && followingOpen ? (
         <IconButton
@@ -241,7 +260,7 @@ export function TaskRow({
       <SwipeActionRow
         className="tasks-swipe"
         label={task.title}
-        disabled={readOnly}
+        disabled={readOnly || Boolean(selection) || Boolean(task.recoveryProblem)}
         disabledReason={t.readOnlyReason}
         collapsing={ctx.removing.has(task.id)}
         onCollapsed={() => ctx.onRemoved(task)}

@@ -122,6 +122,11 @@ export function TaskQuickAdd({
           <ArrowUp size={16} aria-hidden />
         </button>
       </form>
+      {due ? (
+        <p className="tasks-hint">
+          截止日期：<time dateTime={due}>{due}</time>
+        </p>
+      ) : null}
       {problem || error ? (
         <p id={errorId} className="tasks-quick-problem" role="alert">
           {error || problem}
@@ -145,7 +150,7 @@ export function TaskQuickAdd({
             {t.quick.targetLabel}
           </label>
           <Select ref={chooser} id={targetId} value={folderId ?? ""} onChange={(event) => onTarget(event.currentTarget.value || null)}>
-            <FolderOptions folders={[...folders]} />
+            <FolderOptions folders={folders} />
           </Select>
         </Dialog>
       ) : null}

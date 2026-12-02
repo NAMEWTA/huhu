@@ -1,5 +1,5 @@
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, Segmented } from "@huhu/ui";
+import { Banner, Button, Segmented, SortableControls, SortableList } from "@huhu/ui";
 import { List, Network } from "lucide-react";
 import { Component, lazy, Suspense, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { plainRail, railLayout } from "../shared/task-rail.js";
@@ -10,7 +10,7 @@ import { TaskRow, type RowContext } from "./TaskRows.js";
 
 export type FolderView = "list" | "graph";
 
-/** 文件夹页头的「列表 / 关系图」切换，经 FolderSlots.headerActions 接入。 */
+/** 文件夹页头的「列表 / 关系图」切换。 */
 export function FolderViewSwitch({ value, onChange }: { value: FolderView; onChange(view: FolderView): void }) {
   return (
     <Segmented<FolderView>
@@ -54,7 +54,28 @@ export function RailList({ tasks, rail, ctx }: { tasks: readonly TaskDto[]; rail
   );
 }
 
-/** 轨道过密时放在列表前（FolderSlots.beforeList 的位置）的入口。 */
+export function ManualTaskList({ tasks, ctx, onReorder }: { tasks: readonly TaskDto[]; ctx: RowContext; onReorder(ids: readonly string[], id: string): void }) {
+  return (
+    <SortableList
+      as="div"
+      aria-label="夹内手工顺序"
+      items={tasks}
+      getId={(task) => task.id}
+      getLabel={(task) => task.title}
+      disabled={ctx.readOnly}
+      itemClassName="tasks-manual-row"
+      onReorder={(ids, move) => onReorder(ids, move.id)}
+      renderItem={(task, controls) => (
+        <>
+          <TaskRow task={task} ctx={ctx} showPath={false} />
+          <SortableControls controls={controls} label={task.title} />
+        </>
+      )}
+    />
+  );
+}
+
+/** 轨道过密时放在列表前的入口。 */
 export function RailNote({ onGraph }: { onGraph(): void }) {
   return (
     <div className="tasks-rail-note" data-testid="task-rail-note">

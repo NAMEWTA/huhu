@@ -3,7 +3,7 @@ import type { TaskDto, TaskStatus } from "@huhu/contracts";
 import { Badge, Button, IconButton } from "@huhu/ui";
 import { requestOpenPath, SystemDeleteDialog, useCapability, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { AlertTriangle, Bell, CalendarClock, CalendarDays, Copy, Folder, Pencil, Trash2, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { t } from "./i18n.js";
 import { TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
@@ -99,7 +99,17 @@ function DetailTitle({ task, writable, onChanged, onMessage }: { task: TaskDto; 
   return (
     <h2 className="tasks-detail-heading" data-testid="detail-title">
       {editing ? (
-        <textarea ref={field} className="tasks-title-field" rows={1} maxLength={MAX_TITLE * 2} value={draft} aria-label={t.detail.titleLabel} onChange={(event) => setDraft(event.currentTarget.value)} onBlur={() => void commit()} onKeyDown={key} />
+        <textarea
+          ref={field}
+          className="tasks-title-field"
+          rows={1}
+          maxLength={MAX_TITLE * 2}
+          value={draft}
+          aria-label={t.detail.titleLabel}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          onBlur={() => void commit()}
+          onKeyDown={key}
+        />
       ) : writable && !task.readOnly ? (
         <button
           type="button"
@@ -207,7 +217,7 @@ export function TaskDetail({
     <section id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail">
       <div className="tasks-detail-scroll">
         <div className="tasks-detail-head">
-          <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} onStatus={onStatus} />
+          <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />
           <div className="tasks-detail-name">
             <DetailTitle task={task} writable={writable} onChanged={onChanged} onMessage={onMessage} />
             <div className="tasks-detail-chips">
@@ -236,9 +246,16 @@ export function TaskDetail({
             </ul>
           </div>
         ) : null}
+        {task.recoveryProblem ? <p role="status">删除恢复保护 · {task.recoveryProblem}</p> : null}
         <div className="tasks-props" data-testid="detail-props">
           <Prop icon={Folder} name={t.detail.folder} value={task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot} onClick={task.folderProblem ? undefined : () => onOpenFolder(task.folderId)} />
-          <Prop icon={CalendarClock} name={t.detail.startAt} value={task.startAt ? <time dateTime={task.startAt}>{zone ? formatInstant(task.startAt, zone) : task.startAt}</time> : t.detail.dueNone} onClick={onEdit} disabled={!writable || task.readOnly} />
+          <Prop
+            icon={CalendarClock}
+            name={t.detail.startAt}
+            value={task.startAt ? <time dateTime={task.startAt}>{zone ? formatInstant(task.startAt, zone) : task.startAt}</time> : t.detail.dueNone}
+            onClick={onEdit}
+            disabled={!writable || task.readOnly}
+          />
           <Prop icon={CalendarDays} name={t.detail.due} value={task.due ?? t.detail.dueNone} onClick={onEdit} disabled={!writable || task.readOnly} />
           <Prop icon={Bell} name={t.detail.reminders} value={t.detail.reminderManage} onClick={() => reminders.current?.scrollIntoView?.({ block: "nearest" })} />
         </div>
@@ -302,7 +319,7 @@ export function TaskDetail({
         ) : null}
         <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />
         <div ref={reminders}>
-          <TaskReminderPlans task={task} onNavigate={onNavigate} />
+          <TaskReminderPlans task={task} writable={writable} onNavigate={onNavigate} />
         </div>
         {agent ? (
           <section className="hu-tw-detail-section" data-testid="detail-agent">
@@ -310,7 +327,15 @@ export function TaskDetail({
             <dl className="tasks-detail-facts">
               <div>
                 <dt>{t.detail.availableAt}</dt>
-                <dd>{task.availableAt ? <time dateTime={task.availableAt}>{fmt(task.availableAt, zone ?? "UTC")} · {zone ?? "UTC"}</time> : t.detail.none}</dd>
+                <dd>
+                  {task.availableAt ? (
+                    <time dateTime={task.availableAt}>
+                      {fmt(task.availableAt, zone ?? "UTC")} · {zone ?? "UTC"}
+                    </time>
+                  ) : (
+                    t.detail.none
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>{t.detail.execution}</dt>
