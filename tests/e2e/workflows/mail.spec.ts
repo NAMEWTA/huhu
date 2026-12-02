@@ -699,6 +699,7 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await page.setViewportSize({ width: 1500, height: 950 });
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();
     const sidebar = page.getByRole("complementary", { name: "邮箱账号" });
+    const accounts = sidebar.locator("[data-mail-account]");
     const empty = page.getByTestId("mail-no-accounts");
     const add = page.getByRole("dialog", { name: "添加邮箱" });
     const step = add.locator('[aria-current="step"]');
@@ -736,7 +737,7 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await expect(add.getByRole("button", { name: "保存邮箱", exact: true })).toHaveCount(0);
     await expect(add.locator('[data-step="folders"]')).toHaveAttribute("inert", "");
     await expect(add.getByRole("group", { name: "3/3 选择文件夹", exact: true })).toHaveCount(0);
-    await expect(sidebar.getByTestId("mail-account-row")).toHaveCount(0);
+    await expect(accounts).toHaveCount(0);
     await verify.click();
     await expect(step).toHaveText("3/3 选择文件夹");
 
@@ -744,7 +745,7 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await add.getByRole("button", { name: "取消" }).click();
     await expect(add).toBeHidden();
     await expect(empty).toBeVisible();
-    await expect(sidebar.getByTestId("mail-account-row")).toHaveCount(0);
+    await expect(accounts).toHaveCount(0);
 
     await empty.getByRole("button", { name: "添加第一个邮箱" }).click();
     await fill();
@@ -753,7 +754,8 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await expect(step).toHaveText("3/3 选择文件夹");
     await add.getByRole("button", { name: "保存邮箱" }).dblclick();
     await expect(add).toBeHidden();
-    await expect(sidebar.getByTestId("mail-account-row")).toHaveCount(1);
+    await expect(accounts).toHaveCount(1);
+    await expect(sidebar.getByRole("button", { name: "全部账号", exact: true })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: "steps@example.test", exact: true })).toBeVisible();
   } finally {
     await close();
@@ -772,7 +774,7 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
   const first = await openImapFixture({ message: source("first-account") });
   const second = await openImapFixture({ message: source("second-account"), beforeSource: () => pending.promise });
   try {
-    const { app, page, close } = await openApp();
+    const { page, close } = await openApp();
     try {
       await page.setViewportSize({ width: 1500, height: 950 });
       const call = await desktopMailCalls(page);
@@ -861,12 +863,19 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
 
       const workspace = page.getByTestId("mail-workspace");
       const mailPane = page.getByTestId("mail-pane");
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setMinimumSize(400, 600));
+      const readingMessage = mailPane.locator("[data-mail-timeline-message]").filter({ hasText: "first-account message" });
       const resizeMail = async (width: number) => {
-        const viewport = page.viewportSize()!;
-        const current = (await workspace.boundingBox())!.width;
-        await page.setViewportSize({ ...viewport, width: Math.round(viewport.width + width - current) });
-        await expect.poll(async () => (await workspace.boundingBox())?.width).toBe(width);
+        const measure = () => workspace.evaluate((element) => element.getBoundingClientRect().width);
+        // 跨过外壳图标栏断点时，视口与邮件容器之间的宽度差也会变。
+        await expect
+          .poll(async () => {
+            const current = await measure();
+            if (current === width) return current;
+            const viewport = page.viewportSize()!;
+            await page.setViewportSize({ ...viewport, width: Math.round(viewport.width + width - current) });
+            return measure();
+          })
+          .toBe(width);
       };
       const conversation = page.locator(".hu-mail-conversation-row").first();
       await expect(conversation).toBeVisible();
@@ -875,6 +884,7 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
       await page.getByRole("button", { name: "写信", exact: true }).click();
       const draftSubject = page.getByRole("form", { name: "写信" }).getByLabel("主题");
       await draftSubject.fill("缩放时保留的草稿");
+      const back = mailPane.getByTestId("mail-pane-back");
       for (const [width, layout] of [
         [699, "stack"],
         [700, "split"],
@@ -883,7 +893,13 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
       ] as const) {
         await resizeMail(width);
         await expect(mailPane).toHaveAttribute("data-layout", layout);
-        await expect(mailPane).toHaveAttribute("data-detail", "open");
+        if (layout === "stack") {
+          await expect(mailPane).toHaveAttribute("data-detail", "open");
+          await expect(back).toBeVisible();
+        } else {
+          await expect(back).toBeHidden();
+        }
+        await expect(readingMessage).toBeVisible();
         await expect(conversation).toHaveAttribute("aria-current", "true");
         await expect(draftSubject).toHaveValue("缩放时保留的草稿");
       }

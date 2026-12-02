@@ -356,6 +356,26 @@ test.each(["编辑账号", "删除账号"])("分栏慢读被%s中止，旧请求
   expect(host.textContent).toContain(SECRET);
 });
 
+test("收到手动锁定事件后，已取回但迟到的密码响应不能写入桌面剪贴板", async () => {
+  await mount("reduced");
+  await openFirstDetail();
+  const copyText = vi.fn();
+  vi.stubGlobal("huhuHost", { copyText });
+  const revealPending = deferred<{ password: string }>();
+  let revealSignal: AbortSignal | undefined;
+  harness.revealImpl = (signal) => {
+    revealSignal = signal;
+    return revealPending.promise;
+  };
+  await click(button("复制密码"));
+  expect(revealSignal?.aborted).toBe(false);
+  await act(() => harness.listener?.({ type: "safe.locked", vaultId: "vault-safe", payload: { ...SESSION, reason: "manual" } }));
+  expect(revealSignal?.aborted).toBe(true);
+  await act(() => revealPending.resolve({ password: SECRET }));
+  expect(copyText).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain(SECRET);
+});
+
 test.each(["full", "reduced"] as const)("外壳离开 Safe 当帧脱敏和中止读取，快返仍等待原会话锁库（%s）", async (preference) => {
   const session = { ...SESSION, generation: preference === "full" ? 9 : 19 };
   const status = { ...session, initialized: true, locked: false, corrupt: false, cooldownSeconds: 0, autoLockMinutes: 5, lockOnLeave: true };

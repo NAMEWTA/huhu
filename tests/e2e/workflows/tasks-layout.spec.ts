@@ -10,7 +10,7 @@ const activeView = (page: Page) => page.locator('.tasks-views > [data-layer="act
 const activeList = (page: Page) => activeView(page).locator('[data-testid="task-list"]:not(.tasks-folder-views > [data-layer="leaving"] *)');
 
 type GraphWorkerAttempt = { url: string; failures: string[]; layouts: string[][] };
-type GraphWorkerWindow = Window & { tasksGraphWorkers: GraphWorkerAttempt[] };
+type GraphProbeWindow = Window & { tasksGraphWorkers: GraphWorkerAttempt[]; readTasksGraphResources(): string[] };
 
 test("接下来、快速收集与完成历史", async () => {
   const { app, page, close } = await openApp();
@@ -108,8 +108,23 @@ test("分类轨道与关系图共用依赖", async () => {
     page.on("worker", (worker) => workers.push(worker.url()));
     page.on("requestfailed", (request) => failedRequests.push(request.url()));
     await page.addInitScript(() => {
+      const probe = window as GraphProbeWindow;
+      const resources = new Set<string>();
+      const record = (entries: PerformanceEntry[]) => {
+        for (const { name } of entries) {
+          const url = new URL(name);
+          if (url.protocol === location.protocol && url.host === location.host && /\.(?:js|css)$/.test(url.pathname)) resources.add(url.pathname);
+        }
+      };
+      // Observe throughout the page lifetime so API requests cannot evict the assets from the observation.
+      const observer = new PerformanceObserver((list) => record(list.getEntries()));
+      observer.observe({ type: "resource", buffered: true });
+      probe.readTasksGraphResources = () => {
+        record(observer.takeRecords());
+        return [...resources];
+      };
       const attempts: GraphWorkerAttempt[] = [];
-      (window as GraphWorkerWindow).tasksGraphWorkers = attempts;
+      probe.tasksGraphWorkers = attempts;
       const NativeWorker = window.Worker;
       window.Worker = class extends NativeWorker {
         constructor(...args: ConstructorParameters<typeof Worker>) {
@@ -131,7 +146,7 @@ test("分类轨道与关系图共用依赖", async () => {
     });
     // The Electron window already exists. Reload to install the probe before any renderer code executes.
     await page.reload();
-    const readWorkers = () => page.evaluate(() => (window as GraphWorkerWindow).tasksGraphWorkers);
+    const readWorkers = () => page.evaluate(() => (window as GraphProbeWindow).tasksGraphWorkers);
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
     const site = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "网站改版" })).folder;
@@ -175,8 +190,9 @@ test("分类轨道与关系图共用依赖", async () => {
       files.filter(({ path, source }) => path.endsWith(".css") && source.includes(".react-flow__viewport")),
     ];
     for (const assets of graphAssets) expect(assets.length).toBeGreaterThan(0);
-    const resources = () => page.evaluate(() => performance.getEntriesByType("resource").map(({ name }) => new URL(name).pathname));
+    const resources = () => page.evaluate(() => (window as GraphProbeWindow).readTasksGraphResources());
     const beforeGraph = await resources();
+    expect(beforeGraph.length).toBeGreaterThan(0);
     for (const { path } of graphAssets.flat()) expect(beforeGraph).not.toContain(path);
     expect(await readWorkers()).toEqual([]);
     expect(workers).toEqual([]);
@@ -340,8 +356,16 @@ for (const zoom of [1, 1.25]) {
       await name.fill("键盘个人待办");
       await name.press("Enter");
       await expect(editor).toHaveCount(0);
+      const pane = page.getByTestId("task-pane");
+      await expect(pane.getByTestId("detail-title")).toHaveText("键盘个人待办");
+      if (zoom === 1.25) {
+        await expect(pane).toHaveAttribute("data-layout", "stack");
+        await pane.getByTestId("task-pane-back").press("Enter");
+        await expect(pane).toHaveAttribute("data-detail", "closed");
+      }
 
       await trigger.press("Enter");
+      await expect(name).toBeFocused();
       await name.fill("键盘 Agent 任务");
       const taskType = editor.getByTestId("task-type");
       const chooseLastOption = async (select: typeof taskType) => {

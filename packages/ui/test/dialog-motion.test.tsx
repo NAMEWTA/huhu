@@ -44,12 +44,14 @@ interface HostProps {
   onClose?: () => void;
   onClosed?: () => void;
   initialFocus?: boolean;
+  explicitReturnFocus?: boolean;
 }
 
-function Harness({ preference = "full", busy = false, dismissOnBackdrop = false, onClose, onClosed, initialFocus = false }: HostProps) {
+function Harness({ preference = "full", busy = false, dismissOnBackdrop = false, onClose, onClosed, initialFocus = false, explicitReturnFocus = false }: HostProps) {
   const [open, setOpen] = useState(false);
   const [reduced, setReduced] = useState(preference === "reduced");
   const later = useRef<HTMLButtonElement>(null);
+  const returnTarget = useRef<HTMLButtonElement>(null);
   return (
     <MotionProvider preference={reduced ? "reduced" : "full"}>
       <button type="button" data-testid="invoker" onClick={() => setOpen(true)}>
@@ -57,12 +59,18 @@ function Harness({ preference = "full", busy = false, dismissOnBackdrop = false,
       </button>
       <button type="button" data-testid="reduce" onClick={() => setReduced(true)} />
       <button type="button" data-testid="reopen" onClick={() => setOpen(true)} />
+      {explicitReturnFocus && (
+        <button type="button" data-testid="return-target" ref={returnTarget}>
+          更多操作
+        </button>
+      )}
       <Dialog
         open={open}
         title="新建"
         busy={busy}
         dismissOnBackdrop={dismissOnBackdrop}
         {...(initialFocus && { initialFocusRef: later })}
+        {...(explicitReturnFocus && { returnFocusRef: returnTarget })}
         onClose={() => {
           onClose?.();
           setOpen(false);
@@ -215,6 +223,26 @@ test("closes with scale .98 / opacity .1 over 144ms, only then closes the dialog
   expect(document.activeElement).toBe(invoker);
 });
 
+test("Esc returns focus to the explicit target after the native dialog restores its invoker", async () => {
+  const onClosed = vi.fn(() => document.activeElement);
+  await act(() => root.render(<Harness explicitReturnFocus onClosed={onClosed} />));
+  const invoker = host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!;
+  const target = host.querySelector<HTMLButtonElement>("[data-testid=return-target]")!;
+  vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    invoker.focus();
+  });
+  invoker.focus();
+  click("invoker");
+  await settle();
+
+  cancelEvent();
+  await settle();
+
+  expect(document.activeElement).toBe(target);
+  expect(onClosed).toHaveReturnedWith(target);
+});
+
 test("Esc, the close button and the backdrop ask once; the backdrop only when allowed", async () => {
   const onClose = vi.fn();
   await act(() => root.render(<Harness onClose={onClose} />));
@@ -304,6 +332,40 @@ test("unmounting while open closes the native dialog and hands focus back withou
   const node = dialog()!;
   await act(() => root.render(<button type="button" data-testid="invoker" />));
   expect(node.hasAttribute("open")).toBe(false);
+});
+
+test("unmounting a dialog returns focus to its explicit target after native close", async () => {
+  const returnTarget = { current: null as HTMLButtonElement | null };
+  const mount = (open: boolean) =>
+    act(() =>
+      root.render(
+        <>
+          <button type="button" data-testid="invoker">
+            打开
+          </button>
+          <button type="button" ref={returnTarget}>
+            更多操作
+          </button>
+          {open && (
+            <Dialog open title="删除" returnFocusRef={returnTarget} onClose={() => undefined}>
+              <input aria-label="确认文字" />
+            </Dialog>
+          )}
+        </>,
+      ),
+    );
+
+  await mount(false);
+  const invoker = host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!;
+  vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    invoker.focus();
+  });
+  invoker.focus();
+  await mount(true);
+  expect(document.activeElement).toBe(host.querySelector("input"));
+  await mount(false);
+  expect(document.activeElement).toBe(returnTarget.current);
 });
 
 test("FormDialog keeps its own props and gets the same motion", async () => {

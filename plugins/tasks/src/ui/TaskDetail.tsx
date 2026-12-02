@@ -231,7 +231,7 @@ export function TaskDetail({
   const previewing = previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
   return (
-    <section id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail">
+    <section id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
       <div className="tasks-detail-scroll">
         <div className="tasks-detail-head">
           <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />

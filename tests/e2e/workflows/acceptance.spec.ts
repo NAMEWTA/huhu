@@ -801,7 +801,7 @@ test("首页看板：宽屏拖动与缩放预览保持草稿，退出拖动恢�
     const move = focus.getByRole("button", { name: "移动 专注", exact: true });
     const resize = focus.locator(".react-resizable-handle-se");
     const grid = board.locator(".hu-dashboard-grid");
-    const placeholder = board.locator(".hu-dashboard-drop-preview, .hu-dashboard-grid .placeholder-resizing");
+    const placeholder = board.locator(".hu-dashboard-drop-preview");
     const stride = await grid.evaluate((element) => (element.getBoundingClientRect().width + 12) / 6);
     const original = (await focus.boundingBox())!;
     const tile = (await focus.elementHandle())!;
@@ -817,7 +817,7 @@ test("首页看板：宽屏拖动与缩放预览保持草稿，退出拖动恢�
       await page.mouse.down();
       await expect(focus).toHaveClass(handle === move ? /react-draggable-dragging/u : /\bresizing\b/u);
       await page.mouse.move(x + stride, y, { steps: 5 });
-      await expect(placeholder.first()).toBeVisible();
+      await expect(placeholder).toBeVisible();
     };
     await begin(move);
     await expectGeometry(focus, "x", original.x + stride);
@@ -2075,11 +2075,12 @@ test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案 / �
   }
 });
 
-test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带井号的笔记", async () => {
+test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带井号的笔记", async ({}, testInfo) => {
   test.setTimeout(65_000);
   const { page, close } = await openApp();
   let browser: Browser | undefined;
   const titles = ["定位任务甲", "定位任务乙", "定位收件甲", "定位收件乙"];
+  const taskIds = new Map<string, string>();
   async function choose(view: Page, title: string, query = title) {
     await view.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true }).click();
     const palette = view.getByTestId("command-palette");
@@ -2090,10 +2091,20 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
       .click();
     await expect(palette).toBeHidden();
   }
-  async function verify(view: Page) {
+  async function verify(view: Page, host: "desktop" | "web") {
     for (const title of titles.slice(0, 2)) {
       await choose(view, title);
-      await expect(view.getByTestId("task-detail").getByRole("heading", { name: title })).toBeVisible();
+      const active = view.locator('.shell-page-surface > [data-layer="active"]');
+      try {
+        await expect(active).toHaveAttribute("data-pane", "tasks");
+        const detail = active.getByTestId("task-detail");
+        await expect(detail).toHaveAttribute("data-detail-task-id", taskIds.get(title)!);
+        await expect(detail.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      } catch (error) {
+        const snapshot = await active.ariaSnapshot({ timeout: 1_000 }).catch(() => "未找到工作台活动页面");
+        await testInfo.attach(`${host}-${title}`, { body: snapshot, contentType: "text/plain" });
+        throw error;
+      }
     }
     for (const title of titles.slice(2)) {
       await choose(view, title);
@@ -2105,10 +2116,14 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     const call = await caller(page);
-    for (const title of titles.slice(0, 2)) expect((await call("tasks.create", { title, type: "human" })).ok).toBe(true);
+    for (const title of titles.slice(0, 2)) {
+      const result = await call("tasks.create", { title, type: "human" });
+      expect(result.ok).toBe(true);
+      taskIds.set(title, result.data.id);
+    }
     for (const title of titles.slice(2)) expect((await call("inbox.capture", { title, body: title })).ok).toBe(true);
     expect((await call("notes.create", { name: "带井号#笔记" })).ok).toBe(true);
-    await verify(page);
+    await verify(page, "desktop");
 
     expect(await call("web.share.start", { mode: "local", port: 0 })).toMatchObject({ ok: true, data: { state: "running" } });
     const invite = await call("web.invitations.create");
@@ -2116,7 +2131,7 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1280, height: 950 } });
     await web.goto(invite.data.links[0]);
-    await verify(web);
+    await verify(web, "web");
   } finally {
     await browser?.close();
     await close();

@@ -5,6 +5,7 @@ import path from "node:path";
 import { OperationLog, SemanticRepository, VaultFiles } from "../../packages/vault/src/index.js";
 import { openApp } from "./helpers/launch.js";
 import { sampleMotion, traceMotion } from "./helpers/motion-perf.js";
+import { treeItem } from "./helpers/tree.js";
 import { call as engineCall, engineReady } from "./knowledge/session-slow-bridge.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });

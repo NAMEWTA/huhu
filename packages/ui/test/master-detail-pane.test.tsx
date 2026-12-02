@@ -395,7 +395,30 @@ test("widening while the back button is focused hands focus to the detail's focu
 
 test("widening with focus in the detail's field keeps it", async () => {
   await act(() => root.render(<Harness initial="b" />));
-  host.querySelector<HTMLInputElement>("input[aria-label=note]")!.focus();
+  resize(700);
+  const field = host.querySelector<HTMLInputElement>("input[aria-label=note]")!;
+  field.focus();
   resize(1000);
-  expect(document.activeElement).toBe(host.querySelector("input[aria-label=note]"));
+  expect(document.activeElement).toBe(field);
+});
+
+test("a second press on the exposed background during a push keeps focus in the detail through widening", async () => {
+  await act(() => root.render(<Harness />));
+  resize(700);
+  row("b").focus();
+  click(row("b"));
+  const title = host.querySelector<HTMLElement>("[data-testid=title]")!;
+  expect(pane().dataset.moving).toBe("opening");
+  expect(document.activeElement).toBe(title);
+
+  // The master is inert, so a press on the area still uncovered by the detail hits the pane background.
+  const secondPress = new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, detail: 2 });
+  act(() => {
+    if (pane().dispatchEvent(secondPress)) title.blur();
+  });
+  expect(document.activeElement).toBe(title);
+
+  resize(1000);
+  expect(pane().dataset.layout).toBe("split");
+  expect(document.activeElement).toBe(title);
 });

@@ -45,6 +45,11 @@ const round = (value: number) => Math.round(value * 1e4) / 1e4;
 const isUnfocused = (active: Element | null, detail: HTMLElement) => !active || active === document.body || active === document.documentElement || detail.contains(active);
 const usable = (element: Element | null | undefined): element is HTMLElement => element instanceof HTMLElement && element.isConnected && !element.closest("[inert]") && !element.hasAttribute("disabled");
 
+function focusDetail(detail: HTMLElement) {
+  const target = detail.querySelector<HTMLElement>("[data-detail-focus]") ?? detail;
+  target.focus({ preventScroll: true });
+}
+
 /** Reads how far (0 = in place, 1 = fully off to the right) the detail currently is from its computed transform. */
 function readOffset(element: HTMLElement, fallback: number) {
   const transform = getComputedStyle(element).transform;
@@ -159,17 +164,11 @@ export function MasterDetailPane({
     const from = handoff.current;
     handoff.current = null;
     const detailElement = detailRef.current;
-    const masterElement = masterRef.current;
-    if (!from || !detailElement || !masterElement) return;
-    const detailTarget = () => detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? detailElement;
-    if (layout === "stack") {
-      if (open && from === "master") detailTarget().focus({ preventScroll: true });
-      else if (!open && from === "detail") focusReturn();
-    } else if (from === "detail") {
-      const original = trigger.current;
-      const target = detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? (usable(original) && masterElement.contains(original) ? original : null);
-      (target ?? Array.from(masterElement.querySelectorAll<HTMLElement>(FOCUSABLE)).find(usable))?.focus({ preventScroll: true });
-    }
+    if (!from || !detailElement) return;
+    const active = detailElement.ownerDocument.activeElement;
+    const lostDetailFocus = from === "detail" && !detailElement.contains(active) && isUnfocused(active, detailElement);
+    if (open && ((layout === "stack" && from === "master") || lostDetailFocus)) focusDetail(detailElement);
+    else if (!open && from === "detail" && (layout === "stack" || lostDetailFocus)) focusReturn();
   }, [layout]);
 
   // Intent changes: move focus to the right layer and play the push/back motion from wherever the last one stopped.
@@ -191,12 +190,8 @@ export function MasterDetailPane({
       animations.current = [detailElement.animate([detailFrame(start), detailFrame(end)], options), masterElement.animate([masterFrame(start), masterFrame(end)], options)];
       finished = false;
     }
-    if (open) {
-      const body = detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? detailElement;
-      body.focus({ preventScroll: true });
-    } else {
-      focusReturn();
-    }
+    if (open) focusDetail(detailElement);
+    else focusReturn();
     if (finished) {
       setMoving(null);
       return;
@@ -258,6 +253,10 @@ export function MasterDetailPane({
       data-moving={motion?.direction}
       style={masterWidth ? ({ "--hu-master-width": masterWidth } as React.CSSProperties) : undefined}
       data-testid={testId}
+      onPointerDown={(event) => {
+        // During a push, presses over the inert master hit this background and could blur the detail.
+        if (stack && open && event.target === event.currentTarget) event.preventDefault();
+      }}
     >
       <div ref={masterRef} className={`hu-master-detail-master ${masterClassName}`.trim()} inert={stack && open} aria-hidden={stack && open ? true : undefined} onClickCapture={remember} onFocusCapture={remember}>
         {master}

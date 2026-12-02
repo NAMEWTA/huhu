@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { errors, HuhuError, isWorkbenchCaller, newId, type CaptureFrontmatter, type EventPayload, type EventType } from "@huhu/contracts";
+import { ErrorCodeSchema, errors, HuhuError, isHuhuError, isWorkbenchCaller, newId, type CaptureFrontmatter, type EventPayload, type EventType } from "@huhu/contracts";
 import { canonicalJson, type CapabilityContext } from "@huhu/kernel";
 import type { DeletionOptions, Entity, SemanticRepository, SystemDeletion } from "@huhu/vault";
 
@@ -136,11 +136,12 @@ export class InboxService {
       try {
         await this.d.createTarget(target, input, binding.id, current.id, options.signal);
       } catch (error) {
-        const code = (error as { code?: string })?.code;
-        if (code && rejectedBeforeCreation.has(code) && !this.d.readTarget(target, binding.id)) {
+        const code = ErrorCodeSchema.safeParse(error instanceof Error && "code" in error ? error.code : undefined);
+        if (error instanceof Error && code.success && rejectedBeforeCreation.has(code.data) && !this.d.readTarget(target, binding.id)) {
           await this.d.repo.patch("capture", id, { conversion: undefined }, prepared.version);
           this.d.publish("entity.changed", { kind: "capture", id, op: "updated" });
-          throw error;
+          // Engine calls carry the downstream error code on a plain Error.
+          throw isHuhuError(error) ? error : new HuhuError(code.data, error.message);
         }
       }
     }

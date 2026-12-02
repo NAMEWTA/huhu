@@ -1168,12 +1168,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.create, async (c, i) => {
       const fromInbox = c.caller === "plugin:inbox" && !c.delegatedBy;
+      const inboxConversion = fromInbox && i.inboxConversionId !== undefined && i.inboxCaptureId !== undefined;
       if ((i.inboxConversionId || i.inboxCaptureId) && !fromInbox) throw errors.permissionDenied("收件转换标识");
       if (i.inboxCaptureId && !i.inboxConversionId) throw errors.invalidInput("缺少收件转换标识");
-      if (!isWorkbenchCaller(c.caller) && (i.type === "agent" || i.execution)) {
+      if (!isWorkbenchCaller(c.caller) && !inboxConversion && (i.type === "agent" || i.execution)) {
         throw errors.permissionDenied("外部普通待办不能携带 Agent 配置，请使用 tasks.agent.create");
       }
-      if (i.type === "agent") await validateExecutionSelection(c, i.execution);
+      if (i.type === "agent") {
+        if (inboxConversion) validateAgentTarget(i.execution);
+        await validateExecutionSelection(c, i.execution);
+      }
       const origin: TaskOrigin = i.inboxCaptureId ? { kind: "inbox", captureId: i.inboxCaptureId } : originOf(c.caller, c.session);
       const task = await svc.create(i, origin, i.inboxConversionId, fence(c));
       // 受信 Inbox 转换只需要任务 ID：不让下游幂等账本持久化任务正文

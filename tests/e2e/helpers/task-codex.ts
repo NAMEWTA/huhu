@@ -69,6 +69,7 @@ export async function withTaskCodex(
   const coreBin = process.env["HUHU_HOMECLI_HC_BIN"] || "hc";
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "huhu-task-journey-")));
   const home = path.join(root, "provider");
+  const interactiveHome = path.join(root, "interactive-codex");
   const config = path.join(root, "config");
   const vault = path.join(root, "vault");
   const userData = path.join(root, "desktop");
@@ -82,7 +83,8 @@ export async function withTaskCodex(
     HUHU_HOMECLI_ISOLATED_CORE: "1",
     HUHU_CODEX_DISPATCH_HOME: home,
     HUHU_CODEX_DISPATCH_BIN: provider,
-    CODEX_HOME: home,
+    // The controlled profile must be disjoint from the Engine's ambient interactive profile.
+    CODEX_HOME: interactiveHome,
     CLAUDE_CONFIG_DIR: path.join(root, "claude"),
     PI_CODING_AGENT_DIR: path.join(root, "pi"),
     PI_CODING_AGENT_SESSION_DIR: path.join(root, "pi", "sessions"),
@@ -99,7 +101,7 @@ export async function withTaskCodex(
   let vaultId: string | undefined;
   try {
     await mkdir(runtime, { mode: 0o700 });
-    for (const directory of [home, vault, userData, gate]) await mkdir(directory, { mode: 0o700 });
+    for (const directory of [home, interactiveHome, vault, userData, gate]) await mkdir(directory, { mode: 0o700 });
     await mkdir(path.join(config, "huhu"), { recursive: true });
     await writeFile(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 2, retained: 8 }));
     responses = await startCodexResponsesFixture({ step });

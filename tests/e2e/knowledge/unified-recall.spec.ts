@@ -129,10 +129,12 @@ test("MO08 记忆详情：窄屏推入与返回原行；范围筛选在居中对
     await page.setViewportSize({ width: 560, height: 800 });
     await expect(pane).toHaveAttribute("data-layout", "stack");
     const row = memory.getByRole("row").filter({ hasText: "窄屏候选乙" });
+    const detail = memory.getByLabel("候选详情");
     await row.focus();
     await row.dblclick();
     await expect(pane).toHaveAttribute("data-detail", "open");
-    await expect(memory.getByLabel("候选详情")).toBeVisible();
+    await expect(detail).toBeVisible();
+    await expect(detail).toBeFocused();
     await expect(memory.getByRole("button", { name: "关闭详情" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(pane).toHaveAttribute("data-detail", "closed");
@@ -144,11 +146,12 @@ test("MO08 记忆详情：窄屏推入与返回原行；范围筛选在居中对
 
     // 宽窄切换保持当前选中，焦点不落到页面
     await row.dblclick();
+    await expect(detail).toBeFocused();
     await page.setViewportSize({ width: 1600, height: 900 });
     await expect(pane).toHaveAttribute("data-layout", "split");
-    await expect(memory.getByLabel("候选详情")).toContainText("窄屏候选乙");
+    await expect(detail).toContainText("窄屏候选乙");
     await expect(memory.getByRole("button", { name: "关闭详情" })).toBeVisible();
-    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+    await expect(detail).toBeFocused();
 
     // 记忆页的「范围」筛选：居中对话框，取消不生效，「应用」才生效
     await memory.getByText("记忆", { exact: true }).first().click();
