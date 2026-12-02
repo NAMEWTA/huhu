@@ -85,6 +85,111 @@ test("启动页：新建空白 Vault、非空目录被拒绝、示例 Vault、�
   }
 });
 
+const tourDialog = (page: Page) => page.getByTestId("workbench-tour");
+const tourDots = (page: Page) => tourDialog(page).locator(".shell-tour-dot");
+/** 模拟用户横滑：滚动到整页位置，由浏览器吸附并触发 scrollend。 */
+const swipeTourTo = (page: Page, index: number) =>
+  tourDialog(page)
+    .getByTestId("tour-pager")
+    .evaluate((pager, page) => pager.scrollTo({ left: pager.clientWidth * page, behavior: "smooth" }), index);
+
+test("MO06 启动页导览：打开、翻页、方向键、圆点、跳过与完成都走通，焦点回到导览按钮，打开/新建路径仍可用", async () => {
+  const base = mkdtempSync(path.join(tmpdir(), "huhu-tour-"));
+  const empty = path.join(base, "空白");
+  mkdirSync(empty);
+  const app = await launchBare();
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
+    for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import"]) await expect(page.getByTestId(id)).toBeEnabled();
+
+    const trigger = page.getByTestId("vault-tour");
+    await trigger.click();
+    await expect(tourDialog(page)).toBeVisible();
+    await expect(page.getByTestId("tour-pager")).toBeFocused();
+    await expect(tourDots(page)).toHaveCount(3);
+    await expect(tourDots(page).nth(0)).toHaveAttribute("aria-current", "step");
+
+    // 下一页：落位后才更新语义当前页；页面在用户操作前不会自己翻动
+    await page.waitForTimeout(1200);
+    await expect(tourDots(page).nth(0)).toHaveAttribute("aria-current", "step");
+    await tourDialog(page).getByTestId("tour-next").click();
+    await expect(tourDots(page).nth(1)).toHaveAttribute("aria-current", "step");
+    await expect(tourDialog(page).locator(".shell-tour-live")).toContainText("第 2 页，共 3 页");
+
+    // 方向键、Home / End 与圆点
+    await page.keyboard.press("End");
+    await expect(tourDots(page).nth(2)).toHaveAttribute("aria-current", "step");
+    await expect(tourDialog(page).getByTestId("tour-next")).toHaveText("完成");
+    await page.keyboard.press("ArrowLeft");
+    await expect(tourDots(page).nth(1)).toHaveAttribute("aria-current", "step");
+    await page.keyboard.press("Home");
+    await expect(tourDots(page).nth(0)).toHaveAttribute("aria-current", "step");
+    await tourDots(page).nth(2).click();
+    await expect(tourDots(page).nth(2)).toHaveAttribute("aria-current", "step");
+
+    // 横滑整页：只有落位后才更新语义当前页
+    await swipeTourTo(page, 1);
+    await expect(tourDots(page).nth(1)).toHaveAttribute("aria-current", "step");
+
+    // 窗口宽度改变保持当前页
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(420, 700));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 800));
+    await expect(tourDots(page).nth(1)).toHaveAttribute("aria-current", "step");
+    await expect.poll(() => page.getByTestId("tour-pager").evaluate((pager) => Math.round(pager.scrollLeft / pager.clientWidth))).toBe(1);
+
+    // 跳过：回到触发按钮，不影响原路径
+    await tourDialog(page).getByTestId("tour-skip").click();
+    await expect(tourDialog(page)).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    // 再开一次走到末页并完成；减少动效下直接切页
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await trigger.click();
+    await tourDialog(page).getByTestId("tour-next").click();
+    await expect(tourDots(page).nth(1)).toHaveAttribute("aria-current", "step");
+    await tourDialog(page).getByTestId("tour-next").click();
+    await expect(tourDialog(page).getByTestId("tour-next")).toHaveText("完成");
+    await tourDialog(page).getByTestId("tour-next").click();
+    await expect(tourDialog(page)).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    // 打开/新建路径仍然可达
+    await stubPick(app, empty);
+    await page.getByTestId("vault-new").click();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+  } finally {
+    await app.close();
+    rmTree(base);
+  }
+});
+
+test("MO06 工作台抽屉导览：从左上角导航抽屉打开同一份导览，Esc 退出后回到原模块并把焦点还给导航按钮", async () => {
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  const app = await launch(vault);
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
+    const nav = page.getByTestId("workbench-nav-button");
+    await nav.click();
+    await page.getByTestId("drawer-tour").click();
+    await expect(page.getByTestId("workbench-drawer")).toHaveCount(0);
+    await expect(tourDialog(page)).toBeVisible();
+    await expect(tourDots(page)).toHaveCount(3);
+    await tourDialog(page).getByTestId("tour-next").click();
+    await expect(tourDots(page).nth(1)).toHaveAttribute("aria-current", "step");
+    await page.keyboard.press("Escape");
+    await expect(tourDialog(page)).toBeHidden();
+    await expect(nav).toBeFocused();
+    // 原任务没有被打断：仍在收件箱
+    await expect(page.getByTestId("inbox-pane")).toBeVisible();
+  } finally {
+    await app.close();
+    rmTree(vault);
+  }
+});
+
 test("窗口启动、appInfo 可用、window.open 被拒绝", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);

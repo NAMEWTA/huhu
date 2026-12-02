@@ -3800,6 +3800,89 @@
     font-size: 10px;
     font-style: normal;
   }
+  .shell-tour {
+    position: relative;
+    min-width: 0;
+  }
+  .shell-tour-pager {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    border-radius: var(--radius-card);
+  }
+  .shell-tour-pager::-webkit-scrollbar {
+    display: none;
+  }
+  .shell-tour-pager:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .shell-tour-page {
+    flex: 0 0 100%;
+    min-width: 0;
+    padding: 5px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  .shell-tour-visual {
+    height: 110px;
+    margin-bottom: 14px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-card);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .shell-tour-visual svg {
+    width: 42px;
+    height: 42px;
+    stroke-width: 1.2;
+  }
+  .shell-tour-page h3 {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .shell-tour-page p {
+    margin-top: 6px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .shell-tour-dots {
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+  }
+  .shell-tour-dot {
+    min-width: 25px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+  }
+  .shell-tour-dot::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--line-strong);
+  }
+  .shell-tour-dot[data-active]::before {
+    width: 9px;
+    height: 9px;
+    background: var(--accent);
+  }
+  .shell-tour-live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .shell-vault-launch-tour {
+    align-self: center;
+  }
 }
 @layer components {
   :is(input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])), select, textarea).hu-input {

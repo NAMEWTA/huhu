@@ -356,6 +356,21 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
     await other!.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
     await expect(navButton).toBeFocused();
+
+    // MO06：获邀 Web 同样从抽屉打开同一份导览，完成后焦点回到导航按钮，原页面与邀请会话不受影响
+    await navButton.click();
+    await drawer.getByTestId("drawer-tour").click();
+    const tour = other!.getByTestId("workbench-tour");
+    await expect(tour).toBeVisible();
+    await expect(tour.locator(".shell-tour-dot")).toHaveCount(3);
+    await other!.keyboard.press("End");
+    await expect(tour.locator(".shell-tour-dot").nth(2)).toHaveAttribute("aria-current", "step");
+    await expect(tour.getByTestId("tour-next")).toHaveText("完成");
+    await tour.getByTestId("tour-next").click();
+    await expect(tour).toBeHidden();
+    await expect(navButton).toBeFocused();
+    await expect(other!.getByTestId("workbench-tabs")).toBeVisible();
+
     await navButton.click();
     await drawer.getByTestId("drawer-module-notes").click();
     await expect(drawer).toHaveCount(0);

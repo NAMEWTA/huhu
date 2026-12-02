@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+import { MotionProvider } from "@huhu/ui";
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { AppShell, ContributionRegistry, createUiStore, LaunchPage, WorkbenchTourDialog, type ModuleContribution, type ModuleProps, type VaultHostState } from "../src/index.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+const picks = vi.fn(async () => null);
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, writable: true, value: vi.fn() });
+  picks.mockClear();
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
+  delete (globalThis as { huhuHost?: unknown }).huhuHost;
+  vi.unstubAllGlobals();
+});
+
+const q = (testId: string) => document.querySelector<HTMLElement>(`[data-testid=${testId}]`)!;
+const click = (element: Element) => act(async () => (element as HTMLElement).click());
+const tour = () => document.querySelector<HTMLDialogElement>('[data-testid="workbench-tour"]');
+
+const state: VaultHostState = { path: null, readOnly: false, recent: [], error: null } as unknown as VaultHostState;
+
+test("启动页：工作台导览与打开/示例/新建/导入入口并存；关闭或跳过后焦点回到导览按钮，其余入口仍可用", async () => {
+  (globalThis as { huhuHost?: unknown }).huhuHost = {
+    pickOpenPath: picks,
+    vault: { open: vi.fn(), openDemo: vi.fn(), importPackage: vi.fn() },
+    appMenu: { button: false, onAction: () => () => undefined, update: async () => undefined, open: async () => undefined, document: async () => undefined },
+  };
+  // Reduced motion settles each page at once, which jsdom (no layout) needs to finish the tour.
+  await act(async () =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <LaunchPage state={state} onOpened={() => undefined} />
+      </MotionProvider>,
+    ),
+  );
+  for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import", "vault-tour"]) expect((q(id) as HTMLButtonElement).disabled).toBe(false);
+  expect(tour()).toBeNull();
+
+  const trigger = q("vault-tour");
+  trigger.focus();
+  await click(trigger);
+  expect(tour()?.hasAttribute("open")).toBe(true);
+  expect(picks).not.toHaveBeenCalled();
+  await click(q("tour-skip"));
+  expect(tour()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+
+  // 导览不会阻挡原有路径
+  await click(q("vault-open"));
+  expect(picks).toHaveBeenCalledWith("directory");
+
+  // 完成同样回到触发按钮
+  trigger.focus();
+  await click(trigger);
+  await click(q("tour-next"));
+  await click(q("tour-next"));
+  expect(q("tour-next").textContent).toBe("完成");
+  await click(q("tour-next"));
+  expect(tour()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+
+const Page = ({ id }: ModuleProps & { id: string }) => <section data-testid={`module-${id}`}>{id}</section>;
+const module = (id: string, title: string, order: number): ModuleContribution => ({ id, plugin: "kernel", title, group: "primary", order, icon: <i />, component: (props: ModuleProps) => <Page id={id} {...props} /> });
+
+function Workbench() {
+  const [registry] = useState(() => {
+    const created = new ContributionRegistry();
+    created.register({ modules: [module("home", "首页", 1), module("inbox", "收件箱", 2)] });
+    return created;
+  });
+  const [ui] = useState(() => createUiStore({ activeModule: "inbox", openTabs: ["home", "inbox"] }));
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <AppShell registry={registry} ui={ui} vaultName="田野手记" engineState="ready" onOpenTour={() => setOpen(true)} />
+      <WorkbenchTourDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+test("工作台抽屉：点「工作台导览」抽屉收起后打开同一份导览，跳过后回到原模块并把焦点还给左上角导航按钮", async () => {
+  await act(async () => root.render(<Workbench />));
+  const nav = q("workbench-nav-button");
+  nav.focus();
+  await click(nav);
+  await click(q("drawer-tour"));
+  await act(async () => undefined);
+  expect(document.querySelector('[data-testid="workbench-drawer"]')).toBeNull();
+  expect(tour()?.hasAttribute("open")).toBe(true);
+  expect(tour()!.querySelectorAll(".shell-tour-page")).toHaveLength(3);
+
+  await click(q("tour-skip"));
+  expect(tour()).toBeNull();
+  expect(document.activeElement).toBe(nav);
+  // 原任务没有被打断：仍在收件箱
+  expect(q("module-inbox")).not.toBeNull();
+  expect(document.querySelector('[data-testid="drawer-module-inbox"]')).toBeNull();
+});
