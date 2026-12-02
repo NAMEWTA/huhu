@@ -104,3 +104,204 @@ test("候选看板：四主题明暗、减少动效、放大与键盘移动保�
     ["关闭候选桌面", close],
   ]);
 });
+
+// 候选包中的首页交互：目录翻卡（12）与单列长按排序（14）。只写不跑，由 Lead 按用例名在固定候选包上运行。
+test("候选看板：卡片目录翻卡与单列长按排序、取消、保存失败重试和重开读回", async () => {
+  test.skip(process.env["HUHU_DASHBOARD_APPEARANCE_ACCEPTANCE"] !== "1", "需要固定候选包与隔离环境");
+  test.setTimeout(240_000);
+  const { app, page, vault, close } = await openCandidateDesktop({ identityAttachment: "dashboard-motion-candidate", disableProviderDetection: true });
+  const layoutFile = path.join(vault, ".huhu/home/widgets.json");
+  const board = page.getByTestId("home-dashboard");
+  const domOrder = () => board.locator("[data-instance-id]").evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("data-instance-id")));
+  const savedOrder = () =>
+    (JSON.parse(readFileSync(layoutFile, "utf8")).layout as { instanceId: string; x: number; y: number }[])
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+      .map((item) => item.instanceId);
+  const handle = (id: string) => board.locator(`[data-instance-id="${id}"] [data-sortable-handle]`);
+  const lifted = board.locator("[data-sortable-lifted]");
+  const status = board.getByRole("status");
+  const initial = ["default-metrics", "default-tasks", "default-notes", "default-focus"];
+  await withFixtureCleanup(async () => {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1600, 1000));
+    await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
+    await expect.poll(domOrder).toEqual(initial);
+
+    // 12：翻卡。触发器在两个面之外，焦点不随翻转移动；读屏只读当前面。
+    await page.getByTestId("home-customize").click();
+    await board.getByRole("button", { name: "添加卡片", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "添加卡片" });
+    const focusCard = dialog.getByRole("article", { name: "专注", exact: true });
+    const flip = focusCard.getByRole("button", { name: "查看 专注 的参数", exact: true });
+    const inner = focusCard.locator(".hu-dashboard-flip-inner");
+    const faces = focusCard.locator(".hu-dashboard-flip-face");
+    await expect(flip).toHaveAttribute("aria-pressed", "false");
+    await expect(faces.nth(0)).not.toHaveAttribute("inert", /.*/u);
+    await expect(faces.nth(1)).toHaveAttribute("inert", /.*/u);
+    await flip.focus();
+    await page.keyboard.press("Space");
+    await expect(flip).toHaveAttribute("aria-pressed", "true");
+    await expect(flip).toBeFocused();
+    await expect(faces.nth(1)).not.toHaveAttribute("inert", /.*/u);
+    await expect(faces.nth(0)).toHaveAttribute("aria-hidden", "true");
+    await expect(faces.nth(1)).toContainText("来源 工作台");
+    await expect(faces.nth(1)).toContainText("推荐尺寸 3 × 2");
+    await expect(faces.nth(1)).toContainText("当前可用");
+    await expect.poll(() => inner.evaluate((element) => getComputedStyle(element).transform)).not.toBe("none");
+    // 再次激活返回；转动中途连按立即反向，最后一次点击决定朝向。
+    await page.keyboard.press("Enter");
+    await expect(flip).toHaveAttribute("aria-pressed", "false");
+    await flip.click();
+    await flip.click();
+    await flip.click();
+    await expect(flip).toHaveAttribute("aria-pressed", "true");
+    await flip.click();
+    await expect(flip).toHaveAttribute("aria-pressed", "false");
+    await expect(flip).toBeFocused();
+    // 翻到背面时，添加类生产操作仍然可达。
+    await flip.click();
+    await expect(focusCard.getByRole("button", { name: "已添加 专注", exact: true })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: /^(添加|再添加一个) /u }).first()).toBeVisible();
+    // 减少动效：不做 3D 旋转，两面直接切换。
+    await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await page.getByRole("button", { name: "取消编辑", exact: true }).click();
+    await page.getByRole("button", { name: "设置", exact: true }).first().click();
+    await page.getByTestId("settings-nav-appearance").click();
+    await page.getByRole("tab", { name: "减少", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+    await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
+    await page.getByTestId("home-customize").click();
+    await board.getByRole("button", { name: "添加卡片", exact: true }).click();
+    await expect(focusCard).toHaveAttribute("data-reduced", "true");
+    await flip.click();
+    await expect(faces.nth(1)).not.toHaveAttribute("inert", /.*/u);
+    await expect(inner).toHaveCSS("transform", "none");
+    await expect(inner).toHaveCSS("transition-duration", /^0s$/u);
+    await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await page.getByRole("button", { name: "取消编辑", exact: true }).click();
+
+    // 14：单列编辑。用窗口最小宽度加页面缩放把看板容器收窄到单列。
+    await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]!;
+      window.setSize(800, 900);
+      window.webContents.setZoomFactor(1.5);
+    });
+    await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
+    await expect(board.locator(".hu-dashboard-canvas")).toHaveAttribute("data-dashboard-narrow", "true");
+    await page.getByTestId("home-customize").click();
+
+    // 键盘、上/下移按钮得到同一份草稿顺序，焦点留在原控件。
+    await handle("default-focus").focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(domOrder).toEqual(["default-metrics", "default-tasks", "default-focus", "default-notes"]);
+    await expect(handle("default-focus")).toBeFocused();
+    await board.getByRole("button", { name: "下移 专注", exact: true }).click();
+    await expect.poll(domOrder).toEqual(initial);
+    expect(existsSync(layoutFile)).toBe(false);
+
+    // 鼠标在手柄上直接拖动：释放前真实顺序不变，释放后落到目标位。
+    const box = async (id: string) => (await board.locator(`[data-instance-id="${id}"]`).boundingBox())!;
+    const grip = (await handle("default-notes").boundingBox())!;
+    const target = await box("default-tasks");
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, grip.y - 20, { steps: 4 });
+    await page.mouse.move(grip.x + grip.width / 2, target.y - 4, { steps: 8 });
+    await expect(lifted).toHaveCount(1);
+    expect(await domOrder()).toEqual(initial);
+    // 拖动中 Esc：立即取消并恢复原顺序，之后释放也不写入草稿。
+    await page.keyboard.press("Escape");
+    await expect(lifted).toHaveCount(0);
+    await page.mouse.up();
+    expect(await domOrder()).toEqual(initial);
+
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, grip.y - 20, { steps: 4 });
+    await page.mouse.move(grip.x + grip.width / 2, target.y - 4, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(domOrder).toEqual(["default-metrics", "default-notes", "default-tasks", "default-focus"]);
+
+    // 触屏：长按手柄 280ms 才拾起；提前滑动取消并交还滚动；pointercancel 回位。
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", x = 0, y = 0) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" || type === "touchCancel" ? [] : [{ x, y }] });
+    const touchGrip = (await handle("default-focus").boundingBox())!;
+    const gx = touchGrip.x + touchGrip.width / 2;
+    const gy = touchGrip.y + touchGrip.height / 2;
+    await touch("touchStart", gx, gy);
+    await page.waitForTimeout(100);
+    await touch("touchMove", gx, gy - 30);
+    await page.waitForTimeout(400);
+    await expect(lifted).toHaveCount(0);
+    await touch("touchEnd");
+    expect(await domOrder()).toEqual(["default-metrics", "default-notes", "default-tasks", "default-focus"]);
+
+    await touch("touchStart", gx, gy);
+    await page.waitForTimeout(350);
+    await expect(lifted).toHaveCount(1);
+    await touch("touchMove", gx, gy - 40);
+    await touch("touchCancel");
+    await expect(lifted).toHaveCount(0);
+    expect(await domOrder()).toEqual(["default-metrics", "default-notes", "default-tasks", "default-focus"]);
+
+    await touch("touchStart", gx, gy);
+    await page.waitForTimeout(350);
+    await expect(lifted).toHaveCount(1);
+    const tasksBox = await box("default-tasks");
+    for (let step = 1; step <= 8; step++) await touch("touchMove", gx, gy + ((tasksBox.y - 4 - gy) * step) / 8);
+    await touch("touchEnd");
+    await expect.poll(async () => {
+      const order = await domOrder();
+      return order.indexOf("default-focus") < order.indexOf("default-tasks") && order[0] === "default-metrics";
+    }).toBe(true);
+
+    // 取消编辑恢复初始顺序，且没有任何写入。
+    await page.getByRole("button", { name: "取消编辑", exact: true }).click();
+    await expect.poll(domOrder).toEqual(initial);
+    expect(existsSync(layoutFile)).toBe(false);
+
+    // 保存失败：草稿与顺序保留并提示可重试；重试只提交当前草稿。
+    await page.getByTestId("home-customize").click();
+    await handle("default-focus").focus();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    const draft = ["default-metrics", "default-focus", "default-tasks", "default-notes"];
+    await expect.poll(domOrder).toEqual(draft);
+    const submitted: string[][] = [];
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request().postDataJSON() as { capability?: string; input?: { layout: { instanceId: string; x: number; y: number }[] } };
+      if (request.capability !== "home.dashboard.update") return route.continue();
+      submitted.push([...request.input!.layout].sort((a, b) => a.y - b.y || a.x - b.x).map((item) => item.instanceId));
+      if (submitted.length === 1) {
+        await route.fulfill({ json: { ok: false, error: { code: "VALIDATION", message: "fixture write failed", retryable: true } } });
+        return;
+      }
+      await route.continue();
+    });
+    await page.getByTestId("home-dashboard-save").click();
+    await expect(status).toContainText("草稿仍在");
+    await expect.poll(domOrder).toEqual(draft);
+    expect(existsSync(layoutFile)).toBe(false);
+    await page.getByTestId("home-dashboard-save").click();
+    await expect(status).toContainText("布局已保存");
+    expect(submitted).toEqual([draft, draft]);
+    expect(savedOrder()).toEqual(draft);
+
+    // 保存成功后重开：按实例 ID 读回同一顺序。
+    await page.unroute("**/api/v1/call");
+    await page.reload();
+    await expect.poll(domOrder).toEqual(draft);
+    await page.getByTestId("home-customize").click();
+    await expect.poll(domOrder).toEqual(draft);
+    expect(savedOrder()).toEqual(draft);
+  }, [
+    [
+      "取消未提交布局",
+      async () => {
+        if (page.isClosed()) return;
+        const cancel = page.getByRole("button", { name: "取消编辑", exact: true });
+        if (await cancel.isVisible()) await cancel.click();
+      },
+    ],
+    ["关闭候选桌面", close],
+  ]);
+});

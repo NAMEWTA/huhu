@@ -28,4 +28,7 @@
 @import "./components/swipe-categories.css" layer(components);
 @import "./components/swipe-row.css" layer(components);
 @import "./components/feedback.css" layer(components);
+@import "./components/sortable.css" layer(components);
+@import "./components/step-flow.css" layer(components);
+@import "./components/collapsible-header.css" layer(components);
 @import "./vendor-overrides.css";

@@ -1,12 +1,12 @@
 import { DASHBOARD_COLUMNS, defaultDashboardBoard, homeWidgetConfigSchema, homeWidgetType, type DashboardBoard, type DashboardRepairChange, type HomeWidgetDefinition } from "@huhu/contracts";
 import { Button, Dialog, IconButton } from "@huhu/ui";
-import { Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Component, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useContainerWidth } from "react-grid-layout";
 import { createRequestId } from "../engine-client/client.js";
 import { DashboardCatalog } from "./DashboardCatalog.js";
 import { DashboardGrid, DASHBOARD_NARROW_WIDTH } from "./DashboardGrid.js";
-import { appendPlacement, movePlacement, orderPlacements, placementAnnouncement, reorderPlacement, resizePlacement, type Placement } from "./dashboard-layout.js";
+import { appendPlacement, movePlacement, orderPlacements, placementAnnouncement, reorderPlacements, resizePlacement, type Placement } from "./dashboard-layout.js";
 import type { useDashboard } from "./useDashboard.js";
 import "./dashboard.css";
 
@@ -122,14 +122,10 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
     const step = arrowSteps.get(event.key);
     if (!board || !step || event.altKey || event.ctrlKey || event.metaKey) return;
     const [dx, dy] = step;
-    if (event.shiftKey ? !definition : narrow && !dy) return;
+    // Plain arrows in the single column reorder through the sortable handle, which owns that key path.
+    if (event.shiftKey ? !definition : narrow) return;
     event.preventDefault();
-    const next =
-      event.shiftKey && definition
-        ? resizePlacement(board.layout, { ...placement, w: placement.w + dx, h: placement.h + dy }, definition, narrow)
-        : narrow && dy
-          ? reorderPlacement(board.layout, placement.instanceId, dy)
-          : movePlacement(board.layout, { ...placement, x: placement.x + dx, y: placement.y + dy });
+    const next = event.shiftKey && definition ? resizePlacement(board.layout, { ...placement, w: placement.w + dx, h: placement.h + dy }, definition, narrow) : movePlacement(board.layout, { ...placement, x: placement.x + dx, y: placement.y + dy });
     changeLayout(next, placement.instanceId);
     const tile = event.currentTarget.closest(".hu-dashboard-tile");
     if (next && tile)
@@ -137,6 +133,24 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
         if (tile.contains(tile.ownerDocument.activeElement)) tile.scrollIntoView({ block: "nearest", inline: "nearest" });
       });
   }
+  const sorting = {
+    labelFor: (id: string) => {
+      const instance = byId.get(id);
+      return instance ? label(instance) : id;
+    },
+    onReorder: (ids: string[]) => {
+      if (!board || !editing || locked) return;
+      const next = reorderPlacements(board.layout, ids);
+      if (next) state.update({ ...board, layout: next });
+    },
+    onAnnounce: setFeedback,
+    announcements: {
+      moved: (name: string, position: number, count: number, move: { id: string }, ids: readonly string[]) => {
+        const placed = board && reorderPlacements(board.layout, ids)?.find(({ instanceId }) => instanceId === move.id);
+        return placed ? placementAnnouncement(name, placed) : `${name}，第 ${position} 项，共 ${count} 项。`;
+      },
+    },
+  };
   const changeInstance = (id: string, patch: Partial<Instance>) => {
     if (!board) return;
     state.update({ ...board, instances: board.instances.map((item) => (item.instanceId === id ? { ...item, ...patch } : item)) });
@@ -242,7 +256,7 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
             </Button>
           </div>
           <p id={layoutHelp} className="hu-hint-text hu-dashboard-layout-help">
-            {narrow ? "聚焦移动手柄，按上下方向键调整顺序。" : "拖动手柄移动，拖动右下角缩放。聚焦手柄后可按方向键移动。"}
+            {narrow ? "触屏长按手柄、鼠标拖动手柄，或用上移、下移按钮和手柄上的上下方向键调整顺序。" : "拖动手柄移动，拖动右下角缩放。聚焦手柄后可按方向键移动。"}
             按 Shift 加方向键调整尺寸。
           </p>
         </>
@@ -259,8 +273,8 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
           }}
           onChange={changeLayout}
           onCancel={() => setFeedback("已取消卡片调整。")}
-        >
-          {items.map((p) => {
+          sorting={sorting}
+          renderTile={(p, sort) => {
             const instance = byId.get(p.instanceId)!;
             const definition = definitions.get(instance.widgetType);
             const name = label(instance);
@@ -268,13 +282,23 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
               <div className="hu-dashboard-card-controls">
                 <IconButton
                   icon={Grip}
+                  {...sort?.handleProps}
                   className="hu-dashboard-drag"
                   disabled={locked}
                   label={`移动 ${name}`}
                   aria-describedby={layoutHelp}
                   aria-keyshortcuts={`${narrow ? "" : "ArrowLeft ArrowRight "}ArrowUp ArrowDown${definition ? " Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown" : ""}`}
-                  onKeyDown={(event) => adjustCard(event, p, definition)}
+                  onKeyDown={(event) => {
+                    adjustCard(event, p, definition);
+                    if (!event.defaultPrevented) sort?.handleProps.onKeyDown(event);
+                  }}
                 />
+                {sort ? (
+                  <>
+                    <IconButton icon={ChevronUp} {...sort.moveUpProps} disabled={locked || sort.moveUpProps.disabled} label={`上移 ${name}`} />
+                    <IconButton icon={ChevronDown} {...sort.moveDownProps} disabled={locked || sort.moveDownProps.disabled} label={`下移 ${name}`} />
+                  </>
+                ) : null}
                 {instance.hidden ? <span className="hu-dashboard-hidden-name">{name}</span> : null}
                 <label className="row">
                   <input type="checkbox" checked={instance.hidden} disabled={locked} onChange={(event) => changeInstance(p.instanceId, { hidden: event.target.checked })} />
@@ -284,7 +308,7 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
               </div>
             ) : null;
             return (
-              <div key={p.instanceId} className="hu-dashboard-tile" data-instance-id={p.instanceId}>
+              <div key={p.instanceId} className="hu-dashboard-tile" data-instance-id={p.instanceId} {...sort?.itemProps}>
                 {controls}
                 {!instance.hidden ? (
                   <div className="hu-dashboard-widget" inert={editing}>
@@ -295,8 +319,8 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
                 ) : null}
               </div>
             );
-          })}
-        </DashboardGrid>
+          }}
+        />
       )}
       {view && items.length === 0 ? (
         <div className="row">

@@ -1,5 +1,6 @@
 import { homeWidgetType, type DashboardBoard, type HomeWidgetDefinition } from "@huhu/contracts";
-import { Button, Dialog, Select } from "@huhu/ui";
+import { Button, Dialog, Select, useMotionPolicy } from "@huhu/ui";
+import { RotateCw } from "lucide-react";
 import { useId, useState } from "react";
 
 type Instance = DashboardBoard["instances"][number];
@@ -15,10 +16,78 @@ interface DashboardCatalogProps {
   onClose(): void;
 }
 
+interface CatalogCardProps extends Omit<DashboardCatalogProps, "definitions" | "onClose" | "allowed"> {
+  definition: HomeWidgetDefinition;
+  available: boolean;
+}
+
+/**
+ * The flip trigger and the add/restore actions sit outside both faces. They never rotate or move,
+ * so one focus stop survives every flip and the production actions stay reachable from either face.
+ */
+function CatalogCard({ definition, available, instances, unavailableReason, sourceName, onAdd, onRestore }: CatalogCardProps) {
+  const [flipped, setFlipped] = useState(false);
+  const { reduced } = useMotionPolicy();
+  const titleId = useId();
+  const type = homeWidgetType(definition.owner, definition.id);
+  const existing = instances.filter((instance) => instance.widgetType === type);
+  const hidden = existing.filter((instance) => instance.hidden);
+  const canAdd = definition.maxInstances === null || existing.length < definition.maxInstances;
+  const action = !available ? "当前不可用" : !canAdd ? "已添加" : existing.length ? "再添加一个" : "添加";
+  return (
+    <article className="hu-dashboard-catalog-card" aria-labelledby={titleId} data-flipped={flipped || undefined} data-reduced={reduced || undefined}>
+      <div className="hu-dashboard-flip">
+        <div className="hu-dashboard-flip-inner">
+          {/* Only the visible face is exposed. The hidden one is inert and removed from the accessibility tree. */}
+          <div className="hu-card hu-dashboard-flip-face" aria-hidden={flipped || undefined} inert={flipped}>
+            <header>
+              <h3 id={titleId}>{definition.title}</h3>
+              <small>{sourceName(definition.owner)}</small>
+            </header>
+            <p>{definition.description}</p>
+            {!available ? <p>{unavailableReason(type)}</p> : null}
+            {existing.length > 0 && (canAdd || hidden.length > 0) ? (
+              <p>
+                已有 {existing.length} 个{hidden.length ? `，其中 ${hidden.length} 个隐藏` : ""}
+              </p>
+            ) : null}
+          </div>
+          <div className="hu-card hu-dashboard-flip-face hu-dashboard-flip-back" aria-hidden={!flipped || undefined} inert={!flipped}>
+            <strong>{definition.title} · 参数</strong>
+            <p>来源 {sourceName(definition.owner)}</p>
+            <p className="hu-dashboard-catalog-size">
+              推荐尺寸 {definition.defaultSize.w} × {definition.defaultSize.h}
+            </p>
+            <p>{available ? "当前可用" : `当前不可用：${unavailableReason(type)}`}</p>
+          </div>
+        </div>
+      </div>
+      <footer className="hu-dashboard-catalog-actions">
+        <Button icon={RotateCw} className="hu-dashboard-flip-trigger" aria-pressed={flipped} aria-label={`查看 ${definition.title} 的参数`} onClick={() => setFlipped((current) => !current)}>
+          参数
+        </Button>
+        {available &&
+          hidden.map((instance, index) => {
+            const label = `恢复隐藏卡片 ${instance.title || definition.title}${hidden.length > 1 ? `（${index + 1}）` : ""}`;
+            return (
+              <Button key={instance.instanceId} aria-label={label} onClick={() => onRestore(instance)}>
+                恢复隐藏卡片
+              </Button>
+            );
+          })}
+        {(!available || canAdd || hidden.length === 0) && (
+          <Button aria-label={`${action} ${definition.title}`} variant="primary" disabled={!available || !canAdd} onClick={() => onAdd(definition)}>
+            {action}
+          </Button>
+        )}
+      </footer>
+    </article>
+  );
+}
+
 export function DashboardCatalog({ definitions, instances, allowed, unavailableReason, sourceName, onAdd, onRestore, onClose }: DashboardCatalogProps) {
   const [search, setSearch] = useState("");
   const [source, setSource] = useState("all");
-  const catalogueId = useId();
   const query = search.trim().toLocaleLowerCase();
   const candidates = [...definitions.values()].filter((definition) => {
     const system = definition.owner === "kernel";
@@ -40,46 +109,7 @@ export function DashboardCatalog({ definitions, instances, allowed, unavailableR
       <div className="hu-dashboard-catalog">
         {candidates.map((definition) => {
           const type = homeWidgetType(definition.owner, definition.id);
-          const titleId = `${catalogueId}-${type}`;
-          const existing = instances.filter((instance) => instance.widgetType === type);
-          const hidden = existing.filter((instance) => instance.hidden);
-          const available = allowed(type);
-          const canAdd = definition.maxInstances === null || existing.length < definition.maxInstances;
-          const action = !available ? "当前不可用" : !canAdd ? "已添加" : existing.length ? "再添加一个" : "添加";
-          return (
-            <article className="hu-card hu-dashboard-catalog-card" key={type} aria-labelledby={titleId}>
-              <header>
-                <h3 id={titleId}>{definition.title}</h3>
-                <small>{sourceName(definition.owner)}</small>
-              </header>
-              <p>{definition.description}</p>
-              <p className="hu-dashboard-catalog-size">
-                推荐尺寸 {definition.defaultSize.w} × {definition.defaultSize.h}
-              </p>
-              {!available ? <p>{unavailableReason(type)}</p> : null}
-              {existing.length > 0 && (canAdd || hidden.length > 0) ? (
-                <p>
-                  已有 {existing.length} 个{hidden.length ? `，其中 ${hidden.length} 个隐藏` : ""}
-                </p>
-              ) : null}
-              <footer className="hu-dashboard-catalog-actions">
-                {available &&
-                  hidden.map((instance, index) => {
-                    const label = `恢复隐藏卡片 ${instance.title || definition.title}${hidden.length > 1 ? `（${index + 1}）` : ""}`;
-                    return (
-                      <Button key={instance.instanceId} aria-label={label} onClick={() => onRestore(instance)}>
-                        恢复隐藏卡片
-                      </Button>
-                    );
-                  })}
-                {(!available || canAdd || hidden.length === 0) && (
-                  <Button aria-label={`${action} ${definition.title}`} variant="primary" disabled={!available || !canAdd} onClick={() => onAdd(definition)}>
-                    {action}
-                  </Button>
-                )}
-              </footer>
-            </article>
-          );
+          return <CatalogCard key={type} definition={definition} available={allowed(type)} instances={instances} unavailableReason={unavailableReason} sourceName={sourceName} onAdd={onAdd} onRestore={onRestore} />;
         })}
       </div>
     </Dialog>
