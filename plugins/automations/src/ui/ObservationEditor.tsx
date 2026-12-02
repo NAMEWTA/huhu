@@ -116,6 +116,7 @@ export function ObservationEditor({
       title={original ? "编辑状态观察" : "新建状态观察"}
       onClose={dismiss}
       dismissOnBackdrop
+      busy={busy}
       error={error}
       actions={
         <Button type="submit" form={id} disabled={busy || Boolean(current) || (!pending && !targets?.length && !originalTarget)} variant="primary">

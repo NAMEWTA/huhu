@@ -519,6 +519,98 @@ describe("TasksService（schema 3）", () => {
     expect(calls.length).toBe(2);
   });
 
+  test.each([false, true])("恢复分类删除时保留已移出原子树且待确认的任务（在副作用前移出 %s）", async (atCommit) => {
+    const trash = vi.fn(async () => false);
+    const { svc, deps } = setup(undefined, { trash });
+    const { folder: parent } = await svc.folders.create({ parentId: null, name: "待删除分类" });
+    const { folder: child, treeVersion } = await svc.folders.create({ parentId: parent.id, name: "子分类" });
+    const task = await svc.create(w({ folderId: child.id }), desktop);
+    const preview = svc.removal.preview(parent.id);
+    const options = { owner: "desktop" };
+    const partial = await svc.removal.folder({ folderId: parent.id, expectedTreeVersion: preview.treeVersion, expectedGraphVersion: preview.graphVersion, tasks: [{ id: task.id, expectedVersion: task.version }] }, options);
+    const confirmation = partial.items[0]!.result;
+    if (confirmation.status !== "confirm-permanent") throw new Error("需要确认");
+    const move = { id: child.id, expectedVersion: child.version, expectedTreeVersion: treeVersion, parentId: null };
+    if (atCommit) {
+      const remove = deps.deletion.remove.bind(deps.deletion);
+      vi.spyOn(deps.deletion, "remove").mockImplementationOnce(async (file, options) => {
+        await new TaskFolders(deps.files, deps.now, () => undefined).move(move);
+        return remove(file, options);
+      });
+    } else await svc.folders.move(move);
+    const resumed = await svc.removal.resume({ operationId: partial.operationId, confirmations: [{ id: task.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }] }, options);
+    expect(resumed).toMatchObject({ state: "partial", foldersRemoved: [], items: [{ id: task.id, result: { status: "conflict", reason: expect.stringContaining("重新预览") } }] });
+    expect(svc.read(task.id)).toMatchObject({ version: task.version, folderId: child.id });
+    expect(trash).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["folder", "重新确认"],
+    ["folder", "外部编辑"],
+    ["folder", "清边后记录写入中断"],
+    ["batch", "重新确认"],
+    ["batch", "外部编辑"],
+    ["batch", "清边后记录写入中断"],
+  ])("%s 删除清边后重新取得永久确认（%s）", async (kind, scenario) => {
+    const trash = vi.fn(async (file: string) => {
+      if (path.basename(file).startsWith("B")) return false;
+      renameSync(file, `${file}.trashed`);
+      return true;
+    });
+    const { svc, deps } = setup(undefined, { trash });
+    const { folder } = await svc.folders.create({ parentId: null, name: "待删除分类" });
+    const a = await svc.create(w({ title: "A", folderId: folder.id }), desktop);
+    const b = await svc.create(w({ title: "B", folderId: folder.id, prerequisiteIds: [a.id] }), desktop);
+    const preview = svc.removal.preview(folder.id);
+    const options = { owner: "desktop" };
+    const selection = { expectedGraphVersion: preview.graphVersion, tasks: [a, b].map(({ id, version }) => ({ id, expectedVersion: version })) };
+    const remove = () => (kind === "folder" ? svc.removal.folder({ ...selection, folderId: folder.id, expectedTreeVersion: preview.treeVersion }, options) : svc.removal.batch(selection, options));
+    let partial;
+    if (scenario === "清边后记录写入中断") {
+      const write = deps.files.write.bind(deps.files);
+      const fault = vi.spyOn(deps.files, "write").mockImplementation((file, bytes, options) => {
+        if (file.startsWith(".huhu/tasks/deletions/") && Buffer.from(bytes).includes('"cleanupVersion"')) throw new Error("清边记录写入中断");
+        return write(file, bytes, options);
+      });
+      try {
+        await expect(remove()).rejects.toThrow("清边记录写入中断");
+      } finally {
+        fault.mockRestore();
+      }
+      [partial] = new TasksService(deps).removal.list(options.owner);
+      expect(partial?.state).toBe("needs_attention");
+    } else partial = await remove();
+    if (!partial) throw new Error("需要删除记录");
+    expect(partial.items.find(({ id }) => id === a.id)?.result).toMatchObject({ status: "removed", disposition: "trash" });
+    const old = partial.items.find(({ id }) => id === b.id)!.result;
+    if (old.status !== "confirm-permanent") throw new Error("需要确认");
+    expect(svc.read(b.id).prerequisiteIds).toEqual([]);
+    expect(svc.read(b.id).version).not.toBe(b.version);
+    const { operationId } = partial;
+    const resume = (service: TasksService, confirmation: { token: string; revision: string }) =>
+      service.removal.resume({ operationId, confirmations: [{ id: b.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }] }, options);
+    const fresh = (await resume(new TasksService(deps), old)).items.find(({ id }) => id === b.id)!.result;
+    expect(fresh).toMatchObject({ status: "confirm-permanent" });
+    if (fresh.status !== "confirm-permanent") throw new Error("需要清边后的确认");
+    expect(fresh.revision).not.toBe(old.revision);
+    expect(fresh.token).not.toBe(old.token);
+    if (scenario === "外部编辑") {
+      await svc.addComment(b.id, { id: "external-edit", at: "2026-11-10T12:00:00Z", body: "清边后编辑", source: "human" });
+      const version = svc.read(b.id).version;
+      expect((await resume(svc, fresh)).items.find(({ id }) => id === b.id)?.result).toMatchObject({ status: "conflict" });
+      expect(svc.read(b.id).version).toBe(version);
+    } else {
+      const restarted = new TasksService({ ...deps, deletion: new SystemDeletion(deps.files, ({ path: relative }) => trash(deps.files.abs(relative))) });
+      // Restart discards process-local tokens, so the same operation must request a fresh one.
+      const renewed = (await resume(restarted, fresh)).items.find(({ id }) => id === b.id)!.result;
+      if (renewed.status !== "confirm-permanent") throw new Error("重启后需要重新确认");
+      expect(renewed.revision).toBe(fresh.revision);
+      const finished = await resume(restarted, renewed);
+      expect(finished).toMatchObject({ operationId, state: "complete", foldersRemoved: kind === "folder" ? [folder.id] : [] });
+      expect(finished.items.find(({ id }) => id === b.id)?.result).toMatchObject({ status: "removed", disposition: "deleted" });
+    }
+  });
+
   test("批量删除保留版本冲突项；未收到系统回执时重启仍冻结并只在核实后清边", async () => {
     const requests: string[] = [];
     const { svc, deps } = setup(undefined, {

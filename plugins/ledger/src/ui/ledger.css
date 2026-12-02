@@ -6,6 +6,15 @@
     min-inline-size: 0;
     min-block-size: 0;
   }
+  .ledger-sections {
+    display: flex;
+    flex: 1 1 0%;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .ledger-sections > .hu-crossfade-pane > .ledger-content {
+    flex: 1 1 0%;
+  }
   .ledger-option {
     display: flex;
     flex-wrap: wrap;

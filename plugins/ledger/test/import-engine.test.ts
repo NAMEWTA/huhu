@@ -93,6 +93,7 @@ test("cancel and stale mappings leave data unchanged; explicit repeated purchase
   expect(first.counts).toMatchObject({ pending: 3, invalid: 1 });
   expect(first.proposedAccounts).toEqual(["待匹配账户"]);
   await f.engine.call("ledger.imports.cancel", { bookId: f.book.id, previewId: first.previewId });
+  expect(await f.engine.call("ledger.imports.cancel", { bookId: f.book.id, previewId: first.previewId })).toEqual({ cancelled: true });
   expect(
     await f.engine.invoke("ledger.imports.resolve", {
       bookId: f.book.id,
@@ -175,4 +176,38 @@ test("custom CSV column and type mappings keep exact minor units; oversized expa
   const directory = data.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
   data.writeUInt32LE(33 * 1024 * 1024, directory + 24);
   await expect(f.prepare("wechat", "wechat.xlsx", data.toString("base64"))).rejects.toThrow("超出体积上限");
+});
+
+test("保存映射原子更新同一预览，保留人工跳过、手工账户与重复时刻选择", async () => {
+  const f = await setup("UTC");
+  const { accounts } = await f.view();
+  const bank = accounts.find(({ name }) => name === "银行")!.id;
+  const wallet = accounts.find(({ name }) => name === "微信")!.id;
+  const base64 = Buffer.from(
+    ["日期,事项,金额,类型,账户,交易单号", "2026-11-01 01:30:00,人工核对,4.25,支出,原账户,gen-a", "2026-11-01 02:30:00,人工跳过,5.25,支出,原账户,gen-skip", "2026-11-01 03:30:00,保存映射,6.25,支出,原账户,gen-b"].join("\n"),
+  ).toString("base64");
+  const before = await f.engine.call<ImportPreview>("ledger.imports.preview", { bookId: f.book.id, source: "csv", sourceTimeZone: "America/New_York", fileName: "dst.csv", base64 });
+  const [a, skip, b] = before.rows;
+  expect(a?.state).toBe("pending");
+  const resolved = await f.engine.call<ImportPreview>("ledger.imports.resolve", {
+    bookId: f.book.id,
+    previewId: before.previewId,
+    rows: [
+      { rowId: a!.rowId, accountId: wallet, disambiguation: "later" },
+      { rowId: skip!.rowId, skip: true },
+    ],
+  });
+  const input = { bookId: f.book.id, expectedRevision: resolved.expectedRevision, resolution: { previewId: resolved.previewId, rows: [{ rowId: b!.rowId, accountId: bank }] } };
+  expect(await f.engine.invoke("ledger.mappings.save", { ...input, rules: [{ source: "csv", kind: "account", original: "原账户", targetId: randomUUID() }] })).toMatchObject({ ok: false });
+  expect((await f.view()).book.revision).toBe(resolved.expectedRevision);
+  const { preview: saved } = await f.engine.call<{ preview: ImportPreview }>("ledger.mappings.save", { ...input, rules: [{ source: "csv", kind: "account", original: "原账户", targetId: bank }] });
+  expect(saved.previewId).not.toBe(resolved.previewId);
+  expect(saved.rows).toMatchObject([
+    { rowId: a!.rowId, accountId: wallet, state: "ready" },
+    { rowId: skip!.rowId, state: "skipped" },
+    { rowId: b!.rowId, accountId: bank, state: "ready" },
+  ]);
+  expect(await f.engine.call<ImportResult>("ledger.imports.confirm", confirm(saved))).toMatchObject({ imported: 2 });
+  const records = await f.engine.call<RecordsPage>("ledger.records.list", { bookId: f.book.id });
+  expect(records.rows.find(({ title }) => title === "人工核对")?.record.occurredAt).toMatch(/^2026-11-01T06:30:00/);
 });

@@ -13,6 +13,8 @@ const Unsupported = new Set(["provider_acceptance_unavailable", "provider_genera
 const Busy = new Set(["input_owned", "binding_unverified", "history_writer_busy"]);
 const StopResult = z.strictObject({ status: AgentNativeStopStatusSchema });
 type TargetReadiness = { state: Extract<TaskDispatchReadiness, string>; reason?: string; target?: NonNullable<TaskDispatchWork["agentTarget"]> };
+type Listing = z.infer<typeof Targets>;
+type ListWorkspace = (spaceId: string) => Promise<Listing>;
 
 function executionText(body: string, instructions?: string): string {
   const text = instructions ? `${body}\n\n${instructions}` : body;
@@ -62,7 +64,11 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
     return providerAcceptance.inputSha256 === sha256 && fingerprint(providerAcceptance.execution) === fingerprint(execution) ? { state: "accepted", execution } : "unknown";
   };
 
-  async function historyReadiness(execution: TaskExecution, text: string, frozen: TaskDispatchWork["agentTarget"], signal: AbortSignal) {
+  async function listTargets(spaceId: string, signal: AbortSignal, includeResume: boolean, options?: unknown): Promise<Listing> {
+    return Targets.parse(await api.call("homecli.workspaces.targets", { ...scope, spaceId, ...(!includeResume && { includeResume: false }), ...(options ? { options } : {}) }, { signal }));
+  }
+
+  async function historyReadiness(execution: TaskExecution, text: string, frozen: TaskDispatchWork["agentTarget"], signal: AbortSignal, list?: ListWorkspace) {
     const { spaceId, provider, model, effort, fast, target: preference } = execution;
     if (preference?.mode !== "resume" || provider !== "codex" || !preference.history || model || effort || fast) {
       return { state: "unsupported" as const, reason: "native_resume_evidence_unavailable" };
@@ -87,7 +93,7 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
     }
     let listing: z.infer<typeof Targets>;
     try {
-      listing = Targets.parse(await api.call("homecli.workspaces.targets", { ...scope, spaceId }, { signal }));
+      listing = await (list ? list(spaceId) : listTargets(spaceId, signal, true));
     } catch (error) {
       signal.throwIfAborted();
       const code = errorCode(error);
@@ -110,15 +116,15 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
     return { state: "unavailable" as const, reason };
   }
 
-  async function targetReadiness(execution: TaskExecution, text: string, frozen: TaskDispatchWork["agentTarget"], signal: AbortSignal): Promise<TargetReadiness> {
+  async function targetReadiness(execution: TaskExecution, text: string, frozen: TaskDispatchWork["agentTarget"], signal: AbortSignal, list?: ListWorkspace): Promise<TargetReadiness> {
     const preference = execution.target ?? { mode: "new" };
     const { spaceId, provider, model, effort, fast, profile } = execution;
-    if (preference.mode === "resume") return historyReadiness(execution, text, frozen, signal);
+    if (preference.mode === "resume") return historyReadiness(execution, text, frozen, signal, list);
     if (!spaceId || !InputText.safeParse(text).success) return { state: "unavailable", reason: "invalid_dispatch_input" };
     const options = preference.mode === "new" ? { ...(model != null && { model }), ...(effort != null && { effort }), fast, ...(profile && { profile }) } : undefined;
     let listing: z.infer<typeof Targets>;
     try {
-      listing = Targets.parse(await api.call("homecli.workspaces.targets", { ...scope, spaceId, includeResume: false, ...(options && { options }) }, { signal }));
+      listing = await (list && preference.mode === "existing" ? list(spaceId) : listTargets(spaceId, signal, false, options));
     } catch (error) {
       signal.throwIfAborted();
       const code = errorCode(error);
@@ -154,9 +160,22 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
       return result.target && (result.state === "ready" || result.state === "busy") ? { state: result.state, target: result.target } : result.state;
     },
 
-    async targetEligibility(execution, body, instructions, signal) {
-      const { state, reason } = await targetReadiness(execution, executionText(body, instructions), undefined, signal);
-      return { state, ...(reason && { reason }) };
+    targetEligibility(requests, signal) {
+      const historySpaces = new Set(requests.filter(({ execution }) => execution.target?.mode === "resume").map(({ execution }) => execution.spaceId));
+      const listings = new Map<string, Promise<Listing>>();
+      const list: ListWorkspace = (spaceId) => {
+        const prior = listings.get(spaceId);
+        if (prior) return prior;
+        const pending = listTargets(spaceId, signal, historySpaces.has(spaceId));
+        listings.set(spaceId, pending);
+        return pending;
+      };
+      return Promise.all(
+        requests.map(async ({ execution, body, instructions }) => {
+          const { state, reason } = await targetReadiness(execution, executionText(body, instructions), undefined, signal, list);
+          return { state, ...(reason && { reason }) };
+        }),
+      );
     },
 
     async prepareResume(work, signal) {

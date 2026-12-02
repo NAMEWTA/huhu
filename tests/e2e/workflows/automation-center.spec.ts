@@ -301,7 +301,8 @@ test("AW2：模板只填草稿，目录组合筛选并保留原计划身份", as
     await expect(center.getByTestId("rule-detail").getByRole("heading", { name: "周期提醒", exact: true })).toBeVisible();
     const [plan] = (await list()).plans;
     expect(plan).toMatchObject({ title: "周期提醒", intent: "paused" });
-    await center.getByRole("button", { name: "返回计划目录", exact: true }).click();
+    // 桌面宽度下目录与详情分栏并排，没有返回键；筛选改变目录时详情随之收起。
+    await expect(center.getByRole("button", { name: "返回计划目录", exact: true })).toHaveCount(0);
     await center.getByLabel("来源", { exact: true }).selectOption("automations");
     await center.getByLabel("状态", { exact: true }).selectOption("paused");
     await center.getByLabel("搜索计划").fill("周期");
@@ -311,8 +312,12 @@ test("AW2：模板只填草稿，目录组合筛选并保留原计划身份", as
     await page.getByRole("dialog", { name: "计划操作" }).getByRole("button", { name: "关闭" }).click();
     await rows.first().click();
     await expect(page).toHaveURL(new RegExp(`automation-plan=${plan!.planId}`));
-    await center.getByRole("button", { name: "返回计划目录", exact: true }).click();
-    await expect(rows.first()).toBeFocused();
+    await expect(center.getByTestId("rule-detail").getByRole("heading", { name: "周期提醒", exact: true })).toBeFocused();
+    await center.getByRole("button", { name: "更多操作 · 周期提醒" }).click();
+    await expect(center.getByTestId("rule-detail")).toBeVisible();
+    await page.getByRole("dialog", { name: "计划操作" }).getByRole("button", { name: "关闭" }).click();
+    await center.getByLabel("搜索计划").fill("没有匹配值");
+    await expect(center.getByTestId("rule-detail")).toHaveCount(0);
     await center.getByLabel("搜索计划").fill("没有匹配值");
     await expect(center).toContainText("没有匹配的计划");
     await expect(center).not.toContainText("尚无计划");

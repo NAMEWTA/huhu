@@ -1,11 +1,12 @@
 import { Check, MoreHorizontal, Trash2 } from "lucide-react";
 import * as React from "react";
-import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
+import { CollapsibleRow } from "./CollapsibleRow.js";
+import { useMotionPolicy } from "./motion.js";
 
 export interface SwipeRightAction {
   /** Shown on the leading panel while it is pulled out, for example "完成". */
   label: string;
-  /** How far (px) the leading panel must be pulled before release triggers the action. Default 90. */
+  /** Pull distance (px) that must be exceeded before release triggers the action. Default 90. */
   threshold?: number;
   /** Runs once on release past the threshold; the row springs back by itself. */
   onTrigger(): void;
@@ -49,7 +50,6 @@ const LEAD_RATIO = 1.4;
  */
 export function SwipeActionRow({ children, label, onDelete, disabled = false, disabledReason, swipeRight, collapsing = false, onCollapsed, className = "", testId, ...rest }: SwipeActionRowProps) {
   const { reduced } = useMotionPolicy();
-  const rootRef = React.useRef<HTMLDivElement>(null);
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const leadRef = React.useRef<HTMLDivElement>(null);
   const trailRef = React.useRef<HTMLButtonElement>(null);
@@ -57,16 +57,15 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   const programmatic = React.useRef<number | null>(null);
   const lastScroll = React.useRef(0);
   const focusDelete = React.useRef(false);
-  const collapsed = React.useRef(false);
   /** Identifier of the touch that started the current right swipe; other fingers never end it. */
   const gesture = React.useRef<number | null>(null);
   /** Held (a timer id) from a trigger until the row is back at rest, so one swipe can only trigger once. */
   const lock = React.useRef<number | null>(null);
   const threshold = swipeRight?.threshold ?? DEFAULT_THRESHOLD;
   const leadWidth = swipeRight ? Math.round(threshold * LEAD_RATIO) : 0;
-  const latest = React.useRef({ reduced, onCollapsed, swipeRight, threshold, leadWidth });
+  const latest = React.useRef({ reduced, swipeRight, threshold, leadWidth });
   React.useLayoutEffect(() => {
-    latest.current = { reduced, onCollapsed, swipeRight, threshold, leadWidth };
+    latest.current = { reduced, swipeRight, threshold, leadWidth };
   });
 
   const rest0 = () => latest.current.leadWidth;
@@ -118,7 +117,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     if (openRow && openRow !== handle.current) openRow.close();
     openRow = handle.current;
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) close();
+      if (event.target instanceof Node && !scrollerRef.current?.contains(event.target)) close();
     };
     document.addEventListener("pointerdown", outside, true);
     return () => {
@@ -167,7 +166,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     const action = latest.current.swipeRight;
     if (!scroller || !action || lock.current !== null) return;
     const pulled = latest.current.leadWidth - scroller.scrollLeft;
-    if (pulled < latest.current.threshold) return;
+    if (pulled <= latest.current.threshold) return;
     lock.current = window.setTimeout(unlock, 600);
     action.onTrigger();
     scrollToLeft(latest.current.leadWidth, true);
@@ -180,43 +179,6 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     if (latest.current.swipeRight) scrollToLeft(latest.current.leadWidth, true);
   };
 
-  // Height eases to zero only after the owner saw the deletion receipt; the owner unmounts the row in onCollapsed.
-  React.useLayoutEffect(() => {
-    if (!collapsing) {
-      collapsed.current = false;
-      return;
-    }
-    const root = rootRef.current;
-    const done = () => {
-      if (collapsed.current) return;
-      collapsed.current = true;
-      latest.current.onCollapsed?.();
-    };
-    if (!root || reduced || typeof root.animate !== "function") {
-      done();
-      return;
-    }
-    const height = root.getBoundingClientRect().height;
-    const animation = root.animate(
-      [
-        { height: `${height}px`, opacity: 1 },
-        { height: "0px", opacity: 0 },
-      ],
-      { duration: MOTION_TOKENS.exit, easing: MOTION_TOKENS.easeInOut, fill: "forwards" },
-    );
-    let live = true;
-    void animation.finished.then(
-      () => live && done(),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-      animation.cancel();
-      // A preference flip mid-way ends the collapse at once instead of leaving a half-height row.
-      if (latest.current.reduced) done();
-    };
-  }, [collapsing, reduced]);
-
   React.useEffect(
     () => () => {
       if (openRow === handle.current) openRow = null;
@@ -227,7 +189,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   );
 
   return (
-    <div {...rest} ref={rootRef} className={`hu-swipe-row ${className}`.trim()} data-open={open ? "" : undefined} data-collapsing={collapsing ? "" : undefined} data-testid={testId}>
+    <CollapsibleRow {...rest} className={`hu-swipe-row ${className}`.trim()} data-open={open ? "" : undefined} collapsing={collapsing} {...(onCollapsed && { onCollapsed })} data-testid={testId}>
       <div
         ref={scrollerRef}
         className="hu-swipe-row-scroller"
@@ -272,6 +234,6 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
           <span className="hu-swipe-row-delete-name">{label}</span>
         </button>
       </div>
-    </div>
+    </CollapsibleRow>
   );
 }

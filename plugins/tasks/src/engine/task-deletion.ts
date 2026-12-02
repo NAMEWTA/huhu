@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { errors, HuhuError, isHuhuError, SystemDeletionResult, type TaskBatchDeleteInput, type TaskDeletionResumeInput, type TaskDeletionResult, type TaskFolderDeleteInput, type TaskFolderDeletePreviewResult } from "@huhu/contracts";
-import { idFromFilename, inspectSystemDeletion, type DeletionOptions, type Entity, type OpStep } from "@huhu/vault";
+import { idFromFilename, inspectSystemDeletion, type DeletionOptions, type Entity, type OpRecord, type OpStep } from "@huhu/vault";
 import type { z } from "zod";
 import { taskStamp } from "./task-batch.js";
 import { TASK_MUTATION_PREFIX, type TaskDeleteItem, type TaskDeleteRecord, type TaskRecovery } from "./task-recovery.js";
@@ -14,6 +14,7 @@ type Result = z.infer<typeof TaskDeletionResult>;
 type Stored = { record: TaskDeleteRecord; version: string };
 const ownerKey = (owner: string) => createHash("sha256").update(owner).digest("hex");
 export const retiredTemplatePath = (id: string) => `.huhu/tasks/retired-templates/${id}.json`;
+const expectedVersion = (item: TaskDeleteItem) => item.cleanupVersion ?? item.expectedVersion;
 
 function taskItem(entity: Entity, expectedVersion = entity.version): TaskDeleteItem {
   return {
@@ -180,6 +181,7 @@ export class TaskDeletion {
     };
     const tokens = new Map(confirmations?.map(({ id, confirmation }) => [id, confirmation]));
     if (tokens.size !== (confirmations?.length ?? 0) || [...tokens.keys()].some((id) => !record.items.some((item) => item.id === id))) throw errors.invalidInput("删除确认的任务身份不符");
+    await this.cleanupEdges(record, persist, options, true);
     for (const id of new Set(verified)) {
       const item = record.items.find((x) => x.id === id);
       if (!item || (item.phase !== "attempting" && item.result?.status !== "uncertain") || this.taskPresent(item)) {
@@ -234,7 +236,7 @@ export class TaskDeletion {
   private dependentConflict(record: TaskDeleteRecord, entity: Entity): string | undefined {
     if (entity.readOnly) return `后续任务 ${entity.id} 只读，无法清理依赖`;
     const selected = record.kind === "folder" ? record.items.find(({ id }) => id === entity.id) : undefined;
-    if (selected && entity.version !== selected.expectedVersion) return `后续任务 ${entity.id} 在删除预览后已变更，保留其依赖`;
+    if (selected && entity.version !== expectedVersion(selected)) return `后续任务 ${entity.id} 在删除预览后已变更，保留其依赖`;
   }
 
   private assertDependentsWritable(record: TaskDeleteRecord, id: string) {
@@ -246,17 +248,25 @@ export class TaskDeletion {
     }
   }
 
+  private assertFolderScope(record: TaskDeleteRecord, task: Entity) {
+    if (!record.folderId) return;
+    const tree = this.service.folders.snapshot();
+    const folderId = task.data["folderId"];
+    if (typeof folderId !== "string" || !record.folderIds.includes(folderId) || !tree.byId.has(record.folderId) || !tree.includes(record.folderId, folderId, true)) {
+      throw new HuhuError("VERSION_CONFLICT", "任务已移出原分类删除范围，请重新预览并确认");
+    }
+  }
+
   private async attempt(record: TaskDeleteRecord, item: TaskDeleteItem, persist: () => Promise<void>, options: DeletionOptions, token: DeletionOptions["confirmation"]): Promise<void> {
     const current = this.currentTask(item.id);
-    if (!current || current.readOnly || current.version !== item.expectedVersion || current.path !== item.path) {
-      item.phase = "resolved";
-      item.result = { status: "conflict", path: item.path, reason: "任务已变更、移位、只读或无法读取" };
-      await persist();
-      return;
-    }
     try {
+      if (current) this.assertFolderScope(record, current);
+      if (!current || current.readOnly || current.version !== expectedVersion(item) || current.path !== item.path) {
+        throw new HuhuError("VERSION_CONFLICT", "任务已变更、移位、只读或无法读取，请重新预览并确认");
+      }
       this.assertDependentsWritable(record, item.id);
       item.revision = inspectSystemDeletion(this.d.files.root, item.path).revision;
+      if (item.confirmationNeedsRefresh && item.result?.status === "confirm-permanent" && token?.revision === item.result.revision) token = undefined;
     } catch (error) {
       item.phase = "resolved";
       item.result = { status: "conflict", path: item.path, reason: error instanceof Error ? error.message : "无法核对系统删除条目" };
@@ -265,16 +275,18 @@ export class TaskDeletion {
     }
     item.phase = "attempting";
     delete item.result;
+    delete item.confirmationNeedsRefresh;
     await persist();
     this.d.publish("entity.changed", { kind: "task", id: item.id, op: "updated" });
     try {
       const result = await this.d.deletion.remove(item.path, {
         ...options,
-        expectedVersion: item.expectedVersion,
+        expectedVersion: expectedVersion(item),
         confirmation: token,
         beforeCommit: () => {
           options.beforeCommit?.();
           if (!this.sameEntry(item)) throw errors.versionConflict(this.d.files.currentVersion(item.path) ?? "");
+          this.assertFolderScope(record, current);
           this.assertDependentsWritable(record, item.id);
         },
       });
@@ -306,20 +318,21 @@ export class TaskDeletion {
     }
   }
 
-  private async cleanup(record: TaskDeleteRecord, persist: () => Promise<void>, options: DeletionOptions) {
+  private async cleanupEdges(record: TaskDeleteRecord, persist: () => Promise<void>, options: DeletionOptions, committedOnly = false) {
     const editId = `${TASK_MUTATION_PREFIX}${record.id}-edges`;
-    const treeId = `${TASK_MUTATION_PREFIX}${record.id}-folders`;
     const removed = record.items.filter(({ result, cleaned }) => result?.status === "removed" && !cleaned);
-    if (removed.length) {
-      options.beforeCommit?.();
+    const previous = this.d.repo.operations.load(editId);
+    if (!removed.length) {
+      if (previous?.retainCommitProof) this.d.repo.operations.releaseCommitProof(editId);
+      return;
+    }
+    let proof: OpRecord | null = previous?.state === "committed" && previous.retainCommitProof ? previous : null;
+    if (committedOnly && !proof) return;
+    options.beforeCommit?.();
+    const confirmed = removed.filter((item) => !this.taskPresent(item));
+    const ids = new Set(confirmed.map(({ id }) => id));
+    if (!proof) {
       this.recoverStep(editId);
-      const confirmed = removed.filter((item) => {
-        if (!this.taskPresent(item)) return true;
-        item.cleaned = true;
-        item.result = { status: "conflict", path: item.path, reason: "移除后发现同 ID 的任务文件，保留其依赖" };
-        return false;
-      });
-      const ids = new Set(confirmed.map(({ id }) => id));
       const graph = this.service.dependencies.snapshot();
       const affected = graph.entities.flatMap((entity) => {
         const before = graph.board.index.before.get(entity.id) ?? [];
@@ -328,31 +341,49 @@ export class TaskDeletion {
       });
       record.relatedIds = [...new Set([...record.relatedIds, ...affected.map(({ entity }) => entity.id)])];
       const updatedAt = taskStamp(this.d.now());
-      const update = affected.map(({ entity, prerequisiteIds }) => {
+      const steps: OpStep[] = affected.map(({ entity, prerequisiteIds }) => {
         const conflict = this.dependentConflict(record, entity);
         if (conflict) throw errors.invalidInput(conflict);
-        return { id: entity.id, step: this.d.repo.preparePatch(entity, { prerequisiteIds, updatedAt }).step };
+        return this.d.repo.preparePatch(entity, { prerequisiteIds, updatedAt }).step;
       });
-      const steps: OpStep[] = update.map(({ step }) => step);
       for (const item of confirmed) {
         const path = retiredTemplatePath(item.id);
         if (item.retireTemplate && !this.d.files.exists(path)) steps.push({ action: "write", path, entityId: item.id, bytes: Buffer.from(JSON.stringify({ id: item.id })), expectedVersion: null });
       }
       if (steps.length) {
-        await this.d.repo.operations.run(editId, "tasks-delete-edges", steps, {
+        proof = await this.d.repo.operations.run(editId, "tasks-delete-edges", steps, {
+          retainCommitProof: true,
           beforeCommit: () => {
             options.beforeCommit?.();
             this.service.dependencies.assertVersion(graph.graphVersion);
           },
         });
       }
-      for (const item of confirmed) item.cleaned = true;
-      await persist();
-      this.d.repo.onWritten?.([...confirmed.map(({ path }) => path), ...update.map(({ step }) => step.path)]);
-      for (const { id } of confirmed) this.d.publish("entity.changed", { kind: "task", id, op: "deleted" });
-      for (const { id } of update) this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
     }
+    const updates = proof?.steps.filter(({ beforeVersion }) => beforeVersion !== null) ?? [];
+    record.relatedIds = [...new Set([...record.relatedIds, ...updates.flatMap(({ entityId }) => (entityId ? [entityId] : []))])];
+    for (const step of updates) {
+      const item = record.items.find(({ id, path }) => id === step.entityId && path === step.path);
+      // Only a committed patch from this operation can advance a selected task's version.
+      if (item && step.beforeVersion === expectedVersion(item) && step.afterVersion !== null) {
+        item.cleanupVersion = step.afterVersion;
+        if (item.result?.status === "confirm-permanent") item.confirmationNeedsRefresh = true;
+      }
+    }
+    for (const item of removed) {
+      item.cleaned = true;
+      if (!ids.has(item.id)) item.result = { status: "conflict", path: item.path, reason: "移除后发现同 ID 的任务文件，保留其依赖" };
+    }
+    await persist();
+    if (proof) this.d.repo.operations.releaseCommitProof(editId);
+    this.d.repo.onWritten?.([...confirmed.map(({ path }) => path), ...updates.map(({ path }) => path)]);
+    for (const { id } of confirmed) this.d.publish("entity.changed", { kind: "task", id, op: "deleted" });
+    for (const { entityId } of updates) if (entityId) this.d.publish("entity.changed", { kind: "task", id: entityId, op: "updated" });
+  }
 
+  private async cleanup(record: TaskDeleteRecord, persist: () => Promise<void>, options: DeletionOptions) {
+    await this.cleanupEdges(record, persist, options);
+    const treeId = `${TASK_MUTATION_PREFIX}${record.id}-folders`;
     if (!record.folderId || record.foldersRemoved.length || record.items.some(({ result, cleaned }) => result?.status !== "removed" || !cleaned)) return;
     const prior = this.d.repo.operations.load(treeId);
     if (prior?.state !== "committed") {

@@ -31,6 +31,7 @@ export type SkipReason =
   | "space-inaccessible"
   | "cli-missing"
   | "held-after-restore"
+  | "target-preflight-incomplete"
   | "history-busy"
   | "history-unavailable"
   | "history-unsupported"

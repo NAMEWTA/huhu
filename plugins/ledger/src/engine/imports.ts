@@ -260,19 +260,36 @@ export class LedgerImports {
     const plan = this.get(context, input);
     const state = this.store.snapshot(input.bookId);
     this.verifyVersion(state, plan);
-    const known = new Set(plan.lines.map(({ info }) => info.rowId));
-    for (const row of input.rows) if (!known.has(row.rowId)) throw errors.invalidInput("预览不包含所指定的行");
-    for (const row of input.rows) plan.overrides.set(row.rowId, { ...plan.overrides.get(row.rowId), ...row });
-    plan.lines = analyze(state, plan);
+    const next = this.resolvePlan(state, plan, input.rows);
     this.plans.delete(input.previewId);
-    plan.preview.previewId = randomUUID();
-    this.plans.set(plan.preview.previewId, plan);
-    return this.present(plan);
+    this.plans.set(next.preview.previewId, next);
+    return this.present(next);
   }
 
-  cancel(context: CapabilityContext, input: z.infer<typeof ImportReference>) {
-    this.get(context, input);
-    this.plans.delete(input.previewId);
+  private resolvePlan(state: BookState, plan: Plan, rows: Resolutions): Plan {
+    const known = new Set(plan.lines.map(({ info }) => info.rowId));
+    const overrides = new Map(plan.overrides);
+    for (const row of rows) {
+      if (!known.has(row.rowId)) throw errors.invalidInput("预览不包含所指定的行");
+      overrides.set(row.rowId, { ...overrides.get(row.rowId), ...row });
+    }
+    const next: Plan = {
+      ...plan,
+      preview: { ...plan.preview, previewId: randomUUID(), expectedRevision: state.book.revision, mappingRevision: state.mappingRevision },
+      overrides,
+    };
+    next.lines = analyze(state, next);
+    return next;
+  }
+
+  async cancel(context: CapabilityContext, input: z.infer<typeof ImportReference>) {
+    await this.store.idle();
+    context.assertCapabilityCurrent?.();
+    this.sweep();
+    if (this.plans.has(input.previewId)) {
+      this.get(context, input);
+      this.plans.delete(input.previewId);
+    }
     return { cancelled: true as const };
   }
 
@@ -329,9 +346,12 @@ export class LedgerImports {
     return receipt ? { batchId: receipt.batchId, imported: receipt.imported, recordIds: receipt.recordIds } : null;
   }
 
-  saveMappings(context: CapabilityContext, input: z.infer<typeof SaveMapping>) {
-    return this.store.change(context, input.bookId, input.expectedRevision, (state) => {
+  async saveMappings(context: CapabilityContext, input: z.infer<typeof SaveMapping>) {
+    const { resolution } = input;
+    const { mapping, next } = await this.store.change(context, input.bookId, input.expectedRevision, (state) => {
       requireActiveBook(state);
+      const plan = resolution && this.get(context, { bookId: input.bookId, previewId: resolution.previewId });
+      if (plan && (plan.preview.expectedRevision !== input.expectedRevision || plan.preview.mappingRevision !== state.mappingRevision)) throw errors.versionConflict(input.expectedRevision);
       const rules = new Map(state.mappings.map((rule) => [mappingKey(rule), rule]));
       for (const rule of input.rules) {
         const valid =
@@ -342,8 +362,12 @@ export class LedgerImports {
       }
       state.mappings = [...rules.values()];
       state.mappingRevision = randomUUID();
-      return { revision: state.mappingRevision, rules: state.mappings };
+      return { mapping: { revision: state.mappingRevision, rules: state.mappings }, next: plan && resolution && this.resolvePlan(state, plan, resolution.rows) };
     });
+    if (!resolution || !next) return mapping;
+    this.plans.delete(resolution.previewId);
+    this.plans.set(next.preview.previewId, next);
+    return { ...mapping, preview: this.present(next) };
   }
 }
 
