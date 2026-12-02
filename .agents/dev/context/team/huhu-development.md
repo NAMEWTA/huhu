@@ -4,14 +4,14 @@
 
 ## 角色分工
 
-| 工作 | CLI 与模型 | 职责 |
-| --- | --- | --- |
-| **架构方案** | Claude Code `claude-opus-5-5` · **high** | 涉及模块边界、公共接口、数据流、状态归属或并发协议时，在实施前用 `dev-architecture` 比较方案，给出推荐、取舍和验证方式。 |
-| **Diff 审查** | Codex `gpt-6.2-sol` · **high** | 每个需要审查的 diff 默认一位独立审查者，用 `dev-review` 只读核对规格、项目规范和相关调用方。交回发现、证据与未验证项。 |
-| 疑难根因 | Codex `gpt-6.2-astra` · high | 同一 Bug 两次修复失败后，第三次动手前交给它用 `dev-debug` 分析复现和前两次尝试，给出根因假设与最小验证。涉及架构调整时再交给 Opus。 |
-| 非前端实施 | Codex `gpt-6.2-sol` · xhigh | 用 `dev-build` 实施功能、重构与修复，维护受影响的单测。 |
-| 前端实施 | Claude Code `claude-sonnet-5-5` · high | 负责 Electron 渲染、Web 和共享前端。先执行 `zh-modern-web-guidance`，再实施并维护相关单测和 E2E spec。 |
-| 调查与测试协助 | Claude Code `claude-haiku-5-5` · high | 查资料、定位代码、整理证据，按 Lead 安排运行定向单测。 |
+| 工作          | CLI 与模型                                  | 职责                                                                            |
+| ----------- | ---------------------------------------- | ----------------------------------------------------------------------------- |
+| **架构方案**    | Claude Code `claude-opus-5-5` · **high** | 涉及模块边界、公共接口、数据流、状态归属或并发协议时，在实施前用 `dev-architecture` 比较方案，给出推荐、取舍和验证方式。        |
+| **Diff 审查** | Codex `gpt-6.2-sol` · **high**           | 每个需要审查的 diff 默认一位独立审查者，用 `dev-review` 只读核对规格、项目规范和相关调用方。交回发现、证据与未验证项。         |
+| 疑难根因        | Codex `gpt-6.2-astra` · max              | 同一 Bug 两次修复失败后，第三次动手前交给它用 `dev-debug` 分析复现和前两次尝试，给出根因假设与最小验证。涉及架构调整时再交给 Opus。 |
+| 非前端实施       | Codex `gpt-6.2-sol` · xhigh              | 用 `dev-build` 实施功能、重构与修复，维护受影响的单测。                                            |
+| 前端实施        | Claude Code `claude-sonnet-5-5` · high   | 负责 Electron 渲染、Web 和共享前端。先执行 `zh-modern-web-guidance`，再实施并维护相关单测和 E2E spec。   |
+| 调查与测试协助     | Claude Code `claude-haiku-5-5` · high    | 查资料、定位代码、整理证据，按 Lead 安排运行定向单测。                                                |
 
 本机已验证 Haiku High 与 Sol XHigh 的实际派发。其余组合在首次派发时核对实际模型和推理档。
 

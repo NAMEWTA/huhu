@@ -1,6 +1,6 @@
 import path from "node:path";
 import { HuhuError, KINDS, TASK_SCHEMA_VERSION, errors, isWorkbenchCaller, periodicPlanSourceService, type PeriodicPlanSource } from "@huhu/contracts";
-import { machineId, normalizeRelPath, parseFrontmatter, parseTaskBody, patchFrontmatter, replaceBody, replaceTaskSection, splitDocument } from "@huhu/vault";
+import { machineId, normalizeRelPath, protectedKindOf, parseFrontmatter, parseTaskBody, patchFrontmatter, replaceBody, replaceTaskSection, splitDocument } from "@huhu/vault";
 import type { Context } from "@huhu/cordis";
 import { bindCapability, ExposureStore, OperationReceipts, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { AutoSync } from "./auto-sync.js";
@@ -70,7 +70,9 @@ export function guardRestoredContent(relInput: string, restored: string, current
 
 export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}): { history: FileHistory } {
   const files = api.vault.files;
-  const history = new FileHistory(files, undefined, opts.managedHistory?.resolve, opts.managedHistory?.permits);
+  const guide = () => api.service<{ isBundledTextPath(rel: string): boolean; markNeedsCheck(paths: string[]): Promise<void> }>("agent-guide");
+  const bundledText = (rel: string) => guide()?.isBundledTextPath(rel) ?? false;
+  const history = new FileHistory(files, undefined, opts.managedHistory?.resolve, opts.managedHistory?.permits, bundledText);
   const exposure = new ExposureStore(files, path.join(api.vault.stateDir, "plugins.json"));
   const external = (context: CapabilityContext) => !isWorkbenchCaller(context.caller);
   const check = (context: CapabilityContext, id: string) => {
@@ -81,7 +83,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     if (external(context) && value === undefined) throw errors.invalidInput(`需要提供 ${field}`);
     return value;
   };
-  const historyPath = (context: CapabilityContext, rel: string) => (external(context) ? assertToolPath(files.root, rel, true) : rel);
+  const historyPath = (context: CapabilityContext, value: string) => {
+    const rel = normalizeRelPath(value);
+    return external(context) || protectedKindOf(rel) === "agents" ? assertToolPath(files.root, rel, bundledText) : rel;
+  };
   const pending = new PendingHistory(files, api.vault.stateDir, history, opts.debounceMs ?? DEBOUNCE_MS, (id, title) => {
     // oxlint-disable-next-line huhu-scheduling/no-direct-notification-fallback -- 将历史收尾错误交给宿主报告。
     opts.notifyHistoryFailure?.(id, title);
@@ -104,7 +109,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   api.defineCapability(
     bindCapability(caps.historyTimeline, async (c, i) => {
       const entries = await history.timeline(historyPath(c, i.path));
-      return external(c) ? entries.filter((entry) => allowToolPath(entry.path) || entry.path.startsWith(".agents/skills/huhu/")) : entries;
+      return entries.filter((entry) => {
+        if (protectedKindOf(entry.path) === "agents") return bundledText(entry.path);
+        return !external(c) || allowToolPath(entry.path);
+      });
     }),
   );
   api.defineCapability(
@@ -143,7 +151,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
         },
         afterWrite: async () => {
           // 指南文件被恢复：交给 agent-guide 标记为 needs-check（不由它自动覆盖）
-          if (normalizeRelPath(rel).startsWith(".agents/skills/huhu/")) await api.service<{ markNeedsCheck(paths: string[]): Promise<void> }>("agent-guide")?.markNeedsCheck([normalizeRelPath(rel)]);
+          const guidePath = normalizeRelPath(rel);
+          if (bundledText(guidePath)) await guide()?.markNeedsCheck([guidePath]);
           // 任务文件：恢复后的输入不应触发自动化重复处理（restore 之后读取新的 inputHash）
           const id = normalizeRelPath(rel).split("/")[0]?.toLowerCase() === "tasks" ? /--(task-[0-9a-z]+)\.md$/.exec(path.basename(rel))?.[1] : undefined;
           if (!id) return;

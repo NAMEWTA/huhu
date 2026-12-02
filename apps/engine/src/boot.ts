@@ -367,11 +367,10 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     manifest: PluginManifestSchema.parse(notesManifest),
     apply: (ctx, api) => void notes.apply(ctx, api, { zone: settingsZone, ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }) }),
   });
-  const guideRef: { current: agentGuide.GuideService | null } = { current: null };
   plugins.register({
     manifest: PluginManifestSchema.parse(agentGuideManifest),
-    apply: (ctx, api) => {
-      guideRef.current = agentGuide.apply(ctx, api, { version: agentGuideManifest.version, capabilities: () => registry.list().map((c) => ({ name: c.name, plugin: c.plugin, scope: c.scope, exposable: c.exposable })) });
+    apply: async (ctx, api) => {
+      await agentGuide.apply(ctx, api, agentGuideManifest.version).maintain();
     },
   });
   plugins.register({
@@ -755,8 +754,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     return upload(...input);
   });
   registerWebShareCapabilities(registry, webShare);
-  // 所有插件启用、Web 分享能力登记之后再补写 / 升级指南：能力表取决于完整的注册表
-  await guideRef.current?.maintain().catch(() => undefined);
   const port = mcpListener.port ?? opts.port;
   try {
     server = await startEngineServer({

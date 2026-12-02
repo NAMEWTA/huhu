@@ -1,45 +1,48 @@
-import { createHash, randomUUID } from "node:crypto";
+import { isUtf8 } from "node:buffer";
+import { randomUUID } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
+import { z } from "zod";
 import { OperationLog, type OpStep, type VaultFiles } from "@huhu/vault";
-import { buildGuideFiles, GUIDE_PATHS, type GuideCapability, type GuideFile, type GuidePath } from "../shared/guide-files.js";
-import { emptyState, judgeFile, overall, type FileStatus, type GuideStateFile } from "../shared/guide-state.js";
+import { digest, readSkillBundle, SKILLS_ROOT, type BundledFile, type SkillBundle, type SkillInfo } from "../shared/bundled-skills.js";
+import { emptyState, judgeFile, overall, type GuideFileInfo, type GuideStateFile, type GuideStatusDto, type GuideView } from "../shared/guide-state.js";
 
 const STATE = ".huhu/guide/state.json";
 const BACKUPS = ".huhu/guide/backups";
+const stateSchema = z.object({
+  installed: z.record(z.string(), z.boolean()),
+  baseline: z.record(z.string(), z.string()),
+  preserved: z.record(z.string(), z.boolean()),
+  needsCheck: z.record(z.string(), z.boolean()),
+});
 const BACKUP_ID = /^[0-9A-Za-z_-]+$/;
-const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const isText = (bytes: Buffer) => !bytes.includes(0) && isUtf8(bytes);
 
-export type GuideVersions = Partial<Record<GuidePath, string | null>>;
-type Snapshot = { path: GuidePath; file: ReturnType<VaultFiles["read"]> };
-
-export interface GuideFileInfo {
-  path: GuidePath;
-  status: FileStatus;
-  contentVersion: string | null;
-}
-export interface GuideStatusDto {
-  version: string;
-  readOnly: boolean;
-  overall: FileStatus;
-  files: GuideFileInfo[];
-}
+export type GuideVersions = Record<string, string | null>;
+type Snapshot = { path: string; file: ReturnType<VaultFiles["read"]> };
+type StateSnapshot = { data: GuideStateFile; version: string | null };
 export interface GuideDeps {
   files: VaultFiles;
   operations?: OperationLog;
   version: string;
-  capabilities(): GuideCapability[];
+  loadBundle?(): SkillBundle;
   now?(): Date;
 }
 
-/** 管理三份指南文件及其本库状态和备份。 */
 export class GuideService {
   private pending: Promise<unknown> = Promise.resolve();
   private readonly operations: OperationLog;
+  private bundle: SkillBundle | undefined;
+  private readonly failures = new Map<string, string>();
 
   constructor(private readonly d: GuideDeps) {
     this.operations = d.operations ?? new OperationLog(d.files, path.join(d.files.root, ".huhu", "operations"));
+  }
+
+  private get catalog(): SkillBundle {
+    return (this.bundle ??= (this.d.loadBundle ?? readSkillBundle)());
   }
 
   private write<T>(action: () => Promise<T>): Promise<T> {
@@ -51,81 +54,111 @@ export class GuideService {
   private absolute(rel: string): string {
     const absolute = this.d.files.abs(rel);
     let entry = this.d.files.root;
-    for (const segment of rel.split("/")) {
+    const parts = rel.split("/");
+    for (const [i, segment] of parts.entries()) {
       entry = path.join(entry, segment);
       const info = lstatSync(entry, { throwIfNoEntry: false });
       if (!info) break;
-      if (info.isSymbolicLink()) throw errors.permissionDenied(rel);
+      if (info.isSymbolicLink() || (i < parts.length - 1 && !info.isDirectory())) throw errors.permissionDenied(rel);
     }
     return absolute;
   }
 
   private file(rel: string) {
-    this.absolute(rel);
+    const absolute = this.absolute(rel);
+    const stat = lstatSync(absolute, { throwIfNoEntry: false });
+    if (stat && !stat.isFile()) throw errors.permissionDenied(rel);
     return this.d.files.read(rel);
   }
 
-  private builtin(): GuideFile[] {
-    return buildGuideFiles(this.d.version, this.d.capabilities());
+  private directoryExists(rel: string): boolean {
+    const stat = lstatSync(this.absolute(rel), { throwIfNoEntry: false });
+    if (stat && !stat.isDirectory()) throw errors.permissionDenied(rel);
+    return !!stat;
   }
 
-  private state(): GuideStateFile {
+  private state(): StateSnapshot {
     const file = this.file(STATE);
-    if (!file) return emptyState();
-    try {
-      return { ...emptyState(), ...(JSON.parse(file.bytes.toString("utf8")) as Partial<GuideStateFile>) };
-    } catch {
-      return emptyState();
-    }
+    if (!file) return { data: emptyState(), version: null };
+    const parsed = stateSchema.safeParse(JSON.parse(file.bytes.toString("utf8")));
+    return { data: parsed.success ? parsed.data : emptyState(), version: file.version };
   }
 
-  private async save(state: GuideStateFile): Promise<void> {
+  private stateStep(state: StateSnapshot): Extract<OpStep, { action: "write" }> {
     this.absolute(STATE);
-    await this.d.files.write(STATE, Buffer.from(`${JSON.stringify(state, null, 2)}\n`));
+    return { action: "write", path: STATE, bytes: Buffer.from(`${JSON.stringify(state.data, null, 2)}\n`), expectedVersion: state.version };
   }
 
-  private inspect(rel: GuidePath) {
+  private async save(state: StateSnapshot) {
+    const step = this.stateStep(state);
+    await this.d.files.write(STATE, step.bytes, { expectedVersion: state.version, beforeCommit: () => this.absolute(STATE) });
+  }
+
+  private builtin(rel: string): BundledFile {
+    const found = this.catalog.files.get(rel);
+    if (!found) throw errors.invalidInput(`文件不在 Huhu 自带技能清单中 ${rel}`);
+    return found;
+  }
+
+  isBundledTextPath(rel: string): boolean {
+    if (!rel.startsWith(SKILLS_ROOT + "/")) return false;
+    const file = this.catalog.files.get(rel);
+    const name = rel.slice(SKILLS_ROOT.length + 1).split("/", 1)[0];
+    return !!file?.bytes && isText(file.bytes) && !!name && this.state().data.installed[name] === true;
+  }
+
+  private describeFile(built: BundledFile, state: GuideStateFile, collision: boolean): GuideFileInfo {
     try {
-      const file = this.file(rel);
-      return { text: file?.bytes.toString("utf8") ?? null, version: file?.version ?? null, error: false };
-    } catch {
-      return { text: null, version: null, error: true };
+      const file = this.file(built.path);
+      const preserved = state.preserved[built.path] === true;
+      const status =
+        collision && !built.error
+          ? preserved
+            ? "preserved"
+            : "conflict"
+          : judgeFile({
+              current: file ? digest(file.bytes) : null,
+              builtin: built.sha256,
+              baseline: state.baseline[built.path] ?? null,
+              preserved,
+              needsCheck: state.needsCheck[built.path] === true,
+              error: built.error !== null,
+            });
+      return { path: built.path, contentVersion: file?.version ?? null, status, error: built.error };
+    } catch (error) {
+      return { path: built.path, contentVersion: null, status: "error", error: message(error) };
     }
   }
 
-  private assertPath(rel: string): GuidePath {
-    if (!(GUIDE_PATHS as readonly string[]).includes(rel)) throw errors.invalidInput("只能操作三份 HUHU 指南文件");
-    return rel as GuidePath;
-  }
-
-  status(): GuideStatusDto {
-    const state = this.state();
-    const files = this.builtin().map((built): GuideFileInfo => {
-      const cur = this.inspect(built.path);
-      return {
-        path: built.path,
-        contentVersion: cur.version,
-        status: judgeFile({
-          current: cur.text === null ? null : sha(cur.text),
-          builtin: sha(built.content),
-          baseline: state.baseline[built.path] ?? null,
-          preserved: state.preserved[built.path] === true,
-          needsCheck: state.needsCheck[built.path] === true,
-          error: cur.error,
-        }),
-      };
+  status(state = this.state().data): GuideStatusDto {
+    const files: GuideFileInfo[] = [];
+    const skills = this.catalog.skills.map((skill) => {
+      const owned = state.installed[skill.name] === true;
+      let collision = false;
+      let error = this.failures.get(skill.name) ?? null;
+      try {
+        collision = !owned && this.directoryExists(skill.directory);
+      } catch (cause) {
+        error = message(cause);
+      }
+      const entries = [...this.catalog.files.values()].filter((file) => file.directory === skill.directory).map((built) => this.describeFile(built, state, collision));
+      files.push(...entries);
+      error ??= entries.find((file) => file.error)?.error ?? null;
+      return { ...skill, owned, collision, error, status: error ? ("error" as const) : overall(entries.map((file) => file.status)) };
     });
-    return { version: this.d.version, readOnly: this.d.files.readOnly, overall: overall(files.map((file) => file.status)), files };
+    return { version: this.d.version, readOnly: this.d.files.readOnly, overall: overall(skills.map((skill) => skill.status)), skills, files };
   }
 
-  view(rel: string): { path: GuidePath; current: string | null; builtin: string; status: FileStatus; contentVersion: string | null } {
-    const guide = this.assertPath(rel);
-    const built = this.builtin().find((entry) => entry.path === guide)!;
-    const cur = this.inspect(guide);
-    return { path: guide, current: cur.text, builtin: built.content, contentVersion: cur.version, status: this.status().files.find((entry) => entry.path === guide)!.status };
+  view(rel: string): GuideView {
+    const built = this.builtin(rel);
+    const current = this.file(rel);
+    const binary = !!((current && !isText(current.bytes)) || (built.bytes && !isText(built.bytes)));
+    const info = this.status().files.find((file) => file.path === rel)!;
+    return { ...info, binary, current: binary ? null : (current?.bytes.toString("utf8") ?? null), builtin: binary ? null : (built.bytes?.toString("utf8") ?? null) };
   }
 
-  private snapshots(paths: readonly GuidePath[], expected?: GuideVersions): Snapshot[] {
+  private snapshots(paths: readonly string[], expected?: GuideVersions): Snapshot[] {
+    if (expected) for (const rel of Object.keys(expected)) this.builtin(rel);
     return paths.map((rel) => {
       const file = this.file(rel);
       if (expected) {
@@ -136,61 +169,99 @@ export class GuideService {
     });
   }
 
+  private commit(kind: string, steps: OpStep[]) {
+    const guard = (step: OpStep) => {
+      this.absolute(step.path);
+      if (step.action === "rename") this.absolute(step.from);
+    };
+    return this.operations.run(`guide-${randomUUID()}`, kind, steps, {
+      beforeCommit: () => steps.forEach(guard),
+      beforePublish: (index) => guard(steps[index]!),
+    });
+  }
+
   private async backup(entries: readonly Snapshot[]): Promise<string | null> {
     const files = entries.filter(({ file }) => file !== null);
     if (!files.length) return null;
     const stamp = (this.d.now?.() ?? new Date()).toISOString().replace(/[:.]/g, "-");
     const id = `${stamp}-${randomUUID()}`;
-    for (const entry of files) {
-      const rel = `${BACKUPS}/${id}/${entry.path}`;
+    const steps: OpStep[] = files.map(({ path, file }) => {
+      const rel = `${BACKUPS}/${id}/${path}`;
       this.absolute(rel);
-      await this.d.files.write(rel, entry.file!.bytes, { expectedVersion: null });
-    }
+      return { action: "write", path: rel, bytes: file!.bytes, expectedVersion: null };
+    });
+    await this.commit("guide-backup", steps);
     return id;
   }
 
-  private async replace(targets: readonly Snapshot[], contents: readonly Buffer[], state: GuideStateFile, stateVersion: string | null): Promise<void> {
-    const steps: OpStep[] = targets.map(({ path, file }, i) => {
-      this.absolute(path);
-      return { action: "write", path, bytes: contents[i]!, expectedVersion: file?.version ?? null };
+  /** Journal the whole new directory and publish it exclusively, alongside its installation baseline. */
+  private async install(state: StateSnapshot, paths: string[], claim: SkillInfo[], fresh: SkillInfo[], expected?: GuideVersions): Promise<string | null> {
+    const staging = new Map(fresh.map((skill) => [skill.directory, `.huhu/guide/staging/${randomUUID()}`]));
+    const targets = this.snapshots(paths, expected);
+    const steps: OpStep[] = targets.map(({ path, file }) => {
+      const built = this.builtin(path);
+      if (!built.bytes) throw new Error(built.error ?? path);
+      const stage = staging.get(built.directory);
+      state.data.baseline[path] = built.sha256;
+      delete state.data.preserved[path];
+      delete state.data.needsCheck[path];
+      return { action: "write", path: stage ? stage + path.slice(built.directory.length) : path, bytes: built.bytes, expectedVersion: stage ? null : (file?.version ?? null) };
     });
-    this.absolute(STATE);
-    steps.push({ action: "write", path: STATE, bytes: Buffer.from(`${JSON.stringify(state, null, 2)}\n`), expectedVersion: stateVersion });
-    await this.operations.run(`guide-${randomUUID()}`, "guide-restore", steps);
+    const backupId = await this.backup(targets);
+    for (const skill of claim) state.data.installed[skill.name] = true;
+    steps.push(this.stateStep(state));
+    for (const [directory, stage] of staging) steps.push({ action: "rename", from: stage, path: directory });
+    await this.commit("guide-install", steps);
+    return backupId;
   }
 
-  /** Open and upgrade maintain missing/outdated files, and leave custom guide contents intact. */
-  maintain(): Promise<GuideStatusDto> {
-    return this.write(async () => {
-      if (this.d.files.readOnly) return this.status();
-      const state = this.state();
-      const status = this.status();
-      const built = this.builtin();
-      const todo = status.files.filter(({ status }) => status === "missing" || status === "outdated");
-      if (!todo.length) return status;
-      const files = this.snapshots(todo.map(({ path }) => path));
-      await this.backup(files);
-      for (const { path, file } of files) {
-        try {
-          const entry = built.find((item) => item.path === path)!;
-          this.absolute(path);
-          await this.d.files.write(path, Buffer.from(entry.content), { expectedVersion: file?.version ?? null });
-          state.baseline[path] = sha(entry.content);
-        } catch {
-          // Concurrent edits stay on disk and are classified on the next status read.
-        }
+  private async maintainSkills(only?: ReadonlySet<string>): Promise<GuideStatusDto> {
+    if (this.d.files.readOnly) return this.status();
+    for (const skill of this.catalog.skills) {
+      if (only && !only.has(skill.name)) continue;
+      this.failures.delete(skill.name);
+      try {
+        const state = this.state();
+        const owned = state.data.installed[skill.name] === true;
+        const exists = this.directoryExists(skill.directory);
+        if (!owned && exists) continue;
+        const files = [...this.catalog.files.values()].filter((file) => file.directory === skill.directory).map((file) => this.describeFile(file, state.data, false));
+        if (files.some((file) => file.status === "error")) continue;
+        const todo = files.filter(({ status }) => status === "missing" || status === "outdated");
+        if (!todo.length) continue;
+        const expected = Object.fromEntries(todo.map((f) => [f.path, f.contentVersion]));
+        await this.install(
+          state,
+          todo.map((f) => f.path),
+          [skill],
+          exists ? [] : [skill],
+          expected,
+        );
+      } catch (error) {
+        this.failures.set(skill.name, `${skill.directory} · ${message(error)}`);
       }
-      await this.save(state);
-      return this.status();
-    });
+    }
+    return this.status();
   }
 
-  check(): Promise<GuideStatusDto> {
+  maintain(): Promise<GuideStatusDto> {
+    return this.write(() => this.maintainSkills());
+  }
+
+  check(retryInstallation = false): Promise<GuideStatusDto> {
     return this.write(async () => {
+      const failed = new Set(
+        this.status()
+          .skills.filter((s) => s.error)
+          .map((s) => s.name),
+      );
+      this.bundle = undefined;
       const state = this.state();
-      state.needsCheck = {};
-      if (!this.d.files.readOnly) await this.save(state);
-      return this.status();
+      if (!this.d.files.readOnly && Object.keys(state.data.needsCheck).length) {
+        state.data.needsCheck = {};
+        await this.save(state);
+      }
+      return retryInstallation && failed.size ? this.maintainSkills(failed) : this.status();
     });
   }
 
@@ -198,47 +269,44 @@ export class GuideService {
     return this.write(async () => {
       this.d.files.assertWritable();
       const state = this.state();
-      const paths = rel
-        ? [this.assertPath(rel)]
-        : this.status()
-            .files.filter(({ status }) => status === "conflict" || status === "needs-check")
-            .map(({ path }) => path);
+      const paths =
+        rel !== undefined
+          ? [this.builtin(rel).path]
+          : this.status(state.data)
+              .files.filter(({ status }) => status === "conflict" || status === "needs-check")
+              .map(({ path }) => path);
       for (const { path, file } of this.snapshots(paths, expected)) {
         if (expected && !file) throw errors.notFound(path);
-        state.preserved[path] = true;
-        delete state.needsCheck[path];
+        state.data.preserved[path] = true;
+        delete state.data.needsCheck[path];
       }
       await this.save(state);
       return this.status();
     });
   }
 
-  restoreBuiltin(rel?: string, expected?: GuideVersions): Promise<GuideStatusDto & { backupId: string | null }> {
+  restoreBuiltin(rel?: string, expected?: GuideVersions, name?: string): Promise<GuideStatusDto & { backupId: string | null }> {
     return this.write(async () => {
       this.d.files.assertWritable();
-      const stateVersion = this.file(STATE)?.version ?? null;
       const state = this.state();
-      const built = this.builtin();
-      const paths = rel
-        ? [this.assertPath(rel)]
-        : this.status()
-            .files.filter(({ status }) => status !== "current")
-            .map(({ path }) => path);
-      const targets = this.snapshots(paths, expected);
-      const backupId = await this.backup(targets);
-      const contents = targets.map(({ path }) => {
-        const entry = built.find((item) => item.path === path)!;
-        state.baseline[path] = sha(entry.content);
-        delete state.preserved[path];
-        delete state.needsCheck[path];
-        return Buffer.from(entry.content);
-      });
-      await this.replace(targets, contents, state, stateVersion);
+      const status = this.status(state.data);
+      if (rel !== undefined) this.builtin(rel);
+      if (name !== undefined && (rel !== undefined || !status.skills.some((s) => s.name === name))) throw errors.invalidInput("请选择一个自带技能或一个文件");
+      const selected = status.skills.filter((s) => (!name || s.name === name) && (!rel || rel.startsWith(s.directory + "/")));
+      if (!name && selected.some((skill) => skill.collision)) throw errors.invalidInput("请明确选择要接管的同名技能");
+      if (rel && !selected[0]?.owned) throw errors.invalidInput("首次安装请按技能恢复完整文件夹");
+      const claim = selected.filter((s) => !s.owned);
+      const fresh = selected.filter((s) => !this.directoryExists(s.directory));
+      if (rel && fresh.length) throw errors.invalidInput("请恢复整个缺失的技能目录");
+      const paths = rel ? [rel] : status.files.filter((f) => selected.some((s) => f.path.startsWith(s.directory + "/") && (!s.owned || f.status !== "current"))).map((f) => f.path);
+      if (!paths.length) this.snapshots([], expected);
+      const backupId = paths.length ? await this.install(state, paths, claim, fresh, expected) : null;
+      for (const skill of selected) this.failures.delete(skill.name);
       return { ...this.status(), backupId };
     });
   }
 
-  backups(): { id: string; files: GuidePath[] }[] {
+  backups(): { id: string; files: string[] }[] {
     const root = this.absolute(BACKUPS);
     if (!lstatSync(root, { throwIfNoEntry: false })?.isDirectory()) return [];
     return readdirSync(root, { withFileTypes: true })
@@ -248,7 +316,7 @@ export class GuideService {
       .reverse()
       .map((id) => ({
         id,
-        files: GUIDE_PATHS.filter((rel) => {
+        files: [...this.catalog.files.keys()].filter((rel) => {
           try {
             return lstatSync(this.absolute(`${BACKUPS}/${id}/${rel}`), { throwIfNoEntry: false })?.isFile() ?? false;
           } catch {
@@ -265,27 +333,26 @@ export class GuideService {
       if (!BACKUP_ID.test(id)) throw errors.invalidInput("备份 ID 不合法");
       const found = this.backups().find((backup) => backup.id === id);
       if (!found) throw errors.notFound(`备份不存在：${id}`);
-      const targets = this.snapshots(found.files, expected);
-      const source = found.files.map((rel) => {
-        const file = this.file(`${BACKUPS}/${id}/${rel}`);
-        if (!file) throw errors.notFound(rel);
-        return file.bytes;
-      });
-      const stateVersion = this.file(STATE)?.version ?? null;
       const state = this.state();
+      const targets = this.snapshots(found.files, expected);
+      const steps: OpStep[] = targets.map(({ path, file }) => {
+        const saved = this.file(`${BACKUPS}/${id}/${path}`);
+        if (!saved) throw errors.notFound(path);
+        delete state.data.needsCheck[path];
+        return { action: "write", path, bytes: saved.bytes, expectedVersion: file?.version ?? null };
+      });
       await this.backup(targets);
-      for (const { path } of targets) delete state.needsCheck[path];
-      await this.replace(targets, source, state, stateVersion);
+      await this.commit("guide-restore", [...steps, this.stateStep(state)]);
       return this.status();
     });
   }
 
-  /** 版本历史恢复指南后保留待检查标记。 */
   markNeedsCheck(paths: string[]): Promise<void> {
     return this.write(async () => {
-      if (this.d.files.readOnly) return;
+      const affected = paths.filter((path) => this.catalog.files.has(path));
+      if (this.d.files.readOnly || !affected.length) return;
       const state = this.state();
-      for (const rel of paths) if ((GUIDE_PATHS as readonly string[]).includes(rel)) state.needsCheck[rel as GuidePath] = true;
+      for (const rel of affected) state.data.needsCheck[rel] = true;
       await this.save(state);
     });
   }

@@ -13,6 +13,7 @@ case "$(uname -s)" in
   *) app="$(dirname "$res")/huhu" ;;
 esac
 export ELECTRON_RUN_AS_NODE=1
+export HUHU_BUNDLED_SKILLS_DIR="$res/skills"
 export HUHU_ENGINE_ENTRY="${HUHU_ENGINE_ENTRY:-$res/app.asar/out/main/engine.js}"
 export HUHU_WEB_ASSETS_DIR="${HUHU_WEB_ASSETS_DIR:-$res/app.asar/out/web}"
 export HUHU_CODEX_DISPATCH_HELPER="${HUHU_CODEX_DISPATCH_HELPER:-$res/codex-dispatch/helper.cjs}"

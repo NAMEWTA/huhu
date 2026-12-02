@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "node scripts/build.mjs"
+    "build": "tsx scripts/bundle-skills.ts && node scripts/build.mjs"
   },
   "dependencies": {
     "@huhu/contracts": "workspace:*",

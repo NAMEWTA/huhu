@@ -9,6 +9,8 @@ HUHU="$APPDIR/resources/bin/huhu"
 [ -x "$HUHU" ] || { echo "找不到可执行的 $HUHU" >&2; exit 1; }
 VER=$("$HUHU" --version) || { echo "huhu --version 失败" >&2; exit 1; }
 [ -z "$EXPECT" ] || [ "$VER" = "$EXPECT" ] || { echo "版本不一致：huhu 输出 $VER，期望 $EXPECT" >&2; exit 1; }
+MANUAL=$("$HUHU" --skill) || { echo "无法读取随包操作指南" >&2; exit 1; }
+case "$MANUAL" in *huhu-guide/SKILL.md*huhu-guide/references/cli.md*huhu-guide/references/mcp.md*) ;; *) echo "随包操作指南不完整" >&2; exit 1 ;; esac
 V=$(mktemp -d)
 cleanup() { rm -rf "$V"; }
 trap cleanup EXIT

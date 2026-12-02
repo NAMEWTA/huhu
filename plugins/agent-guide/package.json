@@ -6,7 +6,7 @@
   "exports": {
     "./engine": "./src/engine/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./shared": "./src/shared/index.ts",
+    "./resources": "./src/shared/bundled-skills.ts",
     "./manifest": "./huhu-plugin.json"
   },
   "scripts": {

@@ -1958,7 +1958,7 @@ test("设置：当前 Vault 改名与描述（写入 vault.json）、快捷键�
 
 test("设置·Agent 接入：指南文件自动创建；手改后为冲突且不被覆盖；备份并恢复内置版本（ACC-PL-07）", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  const skill = path.join(vault, ".agents/skills/huhu/SKILL.md");
+  const skill = path.join(vault, ".agents/skills/huhu-guide/SKILL.md");
   const app = await launch(vault);
   try {
     const page = await app.firstWindow();
@@ -1967,15 +1967,17 @@ test("设置·Agent 接入：指南文件自动创建；手改后为冲突且不
     writeFileSync(skill, "我手改的指南");
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByTestId("settings-nav-agent-access").click();
-    await expect(page.getByTestId("guide-file").first()).toHaveAttribute("data-status", "conflict");
+    const guide = page.getByRole("group", { name: "HUHU Vault 操作指南" }).getByTestId("guide-file").filter({ has: page.getByRole("button", { name: "SKILL.md", exact: true }) });
+    await expect(guide).toHaveAttribute("data-status", "conflict");
+    await guide.getByRole("button").click();
     await page.getByTestId("guide-restore").click();
     await page.getByTestId("guide-restore-confirm").click();
-    await expect(page.getByTestId("guide-file").first()).toHaveAttribute("data-status", "current");
+    await expect(guide).toHaveAttribute("data-status", "current");
     expect(readFileSync(skill, "utf8")).toContain("HUHU Vault 操作指南");
     await expect(page.getByTestId("guide-backup")).toHaveCount(1);
     const backups = path.join(vault, ".huhu/guide/backups");
     const id = readdirSync(backups)[0] as string;
-    expect(readFileSync(path.join(backups, id, ".agents/skills/huhu/SKILL.md"), "utf8")).toBe("我手改的指南");
+    expect(readFileSync(path.join(backups, id, ".agents/skills/huhu-guide/SKILL.md"), "utf8")).toBe("我手改的指南");
   } finally {
     await app.close();
     rmTree(vault);

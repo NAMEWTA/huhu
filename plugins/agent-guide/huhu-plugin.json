@@ -1,7 +1,7 @@
 {
   "id": "agent-guide",
   "title": "Agent 接入",
-  "description": "维护 Vault 内的 HUHU 指南文件，让 Agent 知道如何使用 CLI 与 MCP",
+  "description": "在 Vault 中安装和维护 Huhu 自带的 Agent 技能，包括 CLI / MCP 操作指南和插件开发指南",
   "version": "0.0.2",
   "origin": "builtin",
   "dependsOn": [],

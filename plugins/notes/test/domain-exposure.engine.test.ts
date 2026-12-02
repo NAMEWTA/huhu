@@ -12,7 +12,7 @@ import { HerdrCore } from "../../homecli/src/engine/herdr-core.js";
 import { DocumentSession } from "../src/ui/documents/DocumentSession.js";
 
 const work = new Map<string, RunningEngine>();
-const GUIDE = ".agents/skills/huhu/SKILL.md";
+const GUIDE = ".agents/skills/huhu-guide/SKILL.md";
 const BODY = "private synthetic passage for domain receipts";
 const DATE = "2026-11-16";
 const DAILY = `日记/${DATE} · 每日笔记.md`;

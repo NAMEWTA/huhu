@@ -3,7 +3,9 @@ import { callCapability, discoverCapabilities, readCallFile, readCapabilityOpera
 import { downloadSshFile, uploadSshFile } from "./commands/ssh-files.js";
 import { ConnectError, connect, connectCapabilityEndpoint, engineLifecycle, type CapabilityConnection } from "./connect.js";
 import { CapabilityIntentKeySchema, CapabilityOperationLookupSchema, errors, TaskCategorySchema, type CapabilityResult } from "@huhu/contracts";
-import { buildGuideFiles, guideManual } from "@huhu/plugin-agent-guide/shared";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { guideManual, readSkillBundle } from "@huhu/plugin-agent-guide/resources";
 import type { EngineMode } from "@huhu/vault";
 
 export const VERSION = "0.0.2";
@@ -12,8 +14,17 @@ export const VERSION = "0.0.2";
 export async function run(argv: string[], io: { out: (s: string) => void; err: (s: string) => void } = { out: (s) => process.stdout.write(s + "\n"), err: (s) => process.stderr.write(s + "\n") }): Promise<number> {
   // `--skill`：输出随包手册，不需要选定 Vault，也不连接 Engine
   if (argv[0] === "--skill") {
-    io.out(guideManual(buildGuideFiles(VERSION, [])));
-    return 0;
+    try {
+      const standalone = path.basename(import.meta.filename) === "cli.mjs";
+      const sibling = path.join(import.meta.dirname, "skills");
+      const adjacent = standalone && !existsSync(sibling) ? path.resolve(import.meta.dirname, "../skills") : sibling;
+      const directory = process.env["HUHU_BUNDLED_SKILLS_DIR"] ?? (standalone ? adjacent : undefined);
+      io.out(guideManual(readSkillBundle(directory)));
+      return 0;
+    } catch (error) {
+      io.err(error instanceof Error ? error.message : String(error));
+      return 1;
+    }
   }
   const program = new Command();
   program

@@ -4,32 +4,40 @@ import path from "node:path";
 import { VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test } from "vitest";
 import { GuideService } from "../src/engine/service.js";
-import { buildGuideFiles, GUIDE_PATHS } from "../src/shared/guide-files.js";
+import { digest, guideManual, readSkillBundle, sourceSkillsDirectory } from "../src/shared/bundled-skills.js";
 import { judgeFile, overall, type FileFacts } from "../src/shared/guide-state.js";
 
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
-const caps = [
-  { name: "vault.info", plugin: "kernel", scope: "read", exposable: true },
-  { name: "safe.items.reveal", plugin: "safe", scope: "read", exposable: false },
-];
+const SKILL = ".agents/skills/huhu-guide/SKILL.md";
+const DEV_SAMPLE = ".agents/skills/huhu-dev/assets/meeting-inbox/main.mjs";
+
 function setup(version = "1.0.0", readOnly = false) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-guide-"));
   dirs.push(root);
   mkdirSync(path.join(root, ".huhu"), { recursive: true });
   const files = new VaultFiles(root, undefined, readOnly);
-  let v = version;
-  let t = 0;
-  const svc = new GuideService({ files, version: v, capabilities: () => caps, now: () => new Date(Date.UTC(2026, 10, 11, 0, 0, t++)) });
-  const upgrade = (next: string) => {
-    v = next;
-    return new GuideService({ files, version: v, capabilities: () => caps, now: () => new Date(Date.UTC(2026, 10, 11, 1, 0, t++)) });
-  };
-  return { root, svc, upgrade, files };
+  let tick = 0;
+  const service = (release: string) =>
+    new GuideService({
+      files,
+      version: release,
+      now: () => new Date(Date.UTC(2026, 10, 11, 0, 0, tick++)),
+      loadBundle: () => {
+        const bundle = readSkillBundle();
+        if (release !== version) {
+          const skill = bundle.files.get(SKILL)!;
+          const bytes = Buffer.from(`${skill.bytes!.toString("utf8")}\n发行说明 ${release}\n`);
+          bundle.files.set(SKILL, { ...skill, bytes, sha256: digest(bytes) });
+        }
+        return bundle;
+      },
+    });
+  return { root, svc: service(version), upgrade: service, files };
 }
-const SKILL = ".agents/skills/huhu/SKILL.md";
+const skillStatus = (svc: GuideService) => svc.status().files.find((file) => file.path === SKILL)?.status;
 
 describe("状态判定（纯函数）", () => {
   const base: FileFacts = { current: "a", builtin: "a", baseline: "a", preserved: false, needsCheck: false, error: false };
@@ -50,13 +58,15 @@ describe("状态判定（纯函数）", () => {
   });
 });
 
-describe("生成内容", () => {
-  test("只列出可对外开放的能力；版本写入 SKILL.md", () => {
-    const f = buildGuideFiles("1.2.3", caps);
-    expect(f.map((x) => x.path)).toEqual([...GUIDE_PATHS]);
-    expect(f[0]?.content).toContain('version: "1.2.3"');
-    expect(f[1]?.content).toContain("| vault.info |");
-    expect(f[1]?.content).not.toContain("safe.items.reveal");
+describe("随包资源", () => {
+  test("两份技能共享发行清单，离线手册只输出操作指南", () => {
+    const bundle = readSkillBundle();
+    expect(bundle.skills.map((skill) => skill.name)).toEqual(expect.arrayContaining(["huhu-dev", "huhu-guide"]));
+    expect(bundle.files.get(DEV_SAMPLE)?.bytes).toEqual(readFileSync(path.join(sourceSkillsDirectory(), "huhu-dev/assets/meeting-inbox/main.mjs")));
+    const manual = guideManual(bundle);
+    expect(manual).toContain("huhu capabilities list --json");
+    expect(manual).toContain("tools/list");
+    expect(manual).not.toContain(DEV_SAMPLE);
   });
 });
 
@@ -75,9 +85,9 @@ describe("GuideService", () => {
     const { svc, upgrade, root } = setup("1.0.0");
     await svc.maintain();
     const v2 = upgrade("1.1.0");
-    expect(v2.status().files[0]?.status).toBe("outdated");
+    expect(skillStatus(v2)).toBe("outdated");
     await v2.maintain();
-    expect(readFileSync(path.join(root, SKILL), "utf8")).toContain('version: "1.1.0"');
+    expect(readFileSync(path.join(root, SKILL), "utf8")).toContain("发行说明 1.1.0");
     expect(v2.backups()).toHaveLength(1);
     expect(v2.status().overall).toBe("current");
   });
@@ -85,7 +95,7 @@ describe("GuideService", () => {
     const { svc, root } = setup();
     await svc.maintain();
     writeFileSync(path.join(root, SKILL), "我手改的内容");
-    expect(svc.status().files[0]?.status).toBe("conflict");
+    expect(skillStatus(svc)).toBe("conflict");
     await svc.maintain();
     expect(readFileSync(path.join(root, SKILL), "utf8")).toBe("我手改的内容"); // 重新打开 Vault 不覆盖
     const r = await svc.restoreBuiltin(SKILL);
@@ -100,11 +110,11 @@ describe("GuideService", () => {
     writeFileSync(path.join(root, SKILL), "保留我");
     await svc.preserve(SKILL);
     const v2 = upgrade("2.0.0");
-    expect(v2.status().files[0]?.status).toBe("preserved");
+    expect(skillStatus(v2)).toBe("preserved");
     await v2.maintain();
     expect(readFileSync(path.join(root, SKILL), "utf8")).toBe("保留我");
     const { backupId } = await v2.restoreBuiltin(SKILL);
-    expect(readFileSync(path.join(root, SKILL), "utf8")).toContain('version: "2.0.0"');
+    expect(readFileSync(path.join(root, SKILL), "utf8")).toContain("发行说明 2.0.0");
     await v2.restoreBackup(backupId!);
     expect(readFileSync(path.join(root, SKILL), "utf8")).toBe("保留我");
   });
@@ -113,13 +123,13 @@ describe("GuideService", () => {
     await svc.maintain();
     const v2 = upgrade("2.0.0"); // 磁盘上是旧版本
     await v2.markNeedsCheck([SKILL, "别的文件.md"]);
-    expect(v2.status().files[0]?.status).toBe("needs-check");
+    expect(skillStatus(v2)).toBe("needs-check");
     await v2.maintain(); // needs-check 不写
-    expect(v2.status().files[0]?.status).toBe("needs-check");
+    expect(skillStatus(v2)).toBe("needs-check");
     await v2.check();
-    expect(v2.status().files[0]?.status).toBe("outdated");
+    expect(skillStatus(v2)).toBe("outdated");
   });
-  test("只读 Vault 不写；非三份文件的路径被拒绝", async () => {
+  test("只读 Vault 不写；清单外的路径被拒绝", async () => {
     const { svc, root } = setup("1.0.0", true);
     await svc.maintain();
     expect(existsSync(path.join(root, SKILL))).toBe(false);
@@ -128,6 +138,19 @@ describe("GuideService", () => {
     const w = setup();
     await expect(w.svc.restoreBuiltin("../../etc/passwd")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await expect(w.svc.restoreBackup("../x")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  });
+  test("同名自建技能先保留整个目录，其他技能独立安装", async () => {
+    const { svc, root } = setup();
+    const existing = path.join(root, ".agents/skills/huhu-dev");
+    mkdirSync(existing, { recursive: true });
+    writeFileSync(path.join(existing, "my.md"), "自己的文件");
+    const result = await svc.maintain();
+    expect(result.skills.find((s) => s.name === "huhu-dev")).toMatchObject({ collision: true, status: "conflict" });
+    expect(existsSync(path.join(root, SKILL))).toBe(true);
+    expect(existsSync(path.join(root, DEV_SAMPLE))).toBe(false);
+    await svc.restoreBuiltin(undefined, undefined, "huhu-dev");
+    expect(readFileSync(path.join(existing, "my.md"), "utf8")).toBe("自己的文件");
+    expect(svc.status().overall).toBe("current");
   });
   test("不动 .agents/skills 下的其他内容", async () => {
     const { svc, root } = setup();

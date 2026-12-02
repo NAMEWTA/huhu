@@ -1,0 +1,4 @@
+interface:
+  display_name: "Huhu 插件开发"
+  short_description: "从可运行的示例编写 Huhu 插件，声明命令和权限，在测试 Vault 验证安装与运行"
+  default_prompt: "使用 $huhu-dev 帮我做一个会后跟进插件，把行动项写入 Huhu 收件箱。"

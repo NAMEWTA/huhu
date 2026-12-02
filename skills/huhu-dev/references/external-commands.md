@@ -1,0 +1,60 @@
+# 外部命令的清单和运行接口
+
+## 先写清单
+
+在包根放 `huhu-plugin.json`，包含 `id`、`title`、`description`、`version` 和 `origin: "external"`。版本号可用 `1.0.0`。入口 `main` 默认是 `main.mjs`，也可指定包内的相对 `.mjs` 或 `.js` 文件。用 TypeScript 开发时，把编译后的 JavaScript 和运行时所需文件装进包里。`publisher` 和字符串数组 `tags` 可选。
+
+在「会后跟进」示例中，三个名字各回答一个开发问题。
+
+| 清单位置 | 示例 | 作用 |
+| --- | --- | --- |
+| 插件的 `dependsOn` | `["inbox"]` | 启用这个插件时，Huhu 会先启用哪些插件？填插件 ID。没有硬依赖时可省略。 |
+| 插件的 `permissions` | `["inbox.write"]` | 安装时用户需要授予哪些权限组？纯计算命令可填空数组。 |
+| 命令的 `dependencies` | `["inbox.capture"]` | 这个处理函数会调用哪些具体能力？逐项列全，纯计算命令填空数组。 |
+
+每个可执行命令都在 `contributes.commandDescriptors` 声明一次。沿用包内清单，按下表修改。
+
+| 字段 | 要求 |
+| --- | --- |
+| `owner`、`commandId` | `owner` 等于清单 `id`。`commandId` 是包内唯一的短名。两个 ID 都以小写字母开头，后续可用小写字母、数字和连字符。 |
+| `title`、`description` | 命令面板显示标题。描述写明动作与结果。标题 1–120 个字符，描述 1–1000 个字符。 |
+| `scope`、`retry` | 读命令用 `"read"` 和 `"read-only"`，写命令用 `"write"` 和 `"durable-steps"`。读命令只能调用读能力。 |
+| `risk` | `"normal"` 或 `"high"`。按实际影响选择，例如随附的全笔记导出命令使用 `"high"`。 |
+| `input`、`output` | 填受支持的 JSON Schema。输入的顶层类型必须是对象。输出按处理函数的返回值声明。 |
+| `dependencies` | 逐项填写点分能力名，每个命令最多 40 项。一个包最多 40 个命令。 |
+
+Huhu 从这些字段生成 `extensions.<插件ID>.<命令ID>`，全名最多 128 个字符。`registerCommand` 使用短名。让自动生成的能力名只出现于调用处，清单的 `contributes.commands` 和 `contributes.capabilities` 可省略。
+
+## 声明输入和输出
+
+支持 `object`、`array`、`string`、`integer`、`number`、`boolean`、`null`。每层对象都要有 `properties` 和 `additionalProperties: false`，可用 `required` 指定必填字段。数组需要 `items`。对象最多 40 个字段，字段名须匹配 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`，并避开 `constructor`、`prototype`。嵌套深度从根的 0 开始，最多到 12。
+
+例如，要兼顾桌面一键运行和 CLI 传入文本，示例把 `text` 声明成可选字段，在处理函数内给默认值。清单检查会拒绝 `default`、`enum`、`$ref`、`oneOf` 等额外关键字。需要限定取值时，在处理函数发起第一项写入前检查。
+
+## 选择业务能力
+
+以下是常用的权限映射。安装弹窗会展开每个权限组覆盖的能力，命令仍只可调用自己 `dependencies` 中的项目。
+
+| 要做的事 | 权限组 | 子能力举例 |
+| --- | --- | --- |
+| 读取笔记清单、正文或反向链接 | `notes.read` | `notes.list`、`notes.read`、`notes.backlinks` |
+| 创建或保存笔记 | `notes.write` | `notes.create`、`notes.save` |
+| 查询任务 | `tasks.read` | `tasks.list`、`tasks.read` |
+| 创建任务或更改状态 | `tasks.write` | `tasks.create`、`tasks.setStatus` |
+| 给人工任务写评论 | `tasks.comment` | `tasks.comments.add` |
+| 收集想法 | `inbox.write` | `inbox.capture` |
+| 查询 Vault | `vault.read` | `vault.info`、`vault.search` |
+
+开发其他命令时，在目标版本核对权限映射和能力签名。有 Huhu 源码可查 `packages/kernel/src/permissions.ts` 的 `PERMISSION_TABLE` 和 `BUILTIN_ONLY_PERMISSIONS`。外部命令可委托的目标须已启用、可对外开放，作用域为 `read` 或 `write`。仅桌面可用、要求资源专属授权的目标，以及其他扩展命令，都不能作为子调用。CLI 或 MCP 调用还会逐项检查原调用者的授权。
+
+## 实现处理函数
+
+Huhu 在独立的 Node 子进程载入入口模块。导出具名函数 `activate(api)`，在它完成之前把声明的命令各注册一次。它收到的 API 提供 `registerCommand` 和当前插件专用的 `dataDir`。插件自有配置可放在 `api.dataDir`。访问 Huhu 业务数据使用每次运行传入的 `context.call(能力名, 输入, 步骤名?)`。它成功时直接返回业务数据，失败时抛出带 `code` 的错误。没有特定恢复动作时，让错误原样抛出。
+
+- **读命令。** 例如「统计笔记」只需申请 `notes.read`，依赖 `notes.list`。在 `read-only` 的处理函数中，用 `const notes = await context.call("notes.list", { filter: "all" })` 取列表并 `return { count: notes.length }`。输出把 `count` 声明为必填 `integer`。读命令省略步骤名。
+- **写命令。** 每次写子调用都传稳定的步骤名，如 `"capture-meeting-item"`。步骤名须匹配 `^[A-Za-z0-9._-]{8,128}$`。同一操作重试时，相同步骤应指向相同能力、相同输入。循环中用稳定业务 ID 区分不同条目。若后续写入依赖一次读取的结果，在写命令中给那次读调用也命名，使重试复用原读数。例如先用 `notes.read` 取得 `version`，保存时把该值作为 `notes.save` 的 `expectedVersion`。
+- **等待结果。** 在返回前等待所有子调用结束。命令上下文随本次运行结束或插件停用而失效。只返回输出声明内的字段。若需要桌面弹出文本保存框，可返回 `{ saveFile: { name, content } }`，把两个字符串和外层对象都写入输出声明。
+
+Huhu 桌面「发现插件」还随附三个可安装的示例。有源码时可在 `examples/plugins/` 找到同一批文件。其中 `quick-clip` 演示一次收集，`daily-review` 演示多步生成笔记，`portable-export` 演示只读命令生成可保存的 Markdown。
+
+要核对目标版本的契约，可在 Huhu 源码中查看 `packages/contracts/src/plugin-manifest.ts` 的清单字段、`packages/kernel/src/plugins/command-descriptors.ts` 的命令校验，以及 `packages/kernel/src/plugins/host-script.ts` 提供给入口模块的实际 API。

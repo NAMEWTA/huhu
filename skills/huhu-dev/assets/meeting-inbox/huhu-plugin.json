@@ -1,0 +1,36 @@
+{
+  "id": "meeting-inbox",
+  "title": "会后跟进",
+  "description": "把会议行动项收集到当前 Vault 的收件箱。",
+  "version": "1.0.0",
+  "origin": "external",
+  "main": "main.mjs",
+  "dependsOn": ["inbox"],
+  "permissions": ["inbox.write"],
+  "contributes": {
+    "commandDescriptors": [
+      {
+        "owner": "meeting-inbox",
+        "commandId": "capture",
+        "title": "收集会后行动项",
+        "description": "收集一条行动项。省略 text 时，创建一条整理本次会议行动项的提醒。",
+        "scope": "write",
+        "risk": "normal",
+        "retry": "durable-steps",
+        "dependencies": ["inbox.capture"],
+        "input": {
+          "type": "object",
+          "properties": { "text": { "type": "string" } },
+          "required": [],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": { "id": { "type": "string" }, "title": { "type": "string" } },
+          "required": ["id", "title"],
+          "additionalProperties": false
+        }
+      }
+    ]
+  }
+}
