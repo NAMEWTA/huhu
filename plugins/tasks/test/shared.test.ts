@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { describe, expect, test } from "vitest";
-import { categoryCount, inCategory, inputChanged, inputHash, isOverdue, processingKey, todayIn, weekRange } from "../src/shared/index.js";
+import { addCalendarDays, categoryCount, inCategory, inputChanged, inputHash, isOverdue, processingKey, todayIn } from "../src/shared/index.js";
 
 import { FOLDER_COLORS, FOLDER_ICONS, folderColorHex, isFolderIcon, normalizeFolderColor, parseFolderHex } from "../src/shared/folder-look.js";
 
@@ -16,31 +16,29 @@ test("分类外观采用 14 色与 40 图标，自定义色归一为 #rrggbb", (
 });
 
 const T = "2026-11-10";
-const t = (due: string | null, completed = false) => ({ due, status: completed ? ("completed" as const) : ("open" as const) });
+const t = (due: string | null, completed = false) => ({ due, status: completed ? ("completed" as const) : ("open" as const), readiness: completed ? "completed" : "ready" });
 
 describe("分类", () => {
-  test("ACC-TK-05：today / tomorrow / week / ended / all", () => {
+  test("today 使用自身截止，next 只匹配可做项，completed 筛选已完成项", () => {
     expect(inCategory(t(T), "today", T)).toBe(true);
     expect(inCategory(t("2026-11-11"), "today", T)).toBe(false);
-    expect(inCategory(t("2026-11-11"), "tomorrow", T)).toBe(true);
-    expect(inCategory(t("2026-11-16"), "week", T)).toBe(true); // 第 7 天
-    expect(inCategory(t("2026-11-17"), "week", T)).toBe(false); // 第 8 天
-    expect(inCategory(t("2026-11-09"), "week", T)).toBe(false); // 逾期不在 week
-    expect(inCategory(t(null), "week", T)).toBe(false);
-    expect(inCategory(t(null, true), "ended", T)).toBe(true);
-    expect(inCategory(t(T, true), "today", T)).toBe(true); // 已完成仍在分类中，主区分组
+    expect(inCategory(t(T, true), "today", T)).toBe(true);
+    expect(inCategory(t(null, true), "completed", T)).toBe(true);
     expect(inCategory(t(null), "all", T)).toBe(true);
+    expect(inCategory(t(null), "next", T)).toBe(true);
+    expect(inCategory({ ...t(T), readiness: "waiting" }, "next", T)).toBe(false);
   });
-  test("跨月/跨年", () => {
-    expect(inCategory(t("2027-01-01"), "tomorrow", "2026-12-31")).toBe(true);
-    expect(inCategory(t("2026-03-01"), "tomorrow", "2026-02-28")).toBe(true);
+  test("跨月、跨年及低位年份日历运算", () => {
+    expect(addCalendarDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addCalendarDays("2026-02-28", 1)).toBe("2026-03-01");
+    expect(addCalendarDays("0099-02-28", 1)).toBe("0099-03-01");
   });
-  test("计数：已结束=已完成总数，其余=未完成数", () => {
-    const tasks = [t(T), t(T, true), t("2026-11-11"), t(null, true), t(null)];
-    expect(categoryCount(tasks, "today", T)).toBe(1);
-    expect(categoryCount(tasks, "ended", T)).toBe(2);
+  test("计数：已完成栏计完成项，其余仅计未完成项", () => {
+    const tasks = [t(T), t(T, true), { ...t(T), readiness: "waiting" }, t(null, true), t(null)];
+    expect(categoryCount(tasks, "today", T)).toBe(2);
+    expect(categoryCount(tasks, "completed", T)).toBe(2);
     expect(categoryCount(tasks, "all", T)).toBe(3);
-    expect(categoryCount(tasks, "week", T)).toBe(2);
+    expect(categoryCount(tasks, "next", T)).toBe(2);
   });
   test("时区：ACC-TK-04 当地 00:00 后今天变化", () => {
     const beforeMidnight = new Date("2026-11-11T07:59:00Z"); // 洛杉矶 23:59（UTC-8）
@@ -50,9 +48,6 @@ describe("分类", () => {
     expect(inCategory(t("2026-11-10"), "today", todayIn("America/Los_Angeles", afterMidnight))).toBe(false);
     expect(isOverdue(t("2026-11-10"), "2026-11-11")).toBe(true);
     expect(isOverdue(t("2026-11-10", true), "2026-11-11")).toBe(false);
-  });
-  test("未来 7 天范围", () => {
-    expect(weekRange(T)).toEqual({ from: "2026-11-10", to: "2026-11-16" });
   });
 });
 
@@ -81,10 +76,10 @@ describe("输入版本", () => {
     });
     test("日期运算与进程时区无关", async () => {
       const { execFileSync } = await import("node:child_process");
-      const code = `import('${new URL("../src/shared/categories.ts", import.meta.url).href}').then(m=>console.log(JSON.stringify([m.inCategory({due:'2026-11-11',status:'open'},'tomorrow','2026-11-10'),m.weekRange('2026-11-10').to])))`;
+      const code = `import('${new URL("../src/shared/categories.ts", import.meta.url).href}').then(m=>console.log(JSON.stringify([m.inCategory({due:'2026-11-10',status:'open'},'today','2026-11-10'),m.addCalendarDays('2026-11-10',7)])))`;
       for (const tz of ["Pacific/Auckland", "America/Los_Angeles", "UTC"]) {
         const out = execFileSync(process.execPath, [createRequire(import.meta.url).resolve("tsx/cli"), "-e", code], { env: { ...process.env, TZ: tz }, encoding: "utf8" });
-        expect(JSON.parse(out.trim().split("\n").pop() as string)).toEqual([true, "2026-11-16"]);
+        expect(JSON.parse(out.trim().split("\n").pop() as string)).toEqual([true, "2026-11-17"]);
       }
     }, 60_000);
   });

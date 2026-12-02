@@ -378,22 +378,21 @@ export class GitHubSources {
       const original = mapping.createdBy === record.eventId ? record : this.readEvent(c, { sourceId: config.sourceId, eventId: mapping.createdBy });
       const originalIssue = parseEvent(original.raw).payload.issue;
       const github = { sourceId: config.sourceId, repositoryId: config.repositoryId, issueId: record.issueId, eventId: original.eventId };
-      await this.tasks.withTaskWrite(mapping.taskId, async () => {
-        authorize();
-        let existing: TaskDto | undefined;
-        try {
-          existing = this.tasks.read(mapping.taskId);
-        } catch (error) {
-          if (!isHuhuError(error) || error.code !== "NOT_FOUND") throw error;
-        }
-        if (existing) {
-          if (existing.origin.kind !== "external" || !existing.origin.github || fingerprint(existing.origin.github) !== fingerprint(github)) throw errors.idempotencyMismatch();
-        } else {
-          const input = TaskWritableSchema.safeParse({ title: originalIssue.title, body: originalIssue.body ?? "" });
-          if (!input.success) throw errors.invalidInput("GitHub Issue 内容不能作为任务正文保存");
-          await this.tasks.create(input.data, { kind: "external", caller: "http", github }, mapping.taskId, authorize);
-        }
-      });
+      // Ingestion already holds the source queue. Task creation acquires the Vault graph queue.
+      authorize();
+      let existing: TaskDto | undefined;
+      try {
+        existing = this.tasks.read(mapping.taskId);
+      } catch (error) {
+        if (!isHuhuError(error) || error.code !== "NOT_FOUND") throw error;
+      }
+      if (existing) {
+        if (existing.origin.kind !== "external" || !existing.origin.github || fingerprint(existing.origin.github) !== fingerprint(github)) throw errors.idempotencyMismatch();
+      } else {
+        const input = TaskWritableSchema.safeParse({ title: originalIssue.title, body: originalIssue.body ?? "" });
+        if (!input.success) throw errors.invalidInput("GitHub Issue 内容不能作为任务正文保存");
+        await this.tasks.create(input.data, { kind: "external", caller: "http", github }, mapping.taskId, authorize);
+      }
       mapping.provisioned = true;
       mapping.lastIssueAt = Date.parse(originalIssue.updated_at);
       version = await this.write(path, mapping, version);

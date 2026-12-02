@@ -1,0 +1,730 @@
+[
+  {
+    "name": "依赖决定状态和顺序",
+    "folders": [],
+    "tasks": [
+      {
+        "id": "a",
+        "key": "a0"
+      },
+      {
+        "id": "b",
+        "key": "a1"
+      },
+      {
+        "id": "c",
+        "key": "a2"
+      },
+      {
+        "id": "d",
+        "key": "a3"
+      }
+    ],
+    "deps": [
+      ["a", "b"],
+      ["b", "c"]
+    ],
+    "expect": {
+      "status": {
+        "a": "ready",
+        "b": "waiting 1",
+        "c": "waiting 1",
+        "d": "ready"
+      },
+      "unlocks": {
+        "a": ["b"],
+        "b": ["c"],
+        "c": [],
+        "d": []
+      },
+      "order": {
+        "/": ["a", "b", "c", "d"]
+      },
+      "next": ["a", "d"]
+    }
+  },
+  {
+    "name": "依赖优先于手动顺序，没有先后约束的按手动顺序",
+    "folders": [],
+    "tasks": [
+      {
+        "id": "late",
+        "key": "a0"
+      },
+      {
+        "id": "early",
+        "key": "a5"
+      },
+      {
+        "id": "free",
+        "key": "a2"
+      }
+    ],
+    "deps": [["early", "late"]],
+    "expect": {
+      "status": {
+        "late": "waiting 1",
+        "early": "ready",
+        "free": "ready"
+      },
+      "unlocks": {
+        "early": ["late"]
+      },
+      "order": {
+        "/": ["free", "early", "late"]
+      },
+      "next": ["free", "early"]
+    }
+  },
+  {
+    "name": "经过文件夹外事项的间接依赖也算先后约束：后续照样紧跟在前置后面",
+    "folders": [
+      {
+        "id": "f",
+        "name": "前端",
+        "key": "a0"
+      },
+      {
+        "id": "g",
+        "name": "后端",
+        "key": "a1"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "x",
+        "folder": "g",
+        "key": "a0"
+      },
+      {
+        "id": "b",
+        "folder": "f",
+        "key": "a4"
+      },
+      {
+        "id": "a",
+        "folder": "f",
+        "key": "a1"
+      },
+      {
+        "id": "p",
+        "folder": "f",
+        "key": "a2"
+      },
+      {
+        "id": "y",
+        "folder": "g",
+        "key": "a1"
+      },
+      {
+        "id": "q",
+        "folder": "f",
+        "key": "a3"
+      }
+    ],
+    "deps": [
+      ["a", "x"],
+      ["x", "b"],
+      ["y", "p"]
+    ],
+    "expect": {
+      "status": {
+        "a": "ready",
+        "x": "waiting 1",
+        "b": "waiting 1",
+        "p": "waiting 1",
+        "y": "ready",
+        "q": "ready"
+      },
+      "order": {
+        "f": ["a", "b", "p", "q"],
+        "g": ["x", "y"]
+      },
+      "next": ["a", "q", "y"]
+    }
+  },
+  {
+    "name": "经过多个文件夹外事项的间接依赖也算；外面事项的其它前置不影响文件夹里的顺序",
+    "folders": [
+      {
+        "id": "f",
+        "name": "前端",
+        "key": "a0"
+      },
+      {
+        "id": "g",
+        "name": "后端",
+        "key": "a1"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "c",
+        "folder": "f",
+        "key": "a4"
+      },
+      {
+        "id": "b",
+        "folder": "f",
+        "key": "a1"
+      },
+      {
+        "id": "a",
+        "folder": "f",
+        "key": "a2"
+      },
+      {
+        "id": "w",
+        "folder": "f",
+        "key": "a3"
+      },
+      {
+        "id": "x1",
+        "folder": "g",
+        "key": "a0"
+      },
+      {
+        "id": "x2",
+        "folder": "g",
+        "key": "a1"
+      },
+      {
+        "id": "z",
+        "folder": "g",
+        "key": "a2"
+      }
+    ],
+    "deps": [
+      ["a", "x1"],
+      ["x1", "x2"],
+      ["x2", "c"],
+      ["z", "x2"]
+    ],
+    "expect": {
+      "status": {
+        "a": "ready",
+        "b": "ready",
+        "c": "waiting 1",
+        "w": "ready",
+        "x1": "waiting 1",
+        "x2": "waiting 2",
+        "z": "ready"
+      },
+      "order": {
+        "f": ["b", "a", "c", "w"],
+        "g": ["x1", "z", "x2"]
+      },
+      "next": ["b", "a", "w", "z"]
+    }
+  },
+  {
+    "name": "已完成的排在最后，最近完成的在前；经过已完成事项的路径不算约束",
+    "folders": [],
+    "tasks": [
+      {
+        "id": "b",
+        "key": "a0"
+      },
+      {
+        "id": "x",
+        "key": "a1",
+        "done_at": 100
+      },
+      {
+        "id": "a",
+        "key": "a2"
+      },
+      {
+        "id": "y",
+        "key": "a3",
+        "done_at": 200
+      }
+    ],
+    "deps": [
+      ["a", "x"],
+      ["x", "b"]
+    ],
+    "expect": {
+      "status": {
+        "b": "ready",
+        "x": "done",
+        "a": "ready",
+        "y": "done"
+      },
+      "unlocks": {
+        "x": [],
+        "a": []
+      },
+      "order": {
+        "/": ["b", "a", "y", "x"]
+      },
+      "next": ["b", "a"]
+    }
+  },
+  {
+    "name": "有先后关系的挨在一起：后续紧跟在前置后面，后续的后续接在它后面，一串排完再排下一项",
+    "folders": [],
+    "tasks": [
+      {
+        "id": "a",
+        "key": "a0"
+      },
+      {
+        "id": "b",
+        "key": "a1"
+      },
+      {
+        "id": "c",
+        "key": "a2"
+      },
+      {
+        "id": "d",
+        "key": "a3"
+      },
+      {
+        "id": "e",
+        "key": "a4"
+      },
+      {
+        "id": "f",
+        "key": "a5"
+      }
+    ],
+    "deps": [
+      ["a", "d"],
+      ["d", "e"],
+      ["a", "f"]
+    ],
+    "expect": {
+      "order": {
+        "/": ["a", "d", "e", "f", "b", "c"]
+      },
+      "next": ["a", "b", "c"]
+    }
+  },
+  {
+    "name": "一个后续有多个前置时，做完其中一个不算解锁；它跟在排得最后的那个前置后面，排在还没排的事项前面",
+    "folders": [],
+    "tasks": [
+      {
+        "id": "a",
+        "key": "a0"
+      },
+      {
+        "id": "b",
+        "key": "a1"
+      },
+      {
+        "id": "w",
+        "key": "a2"
+      },
+      {
+        "id": "c",
+        "key": "a3"
+      },
+      {
+        "id": "d",
+        "key": "a4",
+        "done_at": 1
+      },
+      {
+        "id": "e",
+        "key": "a5"
+      }
+    ],
+    "deps": [
+      ["a", "c"],
+      ["b", "c"],
+      ["d", "e"],
+      ["a", "e"]
+    ],
+    "expect": {
+      "status": {
+        "a": "ready",
+        "b": "ready",
+        "w": "ready",
+        "c": "waiting 2",
+        "d": "done",
+        "e": "waiting 1"
+      },
+      "unlocks": {
+        "a": ["e"],
+        "b": []
+      },
+      "order": {
+        "/": ["a", "e", "b", "c", "w", "d"]
+      },
+      "next": ["a", "b", "w"]
+    }
+  },
+  {
+    "name": "开始日期之前等着，到了那天可做；等的前置照常数",
+    "today": "2026-11-12",
+    "folders": [],
+    "tasks": [
+      {
+        "id": "a",
+        "key": "a0",
+        "start": "2026-11-13"
+      },
+      {
+        "id": "b",
+        "key": "a1",
+        "start": "2026-11-12"
+      },
+      {
+        "id": "c",
+        "key": "a2",
+        "start": "2026-11-01"
+      },
+      {
+        "id": "d",
+        "key": "a3"
+      },
+      {
+        "id": "e",
+        "key": "a4",
+        "start": "2026-11-20"
+      },
+      {
+        "id": "f",
+        "key": "a5"
+      }
+    ],
+    "deps": [
+      ["d", "c"],
+      ["d", "e"],
+      ["a", "f"]
+    ],
+    "expect": {
+      "status": {
+        "a": "not started",
+        "b": "ready",
+        "c": "waiting 1",
+        "d": "ready",
+        "e": "waiting 1, not started",
+        "f": "waiting 1"
+      },
+      "unlocks": {
+        "d": ["c"],
+        "a": ["f"]
+      },
+      "next": ["b", "d"],
+      "next_start": "2026-11-13"
+    }
+  },
+  {
+    "name": "带几点的开始时间，到了那一刻才可做",
+    "today": "2026-11-12",
+    "time": "09:30",
+    "folders": [],
+    "tasks": [
+      {
+        "id": "a",
+        "key": "a0",
+        "start": "2026-11-12",
+        "start_time": "09:30"
+      },
+      {
+        "id": "b",
+        "key": "a1",
+        "start": "2026-11-12",
+        "start_time": "20:00"
+      },
+      {
+        "id": "c",
+        "key": "a2",
+        "start": "2026-11-11",
+        "start_time": "23:00"
+      },
+      {
+        "id": "d",
+        "key": "a3",
+        "start": "2026-11-13",
+        "start_time": "00:00"
+      },
+      {
+        "id": "e",
+        "key": "a4",
+        "start": "2026-11-12"
+      }
+    ],
+    "deps": [],
+    "expect": {
+      "status": {
+        "a": "ready",
+        "b": "not started",
+        "c": "ready",
+        "d": "not started",
+        "e": "ready"
+      },
+      "next": ["a", "c", "e"],
+      "next_start": "2026-11-12 20:00"
+    }
+  },
+  {
+    "name": "关联进度：沿先后关系数步数，同时能做的是同一步，已完成的也算",
+    "folders": [],
+    "tasks": [
+      {
+        "id": "a",
+        "key": "a0",
+        "done_at": 1
+      },
+      {
+        "id": "b",
+        "key": "a1"
+      },
+      {
+        "id": "c",
+        "key": "a2"
+      },
+      {
+        "id": "d",
+        "key": "a3"
+      },
+      {
+        "id": "e",
+        "key": "a4"
+      },
+      {
+        "id": "p",
+        "key": "a5"
+      },
+      {
+        "id": "q",
+        "key": "a6"
+      },
+      {
+        "id": "r",
+        "key": "a7"
+      },
+      {
+        "id": "s",
+        "key": "a8"
+      },
+      {
+        "id": "x",
+        "key": "a9"
+      },
+      {
+        "id": "y",
+        "key": "aA"
+      },
+      {
+        "id": "w",
+        "key": "aB"
+      },
+      {
+        "id": "v",
+        "key": "aC"
+      },
+      {
+        "id": "acct",
+        "key": "aD",
+        "done_at": 1
+      },
+      {
+        "id": "j1",
+        "key": "aE"
+      },
+      {
+        "id": "j2",
+        "key": "aF"
+      },
+      {
+        "id": "k1",
+        "key": "aG"
+      },
+      {
+        "id": "k2",
+        "key": "aH"
+      },
+      {
+        "id": "k3",
+        "key": "aI"
+      },
+      {
+        "id": "m",
+        "key": "aJ"
+      },
+      {
+        "id": "n",
+        "key": "aK"
+      },
+      {
+        "id": "o",
+        "key": "aL"
+      },
+      {
+        "id": "t",
+        "key": "aM"
+      },
+      {
+        "id": "short",
+        "key": "aN"
+      },
+      {
+        "id": "solo",
+        "key": "aO"
+      }
+    ],
+    "deps": [
+      ["a", "b"],
+      ["b", "c"],
+      ["c", "d"],
+      ["d", "e"],
+      ["p", "q"],
+      ["p", "r"],
+      ["q", "s"],
+      ["r", "s"],
+      ["x", "w"],
+      ["y", "w"],
+      ["w", "v"],
+      ["acct", "j1"],
+      ["j1", "j2"],
+      ["acct", "k1"],
+      ["k1", "k2"],
+      ["k2", "k3"],
+      ["m", "n"],
+      ["n", "o"],
+      ["o", "t"],
+      ["short", "t"]
+    ],
+    "expect": {
+      "next": ["b", "p", "x", "y", "j1", "k1", "m", "short", "solo"],
+      "steps": {
+        "a": [1, 5],
+        "b": [2, 5],
+        "e": [5, 5],
+        "p": [1, 3],
+        "q": [2, 3],
+        "r": [2, 3],
+        "s": [3, 3],
+        "x": [1, 3],
+        "y": [1, 3],
+        "w": [2, 3],
+        "v": [3, 3],
+        "acct": [1, 4],
+        "j1": [2, 3],
+        "j2": [3, 3],
+        "k1": [2, 4],
+        "k3": [4, 4],
+        "short": [1, 2],
+        "t": [4, 4],
+        "solo": null
+      }
+    }
+  },
+  {
+    "name": "后续的截止：没设截止的前置按后续里最早的截止排，晚于后续截止的也按后续的排；只看没结束的后续，经过已结束的不算；只有日期的算当天最晚",
+    "folders": [],
+    "tasks": [
+      {
+        "id": "outline",
+        "key": "a0"
+      },
+      {
+        "id": "draft",
+        "key": "a1"
+      },
+      {
+        "id": "report",
+        "key": "a2",
+        "due": {
+          "date": "2026-11-20",
+          "time": "18:00"
+        }
+      },
+      {
+        "id": "late",
+        "key": "a3",
+        "due": {
+          "date": "2026-11-30"
+        }
+      },
+      {
+        "id": "early",
+        "key": "a4",
+        "due": {
+          "date": "2026-11-15"
+        }
+      },
+      {
+        "id": "ahead",
+        "key": "a5",
+        "due": {
+          "date": "2026-11-14"
+        }
+      },
+      {
+        "id": "behind",
+        "key": "a6",
+        "due": {
+          "date": "2026-11-25"
+        }
+      },
+      {
+        "id": "past",
+        "key": "a7"
+      },
+      {
+        "id": "finished",
+        "key": "a8",
+        "done_at": 1,
+        "due": {
+          "date": "2026-11-13"
+        }
+      },
+      {
+        "id": "after_finished",
+        "key": "a9",
+        "due": {
+          "date": "2026-11-16"
+        }
+      },
+      {
+        "id": "prep",
+        "key": "aA"
+      },
+      {
+        "id": "day",
+        "key": "aB",
+        "due": {
+          "date": "2026-11-20"
+        }
+      },
+      {
+        "id": "morning",
+        "key": "aC",
+        "due": {
+          "date": "2026-11-20",
+          "time": "09:00"
+        }
+      },
+      {
+        "id": "alone",
+        "key": "aD"
+      }
+    ],
+    "deps": [
+      ["outline", "draft"],
+      ["draft", "report"],
+      ["late", "early"],
+      ["ahead", "behind"],
+      ["past", "finished"],
+      ["finished", "after_finished"],
+      ["prep", "day"],
+      ["prep", "morning"]
+    ],
+    "expect": {
+      "due_by": {
+        "outline": "report",
+        "draft": "report",
+        "late": "early",
+        "prep": "morning"
+      },
+      "next": ["ahead", "late", "after_finished", "prep", "outline", "past", "alone"]
+    }
+  }
+]

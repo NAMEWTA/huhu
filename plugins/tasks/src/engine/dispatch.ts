@@ -4,6 +4,7 @@ import {
   isHuhuError,
   isTaskAvailable,
   newId,
+  taskReadinessBlocker,
   type ExecutionBinding,
   type ExecutionReceipt,
   type TaskActivity,
@@ -731,6 +732,10 @@ export class TaskDispatch {
         if (existing) rejectDispatch("task_occupied", "该任务已有待派或活动运行", existing.receipt);
         if (task.mcpAuthorization && source.kind === "desktop" && task.version !== input.expectedVersion) throw errors.versionConflict(task.version);
         if (!sameInput(task, input)) rejectDispatch("stale_input", "任务输入已变化，请重新读取任务");
+        if (task.status === "open") {
+          const blocker = taskReadinessBlocker(task);
+          if (blocker) rejectDispatch("task_unavailable", blocker);
+        }
         const execution = this.dispatchable(task);
         if (!execution) rejectDispatch("task_unavailable", "只有配置齐全且未完成的 Agent 任务可以派遣");
         const summary = this.summarize(input, priorRuns, outcomes);

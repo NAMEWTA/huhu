@@ -2,10 +2,11 @@ import { matchesTags, type TaskDto, type TaskFolderTree, type TaskStatus } from 
 import { Banner, Button, EmptyState, IconButton, PageLayout, SearchBox, Segmented, Select, WorkbenchToaster } from "@huhu/ui";
 import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { ArrowUpRight, CalendarDays, CheckCircle2, Columns2, FolderPlus, List, ListTodo, Plus, Tag, Workflow } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { categoryCount, inCategory, weekRange, type TaskCategory } from "../shared/categories.js";
-import { useTaskToday } from "./useTaskToday.js";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { categoryCount, inCategory, type TaskCategory } from "../shared/categories.js";
+import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
 import { compareTaskOrder, folderScope } from "../shared/folders.js";
+import { compareNextTasks } from "../shared/task-board.js";
 import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
 import { matchesQuery } from "../shared/search.js";
 import { t } from "./i18n.js";
@@ -13,8 +14,9 @@ import { TaskDetail } from "./TaskDetail.js";
 import { TaskEditor } from "./TaskEditor.js";
 import { TaskBoard, TaskCalendar, TaskTable } from "./TaskViews.js";
 import { TASK_STATUS_FEEDBACK, useTaskStatusChanges } from "./useTaskStatusChanges.js";
+import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
 
-const CATEGORIES: TaskCategory[] = ["all", "today", "tomorrow", "week", "ended"];
+const CATEGORIES: TaskCategory[] = ["all", "next", "today", "completed"];
 type View = "list" | "board" | "calendar";
 const EMPTY_FOLDERS: TaskFolderTree["folders"] = [];
 type EditorState = { mode: "new"; due?: string } | { mode: "edit"; task: TaskDto } | null;
@@ -40,7 +42,9 @@ export function TasksModule(props: ModuleProps) {
 function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const { data, isLoading, error } = useCapability<TaskDto[]>("tasks.list", { category: "all" });
+  const { data, isLoading, error, refetch } = useCapability<TaskDto[]>("tasks.list", { category: "all" });
+  const reread = useCallback(() => void refetch(), [refetch]);
+  useTaskReadinessClock(data, today, reread);
   const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
   const folderQuery = useCapability<TaskFolderTree>("tasks.folders.list");
   const tree = folderQuery.data;
@@ -63,7 +67,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorState>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
-  const { changes, changeStatus } = useTaskStatusChanges();
+  const { changes, changeStatus, earlyCompletion, cancelEarlyCompletion, confirmEarlyCompletion } = useTaskStatusChanges();
   const [failure, setFailure] = useState<string | null>(null);
   const [taskDestination, setTaskDestination] = useState<{ taskId: string; destination: TaskDestination } | null>(null);
   useEffect(
@@ -81,7 +85,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
   const visible = tasks.filter((task) => {
     const status = task.status;
     return (
-      inCategory({ due: task.due, status }, category, today) &&
+      inCategory(task, category, today) &&
       matchesQuery(task, query) &&
       matchesTags(task.tags, tagFilter) &&
       (statusFilter === "all" || status === statusFilter) &&
@@ -96,8 +100,12 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
   }, [tasks]);
   const selected = tasks.find((x) => x.id === selectedId) ?? null;
   const selectedFolder = folders.find(({ id }) => id === folderFilter);
-  if (scope) {
-    const rank = new Map<string | null, number>([[null, 0], ...folders.map(({ id }, index): [string, number] => [id, index + 1])]);
+  const rank = new Map<string | null, number>([[null, 0], ...folders.map(({ id }, index): [string, number] => [id, index + 1])]);
+  if (category === "next") {
+    visible.sort((a, b) => compareNextTasks(a, b, rank));
+  } else if (category === "completed") {
+    visible.sort((a, b) => Date.parse(b.completedAt!) - Date.parse(a.completedAt!) || a.id.localeCompare(b.id));
+  } else if (scope) {
     visible.sort((a, b) => (rank.get(a.folderId) ?? 0) - (rank.get(b.folderId) ?? 0) || compareTaskOrder(a, b));
   }
   const key = queryKey(engine.vaultId, "tasks.list", { category: "all" });
@@ -125,7 +133,6 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
     }
   }
 
-  const range = weekRange(today);
   const open = (task: TaskDto) => {
     setTaskDestination(null);
     setSelectedId(task.id);
@@ -213,7 +220,6 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
           metadata={
             <div className="tasks-page-count" data-testid="task-count">
               {t.count(visible.length)}
-              {category === "week" ? ` · ${t.weekRange(range.from, range.to)}` : ""}
             </div>
           }
           actions={
@@ -297,6 +303,7 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
         </PageLayout>
       </main>
       <WorkbenchToaster scope={TASK_STATUS_FEEDBACK} />
+      {earlyCompletion ? <EarlyTaskCompletionDialog task={earlyCompletion} onCancel={cancelEarlyCompletion} onConfirm={confirmEarlyCompletion} /> : null}
       {deleting ? (
         <SystemDeleteDialog
           capability="tasks.delete"
@@ -313,12 +320,18 @@ function TasksWorkbench({ onNavigate, today, timeZone }: ModuleProps & { today: 
         <TaskDetail
           key={`detail:${selected.id}`}
           task={selected}
+          tasks={tasks}
+          writable={vault.data?.readOnly === false && !selected.readOnly}
           destination={taskDestination?.taskId === selected.id ? taskDestination.destination : undefined}
           pending={pending.has(selected.id)}
           previewStatus={previewStatus(selected)}
           onStatus={(task, status) => changeStatus(task, status, true)}
           onChanged={() => void refresh()}
           onOpenFolder={setFolderFilter}
+          onOpenRelated={(id) => {
+            setTaskDestination(null);
+            setSelectedId(id);
+          }}
           onOpenNotes={() => onNavigate?.("notes")}
           onOpenAgent={() => onNavigate?.("homecli")}
           onNavigate={onNavigate}

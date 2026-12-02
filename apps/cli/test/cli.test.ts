@@ -457,6 +457,12 @@ describe("CLI", () => {
     expect(await run1("tasks", "list", "--folder-id", parent)).toMatchObject({ code: 0, out: { data: [] } });
     expect(await run1("tasks", "list", "--folder-id", parent, "--include-descendants", "--query", "工作 部署")).toMatchObject({ code: 0, out: { data: [{ title: "部署清单" }] } });
     expect(await run1("tasks", "list", "--root")).toMatchObject({ code: 0, out: { data: [{ id, folderId: null }] } });
+    const waiting = await run1("tasks", "create", "--title", "待发布", "--prerequisite", id, "--start-at", "2099-12-02T09:00:00+08:00");
+    expect(waiting).toMatchObject({ code: 0, out: { data: { readiness: "waiting", prerequisiteIds: [id], startAt: "2099-12-02T01:00:00.000Z" } } });
+    const waitingId = (waiting.out.data as { id: string }).id;
+    expect(await run1("tasks", "list", "--category", "next", "--query", "待发布")).toMatchObject({ code: 0, out: { data: [] } });
+    expect((await run1("tasks", "status", waitingId, "completed")).code).toBe(1);
+    expect(await run1("tasks", "status", waitingId, "completed", "--confirm-early-completion")).toMatchObject({ code: 0, out: { data: { status: "completed" } } });
     // 不可开放的能力永远不能被网关开放
     const bad = await fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
       method: "POST",

@@ -13,7 +13,7 @@ export class WriteQueue {
     }
   }
 
-  async drain(): Promise<void> {
-    await Promise.allSettled(this.tails.values());
+  async drain(id?: string): Promise<void> {
+    await Promise.allSettled(id === undefined ? this.tails.values() : [this.tails.get(id)]);
   }
 }

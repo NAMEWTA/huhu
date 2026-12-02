@@ -12,6 +12,7 @@ import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.
 import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
 import { TaskFollowUp } from "./TaskFollowUp.js";
 import { TaskReminderPlans } from "./TaskReminderPlans.js";
+import { TaskDependencyPanel } from "./TaskDependencyPanel.js";
 
 interface Space {
   id: string;
@@ -27,6 +28,8 @@ const fmt = (v: string | null, zone?: string): string => (v ? new Date(v).toLoca
  */
 export function TaskDetail({
   task,
+  tasks,
+  writable,
   destination,
   pending,
   previewStatus,
@@ -38,11 +41,14 @@ export function TaskDetail({
   onMessage,
   onChanged,
   onOpenFolder,
+  onOpenRelated,
   onOpenNotes,
   onOpenAgent,
   onNavigate,
 }: {
   task: TaskDto;
+  tasks: readonly TaskDto[];
+  writable: boolean;
   destination?: TaskDestination | undefined;
   pending: boolean;
   previewStatus?: TaskStatus | undefined;
@@ -54,6 +60,7 @@ export function TaskDetail({
   onMessage(m: string): void;
   onChanged(): void;
   onOpenFolder(id: string | null): void;
+  onOpenRelated(id: string): void;
   onOpenNotes(): void;
   onOpenAgent(): void;
   onNavigate?: ModuleProps["onNavigate"];
@@ -127,6 +134,25 @@ export function TaskDetail({
             <dt>{t.detail.due}</dt>
             <dd>{task.due ?? t.detail.dueNone}</dd>
           </div>
+          {task.startAt ? (
+            <div>
+              <dt>最早可做时间</dt>
+              <dd>
+                <time dateTime={task.startAt}>{zone ? fmt(task.startAt, zone) : task.startAt}</time>
+              </dd>
+            </div>
+          ) : null}
+          {task.effectiveDue && task.effectiveDueSourceId !== task.id ? (
+            <div>
+              <dt>有效截止</dt>
+              <dd>
+                <time dateTime={task.effectiveDue}>{task.effectiveDue}</time>
+                <Button variant="ghost" onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>
+                  {tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}
+                </Button>
+              </dd>
+            </div>
+          ) : null}
           <div>
             <dt>最早派遣时间</dt>
             <dd>
@@ -162,6 +188,13 @@ export function TaskDetail({
             </dd>
           </div>
         </dl>
+        {task.dependencyProblems.length || task.waitingReasons.length ? (
+          <ul data-testid="task-readiness-reasons">
+            {[...task.dependencyProblems, ...task.waitingReasons].map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        ) : null}
         <div className="hu-tw-content-tabs">
           <button type="button" aria-pressed={!source} onClick={() => setSource(false)}>
             {t.detail.content}
@@ -193,10 +226,11 @@ export function TaskDetail({
           </section>
         ) : null}
         <TaskReminderPlans task={task} onNavigate={onNavigate} />
+        <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />
         {task.type === "agent" ? <TaskFollowUp task={task} onNavigate={onNavigate} /> : null}
         <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
         {agent ? <RunRecords task={task} zone={zone} destination={destination} onOpenAgent={onOpenAgent} onNavigate={onNavigate} /> : null}
-        <CommentComposer key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} />
+        <CommentComposer key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onWaitingCompletion={(updated) => onStatus(updated, "completed")} />
       </div>
       {confirmDelete ? (
         <SystemDeleteDialog
@@ -237,7 +271,7 @@ function Timeline({ task, zone, refs, onOpen }: { task: TaskDto; zone: string | 
 }
 
 /** 发表评论：追加一条 source=human 的评论；不会启动 Agent、不改变 inputRevision，会进入下一次派发的快照。 */
-function CommentComposer({ task, refs, onChanged, onMessage }: { task: TaskDto; refs: ReturnType<typeof useReferenceIndex>; onChanged(): void; onMessage(m: string): void }) {
+function CommentComposer({ task, refs, onChanged, onMessage, onWaitingCompletion }: { task: TaskDto; refs: ReturnType<typeof useReferenceIndex>; onChanged(): void; onMessage(m: string): void; onWaitingCompletion(task: TaskDto): void }) {
   const engine = useEngine();
   const [text, setText] = useState("");
   const [port, setPort] = useState<RichEditorPort | null>(null);
@@ -258,6 +292,10 @@ function CommentComposer({ task, refs, onChanged, onMessage }: { task: TaskDto; 
         // 评论会推进同一个任务文件版本。关闭使用追加评论后的版本做 CAS。
         const updated = await engine.call<TaskDto>("tasks.read", { id: task.id });
         if (updated.status !== "completed") {
+          if (updated.waitingReasons.length) {
+            onWaitingCompletion(updated);
+            return;
+          }
           await engine.call("tasks.setStatus", { id: updated.id, status: "completed", expectedVersion: updated.version }, { write: true });
           onChanged();
         }

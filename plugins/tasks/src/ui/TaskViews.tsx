@@ -60,7 +60,9 @@ function TaskRow({
   const complete = (previewStatus ?? task.status) === "completed";
   const attention = task.comments.filter((comment) => comment.source === "agent" && comment.ask).length;
   const folder = task.folderPath.join(" / ");
-  const meta = task.due || agent || folder || task.folderProblem || task.tags.length > 0 || task.references.length > 0;
+  const inherited = task.effectiveDueSourceId !== task.id ? task.effectiveDue : null;
+  const readiness = task.dependencyProblems[0] ?? task.waitingReasons[0];
+  const meta = task.due || inherited || readiness || task.unlocksCount || agent || folder || task.folderProblem || task.tags.length > 0 || task.references.length > 0;
   return (
     <li className={`tasks-task-row${selected ? " selected" : ""}${complete ? " is-completed" : ""}`} data-task-id={task.id} data-testid="task-row">
       <TaskCompletion task={task} status={previewStatus} pending={pending} onStatus={onStatus} />
@@ -77,6 +79,17 @@ function TaskRow({
               {task.due.slice(5).replace("-", "/")}
             </time>
           ) : null}
+          {inherited ? (
+            <time className="tasks-due" dateTime={inherited}>
+              后续 {inherited}
+            </time>
+          ) : null}
+          {readiness ? (
+            <span className="tasks-tag" title={readiness}>
+              {readiness}
+            </span>
+          ) : null}
+          {task.unlocksCount > 0 ? <span className="tasks-tag">解锁 {task.unlocksCount} 项</span> : null}
           {agent ? (
             <Badge tone="blue">
               <Bot size={12} aria-hidden />

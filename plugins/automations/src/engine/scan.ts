@@ -14,6 +14,7 @@ export interface SnapshotTask {
   inputHash: string;
   /** 任务自身原因导致的不可派发原因（结构错误、缺少执行配置、引用越界等）。 */
   dispatchBlockers: string[];
+  readinessBlocker?: string;
 }
 
 export type SkipReason =
@@ -81,6 +82,10 @@ export function classify<T extends SnapshotTask>(tasks: T[], env: ScanEnv, filte
     }
     if (filter.tags && filter.tags.length > 0 && !matchesTags(task.tags, filter.tags)) {
       skip("tag-mismatch");
+      continue;
+    }
+    if (task.readinessBlocker) {
+      skip("task-blocked", task.readinessBlocker);
       continue;
     }
     if (!isTaskAvailable(task.availableAt, now)) {

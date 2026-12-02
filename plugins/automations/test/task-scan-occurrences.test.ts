@@ -1,6 +1,6 @@
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors, type CapabilityCatalogEntry, type PlanOccurrence, type PlanSummary, type PlanWrite, type TaskDto, type TaskRuleDispatch } from "@huhu/contracts";
@@ -1043,6 +1043,42 @@ test("扫描预览与发生共同使用 Tasks 的原生历史资格", async () =
   const next = await scans.invoke(rule.id);
   expect(next.items).toContainEqual(expect.objectContaining({ taskId: resume.id, state: "accepted" }));
   expect(fixture.dispatch).not.toHaveBeenCalled();
+});
+
+test("tasks.list 接下来与真实扫描预览共用前置、开始时间和损坏文件的判定", async () => {
+  const { engine } = await start();
+  const rule = await createRule(engine, "依赖扫描");
+  const prerequisite = await invoke<TaskDto>(engine, "tasks.create", { title: "准备文件" });
+  const [space] = await invoke<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
+  const startAt = new Date(fixture.now.getTime() + 60_000).toISOString();
+  const task = await invoke<TaskDto>(engine, "tasks.create", {
+    title: "发送文件",
+    body: "核对再发送",
+    type: "agent",
+    tags: ["match"],
+    execution: { spaceId: space!.id, provider: "codex" },
+    prerequisiteIds: [prerequisite.id],
+    startAt,
+  });
+  type Preview = { candidates: { taskId: string }[]; skipped: { taskId: string; reason: string; detail?: string }[] };
+  const preview = () => invoke<Preview>(engine, "automations.preview", { id: rule.id, expectedVersion: rule.version });
+  const next = async () => (await invoke<TaskDto[]>(engine, "tasks.list", { category: "next", type: "agent" })).map(({ id }) => id);
+  const skipped = async (reason: string) => {
+    expect(await next()).toEqual([]);
+    expect(await preview()).toMatchObject({ candidates: [], skipped: expect.arrayContaining([{ taskId: task.id, reason: "task-blocked", detail: expect.stringContaining(reason), title: task.title }]) });
+  };
+  await skipped("等待前置");
+  const done = await invoke<TaskDto>(engine, "tasks.setStatus", { id: prerequisite.id, status: "completed", expectedVersion: prerequisite.version });
+  await skipped("最早可做时间");
+  fixture.now = new Date(startAt);
+  expect(await next()).toEqual([task.id]);
+  expect((await preview()).candidates).toMatchObject([{ taskId: task.id }]);
+
+  const file = path.join(engine.vault.root, done.path);
+  writeFileSync(file, readFileSync(file, "utf8").replace("<task>", "<broken>"));
+  await skipped(prerequisite.id);
+  rmSync(file);
+  await skipped(prerequisite.id);
 });
 
 test("工作台立即运行绑定规则版本，编辑及重开后重传仍投影原发生与派遣", async () => {

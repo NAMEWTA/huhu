@@ -2,9 +2,11 @@ import { z } from "zod";
 import { TaskAvailableAtSchema, taskCompletionIssue, taskCompletionMatches, TaskExecutionSchema, TaskOriginSchema, TaskStatusSchema, TaskTypeSchema } from "../kinds/task.js";
 import { TaskMcpAuthorizationSchema } from "../mcp-routing.js";
 import { TaskFolderIdSchema, TaskOrderSchema } from "../task-folder.js";
+import { TaskDependencyProjectionSchema, TaskPrerequisiteIdsSchema, TaskStartAtSchema } from "../task-dependencies.js";
 import { normalizeTags } from "../tags.js";
 
-export const TaskCategorySchema = z.enum(["all", "today", "tomorrow", "week", "ended"]);
+export const TaskCategorySchema = z.enum(["all", "next", "today", "completed"]);
+export type TaskCategory = z.infer<typeof TaskCategorySchema>;
 
 export const CommentSourceSchema = z.enum(["human", "agent", "system", "external"]);
 export const TaskCommentSchema = z.object({
@@ -33,6 +35,7 @@ export type TaskReference = z.infer<typeof TaskReferenceSchema>;
 
 export const TaskDtoSchema = z
   .object({
+    ...TaskDependencyProjectionSchema.shape,
     id: z.string(),
     path: z.string(),
     version: z.string(),
@@ -49,6 +52,9 @@ export const TaskDtoSchema = z
     order: TaskOrderSchema,
     folderPath: z.array(z.string()),
     folderProblem: z.string().nullable(),
+    prerequisiteIds: z.array(z.string()),
+    startAt: TaskStartAtSchema.nullable(),
+    graphVersion: z.string(),
     origin: TaskOriginSchema,
     execution: TaskExecutionSchema.nullable(),
     mcpAuthorization: TaskMcpAuthorizationSchema.optional(),
@@ -83,6 +89,7 @@ const TaskFields = z.strictObject({
   availableAt: TaskAvailableAtSchema.nullable().optional(),
   folderId: TaskFolderIdSchema.nullable(),
   order: TaskOrderSchema.optional(),
+  startAt: TaskStartAtSchema.nullable().optional(),
   execution: TaskExecutionSchema.nullable(),
 });
 
@@ -92,6 +99,7 @@ export const TaskWritableSchema = TaskFields.extend({
   tags: TaskFields.shape.tags.default([]),
   due: TaskFields.shape.due.default(null),
   folderId: TaskFields.shape.folderId.default(null),
+  prerequisiteIds: TaskPrerequisiteIdsSchema.default([]),
   execution: TaskFields.shape.execution.default(null),
 });
 export type TaskWritable = z.infer<typeof TaskWritableSchema>;

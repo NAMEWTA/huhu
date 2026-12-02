@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DateOnly, IsoTime, dateLike } from "./common.js";
 import { TaskMcpAuthorizationSchema } from "../mcp-routing.js";
 import { TaskFolderIdSchema, TaskOrderSchema } from "../task-folder.js";
+import { TaskPrerequisiteIdsSchema, TaskStartAtSchema } from "../task-dependencies.js";
 import { normalizeTags } from "../tags.js";
 
 export const TASK_SCHEMA_VERSION = 3;
@@ -91,6 +92,8 @@ export const TaskFrontmatterSchema = z
     availableAt: dateLike(z.iso.datetime()).nullable().default(null),
     folderId: TaskFolderIdSchema.nullable().default(null),
     order: TaskOrderSchema.default(0),
+    prerequisiteIds: TaskPrerequisiteIdsSchema.default([]),
+    startAt: dateLike(TaskStartAtSchema).nullable().default(null),
     origin: TaskOriginSchema,
     execution: TaskExecutionSchema.nullable().default(null),
     mcpAuthorization: TaskMcpAuthorizationSchema.nullable().optional(),

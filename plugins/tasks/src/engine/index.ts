@@ -11,6 +11,9 @@ import {
   SystemDeletionResult,
   TaskAttentionSchema,
   TaskCategorySchema,
+  TaskDependencyEditSchema,
+  TaskDependencyEditResultSchema,
+  TaskReachableDependentSchema,
   TaskCommentSchema,
   TaskDispatchKeySchema,
   TaskDispatchSummarySchema,
@@ -57,7 +60,7 @@ export type { TaskFollowUpDispatch, TaskRuleDispatch, TaskScheduleAdmission } fr
 
 /** 其他插件通过 `api.service<TaskQuery>("taskQuery")` 使用。 */
 export interface TaskQuery extends TaskDispatchSummaryQuery {
-  listAll(): TaskDto[];
+  listAll(now?: Date): TaskDto[];
   snapshot(taskId: string): TaskDto;
   agentDispatchBlocker: typeof agentDispatchBlocker;
   resumeEligibility(task: TaskDto, instructions: string, signal: AbortSignal): ReturnType<NonNullable<TaskDispatchExecutor["resumeEligibility"]>>;
@@ -75,6 +78,7 @@ const ListInput = z.strictObject({
 });
 
 const Versioned = Id.extend({ expectedVersion: z.string() });
+const graphVersion = z.string();
 const count = z.int().nonnegative();
 const capacity = z.object({ limit: count.nullable(), occupied: count.nullable() });
 
@@ -92,6 +96,56 @@ export const taskToolDescriptors = {
     defaultExposed: false,
     input: ListInput,
     output: z.array(TaskDtoSchema),
+  }),
+  dependenciesGraph: defineCapabilityDescriptor({
+    name: "tasks.dependencies.graph",
+    plugin: "tasks",
+    title: "读取任务依赖图",
+    description: "读取直接边和图版本。",
+    scope: "read",
+    risk: "normal",
+    exposable: true,
+    defaultExposed: false,
+    input: z.strictObject({}),
+    output: z.strictObject({ graphVersion, edges: z.array(z.tuple([z.string(), z.string()])) }),
+  }),
+  dependenciesReachable: defineCapabilityDescriptor({
+    name: "tasks.dependencies.reachable",
+    plugin: "tasks",
+    title: "查看任务后续",
+    description: "读取可达的未完成后续及其解锁原因。",
+    scope: "read",
+    risk: "normal",
+    exposable: true,
+    defaultExposed: false,
+    input: Id,
+    output: z.strictObject({ graphVersion, dependents: z.array(TaskReachableDependentSchema) }),
+  }),
+  dependenciesAdd: defineCapabilityDescriptor({
+    name: "tasks.dependencies.add",
+    plugin: "tasks",
+    title: "添加任务前置",
+    description: "按图版本添加一条直接前置关系。",
+    scope: "write",
+    risk: "normal",
+    exposable: true,
+    defaultExposed: false,
+    idempotency: "durable",
+    input: TaskDependencyEditSchema,
+    output: TaskDependencyEditResultSchema,
+  }),
+  dependenciesRemove: defineCapabilityDescriptor({
+    name: "tasks.dependencies.remove",
+    plugin: "tasks",
+    title: "移除任务前置",
+    description: "按图版本移除一条直接前置关系。",
+    scope: "write",
+    risk: "normal",
+    exposable: true,
+    defaultExposed: false,
+    idempotency: "durable",
+    input: TaskDependencyEditSchema,
+    output: TaskDependencyEditResultSchema,
   }),
   foldersList: defineCapabilityDescriptor({
     name: "tasks.folders.list",
@@ -462,7 +516,7 @@ export const taskToolDescriptors = {
     scope: "write",
     exposable: true,
     defaultExposed: false,
-    input: Versioned.extend({ status: TaskStatusSchema }),
+    input: Versioned.extend({ status: TaskStatusSchema, confirmEarlyCompletion: z.boolean().optional() }),
     output: TaskDtoSchema,
     title: "变更任务状态",
     description: "按版本流转指定任务的状态。",
@@ -894,6 +948,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     ),
   );
   api.defineCapability(bindCapability(taskToolDescriptors.foldersList, () => svc.folderTree()));
+  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesGraph, () => svc.dependencyGraph()));
+  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesReachable, (_c, i) => svc.reachable(i.id)));
+  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesAdd, (c, i) => svc.editDependency(i, "add", () => c.signal.throwIfAborted())));
+  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesRemove, (c, i) => svc.editDependency(i, "remove", () => c.signal.throwIfAborted())));
   api.defineCapability(
     bindCapability(taskToolDescriptors.foldersCreate, (context, input) => {
       if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied("新建任务分类");
@@ -990,14 +1048,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     }),
   );
   api.defineCapability(
-    bindCapability(taskToolDescriptors.delete, (c, i) =>
-      svc.withTaskWrite(i.id, () => {
-        if (!isWorkbenchCaller(c.caller) && i.expectedVersion === undefined) throw errors.invalidInput("必须提供任务版本");
-        return svc.delete(i.id, systemDeletionOptions(c, taskToolDescriptors.delete.name, i));
-      }),
-    ),
+    bindCapability(taskToolDescriptors.delete, (c, i) => {
+      if (!isWorkbenchCaller(c.caller) && i.expectedVersion === undefined) throw errors.invalidInput("必须提供任务版本");
+      return svc.delete(i.id, systemDeletionOptions(c, taskToolDescriptors.delete.name, i));
+    }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.setStatus, (_c, i) => svc.setStatus(i.id, i.status, i.expectedVersion)));
+  api.defineCapability(bindCapability(taskToolDescriptors.setStatus, (_c, i) => svc.setStatus(i.id, i.status, i.expectedVersion, i.confirmEarlyCompletion)));
   api.defineCapability(
     bindCapability(taskToolDescriptors.commentsAdd, (c, i) => {
       const internal = c.caller.startsWith("plugin:");
@@ -1026,7 +1082,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
 
   // 为 automations 提供进程内服务（modules/tasks.md §6）：冻结的任务快照
   api.provide("taskQuery", {
-    listAll: () => svc.list(),
+    listAll: (now?: Date) => svc.list({}, now),
     summaries: (inputs) => dispatch.summaries(inputs),
     snapshot: (taskId: string) => svc.read(taskId),
     agentDispatchBlocker,

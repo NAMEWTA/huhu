@@ -204,6 +204,10 @@ export function TaskEditor({ task, initial, folders, onClose, onSaved }: { task:
     setFailure(null);
     try {
       const current = await readDraft();
+      if (current.startAt !== (start?.startAt ?? null) && !timeZone.zone) {
+        setFailure("请在工作台时区读取成功后再保存最早可做时间");
+        return;
+      }
       if (current.type === "agent" && current.availableAt && !timeZone.zone) {
         setFailure("请在工作台时区读取成功后再保存最早派遣时间");
         return;
@@ -290,6 +294,18 @@ export function TaskEditor({ task, initial, folders, onClose, onSaved }: { task:
       aside={
         <>
           <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
+          <WorkbenchTimeZoneStatus status={timeZone} />
+          <DateTimeField
+            label="最早可做时间"
+            name="startAt"
+            showLabel
+            field={{ kind: "instant", value: draft.startAt }}
+            timeZone={scheduleZone}
+            disabled={!timeZone.zone || !scheduleZone}
+            onChange={(next) => {
+              if (next.kind === "instant") set("startAt", next.value);
+            }}
+          />
           <div className="hu-field-row">
             <Field label={t.editor.folder} htmlFor={folderFieldId}>
               <Select id={folderFieldId} value={draft.folderId ?? ""} onChange={(event) => set("folderId", event.currentTarget.value || null)} data-testid="task-folder">
@@ -425,7 +441,6 @@ export function TaskEditor({ task, initial, folders, onClose, onSaved }: { task:
                   </Field>
                 </div>
               ) : null}
-              <WorkbenchTimeZoneStatus status={timeZone} />
               <DateTimeField
                 label="最早派遣时间"
                 name="availableAt"

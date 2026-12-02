@@ -2,7 +2,7 @@ import { Command, CommanderError, Option } from "commander";
 import { callCapability, discoverCapabilities, readCallFile, readCapabilityOperation, render } from "./commands/call.js";
 import { downloadSshFile, uploadSshFile } from "./commands/ssh-files.js";
 import { ConnectError, connect, connectCapabilityEndpoint, engineLifecycle, type CapabilityConnection } from "./connect.js";
-import { CapabilityIntentKeySchema, CapabilityOperationLookupSchema, errors, type CapabilityResult } from "@huhu/contracts";
+import { CapabilityIntentKeySchema, CapabilityOperationLookupSchema, errors, TaskCategorySchema, type CapabilityResult } from "@huhu/contracts";
 import { buildGuideFiles, guideManual } from "@huhu/plugin-agent-guide/shared";
 import type { EngineMode } from "@huhu/vault";
 
@@ -210,7 +210,7 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
   shortcut(
     tasks
       .command("list")
-      .option("--category <c>", "all|today|tomorrow|week|ended")
+      .addOption(new Option("--category <c>", "任务范围").choices(TaskCategorySchema.options))
       .option("--status <s>", "open|completed（可用逗号分隔多个）")
       .option("--type <t>", "human|agent")
       .option("--tag <tags>", "标签，逗号分隔，全部匹配")
@@ -243,21 +243,34 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
         : {}),
     }),
   );
-  shortcut(tasks.command("create").requiredOption("--title <t>").option("--due <date>").option("--folder-id <id>", "归入指定分类，默认根目录"), "tasks.create", (o) => ({
-    title: o["title"],
-    ...(o["due"] ? { due: o["due"] } : {}),
-    ...(o["folderId"] ? { folderId: o["folderId"] } : {}),
-  }));
+  shortcut(
+    tasks
+      .command("create")
+      .requiredOption("--title <t>")
+      .option("--due <date>")
+      .option("--folder-id <id>", "归入指定分类，默认根目录")
+      .option("--start-at <instant>", "最早可做时间，含时区偏移")
+      .option("--prerequisite <ids...>", "直接前置任务 ID"),
+    "tasks.create",
+    (o) => ({
+      title: o["title"],
+      ...(o["due"] ? { due: o["due"] } : {}),
+      ...(o["folderId"] ? { folderId: o["folderId"] } : {}),
+      ...(o["startAt"] ? { startAt: o["startAt"] } : {}),
+      ...(o["prerequisite"] ? { prerequisiteIds: o["prerequisite"] } : {}),
+    }),
+  );
   tasks
     .command("status <id> <status>")
     .description("将任务设为 open 或 completed")
+    .option("--confirm-early-completion", "确认提前完成等待中的任务")
     .option("--vault <path>")
     .option("--json")
-    .action(async (id: string, status: string, o: { vault?: string; json?: boolean }) => {
+    .action(async (id: string, status: string, o: { vault?: string; json?: boolean; confirmEarlyCompletion?: boolean }) => {
       try {
         const conn = await connect(o.vault);
         const cur = await callCapability(conn, "tasks.read", { id });
-        const r = cur.ok ? await callCapability(conn, "tasks.setStatus", { id, status, expectedVersion: (cur.data as { version: string }).version }) : cur;
+        const r = cur.ok ? await callCapability(conn, "tasks.setStatus", { id, status, expectedVersion: (cur.data as { version: string }).version, ...(o.confirmEarlyCompletion && { confirmEarlyCompletion: true }) }) : cur;
         const out = render(r, o.json === true);
         io.out(out.out);
         code = out.code;

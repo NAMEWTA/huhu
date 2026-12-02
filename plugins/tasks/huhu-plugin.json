@@ -15,6 +15,10 @@
     "commands": ["tasks.new"],
     "capabilities": [
       "tasks.list",
+      "tasks.dependencies.graph",
+      "tasks.dependencies.reachable",
+      "tasks.dependencies.add",
+      "tasks.dependencies.remove",
       "tasks.folders.list",
       "tasks.folders.create",
       "tasks.folders.update",

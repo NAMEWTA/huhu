@@ -4,6 +4,7 @@ export * from "./events.js";
 export * from "./execution-receipt.js";
 export * from "./task-dispatch.js";
 export * from "./task-folder.js";
+export * from "./task-dependencies.js";
 export * from "./ids.js";
 export * from "./plugin-manifest.js";
 export * from "./kinds/index.js";

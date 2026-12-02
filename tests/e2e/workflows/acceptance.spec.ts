@@ -68,7 +68,7 @@ test("ACC-WB-05 首页“我的任务”勾选：待推进任务数减少，任�
     await page.getByTestId("card-tasks").getByRole("button", { name: "完成任务 首页勾选" }).click();
     await expect(open).toContainText("0");
     await expect(page.getByTestId("card-tasks").getByText("首页勾选")).toHaveCount(0);
-    const list = await call("tasks.list", { category: "ended" });
+    const list = await call("tasks.list", { category: "completed" });
     expect((list.data as { title: string }[]).map((x) => x.title)).toContain("首页勾选");
   } finally {
     await close();
@@ -142,7 +142,7 @@ test("W05-W06 旧看板任务卡保留独立筛选、时区与布局，冲突后
     await complete.click();
     await expect(today.getByText("今天没有待办任务")).toBeVisible();
     await expect(all.getByText("西侧日期任务", { exact: true })).toBeVisible();
-    expect((await call("tasks.list", { category: "ended" })).data).toEqual([expect.objectContaining({ id: eastTask.id, status: "completed" })]);
+    expect((await call("tasks.list", { category: "completed" })).data).toEqual([expect.objectContaining({ id: eastTask.id, status: "completed" })]);
     const savedPath = path.join(vault, ".huhu/home/widgets.json");
     expect(readFileSync(savedPath, "utf8")).toBe(legacyBytes);
 
@@ -418,7 +418,7 @@ test("ACC-TK-11 看板：把卡片拖到“已完成”列等同于改状态为�
     await expect(page.getByTestId("board-open").getByTestId("board-card")).toHaveCount(1);
     await page.getByTestId("board-open").getByTestId("board-card").dragTo(page.getByTestId("board-completed"));
     await expect(page.getByTestId("board-completed").getByTestId("board-card")).toHaveCount(1, { timeout: 10_000 });
-    await expect.poll(async () => ((await call("tasks.list", { category: "ended" })).data as { title: string }[]).map((x) => x.title)).toContain("拖拽任务");
+    await expect.poll(async () => ((await call("tasks.list", { category: "completed" })).data as { title: string }[]).map((x) => x.title)).toContain("拖拽任务");
     // 回执前同一任务不会重复提交，所以等上一次提交结束后再拖回（失败则重试拖拽）
     await expect(async () => {
       await page.getByTestId("board-completed").getByTestId("board-card").dragTo(page.getByTestId("board-open"));

@@ -206,6 +206,37 @@ test("分类创建意图跨 Engine 重启重放，版本、权限与旧字段校
   expect(await call(engine, "tasks.folders.move", { id: child.folder.id, expectedVersion: moved.data.folder.version, parentId: null })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
 });
 
+test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP 入口生效", async () => {
+  const root = tempVault();
+  let engine = await start(root, true);
+  const a = (await call<TaskDto>(engine, "tasks.create", { title: "A" })).data;
+  const b = (await call<TaskDto>(engine, "tasks.create", { title: "B", startAt: "2099-12-02T09:30:00+08:00" })).data;
+  const edges = () => call<{ graphVersion: string; edges: [string, string][] }>(engine, "tasks.dependencies.graph", {});
+  const before = (await edges()).data;
+  const add = (beforeId: string, afterId: string, expectedGraphVersion: string) => call(engine, "tasks.dependencies.add", { beforeId, afterId, expectedGraphVersion });
+  const results = await Promise.all([add(a.id, b.id, before.graphVersion), add(b.id, a.id, before.graphVersion)]);
+  expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+  expect(results.find(({ ok }) => !ok)?.error?.code).toBe("VERSION_CONFLICT");
+  const graph = (await edges()).data;
+  const [beforeId, afterId] = graph.edges[0]!;
+  expect(graph.edges).toHaveLength(1);
+  expect(await call(engine, "tasks.dependencies.reachable", { id: beforeId })).toMatchObject({ ok: true, data: { graphVersion: graph.graphVersion, dependents: [{ id: afterId }] } });
+  expect(await add(afterId, beforeId, graph.graphVersion)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", details: { cycle: [afterId, beforeId, afterId] } } });
+  expect(await add(beforeId, afterId, graph.graphVersion)).toMatchObject({ ok: true, data: { changed: false, graphVersion: graph.graphVersion } });
+  expect(await call(engine, "tasks.dependencies.remove", { beforeId: afterId, afterId: beforeId, expectedGraphVersion: graph.graphVersion })).toMatchObject({ ok: true, data: { changed: false, graphVersion: graph.graphVersion } });
+  const waiting = (await call<TaskDto>(engine, "tasks.read", { id: afterId })).data;
+  expect(waiting).toMatchObject({ readiness: "waiting", inputRevision: 1, prerequisiteIds: [beforeId] });
+  const status = { id: afterId, status: "completed", expectedVersion: waiting.version };
+  expect(await call(engine, "tasks.setStatus", status)).toMatchObject({ ok: false, error: { details: { reason: "early_completion_required" } } });
+  expect(await call(engine, "tasks.setStatus", { ...status, confirmEarlyCompletion: true })).toMatchObject({ ok: true, data: { readiness: "completed", inputRevision: 1 } });
+  expect(await call(engine, "tasks.read", { id: beforeId })).toMatchObject({ ok: true, data: { status: "open" } });
+  expect(await call(engine, "tasks.create", { title: "时区缺失", startAt: "2026-12-02T09:30:00" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  await stop(engine);
+  engine = await start(root, false, true);
+  expect((await edges()).data).toEqual(graph);
+  expect(await call(engine, "tasks.dependencies.remove", { beforeId, afterId, expectedGraphVersion: graph.graphVersion })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+});
+
 test("旧 inputHash 不能覆盖读取后从 Markdown 修改的可写字段", { timeout: 30_000 }, async () => {
   const engine = await start(tempVault(), true);
   const { data: task } = await call<TaskDto>(engine, "tasks.create", { title: "原始标题", body: "原正文" });

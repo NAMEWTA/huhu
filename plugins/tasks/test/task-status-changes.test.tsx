@@ -40,6 +40,18 @@ const task: TaskDto = {
   order: 0,
   folderPath: [],
   folderProblem: null,
+  prerequisiteIds: [],
+  startAt: null,
+  graphVersion: "graph-v1",
+  dependentIds: [],
+  readiness: "ready",
+  waitingReasons: [],
+  dependencyProblems: [],
+  effectiveDue: null,
+  effectiveDueSourceId: null,
+  unlocksCount: 0,
+  chainProgress: null,
+  nextGroup: "none",
   origin: { kind: "desktop" },
   execution: null,
   inputRevision: 1,
@@ -101,6 +113,24 @@ test("窗口内撤销保持 Agent 原状态和服务端版本", async () => {
   });
   expect(fixture.engine.call).not.toHaveBeenCalled();
   expect(fixture.feedback).toHaveBeenLastCalledWith("已撤销完成", "info", expect.objectContaining({ action: null }));
+});
+
+test("等待项先确认，取消不写入，确认后沿用撤销窗口并提交明确标志", async () => {
+  const waiting: TaskDto = { ...task, readiness: "waiting", waitingReasons: ["等待前置"] };
+  await act(async () => current.changeStatus(waiting, "completed", true));
+  expect(current.earlyCompletion).toBe(waiting);
+  expect(current.changes.size).toBe(0);
+  await act(async () => current.cancelEarlyCompletion());
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await act(async () => current.changeStatus(waiting, "completed", true));
+  fixture.engine.call.mockResolvedValueOnce({ ...waiting, status: "completed" });
+  await act(async () => current.confirmEarlyCompletion());
+  expect(current.earlyCompletion).toBeNull();
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5_000);
+  });
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.setStatus", { id: waiting.id, status: "completed", expectedVersion: waiting.version, confirmEarlyCompletion: true }, { write: true });
 });
 
 test("写入失败移除预览，不覆盖查询里的任务，并报错后重新读取", async () => {

@@ -200,4 +200,14 @@ describe("审计回归", () => {
     const v1 = "---\nhuhu: {kind: task, id: task-1, schema: 1}\ntitle: 旧\ncompleted: false\n---\n正文\n";
     expect(() => guardRestoredContent("Tasks/t--task-1.md", v1, "")).toThrow(/schema 3/);
   });
+  test("恢复任务历史保留当前依赖和开始时间，新恢复的文件不写入历史边", async () => {
+    const { guardRestoredContent } = await import("../src/engine/index.js");
+    const task = (before: string, start: string) => `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: t\nstatus: open\nprerequisiteIds: [${before}]\nstartAt: ${start}\n---\n`;
+    const history = task("task-old", "2026-11-10T00:00:00Z");
+    const restored = guardRestoredContent("Tasks/t--task-1.md", history, task("task-current", "2026-11-11T00:00:00Z"));
+    expect(restored).toContain("task-current");
+    expect(restored).toContain("2026-11-11T00:00:00Z");
+    expect(restored).not.toContain("task-old");
+    expect(guardRestoredContent("tasks/t--task-1.md", history)).not.toContain("task-old");
+  });
 });

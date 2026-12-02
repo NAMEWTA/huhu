@@ -77,7 +77,9 @@ metadata:
 
 \`huhu notes list --json\`
 
-\`huhu tasks list --status open --json\`
+\`huhu tasks list --category next --json\` 列出当前可做项及其有效截止。其它范围为 \`all\`、\`today\`（自身截止是今天）和 \`completed\`。
+
+创建时可用 \`--prerequisite <id>\` 和 \`--start-at <instant>\`。关系通过 \`tasks.dependencies.graph\` 取图版本，再调用 \`tasks.dependencies.add\` 或 \`tasks.dependencies.remove\`，参数为 \`beforeId\`、\`afterId\`、\`expectedGraphVersion\`。等待中的任务需用户明确同意后才可提前完成。
 
 有权限时用 \`huhu call tasks.folders.list --input-json '{}' --json\` 获取分类 ID。
 查询时可用 \`--folder-id <id>\` 选择分类，加 \`--include-descendants\` 纳入子分类。用 \`--root\` 只看根目录。

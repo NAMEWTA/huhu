@@ -10,6 +10,7 @@ export interface TaskDraft {
   tags: string[];
   due: string | null;
   availableAt: string | null;
+  startAt: string | null;
   folderId: string | null;
   spaceId: string | null;
   provider: string | null;
@@ -26,6 +27,7 @@ export const emptyDraft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
   tags: [],
   due: null,
   availableAt: null,
+  startAt: null,
   folderId: null,
   spaceId: null,
   provider: null,
@@ -44,6 +46,7 @@ export function draftFromTask(t: TaskDto): TaskDraft {
     tags: t.tags,
     due: t.due,
     availableAt: t.availableAt ?? null,
+    startAt: t.startAt,
     folderId: t.folderId,
     spaceId: t.execution?.spaceId ?? null,
     provider: t.execution?.provider ?? null,
@@ -78,6 +81,7 @@ export function draftToWritable(d: TaskDraft) {
     tags: normalizeTags(d.tags),
     due: d.due,
     availableAt: d.availableAt,
+    startAt: d.startAt,
     folderId: d.folderId,
     execution: hasExecution ? { spaceId: d.spaceId, provider: d.provider, model: d.model, effort: d.effort, fast: d.fast, ...(d.target && { target: d.target }) } : null,
   };

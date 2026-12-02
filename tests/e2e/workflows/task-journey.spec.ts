@@ -1788,3 +1788,49 @@ test("受控 Task 经公开入口使用 SSH 和账本，撤权后原运行仍可
     done.resolve();
   }
 });
+
+test("前置解锁、有效截止与循环拒绝", async () => {
+  const { page, close } = await openApp();
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    const call = caller(page);
+    await call("settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    const due = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format();
+    const first = await call<{ folder: { id: string } }>("tasks.folders.create", { parentId: null, name: "准备" });
+    const second = await call<{ folder: { id: string } }>("tasks.folders.create", { parentId: null, name: "交付" });
+    const a = await call<TaskDto>("tasks.create", { title: "核对首页文案", folderId: first.folder.id });
+    const b = await call<TaskDto>("tasks.create", { title: "生成首页预览", due, folderId: second.folder.id });
+    const read = (id: string) => call<TaskDto>("tasks.read", { id });
+    const next = () => call<TaskDto[]>("tasks.list", { category: "next" });
+    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+    const row = (id: string) => page.getByTestId("task-list").locator(`[data-task-id="${id}"]`);
+    await row(b.id).getByRole("button", { name: "打开任务 生成首页预览" }).click();
+    const panel = page.getByTestId("task-dependencies");
+    await panel.getByLabel("选择前置任务").selectOption(a.id);
+    await panel.getByRole("button", { name: "添加前置" }).click();
+    await expect(page.getByTestId("task-readiness-reasons")).toContainText("等待前置「核对首页文案」");
+    await page.getByRole("button", { name: "关闭任务详情" }).click();
+
+    const graph = await call<{ graphVersion: string; edges: [string, string][] }>("tasks.dependencies.graph");
+    expect(graph.edges).toEqual([[a.id, b.id]]);
+    await expect(call("tasks.dependencies.add", { beforeId: b.id, afterId: a.id, expectedGraphVersion: graph.graphVersion })).rejects.toThrow("任务依赖不能成环");
+    const list = page.getByRole("navigation", { name: "任务筛选" });
+    await list.getByRole("button", { name: /接下来/ }).click();
+    await expect(row(b.id)).toHaveCount(0);
+    await expect(row(a.id)).toContainText(`后续 ${due}`);
+    await expect(row(a.id)).toContainText("解锁 1 项");
+    expect(await next()).toMatchObject([{ id: a.id, due: null, effectiveDue: due, effectiveDueSourceId: b.id, nextGroup: "today" }]);
+
+    await row(a.id).getByTestId("task-status").click();
+    await expect.poll(async () => (await read(a.id)).status, { timeout: 10_000 }).toBe("completed");
+    await expect(row(b.id)).toBeVisible();
+    expect(await next()).toMatchObject([{ id: b.id, readiness: "ready" }]);
+    const completed = await read(a.id);
+    await call("tasks.setStatus", { id: a.id, status: "open", expectedVersion: completed.version });
+    await expect(row(b.id)).toHaveCount(0);
+    await expect(row(a.id)).toContainText("解锁 1 项");
+    expect((await read(b.id)).inputRevision).toBe(b.inputRevision);
+  } finally {
+    await close();
+  }
+});
