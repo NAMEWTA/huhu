@@ -4,7 +4,7 @@ import { AgentInputSchema, AutomationRuleFrontmatterSchema, errors, HuhuError, i
 import { filesystemIdentity, machineId, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import type { TaskRuleDispatch } from "@huhu/contracts";
-import { isTaskScanRule, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsService, type TaskScanRule } from "./service.js";
+import { isTaskScanRule, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsService, type TaskScanRule, type TaskScanSelection } from "./service.js";
 
 const dir = "automations/task-scan-occurrences";
 export const TaskScanOccurrenceId = z.string().regex(/^(occ-[a-f0-9]{64}|inv-[a-f0-9-]{36}|inv-(?:ext|wb)-[a-f0-9]{64})$/);
@@ -48,7 +48,6 @@ type Stored = { occurrence: Occurrence; version: string };
 type Acceptance = Awaited<ReturnType<TaskRuleDispatch["acceptRule"]>>;
 type ManualIntent = { ruleId: string; expectedVersion: string; intentId: string };
 type ScanTrigger = { ruleId: string; at: string | null; assertCurrent?: () => void };
-type ScanTargetEvidence = Awaited<ReturnType<AutomationsService["prepareTaskScanTargets"]>>;
 
 function digest(parts: readonly string[]): string {
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
@@ -87,7 +86,7 @@ export class TaskScanOccurrences {
   constructor(
     private readonly files: VaultFiles,
     private readonly vaultId: string,
-    private readonly rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "withTaskGraph" | "prepareTaskScanTargets" | "classifyTaskScan" | "refreshTaskScanTargets" | "templateIssue">,
+    private readonly rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "withTaskScanSelection" | "refreshTaskScanTargets" | "templateIssue">,
     private readonly taskDispatch: () => TaskRuleDispatch | undefined,
     private readonly now: () => Date,
     private readonly onChanged?: (activation: ActivationRecord) => void,
@@ -144,23 +143,29 @@ export class TaskScanOccurrences {
       this.intentRule(input, kind);
       await this.rules.refreshTaskScanTargets();
       const initial = this.intentRule(input, kind);
-      const evidence = isTaskScanRule(initial) ? await this.rules.prepareTaskScanTargets(initial, this.now(), signal) : undefined;
-      await this.rules.withRuleConfiguration(async () => {
-        authorize();
-        signal.throwIfAborted();
-        const existing = this.load(id);
-        if (existing) return checkReceipt(existing);
-        const rule = this.intentRule(input, kind);
-        const commit = (row: Occurrence) =>
-          this.persist(row, null, () => {
-            signal.throwIfAborted();
-            authorize();
-            this.intentRule(input, kind);
-          });
-        const { occurrence: row } =
-          evidence && isTaskScanRule(rule) ? await this.rules.withTaskGraph(() => commit(this.freeze(id, rule, null, this.now(), owner, evidence, signal))) : await commit(this.freezeTemplate(id, rule, null, this.now(), owner));
-        this.onChanged?.(this.activation(row));
-      });
+      const stored = await this.freezeCurrent(
+        id,
+        initial,
+        null,
+        owner,
+        () => {
+          authorize();
+          signal.throwIfAborted();
+          const existing = this.load(id);
+          if (existing) {
+            checkReceipt(existing);
+            return false;
+          }
+          this.intentRule(input, kind);
+          return true;
+        },
+        () => {
+          signal.throwIfAborted();
+          authorize();
+          this.intentRule(input, kind);
+        },
+      );
+      if (stored) this.onChanged?.(this.activation(stored.occurrence));
     }
     // The durable occurrence owns completion even if the request is interrupted.
     const occurrence = await this.run(id);
@@ -361,19 +366,22 @@ export class TaskScanOccurrences {
       };
       const initial = currentRule();
       if (!initial) return null;
-      const evidence = isTaskScanRule(initial) ? await this.rules.prepareTaskScanTargets(initial, this.now(), signal) : undefined;
-      stored = await this.rules.withRuleConfiguration(async () => {
-        const rule = currentRule();
-        if (!rule) return null;
-        if (rule.version !== initial.version) throw errors.versionConflict(rule.version);
-        const commit = (occurrence: Occurrence) =>
-          this.persist(occurrence, null, () => {
-            const latest = currentRule();
-            if (latest?.version !== rule.version) throw errors.versionConflict(latest?.version ?? "");
-          });
-        if (evidence && isTaskScanRule(rule)) return this.rules.withTaskGraph(() => commit(this.freeze(id, rule, trigger.at, this.now(), this.owner!, evidence, signal)));
-        return commit(this.freezeTemplate(id, rule, trigger.at, this.now(), this.owner!));
-      });
+      stored = await this.freezeCurrent(
+        id,
+        initial,
+        trigger.at,
+        this.owner!,
+        () => {
+          const current = currentRule();
+          if (!current) return false;
+          if (current.version !== initial.version) throw errors.versionConflict(current.version);
+          return true;
+        },
+        () => {
+          const latest = currentRule();
+          if (latest?.version !== initial.version) throw errors.versionConflict(latest?.version ?? "");
+        },
+      );
       if (!stored) return null;
       this.onChanged?.(this.activation(stored.occurrence));
     }
@@ -405,9 +413,17 @@ export class TaskScanOccurrences {
     return completed;
   }
 
-  private freeze(id: string, rule: TaskScanRule, at: string | null, now: Date, owner: string, evidence: ScanTargetEvidence, signal: AbortSignal): Occurrence {
+  private freezeCurrent(id: string, rule: ReturnType<AutomationsService["rule"]>, at: string | null, owner: string, current: () => boolean, beforeCommit: () => void): Promise<Stored | null> {
+    const commit = (row: Occurrence) => this.persist(row, null, beforeCommit);
+    if (!isTaskScanRule(rule)) return this.rules.withRuleConfiguration(() => (current() ? commit(this.freezeTemplate(id, rule, at, this.now(), owner)) : null));
+    return this.rules.withTaskScanSelection<Stored | null>(rule, (selection, now) => commit(this.freeze(id, rule, at, now, owner, selection)), {
+      signal: this.shutdown.signal,
+      guard: { current, skipped: null },
+    });
+  }
+
+  private freeze(id: string, rule: TaskScanRule, at: string | null, now: Date, owner: string, { tasksDisabled, candidates, skipped }: TaskScanSelection): Occurrence {
     if (rule.body.length > TASK_SCAN_INSTRUCTIONS_LIMIT) throw errors.invalidInput("扫描补充指令不能超过 20000 字符");
-    const { tasksDisabled, candidates, skipped } = this.rules.classifyTaskScan(rule, now, evidence, signal);
     const identity = (task: (typeof candidates)[number]["task"]) => ({
       taskId: task.id,
       title: task.title,

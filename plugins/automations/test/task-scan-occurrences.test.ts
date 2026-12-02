@@ -1076,6 +1076,36 @@ test("扫描预览、发生冻结和首次受理复核已有会话与原生历�
   expect(fixture.dispatch).not.toHaveBeenCalled();
 });
 
+function liveScanTarget(space: { id: string; revision: number }, sessionId: string): Awaited<ReturnType<AgentDispatch["targets"]>>[number] {
+  const available = { state: "available" } as const;
+  const unsupported = { state: "unsupported", reason: "fixture" } as const;
+  return {
+    mode: "existing",
+    sessionId,
+    provider: "codex",
+    spaceId: space.id,
+    spaceRevision: space.revision,
+    configurationId: null,
+    binding: { machineId: machineId(), sessionId, coreId: "test-core", coreAddress: "t1", processGeneration: "test-generation", provider: "codex", nativeSessionId: `thread-${sessionId}` },
+    available: true,
+    reason: null,
+    profile: "read-only",
+    capabilities: {
+      interactive: available,
+      dispatch: available,
+      liveSession: available,
+      coldResume: unsupported,
+      structuredReply: unsupported,
+      structuredResult: unsupported,
+      stop: unsupported,
+      workspaceRead: unsupported,
+      workspaceWrite: unsupported,
+      command: unsupported,
+      mcp: unsupported,
+    },
+  };
+}
+
 test.each(["preview", "freeze", "accept", "retry", "rule-revoked"] as const)("慢会话预检允许并发写入并复核最新配置（%s）", async (phase) => {
   const { engine, scans } = await start();
   const rule = await createRule(engine, "慢目标扫描");
@@ -1088,39 +1118,13 @@ test.each(["preview", "freeze", "accept", "retry", "rule-revoked"] as const)("�
   const started = deferred<void>();
   const release = deferred<void>();
   const gateOnProbe = phase === "retry" || phase === "rule-revoked" ? 2 : 1;
-  const available = { state: "available" } as const;
-  const unsupported = { state: "unsupported", reason: "fixture" } as const;
+  const live = liveScanTarget(space!, target.sessionId);
   const targets = vi.spyOn(AgentDispatch.prototype, "targets").mockImplementation(async () => {
     if (targets.mock.calls.length === gateOnProbe) {
       started.resolve();
       await release.promise;
     }
-    return [
-      {
-        ...target,
-        provider: "codex",
-        spaceId: space!.id,
-        spaceRevision: space!.revision,
-        configurationId: null,
-        binding: { machineId: machineId(), sessionId: target.sessionId, coreId: "test-core", coreAddress: "t1", processGeneration: "test-generation", provider: "codex", nativeSessionId: "thread-existing" },
-        available: true,
-        reason: null,
-        profile: "read-only",
-        capabilities: {
-          interactive: available,
-          dispatch: available,
-          liveSession: available,
-          coldResume: unsupported,
-          structuredReply: unsupported,
-          structuredResult: unsupported,
-          stop: unsupported,
-          workspaceRead: unsupported,
-          workspaceWrite: unsupported,
-          command: unsupported,
-          mcp: unsupported,
-        },
-      },
-    ];
+    return [live];
   });
   const dispatchInput = { taskId: task.id, dispatchId: randomUUID(), expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash };
   if (phase === "retry") {
@@ -1174,6 +1178,102 @@ test.each(["preview", "freeze", "accept", "retry", "rule-revoked"] as const)("�
     release.resolve();
     await Promise.allSettled([result, mutation]);
   }
+});
+
+test("扫描为预检期间完成前置的新候选补证后再冻结", async () => {
+  const { engine, scans } = await start();
+  const rule = await createRule(engine, "补查新候选");
+  const [space] = await invoke<{ id: string; revision: number }[]>(engine, "homecli.workspaces.local.list", {});
+  const prerequisite = await invoke<TaskDto>(engine, "tasks.create", { title: "前置任务" });
+  const create = (title: string, sessionId: string, prerequisiteIds: string[] = []) =>
+    invoke<TaskDto>(engine, "tasks.create", { title, body: title, type: "agent", tags: ["match"], prerequisiteIds, execution: { spaceId: space!.id, provider: null, target: { mode: "existing", sessionId } } });
+  const first = await create("起初可派", "first-session");
+  const late = await create("前置完成后可派", "late-session", [prerequisite.id]);
+  const other = await create("同工作区的新候选", "other-session", [prerequisite.id]);
+  const unrelated = await invoke<TaskDto>(engine, "tasks.create", { title: "补证期间可写的任务" });
+  const started = deferred<void>();
+  const release = deferred<void>();
+  const supplementStarted = deferred<void>();
+  const supplementRelease = deferred<void>();
+  const beforeAccept = deferred<void>();
+  const acceptRelease = deferred<void>();
+  const accept = fixture.accept.getMockImplementation()!;
+  fixture.accept.mockImplementationOnce(async (...args) => {
+    beforeAccept.resolve();
+    await acceptRelease.promise;
+    return accept(...args);
+  });
+  const firstTarget = liveScanTarget(space!, "first-session");
+  const lateTargets = [liveScanTarget(space!, "late-session"), liveScanTarget(space!, "other-session")];
+  const targets = vi
+    .spyOn(AgentDispatch.prototype, "targets")
+    .mockResolvedValue([firstTarget, ...lateTargets])
+    .mockImplementationOnce(async () => {
+      started.resolve();
+      await release.promise;
+      return [firstTarget];
+    })
+    .mockImplementationOnce(async () => {
+      supplementStarted.resolve();
+      await supplementRelease.promise;
+      return lateTargets;
+    });
+  const result = scans.invoke(rule.id);
+  let mutation: Promise<unknown> | undefined;
+  try {
+    await started.promise;
+    await invoke(engine, "tasks.setStatus", { id: prerequisite.id, expectedVersion: prerequisite.version, status: "completed" });
+    release.resolve();
+    await Promise.race([supplementStarted.promise, beforeAccept.promise, result]);
+    expect(scans.list()).toEqual([]);
+    let written = false;
+    mutation = (async () => {
+      await invoke(engine, "tasks.setStatus", { id: unrelated.id, expectedVersion: unrelated.version, status: "completed" });
+      await createRule(engine, "补证期间可写的规则");
+      written = true;
+    })();
+    await vi.waitFor(() => expect(written).toBe(true));
+    supplementRelease.resolve();
+    await Promise.race([beforeAccept.promise, result]);
+    expect(scans.list()[0]?.items).toEqual(expect.arrayContaining([first, late, other].map(({ id }) => expect.objectContaining({ taskId: id, state: "pending" }))));
+    expect(targets).toHaveBeenCalledTimes(2);
+  } finally {
+    release.resolve();
+    supplementRelease.resolve();
+    acceptRelease.resolve();
+    await Promise.allSettled([result, mutation]);
+  }
+  await result;
+});
+
+test("目标预检达到轮数上限时区分未核实候选与不可用目标", async () => {
+  const { engine } = await start();
+  const rule = await createRule(engine, "限制目标补查次数");
+  const [space] = await invoke<{ id: string; revision: number }[]>(engine, "homecli.workspaces.local.list", {});
+  const sessionId = "live-session";
+  const live = liveScanTarget(space!, sessionId);
+  const tasks: TaskDto[] = [];
+  for (const minute of [0, 1, 2, 3]) {
+    tasks.push(
+      await invoke<TaskDto>(engine, "tasks.create", {
+        title: `第 ${minute} 分钟可派`,
+        body: "已有会话中的任务",
+        type: "agent",
+        tags: ["match"],
+        availableAt: at(`01:0${minute}:00`).toISOString(),
+        execution: { spaceId: space!.id, provider: null, target: { mode: "existing", sessionId } },
+      }),
+    );
+  }
+  const targets = vi.spyOn(AgentDispatch.prototype, "targets").mockImplementation(async () => {
+    fixture.now = at(`01:0${targets.mock.calls.length}:00`);
+    return [live];
+  });
+  expect(await invoke(engine, "automations.preview", { id: rule.id, expectedVersion: rule.version })).toMatchObject({
+    candidates: tasks.slice(0, 3).map(({ id }) => ({ taskId: id })),
+    skipped: [{ taskId: tasks[3]!.id, reason: "target-preflight-incomplete" }],
+  });
+  expect(targets).toHaveBeenCalledTimes(3);
 });
 
 test("tasks.list 接下来与真实扫描预览共用前置、开始时间和损坏文件的判定", async () => {

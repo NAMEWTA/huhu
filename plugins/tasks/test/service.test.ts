@@ -544,7 +544,14 @@ describe("TasksService（schema 3）", () => {
     expect(trash).toHaveBeenCalledTimes(1);
   });
 
-  test.each(["重新确认", "外部编辑", "清边后记录写入中断"])("分类删除清边后重新取得永久确认（%s）", async (scenario) => {
+  test.each([
+    ["folder", "重新确认"],
+    ["folder", "外部编辑"],
+    ["folder", "清边后记录写入中断"],
+    ["batch", "重新确认"],
+    ["batch", "外部编辑"],
+    ["batch", "清边后记录写入中断"],
+  ])("%s 删除清边后重新取得永久确认（%s）", async (kind, scenario) => {
     const trash = vi.fn(async (file: string) => {
       if (path.basename(file).startsWith("B")) return false;
       renameSync(file, `${file}.trashed`);
@@ -556,8 +563,8 @@ describe("TasksService（schema 3）", () => {
     const b = await svc.create(w({ title: "B", folderId: folder.id, prerequisiteIds: [a.id] }), desktop);
     const preview = svc.removal.preview(folder.id);
     const options = { owner: "desktop" };
-    const removeFolder = () =>
-      svc.removal.folder({ folderId: folder.id, expectedTreeVersion: preview.treeVersion, expectedGraphVersion: preview.graphVersion, tasks: preview.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })) }, options);
+    const selection = { expectedGraphVersion: preview.graphVersion, tasks: [a, b].map(({ id, version }) => ({ id, expectedVersion: version })) };
+    const remove = () => (kind === "folder" ? svc.removal.folder({ ...selection, folderId: folder.id, expectedTreeVersion: preview.treeVersion }, options) : svc.removal.batch(selection, options));
     let partial;
     if (scenario === "清边后记录写入中断") {
       const write = deps.files.write.bind(deps.files);
@@ -566,14 +573,15 @@ describe("TasksService（schema 3）", () => {
         return write(file, bytes, options);
       });
       try {
-        await expect(removeFolder()).rejects.toThrow("清边记录写入中断");
+        await expect(remove()).rejects.toThrow("清边记录写入中断");
       } finally {
         fault.mockRestore();
       }
       [partial] = new TasksService(deps).removal.list(options.owner);
       expect(partial?.state).toBe("needs_attention");
-    } else partial = await removeFolder();
+    } else partial = await remove();
     if (!partial) throw new Error("需要删除记录");
+    expect(partial.items.find(({ id }) => id === a.id)?.result).toMatchObject({ status: "removed", disposition: "trash" });
     const old = partial.items.find(({ id }) => id === b.id)!.result;
     if (old.status !== "confirm-permanent") throw new Error("需要确认");
     expect(svc.read(b.id).prerequisiteIds).toEqual([]);
@@ -597,7 +605,9 @@ describe("TasksService（schema 3）", () => {
       const renewed = (await resume(restarted, fresh)).items.find(({ id }) => id === b.id)!.result;
       if (renewed.status !== "confirm-permanent") throw new Error("重启后需要重新确认");
       expect(renewed.revision).toBe(fresh.revision);
-      expect(await resume(restarted, renewed)).toMatchObject({ operationId, state: "complete", foldersRemoved: [folder.id] });
+      const finished = await resume(restarted, renewed);
+      expect(finished).toMatchObject({ operationId, state: "complete", foldersRemoved: kind === "folder" ? [folder.id] : [] });
+      expect(finished.items.find(({ id }) => id === b.id)?.result).toMatchObject({ status: "removed", disposition: "deleted" });
     }
   });
 

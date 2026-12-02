@@ -15,13 +15,14 @@ import {
   type TaskDto,
   type TaskTargetEligibility,
   type TaskTargetPreflight,
+  type TaskTargetRequest,
 } from "@huhu/contracts";
 import { ModuleCredentials } from "@huhu/kernel";
 import { VaultFiles, type Entity, type SemanticRepository } from "@huhu/vault";
 import { z } from "zod";
 import { nextRuns, validateSchedule } from "../shared/cron.js";
 import { dispatchWindow } from "./dispatch-window.js";
-import { classify, type ScanFilter, type SnapshotTask } from "./scan.js";
+import { classify, type Candidate, type ScanFilter, type Skipped, type SnapshotTask } from "./scan.js";
 
 /** 两个目录是否是同一个目录（macOS 上临时目录 /var 是 /private/var 的符号链接，Windows 上大小写不敏感）：优先比 realpath。 */
 export function sameDir(a: string, b: string): boolean {
@@ -139,10 +140,19 @@ export type TaskScanRule = {
   data: Omit<RuleData, "action"> & { action: { kind: "agent"; input: TaskScanInput } };
 };
 type TaskScanSource = { body: string; data: Pick<TaskScanRule["data"], "action"> };
-type ScanTargetEvidence = {
-  query: TaskQueryLike | undefined;
-  byTask: Map<string, { inputRevision: number; inputHash: string; workspaceRevision: number | undefined; result: TaskTargetEligibility }>;
+type ScanTask = SnapshotTask & { version: string };
+export type TaskScanSelection = { tasksDisabled: boolean; candidates: Candidate<ScanTask>[]; skipped: Skipped<ScanTask>[] };
+type ScanTargetProbe = {
+  task: Pick<ScanTask, "id" | "inputRevision" | "inputHash">;
+  request: TaskTargetRequest;
+  workspaceRevision: number | undefined;
 };
+type ScanTargetEvidence = Omit<ScanTargetProbe, "request"> & {
+  query: TaskQueryLike | undefined;
+  result: TaskTargetEligibility;
+};
+type TaskScanRound<T> = { value: T } | { query: TaskQueryLike | undefined; pending: ScanTargetProbe[] };
+const maxTaskScanProbeRounds = 3;
 
 export function isTaskScanRule(rule: { data: RuleData }): rule is TaskScanRule {
   return rule.data.action.kind === "agent" && rule.data.action.input.source === "tasks";
@@ -332,8 +342,7 @@ export class AutomationsService {
     if (action?.kind !== "agent" || action.input.source !== "tasks") return { at, next, tasksDisabled: false, candidates: [], skipped: [] };
     const input = action.input;
     const rule: TaskScanSource = { data: { action: { kind: "agent", input } }, body };
-    const evidence = await this.prepareTaskScanTargets(rule, now, signal, zone);
-    const { tasksDisabled, candidates, skipped } = await this.withTaskGraph(async () => this.classifyTaskScan(rule, this.d.now(), evidence, signal, zone));
+    const { tasksDisabled, candidates, skipped } = await this.withTaskScanSelection(rule, (selection) => selection, { signal, zone });
     return {
       at,
       next,
@@ -343,7 +352,7 @@ export class AutomationsService {
     };
   }
 
-  withTaskGraph<T>(read: () => Promise<T>): Promise<T> {
+  private withTaskGraph<T>(read: () => Promise<T>): Promise<T> {
     return this.d.taskQuery()?.withGraph?.(read) ?? read();
   }
 
@@ -362,39 +371,46 @@ export class AutomationsService {
     return { query, byId, ...classified };
   }
 
-  async prepareTaskScanTargets(rule: TaskScanSource, now: Date, callerSignal?: AbortSignal, zone = this.d.zone()): Promise<ScanTargetEvidence> {
+  /** Probe outside both locks. Only the final classification may freeze an occurrence. */
+  async withTaskScanSelection<T>(
+    rule: TaskScanSource,
+    finish: (selection: TaskScanSelection, now: Date) => T | Promise<T>,
+    { signal: callerSignal, zone, guard }: { signal?: AbortSignal | undefined; zone?: string; guard?: { current(): boolean; skipped: T } } = {},
+  ): Promise<T> {
     const signal = callerSignal ? AbortSignal.any([this.abort.signal, callerSignal]) : this.abort.signal;
-    signal.throwIfAborted();
-    const { query, byId, candidates } = this.taskScanSnapshot(rule, now, zone);
-    const pending = candidates.flatMap(({ task }) => {
-      if (!task.execution?.target) return [];
-      const current = byId.get(task.id)!;
-      const { execution, body } = current;
-      if (!execution?.spaceId) return [];
-      return [{ task, request: { execution, body, instructions: rule.body }, workspaceRevision: query?.workspaceRevision?.(execution.spaceId) }];
-    });
-    const results = pending.length
-      ? await query?.targetEligibility?.(
-          pending.map(({ request }) => request),
-          signal,
-        )
-      : undefined;
-    signal.throwIfAborted();
-    const byTask: ScanTargetEvidence["byTask"] = new Map(
-      pending.map(({ task: { id, inputRevision, inputHash }, workspaceRevision }, index) => [id, { inputRevision, inputHash, workspaceRevision, result: results?.[index] ?? { state: "unsupported" } }]),
-    );
-    return { query, byTask };
+    const evidence = new Map<string, ScanTargetEvidence>();
+    for (let round = 0; ; round++) {
+      signal.throwIfAborted();
+      const select = () =>
+        this.withTaskGraph<TaskScanRound<T>>(async () => {
+          signal.throwIfAborted();
+          const now = this.d.now();
+          const { query, pending, selection } = this.classifyTaskScan(rule, now, zone ?? this.d.zone(), evidence);
+          if (pending.length && round < maxTaskScanProbeRounds) return { query, pending };
+          return { value: await finish(selection, now) };
+        });
+      const outcome = guard ? await this.withRuleConfiguration(() => (guard.current() ? select() : { value: guard.skipped })) : await select();
+      if ("value" in outcome) return outcome.value;
+      const { query, pending } = outcome;
+      signal.throwIfAborted();
+      const results = await query?.targetEligibility?.(
+        pending.map(({ request }) => request),
+        signal,
+      );
+      for (const [index, { task, workspaceRevision }] of pending.entries()) {
+        evidence.set(task.id, { task, workspaceRevision, query, result: results?.[index] ?? { state: "unsupported" } });
+      }
+    }
   }
 
-  classifyTaskScan(rule: TaskScanSource, now: Date, evidence: ScanTargetEvidence, callerSignal?: AbortSignal, zone = this.d.zone()) {
-    callerSignal?.throwIfAborted();
-    this.abort.signal.throwIfAborted();
-    const { query, candidates, skipped } = this.taskScanSnapshot(rule, now, zone);
+  private classifyTaskScan(rule: TaskScanSource, now: Date, zone: string, evidence: ReadonlyMap<string, ScanTargetEvidence>) {
+    const { query, byId, candidates, skipped } = this.taskScanSnapshot(rule, now, zone);
     const eligible: typeof candidates = [];
+    const pending: ScanTargetProbe[] = [];
     for (const candidate of candidates) {
       const { task } = candidate;
       const mode = task.execution?.target;
-      const proof = evidence.byTask.get(task.id);
+      const proof = evidence.get(task.id);
       if (!mode) {
         if (proof) skipped.push({ task, reason: "task-blocked", detail: "任务输入或执行目标已变化，请重新预览" });
         else eligible.push(candidate);
@@ -402,14 +418,20 @@ export class AutomationsService {
       }
       const spaceId = task.execution?.spaceId;
       const workspaceRevision = spaceId ? query?.workspaceRevision?.(spaceId) : undefined;
+      if (!proof) {
+        const { execution, body } = byId.get(task.id)!;
+        pending.push({ task, request: { execution: execution!, body, instructions: rule.body }, workspaceRevision });
+        skipped.push({ task, reason: "target-preflight-incomplete", detail: "候选持续变化，未能在本轮扫描中核实执行目标" });
+        continue;
+      }
       const result =
-        query === evidence.query && proof && proof.inputRevision === task.inputRevision && proof.inputHash === task.inputHash && proof.workspaceRevision === workspaceRevision
+        query === proof.query && proof.task.inputRevision === task.inputRevision && proof.task.inputHash === task.inputHash && proof.workspaceRevision === workspaceRevision
           ? proof.result
           : { state: "unavailable" as const, reason: "任务输入或执行目标已变化，请重新预览" };
       if (result.state === "ready") eligible.push(candidate);
       else skipped.push({ task: candidate.task, reason: `${mode === "resume" ? "history" : "session"}-${result.state}`, ...(result.reason && { detail: result.reason }) });
     }
-    return { tasksDisabled: !query, candidates: eligible, skipped };
+    return { query, pending, selection: { tasksDisabled: !query, candidates: eligible, skipped } satisfies TaskScanSelection };
   }
 
   async refreshTaskScanTargets(): Promise<void> {
@@ -425,7 +447,7 @@ export class AutomationsService {
     return undefined;
   }
 
-  private scanSnapshot(t: TaskDto, query: TaskQueryLike | undefined, dispatch: SnapshotTask["dispatch"]): SnapshotTask & { version: string } {
+  private scanSnapshot(t: TaskDto, query: TaskQueryLike | undefined, dispatch: SnapshotTask["dispatch"]): ScanTask {
     const blocker = query?.agentDispatchBlocker?.(t);
     const readinessBlocker = t.readOnly ? "任务或 Vault 只读" : (t.recoveryProblem ?? taskReadinessBlocker(t));
     return {

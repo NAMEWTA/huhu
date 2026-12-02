@@ -362,14 +362,12 @@ export class TaskDeletion {
     }
     const updates = proof?.steps.filter(({ beforeVersion }) => beforeVersion !== null) ?? [];
     record.relatedIds = [...new Set([...record.relatedIds, ...updates.flatMap(({ entityId }) => (entityId ? [entityId] : []))])];
-    if (record.kind === "folder") {
-      for (const step of updates) {
-        const item = record.items.find(({ id, path }) => id === step.entityId && path === step.path);
-        // Only a committed patch from this operation can advance a selected task's version.
-        if (item && step.beforeVersion === expectedVersion(item) && step.afterVersion !== null) {
-          item.cleanupVersion = step.afterVersion;
-          if (item.result?.status === "confirm-permanent") item.confirmationNeedsRefresh = true;
-        }
+    for (const step of updates) {
+      const item = record.items.find(({ id, path }) => id === step.entityId && path === step.path);
+      // Only a committed patch from this operation can advance a selected task's version.
+      if (item && step.beforeVersion === expectedVersion(item) && step.afterVersion !== null) {
+        item.cleanupVersion = step.afterVersion;
+        if (item.result?.status === "confirm-permanent") item.confirmationNeedsRefresh = true;
       }
     }
     for (const item of removed) {
