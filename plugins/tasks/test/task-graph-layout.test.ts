@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { disposeLayout, layout } from "../src/ui/graph-layout.js";
+import { layout } from "../src/ui/graph-layout.js";
 
 const node = { width: 184, height: 60 };
 const ids = ["a", "b", "c", "lone"];
@@ -8,64 +8,98 @@ const edges: [string, string][] = [
   ["b", "c"],
 ];
 
-afterEach(async () => {
-  await disposeLayout();
+afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 test("没有 Worker 的环境回退到同线程排版：横排按层向右，竖排按层向下，每条依赖有曲线路径", async () => {
-  const across = await layout(ids, edges, node, true);
+  const across = await layout(ids, edges, node, true, new AbortController().signal);
   expect(across.at.get("b")!.x).toBeGreaterThan(across.at.get("a")!.x);
   expect(across.at.get("c")!.x).toBeGreaterThan(across.at.get("b")!.x);
   expect(across.node).toEqual(node);
   expect([...across.paths.keys()].sort()).toEqual(["a>b", "b>c"]);
   expect(across.paths.get("a>b")).toMatch(/^M[\d. -]+ C/);
-  const down = await layout(ids, edges, node, false);
+  const down = await layout(ids, edges, node, false, new AbortController().signal);
   expect(down.at.get("b")!.y).toBeGreaterThan(down.at.get("a")!.y);
   expect(down.at.get("b")!.x).toBe(down.at.get("a")!.x);
   expect(down.height).toBeGreaterThan(across.height);
 });
 
-// 用同线程的 ELK 扮演 worker：按 ELK 的消息协议应答。
-async function fakeWorker(behaviour: "ok" | "fail") {
+// ELK's real message protocol is shared by the bundled implementation and the worker.
+async function fakeWorkers() {
   const { default: Bundled } = await import("elkjs/lib/elk.bundled.js");
   const elk = new Bundled();
-  const log = { urls: [] as string[], terminated: 0 };
-  class FakeWorker {
-    onmessage: ((event: { data: unknown }) => void) | null = null;
-    constructor(url: string) {
-      log.urls.push(String(url));
+  const workers: FakeWorker[] = [];
+  class FakeWorker extends EventTarget {
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    private answerLayout: (() => Promise<void>) | undefined;
+    terminate = vi.fn();
+
+    constructor(readonly url: string) {
+      super();
+      workers.push(this);
     }
-    postMessage(message: { id: number; cmd: string; graph?: never; layoutOptions?: Record<string, string> }) {
-      const reply = (payload: unknown) => setTimeout(() => this.onmessage?.({ data: { id: message.id, ...(payload as object) } }), 0);
-      if (message.cmd === "register") return reply({ data: undefined });
-      if (behaviour === "fail") return reply({ error: { message: "worker 崩溃" } });
-      elk.layout(message.graph as never, { layoutOptions: message.layoutOptions as never }).then((data) => reply({ data }));
+
+    postMessage(message: { id: number; cmd: string; graph?: never }) {
+      const reply = (data: unknown) => this.onmessage?.(new MessageEvent("message", { data: { id: message.id, data } }));
+      if (message.cmd === "register") reply(undefined);
+      else this.answerLayout = async () => reply(await elk.layout(message.graph!));
     }
-    terminate() {
-      log.terminated += 1;
+
+    complete() {
+      return this.answerLayout!();
     }
   }
   vi.stubGlobal("Worker", FakeWorker);
-  return log;
+  return workers;
 }
 
-test("有 Worker 时通过 Worker 排版，关闭关系图时终止它", async () => {
-  const log = await fakeWorker("ok");
-  const result = await layout(ids, edges, node, true);
-  expect(log.urls).toHaveLength(1);
-  expect(log.urls[0]).toContain("elk-worker.min.js");
-  expect(result.at.get("c")!.x).toBeGreaterThan(result.at.get("a")!.x);
-  await layout(ids, edges, node, false);
-  expect(log.urls).toHaveLength(1);
-  await disposeLayout();
-  expect(log.terminated).toBe(1);
+test("两个图有各自的 Worker，取消 A 会结算其 promise，B 仍能完成", async () => {
+  const workers = await fakeWorkers();
+  const a = new AbortController();
+  const b = new AbortController();
+  const leaving = layout(ids, edges, node, true, a.signal);
+  const entering = layout(ids, edges, node, false, b.signal);
+  expect(workers.map(({ url }) => url)).toEqual([expect.stringContaining("elk-worker.min.js"), expect.stringContaining("elk-worker.min.js")]);
+  const cancelled = expect(leaving).rejects.toMatchObject({ name: "AbortError" });
+  a.abort();
+  await cancelled;
+  expect(workers[0]!.terminate).toHaveBeenCalledOnce();
+  expect(workers[1]!.terminate).not.toHaveBeenCalled();
+  await workers[1]!.complete();
+  const result = await entering;
+  expect(result.at.get("c")!.y).toBeGreaterThan(result.at.get("a")!.y);
+  expect(workers[1]!.terminate).toHaveBeenCalledOnce();
 });
 
-test("worker 排版失败时丢掉它，用同线程排版重试一次", async () => {
-  const log = await fakeWorker("fail");
-  const result = await layout(ids, edges, node, true);
-  expect(log.urls).toHaveLength(1);
-  expect(log.terminated).toBe(1);
+test.each(["error", "messageerror"] as const)("Worker 异步 %s 事件触发同线程排版", async (event) => {
+  const workers = await fakeWorkers();
+  const pending = layout(ids, edges, node, true, new AbortController().signal);
+  workers[0]!.dispatchEvent(new Event(event, { cancelable: true }));
+  const result = await pending;
+  expect(workers[0]!.terminate).toHaveBeenCalledOnce();
   expect(result.at.get("b")!.x).toBeGreaterThan(result.at.get("a")!.x);
+});
+
+test("静默 Worker 超时后回退，含环的关系仍能排版并保留两条边", async () => {
+  const workers = await fakeWorkers();
+  vi.useFakeTimers();
+  const pending = layout(
+    ["a", "b"],
+    [
+      ["a", "b"],
+      ["b", "a"],
+    ],
+    node,
+    true,
+    new AbortController().signal,
+  );
+  await vi.advanceTimersByTimeAsync(10_000);
+  await vi.runOnlyPendingTimersAsync();
+  vi.useRealTimers();
+  const result = await pending;
+  expect(workers[0]!.terminate).toHaveBeenCalledOnce();
+  expect([...result.at.keys()]).toEqual(expect.arrayContaining(["a", "b"]));
+  expect([...result.paths.values()]).toEqual([expect.stringMatching(/^M/), expect.stringMatching(/^M/)]);
 });

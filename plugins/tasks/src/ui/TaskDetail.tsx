@@ -47,6 +47,9 @@ function DetailTitle({ task, writable, onChanged, onMessage }: { task: TaskDto; 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const field = useRef<HTMLTextAreaElement>(null);
+  const original = useRef(task);
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [titleError, setTitleError] = useState(false);
   const saving = useRef(false);
   useLayoutEffect(() => {
     if (!editing) return;
@@ -63,37 +66,48 @@ function DetailTitle({ task, writable, onChanged, onMessage }: { task: TaskDto; 
     element.style.blockSize = `${element.scrollHeight}px`;
   }, [draft, editing]);
 
-  async function commit() {
-    if (saving.current) return;
-    const title = draft.trim();
+  function stopEditing() {
     setEditing(false);
-    if (title === task.title) return;
+    setTitleError(false);
+  }
+
+  async function commit(explicit = false) {
+    if (saving.current || (titleError && !explicit)) return;
+    const title = draft.trim();
+    const start = original.current;
+    if (title === start.title) {
+      stopEditing();
+      return;
+    }
     const problem = titleProblem(title);
     if (problem) {
       onMessage(problem);
-      setDraft(task.title);
+      setTitleError(true);
       return;
     }
     saving.current = true;
+    setSavingTitle(true);
     try {
-      await engine.call("tasks.update", { id: task.id, expectedVersion: task.version, ...(task.editHash && { baseEditHash: task.editHash }), patch: { title } }, { write: true });
+      await engine.call("tasks.update", { id: start.id, expectedVersion: start.version, ...(start.editHash && { baseEditHash: start.editHash }), patch: { title } }, { write: true });
+      stopEditing();
       onChanged();
     } catch (error) {
-      setDraft(task.title);
+      setTitleError(true);
+      onChanged();
       onMessage(error instanceof Error ? error.message : String(error));
     } finally {
       saving.current = false;
+      setSavingTitle(false);
     }
   }
   const key = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
       event.preventDefault();
       event.stopPropagation();
-      setDraft(task.title);
-      setEditing(false);
+      if (!saving.current) stopEditing();
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (!confirmsComposition(event)) void commit();
+      if (!confirmsComposition(event)) void commit(true);
     }
   };
   return (
@@ -105,6 +119,8 @@ function DetailTitle({ task, writable, onChanged, onMessage }: { task: TaskDto; 
           rows={1}
           maxLength={MAX_TITLE * 2}
           value={draft}
+          readOnly={savingTitle}
+          aria-invalid={titleError || undefined}
           aria-label={t.detail.titleLabel}
           onChange={(event) => setDraft(event.currentTarget.value)}
           onBlur={() => void commit()}
@@ -116,6 +132,7 @@ function DetailTitle({ task, writable, onChanged, onMessage }: { task: TaskDto; 
           className="tasks-title-button"
           title={t.detail.renameTitle}
           onClick={() => {
+            original.current = task;
             setDraft(task.title);
             setEditing(true);
           }}

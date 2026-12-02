@@ -42,3 +42,13 @@ export const baseTask: TaskDto = {
 };
 
 export const makeTask = (id: string, patch: Partial<TaskDto> = {}): TaskDto => ({ ...baseTask, id, path: `Tasks/${id}.md`, title: patch.title ?? id, ...patch });
+
+export function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((accept, decline) => {
+    resolve = accept;
+    reject = decline;
+  });
+  return { promise, resolve, reject };
+}

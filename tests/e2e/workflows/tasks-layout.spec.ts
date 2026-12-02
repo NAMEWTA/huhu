@@ -1,9 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, root } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const openTasks = (page: Page) => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+const activeView = (page: Page) => page.locator('.tasks-views > [data-layer="active"]');
+const activeList = (page: Page) => activeView(page).locator('[data-testid="task-list"]:not(.tasks-folder-views > [data-layer="leaving"] *)');
+
 test("接下来、快速收集与完成历史", async () => {
   const { app, page, close } = await openApp();
   try {
@@ -21,10 +26,10 @@ test("接下来、快速收集与完成历史", async () => {
     const workspace = page.getByTestId("task-workspace");
     await expect(workspace).toHaveAttribute("data-tier", "wide");
     await expect(page.getByTestId("task-nav-next")).toHaveAttribute("aria-current", "page");
-    await expect(page.getByTestId("task-page-title")).toHaveText("接下来");
+    await expect(activeView(page).getByTestId("task-page-title")).toHaveText("接下来");
 
     // 只显示非空分组：已逾期在前，无截止时间在后；组标题整行可折叠并显示条数。
-    const list = page.getByTestId("task-list");
+    const list = activeList(page);
     const groups = list.getByTestId("task-group");
     await expect(groups.first()).toHaveAttribute("data-group", "overdue");
     await expect(groups.last()).toHaveAttribute("data-group", "none");
@@ -62,7 +67,7 @@ test("接下来、快速收集与完成历史", async () => {
 
     // 已完成：按完成日分组、新到旧；点圆圈重新打开。
     await page.getByTestId("task-nav-completed").click();
-    await expect(page.getByTestId("task-page-title")).toHaveText("已完成");
+    await expect(activeView(page).getByTestId("task-page-title")).toHaveText("已完成");
     const doneRow = list.locator(`[data-task-id="${created.id}"]`);
     await expect(list.getByTestId("task-group").first()).toHaveAttribute("data-group", /^done-\d{4}-\d{2}-\d{2}$/);
     await expect(doneRow.getByTestId("task-status")).toHaveAttribute("data-status", "completed");
@@ -108,7 +113,7 @@ test("分类轨道与关系图共用依赖", async () => {
 
     await openTasks(page);
     await page.getByTestId("task-folder-link").filter({ hasText: "网站改版" }).click();
-    await expect(page.getByTestId("task-page-title")).toHaveText("网站改版");
+    await expect(activeView(page).getByTestId("task-page-title")).toHaveText("网站改版");
 
     // 列表：沿拓扑次序，左侧是依赖轨道，传递冗余的线不画。
     const rail = page.getByTestId("task-rail-list");
@@ -119,20 +124,68 @@ test("分类轨道与关系图共用依赖", async () => {
     expect(order.indexOf(draft.id)).toBeLessThan(order.indexOf(review.id));
     expect(order.indexOf(review.id)).toBeLessThan(order.indexOf(publish.id));
 
-    // 关系图按需加载：没打开前不下载 React Flow / ELK 相关脚本。
-    const graphScripts = () => page.evaluate(() => performance.getEntriesByType("resource").some((entry) => /TaskGraphView|elk-worker/.test(entry.name)));
-    expect(await graphScripts()).toBe(false);
-    await page.getByTestId("task-folder-view").getByText("关系图", { exact: true }).click();
-    const graph = page.getByTestId("task-graph");
+    // Locate the built assets by their contents so splitting or hashing chunks doesn't weaken the check.
+    const renderer = join(root, "out", "renderer");
+    const files = readdirSync(renderer, { recursive: true })
+      .filter((file) => /\.(css|js)$/.test(file))
+      .map((file) => ({
+        path: `/${file.replaceAll("\\", "/")}`,
+        source: readFileSync(join(renderer, file), "utf8"),
+      }));
+    const graphAssets = [
+      files.filter(({ path, source }) => path.endsWith(".js") && source.includes("graph-unlink-dialog")),
+      files.filter(({ path, source }) => path.endsWith(".js") && source.includes("react-flow__viewport")),
+      files.filter(({ path, source }) => path.endsWith(".css") && source.includes(".tasks-graph-wrap")),
+      files.filter(({ path, source }) => path.endsWith(".css") && source.includes(".react-flow__viewport")),
+    ];
+    for (const assets of graphAssets) expect(assets.length).toBeGreaterThan(0);
+    const resources = () => page.evaluate(() => performance.getEntriesByType("resource").map(({ name }) => new URL(name).pathname));
+    const workers: string[] = [];
+    const failedRequests: string[] = [];
+    page.on("worker", (worker) => {
+      if (worker.url().includes("elk-worker")) workers.push(worker.url());
+    });
+    page.on("requestfailed", (request) => failedRequests.push(new URL(request.url()).pathname));
+    await page.evaluate(() => {
+      const failures: string[] = [];
+      Reflect.set(window, "tasksGraphWorkerFailures", failures);
+      const NativeWorker = window.Worker;
+      window.Worker = class extends NativeWorker {
+        constructor(...args: ConstructorParameters<typeof Worker>) {
+          super(...args);
+          this.addEventListener("error", (event) => failures.push(event.message || "worker error"));
+          this.addEventListener("messageerror", () => failures.push("worker messageerror"));
+        }
+      };
+    });
+    const beforeGraph = await resources();
+    for (const { path } of graphAssets.flat()) expect(beforeGraph).not.toContain(path);
+    expect(beforeGraph.some((path) => /elk-worker|min\.worker/.test(path))).toBe(false);
+    expect(page.workers().filter((worker) => worker.url().includes("elk-worker"))).toHaveLength(0);
+    expect(workers).toHaveLength(0);
+
+    const segment = activeView(page).getByTestId("task-folder-view").getByRole("tab", { name: "关系图" });
+    await segment.press("Space");
+    const graph = activeView(page).locator('.tasks-folder-views > [data-layer="active"]').getByTestId("task-graph");
     await expect(graph).toBeVisible({ timeout: 15_000 });
-    expect(await graphScripts()).toBe(true);
+    await expect(segment).toBeFocused();
+    await expect.poll(resources).toEqual(expect.arrayContaining(graphAssets.flat().map(({ path }) => path)));
+    await expect.poll(() => workers.length).toBeGreaterThan(0);
+    for (const url of workers) {
+      expect(new URL(url).protocol).toBe(new URL(page.url()).protocol);
+      expect(new URL(url).host).toBe(new URL(page.url()).host);
+      expect(new URL(url).pathname).toMatch(/elk-worker/);
+    }
     await expect(graph).toHaveAttribute("data-direction", "across");
     await expect(graph.getByTestId("graph-node")).toHaveCount(4);
+    expect(await page.evaluate(() => Reflect.get(window, "tasksGraphWorkerFailures"))).toEqual([]);
+    expect(failedRequests.filter((path) => graphAssets.flat().some((asset) => asset.path === path) || path.includes("elk-worker"))).toEqual([]);
+    expect((await resources()).some((path) => path.includes("elk.bundled"))).toBe(false);
     await expect(graph.locator(".react-flow__edge")).toHaveCount(2); // 冗余边在图上隐去
     const node = (task: TaskDto) => graph.locator(`[data-testid="graph-node"][data-task-id="${task.id}"]`);
 
     // 选节点 = 打开同一个右侧详情；详情里仍能看到全部显式前置。
-    await node(publish).click();
+    await node(publish).press("Enter");
     const detail = page.getByTestId("task-detail");
     await expect(detail).toBeVisible();
     await expect(node(publish)).toHaveAttribute("aria-current", "true");
@@ -153,18 +206,36 @@ test("分类轨道与关系图共用依赖", async () => {
     await expect(graph.getByTestId("graph-connect-banner")).toHaveCount(0);
     await expect(detail).toBeVisible();
 
-    // 键盘等价入口 + 删边确认：选中后移除，对话框列出两个端点，初始焦点在取消。
-    await graph.getByTestId("graph-keys").getByRole("button", { name: "移除与 补充素材 的依赖" }).click();
+    // 键盘等价入口：选边、取消和确认都走键盘，再通过原生下拉选点并提交。
+    const keys = graph.getByTestId("graph-keys");
+    const remove = keys.getByRole("button", { name: "移除与 补充素材 的依赖" });
+    await remove.press("Enter");
     const confirm = page.getByTestId("graph-unlink-dialog");
     await expect(confirm).toContainText("补充素材");
     await expect(confirm).toContainText("发布上线");
     await expect(confirm.getByTestId("graph-unlink-cancel")).toBeFocused();
-    await confirm.getByTestId("graph-unlink-cancel").click();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
     expect((await read(publish.id)).prerequisiteIds).toContain(extra.id);
-    await graph.getByTestId("graph-keys").getByRole("button", { name: "移除与 补充素材 的依赖" }).click();
-    await page.getByTestId("graph-unlink-confirm").click();
+    await remove.press("Enter");
+    await confirm.getByTestId("graph-unlink-confirm").press("Enter");
     await expect.poll(async () => (await read(publish.id)).prerequisiteIds).not.toContain(extra.id);
     await expect(detail.getByTestId("task-dependencies").getByText("补充素材")).toHaveCount(0);
+    await expect(confirm).toBeHidden();
+
+    const picker = keys.getByTestId("graph-key-before-select");
+    const optionIndex = await picker.locator("option").evaluateAll((options, id) => options.findIndex((option) => (option as HTMLOptionElement).value === id), extra.id);
+    expect(optionIndex).toBeGreaterThan(0);
+    await picker.press("Space");
+    await page.keyboard.press("Home");
+    for (let i = 0; i < optionIndex; i++) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(picker).toHaveValue(extra.id);
+    await keys.getByTestId("graph-key-before-add").press("Enter");
+    await expect.poll(async () => (await read(publish.id)).prerequisiteIds).toContain(extra.id);
+    await detail.getByTestId("detail-close").press("Enter");
+    await expect(node(publish)).toBeFocused();
+    await expect(detail).toHaveCount(0);
 
     // 显隐已完成项；窄屏竖排。
     await call(page, "tasks.setStatus", { id: draft.id, status: "completed", expectedVersion: (await read(draft.id)).version });
@@ -172,7 +243,7 @@ test("分类轨道与关系图共用依赖", async () => {
     await graph.getByTestId("graph-done-toggle").click();
     await expect(graph.getByTestId("graph-node")).toHaveCount(4);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(620, 800));
-    await expect(page.getByTestId("task-graph")).toHaveAttribute("data-direction", "down");
+    await expect(graph).toHaveAttribute("data-direction", "down");
   } finally {
     await close();
   }
@@ -185,7 +256,7 @@ test("U04 任务状态写入失败恢复原行，Agent 可手动完成", async (
     const task = await call<TaskDto>(page, "tasks.create", { title: "磁盘失败时保持未完成" });
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     const agent = await call<TaskDto>(page, "tasks.create", { title: "等待自动派遣", type: "agent", execution: { spaceId: space!.id, provider: "codex" } });
-    const list = page.getByTestId("task-list");
+    const list = activeList(page);
     await openTasks(page);
     const completion = list.locator(`[data-task-id="${agent.id}"]`).getByTestId("task-status");
     await expect(completion).toHaveAccessibleName("完成 等待自动派遣");
@@ -338,7 +409,7 @@ test("P03 键盘完成与只读行", async () => {
       return route.fulfill({ response, json: body });
     });
     await openTasks(page);
-    const list = page.getByTestId("task-list");
+    const list = activeList(page);
     const row = list.locator(`[data-task-id="${personal.id}"]`);
     const readOnly = list.locator(`[data-task-id="${external.id}"]`);
     await expect(row).toBeVisible();
@@ -371,8 +442,11 @@ test("P03 键盘完成与只读行", async () => {
     await locked.press("Space");
     expect(writes).toBe(1);
 
-    // 标题仍打开详情。
-    await row.getByTestId("task-open").click();
+    // 完成项已移出接下来。已完成页仍能通过原任务标题打开详情。
+    await expect(row).toHaveCount(0);
+    await page.getByTestId("task-nav-completed").press("Enter");
+    await expect(activeView(page).getByTestId("task-page-title")).toHaveText("已完成");
+    await row.getByTestId("task-open").press("Enter");
     await expect(page.getByTestId("task-detail")).toBeVisible();
   } finally {
     await close();
@@ -393,7 +467,7 @@ test("多级分类与任务移动", async () => {
     await openTasks(page);
     const nav = page.getByTestId("task-nav");
     const folderLink = (name: string) => nav.getByTestId("task-folder-link").filter({ hasText: name });
-    const list = page.getByTestId("task-list");
+    const list = activeList(page);
     const row = list.getByTestId("task-row").filter({ hasText: task.title });
 
     // 接下来里的分类路径可点进文件夹；筛选按分类（含子树）。

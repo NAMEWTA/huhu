@@ -1,9 +1,9 @@
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { Banner, Button, IconButton } from "@huhu/ui";
 import { Ellipsis, PanelLeft, SlidersHorizontal } from "lucide-react";
-import { type ReactNode, type Ref } from "react";
+import { type ReactNode } from "react";
 import { FolderGlyph } from "./FolderGlyph.js";
-import type { TaskBoard } from "./graph-scene.js";
+import type { DependencyIndex } from "../shared/dependency-index.js";
 import { ManualTaskList, RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
 import { TaskGroup, TaskRow, type RowContext } from "./TaskRows.js";
@@ -30,25 +30,22 @@ export function PageShell({
   page,
   crumb,
   title,
-  titleRef,
   navButton,
   actions,
   entry,
   busy,
-  fill = false,
+  body,
   children,
 }: {
   page: string;
   crumb: ReactNode;
   title: string;
-  titleRef?: Ref<HTMLHeadingElement>;
   navButton: ReactNode;
   actions?: ReactNode;
   entry?: ReactNode;
   busy: boolean;
-  /** 内容自己撑满并滚动（关系图）：去掉内边距，不由页面滚动。 */
-  fill?: boolean;
-  children: ReactNode;
+  body?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="tasks-page" data-page={page} data-testid="task-page">
@@ -58,16 +55,18 @@ export function PageShell({
           <span className="tasks-crumb">{crumb}</span>
         </div>
         <div className="tasks-headingline">
-          <h1 ref={titleRef} tabIndex={-1} data-testid="task-page-title">
+          <h1 tabIndex={-1} data-testid="task-page-title">
             {title}
           </h1>
           <div className="tasks-head-actions">{actions}</div>
         </div>
       </header>
       {entry}
-      <div className={fill ? "tasks-scroll is-fill" : "tasks-scroll"} tabIndex={-1} aria-busy={busy} data-testid="task-list">
-        {children}
-      </div>
+      {body ?? (
+        <div className="tasks-scroll" tabIndex={-1} aria-busy={busy} data-testid="task-list">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -233,7 +232,7 @@ export function FolderBody({
   open,
   done,
   manual,
-  board,
+  index,
   lanes,
   ctx,
   folds,
@@ -249,7 +248,7 @@ export function FolderBody({
   open: readonly TaskDto[];
   done: readonly TaskDto[];
   manual: readonly TaskDto[];
-  board: TaskBoard;
+  index: DependencyIndex<TaskDto>;
   lanes: number;
   ctx: RowContext;
   folds: FoldState;
@@ -261,7 +260,7 @@ export function FolderBody({
   onGraph(): void;
 }) {
   const key = folder?.id ?? "root";
-  const rail = useRail(open, board, lanes);
+  const rail = useRail(open, index, lanes);
   const empty = children.length === 0 && open.length === 0 && done.length === 0;
   return (
     <Content status={status}>
@@ -297,7 +296,11 @@ export function FolderBody({
 
 /** 关系图页：读取中与读取失败沿用列表页的状态，其余交给关系图。 */
 export function GraphPage({ status, children }: { status: ListStatus; children: ReactNode }) {
-  return <Content status={status}>{children}</Content>;
+  return (
+    <div className="tasks-scroll is-fill" tabIndex={-1} aria-busy={status.loading} data-testid="task-list">
+      <Content status={status}>{children}</Content>
+    </div>
+  );
 }
 
 export function FolderMenuButton({ disabled, onMenu }: { disabled: boolean; onMenu(): void }) {

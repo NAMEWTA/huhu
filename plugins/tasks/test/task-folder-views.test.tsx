@@ -6,22 +6,22 @@ import { MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
-import { computeTaskBoard } from "../src/shared/task-board.js";
+import { indexDependencies } from "../src/shared/dependency-index.js";
 import { topologicalFolderTasks } from "../src/shared/task-graph.js";
 import { folderTasks } from "../src/ui/task-lists.js";
 import { FolderBody, type FoldState } from "../src/ui/TaskPages.js";
 import type { RowContext } from "../src/ui/TaskRows.js";
 import { makeTask } from "./ui-task-fixture.js";
 
-const fixture = vi.hoisted(() => ({ graphProps: [] as unknown[], loads: 0, failLoad: false }));
+const fixture = vi.hoisted(() => ({ graphProps: [] as unknown[], loads: 0, failRender: false }));
 vi.mock("@huhu/workbench", () => ({ useCapability: () => ({ data: undefined, isLoading: false, error: null }) }));
 vi.mock("../src/ui/TaskGraphView.js", async () => {
   fixture.loads += 1;
   // 模拟下载耗时，才能看到加载态。
   await new Promise((resolve) => setTimeout(resolve, 30));
-  if (fixture.failLoad) throw new Error("chunk 下载失败");
   return {
     default: (props: unknown) => {
+      if (fixture.failRender) throw new Error("渲染出错");
       fixture.graphProps.push(props);
       return <div data-testid="graph-view-stub" />;
     },
@@ -79,7 +79,7 @@ const folds: FoldState = { isCollapsed: (_key, defaultClosed = false) => default
 const status = { loading: false, error: null, retry: () => undefined };
 
 async function mountBody(tasks: TaskDto[], lanes: number) {
-  const board = computeTaskBoard(tasks, new Date("2026-12-02T01:00:00Z"), "Asia/Taipei");
+  const index = indexDependencies(tasks);
   const { open, done } = folderTasks(tasks, folder.id);
   await act(async () =>
     root.render(
@@ -87,13 +87,13 @@ async function mountBody(tasks: TaskDto[], lanes: number) {
         <FolderBody
           folder={folder}
           children={[]}
-          open={topologicalFolderTasks(board.index, open)}
+          open={topologicalFolderTasks(index, open)}
           done={done}
           manual={open}
           toolbar={null}
           sorting={false}
           onReorder={vi.fn()}
-          board={board}
+          index={index}
           lanes={lanes}
           ctx={ctx()}
           folds={folds}
@@ -186,12 +186,44 @@ test("列表 / 关系图切换是带名称的分段控件", async () => {
 test("关系图按需加载：渲染列表时不加载；打开后先显示加载态再出现关系图并带上同一份数据", async () => {
   await mountBody([mk("a")], 5);
   expect(fixture.loads).toBe(0);
-  const board = computeTaskBoard([mk("a")], new Date("2026-12-02T01:00:00Z"), "Asia/Taipei");
-  await act(async () => root.render(<GraphBody folderId="f" board={board} selectedId="a" across writable today="2026-12-02" onOpen={vi.fn()} onChanged={vi.fn()} />));
+  const index = indexDependencies([mk("a")]);
+  await act(async () => root.render(<GraphBody folderId="f" index={index} selectedId="a" across writable today="2026-12-02" onOpen={vi.fn()} onChanged={vi.fn()} />));
   expect(host.querySelector('[data-testid="task-graph-loading"]')?.textContent).toContain("正在载入关系图");
   await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 80))));
   expect(host.querySelector('[data-testid="task-graph-loading"]')).toBeNull();
   expect(host.querySelector('[data-testid="graph-view-stub"]')).not.toBeNull();
   expect(fixture.loads).toBe(1);
   expect(fixture.graphProps.at(-1)).toMatchObject({ folderId: "f", selectedId: "a", across: true, writable: true });
+});
+
+test("恢复中的前置依服务端投影显示等待，轨道线不点亮", async () => {
+  await mountBody([mk("second", { prerequisiteIds: ["first"], readiness: "waiting" }), mk("first", { readiness: "broken", recoveryProblem: "恢复中" })], 5);
+  expect(host.querySelector('[data-task-id="first"] .tasks-circle')?.classList.contains("is-waiting")).toBe(true);
+  expect(host.querySelector("svg.tasks-rail path")?.classList.contains("is-live")).toBe(false);
+});
+
+test("组件异常可重挂图，资源载入失败提供工作台重新加载", async () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const graph = <GraphBody folderId="f" index={indexDependencies([mk("a")])} selectedId={null} across writable today="2026-12-02" onOpen={vi.fn()} onChanged={vi.fn()} />;
+  fixture.failRender = true;
+  await act(async () => root.render(graph));
+  const failure = () => host.querySelector<HTMLElement>('[data-testid="task-graph-failed"]');
+  expect(failure()?.dataset["failure"]).toBe("component");
+  fixture.failRender = false;
+  await act(async () => failure()?.querySelector("button")?.click());
+  expect(host.querySelector('[data-testid="graph-view-stub"]')).not.toBeNull();
+
+  vi.resetModules();
+  vi.doMock("../src/ui/TaskGraphView.js", () => {
+    throw new Error("CSS 预加载失败");
+  });
+  const { GraphBody: NewGraphBody } = await import("../src/ui/TaskFolderViews.js");
+  await act(async () => root.render(<NewGraphBody {...graph.props} />));
+  await vi.waitFor(async () => {
+    await act(async () => undefined);
+    expect(failure()?.dataset["failure"]).toBe("resource");
+  });
+  expect(failure()?.querySelector("button")?.textContent).toBe("重新加载工作台");
+  vi.doUnmock("../src/ui/TaskGraphView.js");
+  consoleError.mockRestore();
 });

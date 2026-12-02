@@ -8,7 +8,7 @@ export type DependencyAction = "add" | "remove";
  * 调用同一个 tasks.dependencies.add / remove，带 expectedGraphVersion，冲突与环路错误用同一份提示。
  * 无论成败都通知调用方重读，让图、列表与详情回到同一份数据。
  */
-export function useDependencyEdit(onChanged: () => void) {
+export function useDependencyEdit(onChanged: () => void | Promise<void>) {
   const engine = useEngine();
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -26,9 +26,12 @@ export function useDependencyEdit(onChanged: () => void) {
         setError(cause instanceof Error ? cause.message : String(cause));
         return false;
       } finally {
-        onChanged();
-        running.current = false;
-        setBusy(false);
+        try {
+          await onChanged();
+        } finally {
+          running.current = false;
+          setBusy(false);
+        }
       }
     },
     [engine, onChanged],

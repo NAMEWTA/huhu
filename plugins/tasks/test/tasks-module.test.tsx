@@ -2,16 +2,16 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
-import { act, useState, type ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
 import { filterStorageKey } from "../src/ui/device-prefs.js";
-import { makeTask } from "./ui-task-fixture.js";
+import { deferred, makeTask } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => ({
   zone: { zone: "Asia/Taipei" as string | null, lastKnownZone: "Asia/Taipei" as string | null, error: null as Error | null, retry: vi.fn() },
   engine: { vaultId: "vault", call: vi.fn() },
-  cache: { invalidateQueries: vi.fn(), setQueryData: vi.fn() },
+  cache: { invalidateQueries: vi.fn(), getQueryData: vi.fn(), getQueryState: vi.fn(), setQueryData: vi.fn() },
   tasks: [] as TaskDto[],
   listError: null as Error | null,
   readOnly: false,
@@ -35,12 +35,14 @@ const MockCapabilityError = vi.hoisted(
     },
 );
 
-vi.mock("@huhu/workbench", () => ({
+vi.mock("../../../packages/workbench/src/engine-client/react.js", () => ({ useEngine: () => fixture.engine }));
+vi.mock("@huhu/workbench", async () => ({
+  SystemDeleteDialog: (await import("../../../packages/workbench/src/resources/SystemDeleteDialog.js")).SystemDeleteDialog,
+  host: () => undefined,
   CapabilityError: MockCapabilityError,
   onOpenTaskRequest: () => () => undefined,
   queryKey: (...args: unknown[]) => args,
   createRequestId: () => "intent",
-  SystemDeleteDialog: () => null,
   useCapability: (capability: string) => ({
     data:
       capability === "tasks.list"
@@ -70,26 +72,18 @@ vi.mock("@huhu/workbench", () => ({
       </div>
     ) : null,
 }));
-vi.mock("../src/ui/TaskDetail.js", () => ({
-  TaskDetail: ({ task, onClose }: { task: TaskDto; onClose(): void }) => (
-    <section data-testid="test-detail" data-detail-focus tabIndex={-1}>
-      {task.title}
-      <button data-testid="detail-close" onClick={onClose} />
-    </section>
-  ),
-}));
+vi.mock("../src/ui/TaskReminderPlans.js", () => ({ TaskReminderPlans: () => null }));
 vi.mock("../src/ui/TaskGraphView.js", () => ({
   default: (props: { folderId: string | null; across: boolean; selectedId: string | null; onOpen(task: TaskDto): void }) => (
     <div data-testid="graph-stub" data-folder={String(props.folderId)} data-across={String(props.across)} data-selected={String(props.selectedId)}>
-      <button data-testid="graph-stub-open" onClick={() => props.onOpen(fixture.tasks[0]!)} />
+      <button data-testid="graph-node" data-task-id={fixture.tasks[0]?.id} onClick={() => props.onOpen(fixture.tasks[0]!)} />
     </div>
   ),
 }));
-vi.mock("../src/ui/TaskEditor.js", () => ({
-  TaskEditor: () => {
-    const [title, setTitle] = useState("");
-    return <input data-testid="draft" value={title} onInput={(event) => setTitle(event.currentTarget.value)} />;
-  },
+vi.mock("../src/ui/references.js", () => ({ useReferenceIndex: () => new Map() }));
+vi.mock("../src/ui/compact.js", () => ({
+  TaskMarkdownView: ({ value }: { value: string }) => <p>{value}</p>,
+  TaskMarkdownInput: ({ value, onChange }: { value: string; onChange(value: string): void }) => <textarea aria-label="正文" value={value} onChange={(event) => onChange(event.currentTarget.value)} />,
 }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -149,6 +143,8 @@ beforeEach(() => {
   fixture.deletions = [];
   fixture.deletionPreview = undefined;
   fixture.engine.call.mockReset();
+  fixture.cache.getQueryData.mockImplementation(() => fixture.tasks);
+  fixture.cache.invalidateQueries.mockReset();
   fixture.width = 1280;
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -175,11 +171,8 @@ test("后台刷新时区失败不卸载工作台：编辑草稿与撤销窗口�
   act(() => circle("demo").click());
   expect(circle("demo").getAttribute("aria-label")).toBe("撤销完成 待完成的任务");
   act(() => get("task-new").click());
-  const input = get<HTMLInputElement>("draft");
-  act(() => {
-    input.value = "未保存的标题";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  const input = editorTitle();
+  typeInput(input, "未保存的标题");
   // 台北已是 12-02：今天组而不是浏览器时区的 12-01。
   expect(host.querySelector('[data-group="today"]')).not.toBeNull();
 
@@ -187,7 +180,7 @@ test("后台刷新时区失败不卸载工作台：编辑草稿与撤销窗口�
   render();
   expect(get("task-workspace")).not.toBeNull();
   expect(get("zone-status").textContent).toContain("后台刷新失败");
-  expect(get("draft")).toBe(input);
+  expect(editorTitle()).toBe(input);
   expect(input.value).toBe("未保存的标题");
   expect(circle("demo").getAttribute("aria-label")).toBe("撤销完成 待完成的任务");
 
@@ -290,7 +283,7 @@ test("三栏按容器宽度：≥980 有两条分隔线，中等宽度没有，�
   expect(host.querySelectorAll('[role="separator"][data-column="detail"]')).toHaveLength(0);
   act(() => get("task-open").click());
   expect(host.querySelectorAll('[role="separator"][data-column="detail"]')).toHaveLength(1);
-  expect(get("test-detail").textContent).toContain("甲");
+  expect(get("task-detail").textContent).toContain("甲");
   expect(get("task-workspace").style.getPropertyValue("--tasks-detail-width")).toBe("400px");
 
   fixture.width = 800;
@@ -315,7 +308,7 @@ test("窄容器进入详情后返回，焦点回到列表里的任务标题", as
   row.focus();
   act(() => row.click());
   await settle();
-  expect(get("test-detail")).not.toBeNull();
+  expect(get("task-detail")).not.toBeNull();
   act(() => get("detail-close").click());
   await settle();
   await act(() => vi.advanceTimersByTimeAsync(50));
@@ -342,16 +335,23 @@ test("文件夹页的列表/关系图切换：默认列表（带依赖轨道）�
   expect(get("task-rail-list").dataset["rail"]).toBe("lines");
   expect(get("graph-stub")).toBeNull();
   const graphRadio = [...get("task-folder-view").querySelectorAll<HTMLElement>("[role='radio'], button")].find((element) => element.textContent?.includes("关系图"))!;
+  const heading = get("task-page-title");
+  act(() => graphRadio.focus());
   await act(async () => graphRadio.click());
   await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(document.activeElement).toBe(graphRadio);
+  expect(get("task-page-title")).toBe(heading);
   expect(get("graph-stub").dataset).toMatchObject({ folder: "f", across: "true", selected: "null" });
   // 列表与关系图是交叉渐变：动画结束后旧的页面才卸载。
   await settle();
   expect(get("task-rail-list")).toBeNull();
   // 在图上点节点 = 打开同一个右侧详情。
-  await act(async () => get("graph-stub-open").click());
-  expect(get("test-detail").textContent).toContain("甲");
+  await act(async () => get("graph-node").click());
+  expect(get("task-detail").textContent).toContain("甲");
   expect(get("graph-stub").dataset["selected"]).toBe("a");
+  await click(get("detail-close"));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(document.activeElement).toBe(get("graph-node"));
 });
 
 test("窄容器里关系图竖排", async () => {
@@ -531,7 +531,7 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   expect(row("a").querySelector('[data-testid="task-status"]')).toBeNull();
   await click(row("a").querySelector<HTMLElement>('[data-testid="task-open"]')!);
   expect(pickedIds()).toEqual(["b"]);
-  expect(get("test-detail")).toBeNull();
+  expect(get("task-detail")).toBeNull();
   await click(button("全选"));
   await click(button("按可见顺序串联"));
   await click(button("确认", get("task-chain-dialog")));
@@ -706,7 +706,7 @@ test("月历跨月、工作台时区切换与选日预填，截止完成同日�
   expect(marks("both")).toEqual(["due", "completed"]);
   expect(date("2026-12-04").getAttribute("aria-label")).toBe("2026-12-04");
   await click(row("both").querySelector<HTMLElement>('[data-testid="task-open"]')!);
-  expect(get("test-detail").textContent).toContain("both");
+  expect(get("task-detail").textContent).toContain("both");
   await click(get("detail-close"));
 
   await click(date("2026-12-02"));
@@ -731,4 +731,202 @@ test("月历跨月、工作台时区切换与选日预填，截止完成同日�
   expect(date("2026-12-01").getAttribute("aria-pressed")).toBe("true");
   await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
   expect(date("2026-12-02").getAttribute("aria-pressed")).toBe("true");
+});
+
+const editorTitle = () => get("task-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!;
+function typeInput(control: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  act(() => {
+    const type = control instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement;
+    Object.getOwnPropertyDescriptor(type.prototype, "value")!.set!.call(control, value);
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+test("滤选取消和应用都保留共享离场，取消丢弃未应用选项", async () => {
+  render();
+  await click(get("task-filter-open"));
+  const filter = get<HTMLDialogElement>("task-filter-dialog");
+  const type = filter.querySelector("select")!;
+  change(type, "agent");
+  await click(button("取消", filter));
+  expect(filter.hasAttribute("data-closing")).toBe(true);
+  await settle();
+  expect(get("task-filter-dialog")).toBeNull();
+  await click(get("task-filter-open"));
+  expect(get("task-filter-dialog").querySelector("select")!.value).toBe("");
+  await click(get("task-filter-apply"));
+  expect(get("task-filter-dialog").hasAttribute("data-closing")).toBe(true);
+  await settle();
+  expect(get("task-filter-dialog")).toBeNull();
+});
+
+test.each(["cancel", "esc", "backdrop"] as const)("详细新建经 %s 关闭且恢复字段，保存后清空", async (entry) => {
+  organizeFolders([folderFixture("work")]);
+  fixture.engine.call.mockResolvedValue(makeTask("created"));
+  render();
+  await click(get("task-new"));
+  const editor = get<HTMLDialogElement>("task-editor");
+  typeInput(editorTitle(), "详细草稿");
+  typeInput(editor.querySelector("textarea")!, "待恢复正文");
+  change(get<HTMLSelectElement>("task-folder"), "work");
+  if (entry === "cancel") await click(button("取消", editor));
+  else if (entry === "esc") await act(async () => editor.dispatchEvent(new Event("cancel", { cancelable: true })));
+  else
+    await act(async () => {
+      editor.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -1 }));
+      editor.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  expect(editor.hasAttribute("data-closing")).toBe(true);
+  await settle();
+  expect(get("task-editor")).toBeNull();
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("详细草稿");
+  expect(get("task-editor").querySelector("textarea")!.value).toBe("待恢复正文");
+  expect(get<HTMLSelectElement>("task-folder").value).toBe("work");
+  await click(get("task-save"));
+  expect(get("task-editor").hasAttribute("data-closing")).toBe(true);
+  await settle();
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("");
+  expect(get("task-editor").querySelector("textarea")!.value).toBe("");
+  expect(get<HTMLSelectElement>("task-folder").value).toBe("");
+});
+
+test.each(["Esc", "Enter"])("单栏导航搜索 %s 后焦点回到当前页标题", async (key) => {
+  fixture.width = 600;
+  render();
+  await click(get("task-nav-toggle"));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  const search = get<HTMLInputElement>("task-search");
+  expect(document.activeElement).toBe(search);
+  if (key === "Esc") await act(async () => search.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  else {
+    typeInput(search, "测试");
+    await act(async () => search.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  }
+  await settle();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(document.activeElement).toBe(get("task-page-title"));
+  expect(get("task-workspace").dataset["sidebar"]).toBe("closed");
+});
+
+test("详情来源被删除时避开折叠组，返焦到仍可见的相邻任务", async () => {
+  fixture.width = 600;
+  fixture.tasks = [makeTask("hidden", { effectiveDue: "2026-11-01" }), makeTask("origin"), makeTask("neighbor", { order: 10 })];
+  render();
+  await click(group("overdue").querySelector("button")!);
+  const original = row("origin").querySelector<HTMLButtonElement>('[data-testid="task-open"]')!;
+  original.focus();
+  await click(original);
+  await settle();
+  fixture.tasks = fixture.tasks.filter(({ id }) => id !== "origin");
+  render();
+  await settle();
+  expect(document.activeElement).toBe(row("neighbor").querySelector('[data-testid="task-open"]'));
+});
+
+test("行删除事件先于回执，原位保留至收缩结束后交接焦点", async () => {
+  const response = deferred<unknown>();
+  fixture.engine.call.mockReturnValueOnce(response.promise);
+  fixture.tasks = [makeTask("before", { order: 1 }), makeTask("origin", { order: 2 }), makeTask("after", { order: 3 })];
+  render();
+  const original = row("origin");
+  const shell = original.closest<HTMLElement>(".tasks-swipe")!;
+  const deleteButton = shell.querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!;
+  deleteButton.focus();
+  await click(deleteButton);
+  await click(button("移到系统回收站", get("task-row-delete-dialog")));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+
+  fixture.tasks = fixture.tasks.filter(({ id }) => id !== "origin");
+  render();
+  expect(all("task-row").map((task) => task.dataset["taskId"])).toEqual(["before", "origin", "after"]);
+  expect(row("origin")).toBe(original);
+  expect(shell.hasAttribute("data-collapsing")).toBe(false);
+  await act(async () => response.resolve({ status: "removed" }));
+  expect(shell.hasAttribute("data-collapsing")).toBe(true);
+  expect(shell.hasAttribute("inert")).toBe(true);
+  await settle();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(row("origin")).toBeNull();
+  expect(document.activeElement).toBe(row("after").querySelector('[data-testid="task-open"]'));
+});
+
+test("行内标题沿用进入编辑时的版本和编辑摘要，冲突保留本地草稿直到用户放弃", async () => {
+  const original = makeTask("name", { title: "原始标题", version: "old", editHash: "old-hash" });
+  fixture.tasks = [original];
+  fixture.engine.call.mockRejectedValueOnce(new Error("版本冲突"));
+  render();
+  await click(get("task-open"));
+  await click(get("detail-title").querySelector("button")!);
+  const title = get("detail-title").querySelector("textarea")!;
+  typeInput(title, "我的草稿");
+  fixture.tasks = [{ ...original, title: "外部修改", version: "new", editHash: "new-hash" }];
+  render();
+  await act(async () => title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.update", { id: original.id, expectedVersion: "old", baseEditHash: "old-hash", patch: { title: "我的草稿" } }, { write: true });
+  expect(get("detail-title").querySelector("textarea")).toBe(title);
+  expect(title.value).toBe("我的草稿");
+  expect(title.getAttribute("aria-invalid")).toBe("true");
+  expect(host.textContent).toContain("版本冲突");
+  act(() => title.blur());
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  await act(async () => title.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  expect(get("detail-title").querySelector("button")?.textContent).toBe("外部修改");
+});
+
+test("完成前置的回执后仍显示原投影，权威列表到齐才一起移走前置并解锁后续", async () => {
+  const prerequisite = makeTask("first", { dependentIds: ["second"], unlocksCount: 1 });
+  const following = makeTask("second", { prerequisiteIds: ["first"], readiness: "waiting" });
+  fixture.tasks = [prerequisite, following];
+  const refresh = deferred<void>();
+  fixture.cache.invalidateQueries.mockReturnValueOnce(refresh.promise);
+  fixture.engine.call.mockResolvedValueOnce({ ...prerequisite, status: "completed" });
+  render();
+  await click(circle("first"));
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(row("first")).not.toBeNull();
+  expect(row("second")).toBeNull();
+  expect(circle("first").getAttribute("aria-disabled")).toBe("true");
+  fixture.tasks = [
+    { ...prerequisite, status: "completed" },
+    { ...following, readiness: "ready" },
+  ];
+  await act(async () => refresh.resolve());
+  render();
+  expect(row("first")).toBeNull();
+  expect(row("second")).not.toBeNull();
+});
+
+test.each(["cancel", "refuse", "error"] as const)("取消、拒收或失败（%s）不执行删除收缩", async (entry) => {
+  fixture.tasks = [makeTask("keep")];
+  const failure = entry === "error" ? new Error("磁盘失败") : null;
+  if (failure) fixture.engine.call.mockRejectedValueOnce(failure);
+  else fixture.engine.call.mockResolvedValueOnce({ status: "confirm-permanent", path: "Tasks/keep.md", token: "token", revision: "version" });
+  render();
+  const original = row("keep");
+  const shell = original.closest<HTMLElement>(".tasks-swipe")!;
+  await click(shell.querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!);
+  const dialog = get("task-row-delete-dialog");
+  if (entry !== "cancel") await click(button("移到系统回收站", dialog));
+  if (entry === "refuse") expect(dialog.textContent).toContain("永久删除");
+  if (failure) expect(dialog.textContent).toContain(failure.message);
+  expect(shell.hasAttribute("data-collapsing")).toBe(false);
+  await click(button("取消", dialog));
+  await settle();
+  expect(get("task-row-delete-dialog")).toBeNull();
+  expect(row("keep")).toBe(original);
+});
+
+test("未修改详细表单时，重新打开使用当前快速草稿", async () => {
+  render();
+  const quick = get<HTMLInputElement>("task-quick-title");
+  typeInput(quick, "第一次草稿");
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("第一次草稿");
+  await click(button("取消", get("task-editor")));
+  await settle();
+  typeInput(quick, "当前草稿");
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("当前草稿");
 });

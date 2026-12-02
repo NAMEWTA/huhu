@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { act, useState, type ComponentProps, type ReactNode } from "react";
+import { act, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { confirmsComposition, titleProblem } from "../src/ui/TaskQuickAdd.js";
-import { makeTask } from "./ui-task-fixture.js";
+import { deferred, makeTask } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => ({ call: vi.fn(), ids: 0 }));
 vi.mock("@huhu/workbench", () => ({
@@ -15,7 +15,7 @@ vi.mock("@huhu/workbench", () => ({
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
-const { TaskQuickAdd } = await import("../src/ui/TaskQuickAdd.js");
+const { TaskQuickAdd, useTaskQuickDrafts } = await import("../src/ui/TaskQuickAdd.js");
 
 const folder = { version: "v1", createdAt: "", updatedAt: "", color: null, icon: null, id: "work", parentId: null, name: "工作", order: 0, openCount: 0, directOpenCount: 0, path: ["工作"] };
 let host: HTMLDivElement;
@@ -23,10 +23,16 @@ let root: ReturnType<typeof createRoot>;
 const onCreated = vi.fn();
 const onDetailed = vi.fn();
 
-function Harness(props: Partial<ComponentProps<typeof TaskQuickAdd>>) {
-  const [draft, setDraft] = useState("");
-  const [folderId, setFolderId] = useState<string | null>("work");
-  return <TaskQuickAdd draft={draft} onDraft={setDraft} folderId={folderId} folders={[folder]} readOnly={false} scope="next" onTarget={setFolderId} onDetailed={onDetailed} onCreated={onCreated} {...props} />;
+function Harness({ scope = "next", ...props }: Partial<ComponentProps<typeof TaskQuickAdd>> & { scope?: string }) {
+  const draft = useTaskQuickDrafts(onCreated)(scope, "work", undefined, Boolean(props.readOnly));
+  return (
+    <>
+      <button data-testid="quick-other-target" onClick={() => draft.onTarget(null)}>
+        根目录
+      </button>
+      {scope === "completed" ? null : <TaskQuickAdd key={scope} {...draft} folders={[folder]} readOnly={false} onDetailed={onDetailed} {...props} />}
+    </>
+  );
 }
 
 const input = () => host.querySelector<HTMLInputElement>('[data-testid="task-quick-title"]')!;
@@ -133,4 +139,37 @@ test("改动标题后意图键重新生成；只读时输入与发送都禁用�
   await act(async () => root.render(<Harness readOnly />));
   expect(input().disabled).toBe(true);
   expect(send().disabled).toBe(true);
+});
+
+test("切换视图卸载输入框仍保留手选目标、失败结果与提交意图", async () => {
+  fixture.call.mockRejectedValueOnce(new Error("已落盘，连接中断")).mockResolvedValueOnce(makeTask("new"));
+  await act(async () => root.render(<Harness />));
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="quick-other-target"]')!.click());
+  type("写周报");
+  await act(async () => send().click());
+  await act(async () => root.render(<Harness scope="completed" />));
+  expect(input()).toBeNull();
+  await act(async () => root.render(<Harness scope="calendar" />));
+  expect(input().value).toBe("");
+  await act(async () => root.render(<Harness />));
+  expect(input().value).toBe("写周报");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("已落盘，连接中断");
+  await act(async () => send().click());
+  expect(fixture.call.mock.calls).toEqual([
+    ["tasks.create", { title: "写周报", folderId: null }, { write: true, intentKey: "intent-1" }],
+    ["tasks.create", { title: "写周报", folderId: null }, { write: true, intentKey: "intent-1" }],
+  ]);
+});
+
+test("甲迟到的回执只清理它对应的草稿，用户输入的乙仍在", async () => {
+  const response = deferred<ReturnType<typeof makeTask>>();
+  fixture.call.mockReturnValueOnce(response.promise);
+  await act(async () => root.render(<Harness />));
+  type("甲");
+  await act(async () => send().click());
+  type("乙");
+  await act(async () => response.resolve(makeTask("a", { title: "甲" })));
+  expect(input().value).toBe("乙");
+  expect(send().disabled).toBe(false);
+  expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ title: "甲" }));
 });

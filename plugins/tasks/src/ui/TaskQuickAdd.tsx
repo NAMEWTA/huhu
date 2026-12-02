@@ -19,71 +19,102 @@ export function titleProblem(raw: string): string | null {
 /** 中文输入法正在合成时的 Enter 只用来确认候选，不提交（isComposing，或 Safari 的 keyCode 229）。 */
 export const confirmsComposition = (event: Pick<KeyboardEvent, "key" | "nativeEvent">): boolean => event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229);
 
+interface QuickDraft {
+  text: string;
+  target?: string | null;
+  attempt?: { signature: string; key: string } | undefined;
+  sending?: boolean;
+  error?: string;
+}
+
+const EMPTY_DRAFT: QuickDraft = { text: "" };
+
+export function useTaskQuickDrafts(onCreated: (task: TaskDto) => void) {
+  const engine = useEngine();
+  const [drafts, setDrafts] = useState<Record<string, QuickDraft>>({});
+  const inFlight = useRef(new Set<string>());
+
+  function update(scope: string, change: (draft: QuickDraft) => QuickDraft) {
+    setDrafts((current) => ({ ...current, [scope]: change(current[scope] ?? EMPTY_DRAFT) }));
+  }
+
+  function forPage(scope: string, defaultTarget: string | null, due: string | undefined, readOnly: boolean) {
+    const draft = drafts[scope] ?? EMPTY_DRAFT;
+    const folderId = draft.target === undefined ? defaultTarget : draft.target;
+    return {
+      draft: draft.text,
+      folderId,
+      sending: Boolean(draft.sending),
+      error: draft.error ?? "",
+      onDraft: (text: string) => update(scope, (current) => ({ ...current, text, error: "" })),
+      onTarget: (target: string | null) => update(scope, (current) => ({ ...current, target, error: "" })),
+      clearSubmittedText: () => update(scope, (current) => (current.text === draft.text && current.target === draft.target ? { ...current, text: "", error: "" } : current)),
+      async onSubmit() {
+        if (readOnly || inFlight.current.has(scope) || titleProblem(draft.text)) return;
+        inFlight.current.add(scope);
+        const title = draft.text.trim();
+        const signature = JSON.stringify([title, folderId, due ?? null]);
+        const attempt = draft.attempt?.signature === signature ? draft.attempt : { signature, key: createRequestId() };
+        update(scope, (current) => ({ ...current, sending: true, attempt, error: "" }));
+        try {
+          const created = await engine.call<TaskDto>("tasks.create", { title, folderId, ...(due && { due }) }, { write: true, intentKey: attempt.key });
+          update(scope, (current) => ({
+            ...current,
+            text: current.text === draft.text && current.target === draft.target ? "" : current.text,
+            attempt: undefined,
+          }));
+          onCreated(created);
+        } catch (cause) {
+          const error = cause instanceof Error ? cause.message : String(cause);
+          update(scope, (current) => (current.text === draft.text && current.target === draft.target ? { ...current, error } : current));
+        } finally {
+          inFlight.current.delete(scope);
+          update(scope, (current) => ({ ...current, sending: false }));
+        }
+      },
+    };
+  }
+
+  return forPage;
+}
+
 /**
  * 标题下方的胶囊形快速添加栏：行内输入、可见的归属目标、详细新建入口、发送。
  * 创建失败时输入、目标和同一个意图键都保留，重试不会重复创建；成功后清空草稿。
  */
 export function TaskQuickAdd({
   draft,
+  sending,
+  error,
+  onSubmit,
   onDraft,
   folderId,
   due,
   folders,
   readOnly,
-  scope,
   onTarget,
   onDetailed,
-  onCreated,
 }: {
   draft: string;
+  sending: boolean;
+  error: string;
+  onSubmit(): void;
   onDraft(value: string): void;
   /** 当前归属目标（根为 null）。 */
   folderId: string | null;
   due?: string | undefined;
   folders: readonly Folder[];
   readOnly: boolean;
-  /** 草稿所属页面，切换页面时意图键重新生成。 */
-  scope: string;
   onTarget(folderId: string | null): void;
   onDetailed(): void;
-  onCreated(task: TaskDto): void;
 }) {
-  const engine = useEngine();
-  const input = useRef<HTMLInputElement>(null);
-  const intent = useRef<{ signature: string; key: string } | null>(null);
-  const busy = useRef(false);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
   const [choosing, setChoosing] = useState(false);
   const chooser = useRef<HTMLSelectElement>(null);
   const targetId = useId();
   const errorId = useId();
-  const title = draft.trim();
   const problem = draft.length > 0 ? titleProblem(draft) : null;
   const target = folders.find(({ id }) => id === folderId);
   const targetName = folderId === null ? t.folderRoot : (target?.path.join(" / ") ?? t.folderMissing);
-
-  async function submit() {
-    if (readOnly || busy.current || titleProblem(draft)) return;
-    busy.current = true;
-    setSending(true);
-    setError("");
-    const signature = JSON.stringify([scope, title, folderId, due ?? null]);
-    if (intent.current?.signature !== signature) intent.current = { signature, key: createRequestId() };
-    try {
-      const created = await engine.call<TaskDto>("tasks.create", { title, folderId, ...(due && { due }) }, { write: true, intentKey: intent.current.key });
-      intent.current = null;
-      onDraft("");
-      onCreated(created);
-      input.current?.focus();
-    } catch (cause) {
-      // 输入、目标与意图键都保留，用户核实后可原样重试。
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      busy.current = false;
-      setSending(false);
-    }
-  }
 
   return (
     <div className="tasks-entry">
@@ -92,11 +123,10 @@ export function TaskQuickAdd({
         data-testid="task-quick-add"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit();
+          onSubmit();
         }}
       >
         <input
-          ref={input}
           type="text"
           value={draft}
           aria-label={t.quick.label}
@@ -106,10 +136,7 @@ export function TaskQuickAdd({
           disabled={readOnly}
           enterKeyHint="send"
           data-testid="task-quick-title"
-          onChange={(event) => {
-            onDraft(event.currentTarget.value);
-            setError("");
-          }}
+          onChange={(event) => onDraft(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (confirmsComposition(event)) event.preventDefault();
           }}

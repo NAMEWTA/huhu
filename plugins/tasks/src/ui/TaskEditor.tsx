@@ -106,7 +106,23 @@ function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { fie
 }
 
 /** 新建与编辑共用表单。名称和正文在左栏，计划与执行配置在右栏。 */
-export function TaskEditor({ task, initial, folders, onClose, onSaved }: { task: TaskDto | null; initial?: Partial<TaskDraft>; folders: TaskFolderTree["folders"]; onClose(): void; onSaved(saved: TaskDto): void }) {
+export function TaskEditor({
+  open,
+  task,
+  initial,
+  folders,
+  onClose,
+  onClosed,
+  onSaved,
+}: {
+  open: boolean;
+  task: TaskDto | null;
+  initial?: Partial<TaskDraft>;
+  folders: TaskFolderTree["folders"];
+  onClose(draft?: TaskDraft): void;
+  onClosed(): void;
+  onSaved(saved: TaskDto): void;
+}) {
   const engine = useEngine();
   const qc = useQueryClient();
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {});
@@ -160,9 +176,15 @@ export function TaskEditor({ task, initial, folders, onClose, onSaved }: { task:
     return { ...draft, body: bodyPort.getDraft() };
   };
   const requestClose = async () => {
-    if (savingRef.current) return;
+    if (!open || savingRef.current) return;
     try {
-      if (JSON.stringify(await readDraft()) !== original) setDiscard(true);
+      const current = await readDraft();
+      if (!start) {
+        const tag = normalizeTag(tagInput);
+        const tags = tag && !current.tags.includes(tag) && current.tags.length < 20 ? [...current.tags, tag] : current.tags;
+        const next = { ...current, tags };
+        onClose(JSON.stringify(next) === original ? undefined : next);
+      } else if (JSON.stringify(current) !== original) setDiscard(true);
       else onClose();
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
@@ -198,7 +220,7 @@ export function TaskEditor({ task, initial, folders, onClose, onSaved }: { task:
   }
 
   async function save() {
-    if (savingRef.current || composingTag.current || bodyPort?.isComposing()) return;
+    if (!open || savingRef.current || composingTag.current || bodyPort?.isComposing()) return;
     savingRef.current = true;
     setSaving(true);
     setFailure(null);
@@ -237,7 +259,10 @@ export function TaskEditor({ task, initial, folders, onClose, onSaved }: { task:
   const newSession = !draft.target || draft.target.mode === "new";
   return (
     <FormDialog
-      open
+      open={open}
+      busy={saving}
+      dismissOnBackdrop
+      onClosed={onClosed}
       className="tasks-editor"
       testId="task-editor"
       title={task ? t.editor.editTitle : t.editor.newTitle}
@@ -253,7 +278,7 @@ export function TaskEditor({ task, initial, folders, onClose, onSaved }: { task:
           <>
             <span role="alert">{t.editor.discardTitle}</span>
             <Button onClick={() => setDiscard(false)}>{t.editor.discardKeep}</Button>
-            <Button variant="danger" onClick={onClose}>
+            <Button variant="danger" onClick={() => onClose()}>
               {t.editor.discardDo}
             </Button>
           </>

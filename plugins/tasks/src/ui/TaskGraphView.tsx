@@ -2,16 +2,17 @@
 // 选节点高亮经过它的整条链并打开同一个详情；「连线」依次选前置与后续；点线或用键盘面板删除前先确认。
 // 本文件、graph-layout.ts 和 task-graph.css 是 @xyflow/react 与 elkjs 唯一的入口，只经 React.lazy 在打开关系图时加载。
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, Dialog, Select } from "@huhu/ui";
+import { Banner, Button, Dialog, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { Background, BackgroundVariant, BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type EdgeProps, type Node, type NodeHandle, type NodeProps } from "@xyflow/react";
 import { Check, Clock, Folder, Link } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { wouldCreateCycle, type DependencyEdge } from "../shared/dependency-index.js";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { wouldCreateCycle, type DependencyEdge, type DependencyIndex } from "../shared/dependency-index.js";
 import { useDependencyEdit } from "./dependency-edit.js";
 import { relativeDay } from "./format.js";
-import { disposeLayout, layout, type Layout } from "./graph-layout.js";
-import { edgeKey, lineage, nodeSize, sceneOf, widest, type Size, type TaskBoard } from "./graph-scene.js";
+import { layout, type Layout } from "./graph-layout.js";
+import { edgeKey, lineage, nodeSize, sceneOf, widest, type Size } from "./graph-scene.js";
 import { t } from "./i18n.js";
+import { isOpenSelect } from "./task-keys.js";
 import "./task-graph.css";
 
 /** 首屏最多缩小到这个倍数以显示全部，标题仍可读。 */
@@ -20,7 +21,7 @@ const FALLBACK_WIDTH = 360;
 
 export interface TaskGraphViewProps {
   folderId: string | null;
-  board: TaskBoard;
+  index: DependencyIndex<TaskDto>;
   selectedId: string | null;
   /** 横排（桌面与 ≥680 的容器）或竖排（更窄）。 */
   across: boolean;
@@ -28,7 +29,7 @@ export interface TaskGraphViewProps {
   today: string;
   onOpen(task: TaskDto): void;
   /** 关系写入后（成功或失败）重读任务，让图、列表和详情回到同一份数据。 */
-  onChanged(): void;
+  onChanged(): void | Promise<void>;
 }
 
 type NodeState = "ready" | "wait" | "done";
@@ -56,20 +57,31 @@ export default function TaskGraphView(props: TaskGraphViewProps) {
   );
 }
 
-function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, onChanged }: TaskGraphViewProps) {
+function Canvas({ folderId, index, selectedId, across, writable, today, onOpen, onChanged }: TaskGraphViewProps) {
   const flow = useReactFlow();
+  const active = useCrossfadePaneActive();
+  const { reduced } = useMotionPolicy();
+  const arrows = useId();
   const wrap = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const [done, setDone] = useState(false);
   const [connect, setConnect] = useState<{ from: string | null } | null>(null);
   const [notice, setNotice] = useState("");
-  const [unlinking, setUnlinking] = useState<{ before: string; after: string } | null>(null);
+  const [unlinking, setUnlinking] = useState<{
+    beforeId: string;
+    afterId: string;
+    expectedGraphVersion: string;
+    beforeTitle: string;
+    afterTitle: string;
+    open: boolean;
+  } | null>(null);
+  const [layoutAttempt, setLayoutAttempt] = useState(0);
   const [laid, setLaid] = useState<Layout | null>(null);
   const [layoutError, setLayoutError] = useState("");
   const edits = useDependencyEdit(onChanged);
 
-  const scene = useMemo(() => sceneOf(board, folderId, done), [board, folderId, done]);
+  const scene = useMemo(() => sceneOf(index, folderId, done), [index, folderId, done]);
   const inScene = (id: string | null): id is string => id !== null && scene.tasks.some((task) => task.id === id);
   const ids = scene.tasks.map((task) => task.id).sort();
   const sorted = [...scene.edges].sort((a, b) => (edgeKey(a) < edgeKey(b) ? -1 : 1));
@@ -78,31 +90,28 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
   // 只有形状变了才重新排版：标题、状态或列表顺序变化不触发。
   const shape = JSON.stringify([ids, sorted, node, across]);
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
     const [list, links, size, wide] = JSON.parse(shape) as [string[], DependencyEdge[], Size, boolean];
     if (list.length === 0) return;
     setLayoutError("");
-    layout(list, links, size, wide).then(
+    void layout(list, links, size, wide, controller.signal).then(
       (next) => {
-        if (!current) return;
+        if (controller.signal.aborted) return;
         const element = wrap.current;
         if (!placed.current && element?.clientWidth && element.clientHeight) {
           // 首屏：能放下就居中，放不下从最前面的节点开始；缩小不低于 MIN_START_ZOOM。
           placed.current = true;
           const zoom = Math.max(MIN_START_ZOOM, Math.min(1, element.clientWidth / next.width, element.clientHeight / next.height));
-          void flow.setViewport({ x: Math.max(0, (element.clientWidth - next.width * zoom) / 2), y: Math.max(0, (element.clientHeight - next.height * zoom) / 2), zoom });
+          void flow.setViewport({ x: Math.max(0, (element.clientWidth - next.width * zoom) / 2), y: Math.max(0, (element.clientHeight - next.height * zoom) / 2), zoom }, { duration: 0 });
         }
         setLaid(next);
       },
       (cause: unknown) => {
-        if (current) setLayoutError(cause instanceof Error ? cause.message : String(cause));
+        if (!controller.signal.aborted) setLayoutError(cause instanceof Error ? cause.message : String(cause));
       },
     );
-    return () => {
-      current = false;
-    };
-  }, [shape, flow]);
-  useEffect(() => () => void disposeLayout(), []);
+    return () => controller.abort();
+  }, [shape, flow, layoutAttempt]);
 
   // 选中的节点不在视野里时平移过去，缩放不变。
   useEffect(() => {
@@ -112,26 +121,32 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
     const { x, y, zoom } = flow.getViewport();
     const [left, top] = [at.x * zoom + x, at.y * zoom + y];
     if (left < 0 || top < 0 || left + laid.node.width * zoom > element.clientWidth || top + laid.node.height * zoom > element.clientHeight) {
-      void flow.setViewport({ x: element.clientWidth / 2 - (at.x + laid.node.width / 2) * zoom, y: element.clientHeight / 2 - (at.y + laid.node.height / 2) * zoom, zoom }, { duration: 300 });
+      void flow.setViewport({ x: element.clientWidth / 2 - (at.x + laid.node.width / 2) * zoom, y: element.clientHeight / 2 - (at.y + laid.node.height / 2) * zoom, zoom }, { duration: reduced ? 0 : 300 });
     }
-  }, [selectedId, laid, flow]);
+  }, [selectedId, laid, flow, reduced]);
 
-  // Esc 退出连线：在捕获阶段拦住，免得同时关掉右侧详情。对话框和输入控件自己处理 Esc。
+  // Native popups and text editing can consume Esc before the canvas cancels connection mode.
   const linking = connect !== null;
-  useEffect(() => {
-    if (!linking) return;
+  useLayoutEffect(() => {
+    if (!active || !linking) return;
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-      if (event.target instanceof Element && event.target.closest("dialog, [role='dialog'], input, textarea, select")) return;
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      const target = event.target;
+      if (target instanceof Element) {
+        if (target !== document.body && !target.closest(".tasks-module")) return;
+        if (target.closest("dialog, [role='dialog'], input, textarea, [contenteditable='true']")) return;
+        if (isOpenSelect(target)) return;
+      }
       event.preventDefault();
       event.stopPropagation();
       setConnect(null);
+      setNotice("");
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [linking]);
+  }, [active, linking]);
 
-  const title = (id: string) => board.index.byId.get(id)?.title ?? id;
+  const title = (id: string) => index.byId.get(id)?.title ?? id;
   const hl = inScene(selectedId) ? selectedId : null;
   const chain = hl ? lineage(scene.edges, hl) : null;
   const inChain = (id: string) => !chain || id === hl || chain.up.has(id) || chain.down.has(id);
@@ -142,34 +157,40 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
   async function link(beforeId: string, afterId: string) {
     setNotice("");
     edits.clear();
-    const [before, after] = [board.index.byId.get(beforeId), board.index.byId.get(afterId)];
+    const [before, after] = [index.byId.get(beforeId), index.byId.get(afterId)];
     if (!before || !after) return;
     if (beforeId === afterId) return setNotice(t.graph.selfLoop(before.title));
     if (before.readOnly || after.readOnly) return setNotice(t.graph.readOnly);
-    if (board.index.before.get(afterId)?.includes(beforeId)) return setNotice(t.graph.exists);
+    if (index.before.get(afterId)?.includes(beforeId)) return setNotice(t.graph.exists);
     // 成环时列出路径，原图不变，不发请求。
-    const cycle = wouldCreateCycle(board.index, beforeId, afterId);
+    const cycle = wouldCreateCycle(index, beforeId, afterId);
     if (cycle) return setNotice(t.graph.cycle(cycle.map(title).join(" → ")));
     await edits.run("add", beforeId, afterId, before.graphVersion);
   }
   function requestUnlink(beforeId: string, afterId: string) {
     setNotice("");
     edits.clear();
-    const after = board.index.byId.get(afterId);
-    if (!writable || !after || after.readOnly) return setNotice(t.graph.readOnly);
-    setUnlinking({ before: beforeId, after: afterId });
+    const before = index.byId.get(beforeId);
+    const after = index.byId.get(afterId);
+    if (!writable || !before || !after || after.readOnly) return setNotice(t.graph.readOnly);
+    setUnlinking({ beforeId, afterId, expectedGraphVersion: before.graphVersion, beforeTitle: before.title, afterTitle: after.title, open: true });
   }
+  const closeUnlink = () => setUnlinking((current) => (current ? { ...current, open: false } : null));
   async function confirmUnlink() {
-    if (!unlinking) return;
-    const before = board.index.byId.get(unlinking.before);
-    if (before) await edits.run("remove", unlinking.before, unlinking.after, before.graphVersion);
-    setUnlinking(null);
+    if (!unlinking?.open || edits.busy) return;
+    const removed = await edits.run("remove", unlinking.beforeId, unlinking.afterId, unlinking.expectedGraphVersion);
+    if (!removed) setNotice(t.graph.confirmAgain);
+    closeUnlink();
   }
   const tap = (task: TaskDto) => {
     if (!connect) return onOpen(task);
     if (!source) return setConnect({ from: task.id });
-    // 连线会继续等下一对，直到点「完成连线」；连点同一个是误触。
-    if (source !== task.id) void link(source, task.id);
+    // Keep the selected prerequisite so the user can still choose a different target.
+    if (source === task.id) {
+      setNotice(t.graph.selfLoop(task.title));
+      return;
+    }
+    void link(source, task.id);
     setConnect({ from: null });
   };
   const toggleConnect = () => {
@@ -187,8 +208,8 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
     const at = laid?.at.get(task.id);
     if (!at || !laid) continue;
     const outside = scene.outside.has(task.id);
-    const state: NodeState = task.status === "completed" ? "done" : board.byId.get(task.id)?.readiness === "ready" ? "ready" : "wait";
-    const waitingOn = (board.index.before.get(task.id) ?? []).filter((id) => board.index.byId.get(id)?.status === "open").length;
+    const state: NodeState = task.status === "completed" ? "done" : task.readiness === "ready" ? "ready" : "wait";
+    const waitingOn = (index.before.get(task.id) ?? []).filter((id) => index.byId.get(id)?.status === "open").length;
     // 一行能放下的：跨夹节点写分类路径，其余依次是完成状态、截止、等待数、可做。
     const meta = outside
       ? task.folderPath.join(" / ") || t.folderRoot
@@ -215,13 +236,13 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
     const d = laid?.paths.get(edgeKey(edge));
     if (!d) return [];
     const on = lit(edge);
-    return [{ id: edgeKey(edge), source: edge[0], target: edge[1], type: "dep", className: on ? "is-lit" : chain ? "is-dim" : "", data: { d, marker: on ? "url(#tasks-graph-arrow-lit)" : "url(#tasks-graph-arrow)" } }];
+    return [{ id: edgeKey(edge), source: edge[0], target: edge[1], type: "dep", className: on ? "is-lit" : chain ? "is-dim" : "", data: { d, marker: `url(#${arrows}${on ? "-lit" : ""})` } }];
   });
 
-  const from = source ? board.index.byId.get(source) : undefined;
-  const selected = hl ? board.index.byId.get(hl) : undefined;
+  const from = source ? index.byId.get(source) : undefined;
+  const selected = hl ? index.byId.get(hl) : undefined;
   return (
-    <div className="tasks-graph" data-testid="task-graph" data-direction={across ? "across" : "down"} role="group" aria-label={t.graph.label}>
+    <div className="tasks-graph" data-testid="task-graph" data-reduced-motion={reduced ? "" : undefined} data-direction={across ? "across" : "down"} role="group" aria-label={t.graph.label}>
       <div className="tasks-graph-tools">
         <Button {...(done && { icon: Check })} className="tasks-graph-chip" aria-pressed={done} data-testid="graph-done-toggle" onClick={() => setDone((value) => !value)}>
           {t.graph.showDone}
@@ -243,9 +264,12 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
         </Banner>
       ) : null}
       {layoutError ? (
-        <Banner tone="danger" data-testid="graph-layout-error">
-          {t.graph.layoutFailed}：{layoutError}
-        </Banner>
+        <div className="tasks-graph-loading" data-testid="graph-layout-error">
+          <Banner tone="danger">
+            {t.graph.layoutFailed}：{layoutError}
+          </Banner>
+          <Button onClick={() => setLayoutAttempt((attempt) => attempt + 1)}>{t.retry}</Button>
+        </div>
       ) : null}
       <div className="tasks-graph-wrap" ref={wrap}>
         {connect ? (
@@ -253,12 +277,17 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
             {from ? t.graph.pickAfter(from.title) : t.graph.pickBefore}
           </div>
         ) : null}
+        {scene.tasks.length > 0 && !laid && !layoutError ? (
+          <p className="tasks-graph-banner" role="status">
+            {t.graph.loading}
+          </p>
+        ) : null}
         <svg className="tasks-graph-defs" aria-hidden="true">
           <defs>
-            <marker id="tasks-graph-arrow" className="tasks-graph-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <marker id={arrows} className="tasks-graph-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M1 1.5L8 5 1 8.5" />
             </marker>
-            <marker id="tasks-graph-arrow-lit" className="tasks-graph-arrow-lit" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <marker id={`${arrows}-lit`} className="tasks-graph-arrow-lit" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M1 1.5L8 5 1 8.5" />
             </marker>
           </defs>
@@ -288,20 +317,21 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
           </ReactFlow>
         )}
       </div>
-      <GraphKeys board={board} selected={selected} candidates={scene.tasks} writable={writable} busy={edits.busy} onLink={(beforeId, afterId) => void link(beforeId, afterId)} onUnlink={requestUnlink} />
+      <GraphKeys key={selected?.id} index={index} selected={selected} candidates={scene.tasks} writable={writable} busy={edits.busy} onLink={(beforeId, afterId) => void link(beforeId, afterId)} onUnlink={requestUnlink} />
       {unlinking ? (
         <Dialog
-          open
+          open={active && unlinking.open}
+          onClosed={() => setUnlinking(null)}
           title={t.graph.unlinkTitle}
-          description={t.graph.unlinkBody(title(unlinking.before), title(unlinking.after))}
+          description={t.graph.unlinkBody(unlinking.beforeTitle, unlinking.afterTitle)}
           testId="graph-unlink-dialog"
           initialFocusRef={cancel}
           busy={edits.busy}
           error={edits.error}
-          onClose={() => setUnlinking(null)}
+          onClose={closeUnlink}
           actions={
             <>
-              <button ref={cancel} type="button" className="hu-btn" data-testid="graph-unlink-cancel" onClick={() => setUnlinking(null)}>
+              <button ref={cancel} type="button" className="hu-btn" data-testid="graph-unlink-cancel" onClick={closeUnlink}>
                 {t.graph.keep}
               </button>
               <Button variant="danger" disabled={edits.busy} data-testid="graph-unlink-confirm" onClick={() => void confirmUnlink()}>
@@ -313,11 +343,11 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
           <ul className="tasks-graph-endpoints">
             <li>
               <span>{t.graph.before}</span>
-              <strong>{title(unlinking.before)}</strong>
+              <strong>{unlinking.beforeTitle}</strong>
             </li>
             <li>
               <span>{t.graph.after}</span>
-              <strong>{title(unlinking.after)}</strong>
+              <strong>{unlinking.afterTitle}</strong>
             </li>
           </ul>
         </Dialog>
@@ -328,7 +358,7 @@ function Canvas({ folderId, board, selectedId, across, writable, today, onOpen, 
 
 /** 不依赖拖动画布的键盘等价入口：对选中的节点添加前置/后续、逐条移除关系，写入走同一个 tasks.dependencies.add / remove。 */
 function GraphKeys({
-  board,
+  index,
   selected,
   candidates,
   writable,
@@ -336,7 +366,7 @@ function GraphKeys({
   onLink,
   onUnlink,
 }: {
-  board: TaskBoard;
+  index: DependencyIndex<TaskDto>;
   selected: TaskDto | undefined;
   candidates: readonly TaskDto[];
   writable: boolean;
@@ -344,8 +374,6 @@ function GraphKeys({
   onLink(beforeId: string, afterId: string): void;
   onUnlink(beforeId: string, afterId: string): void;
 }) {
-  const [before, setBefore] = useState("");
-  const [after, setAfter] = useState("");
   if (!selected) {
     return (
       <section className="tasks-graph-keys" aria-label={t.graph.keys.label} data-testid="graph-keys">
@@ -353,10 +381,10 @@ function GraphKeys({
       </section>
     );
   }
-  const prerequisites = (board.index.before.get(selected.id) ?? []).filter((id) => board.index.byId.has(id));
-  const dependents = board.index.after.get(selected.id) ?? [];
-  const options = (taken: readonly string[]) => candidates.filter((task) => task.id !== selected.id && !taken.includes(task.id));
-  const name = (id: string) => board.index.byId.get(id)?.title ?? id;
+  const prerequisites = (index.before.get(selected.id) ?? []).filter((id) => index.byId.has(id));
+  const dependents = index.after.get(selected.id) ?? [];
+  const options = (taken: readonly string[]) => candidates.filter((task) => task.id !== selected.id && !task.readOnly && !taken.includes(task.id));
+  const name = (id: string) => index.byId.get(id)?.title ?? id;
   const relation = (ids: readonly string[], isBefore: boolean) =>
     ids.length === 0 ? (
       <p className="tasks-graph-none">{t.graph.keys.none}</p>
@@ -374,39 +402,45 @@ function GraphKeys({
         ))}
       </ul>
     );
-  const picker = (value: string, set: (id: string) => void, taken: readonly string[], add: string, kind: "before" | "after", commit: (id: string) => void) =>
-    writable ? (
-      <div className="tasks-graph-add">
-        <Select aria-label={`${add}：${t.graph.keys.pickTask}`} value={value} data-testid={`graph-key-${kind}-select`} onChange={(event) => set(event.currentTarget.value)}>
-          <option value="">{t.graph.keys.pickTask}</option>
-          {options(taken).map((task) => (
-            <option key={task.id} value={task.id}>
-              {[...task.folderPath, task.title].join(" / ")}
-            </option>
-          ))}
-        </Select>
-        <Button
-          disabled={busy || !value}
-          data-testid={`graph-key-${kind}-add`}
-          onClick={() => {
-            commit(value);
-            set("");
-          }}
-        >
-          {add}
-        </Button>
-      </div>
-    ) : null;
   return (
     <section className="tasks-graph-keys" aria-label={t.graph.keys.label} data-testid="graph-keys">
       <p className="tasks-graph-selected">{t.graph.keys.selected(selected.title)}</p>
       <h3>{t.graph.keys.prerequisites}</h3>
       {relation(prerequisites, true)}
-      {picker(before, setBefore, prerequisites, t.graph.keys.addBefore, "before", (id) => onLink(id, selected.id))}
+      {writable ? <GraphPicker candidates={options(prerequisites)} kind="before" label={t.graph.keys.addBefore} busy={busy} onCommit={(id) => onLink(id, selected.id)} /> : null}
       <h3>{t.graph.keys.dependents}</h3>
       {relation(dependents, false)}
-      {picker(after, setAfter, dependents, t.graph.keys.addAfter, "after", (id) => onLink(selected.id, id))}
+      {writable ? <GraphPicker candidates={options(dependents)} kind="after" label={t.graph.keys.addAfter} busy={busy} onCommit={(id) => onLink(selected.id, id)} /> : null}
     </section>
+  );
+}
+
+function GraphPicker({ candidates, kind, label, busy, onCommit }: { candidates: readonly TaskDto[]; kind: "before" | "after"; label: string; busy: boolean; onCommit(id: string): void }) {
+  const [value, setValue] = useState("");
+  const allowed = candidates.some(({ id }) => id === value);
+  if (value && !allowed) setValue("");
+  return (
+    <div className="tasks-graph-add">
+      <Select aria-label={`${label}：${t.graph.keys.pickTask}`} value={allowed ? value : ""} data-testid={`graph-key-${kind}-select`} onChange={(event) => setValue(event.currentTarget.value)}>
+        <option value="">{t.graph.keys.pickTask}</option>
+        {candidates.map((task) => (
+          <option key={task.id} value={task.id}>
+            {[...task.folderPath, task.title].join(" / ")}
+          </option>
+        ))}
+      </Select>
+      <Button
+        disabled={busy || !allowed}
+        data-testid={`graph-key-${kind}-add`}
+        onClick={() => {
+          if (busy || !candidates.some(({ id }) => id === value)) return;
+          onCommit(value);
+          setValue("");
+        }}
+      >
+        {label}
+      </Button>
+    </div>
   );
 }
 

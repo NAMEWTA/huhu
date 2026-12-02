@@ -387,7 +387,8 @@
   .tasks-pane > .tasks-detail-pane {
     background: var(--sidebar);
   }
-  .tasks-views {
+  .tasks-views,
+  .tasks-folder-views {
     display: flex;
     flex: 1;
     min-width: 0;
@@ -719,6 +720,7 @@
   }
   .tasks-scroll {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     overflow: auto;
     overflow-x: hidden;

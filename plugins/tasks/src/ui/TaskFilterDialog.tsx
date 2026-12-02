@@ -8,7 +8,23 @@ import { t } from "./i18n.js";
 type Folder = TaskFolderTree["folders"][number];
 
 /** 选了某个父夹就包含它的整个子树，因此其后代同时显示为已覆盖且不可单独取消。 */
-export function TaskFilterDialog({ filter, folders, tags, onApply, onClose }: { filter: TaskFilter; folders: readonly Folder[]; tags: readonly string[]; onApply(next: TaskFilter): void; onClose(): void }) {
+export function TaskFilterDialog({
+  open,
+  filter,
+  folders,
+  tags,
+  onApply,
+  onClose,
+  onClosed,
+}: {
+  open: boolean;
+  filter: TaskFilter;
+  folders: readonly Folder[];
+  tags: readonly string[];
+  onApply(next: TaskFilter): void;
+  onClose(): void;
+  onClosed(): void;
+}) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(filter.folders));
   const [type, setType] = useState(filter.type);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(filter.tags));
@@ -36,7 +52,14 @@ export function TaskFilterDialog({ filter, folders, tags, onApply, onClose }: { 
   }
   const line = (node: FolderNode, depth: number): ReactNode[] => [
     <label key={node.folder.id} className="tasks-check-line" style={{ "--depth": depth } as CSSProperties}>
-      <input type="checkbox" name="folder" value={node.folder.id} checked={selected.has(node.folder.id) || covered.has(node.folder.id)} disabled={covered.has(node.folder.id)} onChange={(event) => toggleFolder(node.folder.id, event.currentTarget.checked)} />
+      <input
+        type="checkbox"
+        name="folder"
+        value={node.folder.id}
+        checked={selected.has(node.folder.id) || covered.has(node.folder.id)}
+        disabled={covered.has(node.folder.id)}
+        onChange={(event) => toggleFolder(node.folder.id, event.currentTarget.checked)}
+      />
       <FolderGlyph icon={node.folder.icon} color={node.folder.color} />
       <span className="tasks-truncate">{node.folder.name}</span>
     </label>,
@@ -45,7 +68,8 @@ export function TaskFilterDialog({ filter, folders, tags, onApply, onClose }: { 
 
   return (
     <Dialog
-      open
+      open={open}
+      onClosed={onClosed}
       title={t.filter.title}
       testId="task-filter-dialog"
       initialFocusRef={first}

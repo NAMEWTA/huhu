@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { computeTaskBoard } from "../src/shared/task-board.js";
+import { indexDependencies } from "../src/shared/dependency-index.js";
 import { lineage, nodeSize, sceneOf, widest } from "../src/ui/graph-scene.js";
 import { makeTask } from "./ui-task-fixture.js";
 
@@ -14,24 +14,24 @@ const tasks = [
   makeTask("d", { folderId: "work", status: "completed", completedAt: "2026-12-01T00:00:00Z" }),
   makeTask("far", { folderId: "elsewhere", prerequisiteIds: ["z"] }),
 ];
-const board = computeTaskBoard(tasks, new Date("2026-12-02T01:00:00Z"), "Asia/Taipei");
+const index = indexDependencies(tasks);
 
 test("关系图场景：文件夹节点加紧邻的跨夹节点，隐去传递冗余边，默认不含已完成", () => {
-  const scene = sceneOf(board, "work", false);
+  const scene = sceneOf(index, "work", false);
   expect(scene.tasks.map(({ id }) => id).sort()).toEqual(["a", "b", "c", "z"]);
   expect([...scene.outside]).toEqual(["z"]);
   expect(scene.edges.map(([x, y]) => `${x}>${y}`).sort()).toEqual(["a>b", "b>c", "z>a"]);
   // 显式边没有丢：c 的前置仍有 a 和 b，详情面板逐一可见。
-  expect(board.index.before.get("c")).toEqual(["a", "b"]);
+  expect(index.before.get("c")).toEqual(["a", "b"]);
 });
 
 test("显隐已完成项", () => {
-  expect(sceneOf(board, "work", true).tasks.map(({ id }) => id)).toContain("d");
-  expect(sceneOf(board, "work", false).tasks.map(({ id }) => id)).not.toContain("d");
+  expect(sceneOf(index, "work", true).tasks.map(({ id }) => id)).toContain("d");
+  expect(sceneOf(index, "work", false).tasks.map(({ id }) => id)).not.toContain("d");
 });
 
 test("选中节点的血缘：前置链与后续链，其余可淡化", () => {
-  const edges = sceneOf(board, "work", false).edges;
+  const edges = sceneOf(index, "work", false).edges;
   const chain = lineage(edges, "b");
   expect([...chain.up].sort()).toEqual(["a", "z"]);
   expect([...chain.down]).toEqual(["c"]);
@@ -69,6 +69,26 @@ test("React Flow 与 ELK 只被懒加载的关系图文件引用，首屏代码�
   }
   expect(offenders).toEqual([]);
   const views = readFileSync(join(dir, "TaskFolderViews.tsx"), "utf8");
-  expect(views).toMatch(/lazy\(load\)/);
+  expect(views).toMatch(/lazy\(/);
   expect(views).toMatch(/import\("\.\/TaskGraphView\.js"\)/);
+});
+
+test("含环文件仍展示任务和显式边，超长链也无需递归", () => {
+  const cyclic = indexDependencies([makeTask("a", { prerequisiteIds: ["b"] }), makeTask("b", { prerequisiteIds: ["a"] })]);
+  const scene = sceneOf(cyclic, null, false);
+  expect(scene.tasks.map(({ id }) => id).sort()).toEqual(["a", "b"]);
+  expect(scene.edges).toEqual(
+    expect.arrayContaining([
+      ["a", "b"],
+      ["b", "a"],
+    ]),
+  );
+  expect(widest(["a", "b"], scene.edges)).toBe(2);
+  const ids = Array.from({ length: 20_000 }, (_, i) => String(i));
+  expect(
+    widest(
+      ids,
+      ids.slice(1).map((id, i) => [ids[i]!, id]),
+    ),
+  ).toBe(1);
 });

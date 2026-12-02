@@ -3,7 +3,7 @@ import { Banner, Button, Segmented, SortableControls, SortableList } from "@huhu
 import { List, Network } from "lucide-react";
 import { Component, lazy, Suspense, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { plainRail, railLayout } from "../shared/task-rail.js";
-import type { TaskBoard } from "./graph-scene.js";
+import type { DependencyIndex } from "../shared/dependency-index.js";
 import { t } from "./i18n.js";
 import type { TaskGraphViewProps } from "./TaskGraphView.js";
 import { TaskRow, type RowContext } from "./TaskRows.js";
@@ -30,8 +30,8 @@ export function FolderViewSwitch({ value, onChange }: { value: FolderView; onCha
 export const MAX_LANES = { narrow: 3, wide: 5 } as const;
 
 /** 未完成任务沿拓扑次序排好后的依赖轨道；道数超限、次序与依赖冲突或没有任务时为 null。 */
-export function useRail(tasks: readonly TaskDto[], board: TaskBoard, lanes: number) {
-  return useMemo(() => (tasks.length ? railLayout(tasks, board, lanes) : null), [tasks, board, lanes]);
+export function useRail(tasks: readonly TaskDto[], index: DependencyIndex<TaskDto>, lanes: number) {
+  return useMemo(() => (tasks.length ? railLayout(tasks, index, lanes) : null), [tasks, index, lanes]);
 }
 type Rail = NonNullable<ReturnType<typeof useRail>>;
 
@@ -88,20 +88,27 @@ export function RailNote({ onGraph }: { onGraph(): void }) {
 }
 
 // @xyflow/react 与 elkjs 只在打开关系图时才下载：这里是唯一引用 TaskGraphView 的地方，而且是动态 import。
-const load = () => import("./TaskGraphView.js");
-let graphView = lazy(load);
+class GraphResourceError extends Error {}
 
-class GraphBoundary extends Component<{ children: ReactNode; onRetry(): void }, { failed: boolean }> {
-  override state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+const GraphView = lazy(() =>
+  import("./TaskGraphView.js").catch((cause: unknown) => {
+    throw new GraphResourceError(t.graph.loadFailed, { cause });
+  }),
+);
+
+class GraphBoundary extends Component<{ children: ReactNode; onRetry(): void }, { error: Error | null }> {
+  override state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
   }
   override render() {
-    if (!this.state.failed) return this.props.children;
+    const error = this.state.error;
+    if (!error) return this.props.children;
+    const resourceFailed = error instanceof GraphResourceError;
     return (
-      <div className="tasks-graph-loading" data-testid="task-graph-failed">
-        <Banner tone="danger">{t.graph.loadFailed}</Banner>
-        <Button onClick={this.props.onRetry}>{t.graph.reload}</Button>
+      <div className="tasks-graph-loading" data-testid="task-graph-failed" data-failure={resourceFailed ? "resource" : "component"}>
+        <Banner tone="danger">{resourceFailed ? t.graph.loadFailed : t.graph.renderFailed}</Banner>
+        <Button onClick={resourceFailed ? () => window.location.reload() : this.props.onRetry}>{resourceFailed ? t.graph.reloadWorkbench : t.retry}</Button>
       </div>
     );
   }
@@ -109,16 +116,8 @@ class GraphBoundary extends Component<{ children: ReactNode; onRetry(): void }, 
 
 export function GraphBody(props: TaskGraphViewProps) {
   const [attempt, setAttempt] = useState(0);
-  const View = graphView;
   return (
-    <GraphBoundary
-      key={attempt}
-      onRetry={() => {
-        // lazy 会记住失败的结果；重新创建后才会再下载一次。
-        graphView = lazy(load);
-        setAttempt((value) => value + 1);
-      }}
-    >
+    <GraphBoundary key={attempt} onRetry={() => setAttempt((value) => value + 1)}>
       <Suspense
         fallback={
           <div className="tasks-graph-loading" role="status" data-testid="task-graph-loading">
@@ -126,7 +125,7 @@ export function GraphBody(props: TaskGraphViewProps) {
           </div>
         }
       >
-        <View {...props} />
+        <GraphView {...props} />
       </Suspense>
     </GraphBoundary>
   );

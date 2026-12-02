@@ -69,7 +69,6 @@
   }
   .tasks-graph .react-flow__edge {
     cursor: pointer;
-    transition: opacity 0.2s;
   }
   .tasks-graph .react-flow__edge-path {
     fill: none;
@@ -100,6 +99,10 @@
     font: inherit;
     text-align: start;
     cursor: pointer;
+  }
+  .tasks-graph:not([data-reduced-motion]) .react-flow__edge,
+  .tasks-graph:not([data-reduced-motion]) .tasks-gnode {
+    transition: opacity 0.2s;
   }
   .tasks-gnode.is-ready {
     border-color: transparent;

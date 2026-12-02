@@ -1,11 +1,12 @@
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
-import { useWorkbenchFeedback } from "@huhu/ui";
+import { useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { queryKey, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { t } from "./i18n.js";
 
 export const TASK_STATUS_FEEDBACK = "tasks-status";
 const UNDO_MS = 5000;
+const departureFailures = new WeakMap<object, Map<string, string>>();
 
 interface Change {
   task: TaskDto;
@@ -14,6 +15,8 @@ interface Change {
   toast?: string | number;
   confirmEarlyCompletion?: boolean;
   write?: Promise<boolean>;
+  failed?: boolean;
+  readFailed?: boolean;
 }
 
 export function useTaskStatusChanges() {
@@ -21,10 +24,62 @@ export function useTaskStatusChanges() {
   const query = useQueryClient();
   const key = useMemo(() => queryKey(engine.vaultId, "tasks.list", { category: "all" }), [engine.vaultId]);
   const feedback = useWorkbenchFeedback(TASK_STATUS_FEEDBACK);
+  const leavingFeedback = useWorkbenchFeedback("reminders");
+  const active = useCrossfadePaneActive();
+  const activeRef = useRef(active);
   const mounted = useRef(false);
   const changes = useRef(new Map<string, Change>());
+  const pendingRead = useRef(Promise.resolve());
+  const rejectedVersions = useRef(new Map<string, string>());
+  const [departureFailure, setDepartureFailure] = useState(() => departureFailures.get(query)?.get(engine.vaultId));
   const [snapshot, setSnapshot] = useState<ReadonlyMap<string, Change>>(() => new Map());
-  const publish = useCallback(() => setSnapshot(new Map(changes.current)), []);
+  const publish = useCallback(() => {
+    if (mounted.current) setSnapshot(new Map(changes.current));
+  }, []);
+
+  const report = useCallback(
+    (message: string, change: Change, retry?: () => void) => {
+      if (!activeRef.current || !mounted.current) {
+        const failures = departureFailures.get(query) ?? new Map<string, string>();
+        failures.set(engine.vaultId, message);
+        departureFailures.set(query, failures);
+        if (mounted.current) setDepartureFailure(message);
+        leavingFeedback(message, "error", { ...(retry && { action: { label: t.retry, onClick: retry } }) });
+        return;
+      }
+      feedback(message, "error", {
+        ...(change.toast !== undefined && { id: change.toast }),
+        action: retry ? { label: t.retry, onClick: retry } : null,
+      });
+    },
+    [engine.vaultId, feedback, leavingFeedback, query],
+  );
+
+  const reconcile = useCallback(
+    async function read(change: Change): Promise<boolean> {
+      if (changes.current.get(change.task.id) !== change) return true;
+      change.readFailed = false;
+      // Serialize our rereads so two status receipts never cancel each other's query.
+      const refreshed = pendingRead.current.then(async () => {
+        await query.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { throwOnError: true });
+        if (query.getQueryState(key)?.fetchStatus === "paused") throw new Error(t.statusReadPaused);
+      });
+      pendingRead.current = refreshed.catch(() => undefined);
+      try {
+        await refreshed;
+      } catch (error) {
+        change.readFailed = true;
+        report(`${t.loadFailed} ${error instanceof Error ? error.message : String(error)}`, change, () => {
+          if (change.readFailed) void read(change);
+        });
+        return false;
+      }
+      if (changes.current.get(change.task.id) === change) changes.current.delete(change.task.id);
+      publish();
+      return true;
+    },
+    [key, publish, query, report],
+  );
 
   const commit = useCallback(
     (change: Change): Promise<boolean> => {
@@ -34,40 +89,44 @@ export function useTaskStatusChanges() {
       const { task, next } = change;
       change.write = Promise.resolve().then(async () => {
         try {
-          const saved = await engine.call<TaskDto>("tasks.setStatus", { id: task.id, status: next, expectedVersion: task.version, ...(change.confirmEarlyCompletion && { confirmEarlyCompletion: true }) }, { write: true });
-          // A changed version in the cache belongs to a separate event and will be reconciled by the refresh.
-          query.setQueryData<TaskDto[]>(key, (current) => current?.map((row) => (row.id === task.id && row.version === task.version ? saved : row)));
-          if (mounted.current && change.toast !== undefined) feedback(t.completed(task.title), "success", { id: change.toast, action: null, duration: 1800 });
-          return true;
+          await engine.call("tasks.setStatus", { id: task.id, status: next, expectedVersion: task.version, ...(change.confirmEarlyCompletion && { confirmEarlyCompletion: true }) }, { write: true });
         } catch (error) {
-          if (mounted.current) feedback(`${t.statusFailed}：${error instanceof Error ? error.message : String(error)}`, "error", change.toast !== undefined ? { id: change.toast, action: null } : {});
-          return false;
-        } finally {
-          changes.current.delete(task.id);
+          change.failed = true;
+          rejectedVersions.current.set(task.id, task.version);
           publish();
-          void query.invalidateQueries({ queryKey: key });
+          report(`${t.statusFailed}：${error instanceof Error ? error.message : String(error)}`, change);
         }
+        const refreshed = await reconcile(change);
+        if (!change.failed && refreshed && mounted.current && activeRef.current && change.toast !== undefined) {
+          feedback(t.completed(task.title), "success", { id: change.toast, action: null, duration: 1800 });
+        }
+        return !change.failed && refreshed;
       });
       publish();
       return change.write;
     },
-    [engine, feedback, key, publish, query],
+    [engine, feedback, publish, reconcile, report],
   );
+
+  const flush = useCallback(async () => {
+    const completed = await Promise.all([...changes.current.values()].map(commit));
+    if (completed.includes(false)) throw new Error(t.statusFailed);
+  }, [commit]);
+
+  useLayoutEffect(() => {
+    activeRef.current = active;
+    if (!active) void flush().catch(() => undefined);
+  }, [active, flush]);
 
   useEffect(() => {
     mounted.current = true;
-    // Leaving Tasks or closing the desktop window submits completions that were still pending.
-    const flush = async () => {
-      const completed = await Promise.all([...changes.current.values()].map(commit));
-      if (completed.includes(false)) throw new Error(t.statusFailed);
-    };
     const off = registerFlusher(flush);
     return () => {
       mounted.current = false;
       off();
       if (changes.current.size) void flush().catch(() => undefined);
     };
-  }, [commit]);
+  }, [flush]);
 
   function undo(change: Change) {
     if (change.timer === null || changes.current.get(change.task.id) !== change) return;
@@ -86,6 +145,10 @@ export function useTaskStatusChanges() {
       return;
     }
     if (task.readOnly || next === task.status) return;
+    if (rejectedVersions.current.get(task.id) === task.version) {
+      const latest = query.getQueryData<TaskDto[]>(key);
+      if (latest && !latest.some((row) => row.id === task.id && row.version === task.version)) return;
+    }
     if (next === "completed" && task.waitingReasons.length && !confirmed) {
       setEarlyCompletion({ task, offerUndo });
       return;
@@ -107,6 +170,16 @@ export function useTaskStatusChanges() {
   }
 
   return {
+    departureFailure,
+    dismissDepartureFailure: () => {
+      departureFailures.get(query)?.delete(engine.vaultId);
+      setDepartureFailure(undefined);
+    },
+    retryStatusReads: () => {
+      const failed = [...changes.current.values()].filter((change) => change.readFailed);
+      for (const change of failed) void reconcile(change);
+      return failed.length > 0;
+    },
     changes: snapshot,
     changeStatus,
     earlyCompletion: earlyCompletion?.task ?? null,

@@ -290,7 +290,7 @@ export function TaskGroup({ id, label, count, tone, collapsed, onToggle, childre
           {collapsed ? <ChevronRight size={15} aria-hidden /> : <ChevronDown size={15} aria-hidden />}
         </button>
       </h2>
-      <div id={body} className="tasks-groupbox" hidden={collapsed}>
+      <div id={body} className="tasks-groupbox" hidden={collapsed} inert={collapsed}>
         {children}
       </div>
     </section>
