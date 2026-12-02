@@ -75,12 +75,13 @@ async function waitFor(assert: () => void) {
   });
 }
 
-it("routes an image to the folding image viewer and keeps its size footer", async () => {
+it("routes an image to the folding image viewer and shows its size in the details", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   await show(<FileViewer path="pics/a.png" size={2048} mtimeMs={5} ownsCommands onOpenFile={opened} />);
   await waitFor(() => expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe("data:image/png;base64,AAAA"));
   expect(container.querySelector('[data-testid="file-card"]')!.getAttribute("data-viewer")).toBe("image");
-  expect(container.querySelector('[data-testid="file-size-footer"]')!.textContent).toBe("2.0 KiB");
+  expect(container.querySelector('[data-testid="file-size-footer"]')).toBeNull();
+  expect([...container.querySelectorAll("dd")].map((cell) => cell.textContent)).toContain("2.0 KiB");
   expect(container.querySelector(".hu-collapsible-header")).not.toBeNull();
 });
 
