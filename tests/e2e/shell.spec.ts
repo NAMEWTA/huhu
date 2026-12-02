@@ -3484,7 +3484,7 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
 
     // 接下来显示可行动数；今日分组只包含有截止时间的任务。
     const active = page.locator('.tasks-views > [data-layer="active"]');
-    await expect(page.getByTestId("task-nav-next").locator("small")).toHaveText("2");
+    await expect(page.getByTestId("task-nav-next").locator(".tasks-count")).toHaveText("2");
     await expect(active.locator('[data-group="today"]').getByTestId("task-row")).toHaveCount(1);
 
     // 搜索标题、正文和分类路径。

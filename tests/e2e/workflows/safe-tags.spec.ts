@@ -228,12 +228,8 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
     await paste.press(process.platform === "darwin" ? "Meta+V" : "Control+V");
     await expect(paste).toHaveValue(value);
     await paste.evaluate((input) => input.remove());
-    expect(
-      await app.evaluate(({ clipboard }, text) => {
-        clipboard.writeText(text);
-        return clipboard.readText() === text;
-      }, sentinel),
-    ).toBe(true);
+    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), sentinel);
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(sentinel);
 
     await app.evaluate(({ clipboard }) => {
       const write = clipboard.writeText;

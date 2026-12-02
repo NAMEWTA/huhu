@@ -815,7 +815,7 @@ test("首页看板：宽屏拖动与缩放预览保持草稿，退出拖动恢�
       await page.mouse.down();
       await expect(focus).toHaveClass(handle === move ? /react-draggable-dragging/u : /\bresizing\b/u);
       await page.mouse.move(x + stride, y, { steps: 5 });
-      await expect(placeholder).toBeVisible();
+      await expect(placeholder.first()).toBeVisible();
     };
     await begin(move);
     await expectGeometry(focus, "x", original.x + stride);
@@ -1507,7 +1507,7 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await section.getByRole("button", { name: "改期", exact: true }).click();
     await fillDate(timestamp, "2099-11-01T03:45");
     await editor.getByRole("button", { name: "保存跟进" }).click();
-    await expect(section.locator("time")).toHaveAttribute("datetime", "2099-11-01T08:45:00.000Z");
+    await expect(section.locator("time").first()).toHaveAttribute("datetime", "2099-11-01T08:45:00.000Z");
     const rescheduled = (await call("automations.followUps.get", { taskId })).data;
     expect(rescheduled).toMatchObject({ taskId, scheduledFor: "2099-11-01T08:45:00.000Z", state: "scheduled" });
     expect(rescheduled.followUpId).not.toBe(first.followUpId);

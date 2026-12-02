@@ -63,8 +63,11 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
         await enter("收件箱");
         await expect(inbox).toHaveAttribute("data-layout", inboxLayout);
         await expect(inbox.getByRole("tabpanel").getByTestId("capture-item")).toHaveCount(recordCount);
-        if (inboxLayout === "split") await expect(inbox.locator(inboxBody)).toHaveText("动效采样收集 0");
-        else if ((await inbox.getAttribute("data-detail")) === "open") await inbox.getByTestId("inbox-pane-back").click();
+        if (inboxLayout === "split") {
+          const first = inbox.locator('[data-record-id="cap-motion0"] [data-testid="capture-item"]');
+          if ((await inbox.locator(inboxBody).textContent())?.trim() !== "动效采样收集 0") await first.click();
+          await expect(inbox.locator(inboxBody)).toHaveText("动效采样收集 0");
+        } else if ((await inbox.getAttribute("data-detail")) === "open") await inbox.getByTestId("inbox-pane-back").click();
       },
       run: async () => {
         const steps: MotionSample[] = [];

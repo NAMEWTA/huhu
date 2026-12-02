@@ -91,8 +91,10 @@ export async function withTaskCodex(
     XDG_RUNTIME_DIR: runtime,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  delete env.WAYLAND_DISPLAY;
+  for (const key of ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XDG_SESSION_TYPE", "EGL_PLATFORM", "ELECTRON_OZONE_PLATFORM_HINT"]) delete env[key];
   for (const key of ["HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE", "HUHU_HOMECLI_CORE_ENDPOINT", "HUHU_HOMECLI_CORE_SESSION"]) delete env[key];
+  const launchArgs = [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`];
+  if (process.platform === "linux" && env.DISPLAY) launchArgs.push("--ozone-platform=x11");
   let app: ElectronApplication | undefined;
   let vaultId: string | undefined;
   try {
@@ -102,7 +104,7 @@ export async function withTaskCodex(
     await writeFile(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 2, retained: 8 }));
     responses = await startCodexResponsesFixture({ step });
     await writeFile(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
-    app = await electron.launch({ args: [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`], env: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)) });
+    app = await electron.launch({ args: launchArgs, env: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)) });
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);

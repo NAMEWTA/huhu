@@ -1,6 +1,6 @@
 import type { SystemDeletionResult } from "@huhu/contracts";
 import { Button, Dialog } from "@huhu/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useEngine } from "../engine-client/react.js";
 
 type Refusal = Extract<SystemDeletionResult, { status: "confirm-permanent" }>;
@@ -21,11 +21,12 @@ interface Props {
   /** Runs after each submission, including a refusal that opens the permanent confirmation. */
   onSettled?(): void;
   description?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   testId?: string;
   confirmTestId?: string;
 }
 
-export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete, onRemoved, onSettled, description, testId, confirmTestId }: Props) {
+export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete, onRemoved, onSettled, description, returnFocusRef, testId, confirmTestId }: Props) {
   const engine = useEngine();
   const [remaining, setRemaining] = useState(entries);
   const [error, setError] = useState("");
@@ -94,6 +95,7 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
       description={permanent ? "无法放入回收站，将永久删除下列路径。" : "确认后将下列路径移到系统回收站。"}
       error={error}
       initialFocusRef={cancel}
+      {...(returnFocusRef && { returnFocusRef })}
       onClose={() => {
         if (!active.current) setOpen(false);
       }}

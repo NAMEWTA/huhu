@@ -153,6 +153,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const rootRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
+  const deleteReturnFocus = useRef<HTMLElement | null>(null);
   const { reduced } = useMotionPolicy();
   // 从图片详情返回时要交还焦点的那张图（按记录 id + 图片路径）；用过一次就清掉
   const [returned, setReturned] = useState<{ id: string; image: string } | null>(null);
@@ -378,7 +379,8 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
               disabledReason="当前 Vault 为只读"
               collapsing={goneIds.has(c.id)}
               onCollapsed={() => finishGone(c.id)}
-              onDelete={() => {
+              onDelete={(invoker) => {
+                deleteReturnFocus.current = invoker.closest(".hu-swipe-row")?.querySelector<HTMLElement>(".hu-swipe-row-more") ?? invoker;
                 lastIndex.current = Math.max(
                   0,
                   items.findIndex((entry) => entry.id === c.id),
@@ -721,6 +723,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           capability="inbox.delete"
           entries={[{ path: dialog.item.path, input: { id: dialog.item.id, expectedVersion: dialog.item.version } }]}
           description="此前转换生成的笔记、任务或档案会保留。"
+          returnFocusRef={deleteReturnFocus}
           onClose={() => setDialog(null)}
           onRemoved={() => {
             const removed = dialog.item;

@@ -232,6 +232,19 @@ export function MasterDetailPane({
     onBack();
   };
 
+  React.useEffect(() => {
+    if (!stack || !open) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (document.querySelector("dialog[open], [role='dialog']")) return;
+      if (detailRef.current?.contains(event.target as Node | null)) return;
+      event.preventDefault();
+      onBack();
+    };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [stack, open, onBack]);
+
   const detailActive = !stack || open;
   const body = stack && !open ? (motion?.direction === "closing" ? held.current : null) : detail;
   const state = !stack ? undefined : open ? "open" : "closed";

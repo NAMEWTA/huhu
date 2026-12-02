@@ -339,7 +339,7 @@ for (const zoom of [1, 1.25]) {
       await expect(name).toBeFocused();
       await name.fill("键盘个人待办");
       await name.press("Enter");
-      await expect(editor).toBeHidden();
+      await expect(editor).toHaveCount(0);
 
       await trigger.press("Enter");
       await name.fill("键盘 Agent 任务");
