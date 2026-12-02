@@ -113,10 +113,7 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
   const layoutFile = path.join(vault, ".huhu/home/widgets.json");
   const board = page.getByTestId("home-dashboard");
   const domOrder = () => board.locator("[data-instance-id]").evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("data-instance-id")));
-  const savedOrder = () =>
-    (JSON.parse(readFileSync(layoutFile, "utf8")).layout as { instanceId: string; x: number; y: number }[])
-      .sort((a, b) => a.y - b.y || a.x - b.x)
-      .map((item) => item.instanceId);
+  const savedOrder = () => (JSON.parse(readFileSync(layoutFile, "utf8")).layout as { instanceId: string; x: number; y: number }[]).sort((a, b) => a.y - b.y || a.x - b.x).map((item) => item.instanceId);
   const handle = (id: string) => board.locator(`[data-instance-id="${id}"] [data-sortable-handle]`);
   const lifted = board.locator("[data-sortable-lifted]");
   const status = board.getByRole("status");
@@ -227,11 +224,27 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
     const touchGrip = (await handle("default-focus").boundingBox())!;
     const gx = touchGrip.x + touchGrip.width / 2;
     const gy = touchGrip.y + touchGrip.height / 2;
+    // 手柄在拾起前必须允许原生纵向滚动，而不是 touch-action: none。
+    expect(await handle("default-focus").evaluate((element) => getComputedStyle(element).touchAction)).toBe("pan-y");
+    const scrolled = () =>
+      handle("default-focus").evaluate((element) => {
+        let total = 0;
+        for (let node: HTMLElement | null = element; node; node = node.parentElement) total += node.scrollTop;
+        return {
+          total,
+          scrollable:
+            [...document.querySelectorAll<HTMLElement>("*")].some((node) => node.contains(element) && node.scrollHeight > node.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(node).overflowY)) ||
+            document.documentElement.scrollHeight > window.innerHeight + 4,
+        };
+      });
+    const before = await scrolled();
     await touch("touchStart", gx, gy);
     await page.waitForTimeout(100);
-    await touch("touchMove", gx, gy - 30);
+    for (let step = 1; step <= 5; step++) await touch("touchMove", gx, gy - step * 12);
     await page.waitForTimeout(400);
     await expect(lifted).toHaveCount(0);
+    // 提前滑动交还了滚动：能滚动的页面里，滚动位置真的变了。
+    if (before.scrollable) expect((await scrolled()).total).not.toBe(before.total);
     await touch("touchEnd");
     expect(await domOrder()).toEqual(["default-metrics", "default-notes", "default-tasks", "default-focus"]);
 
@@ -249,10 +262,12 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
     const tasksBox = await box("default-tasks");
     for (let step = 1; step <= 8; step++) await touch("touchMove", gx, gy + ((tasksBox.y - 4 - gy) * step) / 8);
     await touch("touchEnd");
-    await expect.poll(async () => {
-      const order = await domOrder();
-      return order.indexOf("default-focus") < order.indexOf("default-tasks") && order[0] === "default-metrics";
-    }).toBe(true);
+    await expect
+      .poll(async () => {
+        const order = await domOrder();
+        return order.indexOf("default-focus") < order.indexOf("default-tasks") && order[0] === "default-metrics";
+      })
+      .toBe(true);
 
     // 取消编辑恢复初始顺序，且没有任何写入。
     await page.getByRole("button", { name: "取消编辑", exact: true }).click();

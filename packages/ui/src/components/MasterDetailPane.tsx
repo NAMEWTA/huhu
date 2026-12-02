@@ -75,6 +75,8 @@ export function MasterDetailPane({ breakpoint, open, master, detail, onBack, bac
   const trigger = React.useRef<HTMLElement | null>(null);
   const settled = React.useRef(open);
   const layoutRef = React.useRef<MasterDetailLayout>("split");
+  /** Which layer held focus when the layout flipped; the layout effect hands it to the layer that is still reachable. */
+  const handoff = React.useRef<"master" | "detail" | null>(null);
   const latest = React.useRef({ onLayoutChange, resolveReturnFocus, breakpoint, reduced });
   React.useLayoutEffect(() => {
     latest.current = { onLayoutChange, resolveReturnFocus, breakpoint, reduced };
@@ -98,6 +100,10 @@ export function MasterDetailPane({ breakpoint, open, master, detail, onBack, bac
       const next: MasterDetailLayout = width >= latest.current.breakpoint ? "split" : "stack";
       if (layoutRef.current === next) return;
       layoutRef.current = next;
+      const active = document.activeElement;
+      const detailElement = detailRef.current;
+      const masterElement = masterRef.current;
+      handoff.current = active && detailElement?.contains(active) ? "detail" : active && masterElement?.contains(active) ? "master" : null;
       setLayout(next);
       latest.current.onLayoutChange?.(next);
     };
@@ -116,12 +122,6 @@ export function MasterDetailPane({ breakpoint, open, master, detail, onBack, bac
     animations.current = [];
   };
 
-  // Crossing the breakpoint lands in the final state of the new layout at once.
-  React.useLayoutEffect(() => {
-    cancelAnimations();
-    setMoving(null);
-  }, [layout]);
-
   const focusReturn = () => {
     const detailElement = detailRef.current;
     const masterElement = masterRef.current;
@@ -131,6 +131,28 @@ export function MasterDetailPane({ breakpoint, open, master, detail, onBack, bac
     const fallback = usable(target) ? target : Array.from(masterElement.querySelectorAll<HTMLElement>(FOCUSABLE)).find(usable);
     fallback?.focus({ preventScroll: true });
   };
+
+  // Crossing the breakpoint lands in the final state of the new layout at once, and focus never goes down with the
+  // layer that disappears: the narrowing list row moves to the detail, the back button that goes away moves to the
+  // detail's focus target (or the row that opened it).
+  React.useLayoutEffect(() => {
+    cancelAnimations();
+    setMoving(null);
+    const from = handoff.current;
+    handoff.current = null;
+    const detailElement = detailRef.current;
+    const masterElement = masterRef.current;
+    if (!from || !detailElement || !masterElement) return;
+    const detailTarget = () => detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? detailElement;
+    if (layout === "stack") {
+      if (open && from === "master") detailTarget().focus({ preventScroll: true });
+      else if (!open && from === "detail") focusReturn();
+    } else if (from === "detail") {
+      const original = trigger.current;
+      const target = detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? (usable(original) && masterElement.contains(original) ? original : null);
+      (target ?? Array.from(masterElement.querySelectorAll<HTMLElement>(FOCUSABLE)).find(usable))?.focus({ preventScroll: true });
+    }
+  }, [layout]);
 
   // Intent changes: move focus to the right layer and play the push/back motion from wherever the last one stopped.
   React.useLayoutEffect(() => {

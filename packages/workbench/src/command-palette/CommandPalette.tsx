@@ -140,6 +140,10 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
 
   // 外部扩展注册的命令：打开面板时读取（扩展启停后下次打开即更新）
   const [pluginCommands, setPluginCommands] = useState<ExternalCommandRef[]>([]);
+  // 换了客户端（切 Vault / 端点）就立刻放掉旧端点的命令，新清单回来之前不显示也不执行它们
+  useLayoutEffect(() => {
+    setPluginCommands([]);
+  }, [client]);
   useEffect(() => {
     if (!open || !client) return;
     let alive = true;
@@ -245,6 +249,13 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     }
     return items;
   }, [base, q, recents, results, client, modules, registry, ui]);
+  // 键盘移动选中项时让它进入滚动区可视范围（输入框一直持有焦点，列表不会自己滚动）；鼠标悬停不触发
+  const keyboardMove = useRef(false);
+  useEffect(() => {
+    if (!keyboardMove.current) return;
+    keyboardMove.current = false;
+    document.getElementById(`${listId}-option-${sel}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [sel, listId]);
   const run = (it: PaletteItem) => {
     if (it.isCurrent?.() === false) return;
     const next = [it.id, ...recents.filter((r) => r !== it.id)].slice(0, 8);
@@ -300,12 +311,15 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
                 if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
                 if (e.key === "ArrowDown") {
                   e.preventDefault();
+                  keyboardMove.current = true;
                   setSel((x) => Math.min(Math.max(0, items.length - 1), x + 1));
                 } else if (e.key === "ArrowUp") {
                   e.preventDefault();
+                  keyboardMove.current = true;
                   setSel((x) => Math.max(0, x - 1));
                 } else if (e.key === "Home" || e.key === "End") {
                   e.preventDefault();
+                  keyboardMove.current = true;
                   setSel(e.key === "Home" ? 0 : Math.max(0, items.length - 1));
                 } else if (e.key === "Enter") {
                   // Enter 与 Mod+Enter 都执行并在标签里打开（模块与笔记本来就是在新标签里打开）

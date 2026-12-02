@@ -34,6 +34,8 @@ interface Drag {
   startX: number;
   startProgress: number;
   captured: boolean;
+  /** Removes the document listeners that finish a press released outside the bar. */
+  dispose(): void;
 }
 
 const DRAG_THRESHOLD = 6;
@@ -65,6 +67,7 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
   const indicatorRef = React.useRef<HTMLSpanElement>(null);
   const tabRefs = React.useRef(new Map<string, HTMLButtonElement>());
   const drag = React.useRef<Drag | null>(null);
+  const finishRef = React.useRef<(pointerId: number, cancelled: boolean) => void>(() => undefined);
   const animations = React.useRef<Animation[]>([]);
   const suppressClick = React.useRef(false);
   const count = categories.length;
@@ -148,6 +151,7 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
   React.useLayoutEffect(
     () => () => {
       for (const animation of animations.current) animation.cancel();
+      drag.current?.dispose();
     },
     [],
   );
@@ -179,7 +183,26 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
   const onPointerDown = (event: React.PointerEvent) => {
     if (event.button !== 0 || !event.isPrimary || count < 2) return;
     stop();
-    drag.current = { pointerId: event.pointerId, startX: event.clientX, startProgress: progress.current, captured: false };
+    drag.current?.dispose();
+    const { pointerId } = event;
+    // Before the bar captures the pointer, a release (or cancel) outside it never reaches the bar's own handlers;
+    // the document hears it, so the bar can never be left half-way between two categories.
+    const end = (up: PointerEvent) => {
+      if (up.pointerId === pointerId) finishRef.current(pointerId, up.type === "pointercancel");
+    };
+    const doc = event.currentTarget.ownerDocument;
+    doc.addEventListener("pointerup", end);
+    doc.addEventListener("pointercancel", end);
+    drag.current = {
+      pointerId,
+      startX: event.clientX,
+      startProgress: progress.current,
+      captured: false,
+      dispose: () => {
+        doc.removeEventListener("pointerup", end);
+        doc.removeEventListener("pointercancel", end);
+      },
+    };
   };
 
   const onPointerMove = (event: React.PointerEvent) => {
@@ -199,16 +222,17 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
     paint(clamp(current.startProgress + dx / slot, 0, count - 1));
   };
 
-  const finishDrag = (event: React.PointerEvent, cancelled: boolean) => {
+  const finishDrag = (pointerId: number, cancelled: boolean) => {
     const current = drag.current;
-    if (!current || current.pointerId !== event.pointerId) return;
+    if (!current || current.pointerId !== pointerId) return;
     drag.current = null;
+    current.dispose();
     if (!current.captured) {
       // A press that only interrupted a glide must not leave the bar between two categories.
       if (Math.abs(progress.current - settledIndex.current) > 1e-6) glide(settledIndex.current);
       return;
     }
-    barRef.current?.releasePointerCapture?.(event.pointerId);
+    barRef.current?.releasePointerCapture?.(pointerId);
     suppressClick.current = true;
     setTimeout(() => {
       suppressClick.current = false;
@@ -225,6 +249,10 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
     select(target, false);
   };
 
+  React.useLayoutEffect(() => {
+    finishRef.current = finishDrag;
+  });
+
   const showAll = moving || dragging;
   const panels = renderPanel ? categories.map((category, i) => ({ category, i })).filter(({ i }) => showAll || i === index) : [];
 
@@ -239,8 +267,9 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={(event) => finishDrag(event, false)}
-        onPointerCancel={(event) => finishDrag(event, true)}
+        onPointerUp={(event) => finishDrag(event.pointerId, false)}
+        onPointerCancel={(event) => finishDrag(event.pointerId, true)}
+        onLostPointerCapture={(event) => finishDrag(event.pointerId, true)}
         onClickCapture={(event) => {
           if (!suppressClick.current) return;
           event.preventDefault();

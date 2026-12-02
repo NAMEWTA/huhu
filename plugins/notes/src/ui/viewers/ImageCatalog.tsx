@@ -133,8 +133,10 @@ export function ImageCatalog({
         <p className="hu-hint-text">{v.catalogEmpty}</p>
       ) : (
         <ul className="notes-image-grid">
-          {entries.map((entry) => {
+          {entries.map((entry, index) => {
             const thumbnail = thumbnails[entry.path];
+            // 只有前 THUMBNAIL_COUNT 张、且不超过缩略图上限的图会被读取；其余的明确标为无缩略图，而不是永远停在「读取中」。
+            const skipped = index >= THUMBNAIL_COUNT || entry.size > THUMBNAIL_LIMIT || entry.size > IMAGE_LIMIT;
             return (
               <li key={entry.path}>
                 <button
@@ -150,11 +152,11 @@ export function ImageCatalog({
                   }}
                 >
                   {thumbnail && "src" in thumbnail ? (
-                    <img src={thumbnail.src} alt={entry.name} />
+                    <img src={thumbnail.src} alt={entry.name} onError={() => setThumbnails((previous) => ({ ...previous, [entry.path]: { failed: true } }))} />
                   ) : (
                     <span className="notes-image-placeholder">
                       <FileIcon name={entry.name} size={28} />
-                      <small>{entry.tooLarge ? v.imageTooLarge(limitLabel(entry.name.split(".").at(-1)?.toLowerCase() ?? "")) : thumbnail ? v.thumbnailFailed : entry.size > THUMBNAIL_LIMIT ? v.noThumbnail : v.reading}</small>
+                      <small>{entry.tooLarge ? v.imageTooLarge(limitLabel(entry.name.split(".").at(-1)?.toLowerCase() ?? "")) : thumbnail ? v.thumbnailFailed : skipped ? v.noThumbnail : v.reading}</small>
                     </span>
                   )}
                   <span className="notes-image-caption">

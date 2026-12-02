@@ -358,3 +358,44 @@ test("Esc does nothing in the split layout", async () => {
   act(() => void host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
   expect(onBack).not.toHaveBeenCalled();
 });
+
+test("narrowing with the list row focused moves focus to the detail instead of losing it", async () => {
+  await act(() => root.render(<Harness />));
+  row("b").focus();
+  await click(row("b"));
+  expect(pane().dataset.layout).toBe("split");
+  row("b").focus();
+  expect(document.activeElement).toBe(row("b"));
+  resize(700);
+  expect(pane().dataset.layout).toBe("stack");
+  expect(masterEl().hasAttribute("inert")).toBe(true);
+  expect(document.activeElement).toBe(host.querySelector("[data-testid=title]"));
+});
+
+test("narrowing with the list row focused while no detail is open leaves focus on the row", async () => {
+  await act(() => root.render(<Harness />));
+  row("b").focus();
+  resize(700);
+  expect(pane().dataset.detail).toBe("closed");
+  expect(document.activeElement).toBe(row("b"));
+});
+
+test("widening while the back button is focused hands focus to the detail's focus target, never the body", async () => {
+  await act(() => root.render(<Harness initial="b" />));
+  resize(700);
+  await settle();
+  expect(back()).not.toBeNull();
+  back()!.focus();
+  expect(document.activeElement).toBe(back());
+  resize(1000);
+  expect(back()).toBeNull();
+  expect(document.activeElement).toBe(host.querySelector("[data-testid=title]"));
+  expect(document.activeElement).not.toBe(document.body);
+});
+
+test("widening with focus in the detail's field keeps it", async () => {
+  await act(() => root.render(<Harness initial="b" />));
+  host.querySelector<HTMLInputElement>("input[aria-label=note]")!.focus();
+  resize(1000);
+  expect(document.activeElement).toBe(host.querySelector("input[aria-label=note]"));
+});

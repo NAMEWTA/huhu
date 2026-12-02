@@ -69,6 +69,7 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
 
     if (open) {
       d.removeAttribute("data-closing");
+      d.removeAttribute("inert");
       if (!d.open) {
         invoker.current = latest.current.returnFocusRef?.current ?? d.ownerDocument.activeElement;
         d.showModal();
@@ -99,6 +100,7 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
       animations.current = [];
       d.close();
       d.removeAttribute("data-closing");
+      d.removeAttribute("inert");
       setPresent(false);
       const target = invoker.current;
       // 原生 close() 通常已把焦点交还；触发器在 showModal 之前就失焦或被异步替换时补一次，且不抢走用户已转移的焦点。
@@ -106,6 +108,8 @@ export function Dialog({ open, title, ariaLabel, description, onClose, children,
       latest.current.onClosed?.();
     };
     d.setAttribute("data-closing", "");
+    // 退出动画期间内容不再接收键盘与指针：Esc 取消之后的 Enter 不能再提交表单或危险操作。
+    d.setAttribute("inert", "");
     const exit = play(
       [
         { opacity: 1, transform: "none" },

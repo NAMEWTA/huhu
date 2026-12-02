@@ -52,6 +52,7 @@ export const v = {
   thumbnailFailed: "无法读取",
   imageTooLarge: (limit: string) => `超过 ${limit}，不在应用内预览`,
   imageReadFailed: "无法读取这张图片。",
+  imageDecodeFailed: "无法显示这张图片：文件已损坏或格式不受支持。",
   imageDetail: (name: string) => `${name} 图片详情`,
   fileInfo: "文件信息",
   fileName: "文件名",

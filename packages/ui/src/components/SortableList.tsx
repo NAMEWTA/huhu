@@ -107,6 +107,8 @@ interface Gesture {
   scroller: HTMLElement | null;
   scrollStart: number;
   onEscape: ((event: globalThis.KeyboardEvent) => void) | undefined;
+  /** Non-passive: once the row is picked up the finger drags it, it does not scroll the page. */
+  onTouchMove: ((event: TouchEvent) => void) | undefined;
 }
 
 interface Snapshot {
@@ -170,6 +172,8 @@ export function useSortable(options: UseSortableOptions) {
   const gesture = useRef<Gesture | null>(null);
   const announceTimer = useRef<number | undefined>(undefined);
   const pendingFlip = useRef<Snapshot | null>(null);
+  /** FLIP animations still playing, so a switch to reduced motion can end them where they stand. */
+  const flips = useRef(new Set<Animation>());
   const pendingFocus = useRef<PendingFocus | null>(null);
   const latest = useRef({ ...options, ids, disabled, reduced });
   useLayoutEffect(() => {
@@ -208,11 +212,20 @@ export function useSortable(options: UseSortableOptions) {
       if (!delta) continue;
       if (id === raised) element.style.zIndex = "2";
       const animation = element.animate({ translate: [`0px ${delta}px`, "0px 0px"] }, { duration: MOTION_TOKENS.move, easing: MOTION_TOKENS.easeOut });
-      void animation.finished.catch(() => undefined).then(() => {
-        if (id === raised) element.style.zIndex = "";
-      });
+      flips.current.add(animation);
+      void animation.finished
+        .catch(() => undefined)
+        .then(() => {
+          flips.current.delete(animation);
+          if (id === raised) element.style.zIndex = "";
+        });
     }
   }
+
+  // Reduced motion switched on while rows are still gliding: they land in their final place at once.
+  useLayoutEffect(() => {
+    if (reduced) for (const animation of flips.current) animation.finish();
+  }, [reduced]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -332,6 +345,7 @@ export function useSortable(options: UseSortableOptions) {
     window.clearTimeout(active.timer);
     if (active.frame !== undefined) window.cancelAnimationFrame(active.frame);
     if (active.onEscape) active.handle.ownerDocument.removeEventListener("keydown", active.onEscape, true);
+    if (active.onTouchMove) active.handle.removeEventListener("touchmove", active.onTouchMove);
     try {
       if (active.handle.hasPointerCapture?.(active.pointerId)) active.handle.releasePointerCapture(active.pointerId);
     } catch {
@@ -376,6 +390,7 @@ export function useSortable(options: UseSortableOptions) {
       scroller: null,
       scrollStart: 0,
       onEscape: undefined,
+      onTouchMove: undefined,
     };
     gesture.current = active;
     try {
@@ -392,6 +407,11 @@ export function useSortable(options: UseSortableOptions) {
       } else finish(active, "abort");
     };
     handle.ownerDocument.addEventListener("keydown", active.onEscape, true);
+    // The handle keeps native vertical scrolling (touch-action: pan-y) until the long press has picked the row up.
+    active.onTouchMove = (touch) => {
+      if (active.active && touch.cancelable) touch.preventDefault();
+    };
+    handle.addEventListener("touchmove", active.onTouchMove, { passive: false });
     if (active.longPress) {
       active.timer = window.setTimeout(() => {
         if (gesture.current === active && !active.active && pickUp(active)) place(active);

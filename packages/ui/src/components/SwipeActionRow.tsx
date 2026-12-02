@@ -58,6 +58,10 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   const lastScroll = React.useRef(0);
   const focusDelete = React.useRef(false);
   const collapsed = React.useRef(false);
+  /** Identifier of the touch that started the current right swipe; other fingers never end it. */
+  const gesture = React.useRef<number | null>(null);
+  /** Held (a timer id) from a trigger until the row is back at rest, so one swipe can only trigger once. */
+  const lock = React.useRef<number | null>(null);
   const threshold = swipeRight?.threshold ?? DEFAULT_THRESHOLD;
   const leadWidth = swipeRight ? Math.round(threshold * LEAD_RATIO) : 0;
   const latest = React.useRef({ reduced, onCollapsed, swipeRight, threshold, leadWidth });
@@ -93,8 +97,15 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     scrollToLeft(leadWidth, false);
   }, [leadWidth]);
 
+  const unlock = () => {
+    if (lock.current === null) return;
+    window.clearTimeout(lock.current);
+    lock.current = null;
+  };
+
   const update = () => {
     const scroller = scrollerRef.current;
+    if (scroller && lock.current !== null && scroller.scrollLeft >= latest.current.leadWidth - 1) unlock();
     if (!scroller || programmatic.current !== null) return;
     lastScroll.current = performance.now();
     const trail = trailRef.current?.offsetWidth ?? 0;
@@ -142,14 +153,31 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     }
   };
 
-  const release = () => {
+  const touchStart = (event: React.TouchEvent) => {
+    if (!latest.current.swipeRight || gesture.current !== null || lock.current !== null) return;
+    gesture.current = event.changedTouches[0]?.identifier ?? null;
+  };
+
+  // Only the finger that started the swipe can end it, and a trigger locks the row until it has sprung back.
+  const touchEnd = (event: React.TouchEvent) => {
+    const id = gesture.current;
+    if (id === null || !Array.from(event.changedTouches).some((touch) => touch.identifier === id)) return;
+    gesture.current = null;
     const scroller = scrollerRef.current;
     const action = latest.current.swipeRight;
-    if (!scroller || !action) return;
+    if (!scroller || !action || lock.current !== null) return;
     const pulled = latest.current.leadWidth - scroller.scrollLeft;
     if (pulled < latest.current.threshold) return;
+    lock.current = window.setTimeout(unlock, 600);
     action.onTrigger();
     scrollToLeft(latest.current.leadWidth, true);
+  };
+
+  // The system took the gesture away (a call, a palm): that is never a "done", the row just goes back to rest.
+  const touchCancel = () => {
+    if (gesture.current === null) return;
+    gesture.current = null;
+    if (latest.current.swipeRight) scrollToLeft(latest.current.leadWidth, true);
   };
 
   // Height eases to zero only after the owner saw the deletion receipt; the owner unmounts the row in onCollapsed.
@@ -193,6 +221,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     () => () => {
       if (openRow === handle.current) openRow = null;
       if (programmatic.current !== null) window.clearTimeout(programmatic.current);
+      if (lock.current !== null) window.clearTimeout(lock.current);
     },
     [],
   );
@@ -211,8 +240,9 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
           }
           update();
         }}
-        onTouchEnd={release}
-        onTouchCancel={release}
+        onTouchStart={touchStart}
+        onTouchEnd={touchEnd}
+        onTouchCancel={touchCancel}
       >
         {swipeRight ? (
           <div ref={leadRef} className="hu-swipe-row-lead" aria-hidden="true">

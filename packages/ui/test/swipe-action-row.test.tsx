@@ -70,7 +70,11 @@ const scrollTo_ = (name: string, left: number) =>
     element.scrollLeft = left;
     element.dispatchEvent(new Event("scroll"));
   });
-const touchEnd = (name: string) => act(() => void scroller(name).dispatchEvent(new Event("touchend", { bubbles: true })));
+const touchEvent = (type: string, ...ids: number[]) => Object.assign(new Event(type, { bubbles: true }), { changedTouches: ids.map((identifier) => ({ identifier })) });
+const touchStart = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchstart", id)));
+/** A whole swipe: the finger goes down, the test moves the scroll offset, the finger lifts. */
+const touchEnd = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchend", id)));
+const touchCancel = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchcancel", id)));
 
 test("names the object on both entries and keeps the delete button out of reach until revealed", async () => {
   await mount(<Row name="第一条" />);
@@ -189,9 +193,11 @@ test("swipeRight: the row rests on its face, a release past the threshold trigge
   expect(lead.textContent).toBe("完成");
   // 90px threshold, leading panel 1.4x as wide so the pull can pass it.
   expect(scroller("第一条").scrollLeft).toBe(126);
+  touchStart("第一条");
   scrollTo_("第一条", 126 - 60);
   touchEnd("第一条");
   expect(onTrigger).not.toHaveBeenCalled();
+  touchStart("第一条");
   scrollTo_("第一条", 126 - 100);
   scrollTo.mockClear();
   touchEnd("第一条");
@@ -203,6 +209,7 @@ test("swipeRight honours a custom threshold and springs back instantly under red
   const onTrigger = vi.fn();
   await mount(<Row name="第一条" swipeRight={{ label: "完成", threshold: 50, onTrigger }} />, "reduced");
   expect(scroller("第一条").scrollLeft).toBe(70);
+  touchStart("第一条");
   scrollTo_("第一条", 70 - 55);
   scrollTo.mockClear();
   touchEnd("第一条");
@@ -245,4 +252,45 @@ test("the stylesheet gates the swipe to coarse pointers: a mouse can neither dra
   expect(css).toMatch(/\.hu-swipe-row-scroller \{[^}]*overflow-x: hidden;/);
   expect(css).toMatch(/@media \(any-pointer: coarse\) \{\s*\.hu-swipe-row-scroller \{\s*overflow-x: auto;/);
   expect(css).toContain("scroll-snap-type: x mandatory");
+});
+
+test("swipeRight: touchcancel past the threshold only springs back, and a release without a start does nothing", async () => {
+  const onTrigger = vi.fn();
+  await mount(<Row name="第一条" swipeRight={{ label: "完成", onTrigger }} />);
+  touchStart("第一条");
+  scrollTo_("第一条", 126 - 110);
+  scrollTo.mockClear();
+  touchCancel("第一条");
+  expect(onTrigger).not.toHaveBeenCalled();
+  expect(scrollTo).toHaveBeenLastCalledWith({ left: 126, behavior: "smooth" });
+  // The cancelled gesture is gone: a stray release afterwards cannot complete it.
+  touchEnd("第一条");
+  expect(onTrigger).not.toHaveBeenCalled();
+  scrollTo_("第一条", 126 - 110);
+  touchEnd("第一条");
+  expect(onTrigger).not.toHaveBeenCalled();
+});
+
+test("swipeRight: only the finger that started the swipe ends it, and one swipe triggers once until the row is back at rest", async () => {
+  const onTrigger = vi.fn();
+  await mount(<Row name="第一条" swipeRight={{ label: "完成", onTrigger }} />);
+  touchStart("第一条", 1);
+  touchStart("第一条", 2);
+  scrollTo_("第一条", 126 - 110);
+  touchEnd("第一条", 2);
+  expect(onTrigger).not.toHaveBeenCalled();
+  touchEnd("第一条", 1);
+  expect(onTrigger).toHaveBeenCalledTimes(1);
+
+  // Still springing back (the scroll offset has not returned): a second gesture cannot trigger again.
+  touchStart("第一条", 3);
+  touchEnd("第一条", 3);
+  expect(onTrigger).toHaveBeenCalledTimes(1);
+
+  // Back at rest: the lock opens and the next swipe works.
+  scrollTo_("第一条", 126);
+  touchStart("第一条", 4);
+  scrollTo_("第一条", 126 - 110);
+  touchEnd("第一条", 4);
+  expect(onTrigger).toHaveBeenCalledTimes(2);
 });

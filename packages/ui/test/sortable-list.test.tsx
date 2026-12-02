@@ -3,7 +3,8 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { SORTABLE_LONG_PRESS_MS, SortableControls, SortableList, type SortableMove } from "../src/index.js";
+import { readFileSync } from "node:fs";
+import { MotionProvider, SORTABLE_LONG_PRESS_MS, SortableControls, SortableList, type SortableMove } from "../src/index.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -286,4 +287,69 @@ test("拖动中变为禁用会立即放下当前拾起", async () => {
   await act(async () => root.render(<Harness disabled />));
   expect(item("a").dataset["sortableLifted"]).toBeUndefined();
   expect(item("b").style.translate).toBe("");
+});
+
+test("触屏手柄在拾起之前保留原生纵向滚动：CSS 是 pan-y，拾起前的 touchmove 不被拦截，拾起后才被拦截", async () => {
+  const css = readFileSync(new FileURL("../src/styles/components/sortable.css", import.meta.url), "utf8");
+  const rule = /\[data-sortable-handle\]\s*\{[^}]*\}/.exec(css)![0];
+  expect(rule).toContain("touch-action: pan-y");
+  expect(rule).not.toContain("touch-action: none");
+
+  await mount();
+  const touchmove = () => {
+    const event = new Event("touchmove", { bubbles: true, cancelable: true });
+    handle("a").dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  await pointer("pointerdown", handle("a"), { y: 325, kind: "touch" });
+  expect(touchmove()).toBe(false);
+  await wait(SORTABLE_LONG_PRESS_MS);
+  expect(item("a").dataset["sortableLifted"]).toBe("");
+  expect(touchmove()).toBe(true);
+  await pointer("pointerup", handle("a"), { y: 325, kind: "touch" });
+  expect(touchmove()).toBe(false);
+});
+
+test("提前滑动取消拾起之后，同一手势的 touchmove 仍留给浏览器滚动", async () => {
+  await mount();
+  await pointer("pointerdown", handle("a"), { y: 325, kind: "touch" });
+  await pointer("pointermove", handle("a"), { y: 290, kind: "touch" });
+  await wait(SORTABLE_LONG_PRESS_MS + 20);
+  expect(item("a").dataset["sortableLifted"]).toBeUndefined();
+  const event = new Event("touchmove", { bubbles: true, cancelable: true });
+  handle("a").dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+});
+
+test("动效偏好在位移动画播放中变为减少：在途的 FLIP 立刻到终态", async () => {
+  const playing: { finish: ReturnType<typeof vi.fn>; finished: Promise<void> }[] = [];
+  Object.assign(HTMLElement.prototype, {
+    animate: vi.fn(() => {
+      const animation = { finish: vi.fn(), finished: new Promise<void>(() => undefined) };
+      playing.push(animation);
+      return animation;
+    }),
+  });
+  let setPreference!: (value: "full" | "reduced") => void;
+  function Switch() {
+    const [preference, set] = useState<"full" | "reduced">("full");
+    setPreference = set;
+    return (
+      <MotionProvider preference={preference}>
+        <Harness />
+      </MotionProvider>
+    );
+  }
+  await act(async () => root.render(<Switch />));
+  // jsdom lays nothing out: rows are positioned by their index, so a reorder moves them.
+  for (const row of host.querySelectorAll<HTMLElement>("[data-sortable-id]")) {
+    row.getBoundingClientRect = () => {
+      const top = 300 + [...row.parentElement!.children].indexOf(row) * 60;
+      return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200, x: 0, y: top, toJSON: () => ({}) };
+    };
+  }
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-move="down"]')!.click());
+  expect(playing.length).toBeGreaterThan(0);
+  await act(async () => setPreference("reduced"));
+  for (const animation of playing) expect(animation.finish).toHaveBeenCalledTimes(1);
 });

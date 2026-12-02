@@ -38,7 +38,8 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
   }, [permanent, busy]);
 
   async function submit() {
-    if (active.current) return;
+    // 关闭已生效（退出动画中）时不再提交：取消之后的 Enter 不能发起删除。
+    if (active.current || !open) return;
     active.current = true;
     setBusy(true);
     setError("");

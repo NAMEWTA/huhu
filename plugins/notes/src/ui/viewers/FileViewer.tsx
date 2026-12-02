@@ -1,7 +1,7 @@
 import { FileIcon } from "@huhu/ui";
 import { MermaidBlock } from "@huhu/editor";
 import type { ProtectedKind, VaultListOutput } from "@huhu/contracts";
-import { host, useEngine } from "@huhu/workbench";
+import { host, useEngine, type OpenOrigin } from "@huhu/workbench";
 import { FolderSearch } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
 import "./viewers.css";
@@ -16,7 +16,13 @@ import { v } from "./strings.js";
 const PdfView = lazy(() => import("./PdfView.js").then((m) => ({ default: m.PdfView })));
 
 /** 非 Markdown 文件的查看器入口（取代 FileCard）：按 `chooseViewer` 分派到编辑 / PDF / HTML / 图片 / 元信息视图。 */
-export function FileViewer({ path, size, mtimeMs, ownsCommands, onOpenFile }: { path: string; size: number; mtimeMs: number; ownsCommands: boolean; onOpenFile?: (path: string) => void }) {
+export interface FileViewerOrigin {
+  /** 这个文件是从别的模块点进来的；图片详情的返回按钮据此回到来源。 */
+  origin?: OpenOrigin | undefined;
+  onLeaveOrigin?: () => void;
+}
+
+export function FileViewer({ path, size, mtimeMs, ownsCommands, onOpenFile, origin, onLeaveOrigin }: { path: string; size: number; mtimeMs: number; ownsCommands: boolean; onOpenFile?: (path: string) => void } & FileViewerOrigin) {
   const choice = chooseViewer(path, size);
   const isMermaid = choice.ext === "mmd" || choice.ext === "mermaid";
   return (
@@ -49,7 +55,7 @@ export function FileViewer({ path, size, mtimeMs, ownsCommands, onOpenFile }: { 
           <PdfViewWithChrome path={path} ownsCommands={ownsCommands} />
         </Suspense>
       ) : choice.kind === "image" ? (
-        <ImageView key={path} path={path} ext={choice.ext} size={size} mtimeMs={mtimeMs} {...(onOpenFile && { onOpenFile })} />
+        <ImageView key={path} path={path} ext={choice.ext} size={size} mtimeMs={mtimeMs} origin={origin} {...(onOpenFile && { onOpenFile })} {...(onLeaveOrigin && { onLeaveOrigin })} />
       ) : (
         <UnknownView path={path} size={size} mtimeMs={mtimeMs} reason={choice.reason ?? "unsupported"} ext={choice.ext} />
       )}
@@ -67,7 +73,7 @@ export function FileViewer({ path, size, mtimeMs, ownsCommands, onOpenFile }: { 
 }
 
 /** 资源索引可能落后于磁盘。打开已知的非 Markdown 路径时，从真实父目录读取元信息。 */
-export function UnindexedFileViewer({ path, ownsCommands, onOpenFile }: { path: string; ownsCommands: boolean; onOpenFile?: (path: string) => void }) {
+export function UnindexedFileViewer({ path, ownsCommands, onOpenFile, origin, onLeaveOrigin }: { path: string; ownsCommands: boolean; onOpenFile?: (path: string) => void } & FileViewerOrigin) {
   const engine = useEngine();
   const [metadata, setMetadata] = useState<{ size: number; mtimeMs: number; protection: ProtectedKind | undefined; unavailable: string | undefined } | null | undefined>(undefined);
   useEffect(() => {
@@ -113,7 +119,7 @@ export function UnindexedFileViewer({ path, ownsCommands, onOpenFile }: { path: 
       </section>
     );
   }
-  return <FileViewer path={path} size={metadata.size} mtimeMs={metadata.mtimeMs} ownsCommands={ownsCommands} {...(onOpenFile && { onOpenFile })} />;
+  return <FileViewer path={path} size={metadata.size} mtimeMs={metadata.mtimeMs} ownsCommands={ownsCommands} origin={origin} {...(onOpenFile && { onOpenFile })} {...(onLeaveOrigin && { onLeaveOrigin })} />;
 }
 
 function PdfViewWithChrome({ path, ownsCommands }: { path: string; ownsCommands: boolean }) {

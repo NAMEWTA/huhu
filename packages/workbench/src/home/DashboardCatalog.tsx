@@ -24,6 +24,8 @@ interface CatalogCardProps extends Omit<DashboardCatalogProps, "definitions" | "
 /**
  * The flip trigger and the add/restore actions sit outside both faces. They never rotate or move,
  * so one focus stop survives every flip and the production actions stay reachable from either face.
+ * Pressing the card body (either face) flips it too; that is a pointer shortcut, and the trigger button
+ * remains the keyboard path (Enter / Space), so the faces themselves need no extra focus stop.
  */
 function CatalogCard({ definition, available, instances, unavailableReason, sourceName, onAdd, onRestore }: CatalogCardProps) {
   const [flipped, setFlipped] = useState(false);
@@ -33,10 +35,15 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
   const existing = instances.filter((instance) => instance.widgetType === type);
   const hidden = existing.filter((instance) => instance.hidden);
   const canAdd = definition.maxInstances === null || existing.length < definition.maxInstances;
+  // Selecting text on a face to copy it must not turn the card over.
+  const flipFromBody = () => {
+    if (window.getSelection()?.toString()) return;
+    setFlipped((current) => !current);
+  };
   const action = !available ? "当前不可用" : !canAdd ? "已添加" : existing.length ? "再添加一个" : "添加";
   return (
     <article className="hu-dashboard-catalog-card" aria-labelledby={titleId} data-flipped={flipped || undefined} data-reduced={reduced || undefined}>
-      <div className="hu-dashboard-flip">
+      <div className="hu-dashboard-flip" onClick={flipFromBody}>
         <div className="hu-dashboard-flip-inner">
           {/* Only the visible face is exposed. The hidden one is inert and removed from the accessibility tree. */}
           <div className="hu-card hu-dashboard-flip-face" aria-hidden={flipped || undefined} inert={flipped}>

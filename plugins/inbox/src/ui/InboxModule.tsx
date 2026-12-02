@@ -18,16 +18,21 @@ import {
   Select,
   SwipeActionRow,
   SwipeCategoryBar,
+  announceImageArrival,
+  awaitImageArrival,
+  imageArrivalKey,
+  runSharedImageTransition,
+  useMotionPolicy,
   useRetainedValue,
   useWorkbenchFeedback,
   WorkbenchToaster,
   type MasterDetailLayout,
 } from "@huhu/ui";
-import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps } from "@huhu/workbench";
+import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
 import { Archive, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleCheck, FileText, Inbox, ListFilter, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
-import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";
-import { onOpenCaptureRequest } from "./open-capture.js";
+import { onOpenCaptureRequest, requestOpenCapture } from "./open-capture.js";
 
 // 紧凑 OK 编辑器（S2c）按需加载：收件箱的首屏不带编辑器闭包
 const CompactView = lazy(() => import("@huhu/editor/rich").then((m) => ({ default: m.CompactMarkdownView })));
@@ -147,7 +152,13 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const [layout, setLayout] = useState<MasterDetailLayout>("split");
   const rootRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const noteRef = useRef<HTMLDivElement>(null);
+  const { reduced } = useMotionPolicy();
+  // 从图片详情返回时要交还焦点的那张图（按记录 id + 图片路径）；用过一次就清掉
+  const [returned, setReturned] = useState<{ id: string; image: string } | null>(null);
   const lastIndex = useRef(0);
+  // 窄屏返回会卸载详情：把阅读位置按记录 id 记下，重开同一条时恢复；换成另一条则从顶部开始
+  const readingScroll = useRef<{ id: string; top: number } | null>(null);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("");
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -160,30 +171,41 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const shown = useRetainedValue(dialog);
   const [dialogKey, setDialogKey] = useState(0);
   const openDialog = (next: NonNullable<typeof dialog>) => {
+    // 已知只读：删除与新建不发请求
+    if (readOnly && (next.kind === "delete" || (next.kind === "edit" && !next.item))) return;
     setDialogKey((key) => key + 1);
     setError(null);
     setDialog(next);
   };
   // 已获删除回执、正在收起高度的行：从计数和列表数据里立即排除，行本身保留到收起结束
   const [gone, setGone] = useState<{ item: Capture; index: number }[]>([]);
+  // 业务上已删除、等列表缓存追上的 id：与行收起的 DOM 生命周期（gone）分开，直到 inbox.list 不再返回它才放手
+  const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(new Set());
   const every = useCapability<Capture[]>("inbox.list", {});
+  useEffect(() => {
+    if (removedIds.size === 0 || !every.data) return;
+    const present = new Set(every.data.map(({ id }) => id));
+    const still = [...removedIds].filter((id) => present.has(id));
+    if (still.length !== removedIds.size) setRemovedIds(new Set(still));
+  }, [every.data, removedIds]);
   useEffect(
     () =>
-      onOpenCaptureRequest(engine, (id) => {
+      onOpenCaptureRequest(engine, ({ id, image }) => {
         setSelected(id);
         setReading(true);
+        setReturned(image === undefined ? null : { id, image });
       }),
     [engine],
   );
   const types = useCapability<ArchiveType[]>("archives.types.list", {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
-  const all = every.data ?? [];
+  const all = (every.data ?? []).filter(({ id }) => !removedIds.has(id));
   // 选中项按全量列表查找：处理后它会离开当前状态分组，但详情仍需显示（并提供撤销）
   const cur = all.find((c) => c.id === selected) ?? null;
   const convertedTaskId = cur?.result?.kind === "task" ? cur.result.id : undefined;
   const sources = [...new Set(all.map((c) => c.source))];
   const goneIds = new Set(gone.map(({ item }) => item.id));
-  const matching = all.filter((c) => !goneIds.has(c.id) && (!source || c.source === source) && `${c.title}${c.body}`.toLowerCase().includes(query.toLowerCase())).reverse();
+  const matching = all.filter((c) => (!source || c.source === source) && `${c.title}${c.body}`.toLowerCase().includes(query.toLowerCase())).reverse();
   const lists: Record<Status, Capture[]> = {
     pending: matching.filter((c) => c.status === "pending"),
     processed: matching.filter((c) => c.status === "processed"),
@@ -196,12 +218,88 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     if (layout === "split" && selected === null && firstId !== null) setSelected((current) => current ?? firstId);
   }, [layout, selected, firstId]);
 
+  // 记录里的图片：打开 Notes 的图片详情时带上来源（共享过渡 + 返回收集记录并交还焦点）；其余路径照旧直接请求 Notes 打开
+  const openFromRecord = (target: string) => {
+    const record = cur;
+    const path = target.replace(/#.*$/, "");
+    if (!record || !onNavigate || !IMAGE_PATH.test(path)) {
+      requestOpenPath(target);
+      onNavigate?.("notes");
+      return;
+    }
+    const vaultId = engine.vaultId;
+    const origin: OpenOrigin = {
+      vaultId,
+      backLabel: "返回收集记录",
+      restore: () => {
+        const arrived = awaitImageArrival(imageArrivalKey("record", vaultId, path));
+        requestOpenCapture(engine, record.id, path);
+        onNavigate("inbox");
+        return arrived;
+      },
+    };
+    runSharedImageTransition({
+      source: recordImage(noteRef.current, path),
+      reduced,
+      update: () => {
+        const arrived = awaitImageArrival(imageArrivalKey("detail", vaultId, path));
+        requestOpenPath(target, false, origin);
+        onNavigate("notes");
+        return arrived;
+      },
+    });
+  };
+
+  // 从图片详情返回：等记录里的那张图出现，向共享过渡报到并把焦点还给它；等不到就停在详情标题
+  useEffect(() => {
+    if (!returned || cur?.id !== returned.id) return;
+    const key = imageArrivalKey("record", engine.vaultId, returned.image);
+    const settle = (image: HTMLImageElement | null) => {
+      announceImageArrival(key, image);
+      const target = image ? (image.closest<HTMLElement>("a[href], button") ?? image) : (noteRef.current?.parentElement?.querySelector<HTMLElement>("[data-detail-focus]") ?? null);
+      if (target && target === image && !image.hasAttribute("tabindex")) image.tabIndex = -1;
+      target?.focus();
+      setReturned(null);
+    };
+    const found = recordImage(noteRef.current, returned.image);
+    if (found) {
+      settle(found);
+      return;
+    }
+    const note = noteRef.current;
+    if (!note) return;
+    const observer = new MutationObserver(() => {
+      const image = recordImage(note, returned.image);
+      if (!image) return;
+      observer.disconnect();
+      window.clearTimeout(timer);
+      settle(image);
+    });
+    const timer = window.setTimeout(() => {
+      observer.disconnect();
+      settle(null);
+    }, 2000);
+    observer.observe(note, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [returned, cur?.id, engine]);
+
+  useLayoutEffect(() => {
+    const memory = readingScroll.current;
+    if (reading && selected !== null && memory?.id === selected && mainRef.current) mainRef.current.scrollTop = memory.top;
+  }, [reading, selected]);
+
   const clearSelection = () => {
     setSelected(null);
     setReading(false);
   };
   const select = (id: string) => {
-    if (id !== selected && mainRef.current) mainRef.current.scrollTop = 0;
+    if (id !== selected) {
+      readingScroll.current = null;
+      if (mainRef.current) mainRef.current.scrollTop = 0;
+    }
     lastIndex.current = Math.max(
       0,
       items.findIndex((c) => c.id === id),
@@ -335,7 +433,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                     {query ? "清空搜索" : "清除筛选"}
                   </Button>
                 ) : (
-                  <Button variant="ghost" onClick={() => openDialog({ kind: "edit", item: null })}>
+                  <Button variant="ghost" disabled={readOnly} title={readOnly ? "当前 Vault 为只读" : undefined} onClick={() => openDialog({ kind: "edit", item: null })}>
                     捕获新想法
                   </Button>
                 )
@@ -400,7 +498,13 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           </aside>
         }
         detail={
-          <section ref={mainRef} className="hu-view-content inbox-knowledge-inbox-main">
+          <section
+            ref={mainRef}
+            className="hu-view-content inbox-knowledge-inbox-main"
+            onScroll={(event) => {
+              if (selected !== null) readingScroll.current = { id: selected, top: event.currentTarget.scrollTop };
+            }}
+          >
             <PageHead
               title={t.title}
               description="捕获想法，整理为笔记、任务或档案。"
@@ -449,19 +553,13 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                   <span>{new Date(cur.createdAt ?? 0).toLocaleString("zh-CN")}</span>
                   <span className="hu-flex-fill" />
                   <IconButton icon={Pencil} label="编辑收集条目" onClick={() => openDialog({ kind: "edit", item: cur })} />
-                  <IconButton icon={Trash2} label="删除收集记录" onClick={() => openDialog({ kind: "delete", item: cur })} />
+                  <IconButton icon={Trash2} label="删除收集记录" disabled={readOnly} onClick={() => openDialog({ kind: "delete", item: cur })} />
                 </div>
                 <h2 tabIndex={-1} data-detail-focus className="inbox-knowledge-inbox-detail-title">
                   {cur.title}
                 </h2>
-                <div className="inbox-knowledge-inbox-note">
-                  <CaptureReader
-                    item={cur}
-                    onOpen={(target) => {
-                      requestOpenPath(target);
-                      onNavigate?.("notes");
-                    }}
-                  />
+                <div ref={noteRef} className="inbox-knowledge-inbox-note">
+                  <CaptureReader item={cur} onOpen={openFromRecord} />
                 </div>
                 {cur.status === "pending" && cur.pendingConversion ? (
                   <div className="hu-knowledge-dismissed-result">
@@ -626,6 +724,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           onClose={() => setDialog(null)}
           onRemoved={() => {
             const removed = dialog.item;
+            setRemovedIds((ids) => new Set(ids).add(removed.id));
             setGone((rows) => (rows.some(({ item }) => item.id === removed.id) ? rows : [...rows, { item: removed, index: Math.max(0, lastIndex.current) }]));
             if (removed.id === selected) clearSelection();
           }}
@@ -653,6 +752,22 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       ) : null}
     </div>
   );
+}
+
+const IMAGE_PATH = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i;
+
+/** 记录正文里与某个图片路径对应的那张 <img>：先按文件名匹配 src / alt，正文里只有一张图时就是它。 */
+function recordImage(root: ParentNode | null, path: string): HTMLImageElement | null {
+  const images = [...(root?.querySelectorAll("img") ?? [])];
+  const name = path.split("/").at(-1) ?? path;
+  const readable = (value: string) => {
+    try {
+      return decodeURIComponent(value).replace(/[?#].*$/, "");
+    } catch {
+      return value;
+    }
+  };
+  return images.find((image) => readable(image.getAttribute("src") ?? "").endsWith(name) || image.alt === name) ?? (images.length === 1 ? images[0]! : null);
 }
 
 function CaptureReader({ item, onOpen }: { item: Capture; onOpen(path: string): void }) {
@@ -759,6 +874,7 @@ function EditDialog({
             variant="primary"
             loading={saving}
             onClick={() => {
+              if (!open) return;
               if (!v.title.trim()) {
                 setTitleError("请输入标题");
                 titleRef.current?.focus();
@@ -825,6 +941,7 @@ function FilterDialog({ open, source, sources, onApply, onClose }: { open: boole
       onClose={onClose}
       onSubmit={(event) => {
         event.preventDefault();
+        if (!open) return;
         onApply(value);
       }}
       main={

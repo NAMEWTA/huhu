@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { canRunSharedImageTransition, runSharedImageTransition, skipSharedImageTransition } from "../src/index.js";
+import { announceImageArrival, awaitImageArrival, canRunSharedImageTransition, imageArrivalKey, isImageArrivalPending, runSharedImageTransition, skipSharedImageTransition } from "../src/index.js";
 
 type Fake = { callback(): void; finished: Promise<void>; resolve(): void; reject(): void; skip: ReturnType<typeof vi.fn>; update: Promise<void> };
 let fakes: Fake[];
@@ -201,4 +201,83 @@ test("the chosen image also gets the shared class so only it is styled", () => {
   const source = image();
   runSharedImageTransition({ source, update: () => null, reduced: false });
   expect(source.style.getPropertyValue("view-transition-class")).toBe("hu-shared-image");
+});
+
+test("a target that arrives after skip() is never named, even though the update still ran", async () => {
+  const source = image();
+  const target = image({ connected: false });
+  const late = deferred();
+  const handle = runSharedImageTransition({
+    source,
+    update: async () => {
+      await late.promise;
+      document.body.append(target);
+      return target;
+    },
+    reduced: false,
+  });
+  await flush();
+  handle.skip();
+  expect(source.style.viewTransitionName).toBe("");
+  late.resolve();
+  await flush();
+  await handle.finished;
+  expect(target.style.viewTransitionName).toBe("");
+  expect(target.style.getPropertyValue("view-transition-class")).toBe("");
+  expect(target.hasAttribute("data-shared-image")).toBe(false);
+  expect(source.hasAttribute("data-shared-image")).toBe(false);
+});
+
+test("a target that arrives after the next transition took over keeps only the next transition's name", async () => {
+  const source = image();
+  const second = image();
+  const shared = image({ connected: false });
+  const late = deferred();
+  runSharedImageTransition({
+    source,
+    update: async () => {
+      await late.promise;
+      document.body.append(shared);
+      return shared;
+    },
+    reduced: false,
+  });
+  await flush();
+  // The next navigation starts while the first update is still pending and ends up on the same node.
+  const next = runSharedImageTransition({ source: second, update: () => (document.body.append(shared), shared), reduced: false });
+  const nextName = second.style.viewTransitionName;
+  await flush();
+  expect(shared.style.viewTransitionName).toBe(nextName);
+  late.resolve();
+  await flush();
+  expect(shared.style.viewTransitionName).toBe(nextName);
+  fakes[1]!.resolve();
+  await next.finished;
+  expect(shared.style.viewTransitionName).toBe("");
+  expect(source.style.viewTransitionName).toBe("");
+});
+
+test("an arrival is handed from the module that starts the transition to the one that draws the target, by a shared key", async () => {
+  const key = imageArrivalKey("detail", "vault", "附件/a.png");
+  expect(key).not.toBe(imageArrivalKey("record", "vault", "附件/a.png"));
+  expect(key).not.toBe(imageArrivalKey("detail", "other", "附件/a.png"));
+  expect(announceImageArrival(key, null)).toBe(false);
+  const arriving = awaitImageArrival(key);
+  expect(isImageArrivalPending(key)).toBe(true);
+  const target = image();
+  expect(announceImageArrival(key, target)).toBe(true);
+  expect(await arriving).toBe(target);
+  expect(isImageArrivalPending(key)).toBe(false);
+});
+
+test("an arrival nobody reports ends as no target after the timeout, and a newer wait replaces the older one", async () => {
+  const key = imageArrivalKey("record", "vault", "附件/b.png");
+  expect(await awaitImageArrival(key, 5)).toBeNull();
+  expect(isImageArrivalPending(key)).toBe(false);
+  const older = awaitImageArrival(key, 1000);
+  const newer = awaitImageArrival(key, 1000);
+  expect(await older).toBeNull();
+  const target = image();
+  announceImageArrival(key, target);
+  expect(await newer).toBe(target);
 });

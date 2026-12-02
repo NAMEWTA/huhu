@@ -77,6 +77,8 @@ export function runSharedImageTransition({ source, update, reduced }: SharedImag
       clearName(source);
       const next = await update();
       target = next ?? null;
+      // 更新是异步提交的：等它回来时这次过渡可能已被跳过或被下一次取代，迟到的目标节点绝不能再被命名。
+      if (settled) return;
       tag(target, name);
     });
   } catch {
@@ -96,10 +98,12 @@ export function runSharedImageTransition({ source, update, reduced }: SharedImag
   void transition.ready.catch(() => undefined);
   const handle: SharedImageTransitionHandle = {
     played: true,
-    finished: transition.finished.then(
-      () => undefined,
-      () => undefined,
-    ).then(cleanup),
+    finished: transition.finished
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .then(cleanup),
     skip() {
       try {
         transition.skipTransition();
@@ -111,4 +115,41 @@ export function runSharedImageTransition({ source, update, reduced }: SharedImag
   };
   active = handle;
   return handle;
+}
+
+/**
+ * 共享图片过渡的交接：过渡需要「新界面里对应的那张图」，而新界面由框架异步提交（可能是另一个模块或另一个标签里的查看器）。
+ * 发起方先 await 登记，新界面提交后用 announceImageArrival 报到；超时则当作没有对应图，过渡退化为普通交叉淡入。
+ * 双方用同一个 imageArrivalKey 约定「哪个界面里的哪张图」，所以来源和目标不必互相引用。
+ */
+export type ImageArrivalScene = "detail" | "tile" | "record";
+export const imageArrivalKey = (scene: ImageArrivalScene, vaultId: string, path: string) => `${scene}:${vaultId}\u0000${path}`;
+
+const ARRIVAL_TIMEOUT_MS = 600;
+const waiting = new Map<string, { resolve(image: HTMLImageElement | null): void; timer: ReturnType<typeof setTimeout> }>();
+
+export function awaitImageArrival(key: string, timeoutMs = ARRIVAL_TIMEOUT_MS): Promise<HTMLImageElement | null> {
+  waiting.get(key)?.resolve(null);
+  return new Promise((resolve) => {
+    const finish = (image: HTMLImageElement | null) => {
+      const entry = waiting.get(key);
+      if (entry?.resolve === finish) {
+        clearTimeout(entry.timer);
+        waiting.delete(key);
+      }
+      resolve(image);
+    };
+    waiting.set(key, { resolve: finish, timer: setTimeout(() => finish(null), timeoutMs) });
+  });
+}
+
+/** 有发起方正在等这张图报到。新界面还在读图时用它先交出焦点，等图到了再报到。 */
+export const isImageArrivalPending = (key: string): boolean => waiting.has(key);
+
+/** 新界面提交后报到。返回 true 表示有人在等（即这次是用户从入口点进来的，调用方应当移交焦点）。 */
+export function announceImageArrival(key: string, image: HTMLImageElement | null): boolean {
+  const entry = waiting.get(key);
+  if (!entry) return false;
+  entry.resolve(image);
+  return true;
 }

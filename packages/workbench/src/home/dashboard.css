@@ -319,6 +319,7 @@
     display: grid;
     flex: 1;
     perspective: 800px;
+    cursor: pointer;
   }
 
   .hu-dashboard-flip-inner {

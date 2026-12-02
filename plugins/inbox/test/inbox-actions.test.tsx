@@ -24,6 +24,8 @@ const store = vi.hoisted(() => ({
   rows: [] as unknown[],
   readOnly: false,
   failNext: false,
+  /** 删除回执已到，但 inbox.list 还没追上（慢刷新）。 */
+  holdList: false,
   captures: [] as unknown[],
   notify() {
     store.version++;
@@ -71,8 +73,10 @@ vi.mock("@huhu/workbench", () => {
           type="button"
           data-testid="delete-confirm"
           onClick={() => {
-            store.rows = (store.rows as Row[]).filter((row) => row.id !== entries[0]!.input.id);
-            store.notify();
+            if (!store.holdList) {
+              store.rows = (store.rows as Row[]).filter((row) => row.id !== entries[0]!.input.id);
+              store.notify();
+            }
             onRemoved?.({ status: "removed", path: entries[0]!.path });
             onClose();
           }}
@@ -148,6 +152,7 @@ beforeEach(() => {
   store.rows = [row("c1", "第一条", "quick"), row("c2", "第二条", "homecli"), row("c3", "第三条", "quick"), row("p1", "已整理的想法", "quick", "processed")];
   store.readOnly = false;
   store.failNext = false;
+  store.holdList = false;
   store.captures = [];
   observers.clear();
   animations = [];
@@ -342,4 +347,57 @@ test("under reduced motion the removed row is gone immediately and focus lands o
   await act(async () => undefined);
   expect(titles()).toEqual(["第三条", "第一条"]);
   expect(document.activeElement).not.toBe(document.body);
+});
+
+test("a slow list refresh does not bring the removed row, the count or the selection back after the collapse", async () => {
+  animations = installFakeAnimate();
+  store.holdList = true;
+  await mount("full");
+  const detailTitle = () => host.querySelector("h2.inbox-knowledge-inbox-detail-title")?.textContent;
+  expect(detailTitle()).toBe("第三条");
+  click(byLabel("删除 第三条"));
+  await clickAsync(host.querySelector("[data-testid=delete-confirm]")!);
+  expect(tabCount("pending")).toBe("2");
+
+  const collapse = animations.find((animation) => animation.frames.some((frame) => frame["height"] === "0px"));
+  await act(async () => collapse!.finish());
+  // The collapse is over but inbox.list still returns the old row.
+  expect(host.querySelector(".hu-swipe-row[data-collapsing]")).toBeNull();
+  expect(titles()).toEqual(["第二条", "第一条"]);
+  expect(tabCount("pending")).toBe("2");
+  expect(detailTitle()).not.toBe("第三条");
+  expect(host.querySelector("[data-record-id=c3]")).toBeNull();
+
+  // The cache catches up: nothing flickers.
+  store.rows = (store.rows as Row[]).filter((entry) => entry.id !== "c3");
+  await act(async () => store.notify());
+  expect(titles()).toEqual(["第二条", "第一条"]);
+  expect(tabCount("pending")).toBe("2");
+});
+
+test("a read-only vault also blocks the detail delete and the empty-list capture, so no request can start", async () => {
+  store.readOnly = true;
+  await mount();
+  expect(host.querySelector<HTMLButtonElement>('button[aria-label="删除收集记录"]')!.disabled).toBe(true);
+  click(host.querySelector('button[aria-label="删除收集记录"]')!);
+  expect(host.querySelector("[data-testid=delete-double]")).toBeNull();
+
+  store.rows = [];
+  await act(async () => store.notify());
+  const capture = byText("捕获新想法");
+  expect(capture.disabled).toBe(true);
+  click(capture);
+  expect(quick()).toBeNull();
+  expect(store.captures).toHaveLength(0);
+});
+
+test("after Esc cancels the new-capture dialog, an Enter during the exit cannot save", async () => {
+  animations = installFakeAnimate();
+  await mount("full");
+  click(byLabel("新建收集条目"));
+  typeInto(titleInput(), "不该被保存");
+  cancelEvent(quick()!);
+  expect(quick()?.hasAttribute("inert")).toBe(true);
+  click(byText("收进收件箱"));
+  expect(store.captures).toHaveLength(0);
 });

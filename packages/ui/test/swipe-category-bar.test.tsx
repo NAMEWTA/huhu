@@ -84,7 +84,7 @@ const settle = async () => {
     for (const animation of animations) animation.finish();
   });
 };
-function pointer(target: Element, type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel", x: number, y = 0) {
+function pointer(target: Element, type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel" | "lostpointercapture", x: number, y = 0) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
   Object.defineProperty(event, "pointerId", { value: 1 });
   Object.defineProperty(event, "isPrimary", { value: true });
@@ -253,4 +253,55 @@ test("without renderPanel it is only the category bar and the underline still gl
   act(() => tab("processed").click());
   expect(animations).toHaveLength(1);
   expect(animations[0]!.target).toBe(indicator());
+});
+
+test("a press that interrupts a glide and is released outside the bar still settles on the controlled category", async () => {
+  await act(() => root.render(<Harness />));
+  act(() => tab("processed").click());
+  reachedTx = 40;
+  pointer(tab("processed"), "pointerdown", 200);
+  expect(indicator().style.transform).toBe("translateX(40%)");
+  // The release lands on the page, not on the bar: only the document hears it.
+  reachedTx = null;
+  pointer(document.body, "pointerup", 900, 400);
+  expect(tab("processed").getAttribute("aria-selected")).toBe("true");
+  expect(indicator().style.transform).toBe("translateX(100%)");
+  expect(track()!.style.transform).toBe("translateX(-100%)");
+  await settle();
+  expect(panels()).toEqual(["processed"]);
+});
+
+test("a cancel outside the bar before any drag also lands on the controlled category", async () => {
+  await act(() => root.render(<Harness />));
+  act(() => tab("processed").click());
+  reachedTx = 40;
+  pointer(tab("processed"), "pointerdown", 200);
+  reachedTx = null;
+  pointer(document.body, "pointercancel", 900, 400);
+  expect(indicator().style.transform).toBe("translateX(100%)");
+  await settle();
+  expect(panels()).toEqual(["processed"]);
+});
+
+test("losing the pointer capture during a drag restores the controlled category and stops dragging", async () => {
+  await act(() => root.render(<Harness preference="reduced" />));
+  pointer(tab("pending"), "pointerdown", 0);
+  pointer(bar(), "pointermove", 140);
+  expect(host.querySelector("[data-dragging]")).not.toBeNull();
+  pointer(bar(), "lostpointercapture", 140);
+  expect(host.querySelector("[data-dragging]")).toBeNull();
+  expect(tab("pending").getAttribute("aria-selected")).toBe("true");
+  expect(indicator().style.transform).toBe("translateX(0%)");
+  expect(panels()).toEqual(["pending"]);
+});
+
+test("another pointer's release outside the bar is ignored", async () => {
+  await act(() => root.render(<Harness preference="reduced" />));
+  pointer(tab("pending"), "pointerdown", 0);
+  const stray = new MouseEvent("pointerup", { bubbles: true });
+  Object.defineProperty(stray, "pointerId", { value: 7 });
+  act(() => void document.body.dispatchEvent(stray));
+  pointer(bar(), "pointermove", 140);
+  expect(host.querySelector("[data-dragging]")).not.toBeNull();
+  pointer(bar(), "pointerup", 140);
 });

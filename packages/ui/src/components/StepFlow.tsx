@@ -25,11 +25,13 @@ const FOCUSABLE = 'input:not([type="hidden"]):not(:disabled), select:not(:disabl
 /**
  * N 步流程的分步条与横向换页。头部的步骤条和各步容器在同一个弹窗正文里，固定的标题与底部操作区由 Dialog 提供，
  * 所以切换时只有步骤内容横向移动。前进时新步骤从右侧移入，后退时从左侧移入，只动画 transform 与 opacity。
- * 离开的步骤立即惰性且对读屏隐藏。系统或工作台减少动效时直接到终态。
+ * 离开的步骤立即惰性且对读屏隐藏，并立刻脱离文档流（只在移出动画中继续绘制），所以容器高度始终等于当前一步，
+ * 长的上一步不会撑高新一步，也不会把正文留在滚动很远的位置。系统或工作台减少动效时直接到终态。
  */
 export function StepFlow({ steps, activeStep, renderStep, focusTarget, ariaLabel = "步骤", className = "" }: StepFlowProps) {
   const { reduced } = useMotionPolicy();
   const baseId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const panels = useRef<(HTMLDivElement | null)[]>([]);
   const previous = useRef(activeStep);
   const current = Math.min(Math.max(activeStep, 0), steps.length - 1);
@@ -40,11 +42,15 @@ export function StepFlow({ steps, activeStep, renderStep, focusTarget, ariaLabel
     const panel = panels.current[current];
     if (!panel) return;
     const target = focusTarget?.(current, panel) ?? panel.querySelector<HTMLElement>("[data-step-focus]:not(:disabled)") ?? panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
+    // 焦点先落下但不让浏览器自行滚动，再显式把「步骤条 + 新一步的顶部」放到可视区顶端，最后确保焦点控件可见：
+    // 长的上一步把弹窗正文滚到很下面时，新一步的开头和焦点都不会留在视口之外。
     target.focus({ preventScroll: true });
+    rootRef.current?.scrollIntoView?.({ block: "start", inline: "nearest" });
+    target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [current, focusTarget]);
 
   return (
-    <div className={`hu-step-flow ${className}`.trim()} data-reduced={reduced || undefined}>
+    <div ref={rootRef} className={`hu-step-flow ${className}`.trim()} data-reduced={reduced || undefined}>
       <ol className="hu-step-flow-steps" aria-label={ariaLabel}>
         {steps.map((step, index) => (
           <li key={step.id} className="hu-step-flow-step" data-state={index < current ? "done" : index === current ? "current" : "todo"} aria-current={index === current ? "step" : undefined}>

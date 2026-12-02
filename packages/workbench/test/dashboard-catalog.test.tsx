@@ -93,6 +93,43 @@ test("默认显示正面；点击触发器翻到背面，来源、推荐尺寸�
   expect(back.hasAttribute("inert")).toBe(true);
 });
 
+test("点击卡片本体（正面或背面）也会翻面，添加与恢复按钮保持独立不触发翻面", async () => {
+  const hidden = { ...defaultDashboardBoard().instances[3]!, hidden: true };
+  const props = await open({ instances: [hidden] });
+  const [front, back] = faces("专注");
+  await act(async () => front.querySelector<HTMLElement>("p")!.click());
+  expect(card("专注").dataset["flipped"]).toBe("true");
+  expect(trigger("专注").getAttribute("aria-pressed")).toBe("true");
+  expect(front.hasAttribute("inert")).toBe(true);
+  expect(back.hasAttribute("inert")).toBe(false);
+  await act(async () => back.querySelector<HTMLElement>("p")!.click());
+  expect(card("专注").dataset["flipped"]).toBeUndefined();
+  expect(back.hasAttribute("inert")).toBe(true);
+
+  // Actions never flip the card; the trigger flips it exactly once.
+  const buttons = [...card("专注").querySelectorAll<HTMLButtonElement>("button")];
+  await act(async () => buttons.find((button) => button.getAttribute("aria-label") === "恢复隐藏卡片 专注")!.click());
+  expect(props.onRestore).toHaveBeenCalledTimes(1);
+  await act(async () => [...card("习惯").querySelectorAll<HTMLButtonElement>("button")].find((button) => button.getAttribute("aria-label") === "当前不可用 习惯")!.click());
+  expect(props.onAdd).not.toHaveBeenCalled();
+  expect(card("专注").dataset["flipped"]).toBeUndefined();
+  await act(async () => trigger("专注").click());
+  expect(card("专注").dataset["flipped"]).toBe("true");
+  // Other cards stay put.
+  expect(card("习惯").dataset["flipped"]).toBeUndefined();
+});
+
+test("选中文字时点击卡片本体不会翻面", async () => {
+  await open();
+  const paragraph = faces("专注")[0].querySelector<HTMLElement>("p")!;
+  const getSelection = vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "选中的文字" } as Selection);
+  await act(async () => paragraph.click());
+  expect(card("专注").dataset["flipped"]).toBeUndefined();
+  getSelection.mockRestore();
+  await act(async () => paragraph.click());
+  expect(card("专注").dataset["flipped"]).toBe("true");
+});
+
 test("中途快速再次点击立即反向，各张卡片互不影响", async () => {
   await open();
   await act(async () => {

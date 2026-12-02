@@ -213,3 +213,56 @@ test("同屏互斥：后打开的抽屉请求先打开的抽屉关闭", async ()
   expect(closeFirst).toHaveBeenCalledTimes(1);
   expect(closeSecond).not.toHaveBeenCalled();
 });
+
+const openDialogs = () => document.querySelectorAll("dialog[open]");
+const duo = (props: { first: Partial<SlideDrawerProps> & { open: boolean }; second: Partial<SlideDrawerProps> & { open: boolean } }, preference: "reduced" | "full" = "full") =>
+  act(async () =>
+    root.render(
+      <MotionProvider preference={preference}>
+        <SlideDrawer {...base} title="导航" {...props.first}>
+          内容
+        </SlideDrawer>
+        <SlideDrawer {...base} title="通知" side="right" {...props.second}>
+          内容
+        </SlideDrawer>
+      </MotionProvider>,
+    ),
+  );
+
+test("互斥：前一只正忙时后一只不打开，只通知它的所有者关闭，任何时刻最多一个原生模态", async () => {
+  const closeSecond = vi.fn();
+  await duo({ first: { open: true, busy: true }, second: { open: false } });
+  await settle();
+  expect(openDialogs()).toHaveLength(1);
+  await duo({ first: { open: true, busy: true }, second: { open: true, onClose: closeSecond } });
+  expect(closeSecond).toHaveBeenCalledTimes(1);
+  expect(openDialogs()).toHaveLength(1);
+  expect(document.querySelector("dialog[open] h2")?.textContent).toBe("导航");
+  await duo({ first: { open: true, busy: true }, second: { open: false } });
+  expect(openDialogs()).toHaveLength(1);
+});
+
+test("互斥：前一只接受关闭但所有者没有立刻撤下它时，后一只打开前它已被立即关闭", async () => {
+  const closeFirst = vi.fn();
+  await duo({ first: { open: true, onClose: closeFirst }, second: { open: false } });
+  await settle();
+  await duo({ first: { open: true, onClose: closeFirst }, second: { open: true } });
+  expect(closeFirst).toHaveBeenCalledTimes(1);
+  expect(openDialogs()).toHaveLength(1);
+  expect(document.querySelector("dialog[open] h2")?.textContent).toBe("通知");
+});
+
+test("互斥：前一只正在播放退出时，后一只打开会立刻结束它，onClosed 只调用一次，同一时刻只有一个模态", async () => {
+  const onClosed = vi.fn();
+  await duo({ first: { open: true, onClosed }, second: { open: false } });
+  await settle();
+  await duo({ first: { open: false, onClosed }, second: { open: false } });
+  expect(openDialogs()).toHaveLength(1);
+  await duo({ first: { open: false, onClosed }, second: { open: true } });
+  expect(openDialogs()).toHaveLength(1);
+  expect(document.querySelector("dialog[open] h2")?.textContent).toBe("通知");
+  expect(onClosed).toHaveBeenCalledTimes(1);
+  await settle();
+  expect(onClosed).toHaveBeenCalledTimes(1);
+  expect(openDialogs()).toHaveLength(1);
+});

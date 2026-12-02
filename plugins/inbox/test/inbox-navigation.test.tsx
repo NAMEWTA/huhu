@@ -279,3 +279,26 @@ test("a request to open a capture pushes the detail in the narrow layout", async
   expect(pane().dataset.detail).toBe("open");
   expect(heading()).toBe("第三条");
 });
+
+test("narrow: reopening the same long record restores its reading position, another record starts at the top", async () => {
+  paneWidth = 700;
+  await mount();
+  click(rowOf("第二条"));
+  let main = host.querySelector<HTMLElement>(".inbox-knowledge-inbox-main")!;
+  main.scrollTop = 280;
+  act(() => void main.dispatchEvent(new Event("scroll")));
+  click(back()!);
+  expect(host.querySelector(".inbox-knowledge-inbox-main")).toBeNull();
+
+  click(rowOf("第二条"));
+  main = host.querySelector<HTMLElement>(".inbox-knowledge-inbox-main")!;
+  expect(main.scrollTop).toBe(280);
+
+  click(back()!);
+  click(rowOf("第三条"));
+  main = host.querySelector<HTMLElement>(".inbox-knowledge-inbox-main")!;
+  expect(main.scrollTop).toBe(0);
+  click(back()!);
+  click(rowOf("第二条"));
+  expect(host.querySelector<HTMLElement>(".inbox-knowledge-inbox-main")!.scrollTop).toBe(0);
+});

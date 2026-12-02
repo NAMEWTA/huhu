@@ -215,3 +215,45 @@ test("选中命中项交给 onOpenResult，并随之收起", async () => {
   expect(opened).toEqual(["蜻蜓观察"]);
   expect(panel()).toBeNull();
 });
+
+test("键盘移动选中项会把它滚进可视区（nearest），鼠标悬停不触发", async () => {
+  const scroll = vi.fn();
+  Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scroll });
+  try {
+    await mount();
+    await modK();
+    scroll.mockClear();
+    await key(input(), { key: "ArrowDown" });
+    expect(scroll).toHaveBeenLastCalledWith({ block: "nearest" });
+    expect((scroll.mock.contexts.at(-1) as HTMLElement).id).toBe(input().getAttribute("aria-activedescendant"));
+    await key(input(), { key: "End" });
+    expect((scroll.mock.contexts.at(-1) as HTMLElement).id).toBe(input().getAttribute("aria-activedescendant"));
+    await key(input(), { key: "Home" });
+    expect(scroll).toHaveBeenLastCalledWith({ block: "nearest" });
+    scroll.mockClear();
+    await act(async () => void host.querySelectorAll("[role=option]")[1]!.dispatchEvent(new MouseEvent("pointermove", { bubbles: true })));
+    expect(scroll).not.toHaveBeenCalled();
+  } finally {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  }
+});
+
+test("换了客户端：旧端点的扩展命令立刻消失，新清单回来之前不显示", async () => {
+  const extension = { pluginId: "demo", id: "run", title: "旧端点命令" };
+  const first = {
+    vaultId: "vault-a",
+    call: vi.fn(async (method: string) => (method === "plugins.commands.list" ? [extension] : [])),
+  } as unknown as EngineClient;
+  let release!: (value: unknown[]) => void;
+  const second = {
+    vaultId: "vault-b",
+    call: vi.fn((method: string) => (method === "plugins.commands.list" ? new Promise((resolve) => (release = resolve)) : Promise.resolve([]))),
+  } as unknown as EngineClient;
+  await mount(first);
+  await modK();
+  expect(options()).toContain("旧端点命令");
+  await mount(second);
+  expect(options()).not.toContain("旧端点命令");
+  await act(async () => release([]));
+  expect(options()).not.toContain("旧端点命令");
+});

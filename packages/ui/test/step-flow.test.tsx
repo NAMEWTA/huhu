@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
@@ -147,4 +148,44 @@ test("a single step renders a one-item bar", async () => {
   await act(async () => root.render(<Harness steps={[steps[0]!]} />));
   expect(host.querySelectorAll("li")).toHaveLength(1);
   expect(host.querySelector("li")!.textContent).toBe("1/1 账户信息");
+});
+
+test("a step change puts the step bar and the new step at the top of the scroller, then keeps the focused control visible", async () => {
+  const calls: { element: Element; options: ScrollIntoViewOptions }[] = [];
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value(this: HTMLElement, options: ScrollIntoViewOptions) {
+      calls.push({ element: this, options });
+    },
+  });
+  try {
+    await act(async () => root.render(<Harness />));
+    // Mounting never scrolls.
+    expect(calls).toEqual([]);
+    await click("next");
+    const flow = host.querySelector(".hu-step-flow")!;
+    const marked = host.querySelector('[aria-label="marked"]')!;
+    expect(document.activeElement).toBe(marked);
+    expect(calls.map((call) => call.element)).toEqual([flow, marked]);
+    expect(calls[0]!.options.block).toBe("start");
+    expect(calls[1]!.options.block).toBe("nearest");
+    await click("prev");
+    expect(calls.slice(2).map((call) => call.element)).toEqual([flow, host.querySelector('[aria-label="first"]')]);
+  } finally {
+    if (original) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", original);
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  }
+});
+
+test("only the active panel takes part in layout so a long earlier step cannot hold the height up", () => {
+  const css = readFileSync(new FileURL("../src/styles/components/step-flow.css", import.meta.url), "utf8");
+  const rule = (selector: string) => css.match(new RegExp(selector.replace(/[.[\]()"=:]/g, "\\$&") + "\\s*\\{([^}]*)\\}"))?.[1] ?? "";
+  const leaving = rule('.hu-step-flow-panel:not([data-position="active"])');
+  expect(leaving).toContain("position: absolute");
+  expect(leaving).toContain("inset-block-start: 0");
+  // The viewport is the containing block and clips a taller leaving panel instead of letting it cover the dialog.
+  const viewport = rule(".hu-step-flow-viewport");
+  expect(viewport).toContain("position: relative");
+  expect(viewport).toMatch(/overflow:\s*clip/);
 });

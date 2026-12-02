@@ -250,3 +250,16 @@ test("FormDialog keeps its own props and gets the same motion", async () => {
   await act(async () => host.querySelector<HTMLButtonElement>("button[type=submit]")!.click());
   expect(onSubmit).toHaveBeenCalledTimes(1);
 });
+
+test("while the exit plays the whole dialog is inert, so Esc followed by Enter cannot reach any control; reopening lifts it", async () => {
+  await act(() => root.render(<Harness />));
+  click("invoker");
+  await settle();
+  cancelEvent();
+  expect(dialog()?.hasAttribute("inert")).toBe(true);
+  click("reopen");
+  expect(dialog()?.hasAttribute("inert")).toBe(false);
+  cancelEvent();
+  await settle();
+  expect(dialog()).toBeNull();
+});

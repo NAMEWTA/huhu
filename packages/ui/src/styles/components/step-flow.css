@@ -1,4 +1,4 @@
-/* N 步流程（StepFlow）：分步条 + 横向换页。各步叠在同一格里，容器高度取最高的一步，切换时弹窗不改变大小。 */
+/* N 步流程（StepFlow）：分步条 + 横向换页。只有当前一步占据文档流，容器高度等于当前一步；离开与尚未到达的步骤脱离文档流叠在同一位置。 */
 .hu-step-flow {
   display: grid;
   gap: var(--space-3);
@@ -57,10 +57,11 @@
   white-space: nowrap;
 }
 
-/* 聚焦环要画在容器外一点，所以只在横向裁剪，并留出 4px。 */
+/* 聚焦环要画在容器外一点，所以裁剪线外扩 4px；离开中的步骤比当前一步更高时，多出的部分被裁掉，不会盖住弹窗底部。 */
 .hu-step-flow-viewport {
+  position: relative;
   display: grid;
-  overflow-x: clip;
+  overflow: clip;
   overflow-clip-margin: 4px;
   min-inline-size: 0;
 }
@@ -73,6 +74,12 @@
     transform var(--motion-move) var(--ease-out),
     opacity var(--motion-move) var(--ease-out),
     visibility 0s linear var(--motion-move);
+}
+
+.hu-step-flow-panel:not([data-position="active"]) {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
 }
 
 .hu-step-flow-panel[data-position="before"] {

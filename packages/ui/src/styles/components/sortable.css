@@ -22,7 +22,8 @@
 
 [data-sortable-handle] {
   cursor: grab;
-  touch-action: none;
+  /* 拾起之前手柄仍可纵向滚动；长按拾起后由 touchmove 的 preventDefault 接管拖动。 */
+  touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;

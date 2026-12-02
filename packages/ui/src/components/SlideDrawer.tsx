@@ -24,11 +24,20 @@ export interface SlideDrawerProps {
 }
 
 interface DrawerHandle {
+  /** Asks the owner to close (ignored while busy). */
   requestClose(): void;
+  isBusy(): boolean;
+  /** Ends any exit in flight and closes the native dialog right now. */
+  closeNow(): void;
 }
 
-/** Only one drawer owns the screen: opening a drawer asks every other open one to close. */
+/** Drawers whose owner wants them open: opening another one asks each of these to close. */
 const openDrawers = new Set<DrawerHandle>();
+/**
+ * Drawers whose native modal is actually open. At most one may be: a drawer waits for no animation to take the
+ * screen, and refuses to open at all while the one in front is busy.
+ */
+const nativeOpen = new Set<DrawerHandle>();
 
 const offscreen = (side: "left" | "right") => `translateX(${side === "left" ? "-100%" : "100%"})`;
 const isUnfocused = (active: Element | null, within: HTMLElement) => !active || active === document.body || active === document.documentElement || within.contains(active);
@@ -50,12 +59,27 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
   useLayoutEffect(() => {
     latest.current = { onClose, onClosed, busy, side, reduced, initialFocusRef, returnFocusRef };
   });
+  const run = useRef(0);
+  const pendingFinish = useRef<(() => void) | null>(null);
   const handle = useRef<DrawerHandle>({
     requestClose() {
       if (!latest.current.busy) latest.current.onClose();
     },
+    isBusy: () => latest.current.busy,
+    closeNow() {
+      const dialog = dialogRef.current;
+      if (!dialog?.open) return;
+      if (pendingFinish.current) {
+        pendingFinish.current();
+        return;
+      }
+      run.current++;
+      animation.current?.cancel();
+      animation.current = null;
+      dialog.close();
+      nativeOpen.delete(handle.current);
+    },
   });
-  const run = useRef(0);
   const animation = useRef<Animation | null>(null);
   const invoker = useRef<HTMLElement | null>(null);
 
@@ -72,14 +96,23 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       return next;
     };
 
+    pendingFinish.current = null;
     if (open) {
       dialog.removeAttribute("data-closing");
       for (const other of openDrawers) if (other !== handle.current) other.requestClose();
+      const others = [...nativeOpen].filter((other) => other !== handle.current);
+      // The one in front is mid-write: it cannot be closed, so this one does not open. The owner is told to close it.
+      if (!dialog.open && others.some((other) => other.isBusy())) {
+        latest.current.onClose();
+        return;
+      }
       openDrawers.add(handle.current);
+      for (const other of others) other.closeNow();
       if (!dialog.open) {
         const active = dialog.ownerDocument.activeElement;
         invoker.current = latest.current.returnFocusRef?.current ?? (active instanceof HTMLElement ? active : null);
         dialog.showModal();
+        nativeOpen.add(handle.current);
       }
       (latest.current.initialFocusRef?.current ?? dialog.querySelector<HTMLElement>("[data-autofocus]"))?.focus({ preventScroll: true });
       play([{ transform: offscreen(latest.current.side) }, { transform: "none" }], { duration: MOTION_TOKENS.enter, easing: MOTION_TOKENS.easeOut });
@@ -92,9 +125,12 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       return;
     }
     const finish = () => {
-      if (token !== run.current) return;
+      if (token !== run.current || pendingFinish.current !== finish) return;
+      pendingFinish.current = null;
+      animation.current?.cancel();
       animation.current = null;
       dialog.close();
+      nativeOpen.delete(handle.current);
       dialog.removeAttribute("data-closing");
       setPresent(false);
       const target = latest.current.returnFocusRef?.current ?? invoker.current;
@@ -102,6 +138,7 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       latest.current.onClosed?.();
     };
     dialog.setAttribute("data-closing", "");
+    pendingFinish.current = finish;
     const exit = play([{ transform: "none" }, { transform: offscreen(latest.current.side) }], { duration: MOTION_TOKENS.exit, easing: MOTION_TOKENS.easeInOut, fill: "forwards" });
     if (exit) void exit.finished.then(finish, () => undefined);
     else finish();
@@ -115,6 +152,7 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
   useLayoutEffect(
     () => () => {
       openDrawers.delete(handle.current);
+      nativeOpen.delete(handle.current);
       run.current++;
       const dialog = dialogRef.current;
       if (dialog?.open) dialog.close();
