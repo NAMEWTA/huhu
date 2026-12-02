@@ -36,6 +36,7 @@ export function sameDir(a: string, b: string): boolean {
 }
 
 export interface TaskQueryLike extends TaskDispatchSummaryQuery {
+  withGraph?<T>(read: () => Promise<T>): Promise<T>;
   listAll(now?: Date): TaskDto[];
   snapshot(taskId: string): TaskDto;
   agentDispatchBlocker?(task: TaskDto): string | undefined;
@@ -318,7 +319,8 @@ export class AutomationsService {
     const zone = this.d.zone();
     const next = nextRuns(trigger.cron, zone, 3, now);
     if (action?.kind !== "agent" || action.input.source !== "tasks") return { at, next, tasksDisabled: false, candidates: [], skipped: [] };
-    const { tasksDisabled, candidates, skipped } = await this.classifyTaskScan({ data: { action: { kind: "agent", input: action.input } }, body }, now, signal, zone);
+    const input = action.input;
+    const { tasksDisabled, candidates, skipped } = await this.withTaskGraph(() => this.classifyTaskScan({ data: { action: { kind: "agent", input } }, body }, this.d.now(), signal, zone));
     return {
       at,
       next,
@@ -326,6 +328,10 @@ export class AutomationsService {
       candidates: candidates.map((c) => ({ taskId: c.task.id, title: c.task.title, inputRevision: c.task.inputRevision, processingKey: c.processingKey })),
       skipped: skipped.map((s) => ({ taskId: s.task.id, title: s.task.title, reason: s.reason, ...(s.detail ? { detail: s.detail } : {}) })),
     };
+  }
+
+  withTaskGraph<T>(read: () => Promise<T>): Promise<T> {
+    return this.d.taskQuery()?.withGraph?.(read) ?? read();
   }
 
   async classifyTaskScan(rule: { body: string; data: Pick<TaskScanRule["data"], "action"> }, now: Date, callerSignal?: AbortSignal, zone = this.d.zone()) {
@@ -373,7 +379,7 @@ export class AutomationsService {
 
   private scanSnapshot(t: TaskDto, query: TaskQueryLike | undefined, dispatch: SnapshotTask["dispatch"]): SnapshotTask & { version: string } {
     const blocker = query?.agentDispatchBlocker?.(t);
-    const readinessBlocker = taskReadinessBlocker(t);
+    const readinessBlocker = t.readOnly ? "任务或 Vault 只读" : (t.recoveryProblem ?? taskReadinessBlocker(t));
     return {
       id: t.id,
       version: t.version,

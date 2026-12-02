@@ -75,7 +75,7 @@ export class TaskScanOccurrences {
   constructor(
     private readonly files: VaultFiles,
     private readonly vaultId: string,
-    private readonly rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "classifyTaskScan" | "refreshTaskScanTargets" | "templateIssue">,
+    private readonly rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "withTaskGraph" | "classifyTaskScan" | "refreshTaskScanTargets" | "templateIssue">,
     private readonly taskDispatch: () => TaskRuleDispatch | undefined,
     private readonly now: () => Date,
     private readonly onChanged?: (activation: ActivationRecord) => void,
@@ -341,11 +341,13 @@ export class TaskScanOccurrences {
         if (trigger.at && (!this.allowsSchedule(trigger.at) || !rule.data.enabled || Date.parse(trigger.at) <= Date.parse(rule.data.updatedAt))) return null;
         if (trigger.at && Date.parse(trigger.at) > now.getTime()) throw errors.invalidInput("计划派遣时间尚未到达");
         if (this.owner === null) throw errors.invalidInput("无法验证当前 Vault 的本机扫描归属");
-        const occurrence = isTaskScanRule(rule) ? await this.freeze(id, rule, trigger.at, now, this.owner, signal) : this.freezeTemplate(id, rule, trigger.at, now, this.owner);
-        return this.persist(occurrence, null, () => {
-          signal.throwIfAborted();
-          trigger.assertCurrent?.();
-        });
+        const commit = (occurrence: Occurrence) =>
+          this.persist(occurrence, null, () => {
+            signal.throwIfAborted();
+            trigger.assertCurrent?.();
+          });
+        if (isTaskScanRule(rule)) return this.rules.withTaskGraph(async () => commit(await this.freeze(id, rule, trigger.at, this.now(), this.owner!, signal)));
+        return commit(this.freezeTemplate(id, rule, trigger.at, now, this.owner));
       });
       if (!stored) return null;
       this.onChanged?.(this.activation(stored.occurrence));

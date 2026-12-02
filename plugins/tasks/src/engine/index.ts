@@ -23,6 +23,18 @@ import {
   TaskFolderIdSchema,
   TaskFolderTreeSchema,
   TaskFolderWriteResultSchema,
+  TaskFolderCopyInput,
+  TaskFolderCopyResult,
+  TaskFolderDeleteInput,
+  TaskFolderDeletePreviewInput,
+  TaskFolderDeletePreviewResult,
+  TaskBatchStatusInput,
+  TaskBatchMoveInput,
+  TaskBatchChainInput,
+  TaskBatchDeleteInput,
+  TaskBatchResult,
+  TaskDeletionResumeInput,
+  TaskDeletionResult,
   TaskPatchSchema,
   TaskMcpToolsSchema,
   TaskStatusSchema,
@@ -40,7 +52,7 @@ import { bindCapability, defineCapability, defineCapabilityDescriptor, ExposureS
 import { machineId, resolveReadableAsset, VaultFiles, versionOf, type DeviceDispatchBudget } from "@huhu/vault";
 import { newId, type TaskFollowUpDispatch, type TaskRuleDispatch, type TaskScheduleAdmission } from "@huhu/contracts";
 import { AgentDispatchTargetInfoSchema } from "@huhu/plugin-homecli/engine";
-import { agentById } from "@huhu/plugin-homecli/shared";
+import { agentById, spaceCanLaunch, type Space } from "@huhu/plugin-homecli/shared";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -60,6 +72,7 @@ export type { TaskFollowUpDispatch, TaskRuleDispatch, TaskScheduleAdmission } fr
 
 /** 其他插件通过 `api.service<TaskQuery>("taskQuery")` 使用。 */
 export interface TaskQuery extends TaskDispatchSummaryQuery {
+  withGraph<T>(read: () => Promise<T>): Promise<T>;
   listAll(now?: Date): TaskDto[];
   snapshot(taskId: string): TaskDto;
   agentDispatchBlocker: typeof agentDispatchBlocker;
@@ -79,6 +92,7 @@ const ListInput = z.strictObject({
 
 const Versioned = Id.extend({ expectedVersion: z.string() });
 const graphVersion = z.string();
+const taskMutation = { plugin: "tasks", scope: "write", risk: "high", exposable: true, defaultExposed: false, idempotency: "durable" } as const;
 const count = z.int().nonnegative();
 const capacity = z.object({ limit: count.nullable(), occupied: count.nullable() });
 
@@ -197,6 +211,87 @@ export const taskToolDescriptors = {
     idempotency: "durable",
     input: MoveTaskFolderSchema,
     output: TaskFolderWriteResultSchema,
+  }),
+  foldersCopy: defineCapabilityDescriptor({
+    ...taskMutation,
+    exposable: false,
+    name: "tasks.folders.copy",
+    title: "复制任务分类",
+    description: "复制分类、任务普通输入及副本内部的直接依赖。",
+    input: TaskFolderCopyInput,
+    output: TaskFolderCopyResult,
+  }),
+  foldersDeletePreview: defineCapabilityDescriptor({
+    plugin: "tasks",
+    scope: "read",
+    risk: "normal",
+    exposable: true,
+    defaultExposed: false,
+    name: "tasks.folders.deletePreview",
+    title: "预览分类删除影响",
+    description: "读取分类、任务版本及跨界依赖。",
+    input: TaskFolderDeletePreviewInput,
+    output: TaskFolderDeletePreviewResult,
+  }),
+  foldersDelete: defineCapabilityDescriptor({
+    ...taskMutation,
+    name: "tasks.folders.delete",
+    title: "删除任务分类",
+    description: "逐项请求系统删除，按实际结果清理依赖并返回恢复身份。",
+    input: TaskFolderDeleteInput,
+    output: TaskDeletionResult,
+  }),
+  batchSetStatus: defineCapabilityDescriptor({
+    ...taskMutation,
+    name: "tasks.batch.setStatus",
+    title: "批量变更任务状态",
+    description: "预检逐项版本和提前完成确认后，统一提交完成或重开。",
+    input: TaskBatchStatusInput,
+    output: TaskBatchResult,
+  }),
+  batchMove: defineCapabilityDescriptor({
+    ...taskMutation,
+    name: "tasks.batch.move",
+    title: "批量移动任务",
+    description: "按版本将任务归入同一分类。",
+    input: TaskBatchMoveInput,
+    output: TaskBatchResult,
+  }),
+  batchChain: defineCapabilityDescriptor({
+    ...taskMutation,
+    name: "tasks.batch.chain",
+    title: "按顺序串联任务",
+    description: "预检完整依赖图后按选择顺序提交直接前置关系。",
+    input: TaskBatchChainInput,
+    output: TaskBatchResult,
+  }),
+  batchDelete: defineCapabilityDescriptor({
+    ...taskMutation,
+    name: "tasks.batch.delete",
+    title: "批量删除任务",
+    description: "逐项请求系统删除，按实际移除结果清理依赖。",
+    input: TaskBatchDeleteInput,
+    output: TaskDeletionResult,
+  }),
+  deletionList: defineCapabilityDescriptor({
+    plugin: "tasks",
+    scope: "read",
+    risk: "normal",
+    exposable: true,
+    defaultExposed: false,
+    name: "tasks.deletions.list",
+    title: "查询任务删除记录",
+    description: "查询本调用身份的删除记录及恢复状态。",
+    input: z.strictObject({}),
+    output: z.array(TaskDeletionResult),
+  }),
+  deletionResume: defineCapabilityDescriptor({
+    ...taskMutation,
+    name: "tasks.deletions.resume",
+    title: "恢复任务删除",
+    description: "继续核实原删除，并按调用方选定版本处理永久删除确认。",
+    input: TaskDeletionResumeInput,
+    output: TaskDeletionResult,
   }),
   read: defineCapabilityDescriptor({
     name: "tasks.read",
@@ -651,6 +746,22 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     },
     opts.dispatchBudget,
     (source, taskId) => api.service<TaskScheduleAdmission>("taskScheduleAdmission")?.(source, taskId) ?? false,
+    (task) => {
+      const execution = task.execution;
+      const space = api
+        .service<{ spaces: { list(includeRemote: boolean): Space[] } }>("homecli")
+        ?.spaces.list(true)
+        .find(({ id }) => id === execution?.spaceId);
+      if (!space || !spaceCanLaunch(space)) return "执行工作区不存在或需要重新绑定";
+      if (space.machineId === machine) {
+        try {
+          if (!statSync(space.root).isDirectory()) return "执行工作区不可访问";
+        } catch {
+          return "执行工作区不可访问";
+        }
+      }
+      if (execution?.target?.mode !== "existing" && (!execution?.provider || !agentById(execution.provider))) return "所选 CLI 配置已失效";
+    },
   );
   const committedResult = (taskId: string, receiptId: string) => dispatch.committedResult(taskId, receiptId);
   const githubSources = new GitHubSources(files, svc, dispatch, now, new GitHubDeliveries(files, committedResult));
@@ -816,7 +927,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatch, async (c, i) => {
       if (!isTaskToolCaller(c.caller) || (!isWorkbenchCaller(c.caller) && i.allowEarly === true)) throw errors.permissionDenied("任务派遣或提前派遣");
-      const receipt = await dispatch.accept(i, isWorkbenchCaller(c.caller) ? { kind: "desktop" } : { kind: "tool", owner: toolOwner(c)! });
+      const receipt = await dispatch.accept(i, isWorkbenchCaller(c.caller) ? { kind: "desktop" } : { kind: "tool", owner: toolOwner(c)! }, () => {
+        c.signal.throwIfAborted();
+        c.assertCapabilityCurrent?.();
+      });
       void dispatch.check();
       return receipt;
     }),
@@ -860,6 +974,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     }),
   );
   api.provide("taskMcpAuthorization", dispatch.currentMcpAuthorization.bind(dispatch));
+  api.provide("taskFinalDispatchAdmission", dispatch.finalAdmission);
   api.defineCapability(
     bindCapability(taskToolDescriptors.mcpAuthorize, ({ caller, signal }, { id, expectedVersion, tools }) => {
       if (caller !== "desktop") throw errors.permissionDenied("仅桌面工作台可设置任务 MCP 授权");
@@ -948,6 +1063,34 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     ),
   );
   api.defineCapability(bindCapability(taskToolDescriptors.foldersList, () => svc.folderTree()));
+  const fence = (context: CapabilityContext) => () => {
+    context.signal.throwIfAborted();
+    context.assertCapabilityCurrent?.();
+  };
+  const deletionOptions = (context: CapabilityContext) => systemDeletionOptions(context, taskToolDescriptors.delete.name, {});
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.foldersCopy, (c, input) => {
+      if (!isWorkbenchCaller(c.caller)) throw errors.permissionDenied("复制任务分类");
+      return svc.batch.copy(input, originOf(c.caller), fence(c));
+    }),
+  );
+  api.defineCapability(bindCapability(taskToolDescriptors.foldersDeletePreview, (_c, { folderId }) => svc.removal.preview(folderId)));
+  api.defineCapability(bindCapability(taskToolDescriptors.foldersDelete, (c, input) => svc.removal.folder(input, deletionOptions(c))));
+  api.defineCapability(bindCapability(taskToolDescriptors.batchSetStatus, (c, input) => svc.batch.setStatus(input, fence(c))));
+  api.defineCapability(bindCapability(taskToolDescriptors.batchMove, (c, input) => svc.batch.move(input, fence(c))));
+  api.defineCapability(bindCapability(taskToolDescriptors.batchChain, (c, input) => svc.batch.chain(input, fence(c))));
+  api.defineCapability(bindCapability(taskToolDescriptors.batchDelete, (c, input) => svc.removal.batch(input, deletionOptions(c))));
+  api.defineCapability(bindCapability(taskToolDescriptors.deletionList, (c) => svc.removal.list(deletionOptions(c).owner)));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.deletionResume, (c, input) =>
+      svc.removal.resume(input, deletionOptions(c), (kind) => {
+        if (isWorkbenchCaller(c.caller)) return;
+        const cap = kind === "folder" ? taskToolDescriptors.foldersDelete.name : kind === "batch" ? taskToolDescriptors.batchDelete.name : taskToolDescriptors.delete.name;
+        const access = new ExposureStore(api.vault.files, path.join(api.vault.stateDir, "plugins.json")).snapshot();
+        if (toolSelection(access, cap) !== true) throw errors.capabilityNotExposed(cap);
+      }),
+    ),
+  );
   api.defineCapability(bindCapability(taskToolDescriptors.dependenciesGraph, () => svc.dependencyGraph()));
   api.defineCapability(bindCapability(taskToolDescriptors.dependenciesReachable, (_c, i) => svc.reachable(i.id)));
   api.defineCapability(bindCapability(taskToolDescriptors.dependenciesAdd, (c, i) => svc.editDependency(i, "add", () => c.signal.throwIfAborted())));
@@ -1082,6 +1225,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
 
   // 为 automations 提供进程内服务（modules/tasks.md §6）：冻结的任务快照
   api.provide("taskQuery", {
+    withGraph: <T>(read: () => Promise<T>) => svc.dependencies.withWrite(read),
     listAll: (now?: Date) => svc.list({}, now),
     summaries: (inputs) => dispatch.summaries(inputs),
     snapshot: (taskId: string) => svc.read(taskId),

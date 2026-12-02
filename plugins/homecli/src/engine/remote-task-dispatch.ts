@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { errors, ExecutionBindingSchema, ExecutionReceiptSchema, type ExecutionBinding, type ExecutionReceipt } from "@huhu/contracts";
+import { errors, ExecutionBindingSchema, ExecutionReceiptSchema, type ExecutionBinding, type ExecutionReceipt, type TaskFinalDispatchAdmission } from "@huhu/contracts";
 import { executionReceiptIdentity, validateExecutionReceiptAck } from "@huhu/contracts/execution-receipt/engine";
 import type { HerdrCore } from "@huhu/herdr-client";
 import type { HuhuApi } from "@huhu/kernel";
@@ -67,7 +67,7 @@ export class RemoteTaskDispatch {
   private readonly active = new Map<string, Promise<Response>>();
   private draining = false;
 
-  constructor(private readonly deps: { files: VaultFiles; core: HerdrCore; spaces: SpaceStore; machines: HcMachines; vaultId: string; helper?: string; signal: AbortSignal }) {
+  constructor(private readonly deps: { files: VaultFiles; core: HerdrCore; spaces: SpaceStore; machines: HcMachines; vaultId: string; helper?: string; signal: AbortSignal; finalAdmission?: TaskFinalDispatchAdmission }) {
     this.file = `.huhu/runtime/${deps.spaces.machineId}/homecli-task-dispatches.json`;
   }
 
@@ -292,7 +292,8 @@ export class RemoteTaskDispatch {
       return original;
     });
     if (!reserved) return this.info(entry, "busy", "input_owned");
-    if (signal.aborted) {
+    const blocked = signal.aborted ? undefined : this.deps.finalAdmission?.(execution);
+    if (signal.aborted || blocked) {
       // No submission was attempted. Release this exact reservation even though its caller is gone.
       const released = await this.update((records) => {
         const current = records.find(({ key }) => key.dispatchId === input.dispatchId);
@@ -302,7 +303,7 @@ export class RemoteTaskDispatch {
         return current;
       });
       if (!released) throw errors.versionConflict("远端输入预留已变化");
-      return this.info(released, "not_sent", "cancelled_before_submit");
+      return blocked ? { ...this.info(released, "not_sent", "task_admission_revoked"), detail: blocked } : this.info(released, "not_sent", "cancelled_before_submit");
     }
     await remoteCodexCall(machine, worker.root, "submit", worker.namespace, { pid: live.pid, data: { execution: inner(execution), input: input.input, resultMode: input.resultMode } }).catch(() => undefined);
     return this.inspect(input, signal);

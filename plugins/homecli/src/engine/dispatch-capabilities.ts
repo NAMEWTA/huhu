@@ -42,6 +42,7 @@ export const AgentDispatchTargetInfoSchema = z.object({
 export const AgentDispatchResponseSchema = z.object({
   status: z.enum(["accepted", "busy", "unsupported", "unknown", "not_sent"]),
   reason: z.string().nullable(),
+  detail: z.string().optional(),
   acceptedAt: z.iso.datetime().nullable(),
   execution: ExecutionBindingSchema.nullable(),
   ownerActive: z.boolean(),

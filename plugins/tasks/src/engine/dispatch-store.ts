@@ -371,7 +371,7 @@ export class DispatchStore {
       });
   }
 
-  async create(fields: z.infer<typeof RecordFields>): Promise<OwnedRecord> {
+  async create(fields: z.infer<typeof RecordFields>, beforeCommit?: () => void): Promise<OwnedRecord> {
     // Vault ZIP 保留业务记录。只有同一 Vault 的本机 runtime 保存签名密钥。
     let key = this.readKey();
     if (!key) {
@@ -386,7 +386,7 @@ export class DispatchStore {
       }
     }
     const record = { ...fields, schema: 2 as const, owner: { vaultId: this.vaultId, storageId: storageIdOf(key) } };
-    return this.writeSealed({ ...record, identityHash: identityOf(record) }, key, null);
+    return this.writeSealed({ ...record, identityHash: identityOf(record) }, key, null, beforeCommit);
   }
 
   async write({ seal: _priorSeal, ...record }: OwnedRecord, expectedVersion: string, beforeCommit?: () => void): Promise<OwnedRecord> {

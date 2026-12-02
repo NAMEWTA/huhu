@@ -180,6 +180,7 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
         signal.throwIfAborted();
         const receipt = AgentDispatchResponseSchema.parse(value);
         if (definitelyUnsent(receipt)) {
+          if (receipt.reason === "task_admission_revoked" && receipt.detail) return { state: "blocked", detail: receipt.detail };
           if (receipt.status === "unsupported") return "unsupported";
           if (receipt.status === "busy") return "not_sent";
         }

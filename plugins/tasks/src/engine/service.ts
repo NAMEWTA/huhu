@@ -46,6 +46,9 @@ import { compareNextTasks, reachableDependents } from "../shared/task-board.js";
 import { TaskFolders, type TaskFolderSnapshot } from "./folders.js";
 import { TaskDependencies, type DependencyEdit, type DependencySnapshot } from "./task-dependencies.js";
 import { WriteQueue } from "./write-queue.js";
+import { TaskBatch, taskStamp as iso } from "./task-batch.js";
+import { TaskRecovery, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
+import { retiredTemplatePath, TaskDeletion } from "./task-deletion.js";
 
 export interface TasksDeps {
   repo: SemanticRepository;
@@ -58,8 +61,6 @@ export interface TasksDeps {
   pathKind(rel: string): "file" | "folder" | null;
   hasDispatchOccupancy?(task: TaskDto): boolean;
 }
-
-const retiredTemplatePath = (id: string) => `.huhu/tasks/retired-templates/${id}.json`;
 
 export function readConvertedTaskId(repo: SemanticRepository, id: string): string | null {
   try {
@@ -88,7 +89,6 @@ type TaskData = {
   updatedAt: string;
 };
 
-const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 const refKey = (target: string) => target.replace(/#.*$/, "").trim();
 
 function executionWithDefault(type: TaskDto["type"], execution: TaskDto["execution"]): TaskDto["execution"] {
@@ -97,7 +97,10 @@ function executionWithDefault(type: TaskDto["type"], execution: TaskDto["executi
 }
 
 export function agentDispatchBlocker(task: TaskDto): string | undefined {
-  if (task.readOnly || task.type !== "agent" || task.status !== "open") return "此任务无法开始新的 Agent 执行";
+  if (task.status !== "open") return "任务已完成";
+  if (task.readOnly) return "任务或 Vault 只读";
+  if (task.type !== "agent") return "此任务无法开始新的 Agent 执行";
+  if (task.recoveryProblem) return task.recoveryProblem;
   if (task.folderProblem) return task.folderProblem;
   const readinessIssue = taskReadinessBlocker(task);
   if (readinessIssue) return readinessIssue;
@@ -166,6 +169,8 @@ function toDto(e: Entity, pathKind: TasksDeps["pathKind"], tree: TaskFolderSnaps
       nextGroup: null,
     } satisfies TaskDependencyProjection);
   const dispatchBlockers: string[] = [];
+  const recoveryProblem = graph.recovery.all || graph.recovery.ids.has(e.id) ? TASK_RECOVERY_PROBLEM : null;
+  if (recoveryProblem) dispatchBlockers.push(recoveryProblem);
   if (folderProblem) dispatchBlockers.push(folderProblem);
   if (d.status === "open" && projected.readiness !== "ready") dispatchBlockers.push(...projected.dependencyProblems, ...projected.waitingReasons);
   if (r.problems.length > 0) dispatchBlockers.push("任务文件的结构有问题，见“文件问题”");
@@ -197,6 +202,7 @@ function toDto(e: Entity, pathKind: TasksDeps["pathKind"], tree: TaskFolderSnaps
     ...editable,
     ...projected,
     graphVersion: graph.graphVersion,
+    ...(recoveryProblem && { recoveryProblem }),
     ...(d.mcpAuthorization && { mcpAuthorization: d.mcpAuthorization }),
     availableAt: d.availableAt ?? null,
     folderPath: folder ? [...folder.path] : [],
@@ -248,10 +254,15 @@ export class TasksService {
 
   readonly folders: TaskFolders;
   readonly dependencies: TaskDependencies;
+  readonly batch: TaskBatch;
+  readonly removal: TaskDeletion;
 
   constructor(private readonly d: TasksDeps) {
     this.folders = new TaskFolders(d.files, d.now, (id, op) => d.publish("entity.changed", { kind: "task-folder", id, op }));
-    this.dependencies = new TaskDependencies(d.files.root, d.repo, d.now, d.zone);
+    const recovery = new TaskRecovery(d.files, d.repo);
+    this.dependencies = new TaskDependencies(d.files.root, d.repo, d.now, d.zone, recovery);
+    this.batch = new TaskBatch(this, d);
+    this.removal = new TaskDeletion(this, d, recovery);
   }
 
   withTaskWrite<T>(taskId: string, write: () => Promise<T>): Promise<T> {
@@ -268,8 +279,8 @@ export class TasksService {
     return this.withTaskWrite(taskId, () => withRetry(write));
   }
 
-  private dto(e: Entity, tree = this.folders.snapshot(), graph = this.dependencies.snapshot()): TaskDto {
-    return toDto(e, this.d.pathKind, tree, graph);
+  project(e: Entity, tree = this.folders.snapshot(), graph = this.dependencies.snapshot()): TaskDto {
+    return toDto(this.d.files.readOnly ? { ...e, readOnly: true } : e, this.d.pathKind, tree, graph);
   }
 
   folderTree(): TaskFolderTree {
@@ -292,7 +303,7 @@ export class TasksService {
     if (folderId !== undefined) tree.assertFolder(folderId);
     const folderRank = new Map<string | null, number>([[null, 0], ...tree.ordered.map(({ id }, index): [string, number] => [id, index + 1])]);
     const tasks = graph.entities
-      .map((entity) => this.dto(entity, tree, graph))
+      .map((entity) => this.project(entity, tree, graph))
       .filter((t) => folderId === undefined || tree.includes(folderId, t.folderId, q.includeDescendants ?? false))
       .filter((t) => inCategory(t, category, graph.board.today))
       .filter((t) => !q.status || q.status.length === 0 || q.status.includes(t.status))
@@ -309,7 +320,7 @@ export class TasksService {
     const graph = this.dependencies.snapshot();
     const entity = graph.entities.find((task) => task.id === id);
     if (!entity) throw errors.notFound(`task ${id} 不存在`);
-    return this.dto(entity, undefined, graph);
+    return this.project(entity, undefined, graph);
   }
 
   dependencyGraph() {
@@ -385,7 +396,7 @@ export class TasksService {
       if (check) this.dependencies.assertVersion(check.graphVersion);
     });
     this.d.publish("entity.changed", { kind: "task", id: e.id, op: "created" });
-    return this.dto(e, tree);
+    return this.project(e, tree);
   }
 
   createFromRule({ taskId, ruleId, occurrenceId, title, body, execution }: RuleTemplateTask): Promise<TaskDto> {
@@ -436,7 +447,7 @@ export class TasksService {
     const write = () =>
       this.withRetriedTaskWrite(id, async () => {
         const entity = this.d.repo.read("task", id);
-        const cur = this.dto(entity);
+        const cur = this.project(entity);
         if (cur.version !== expectedVersion) {
           const sameEdit = baseEditHash === undefined ? baseInputHash === cur.inputHash && Object.keys(patch).every((key) => key === "body" || key === "execution") : baseEditHash === cur.editHash;
           if (!sameEdit) throw errors.versionConflict(cur.version);
@@ -470,7 +481,7 @@ export class TasksService {
         const inputDidChange = taskInputHash(nextBody, nextExec) !== cur.inputHash;
         if (inputDidChange) changes["inputRevision"] = cur.inputRevision + 1;
         const e = await this.d.repo.patch("task", id, changes, cur.version, body);
-        const dto = this.dto(e);
+        const dto = this.project(e);
         this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
         if (inputDidChange) this.d.publish("task.inputChanged", { taskId: id, inputRevision: dto.inputRevision, inputHash: dto.inputHash });
         return dto;
@@ -488,7 +499,7 @@ export class TasksService {
       const mcpAuthorization = tools.length ? { revision: randomUUID(), tools } : null;
       const entity = await this.d.repo.patch("task", id, { mcpAuthorization, updatedAt: iso(this.d.now()) }, cur.version, undefined, () => signal.throwIfAborted());
       this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
-      return this.dto(entity);
+      return this.project(entity);
     });
   }
 
@@ -498,29 +509,39 @@ export class TasksService {
       this.withTaskWrite(id, async () => {
         this.d.files.assertWritable();
         const entity = this.d.repo.read("task", id);
-        const cur = this.dto(entity);
+        const cur = this.project(entity);
         if (cur.readOnly) throw errors.invalidInput("该文件由更新版本的 HUHU 创建，只读");
         if (cur.status === status) return cur;
         if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
 
-        const stamp = iso(this.d.now());
         const completing = status === "completed";
         if (completing && cur.waitingReasons.length && !confirmEarlyCompletion) {
           const reasons = [...cur.dependencyProblems, ...cur.waitingReasons];
           throw new HuhuError("INVALID_INPUT", reasons.join("；"), { details: { reason: "early_completion_required", reasons } });
         }
-        const event = completing ? "close" : "reopen";
-        const bump = !completing && cur.type === "agent" && !this.d.hasDispatchOccupancy?.(cur);
-        const comment: NewComment = { id: `sys-${event}-${randomUUID()}`, at: stamp, source: "system", event, body: completing ? "完成" : "重开" };
-        const changes = { status, completedAt: completing ? stamp : null, updatedAt: stamp, ...(bump && { inputRevision: cur.inputRevision + 1 }) };
-        const e = await this.d.repo.patch("task", id, changes, expectedVersion, appendComment(entity.body, comment).body);
-        const dto = this.dto(e);
-        this.d.publish("task.statusChanged", { taskId: id, from: cur.status, to: dto.status });
-        this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
-        if (bump) this.d.publish("task.inputChanged", { taskId: id, inputRevision: dto.inputRevision, inputHash: dto.inputHash });
+        const { changes, body, bump } = this.statusEdit(entity, cur, status);
+        const e = await this.d.repo.patch("task", id, changes, expectedVersion, body);
+        const dto = this.project(e);
+        this.publishStatus(cur, status, bump);
         return dto;
       }),
     );
+  }
+
+  statusEdit(entity: Entity, task: TaskDto, status: TaskStatus) {
+    const stamp = iso(this.d.now());
+    const completing = status === "completed";
+    const event = completing ? "close" : "reopen";
+    const bump = !completing && task.type === "agent" && !this.d.hasDispatchOccupancy?.(task);
+    const comment: NewComment = { id: `sys-${event}-${randomUUID()}`, at: stamp, source: "system", event, body: completing ? "完成" : "重开" };
+    const changes = { status, completedAt: completing ? stamp : null, updatedAt: stamp, ...(bump && { inputRevision: task.inputRevision + 1 }) };
+    return { changes, body: appendComment(entity.body, comment).body, bump };
+  }
+
+  publishStatus(task: TaskDto, status: TaskStatus, bump: boolean): void {
+    this.d.publish("task.statusChanged", { taskId: task.id, from: task.status, to: status });
+    this.d.publish("entity.changed", { kind: "task", id: task.id, op: "updated" });
+    if (bump) this.d.publish("task.inputChanged", { taskId: task.id, inputRevision: task.inputRevision + 1, inputHash: task.inputHash });
   }
 
   /** 追加评论：按 id 去重（已存在就视为成功）；区段级条件写，最多重试 3 次。 */
@@ -528,10 +549,10 @@ export class TasksService {
     return this.withRetriedTaskWrite(taskId, async () => {
       const entity = this.d.repo.read("task", taskId);
       const next = appendComment(entity.body, c);
-      if (!next.added) return { comment: this.dto(entity).comments.find((x) => x.id === c.id)!, added: false };
+      if (!next.added) return { comment: this.project(entity).comments.find((x) => x.id === c.id)!, added: false };
       const e = await this.d.repo.patch("task", taskId, {}, entity.version, next.body, beforeCommit);
       this.d.publish("entity.changed", { kind: "task", id: taskId, op: "updated" });
-      return { comment: this.dto(e).comments.find((x) => x.id === c.id)!, added: true };
+      return { comment: this.project(e).comments.find((x) => x.id === c.id)!, added: true };
     });
   }
 
@@ -556,18 +577,6 @@ export class TasksService {
   }
 
   async delete(id: string, options: DeletionOptions) {
-    return this.dependencies.withWrite(() =>
-      this.withTaskWrite(id, async () => {
-        const current = this.read(id);
-        if (current.readOnly) throw errors.invalidInput("只读任务无法删除");
-        if (current.dependentIds.length) throw errors.invalidInput("请先移除后续任务的前置关系，再删除此任务", { dependentIds: current.dependentIds });
-        const result = await this.d.deletion.remove(current.path, { ...options, expectedVersion: options.expectedVersion ?? current.version });
-        if (result.status === "removed") {
-          if (current.origin.kind === "automation") await this.d.files.write(retiredTemplatePath(id), Buffer.from(JSON.stringify({ id })));
-          this.d.publish("entity.changed", { kind: "task", id, op: "deleted" });
-        }
-        return result;
-      }),
-    );
+    return this.removal.single(id, options);
   }
 }

@@ -115,6 +115,12 @@ export class TaskFolders {
     return this.writes.drain();
   }
 
+  prepareWrite(tree: TaskFolderSnapshot, folders: TaskFolder[]) {
+    const parsed = Store.parse({ schema: 1, folders });
+    new TaskFolderSnapshot(tree.treeVersion, parsed.folders);
+    return { action: "write", path: FILE, bytes: Buffer.from(JSON.stringify(parsed, null, 2) + "\n"), expectedVersion: tree.treeVersion } as const;
+  }
+
   create(input: Create, beforeCommit?: () => void): Promise<TaskFolderWriteResult> {
     input = CreateTaskFolderSchema.parse(input);
     return this.write(

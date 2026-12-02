@@ -1,7 +1,7 @@
 import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapability as def, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { isAgentTool, vaultWorkspaceDirectory, workspaceStamp } from "./tool-access.js";
-import { errors, HuhuError, isWorkbenchCaller, type HcObservationTarget } from "@huhu/contracts";
+import { errors, HuhuError, isWorkbenchCaller, type HcObservationTarget, type TaskFinalDispatchAdmission } from "@huhu/contracts";
 import { filesystemIdentity, machineId, protectedKindOf } from "@huhu/vault";
 import { lstatSync, statSync } from "node:fs";
 import path from "node:path";
@@ -200,6 +200,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   });
   const nativeProvider: DispatchProvider = { id: "codex-app-server-v1", modes: ["new", "existing", "resume"], transport: "native" };
   const providers = { ...(codex?.configured && { codex: nativeProvider }), ...opts.dispatchProviders };
+  const finalAdmission: TaskFinalDispatchAdmission = (key) => {
+    const authority = api.service<TaskFinalDispatchAdmission>("taskFinalDispatchAdmission");
+    return authority ? authority(key) : "任务派发服务已停用";
+  };
   const dispatch = new AgentDispatch({
     vaultId,
     readOnly: api.vault.files.readOnly,
@@ -213,9 +217,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     launchResume: launchDispatchResume,
     resumeAbandoned,
     taskMcpAvailable: () => codex?.taskMcpAvailable ?? false,
+    finalAdmission,
     signal: lifetime.signal,
   });
-  const remoteDispatch = new RemoteTaskDispatch({ files: api.vault.files, core, spaces, machines, vaultId, signal: lifetime.signal, ...(opts.codexDispatch?.helper && { helper: opts.codexDispatch.helper }) });
+  const remoteDispatch = new RemoteTaskDispatch({ files: api.vault.files, core, spaces, machines, vaultId, signal: lifetime.signal, finalAdmission, ...(opts.codexDispatch?.helper && { helper: opts.codexDispatch.helper }) });
   registerDispatch(api, dispatch, remoteDispatch);
   if (opts.codexDispatch && !api.vault.files.readOnly) {
     const receipts = new ExecutionReceipts(path.join(opts.codexDispatch.root, "agent-receipts"), { vaultId, machineId: mid });

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { HuhuError, errors, type ExecutionBinding } from "@huhu/contracts";
+import { HuhuError, errors, type ExecutionBinding, type TaskFinalDispatchAdmission } from "@huhu/contracts";
 import { AGENT_CATALOG, type AgentId } from "../shared/catalog.js";
 import { spaceCanLaunch } from "../shared/space.js";
 import type { AgentDetector } from "./detect.js";
@@ -27,9 +27,10 @@ export type DispatchProvider = ProviderIdentity &
 
 type Status = "accepted" | "busy" | "unsupported" | "unknown" | "not_sent";
 const dispatchKey = ({ vaultId, machineId, taskId, runId, attempt, dispatchId }: DispatchLookup): DispatchLookup => ({ vaultId, machineId, taskId, runId, attempt, dispatchId });
-const receipt = (record: StoredDispatch | null, status: Status, reason: string | null = null) => ({
+const receipt = (record: StoredDispatch | null, status: Status, reason: string | null = null, detail?: string) => ({
   status,
   reason,
+  ...(detail && { detail }),
   acceptedAt: record?.acceptedAt ?? null,
   execution: record?.execution ?? null,
   ownerActive: record?.ownerActive ?? false,
@@ -60,6 +61,7 @@ export class AgentDispatch {
       launchResume?(target: ResumeTarget, requestId: string, dispatchId: string, prepare: boolean, signal: AbortSignal): Promise<string | null>;
       resumeAbandoned?(dispatchId: string): boolean;
       taskMcpAvailable?(): boolean;
+      finalAdmission?: TaskFinalDispatchAdmission;
       signal: AbortSignal;
     },
   ) {}
@@ -384,6 +386,7 @@ export class AgentDispatch {
     const { machineId: _machineId, ...key } = record.key;
     const execution = { ...key, sessionBinding: current.binding };
     const sending: StoredDispatch = { ...record, execution, ownerActive: true, write: "sending" };
+    let blocked: string | undefined;
     const write = await this.d.sessions
       .writeExecutionInput(
         execution,
@@ -397,6 +400,8 @@ export class AgentDispatch {
           }
           if (target.mode === "resume" && (this.d.resumeAbandoned?.(input.dispatchId) || this.d.sessions.resumeOwner(id) !== input.dispatchId)) return false;
           if (!this.d.ownership.availableForTask(id, input.dispatchId)) return false;
+          blocked = this.d.finalAdmission?.(execution);
+          if (blocked) return false;
           this.d.store.save(sending);
           return true;
         },
@@ -407,6 +412,7 @@ export class AgentDispatch {
         throw error;
       });
     if (write === "AGENT_DISABLED" || write === "HEADLESS_UNSUPPORTED") return receipt(record, "unsupported", write);
+    if (blocked && (write === "busy" || write === "not_sent")) return receipt(record, "not_sent", "task_admission_revoked", blocked);
     if (write === "busy" || write === "not_sent") {
       signal.throwIfAborted();
       return write === "busy" ? receipt(record, "busy", "input_owned") : receipt(record, "not_sent", "binding_unverified");

@@ -19,11 +19,12 @@ import {
   type PlanWrite,
   type TaskDispatchSummary,
   type TaskDto,
+  type TaskFinalDispatchAdmission,
   type TaskFolderTree,
   type TaskFolderWriteResult,
 } from "@huhu/contracts";
 import { executionReceiptIdentity } from "@huhu/contracts/execution-receipt/engine";
-import { importPackage, machineId, VaultFiles, versionOf } from "@huhu/vault";
+import { importPackage, machineId, patchFrontmatter, VaultFiles, versionOf } from "@huhu/vault";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
@@ -44,7 +45,7 @@ import { seedAttentionQuestion } from "./attention-fixture.js";
 
 const dirs: string[] = [];
 const engines: RunningEngine[] = [];
-const fixture: { now?: Date; executor?: TaskDispatchExecutor; rule?: TaskRuleDispatch; errors: unknown[]; checkMs?: number; followUpClock?: boolean; followUps?: FollowUps } = { errors: [] };
+const fixture: { now?: Date; executor?: TaskDispatchExecutor; rule?: TaskRuleDispatch; admission?: TaskFinalDispatchAdmission; errors: unknown[]; checkMs?: number; followUpClock?: boolean; followUps?: FollowUps } = { errors: [] };
 let mailOutboxFixture: { submit(input: { draftId: string; expectedRevision: string }): Promise<{ operationId: string; messageId: string }> } | undefined;
 let targetProviders: HomecliOptions["dispatchProviders"];
 
@@ -71,6 +72,7 @@ vi.mock("@huhu/plugin-tasks/engine", async (original) => {
           provide(name, service) {
             api.provide(name, service);
             if (name === "taskDispatch") fixture.rule = service as TaskRuleDispatch;
+            if (name === "taskFinalDispatchAdmission") fixture.admission = service as TaskFinalDispatchAdmission;
           },
         },
         {
@@ -120,6 +122,7 @@ afterEach(async () => {
   delete fixture.now;
   delete fixture.executor;
   delete fixture.rule;
+  delete fixture.admission;
   delete fixture.checkMs;
   delete fixture.followUpClock;
   delete fixture.followUps;
@@ -256,6 +259,35 @@ test("旧 inputHash 不能覆盖读取后从 Markdown 修改的可写字段", { 
     expect({ ok: response.ok, code: response.error?.code, title: after.title }).toEqual({ ok: false, code: "VERSION_CONFLICT", title: "外部标题" });
     expect(readFileSync(file, "utf8")).toBe(externalText);
   }
+});
+
+test("批量能力严格校验逐项版本，复制意图跨重启重放且只读禁止写入", async () => {
+  const root = tempVault();
+  let engine = await start(root, true);
+  const { folder, treeVersion } = (await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: null, name: "模板" })).data;
+  const a = (await call<TaskDto>(engine, "tasks.create", { title: "准备", folderId: folder.id })).data;
+  const b = (await call<TaskDto>(engine, "tasks.create", { title: "执行", folderId: folder.id })).data;
+  const chain = {
+    tasks: [
+      { id: a.id, expectedVersion: a.version },
+      { id: b.id, expectedVersion: b.version },
+    ],
+    expectedGraphVersion: b.graphVersion,
+  };
+  expect(await call(engine, "tasks.batch.chain", chain)).toMatchObject({ ok: true, data: { changedIds: [b.id] } });
+  expect(await call(engine, "tasks.batch.chain", chain)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  const key = randomUUID();
+  const copy = () => call<{ folderId: string }>(engine, "tasks.folders.copy", { folderId: folder.id, expectedTreeVersion: treeVersion }, engine.rendererToken, randomUUID(), key);
+  const copied = await copy();
+  expect(copied).toMatchObject({ ok: true, data: { folderCount: 1, taskCount: 2 } });
+  await stop(engine);
+  engine = await start(root);
+  expect(await copy()).toEqual(copied);
+  expect(await call(engine, "tasks.folders.deletePreview", { folderId: copied.data.folderId })).toMatchObject({ ok: true, data: { taskCount: 2, crossingEdgeCount: 0 } });
+  expect(await call(engine, "tasks.folders.copy", { folderId: folder.id }, engine.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+  await stop(engine);
+  engine = await start(root, false, true);
+  expect(await call(engine, "tasks.batch.move", { tasks: [{ id: a.id, expectedVersion: a.version }], folderId: null })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
 });
 
 test("完整编辑请求合并评论与区段外的 Markdown 字节", { timeout: 30_000 }, async () => {
@@ -571,6 +603,106 @@ test("最早派遣按显式时区保存，只有工作台可以提前派遣当�
     ok: true,
     data: { availableAt: null, due: "2026-11-23" },
   });
+});
+
+test("提前派遣只覆盖 availableAt，已领取后重新读取前置与开始时间", async () => {
+  fixture.now = new Date("2026-11-20T02:00:00Z");
+  const fake = executor();
+  const ready = vi.fn<TaskDispatchExecutor["ready"]>().mockResolvedValue("busy");
+  fake.ready = ready;
+  fixture.executor = fake;
+  const engine = await start(tempVault(), true);
+  const a = (await call<TaskDto>(engine, "tasks.create", { title: "前置" })).data;
+  const [space] = (await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
+  const b = (
+    await call<TaskDto>(engine, "tasks.create", {
+      title: "待派",
+      type: "agent",
+      body: "执行",
+      execution: { spaceId: space!.id, provider: "codex" },
+      prerequisiteIds: [a.id],
+      startAt: "2026-11-20T03:00:00Z",
+      availableAt: "2026-11-21T02:00:00Z",
+    })
+  ).data;
+  const submit = (task: TaskDto) => call<DispatchReceipt>(engine, "tasks.dispatch", { ...intent(task), allowEarly: true });
+  expect(await submit(b)).toMatchObject({ ok: false, error: { message: expect.stringContaining("等待前置") } });
+  const completed = (await call<TaskDto>(engine, "tasks.setStatus", { id: a.id, expectedVersion: a.version, status: "completed" })).data;
+  expect(await submit(b)).toMatchObject({ ok: false, error: { message: expect.stringContaining("最早可做时间") } });
+  fixture.now = new Date("2026-11-20T03:00:00Z");
+  const queued = await submit(b);
+  expect(queued).toMatchObject({ ok: true, data: { overriddenAvailableAt: b.availableAt, state: "pending" } });
+  await waitDispatch(engine, queued.data, { state: "pending", reason: "waiting_resource" });
+  expect(await call(engine, "tasks.setStatus", { id: a.id, expectedVersion: completed.version, status: "open" })).toMatchObject({ ok: true });
+  ready.mockResolvedValue("ready");
+  await waitDispatch(engine, queued.data, { state: "blocked", reason: "task_unavailable", detail: expect.stringContaining("等待前置") });
+  expect(fake.dispatch).not.toHaveBeenCalled();
+  expect(await summaries(engine, b)).toMatchObject({ ok: true, data: [{ state: "not_delivered", occupied: false, latest: { dispatchId: queued.data.dispatchId, detail: expect.stringContaining("等待前置") } }] });
+});
+
+test("记录发送态后仍在执行器手边复核外部修改，原派发重交保持一次", async () => {
+  const fake = executor();
+  fixture.executor = fake;
+  const engine = await start(tempVault(), true);
+  const prerequisite = (await call<TaskDto>(engine, "tasks.create", { title: "前置" })).data;
+  const done = (await call<TaskDto>(engine, "tasks.setStatus", { id: prerequisite.id, status: "completed", expectedVersion: prerequisite.version })).data;
+  const [space] = (await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
+  const task = (await call<TaskDto>(engine, "tasks.create", { title: "待发送", type: "agent", body: "执行", execution: { spaceId: space!.id, provider: "codex" }, prerequisiteIds: [done.id] })).data;
+  const original = VaultFiles.prototype.write;
+  let changed = false;
+  const spy = vi.spyOn(VaultFiles.prototype, "write").mockImplementation(async function (this: VaultFiles, rel, bytes, options) {
+    const result = await original.call(this, rel, bytes, options);
+    if (!changed && rel.startsWith("tasks/dispatches/") && (JSON.parse(Buffer.from(bytes).toString("utf8")) as DispatchRecord).receipt.state === "sending") {
+      changed = true;
+      const file = path.join(engine.vault.root, done.path);
+      writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { status: "open", completedAt: null }));
+    }
+    return result;
+  });
+  try {
+    const request = intent(task);
+    const accepted = await acceptDispatch(engine, request);
+    await waitDispatch(engine, accepted, { state: "blocked", detail: expect.stringContaining("等待前置") });
+    expect(changed).toBe(true);
+    expect(fake.dispatch).not.toHaveBeenCalled();
+    expect(await call(engine, "tasks.dispatch", request)).toMatchObject({ ok: true, data: { dispatchId: request.dispatchId, runId: accepted.runId, state: "blocked" } });
+    expect(readdirSync(path.join(engine.vault.stateDir, "tasks", "dispatches")).filter((name) => name.endsWith(".json"))).toHaveLength(1);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("已进入执行器准备但尚未提交输入时，最后一道资格回调可以拒绝新开始时间", async () => {
+  const fake = executor();
+  let reached = false;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const submit = vi.fn();
+  fake.dispatch = vi.fn<TaskDispatchExecutor["dispatch"]>().mockImplementation(async (work) => {
+    reached = true;
+    await gate;
+    const detail = fixture.admission!({ taskId: work.snapshot.taskId, dispatchId: work.dispatchId, runId: work.runId, attempt: work.attempt });
+    if (detail) return { state: "blocked", detail };
+    submit(work.dispatchId);
+    return "accepted";
+  });
+  fixture.now = new Date("2030-02-01T00:00:00Z");
+  fixture.executor = fake;
+  const engine = await start(tempVault(), true);
+  const task = await createDispatchable(engine);
+  try {
+    const sent = await acceptDispatch(engine, intent(task));
+    await vi.waitFor(() => expect(reached).toBe(true));
+    await waitDispatch(engine, sent, { state: "sending" });
+    expect(await call(engine, "tasks.update", { id: task.id, expectedVersion: task.version, patch: { startAt: "2030-02-01T01:00:00Z" } })).toMatchObject({ ok: true });
+    release();
+    await waitDispatch(engine, sent, { state: "blocked", detail: expect.stringContaining("最早可做时间") });
+    expect(submit).not.toHaveBeenCalled();
+  } finally {
+    release();
+  }
 });
 
 async function startBoundRun() {

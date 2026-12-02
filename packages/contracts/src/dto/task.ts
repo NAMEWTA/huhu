@@ -55,6 +55,7 @@ export const TaskDtoSchema = z
     prerequisiteIds: z.array(z.string()),
     startAt: TaskStartAtSchema.nullable(),
     graphVersion: z.string(),
+    recoveryProblem: z.string().optional(),
     origin: TaskOriginSchema,
     execution: TaskExecutionSchema.nullable(),
     mcpAuthorization: TaskMcpAuthorizationSchema.optional(),

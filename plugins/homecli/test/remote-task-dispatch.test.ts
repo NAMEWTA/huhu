@@ -71,7 +71,7 @@ test("lost native reply reconciles on the stored host once and the verified work
   const signal = new AbortController().signal;
   const spaces = new SpaceStore(path.join(root, ".huhu", "homecli", "spaces"), base.machineId, undefined, { vaultRoot: root });
   const machines = new HcMachines(core, { vaultId: base.vaultId, deviceId: base.machineId, stateDir: path.join(root, "terminals"), signal, readOnly: false });
-  const open = (files = new VaultFiles(root)) => new RemoteTaskDispatch({ ...base, helper, spaces, core, machines, signal, files });
+  const open = (files = new VaultFiles(root)) => new RemoteTaskDispatch({ ...base, helper, spaces, core, machines, signal, files, finalAdmission: ({ taskId }) => (taskId === "task-revoked" ? "等待前置" : undefined) });
   try {
     await machines.add({ kind: "via", name: "box", command: "/fixture" }, terminalId(1), false);
     await machines.add({ kind: "via", name: "lab", command: "/fixture" }, terminalId(2), false);
@@ -137,6 +137,10 @@ test("lost native reply reconciles on the stored host once and the verified work
     const aborted = { ...second, taskId: "task-cancelled", runId: "run-cancelled", dispatchId: "dispatch-cancelled" };
     expect(await open(cancelledFiles).dispatch(aborted, cancelled.signal)).toMatchObject({ status: "not_sent", nativeWrite: "not_sent", ownerActive: false });
     expect(await open().inspect(aborted, signal)).toMatchObject({ status: "not_sent", execution: null });
+    expect(submissions).toHaveLength(1);
+    const revoked = { ...second, taskId: "task-revoked", runId: "run-revoked", dispatchId: "dispatch-revoked" };
+    expect(await open().dispatch(revoked, signal)).toMatchObject({ status: "not_sent", reason: "task_admission_revoked", detail: "等待前置", nativeWrite: "not_sent", ownerActive: false });
+    expect(await open().inspect(revoked, signal)).toMatchObject({ status: "not_sent", execution: null });
     expect(submissions).toHaveLength(1);
     expect(await open().dispatch(second, signal)).toMatchObject({ status: "unknown" });
     accepted.add(second.dispatchId);

@@ -47,7 +47,7 @@ export class SemanticRepository {
 
   constructor(
     private readonly files: VaultFiles,
-    private readonly ops: OperationLog,
+    readonly operations: OperationLog,
     private readonly resolveDirectory: (kind: KindName) => string | null = (kind) => KINDS[kind].dir,
   ) {}
 
@@ -153,8 +153,42 @@ export class SemanticRepository {
   async patch(kind: KindName, id: string, changes: Record<string, unknown>, expectedVersion: string, body?: string, beforeCommit?: () => void): Promise<Entity> {
     const spec = KINDS[kind];
     const cur = this.read(kind, id);
-    if (cur.readOnly) throw errors.invalidInput("该文件由更新版本的 HUHU 创建，只读");
     if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
+    const { entity, step } = this.preparePatch(cur, changes, body);
+    const title = String(entity.data[spec.titleField] ?? "");
+    const wantPath = `${path.posix.dirname(cur.path)}/${semanticFilename(title, id)}`;
+    if (wantPath === cur.path) {
+      const { version } = await this.files.write(cur.path, step.bytes, { expectedVersion, ...(beforeCommit && { beforeCommit }) });
+      this.onWritten?.([cur.path]);
+      return { ...entity, version };
+    }
+    const caseOnly = cur.path.normalize("NFC").toLowerCase() === wantPath.normalize("NFC").toLowerCase();
+    const steps: OpStep[] = caseOnly
+      ? [
+          { action: "rename", from: cur.path, path: wantPath, caseOnly: true, expectedVersion },
+          { ...step, path: wantPath },
+        ]
+      : [
+          { ...step, path: wantPath, expectedVersion: null },
+          { action: "delete", path: cur.path, expectedVersion },
+        ];
+    try {
+      await this.operations.run(`ren-${id}-${randomUUID()}`, `rename-${kind}`, steps, beforeCommit ? { beforeCommit } : undefined);
+    } catch (error) {
+      if (error instanceof HuhuError && error.code === "WRITE_PARTIAL" && error.details?.["state"] === "rolled_back" && "currentVersion" in error.details) {
+        throw new HuhuError("VERSION_CONFLICT", error.message, { details: error.details });
+      }
+      throw error;
+    }
+    this.onWritten?.([cur.path, wantPath]);
+    return { ...entity, path: wantPath };
+  }
+
+  /** Prepare an in-place patch for a domain transaction that preserves the file path. */
+  preparePatch(cur: Entity, changes: Record<string, unknown>, body?: string) {
+    const spec = KINDS[cur.kind];
+    const expectedVersion = cur.version;
+    if (cur.readOnly) throw errors.invalidInput("该文件由更新版本的 HUHU 创建，只读");
     const file = this.files.read(cur.path);
     if (!file) throw errors.notFound(`文件不存在：${cur.path}`);
     if (file.version !== expectedVersion) throw errors.versionConflict(file.version);
@@ -169,40 +203,17 @@ export class SemanticRepository {
     const merged = { ...parseFrontmatter(next).data };
     const check = spec.schema.safeParse(merged);
     if (!check.success) throw errors.invalidInput("字段不符合要求", check.error.issues);
-    const title = String((check.data as Record<string, unknown>)[spec.titleField] ?? "");
-    const wantPath = `${path.posix.dirname(cur.path)}/${semanticFilename(title, id)}`;
     const bytes = Buffer.from(next);
-    if (wantPath === cur.path) {
-      const { version } = await this.files.write(cur.path, bytes, { expectedVersion, ...(beforeCommit && { beforeCommit }) });
-      this.onWritten?.([cur.path]);
-      return { ...cur, version, data: check.data as Record<string, unknown>, body: splitDocument(next).body };
-    }
-    const caseOnly = cur.path.normalize("NFC").toLowerCase() === wantPath.normalize("NFC").toLowerCase();
-    const steps: OpStep[] = caseOnly
-      ? [
-          { action: "rename", from: cur.path, path: wantPath, caseOnly: true, expectedVersion },
-          { action: "write", path: wantPath, bytes, expectedVersion },
-        ]
-      : [
-          { action: "write", path: wantPath, bytes, expectedVersion: null },
-          { action: "delete", path: cur.path, expectedVersion },
-        ];
-    try {
-      await this.ops.run(`ren-${id}-${randomUUID()}`, `rename-${kind}`, steps, beforeCommit ? { beforeCommit } : undefined);
-    } catch (error) {
-      if (error instanceof HuhuError && error.code === "WRITE_PARTIAL" && error.details?.["state"] === "rolled_back" && "currentVersion" in error.details) {
-        throw new HuhuError("VERSION_CONFLICT", error.message, { details: error.details });
-      }
-      throw error;
-    }
-    this.onWritten?.([cur.path, wantPath]);
-    return { ...cur, path: wantPath, version: versionOf(bytes), data: check.data as Record<string, unknown>, body: splitDocument(next).body };
+    return {
+      entity: { ...cur, version: versionOf(bytes), data: check.data as Record<string, unknown>, body: splitDocument(next).body },
+      step: { action: "write", path: cur.path, bytes, expectedVersion } as const,
+    };
   }
 
   async delete(kind: KindName, id: string, expectedVersion: string, beforeCommit?: () => void): Promise<void> {
     const cur = this.read(kind, id);
     if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
-    await this.ops.run(`del-${id}-${randomUUID()}`, `delete-${kind}`, [{ action: "delete", path: cur.path, expectedVersion }], beforeCommit ? { beforeCommit } : undefined);
+    await this.operations.run(`del-${id}-${randomUUID()}`, `delete-${kind}`, [{ action: "delete", path: cur.path, expectedVersion }], beforeCommit ? { beforeCommit } : undefined);
     this.onWritten?.([cur.path]);
   }
 

@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { wouldCreateCycle, type TaskGraphNode } from "../shared/dependency-index.js";
 import { computeTaskBoard } from "../shared/task-board.js";
 import { WriteQueue } from "./write-queue.js";
+import { TaskRecovery, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
 
 const graphWrites = new WriteQueue();
 
@@ -36,6 +37,7 @@ export class TaskDependencies {
     private readonly repo: SemanticRepository,
     private readonly clock: () => Date,
     private readonly zone: () => string,
+    private readonly recovery: TaskRecovery,
   ) {
     const key = realpathSync(root);
     this.key = process.platform === "win32" ? key.toLowerCase() : key;
@@ -60,7 +62,9 @@ export class TaskDependencies {
       .sort();
     const structure = nodes.map((entry) => [entry.id, entry.prerequisiteIds, entry.folderId, entry.startAt, entry.problem ?? null]).sort(([a], [b]) => String(a).localeCompare(String(b)));
     const graphVersion = versionOf(Buffer.from(JSON.stringify([structure, unavailable])));
-    return { entities, graphVersion, board: computeTaskBoard(nodes, now, this.zone()) };
+    const recovery = this.recovery.frozen();
+    const projected = nodes.map((entry) => (recovery.all || recovery.ids.has(entry.id) ? { ...entry, problem: TASK_RECOVERY_PROBLEM } : entry));
+    return { entities, graphVersion, recovery, board: computeTaskBoard(projected, now, this.zone()) };
   }
 
   assertVersion(expected: string): void {

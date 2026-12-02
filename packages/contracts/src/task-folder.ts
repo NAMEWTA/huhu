@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const TaskFolderIdSchema = z.string().min(1);
 export const TaskOrderSchema = z.number().int().nonnegative();
-const Name = z
+export const TaskFolderNameSchema = z
   .string()
   .trim()
   .min(1, "请输入分类名称")
@@ -12,7 +12,7 @@ const Look = { color: z.string().nullable(), icon: z.string().nullable() };
 export const TaskFolderSchema = z.strictObject({
   id: TaskFolderIdSchema,
   parentId: TaskFolderIdSchema.nullable(),
-  name: Name,
+  name: TaskFolderNameSchema,
   order: TaskOrderSchema,
   ...Look,
   version: z.string().min(1),
@@ -34,7 +34,7 @@ const Placement = z.union([z.strictObject({ order: TaskOrderSchema }), z.strictO
 export const CreateTaskFolderSchema = z.strictObject({
   ...TreeVersion,
   parentId: TaskFolderIdSchema.nullable(),
-  name: Name,
+  name: TaskFolderNameSchema,
   color: Look.color.optional(),
   icon: Look.icon.optional(),
   placement: Placement.optional(),
@@ -42,7 +42,7 @@ export const CreateTaskFolderSchema = z.strictObject({
 const Versioned = { id: TaskFolderIdSchema, expectedVersion: z.string().min(1), ...TreeVersion };
 export const UpdateTaskFolderSchema = z.strictObject({
   ...Versioned,
-  patch: z.strictObject({ name: Name.optional(), color: Look.color.optional(), icon: Look.icon.optional(), placement: Placement.optional() }),
+  patch: z.strictObject({ name: TaskFolderNameSchema.optional(), color: Look.color.optional(), icon: Look.icon.optional(), placement: Placement.optional() }),
 });
 export const MoveTaskFolderSchema = z.strictObject({
   ...Versioned,
