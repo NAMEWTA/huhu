@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
 import { openApp, root } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -10,7 +11,8 @@ const activeView = (page: Page) => page.locator('.tasks-views > [data-layer="act
 const activeList = (page: Page) => activeView(page).locator('[data-testid="task-list"]:not(.tasks-folder-views > [data-layer="leaving"] *)');
 
 type GraphWorkerAttempt = { url: string; failures: string[]; layouts: string[][] };
-type GraphProbeWindow = Window & { tasksGraphWorkers: GraphWorkerAttempt[]; readTasksGraphResources(): string[] };
+type GraphProbeWindow = Window & { tasksGraphWorkers: GraphWorkerAttempt[] };
+type GraphAssetProbe = { readGraphAssets(): { requested: string[]; loaded: string[] } };
 
 test("接下来、快速收集与完成历史", async () => {
   const { app, page, close } = await openApp();
@@ -102,27 +104,34 @@ test("接下来、快速收集与完成历史", async () => {
 
 test("分类轨道与关系图共用依赖", async () => {
   const { app, page, close } = await openApp();
+  const renderer = join(root, "out", "renderer");
   try {
     const workers: string[] = [];
     const failedRequests: string[] = [];
     page.on("worker", (worker) => workers.push(worker.url()));
     page.on("requestfailed", (request) => failedRequests.push(request.url()));
+    // The huhu-app handler serves built assets through net.fetch(file:). Observe that real
+    // load boundary, including graph assets that this renderer did not report through Resource Timing.
+    await app.evaluate(
+      async ({ BrowserWindow, net }, directory) => {
+        const fetch = net.fetch.bind(net);
+        const requested = new Set<string>();
+        const loaded = new Set<string>();
+        (net as typeof net & GraphAssetProbe).readGraphAssets = () => ({ requested: [...requested], loaded: [...loaded] });
+        net.fetch = async (input, init) => {
+          const url = typeof input === "string" ? input : input.url;
+          const asset = url.startsWith(directory) ? `/${decodeURIComponent(url.slice(directory.length))}` : null;
+          if (asset) requested.add(asset);
+          const response = await fetch(input, init);
+          if (asset && response.ok) loaded.add(asset);
+          return response;
+        };
+        await BrowserWindow.getAllWindows()[0]!.webContents.session.clearCache();
+      },
+      pathToFileURL(renderer + sep).href,
+    );
     await page.addInitScript(() => {
       const probe = window as GraphProbeWindow;
-      const resources = new Set<string>();
-      const record = (entries: PerformanceEntry[]) => {
-        for (const { name } of entries) {
-          const url = new URL(name);
-          if (url.protocol === location.protocol && url.host === location.host && /\.(?:js|css)$/.test(url.pathname)) resources.add(url.pathname);
-        }
-      };
-      // Observe throughout the page lifetime so API requests cannot evict the assets from the observation.
-      const observer = new PerformanceObserver((list) => record(list.getEntries()));
-      observer.observe({ type: "resource", buffered: true });
-      probe.readTasksGraphResources = () => {
-        record(observer.takeRecords());
-        return [...resources];
-      };
       const attempts: GraphWorkerAttempt[] = [];
       probe.tasksGraphWorkers = attempts;
       const NativeWorker = window.Worker;
@@ -176,7 +185,6 @@ test("分类轨道与关系图共用依赖", async () => {
     expect(order.indexOf(review.id)).toBeLessThan(order.indexOf(publish.id));
 
     // Locate the built assets by their contents so splitting or hashing chunks doesn't weaken the check.
-    const renderer = join(root, "out", "renderer");
     const files = readdirSync(renderer, { recursive: true })
       .filter((file) => /\.(css|js)$/.test(file))
       .map((file) => ({
@@ -190,10 +198,10 @@ test("分类轨道与关系图共用依赖", async () => {
       files.filter(({ path, source }) => path.endsWith(".css") && source.includes(".react-flow__viewport")),
     ];
     for (const assets of graphAssets) expect(assets.length).toBeGreaterThan(0);
-    const resources = () => page.evaluate(() => (window as GraphProbeWindow).readTasksGraphResources());
-    const beforeGraph = await resources();
-    expect(beforeGraph.length).toBeGreaterThan(0);
-    for (const { path } of graphAssets.flat()) expect(beforeGraph).not.toContain(path);
+    const readAssets = () => app.evaluate(({ net }) => (net as typeof net & GraphAssetProbe).readGraphAssets());
+    const beforeGraph = await readAssets();
+    expect(beforeGraph.loaded).toContain("/index.html");
+    for (const { path } of graphAssets.flat()) expect(beforeGraph.requested).not.toContain(path);
     expect(await readWorkers()).toEqual([]);
     expect(workers).toEqual([]);
 
@@ -202,7 +210,7 @@ test("分类轨道与关系图共用依赖", async () => {
     const graph = activeView(page).locator('.tasks-folder-views > [data-layer="active"]').getByTestId("task-graph");
     await expect(graph).toBeVisible({ timeout: 15_000 });
     await expect(segment).toBeFocused();
-    await expect.poll(resources).toEqual(expect.arrayContaining(graphAssets.flat().map(({ path }) => path)));
+    await expect.poll(async () => (await readAssets()).loaded).toEqual(expect.arrayContaining(graphAssets.flat().map(({ path }) => path)));
     const ids = [draft.id, review.id, publish.id, extra.id].sort();
     await expect.poll(async () => (await readWorkers()).flatMap(({ layouts }) => layouts)).toContainEqual(ids);
     const attempts = await readWorkers();

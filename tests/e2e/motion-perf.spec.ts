@@ -306,7 +306,15 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
   async function sampleHost(page: Page, journeys: MotionJourney[], info: (typeof runs)[number]) {
     runs.push(info);
     const prefix = `${info.fixture}-${info.host}`;
-    await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "light" });
+    await page.emulateMedia({ colorScheme: "light" });
+    const setSystemMotion = async (prefersReducedMotion: boolean) => {
+      await page.emulateMedia({ reducedMotion: prefersReducedMotion ? "reduce" : "no-preference" });
+      await expect.poll(() => motionEnvironment(page)).toMatchObject({ prefersReducedMotion, effectiveMotion: prefersReducedMotion ? "reduced" : "full" });
+    };
+    // Start from a real media-query change on hosts with either system preference.
+    const initial = await motionEnvironment(page);
+    await setSystemMotion(!initial.prefersReducedMotion);
+    if (!initial.prefersReducedMotion) await setSystemMotion(false);
     await page.bringToFront();
     const warmTrace = path.join(motionOutput, `${prefix}-warmup.trace.json`);
     await traceMotion(page, warmTrace, true, async () => {
@@ -327,7 +335,7 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
       const summary = summarizeMotion(trials, longTasks);
       const normalTerminal = await journey.terminal();
 
-      await page.emulateMedia({ reducedMotion: "reduce" });
+      await setSystemMotion(true);
       await journey.setup();
       const reducedSteps = await journey.run();
       const reduced = { environment: await motionEnvironment(page), terminal: await journey.terminal(), steps: reducedSteps };
@@ -336,7 +344,7 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
       const screenshot = path.join(motionOutput, `${prefix}-${journey.name}-reduced.png`);
       await page.screenshot({ path: screenshot });
       info.journeys.push({ name: journey.name, references: journey.references, environment, trace, warmTrace, ...summary, normalTerminal, reduced: { ...reduced, screenshot } });
-      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await setSystemMotion(false);
 
       const label = `${prefix}/${journey.name}`;
       expect.soft(summary.firstFeedbackP95Ms, `${label} 首次反馈 P95`).toBeLessThanOrEqual(motionBudgets.firstFeedbackP95Ms);

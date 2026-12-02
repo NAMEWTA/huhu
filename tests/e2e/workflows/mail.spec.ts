@@ -883,7 +883,8 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
       await expect(conversation).toHaveAttribute("aria-current", "true");
       await page.getByRole("button", { name: "写信", exact: true }).click();
       const draftSubject = page.getByRole("form", { name: "写信" }).getByLabel("主题");
-      await draftSubject.fill("缩放时保留的草稿");
+      const subject = "缩放时保留的草稿";
+      await draftSubject.fill(subject);
       const back = mailPane.getByTestId("mail-pane-back");
       for (const [width, layout] of [
         [699, "stack"],
@@ -901,10 +902,19 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
         }
         await expect(readingMessage).toBeVisible();
         await expect(conversation).toHaveAttribute("aria-current", "true");
-        await expect(draftSubject).toHaveValue("缩放时保留的草稿");
+        await expect(draftSubject).toHaveValue(subject);
       }
       await page.getByRole("button", { name: "关闭写信" }).click();
+      const confirmation = page.getByRole("dialog", { name: "丢弃草稿？", exact: true });
+      await expect(confirmation.getByRole("button", { name: "继续编辑", exact: true })).toBeFocused();
+      await confirmation.getByRole("button", { name: "保存草稿并关闭", exact: true }).click();
+      await expect(confirmation).toBeHidden();
       await expect(draftSubject).toBeHidden();
+      await page.getByRole("button", { name: "草稿", exact: true }).click();
+      const drafts = page.getByRole("dialog", { name: "草稿", exact: true });
+      await expect(drafts.getByRole("button", { name: subject, exact: true })).toHaveCount(1);
+      await drafts.getByRole("button", { name: "关闭", exact: true }).click();
+      await expect(drafts).toBeHidden();
 
       await page.setViewportSize({ width: 480, height: 900 });
       await expect(page.getByRole("separator", { name: "调整账号栏宽度" })).toBeHidden();

@@ -1662,6 +1662,8 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
 
     await test.step("独立 Web 窄窗取消或应用筛选草稿", async () => {
       await web.setViewportSize({ width: 580, height: 900 });
+      await web.getByRole("button", { name: "收起导航", exact: true }).click();
+      await expect(web.getByRole("complementary", { name: "模块侧栏", exact: true })).toBeHidden();
       await expect.poll(() => recordsWidth(webLedger)).toBeLessThanOrEqual(760);
       const openFilters = webLedger.getByRole("button", { name: "筛选", exact: true });
       await expect(openFilters).toBeVisible();

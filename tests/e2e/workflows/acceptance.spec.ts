@@ -2087,7 +2087,7 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
     await palette.getByRole("combobox").fill(query);
     await palette
       .getByRole("option")
-      .filter({ has: view.getByText(title, { exact: true }) })
+      .filter({ has: view.locator("strong").and(view.getByText(title, { exact: true })) })
       .click();
     await expect(palette).toBeHidden();
   }
