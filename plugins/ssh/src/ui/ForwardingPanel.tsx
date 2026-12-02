@@ -1,12 +1,13 @@
-import { Button, ChoiceSwitch, Dialog, EmptyState, Field } from "@huhu/ui";
+import { SwipeActionRow, Button, ChoiceSwitch, Dialog, EmptyState, Field } from "@huhu/ui";
 import { Plus } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { FORWARD_BIND, ForwardMode, SaveForward, forwardLabels, type ForwardRule, type ForwardRun } from "../shared/forwarding.js";
 import type { HostKeyPrompt } from "../shared/trust.js";
 import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
 import type { Host } from "./host-record.js";
+import { useRemovedRows } from "./useRemovedRows.js";
 
 const RULES = "ssh.forwarding.rules.list";
 const RUNS = "ssh.forwarding.runs.list";
@@ -55,8 +56,12 @@ function RunningState({ run }: { run?: ForwardRun | undefined }) {
   );
 }
 
+const forwardDraftFields = ["name", "hostId", "listenPort", "targetHost", "targetPort", "relay"] as const;
+type ForwardDraft = { mode: ForwardMode; automatic: boolean; resume: boolean; fields: Partial<Record<(typeof forwardDraftFields)[number], string>> };
+
 function RuleEditor({
   previous,
+  draft,
   hosts,
   hostId,
   active,
@@ -66,20 +71,26 @@ function RuleEditor({
   save,
 }: {
   previous?: ForwardRule;
+  draft?: ForwardDraft | undefined;
   hosts: Host[];
   hostId?: string | undefined;
   active: boolean;
   busy: boolean;
   error: string;
-  cancel(): void;
+  cancel(draft?: ForwardDraft): void;
   save(draft: SaveForward): void;
 }) {
-  const [mode, setMode] = useState<ForwardMode>(previous?.mode ?? "local");
-  const [automatic, setAutomatic] = useState(previous?.listenPort === 0);
+  const [mode, setMode] = useState<ForwardMode>(draft?.mode ?? previous?.mode ?? "local");
+  const [automatic, setAutomatic] = useState(draft?.automatic ?? previous?.listenPort === 0);
+  const [resume, setResume] = useState(draft?.resume ?? previous?.resume ?? false);
+  const fields = useRef({ ...draft?.fields });
   const [validation, setValidation] = useState("");
   const id = useId();
   const fixed = mode === "local" || mode === "remote";
   const target = previous && "target" in previous ? previous.target : undefined;
+  const close = () => {
+    if (!busy) cancel(previous ? undefined : { mode, automatic, resume, fields: fields.current });
+  };
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -104,11 +115,13 @@ function RuleEditor({
     <Dialog
       open
       title={previous ? "编辑转发规则" : "新建转发规则"}
-      onClose={cancel}
+      dismissOnBackdrop={!previous}
+      busy={busy}
+      onClose={close}
       error={validation || error}
       actions={
         <>
-          <Button disabled={busy} onClick={cancel}>
+          <Button disabled={busy} onClick={close}>
             取消
           </Button>
           <Button variant="primary" loading={busy} type="submit" form={id}>
@@ -117,13 +130,23 @@ function RuleEditor({
         </>
       }
     >
-      <form id={id} className="hu-stack ssh-forward-form" onSubmit={submit}>
+      <form
+        id={id}
+        className="hu-stack ssh-forward-form"
+        onSubmit={submit}
+        onChange={(event) => {
+          const field = event.target;
+          if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
+          const name = forwardDraftFields.find((key) => key === field.name);
+          if (name) fields.current[name] = field.value;
+        }}
+      >
         <label className="hu-stack">
           规则名称
-          <input className="hu-input" name="name" defaultValue={previous?.name} maxLength={80} required />
+          <input className="hu-input" name="name" defaultValue={fields.current.name ?? previous?.name} maxLength={80} required />
         </label>
         <Field label="SSH 主机" htmlFor={`${id}-host`}>
-          <select id={`${id}-host`} className="hu-input" name="hostId" defaultValue={previous?.hostId ?? hostId ?? hosts[0]?.id} required>
+          <select id={`${id}-host`} className="hu-input" name="hostId" defaultValue={hostId ?? fields.current.hostId ?? previous?.hostId ?? hosts[0]?.id} required>
             {hosts.map((host) => (
               <option key={host.id} value={host.id}>
                 {host.name} · {hostEndpoint(host)}
@@ -159,7 +182,7 @@ function RuleEditor({
           {!automatic && (
             <label className="hu-stack">
               固定监听端口
-              <input className="hu-input" name="listenPort" type="number" min={1024} max={65535} defaultValue={previous?.listenPort || 43190} required />
+              <input className="hu-input" name="listenPort" type="number" min={1024} max={65535} defaultValue={fields.current.listenPort ?? (previous?.listenPort || 43190)} required />
             </label>
           )}
         </fieldset>
@@ -168,11 +191,11 @@ function RuleEditor({
             <legend>{mode === "remote" ? "本机目的地" : "远端目的地"}</legend>
             <label className="hu-stack">
               目标主机
-              <input className="hu-input" name="targetHost" defaultValue={target?.host ?? "127.0.0.1"} required />
+              <input className="hu-input" name="targetHost" defaultValue={fields.current.targetHost ?? target?.host ?? "127.0.0.1"} required />
             </label>
             <label className="hu-stack">
               目标端口
-              <input className="hu-input" name="targetPort" type="number" min={1} max={65535} defaultValue={target?.port} required />
+              <input className="hu-input" name="targetPort" type="number" min={1} max={65535} defaultValue={fields.current.targetPort ?? target?.port} required />
             </label>
           </fieldset>
         ) : (
@@ -182,14 +205,14 @@ function RuleEditor({
           <p className="muted">此模式使用 SSH 远端监听，无法配置 Shell 中继。</p>
         ) : (
           <Field label="出口中继" htmlFor={`${id}-relay`}>
-            <select id={`${id}-relay`} className="hu-input" name="relay" defaultValue={previous?.relay ?? "ssh"}>
+            <select id={`${id}-relay`} className="hu-input" name="relay" defaultValue={fields.current.relay ?? previous?.relay ?? "ssh"}>
               <option value="ssh">SSH TCP 通道</option>
               <option value="shell">ViaShell（SSH 主机需要 Python 3.8+）</option>
             </select>
           </Field>
         )}
         <label className="row">
-          <input name="resume" type="checkbox" defaultChecked={previous?.resume} />
+          <input name="resume" type="checkbox" checked={resume} onChange={(event) => setResume(event.currentTarget.checked)} />
           断线后提供恢复操作
         </label>
         {previous && (
@@ -209,11 +232,14 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
   const rules = useCapability<ForwardRule[]>(RULES, {});
   const runs = useCapability<ForwardRun[]>(RUNS, {});
   const [editor, setEditor] = useState<ForwardRule | "new">();
+  const [draft, setDraft] = useState<ForwardDraft>();
+  const cancelDelete = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState<ForwardRule>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reviewId, setReviewId] = useState("");
   const visibleRules = rules.data?.filter((rule) => !hostId || rule.hostId === hostId);
+  const removingRows = useRemovedRows(visibleRules ?? [], (rule) => rule.id);
   const localRuns = runs.data?.filter(({ source }) => source !== "external");
   const externalRuns = runs.data?.filter(({ source, ruleId }) => source === "external" && (!hostId || visibleRules?.some(({ id }) => id === ruleId))) ?? [];
   const selected = runs.data?.find(({ id }) => id === reviewId);
@@ -237,6 +263,11 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
     setError("");
     try {
       await engine.call(name, input, { write: true });
+      if (name === "ssh.forwarding.rules.save" && editor === "new") setDraft(undefined);
+      if (name === "ssh.forwarding.rules.delete" && deleting) {
+        removingRows.remove(deleting);
+        setDeleting(undefined);
+      }
       await Promise.all([rules.refetch(), refreshRuns()]);
       setEditor(undefined);
       setDeleting(undefined);
@@ -296,9 +327,9 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
       {rules.error && <p role="alert">{rules.error.message}</p>}
       {runs.error && <p role="alert">{runs.error.message}</p>}
       {error && !editor && !deleting && <p role="alert">{error}</p>}
-      {visibleRules?.length === 0 && <EmptyState title="尚未保存转发规则" />}
+      {visibleRules && removingRows.rows.length === 0 && <EmptyState title="尚未保存转发规则" />}
       <ul className="ssh-rows">
-        {visibleRules?.map((rule) => {
+        {removingRows.rows.map((rule) => {
           const run = localRuns?.find(({ ruleId, revision }) => ruleId === rule.id && revision === rule.revision);
           const running = active(rule.id);
           const action = running ? "stop" : run?.state === "interrupted" ? "resume" : "start";
@@ -325,26 +356,44 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
             },
           ];
           return (
-            <li key={rule.id} className="ssh-rule" data-testid="ssh-forward-rule">
-              <div className="ssh-rule-name">
-                <strong>{rule.name}</strong>
-                <p className="muted">
-                  {hosts.find(({ id }) => id === rule.hostId)?.name ?? rule.hostId} · {forwardLabels[rule.mode]}
-                  {rule.relay === "shell" ? " · ViaShell" : ""}
-                </p>
-                <p className="muted">
-                  {rule.mode === "remote" ? "远端申请监听" : "Engine 监听"}{" "}
-                  <code>
-                    {FORWARD_BIND}
-                    {rule.listenPort ? `:${rule.listenPort}` : "（自动分配）"}
-                  </code>{" "}
-                  → {"target" in rule ? `${rule.mode === "remote" ? "本机" : "远端"} ${hostEndpoint(rule.target)}` : "SSH 出口 · 动态目的地"}
-                </p>
-                <RunningState run={run} />
-              </div>
-              <ChoiceSwitch label={`${rule.name} 启用转发`} checked={running} disabled={busy || run?.state === "stopping"} onChange={() => void change(`ssh.forwarding.runs.${action}`, { id: rule.id, expectedRevision: rule.revision })} />
-              <FloatingMenu label={`操作 ${rule.name}`} entries={menu} />
-              {stopFailed && <span className="ssh-rule-note muted">尚未确认端口释放，再次切换会重查释放。</span>}
+            <li key={rule.id}>
+              <SwipeActionRow
+                label={rule.name}
+                disabled={busy}
+                collapsing={removingRows.isCollapsing(rule)}
+                onCollapsed={() => removingRows.finish(rule)}
+                onDelete={() => {
+                  setError("");
+                  setDeleting(rule);
+                }}
+              >
+                <div className="ssh-rule" data-testid="ssh-forward-rule">
+                  <div className="ssh-rule-name">
+                    <strong>{rule.name}</strong>
+                    <p className="muted">
+                      {hosts.find(({ id }) => id === rule.hostId)?.name ?? rule.hostId} · {forwardLabels[rule.mode]}
+                      {rule.relay === "shell" ? " · ViaShell" : ""}
+                    </p>
+                    <p className="muted">
+                      {rule.mode === "remote" ? "远端申请监听" : "Engine 监听"}{" "}
+                      <code>
+                        {FORWARD_BIND}
+                        {rule.listenPort ? `:${rule.listenPort}` : "（自动分配）"}
+                      </code>{" "}
+                      → {"target" in rule ? `${rule.mode === "remote" ? "本机" : "远端"} ${hostEndpoint(rule.target)}` : "SSH 出口 · 动态目的地"}
+                    </p>
+                    <RunningState run={run} />
+                  </div>
+                  <ChoiceSwitch
+                    label={`${rule.name} 启用转发`}
+                    checked={running}
+                    disabled={busy || run?.state === "stopping"}
+                    onChange={() => void change(`ssh.forwarding.runs.${action}`, { id: rule.id, expectedRevision: rule.revision })}
+                  />
+                  <FloatingMenu label={`操作 ${rule.name}`} entries={menu} />
+                  {stopFailed && <span className="ssh-rule-note muted">尚未确认端口释放，再次切换会重查释放。</span>}
+                </div>
+              </SwipeActionRow>
             </li>
           );
         })}
@@ -369,14 +418,16 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
       )}
       {editor && (
         <RuleEditor
-          {...(editor !== "new" && { previous: editor })}
+          {...(editor === "new" ? { draft } : { previous: editor })}
           hosts={hostId ? hosts.filter(({ id }) => id === hostId) : hosts}
           hostId={hostId}
           active={editor !== "new" && active(editor.id)}
           busy={busy}
           error={error}
-          cancel={() => {
-            if (!busy) setEditor(undefined);
+          cancel={(draft) => {
+            if (editor === "new") setDraft(draft);
+            setError("");
+            setEditor(undefined);
           }}
           save={(draft) => void change("ssh.forwarding.rules.save", draft)}
         />
@@ -385,13 +436,15 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
         <Dialog
           open
           title="删除转发规则"
+          initialFocusRef={cancelDelete}
+          busy={busy}
           error={error}
           onClose={() => {
             if (!busy) setDeleting(undefined);
           }}
           actions={
             <>
-              <Button disabled={busy} onClick={() => setDeleting(undefined)}>
+              <Button ref={cancelDelete} disabled={busy} onClick={() => setDeleting(undefined)}>
                 取消
               </Button>
               <Button variant="danger" loading={busy} onClick={() => void change("ssh.forwarding.rules.delete", { id: deleting.id, expectedRevision: deleting.revision })}>

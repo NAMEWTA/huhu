@@ -1,5 +1,7 @@
 import { X } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
+import { NativeDialogActive } from "./host-ui.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
@@ -49,11 +51,13 @@ const isUnfocused = (active: Element | null, within: HTMLElement) => !active || 
  */
 export function SlideDrawer({ open, onClose, onClosed, title, description, side = "left", children, footer, initialFocusRef, returnFocusRef, busy = false, className, testId, closeLabel = "关闭" }: SlideDrawerProps) {
   const { reduced } = useMotionPolicy();
+  const paneActive = useCrossfadePaneActive();
+  const parentActive = useContext(NativeDialogActive);
+  const active = paneActive && parentActive;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
-  const [present, setPresent] = useState(open);
-  if (open && !present) setPresent(true);
+  const [present, setPresent] = useState(false);
 
   const latest = useRef({ onClose, onClosed, busy, side, reduced, initialFocusRef, returnFocusRef });
   useLayoutEffect(() => {
@@ -97,7 +101,7 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
     };
 
     pendingFinish.current = null;
-    if (open) {
+    if (open && active) {
       dialog.removeAttribute("data-closing");
       for (const other of openDrawers) if (other !== handle.current) other.requestClose();
       const others = [...nativeOpen].filter((other) => other !== handle.current);
@@ -109,11 +113,12 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       openDrawers.add(handle.current);
       for (const other of others) other.closeNow();
       if (!dialog.open) {
-        const active = dialog.ownerDocument.activeElement;
-        invoker.current = latest.current.returnFocusRef?.current ?? (active instanceof HTMLElement ? active : null);
+        const focused = dialog.ownerDocument.activeElement;
+        invoker.current ??= latest.current.returnFocusRef?.current ?? (focused instanceof HTMLElement ? focused : null);
         dialog.showModal();
         nativeOpen.add(handle.current);
       }
+      setPresent(true);
       (latest.current.initialFocusRef?.current ?? dialog.querySelector<HTMLElement>("[data-autofocus]"))?.focus({ preventScroll: true });
       play([{ transform: offscreen(latest.current.side) }, { transform: "none" }], { duration: MOTION_TOKENS.enter, easing: MOTION_TOKENS.easeOut });
       return;
@@ -122,6 +127,7 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
     openDrawers.delete(handle.current);
     if (!dialog.open) {
       setPresent(false);
+      if (!open) invoker.current = null;
       return;
     }
     const finish = () => {
@@ -134,15 +140,22 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       dialog.removeAttribute("data-closing");
       setPresent(false);
       const target = latest.current.returnFocusRef?.current ?? invoker.current;
-      if (target?.isConnected && !target.closest("[inert]") && isUnfocused(dialog.ownerDocument.activeElement, dialog)) target.focus({ preventScroll: true });
-      latest.current.onClosed?.();
+      if (active && target?.isConnected && !target.closest("[inert]") && isUnfocused(dialog.ownerDocument.activeElement, dialog)) target.focus({ preventScroll: true });
+      if (!open) {
+        invoker.current = null;
+        latest.current.onClosed?.();
+      }
     };
-    dialog.setAttribute("data-closing", "");
     pendingFinish.current = finish;
+    if (!active) {
+      finish();
+      return;
+    }
+    dialog.setAttribute("data-closing", "");
     const exit = play([{ transform: "none" }, { transform: offscreen(latest.current.side) }], { duration: MOTION_TOKENS.exit, easing: MOTION_TOKENS.easeInOut, fill: "forwards" });
     if (exit) void exit.finished.then(finish, () => undefined);
     else finish();
-  }, [open]);
+  }, [open, active]);
 
   // A preference change in flight must not leave the drawer half-way.
   useLayoutEffect(() => {
@@ -193,15 +206,17 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
         if (started && event.target === event.currentTarget && outside(event, event.currentTarget)) handle.current.requestClose();
       }}
     >
-      <header className="hu-slide-drawer-head">
-        <div>
-          <h2 id={titleId}>{title}</h2>
-          {description ? <p id={descriptionId}>{description}</p> : null}
-        </div>
-        <IconButton icon={X} label={closeLabel} disabled={busy} onClick={() => handle.current.requestClose()} />
-      </header>
-      <div className="hu-slide-drawer-body">{children}</div>
-      {footer ? <footer className="hu-slide-drawer-footer">{footer}</footer> : null}
+      <NativeDialogActive.Provider value={active && open && present}>
+        <header className="hu-slide-drawer-head">
+          <div>
+            <h2 id={titleId}>{title}</h2>
+            {description ? <p id={descriptionId}>{description}</p> : null}
+          </div>
+          <IconButton icon={X} label={closeLabel} disabled={busy} onClick={() => handle.current.requestClose()} />
+        </header>
+        <div className="hu-slide-drawer-body">{children}</div>
+        {footer ? <footer className="hu-slide-drawer-footer">{footer}</footer> : null}
+      </NativeDialogActive.Provider>
     </dialog>
   );
 }

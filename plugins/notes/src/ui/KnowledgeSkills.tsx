@@ -1,7 +1,8 @@
 import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput, KnowledgeRef } from "@huhu/contracts";
-import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, IconButton, buildDiffRows, type DataTableColumn } from "@huhu/ui";
+import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, IconButton, MasterDetailPane, buildDiffRows, type DataTableColumn, type MasterDetailLayout } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { FileText, RefreshCw, X } from "lucide-react";
+import { DETAIL_BREAKPOINT, DETAIL_MASTER_WIDTH } from "./KnowledgeControls.js";
 import { lazy, Suspense, useId, useMemo, useRef, useState } from "react";
 
 type List = KnowledgeCapabilityOutput<"memory.skills.list">;
@@ -97,6 +98,7 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
   const cache = useQueryClient();
   const [cursor, setCursor] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<MasterDetailLayout>("split");
   function refresh() {
     setCursor(undefined);
     void cache.invalidateQueries({ queryKey: [api.vaultId, "memory.skills.list"] });
@@ -107,53 +109,61 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
   });
   const list = useCapability<List>("memory.skills.list", { limit: 20, ...(cursor && { cursor }) });
   return (
-    <div className="notes-kn-split" data-detail={!!selected || undefined}>
-      <div ref={listRef} className="notes-kn-list" data-covered={!!selected || undefined}>
-        <div className="notes-kn-toolbar">
-          <h3>Skills 草案</h3>
-          <div className="notes-kn-toolbar-end">
-            <Button icon={RefreshCw} onClick={refresh}>
-              刷新技能
-            </Button>
+    <MasterDetailPane
+      className="notes-kn-pane"
+      masterClassName="notes-kn-master"
+      breakpoint={DETAIL_BREAKPOINT}
+      masterWidth={DETAIL_MASTER_WIDTH}
+      open={!!selected}
+      onBack={() => select(undefined)}
+      backLabel="技能列表"
+      resolveReturnFocus={() => listRef.current?.querySelector<HTMLElement>('tr[tabindex="0"]') ?? listRef.current?.querySelector<HTMLElement>("button")}
+      onLayoutChange={setLayout}
+      testId="knowledge-skills-pane"
+      master={
+        <div ref={listRef} className="notes-kn-list">
+          <div className="notes-kn-toolbar">
+            <h3>Skills 草案</h3>
+            <div className="notes-kn-toolbar-end">
+              <Button icon={RefreshCw} onClick={refresh}>
+                刷新技能
+              </Button>
+            </div>
           </div>
+          {list.error && <p role="alert">{errorMessage(list.error)}</p>}
+          <DataTable
+            label="技能列表"
+            rows={list.error ? [] : (list.data?.skills ?? [])}
+            columns={columns}
+            rowKey={(row) => row.skillId}
+            selectedKey={selected ?? null}
+            onSelect={(row) => select(row.skillId)}
+            onOpen={(row) => select(row.skillId)}
+            loading={list.isLoading}
+            empty={<EmptyState icon={FileText} title="没有可读技能" />}
+          />
+          {(cursor || list.data?.nextCursor) && (
+            <div className="notes-knowledge-memory-actions">
+              {cursor && <Button onClick={() => setCursor(undefined)}>回到首页</Button>}
+              {list.data?.nextCursor && <Button onClick={() => setCursor(list.data?.nextCursor)}>下一页</Button>}
+            </div>
+          )}
         </div>
-        {list.error && <p role="alert">{errorMessage(list.error)}</p>}
-        <DataTable
-          label="技能列表"
-          rows={list.error ? [] : (list.data?.skills ?? [])}
-          columns={columns}
-          rowKey={(row) => row.skillId}
-          selectedKey={selected ?? null}
-          onSelect={(row) => select(row.skillId)}
-          onOpen={(row) => select(row.skillId)}
-          loading={list.isLoading}
-          empty={<EmptyState icon={FileText} title="没有可读技能" />}
-        />
-        {(cursor || list.data?.nextCursor) && (
-          <div className="notes-knowledge-memory-actions">
-            {cursor && <Button onClick={() => setCursor(undefined)}>回到首页</Button>}
-            {list.data?.nextCursor && <Button onClick={() => setCursor(list.data?.nextCursor)}>下一页</Button>}
+      }
+      detail={
+        selected ? (
+          <SkillDetails key={selected} skillId={selected} entry={list.error ? undefined : list.data?.skills.find((row) => row.skillId === selected)} writable={writable} close={() => select(undefined)} showClose={layout === "split"} />
+        ) : (
+          <div className="notes-kn-empty">
+            <EmptyState icon={FileText} title="选择一项技能查看审核详情" />
           </div>
-        )}
-      </div>
-      {selected && (
-        <SkillDetails
-          key={selected}
-          skillId={selected}
-          entry={list.error ? undefined : list.data?.skills.find((row) => row.skillId === selected)}
-          writable={writable}
-          close={() => {
-            const invoker = listRef.current?.querySelector<HTMLElement>("tr[data-selected]");
-            select(undefined);
-            requestAnimationFrame(() => invoker?.focus());
-          }}
-        />
-      )}
-    </div>
+        )
+      }
+    />
   );
 }
 
-function SkillDetails({ skillId, entry, writable, close }: { skillId: string; entry?: Skill | undefined; writable: boolean; close(): void }) {
+function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId: string; entry?: Skill | undefined; writable: boolean; close(): void; showClose: boolean }) {
   const api = useEngine();
   const cache = useQueryClient();
   const id = useId();
@@ -243,17 +253,15 @@ function SkillDetails({ skillId, entry, writable, close }: { skillId: string; en
 
   if (!row)
     return (
-      <aside className="notes-kn-drawer" aria-label="技能审核详情">
-        <header className="notes-kn-detail-head">
-          <IconButton icon={X} label="关闭技能详情" onClick={close} />
-        </header>
+      <section className="notes-kn-detail" aria-label="技能审核详情" tabIndex={-1} data-detail-focus>
+        <header className="notes-kn-detail-head">{showClose && <IconButton icon={X} label="关闭技能详情" onClick={close} />}</header>
         <p role={details.error ? "alert" : "status"}>{details.error ? errorMessage(details.error) : "加载技能…"}</p>
-      </aside>
+      </section>
     );
   return (
-    <aside aria-label="技能审核详情" className="notes-kn-drawer">
+    <section aria-label="技能审核详情" className="notes-kn-detail" tabIndex={-1} data-detail-focus>
       <header className="notes-kn-detail-head">
-        <IconButton icon={X} label="关闭技能详情" className="notes-kn-detail-close" onClick={close} />
+        {showClose && <IconButton icon={X} label="关闭技能详情" className="notes-kn-detail-close" onClick={close} />}
         <h3>{row.title}</h3>
         <div className="notes-knowledge-memory-actions">
           <Badge tone={row.state === "approved" ? "success" : "warning"}>{states[row.state]}</Badge>
@@ -262,7 +270,7 @@ function SkillDetails({ skillId, entry, writable, close }: { skillId: string; en
           </span>
         </div>
       </header>
-      <div className="notes-kn-drawer-body notes-kn-stack">
+      <div className="notes-kn-detail-body notes-kn-stack">
         {row.reason && <Banner>{reasons[row.reason]}</Banner>}
         {reviewDraft && (
           <p>
@@ -353,7 +361,7 @@ function SkillDetails({ skillId, entry, writable, close }: { skillId: string; en
         {notice && <p role="status">{notice}</p>}
         {error && <Banner tone="danger">{error}</Banner>}
       </div>
-      <footer className="notes-kn-drawer-footer">
+      <footer className="notes-kn-detail-footer">
         {writable && reviewDraft && (
           <>
             <Button form={id} type="submit" disabled={busy || !changed}>
@@ -431,6 +439,6 @@ function SkillDetails({ skillId, entry, writable, close }: { skillId: string; en
           </p>
         </Dialog>
       )}
-    </aside>
+    </section>
   );
 }

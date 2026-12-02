@@ -1,7 +1,7 @@
-import { Badge, Button, ChoiceSwitch, EmptyState, Field, IconButton, SearchBox, Segmented } from "@huhu/ui";
+import { Badge, Button, ChoiceSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented } from "@huhu/ui";
 import { Braces, CheckCircle2, Copy, Database, Download, FileText, Folder, FolderOpen, PackageOpen, RefreshCw, Search, ShieldCheck, Upload, ChevronRight } from "lucide-react";
 import type { Settings } from "@huhu/contracts";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
 import { host } from "./host.js";
@@ -56,7 +56,9 @@ export function StoragePage() {
   const files = useCapability<{ files: ManagedFile[]; truncated: boolean }>("vault.managedFiles", {});
   const c = t.settings.storage;
   const [tab, setTab] = useState<StorageTab>("files");
-  const [busy, setBusy] = useState<"reindex" | "export" | "import" | null>(null);
+  const [busy, setBusy] = useState<"reindex" | "export" | "import" | "clear" | null>(null);
+  const cancelClear = useRef<HTMLButtonElement>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string; testid: string } | null>(null);
   const [exported, setExported] = useState<Exported | null>(null);
   const [imported, setImported] = useState<Imported | null>(null);
@@ -90,12 +92,16 @@ export function StoragePage() {
     }
   }
   async function clearIndex() {
+    setBusy("clear");
     setMsg(null);
     try {
       const r = await engine.call<{ cleared: boolean }>("vault.clearIndex", {}, { write: true });
+      setConfirmClear(false);
       setMsg({ kind: "ok", text: r.cleared ? "已清除搜索索引：搜索暂时没有结果，点“从原始文件重建索引”即可恢复" : "正在重建索引，完成后再清除", testid: "storage-reindex-msg" });
     } catch (e) {
       fail(e, "storage-reindex-msg");
+    } finally {
+      setBusy(null);
     }
   }
   async function cancelReindex() {
@@ -206,11 +212,39 @@ export function StoragePage() {
                   {c.cancel}
                 </Button>
               ) : null}
-              <Button disabled={busy !== null || indexing || info.data.readOnly} onClick={() => void clearIndex()} data-testid="storage-index-clear">
+              <Button
+                disabled={busy !== null || indexing || info.data.readOnly}
+                onClick={() => {
+                  setMsg(null);
+                  setConfirmClear(true);
+                }}
+                data-testid="storage-index-clear"
+              >
                 清除搜索索引
               </Button>
             </div>
           </section>
+
+          <Dialog
+            open={confirmClear}
+            title="清除搜索索引？"
+            initialFocusRef={cancelClear}
+            busy={busy === "clear"}
+            error={msg?.kind === "error" ? msg.text : null}
+            onClose={() => setConfirmClear(false)}
+            actions={
+              <>
+                <Button ref={cancelClear} disabled={busy === "clear"} onClick={() => setConfirmClear(false)}>
+                  取消
+                </Button>
+                <Button variant="danger" loading={busy === "clear"} onClick={() => void clearIndex()}>
+                  确认清除
+                </Button>
+              </>
+            }
+          >
+            <p>搜索将暂时没有结果，可从原始文件重建索引。</p>
+          </Dialog>
 
           <section className="hu-settings-section hu-card" data-testid="storage-pending-ops">
             <h2>未完成的操作</h2>

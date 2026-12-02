@@ -1,4 +1,4 @@
-import { Badge, Button, Combobox, EmptyState, ReviewDiff, Segmented, buildDiffRows } from "@huhu/ui";
+import { Badge, Button, Combobox, CrossfadeSwitch, EmptyState, ReviewDiff, Segmented, buildDiffRows } from "@huhu/ui";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { CapabilityError, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { useState } from "react";
@@ -37,6 +37,8 @@ const TAB_ICON = { history: History, git: GitBranch, sync: Cloud } as const;
 /** 版本历史（原型 version-v9）：顶部三个功能（文件历史 / Git / 同步）+ 左侧资源栏 + 主区。 */
 export function VersioningModule({ onNavigate }: ModuleProps) {
   const [tab, setTab] = useState<Tab>("history");
+  const [visited, setVisited] = useState<ReadonlySet<Tab>>(() => new Set(["history"]));
+  if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
   const syncStatus = useCapability<{ name: string; detail: string }>("sync.status", {});
   const state = syncStatus.data?.name ?? "idle";
   return (
@@ -58,17 +60,25 @@ export function VersioningModule({ onNavigate }: ModuleProps) {
           })}
         </nav>
       </header>
-      {tab === "history" ? (
-        <FileHistory onNavigate={onNavigate} />
-      ) : tab === "git" ? (
-        <GitPage />
-      ) : (
-        <div className="version-body">
-          <main className="hu-version-v9-main">
-            <div className="version-sync-main">{tab === "sync" ? <SyncPage onResolve={() => setTab("conflicts")} onOpenSettings={() => onNavigate?.("settings", "versioning")} /> : <ConflictView onBack={() => setTab("sync")} />}</div>
-          </main>
-        </div>
-      )}
+      <CrossfadeSwitch
+        className="version-surface"
+        activeKey={tab}
+        panes={[...visited].map((key) => ({
+          key,
+          node:
+            key === "history" ? (
+              <FileHistory onNavigate={onNavigate} />
+            ) : key === "git" ? (
+              <GitPage />
+            ) : (
+              <div className="version-body">
+                <main className="hu-version-v9-main">
+                  <div className="version-sync-main">{key === "sync" ? <SyncPage onResolve={() => setTab("conflicts")} onOpenSettings={() => onNavigate?.("settings", "versioning")} /> : <ConflictView onBack={() => setTab("sync")} />}</div>
+                </main>
+              </div>
+            ),
+        }))}
+      />
     </div>
   );
 }

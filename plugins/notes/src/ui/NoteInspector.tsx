@@ -1,5 +1,5 @@
 import type { OutlineHeading } from "@huhu/editor/rich";
-import { Button, ChoiceSegmented, EmptyState, FileIcon, IconButton } from "@huhu/ui";
+import { Button, ChoiceSegmented, CrossfadeSwitch, EmptyState, FileIcon, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { CommentsHost } from "./comments/CommentsHost.js";
@@ -46,6 +46,51 @@ export function NoteInspector({
   const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path });
   const labels = { ...n.props.tabs, sources: "来源" };
   const title = labels[tab];
+  // Only the active section is listed: the one that just left stays as an inert picture for 200ms, and nothing else is mounted.
+  const panel = (
+    <div className="notes-inspector-scroll" role="tabpanel" aria-label={title} tabIndex={0}>
+      {tab === "outline" ? (
+        headings.length ? (
+          <div className="notes-outline">
+            {headings.map((h) => (
+              <button key={`${h.line}-${h.title}`} type="button" style={{ paddingLeft: 8 + (h.level - 1) * 12 }} onClick={() => onJump(h.line)}>
+                {h.title}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <EmptyState icon={FileText} title={n.outlineEmpty} hint={n.outlineEmptyHint} />
+        )
+      ) : tab === "links" ? (
+        <section className="hu-knowledge-detail-section">
+          <h4>{n.backlinksN((backlinks.data ?? []).length)}</h4>
+          {(backlinks.data ?? []).map((b) => (
+            <button key={b.path} type="button" className="notes-link-row" onClick={() => onOpen(b.path)}>
+              <FileIcon name={b.path} size={15} />
+              <span>{b.title}</span>
+              <ArrowUpRight size={13} aria-hidden />
+            </button>
+          ))}
+          {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
+          <RelatedSections path={path} onNavigate={onNavigate} />
+        </section>
+      ) : tab === "sources" ? (
+        <KnowledgeSources key={path} path={path} writable={!readOnly} />
+      ) : tab === "comments" ? (
+        <CommentsHost path={path} paths={notePaths} flush={flush} readOnly={readOnly} />
+      ) : (
+        <EmptyState
+          icon={FileText}
+          title={n.historyEmpty}
+          action={
+            <Button variant="primary" onClick={onOpenHistory}>
+              打开版本历史
+            </Button>
+          }
+        />
+      )}
+    </div>
+  );
   return (
     <aside
       id={id}
@@ -67,48 +112,7 @@ export function NoteInspector({
       <div className="hu-knowledge-inspector-nav">
         <ChoiceSegmented label="详情分区" value={tab} onChange={(id) => setTab(id as Tab)} items={(Object.keys(labels) as Tab[]).map((id) => ({ id, label: labels[id] }))} />
       </div>
-      <div className="notes-inspector-scroll" role="tabpanel" aria-label={title} tabIndex={0}>
-        {tab === "outline" ? (
-          headings.length ? (
-            <div className="notes-outline">
-              {headings.map((h) => (
-                <button key={`${h.line}-${h.title}`} type="button" style={{ paddingLeft: 8 + (h.level - 1) * 12 }} onClick={() => onJump(h.line)}>
-                  {h.title}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon={FileText} title={n.outlineEmpty} hint={n.outlineEmptyHint} />
-          )
-        ) : tab === "links" ? (
-          <section className="hu-knowledge-detail-section">
-            <h4>{n.backlinksN((backlinks.data ?? []).length)}</h4>
-            {(backlinks.data ?? []).map((b) => (
-              <button key={b.path} type="button" className="notes-link-row" onClick={() => onOpen(b.path)}>
-                <FileIcon name={b.path} size={15} />
-                <span>{b.title}</span>
-                <ArrowUpRight size={13} aria-hidden />
-              </button>
-            ))}
-            {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
-            <RelatedSections path={path} onNavigate={onNavigate} />
-          </section>
-        ) : tab === "sources" ? (
-          <KnowledgeSources key={path} path={path} writable={!readOnly} />
-        ) : tab === "comments" ? (
-          <CommentsHost path={path} paths={notePaths} flush={flush} readOnly={readOnly} />
-        ) : (
-          <EmptyState
-            icon={FileText}
-            title={n.historyEmpty}
-            action={
-              <Button variant="primary" onClick={onOpenHistory}>
-                打开版本历史
-              </Button>
-            }
-          />
-        )}
-      </div>
+      <CrossfadeSwitch className="notes-inspector-switch" paneClassName="notes-inspector-pane" activeKey={tab} panes={[{ key: tab, node: panel }]} />
     </aside>
   );
 }

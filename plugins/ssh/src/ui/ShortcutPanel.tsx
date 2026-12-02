@@ -1,7 +1,9 @@
-import { Button } from "@huhu/ui";
+import { Button, Dialog, SortableControls, SortableList, SwipeActionRow, type SortableItemControls } from "@huhu/ui";
 import { CapabilityError, createRequestId, queryKey, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MAX_SHORTCUT_LABEL, MAX_SHORTCUT_TEXT, MAX_SHORTCUTS, SHORTCUTS_CHANGED, Shortcut, type ShortcutLibrary, shortcutNames } from "../shared/shortcuts.js";
+
+import { useRemovedRows } from "./useRemovedRows.js";
 
 function useShortcutLibrary() {
   const engine = useEngine();
@@ -15,7 +17,7 @@ function useShortcutLibrary() {
   return library;
 }
 
-function ShortcutList({ shortcuts, children }: { shortcuts: Shortcut[]; children: (entry: Shortcut, previous: Shortcut | undefined, next: Shortcut | undefined) => ReactNode }) {
+function ShortcutList({ shortcuts, onReorder, busy, children }: { shortcuts: Shortcut[]; onReorder?(ids: string[]): void; busy?: boolean; children(entry: Shortcut, controls?: SortableItemControls): ReactNode }) {
   const searchId = useId();
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
@@ -43,12 +45,15 @@ function ShortcutList({ shortcuts, children }: { shortcuts: Shortcut[]; children
       {filtered.map(({ key, entries, matches }) => (
         <section key={key}>
           <h3>{entries[0]?.group || "未分组"}</h3>
-          <ul className="hu-stack">
-            {matches.map((entry) => {
-              const index = entries.indexOf(entry);
-              return <li key={entry.id}>{children(entry, entries[index - 1], entries[index + 1])}</li>;
-            })}
-          </ul>
+          {onReorder ? (
+            <SortableList className="hu-stack" items={matches} getId={(entry) => entry.id} getLabel={(entry) => entry.name} onReorder={onReorder} disabled={Boolean(busy)} renderItem={children} />
+          ) : (
+            <ul className="hu-stack">
+              {matches.map((entry) => (
+                <li key={entry.id}>{children(entry)}</li>
+              ))}
+            </ul>
+          )}
         </section>
       ))}
     </>
@@ -86,7 +91,6 @@ type Edit = { base: ShortcutLibrary; entry: Shortcut; existing: boolean };
 function ShortcutEditor({ edit, busy, update, cancel, save, remove }: { edit: Edit; busy: boolean; update: (entry: Shortcut) => void; cancel: () => void; save: () => void; remove: () => void }) {
   const id = useId();
   const nameInput = useRef<HTMLInputElement>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => nameInput.current?.focus(), []);
   const { entry, existing } = edit;
   return (
@@ -130,14 +134,9 @@ function ShortcutEditor({ edit, busy, update, cancel, save, remove }: { edit: Ed
         <Button type="button" disabled={busy} onClick={cancel}>
           取消编辑
         </Button>
-        {existing && !confirmDelete && (
-          <Button type="button" disabled={busy} onClick={() => setConfirmDelete(true)}>
-            删除快捷文本
-          </Button>
-        )}
-        {confirmDelete && (
+        {existing && (
           <Button type="button" disabled={busy} onClick={remove}>
-            确认删除快捷文本
+            删除快捷文本
           </Button>
         )}
       </div>
@@ -154,6 +153,9 @@ export function ShortcutPanel() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const snapshot = library.data;
+  const removing = useRemovedRows(snapshot?.shortcuts ?? [], (entry) => entry.id);
+  const [deleting, setDeleting] = useState<{ entry: Shortcut; base: ShortcutLibrary }>();
+  const cancelDelete = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   function editEntry(entry?: Shortcut) {
@@ -168,13 +170,17 @@ export function ShortcutPanel() {
     heading.current?.focus();
   }
 
-  async function save(base: ShortcutLibrary, shortcuts: Shortcut[], closeEdit = false) {
+  async function save(base: ShortcutLibrary, shortcuts: Shortcut[], closeEdit = false, removed?: Shortcut) {
     if (busy) return;
     setBusy(true);
     setNotice("");
     setError("");
     try {
       await engine.call<ShortcutLibrary>(shortcutNames.save, { expectedRevision: base.revision, shortcuts }, { write: true });
+      if (removed) {
+        removing.remove(removed);
+        setDeleting(undefined);
+      }
       await queries.invalidateQueries({ queryKey: queryKey(engine.vaultId, shortcutNames.list) });
       if (closeEdit) endEdit();
       setNotice("已保存快捷文本库。");
@@ -199,10 +205,20 @@ export function ShortcutPanel() {
     void save(base, shortcuts, true);
   }
 
-  function move(entry: Shortcut, neighbor: Shortcut | undefined) {
-    if (!snapshot || !neighbor) return;
-    const reordered = snapshot.shortcuts.map((item) => (item.id === entry.id ? neighbor : item.id === neighbor.id ? entry : item));
-    void save(snapshot, reordered);
+  function reorder(ids: string[]) {
+    if (!snapshot) return;
+    const moved = new Set(ids);
+    const ordered = ids.map((id) => snapshot.shortcuts.find((entry) => entry.id === id)!);
+    const next = ordered.values();
+    void save(
+      snapshot,
+      snapshot.shortcuts.map((item) => (moved.has(item.id) ? next.next().value! : item)),
+    );
+  }
+
+  function confirmRemoval(entry: Shortcut, base: ShortcutLibrary) {
+    setError("");
+    setDeleting({ entry, base });
   }
 
   return (
@@ -228,35 +244,68 @@ export function ShortcutPanel() {
               }}
               cancel={endEdit}
               save={saveEdit}
-              remove={() =>
-                void save(
-                  edit.base,
-                  edit.base.shortcuts.filter((entry) => entry.id !== edit.entry.id),
-                  true,
-                )
-              }
+              remove={() => confirmRemoval(edit.entry, edit.base)}
             />
           )}
-          <ShortcutList shortcuts={snapshot.shortcuts}>
-            {(entry, previous, next) => (
-              <div className="ssh-workspace-controls">
-                <span>{entry.name}</span>
-                <Button type="button" disabled={busy} aria-label={`编辑 ${entry.name}`} onClick={() => editEntry(entry)}>
-                  编辑
-                </Button>
-                <Button type="button" disabled={busy || !previous} aria-label={`上移 ${entry.name}`} onClick={() => move(entry, previous)}>
-                  上移
-                </Button>
-                <Button type="button" disabled={busy || !next} aria-label={`下移 ${entry.name}`} onClick={() => move(entry, next)}>
-                  下移
-                </Button>
-              </div>
+          <ShortcutList shortcuts={removing.rows} onReorder={reorder} busy={busy || removing.rows.some(removing.isCollapsing)}>
+            {(entry, controls) => (
+              <SwipeActionRow
+                label={entry.name}
+                disabled={busy}
+                collapsing={removing.isCollapsing(entry)}
+                onCollapsed={() => {
+                  removing.finish(entry);
+                  heading.current?.focus();
+                }}
+                onDelete={() => confirmRemoval(entry, snapshot)}
+              >
+                <div className="ssh-workspace-controls">
+                  <span>{entry.name}</span>
+                  <Button type="button" disabled={busy} aria-label={`编辑 ${entry.name}`} onClick={() => editEntry(entry)}>
+                    编辑
+                  </Button>
+                  {controls && <SortableControls controls={controls} label={` ${entry.name}`} />}
+                </div>
+              </SwipeActionRow>
             )}
           </ShortcutList>
         </>
       )}
+      {deleting && (
+        <Dialog
+          open
+          busy={busy}
+          title={`删除快捷文本「${deleting.entry.name}」？`}
+          error={error}
+          initialFocusRef={cancelDelete}
+          onClose={() => setDeleting(undefined)}
+          actions={
+            <>
+              <Button ref={cancelDelete} disabled={busy} onClick={() => setDeleting(undefined)}>
+                取消
+              </Button>
+              <Button
+                variant="danger"
+                loading={busy}
+                onClick={() =>
+                  void save(
+                    deleting.base,
+                    deleting.base.shortcuts.filter(({ id }) => id !== deleting.entry.id),
+                    edit?.entry.id === deleting.entry.id,
+                    deleting.entry,
+                  )
+                }
+              >
+                确认删除快捷文本
+              </Button>
+            </>
+          }
+        >
+          <p>此快捷文本将从库中移除。</p>
+        </Dialog>
+      )}
       <p role="status">{notice}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && !deleting && <p role="alert">{error}</p>}
     </section>
   );
 }

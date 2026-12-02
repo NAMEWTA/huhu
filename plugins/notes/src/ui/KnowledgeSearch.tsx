@@ -1,5 +1,5 @@
 import { KNOWLEDGE_LIMITS, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { Badge, Banner, Button, Dialog, EmptyState, Field, Segmented, Select } from "@huhu/ui";
+import { Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, Segmented, Select } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Clock3, Filter, Search } from "lucide-react";
 import { useId, useState } from "react";
@@ -112,63 +112,10 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
   const error = active?.view === "sessions" ? history.error : active ? normal.error : null;
   const loading = active && (active.view === "sessions" ? history.isFetching : normal.isFetching);
   const next = data?.nextCursor ?? sessions?.nextCursor;
-
-  return (
-    <div className="notes-wiki-content notes-kn-search">
-      <form
-        className="notes-kn-stack"
-        aria-label="知识检索"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!term.trim()) return;
-          select(undefined);
-          const request = {
-            view,
-            query: term.trim(),
-            ...(project.trim() && { scope: { projectId: project.trim() } }),
-            ...(view !== "sessions" && effective && { validAt: effective }),
-            ...(view !== "sessions" && known && { knownAt: known }),
-            freshness: allowStale ? ("allow_stale" as const) : ("required" as const),
-          };
-          if (JSON.stringify(request) === JSON.stringify(active)) void (view === "sessions" ? history.refetch() : normal.refetch());
-          setActive(request);
-        }}
-      >
-        <div className="notes-kn-search-line">
-          <div className="notes-kn-search-input">
-            <Search size={15} aria-hidden />
-            <input className="hu-input" id={id + "-term"} aria-label="知识查询" placeholder="检索知识…" type="search" required maxLength={8000} value={term} onChange={(event) => setTerm(event.target.value)} />
-          </div>
-          <Button variant="primary" type="submit">
-            检索
-          </Button>
-        </div>
-        <div className="notes-kn-toolbar">
-          <KnowledgeFilter label="作用域" icon={Filter} active={!!project.trim()}>
-            <Field label="项目" htmlFor={id + "-project"}>
-              <input id={id + "-project"} className="hu-input" value={project} onChange={(event) => setProject(event.target.value)} />
-            </Field>
-          </KnowledgeFilter>
-          <Segmented<View> label="检索视图" value={view} options={views} onChange={setView} />
-          {view !== "sessions" && (
-            <>
-              <label className="notes-kn-freshness">
-                <span>新鲜度</span>
-                <Select value={allowStale ? "allow_stale" : "required"} onChange={(event) => setStale(event.target.value === "allow_stale")}>
-                  <option value="required">仅已核对的当前结论</option>
-                  <option value="allow_stale">允许过期结论</option>
-                </Select>
-              </label>
-              <KnowledgeFilter label="历史时点" icon={Clock3} active={!!(effective || known)}>
-                <TimeQueryField label="生效时点" value={effective} set={setEffective} />
-                <TimeQueryField label="获知时点" value={known} set={setKnown} />
-              </KnowledgeFilter>
-            </>
-          )}
-        </div>
-      </form>
-      {error && <Banner tone="danger">{error.message}</Banner>}
-      {loading && !data && !sessions && (
+  const resultView = active?.view ?? "idle";
+  const documentResults = (
+    <>
+      {loading && !data && (
         <div className="notes-kn-stack" role="status">
           <span className="notes-kn-meta">正在检索授权范围内的候选…</span>
           {[0, 1, 2].map((item) => (
@@ -241,6 +188,21 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
           )}
         </>
       )}
+    </>
+  );
+  const sessionResults = (
+    <>
+      {loading && !sessions && (
+        <div className="notes-kn-stack" role="status">
+          <span className="notes-kn-meta">正在检索授权范围内的候选…</span>
+          {[0, 1, 2].map((item) => (
+            <div className="notes-kn-card" key={item}>
+              <span className="hu-data-table-skeleton" />
+              <span className="hu-data-table-skeleton" />
+            </div>
+          ))}
+        </div>
+      )}
       {sessions && (
         <>
           <Banner tone="blue">
@@ -269,6 +231,86 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
           )}
         </>
       )}
+    </>
+  );
+
+  return (
+    <div className="notes-wiki-content notes-kn-search">
+      <form
+        className="notes-kn-stack"
+        aria-label="知识检索"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!term.trim()) return;
+          select(undefined);
+          const request = {
+            view,
+            query: term.trim(),
+            ...(project.trim() && { scope: { projectId: project.trim() } }),
+            ...(view !== "sessions" && effective && { validAt: effective }),
+            ...(view !== "sessions" && known && { knownAt: known }),
+            freshness: allowStale ? ("allow_stale" as const) : ("required" as const),
+          };
+          if (JSON.stringify(request) === JSON.stringify(active)) void (view === "sessions" ? history.refetch() : normal.refetch());
+          setActive(request);
+        }}
+      >
+        <div className="notes-kn-search-line">
+          <div className="notes-kn-search-input">
+            <Search size={15} aria-hidden />
+            <input className="hu-input" id={id + "-term"} aria-label="知识查询" placeholder="检索知识…" type="search" required maxLength={8000} value={term} onChange={(event) => setTerm(event.target.value)} />
+          </div>
+          <Button variant="primary" type="submit">
+            检索
+          </Button>
+        </div>
+        <div className="notes-kn-toolbar">
+          <KnowledgeFilter label="作用域" icon={Filter} active={!!project.trim()} value={{ project }} onApply={(next) => setProject(next.project)}>
+            {(draft, patch) => (
+              <Field label="项目" htmlFor={id + "-project"}>
+                <input id={id + "-project"} className="hu-input" value={draft.project} onChange={(event) => patch({ project: event.target.value })} />
+              </Field>
+            )}
+          </KnowledgeFilter>
+          <Segmented<View> label="检索视图" value={view} options={views} onChange={setView} />
+          {view !== "sessions" && (
+            <>
+              <label className="notes-kn-freshness">
+                <span>新鲜度</span>
+                <Select value={allowStale ? "allow_stale" : "required"} onChange={(event) => setStale(event.target.value === "allow_stale")}>
+                  <option value="required">仅已核对的当前结论</option>
+                  <option value="allow_stale">允许过期结论</option>
+                </Select>
+              </label>
+              <KnowledgeFilter
+                label="历史时点"
+                icon={Clock3}
+                active={!!(effective || known)}
+                value={{ effective, known }}
+                onApply={(next) => {
+                  setEffective(next.effective);
+                  setKnown(next.known);
+                }}
+              >
+                {(draft, patch) => (
+                  <>
+                    <TimeQueryField label="生效时点" value={draft.effective} set={(value) => patch({ effective: value })} />
+                    <TimeQueryField label="获知时点" value={draft.known} set={(value) => patch({ known: value })} />
+                  </>
+                )}
+              </KnowledgeFilter>
+            </>
+          )}
+        </div>
+      </form>
+      {error && <Banner tone="danger">{error.message}</Banner>}
+      <CrossfadeSwitch
+        key={active ? "search" : "idle"}
+        className="notes-kn-results"
+        paneClassName="notes-kn-results-pane"
+        activeKey={resultView}
+        panes={[{ key: resultView, node: resultView === "sessions" ? sessionResults : documentResults }]}
+      />
       {active && next && (
         <Button
           onClick={() => {

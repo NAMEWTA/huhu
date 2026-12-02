@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Dialog, FormDialog, MotionProvider } from "../src/index.js";
+import { CrossfadeSwitch, Dialog, FormDialog, MotionProvider, SlideDrawer } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -33,6 +33,7 @@ afterEach(async () => {
   await act(() => root.unmount());
   host.remove();
   removeFakeAnimate();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -87,6 +88,51 @@ const settle = async () => {
   });
 };
 const cancelEvent = () => act(() => void dialog()!.dispatchEvent(new Event("cancel", { cancelable: true })));
+
+test("deactivating a pane releases its busy drawer and nested modal, then restores their native order", async () => {
+  const opened: (string | undefined)[] = [];
+  vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+    opened.push(this.dataset.testid);
+    this.setAttribute("open", "");
+  });
+  const onClose = vi.fn();
+  const onClosed = vi.fn();
+  const mount = (activeKey: string) =>
+    act(async () =>
+      root.render(
+        <MotionProvider preference="full">
+          <CrossfadeSwitch
+            activeKey={activeKey}
+            panes={[
+              {
+                key: "drawer",
+                node: (
+                  <SlideDrawer open busy title="Drawer" onClose={onClose} onClosed={onClosed} testId="drawer">
+                    <Dialog open title="Nested modal" onClose={onClose} onClosed={onClosed} testId="nested">
+                      <input aria-label="Draft" defaultValue="Keep the draft" />
+                    </Dialog>
+                  </SlideDrawer>
+                ),
+              },
+              { key: "other", node: <button type="button">Other pane</button> },
+            ]}
+          />
+        </MotionProvider>,
+      ),
+    );
+  await mount("drawer");
+  expect(opened).toEqual(["drawer", "nested"]);
+  const draft = host.querySelector('[aria-label="Draft"]');
+  await mount("other");
+  expect(host.querySelector("dialog[open]")).toBeNull();
+  expect(host.querySelector('[data-pane="drawer"][data-layer="leaving"]')).not.toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(onClosed).not.toHaveBeenCalled();
+  opened.length = 0;
+  await mount("drawer");
+  expect(opened).toEqual(["drawer", "nested"]);
+  expect(host.querySelector('[aria-label="Draft"]')).toBe(draft);
+});
 
 test("opens centred with a micro-scale fade and a soft backdrop, focusing the first field", async () => {
   await act(() => root.render(<Harness />));

@@ -1,6 +1,6 @@
-import { Banner, Button, EmptyState } from "@huhu/ui";
+import { Banner, Button, Dialog, EmptyState } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
 
@@ -26,12 +26,14 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   const [sel, setSel] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<Record<string, (Choice | undefined)[]>>({});
   const [whole, setWhole] = useState<Record<string, WholePick | undefined>>({});
+  const cancelDelete = useRef<HTMLButtonElement>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "error" | "stale"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ sessionId: string; tone: "ok" | "error" | "stale"; text: string } | null>(null);
 
   async function resync() {
     setBusy(true);
-    setMsg(null);
+    setMessage(null);
     await call("sync.run", { mode: "sync" });
     setBusy(false);
     setBlocks({});
@@ -40,6 +42,20 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   }
 
   const conflict = list.data?.conflict ?? null;
+  const conflictId = conflict?.id;
+  const activeConflictId = useRef(conflictId);
+  useLayoutEffect(() => {
+    activeConflictId.current = conflictId;
+  }, [conflictId]);
+  const msg = message && (!conflictId || message.sessionId === conflictId) ? message : null;
+  const [trackedConflict, setTrackedConflict] = useState(conflictId);
+  if (conflictId !== trackedConflict) {
+    setTrackedConflict(conflictId);
+    setBlocks({});
+    setWhole({});
+    setSel(null);
+    setConfirmDelete(false);
+  }
   if (list.isError)
     return (
       <div role="alert" className="hu-overdue" data-testid="conflict-load-error">
@@ -76,31 +92,39 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   const total = files.reduce((n, f) => n + (f.kind === "blocks" ? f.blocks : 1), 0);
   const done = files.reduce((n, f) => n + (f.kind === "blocks" ? (blocks[f.path] ?? []).filter((c) => c !== undefined).length : whole[f.path] ? 1 : 0), 0);
   const complete = done === total && total > 0;
+  const deleting = files.filter((file) => file.kind === "whole" && whole[file.path] === "delete");
 
   async function apply() {
+    if (!conflictId || busy || msg?.tone === "stale") return;
     setBusy(true);
-    setMsg(null);
+    setMessage(null);
     const resolutions = files.map((f) => (f.kind === "blocks" ? { path: f.path, blocks: Array.from({ length: f.blocks }, (_, i) => (blocks[f.path] ?? [])[i] as Choice) } : { path: f.path, whole: whole[f.path] as WholePick }));
-    const r = await call<{ commit: string; pushed: boolean; syncError?: string }>("conflicts.resolve", { sessionId: conflict!.id, resolutions });
+    const r = await call<{ commit: string; pushed: boolean; syncError?: string }>("conflicts.resolve", { sessionId: conflictId, resolutions });
     setBusy(false);
     if (r.ok) {
-      setBlocks({});
-      setWhole({});
-      setSel(null);
-      setMsg({ tone: "ok", text: `${t.conflicts.resolved}${r.data.pushed ? t.conflicts.pushed : ""}${r.data.syncError ? t.conflicts.syncFailed(r.data.syncError) : ""}` });
-    } else if (r.code === "VERSION_CONFLICT") setMsg({ tone: "stale", text: t.conflicts.stale });
-    else setMsg({ tone: "error", text: r.message });
+      if (activeConflictId.current === conflictId) {
+        setConfirmDelete(false);
+        setBlocks({});
+        setWhole({});
+        setSel(null);
+      }
+      setMessage({ sessionId: conflictId, tone: "ok", text: `${t.conflicts.resolved}${r.data.pushed ? t.conflicts.pushed : ""}${r.data.syncError ? t.conflicts.syncFailed(r.data.syncError) : ""}` });
+    } else if (r.code === "VERSION_CONFLICT") setMessage({ sessionId: conflictId, tone: "stale", text: t.conflicts.stale });
+    else setMessage({ sessionId: conflictId, tone: "error", text: r.message });
   }
 
   async function cancel() {
+    if (!conflictId || busy) return;
     setBusy(true);
     const r = await call("conflicts.cancel", {});
     setBusy(false);
     if (r.ok) {
-      setBlocks({});
-      setWhole({});
-      setSel(null);
-      setMsg({ tone: "ok", text: t.conflicts.cancelled });
+      if (activeConflictId.current === conflictId) {
+        setBlocks({});
+        setWhole({});
+        setSel(null);
+      }
+      setMessage({ sessionId: conflictId, tone: "ok", text: t.conflicts.cancelled });
     }
   }
 
@@ -146,7 +170,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
         <span data-testid="conflict-progress" role="status">
           {t.conflicts.progress(done, total)}
         </span>
-        <Button variant="primary" disabled={!complete || busy} loading={busy} onClick={() => void apply()} data-testid="conflict-apply">
+        <Button variant="primary" disabled={!complete || busy || msg?.tone === "stale"} loading={busy} onClick={() => (deleting.length ? setConfirmDelete(true) : void apply())} data-testid="conflict-apply">
           {busy ? t.conflicts.applying : t.conflicts.apply}
         </Button>
         <Button disabled={busy} onClick={() => void cancel()} data-testid="conflict-cancel">
@@ -154,6 +178,30 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
         </Button>
         <span>{t.conflicts.cancelNote}</span>
       </div>
+      <Dialog
+        open={confirmDelete}
+        title="删除这些冲突文件？"
+        initialFocusRef={cancelDelete}
+        busy={busy}
+        error={msg?.tone === "error" || msg?.tone === "stale" ? msg.text : null}
+        onClose={() => setConfirmDelete(false)}
+        actions={
+          <>
+            <Button ref={cancelDelete} disabled={busy} onClick={() => setConfirmDelete(false)}>
+              取消
+            </Button>
+            <Button variant="danger" loading={busy} disabled={msg?.tone === "stale"} onClick={() => void apply()}>
+              删除并同步
+            </Button>
+          </>
+        }
+      >
+        <ul>
+          {deleting.map(({ path }) => (
+            <li key={path}>{path}</li>
+          ))}
+        </ul>
+      </Dialog>
     </div>
   );
 }
@@ -191,11 +239,14 @@ function FileBody({ path, choices, pick, onChoice, onPick }: { path: string; cho
               ["ours", v.ours.exists ? t.conflicts.keepOursWhole : t.conflicts.delete],
               ["theirs", v.theirs.exists ? t.conflicts.takeTheirs : t.conflicts.delete],
             ] as const
-          ).map(([k, label]) => (
-            <Button key={k} role="radio" aria-checked={pick === k} variant={pick === k ? "primary" : "secondary"} data-testid={`whole-pick-${k}`} onClick={() => onPick(k)}>
-              {label}
-            </Button>
-          ))}
+          ).map(([k, label]) => {
+            const selected = v[k].exists ? k : "delete";
+            return (
+              <Button key={k} role="radio" aria-checked={pick === selected} variant={pick === selected ? "primary" : "secondary"} data-testid={`whole-pick-${k}`} onClick={() => onPick(selected)}>
+                {label}
+              </Button>
+            );
+          })}
         </div>
       </div>
     );

@@ -1,6 +1,6 @@
-import { Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
+import { SortableControls, SortableList, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
 import { AutomationPlanLink, host as desktopHost, useCapability, useEngine, useEngineEvents, type ModuleProps } from "@huhu/workbench";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { DirectoryView } from "../engine/directory-schema.js";
 import type { MonitorPanelRuntime } from "../engine/public-monitors.js";
@@ -23,11 +23,6 @@ function Editor({ previous, directory, error, busy, close, save }: { previous?: 
   const matching = useCapability<Directory>("ssh.hosts.directory", { query, ...(group && { groupId: group }) });
   const available = (matching.data?.hosts ?? []).filter(({ hostId }) => !onlyChosen || chosen.includes(hostId));
   const name = (id: string) => directory?.hosts.find(({ hostId }) => hostId === id)?.name ?? "已移除的主机";
-  function reorder(index: number, offset: number) {
-    const next = [...chosen];
-    [next[index], next[index + offset]] = [next[index + offset]!, next[index]!];
-    select(next);
-  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -132,24 +127,25 @@ function Editor({ previous, directory, error, busy, close, save }: { previous?: 
         {chosen.length > 0 && (
           <fieldset className="hu-stack">
             <legend>显示顺序</legend>
-            <ol className="ssh-workspace-selected">
-              {chosen.map((id, index) => (
-                <li key={id}>
-                  <div className="ssh-workspace-controls">
-                    <span>{name(id)}</span>
-                    <Button disabled={index === 0} onClick={() => reorder(index, -1)} aria-label={`上移 ${name(id)}`}>
-                      上移
-                    </Button>
-                    <Button disabled={index === chosen.length - 1} onClick={() => reorder(index, 1)} aria-label={`下移 ${name(id)}`}>
-                      下移
-                    </Button>
-                    <Button onClick={() => select(chosen.filter((entry) => entry !== id))} aria-label={`从面板移除 ${name(id)}`}>
-                      移除
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <SortableList
+              as="ol"
+              aria-label="显示顺序"
+              className="ssh-workspace-selected"
+              items={chosen}
+              getId={(id) => id}
+              getLabel={name}
+              onReorder={select}
+              disabled={busy}
+              renderItem={(id, controls) => (
+                <div className="ssh-workspace-controls">
+                  <span>{name(id)}</span>
+                  <SortableControls controls={controls} label={name(id)} />
+                  <Button type="button" onClick={() => select(chosen.filter((entry) => entry !== id))} aria-label={`从面板移除 ${name(id)}`}>
+                    移除
+                  </Button>
+                </div>
+              )}
+            />
           </fieldset>
         )}
       </form>
@@ -182,6 +178,7 @@ export function MonitorDashboard({
   const runs = useCapability<MonitorPanelRun | null>("ssh.monitor.panels.run", { id: current?.id ?? "" }, { enabled: Boolean(current && visible) });
   const run = runs.data?.revision === current?.revision ? runs.data : null;
   const [edit, setEdit] = useState<MonitorPanel | "new">();
+  const cancelRemove = useRef<HTMLButtonElement>(null);
   const [remove, setRemove] = useState<MonitorPanel>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -400,13 +397,15 @@ export function MonitorDashboard({
         <Dialog
           open
           title="删除监控面板"
+          initialFocusRef={cancelRemove}
+          busy={busy}
           error={error}
           onClose={() => {
             if (!busy) setRemove(undefined);
           }}
           actions={
             <>
-              <Button disabled={busy} onClick={() => setRemove(undefined)}>
+              <Button ref={cancelRemove} disabled={busy} onClick={() => setRemove(undefined)}>
                 取消
               </Button>
               <Button

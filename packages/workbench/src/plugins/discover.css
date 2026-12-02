@@ -1,6 +1,19 @@
 @layer shell {
   .hu-discover {
+    block-size: min(44rem, 68dvh);
+  }
+
+  .hu-discover-list,
+  .hu-discover-detail {
+    flex: 1;
+    min-block-size: 0;
+    overflow: auto;
+    padding: var(--space-3);
+  }
+
+  .hu-discover-list {
     display: grid;
+    align-content: start;
     gap: var(--space-3);
     min-inline-size: 0;
   }

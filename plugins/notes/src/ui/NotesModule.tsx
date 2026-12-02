@@ -19,7 +19,8 @@ import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
 import { NoteExplorer, type NoteRef, type Section } from "./NoteExplorer.js";
 import { docNameOf } from "./comments/commentAdapter.js";
 import { NoteInspector, type InspectorTab } from "./NoteInspector.js";
-import { ArchiveTypeView, ArchivesHome } from "./archives/ArchivesViews.js";
+import { ArchivesHome } from "./archives/ArchivesViews.js";
+import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
 import { ArchiveRecordView } from "./archives/ArchiveRecordView.js";
 import { ArchivesSidebar } from "./archives/ArchivesSidebar.js";
 import { archiveFolderRoute, archiveNoteRoute, archiveOfFile, folderName } from "./archives/route.js";
@@ -769,36 +770,50 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             {archiveTab ? (
               archiveTab.kind === "archives-home" ? (
                 <ArchivesHome onOpenType={openArchiveType} />
-              ) : archiveTab.kind === "archive-type" ? (
-                <ArchiveTypeView key={tabKey(archiveTab)} path={`Archives/${archiveTab.type}/`} onOpenArchive={openArchive} onOpenHome={openArchivesHome} />
               ) : (
-                <>
-                  <div className="notes-archive-crumb-bar">
-                    <Folder size={13} aria-hidden />
-                    <button type="button" data-testid="archive-open-markdown" onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}>
-                      {a.openAsMarkdown}
-                    </button>
-                  </div>
-                  <ArchiveRecordView
-                    key={tabKey(archiveTab)}
-                    indexPath={tabFilePath(archiveTab) ?? ""}
-                    path={`Archives/${archiveTab.type}/${archiveTab.name}/`}
-                    onOpenType={openArchiveType}
-                    onOpenFile={openTarget}
-                    onOpenFolder={(p) => {
-                      // 改名 / 移动：记录标签随之替换（旧名字的标签不留）；档案里的子文件夹仍按文件夹打开
-                      const next = archiveRecordTab(vaultRef.current, p);
-                      if (next && tabKey(next) !== tabKey(archiveTab)) {
-                        dispatch({ type: "close", key: tabKey(archiveTab) });
-                        openArchive(p);
-                      } else openTarget(p);
-                    }}
-                    onGone={() => {
-                      dispatch({ type: "close", key: tabKey(archiveTab) });
-                      openArchiveType(`Archives/${archiveTab.type}/`);
-                    }}
-                  />
-                </>
+                <ArchiveBrowser
+                  key={`archive-browser:${archiveTab.type}`}
+                  typePath={`Archives/${archiveTab.type}/`}
+                  activePath={archiveTab.kind === "archive-record" ? `Archives/${archiveTab.type}/${archiveTab.name}/` : null}
+                  onOpenArchive={openArchive}
+                  onOpenHome={openArchivesHome}
+                  onArchiveRemoved={(removed) => {
+                    const gone = archiveRecordTab(vaultRef.current, removed);
+                    if (gone) dispatch({ type: "close", key: tabKey(gone) });
+                  }}
+                  onBack={() => openArchiveType(`Archives/${archiveTab.type}/`)}
+                  record={
+                    archiveTab.kind === "archive-record" ? (
+                      <>
+                        <div className="notes-archive-crumb-bar">
+                          <Folder size={13} aria-hidden />
+                          <button type="button" data-testid="archive-open-markdown" onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}>
+                            {a.openAsMarkdown}
+                          </button>
+                        </div>
+                        <ArchiveRecordView
+                          key={tabKey(archiveTab)}
+                          indexPath={tabFilePath(archiveTab) ?? ""}
+                          path={`Archives/${archiveTab.type}/${archiveTab.name}/`}
+                          onOpenType={openArchiveType}
+                          onOpenFile={openTarget}
+                          onOpenFolder={(p) => {
+                            // 改名 / 移动：记录标签随之替换（旧名字的标签不留）；档案里的子文件夹仍按文件夹打开
+                            const next = archiveRecordTab(vaultRef.current, p);
+                            if (next && tabKey(next) !== tabKey(archiveTab)) {
+                              dispatch({ type: "close", key: tabKey(archiveTab) });
+                              openArchive(p);
+                            } else openTarget(p);
+                          }}
+                          onGone={() => {
+                            dispatch({ type: "close", key: tabKey(archiveTab) });
+                            openArchiveType(`Archives/${archiveTab.type}/`);
+                          }}
+                        />
+                      </>
+                    ) : null
+                  }
+                />
               )
             ) : selectedFile?.file ? (
               <>

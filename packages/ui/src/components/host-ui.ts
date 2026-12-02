@@ -1,4 +1,8 @@
+import { createContext } from "react";
 import { z } from "zod";
+
+/** Nested modals can join the top layer once their containing dialog is open. */
+export const NativeDialogActive = createContext(true);
 
 /** A child surface stays within the workbench or its nearest open dialog. */
 export function overlayContainer(workbench: HTMLElement, invoker: HTMLElement): HTMLElement | null {

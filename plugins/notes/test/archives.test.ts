@@ -261,10 +261,32 @@ describe("移动、改名与删除（AR-07 / AR-08 / AR-12 / AR-18）", () => {
     const archive = await svc.create({ type: "通讯录", name: "张三", body: "正文\n" });
     put("Archives/通讯录/张三/资料.md", "# 资料\n");
     await rebuild();
-    expect(await svc.delete(archive.path, { owner: "fixture" })).toMatchObject({ status: "removed", disposition: "trash" });
+    await expect(svc.delete(archive.path, { owner: "fixture", expectedVersion: archive.deletionRevision! })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(existsSync(moved)).toBe(false);
+    const current = svc.read(archive.path);
+    expect(await svc.delete(archive.path, { owner: "fixture", expectedVersion: current.deletionRevision! })).toMatchObject({ status: "removed", disposition: "trash" });
     expect(existsSync(path.join(root, "Archives/通讯录/张三"))).toBe(false);
     expect(rd(moved, "Archives/通讯录/张三/index.md")).toBe("正文\n");
     expect(rd(moved, "Archives/通讯录/张三/资料.md")).toBe("# 资料\n");
+  });
+  test("没有 index.md 的同名空档案也不能替代已确认的目录", async () => {
+    const { svc, root, moved } = await setup();
+    const original = "Archives/通讯录/张三";
+    mkdirSync(path.join(root, original), { recursive: true });
+    const [shown] = svc.list({ type: "通讯录" });
+    expect(shown?.noteId).toBeNull();
+    renameSync(path.join(root, original), path.join(root, "Archives/通讯录/原档案"));
+    mkdirSync(path.join(root, original));
+    await expect(svc.delete(shown!.path, { owner: "fixture", expectedVersion: shown!.deletionRevision! })).rejects.toMatchObject({ code: "VERSION_CONFLICT", message: expect.stringContaining("重新确认") });
+    expect(existsSync(path.join(root, original))).toBe(true);
+    expect(existsSync(path.join(root, "Archives/通讯录/原档案"))).toBe(true);
+    expect(existsSync(moved)).toBe(false);
+  });
+  test("含有受保护子目录的档案仍可查看，但不能移到回收站", async () => {
+    const { svc, root } = await setup({ "Archives/通讯录/张三/index.md": "资料" });
+    mkdirSync(path.join(root, "Archives/通讯录/张三/.git"));
+    expect(svc.list({ type: "通讯录" })).toMatchObject([{ deletionRevision: null }]);
+    expect(svc.read("Archives/通讯录/张三")).toMatchObject({ body: "资料", deletionRevision: null });
   });
   test("删除类型：整个类型文件夹进回收站", async () => {
     const { svc, root } = await setup({ "Archives/通讯录/index.md": "" });

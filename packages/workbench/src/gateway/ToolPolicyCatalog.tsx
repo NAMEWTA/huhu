@@ -53,28 +53,54 @@ function status(row: ToolRow, selected: boolean, published: boolean) {
 }
 
 function Filter({ label, options, value, onChange }: { label: string; options: Choice[]; value: readonly string[]; onChange(value: string[]): void }) {
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = () => setDraft(null);
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <Button icon={FilterIcon} disabled={!options.length}>
-          {label}
-          <ChevronDown size={13} aria-hidden />
-        </Button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content className="hu-tool-popover" sideOffset={4} align="start" aria-label={`按${label}筛选`}>
-          <fieldset>
-            <legend>{label}</legend>
-            {options.map(({ id, label }) => (
-              <label className="hu-tool-filter-choice" key={id}>
-                <input type="checkbox" checked={value.includes(id)} onChange={(event) => onChange(event.currentTarget.checked ? [...value, id] : value.filter((entry) => entry !== id))} />
-                {label}
-              </label>
-            ))}
-          </fieldset>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <>
+      <Button ref={trigger} icon={FilterIcon} disabled={!options.length} onClick={() => setDraft([...value])}>
+        {label}
+        <ChevronDown size={13} aria-hidden />
+      </Button>
+      <Dialog
+        open={draft !== null}
+        title={`按${label}筛选`}
+        dismissOnBackdrop
+        onClose={close}
+        returnFocusRef={trigger}
+        actions={
+          <>
+            <Button onClick={close}>取消</Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (draft) onChange(draft);
+                close();
+              }}
+            >
+              应用
+            </Button>
+          </>
+        }
+      >
+        <fieldset className="hu-tool-filter-options">
+          <legend>{label}</legend>
+          {options.map(({ id, label }) => (
+            <label className="hu-tool-filter-choice" key={id}>
+              <input
+                type="checkbox"
+                checked={draft?.includes(id) ?? false}
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked;
+                  setDraft((current) => current && (checked ? [...current, id] : current.filter((entry) => entry !== id)));
+                }}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      </Dialog>
+    </>
   );
 }
 

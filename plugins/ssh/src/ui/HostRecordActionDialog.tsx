@@ -26,6 +26,7 @@ export function HostRecordActionDialog({
   const engine = useEngine();
   const formId = useId();
   const working = useRef(false);
+  const cancelRemove = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(`${host.name} 副本`);
@@ -64,12 +65,14 @@ export function HostRecordActionDialog({
     <Dialog
       open
       title={copying ? "复制主机" : blocked ? "此主机仍被引用" : "删除主机"}
+      {...(!copying && { initialFocusRef: cancelRemove })}
+      busy={busy}
       testId={copying ? "ssh-host-copy-dialog" : "ssh-host-remove-dialog"}
       onClose={close}
       error={error}
       actions={
         <>
-          <Button autoFocus={!copying} disabled={busy} onClick={close}>
+          <Button ref={!copying ? cancelRemove : null} disabled={busy} onClick={close}>
             {blocked ? "关闭" : t.cancel}
           </Button>
           {copying ? (

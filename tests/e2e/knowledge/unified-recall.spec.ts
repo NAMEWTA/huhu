@@ -94,8 +94,85 @@ test("M04 知识库保存记忆并在审核队列拒绝候选", async () => {
       .first()
       .click();
     await memory.getByRole("row").filter({ hasText: "独立待审核条目" }).dblclick();
+    // MO08：候选详情在列表右侧分栏显示（MasterDetailPane），旧的覆盖式抽屉已删除
+    await expect(memory.getByTestId("knowledge-memory-pane")).toHaveAttribute("data-layout", "split");
+    await expect(memory.getByLabel("候选详情")).toBeVisible();
+    await expect(memory.locator(".notes-kn-drawer, aside")).toHaveCount(0);
     await memory.getByRole("button", { name: "拒绝", exact: true }).click();
     await expect(memory.getByText("没有待审核记忆")).toBeVisible();
+  } finally {
+    await desktop.close();
+  }
+});
+
+test("MO08 记忆详情：窄屏推入与返回原行；范围筛选在居中对话框里编辑，只有「应用」才生效", async () => {
+  const desktop = await openApp();
+  const { page } = desktop;
+  try {
+    await engineReady(page);
+    await call<KnowledgeCapabilityOutput<"memory.propose">>(page, "memory.propose", { statement: "窄屏候选甲", type: "fact", scope: {} });
+    await call<KnowledgeCapabilityOutput<"memory.propose">>(page, "memory.propose", { statement: "窄屏候选乙", type: "fact", scope: {} });
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    const memory = page.getByTestId("knowledge-memory");
+    await memory
+      .getByText(/审核队列/)
+      .filter({ visible: true })
+      .first()
+      .click();
+    const pane = memory.getByTestId("knowledge-memory-pane");
+    await expect(pane).toHaveAttribute("data-layout", "split");
+    await expect(pane).toContainText("选择一条候选查看详情");
+
+    // 窄屏：详情推入，返回按钮代替关闭按钮，返回后焦点回到原来那一行
+    await page.setViewportSize({ width: 560, height: 800 });
+    await expect(pane).toHaveAttribute("data-layout", "stack");
+    const row = memory.getByRole("row").filter({ hasText: "窄屏候选乙" });
+    await row.focus();
+    await row.dblclick();
+    await expect(pane).toHaveAttribute("data-detail", "open");
+    await expect(memory.getByLabel("候选详情")).toBeVisible();
+    await expect(memory.getByRole("button", { name: "关闭详情" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(pane).toHaveAttribute("data-detail", "closed");
+    await expect(row).toBeFocused();
+    await row.dblclick();
+    await page.getByTestId("knowledge-memory-pane-back").click();
+    await expect(pane).toHaveAttribute("data-detail", "closed");
+    await expect(row).toBeFocused();
+
+    // 宽窄切换保持当前选中，焦点不落到页面
+    await row.dblclick();
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect(pane).toHaveAttribute("data-layout", "split");
+    await expect(memory.getByLabel("候选详情")).toContainText("窄屏候选乙");
+    await expect(memory.getByRole("button", { name: "关闭详情" })).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+
+    // 记忆页的「范围」筛选：居中对话框，取消不生效，「应用」才生效
+    await memory.getByText("记忆", { exact: true }).first().click();
+    const scope = memory.getByRole("button", { name: "范围", exact: true });
+    await scope.click();
+    const dialog = page.getByRole("dialog", { name: "筛选：范围" });
+    const box = (await dialog.boundingBox())!;
+    const view = page.viewportSize()!;
+    expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
+    await dialog.getByLabel("项目").fill("不存在的项目");
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(scope).not.toHaveAttribute("data-active", /.*/);
+    await scope.click();
+    await expect(dialog.getByLabel("项目")).toHaveValue("");
+    await dialog.getByLabel("项目").fill("不存在的项目");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(scope).not.toHaveAttribute("data-active", /.*/);
+    await scope.click();
+    await dialog.getByLabel("项目").fill("不存在的项目");
+    await dialog.getByRole("button", { name: "应用" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(scope).toHaveAttribute("data-active", "true");
+    await expect(memory.getByText("没有匹配的记忆")).toBeVisible();
   } finally {
     await desktop.close();
   }

@@ -156,3 +156,19 @@ test("unopened Space hides its empty placeholder while keeping restored panes vi
   expect(hasPane({ kind: "leaf", id: "restored", sessionId: null, unbound: true })).toBe(true);
   expect(hasPane(original)).toBe(true);
 });
+
+test("HomeCLI 标签切换保留缓存分栏的唯一终端、输入与选区", async () => {
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={original} cached={[sibling]} active={original.id} />));
+  const terminal = input();
+  terminal.value = "keep selection";
+  terminal.setSelectionRange(1, 5);
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={sibling} cached={[original]} active={sibling.id} />));
+  expect(input()).toBe(terminal);
+  expect(terminal.dataset["interactive"]).toBe("false");
+  expect(outer.querySelectorAll('textarea[data-interactive="true"]')).toHaveLength(1);
+  expect(terminal.closest(".hu-crossfade")).toBeNull();
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={original} cached={[sibling]} active={original.id} />));
+  expect(input()).toBe(terminal);
+  expect(terminal.value).toBe("keep selection");
+  expect([terminal.selectionStart, terminal.selectionEnd]).toEqual([1, 5]);
+});

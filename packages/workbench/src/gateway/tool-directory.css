@@ -1,5 +1,5 @@
 @layer shell {
-  .hu-tool-directory-section:not([hidden]) {
+  .hu-tool-directory-section {
     display: grid;
     gap: var(--space-3);
     min-inline-size: 0;
@@ -70,14 +70,14 @@
     white-space: normal;
   }
 
-  .hu-tool-popover fieldset {
+  .hu-tool-filter-options {
     min-inline-size: 0;
     margin: 0;
     padding: 0;
     border: 0;
   }
 
-  .hu-tool-popover legend {
+  .hu-tool-filter-options legend {
     margin-block-end: var(--space-2);
     color: var(--muted);
     font-size: var(--fs-meta);

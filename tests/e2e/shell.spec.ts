@@ -1022,6 +1022,13 @@ test("保险箱：本机 Web 邀请加入后可初始化、锁定并解锁", asy
     await expect(share.getByRole("combobox", { name: "分享范围" })).toHaveValue("local");
     await share.getByRole("button", { name: "启动分享" }).click();
     await share.getByRole("button", { name: "创建邀请" }).click();
+    const createInvitation = page.getByRole("dialog", { name: "创建 Web 邀请" });
+    await expect(createInvitation.getByRole("button", { name: "取消" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(createInvitation).toBeHidden();
+    await expect(share.getByTestId("web-invitation-row")).toHaveCount(0);
+    await share.getByRole("button", { name: "创建邀请" }).click();
+    await createInvitation.getByRole("button", { name: "创建邀请" }).click();
     const invitation = page.getByRole("dialog", { name: "Web 邀请链接" });
     const link = await invitation.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
     await invitation.getByRole("button", { name: "完成" }).click();
@@ -1198,6 +1205,37 @@ test("设置与通知：切换主题立即生效并持久化，重启后仍保�
     await page.getByTestId("bell").click();
     await expect(page.getByTestId("notification-panel")).toBeVisible();
     await expect(page.getByText("没有通知")).toBeVisible();
+  } finally {
+    await app.close().catch(() => undefined);
+    rmTree(vault);
+  }
+});
+
+test("mo10 设置换页保留草稿，工作台和通知抽屉互斥", async () => {
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  const app = await launch(vault);
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByRole("button", { name: "设置", exact: true }).first().click();
+    await page.getByTestId("settings-nav-data").click();
+    const settings = page.getByTestId("settings-module");
+    await settings.getByRole("tab", { name: "导出与迁移" }).click();
+    const pathDraft = settings.getByTestId("storage-export-path");
+    await pathDraft.fill("/tmp/unsaved-huhu.zip");
+    await page.getByTestId("settings-nav-appearance").click();
+    await expect(page.getByTestId("theme-vercel")).toBeVisible();
+    await page.getByTestId("settings-nav-data").click();
+    await expect(pathDraft).toHaveValue("/tmp/unsaved-huhu.zip");
+
+    const activeDrawer = page.locator("dialog.hu-slide-drawer[open]");
+    await page.getByTestId("workbench-nav-button").click();
+    await expect(activeDrawer).toHaveAttribute("data-testid", "workbench-drawer");
+    await page.getByTestId("bell").evaluate((button: HTMLButtonElement) => button.click());
+    await expect(activeDrawer).toHaveCount(1);
+    await expect(activeDrawer).toHaveAttribute("data-testid", "notification-panel");
+    await page.keyboard.press("Escape");
+    await expect(activeDrawer).toHaveCount(0);
   } finally {
     await app.close().catch(() => undefined);
     rmTree(vault);

@@ -1,7 +1,7 @@
-import { Button, Segmented } from "@huhu/ui";
+import { Button, CrossfadeSwitch, Segmented } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
 import { RefreshCw, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDocumentSession } from "../documents/useDocumentSession.js";
 import { useFlushedMode } from "../documents/useFlushedMode.js";
 import { FileToolbar } from "./FileChrome.js";
@@ -33,8 +33,24 @@ export function HtmlView({ path }: { path: string }) {
       testId="html-mode"
     />
   );
-  if (mode === "source") return <TextFileView path={path} language="text" toolbarLead={toggle} />;
-  return <HtmlPreviewPane path={path} toggle={toggle} version={snap.baseVersion} unsaved={snap.hasUnsaved} loaded={snap.loaded} />;
+  const root = useRef<HTMLDivElement>(null);
+  const shown = useRef(mode);
+  // The mode button the user pressed leaves with its pane (inert at once), so focus moves to the same button in the incoming pane.
+  useLayoutEffect(() => {
+    if (shown.current === mode) return;
+    shown.current = mode;
+    const active = document.activeElement;
+    if (active && active !== document.body && !active.closest("[inert]")) return;
+    const targets = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-testid="html-mode"] [role="tab"][aria-selected="true"]') ?? []).filter((element) => !element.closest("[inert]"));
+    targets.at(-1)?.focus({ preventScroll: true });
+  }, [mode]);
+  // Both views are siblings of one surface: they cross-fade, and only the active one is mounted. The document session lives here, so unsaved edits survive the switch.
+  const pane = mode === "source" ? <TextFileView path={path} language="text" toolbarLead={toggle} /> : <HtmlPreviewPane path={path} toggle={toggle} version={snap.baseVersion} unsaved={snap.hasUnsaved} loaded={snap.loaded} />;
+  return (
+    <div ref={root} className="notes-viewer-switch">
+      <CrossfadeSwitch className="notes-viewer-switch" activeKey={mode} panes={[{ key: mode, node: pane }]} />
+    </div>
+  );
 }
 
 function HtmlPreviewPane({ path, toggle, version, unsaved, loaded }: { path: string; toggle: React.ReactNode; version: string; unsaved: boolean; loaded: boolean }) {

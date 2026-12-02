@@ -415,13 +415,32 @@
     border-bottom: 1px solid var(--line);
     flex-shrink: 0;
   }
+  .notes-inspector-switch {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  .notes-viewer-switch {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
   .notes-inspector-scroll {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     overflow: auto;
     padding: 17px;
   }
   @container notes-inspector (max-height: 18rem) {
+    .notes-inspector-switch {
+      flex: none;
+    }
+    .notes-inspector-switch > .notes-inspector-pane {
+      flex: none;
+      overflow: visible;
+    }
     .notes-inspector-scroll {
       /* 高度不足时整栏滚动，让批注列表和输入框跟随内容撑开。 */
       flex: none;
@@ -1154,6 +1173,59 @@
     justify-content: space-between;
     gap: 12px;
   }
+  .notes-archive-pane .notes-archive-master {
+    background: var(--bg);
+  }
+  .notes-archive-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  .notes-archive-swipe {
+    background: var(--panel);
+  }
+  .notes-archive-rows {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .notes-archive-swipe + .notes-archive-swipe {
+    border-block-start: 1px solid var(--line);
+  }
+  .notes-archive-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--space-3);
+    inline-size: 100%;
+    padding: var(--space-3) var(--space-4);
+    text-align: start;
+    background: transparent;
+    border: 0;
+    color: inherit;
+  }
+  .notes-archive-row:hover,
+  .notes-archive-row[aria-current="true"] {
+    background: var(--muted-bg);
+  }
+  .notes-archive-row-name,
+  .notes-archive-row-fields {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .notes-archive-row-fields {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    font-size: var(--fs-meta);
+  }
   .notes-archive-cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -1211,7 +1283,7 @@
   }
   .notes-archive-field-row {
     display: grid;
-    grid-template-columns: 1fr 110px auto auto auto;
+    grid-template-columns: minmax(0, 1fr) 110px auto auto;
     gap: 6px;
     align-items: center;
   }
@@ -1628,20 +1700,24 @@
     min-inline-size: 0;
   }
 
-  .notes-kn-split[data-detail] .notes-kn-toolbar-end {
-    order: 1;
-  }
-
-  .notes-kn-split[data-detail] .notes-kn-filters {
-    order: 2;
-    flex-basis: 100%;
-  }
-
   .notes-kn-list > .notes-kn-toolbar,
   .notes-kn-wiki-summary {
     padding: var(--space-2) var(--space-4);
     border-block-end: 1px solid var(--line);
     flex: none;
+  }
+
+  .notes-kn-results {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  .notes-kn-results > .notes-kn-results-pane {
+    flex-direction: column;
+    gap: var(--space-3);
+    overflow: visible;
+    background: transparent;
   }
 
   .notes-kn-search-input {
@@ -1697,22 +1773,10 @@
     margin: 0;
   }
 
-  .notes-kn-split {
-    flex: 1 1 0%;
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    min-block-size: 0;
-  }
-
-  .notes-kn-split[data-detail] {
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, 39%);
-  }
-
   .notes-kn-list,
-  .notes-kn-drawer {
+  .notes-kn-detail {
     display: flex;
+    flex: 1 1 0%;
     flex-direction: column;
     min-inline-size: 0;
     min-block-size: 0;
@@ -1720,6 +1784,11 @@
 
   .notes-kn-list {
     overflow: auto;
+  }
+
+  /* 列表与详情由 MasterDetailPane 分栏或推入；列表栏沿用知识库的页面底色。 */
+  .notes-kn-pane .notes-kn-master {
+    background: var(--bg);
   }
 
   .notes-kn-list > .hu-data-table-root {
@@ -1752,10 +1821,13 @@
     overflow: hidden;
   }
 
-  .notes-kn-drawer {
-    border-inline-start: 1px solid var(--line);
-    background: var(--bg);
+  .notes-kn-detail {
     overflow: auto;
+  }
+
+  .notes-kn-detail[data-detail-focus],
+  .notes-archive-view[data-detail-focus] {
+    outline: none;
   }
 
   .notes-kn-detail-head {
@@ -1775,12 +1847,12 @@
     inset: var(--space-2) var(--space-2) auto auto;
   }
 
-  .notes-kn-drawer-body {
+  .notes-kn-detail-body {
     padding: var(--space-4);
     flex: 1 0 auto;
   }
 
-  .notes-kn-drawer-footer {
+  .notes-kn-detail-footer {
     position: sticky;
     inset-block-end: 0;
     display: flex;
@@ -2219,20 +2291,6 @@
   }
 
   @container knowledge-workspace (width < 43rem) {
-    .notes-kn-split[data-detail] {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .notes-kn-list[data-covered] {
-      visibility: hidden;
-    }
-
-    .notes-kn-drawer {
-      position: absolute;
-      inset: 0;
-      border-inline-start: 0;
-    }
-
     .notes-kn-wiki-layout {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr);

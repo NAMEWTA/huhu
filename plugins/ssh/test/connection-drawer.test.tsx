@@ -130,8 +130,8 @@ const choose = (drawer: Element, label: string) =>
 test("连接抽屉顶部按确认原型依次是文件、隧道、监控、传输四个页签", async () => {
   const drawer = await render();
   expect(tabs(drawer).map(tabName)).toEqual(["文件", "隧道", "监控", "传输"]);
-  expect(drawer.querySelector("[data-panel='monitor']")?.hasAttribute("hidden")).toBe(true);
-  expect(drawer.querySelector("[data-panel='transfers']")?.hasAttribute("hidden")).toBe(true);
+  expect(drawer.querySelector("[data-panel='monitor']")).toBeNull();
+  expect(drawer.querySelector("[data-panel='transfers']")).toBeNull();
 });
 
 test("文件页签把活动终端和目录跟随交给附属文件面板，使「终端与目录跟随」在已连接抽屉可用", async () => {
@@ -257,4 +257,20 @@ test("主动取消连接显示「已取消」而不是连接失败；真正的�
   expect(connectionCancelled({ state: "failed", message: "SSH 连接已取消", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(true);
   expect(connectionCancelled({ state: "failed", message: "认证失败", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(false);
   expect(connectionCancelled({ state: "connected", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(false);
+});
+
+test("右侧面板切换只淡化工具区域，终端保留原输入 DOM 和选区", async () => {
+  const drawer = await render();
+  const terminal = container.querySelector<HTMLInputElement>("[data-testid='terminal-test-input']")!;
+  terminal.value = "输入保留";
+  terminal.setSelectionRange(1, 3);
+  const count = container.querySelectorAll("[data-testid='terminal-stub']").length;
+  await choose(drawer, "隧道");
+  await choose(drawer, "监控");
+  await choose(drawer, "文件");
+  expect(container.querySelector("[data-testid='terminal-test-input']")).toBe(terminal);
+  expect(container.querySelectorAll("[data-testid='terminal-stub']")).toHaveLength(count);
+  expect(terminal.closest(".hu-crossfade")).toBeNull();
+  expect(terminal.value).toBe("输入保留");
+  expect([terminal.selectionStart, terminal.selectionEnd]).toEqual([1, 3]);
 });

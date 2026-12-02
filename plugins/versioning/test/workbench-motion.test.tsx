@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { MotionProvider } from "@huhu/ui";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { VersioningModule } from "../src/ui/VersioningModule.js";
+import { GitAuthPanel } from "../src/ui/sync/GitAuthPanel.js";
+import { ConflictView } from "../src/ui/conflicts/ConflictView.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+const data = vi.hoisted(() => new Map<string, unknown>());
+const call = vi.hoisted(() => vi.fn(async (_capability: string, _input: unknown): Promise<unknown> => ({ ok: true })));
+const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const CapabilityError = vi.hoisted(
+  () =>
+    class extends Error {
+      constructor(
+        readonly code: string,
+        message: string,
+      ) {
+        super(message);
+      }
+    },
+);
+vi.mock("@huhu/workbench", () => ({
+  CapabilityError,
+  useEngine: () => ({ vaultId: "fixture", call }),
+  useQueryClient: () => ({ invalidateQueries }),
+  useCapability: (name: string, input?: { path?: string }) => ({ data: data.get(`${name}:${input?.path}`) ?? data.get(name), refetch: async () => undefined }),
+}));
+
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  data.clear();
+  call.mockReset();
+  call.mockResolvedValue({ ok: true });
+  invalidateQueries.mockReset();
+  invalidateQueries.mockResolvedValue(undefined);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+const click = (id: string) =>
+  act(() => {
+    container.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!.click();
+  });
+const mount = () =>
+  act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <VersioningModule section="" onSection={() => {}} />
+      </MotionProvider>,
+    ),
+  );
+const unit = { path: "draft.md", kind: "blocks", blocks: 1 };
+const button = (label: string, within: ParentNode = container) => [...within.querySelectorAll("button")].find((item) => item.textContent?.trim() === label)!;
+const clickButton = (element: HTMLButtonElement) => act(async () => element.click());
+const dialog = () => container.querySelector<HTMLDialogElement>("dialog[open]")!;
+const render = (node: ReactNode) => act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
+
+test("版本历史与 Git、同步切换即时落位，历史草稿和冲突手工编辑保持同一节点", async () => {
+  data.set("sync.get", { remote: "fixture" });
+  data.set("sync.status", { name: "conflict", detail: "draft.md" });
+  data.set("conflicts.list", { conflict: { id: "conflict", files: [unit] } });
+  data.set("conflicts.read", { path: "draft.md", kind: "blocks", segments: [{ kind: "conflict", index: 0, base: "基线", ours: "本地", theirs: "远端" }] });
+  await mount();
+  const historyDraft = container.querySelector<HTMLInputElement>('[aria-label="版本名称"]')!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(historyDraft, "待保存检查点");
+    historyDraft.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("versioning-nav-sync");
+  await click("sync-resolve");
+  await click("block-pick-custom");
+  const conflictDraft = container.querySelector<HTMLTextAreaElement>('[data-testid="block-custom-text"]')!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(conflictDraft, "手工合并");
+    conflictDraft.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("versioning-nav-git");
+  expect(container.querySelector('[data-pane="git"][data-layer="active"]')).not.toBeNull();
+  expect(conflictDraft.closest("[data-pane]")?.hasAttribute("hidden")).toBe(true);
+  expect(container.querySelector("[data-transition]")).toBeNull();
+  await click("versioning-nav-history");
+  expect(container.querySelector('[aria-label="版本名称"]')).toBe(historyDraft);
+  expect(historyDraft.value).toBe("待保存检查点");
+  await click("versioning-nav-sync");
+  await click("sync-resolve");
+  expect(container.querySelector('[data-testid="block-custom-text"]')).toBe(conflictDraft);
+  expect(conflictDraft.value).toBe("手工合并");
+  expect(container.querySelector('[data-testid="conflict-progress"]')?.textContent).toBe("已选 1 / 1");
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("冲突选择删除文件时应用前先确认，取消保留选择且不提交", async () => {
+  data.set("sync.get", { remote: "fixture" });
+  data.set("sync.status", { name: "conflict", detail: "draft.md" });
+  data.set("conflicts.list", { conflict: { id: "conflict", files: [{ ...unit, kind: "whole", blocks: 0 }] } });
+  data.set("conflicts.read", { path: "draft.md", kind: "whole", ours: { exists: true, preview: "本地" }, theirs: { exists: false } });
+  await mount();
+  await click("versioning-nav-sync");
+  await click("sync-resolve");
+  await click("whole-pick-theirs");
+  await click("conflict-apply");
+  const dialog = container.querySelector<HTMLDialogElement>("dialog[open]")!;
+  expect(dialog.textContent).toContain("draft.md");
+  await act(() => {
+    dialog.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
+  });
+  expect(container.querySelector("dialog[open]")).toBeNull();
+  expect(container.querySelector('[data-testid="whole-pick-theirs"]')?.getAttribute("aria-checked")).toBe("true");
+  expect(call).not.toHaveBeenCalled();
+});
+
+test.each(["查询刷新", "远端切换", "写入冲突"])("Git 清除认证因%s失效，只有重新确认才可提交最新修订", async (change) => {
+  let remote = "https://git.example/first";
+  data.set("sync.auth.get", { state: "configured", revision: "rev-1" });
+  const rerender = () => render(<GitAuthPanel remote={remote} readOnly={false} />);
+  await rerender();
+  await clickButton(button("清除认证"));
+  const confirm = () => button("清除认证", dialog());
+  if (change === "写入冲突") {
+    call.mockRejectedValueOnce(new CapabilityError("VERSION_CONFLICT", "凭据已更新"));
+    await clickButton(confirm());
+    expect(call).toHaveBeenCalledExactlyOnceWith("sync.auth.configure", { remote, expectedRevision: "rev-1", credential: { action: "clear" } }, { write: true });
+  }
+  if (change === "远端切换") remote = "https://git.example/second";
+  else data.set("sync.auth.get", { state: "configured", revision: "rev-2" });
+  await rerender();
+  expect(dialog().textContent).toContain("重新确认");
+  expect(confirm().disabled).toBe(true);
+  await clickButton(confirm());
+  expect(call).toHaveBeenCalledTimes(change === "写入冲突" ? 1 : 0);
+  await clickButton(button("取消", dialog()));
+  await clickButton(button("清除认证"));
+  await clickButton(confirm());
+  expect(call).toHaveBeenLastCalledWith("sync.auth.configure", { remote, expectedRevision: change === "远端切换" ? "rev-1" : "rev-2", credential: { action: "clear" } }, { write: true });
+});
+
+test.each(["VERSION_CONFLICT", "INTERNAL"])("会话 A 的晚到 %s 不影响会话 B 的删除确认", async (code) => {
+  const useSession = (id: string) => data.set("conflicts.list", { conflict: { id, files: [{ ...unit, kind: "whole", blocks: 0 }] } });
+  useSession("A");
+  data.set("conflicts.read", { path: "draft.md", kind: "whole", ours: { exists: true, preview: "本地" }, theirs: { exists: false } });
+  let reject!: (reason: unknown) => void;
+  call.mockReturnValueOnce(new Promise<unknown>((_resolve, fail) => (reject = fail)));
+  const rerender = () => render(<ConflictView onBack={() => {}} />);
+  await rerender();
+  await click("whole-pick-theirs");
+  await click("conflict-apply");
+  await clickButton(button("删除并同步", dialog()));
+  useSession("B");
+  await rerender();
+  await act(async () => reject(new CapabilityError(code, "A 的旧错误")));
+  expect(container.querySelector('[data-testid="conflict-message"]')).toBeNull();
+  await click("whole-pick-theirs");
+  await click("conflict-apply");
+  expect(button("删除并同步", dialog()).disabled).toBe(false);
+  await clickButton(button("删除并同步", dialog()));
+  expect(call.mock.calls.map(([, input]) => input)).toEqual([
+    { sessionId: "A", resolutions: [{ path: "draft.md", whole: "delete" }] },
+    { sessionId: "B", resolutions: [{ path: "draft.md", whole: "delete" }] },
+  ]);
+});
+
+test.each(["resolve", "cancel"] as const)("会话 A 的 %s 写入成功后，迟到的刷新回执保留 B 的文件与决策", async (action) => {
+  const files = [{ path: "whole.txt", kind: "whole", blocks: 0 }, unit];
+  data.set("conflicts.list", { conflict: { id: "A", files: [unit] } });
+  data.set("conflicts.read:draft.md", { kind: "blocks", segments: [{ kind: "conflict", index: 0, base: "基线", ours: "本地", theirs: "远端" }] });
+  data.set("conflicts.read:whole.txt", { kind: "whole", ours: { exists: true, preview: "本地" }, theirs: { exists: true, preview: "远端" } });
+  let finishRefresh!: () => void;
+  invalidateQueries.mockReturnValueOnce(new Promise<void>((resolve) => (finishRefresh = resolve)));
+  const rerender = () => render(<ConflictView onBack={() => {}} />);
+  await rerender();
+  if (action === "resolve") await click("block-pick-ours");
+  await click(action === "resolve" ? "conflict-apply" : "conflict-cancel");
+  expect(call.mock.calls[0]?.[0]).toBe(`conflicts.${action}`);
+  expect(invalidateQueries).toHaveBeenCalledOnce();
+
+  data.set("conflicts.list", { conflict: { id: "B", files } });
+  await rerender();
+  await click("whole-pick-theirs");
+  await clickButton(button("draft.md"));
+  await click("block-pick-both");
+  expect(button("draft.md").getAttribute("aria-current")).toBe("true");
+  await act(() => finishRefresh());
+  expect(button("draft.md").getAttribute("aria-current")).toBe("true");
+  expect(container.querySelector('[data-testid="block-pick-both"]')?.getAttribute("aria-checked")).toBe("true");
+  expect(container.querySelector('[data-testid="conflict-progress"]')?.textContent).toBe("已选 2 / 2");
+  await clickButton(button("whole.txt"));
+  expect(container.querySelector('[data-testid="whole-pick-theirs"]')?.getAttribute("aria-checked")).toBe("true");
+});

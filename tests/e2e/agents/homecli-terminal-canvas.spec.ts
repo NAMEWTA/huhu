@@ -3,11 +3,11 @@ import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspac
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
-async function createTwoTabs(page: Page) {
+async function createTabs(page: Page, total = 2) {
   await engineReady(page);
   await page.getByRole("button", { name: "homecli", exact: true }).first().click();
   const strip = page.getByTestId("homecli-workspace-tabstrip");
-  for (let count = 1; count <= 2; count++) {
+  for (let count = 1; count <= total; count++) {
     await strip.getByRole("button", { name: "新终端" }).click();
     await page.getByTestId("launch-shell").click();
     await expect(strip.getByRole("tab")).toHaveCount(count);
@@ -28,7 +28,7 @@ async function center(item: Locator) {
 test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次", async () => {
   const { page, close } = await openApp();
   try {
-    const { tabs, read } = await createTwoTabs(page);
+    const { tabs, read } = await createTabs(page);
     const before = await read();
     const pane = page.getByTestId("workspace-pane");
     const begin = async () => {
@@ -62,7 +62,7 @@ test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次
 test("#19 08 批量关闭只弹一次，安全焦点和取消返回后可收起视图", async () => {
   const { page, close } = await openApp();
   try {
-    const { strip, tabs, spaceId, read } = await createTwoTabs(page);
+    const { strip, tabs, spaceId, read } = await createTabs(page);
     const sessions = () => call<{ id: string; terminalId: string; state: string }[]>(page, "homecli.sessions.list", { spaceId });
     const original = await sessions();
     expect(original).toHaveLength(2);
@@ -93,6 +93,33 @@ test("#19 08 批量关闭只弹一次，安全焦点和取消返回后可收起�
     await expect(tabs).toHaveCount(0);
     expect(await sessions()).toEqual(original);
     expect((await read()).version).toBe(before.version + 1);
+  } finally {
+    await close();
+  }
+});
+
+test("mo10 HomeCLI 四个终端标签切回时保持原实例与会话", async () => {
+  const { page, close } = await openApp();
+  try {
+    const { tabs, spaceId } = await createTabs(page, 4);
+    const sessions = () => call<{ id: string; terminalId: string }[]>(page, "homecli.sessions.list", { spaceId });
+    const before = await sessions();
+    const activeTerminal = page.getByTestId("workspace-pane").getByTestId("terminal-view");
+    await tabs.first().click();
+    const original = await activeTerminal.elementHandle();
+    expect(original).toBeTruthy();
+    for (const tab of (await tabs.all()).slice(1)) {
+      await tab.click();
+      await expect(activeTerminal).toHaveCount(1);
+    }
+    await page.getByTestId("bell").click();
+    await expect(page.getByTestId("notification-panel")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await tabs.first().click();
+    await expect(activeTerminal).toBeVisible();
+    expect(await activeTerminal.evaluate((node, previous) => node === previous, original)).toBe(true);
+    expect(await activeTerminal.evaluate((node) => Boolean(node.closest('[data-layer="leaving"]')))).toBe(false);
+    expect((await sessions()).map(({ id, terminalId }) => [id, terminalId])).toEqual(before.map(({ id, terminalId }) => [id, terminalId]));
   } finally {
     await close();
   }

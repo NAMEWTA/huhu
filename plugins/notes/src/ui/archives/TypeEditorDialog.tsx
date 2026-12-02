@@ -1,11 +1,13 @@
 import type { ArchiveFieldDef, ArchiveTypeDto } from "@huhu/contracts";
-import { Button, Dialog, Field, IconButton } from "@huhu/ui";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Button, Dialog, Field, IconButton, SortableControls, SortableList } from "@huhu/ui";
+import { Plus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 import { ARCHIVE_ICONS } from "./icons.js";
 import { a } from "./i18n.js";
 
 interface Row {
+  /** 只在这个对话框里稳定识别一行（排序、删除后保持行身份）；与字段名无关。 */
+  id: string;
   /** 打开对话框时的原名（新增的行为 null）；改名通过 renames 显式声明。 */
   original: string | null;
   name: string;
@@ -26,17 +28,13 @@ export function TypeEditorDialog({
 }) {
   const [name, setName] = useState(type?.name ?? "");
   const [icon, setIcon] = useState(type?.icon ?? "folder");
-  const [rows, setRows] = useState<Row[]>((type?.fields ?? []).map((f) => ({ original: f.name, name: f.name, type: f.type })));
+  const serial = useRef(0);
+  const nextId = () => `field-${++serial.current}`;
+  const [rows, setRows] = useState<Row[]>(() => (type?.fields ?? []).map((f) => ({ id: nextId(), original: f.name, name: f.name, type: f.type })));
   const [busy, setBusy] = useState(false);
-  const patch = (i: number, p: Partial<Row>) => setRows((r) => r.map((x, k) => (k === i ? { ...x, ...p } : x)));
-  const move = (i: number, d: -1 | 1) =>
-    setRows((r) => {
-      const j = i + d;
-      if (j < 0 || j >= r.length) return r;
-      const next = [...r];
-      [next[i], next[j]] = [next[j] as Row, next[i] as Row];
-      return next;
-    });
+  const patch = (id: string, p: Partial<Row>) => setRows((r) => r.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  // 14: drag, keyboard and the up/down buttons all end here with the same proposed order.
+  const reorder = (ids: string[]) => setRows((r) => ids.flatMap((id) => r.filter((row) => row.id === id)));
   const submit = async () => {
     setBusy(true);
     try {
@@ -78,22 +76,29 @@ export function TypeEditorDialog({
           </select>
         </Field>
         <div className="notes-archive-field-rows" data-testid="archive-field-rows">
-          {rows.map((r, i) => (
-            <div key={i} className="notes-archive-field-row" data-testid="archive-field-row">
-              <input aria-label={a.fieldName} placeholder={a.fieldName} value={r.name} onChange={(e) => patch(i, { name: e.target.value })} />
-              <select aria-label={a.fieldType} value={r.type} onChange={(e) => patch(i, { type: e.target.value as Row["type"] })}>
-                {(["text", "date", "url", "number"] as const).map((t) => (
-                  <option key={t} value={t}>
-                    {a.fieldTypes[t]}
-                  </option>
-                ))}
-              </select>
-              <IconButton icon={ArrowUp} label={a.moveUp} disabled={i === 0} onClick={() => move(i, -1)} />
-              <IconButton icon={ArrowDown} label={a.moveDown} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
-              <IconButton icon={Trash2} label={a.removeField} onClick={() => setRows((x) => x.filter((_, k) => k !== i))} />
-            </div>
-          ))}
-          <Button icon={Plus} onClick={() => setRows((x) => [...x, { original: null, name: "", type: "text" }])} data-testid="archive-field-add">
+          <SortableList
+            as="div"
+            aria-label={a.fieldList}
+            items={rows}
+            getId={(row) => row.id}
+            getLabel={(row) => row.name.trim() || a.unnamedField}
+            onReorder={reorder}
+            renderItem={(r, controls) => (
+              <div className="notes-archive-field-row" data-testid="archive-field-row">
+                <input aria-label={a.fieldName} placeholder={a.fieldName} value={r.name} onChange={(e) => patch(r.id, { name: e.target.value })} />
+                <select aria-label={a.fieldType} value={r.type} onChange={(e) => patch(r.id, { type: e.target.value as Row["type"] })}>
+                  {(["text", "date", "url", "number"] as const).map((t) => (
+                    <option key={t} value={t}>
+                      {a.fieldTypes[t]}
+                    </option>
+                  ))}
+                </select>
+                <SortableControls controls={controls} label={r.name.trim() || a.unnamedField} />
+                <IconButton icon={Trash2} label={a.removeField} onClick={() => setRows((x) => x.filter((row) => row.id !== r.id))} />
+              </div>
+            )}
+          />
+          <Button icon={Plus} onClick={() => setRows((x) => [...x, { id: nextId(), original: null, name: "", type: "text" }])} data-testid="archive-field-add">
             {a.addField}
           </Button>
         </div>

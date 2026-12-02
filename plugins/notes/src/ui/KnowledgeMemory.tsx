@@ -1,5 +1,5 @@
 import { decodeKnowledgeRef, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
-import { Badge, Banner, Button, CalendarDateField, ChoiceSwitch, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, Select, buildDiffRows, type DataTableColumn } from "@huhu/ui";
+import { Badge, Banner, Button, CalendarDateField, ChoiceSwitch, DataTable, Dialog, EmptyState, Field, FormDialog, IconButton, MasterDetailPane, Select, buildDiffRows, type DataTableColumn, type MasterDetailLayout } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Brain, Check, Clock3, Cpu, Database, Filter, Layers, Pencil, Plus, Quote, Search, Trash2, X, Zap } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { ForgetMemory, ForgottenMemory, MemoryTimeline, TimeQueryField } from ".
 import { KnowledgeSkillsPanel, ProposeSkill } from "./KnowledgeSkills.js";
 import { KnowledgeCore, KnowledgeSearch } from "./KnowledgeSearch.js";
 import { KnowledgeSources } from "./KnowledgeSources.js";
-import { KnowledgeFilter, KnowledgeTabs, MemoryStateBadge, MemoryTypeBadge, memoryStatus, memoryStates, memoryTypes as types } from "./KnowledgeControls.js";
+import { DETAIL_BREAKPOINT, DETAIL_MASTER_WIDTH, KnowledgeFilter, KnowledgeTabs, MemoryStateBadge, MemoryTypeBadge, memoryStatus, memoryStates, memoryTypes as types } from "./KnowledgeControls.js";
 import { KnowledgeAgent } from "./KnowledgeAgent.js";
 
 type Result = KnowledgeCapabilityOutput<"knowledge.search">;
@@ -263,6 +263,7 @@ export function KnowledgeMemoryPanel({
   const [knownAt, setKnownAt] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<MasterDetailLayout>("split");
   const reviewing = page === "review";
   const [reviewSources, setReviewSources] = useState<readonly Source[]>([]);
   useEffect(() => {
@@ -331,11 +332,8 @@ export function KnowledgeMemoryPanel({
     setKnownAt(null);
     setCursor(undefined);
   };
-  const closeDetail = () => {
-    const invoker = listRef.current?.querySelector<HTMLElement>("tr[data-selected]");
-    select(undefined);
-    requestAnimationFrame(() => (invoker ?? listRef.current?.querySelector<HTMLElement>(".knowledge-toolbar input"))?.focus());
-  };
+  const detailOpen = !!selection && (reviewing || !showForgotten);
+  const closeDetail = () => select(undefined);
   const forgottenCount = cleanup.error ? 0 : (cleanup.data?.length ?? 0);
   return (
     <section className="notes-knowledge-memory" role="tabpanel" aria-label="记忆" data-testid="knowledge-memory">
@@ -372,213 +370,235 @@ export function KnowledgeMemoryPanel({
         ) : page === "skills" ? (
           <KnowledgeSkillsPanel writable={writable} selected={skillId} select={setSkillId} />
         ) : (
-          <div className="notes-kn-split" data-detail={(!!selection && (reviewing || !showForgotten)) || undefined}>
-            <div ref={listRef} className="notes-kn-list" data-covered={(!!selection && (reviewing || !showForgotten)) || undefined}>
-              <div className="notes-kn-toolbar">
-                {(!showForgotten || reviewing) && (
-                  <>
-                    <div className="notes-kn-search-input">
-                      <Search size={14} aria-hidden />
-                      <input
-                        className="hu-input"
-                        type="search"
-                        aria-label={reviewing ? "搜索候选" : "搜索记忆"}
-                        placeholder={reviewing ? "搜索候选…" : "搜索记忆…"}
-                        value={query}
-                        onChange={(event) => {
-                          setQuery(event.target.value);
-                          setCursor(undefined);
-                        }}
-                      />
-                    </div>
-                    <div className="notes-kn-filters">
-                      <Select aria-label="类型" value={kind} onChange={(event) => setKind(event.target.value)}>
-                        <option value="">类型</option>
-                        {Object.entries(types).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </Select>
-                      {reviewing && machines.length > 0 && (
-                        <>
-                          <Select
-                            aria-label="来源机器"
-                            value={machine}
-                            onChange={(event) => {
-                              setMachine(event.target.value);
-                              setProvider("");
-                            }}
-                          >
-                            <option value="">来源机器</option>
-                            {machines.map((name) => (
-                              <option key={name} value={name}>
-                                {name}
-                              </option>
-                            ))}
-                          </Select>
-                          <Select aria-label="Provider" value={provider} onChange={(event) => setProvider(event.target.value)}>
-                            <option value="">Provider</option>
-                            {providers.map((name) => (
-                              <option key={name} value={name}>
-                                {name}
-                              </option>
-                            ))}
-                          </Select>
-                        </>
-                      )}
-                      {!reviewing && (
-                        <>
-                          <Select aria-label="状态" value={state} onChange={(event) => setState(event.target.value)}>
-                            <option value="">状态</option>
-                            {(["active", "disputed", "superseded"] as const).map((value) => (
-                              <option key={value} value={value}>
-                                {memoryStates[value]}
-                              </option>
-                            ))}
-                          </Select>
-                          <KnowledgeFilter label="范围" icon={Filter} active={Object.keys(scope).length > 0}>
-                            {(Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
-                              <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
-                                <input
-                                  className="hu-input"
-                                  id={id + key}
-                                  value={scopeInput[key]}
-                                  onChange={(event) => {
-                                    setScope({ ...scopeInput, [key]: event.target.value });
-                                    setCursor(undefined);
-                                  }}
-                                />
-                              </Field>
-                            ))}
-                          </KnowledgeFilter>
-                          <Select aria-label="层级" value={layer} onChange={(event) => setLayer(event.target.value)}>
-                            <option value="">层级</option>
-                            <option value="core">核心 L0</option>
-                            <option value="retrievable">可检索</option>
-                          </Select>
-                          <KnowledgeFilter label="时点" icon={Clock3} active={!!(validAt || knownAt)}>
-                            <TimeQueryField
-                              label="生效时点"
-                              value={validAt}
-                              set={(value) => {
-                                setValidAt(value);
-                                setCursor(undefined);
-                              }}
-                            />
-                            <TimeQueryField
-                              label="获知时点"
-                              value={knownAt}
-                              set={(value) => {
-                                setKnownAt(value);
-                                setCursor(undefined);
-                              }}
-                            />
-                          </KnowledgeFilter>
-                        </>
-                      )}
-                    </div>
-                  </>
-                )}
-                {!reviewing && writable && (
-                  <div className="notes-kn-toolbar-end">
-                    <div className="notes-kn-switch-row">
-                      <ChoiceSwitch
-                        checked={showForgotten}
-                        label="显示已遗忘"
-                        onChange={(value) => {
-                          setShowForgotten(value);
-                          select(undefined);
-                        }}
-                      />
-                      <span>已遗忘 {forgottenCount} 条</span>
-                    </div>
-                    <Button icon={Plus} variant="primary" onClick={remember}>
-                      新建记忆
-                    </Button>
-                  </div>
-                )}
-              </div>
-              {showForgotten && !reviewing ? (
-                <ForgottenMemory selected={cleanupId} select={setCleanupId} />
-              ) : (
-                <>
-                  {results.error && <Banner tone="danger">{message(results.error)}</Banner>}
-                  {canLoad ? (
-                    <DataTable
-                      label={reviewing ? "待审核记忆" : "记忆列表"}
-                      rows={shown}
-                      columns={reviewing ? reviewColumns(sourceMap) : columns}
-                      rowKey={(row) => row.ref}
-                      selectedKey={selection ?? null}
-                      onOpen={(row) => select(row.ref)}
-                      onSelect={(row) => select(row.ref)}
-                      {...(reviewing &&
-                        writable && {
-                          selection: {
-                            keys: new Set(checked.map(({ ref }) => ref)),
-                            onChange: setReviewSelection,
-                            actions: (
-                              <div className="notes-knowledge-memory-actions">
-                                <Button onClick={() => setBatch({ action: "accept", rows: checked })}>批量接纳…</Button>
-                                <Button onClick={() => setBatch({ action: "reject", rows: checked })}>批量拒绝…</Button>
-                              </div>
-                            ),
-                          },
-                        })}
-                      loading={results.isLoading}
-                    />
-                  ) : (
-                    !results.error && (
-                      <div className="notes-kn-empty">
-                        <EmptyState
-                          icon={Brain}
-                          title={reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
-                          action={query || kind || machine || provider || state || layer || Object.keys(scope).length || validAt || knownAt ? <Button onClick={clear}>清除筛选</Button> : undefined}
+          <MasterDetailPane
+            className="notes-kn-pane"
+            masterClassName="notes-kn-master"
+            breakpoint={DETAIL_BREAKPOINT}
+            masterWidth={DETAIL_MASTER_WIDTH}
+            open={detailOpen}
+            onBack={closeDetail}
+            backLabel={reviewing ? "审核队列" : "记忆列表"}
+            resolveReturnFocus={() => listRef.current?.querySelector<HTMLElement>('tr[tabindex="0"]') ?? listRef.current?.querySelector<HTMLElement>("input")}
+            onLayoutChange={setLayout}
+            testId="knowledge-memory-pane"
+            master={
+              <div ref={listRef} className="notes-kn-list">
+                <div className="notes-kn-toolbar">
+                  {(!showForgotten || reviewing) && (
+                    <>
+                      <div className="notes-kn-search-input">
+                        <Search size={14} aria-hidden />
+                        <input
+                          className="hu-input"
+                          type="search"
+                          aria-label={reviewing ? "搜索候选" : "搜索记忆"}
+                          placeholder={reviewing ? "搜索候选…" : "搜索记忆…"}
+                          value={query}
+                          onChange={(event) => {
+                            setQuery(event.target.value);
+                            setCursor(undefined);
+                          }}
                         />
                       </div>
-                    )
+                      <div className="notes-kn-filters">
+                        <Select aria-label="类型" value={kind} onChange={(event) => setKind(event.target.value)}>
+                          <option value="">类型</option>
+                          {Object.entries(types).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </Select>
+                        {reviewing && machines.length > 0 && (
+                          <>
+                            <Select
+                              aria-label="来源机器"
+                              value={machine}
+                              onChange={(event) => {
+                                setMachine(event.target.value);
+                                setProvider("");
+                              }}
+                            >
+                              <option value="">来源机器</option>
+                              {machines.map((name) => (
+                                <option key={name} value={name}>
+                                  {name}
+                                </option>
+                              ))}
+                            </Select>
+                            <Select aria-label="Provider" value={provider} onChange={(event) => setProvider(event.target.value)}>
+                              <option value="">Provider</option>
+                              {providers.map((name) => (
+                                <option key={name} value={name}>
+                                  {name}
+                                </option>
+                              ))}
+                            </Select>
+                          </>
+                        )}
+                        {!reviewing && (
+                          <>
+                            <Select aria-label="状态" value={state} onChange={(event) => setState(event.target.value)}>
+                              <option value="">状态</option>
+                              {(["active", "disputed", "superseded"] as const).map((value) => (
+                                <option key={value} value={value}>
+                                  {memoryStates[value]}
+                                </option>
+                              ))}
+                            </Select>
+                            <KnowledgeFilter
+                              label="范围"
+                              icon={Filter}
+                              active={Object.keys(scope).length > 0}
+                              value={scopeInput}
+                              onApply={(next) => {
+                                setScope(next);
+                                setCursor(undefined);
+                              }}
+                            >
+                              {(draft, patch) =>
+                                (Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
+                                  <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
+                                    <input className="hu-input" id={id + key} value={draft[key]} onChange={(event) => patch({ [key]: event.target.value })} />
+                                  </Field>
+                                ))
+                              }
+                            </KnowledgeFilter>
+                            <Select aria-label="层级" value={layer} onChange={(event) => setLayer(event.target.value)}>
+                              <option value="">层级</option>
+                              <option value="core">核心 L0</option>
+                              <option value="retrievable">可检索</option>
+                            </Select>
+                            <KnowledgeFilter
+                              label="时点"
+                              icon={Clock3}
+                              active={!!(validAt || knownAt)}
+                              value={{ validAt, knownAt }}
+                              onApply={(next) => {
+                                setValidAt(next.validAt);
+                                setKnownAt(next.knownAt);
+                                setCursor(undefined);
+                              }}
+                            >
+                              {(draft, patch) => (
+                                <>
+                                  <TimeQueryField label="生效时点" value={draft.validAt} set={(value) => patch({ validAt: value })} />
+                                  <TimeQueryField label="获知时点" value={draft.knownAt} set={(value) => patch({ knownAt: value })} />
+                                </>
+                              )}
+                            </KnowledgeFilter>
+                          </>
+                        )}
+                      </div>
+                    </>
                   )}
-                  {results.data?.budget.budgetExceeded && (
-                    <p className="notes-kn-meta" role="status">
-                      已达到当前读取预算，请缩小搜索范围。
-                    </p>
-                  )}
-                  {(results.data?.nextCursor || cursor) && (
-                    <div className="notes-kn-toolbar">
-                      {cursor && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
-                      {results.data?.nextCursor && <Button onClick={() => setCursor(results.data?.nextCursor)}>下一页</Button>}
+                  {!reviewing && writable && (
+                    <div className="notes-kn-toolbar-end">
+                      <div className="notes-kn-switch-row">
+                        <ChoiceSwitch
+                          checked={showForgotten}
+                          label="显示已遗忘"
+                          onChange={(value) => {
+                            setShowForgotten(value);
+                            select(undefined);
+                          }}
+                        />
+                        <span>已遗忘 {forgottenCount} 条</span>
+                      </div>
+                      <Button icon={Plus} variant="primary" onClick={remember}>
+                        新建记忆
+                      </Button>
                     </div>
                   )}
-                </>
-              )}
-            </div>
-            {selection && (reviewing || !showForgotten) && (
-              <MemoryDetails
-                key={selection}
-                reference={selection}
-                writable={writable}
-                select={select}
-                close={closeDetail}
-                core={coreIds.has(decodeKnowledgeRef(selection).id)}
-                sources={sourceMap}
-                open={open}
-                sourceAction={sourceAction}
-                notice={setNotice}
-                skill={(id) => {
-                  setSkillId(id);
-                  select(undefined);
-                  setPage("skills");
-                }}
-                forgotten={(id) => {
-                  setCleanupId(id);
-                  select(undefined);
-                  setShowForgotten(true);
-                  setPage("list");
-                }}
-              />
-            )}
-          </div>
+                </div>
+                {showForgotten && !reviewing ? (
+                  <ForgottenMemory selected={cleanupId} select={setCleanupId} />
+                ) : (
+                  <>
+                    {results.error && <Banner tone="danger">{message(results.error)}</Banner>}
+                    {canLoad ? (
+                      <DataTable
+                        label={reviewing ? "待审核记忆" : "记忆列表"}
+                        rows={shown}
+                        columns={reviewing ? reviewColumns(sourceMap) : columns}
+                        rowKey={(row) => row.ref}
+                        selectedKey={selection ?? null}
+                        onOpen={(row) => select(row.ref)}
+                        onSelect={(row) => select(row.ref)}
+                        {...(reviewing &&
+                          writable && {
+                            selection: {
+                              keys: new Set(checked.map(({ ref }) => ref)),
+                              onChange: setReviewSelection,
+                              actions: (
+                                <div className="notes-knowledge-memory-actions">
+                                  <Button onClick={() => setBatch({ action: "accept", rows: checked })}>批量接纳…</Button>
+                                  <Button onClick={() => setBatch({ action: "reject", rows: checked })}>批量拒绝…</Button>
+                                </div>
+                              ),
+                            },
+                          })}
+                        loading={results.isLoading}
+                      />
+                    ) : (
+                      !results.error && (
+                        <div className="notes-kn-empty">
+                          <EmptyState
+                            icon={Brain}
+                            title={reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
+                            action={query || kind || machine || provider || state || layer || Object.keys(scope).length || validAt || knownAt ? <Button onClick={clear}>清除筛选</Button> : undefined}
+                          />
+                        </div>
+                      )
+                    )}
+                    {results.data?.budget.budgetExceeded && (
+                      <p className="notes-kn-meta" role="status">
+                        已达到当前读取预算，请缩小搜索范围。
+                      </p>
+                    )}
+                    {(results.data?.nextCursor || cursor) && (
+                      <div className="notes-kn-toolbar">
+                        {cursor && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
+                        {results.data?.nextCursor && <Button onClick={() => setCursor(results.data?.nextCursor)}>下一页</Button>}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            }
+            detail={
+              detailOpen && selection ? (
+                <MemoryDetails
+                  key={selection}
+                  reference={selection}
+                  writable={writable}
+                  select={select}
+                  close={closeDetail}
+                  showClose={layout === "split"}
+                  core={coreIds.has(decodeKnowledgeRef(selection).id)}
+                  sources={sourceMap}
+                  open={open}
+                  sourceAction={sourceAction}
+                  notice={setNotice}
+                  skill={(id) => {
+                    setSkillId(id);
+                    select(undefined);
+                    setPage("skills");
+                  }}
+                  forgotten={(id) => {
+                    setCleanupId(id);
+                    select(undefined);
+                    setShowForgotten(true);
+                    setPage("list");
+                  }}
+                />
+              ) : (
+                <div className="notes-kn-empty">
+                  <EmptyState icon={Brain} title={showForgotten && !reviewing ? "已遗忘的记忆没有详情" : reviewing ? "选择一条候选查看详情" : "选择一条记忆查看详情"} />
+                </div>
+              )
+            }
+          />
         )}
       </div>
       {notice && (
@@ -701,6 +721,7 @@ function MemoryDetails({
   writable,
   select,
   close,
+  showClose,
   core,
   sources,
   sourceAction,
@@ -713,6 +734,8 @@ function MemoryDetails({
   writable: boolean;
   select(ref: KnowledgeRef | undefined): void;
   close(): void;
+  /** The pane's own back button replaces the close button when the detail is pushed over the list. */
+  showClose: boolean;
   core: boolean;
   sources: ReadonlyMap<string, Source>;
   sourceAction(path: string, action: "purposes" | "delete"): void;
@@ -743,10 +766,6 @@ function MemoryDetails({
   const candidate = value?.trust.status === "candidate";
   const replacement = value?.evidence.find(({ relation, ref }) => relation === "contradicts" && decodeKnowledgeRef(ref).kind === "memory");
   const prior = useCapability<Details>("knowledge.read", replacement ? { ref: replacement.ref } : {}, { enabled: candidate && !!replacement });
-  const closeButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (closeButton.current && getComputedStyle(closeButton.current.closest("aside")!).position === "absolute") closeButton.current.focus();
-  }, []);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") select(undefined);
   });
@@ -795,15 +814,9 @@ function MemoryDetails({
   const comparison = candidate && prior.data?.content && value?.content ? diff(prior.data.content, value.content) : undefined;
 
   return (
-    <aside
-      className="notes-kn-drawer"
-      aria-label={candidate ? "候选详情" : "记忆详情"}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && event.currentTarget.contains(event.target as Node) && !event.defaultPrevented && !event.nativeEvent.isComposing && !editing && !forget && !proposingSkill) close();
-      }}
-    >
+    <section className="notes-kn-detail" aria-label={candidate ? "候选详情" : "记忆详情"} tabIndex={-1} data-detail-focus>
       <header className="notes-kn-detail-head">
-        <IconButton ref={closeButton} className="notes-kn-detail-close" label="关闭详情" icon={X} onClick={close} />
+        {showClose && <IconButton className="notes-kn-detail-close" label="关闭详情" icon={X} onClick={close} />}
         {value && !candidate && (
           <>
             <div className="notes-knowledge-memory-actions">
@@ -848,12 +861,12 @@ function MemoryDetails({
         )}
       </header>
       {!value ? (
-        <div className="notes-kn-drawer-body">
+        <div className="notes-kn-detail-body">
           <p role={details.error ? "alert" : "status"}>{details.error ? message(details.error) : "加载记忆…"}</p>
         </div>
       ) : candidate ? (
         <>
-          <div className="notes-kn-drawer-body notes-kn-stack">
+          <div className="notes-kn-detail-body notes-kn-stack">
             <section className="notes-kn-card">
               <h4>1. 来源原句</h4>
               {value.sourceRefs[0] ? <MemoryEvidence reference={value.sourceRefs[0]} sourceInfo={sources.get(decodeKnowledgeRef(value.sourceRefs[0]).id)} open={open} /> : <p className="notes-kn-meta">没有可读取的来源引用。</p>}
@@ -886,7 +899,7 @@ function MemoryDetails({
             {error && !editing && <Banner tone="danger">{error}</Banner>}
           </div>
           {writable && (
-            <footer className="notes-kn-drawer-footer">
+            <footer className="notes-kn-detail-footer">
               <Button variant="primary" icon={Check} loading={busy} onClick={() => review(replacement ? "replace" : undefined)}>
                 {replacement ? "接纳并更正" : "接纳"}
               </Button>
@@ -922,7 +935,7 @@ function MemoryDetails({
               { id: "timeline", label: "时间线" },
             ]}
           />
-          <div className="notes-kn-drawer-body notes-kn-stack" role="tabpanel" aria-label={{ overview: "概览", evidence: "证据", timeline: "时间线" }[tab]} tabIndex={0}>
+          <div className="notes-kn-detail-body notes-kn-stack" role="tabpanel" aria-label={{ overview: "概览", evidence: "证据", timeline: "时间线" }[tab]} tabIndex={0}>
             {error && !editing && <Banner tone="danger">{error}</Banner>}
             {tab === "overview" && (
               <>
@@ -1061,7 +1074,7 @@ function MemoryDetails({
           }}
         />
       )}
-    </aside>
+    </section>
   );
 }
 
