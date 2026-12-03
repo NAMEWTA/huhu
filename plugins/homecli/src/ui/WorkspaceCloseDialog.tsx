@@ -30,9 +30,12 @@ export function WorkspaceCloseDialog({
 }) {
   const cancel = useRef<HTMLButtonElement>(null);
   const single = kind === "pane" || kind === "session";
+  const canTerminate = preview.terminals.some(({ action }) => action === "terminate");
   return (
     <Dialog
       open
+      compact={single || kind === "space"}
+      className="homecli-close-dialog"
       title={single ? "终止进程" : kind === "tabs" ? "关闭选中的标签？" : "收起全部视图"}
       testId={single ? "workspace-pane-close-dialog" : kind === "space" ? "workspace-hide-all-dialog" : "workspace-close-dialog"}
       initialFocusRef={cancel}
@@ -43,14 +46,16 @@ export function WorkspaceCloseDialog({
       }}
       actions={
         <>
-          <Button ref={cancel} disabled={busy} onClick={onCancel}>
-            取消
+          <Button ref={cancel} variant={single || kind === "space" ? "ghost" : "secondary"} disabled={busy} onClick={onCancel}>
+            {single && !canTerminate ? "返回" : "取消"}
           </Button>
-          <Button disabled={busy} onClick={() => onConfirm(false)}>
-            仅收起视图
-          </Button>
-          {preview.terminals.some(({ action }) => action === "terminate") && (
-            <Button disabled={busy} variant="danger" onClick={() => onConfirm(true)}>
+          {(!single || !canTerminate) && (
+            <Button disabled={busy} variant={kind === "space" ? "primary" : "secondary"} onClick={() => onConfirm(false)}>
+              仅收起视图
+            </Button>
+          )}
+          {kind !== "space" && canTerminate && (
+            <Button disabled={busy} variant={single ? "secondary" : "danger"} className={single ? "homecli-close-confirm" : undefined} onClick={() => onConfirm(true)}>
               {single ? "终止列出的进程" : "终止并关闭"}
             </Button>
           )}
@@ -66,32 +71,33 @@ export function WorkspaceCloseDialog({
             {preview.machine} · <code>{space.root}</code>
           </p>
         </>
+      ) : single ? (
+        <p>{canTerminate ? "HC 会结束以下进程，Space 与项目目录保留。" : "可以收起视图，或先从原任务入口处理受保护的终端。"}</p>
       ) : (
-        <>
-          <p>{preview.machine}</p>
-          {single && <p>{preview.terminals.some(({ action }) => action === "terminate") ? "HC 会结束以下进程，Space 与项目目录保留。" : "可以收起视图，或先从原任务入口处理受保护的终端。"}</p>}
-        </>
+        <p>{preview.machine}</p>
       )}
       {preview.terminals.length > 0 && (
         <ul className="homecli-close-impacts">
           {preview.terminals.map((entry) => (
             <li key={entry.address}>
-              <strong>{entry.name}</strong> <code>{entry.address}</code>
-              <span>
-                {entry.action === "terminate"
-                  ? `终止${entry.parent ? ` · 父终端 ${entry.parent}` : ""}`
-                  : entry.action === "closed"
-                    ? "已结束"
-                    : entry.ownership === "task"
-                      ? "受控 Task · 保留运行"
-                      : entry.state === "unknown"
-                        ? "待核对 · 保留运行"
-                        : entry.ownership === "observer"
-                          ? entry.parent
-                            ? `子终端受保护 · 父终端 ${entry.parent}`
-                            : "观察视图 · 保留运行"
-                          : "子终端受保护 · 保留运行"}
-              </span>
+              <strong>{entry.name}</strong> · <code>{entry.address}</code>
+              {(!single || entry.action !== "terminate" || entry.parent) && (
+                <span>
+                  {entry.action === "terminate"
+                    ? `终止${entry.parent ? ` · 父终端 ${entry.parent}` : ""}`
+                    : entry.action === "closed"
+                      ? "已结束"
+                      : entry.ownership === "task"
+                        ? "受控 Task · 保留运行"
+                        : entry.state === "unknown"
+                          ? "待核对 · 保留运行"
+                          : entry.ownership === "observer"
+                            ? entry.parent
+                              ? `子终端受保护 · 父终端 ${entry.parent}`
+                              : "观察视图 · 保留运行"
+                            : "子终端受保护 · 保留运行"}
+                </span>
+              )}
             </li>
           ))}
         </ul>

@@ -34,6 +34,8 @@ const directions = [
   ["left", "向左分栏"],
   ["up", "向上分栏"],
 ] as const;
+const launchOrder: Record<string, number> = { codex: 0, claude: 1, pi: 2, agy: 3 };
+const launchAgents = [...AGENT_CATALOG].sort((left, right) => (launchOrder[left.id] ?? Infinity) - (launchOrder[right.id] ?? Infinity));
 
 export function LaunchMenu({
   trigger,
@@ -50,6 +52,7 @@ export function LaunchMenu({
   onOpenSettings,
   onOpenEnvironment,
   templates,
+  templateError,
   preferredTemplate,
   onClose,
 }: {
@@ -68,6 +71,7 @@ export function LaunchMenu({
   onOpenEnvironment?: ((selection: LaunchFormSelection) => void) | undefined;
   onClose(): void;
   templates?: { name: string; description: string; error?: string }[] | undefined;
+  templateError?: string | undefined;
   preferredTemplate?: string | undefined;
 }) {
   const [provider, setProvider] = useState(preferredTemplate ? "template" : "shell");
@@ -190,21 +194,21 @@ export function LaunchMenu({
           <fieldset className="homecli-launch-program">
             <legend>程序</legend>
             <div className="homecli-launch-programs">
-              <label>
-                <input type="radio" name="provider" value="shell" checked={provider === "shell"} onChange={() => chooseProgram("shell")} />
-                <AgentIcon id="shell" /> Shell
-              </label>
-              {AGENT_CATALOG.map((agent) => {
+              {launchAgents.map((agent) => {
                 const reason = !isEnabled(settings, agent.id) ? "已停用" : !installed.has(agent.id) ? (remoteScope && targetCli.isPending ? "探测中" : unavailable ? "无法探测" : "未安装") : "";
                 return (
                   <label key={agent.id} data-testid="launch-agent" data-agent={agent.id}>
                     <input type="radio" name="provider" value={agent.id} checked={provider === agent.id} disabled={!!reason} onChange={() => chooseProgram(agent.id)} />
-                    <AgentIcon id={agent.id} /> {agent.displayName}
+                    <AgentIcon id={agent.id} /> {agent.id === "agy" ? "Antigravity CLI" : agent.displayName}
                     {reason && <small> · {reason}</small>}
                   </label>
                 );
               })}
-              {!!templates?.length && (
+              <label>
+                <input type="radio" name="provider" value="shell" checked={provider === "shell"} onChange={() => chooseProgram("shell")} />
+                <AgentIcon id="shell" /> Shell
+              </label>
+              {(!remoteScope || !!templates?.length) && (
                 <label>
                   <input type="radio" name="provider" value="template" checked={provider === "template"} onChange={() => chooseProgram("template")} />
                   <BookOpen size={16} aria-hidden /> HC 模板
@@ -237,7 +241,7 @@ export function LaunchMenu({
                 <LaunchConfiguration entry={entry} settings={settings} />
               </div>
             )}
-            {provider === "template" && (
+            {provider === "template" && !!templates?.length && (
               <label className="homecli-launch-field">
                 目标机模板
                 <select name="template" value={templateName} onChange={(event) => setTemplate(event.target.value)}>
@@ -248,6 +252,11 @@ export function LaunchMenu({
                   ))}
                 </select>
               </label>
+            )}
+            {provider === "template" && !templates?.length && (
+              <p role="status" className="hu-hint-text">
+                {templateError ?? (templates ? "目标机没有可用的 HC 模板。" : "正在读取目标机模板…")}
+              </p>
             )}
             <div className="homecli-launch-tools">
               {onOpenEnvironment && provider !== "template" && (

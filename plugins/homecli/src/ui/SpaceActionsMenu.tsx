@@ -37,6 +37,7 @@ type Bindings = {
 export function SpaceActionsMenu({
   space,
   machine,
+  localHcVersion,
   writable,
   canMaintain,
   branch,
@@ -46,6 +47,7 @@ export function SpaceActionsMenu({
 }: {
   space: Space;
   machine?: MachineStatus | undefined;
+  localHcVersion?: string | null | undefined;
   writable: boolean;
   canMaintain?: boolean;
   branch?: string | undefined;
@@ -59,8 +61,9 @@ export function SpaceActionsMenu({
   const trigger = useRef<HTMLButtonElement>(null);
   const afterClose = useRef<(() => void) | null>(null);
   const label = `${space.name} 的 Space 操作`;
-  const online = !machine || machine.state === "connected";
-  const reason = !writable ? "当前 Vault 为只读" : !online ? (machine.why ?? "目标机未连接") : undefined;
+  const local = space.machineId === "local";
+  const online = local || machine?.state === "connected";
+  const reason = !writable ? "当前 Vault 为只读" : !online ? (machine?.why ?? "目标机未连接") : undefined;
   const actionable = !reason;
   const buttons = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')];
   function show(element: HTMLButtonElement, point?: { x: number; y: number }) {
@@ -82,7 +85,19 @@ export function SpaceActionsMenu({
     event.preventDefault();
     show(event.currentTarget);
   }
-  const Device = machine ? Server : Monitor;
+  const Device = local ? Monitor : Server;
+  const machineName = local ? "本机" : (machine?.name ?? "目标机器待绑定");
+  const version = local ? localHcVersion : machine?.version;
+  const machineDetail = `机器管理 · ${version ? `HC ${version}` : "HC 版本待核对"}`;
+  const menuTarget = (status: ReactNode) => (
+    <Button role="menuitem" tabIndex={-1} icon={Device} variant="ghost" className="homecli-space-menu-machine" aria-label={`管理机器 ${machineName}`} onClick={() => run(() => actions.manage(space.machineId, invoker.current))}>
+      <span>
+        <strong>{machineName}</strong>
+        {status}
+      </span>
+      <ChevronRight aria-hidden size={11} />
+    </Button>
+  );
   return (
     <Popover.Root
       open={open}
@@ -161,22 +176,9 @@ export function SpaceActionsMenu({
             从侧栏隐藏
           </Button>
           <hr />
-          <Button
-            role="menuitem"
-            tabIndex={-1}
-            icon={Device}
-            variant="ghost"
-            className="homecli-space-menu-machine"
-            aria-label={`管理机器 ${machine?.name ?? "本机"}`}
-            onClick={() => run(() => actions.manage(machine?.id ?? "local", invoker.current))}
-          >
-            <span>
-              <strong>{machine?.name ?? "本机"}</strong>
-              <small>{machine ? (machine.why ?? `机器管理 · ${machine.version ? `HC ${machine.version}` : "HC 版本待核对"}`) : "机器管理"}</small>
-            </span>
-            <ChevronRight aria-hidden size={14} />
-          </Button>
-          {canMaintain && (space.machineId === "local" || machine?.id === space.machineId) && <HcUpdateControl machine={space.machineId === "local" ? undefined : machine} menu />}
+          <div className="homecli-space-menu-scope">
+            {canMaintain && (local || machine?.id === space.machineId) ? <HcUpdateControl machine={local ? undefined : machine} menuTarget={menuTarget} fallback={machineDetail} /> : menuTarget(<small>{machineDetail}</small>)}
+          </div>
           <hr />
           <Button role="menuitem" tabIndex={-1} icon={Trash2} variant="ghost" className="homecli-space-menu-delete" disabled={!actionable} title={reason} onClick={() => run(() => actions.remove(space, invoker.current))}>
             删除 Space 配置…

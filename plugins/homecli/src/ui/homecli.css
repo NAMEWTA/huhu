@@ -78,6 +78,38 @@
     display: block;
     color: var(--muted);
   }
+  .homecli-close-dialog.hu-modal-compact > .hu-modal-head {
+    padding: 16px 18px 5px;
+  }
+  .homecli-close-dialog.hu-modal-compact > .hu-modal-head h2 {
+    font-size: 19px;
+  }
+  .homecli-close-dialog.hu-modal-compact > .hu-modal-body {
+    padding: 6px 18px 4px;
+  }
+  .homecli-close-dialog.hu-modal-compact .hu-modal-body > p {
+    margin: 6px 0;
+  }
+  .homecli-close-dialog.hu-modal-compact .homecli-close-impacts {
+    margin: 10px 0 0;
+  }
+  .homecli-close-dialog.hu-modal-compact > .hu-modal-footer {
+    gap: 6px;
+    padding: 8px 18px 16px;
+  }
+  .homecli-close-dialog.hu-modal-compact .hu-modal-footer > .hu-btn {
+    min-block-size: 31px;
+    padding: 4px 8px;
+  }
+  .homecli-close-dialog .homecli-close-confirm {
+    border-color: var(--danger-text);
+    background: transparent;
+    color: var(--danger-text);
+  }
+  .homecli-close-dialog .homecli-close-confirm:hover:not(:disabled) {
+    border-color: var(--danger-text);
+    background: var(--danger-bg);
+  }
   .homecli-workspace-canvas {
     flex: 1 1 auto;
     min-block-size: 0;
@@ -217,6 +249,34 @@
     padding: 12px;
     color: var(--muted);
     text-align: center;
+  }
+  .homecli-parked-notice .hu-empty-state {
+    align-items: flex-start;
+    min-block-size: 0;
+    padding: 12px;
+    gap: 0;
+    text-align: start;
+  }
+  .homecli-parked-notice .hu-empty-icon {
+    inline-size: 26px;
+    block-size: 26px;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+  }
+  .homecli-parked-notice .hu-empty-state h3 {
+    margin: 10px 0 0;
+    font-size: 19px;
+  }
+  .homecli-parked-notice .hu-empty-state p {
+    margin: 6px 0 14px;
+    max-inline-size: 36rem;
+  }
+  .homecli-parked-notice .hu-btn {
+    min-block-size: 31px;
+    padding: 4px 8px;
+    color: var(--text);
   }
   .homecli-history-section {
     min-inline-size: 0;

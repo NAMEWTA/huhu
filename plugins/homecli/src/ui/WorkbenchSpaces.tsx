@@ -66,6 +66,7 @@ function SpaceRow({
   space,
   selected,
   machine,
+  localHcVersion,
   needsAttention,
   writable,
   desktop,
@@ -77,6 +78,7 @@ function SpaceRow({
   space: Space;
   selected: boolean;
   machine?: MachineStatus | undefined;
+  localHcVersion?: string | null | undefined;
   needsAttention: boolean;
   writable: boolean;
   desktop: boolean;
@@ -111,6 +113,7 @@ function SpaceRow({
         <SpaceActionsMenu
           space={space}
           machine={machine}
+          localHcVersion={localHcVersion}
           branch={desktop ? branch : undefined}
           writable={writable}
           canMaintain={desktop && writable}
@@ -226,6 +229,7 @@ export function WorkbenchSpaces({
   active,
   agents,
   localConnected,
+  localHcVersion,
   localKeep,
   desktop,
   writable,
@@ -246,6 +250,7 @@ export function WorkbenchSpaces({
   active: boolean;
   agents: WorkbenchAgent[];
   localConnected: boolean;
+  localHcVersion?: string | null | undefined;
   localKeep?: boolean | null | undefined;
   desktop: boolean;
   writable: boolean;
@@ -340,6 +345,7 @@ export function WorkbenchSpaces({
                         space={row}
                         selected={row.id === selected}
                         machine={machine}
+                        localHcVersion={localHcVersion}
                         needsAttention={needs.has(row.id)}
                         writable={writable}
                         desktop={desktop}

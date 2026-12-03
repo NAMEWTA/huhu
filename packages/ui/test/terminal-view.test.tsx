@@ -34,6 +34,7 @@ vi.mock("@xterm/xterm", () => ({
     onSelectionChange() {
       return { dispose() {} };
     }
+    clearSelection() {}
     attachCustomKeyEventHandler() {}
     dispose() {}
   },
@@ -82,7 +83,7 @@ test.each([
   document.body.append(el);
   const root = createRoot(el);
   const render = (visible: boolean) =>
-    act(() => root.render(<TerminalView baseUrl="http://127.0.0.1" token={undefined} sessionId="ssh-fixture" ariaLabel="Terminal fixture" {...(acknowledgeOutput && { acknowledgeOutput })} visible={visible} />));
+    act(() => root.render(<TerminalView baseUrl="http://127.0.0.1" token={undefined} sessionId="ssh-fixture" ariaLabel="Terminal fixture" scrollbackSearch {...(acknowledgeOutput && { acknowledgeOutput })} visible={visible} />));
   try {
     await render(true);
     await act(() => frames.splice(0).forEach((frame) => frame(0)));
@@ -112,6 +113,18 @@ test.each([
     expect(socket.send).toHaveBeenLastCalledWith(new TextEncoder().encode("shown"));
     expect(sockets).toHaveLength(1);
     expect(xterm.focus).not.toHaveBeenCalled();
+
+    const button = el.querySelector<HTMLButtonElement>('button[aria-label="查找终端回滚"]')!;
+    const output = el.querySelector('[role="application"]')!;
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.closest(".hu-terminal-search")?.nextElementSibling).toBe(output);
+    await act(() => button.click());
+    const input = el.querySelector<HTMLInputElement>('input[aria-label="查找终端回滚"]')!;
+    expect(document.activeElement).toBe(input);
+    await act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    expect(el.querySelector('[role="search"]')).toBeNull();
+    expect(xterm.focus).toHaveBeenCalledOnce();
+    expect(sockets).toHaveLength(1);
   } finally {
     await act(() => root.unmount());
     el.remove();

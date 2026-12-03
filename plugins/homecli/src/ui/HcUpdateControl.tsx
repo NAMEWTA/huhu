@@ -1,11 +1,23 @@
-import { Button } from "@huhu/ui";
+import { Button, IconButton } from "@huhu/ui";
 import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { RotateCw } from "lucide-react";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import type { MachineSelection, MachineStatus, MachineUpdateState } from "../shared/machines.js";
 import { usePolling } from "./WorkbenchAgentTree.js";
 
-export function HcUpdateControl({ machine, menu = false, onChanged }: { machine?: (MachineSelection & Partial<Pick<MachineStatus, "state">>) | undefined; menu?: boolean; onChanged?(): void }) {
+export function HcUpdateControl({
+  machine,
+  row = false,
+  menuTarget,
+  fallback,
+  onChanged,
+}: {
+  machine?: (MachineSelection & Partial<Pick<MachineStatus, "state">>) | undefined;
+  row?: boolean;
+  menuTarget?: (status: ReactNode) => ReactNode;
+  fallback?: string;
+  onChanged?(): void;
+}) {
   const engine = useEngine();
   const qc = useQueryClient();
   const query = useCapability<Record<string, MachineUpdateState>>("homecli.machines.updateState", {});
@@ -30,6 +42,7 @@ export function HcUpdateControl({ machine, menu = false, onChanged }: { machine?
 
   const offline = machine?.state && machine.state !== "connected";
   const display = offline && !busy && current?.phase !== "failed" && current?.version ? `上次核实 · HC ${current.version}` : summary;
+  const note = display ?? fallback;
 
   async function check() {
     if (busy || pending.current) return;
@@ -46,12 +59,45 @@ export function HcUpdateControl({ machine, menu = false, onChanged }: { machine?
     }
   }
 
+  const result = (
+    <small role="status" className="homecli-hc-check-status" data-failed={current?.phase === "failed" || undefined}>
+      {note}
+    </small>
+  );
+  if (row || menuTarget) {
+    return (
+      <>
+        {menuTarget?.(
+          <small className="homecli-hc-check-status" data-failed={current?.phase === "failed" || undefined} aria-hidden>
+            {note}
+          </small>,
+        )}
+        <IconButton
+          {...(menuTarget && { role: "menuitem", tabIndex: -1 })}
+          icon={RotateCw}
+          label="检测与更新"
+          className="homecli-hc-check"
+          aria-description={`${machine?.name ?? "本机"} 的 HC`}
+          aria-disabled={busy}
+          onClick={() => void check()}
+        />
+        {menuTarget ? (
+          <small role="status" className="homecli-hc-check-announcement">
+            {note}
+          </small>
+        ) : (
+          result
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="homecli-hc-update">
-      <Button {...(menu && { role: "menuitem", tabIndex: -1 })} variant="ghost" icon={RotateCw} aria-label="检测与更新" title="检测与更新" aria-disabled={busy} onClick={() => void check()}>
+      <Button variant="ghost" icon={RotateCw} aria-label="检测与更新" title="检测与更新" aria-disabled={busy} onClick={() => void check()}>
         检测与更新
       </Button>
-      <small role="status">{display}</small>
+      {result}
     </div>
   );
 }

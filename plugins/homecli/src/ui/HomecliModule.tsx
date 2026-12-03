@@ -26,6 +26,7 @@ import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
 import { HcMachinesDialog } from "./HcMachinesDialog.js";
 import { ProtectedLaunchDialog } from "./ProtectedLaunchDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
+import { ParkedWorkspaceNotice } from "./ParkedWorkspaceNotice.js";
 import { WorkspaceFilesPanel, type WorkspaceFileBrowsing } from "./WorkspaceFilesPanel.js";
 import { CheckoutLaunch, WorkspaceWorktrees, useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
 import type { RegisteredSpace, WorktreeLocation } from "../engine/project-worktrees.js";
@@ -189,7 +190,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const core = useCapability<{ state: string; version: string | null }>("homecli.runtime.coreStatus", {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("homecli.") });
   const desktop = Boolean(host());
-  const hosts = useCapability<{ engineHost: string; core?: { id: string } | null; machines: MachineStatus[]; local?: { keepsRunningAfterLogout: boolean | null } }>("homecli.machines.list", {}, { enabled: workspaceActive });
+  const hosts = useCapability<{ engineHost: string; core?: { id: string; version: string } | null; machines: MachineStatus[]; local?: { keepsRunningAfterLogout: boolean | null } }>("homecli.machines.list", {}, { enabled: workspaceActive });
   const remoteSpaces = useCapability<Space[]>("homecli.workspaces.list", {}, { enabled: desktop && workspaceActive });
   const remote = remoteSpaces.data?.find(({ id, hidden }) => id === remoteId && !hidden);
   const machine = hosts.data?.machines.find(({ id }) => id === remote?.machineId);
@@ -1367,6 +1368,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         <SpaceActionsMenu
           space={currentSavedSpace}
           machine={hosts.data?.machines.find(({ id }) => id === currentSavedSpace.machineId)}
+          localHcVersion={hosts.data?.core?.version ?? core.data?.version}
           writable={localWritable}
           canMaintain={desktop && vault.data?.readOnly !== true}
           branch={desktop ? branches.data?.branch : undefined}
@@ -1530,6 +1532,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               active={workspaceActive}
               agents={visibleAgents}
               localConnected={core.data?.state === "connected"}
+              localHcVersion={hosts.data?.core?.version ?? core.data?.version}
               localKeep={hosts.data?.local?.keepsRunningAfterLogout}
               desktop={desktop}
               writable={localWritable}
@@ -1823,6 +1826,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 worktrees={desktop ? projectTrees : undefined}
                 detected={detected.data ?? []}
                 templates={templates.data}
+                templateError={templates.error?.message}
                 preferredTemplate={menu.preferredTemplate}
                 settings={agentSettings.data?.settings ?? emptyAgentSettings()}
                 onLaunch={({ provider, options, target, checkoutRoot }) => void launch({ ...menu, target, checkoutRoot }, provider, options)}
@@ -2023,27 +2027,26 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             ) : checkoutLanding ? null : !space || view ? (
               <div className="homecli-workspace-empty">
                 {space ? (
-                  <EmptyState
-                    icon={FolderOpen}
-                    title={selectedAgents.length ? "视图已收起" : "这个 Space 还没有终端"}
-                    hint={selectedAgents.length ? `这里有 ${selectedAgents.length} 个活跃会话，可重新接入原进程。` : "Space 已保存。可以在这个目录启动 Agent CLI 或 Shell。"}
-                    action={
-                      selectedAgents.length ? (
-                        <Button
-                          onClick={() => {
-                            const session = lastLive(space);
-                            if (session) chooseAgent(session, space);
-                          }}
-                        >
-                          打开原终端
-                        </Button>
-                      ) : (
+                  selectedAgents.length ? (
+                    <ParkedWorkspaceNotice
+                      count={selectedAgents.length}
+                      onOpen={() => {
+                        const session = lastLive(space);
+                        if (session) chooseAgent(session, space);
+                      }}
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={FolderOpen}
+                      title="这个 Space 还没有终端"
+                      hint="Space 已保存。可以在这个目录启动 Agent CLI 或 Shell。"
+                      action={
                         <Button icon={Plus} disabled={!editable || !boundSpace} onClick={(event) => setMenu(startTarget({ kind: "tab" }, event.currentTarget))}>
                           启动第一个会话
                         </Button>
-                      )
-                    }
-                  />
+                      }
+                    />
+                  )
                 ) : (
                   "没有打开的 Space。新建一个（Ctrl+Shift+N）。"
                 )}

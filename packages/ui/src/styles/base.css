@@ -61,6 +61,8 @@ b {
 }
 .hu-terminal-wrap {
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 240px;
   padding: var(--space-2);
@@ -72,7 +74,8 @@ b {
   min-height: 0; /* 分屏的格子由网格决定高度，不要被 240px 的下限撑出格子 */
 }
 .hu-terminal {
-  height: 100%;
+  flex: 1 1 0;
+  min-block-size: 0;
   font-size: calc(var(--font-size, 14px) - 1px);
 }
 .hu-terminal-highlight-layer {
@@ -96,12 +99,17 @@ b {
   text-align: center;
 }
 .hu-terminal-search {
-  position: absolute;
-  inset-block-start: var(--space-2);
-  inset-inline-end: var(--space-2);
-  z-index: 2;
-  max-inline-size: calc(100% - 2 * var(--space-2));
+  flex: none;
+  align-self: end;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block-end: var(--space-1);
   color: var(--text);
+}
+.hu-terminal-search > .hu-icon-btn {
+  --icon-control-size: 24px;
+  padding: 0;
+  background: var(--chrome);
 }
 .hu-terminal-search :is(form, button, input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))) {
   border-radius: var(--radius-control);
@@ -115,9 +123,13 @@ b {
   gap: var(--space-2);
   padding: var(--space-2);
 }
-.hu-terminal-search :is(button, input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))) {
+.hu-terminal-search form :is(button, input[type="search"]) {
   border: 1px solid var(--line);
   padding: var(--space-1) var(--space-2);
+}
+.hu-terminal-search input[type="search"] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 .hu-terminal-search p {
   flex-basis: 100%;
