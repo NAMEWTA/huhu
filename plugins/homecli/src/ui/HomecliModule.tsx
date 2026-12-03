@@ -1,6 +1,6 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
-import { Badge, Button, Dialog, EmptyState, Field, FormDialog, IconActionButton, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
+import { Badge, Button, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Folder, FolderOpen, GitBranch, History, Monitor, PanelLeft, PanelLeftClose, Plus, Search, Settings, X } from "lucide-react";
 import {
   AutomationPlanLink,
@@ -42,21 +42,7 @@ import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
 import { describeCloseResults, WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
 import type { WorkspaceCloseResult } from "../engine/workspace-layout.js";
-import {
-  leaves,
-  emptyLayout,
-  SpaceLayoutSchema,
-  movePane,
-  moveTab,
-  replacePane,
-  sessionPlacement,
-  type PaneDrop,
-  type PaneLeaf,
-  type SpaceLayout,
-  type WorkspaceLaunchView,
-  type WorkspaceTarget,
-  type WorkspaceView,
-} from "../shared/workspace-layout.js";
+import { leaves, SpaceLayoutSchema, movePane, moveTab, replacePane, sessionPlacement, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
 import { WorkbenchSpaces } from "./WorkbenchSpaces.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
@@ -1179,7 +1165,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         setPresetStatus("已克隆当前布局到本设备。");
         return;
       }
-      const saved = action === "load" ? SpaceLayoutSchema.parse(readPreset(engine.vaultId, toolSpace.id)) : emptyLayout(toolSpace.id);
+      const saved = action === "load" ? SpaceLayoutSchema.parse(readPreset(engine.vaultId, toolSpace.id)) : { tabs: [] };
       if (remote) {
         void commitWorkspace(
           () => engine.call<WorkspaceView>("homecli.layout.save", { spaceId: remote.id, spaceRevision: remote.revision, baseVersion: current.version, layout: saved }, { write: true }),
@@ -2227,7 +2213,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
             actions={
               aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || machine?.state === "connected") && localWritable && worktreeSpace !== toolSpace.id ? (
-                <IconActionButton icon={GitBranch} ref={fileWorktreeTrigger} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
+                <Hint label={<span data-homecli-worktree-hint>新建 Git 工作树</span>}>
+                  <button ref={fileWorktreeTrigger} type="button" className="hu-icon-btn" aria-label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)}>
+                    <GitBranch size={17} aria-hidden />
+                  </button>
+                </Hint>
               ) : undefined
             }
           >

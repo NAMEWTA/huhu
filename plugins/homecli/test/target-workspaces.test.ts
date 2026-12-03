@@ -157,9 +157,12 @@ test("两个目标使用同名目录各自读取文件、探测 CLI、开启终�
     await expect(workspaces.file(scope(box), "../readme.txt")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect((await workspaces.cli(scope(box)))[0]).toEqual({ provider: "codex", path: "/opt/box/codex" });
     expect((await workspaces.cli(scope(lab)))[0]).toEqual({ provider: "codex", path: null });
+    expect(await workspaces.layout(scope(box))).toMatchObject({ version: 0, layout: { tabs: [] } });
     const shell = { ...scope(box), baseVersion: 0, target: { kind: "tab" } as const, provider: "shell" as const, id: requestId(3) };
-    expect(await workspaces.launch(shell)).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
-    expect(await workspaces.launch(shell)).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
+    const launched = await workspaces.launch(shell);
+    expect(launched).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
+    expect(launched.workspace.layout.tabs.map(({ pane }) => leaves(pane).map(({ sessionId }) => sessionId))).toEqual([[launched.terminal.id]]);
+    expect(await workspaces.launch(shell)).toEqual(launched);
     expect(await workspaces.launch({ ...scope(lab), baseVersion: 0, target: { kind: "tab" }, provider: "claude", id: requestId(4) })).toMatchObject({ terminal: { address: "lab/t3" } });
     await expect(workspaces.launch({ ...shell, provider: "codex" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => ({ on: params.on, cwd: params.cwd, argv: params.argv }))).toEqual([

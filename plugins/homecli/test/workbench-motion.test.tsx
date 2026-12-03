@@ -15,7 +15,6 @@ import { LiveWorkspaceTerminal } from "../src/ui/LiveWorkspaceTerminal.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
 import { LaunchMenu } from "../src/ui/LaunchMenu.js";
 import { emptyAgentSettings } from "../src/shared/settings.js";
-import { emptyLayout } from "../src/shared/workspace-layout.js";
 import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
 import { HistoryPanel } from "../src/ui/history/HistoryPanel.js";
@@ -110,6 +109,38 @@ const fill = (node: HTMLInputElement, value: string) =>
 const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1, colorSlot: 0, hidden: false };
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
 const historyPanel = (provider: string) => outer.querySelector(`[role="tabpanel"][data-value="${provider}"]`);
+
+test("Escape 先收起可见的工作树提示，回到目录行后关闭文件面板", async () => {
+  fake.desktop = true;
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  fake.data.set("homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [{ root: space.root, branch: "main", head: null, primary: true, availability: "available" }] });
+  fake.call.mockResolvedValue({ entries: [{ path: "empty", kind: "dir" }] });
+  rememberSpaceSelection("fixture", space.id);
+  const escape = (target: HTMLElement) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true })));
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  button("Files").focus();
+  await click(button("Files"));
+  const panel = () => outer.querySelector('aside[aria-label="工作区文件"]');
+  const worktree = button("新建 Git 工作树");
+  await act(() => worktree.focus());
+  const hint = () => document.querySelector(".hu-tooltip [data-homecli-worktree-hint]");
+  await vi.waitFor(() => expect(hint()?.textContent).toBe("新建 Git 工作树"));
+  await escape(worktree);
+  expect(hint()).toBeNull();
+  expect(panel()).not.toBeNull();
+
+  const shadow = outer.querySelector("file-tree-container")?.shadowRoot;
+  const row = () => shadow?.querySelector<HTMLButtonElement>('[data-item-path="empty/"]');
+  await vi.waitFor(() => expect(row()).toBeDefined());
+  await act(() => row()!.focus());
+  expect(shadow?.activeElement).toBe(row());
+  await escape(row()!);
+  expect(panel()).toBeNull();
+  expect(document.activeElement).toBe(button("Files"));
+});
 
 test("启动表单使用选中检出和分栏方向，重复提交只发一次", async () => {
   const launch = vi.fn();
@@ -522,7 +553,7 @@ test.each([false, true])("Space 选择空关联检出后更新标题并提供单
   fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: remote ? [{ id: owner.machineId, name: machine, state: "connected" }] : [] });
   fake.data.set("homecli.workspaces.list", remote ? [owner] : []);
   fake.data.set("homecli.workspaces.local.list", remote ? [] : [owner]);
-  fake.data.set(remote ? "homecli.layout.get" : "homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: emptyLayout(space.id) });
+  fake.data.set(remote ? "homecli.layout.get" : "homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
   fake.data.set(`${prefix}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
   fake.data.set(remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [primary, checkout] });
   fake.call.mockImplementation(async (name) => {

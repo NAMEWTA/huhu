@@ -78,6 +78,10 @@ export function isolatedRuntimeDisplayArgs(env: NodeJS.ProcessEnv): string[] {
   return process.platform === "linux" && env.DISPLAY ? ["--ozone-platform=x11"] : [];
 }
 
+export function electronEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
+  return Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined));
+}
+
 /** 以临时 Vault 启动桌面应用；返回应用、首个窗口与清理函数。 */
 export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (vault: string) => void, applicationRoot = root): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
@@ -89,7 +93,7 @@ export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (
     clearProfileZoom();
     env = { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv };
     const displayArgs = extraEnv.XDG_RUNTIME_DIR === undefined ? [] : isolatedRuntimeDisplayArgs(env);
-    app = await electron.launch({ args: [applicationRoot, "--no-sandbox", USER_DATA_ARG, ...displayArgs], env });
+    app = await electron.launch({ args: [applicationRoot, "--no-sandbox", USER_DATA_ARG, ...displayArgs], env: electronEnvironment(env) });
     page = await app.firstWindow();
   } catch (error) {
     await app?.close().catch(() => {});

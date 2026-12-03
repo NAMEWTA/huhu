@@ -7,7 +7,7 @@ import { HuhuError, errors } from "@huhu/contracts";
 import { HerdrError, type HerdrClient, type HerdrCore } from "@huhu/herdr-client";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
-import { emptyLayout, leaves, placeSession, sessionPlacement, SpaceLayoutSchema, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
+import { leaves, placeSession, sessionPlacement, SpaceLayoutSchema, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { machineTerminalId, type MachineTerminalView } from "../shared/machines.js";
 import { spaceCanLaunch } from "../shared/space.js";
 import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
@@ -134,7 +134,7 @@ export class TargetWorkspaces {
   async layout(input: TargetSelection, signal?: AbortSignal): Promise<WorkspaceView> {
     const space = this.spaces.remote(input.spaceId, input.spaceRevision);
     const document = this.docKey(space);
-    const fallback = this.restored(space.id) ?? emptyLayout(space.id);
+    const fallback = this.restored(space.id) ?? { tabs: [] };
     try {
       const client = await this.core.peek(signal);
       if (client && client !== "absent") {
@@ -153,7 +153,7 @@ export class TargetWorkspaces {
     return this.cachedLayout(space, fallback);
   }
 
-  private cachedLayout(space: ReturnType<SpaceStore["remote"]>, fallback = this.restored(space.id) ?? emptyLayout(space.id)): WorkspaceView {
+  private cachedLayout(space: ReturnType<SpaceStore["remote"]>, fallback = this.restored(space.id) ?? { tabs: [] }): WorkspaceView {
     const document = this.docKey(space);
     const candidate = readAcceptedTargetLayout(this.files, this.spaces.machineId, document);
     const cached = candidate?.document === document ? candidate : undefined;
