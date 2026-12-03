@@ -910,9 +910,12 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await expect.poll(() => core.terminals.get("box/t3")?.cwd).toBe("/srv/app");
     await module.getByRole("button", { name: "Files", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
-    await files.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
+    const tree = files.getByRole("tree", { name: "目录内容" });
+    // Reach readme through the virtualized tree, where the last rows are initially unmounted.
+    await tree.getByRole("treeitem").first().press("End");
+    await tree.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
     await expect(files.getByLabel("所选文件")).toContainText("host-box content");
-    const scrollBody = files.locator(".homecli-tools-scroll");
+    const scrollBody = tree.locator("[data-file-tree-virtualized-scroll]");
     const scrollBefore = await scrollBody.evaluate((element) => element.scrollTop);
     expect(scrollBefore).toBeGreaterThan(0);
     const branch = files.getByRole("button", { name: "新建 Git 工作树", exact: true });

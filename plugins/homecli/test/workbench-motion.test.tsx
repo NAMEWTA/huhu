@@ -9,8 +9,8 @@ import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js"
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
 import { LaunchMenu } from "../src/ui/LaunchMenu.js";
+import { WorkbenchAuxiliary } from "../src/ui/WorkbenchPalette.js";
 import { emptyAgentSettings } from "../src/shared/settings.js";
-import { emptyLayout } from "../src/shared/workspace-layout.js";
 import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
 import { HistoryPanel } from "../src/ui/history/HistoryPanel.js";
@@ -105,6 +105,36 @@ const fill = (node: HTMLInputElement, value: string) =>
 const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1, colorSlot: 0, hidden: false };
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
 const historyPanel = (provider: string) => outer.querySelector(`[role="tabpanel"][data-value="${provider}"]`);
+
+test("文件树更新后焦点落回页面时，Escape 关闭辅助栏并还给 Files 按钮", async () => {
+  function Harness() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Files</button>
+        <button>其他工具</button>
+        {open && (
+          <WorkbenchAuxiliary title="工作区文件" onClose={() => setOpen(false)}>
+            <button>目录行</button>
+          </WorkbenchAuxiliary>
+        )}
+      </>
+    );
+  }
+  const escape = (target: HTMLElement) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await mount(<Harness />);
+  button("Files").focus();
+  await click(button("Files"));
+  button("其他工具").focus();
+  await escape(button("其他工具"));
+  expect(outer.querySelector('aside[aria-label="工作区文件"]')).not.toBeNull();
+  button("目录行").focus();
+  button("目录行").blur();
+  expect(document.activeElement).toBe(document.body);
+  await escape(document.body);
+  expect(outer.querySelector('aside[aria-label="工作区文件"]')).toBeNull();
+  expect(document.activeElement).toBe(button("Files"));
+});
 
 test("启动表单使用选中检出和分栏方向，重复提交只发一次", async () => {
   const launch = vi.fn();
@@ -298,6 +328,9 @@ test("接回的终端中断后，只在工作台底栏播报一次", async () =>
   await click(button("分栏更多操作"));
   const interrupt = [...document.body.querySelectorAll("button")].find((item) => item.textContent === "中断当前命令")!;
   await click(interrupt);
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
 
   expect(capability("homecli.sessions.interrupt")).toEqual([["homecli.sessions.interrupt", { id: "session", controlId: "lease" }, { write: true }]]);
   const notices = [...outer.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === message);
@@ -406,7 +439,7 @@ test.each([false, true])("Space 选择空关联检出后更新标题并提供单
   fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: remote ? [{ id: owner.machineId, name: machine, state: "connected" }] : [] });
   fake.data.set("homecli.workspaces.list", remote ? [owner] : []);
   fake.data.set("homecli.workspaces.local.list", remote ? [] : [owner]);
-  fake.data.set(remote ? "homecli.layout.get" : "homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: emptyLayout(space.id) });
+  fake.data.set(remote ? "homecli.layout.get" : "homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
   fake.data.set(`${prefix}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
   fake.data.set(remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [primary, checkout] });
   fake.call.mockImplementation(async (name) => (name.startsWith("homecli.layout.") ? [] : { spaceId: space.id, spaceRevision: space.revision, worktree: checkout }));

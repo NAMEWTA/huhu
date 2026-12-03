@@ -42,21 +42,7 @@ import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
 import { describeCloseResults, WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
 import type { WorkspaceCloseResult } from "../engine/workspace-layout.js";
-import {
-  leaves,
-  emptyLayout,
-  SpaceLayoutSchema,
-  movePane,
-  moveTab,
-  replacePane,
-  sessionPlacement,
-  type PaneDrop,
-  type PaneLeaf,
-  type SpaceLayout,
-  type WorkspaceLaunchView,
-  type WorkspaceTarget,
-  type WorkspaceView,
-} from "../shared/workspace-layout.js";
+import { leaves, SpaceLayoutSchema, movePane, moveTab, replacePane, sessionPlacement, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
 import { WorkbenchSpaces } from "./WorkbenchSpaces.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
@@ -1154,7 +1140,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         setPresetStatus("已克隆当前布局到本设备。");
         return;
       }
-      const saved = action === "load" ? SpaceLayoutSchema.parse(readPreset(engine.vaultId, toolSpace.id)) : emptyLayout(toolSpace.id);
+      const saved = action === "load" ? SpaceLayoutSchema.parse(readPreset(engine.vaultId, toolSpace.id)) : { tabs: [] };
       if (remote) {
         void commitWorkspace(
           () => engine.call<WorkspaceView>("homecli.layout.save", { spaceId: remote.id, spaceRevision: remote.revision, baseVersion: current.version, layout: saved }, { write: true }),

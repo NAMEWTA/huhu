@@ -69,6 +69,7 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
     await item(tree, "empty/").click();
     await expect(files.getByRole("status").filter({ hasText: "empty · 空目录" })).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(files).toBeHidden();
     await trigger.click();
     await expect(nested).toHaveAttribute("aria-expanded", "true");
     await expect(markdown).toHaveAttribute("aria-selected", "true");

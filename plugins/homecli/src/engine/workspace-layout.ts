@@ -7,7 +7,6 @@ import { hostname } from "node:os";
 import { publicAgentTool } from "./tool-access.js";
 import { z } from "zod";
 import {
-  emptyLayout,
   leaves,
   placeSession,
   removePane,
@@ -182,7 +181,7 @@ export class WorkspaceLayoutService {
     const view: WorkspaceView = {
       spaceId,
       version: document.value.revisions?.[spaceId] ?? (layout ? document.version : 0),
-      layout: layout ?? emptyLayout(spaceId),
+      layout: layout ?? { tabs: [] },
       writable: !this.deps.readOnly,
     };
     return { client, document, view };
@@ -193,7 +192,7 @@ export class WorkspaceLayoutService {
     this.deps.spaces.get(spaceId);
     const client = await this.deps.readCore(start);
     if (client) return (await this.current(spaceId, client)).view;
-    return { spaceId, version: 0, layout: this.deps.readRestored?.()?.[spaceId] ?? emptyLayout(spaceId), writable: !this.deps.readOnly };
+    return { spaceId, version: 0, layout: this.deps.readRestored?.()?.[spaceId] ?? { tabs: [] }, writable: !this.deps.readOnly };
   }
 
   private operate<T>(signal: AbortSignal, action: (active: AbortSignal) => Promise<T>): Promise<T> {
