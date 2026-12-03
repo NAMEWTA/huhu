@@ -28,12 +28,12 @@ import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstre
 import { patchFrontmatter } from "../../../packages/vault/src/semantic/frontmatter.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
-import { leaves, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
+import { leaves, placeSession, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { huhuMcpStep, huhuMcpTools, startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt-inbox.js";
-import { candidatePackage, candidateEnvironment, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
-import { openCandidateDesktop, withFixtureCleanup, withFixtureDeadline } from "../helpers/candidate-desktop.js";
+import { candidateHostHc, candidatePackage, candidateEnvironment, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
+import { candidateCoreEndpoint, openCandidateDesktop, stopCandidateCore, withFixtureCleanup, withFixtureDeadline } from "../helpers/candidate-desktop.js";
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, rmTree } from "../helpers/launch.js";
@@ -55,8 +55,11 @@ async function listDispatches(call: Call, taskId: string) {
 
 async function openTask(page: Page, title: string) {
   await page.getByRole("button", { name: "任务", exact: true }).first().click();
-  await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
-  return page.getByTestId("task-detail");
+  const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
+  // Clicking the selected task again closes its detail, and a restarted workbench restores the detail it had open.
+  if (!(await detail.isVisible())) await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
+  await expect(detail).toBeVisible();
+  return detail;
 }
 
 async function openRun(page: Page, title: string) {
@@ -750,6 +753,8 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
   expect(expectedSha).toBeTruthy();
   expect(provider).toBeTruthy();
   const { executablePath, sha } = await candidatePackage();
+  const coreExecutable = await candidateHostHc();
+  if (!coreExecutable) throw new Error("候选验收需要官方 HC");
   const sandbox = await mkdtemp(path.join(tmpdir(), "huhu-task-journey-"));
   const vault = path.join(sandbox, "vault");
   const userData = path.join(sandbox, "desktop");
@@ -760,6 +765,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
   const responses = await startCodexResponsesFixture({ seedReply: "READY", result: "TASK-JOURNEY-RESULT You chose Circle." });
   const env: Record<string, string> = {
     ...candidateEnvironment(),
+    HUHU_HOMECLI_HC_BIN: coreExecutable,
     HUHU_VAULT: vault,
     HOME: home,
     USERPROFILE: home,
@@ -775,27 +781,20 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
     HUHU_CODEX_DISPATCH_HOME: providerHome,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  delete env.WAYLAND_DISPLAY;
-  for (const key of ["HUHU_HOMECLI_HC_BIN", "HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE"]) delete env[key];
-  let coreBin: string | undefined;
-  let vaultId: string | undefined;
   try {
     for (const dir of [vault, userData, home, providerHome, runtime, gate]) await mkdir(dir, { mode: 0o700 });
     await writeFile(path.join(providerHome, "config.toml"), responses.config, { mode: 0o600 });
     const app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${userData}`], env });
     try {
-      coreBin = path.join(await app.evaluate(() => process.resourcesPath), "herdr", `${process.platform}-${process.arch}`, process.platform === "win32" ? "herdr-core.exe" : "herdr-core");
       const page = await app.firstWindow();
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 25_000 });
       const candidateIdentity = await confirmCandidate(app, page);
       const call = caller(page);
-      ({ id: vaultId } = await call<{ id: string }>("vault.info"));
       await pauseRules(call);
       const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
-      const seed = await call<TaskDto>("tasks.create", {
+      const seed = await call<TaskDto>("tasks.agent.create", {
         title: "原会话夹具",
         body: "Reply only with READY. Do not run tools.",
-        type: "agent",
         execution: { spaceId: space!.id, provider: "codex" },
       });
       const seedDetail = await openTask(page, seed.title);
@@ -811,10 +810,9 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       await call("settings.update", { patch: { dateTime: { zone } } });
       const { at, trigger } = schedule(33);
       const day = (instant: string) => new Date(instant).toISOString().slice(0, 10);
-      const task = await call<TaskDto>("tasks.create", {
+      const task = await call<TaskDto>("tasks.agent.create", {
         title: "原生问答任务旅程",
         body: "在回复之前必须使用原生 request_user_input 请求选择，只提供 Circle 和 Square 两个选项。用户选定后，以 TASK-JOURNEY-RESULT 开头给出唯一的最终结果。",
-        type: "agent",
         tags: ["native-journey"],
         availableAt: at.toISOString(),
         execution: { spaceId: space!.id, target: { mode: "existing", sessionId: session.id } },
@@ -919,6 +917,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       const restoredDetail = await openTask(page, task.title);
       const visibleResult = restoredDetail.getByTestId("task-timeline").locator(`[data-comment-id="${result.id}"]`);
       await expect(visibleResult).toHaveCount(1);
+      await expect(visibleResult).toBeVisible();
       await expect(visibleResult).toContainText(responses.result);
       expect((await timeline()).filter(({ event }) => event === "result")).toHaveLength(1);
       await restoredDetail.getByTestId("task-status").click();
@@ -1005,10 +1004,10 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
     }
   } finally {
     try {
-      if (coreBin) await stopFixtureCore(coreBin, runtime, env, vaultId);
+      await stopCandidateCore(env, coreExecutable);
+      rmTree(sandbox);
     } finally {
       await responses.close();
-      rmTree(sandbox);
     }
   }
 });
@@ -1024,6 +1023,8 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
   expect(expectedSha).toBeTruthy();
   expect(provider).toBeTruthy();
   const { executablePath, sha } = await candidatePackage();
+  const coreExecutable = await candidateHostHc();
+  if (!coreExecutable) throw new Error("候选验收需要官方 HC");
 
   const sandbox = await mkdtemp(path.join(tmpdir(), "huhu-w8-workspace-"));
   const vault = path.join(sandbox, "vault");
@@ -1037,6 +1038,7 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
   const responses = await startCodexResponsesFixture();
   const env: Record<string, string> = {
     ...candidateEnvironment(),
+    HUHU_HOMECLI_HC_BIN: coreExecutable,
     HUHU_VAULT: vault,
     HOME: fixtureHome,
     USERPROFILE: fixtureHome,
@@ -1052,16 +1054,11 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
     HUHU_CODEX_DISPATCH_HOME: providerHome,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  delete env.WAYLAND_DISPLAY;
-  delete env["HUHU_HOMECLI_HC_BIN"];
-  delete env["HC_TERMINAL_ID"];
   type Space = { id: string; name: string };
   type Session = { id: string; terminalId: string; nativeSessionId?: string; state: string };
   let app: ElectronApplication | undefined;
-  let coreBin: string | undefined;
   const launch = async () => {
     app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${userData}`], env });
-    coreBin = path.join(await app.evaluate(() => process.resourcesPath), "herdr", "linux-x64", "herdr-core");
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 25_000 });
     await confirmCandidate(app, page);
@@ -1112,30 +1109,35 @@ esac
     const workspace = (spaceId: string) => call<WorkspaceView>("homecli.layout.local.get", { spaceId });
     const agent = () => page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
+    const newTerminal = () => page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true });
     const startShell = async (trigger: ReturnType<Page["getByTestId"]>, count: number) => {
       await trigger.click();
       await page.getByTestId("launch-shell").click();
       await expect(page.getByTestId("terminal-view")).toHaveCount(count, { timeout: 15_000 });
     };
     await agent();
-    await startShell(page.getByTestId("workspace-pane-launch"), 1);
+    await startShell(newTerminal(), 1);
     const [anchor] = await sessions(homeSpace!.id);
     for (const [index, direction] of ["right", "up", "down", "left"].entries()) {
-      await startShell(pane(anchor!.id).getByTestId(`workspace-split-${direction}`), index + 2);
+      const fromMenu = direction === "up" || direction === "left";
+      if (fromMenu) await pane(anchor!.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
+      const controls = fromMenu ? page.getByRole("dialog", { name: "分栏更多操作", exact: true }) : pane(anchor!.id);
+      await startShell(controls.getByTestId(`workspace-split-${direction}`), index + 2);
     }
     const originalLayout = await workspace(homeSpace!.id);
     await page.getByTestId("space-new").click();
-    await page.getByLabel("Space 名称").fill("W8 第二工作区");
-    await page.getByLabel("工作目录", { exact: true }).fill(other);
-    await page.getByTestId("space-save").click();
+    const newSpace = page.getByRole("dialog", { name: "新建 Space", exact: true });
+    await newSpace.getByLabel("Space 名称").fill("W8 第二工作区");
+    await newSpace.getByLabel("工作目录", { exact: true }).fill(other);
+    await newSpace.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "W8 第二工作区" })).toHaveAttribute("aria-pressed", "true");
-    await startShell(page.getByTestId("workspace-pane-launch"), 1);
+    await startShell(newTerminal(), 1);
     const otherSpace = (await call<Space[]>("homecli.workspaces.local.list")).find(({ name }) => name === "W8 第二工作区")!;
     const otherLayout = await workspace(otherSpace.id);
     expect((await workspace(homeSpace!.id)).layout).toEqual(originalLayout.layout);
 
     const title = "W8 单次受控派遣";
-    const task = await call<TaskDto>("tasks.create", { title, body: "Use the fixture shape question.", type: "agent", execution: { spaceId: homeSpace!.id, provider: "codex" } });
+    const task = await call<TaskDto>("tasks.agent.create", { title, body: "Use the fixture shape question.", execution: { spaceId: homeSpace!.id, provider: "codex" } });
     const taskDetail = await openTask(page, title);
     await taskDetail.getByRole("button", { name: "立即派遣", exact: true }).click();
     await expect.poll(() => listDispatches(call, task.id)).toMatchObject([{ runId: expect.any(String), attempt: 1 }]);
@@ -1149,16 +1151,27 @@ esac
     expect((await listDispatches(call, task.id))[0]).toMatchObject({ runId: run.runId, dispatchId, attempt: 1, session: { id: session.id, spaceId: homeSpace!.id } });
     const detail = await openRun(page, title);
     await detail.getByRole("button", { name: "定位原会话" }).click();
-    await page.getByTestId("workspace-session-preview").getByRole("button", { name: "放入当前标签", exact: true }).click();
+    const preview = page.getByTestId("workspace-session-preview");
+    await expect(preview.getByTestId("terminal-observer")).toBeVisible();
+    await expect(preview.getByRole("button", { name: "放入当前标签", exact: true })).toBeDisabled();
+    const [originTab] = originalLayout.layout.tabs;
+    const originalLeaves = leaves(originTab!.pane);
+    const anchorLeaf = originalLeaves.find(({ sessionId }) => sessionId === anchor!.id)!;
+    // Bind a viewer to the existing tab without changing the Task terminal's keep or input ownership.
+    const placement = placeSession(originalLayout.layout, { kind: "leaf", tab: originTab!.id, leaf: anchorLeaf.id, direction: "right" }, session.id, randomUUID());
+    expect(placement).not.toBeNull();
+    await call("homecli.layout.local.save", { spaceId: homeSpace!.id, baseVersion: originalLayout.version, layout: placement!.layout });
+    await (await openRun(page, title)).getByRole("button", { name: "定位原会话" }).click();
     await expect(pane(session.id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
+    await expect(pane(session.id).getByTestId("terminal-observer")).toBeVisible();
     const claimed = await workspace(homeSpace!.id);
     expect(claimed.layout.tabs.map(({ id }) => id)).toEqual(originalLayout.layout.tabs.map(({ id }) => id));
-    const [originTab] = originalLayout.layout.tabs;
     const currentLeaves = leaves(claimed.layout.tabs[0]!.pane);
-    expect(currentLeaves).toEqual(expect.arrayContaining([...leaves(originTab!.pane), expect.objectContaining({ sessionId: session.id })]));
-    expect(currentLeaves).toHaveLength(leaves(originTab!.pane).length + 1);
+    expect(currentLeaves).toEqual(expect.arrayContaining([...originalLeaves, expect.objectContaining({ sessionId: session.id })]));
+    expect(currentLeaves).toHaveLength(originalLeaves.length + 1);
     await expect(pane(anchor!.id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-    await pane(session.id).getByTestId("homecli-review-toggle").click();
+    await pane(session.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
+    await page.getByRole("dialog", { name: "分栏更多操作", exact: true }).getByTestId("homecli-review-toggle").click();
     await expect(page.getByTestId("review-panel").getByTestId("review-file").filter({ hasText: "w8-review.md" })).toBeVisible();
 
     await app!.close();
@@ -1231,8 +1244,12 @@ esac
     const currentTask = await openRun(page, title);
     await currentTask.getByRole("button", { name: "定位原会话" }).click();
     await pane(session.id).getByTestId("workspace-pane-close").click();
-    await page.getByRole("button", { name: "终止并关闭" }).click();
+    const closing = page.getByTestId("workspace-pane-close-dialog");
+    await expect(closing).toContainText("受控 Task · 保留运行");
+    await closing.getByRole("button", { name: "收起分栏", exact: true }).click();
     await expect(pane(session.id)).toHaveCount(0);
+    expect(await sessions(homeSpace!.id)).toContainEqual(expect.objectContaining({ id: session.id, terminalId: session.terminalId, state: "running" }));
+    await call("homecli.sessions.kill", { id: session.id });
     await expect.poll(async () => (await sessions(homeSpace!.id)).filter(({ id, state }) => id === session.id && state === "running")).toEqual([]);
     const finalTask = await openTask(page, title);
     await finalTask.getByTestId("task-status").click();
@@ -1248,7 +1265,7 @@ esac
     await expect.poll(() => sessions(homeSpace!.id)).toContainEqual(expect.objectContaining({ nativeSessionId: "fixture-w8-pi-history", state: "running" }));
     await expect.poll(() => readFile(piLaunch, "utf8").catch(() => "")).toBe(`${vault}\n${source}\n`);
     expect(await readFile(source, "utf8")).toBe(original);
-    const next = await call<TaskDto>("tasks.create", { title: "W8 已关闭目标", type: "agent", body: "只用原会话", execution: { spaceId: homeSpace!.id, target: { mode: "existing", sessionId: session.id } } });
+    const next = await call<TaskDto>("tasks.agent.create", { title: "W8 已关闭目标", body: "只用原会话", execution: { spaceId: homeSpace!.id, target: { mode: "existing", sessionId: session.id } } });
     await call("tasks.dispatch", { taskId: next.id, dispatchId: randomUUID(), expectedVersion: next.version, inputRevision: next.inputRevision, inputHash: next.inputHash });
     await expect.poll(() => listDispatches(call, next.id)).toMatchObject([{ state: "blocked", reason: "target_unavailable" }]);
     await expect.poll(comments).toHaveLength(1);
@@ -1275,10 +1292,10 @@ esac
       await app?.close();
     } finally {
       try {
-        if (coreBin) await stopFixtureCore(coreBin, runtime, env);
+        await stopCandidateCore(env, coreExecutable);
+        rmTree(sandbox);
       } finally {
         await responses.close();
-        rmTree(sandbox);
       }
     }
   }
@@ -1308,7 +1325,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
       .getByTestId("homecli-space-item")
       .filter({ has: page.getByText(space.name, { exact: true }) })
       .click();
-    await page.getByTestId("workspace-pane-launch").click();
+    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveCount(1, { timeout: 15_000 });
     await page.getByTestId("workspace-split-right").click();
@@ -1343,8 +1360,9 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     await restoredPage.getByTestId("homecli-space-item").filter({ hasText: "原外部目录" }).click();
     expect(await read("homecli.workspaces.local.list")).toContainEqual(expect.objectContaining({ id: outside.id, root: "", binding: { status: "needs-binding", reason: "external" } }));
     await expect(restoredPage.getByText("请在此 Vault 中重新选择外部工作目录。", { exact: false })).toBeVisible();
-    await expect(restoredPage.getByTestId("workspace-pane-launch")).toBeDisabled();
+    await expect(restoredPage.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true })).toBeDisabled();
     expect(await read("homecli.runtime.coreStatus")).toMatchObject({ state: "idle" });
+    await expect(lstat(candidateCoreEndpoint(target.env))).rejects.toMatchObject({ code: "ENOENT" });
     await expect(lstat(path.join(targetDir, ".huhu/runtime", machineId(), "herdr"))).rejects.toMatchObject({ code: "ENOENT" });
     await testInfo.attach("workspace-package-restore", { contentType: "application/json", body: JSON.stringify({ exported, original: { version: original.version, panes: before.length }, restored }) });
   }, [

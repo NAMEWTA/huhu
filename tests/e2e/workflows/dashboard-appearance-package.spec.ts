@@ -1,8 +1,10 @@
+import type { DashboardBoard, DashboardView } from "@huhu/contracts";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openCandidateDesktop, withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { disposeCandidate } from "../helpers/candidate-package.js";
+import { call } from "../knowledge/session-slow-bridge.js";
 
 // Exercise the shipped controls. Tab traversal is observed, not replaced by DOM focus().
 async function tabTo(page: Page, target: Locator, backwards = false) {
@@ -45,9 +47,11 @@ test("候选看板：四主题明暗、减少动效、放大与键盘移动保�
         const moveTabs = await tabTo(page, move);
         await expect(move).toBeFocused();
         const before = await card.getAttribute("style");
-        const previousY = existsSync(layoutFile) ? JSON.parse(readFileSync(layoutFile, "utf8")).layout.find((item: { instanceId: string }) => item.instanceId === "default-focus").y : 5;
+        const { board: current } = await call<DashboardView>(page, "home.dashboard.get", {});
+        const focus = current.layout.find(({ instanceId }) => instanceId === "default-focus");
+        if (!focus) throw new Error("当前看板缺少专注卡片");
         await page.keyboard.press("ArrowDown");
-        await expect(page.getByTestId("home-dashboard").getByRole("status")).toHaveText(`专注，第 1 列，第 ${previousY + 2} 行，3 × 2。`);
+        await expect(page.getByTestId("home-dashboard").getByRole("status")).toHaveText(`专注，第 ${focus.x + 1} 列，第 ${focus.y + 2} 行，${focus.w} × ${focus.h}。`);
         await expect(card).not.toHaveAttribute("style", before ?? "");
         const save = page.getByTestId("home-dashboard-save");
         const saveTabs = await tabTo(page, save, true);
@@ -55,8 +59,9 @@ test("候选看板：四主题明暗、减少动效、放大与键盘移动保�
         await page.keyboard.press("Enter");
         await expect(page.getByTestId("home-dashboard").getByRole("status")).toContainText("布局已保存");
         await expect(page.getByTestId("home-dashboard").getByRole("alert")).toHaveCount(0);
-        const board = JSON.parse(readFileSync(layoutFile, "utf8"));
-        expect(board.layout.find((item: { instanceId: string }) => item.instanceId === "default-focus").y).toBe(previousY + 1);
+        const board = JSON.parse(readFileSync(layoutFile, "utf8")) as DashboardBoard;
+        const savedFocus = board.layout.find(({ instanceId }) => instanceId === "default-focus");
+        expect(savedFocus).toEqual({ ...focus, y: focus.y + 1 });
         const appearance = JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).appearance;
         expect(appearance).toMatchObject({ theme, mode, motion: "reduced" });
         const metrics = await page.getByTestId("home-dashboard").evaluate((element) => ({
@@ -75,7 +80,7 @@ test("候选看板：四主题明暗、减少动效、放大与键盘移动保�
         expect(metrics.transitionDuration.split(",").every((value) => parseFloat(value) <= 0.001)).toBe(true);
         const screenshot = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.capturePage()).toPNG().toString("base64"));
         writeFileSync(test.info().outputPath(`${theme}-${mode}.png`), Buffer.from(screenshot, "base64"));
-        evidence.push({ theme, mode, zoom: 1.25, enterTabs, moveTabs, saveTabs, placement: board.layout.find((item: { instanceId: string }) => item.instanceId === "default-focus"), metrics });
+        evidence.push({ theme, mode, zoom: 1.25, enterTabs, moveTabs, saveTabs, placement: savedFocus, metrics });
       }
     }
     expect(evidence).toHaveLength(8);
@@ -120,7 +125,7 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
   const initial = ["default-metrics", "default-tasks", "default-notes", "default-focus"];
   await withFixtureCleanup(async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1600, 1000));
-    await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
+    // 新 Vault 已打开首页，再次激活会收起设置页共用的侧栏。
     await expect.poll(domOrder).toEqual(initial);
 
     // 12：翻卡。触发器在两个面之外，焦点不随翻转移动；读屏只读当前面。
@@ -162,7 +167,7 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
     // 减少动效：不做 3D 旋转，两面直接切换。
     await dialog.getByRole("button", { name: "关闭", exact: true }).click();
     await page.getByRole("button", { name: "取消编辑", exact: true }).click();
-    await page.getByRole("button", { name: "设置", exact: true }).first().click();
+    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "设置", exact: true }).click();
     await page.getByTestId("settings-nav-appearance").click();
     await page.getByRole("tab", { name: "减少", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
@@ -183,7 +188,6 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
       window.setSize(800, 900);
       window.webContents.setZoomFactor(1.5);
     });
-    await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
     await expect(board.locator(".hu-dashboard-canvas")).toHaveAttribute("data-dashboard-narrow", "true");
     await page.getByTestId("home-customize").click();
 
@@ -222,9 +226,12 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
     // 触屏：长按手柄 280ms 才拾起；提前滑动取消并交还滚动；pointercancel 回位。
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", x = 0, y = 0) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" || type === "touchCancel" ? [] : [{ x, y }] });
-    const touchGrip = (await handle("default-focus").boundingBox())!;
-    const gx = touchGrip.x + touchGrip.width / 2;
-    const gy = touchGrip.y + touchGrip.height / 2;
+    async function focusHandleCenter() {
+      const focusHandle = handle("default-focus");
+      await focusHandle.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = (await focusHandle.boundingBox())!;
+      return { x: x + width / 2, y: y + height / 2 };
+    }
     // 手柄在拾起前必须允许原生纵向滚动，而不是 touch-action: none。
     expect(await handle("default-focus").evaluate((element) => getComputedStyle(element).touchAction)).toBe("pan-y");
     const scrolled = () =>
@@ -238,10 +245,12 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
             document.documentElement.scrollHeight > window.innerHeight + 4,
         };
       });
+    const start = await focusHandleCenter();
     const before = await scrolled();
-    await touch("touchStart", gx, gy);
+    const direction = before.total > 4 ? 1 : -1;
+    await touch("touchStart", start.x, start.y);
     await page.waitForTimeout(100);
-    for (let step = 1; step <= 5; step++) await touch("touchMove", gx, gy - step * 12);
+    for (let step = 1; step <= 5; step++) await touch("touchMove", start.x, start.y + direction * step * 12);
     await page.waitForTimeout(400);
     await expect(lifted).toHaveCount(0);
     // 提前滑动交还了滚动：能滚动的页面里，滚动位置真的变了。
@@ -249,19 +258,21 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
     await touch("touchEnd");
     expect(await domOrder()).toEqual(["default-metrics", "default-notes", "default-tasks", "default-focus"]);
 
-    await touch("touchStart", gx, gy);
+    const cancelled = await focusHandleCenter();
+    await touch("touchStart", cancelled.x, cancelled.y);
     await page.waitForTimeout(350);
     await expect(lifted).toHaveCount(1);
-    await touch("touchMove", gx, gy - 40);
+    await touch("touchMove", cancelled.x, cancelled.y - 40);
     await touch("touchCancel");
     await expect(lifted).toHaveCount(0);
     expect(await domOrder()).toEqual(["default-metrics", "default-notes", "default-tasks", "default-focus"]);
 
-    await touch("touchStart", gx, gy);
+    const dragged = await focusHandleCenter();
+    await touch("touchStart", dragged.x, dragged.y);
     await page.waitForTimeout(350);
     await expect(lifted).toHaveCount(1);
     const tasksBox = await box("default-tasks");
-    for (let step = 1; step <= 8; step++) await touch("touchMove", gx, gy + ((tasksBox.y - 4 - gy) * step) / 8);
+    for (let step = 1; step <= 8; step++) await touch("touchMove", dragged.x, dragged.y + ((tasksBox.y - 4 - dragged.y) * step) / 8);
     await touch("touchEnd");
     await expect
       .poll(async () => {

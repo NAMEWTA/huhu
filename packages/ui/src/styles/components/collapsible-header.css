@@ -110,7 +110,13 @@
   }
 }
 
-/* 共享图片过渡（runSharedImageTransition）：只作用于带 hu-shared-image 类的那一组，不影响其他视图过渡。 */
+/* 共享图片过渡（runSharedImageTransition）：只作用于带 hu-shared-image 类的那一组，不影响其他视图过渡。
+   根元素不参与过渡（同确认原型 workbench-interaction-motion/prototype/views.css）：否则浏览器会给整个工作台、编辑器和终端截快照，
+   软件合成下每帧都要重绘整页快照，图片以外的界面直接切换。 */
+:root {
+  view-transition-name: none;
+}
+
 ::view-transition-group(*.hu-shared-image) {
   animation-duration: var(--motion-move);
   animation-timing-function: var(--ease-out);

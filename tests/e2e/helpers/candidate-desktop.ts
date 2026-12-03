@@ -4,6 +4,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
+import { hostCoreEndpoint } from "../../../packages/herdr-client/src/herdr-core.js";
 import { endpointRootBinding } from "../../../packages/vault/src/identity.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import { AGENT_CATALOG } from "../../../plugins/homecli/src/shared/catalog.js";
@@ -84,6 +85,37 @@ async function readCoreIdentity(client: HerdrClient, endpoint: string, executabl
   return { pid: status.pid, coreIdHash: createHash("sha256").update(status.core.id).digest("hex"), endpoint, executablePath, holderPids };
 }
 
+export function candidateCoreEndpoint(env: NodeJS.ProcessEnv) {
+  const runtime = env["XDG_RUNTIME_DIR"];
+  if (!runtime || !path.isAbsolute(runtime)) throw new Error("候选夹具缺少隔离的 Core 运行目录");
+  const endpoint = hostCoreEndpoint(env, "linux", process.getuid?.());
+  const relative = path.relative(runtime, endpoint);
+  if (!relative || relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) throw new Error("Core socket 不在候选夹具的运行目录中");
+  return endpoint;
+}
+
+function coreSockets(endpoint: string) {
+  const directory = path.dirname(endpoint);
+  if (!existsSync(directory)) return [];
+  const base = path.basename(endpoint, ".sock");
+  return readdirSync(directory)
+    .filter((name) => name === path.basename(endpoint) || name === `${base}.holder.sock` || (name.startsWith(`${base}.holder.`) && name.endsWith(".sock")))
+    .map((name) => path.join(directory, name));
+}
+
+export async function stopCandidateCore(env: NodeJS.ProcessEnv, executable: string) {
+  const endpoint = candidateCoreEndpoint(env);
+  const pids = existsSync(endpoint)
+    ? await withCoreSocket(endpoint, async (client, deadline) => {
+        const core = await readCoreIdentity(client, endpoint, executable, deadline);
+        const receipt = await client.call<{ stopped: boolean }>("server.stop", {}, deadline);
+        expect(receipt?.stopped).toBe(true);
+        return [core.pid, ...core.holderPids];
+      })
+    : [];
+  await expect.poll(() => ({ pids: pids.filter(fixtureProcessRunning), sockets: coreSockets(endpoint) }), { timeout: 10_000 }).toEqual({ pids: [], sockets: [] });
+}
+
 export async function openCandidateDesktop(options: { identityAttachment: string; vault?: string; importPackage?: string; prepareVault?: (vault: string) => void; disableProviderDetection?: boolean }) {
   const coreExecutable = await candidateHostHc();
   // Keep this path short for Unix holder sockets and outside the wrapper's exit trap.
@@ -152,14 +184,8 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     return { pid, desktopPid, creationTime: owned.creationTime, startHash, endpoint: `http://127.0.0.1:${port}`, vaultId, executablePath, descriptor };
   }
 
-  const coreEndpoint = () => engine && path.join(runtime, `huhu-${engine.vaultId.slice(6, 14)}-${machine.slice(0, 4)}.sock`);
-  const coreSockets = () =>
-    lstatSync(runtime, { throwIfNoEntry: false })
-      ? readdirSync(runtime)
-          .filter((name) => /^huhu-[a-z0-9]{8}-[a-z0-9]{4}(?:\.holder(?:\.[^.]+)?)?\.sock$/u.test(name))
-          .map((name) => path.join(runtime, name))
-      : [];
-  const coreResidue = () => ({ pids: [...corePids].filter(fixtureProcessRunning), sockets: coreSockets() });
+  const coreEndpoint = candidateCoreEndpoint(env);
+  const coreResidue = () => ({ pids: [...corePids].filter(fixtureProcessRunning), sockets: coreSockets(coreEndpoint) });
   const coreGone = () => {
     const { pids, sockets } = coreResidue();
     return pids.length === 0 && sockets.length === 0;
@@ -174,9 +200,7 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     return observed;
   };
   const confirmCore = async () => {
-    const endpoint = coreEndpoint();
-    if (!endpoint) throw new Error("未取得本 Vault 的 Core socket 路径");
-    return withCoreSocket(endpoint, (client, deadline) => captureCore(client, endpoint, deadline));
+    return withCoreSocket(coreEndpoint, (client, deadline) => captureCore(client, coreEndpoint, deadline));
   };
   const close = async () => {
     await withFixtureCleanup(async () => {}, [
@@ -192,8 +216,7 @@ export async function openCandidateDesktop(options: { identityAttachment: string
       [
         "记录关闭前的 Core 与 holder",
         async () => {
-          const endpoint = coreEndpoint();
-          if (!endpoint || !existsSync(endpoint) || (core && !fixtureProcessRunning(core.pid))) return;
+          if (!existsSync(coreEndpoint) || (core && !fixtureProcessRunning(core.pid))) return;
           const knownCore = core;
           try {
             await confirmCore();
@@ -229,13 +252,12 @@ export async function openCandidateDesktop(options: { identityAttachment: string
       [
         "接收本夹具 Core 的停止回执",
         async () => {
-          const endpoint = coreEndpoint();
-          if (!endpoint || !existsSync(endpoint) || (core && !fixtureProcessRunning(core.pid))) return;
+          if (!existsSync(coreEndpoint) || (core && !fixtureProcessRunning(core.pid))) return;
           const knownCore = core;
           let requestedStop = false;
           try {
-            await withCoreSocket(endpoint, async (client, deadline) => {
-              await captureCore(client, endpoint, deadline);
+            await withCoreSocket(coreEndpoint, async (client, deadline) => {
+              await captureCore(client, coreEndpoint, deadline);
               requestedStop = true;
               const receipt = await client.call<{ stopped: boolean }>("server.stop", {}, deadline);
               stopped = receipt?.stopped === true;

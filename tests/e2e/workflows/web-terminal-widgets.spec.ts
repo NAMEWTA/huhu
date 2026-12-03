@@ -263,7 +263,7 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
     socket.on("close", record);
   });
   await openAgent(page);
-  await page.getByTestId("workspace-pane-launch").click();
+  await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
   await page.getByTestId("launch-shell").click();
   await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
   const sessions = () => call<ShellSession[]>(page, "homecli.sessions.list", {});
@@ -312,6 +312,8 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
   });
 
   await page.getByRole("button", { name: "工作台", exact: true }).first().click();
+  await expect(desktopTerminal).toBeHidden();
+  await page.getByTestId("workbench-tabs").getByRole("button", { name: "关闭homecli标签", exact: true }).click();
   await expect(desktopTerminal).toHaveCount(0);
   await expect.poll(() => serverControlReleased, { message: "候选 Engine 应通知观察者接管同一会话" }).toBe(true);
   await expect(webTerminal.getByTestId("terminal-observer")).toHaveCount(0);

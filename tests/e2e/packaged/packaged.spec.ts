@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
@@ -306,32 +307,77 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     const [space] = spaces.data as { id: string }[];
     expect(space).toBeDefined();
     const spaceId = space!.id;
-    const created = await call("tasks.create", {
+    const runtime = await call("homecli.runtime.settings.get");
+    expect(runtime.ok).toBe(true);
+    const { settings } = runtime.data as { settings: AgentSettingsFile };
+    // An installed executable makes the new-session task eligible for the scan. The
+    // custom arguments prevent controlled Codex launch before any session is started.
+    expect(
+      await call("homecli.runtime.settings.update", {
+        expectedRevision: settings.revision,
+        defaultAgent: settings.defaultAgent,
+        agents: { ...settings.agents, codex: { command: process.execPath, args: ["--help"] } },
+      }),
+    ).toMatchObject({ ok: true });
+    const created = await call("tasks.agent.create", {
       title: "打包后的原任务",
-      type: "agent",
+      body: "检查自动化受理和受控启动失败的投影",
+      execution: { spaceId, provider: "codex", target: { mode: "new" } },
+    });
+    expect(created).toMatchObject({ ok: true, data: { type: "agent", status: "open" } });
+    const taskId = created.data.id as string;
+    const missing = await call("tasks.agent.create", {
+      title: "打包后原会话已不可用的任务",
       body: "只发送给选定的原会话",
       execution: { spaceId, target: { mode: "existing", sessionId: "missing-packaged-test-session" } },
     });
-    expect(created.ok).toBe(true);
-    const taskId = created.data.id as string;
+    expect(missing).toMatchObject({ ok: true, data: { type: "agent", status: "open" } });
+    const missingId = missing.data.id as string;
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByTestId("rule-new").click();
     await page.getByLabel("规则名称").fill("打包后的规则");
     await page.getByTestId("rule-kind").selectOption("agent_tasks");
     await page.getByRole("button", { name: "创建", exact: true }).click();
-    await page.getByTestId("rule-row").filter({ hasText: "打包后的规则" }).click();
-    await page.getByRole("button", { name: "立即运行" }).click();
-    await expect.poll(async () => (await call("tasks.dispatch.list", { taskId })).data, { timeout: 25_000 }).toMatchObject([{ dispatchId: expect.stringMatching(/^scan-/), state: "blocked" }]);
+    const runNow = page.getByRole("button", { name: "立即运行", exact: true });
+    await expect(runNow).toBeEnabled();
+    const listed = await call("automations.list");
+    expect(listed.ok).toBe(true);
+    const rules = listed.data as { id: string; title: string; version: string }[];
+    const rule = rules.find(({ title }) => title === "打包后的规则");
+    if (!rule) throw new Error("未找到已创建的扫描规则");
+    expect(await call("automations.preview", { id: rule.id, expectedVersion: rule.version })).toMatchObject({
+      ok: true,
+      data: {
+        candidates: [{ taskId }],
+        skipped: expect.arrayContaining([expect.objectContaining({ taskId: missingId, reason: "session-unavailable", detail: "session_unavailable" })]),
+      },
+    });
+    await runNow.click();
+    await expect.poll(async () => (await call("tasks.dispatch.list", { taskId })).data, { timeout: 25_000 }).toMatchObject([{ dispatchId: expect.stringMatching(/^scan-/), state: "blocked", reason: "target_unsupported" }]);
     const [dispatch] = (await call("tasks.dispatch.list", { taskId })).data as { runId: string }[];
     const runId = dispatch!.runId;
+    await page.getByRole("button", { name: "查看本次运行", exact: true }).click();
+    const occurrence = page.getByRole("dialog", { name: "运行详情", exact: true });
+    const child = occurrence.getByTestId("occurrence-child-run");
+    await expect(child).toHaveCount(1);
+    await child.getByText("查看运行、原问题与输出", { exact: true }).click();
+    await expect(child).toContainText(runId);
+    await occurrence.getByRole("button", { name: "关闭", exact: true }).click();
+    expect(await call("tasks.dispatch.list", { taskId: missingId })).toMatchObject({ ok: true, data: [] });
+    expect(await call("automations.activations")).toMatchObject({
+      ok: true,
+      data: expect.arrayContaining([expect.objectContaining({ ruleId: rule.id, trigger: "manual", summary: { processed: 1, skipped: 1 } })]),
+    });
     await page.getByRole("button", { name: "运行", exact: true }).click();
-    await page.getByRole("button", { name: "打包后的原任务", exact: true }).click();
-    const drawer = page.getByRole("dialog", { name: "打包后的原任务" });
+    await page.getByTestId("run-row").getByRole("button", { name: "打包后的原任务", exact: true }).click();
+    const drawer = page.getByTestId("run-detail").and(page.getByRole("dialog", { name: "打包后的原任务", exact: true }));
     await expect(drawer.locator("[data-run-id]")).toHaveAttribute("data-run-id", runId);
-    await expect(drawer).toContainText("原会话未连接或已不可用");
+    await expect(drawer).toContainText("此 Agent 或会话目标不支持受控派遣");
     await drawer.getByRole("button", { name: "打开原任务" }).click();
-    await expect(page.getByTestId("managed-task-run")).toHaveAttribute("data-run-id", runId);
+    const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: "任务详情 打包后的原任务", exact: true }));
+    await expect(detail.getByTestId("managed-task-run")).toHaveAttribute("data-run-id", runId);
     expect((await call("tasks.read", { id: taskId })).data.status).toBe("open");
+    expect((await call("tasks.read", { id: missingId })).data.status).toBe("open");
     expect((await call("homecli.sessions.list", { spaceId })).data).toEqual([]);
     expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
   } finally {

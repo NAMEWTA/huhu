@@ -1,5 +1,5 @@
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -9,6 +9,24 @@ export function rmTree(p: string): void {
     rmSync(p, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   } catch (e) {
     if (process.platform !== "win32") throw e;
+  }
+}
+
+/**
+ * The desktop only detaches from its private Herdr Core on quit, so terminals survive a restart. A throwaway test
+ * Vault has no next start: end every process still carrying it (the Core, its holder and their sessions) before the
+ * Vault goes, or each launch leaves an idle Core behind. Linux only; it reads the environment from /proc.
+ */
+export function stopVaultProcesses(vault: string): void {
+  if (process.platform !== "linux") return;
+  const marker = `HUHU_VAULT=${vault}`;
+  for (const pid of readdirSync("/proc")) {
+    if (!/^\d+$/.test(pid) || Number(pid) === process.pid) continue;
+    try {
+      if (readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(marker)) process.kill(Number(pid), "SIGTERM");
+    } catch {
+      // Gone already, or another user's process.
+    }
   }
 }
 
@@ -77,6 +95,7 @@ export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (
     page = await app.firstWindow();
   } catch (error) {
     await app?.close().catch(() => {});
+    stopVaultProcesses(vault);
     rmTree(vault);
     throw error;
   }
@@ -90,6 +109,7 @@ export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (
       // while Playwright closes the context, and the desktop correctly keeps the window open.
       await Promise.all(application.windows().map((window) => window.unrouteAll({ behavior: "ignoreErrors" }).catch(() => undefined)));
       await application.close();
+      stopVaultProcesses(vault);
       rmTree(vault);
     },
   };

@@ -51,7 +51,18 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
   const catalog = page.getByRole("dialog", { name: "添加卡片", exact: true });
   const flip = catalog.getByRole("button", { name: "查看 专注 的参数", exact: true });
   const sortItems = board.locator(".hu-dashboard-tile[data-sortable-id]");
-  const click = (probe: MotionAction, locator: Locator) => sampleMotion(page, probe, () => locator.click());
+  // A person's click is only the trusted pointer events. Locator.click() also runs Playwright's actionability and
+  // hit-target scripts in the renderer, inside the sampled window, so the target is located first and the bare
+  // events are sent to its centre; the probe's feedback state still proves the click reached it.
+  const click = async (probe: MotionAction, locator: Locator) => {
+    await locator.scrollIntoViewIfNeeded();
+    const box = await locator.boundingBox();
+    if (!box) throw new Error(`${probe.label}: 目标没有可点击的区域`);
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // A finishing transition can still cover the page; wait, outside the sampled window, until the target takes the hit.
+    await expect.poll(() => locator.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point)).toBe(true);
+    return sampleMotion(page, probe, () => page.mouse.click(point.x, point.y));
+  };
   const absent = (selector: string) => ({ selector, absent: true });
   const heading = (text: string) => ({ selector: `[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) ${inboxBody}`, text });
 
