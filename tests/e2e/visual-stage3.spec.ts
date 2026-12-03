@@ -15,8 +15,9 @@ const output = process.env["HUHU_SHOTS_DIR"];
 const coreBinary = process.env["HUHU_HOMECLI_HC_BIN"];
 const viewport = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false };
 const project = "Huhu 开发";
-const remoteRoot = "/work/huhu";
+const remoteRoot = "/srv/app";
 const zone = "Asia/Taipei";
+const hcRequestId = () => `hc-terminal-${randomUUID()}`;
 const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
 const rail = (page: Page, name: string) => button(page.getByRole("navigation", { name: "功能图标栏" }), name).click();
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
@@ -112,7 +113,7 @@ function capture(id: string, setup: Setup, enter: (surface: Surface) => Promise<
       const base = seedRepository(vault, checkout);
       if (setup.sync) seedSync(vault, remote, base);
       if (setup.notes) writeFileSync(path.join(vault, "README.md"), "# 研究笔记\n");
-      if (setup.remoteCore) core = await startHcTargetWorkspaces(remoteRoot);
+      if (setup.remoteCore) core = await startHcTargetWorkspaces();
       const bin = path.join(temp, "bin");
       mkdirSync(bin);
       writeFileSync(
@@ -230,18 +231,18 @@ async function splitProject(surface: Surface) {
 }
 
 async function addMachine(page: Page, name: string, target: string) {
-  await call(page, "homecli.machines.add", { id: randomUUID(), target: { kind: "ssh", name, target }, interactive: false });
+  await call(page, "homecli.machines.add", { id: hcRequestId(), target: { kind: "ssh", name, target }, interactive: false });
 }
 
 async function remoteProject(surface: Surface, name = project) {
   const { page } = surface;
   await addMachine(page, "box", "ssh://dev@192.0.2.26:2222");
   const owner = await call<Space>(page, "homecli.workspaces.save", { name, machineId: "host-box", directory: remoteRoot });
-  await call(page, "homecli.workspaces.launch", {
+  const started = await call<{ terminal: { address: string } }>(page, "homecli.workspaces.launch", {
     spaceId: owner.id,
     spaceRevision: owner.revision,
     baseVersion: 0,
-    id: `hc-terminal-${randomUUID()}`,
+    id: hcRequestId(),
     provider: "shell",
     target: { kind: "tab" },
     name: name === project ? "远端审查" : "构建检查",
@@ -250,7 +251,7 @@ async function remoteProject(surface: Surface, name = project) {
   await spaceRow(page, owner).click();
   const canvas = page.getByRole("region", { name: "目标终端画布" });
   await expect(canvas.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-  return owner;
+  return { owner, address: started.terminal.address };
 }
 
 async function scopeMenu(page: Page, owner: Space) {
@@ -275,12 +276,21 @@ async function checkoutFiles(surface: Surface) {
 }
 
 async function changes(surface: Surface) {
-  await splitProject(surface);
-  writeFileSync(path.join(surface.checkout, "src", "workspace.ts"), 'export const scope = "review";\n');
-  await button(surface.page, "Changes").click();
-  const panel = aside(surface.page, "工作区变更");
-  await panel.getByRole("tree", { name: "变更文件" }).locator('[data-item-path="src/workspace.ts"]').press("Enter");
-  await expect(panel.getByRole("region", { name: "差异 src/workspace.ts" })).toContainText('"review"');
+  const { page, vault } = surface;
+  writeFileSync(path.join(vault, "README.md"), "# Huhu 开发\n\n工作区与关联工作树。\n开发环境使用 main。\n");
+  expect(git(vault, "diff", "--name-only", "HEAD", "--", "README.md")).toBe("README.md");
+  const { first } = await splitProject(surface);
+  await pane(page, first.leaf).locator(".xterm").click();
+  await button(page, "Changes").click();
+  const panel = aside(page, "工作区变更");
+  await expect(panel.getByText(vault, { exact: true })).toBeVisible();
+  const tree = panel.getByRole("tree", { name: "变更文件", exact: true });
+  await tree.getByRole("treeitem").first().press("End");
+  const readme = tree.locator('[role="treeitem"][data-item-path="README.md"]');
+  await expect(readme).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(readme).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByRole("region", { name: "差异 README.md" })).toContainText("开发环境使用 main。");
   return panel;
 }
 
@@ -366,7 +376,7 @@ capture("stage3-space-menu", localCore, async (surface) => {
   await scopeMenu(surface.page, owner);
 });
 capture("stage3-remote-menu", remoteCore, async (surface) => {
-  const owner = await remoteProject(surface);
+  const { owner } = await remoteProject(surface);
   await scopeMenu(surface.page, owner);
 });
 capture("stage3-machines", remoteCore, async ({ page, core }) => {
@@ -391,12 +401,13 @@ async function sessions({ page, core }: Surface) {
   core!.terminals.set("box/t3", { ...live, address: "box/t3", title: "接口调整", status: { state: "blocked" } });
   core!.terminals.set("box/t4", { ...live, address: "box/t4", title: "核对用例", parent: "box/t3", status: { state: "idle" } });
   core!.terminals.set("box/t5", { ...live, address: "box/t5", title: "开发环境" });
-  core!.terminals.set("box/t6", { ...live, address: "box/t6", title: "远端审查", status: { state: "blocked" } });
-  core!.terminals.set("lab/t3", { ...live, address: "lab/t3", title: "构建检查", status: { state: "idle" } });
+  core!.terminals.set("box/t6", { ...live, address: "box/t6", title: "远端审查", status: { state: "idle" } });
+  core!.terminals.set("lab/t3", { ...live, address: "lab/t3", title: "构建检查", status: { state: "blocked" } });
   await rail(page, "homecli");
   await button(page, "全部会话").click();
   const groups = page.getByRole("region", { name: "全部会话", exact: true }).getByTestId("homecli-session-group");
-  await expect(groups.getByRole("heading", { name: "待命 2" })).toBeVisible();
+  await expect(groups.getByRole("heading", { name: "需要处理 3", exact: true })).toBeVisible();
+  await expect(groups.getByRole("heading", { name: "待命 1", exact: true })).toBeVisible();
   core!.machines.get("lab")!.state = "unreachable";
   for (const name of ["需要处理 2", "运行中 1", "待命 1", "待核对 1"]) await expect(groups.getByRole("heading", { name, exact: true })).toBeVisible();
 }
@@ -404,6 +415,7 @@ capture("stage3-sessions", remoteCore, sessions);
 capture("stage3-sessions-dark", remoteCore, sessions);
 capture("stage3-unclassified", remoteCore, async ({ page, core }) => {
   await addMachine(page, "lab", "ssh://dev@192.0.2.26:2222");
+  core!.makeDirectory("host-lab", "ops");
   const live = { pid: 7342, created_ms: 1796024000000, state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/ops" };
   core!.terminals.set("lab/t12", { ...live, address: "lab/t12", title: "日志检查" });
   core!.terminals.set("lab/t13", { ...live, address: "lab/t13", title: "部署检查", status: { state: "idle" } });
@@ -417,27 +429,34 @@ capture("stage3-unclassified", remoteCore, async ({ page, core }) => {
 // hc07 · 已接受的布局、远端连接恢复、检测更新入口
 async function offlineScenarios(surface: Surface, reconnect: boolean) {
   const { page, core } = surface;
-  await remoteProject(surface, "夜间构建");
-  const canvas = page.getByRole("region", { name: "目标终端画布" });
-  const original = await canvas.getByTestId("workspace-pane").getAttribute("data-session-id");
-  if (!original) throw new Error("远端夹具没有接受首个会话");
+  const { owner, address } = await remoteProject(surface, "夜间构建");
+  const workspace = page.getByRole("region", { name: owner.name, exact: true });
+  const savedPane = workspace.getByTestId("workspace-pane");
+  const terminal = savedPane.getByTestId("terminal-view");
+  const paneId = await savedPane.getAttribute("data-pane-id");
+  const sessionId = await savedPane.getAttribute("data-session-id");
+  if (!paneId || !sessionId) throw new Error("远端夹具没有接受首个会话");
+  const originalAttachments = core!.attached.length;
   const box = core!.machines.get("box")!;
   box.state = "unreachable";
   box.why = "连接超时（测试机）";
   core!.dropRelay("box");
-  const offline = canvas.getByRole("status").filter({ hasText: /目标机离线|上次接受的布局/ });
+  const offline = workspace.getByRole("status").filter({ hasText: "显示上次布局，终端状态待核对。" });
   await expect(offline).toBeVisible();
+  await expect(savedPane).toHaveAttribute("data-pane-id", paneId);
+  await expect(savedPane.getByText("待核对", { exact: true }).first()).toBeVisible();
+  await expect(terminal).toHaveCount(0);
+  await expect(button(workspace, "新建目标标签")).toBeDisabled();
+  const reconnectButton = button(workspace, "重新连接");
+  await expect(reconnectButton).toBeEnabled();
   if (!reconnect) return;
-  await button(page, "机器管理").click();
-  await button(machine(page, "host-box"), "重试连接 box").click();
-  await expect(machine(page, "host-box").locator("summary")).toContainText("已连接");
-  await page.keyboard.press("Escape");
-  await expect(machines(page)).toBeHidden();
+  await reconnectButton.click();
   await expect(offline).toBeHidden();
-  const attach = button(canvas, /^(重新附着|重新连接)$/);
-  if (await attach.count()) await attach.click();
-  await expect(canvas.getByTestId("workspace-pane")).toHaveAttribute("data-session-id", original);
-  await expect(canvas.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+  await expect(terminal).toHaveAttribute("data-state", "open");
+  await expect(savedPane).toHaveAttribute("data-pane-id", paneId);
+  await expect(savedPane).toHaveAttribute("data-session-id", sessionId);
+  await expect.poll(() => core!.attached.length).toBeGreaterThan(originalAttachments);
+  await expect.poll(() => core!.attached.at(-1)).toBe(address);
 }
 capture("stage3-offline", remoteCore, (surface) => offlineScenarios(surface, false));
 capture("stage3-reconnected", remoteCore, (surface) => offlineScenarios(surface, true));
@@ -446,5 +465,6 @@ capture("stage3-hc-check", localCore, async ({ page }) => {
   await button(page, "机器管理").click();
   const local = machine(page, "local");
   await local.locator("summary").click();
-  await expect(button(local, /检测与更新/)).toBeVisible();
+  await expect(local.locator("details")).toHaveAttribute("open", "");
+  await expect(button(local, "检测与更新")).toBeEnabled();
 });
