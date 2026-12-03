@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import { openApp } from "../helpers/launch.js";
 import { treeItem, treeRename } from "../helpers/tree.js";
 import { desktopCall, sshSessionPanel, sshSetting } from "../ssh/workbench.js";
@@ -134,7 +133,7 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
-    const { hostId } = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
+    await desktopCall(page, "ssh.hosts.configure", {
       name: "文件树回环",
       host: "127.0.0.1",
       port: server.port,
@@ -148,26 +147,25 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
     await sshSetting(page, "设备与连接");
     const settings = page.getByTestId("ssh-settings");
     await settings.getByRole("button", { name: "文件与传输", exact: true }).click();
-    await settings.getByLabel("显示远端目录树").check();
-    await settings.getByLabel("显示以点开头的文件").uncheck();
-    await settings.getByRole("button", { name: "保存本机文件设置" }).click();
-    await expect(settings.getByRole("status")).toHaveText("已保存到本机。");
+    const device = settings.getByRole("form", { name: "本机文件视图", exact: true });
+    await device.getByLabel("显示远端目录树").check();
+    await device.getByLabel("显示以点开头的文件").uncheck();
+    await device.getByRole("button", { name: "保存本机文件设置" }).click();
+    await expect(device.getByRole("status")).toHaveText("已保存到本机。");
+    await expect(settings.getByRole("spinbutton", { name: "并发传输数", exact: true })).toBeVisible();
+    await expect(settings.getByText("正在读取库内设置…", { exact: true })).toHaveCount(0);
     const module = page.getByTestId("ssh-module");
     await module.getByRole("button", { name: "返回主机", exact: true }).click();
-    await desktopCall(page, "ssh.connect", { hostId, background: true });
-    const state = async () => (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find((entry) => entry.hostId === hostId);
-    await expect.poll(async () => (await state())?.state).toBe("waiting");
-    const pending = await state();
-    if (pending?.state !== "waiting") throw new Error("缺少回环主机的首次指纹");
-    await desktopCall(page, "ssh.hostKey.decide", { attemptId: pending.attemptId, hop: 0, promptId: pending.prompt.promptId, accept: true });
-    await expect.poll(async () => (await state())?.state).toBe("connected");
-    await module.getByRole("button", { name: "切换到连接", exact: true }).click();
+    await module.getByRole("button", { name: "连接", exact: true }).click();
+    await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接", exact: true }).click();
     await sshSessionPanel(page, "文件");
     const nav = page.getByRole("navigation", { name: "远端目录树" });
     const tree = nav.getByRole("tree", { name: "远端目录" });
     for (const directory of ["根目录/", "根目录/home/", "根目录/home/test/"]) await item(tree, directory).press("ArrowRight");
+    const empty = item(tree, "根目录/home/test/empty/");
+    await expect(empty).toBeVisible();
     await expect(item(tree, "根目录/home/test/.hidden/")).toHaveCount(0);
-    await item(tree, "根目录/home/test/empty/").press("Enter");
+    await empty.press("Enter");
     await expect(nav.getByRole("status").filter({ hasText: "empty · 空目录" })).toBeVisible();
     await item(tree, "根目录/home/test/blocked/").press("Enter");
     await expect(nav.getByRole("alert").filter({ hasText: "blocked" })).toBeVisible();

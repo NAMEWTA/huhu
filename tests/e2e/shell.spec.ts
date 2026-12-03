@@ -3045,9 +3045,15 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     await page.getByTestId("sync-preview").click();
     await expect(page.getByTestId("sync-preview-result")).toBeVisible({ timeout: 20_000 });
     const preview = page.getByTestId("sync-preview-result");
-    const shared = preview.getByRole("treeitem", { name: "共享.md", exact: true });
-    await expect(shared).toBeVisible();
+    const pendingPush = preview.getByRole("tree", { name: "待推送", exact: true });
+    const shared = pendingPush.getByRole("treeitem", { name: "共享.md", exact: true });
+    await pendingPush.getByRole("treeitem", { selected: true }).press("End");
+    await expect(shared).toBeFocused();
+    await shared.scrollIntoViewIfNeeded();
+    // Pierre 在虚拟树滚动期间暂时关闭指针命中。
+    await expect(shared).toHaveCSS("pointer-events", "auto");
     await shared.click();
+    await expect(shared).toHaveAttribute("aria-selected", "true");
     await expect(preview.getByRole("region", { name: "差异 共享.md", exact: true })).toContainText("第0行");
     await page.getByTestId("sync-run").click();
     await expect(page.getByTestId("sync-message")).toContainText("同步完成", { timeout: 30_000 });
