@@ -210,6 +210,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .homecli-pane-drag-handle > .homecli-session-status {
+    flex: none;
+  }
   .homecli-pane-drag-handle small {
     margin-inline-start: 0;
     font-size: 11px;

@@ -1,5 +1,5 @@
 import { Button, EmptyState } from "@huhu/ui";
-import { ChevronDown, Inbox, ListFilter, Search, Terminal } from "lucide-react";
+import { ChevronDown, Inbox, ListFilter, Monitor, PanelsTopLeft, Search, Server, Terminal } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { agentById } from "../shared/catalog.js";
 import type { Space } from "../shared/space.js";
@@ -38,7 +38,7 @@ export function SessionBrowser({
 }) {
   const id = useId();
   const search = useRef<HTMLInputElement>(null);
-  const inbox = useRef<HTMLHeadingElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const filterToggle = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const [machine, setMachine] = useState("");
@@ -50,8 +50,7 @@ export function SessionBrowser({
   const caption = [attention && "待处理", machines.find(({ id }) => id === machine)?.name].filter(Boolean).join(" · ") || "筛选";
   const all = page?.kind === "all";
   useEffect(() => {
-    if (page?.kind === "all") search.current?.focus();
-    else if (page?.kind === "inbox") inbox.current?.focus();
+    if (page) heading.current?.focus({ preventScroll: true });
   }, [page]);
   const ownerNames = new Map(spaces.map(({ id, name }) => [id, name]));
   const groups = all ? sessionGroups(agents, ownerNames, { query, machine, attention, grouping: grouping === "priority" ? "priority" : "space" }, (provider) => agentById(provider)?.displayName ?? provider) : [];
@@ -65,8 +64,12 @@ export function SessionBrowser({
       {all && (
         <section className="homecli-main homecli-session-page" aria-label="全部会话">
           <header className="homecli-session-heading">
-            <Terminal aria-hidden size={16} />
-            <h2>全部会话</h2>
+            <p className="homecli-session-crumb">
+              <PanelsTopLeft aria-hidden size={14} /> Home CLI <span aria-hidden>/</span> 会话
+            </p>
+            <h2 ref={heading} tabIndex={-1}>
+              全部会话
+            </h2>
           </header>
           <div className="homecli-session-scroll">
             <search aria-label="会话筛选">
@@ -153,13 +156,14 @@ export function SessionBrowser({
       {page?.kind === "inbox" && (
         <section className="homecli-main homecli-session-page" aria-label={`${page.machine.name} / 未归类`}>
           <header className="homecli-session-heading">
-            <Inbox aria-hidden size={16} />
-            <div>
-              <h2 ref={inbox} tabIndex={-1}>
-                未归类
-              </h2>
-              <small>{page.machine.name} · 在这台机器发现的终端按目录显示。</small>
-            </div>
+            <p className="homecli-session-crumb">
+              {page.machine.id === "local" ? <Monitor aria-hidden size={14} /> : <Server aria-hidden size={14} />}
+              {page.machine.name} <span aria-hidden>/</span> 外部发现
+            </p>
+            <h2 ref={heading} tabIndex={-1}>
+              未归类
+            </h2>
+            <p className="homecli-session-scope">在这台机器发现的终端按目录显示。</p>
           </header>
           <div className="homecli-session-scroll">
             {directories
@@ -173,7 +177,7 @@ export function SessionBrowser({
                     </h3>
                     <ul className="homecli-tools-tree">
                       {agentBranches(rows, false).map((node) => (
-                        <AgentRow key={node.agent.id} node={node} selected={null} spaces={[]} onOpen={onOpen} address showScope={false} />
+                        <AgentRow key={node.agent.id} node={node} selected={null} spaces={[]} onOpen={onOpen} address showScope={false} showProgram />
                       ))}
                     </ul>
                   </section>

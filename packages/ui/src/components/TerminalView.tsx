@@ -26,6 +26,8 @@ export interface TerminalViewProps {
   observe?: boolean;
   /** Hidden retained views keep receiving output and relinquish keyboard focus. */
   visible?: boolean;
+  /** Freeze the rendered terminal and detach its transport until the owner verifies it again. */
+  paused?: boolean;
   ariaLabel: string;
   /** View preferences can change without replacing the terminal connection. */
   displayOptions?: DisplayOptions;
@@ -75,6 +77,7 @@ export function TerminalView({
   sessionId,
   observe = false,
   visible = true,
+  paused = false,
   ariaLabel,
   displayOptions,
   scrollbackSearch = false,
@@ -117,14 +120,18 @@ export function TerminalView({
   const linksEnabled = useRef(linkActivation);
   linksEnabled.current = linkActivation;
   const visibleView = useRef(visible);
+  const pausedView = useRef(paused);
   const fitVisibleView = useRef<() => void>(undefined);
+  const pauseConnection = useRef<(pause: boolean) => void>(undefined);
   visibleView.current = visible;
+  pausedView.current = paused;
+  useLayoutEffect(() => pauseConnection.current?.(paused), [paused]);
   useLayoutEffect(() => {
     const element = host.current;
     const focused = element?.ownerDocument.activeElement;
-    if (!visible && focused instanceof HTMLElement && element?.contains(focused)) focused.blur();
-    if (visible) fitVisibleView.current?.();
-  }, [visible]);
+    if ((!visible || paused) && focused instanceof HTMLElement && element?.parentElement?.contains(focused)) focused.blur();
+    if (visible && !paused) fitVisibleView.current?.();
+  }, [visible, paused]);
   const hasLinkHandler = onOpenLink !== undefined;
   const connectionChanged = useRef(onConnectionStateChange);
   connectionChanged.current = onConnectionStateChange;
@@ -252,12 +259,13 @@ export function TerminalView({
     let sentSize: { cols: number; rows: number } | undefined;
     let ended = false;
     let disposed = false; // 本次连接已被清理（切换会话 / 卸载 / 重连）：旧 socket 的回调不再改状态
+    let resumeFromPause = pausedView.current;
     let observing = observe || handoffId !== undefined;
     let inputGranted = false;
     let prepared: { id: string; resolve(ready: boolean): void } | undefined;
     let control: TerminalControl | undefined;
     const enc = new TextEncoder();
-    const canSend = () => !disposed && !ended && !observing && ws?.readyState === WebSocket.OPEN;
+    const canSend = () => !disposed && !pausedView.current && !ended && !observing && ws?.readyState === WebSocket.OPEN;
     const setControl = (next?: TerminalControl) => {
       if (control?.id === next?.id && control?.canInput === next?.canInput) return;
       control = next;
@@ -303,6 +311,7 @@ export function TerminalView({
       sentSize = { cols, rows };
     };
     const connect = () => {
+      if (pausedView.current) return;
       const url = new URL(baseUrl.replace(/^http/, "ws") + `/ws/terminal/${encodeURIComponent(sessionId)}`);
       const { cols, rows } = term;
       sentSize = handoffId ? undefined : { cols, rows };
@@ -310,15 +319,24 @@ export function TerminalView({
       url.searchParams.set("rows", String(rows));
       if (observe || handoffId) url.searchParams.set("mode", "observe");
       const socket = new WebSocket(url.toString(), token ? [`bearer.${token}`] : undefined);
+      const isCurrent = () => !disposed && !pausedView.current && ws === socket;
+      let replaceOutput = resumeFromPause;
+      observing = observe || handoffId !== undefined || resumeFromPause;
+      resumeFromPause = false;
       let outputGeneration: number | undefined;
       let outputPosition = 0;
       function writeOutput(bytes: Uint8Array) {
+        if (replaceOutput && bytes.length) {
+          // A new attach carries its own snapshot. Queue the reset before those bytes.
+          term.write("\x1bc");
+          replaceOutput = false;
+        }
         const generation = outputGeneration;
         if (generation === undefined) return term.write(bytes);
         outputPosition += bytes.byteLength;
         const position = outputPosition;
         term.write(bytes, () => {
-          if (!disposed && generation === outputGeneration && socket === ws && socket.readyState === WebSocket.OPEN) {
+          if (isCurrent() && generation === outputGeneration && socket.readyState === WebSocket.OPEN) {
             socket.send(JSON.stringify({ type: "output-ack", generation, position }));
           }
         });
@@ -328,14 +346,14 @@ export function TerminalView({
       setDemoted(false);
       setState("connecting");
       socket.onopen = () => {
-        if (!disposed) {
+        if (isCurrent()) {
           setState("open");
           if (handoffId) socket.send(JSON.stringify({ type: "claim-handoff", id: handoffId }));
           else syncSize();
         }
       };
       socket.onmessage = (m) => {
-        if (disposed) return;
+        if (!isCurrent()) return;
         if (typeof m.data === "string") {
           try {
             const msg = JSON.parse(m.data) as { type?: string; mode?: string; id?: string; controlId?: string; generation?: number; position?: number; reason?: { reason?: string; exit_code?: number | null } | null };
@@ -385,6 +403,7 @@ export function TerminalView({
         } else writeOutput(new Uint8Array(m.data as ArrayBuffer));
       };
       socket.onclose = () => {
+        if (!isCurrent()) return;
         revokeInput();
         setControl();
         if (!ended && !disposed) {
@@ -403,6 +422,7 @@ export function TerminalView({
     let frame: number | undefined;
     const measure = () => {
       frame = undefined;
+      if (pausedView.current) return;
       // A hidden pane keeps its last grid and socket. FitAddon otherwise clamps a zero-sized host to 2×1.
       if (!visibleView.current || !el.clientWidth || !el.clientHeight) {
         if (attachWhenHidden && !ws) connect();
@@ -416,6 +436,20 @@ export function TerminalView({
     };
     const scheduleFit = () => {
       if (!disposed && frame === undefined) frame = window.requestAnimationFrame(measure);
+    };
+    pauseConnection.current = (pause) => {
+      if (!pause) {
+        scheduleFit();
+        return;
+      }
+      const previous = ws;
+      ws = undefined;
+      resumeFromPause = true;
+      observing = true;
+      revokeInput();
+      setControl();
+      previous?.close();
+      setState("lost");
     };
     fitVisibleView.current = scheduleFit;
     applyDisplay.current = (options) => {
@@ -449,6 +483,7 @@ export function TerminalView({
     if (attachWhenHidden && !ws && (!visibleView.current || !el.clientWidth || !el.clientHeight)) connect();
     return () => {
       disposed = true;
+      pauseConnection.current = undefined;
       applyDisplay.current = undefined;
       fitVisibleView.current = undefined;
       focusTerminal.current = undefined;
@@ -475,12 +510,12 @@ export function TerminalView({
   }, [baseUrl, token, sessionId, observe, attempt, onTerminalInput, hasLinkHandler, scrollbackSearch, handoffId, attachWhenHidden, acknowledgeOutput, supportsHighlight]);
 
   useEffect(() => {
-    if (focusRequest && visible) focusTerminal.current?.();
-  }, [focusRequest, visible]);
+    if (focusRequest && visible && !paused) focusTerminal.current?.();
+  }, [focusRequest, visible, paused]);
   useEffect(() => applyDisplay.current?.(displayOptions), [displayOptions]);
   useEffect(() => refreshHighlights.current?.(), [highlightRules]);
   useEffect(() => {
-    if (searching && visibleView.current) searchInput.current?.focus();
+    if (searching && visibleView.current && !pausedView.current) searchInput.current?.focus();
   }, [searching]);
 
   function find(direction: "next" | "previous") {
@@ -493,7 +528,7 @@ export function TerminalView({
   }
 
   return (
-    <div className="hu-terminal-wrap" data-testid="terminal-view" data-state={state} inert={!visible}>
+    <div className="hu-terminal-wrap" data-testid="terminal-view" data-state={paused ? "paused" : state} inert={!visible || paused}>
       {scrollbackSearch && (
         <div className="hu-terminal-search" data-search-open={searching}>
           {searching ? (
@@ -544,12 +579,18 @@ export function TerminalView({
         </div>
       )}
       <div ref={host} className="hu-terminal" role="application" aria-label={ariaLabel} />
-      {observe || demoted ? (
+      {!paused && (observe || demoted) ? (
         <div className="hu-terminal-overlay" data-testid="terminal-observer" style={{ inset: "auto 8px 8px auto", padding: "2px 8px", pointerEvents: "none" }}>
           观察模式 · 不能输入
         </div>
       ) : null}
-      {state === "ended" ? <div className="hu-terminal-overlay">程序已结束</div> : state === "lost" ? <div className="hu-terminal-overlay">连接已断开</div> : null}
+      {paused ? (
+        <div className="hu-terminal-overlay">连接离线，等待核对原进程。</div>
+      ) : state === "ended" ? (
+        <div className="hu-terminal-overlay">程序已结束</div>
+      ) : state === "lost" ? (
+        <div className="hu-terminal-overlay">连接已断开</div>
+      ) : null}
     </div>
   );
 }

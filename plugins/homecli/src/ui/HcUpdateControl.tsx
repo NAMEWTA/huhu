@@ -10,12 +10,14 @@ export function HcUpdateControl({
   row = false,
   menuTarget,
   fallback,
+  showResult = true,
   onChanged,
 }: {
   machine?: (MachineSelection & Partial<Pick<MachineStatus, "state">>) | undefined;
   row?: boolean;
   menuTarget?: (status: ReactNode) => ReactNode;
   fallback?: string;
+  showResult?: boolean;
   onChanged?(): void;
 }) {
   const engine = useEngine();
@@ -97,7 +99,7 @@ export function HcUpdateControl({
       <Button variant="ghost" icon={RotateCw} aria-label="检测与更新" title="检测与更新" aria-disabled={busy} onClick={() => void check()}>
         检测与更新
       </Button>
-      {result}
+      {showResult && result}
     </div>
   );
 }

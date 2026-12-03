@@ -1,9 +1,10 @@
 import { Badge, Button, IconButton, TerminalView, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
 import type { EngineEndpoint } from "@huhu/workbench";
-import { ArrowLeft, Folder, Terminal, X } from "lucide-react";
+import { ArrowLeft, Folder, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { agentActivity, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { SessionMarker } from "./SessionMarker.js";
+import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
 
@@ -103,12 +104,12 @@ export function LiveWorkspaceTerminal({
       </header>
       <section className="homecli-live-terminal" aria-label="当前终端" data-testid="homecli-live-terminal">
         <header ref={heading} className="homecli-live-terminal-heading">
-          <Terminal size={14} aria-hidden />
+          <AgentIcon id={agent.provider} name={agent.title} size={14} />
           <strong>{agent.title}</strong>
-          <span>{currentAddress ?? agent.address}</span>
+          <SessionMarker activity={finished || invalid ? "ended" : disconnected ? "unknown" : (activity ?? agentActivity(agent))} text />
+          <span className="homecli-live-address">{currentAddress ?? agent.address}</span>
           {currentDirectory && <code title={currentDirectory}>{currentDirectory}</code>}
           {agent.external && <Badge>外部</Badge>}
-          <SessionMarker activity={finished || invalid ? "ended" : disconnected ? "unknown" : (activity ?? agentActivity(agent))} text />
           {state === "open" && !finished && !disconnected && !invalid && control?.canInput && onInterrupt && onTerminate && (
             <WorkbenchMenu label="分栏更多操作" testId="live-terminal-menu">
               {(close) => (
@@ -129,18 +130,19 @@ export function LiveWorkspaceTerminal({
             </WorkbenchMenu>
           )}
         </header>
-        {finished || disconnected || invalid ? (
+        {finished || (disconnected && (!offline || !sessionId)) || invalid ? (
           <div className="homecli-live-notice hu-callout">
             <span>{invalid ? "原进程已失效。请从会话列表打开新的进程。" : finished ? `终端已结束，可关闭${selection.derivedId ? "或保存此目录为 Space" : ""}。` : (error ?? `与 ${agent.machine ?? "本机"} 的连接已中断。`)}</span>
             {disconnected && !offline && <Button onClick={onReconnect}>重新附着</Button>}
           </div>
         ) : null}
-        {sessionId && !offline && !invalid && (
+        {sessionId && !invalid && (
           <TerminalView
             baseUrl={endpoint.baseUrl}
             token={endpoint.token}
             sessionId={sessionId}
             visible={visible && !finished}
+            paused={offline}
             ariaLabel={`${agent.address ?? agent.title} 终端`}
             displayOptions={display}
             focusRequest={request}
