@@ -123,7 +123,11 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     for (const item of [left, right]) await expect(pane(item.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     const focus = (session: WorkspaceLaunchView) => pane(session.sessionId).locator(".xterm-helper-textarea").focus();
     const file = page.getByRole("complementary", { name: "工作区文件", exact: true });
-    await page
+    const project = page.getByRole("listitem").filter({
+      has: page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${space.id}"]`)),
+    });
+    await project.getByRole("button", { name: /^展开 .+ 项目$/ }).click();
+    await project
       .getByTestId("space-session")
       .and(page.locator(`[data-session-id="${left.sessionId}"]`))
       .click();

@@ -688,7 +688,10 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     const restore = boxRow.getByRole("button", { name: "重新显示 同名项目" });
     await expect(restore.locator("[data-color-slot]")).toHaveAttribute("data-color-slot", String(box.colorSlot));
     await restore.click();
-    await expect(heading).toContainText(`box · ${project}`);
+    await expect(heading.locator(".homecli-space-crumb").getByText("box", { exact: true })).toBeVisible();
+    const directory = heading.locator(".homecli-space-meta code");
+    await expect(directory).toHaveText(project);
+    await expect(directory).toBeVisible();
 
     const localRow = module.getByRole("region", { name: "本机", exact: true });
     await localRow.getByRole("button", { name: "本机项目 的 Space 操作" }).click();
@@ -1031,7 +1034,9 @@ test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直
     await expect(heading.locator("code")).toHaveText(linked);
     await expect(heading.getByText(`分离 HEAD · ${shortHead}`, { exact: true })).toBeVisible();
     await sidebar.getByRole("button", { name: "展开 本机项目 项目", exact: true }).click();
-    await expect(sidebar.getByRole("button", { name: new RegExp(`分离 HEAD · ${shortHead}`) })).toHaveAttribute("aria-pressed", "true");
+    const checkout = sidebar.getByTestId("homecli-checkout").and(page.locator(`[data-checkout-root="${linked}"]`));
+    await expect(checkout).toContainText(`分离 HEAD · ${shortHead}`);
+    await expect(checkout).toHaveAttribute("aria-pressed", "true");
     await module.getByRole("tab", { name: "文件", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
     await files.getByRole("treeitem", { name: "README.md", exact: true }).click();

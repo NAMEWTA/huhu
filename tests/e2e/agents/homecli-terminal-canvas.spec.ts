@@ -201,7 +201,11 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
     await page.getByTestId("workspace-pane-close").click();
     await expect(tabs).toHaveCount(0);
     await expect(page.getByTestId("workspace-pane-close-dialog")).toHaveCount(0);
-    await page
+    const project = page.getByRole("listitem").filter({
+      has: page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`)),
+    });
+    await project.getByRole("button", { name: /^展开 .+ 项目$/ }).click();
+    await project
       .getByTestId("space-session")
       .and(page.locator(`[data-session-id="${original!.id}"]`))
       .click();
