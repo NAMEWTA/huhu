@@ -188,9 +188,9 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     await workbench.getByTestId("homecli-space-item").filter({ hasText: "box" }).click();
     await workbench.getByRole("button", { name: "Changes", exact: true }).click();
     const changes = page.getByRole("complementary", { name: "工作区变更" });
-    await changes.getByLabel("提交说明").fill("selected target only");
     await changes.getByRole("button", { name: "提交…" }).click();
     const commit = page.getByRole("dialog", { name: "确认提交文件" });
+    await commit.getByLabel("提交说明").fill("selected target only");
     await commit.getByRole("checkbox", { name: /staged\.txt/ }).uncheck();
     await commit.getByRole("button", { name: "提交所选 1 个文件", exact: true }).click();
     await expect(changes.getByRole("treeitem", { name: /box-only\.txt/ })).toHaveCount(0);

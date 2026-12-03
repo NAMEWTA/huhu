@@ -771,6 +771,11 @@ test.each(entries)("%s Pi 历史绑定指定 Space 和来源版本，重开按�
     expect(core.peek).toHaveBeenCalledTimes(peek);
     expect(core.ensure).toHaveBeenCalledTimes(ensure);
   });
+  const location = unwrap(await manage<{ sessionId: string; terminalId: string; generation: string }>("homecli.history.locate", reference));
+  expect(location).toMatchObject({ sessionId: workspace.sessionId, generation: expect.any(String), ...workspace.placement });
+  const desktopSessions = unwrap(await manage<SessionView[]>("homecli.sessions.list", { spaceId: space.id }));
+  expect(desktopSessions.find(({ id }) => id === workspace.sessionId)).toMatchObject({ state: "running", terminalId: location.terminalId, generation: location.generation });
+
   writeFileSync(source, bytes + "\n");
   await withTool("homecli.history.workspaceLaunch", launched, async () => {
     expect(await tool.call("homecli.history.workspaceLaunch", launched)).toMatchObject({ ok: true, data: { sessionId: workspace.sessionId } });

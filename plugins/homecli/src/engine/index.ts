@@ -541,7 +541,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     bindCapability(mainAgentDescriptors.sessionsList, (c, i) => {
       if (!isAgentTool(c.caller)) {
         const records = isWorkbenchCaller(c.caller) && !api.vault.files.readOnly ? sessions.listWithHistoryIdentities(i.spaceId) : sessions.list(i.spaceId);
-        return records.map(publicSession);
+        return records.map((session) => sessionView(c, session));
       }
       if (i.spaceId) spaces.get(i.spaceId);
       const known = new Map(
