@@ -10,6 +10,7 @@ type Terminal = {
   address: string;
   pid: number;
   cwd?: string;
+  foreground?: { cwd?: string } | null;
   argv?: string[];
   title?: string;
   created_ms: number;

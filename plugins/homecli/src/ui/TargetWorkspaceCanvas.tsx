@@ -8,6 +8,8 @@ import { emptyAgentSettings } from "../shared/index.js";
 import type { Worktree } from "../engine/project-worktrees.js";
 import { LaunchMenu, type LaunchFormSelection, type LaunchDestination, type LaunchOptions } from "./LaunchMenu.js";
 import { CheckoutLaunch, worktreeForDirectory } from "./WorkspaceWorktrees.js";
+import { SessionMarker } from "./SessionMarker.js";
+import type { Activity } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
@@ -56,6 +58,7 @@ export function TargetWorkspaceCanvas({
   onOpenLink,
   toolbar,
   activeSessions,
+  activities,
 }: {
   scope: Scope;
   view: WorkspaceView;
@@ -83,6 +86,7 @@ export function TargetWorkspaceCanvas({
   onOpenLink?(link: string): void;
   toolbar?: ReactNode;
   activeSessions?: { count: number; open(): void };
+  activities?: ReadonlyMap<string, Activity>;
 }) {
   const engine = useEngine();
   const idBase = useId();
@@ -628,7 +632,7 @@ export function TargetWorkspaceCanvas({
             onReview={onReview}
             onRename={(id) => setRename({ id, name: terminals[id]?.label ?? "" })}
             status={(session) => (
-              <span className="homecli-target-pane-status">{session.state === "exited" ? "已结束" : terminals[session.id]?.attention?.startsWith("blocked") ? "需要处理" : controls[session.id]?.canInput ? "运行中" : "观察"}</span>
+              <SessionMarker activity={session.state === "exited" ? "ended" : !connected ? "unknown" : (activities?.get(session.id) ?? (terminals[session.id]?.attention?.startsWith("blocked") ? "action" : "running"))} text />
             )}
           />
         </div>

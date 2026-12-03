@@ -1,14 +1,15 @@
-import { Badge, Button, IconButton } from "@huhu/ui";
+import { Button, IconButton } from "@huhu/ui";
 import { createRequestId, useCapability, useEngine } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, GitBranch, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
-import { agentBranches, type AgentBranch, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { activityLabels, agentActivity, agentBranches, type AgentBranch, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { machineStateLabel } from "./HcMachinesDialog.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import { useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
 import { usePolling } from "./WorkbenchAgentTree.js";
+import { SessionMarker } from "./SessionMarker.js";
 import { AgentIcon } from "./AgentIcon.js";
 import type { Worktree } from "../engine/project-worktrees.js";
 
@@ -19,10 +20,11 @@ function SpaceSessions({ rows, onSelect }: { rows: AgentBranch[]; onSelect(agent
     <ul className="homecli-project-sessions">
       {rows.map(({ agent, children }) => (
         <li key={agent.id}>
-          <button type="button" aria-label={`打开会话 ${agent.title}`} title={agent.cwd} onClick={() => onSelect(agent)}>
+          <button type="button" aria-label={`打开会话 ${agent.title} · ${agent.external ? "外部 · " : ""}${activityLabels[agentActivity(agent)]}`} title={agent.cwd} onClick={() => onSelect(agent)}>
             <AgentIcon id={agent.provider} name={agent.title} />
             <span>{agent.title}</span>
-            {agent.offline && <small>待核对</small>}
+            {agent.external && <small>外部</small>}
+            <SessionMarker activity={agentActivity(agent)} decorative />
           </button>
           <SpaceSessions rows={children} onSelect={onSelect} />
         </li>
@@ -93,7 +95,7 @@ function SpaceRow({
   const members = new Map<string, WorkbenchAgent[]>();
   const other: WorkbenchAgent[] = [];
   for (const agent of agents) {
-    const checkout = worktreeForDirectory(checkouts ?? [], agent.cwd);
+    const checkout = worktreeForDirectory(checkouts ?? [], agent.checkoutRoot ?? agent.cwd);
     if (!checkout) other.push(agent);
     else {
       const group = members.get(checkout.root) ?? [];
@@ -211,7 +213,7 @@ function MachineHelp({ machine, desktop, onTerminal, onChanged }: { machine: Mac
 export function WorkbenchSpaces({
   local,
   target,
-  derived,
+  looseCounts,
   hosts,
   selected,
   selectedRoot,
@@ -225,13 +227,13 @@ export function WorkbenchSpaces({
   readOnly,
   actions,
   onNew,
-  onDerived,
+  onInbox,
   onMachineTerminal,
   onChanged,
 }: {
   local: Space[];
   target: Space[];
-  derived: DerivedSpace[];
+  looseCounts: ReadonlyMap<string, number>;
   hosts: MachineStatus[];
   selected?: string | undefined;
   selectedRoot?: string | undefined;
@@ -245,7 +247,7 @@ export function WorkbenchSpaces({
   readOnly: boolean;
   actions: SpaceActions;
   onNew(machine?: MachineStatus): void;
-  onDerived(space: DerivedSpace): void;
+  onInbox(machine: { id: string; name: string }): void;
   onMachineTerminal(terminal: MachineTerminalView): void;
   onChanged(): void;
 }) {
@@ -257,7 +259,7 @@ export function WorkbenchSpaces({
     const group = bySpace.get(agent.spaceId) ?? [];
     group.push(agent);
     bySpace.set(agent.spaceId, group);
-    if (agent.activity === "action") needs.add(agent.spaceId);
+    if (agentActivity(agent) === "action") needs.add(agent.spaceId);
   }
   const unbound = target.filter((space) => !hosts.some(({ id }) => id === space.machineId));
   const groups = [{ id: "local", name: "本机", spaces: local, machine: undefined }, ...hosts.map((machine) => ({ id: machine.id, name: machine.name, spaces: target.filter(({ machineId }) => machineId === machine.id), machine }))];
@@ -286,7 +288,7 @@ export function WorkbenchSpaces({
         {groups.map(({ id, name, spaces, machine }) => {
           const open = !folded.has(id);
           const entries = spaces.filter((space) => !space.hidden);
-          const discovered = derived.filter(({ machineId }) => machineId === (machine?.id ?? null));
+          const loose = looseCounts.get(id) ?? 0;
           const tucked = spaces.filter((space) => space.hidden);
           const connected = machine ? machine.state === "connected" : localConnected;
           const status = machine && !connected ? (machineStateLabel[machine.state] ?? (["incompatible", "hc_missing"].includes(machine.state) ? "需要更新" : "离线")) : undefined;
@@ -341,26 +343,13 @@ export function WorkbenchSpaces({
                         selectedRoot={selectedRoot}
                       />
                     ))}
-                    {discovered.map((row) => {
-                      const terminals = bySpace.get(row.id) ?? [];
-                      return (
-                        <li key={row.id} className="homecli-space-row">
-                          <button type="button" className="homecli-space-item homecli-derived-space" data-testid="homecli-derived-space" data-space-id={row.id} aria-pressed={row.id === selected} onClick={() => onDerived(row)}>
-                            <i className="homecli-space-avatar" aria-hidden>
-                              {Array.from(row.name)[0]?.toLocaleUpperCase()}
-                            </i>
-                            <span className="homecli-tree-details">
-                              <strong>{row.name}</strong>
-                              <small title={row.root ?? undefined}>{row.root ?? "工作目录待确认"}</small>
-                            </span>
-                            <Badge tone={terminals.some(({ offline }) => !offline) ? "success" : "warning"}>{terminals.some(({ offline }) => !offline) ? "运行中" : "已断开"}</Badge>
-                            <small aria-label={`${terminals.length} 个终端`}>{terminals.length}</small>
-                          </button>
-                        </li>
-                      );
-                    })}
                   </ul>
-                  {!(entries.length + discovered.length) && writable && (!machine || (desktop && connected)) ? (
+                  {loose > 0 && (
+                    <Button variant="ghost" icon={Inbox} className="homecli-inbox-link" onClick={() => onInbox({ id, name })}>
+                      未归类 · {loose}
+                    </Button>
+                  )}
+                  {!entries.length && !loose && writable && (!machine || (desktop && connected)) ? (
                     <button type="button" className="homecli-space-create" onClick={() => onNew(machine)}>
                       <Plus size={12} aria-hidden />
                       在这里新建 Space

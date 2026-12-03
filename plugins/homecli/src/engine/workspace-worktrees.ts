@@ -82,7 +82,7 @@ async function repository(root: string, signal: AbortSignal) {
   return project.root;
 }
 
-export function registerWorkspaceWorktrees(api: HuhuApi, spaces: SpaceStore) {
+export function registerWorkspaceWorktrees(api: HuhuApi, spaces: SpaceStore, worktreesChanged: () => void = () => undefined) {
   const current = (input: z.infer<typeof selection>) => {
     const space = spaces.validateForLaunch(input.spaceId, input.spaceRevision);
     assertLocalCheckoutAllowed(space.root);
@@ -135,6 +135,7 @@ export function registerWorkspaceWorktrees(api: HuhuApi, spaces: SpaceStore) {
       const result = await runWorkspaceGit(preview.repo, ["worktree", "remove", "--", preview.root], signal);
       if (result.code !== 0) throw errors.invalidInput("Git 未移除此关联目录");
       snapshots.delete(input.spaceId);
+      worktreesChanged();
       return { removed: true as const };
     }),
   );
@@ -187,6 +188,7 @@ export function registerWorkspaceWorktrees(api: HuhuApi, spaces: SpaceStore) {
         throw errors.invalidInput("Git 未确认已创建 worktree，请刷新列表检查目标与同名分支");
       }
       snapshots.delete(space.id);
+      worktreesChanged();
       return location(current(input), created);
     }),
   );

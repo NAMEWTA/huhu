@@ -15,13 +15,13 @@ import { workspaceParkedLabel as parkedLabel, type HcMachines } from "./hc-machi
 import { hasRemoteTerminalControl } from "./terminal-bridge.js";
 import { affectedChildren, childImpact, closeResults, closeSelection, previewHideAll, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
 import type { SpaceStore } from "./spaces.js";
-import { assertInside, selectTargetMachine, TargetMachine, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
+import { assertInside, selectTargetMachine, TargetMachine, targetGit, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
 
 import { resolveAgentLaunch, type ResolveInput } from "./launch.js";
 import { emptyAgentSettings } from "../shared/settings.js";
 import { workbenchGit, workbenchGitStatus, workbenchGitSummary } from "./workbench-git.js";
 import { containsTerminalDirectory, terminalDirectory } from "./workbench-spaces.js";
-import { gitProject, gitWorktrees, registrationProject, verifyGitCheckout, type GitDirectoryRead } from "./project-worktrees.js";
+import { gitProject, gitWorktrees, registrationProject, verifyGitCheckout } from "./project-worktrees.js";
 import { targetTemplates } from "./workbench-templates.js";
 
 const providers = ["codex", "claude", "pi", "agy"] as const satisfies readonly AgentId[];
@@ -84,7 +84,7 @@ export class TargetWorkspaces {
       const listing = await this.machines.list(false, signal, false);
       if (listing.machines.some(({ id }) => id === existing.machineId)) throw errors.invalidInput("请在原机器编辑 Space 目录");
     }
-    const project = await registrationProject(this.gitRead(target), root, targetPath(os), undefined, signal);
+    const project = await registrationProject(targetGit(target), root, targetPath(os), undefined, signal);
     const projectRoot = targetPath(os).relative(root, project.root) ? await target.directory(os, project.root) : root;
     signal?.throwIfAborted();
     const saved = this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root: projectRoot, os, arch }, !input.id);
@@ -202,22 +202,11 @@ export class TargetWorkspaces {
     return this.detect(target, space.os, cwd);
   }
 
-  private gitRead(target: TargetMachine): GitDirectoryRead {
-    return async (cwd, args) => {
-      try {
-        return await target.run(["git", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", ...args], cwd);
-      } catch (error) {
-        if (error instanceof HerdrError && error.kind === "spawn_failed" && /^cannot start git: .+\(os error 2\)$/u.test(error.message)) return { code: 127, stdout: "", stderr: "" };
-        throw error;
-      }
-    };
-  }
-
   private async checkout(input: CheckoutSelection, signal?: AbortSignal) {
     const { space, target } = await this.target(input, signal);
     const selected = input.checkoutRoot;
     if (!selected) return { space, target, cwd: space.root };
-    const tree = await verifyGitCheckout(this.gitRead(target), space.root, selected, targetPath(space.os), undefined, signal);
+    const tree = await verifyGitCheckout(targetGit(target), space.root, selected, targetPath(space.os), undefined, signal);
     if (targetPath(space.os).relative(tree.root, await target.directory(space.os, tree.root))) throw errors.versionConflict("目标工作树目录已变化");
     this.spaces.remote(space.id, space.revision);
     return { space, target, cwd: tree.root };
@@ -628,7 +617,7 @@ export class TargetWorkspaces {
 
   async worktrees(input: TargetSelection, signal?: AbortSignal) {
     const { space, target } = await this.target(input, signal);
-    const git = this.gitRead(target);
+    const git = targetGit(target);
     const paths = targetPath(space.os);
     const project = await gitProject(git, space.root, paths, signal);
     if (!project || paths.relative(project.root, space.root)) throw errors.invalidInput("请选择 Git 仓库的根目录");
@@ -639,7 +628,7 @@ export class TargetWorkspaces {
 
   async openWorktree(input: TargetSelection, root: string, signal?: AbortSignal) {
     const { space, target } = await this.target(input, signal);
-    const worktree = await verifyGitCheckout(this.gitRead(target), space.root, root, targetPath(space.os), undefined, signal);
+    const worktree = await verifyGitCheckout(targetGit(target), space.root, root, targetPath(space.os), undefined, signal);
     if (targetPath(space.os).relative(worktree.root, await target.directory(space.os, worktree.root))) throw errors.versionConflict("目标工作树目录已变化");
     this.spaces.remote(space.id, space.revision);
     return { spaceId: space.id, spaceRevision: space.revision, worktree };

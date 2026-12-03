@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js";
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
+import { SessionBrowser } from "../src/ui/SessionBrowser.js";
+import type { WorkbenchAgent } from "../src/shared/workbench-agents.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
 import { LaunchMenu } from "../src/ui/LaunchMenu.js";
 import { emptyAgentSettings } from "../src/shared/settings.js";
@@ -274,6 +276,55 @@ test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的�
   expect(outer.querySelector(".homecli-space-heading h2")?.textContent).toBe(space.name);
 });
 
+test("全部会话组合条件、折叠摘要与两种清除操作保留所选分组", async () => {
+  const open = vi.fn();
+  const agents: WorkbenchAgent[] = [
+    { id: "one", parentId: null, sessionId: "s1", provider: "shell", address: "t1", spaceId: space.id, title: "修订本机", activity: "action" },
+    { id: "two", parentId: null, sessionId: null, provider: "shell", address: "box/t2", machine: "box", machineId: "box", title: "修订目标机", activity: "action" },
+    { id: "three", parentId: null, sessionId: null, provider: "shell", address: "box/t3", machine: "box", machineId: "box", title: "等待", activity: "waiting" },
+  ];
+  await mount(
+    <SessionBrowser
+      page={{ kind: "all" }}
+      machines={[
+        { id: "local", name: "本机" },
+        { id: "box", name: "box" },
+      ]}
+      spaces={[space]}
+      directories={[]}
+      agents={agents}
+      onOpen={open}
+      footer={null}
+    />,
+  );
+  const search = outer.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const pick = (value: string) => click(outer.querySelector<HTMLInputElement>(`input[value="${value}"]`)!);
+  const listed = () => [...outer.querySelectorAll<HTMLElement>("[data-agent-id]")].map(({ dataset }) => dataset.agentId);
+  expect(document.activeElement).toBe(search);
+  await fill(search, "修订");
+  await click(button("筛选会话 · 筛选"));
+  await pick("action");
+  await pick("box");
+  const toggle = button("筛选会话 · 待处理 · box");
+  await click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(listed()).toEqual(["two"]);
+  await pick("space");
+  expect(listed()).toEqual(["two"]);
+  await click(outer.querySelector<HTMLElement>('[data-agent-id="two"]')!);
+  expect(open).toHaveBeenCalledWith(agents[1]);
+  await click(toggle);
+  await click(button("清除筛选"));
+  expect(search.value).toBe("修订");
+  expect(listed().sort()).toEqual(["one", "two"]);
+  await fill(search, "不存在");
+  await click(button("清空搜索与筛选"));
+  expect(document.activeElement).toBe(search);
+  expect(search.value).toBe("");
+  expect(outer.querySelector<HTMLInputElement>('input[value="space"]')?.checked).toBe(true);
+  expect(listed().sort()).toEqual(["one", "three", "two"]);
+});
+
 test("接回的终端中断后，只在工作台底栏播报一次", async () => {
   fake.desktop = true;
   fake.call.mockImplementation(async (name) => (name === "homecli.sessions.attach" ? { sessionId: "session" } : { ok: true }));
@@ -298,6 +349,9 @@ test("接回的终端中断后，只在工作台底栏播报一次", async () =>
   await click(button("分栏更多操作"));
   const interrupt = [...document.body.querySelectorAll("button")].find((item) => item.textContent === "中断当前命令")!;
   await click(interrupt);
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
 
   expect(capability("homecli.sessions.interrupt")).toEqual([["homecli.sessions.interrupt", { id: "session", controlId: "lease" }, { write: true }]]);
   const notices = [...outer.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === message);

@@ -54,6 +54,7 @@ import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
 import { registerWorkspaceWorktrees } from "./workspace-worktrees.js";
 import { localGit, localWorktreeDirectory, registrationProject } from "./project-worktrees.js";
+import { ExternalSessionOwnership } from "./external-session-ownership.js";
 import { registerWorkbenchAgents } from "./workbench-agents.js";
 import { registerWorkbenchChanges } from "./workbench-changes.js";
 import { registerWorkbenchTemplates } from "./workbench-templates.js";
@@ -111,7 +112,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const spaces = new SpaceStore(path.join(api.vault.stateDir, "homecli", "spaces"), machineId(), undefined, { vaultRoot: root, readOnly: api.vault.files.readOnly });
   spaces.ensureDefault(root); // 首次进入：默认以 Vault 根为目录的 Space
   registerWorkspaceFiles(api, spaces);
-  registerWorkspaceWorktrees(api, spaces);
+  const externalOwnership = new ExternalSessionOwnership();
+  const refreshExternalOwnership = () => externalOwnership.invalidate();
+  registerWorkspaceWorktrees(api, spaces, refreshExternalOwnership);
   registerWorkbenchChanges(api, spaces);
   const settingsStore = new AgentSettingsStore(path.join(api.vault.stateDir, "homecli", "agents.json"));
   const codex = opts.codexDispatch && new CodexDispatch(opts.codexDispatch, () => settingsStore.get());
@@ -174,7 +177,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   registerHcMachines(api, machines);
   registerHostRuntime(api, runtime, core);
   const targetWorkspaces = new TargetWorkspaces(core, machines, spaces, api.vault.files, vaultId, (id) => readWorkspacePackage(api.vault.files)?.[id]);
-  registerTargetWorkspaces(api, targetWorkspaces);
   ctx.effect(() => () => {
     const { code, message, details, recovery } = errors.pluginDisabled("homecli");
     lifetime.abort(new HuhuError(code, message, { ...(details && { details }), ...(recovery && { recovery }), retryable: true }));
@@ -624,7 +626,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const historyProjection = new HistoryProjection(lifetime.signal);
   const nativeHistory = new NativeHistory(historyFiles({ core, spaces, projection: historyProjection, vaultId, env: historyScanEnvironment, ...(opts.history?.home && { home: opts.history.home }) }));
   registerNativeHistory(api, nativeHistory, core, spaces, machines, targetWorkspaces, pins);
-  const workbenchAgents = registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces, workspaceLayout);
+  const workbenchAgents = registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces, externalOwnership);
+  registerTargetWorkspaces(api, targetWorkspaces, { worktreesChanged: refreshExternalOwnership, hasActiveSpace: workbenchAgents.hasActiveSpace });
   registerWorkbenchTemplates(api, spaces, core, workspaceLayout);
   const terminalFiles = registerWorkbenchTransfer(api, sessions, spaces, core, machines, targetWorkspaces);
   if (!api.vault.files.readOnly)

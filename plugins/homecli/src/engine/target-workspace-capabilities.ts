@@ -1,3 +1,4 @@
+import { errors } from "@huhu/contracts";
 import { gitHistoryRequest, gitHistoryResponse } from "@huhu/ui/git-history";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
@@ -195,11 +196,23 @@ export const targetWorkspaceDescriptors = {
   }),
 };
 
-export function registerTargetWorkspaces(api: HuhuApi, workspaces: TargetWorkspaces) {
+export function registerTargetWorkspaces(
+  api: HuhuApi,
+  workspaces: TargetWorkspaces,
+  options: {
+    worktreesChanged?(): void;
+    hasActiveSpace?(spaceId: string, signal: AbortSignal): Promise<boolean>;
+  } = {},
+) {
   const d = targetWorkspaceDescriptors;
   api.defineCapability(bindCapability(d.list, (_c, input) => workspaces.list(input.machineId)));
   api.defineCapability(bindCapability(d.save, ({ signal }, { id, revision, ...input }) => workspaces.save({ ...input, ...(id && { id }), ...(revision !== undefined && { revision }) }, signal)));
-  api.defineCapability(bindCapability(d.delete, ({ signal }, input) => workspaces.delete(input, signal)));
+  api.defineCapability(
+    bindCapability(d.delete, async ({ signal }, input) => {
+      if (await options.hasActiveSpace?.(input.spaceId, signal)) throw errors.invalidInput("这个 Space 还有运行中或待核实的会话，请先核对再删除");
+      return workspaces.delete(input, signal);
+    }),
+  );
   api.defineCapability(bindCapability(d.cli, ({ signal }, input) => workspaces.cli(input, signal)));
   api.defineCapability(bindCapability(d.launch, ({ signal }, input) => workspaces.launch(input, signal)));
   api.defineCapability(bindCapability(d.layout, ({ signal }, input) => workspaces.layout(input, signal)));
@@ -219,7 +232,19 @@ export function registerTargetWorkspaces(api: HuhuApi, workspaces: TargetWorkspa
   api.defineCapability(bindCapability(d.commit, ({ signal }, input) => workspaces.commit(input, input.paths, input.message, input.revision, signal)));
   api.defineCapability(bindCapability(d.worktrees, ({ signal }, input) => workspaces.worktrees(input, signal)));
   api.defineCapability(bindCapability(d.openTree, ({ signal }, input) => workspaces.openWorktree(input, input.root, signal)));
-  api.defineCapability(bindCapability(d.createTree, ({ signal }, input) => workspaces.createWorktree(input, input.root, input.branch, signal)));
+  api.defineCapability(
+    bindCapability(d.createTree, async ({ signal }, input) => {
+      const result = await workspaces.createWorktree(input, input.root, input.branch, signal);
+      options.worktreesChanged?.();
+      return result;
+    }),
+  );
   api.defineCapability(bindCapability(d.previewRemove, ({ signal }, input) => workspaces.removePreview(input, input.root, signal)));
-  api.defineCapability(bindCapability(d.removeTree, ({ signal }, input) => workspaces.removeWorktree(input, input.root, input.revision, signal)));
+  api.defineCapability(
+    bindCapability(d.removeTree, async ({ signal }, input) => {
+      const result = await workspaces.removeWorktree(input, input.root, input.revision, signal);
+      options.worktreesChanged?.();
+      return result;
+    }),
+  );
 }

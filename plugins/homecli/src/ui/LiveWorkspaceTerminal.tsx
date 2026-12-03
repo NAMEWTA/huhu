@@ -1,8 +1,9 @@
 import { Badge, Button, IconButton, TerminalView, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
 import type { EngineEndpoint } from "@huhu/workbench";
-import { Terminal, X } from "lucide-react";
+import { ArrowLeft, Folder, Terminal, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import type { WorkbenchAgent } from "../shared/workbench-agents.js";
+import { agentActivity, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { SessionMarker } from "./SessionMarker.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
 
@@ -24,7 +25,11 @@ export function LiveWorkspaceTerminal({
   visible,
   endpoint,
   ended,
+  activity,
+  currentDirectory,
   onSave,
+  onAssign,
+  onBack,
   onClose,
   onReconnect,
   onInterrupt,
@@ -34,7 +39,11 @@ export function LiveWorkspaceTerminal({
   visible: boolean;
   endpoint: EngineEndpoint;
   ended: boolean;
+  activity?: WorkbenchAgent["activity"] | undefined;
+  currentDirectory?: string | undefined;
   onSave?: (() => void) | undefined;
+  onAssign?: ((element: HTMLElement) => void) | undefined;
+  onBack?: (() => void) | undefined;
   onClose(): void;
   onReconnect(): void;
   onInterrupt?: ((controlId: string) => void) | undefined;
@@ -63,6 +72,16 @@ export function LiveWorkspaceTerminal({
           <span role="status">
             <Badge tone={state === "open" && !finished ? "success" : disconnected ? "warning" : "neutral"}>{label}</Badge>
           </span>
+          {onBack && (
+            <Button icon={ArrowLeft} onClick={onBack}>
+              返回目录列表
+            </Button>
+          )}
+          {onAssign && !finished && !disconnected && (
+            <Button icon={Folder} onClick={(event) => onAssign(event.currentTarget)}>
+              归入 Space
+            </Button>
+          )}
           {onSave && <Button onClick={onSave}>保存为常用 Space</Button>}
           <IconButton icon={X} label="关闭视图（仅断开附着）" onClick={onClose} />
         </div>
@@ -72,6 +91,9 @@ export function LiveWorkspaceTerminal({
           <Terminal size={14} aria-hidden />
           <strong>{agent.title}</strong>
           <span>{agent.address}</span>
+          {currentDirectory && <code title={currentDirectory}>{currentDirectory}</code>}
+          {agent.external && <Badge>外部</Badge>}
+          <SessionMarker activity={finished ? "ended" : disconnected ? "unknown" : (activity ?? agentActivity(agent))} text />
           {state === "open" && !finished && control?.canInput && onInterrupt && onTerminate && (
             <WorkbenchMenu label="分栏更多操作" testId="live-terminal-menu">
               {(close) => (
