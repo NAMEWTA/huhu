@@ -2,6 +2,8 @@ import { Button, IconButton, Popover, identityColor } from "@huhu/ui";
 import { ChevronRight, Ellipsis, Eye, Folder, FolderOpen, GitBranch, Monitor, PanelLeftClose, Pencil, Server, Trash2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type MouseEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { Space } from "../shared/space.js";
+import type { WorkbenchAgent } from "../shared/workbench-agents.js";
+import type { Worktree } from "../engine/project-worktrees.js";
 import type { MachineStatus } from "../shared/machines.js";
 
 export function SpaceMark({ slot, open = false }: { slot: number; open?: boolean }) {
@@ -22,6 +24,8 @@ export type SpaceActions = {
   remove(space: Space, invoker: HTMLElement | null): void;
   manage(machine: string, invoker: HTMLElement | null): void;
   worktree(space: Space): void;
+  checkout(space: Space, worktree: Worktree): void;
+  session(space: Space, agent: WorkbenchAgent): void;
 };
 
 type Bindings = {

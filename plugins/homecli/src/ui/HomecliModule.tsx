@@ -1,6 +1,6 @@
 import { LaunchMenu, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
-import { Badge, Button, Dialog, EmptyState, Field, FormDialog, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
+import { Badge, Button, Dialog, EmptyState, Field, FormDialog, IconActionButton, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Folder, FolderOpen, GitBranch, History, Monitor, PanelLeft, PanelLeftClose, Plus, Search, Settings, X } from "lucide-react";
 import {
   AutomationPlanLink,
@@ -26,6 +26,8 @@ import { HcMachinesDialog } from "./HcMachinesDialog.js";
 import { ProtectedLaunchDialog } from "./ProtectedLaunchDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
 import { WorkspaceFilesPanel } from "./WorkspaceFilesPanel.js";
+import { WorkspaceWorktrees, useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
+import type { RegisteredSpace, WorktreeLocation } from "../engine/project-worktrees.js";
 import { WorkbenchAgentTree, useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./WorkbenchAgentTree.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
 import { WorkbenchAuxiliary, WorkbenchPalette, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
@@ -74,6 +76,7 @@ interface LaunchIntent {
   navigation: number;
   id: string;
   trigger?: HTMLButtonElement;
+  checkoutRoot?: string;
 }
 type ViewSelection = { tab: string; leaf: string; zoom: string | null };
 type HistoryLocation = { spaceId: string; sessionId: string; terminalId: string; tab: string; leaf: string };
@@ -140,6 +143,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }
   const [spaceConfiguration, setSpaceConfiguration] = useState<{ space: Space; action: "delete" | "close" } | null>(null);
   const [worktreeSpace, setWorktreeSpace] = useState<string>();
+  const [checkoutSelection, setCheckoutSelection] = useState<WorktreeLocation>();
+  const [focusedTargetDirectory, setFocusedTargetDirectory] = useState<{ spaceId: string; cwd: string }>();
+  const fileWorktreeTrigger = useRef<HTMLButtonElement>(null);
+  const auxiliaryBody = useRef<HTMLDivElement>(null);
+  const fileScrollTop = useRef(0);
   const [renamingPane, setRenamingPane] = useState<{ id: string; name: string }>();
   const cancelDeleteSpace = useRef<HTMLButtonElement>(null);
   const [spaceError, setSpaceError] = useState<string | null>(null);
@@ -192,7 +200,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   useEffect(() => {
     if (remote?.id && machine?.state === "connected") void targetView.refetch();
   }, [remote?.id, machine?.state, targetView.refetch]);
-  const targetCli = useCapability<{ provider: string; path: string | null }[]>("homecli.workspaces.cli", scope, { enabled: !!remote && machine?.state === "connected" });
   const toolSpace = remoteId ? (remote ?? null) : space;
   const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
   useEffect(() => {
@@ -283,6 +290,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   useEffect(() => {
     if (workspaceActive && space && !remoteId && tab && currentLeaf) rememberSpaceFocus(engine.vaultId, space.id, { tab: tab.id, leaf: currentLeaf.id });
   }, [workspaceActive, engine.vaultId, space?.id, remoteId, tab?.id, currentLeaf?.id]);
+  const checkoutListing = useProjectWorktrees(toolSpace, !!remote, workspaceActive && desktop && !!branches.data && (!remote || machine?.state === "connected"));
+  const localSessionDirectory = space && sessions.data?.find(({ id }) => id === currentLeaf?.sessionId)?.cwd;
+  const observedDirectory = liveTerminal?.agent.cwd ?? (remote ? (focusedTargetDirectory?.spaceId === remote.id ? focusedTargetDirectory.cwd : undefined) : (localSessionDirectory ?? undefined));
+  const explicitCheckout = checkoutSelection?.spaceId === toolSpace?.id && checkoutSelection?.spaceRevision === toolSpace?.revision ? checkoutSelection?.worktree : undefined;
+  const projectTrees = checkoutListing.data?.worktrees;
+  const currentCheckout = explicitCheckout
+    ? (projectTrees?.find(({ root }) => root === explicitCheckout.root) ?? (checkoutListing.data ? { ...explicitCheckout, availability: "missing" as const } : explicitCheckout))
+    : worktreeForDirectory(projectTrees ?? [], observedDirectory ?? toolSpace?.root);
+  const checkoutRoot = currentCheckout?.root !== toolSpace?.root ? currentCheckout?.root : undefined;
+  const checkoutUnavailable = currentCheckout?.availability === "missing" || (!!checkoutRoot && checkoutListing.isError) || (!!projectTrees?.length && !!observedDirectory && !currentCheckout);
+  const targetCli = useCapability<{ provider: string; path: string | null }[]>("homecli.workspaces.cli", { ...scope, ...(checkoutRoot && { checkoutRoot }) }, { enabled: !!remote && !checkoutUnavailable && machine?.state === "connected" });
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
   const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
   const editable = Boolean(view?.writable && !busy && !workspace.isFetching && !workspace.isError);
@@ -403,8 +421,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }
 
   function startTarget(target: WorkspaceTarget, trigger?: HTMLButtonElement): LaunchIntent | null {
-    if (!space || !boundSpace || !view || !editable || writeReceipt.current) return null;
-    const intent: LaunchIntent = { space, view, target, navigation: navigation.current, id: createRequestId() };
+    if (!space || !boundSpace || !view || !editable || checkoutUnavailable || writeReceipt.current) return null;
+    const intent: LaunchIntent = { space, view, target, navigation: navigation.current, id: createRequestId(), ...(checkoutRoot && { checkoutRoot }) };
     return trigger ? { ...intent, trigger } : intent;
   }
 
@@ -419,7 +437,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     try {
       const { history, ...settings } = options;
       const capability = history ? "homecli.history.workspaceLaunch" : settings.environment ? "homecli.sessions.launchProtected" : "homecli.sessions.launchInWorkspace";
-      const result = await engine.call<WorkspaceLaunchView>(capability, { spaceId: space.id, spaceRevision: space.revision, baseVersion: intent.view.version, requestId: id, target, provider, ...settings, ...history }, { write: true });
+      const result = await engine.call<WorkspaceLaunchView>(
+        capability,
+        { spaceId: space.id, spaceRevision: space.revision, baseVersion: intent.view.version, requestId: id, target, provider, ...(!history && intent.checkoutRoot && { checkoutRoot: intent.checkoutRoot }), ...settings, ...history },
+        { write: true },
+      );
       setRecoveries((previous) => (previous[space.id]?.intent.id === id ? { ...previous, [space.id]: null } : previous));
       await rememberWorkspace(result.workspace);
       confirmed = result.placement !== null;
@@ -436,7 +458,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (outcome) {
         setRecoveries((previous) => ({
           ...previous,
-          [space.id]: { intent: { space, target, id, view: intent.view, navigation: intent.navigation }, provider, options, outcome },
+          [space.id]: { intent: { space, target, id, view: intent.view, navigation: intent.navigation, ...(intent.checkoutRoot && { checkoutRoot: intent.checkoutRoot }) }, provider, options, outcome },
         }));
       } else {
         setRecoveries((previous) => (previous[space.id]?.intent.id === id ? { ...previous, [space.id]: null } : previous));
@@ -675,6 +697,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       rememberSpace(saved, isTargetSpace(item));
       if (!hidden && started === navigation.current) selectWorkbenchSpace(saved);
       void refresh();
+      return saved;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
@@ -757,6 +780,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     clearLiveTerminal();
     setFileLink(undefined);
     setWorktreeSpace(undefined);
+    setCheckoutSelection(undefined);
     ++navigation.current;
     setSpaceId(id);
     setActive(null);
@@ -819,6 +843,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const leavesInTab = leaves(destination.pane);
     const target = leavesInTab.find(({ id }) => id === previous?.leaf) ?? leavesInTab[0]!;
     tabFocus(id, target.id, target.sessionId, previous?.zoom ?? null);
+    if (target.sessionId) setCheckoutSelection(undefined);
     return true;
   }
 
@@ -861,6 +886,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     clearLiveTerminal();
     setFileLink(undefined);
     setWorktreeSpace(undefined);
+    setCheckoutSelection(undefined);
+    setFocusedTargetDirectory(undefined);
     setRemoteFocus(undefined);
     dismissMenu(false);
     setError(null);
@@ -1037,7 +1064,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     }
     const location = /^(.*?):(\d+)(?::\d+)?$/u.exec(relative);
     relative = location?.[1] ?? relative;
-    const root = toolSpace.root.replaceAll("\\", "/").replace(/\/$/u, "");
+    const root = (checkoutRoot ?? toolSpace.root).replaceAll("\\", "/").replace(/\/$/u, "");
     relative = relative.replaceAll("\\", "/");
     if (relative.startsWith(root + "/")) relative = relative.slice(root.length + 1);
     else if (relative.startsWith("./")) relative = relative.slice(2);
@@ -1126,11 +1153,55 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       setMachinePicker({ id, request: createRequestId() });
     },
     worktree: (item) => {
-      selectWorkbenchSpace(item);
-      setWorktreeSpace(item.id);
+      if (toolSpace?.id !== item.id) selectWorkbenchSpace(item);
+      showWorktrees(item.id);
       setAux("files");
     },
+    checkout: (item, worktree) => {
+      const started = navigation.current;
+      const target = isTargetSpace(item);
+      void engine.call<WorktreeLocation>(target ? "homecli.workspaces.worktree.open" : "homecli.workspaces.local.worktree.open", { spaceId: item.id, spaceRevision: item.revision, root: worktree.root }, { write: !target }).then(
+        (location) => {
+          if (navigation.current === started) openCheckout(location, item);
+        },
+        (failure: Error) => {
+          if (navigation.current === started) setError(failure.message);
+        },
+      );
+    },
+    session: (item, agent) => chooseAgent(agent, item),
   };
+  function openCheckout(location: WorktreeLocation, item: Space | null = toolSpace) {
+    if (!item || item.id !== location.spaceId || item.revision !== location.spaceRevision) return;
+    const active = agentRows.find((agent) => {
+      if (agent.spaceId !== item.id || agent.activity === "ended" || agent.offline) return false;
+      const trees = checkoutListing.data?.worktrees ?? [location.worktree];
+      return worktreeForDirectory(trees, agent.cwd)?.root === location.worktree.root;
+    });
+    if (active) chooseAgent(active, item);
+    else if (toolSpace?.id !== item.id || liveTerminal) selectWorkbenchSpace(item);
+    setCheckoutSelection(location);
+    setWorktreeSpace(undefined);
+    setFileLink(undefined);
+  }
+
+  function showWorktrees(spaceId: string) {
+    fileScrollTop.current = aux === "files" && toolSpace?.id === spaceId ? (auxiliaryBody.current?.scrollTop ?? 0) : 0;
+    setWorktreeSpace(spaceId);
+    requestAnimationFrame(() => {
+      if (auxiliaryBody.current) auxiliaryBody.current.scrollTop = 0;
+      auxiliaryBody.current?.querySelector<HTMLInputElement>('input[aria-label="新分支"]')?.focus({ preventScroll: true });
+    });
+  }
+
+  function returnToFiles() {
+    setWorktreeSpace(undefined);
+    requestAnimationFrame(() => {
+      if (auxiliaryBody.current) auxiliaryBody.current.scrollTop = fileScrollTop.current;
+      fileWorktreeTrigger.current?.focus({ preventScroll: true });
+    });
+  }
+
   const formMachine = spaceForm?.machine && hosts.data?.machines.find(({ id }) => id === spaceForm.machine?.id);
   const currentSavedSpace = liveTerminal?.owner && "revision" in liveTerminal.owner ? allSpaces.find(({ id }) => id === liveTerminal.owner.id) : toolSpace;
   const spaceHeader = currentSavedSpace && (
@@ -1142,12 +1213,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           {hosts.data?.machines.find(({ id }) => id === currentSavedSpace.machineId)?.name ?? (isTargetSpace(currentSavedSpace) ? "机器待绑定" : "本机")} · {currentSavedSpace.root || "目录待绑定"}
         </small>
       </div>
+      {checkoutUnavailable && <small role="status">工作树目录已移动、移除或待核对</small>}
       {(!isTargetSpace(currentSavedSpace) || hosts.data?.machines.some(({ id }) => id === currentSavedSpace.machineId)) && (
         <SpaceActionsMenu
           space={currentSavedSpace}
           machine={hosts.data?.machines.find(({ id }) => id === currentSavedSpace.machineId)}
           writable={localWritable}
-          branch={branches.data?.branch}
+          branch={desktop ? branches.data?.branch : undefined}
           closeable={remote ? !!targetView.data?.layout.tabs.length : !!view?.layout.tabs.length}
           actions={spaceActions}
         />
@@ -1184,18 +1256,26 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         return;
       }
       const created = spaceForm.machine
-        ? await engine.call<Space>(
+        ? await engine.call<RegisteredSpace>(
             "homecli.workspaces.save",
             { name: spaceForm.name.trim(), directory: spaceForm.folder.trim(), machineId: spaceForm.machine.id, ...(spaceForm.id && { id: spaceForm.id, revision: spaceForm.revision }) },
             { write: true },
           )
-        : await engine.call<Space>("homecli.workspaces.local.save", { name: spaceForm.name.trim(), root: spaceForm.folder.trim(), ...(spaceForm.id && { id: spaceForm.id, expectedRevision: spaceForm.revision ?? 0 }) }, { write: true });
+        : await engine.call<RegisteredSpace>(
+            "homecli.workspaces.local.save",
+            { name: spaceForm.name.trim(), root: spaceForm.folder.trim(), ...(spaceForm.id && { id: spaceForm.id, expectedRevision: spaceForm.revision ?? 0 }) },
+            { write: true },
+          );
       if (!spaceForm.id) newSpaceDrafts.current.delete(spaceForm.machine?.id);
       rememberSpace(created, !!spaceForm.machine);
+      let selectedSpace: Space | undefined = created;
       if (!spaceForm.id || created.hidden) {
-        if (created.hidden) await setSpaceVisibility(created, false);
+        if (created.hidden) selectedSpace = await setSpaceVisibility(created, false);
         else if (spaceForm.machine) selectTarget(created);
         else selectSpace(created.id);
+      }
+      if (created.worktree && selectedSpace && (!spaceForm.id || toolSpace?.id === created.id)) {
+        setCheckoutSelection({ spaceId: selectedSpace.id, spaceRevision: selectedSpace.revision, worktree: created.worktree });
       }
       setSpaceForm(null);
       void refresh();
@@ -1319,6 +1399,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               derived={derivedSpaces}
               hosts={hosts.data?.machines ?? []}
               selected={liveTerminal?.owner.id ?? toolSpace?.id}
+              selectedRoot={currentCheckout?.root}
+              active={workspaceActive}
               agents={visibleAgents}
               localConnected={core.data?.state === "connected"}
               localKeep={hosts.data?.local?.keepsRunningAfterLogout}
@@ -1413,6 +1495,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 onReview={() => setAux("changes")}
                 requestedSession={remoteFocus}
                 onPaneFocus={(id) => focusedSessionBySpace.current.set(remote.id, id)}
+                onDirectoryFocus={(cwd) => {
+                  setFocusedTargetDirectory(cwd ? { spaceId: remote.id, cwd } : undefined);
+                  if (cwd) setCheckoutSelection((current) => (current?.worktree.root === worktreeForDirectory(projectTrees ?? [], cwd)?.root ? current : undefined));
+                }}
+                checkoutRoot={checkoutRoot}
+                checkoutUnavailable={checkoutUnavailable}
+                showCheckoutLanding={!!explicitCheckout && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root}
+                launchDirectory={currentCheckout?.root ?? remote.root}
                 {...(selectedAgents.length && {
                   activeSessions: {
                     count: selectedAgents.length,
@@ -1459,6 +1549,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     </div>
                   ))
               : null}
+            {explicitCheckout && tab && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root && (
+              <div className="homecli-checkout-landing">
+                <strong>{worktreeLabel(explicitCheckout)}</strong>
+                <code>{explicitCheckout.root}</code>
+                <Button icon={Plus} disabled={!editable || checkoutUnavailable} onClick={(event) => setMenu(startTarget({ kind: "tab" }, event.currentTarget))}>
+                  启动第一个会话
+                </Button>
+              </div>
+            )}
             <div
               className="homecli-tabs"
               onContextMenuCapture={(event) => {
@@ -1532,6 +1631,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               <LaunchMenu
                 key={menu.id}
                 trigger={menu.trigger}
+                directory={menu.checkoutRoot ?? menu.space.root}
                 detected={detected.data ?? []}
                 templates={templates.data}
                 onTemplate={(name) => void launchTemplate(name)}
@@ -1553,6 +1653,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               <ProtectedLaunchDialog
                 spaceId={environmentIntent.space.id}
                 spaceRevision={environmentIntent.space.revision}
+                checkoutRoot={environmentIntent.checkoutRoot}
                 onClose={() => {
                   setEnvironmentIntent(null);
                   requestAnimationFrame(() => environmentIntent.trigger?.focus());
@@ -1659,6 +1760,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                   onFocus={(leafId, sessionId) => {
                     if (writeReceipt.current) ++navigation.current;
                     tabFocus(tab.id, leafId, sessionId, zoom);
+                    const cwd = list.find(({ id }) => id === sessionId)?.cwd;
+                    if (cwd) setCheckoutSelection((current) => (current?.worktree.root === worktreeForDirectory(projectTrees ?? [], cwd)?.root ? current : undefined));
                   }}
                   onRequest={(trigger, leaf, direction) => {
                     if (moving && direction) moveTo(leaf, direction);
@@ -1872,26 +1975,53 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           </Dialog>
         ) : null}
         {aux && toolSpace ? (
-          <WorkbenchAuxiliary title={aux === "history" ? "会话历史" : aux === "files" ? "工作区文件" : "工作区变更"} onClose={() => setAux(null)}>
+          <WorkbenchAuxiliary
+            title={aux === "history" ? "会话历史" : aux === "files" ? "工作区文件" : "工作区变更"}
+            bodyRef={auxiliaryBody}
+            onClose={() => {
+              if (aux === "files" && worktreeSpace === toolSpace.id) returnToFiles();
+              else setAux(null);
+            }}
+            onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
+            actions={
+              aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || machine?.state === "connected") && localWritable && worktreeSpace !== toolSpace.id ? (
+                <IconActionButton icon={GitBranch} ref={fileWorktreeTrigger} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
+              ) : undefined
+            }
+          >
             {aux === "files" ? (
-              <WorkspaceFilesPanel
-                key={`${toolSpace.id}:${fileLink?.request ?? ""}:${worktreeSpace ?? ""}`}
-                initialWorktrees={worktreeSpace === toolSpace.id}
-                space={toolSpace}
-                remote={!!remote}
-                writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)}
-                {...(fileLink && { initialPath: fileLink })}
-                onSpace={(opened) => {
-                  setAux(null);
-                  if (remote) {
-                    setRemoteId(opened.id);
-                    void remoteSpaces.refetch();
-                  } else {
-                    selectSpace(opened.id);
-                    void refresh();
-                  }
-                }}
-              />
+              <>
+                <div hidden={worktreeSpace === toolSpace.id}>
+                  {checkoutUnavailable ? (
+                    <p role="status">原工作树目录不可用。</p>
+                  ) : (
+                    <WorkspaceFilesPanel
+                      key={`${toolSpace.id}:${checkoutRoot ?? ""}:${fileLink?.request ?? ""}`}
+                      space={toolSpace}
+                      remote={!!remote}
+                      suspended={worktreeSpace === toolSpace.id}
+                      checkoutRoot={checkoutRoot}
+                      {...(fileLink && { initialPath: fileLink })}
+                    />
+                  )}
+                </div>
+                {worktreeSpace === toolSpace.id && (
+                  <WorkspaceWorktrees
+                    key={toolSpace.id}
+                    space={toolSpace}
+                    machine={machine?.name ?? "本机"}
+                    remote={!!remote}
+                    connected={!remote || machine?.state === "connected"}
+                    writable={desktop && localWritable && (!remote || machine?.state === "connected")}
+                    checkout={currentCheckout}
+                    onOpen={openCheckout}
+                    onBack={returnToFiles}
+                    onRemoved={(root) => {
+                      if (currentCheckout?.root === root) setCheckoutSelection(undefined);
+                    }}
+                  />
+                )}
+              </>
             ) : aux === "changes" ? (
               <WorkbenchChanges key={toolSpace.id} space={toolSpace} remote={!!remote} writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)} />
             ) : remote ? (

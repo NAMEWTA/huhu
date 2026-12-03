@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FolderOpen, Plus } from "lucide-react";
 import { Button, Dialog, EmptyState, Field, IconButton, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
 import { createRequestId, host, useEngine } from "@huhu/workbench";
@@ -34,6 +34,11 @@ export function TargetWorkspaceCanvas({
   connected,
   requestedSession,
   onPaneFocus,
+  onDirectoryFocus,
+  checkoutRoot,
+  checkoutUnavailable,
+  showCheckoutLanding,
+  launchDirectory,
   onOpenLink,
   toolbar,
   activeSessions,
@@ -46,6 +51,11 @@ export function TargetWorkspaceCanvas({
   cli: { provider: string; path: string | null }[];
   connected: boolean;
   onPaneFocus?(sessionId: string): void;
+  onDirectoryFocus?(cwd: string | undefined, fromPane?: boolean): void;
+  checkoutRoot?: string | undefined;
+  checkoutUnavailable?: boolean;
+  showCheckoutLanding?: boolean;
+  launchDirectory?: string | undefined;
   requestedSession?: { id: string; request: string } | undefined;
   onOpenLink?(link: string): void;
   toolbar?: ReactNode;
@@ -63,6 +73,7 @@ export function TargetWorkspaceCanvas({
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   const [settled, setSettled] = useState<string[]>([]);
   const [launchPosition, setLaunchPosition] = useState<WorkspaceTarget>();
+  const [launchLocation, setLaunchLocation] = useState<{ root?: string; label?: string }>();
   const [moving, setMoving] = useState<{ tab: string; version: number; pane: PaneLeaf }>();
   const [terminals, setTerminals] = useState<Record<string, TerminalStatus>>({});
   const [parked, setParked] = useState<MachineTerminalView[]>([]);
@@ -100,6 +111,12 @@ export function TargetWorkspaceCanvas({
   useEffect(() => {
     if (tab && active) rememberSpaceFocus(engine.vaultId, spaceId, { tab: tab.id, leaf: active.id });
   }, [engine.vaultId, spaceId, tab?.id, active?.id]);
+  const activeDirectory = active?.sessionId ? terminals[active.sessionId]?.cwd : undefined;
+  const directoryChanged = useRef(onDirectoryFocus);
+  useLayoutEffect(() => {
+    directoryChanged.current = onDirectoryFocus;
+  }, [onDirectoryFocus]);
+  useEffect(() => directoryChanged.current?.(activeDirectory), [active?.id, activeDirectory]);
   const requestedPane = requestedSession && sessionPlacement(view.layout, requestedSession.id)?.leaf;
   const zoom = tab ? (zoomByTab[tab.id] ?? null) : null;
   const editable = view.writable && connected && !busy && !closing;
@@ -172,6 +189,7 @@ export function TargetWorkspaceCanvas({
     setParkPreview(undefined);
     setSettled((items) => items.filter((item) => item !== id));
     setLaunchPosition(undefined);
+    setLaunchLocation(undefined);
     setLaunchTrigger(undefined);
     setTab(id);
   }
@@ -226,6 +244,7 @@ export function TargetWorkspaceCanvas({
     if (restore) launchTrigger?.focus();
     setLaunchTrigger(undefined);
     setLaunchPosition(undefined);
+    setLaunchLocation(undefined);
   }
 
   function chooseLaunch(position: WorkspaceTarget, trigger: HTMLButtonElement) {
@@ -233,18 +252,26 @@ export function TargetWorkspaceCanvas({
       dismissLaunch();
       return;
     }
-    setLaunchPosition(position);
-    setLaunchTrigger(trigger);
+    if (!checkoutUnavailable) {
+      setLaunchPosition(position);
+      setLaunchLocation({ ...(checkoutRoot && { root: checkoutRoot }), ...(launchDirectory && { label: launchDirectory }) });
+      setLaunchTrigger(trigger);
+    }
   }
 
   function launch(provider: string, options?: LaunchOptions) {
     const target = launchPosition ?? defaultTarget;
-    const key = JSON.stringify({ provider, target, options });
+    const checkoutRoot = launchLocation?.root;
+    const key = JSON.stringify({ provider, target, options, checkoutRoot });
     const id = intent.current?.key === key ? intent.current.id : `hc-terminal-${createRequestId()}`;
     intent.current = { key, id };
     dismissLaunch(false);
     void perform(async () => {
-      const result = await engine.call<{ terminal: MachineTerminalView; workspace: WorkspaceView }>("homecli.workspaces.launch", { ...versioned, target, provider, id, ...(options && { options }) }, { write: true });
+      const result = await engine.call<{ terminal: MachineTerminalView; workspace: WorkspaceView }>(
+        "homecli.workspaces.launch",
+        { ...versioned, target, provider, id, ...(checkoutRoot && { checkoutRoot }), ...(options && { options }) },
+        { write: true },
+      );
       intent.current = undefined;
       setTerminals((items) => ({ ...items, [id]: result.terminal }));
       focusTerminal(result.workspace, id);
@@ -372,7 +399,13 @@ export function TargetWorkspaceCanvas({
               icon: <AgentIcon id={sessions.find(({ id }) => id === leaves(item.pane)[0]?.sessionId)?.provider ?? "shell"} size={14} />,
             }))}
           activeId={parkPreview || !tab || !hasPane(tab.pane) ? null : tab.id}
-          onActivate={select}
+          onActivate={(id) => {
+            select(id);
+            const entry = tabs.find((item) => item.id === id);
+            const panes = entry ? leaves(entry.pane) : [];
+            const active = panes.find(({ id: leaf }) => leaf === focus[id]) ?? panes[0];
+            if (active?.sessionId) onDirectoryFocus?.(terminals[active.sessionId]?.cwd, true);
+          }}
           {...(editable && !moving && { onClose: (ids: readonly string[]) => requestClose({ kind: "tabs", ids: [...ids] }) })}
           extraActions={(item) => [
             {
@@ -417,7 +450,7 @@ export function TargetWorkspaceCanvas({
                 icon={Plus}
                 label="新建目标标签"
                 className="homecli-chrome-button"
-                disabled={!editable}
+                disabled={!editable || checkoutUnavailable}
                 onClick={(event) => {
                   setParkPreview(undefined);
                   chooseLaunch(defaultTarget, event.currentTarget);
@@ -428,9 +461,18 @@ export function TargetWorkspaceCanvas({
           }
         />
       </div>
+      {showCheckoutLanding && tab && (
+        <div className="homecli-checkout-landing">
+          <code>{launchDirectory}</code>
+          <Button icon={Plus} disabled={!editable || checkoutUnavailable} onClick={(event) => chooseLaunch({ kind: "tab" }, event.currentTarget)}>
+            启动第一个会话
+          </Button>
+        </div>
+      )}
       {launchTrigger ? (
         <LaunchMenu
           trigger={launchTrigger}
+          directory={launchLocation?.label}
           detected={AGENT_CATALOG.map(({ id, displayName }) => ({ id, displayName, installed: cli.some(({ provider, path }) => provider === id && !!path) }))}
           settings={emptyAgentSettings()}
           onLaunch={launch}
@@ -478,7 +520,10 @@ export function TargetWorkspaceCanvas({
             launchable={editable}
             showReview={false}
             onFocus={(leaf, sessionId) => {
-              if (sessionId) onPaneFocus?.(sessionId);
+              if (sessionId) {
+                onPaneFocus?.(sessionId);
+                onDirectoryFocus?.(terminals[sessionId]?.cwd, true);
+              }
               if (tab) setFocus((items) => ({ ...items, [tab.id]: leaf }));
             }}
             onRequest={(trigger, leaf, direction) => {
@@ -546,7 +591,7 @@ export function TargetWorkspaceCanvas({
                   打开原终端
                 </Button>
               ) : !settledTabs.length ? (
-                <Button icon={Plus} disabled={!editable} onClick={(event) => chooseLaunch({ kind: "tab" }, event.currentTarget)}>
+                <Button icon={Plus} disabled={!editable || checkoutUnavailable} onClick={(event) => chooseLaunch({ kind: "tab" }, event.currentTarget)}>
                   启动第一个会话
                 </Button>
               ) : null

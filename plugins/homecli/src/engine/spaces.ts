@@ -322,22 +322,28 @@ export class SpaceStore {
     }
   }
 
-  save(input: SaveInput, reuseBinding = false): Space {
-    if (this.anchor.readOnly) throw errors.readOnlyVault();
-    if (!input.name.trim()) throw errors.invalidInput("Space 名称必填");
-    if (!path.isAbsolute(input.root)) throw errors.invalidInput("工作目录必须是绝对路径");
+  localDirectory(directory: string): string {
+    if (!path.isAbsolute(directory)) throw errors.invalidInput("工作目录必须是绝对路径");
     const anchor = this.anchor;
-    const requested = path.resolve(input.root);
+    const requested = path.resolve(directory);
     const member = relativeWithin(anchor.requested, requested) ?? relativeWithin(anchor.root, requested);
     const target = member !== null ? path.join(anchor.root, member) : null;
-    if (input.root.split(/[\\/]/).includes("..") || (target !== null && !this.safeDirectory(target))) throw errors.pathOutsideVault(input.root);
+    if (directory.split(/[\\/]/).includes("..") || (target !== null && !this.safeDirectory(target))) throw errors.pathOutsideVault(directory);
     let root: string;
     try {
-      root = canonicalDirectory(input.root);
+      root = canonicalDirectory(directory);
     } catch {
       throw errors.invalidInput("工作目录不存在或不是文件夹");
     }
-    if (target !== null && relativeUnder(anchor.root, root) === null) throw errors.pathOutsideVault(input.root);
+    if (target !== null && relativeUnder(anchor.root, root) === null) throw errors.pathOutsideVault(directory);
+    return root;
+  }
+
+  save(input: SaveInput, reuseBinding = false): Space {
+    if (this.anchor.readOnly) throw errors.readOnlyVault();
+    if (!input.name.trim()) throw errors.invalidInput("Space 名称必填");
+    const anchor = this.anchor;
+    const root = this.localDirectory(input.root);
     const previous = input.id ? this.record(input.id) : undefined;
     if (previous && this.isRemote(previous)) throw errors.invalidInput("在目标机工作区中修改此绑定");
     if (previous && input.expectedRevision !== undefined && input.expectedRevision !== previous.revision) throw errors.versionConflict(String(previous.revision));

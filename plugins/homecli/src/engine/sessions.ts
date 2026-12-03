@@ -12,6 +12,7 @@ import { matchesProtectedDirectory, type ProtectedDirectory, type ProtectedLaunc
 import type { HistoryLaunch, ResolvedLaunch, ResolveInput } from "./launch.js";
 import { hasLaunchLabels, identifyCore, launchHash, launchLabels, processBinding, sameCore, sameProcess, type LaunchAttempt, type LaunchReceipt, type ProcessBinding, type Terminal } from "./launch-binding.js";
 import type { SpaceStore } from "./spaces.js";
+import { verifyLocalCheckout } from "./project-worktrees.js";
 import type { InputOwnership } from "./input-ownership.js";
 import type { CodexDispatch, TaskMcpDispatch } from "./codex-dispatch.js";
 import type { DeviceDispatchBudget } from "@huhu/vault";
@@ -151,6 +152,7 @@ export interface LaunchInput {
   historySelection?: string;
   /** 显式 cwd 必须是 Space 范围内的现有绝对目录。 */
   cwd?: string | undefined;
+  checkoutRoot?: string | undefined;
   /** 终端命令（只与 provider=shell 一起用）：以 `argv = [shell, -c, command]` 运行，能拿到退出码。 */
   command?: string | undefined;
   shell?: ShellName | undefined;
@@ -485,7 +487,7 @@ export class SessionsService {
     let native: NativeDelivery | undefined;
     let environmentApproval: string | undefined;
     try {
-      prepared = await this.prepareLaunch(input, trackPi);
+      prepared = await this.prepareLaunch(input, trackPi, undefined, signal);
       if (previous?.launchReceipt?.attempt && trackPi && prepared.nativeSessionId !== trackPi) {
         // The original process is still authoritative when the current Pi probe cannot reconstruct its command.
         prepared = undefined;
@@ -553,10 +555,12 @@ export class SessionsService {
     throw errors.invalidInput("启动目录必须是 Space 内现有的绝对目录");
   }
 
-  private async prepareLaunch(input: Omit<LaunchInput, "requestId">, newPiId?: string, historyCandidates?: ReadonlyMap<string, string | null>) {
+  private async prepareLaunch(input: Omit<LaunchInput, "requestId">, newPiId?: string, historyCandidates?: ReadonlyMap<string, string | null>, signal = this.d.signal) {
     const space = this.d.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
     // cmd.exe 把盘符的扩展路径当作 UNC。常规长度的本机路径可用普通盘符形式启动。
-    const cwd = localDrivePath(this.launchDirectory(space.root, input.cwd));
+    if (input.checkoutRoot && input.cwd !== undefined && input.cwd !== input.checkoutRoot) throw errors.invalidInput("启动目录与所选工作树不一致");
+    const directory = input.checkoutRoot ? (await verifyLocalCheckout(space.root, input.checkoutRoot, signal)).root : this.launchDirectory(space.root, input.cwd);
+    const cwd = localDrivePath(directory);
     const approvedDirectory = input.approvedDirectory;
     if (approvedDirectory && !matchesProtectedDirectory(cwd, approvedDirectory)) throw this.approvedDirectoryChanged();
     if (process.platform === "win32" && cwd.length > MAX_WINDOWS_CORE_CWD) {
@@ -831,6 +835,15 @@ export class SessionsService {
         if (current.launchReceipt?.attempt) return this.findLaunch(current, signal);
         this.save({ ...current, state: "failed", error: "启动环境未通过提交前复核，启动请求尚未发送。" });
         throw error;
+      }
+    }
+    if (input.checkoutRoot) {
+      try {
+        await verifyLocalCheckout(space.root, input.checkoutRoot, signal);
+      } catch {
+        const current = this.currentLaunch(session, intent, executionHash);
+        if (current.launchReceipt?.attempt) return this.findLaunch(current, signal);
+        throw this.confirmNotCreated(current, receipt, "run", "所选工作树已移动或变化，启动请求尚未发送");
       }
     }
     // The Vault writer makes this read, claim and synchronous RPC submission a single turn.

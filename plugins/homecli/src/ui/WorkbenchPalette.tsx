@@ -1,6 +1,6 @@
 import { Dialog, IconButton } from "@huhu/ui";
 import { X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { SpaceLayout } from "../shared/workspace-layout.js";
 
 import { SpaceMark } from "./SpaceActionsMenu.js";
@@ -85,7 +85,21 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
   );
 }
 
-export function WorkbenchAuxiliary({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
+export function WorkbenchAuxiliary({
+  title,
+  onClose,
+  onEscape = onClose,
+  actions,
+  bodyRef,
+  children,
+}: {
+  title: string;
+  onClose(): void;
+  onEscape?: (() => void) | undefined;
+  actions?: ReactNode;
+  bodyRef?: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
   const panel = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const active = document.activeElement;
@@ -102,17 +116,20 @@ export function WorkbenchAuxiliary({ title, onClose, children }: { title: string
       className="homecli-workbench-auxiliary"
       aria-label={title}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {
+        if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {
           event.stopPropagation();
-          onClose();
+          onEscape();
         }
       }}
     >
       <header className="homecli-tools-section-head">
         <strong>{title}</strong>
+        {actions}
         <IconButton icon={X} label={`关闭 ${title}`} onClick={onClose} />
       </header>
-      <div className="homecli-tools-scroll">{children}</div>
+      <div ref={bodyRef} className="homecli-tools-scroll">
+        {children}
+      </div>
     </aside>
   );
 }

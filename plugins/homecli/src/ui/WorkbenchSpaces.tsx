@@ -1,40 +1,158 @@
 import { Badge, Button, IconButton } from "@huhu/ui";
 import { createRequestId, useCapability, useEngine } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, GitBranch, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
-import type { DerivedSpace, WorkbenchAgent } from "../shared/workbench-agents.js";
+import { agentBranches, type AgentBranch, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { machineStateLabel } from "./HcMachinesDialog.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
+import { useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
+import { usePolling } from "./WorkbenchAgentTree.js";
+import { AgentIcon } from "./AgentIcon.js";
+import type { Worktree } from "../engine/project-worktrees.js";
 
 type GitSummary = { branch: string; ahead: number; behind: number; linked: boolean };
-function SpaceRow({ space, selected, machine, needsAttention, writable, actions }: { space: Space; selected: boolean; machine?: MachineStatus | undefined; needsAttention: boolean; writable: boolean; actions: SpaceActions }) {
-  const git = useCapability<GitSummary | null>(
-    machine ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary",
-    { spaceId: space.id, spaceRevision: space.revision },
-    { enabled: (!machine || machine.state === "connected") && spaceCanLaunch(space) },
-  );
-  const { branch, ahead, behind, linked } = git.data ?? {};
+function SpaceSessions({ rows, onSelect }: { rows: AgentBranch[]; onSelect(agent: WorkbenchAgent): void }) {
+  if (!rows.length) return null;
   return (
-    <li className="homecli-space-row" data-linked={linked || undefined}>
-      <SpaceActionsMenu
-        space={space}
-        machine={machine}
-        branch={branch}
-        writable={writable}
-        actions={actions}
-        row={(bindings) => (
-          <button type="button" className="homecli-space-item" data-testid="homecli-space-item" data-space-id={space.id} aria-pressed={selected} title={space.root || "目录待绑定"} onClick={() => actions.select(space)} {...bindings}>
-            <SpaceMark slot={space.colorSlot} open={selected} />
-            <span>{space.name}</span>
-            {branch && <small title={branch}>{branch}</small>}
-            {ahead ? <small className="homecli-git-ahead">↑{ahead}</small> : null}
-            {behind ? <small className="homecli-git-behind">↓{behind}</small> : null}
-            {needsAttention ? <span role="img" className="homecli-status-dot" data-state="action" aria-label="需要处理" /> : null}
+    <ul className="homecli-project-sessions">
+      {rows.map(({ agent, children }) => (
+        <li key={agent.id}>
+          <button type="button" aria-label={`打开会话 ${agent.title}`} title={agent.cwd} onClick={() => onSelect(agent)}>
+            <AgentIcon id={agent.provider} name={agent.title} />
+            <span>{agent.title}</span>
+            {agent.offline && <small>待核对</small>}
           </button>
-        )}
-      />
+          <SpaceSessions rows={children} onSelect={onSelect} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ProjectCheckout({ item, agents, selected, online, space, actions }: { item: Worktree; agents: WorkbenchAgent[]; selected: boolean; online: boolean; space: Space; actions: SpaceActions }) {
+  const [open, setOpen] = useState(true);
+  const label = worktreeLabel(item);
+  const missing = item.availability === "missing";
+  return (
+    <li className="homecli-project-checkout">
+      <div className="homecli-project-checkout-row">
+        {agents.length > 0 && <IconButton icon={open ? ChevronDown : ChevronRight} size={13} className="homecli-chrome-button" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-expanded={open} onClick={() => setOpen(!open)} />}
+        <button
+          type="button"
+          className="homecli-space-item"
+          aria-pressed={selected}
+          title={item.root}
+          disabled={missing || !online}
+          data-testid="homecli-checkout"
+          data-checkout-root={item.root}
+          onClick={() => actions.checkout(space, item)}
+        >
+          <GitBranch size={14} aria-hidden />
+          <span>{label}</span>
+          <small>{missing ? "目录不可用" : !online ? "待核对" : item.primary ? "主工作树" : "worktree"}</small>
+        </button>
+      </div>
+      {open && <SpaceSessions rows={agentBranches(agents, false)} onSelect={(agent) => actions.session(space, agent)} />}
+    </li>
+  );
+}
+
+function SpaceRow({
+  space,
+  selected,
+  machine,
+  needsAttention,
+  writable,
+  desktop,
+  active,
+  actions,
+  agents,
+  selectedRoot,
+}: {
+  space: Space;
+  selected: boolean;
+  machine?: MachineStatus | undefined;
+  needsAttention: boolean;
+  writable: boolean;
+  desktop: boolean;
+  active: boolean;
+  actions: SpaceActions;
+  agents: WorkbenchAgent[];
+  selectedRoot?: string | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const online = !machine || machine.state === "connected";
+  const git = useCapability<GitSummary | null>(machine ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary", { spaceId: space.id, spaceRevision: space.revision }, { enabled: online && spaceCanLaunch(space) });
+  const { branch, ahead, behind } = git.data ?? {};
+  const liveWorktrees = active && desktop && open && online && !!git.data;
+  const listing = useProjectWorktrees(space, !!machine, liveWorktrees);
+  usePolling(listing.refetch, liveWorktrees ? 8000 : false);
+  const checkouts = listing.data?.worktrees;
+  const members = new Map<string, WorkbenchAgent[]>();
+  const other: WorkbenchAgent[] = [];
+  for (const agent of agents) {
+    const checkout = worktreeForDirectory(checkouts ?? [], agent.cwd);
+    if (!checkout) other.push(agent);
+    else {
+      const group = members.get(checkout.root) ?? [];
+      group.push(agent);
+      members.set(checkout.root, group);
+    }
+  }
+  return (
+    <li>
+      <div className="homecli-space-row">
+        <IconButton icon={open ? ChevronDown : ChevronRight} label={`${open ? "收起" : "展开"} ${space.name} 项目`} size={13} className="homecli-chrome-button" aria-expanded={open} onClick={() => setOpen(!open)} />
+        <SpaceActionsMenu
+          space={space}
+          machine={machine}
+          branch={desktop ? branch : undefined}
+          writable={writable}
+          actions={actions}
+          row={(bindings) => (
+            <button
+              type="button"
+              className="homecli-space-item"
+              data-testid="homecli-space-item"
+              data-space-id={space.id}
+              aria-pressed={selected}
+              title={space.root || "目录待绑定"}
+              onClick={() => {
+                setOpen(true);
+                actions.select(space);
+              }}
+              {...bindings}
+            >
+              <SpaceMark slot={space.colorSlot} open={open} />
+              <span>{space.name}</span>
+              {branch && <small title={branch}>{branch}</small>}
+              {ahead ? <small className="homecli-git-ahead">↑{ahead}</small> : null}
+              {behind ? <small className="homecli-git-behind">↓{behind}</small> : null}
+              {needsAttention ? <span role="img" className="homecli-status-dot" data-state="action" aria-label="需要处理" /> : null}
+            </button>
+          )}
+        />
+      </div>
+      {open && (
+        <>
+          {listing.isError && online ? (
+            <p className="homecli-checkout-notice" role="status">
+              {listing.error.message}
+            </p>
+          ) : null}
+          {checkouts?.length ? (
+            <ul className="homecli-project-checkouts" aria-label={`${space.name} 的工作树`}>
+              {checkouts.map((item) => (
+                <ProjectCheckout item={item} agents={members.get(item.root) ?? []} key={item.root} selected={selected && (selectedRoot ?? space.root) === item.root} online={online && !listing.isError} space={space} actions={actions} />
+              ))}
+            </ul>
+          ) : null}
+          {checkouts?.length && other.length ? <small className="homecli-checkout-notice">其他目录</small> : null}
+          <SpaceSessions rows={agentBranches(other, false)} onSelect={(agent) => actions.session(space, agent)} />
+        </>
+      )}
     </li>
   );
 }
@@ -96,6 +214,8 @@ export function WorkbenchSpaces({
   derived,
   hosts,
   selected,
+  selectedRoot,
+  active,
   agents,
   localConnected,
   localKeep,
@@ -114,6 +234,8 @@ export function WorkbenchSpaces({
   derived: DerivedSpace[];
   hosts: MachineStatus[];
   selected?: string | undefined;
+  selectedRoot?: string | undefined;
+  active: boolean;
   agents: WorkbenchAgent[];
   localConnected: boolean;
   localKeep?: boolean | null | undefined;
@@ -128,7 +250,15 @@ export function WorkbenchSpaces({
   onChanged(): void;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
-  const needs = new Set(agents.filter(({ activity }) => activity === "action").map(({ spaceId }) => spaceId));
+  const bySpace = new Map<string, WorkbenchAgent[]>();
+  const needs = new Set<string>();
+  for (const agent of agents) {
+    if (!agent.spaceId) continue;
+    const group = bySpace.get(agent.spaceId) ?? [];
+    group.push(agent);
+    bySpace.set(agent.spaceId, group);
+    if (agent.activity === "action") needs.add(agent.spaceId);
+  }
   const unbound = target.filter((space) => !hosts.some(({ id }) => id === space.machineId));
   const groups = [{ id: "local", name: "本机", spaces: local, machine: undefined }, ...hosts.map((machine) => ({ id: machine.id, name: machine.name, spaces: target.filter(({ machineId }) => machineId === machine.id), machine }))];
   if (collapsed) {
@@ -197,10 +327,22 @@ export function WorkbenchSpaces({
                   {machine && !connected ? <MachineHelp machine={machine} desktop={desktop} onTerminal={onMachineTerminal} onChanged={onChanged} /> : null}
                   <ul className="homecli-space-group">
                     {entries.map((row) => (
-                      <SpaceRow key={row.id} space={row} selected={row.id === selected} machine={machine} needsAttention={needs.has(row.id)} writable={writable} actions={actions} />
+                      <SpaceRow
+                        key={row.id}
+                        space={row}
+                        selected={row.id === selected}
+                        machine={machine}
+                        needsAttention={needs.has(row.id)}
+                        writable={writable}
+                        desktop={desktop}
+                        active={active}
+                        actions={actions}
+                        agents={bySpace.get(row.id) ?? []}
+                        selectedRoot={selectedRoot}
+                      />
                     ))}
                     {discovered.map((row) => {
-                      const terminals = agents.filter(({ spaceId }) => spaceId === row.id);
+                      const terminals = bySpace.get(row.id) ?? [];
                       return (
                         <li key={row.id} className="homecli-space-row">
                           <button type="button" className="homecli-space-item homecli-derived-space" data-testid="homecli-derived-space" data-space-id={row.id} aria-pressed={row.id === selected} onClick={() => onDerived(row)}>

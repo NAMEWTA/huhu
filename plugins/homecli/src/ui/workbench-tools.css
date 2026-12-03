@@ -188,6 +188,61 @@
   .homecli-space-row > .homecli-chrome-button {
     inline-size: 24px;
   }
+  .homecli-project-checkouts,
+  .homecli-project-sessions {
+    display: grid;
+    gap: 2px;
+    margin: 0 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .homecli-project-checkout-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .homecli-project-checkout-row > .homecli-space-item[aria-pressed="true"] {
+    border-radius: var(--radius-control);
+    background: var(--muted-bg);
+  }
+  .homecli-project-sessions button {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 3px 6px;
+    border: 0;
+    background: transparent;
+    text-align: start;
+  }
+  .homecli-project-sessions button > span,
+  .homecli-launch-directory {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .homecli-checkout-notice {
+    margin: 2px 12px;
+    color: var(--muted);
+  }
+  .homecli-checkout-landing {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-block-end: 1px solid var(--line);
+  }
+  .homecli-checkout-landing code {
+    overflow-wrap: anywhere;
+  }
+  .homecli-launch-directory {
+    display: block;
+    padding: 4px 7px;
+    color: var(--muted);
+  }
   .homecli-space-item {
     display: flex;
     flex: 1;

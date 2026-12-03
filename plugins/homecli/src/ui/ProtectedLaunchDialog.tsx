@@ -13,7 +13,19 @@ interface EnvironmentPreview {
   protectedNames: string[];
 }
 
-export function ProtectedLaunchDialog({ spaceId, spaceRevision, onClose, onLaunch }: { spaceId: string; spaceRevision: number; onClose(): void; onLaunch(provider: string, environment: AgentEnvironmentApproval): void }) {
+export function ProtectedLaunchDialog({
+  spaceId,
+  spaceRevision,
+  checkoutRoot,
+  onClose,
+  onLaunch,
+}: {
+  spaceId: string;
+  spaceRevision: number;
+  checkoutRoot?: string | undefined;
+  onClose(): void;
+  onLaunch(provider: string, environment: AgentEnvironmentApproval): void;
+}) {
   const engine = useEngine();
   const profiles = useCapability<{ localAvailable: boolean; nativeAvailable: boolean; profiles: AgentEnvironmentProfile[] }>("homecli.sessions.environments.list", {});
   const [id, setId] = useState("");
@@ -39,6 +51,7 @@ export function ProtectedLaunchDialog({ spaceId, spaceRevision, onClose, onLaunc
       const result = await engine.call<EnvironmentPreview>("homecli.sessions.environments.preview", {
         spaceId,
         spaceRevision,
+        ...(checkoutRoot && { checkoutRoot }),
         provider: selected.provider,
         environment: { id: selected.id, revision: selected.revision },
       });

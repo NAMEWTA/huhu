@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
@@ -811,5 +812,206 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
   } finally {
     await app?.close();
     await core.close();
+  }
+});
+
+test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Space", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    core.runGit("host-box", ["clone", "--quiet", ".", "../atlas"]);
+    core.runGit("host-box", ["worktree", "add", "-b", "feat/review", "../box-review"]);
+    core.runGit("host-box", ["worktree", "add", "-b", "feat/review", "../atlas-review"], "atlas");
+    core.runGit("host-lab", ["worktree", "add", "-b", "feat/review", "../box-review"]);
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    for (const name of ["box", "lab"]) {
+      await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+    }
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const module = page.getByTestId("homecli-module");
+    const editor = page.getByTestId("space-dialog");
+    async function save(machine: string, name: string, folder: string) {
+      await module.getByRole("button", { name: `在 ${machine} 新建 Space`, exact: true }).click();
+      await editor.getByLabel("Space 名称").fill(name);
+      await editor.getByLabel("工作目录").fill(folder);
+      await editor.getByTestId("space-save").click();
+      await expect(editor).toBeHidden();
+    }
+    const listBefore = core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"]);
+    const initialRuns = core.terminals.size;
+    await save("box", "App", "/srv/box-review");
+    await expect(module.locator(".homecli-space-heading")).toContainText("box · /srv/box-review");
+    await save("box", "重复 App", "/srv/app");
+    await save("box", "Atlas", "/srv/atlas");
+    await save("lab", "App", "/srv/box-review");
+    const box = module.getByRole("region", { name: "box", exact: true });
+    const lab = module.getByRole("region", { name: "lab", exact: true });
+    await expect(box.getByTestId("homecli-space-item")).toHaveCount(2);
+    await expect(lab.getByTestId("homecli-space-item")).toHaveCount(1);
+    for (const name of ["App", "Atlas"]) await box.getByRole("button", { name: `展开 ${name} 项目`, exact: true }).click();
+    const appTree = box.getByRole("list", { name: "App 的工作树" });
+    const atlasTree = box.getByRole("list", { name: "Atlas 的工作树" });
+    await expect(appTree.locator('[data-checkout-root="/srv/box-review"]')).toContainText("feat/review");
+    const atlasReview = atlasTree.locator('[data-checkout-root="/srv/atlas-review"]');
+    await expect(atlasReview).toContainText("feat/review");
+    await atlasReview.click();
+    await expect(module.locator(".homecli-space-heading")).toContainText("box · /srv/atlas-review");
+    await expect(module.getByRole("button", { name: "启动第一个会话" })).toBeEnabled();
+    expect(core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"])).toBe(listBefore);
+    expect(core.terminals.size).toBe(initialRuns);
+    const saved = await desktopCall<Space[]>(page, "homecli.workspaces.list", {});
+    expect(saved.map(({ machineId, root }) => [machineId, root])).toEqual(
+      expect.arrayContaining([
+        ["host-box", "/srv/app"],
+        ["host-box", "/srv/atlas"],
+        ["host-lab", "/srv/app"],
+      ]),
+    );
+    expect(saved).toHaveLength(3);
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      await core.close();
+    }
+  }
+});
+
+test("hc02 文件标题工作树入口保留所在检出和文件，创建、取消及移除都沿用原 Space", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    for (let index = 0; index < 36; index++) core.write("host-box", `app/entry-${index}.txt`, "scroll fixture");
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
+    const space = await desktopCall<Space>(page, "homecli.workspaces.save", { name: "项目", machineId: "host-box", directory: "/srv/app" });
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const module = page.getByTestId("homecli-module");
+    const region = module.getByRole("region", { name: "box", exact: true });
+    await region.getByTestId("homecli-space-item").click();
+    await module.getByRole("button", { name: "新建目标标签", exact: true }).click();
+    await page.getByTestId("launch-shell").click();
+    await expect.poll(() => core.terminals.get("box/t3")?.cwd).toBe("/srv/app");
+    await module.getByRole("button", { name: "Files", exact: true }).click();
+    const files = page.getByRole("complementary", { name: "工作区文件" });
+    await files.getByRole("button", { name: "readme.txt", exact: true }).click();
+    await expect(files.getByLabel("所选文件")).toContainText("host-box content");
+    const scrollBody = files.locator(".homecli-tools-scroll");
+    const scrollBefore = await scrollBody.evaluate((element) => element.scrollTop);
+    expect(scrollBefore).toBeGreaterThan(0);
+    const branch = files.getByRole("button", { name: "新建 Git 工作树", exact: true });
+    await branch.hover();
+    await expect(page.getByRole("tooltip")).toHaveText("新建 Git 工作树");
+    await page.mouse.move(0, 0);
+    await files.getByRole("button", { name: "关闭 工作区文件", exact: true }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(branch).toBeFocused();
+    await expect(page.getByRole("tooltip")).toHaveText("新建 Git 工作树");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("tooltip")).toBeHidden();
+    await expect(files.getByLabel("所选文件")).toBeVisible();
+    await page.keyboard.press("Enter");
+
+    const tools = files.getByRole("region", { name: "Git worktree" });
+    await expect(tools).toContainText("/srv/app");
+    await expect(tools.getByLabel("新分支")).toBeVisible();
+    await tools.getByRole("button", { name: "返回文件" }).click();
+    await expect(branch).toBeFocused();
+    await expect(files.getByLabel("所选文件")).toContainText("host-box content");
+    await expect.poll(() => scrollBody.evaluate((element) => element.scrollTop)).toBe(scrollBefore);
+
+    await branch.click();
+    await tools.getByLabel("新分支").fill("feat/review");
+    await tools.getByLabel("目标绝对目录").fill("/srv/review");
+    await tools.getByRole("button", { name: "建立 worktree" }).click();
+    await expect(module.locator(".homecli-space-heading")).toContainText("/srv/review");
+    await expect(region.getByTestId("homecli-space-item")).toHaveCount(1);
+    expect(core.terminals.size).toBe(1);
+    core.write("host-box", "review/readme.txt", "review only");
+    await files.getByRole("button", { name: "readme.txt", exact: true }).click();
+    await expect(files.getByLabel("所选文件")).toContainText("review only");
+    await module.getByRole("button", { name: "启动第一个会话", exact: true }).click();
+    await expect(page.getByTestId("launch-menu")).toContainText("/srv/review");
+    await page.getByTestId("launch-shell").click();
+    await expect.poll(() => core.terminals.get("box/t4")?.cwd).toBe("/srv/review");
+
+    await branch.click();
+    await expect(tools).toContainText("feat/review");
+    const review = tools.locator(".homecli-tools-worktree").filter({ hasText: "/srv/review" });
+    await review.getByRole("button", { name: "移除…" }).click();
+    const confirmation = page.getByRole("dialog", { name: "移除 worktree？" });
+    await expect(confirmation.getByText("readme.txt", { exact: true })).toBeVisible();
+    await confirmation.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(review).toBeVisible();
+    expect(core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"])).toContain("/srv/review");
+    expect(core.runGit("host-box", ["restore", "readme.txt"], "review")).toBe("");
+    core.terminals.get("box/t4")!.state = "finished";
+    await review.getByRole("button", { name: "移除…" }).click();
+    if (await confirmation.getByRole("checkbox").count()) await confirmation.getByRole("checkbox").check();
+    await confirmation.getByRole("button", { name: "移除 worktree", exact: true }).click();
+    await expect(review).toHaveCount(0);
+    expect(core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"])).not.toContain("/srv/review");
+    expect((await desktopCall<Space[]>(page, "homecli.workspaces.list", {})).map(({ id }) => id)).toEqual([space.id]);
+    expect(core.terminals.get("box/t3")?.state).toBe("live");
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      await core.close();
+    }
+  }
+});
+
+test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直接打开文件", async () => {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-hc02-local-")));
+  const core = await startHcMachineCore();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    const project = path.join(root, "project");
+    const linked = path.join(root, "linked");
+    mkdirSync(project);
+    const git = (...args: string[]) => execFileSync("git", ["-C", project, ...args], { encoding: "utf8" }).trim();
+    git("init", "--quiet", "-b", "main");
+    writeFileSync(path.join(project, "README.md"), "main checkout");
+    git("add", "README.md");
+    git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--quiet", "-m", "initial");
+    git("worktree", "add", "--quiet", "--detach", linked);
+    writeFileSync(path.join(linked, "README.md"), "detached checkout");
+    const shortHead = git("rev-parse", "HEAD").slice(0, 7);
+    const inventory = git("worktree", "list", "--porcelain", "-z");
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const module = page.getByTestId("homecli-module");
+    const sidebar = module.getByRole("region", { name: "本机", exact: true });
+    await sidebar.getByTestId("space-new").click();
+    const creation = page.getByTestId("space-dialog");
+    await creation.getByLabel("Space 名称").fill("本机项目");
+    await creation.getByLabel("工作目录").fill(linked);
+    await creation.getByTestId("space-save").click();
+    await expect(creation).toBeHidden();
+    await expect(module.locator(".homecli-space-heading")).toContainText(linked);
+    await sidebar.getByRole("button", { name: "展开 本机项目 项目", exact: true }).click();
+    await expect(sidebar.getByRole("button", { name: new RegExp(`分离 HEAD · ${shortHead}`) })).toHaveAttribute("aria-pressed", "true");
+    await module.getByRole("button", { name: "Files", exact: true }).click();
+    const files = page.getByRole("complementary", { name: "工作区文件" });
+    await files.getByRole("button", { name: "README.md", exact: true }).click();
+    await expect(files.getByLabel("所选文件")).toContainText("detached checkout");
+    expect(git("worktree", "list", "--porcelain", "-z")).toBe(inventory);
+    const spaces = await desktopCall<Space[]>(page, "homecli.workspaces.local.list", {});
+    expect(spaces.filter(({ root }) => root === project || root === linked)).toEqual([expect.objectContaining({ name: "本机项目", root: project })]);
+    expect(core.terminals.size).toBe(0);
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      await core.close();
+      rmTree(root);
+    }
   }
 });

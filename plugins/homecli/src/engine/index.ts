@@ -53,6 +53,7 @@ import { InteractiveEnvironment } from "./interactive-environment.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
 import { registerWorkspaceWorktrees } from "./workspace-worktrees.js";
+import { localGit, localWorktreeDirectory, registrationProject } from "./project-worktrees.js";
 import { registerWorkbenchAgents } from "./workbench-agents.js";
 import { registerWorkbenchChanges } from "./workbench-changes.js";
 import { registerWorkbenchTemplates } from "./workbench-templates.js";
@@ -318,6 +319,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     return `tool-${launchHash([c.subject, requestId])}`;
   };
   const externalLaunch = <T extends LaunchInput>(c: CapabilityContext, launch: T): T => {
+    if (launch.checkoutRoot && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择 Git 工作树");
     if (!isAgentTool(c.caller)) return launch;
     writable();
     if (launch.command !== undefined || launch.shell !== undefined) throw errors.permissionDenied("自定义终端命令");
@@ -339,7 +341,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     }),
   );
   api.defineCapability(
-    bindCapability(mainAgentDescriptors.spacesSave, ({ caller }, i) => {
+    bindCapability(mainAgentDescriptors.spacesSave, async ({ caller, signal }, i) => {
       const external = isAgentTool(caller);
       if (external && !i.id && i.expectedRevision !== undefined) throw errors.invalidInput("新建 Space 时不应指定已有版本");
       const existing = external && i.id ? spaces.get(i.id) : undefined;
@@ -348,7 +350,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       if (existing?.root !== directory && existing && sessions.list(existing.id).some((s) => s.state === "running" || s.state === "launching" || s.state === "unknown")) {
         throw errors.invalidInput("这个 Space 还有运行中或待核实的会话");
       }
-      return spaces.save({ name: i.name, root: directory, ...(i.id ? { id: i.id } : {}), ...(i.expectedRevision !== undefined ? { expectedRevision: i.expectedRevision } : {}) }, !i.id && !external);
+      const canonical = spaces.localDirectory(directory);
+      const project = await registrationProject(localGit(signal), canonical, path, localWorktreeDirectory, signal);
+      if (external && project.root !== canonical) vaultWorkspaceDirectory(root, project.root);
+      signal.throwIfAborted();
+      const saved = spaces.save({ name: i.name, root: project.root, ...(i.id ? { id: i.id } : {}), ...(i.expectedRevision !== undefined ? { expectedRevision: i.expectedRevision } : {}) }, !i.id);
+      return { ...saved, ...(project.worktree && { worktree: project.worktree }) };
     }),
   );
   api.defineCapability(

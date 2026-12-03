@@ -19,6 +19,7 @@ import { resolveAgentLaunch, type ResolveInput } from "./launch.js";
 import { emptyAgentSettings } from "../shared/settings.js";
 import { workbenchGit, workbenchGitStatus, workbenchGitSummary } from "./workbench-git.js";
 import { containsTerminalDirectory, terminalDirectory } from "./workbench-spaces.js";
+import { gitProject, gitWorktrees, registrationProject, verifyGitCheckout, type GitDirectoryRead } from "./project-worktrees.js";
 
 const providers = ["codex", "claude", "pi", "agy"] as const satisfies readonly AgentId[];
 export const TargetProvider = z.enum(["shell", ...providers]);
@@ -28,6 +29,7 @@ const cachedPath = (device: string, document: string) => `.huhu/runtime/${device
 // HC uses its 32-character terminal name limit for documents as well.
 export const targetDocument = (vault: string, host: string, core: string, space: string) => `h-${launchHash(["homecli", vault, host, core, space]).slice(0, 30)}`;
 export type TargetSelection = { spaceId: string; spaceRevision: number };
+type CheckoutSelection = TargetSelection & { checkoutRoot?: string | undefined };
 type TerminalFacts = Awaited<ReturnType<HcMachines["terminal"]>>;
 type LayoutBasis = TargetSelection & { baseVersion: number };
 type CloseRequest = LayoutBasis & z.infer<typeof closePreview>;
@@ -72,8 +74,11 @@ export class TargetWorkspaces {
       const listing = await this.machines.list(false, signal, false);
       if (listing.machines.some(({ id }) => id === existing.machineId)) throw errors.invalidInput("请在原机器编辑 Space 目录");
     }
+    const project = await registrationProject(this.gitRead(target), root, targetPath(os), undefined, signal);
+    const projectRoot = targetPath(os).relative(root, project.root) ? await target.directory(os, project.root) : root;
     signal?.throwIfAborted();
-    return this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root, os, arch }, !input.id);
+    const saved = this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root: projectRoot, os, arch }, !input.id);
+    return { ...saved, ...(project.worktree && { worktree: project.worktree }) };
   }
 
   async delete(input: TargetSelection, signal?: AbortSignal) {
@@ -177,9 +182,23 @@ export class TargetWorkspaces {
     }
   }
 
-  async cli(input: TargetSelection, signal?: AbortSignal) {
+  async cli(input: CheckoutSelection, signal?: AbortSignal) {
+    const { space, target, cwd } = await this.checkout(input, signal);
+    return this.detect(target, space.os, cwd);
+  }
+
+  private gitRead(target: TargetMachine): GitDirectoryRead {
+    return (cwd, args) => target.run(["git", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", ...args], cwd);
+  }
+
+  private async checkout(input: CheckoutSelection, signal?: AbortSignal) {
     const { space, target } = await this.target(input, signal);
-    return this.detect(target, space.os, space.root);
+    const selected = input.checkoutRoot;
+    if (!selected) return { space, target, cwd: space.root };
+    const tree = await verifyGitCheckout(this.gitRead(target), space.root, selected, targetPath(space.os), undefined, signal);
+    if (targetPath(space.os).relative(tree.root, await target.directory(space.os, tree.root))) throw errors.versionConflict("目标工作树目录已变化");
+    this.spaces.remote(space.id, space.revision);
+    return { space, target, cwd: tree.root };
   }
 
   private async detect(target: TargetMachine, os: TargetPlatform, cwd: string) {
@@ -203,9 +222,12 @@ export class TargetWorkspaces {
     return view;
   }
 
-  async launch(input: LayoutBasis & { provider: z.infer<typeof TargetProvider>; id: string; target: WorkspaceTarget; options?: Pick<ResolveInput, "model" | "effort" | "fast" | "prompt"> | undefined }, signal?: AbortSignal) {
+  async launch(
+    input: LayoutBasis & CheckoutSelection & { provider: z.infer<typeof TargetProvider>; id: string; target: WorkspaceTarget; options?: Pick<ResolveInput, "model" | "effort" | "fast" | "prompt"> | undefined },
+    signal?: AbortSignal,
+  ) {
     this.files.assertWritable();
-    const { space, target } = await this.target(input, signal);
+    const { space, target, cwd } = await this.checkout(input, signal);
     const current = await this.layout(input, signal);
     const existing = sessionPlacement(current.layout, input.id);
     if (existing) await this.workspaceTerminal(space, input.id, signal);
@@ -213,14 +235,14 @@ export class TargetWorkspaces {
     const placement = existing ? null : placeSession(current.layout, input.target, input.id, input.id);
     if (!existing && (!placement || !SpaceLayoutSchema.safeParse(placement.layout).success)) throw errors.invalidInput("工作区没有可用的分栏");
     const selection = { id: space.machineId, name: target.binding.machine.name };
-    const executable = input.provider === "shell" ? null : (await this.detect(target, space.os, space.root)).find((row) => row.provider === input.provider)?.path;
+    const executable = input.provider === "shell" ? null : (await this.detect(target, space.os, cwd)).find((row) => row.provider === input.provider)?.path;
     if (input.provider !== "shell" && !executable) throw errors.notFound(`目标机未安装 ${input.provider}`);
     const resolved =
       executable && input.options
         ? resolveAgentLaunch({ settings: { ...emptyAgentSettings(), agents: { [input.provider]: { args: [] } } }, locatedCommand: executable, platform: space.os }, { agentId: input.provider, mode: "interactive", ...input.options })
         : undefined;
     const program = executable ? { argv: [executable, ...(resolved?.argv ?? [])] } : undefined;
-    const terminal = await this.machines.launchProgram(selection, space.root, input.id, program, signal, {
+    const terminal = await this.machines.launchProgram(selection, cwd, input.id, program, signal, {
       id: space.id,
       assertCurrent: () => this.spaces.remote(space.id, space.revision),
     });
@@ -465,11 +487,11 @@ export class TargetWorkspaces {
     return workspace;
   }
 
-  async filesList(input: TargetSelection, directory: string, signal?: AbortSignal) {
-    const { space, target } = await this.target(input, signal);
+  async filesList(input: CheckoutSelection, directory: string, signal?: AbortSignal) {
+    const { space, target, cwd: root } = await this.checkout(input, signal);
     const relative = directory ? targetRelative(directory) : ".";
-    const cwd = await target.directory(space.os, relative, space.root);
-    assertInside(space.os, space.root, cwd);
+    const cwd = await target.directory(space.os, relative, root);
+    assertInside(space.os, root, cwd);
     const raw = await target.command(
       space.os,
       'n=0; for f in ./* ./.[!.]* ./..?*; do [ -e "$f" ] || continue; [ ! -L "$f" ] || continue; if [ -d "$f" ]; then k=d; elif [ -f "$f" ]; then k=f; else continue; fi; printf "%s\\0%s\\0" "$k" "${f#./}"; n=$((n+1)); [ "$n" -lt 501 ] || break; done',
@@ -488,9 +510,9 @@ export class TargetWorkspaces {
     return { directory, entries, truncated: fields.length > 1001 };
   }
 
-  async file(input: TargetSelection, path: string, signal?: AbortSignal) {
-    const { space, target } = await this.target(input, signal);
-    return target.readFile(space.os, space.root, targetRelative(path));
+  async file(input: CheckoutSelection, path: string, signal?: AbortSignal) {
+    const { space, target, cwd } = await this.checkout(input, signal);
+    return target.readFile(space.os, cwd, targetRelative(path));
   }
 
   private async gitContext(input: TargetSelection, signal?: AbortSignal) {
@@ -527,37 +549,43 @@ export class TargetWorkspaces {
   }
 
   async worktrees(input: TargetSelection, signal?: AbortSignal) {
-    const { git, space } = await this.gitContext(input, signal);
-    const raw = await git(["worktree", "list", "--porcelain", "-z"]);
-    return raw.split("\0\0").flatMap((record, index) => {
-      const [root, ...fields] = record.split("\0");
-      if (!root?.startsWith("worktree ") || fields.includes("bare")) return [];
-      const branch = fields.find((field) => field.startsWith("branch refs/heads/"))?.slice("branch refs/heads/".length) ?? null;
-      return [{ root: targetPath(space.os).normalize(root.slice("worktree ".length)), branch, primary: index === 0 }];
-    });
+    const { space, target } = await this.target(input, signal);
+    const git = this.gitRead(target);
+    const paths = targetPath(space.os);
+    const project = await gitProject(git, space.root, paths, signal);
+    if (!project || paths.relative(project.root, space.root)) throw errors.invalidInput("请选择 Git 仓库的根目录");
+    const worktrees = await gitWorktrees(git, project.root, paths, undefined, signal);
+    this.spaces.remote(space.id, space.revision);
+    return { repository: project.root, worktrees };
   }
 
   async openWorktree(input: TargetSelection, root: string, signal?: AbortSignal) {
-    const { space } = await this.target(input, signal);
-    const tree = (await this.worktrees(input, signal)).find((item) => item.root === root);
-    if (!tree) throw errors.notFound("目标机上找不到此 worktree");
-    return this.spaces.listRemote(space.machineId).find((item) => item.root === root) ?? this.save({ name: tree.branch ?? targetPath(space.os).basename(root), machineId: space.machineId, directory: root }, signal);
+    const { space, target } = await this.target(input, signal);
+    const worktree = await verifyGitCheckout(this.gitRead(target), space.root, root, targetPath(space.os), undefined, signal);
+    if (targetPath(space.os).relative(worktree.root, await target.directory(space.os, worktree.root))) throw errors.versionConflict("目标工作树目录已变化");
+    this.spaces.remote(space.id, space.revision);
+    return { spaceId: space.id, spaceRevision: space.revision, worktree };
   }
 
-  async createWorktree(input: TargetSelection, root: string, branch: string, signal?: AbortSignal) {
+  async createWorktree(input: CheckoutSelection, root: string, branch: string, signal?: AbortSignal) {
     this.files.assertWritable();
-    const { git, space } = await this.gitContext(input, signal);
-    if (!targetPath(space.os).isAbsolute(root) || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/u.test(branch)) throw errors.invalidInput("请选择目标机的绝对路径与有效分支");
-    await git(["check-ref-format", "--branch", branch]);
-    const directory = targetPath(space.os).normalize(root);
+    const { space, target, cwd } = await this.checkout(input, signal);
+    const paths = targetPath(space.os);
+    if (!paths.isAbsolute(root) || root.split(/[\\/]/u).includes("..") || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/u.test(branch)) throw errors.invalidInput("请选择目标机的绝对路径与有效分支");
+    const git = (args: string[]) => target.expect(["git", "-c", "core.fsmonitor=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, "-c", "submodule.recurse=false", ...args], cwd);
+    if ((await git(["check-ref-format", "--branch", branch])).trim() !== branch) throw errors.invalidInput("新分支名无效");
+    const directory = paths.normalize(root);
+    signal?.throwIfAborted();
+    this.spaces.remote(space.id, space.revision);
     await git(["worktree", "add", "-b", branch, "--", directory]);
     return this.openWorktree(input, directory, signal);
   }
 
   async removePreview(input: TargetSelection, root: string, signal?: AbortSignal) {
     const { git, target, space } = await this.gitContext(input, signal);
-    const tree = (await this.worktrees(input, signal)).find((entry) => entry.root === root && !entry.primary);
-    if (!tree || (await target.directory(space.os, root)) !== root) throw errors.invalidInput("请选择目标机的有效关联 worktree");
+    const { worktree } = await this.openWorktree(input, root, signal);
+    if (worktree.primary || targetPath(space.os).relative(space.root, worktree.root) === "") throw errors.invalidInput("请选择目标机的有效关联 worktree");
+    root = worktree.root;
     const status = await workbenchGitStatus(async (argv) => ({ code: 0, stdout: await git(argv, root) }));
     const ignored = (await git(["ls-files", "--others", "--ignored", "--exclude-standard", "-z"], root)).split("\0").filter(Boolean);
     const dirty = [...new Set([...status.map(({ path }) => path), ...ignored])].sort();
@@ -576,9 +604,8 @@ export class TargetWorkspaces {
     const preview = await this.removePreview(input, root, signal);
     if (preview.revision !== revision) throw errors.versionConflict(preview.revision);
     signal?.throwIfAborted();
-    await git(["worktree", "remove", ...(preview.dirty.length ? ["--force"] : []), "--", root]);
-    const owned = this.spaces.listRemote(source.machineId).filter((space) => space.root === root);
-    for (const space of owned) if (this.spaces.remote(space.id, space.revision).coreId === source.coreId) this.spaces.deleteRemote(space.id, space.revision);
+    this.spaces.remote(source.id, source.revision);
+    await git(["worktree", "remove", ...(preview.dirty.length ? ["--force"] : []), "--", preview.root]);
     return { removed: true as const };
   }
 }

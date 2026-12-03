@@ -153,7 +153,8 @@ test("同名仓库只提交选定文件，worktree 删除前核对目标脏文�
     expect(fake.runGit("host-box", ["diff", "--cached", "--name-only"]).trim()).toBe("staged.txt");
     expect(fake.runGit("host-lab", ["log", "-1", "--format=%s"]).trim()).toBe("initial");
     const created = await workspaces.createWorktree(scope(box), "/srv/linked", "topic");
-    expect(await workspaces.openWorktree(scope(box), "/srv/linked")).toMatchObject({ id: created.id, machineId: "host-box" });
+    expect(created).toMatchObject({ ...scope(box), worktree: { root: "/srv/linked", branch: "topic", primary: false } });
+    expect(await workspaces.openWorktree(scope(box), "/srv/linked")).toEqual(created);
     fake.write("host-box", "linked/dirty.txt", "keep until confirm\n");
     const preview = await workspaces.removePreview(scope(box), "/srv/linked");
     expect(preview).toMatchObject({ dirty: ["dirty.txt"], unpushed: [expect.stringContaining("only add")] });
@@ -164,7 +165,7 @@ test("同名仓库只提交选定文件，worktree 删除前核对目标脏文�
     await expect(workspaces.removeWorktree(scope(box), preview.root, preview.revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     const current = await workspaces.removePreview(scope(box), preview.root);
     await expect(workspaces.removeWorktree(scope(box), current.root, current.revision)).resolves.toEqual({ removed: true });
-    expect(await workspaces.worktrees(scope(box))).toEqual([{ root: "/srv/app", branch: "main", primary: true }]);
+    expect((await workspaces.worktrees(scope(box))).worktrees).toEqual([expect.objectContaining({ root: "/srv/app", branch: "main", primary: true })]);
     expect(workspaces.list("host-box").map(({ id }) => id)).toEqual([box.id]);
   } finally {
     await fixture.close();
@@ -646,6 +647,42 @@ test("目标 Space 重复创建打开原配置，编辑目录保留已生成的�
     expect(spaces.listRemote()).toEqual([lab]);
     expect(fake.terminals.get(terminal.address)?.cwd).toBe("/srv/app");
     expect(fake.runGit("host-box", ["show", "HEAD:readme.txt"])).toContain("host-box content");
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("同机独立 clone 与双机同路径的工作树分别归属，打开无启动副作用且终端使用所选检出", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { box, lab, fake, workspaces } = fixture;
+    fake.runGit("host-box", ["clone", "--quiet", ".", "../atlas"]);
+    fake.runGit("host-box", ["worktree", "add", "-b", "feat/review", "../box-review"]);
+    fake.runGit("host-box", ["worktree", "add", "-b", "feat/review", "../atlas-review"], "atlas");
+    fake.runGit("host-lab", ["worktree", "add", "-b", "feat/review", "../box-review"]);
+    const atlas = await workspaces.save({ machineId: box.machineId, name: "Atlas", directory: "/srv/atlas-review" });
+    expect(atlas).toMatchObject({ root: "/srv/atlas", worktree: { root: "/srv/atlas-review" } });
+    expect(atlas.id).not.toBe(box.id);
+    const selected = await workspaces.save({ machineId: box.machineId, name: "现有项目", directory: "/srv/box-review" });
+    expect(selected).toMatchObject({ id: box.id, root: box.root, worktree: { root: "/srv/box-review", branch: "feat/review" } });
+    expect(await workspaces.save({ machineId: lab.machineId, name: "同路径", directory: "/srv/box-review" })).toMatchObject({ id: lab.id });
+    expect(workspaces.list()).toHaveLength(3);
+    expect((await workspaces.worktrees(scope(atlas))).worktrees.map(({ root }) => root)).toEqual(["/srv/atlas", "/srv/atlas-review"]);
+    await expect(workspaces.openWorktree(scope(box), "/srv/atlas-review")).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const position = await workspaces.openWorktree(scope(box), "/srv/box-review");
+    expect(position.spaceId).toBe(box.id);
+    expect(fake.terminals.size).toBe(0);
+    const cwd = position.worktree.root;
+    fake.write("host-box", "box-review/readme.txt", "linked checkout");
+    expect(await workspaces.file({ ...scope(box), checkoutRoot: cwd }, "readme.txt")).toEqual({ kind: "text", text: "linked checkout" });
+    const run = await workspaces.launch({ ...scope(box), checkoutRoot: cwd, baseVersion: 0, provider: "shell", id: requestId(96), target: { kind: "tab" } });
+    expect(run.workspace.spaceId).toBe(box.id);
+    expect(fake.terminals.get(run.terminal.address)?.cwd).toBe(cwd);
+    fake.runGit("host-box", ["switch", "--detach", "HEAD"], "box-review");
+    expect((await workspaces.worktrees(scope(box))).worktrees).toContainEqual(expect.objectContaining({ root: cwd, branch: null, head: expect.stringMatching(/^[a-f0-9]{40}$/u) }));
+    fake.runGit("host-box", ["worktree", "move", "../box-review", "../box-moved"]);
+    await expect(workspaces.openWorktree(scope(box), cwd)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await workspaces.worktrees(scope(box))).worktrees.map(({ root }) => root)).toEqual(["/srv/app", "/srv/box-moved"]);
   } finally {
     await fixture.close();
   }

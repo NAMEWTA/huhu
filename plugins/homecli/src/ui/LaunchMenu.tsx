@@ -21,6 +21,7 @@ export interface Detected {
 
 export function LaunchMenu({
   trigger,
+  directory,
   detected,
   settings,
   onLaunch,
@@ -31,6 +32,7 @@ export function LaunchMenu({
   onClose,
 }: {
   trigger: HTMLButtonElement;
+  directory?: string | undefined;
   detected: Detected[];
   settings: AgentSettingsFile;
   onLaunch(provider: string, o?: LaunchOptions): void;
@@ -112,6 +114,11 @@ export function LaunchMenu({
           }}
         >
           <div className="homecli-launch-menu" data-testid="launch-menu">
+            {directory && (
+              <code className="homecli-launch-directory" title={directory}>
+                {directory}
+              </code>
+            )}
             <div className="homecli-launch-menu-list" ref={list}>
               <button type="button" className="homecli-launch-menu-row" data-testid="launch-shell" onClick={() => onLaunch("shell")}>
                 <AgentIcon id="shell" />

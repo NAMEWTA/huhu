@@ -3,6 +3,7 @@ import { defineCapabilityDescriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { AgentSettingsEntry, AgentSettingsFile } from "../shared/settings.js";
 import { SpaceSchema } from "../shared/space.js";
+import { RegisteredSpaceSchema } from "./project-worktrees.js";
 import { WorkspaceLaunchViewSchema, WorkspaceTargetSchema } from "../shared/workspace-layout.js";
 import { agentEnvironmentDescriptors } from "./launch-environment.js";
 import { publicAgentTool } from "./tool-access.js";
@@ -49,7 +50,7 @@ const LaunchTarget = z.object({
 });
 const EnvironmentSelection = z.strictObject({ id: z.uuidv4(), revision: z.uuidv4() });
 const ApprovedEnvironment = EnvironmentSelection.extend({ approval: z.string().regex(/^[0-9a-f]{64}$/) });
-const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true });
+const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true }).extend({ checkoutRoot: z.string().min(1).max(4096).optional() });
 const WorkspaceLaunch = InteractiveTarget.extend({
   requestId: z.string().regex(/^[A-Za-z0-9_-]{8,110}$/),
   baseVersion: z.int().nonnegative(),
@@ -166,7 +167,7 @@ export const mainAgentDescriptors = {
     description: "在获准的工作目录创建或更新 Space。",
     ...durableExternal,
     input: z.object({ id: z.string().optional(), name: z.string(), root: z.string(), expectedRevision: z.number().optional() }),
-    output: SpaceSchema,
+    output: RegisteredSpaceSchema,
   }),
   dispatchWriteApproval: defineCapabilityDescriptor({
     plugin: "homecli",
