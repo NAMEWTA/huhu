@@ -263,3 +263,82 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     rmSync(config, { recursive: true, force: true });
   }
 });
+
+test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文件和原终端", async () => {
+  const scratch = mkdtempSync(path.join(tmpdir(), "huhu-hc05-sync-"));
+  const remote = path.join(scratch, "vault.git");
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
+  let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    git(scratch, "init", "--bare", "-q", "-b", "main", remote);
+    fixture = await openApp({}, (root) => {
+      git(root, "init", "-q", "-b", "main", "--template=");
+      writeFileSync(path.join(root, "local.md"), "本地初始版本\n");
+      git(root, "add", "local.md");
+      git(root, "commit", "-qm", "共同提交");
+      git(root, "switch", "-qc", "fixture-remote");
+      writeFileSync(path.join(root, "a-first.md"), "远端首个文件\n");
+      writeFileSync(path.join(root, "b-selected.md"), "远端选中的版本\n");
+      git(root, "add", "a-first.md", "b-selected.md");
+      git(root, "commit", "-qm", "远端新增两份文件");
+      git(root, "push", "-q", remote, "HEAD:main");
+      git(root, "switch", "-q", "main");
+      writeFileSync(path.join(root, "local.md"), "原窗格的本地草稿\n");
+    });
+    const { page, vault } = fixture;
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    let previewRequests = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/call" && request.postDataJSON()?.capability === "sync.preview") previewRequests++;
+    });
+    await desktopCall(page, "sync.update", { remote, branch: "main" });
+
+    const home = page.getByRole("button", { name: "homecli", exact: true }).first();
+    const versioning = page.getByRole("button", { name: "版本历史", exact: true }).first();
+    await home.click();
+    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByTestId("launch-shell").click();
+    const pane = page.getByTestId("workspace-pane");
+    const terminal = pane.getByTestId("terminal-view");
+    await expect(terminal).toHaveAttribute("data-state", "open");
+    const originalTerminal = await terminal.elementHandle();
+    const originalSession = await pane.getAttribute("data-session-id");
+    await terminal.locator(".xterm-helper-textarea").pressSequentially("draft-hc05-sync");
+    await expect(terminal.locator(".xterm-rows")).toContainText("draft-hc05-sync");
+    await page.getByRole("button", { name: "Changes", exact: true }).click();
+    const changes = page.getByRole("complementary", { name: "工作区变更", exact: true });
+    await changes.getByRole("treeitem", { name: /local\.md/ }).press("Enter");
+    const localDiff = changes.getByRole("region", { name: "差异 local.md", exact: true });
+    await expect(localDiff).toContainText("原窗格的本地草稿");
+
+    await versioning.click();
+    await page.getByTestId("versioning-nav-sync").click();
+    await page.getByTestId("sync-preview").click();
+    const sync = page.getByTestId("sync-preview-result");
+    const pull = sync.getByRole("tab", { name: "待拉取 · 2", exact: true });
+    const selected = sync.getByRole("treeitem", { name: "b-selected.md", exact: true });
+    await pull.click();
+    await selected.click();
+    const remoteDiff = sync.getByRole("region", { name: "差异 b-selected.md", exact: true });
+    await expect(remoteDiff).toContainText("远端选中的版本");
+    const originalHead = git(vault, "rev-parse", "HEAD");
+
+    await home.click();
+    await expect(page.getByTestId("versioning-module")).toHaveCount(0);
+    await expect(pane).toHaveAttribute("data-session-id", originalSession!);
+    await expect(terminal.locator(".xterm-rows")).toContainText("draft-hc05-sync");
+    expect(await terminal.evaluate((node, previous) => node === previous, originalTerminal)).toBe(true);
+    await expect(localDiff).toContainText("原窗格的本地草稿");
+
+    await versioning.click();
+    await expect(page.getByTestId("versioning-nav-sync")).toHaveAttribute("aria-pressed", "true");
+    await expect(pull).toHaveAttribute("aria-selected", "true");
+    await expect(selected).toHaveAttribute("aria-selected", "true");
+    await expect(remoteDiff).toContainText("远端选中的版本");
+    expect(previewRequests).toBe(1);
+    expect(git(vault, "rev-parse", "HEAD")).toBe(originalHead);
+  } finally {
+    await fixture?.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

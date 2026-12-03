@@ -13,6 +13,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 };
 const data = vi.hoisted(() => new Map<string, unknown>());
 const call = vi.hoisted(() => vi.fn(async (_capability: string, _input: unknown): Promise<unknown> => ({ ok: true })));
+const connection = vi.hoisted(() => ({ engine: { vaultId: "fixture", connectionGeneration: 1, call } }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const CapabilityError = vi.hoisted(
   () =>
@@ -27,7 +28,7 @@ const CapabilityError = vi.hoisted(
 );
 vi.mock("@huhu/workbench", () => ({
   CapabilityError,
-  useEngine: () => ({ vaultId: "fixture", call }),
+  useEngine: () => connection.engine,
   useQueryClient: () => ({ invalidateQueries }),
   useCapability: (name: string, input?: { path?: string }) => ({ data: data.get(`${name}:${input?.path}`) ?? data.get(name), refetch: async () => undefined }),
 }));
@@ -37,6 +38,7 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
   data.clear();
+  connection.engine = { vaultId: "fixture", connectionGeneration: 1, call };
   call.mockReset();
   call.mockResolvedValue({ ok: true });
   invalidateQueries.mockReset();
@@ -142,6 +144,80 @@ test("同步对比按方向显示领先数和待同步文件，为受保护文�
   const comparison = preview.querySelector(`[aria-label="差异 ${protectedPath}"]`)!;
   expect([...comparison.querySelectorAll('[role="status"]')].map((status) => status.textContent)).toEqual(["本地 HEAD · 受保护文件，无法预览内容", "待同步文件 · 受保护文件，无法预览内容"]);
   expect(preview.querySelector('[role="alert"]')).toBeNull();
+});
+
+test("离开版本管理后恢复同步子页、原预览与非首个文件，另一 Vault 不使用该预览", async () => {
+  data.set("sync.get", { remote: "fixture", branch: "main", revision: "config" });
+  const path = "selected.md";
+  data.set(`sync.preview.file:${path}`, { kind: "file", before: { kind: "absent" }, after: { kind: "text", text: "远端选中版本" } });
+  call.mockResolvedValueOnce({
+    comparison: { revision: "config", branch: "main", local: null, remote: null, base: null },
+    push: ["draft.md"],
+    pull: ["first.md", path],
+    skipped: [],
+    ahead: 1,
+    behind: 2,
+  });
+  await mount();
+  await click("versioning-nav-sync");
+  await click("sync-preview");
+  const preview = () => container.querySelector('[data-testid="sync-preview-result"]')!;
+  await clickButton(button("待拉取 · 2", preview()));
+  await clickButton(button("列表", preview()));
+  await clickButton(preview().querySelector<HTMLButtonElement>(`button[title="${path}"]`)!);
+  expect(preview().querySelector(`[aria-label="差异 ${path}"]`)?.textContent).toContain("远端选中版本");
+
+  await render(null);
+  await mount();
+  expect(container.querySelector('[data-testid="versioning-nav-sync"]')?.getAttribute("aria-pressed")).toBe("true");
+  expect(button("待拉取 · 2", preview()).getAttribute("aria-selected")).toBe("true");
+  expect(preview().querySelector(`[aria-label="差异 ${path}"]`)?.textContent).toContain("远端选中版本");
+  expect(call).toHaveBeenCalledTimes(1);
+
+  connection.engine = { ...connection.engine, vaultId: "another-vault", connectionGeneration: 2 };
+  await mount();
+  expect(container.querySelector('[data-testid="versioning-nav-history"]')?.getAttribute("aria-pressed")).toBe("true");
+  await click("versioning-nav-sync");
+  expect(preview()).toBeNull();
+});
+
+test("重开仍在预览中的同步页时共用原请求，旧配置的响应无法替换新配置的预览", async () => {
+  const configure = (revision: string) => data.set("sync.get", { remote: "fixture", branch: "main", revision });
+  const response = (revision: string, draft: string) => ({
+    comparison: { revision, branch: "main", local: null, remote: null, base: null },
+    push: [draft],
+    pull: [],
+    skipped: [],
+    ahead: 1,
+    behind: 0,
+  });
+  let finishOld!: (result: unknown) => void;
+  call.mockReturnValueOnce(new Promise<unknown>((resolve) => (finishOld = resolve)));
+  const preview = () => container.querySelector('[data-testid="sync-preview-result"]');
+  const previewButton = () => container.querySelector<HTMLButtonElement>('[data-testid="sync-preview"]')!;
+  configure("before");
+  await mount();
+  await click("versioning-nav-sync");
+  await click("sync-preview");
+  await render(null);
+  await mount();
+  expect(previewButton().disabled).toBe(true);
+  await click("sync-preview");
+  expect(call).toHaveBeenCalledTimes(1);
+
+  configure("after");
+  await mount();
+  expect(previewButton().disabled).toBe(false);
+  expect(preview()).toBeNull();
+  call.mockResolvedValueOnce(response("after", "new.md"));
+  await click("sync-preview");
+  expect(preview()?.querySelector('[role="status"]')).not.toBeNull();
+  await clickButton(button("列表", preview()!));
+  expect(preview()?.querySelector('button[title="new.md"][aria-pressed="true"]')).not.toBeNull();
+  await act(async () => finishOld(response("before", "old.md")));
+  expect(preview()?.querySelector('button[title="new.md"][aria-pressed="true"]')).not.toBeNull();
+  expect(preview()?.querySelector('button[title="old.md"]')).toBeNull();
+  expect(call).toHaveBeenCalledTimes(2);
 });
 
 test("冲突选择删除文件时应用前先确认，取消保留选择且不提交", async () => {

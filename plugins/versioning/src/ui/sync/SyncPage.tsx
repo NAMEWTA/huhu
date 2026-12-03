@@ -1,23 +1,47 @@
 import { Badge, Banner, Button, ChangeFileTree, CommitGraph, GitFileComparison, Segmented, type LoadGitHistory } from "@huhu/ui";
 import type { GitHistoryResponse } from "@huhu/ui/git-history";
 import { useCapability, useEngine } from "@huhu/workbench";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
-import type { SyncComparison } from "../../engine/sync.js";
+import type { SyncPreview } from "../../engine/sync.js";
 import type { Cfg, SyncStatus } from "./types.js";
-interface Preview {
-  comparison: SyncComparison;
-  push: string[];
-  skipped: { path: string; reason: string }[];
-  pull: string[];
-  ahead: number;
-  behind: number;
-}
+
+type Group = "push" | "pull" | "skip" | "conflict";
+type SyncSelection = { group: Group; paths: Partial<Record<Group, string>> };
+type SyncView = SyncSelection & { preview: SyncPreview | null; busy: boolean; msg: { tone: "ok" | "error"; text: string } | null };
+
 interface RunResult {
   pulled: boolean;
   pushed: boolean;
   committed: boolean;
+}
+
+function createSyncView() {
+  let snapshot: SyncView = { group: "push", paths: {}, preview: null, busy: false, msg: null };
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    update(patch: Partial<SyncView>) {
+      snapshot = { ...snapshot, ...patch };
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+// A workbench page may unmount while the same Vault connection and its write are still active.
+const syncViews = new WeakMap<ReturnType<typeof useEngine>, Map<string, ReturnType<typeof createSyncView>>>();
+
+function syncView(engine: ReturnType<typeof useEngine>, scope: string) {
+  const views = syncViews.get(engine) ?? new Map<string, ReturnType<typeof createSyncView>>();
+  syncViews.set(engine, views);
+  const view = views.get(scope) ?? createSyncView();
+  views.set(scope, view);
+  return view;
 }
 
 export function SyncPage({ onResolve, onOpenSettings }: { onResolve: () => void; onOpenSettings: () => void }) {
@@ -32,12 +56,16 @@ export function SyncPage({ onResolve, onOpenSettings }: { onResolve: () => void;
       </div>
     );
   if (!cfg.data) return <p>…</p>;
+  const { remote, branch, revision } = cfg.data;
+  const scope = JSON.stringify([remote, branch, revision]);
   return (
     <SyncActions
-      key={JSON.stringify([engine.connectionGeneration, cfg.data.remote, cfg.data.branch])}
-      branch={cfg.data.branch}
+      key={JSON.stringify([engine.connectionGeneration, scope])}
+      view={syncView(engine, scope)}
+      revision={revision}
+      branch={branch}
       root={location.data?.root ?? ""}
-      configured={cfg.data.remote.trim() !== ""}
+      configured={remote.trim() !== ""}
       status={status.data ?? { name: "unknown", detail: "", pausedReason: null }}
       onResolve={onResolve}
       onOpenSettings={onOpenSettings}
@@ -45,33 +73,47 @@ export function SyncPage({ onResolve, onOpenSettings }: { onResolve: () => void;
   );
 }
 
-function SyncActions({ configured, status, onResolve, onOpenSettings, branch, root }: { configured: boolean; status: SyncStatus; onResolve: () => void; onOpenSettings: () => void; branch: string; root: string }) {
+function SyncActions({
+  configured,
+  status,
+  onResolve,
+  onOpenSettings,
+  branch,
+  root,
+  view,
+  revision,
+}: {
+  configured: boolean;
+  status: SyncStatus;
+  onResolve: () => void;
+  onOpenSettings: () => void;
+  branch: string;
+  root: string;
+  view: ReturnType<typeof createSyncView>;
+  revision: string | undefined;
+}) {
   const engine = useEngine();
   const [graphOpen, setGraphOpen] = useState(false);
   const loadGraph = useCallback<LoadGitHistory>((request, signal) => engine.call("git.history", { request }, { signal }), [engine]);
   const call = useCall();
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const { busy, msg, preview, group, paths } = useSyncExternalStore(view.subscribe, view.getSnapshot, view.getSnapshot);
   const conflictCount = status.name === "conflict" ? status.detail.split("、").filter(Boolean).length : 0;
 
   async function doPreview() {
-    setBusy(true);
-    setMsg(null);
-    const r = await call<Preview>("sync.preview", {});
-    setBusy(false);
-    if (r.ok) setPreview(r.data);
-    else setMsg({ tone: "error", text: describe(r.code, r.message) });
+    if (view.getSnapshot().busy) return;
+    view.update({ busy: true, msg: null });
+    const r = await call<SyncPreview>("sync.preview", {});
+    if (!r.ok) view.update({ busy: false, msg: { tone: "error", text: describe(r.code, r.message) } });
+    else if (revision && r.data.comparison.revision !== revision) view.update({ busy: false, msg: { tone: "error", text: "同步配置已变化，请重新预览。" } });
+    else view.update({ busy: false, preview: r.data });
   }
 
   async function doRun(m: "pull" | "push" | "sync") {
-    setBusy(true);
-    setMsg(null);
-    setPreview(null);
+    if (view.getSnapshot().busy) return;
+    view.update({ busy: true, msg: null, preview: null, group: "push", paths: {} });
     const r = await call<RunResult>("sync.run", { mode: m });
-    setBusy(false);
-    if (r.ok) setMsg({ tone: "ok", text: `${t.sync.done}：${t.sync.pulledPushed(r.data.pulled, r.data.pushed)}` });
-    else if (r.code !== "GIT_CONFLICT") setMsg({ tone: "error", text: describe(r.code, r.message) });
+    if (r.ok) view.update({ busy: false, msg: { tone: "ok", text: `${t.sync.done}：${t.sync.pulledPushed(r.data.pulled, r.data.pushed)}` } });
+    else view.update({ busy: false, msg: r.code === "GIT_CONFLICT" ? null : { tone: "error", text: describe(r.code, r.message) } });
   }
 
   return (
@@ -147,20 +189,42 @@ function SyncActions({ configured, status, onResolve, onOpenSettings, branch, ro
         {configured ? <span>origin/{branch}</span> : <span>未配置远端引用</span>}
         <Button onClick={() => setGraphOpen(true)}>打开图谱</Button>
       </div>
-      {preview ? <SyncComparisonView preview={preview} conflictCount={conflictCount} onResolve={onResolve} /> : null}
+      {preview ? (
+        <SyncComparisonView
+          preview={preview}
+          group={group}
+          selectedPath={paths[group]}
+          conflictCount={conflictCount}
+          onGroup={(next) => view.update({ group: next })}
+          onPath={(path) => view.update({ paths: { ...view.getSnapshot().paths, [group]: path } })}
+          onResolve={onResolve}
+        />
+      ) : null}
       {graphOpen ? <CommitGraph root={root} source="Vault 同步对比" returnLabel="返回同步对比" load={loadGraph} onClose={() => setGraphOpen(false)} /> : null}
     </div>
   );
 }
 
-type Group = "push" | "pull" | "skip" | "conflict";
-
-function SyncComparisonView({ preview, conflictCount, onResolve }: { preview: Preview; conflictCount: number; onResolve(): void }) {
-  const [group, setGroup] = useState<Group>("push");
-  const [paths, setPaths] = useState<Partial<Record<Group, string>>>({});
+function SyncComparisonView({
+  preview,
+  group,
+  selectedPath,
+  conflictCount,
+  onGroup,
+  onPath,
+  onResolve,
+}: {
+  preview: SyncPreview;
+  group: Group;
+  selectedPath: string | undefined;
+  conflictCount: number;
+  onGroup(group: Group): void;
+  onPath(path: string): void;
+  onResolve(): void;
+}) {
   const skipped = preview.skipped.map(({ path, reason }) => ({ id: path, path, detail: reason }));
   const entries = group === "skip" ? skipped : group === "conflict" ? [] : preview[group].map((path) => ({ id: path, path }));
-  const selected = entries.find(({ id }) => id === paths[group]) ?? entries[0];
+  const selected = entries.find(({ id }) => id === selectedPath) ?? entries[0];
   const skipReason = group === "skip" && skipped.find(({ id }) => id === selected?.id)?.detail;
   const read = useCapability<Extract<GitHistoryResponse, { kind: "file" }>>("sync.preview.file", { comparison: preview.comparison, direction: group, path: selected?.path }, { enabled: !!selected && (group === "push" || group === "pull") });
   return (
@@ -171,7 +235,7 @@ function SyncComparisonView({ preview, conflictCount, onResolve }: { preview: Pr
       <Segmented<Group>
         label="同步预览范围"
         value={group}
-        onChange={setGroup}
+        onChange={onGroup}
         options={[
           { value: "push", label: `${t.sync.willPush} · ${preview.push.length}` },
           { value: "pull", label: `${t.sync.willPull} · ${preview.pull.length}` },
@@ -190,7 +254,7 @@ function SyncComparisonView({ preview, conflictCount, onResolve }: { preview: Pr
           title={group === "push" ? t.sync.willPush : group === "pull" ? t.sync.willPull : t.sync.skipped}
           files={entries}
           selected={selected?.id}
-          onSelect={(path) => setPaths((current) => ({ ...current, [group]: path }))}
+          onSelect={onPath}
           itemTestId={group === "skip" ? "preview-skipped" : `preview-${group}`}
           empty={t.sync.nothing}
         />
