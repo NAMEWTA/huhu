@@ -415,3 +415,25 @@ if ('LanguageModel' in self) {
 
 * 远程 API 回退：将检测请求转发到服务器端点或云 API（如 Vertex AI Gemini API）。
 * 本地 API 回退：将检测请求转发到本地端点，例如使用 Transformers.js。
+
+## 7. 验证实现
+
+如果有浏览器自动化或检查工具，请在实际浏览器中检查集成，并告知开发者实际验证的项目和所用的浏览器配置。
+
+### 浏览器内置 AI 实机检查
+
+根据上文回退部分的 Baseline 状态选择原生提供该 API 的测试浏览器。默认的自动化配置可能阻止端侧 AI，因此无论页面代码如何编写，`availability()` 都可能返回 `unavailable`。测试前按下列方式配置浏览器：
+
+- **Chrome（含 Chrome for Testing）**：使用 `--enable-features=OptimizationHints,OnDeviceAiDefaultEnabled` 和 `--optimization-guide-performance-class=5` 启动。使用 `chrome-devtools-mcp` 时，通过 `--chrome-arg` 分别传入各参数。基于 Puppeteer 的工具默认传入 `--disable-features=OptimizationHints`，Chrome for Testing 以及非 Stable 渠道也会在新配置文件中停用端侧 AI。
+- **Microsoft Edge（158 或更高版本）**：使用专门的自动化配置文件。在该配置中打开 `edge://flags` 并为测试的每个 API 启用对应开关（如 **Prompt API** 或 **Summarizer API**），然后重启。在 Canary、Dev 和 Beta 中，启用任一此类开关也会打开 **On-device AI** 设置。`Translator` 和 `LanguageDetector` 不需要开关。使用该配置文件启动 Edge。如果使用 `chrome-devtools-mcp`，将 `--executablePath` 设为 Edge 可执行文件，将 `--userDataDir` 设为配置目录。`edge://on-device-internals` 必须报告设备性能等级为 **Medium** 或更高。
+- **两种浏览器**：保留持久的用户数据目录，例如避免 `chrome-devtools-mcp --isolated`。新目录没有已下载的模型，导致每次运行都要重新下载，而语言模型有数 GB 大小。如果 `availability()` 的结果不符合预期，检查 `chrome://on-device-internals` 或 `edge://on-device-internals`。
+
+然后核验：
+
+1. **可用性和用户激活状态（`downloadable`、`downloading`、`unavailable`）**：给 `availability()` 传入与 `create()` 相同的选项，覆盖其返回的每种状态。对于 `downloadable` 和 `downloading`，确认仅从用户手势调用 `create()`（否则会以 `NotAllowedError` 拒绝），并确认页面明确显示状态。对于 `unavailable`，确认页面停用功能或采用回退，且没有未处理的异常。
+2. **下载进度（`downloadprogress`）**：确认 `create()` 通过 `monitor(m)` 注册 `downloadprogress` 监听器，使用 `e.loaded` 更新可见的进度界面（如 `<progress>` 元素），并用礼貌播报的实时区域告知已就绪。
+3. **缺少 API 时的回退**：用在导航前运行的初始化脚本删除全局变量（例如 `delete self.Summarizer`）来模拟不支持的浏览器。重新加载后，确认类似 `'Summarizer' in self` 的检测能启用回退，并且控制台没有错误。
+
+### Prompt API 检查
+
+- **上下文预算**：在发出提示前后检查 `session.contextUsage`、`session.contextWindow` 和 `session.measureContextUsage()`。确认界面能以可预期的方式处理 `contextoverflow` 或会话裁剪，并在超大输入以 `QuotaExceededError` 被拒绝时，显示用户可以据以处理的消息。

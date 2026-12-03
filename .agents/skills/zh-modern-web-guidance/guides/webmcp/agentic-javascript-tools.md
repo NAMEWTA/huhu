@@ -48,6 +48,31 @@ controller.abort();
 
 <a id="controlling-cross-origin-tool-exposure-with-exposedto"></a>
 
+### 用 `waitForToolsUntil()` 指示工具正在注册
+
+从 Chrome 160 开始，`document.modelContext.waitForToolsUntil(promise)` 告诉浏览器 agent 页面仍在注册工具，应等到 `promise` 完结再读取。否则，agent 如果在更新期间读取工具，例如 SPA 路由刚切换时，或延迟加载的模块正在注册工具时，就可能读到空列表或过期列表。
+
+* **页面启动后异步注册工具时使用**，例如在 SPA 路由切换时替换工具，或等待数据或代码加载后再注册工具。传入一个在所有这些工具都注册后完结的 Promise。
+* **按需要调用任意次数。** 传入的所有 Promise 都已完结（兑现或拒绝）之后，才会认为页面的工具已就绪。
+* **它无法永久阻塞 agent。** 即使 Promise 永不完结，agent 也会在超时后停止等待，目前 Chrome 的超时为 10 秒。不要依赖它等待时间更长的工作。
+
+```javascript
+let controller;
+
+function onRouteChange(route) {
+  // Unregister the previous route's tools.
+  controller?.abort();
+  controller = new AbortController();
+
+  const toolsUpdated = Promise.all(route.tools.map((tool) =>
+    document.modelContext.registerTool(tool, { signal: controller.signal })
+  ));
+  // Agents wait for the new route's tools instead of reading a partial list.
+  // Optional chaining: earlier WebMCP versions support registerTool() but not waitForToolsUntil().
+  document.modelContext.waitForToolsUntil?.(toolsUpdated);
+}
+```
+
 ### 使用 `exposedTo` 控制跨源工具暴露
 
 默认情况下，注册的工具只对注册它的文档及同源框架可见。当应用嵌入 `<iframe>`（或嵌入第三方组件）且需要祖先或兄弟框架发现并调用工具时，通过 `exposedTo` 指定允许的源。
@@ -541,6 +566,7 @@ export function createInventoryTool(inventoryManager) {
 * **注册选项**：
     * **signal**：（可选）一个 `AbortSignal`，用于在不再需要时注销工具。
     * **exposedTo**：（可选）安全源字符串数组，控制文档树中哪些文档可以跨框架边界发现并执行工具。
+*   **`waitForToolsUntil(promise)`**：（可选，Chrome 160+）告诉浏览器 agent 等到 `promise` 完结后再读取页面工具。
 * **工具发现选项（`ModelContextGetToolOptions`）**：
     * **fromOrigins**：（可选）要在可访问框架中查询的安全源字符串数组。不带 `fromOrigins` 调用 `getTools()` 时，只查询同源文档。
 * **outputSchema**：（可选，Chrome 159+）描述 `execute` 返回值的 JSON Schema 对象。有选择地用于多字段读取/搜索工具、返回更新状态的修改操作，以及返回供后续调用使用的 ID 的工具。
@@ -562,3 +588,4 @@ if ('modelContext' in document) {
 }
 ```
 
+`'modelContext' in document` 无法保证 `waitForToolsUntil()` 存在，因此使用可选链调用它。没有该方法时仍可注册工具，但 agent 可能在注册完成前读取工具。

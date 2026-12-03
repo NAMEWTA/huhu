@@ -17,7 +17,7 @@ description: 通过真实应用入口验证用户行为、可观察结果和副�
 
 ## 完整验证与交付指南
 
-本技能负责真实应用验证。形式化属性检查由 `dev-formal-verify`、TLA+ 结果图由 `dev-statechart`、PR 落地由 `dev-pr` 负责；按当前需要调用各自入口，明确其检查边界，不以普通测试冒充证明。使用说明可选查阅 `dev-help`。
+本技能负责真实应用验证。选择证明器或维护形式化验证由 `dev-formal-verify` 负责。已有可信 `.tla` 模型的 TLC 检查与结果图，以及已有可信 `.lean` 定理的审计与图示，由 `dev-statechart` 按输入分派。需要在真实应用回放反例时回到本技能。PR 落地由 `dev-pr` 负责。使用说明可选查阅 `dev-help`。
 
 ## 验证当前实现
 
@@ -41,6 +41,6 @@ description: 通过真实应用入口验证用户行为、可观察结果和副�
 
 ## 交付验证结果
 
-给出实际验证对象、已执行路径、观察结果、产物位置与未覆盖限制。按[证据存放方法](references/evidence-storage.md)更新 `evidences/` 内与原 task 完全同名的一份 `.md`。检查该目录没有多余文件且与 `tasks/` 的 `.md` 一一对应。整体验收到达约定终点后由负责人写 Change 根的 `evidence.md`。维护模式明确 `clean`、`changed` 或 `blocked`；只有所有约定覆盖都已证实才称完整通过。生成的验证技能从未实际运行时标记草稿，不能当作已经证明可用的交付物。
+给出实际验证对象、已执行路径、观察结果、产物位置与未覆盖限制。按[证据存放方法](references/evidence-storage.md)写同名报告，验收时核对所验票据的报告及实际结果。整体验收通过且达到约定交付点后，负责人才写 Change 根的 `evidence.md`。维护模式明确 `clean`、`changed` 或 `blocked`；只有所有约定覆盖都已证实才称完整通过。生成的验证技能从未实际运行时标记草稿，不能当作已经证明可用的交付物。
 
 工具、授权和记录约定见 `dev-workflow`（本地执行支持）。全部资源见 [资料索引](references/method-index.md)。

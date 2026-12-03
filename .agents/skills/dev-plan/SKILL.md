@@ -1,11 +1,11 @@
 ---
 name: dev-plan
-description: 依据当前 Change 的 spec.md 保存 plan.md、独立实施票据及同名验收报告。用于拆任务、制定或修订实施计划、核对依赖；大型未定需求可先绘制决策地图。撰写或发布 Issue 交 dev-issue，直接实施明确单项交 dev-build。
+description: 依据当前 Change 的 spec.md 保存 plan.md 和独立实施票据。用于拆任务、制定或修订实施计划、核对依赖；大型未定需求可先绘制决策地图。撰写或发布 Issue 交 dev-issue，直接实施明确单项交 dev-build。
 ---
 
 # 生成票据与实施计划
 
-正式规划先落实 `spec.md`，再保存各切片的 Markdown 票据和同名验收报告，最后从票据声明的依赖组装 `plan.md`。明确要求规划时，单个切片也交齐。已经明确且只要求实施的单项由 `dev-build` 直接处理。
+正式规划先落实 `spec.md`，再保存各切片的 Markdown 票据，最后从票据声明的依赖组装 `plan.md`。明确要求规划时，单个切片也交齐。已经明确且只要求实施的单项由 `dev-build` 直接处理。
 
 每个切片说明目标行为、真实依赖与验收方式；可以采用 TDD 短循环、实现后行为验证或适合该切片的其他方式。
 
@@ -14,7 +14,7 @@ description: 依据当前 Change 的 spec.md 保存 plan.md、独立实施票据
 | 当前任务 | 开始前读取 | 产物 |
 | --- | --- | --- |
 | 目标、行为或验收还有影响出票的缺口 | [决策地图](references/uncertainty-map.md)或对应澄清方法 | 在已有权威记录解决前提，再回到本任务出票 |
-| 已有明确需求，需要拆票或制定计划 | [完整出票方法](references/vertical-slicing.md)与[票据与计划模板](references/plan-template.md) | `spec.md`、逐张票据与同名报告、`plan.md` |
+| 已有明确需求，需要拆票或制定计划 | [完整出票方法](references/vertical-slicing.md)与[票据与计划模板](references/plan-template.md) | `spec.md`、逐张票据、`plan.md` |
 | 已有票据，需要跨阶段或多 PR 安排 | [多阶段计划](references/multiphase-plan.md) | 从同一组票据组织各批交付和联验 |
 
 按当前缺口读取方法，复用已有决定、规格和票据。明确的单项规划使用[最小计划](references/plan-template.md#最小计划)。只读审阅使用[计划核对](references/plan-review.md)，指出缺失票据与依赖，原处修订按本次授权执行。
@@ -60,7 +60,7 @@ description: 依据当前 Change 的 spec.md 保存 plan.md、独立实施票据
 
 使用[票据与计划模板](references/plan-template.md)，在同一 Change 内保存：
 
-- 每票一个 `tasks/<NN>-<slug>.md`，同时建 `evidences/` 内完全同名的一份 `.md` 并链接它，未执行就标「未验证」。按[本地工作记录](references/local-work-records.md)检查两个目录一一对应。任务正文及直接阻塞边由原票维护。
+- 每票一个 `tasks/<NN>-<slug>.md`，写清验收条件和直接依赖。规划不预建 `evidences/` 报告。
 - 通读已保存的本地票据，再组装 `plan.md`。计划给出整体目标、共享契约与环境、依赖 DAG、当前可开工项、接续点、整合负责人及最终验收。
 - 实际进展写回票据或既有 `progress.md`，计划链接所选的权威进度记录。按[本地工作记录](references/local-work-records.md)处理旧计划、只读宿主和外部链接。
 
@@ -72,7 +72,7 @@ description: 依据当前 Change 的 spec.md 保存 plan.md、独立实施票据
 
 ## 交付前核对
 
-回读同一 Change 中实际写入的 `spec.md`、`plan.md`、票据和报告。按[计划核对](references/plan-review.md)验证文件配对、链接、粒度、阻塞、覆盖与整体验收。多切片按需使用[规格覆盖表](references/plan-template.md#规格覆盖)，保留用户明确的数量与交付边界。
+回读同一 Change 的 `spec.md`、`plan.md` 和票据。按[计划核对](references/plan-review.md)检查链接、粒度、阻塞、覆盖与整体验收安排。多切片按需使用[规格覆盖表](references/plan-template.md#规格覆盖)，保留用户明确的数量与交付边界。
 
 前置产物可用后，本项应能完成自己的验收；跨任务的整合验收另有明确归属，不把未来工作藏进早期任务的完成条件。全部任务勾完仍需核对原始目标和整合结果，规划中的预期证据不代表已经通过。
 
