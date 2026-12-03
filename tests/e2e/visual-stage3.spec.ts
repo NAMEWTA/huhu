@@ -286,7 +286,7 @@ async function changes(surface: Surface) {
   await tool(page, "变更").click();
   const panel = aside(page, "工作区变更");
   await expect(panel.getByText(vault, { exact: true })).toBeVisible();
-  const tree = panel.getByRole("tree", { name: "变更文件", exact: true });
+  const tree = panel.getByRole("tree", { name: "未提交变更", exact: true });
   await tree.getByRole("treeitem").first().press("End");
   const readme = tree.locator('[role="treeitem"][data-item-path="README.md"]');
   await expect(readme).toBeFocused();
@@ -304,8 +304,14 @@ async function syncPreview({ page, remote }: Surface) {
   const preview = page.getByTestId("sync-preview-result");
   await expect(preview.getByRole("tab", { name: /待推送/ })).toHaveAttribute("aria-selected", "true");
   await expect(preview).toContainText(/远端领先\s*1/);
-  await expect(preview.getByRole("region", { name: /^差异 / })).toBeVisible();
+  await expectTextDiff(preview);
   await expect(preview.getByText("正在读取文件版本…", { exact: true })).toBeHidden();
+}
+
+async function expectTextDiff(scope: Locator) {
+  const diff = scope.getByRole("region", { name: /^差异 / });
+  await expect(diff).toBeVisible();
+  await expect(diff.getByRole("tab", { name: "统一", exact: true, selected: true })).toBeVisible();
 }
 
 async function expectGraphReady(page: Page) {
@@ -313,7 +319,7 @@ async function expectGraphReady(page: Page) {
   await expect(graph.getByRole("table", { name: "Git 提交历史" })).toBeVisible();
   const details = graph.getByRole("complementary", { name: "所选提交详情" });
   await expect(details.getByRole("heading", { level: 2 })).toBeVisible();
-  await expect(details.getByRole("region", { name: /^差异 / })).toBeVisible();
+  await expectTextDiff(details);
   await expect(graph.getByText(/正在读取(?:提交|文件版本)…/)).toHaveCount(0);
 }
 
@@ -456,6 +462,8 @@ async function offlineScenarios(surface: Surface, reconnect: boolean) {
   const workspace = page.getByRole("region", { name: owner.name, exact: true });
   const savedPane = workspace.getByTestId("workspace-pane");
   const terminal = savedPane.getByTestId("terminal-view");
+  const viewport = terminal.locator(".xterm-rows");
+  await expect(viewport).toContainText("fixture-ready");
   const paneId = await savedPane.getAttribute("data-pane-id");
   const sessionId = await savedPane.getAttribute("data-session-id");
   if (!paneId || !sessionId) throw new Error("远端夹具没有接受首个会话");
@@ -468,7 +476,9 @@ async function offlineScenarios(surface: Surface, reconnect: boolean) {
   await expect(offline).toBeVisible();
   await expect(savedPane).toHaveAttribute("data-pane-id", paneId);
   await expect(savedPane.getByText("待核对", { exact: true }).first()).toBeVisible();
-  await expect(terminal).toHaveCount(0);
+  await expect(terminal).toHaveAttribute("data-state", "paused");
+  await expect(terminal).toHaveAttribute("inert", "");
+  await expect(viewport).toContainText("fixture-ready");
   await expect(button(workspace, "新建会话")).toBeDisabled();
   const reconnectButton = button(workspace, "重新连接");
   await expect(reconnectButton).toBeEnabled();
