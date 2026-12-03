@@ -461,8 +461,9 @@ test("大文件（ACC-KN-10）：50 MiB 日志在文件树中只显示元信息�
 test("homecli：新建 Space 指向 Vault 外目录，只写 .huhu/homecli/spaces/，不启动任何进程（ACC-AG-01）", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const outside = mkdtempSync(path.join(tmpdir(), "huhu-space-"));
-  const app = await launch(vault);
+  let app: ElectronApplication | undefined;
   try {
+    app = await launch(vault);
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
@@ -475,9 +476,11 @@ test("homecli：新建 Space 指向 Vault 外目录，只写 .huhu/homecli/space
     await expect.poll(() => readdirSync(dir).length).toBeGreaterThanOrEqual(2); // 默认 Space + 新建的
     expect(readdirSync(outside)).toEqual([]); // 不在目录里写任何东西
   } finally {
-    await app.close();
-    rmTree(vault);
-    rmTree(outside);
+    try {
+      await closeHomecliFixture(vault, app);
+    } finally {
+      rmTree(outside);
+    }
   }
 });
 
@@ -1432,8 +1435,9 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
     row({ type: "session_meta", payload: { id: "codex-1", cwd } }) + row({ type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "修复登录页" }] } }),
   );
   writeFileSync(path.join(cx, "sessions", "2026", "11", "09", "rollout-2026-11-09T11-00-00-codex-2.jsonl"), row({ type: "session_meta", payload: { id: "codex-2", cwd: tmpdir() } })); // 不在这个 Space
-  const app = await launch(vault, { CLAUDE_CONFIG_DIR: cfg, CODEX_HOME: cx });
+  let app: ElectronApplication | undefined;
   try {
+    app = await launch(vault, { CLAUDE_CONFIG_DIR: cfg, CODEX_HOME: cx });
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
@@ -1476,8 +1480,11 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
     });
     expect(err).toBe("INVALID_INPUT");
   } finally {
-    await app.close();
-    for (const d of [vault, cfg, cx]) rmTree(d);
+    try {
+      await closeHomecliFixture(vault, app);
+    } finally {
+      for (const directory of [cfg, cx]) rmTree(directory);
+    }
   }
 });
 
@@ -1537,10 +1544,15 @@ test("homecli 历史：Codex 和 Pi 在大量其他 Space 记录中分页并预�
     await web.goto(links[0]!);
     await checkHistory(web);
   } finally {
-    await browser?.close();
-    await app?.close();
-    rmTree(vault);
-    rmTree(fixture);
+    try {
+      await browser?.close();
+    } finally {
+      try {
+        await closeHomecliFixture(vault, app);
+      } finally {
+        rmTree(fixture);
+      }
+    }
   }
 });
 
