@@ -1,11 +1,12 @@
 import { Button, Dialog, Field } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
-import { useRef, useState, type RefObject } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import type { Space } from "../shared/space.js";
 import type { WorkbenchAgent } from "../shared/workbench-agents.js";
 
 export function AssignSessionDialog({ agent, spaces, trigger, onClose, onAssigned }: { agent: WorkbenchAgent; spaces: Space[]; trigger: RefObject<HTMLElement | null>; onClose(): void; onAssigned(space: Space): void }) {
   const engine = useEngine();
+  const destinationId = useId();
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -44,7 +45,7 @@ export function AssignSessionDialog({ agent, spaces, trigger, onClose, onAssigne
             取消
           </Button>
           <Button variant="primary" disabled={!target || busy} onClick={() => void submit()}>
-            归入 Space
+            继续
           </Button>
         </>
       }
@@ -52,8 +53,8 @@ export function AssignSessionDialog({ agent, spaces, trigger, onClose, onAssigne
       <p>
         {agent.title} · <code>{agent.address}</code>
       </p>
-      <Field label="同机 Space">
-        <select value={selected} disabled={busy} onChange={(event) => setSelected(event.currentTarget.value)}>
+      <Field label="这台机器上的 Space" htmlFor={destinationId}>
+        <select id={destinationId} value={selected} disabled={busy} onChange={(event) => setSelected(event.currentTarget.value)}>
           <option value="">选择 Space</option>
           {spaces.map(({ id, name, root }) => (
             <option key={id} value={id}>

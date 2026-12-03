@@ -5,6 +5,7 @@ import { act, useRef, useState, type ReactNode } from "react";
 import { CrossfadeSwitch, MotionProvider, type MotionPreference, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
+import { AssignSessionDialog } from "../src/ui/AssignSessionDialog.js";
 import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js";
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { SessionBrowser } from "../src/ui/SessionBrowser.js";
@@ -274,6 +275,23 @@ test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的�
   expect(capability(`${prefix}.closePreview`)).toEqual(Array.from({ length: 2 }, () => [`${prefix}.closePreview`, request]));
   expect(capability(`${prefix}.close`)).toEqual([[`${prefix}.close`, { ...request, confirmation: "reviewed", terminate: false }, { write: true }]]);
   expect(outer.querySelector(".homecli-space-heading h2")?.textContent).toBe(space.name);
+});
+
+test("归入 Space 对话框为目标选择器提供原型文案与关联标签", async () => {
+  const agent: WorkbenchAgent = { id: "external", parentId: null, sessionId: null, provider: "shell", address: "t1", title: "外部 Shell", activity: "running" };
+  const onAssigned = vi.fn();
+  fake.call.mockResolvedValue(space);
+  await mount(<AssignSessionDialog agent={agent} spaces={[space]} trigger={{ current: null }} onClose={() => undefined} onAssigned={onAssigned} />);
+  const select = dialog().querySelector("select")!;
+  expect([...select.labels!].map(({ textContent }) => textContent)).toEqual(["这台机器上的 Space"]);
+  expect(button("继续").disabled).toBe(true);
+  await act(() => {
+    select.value = space.id;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await click(button("继续"));
+  expect(capability("homecli.sessions.assignSpace")).toEqual([["homecli.sessions.assignSpace", { agentId: agent.id, spaceId: space.id, spaceRevision: space.revision }, { write: true }]]);
+  expect(onAssigned).toHaveBeenCalledWith(space);
 });
 
 test("全部会话组合条件、折叠摘要与两种清除操作保留所选分组", async () => {

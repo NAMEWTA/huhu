@@ -1226,8 +1226,8 @@ test("hc04 独立 HC 启动匹配同机检出，单独归入与保存目录均�
     await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
     await page.getByRole("button", { name: "归入 Space", exact: true }).click();
     const assign = page.getByRole("dialog", { name: "归入 Space", exact: true });
-    await assign.getByLabel("同机 Space").selectOption(box.id);
-    await assign.getByRole("button", { name: "归入 Space", exact: true }).click();
+    await assign.getByRole("combobox", { name: "这台机器上的 Space", exact: true }).selectOption(box.id);
+    await assign.getByRole("button", { name: "继续", exact: true }).click();
     await expect(assign).toBeHidden();
     await expect(terminal).toContainText(single);
     await expect(terminal).toContainText("外部");
