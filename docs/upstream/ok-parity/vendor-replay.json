@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "0419132e1eab13f76fe93731d2210d76d3ea3c483969f29a5b9d71ac6f18c9ab",
+      "sha256": "13b189ed778ee86ad25b42fefd83ae24c3fbb85f667c5a756b9547222265e176",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -10862,9 +10862,9 @@
       "target": "core/src/y-prosemirror-patch.test.ts",
       "upstream": "packages/core/src/y-prosemirror-patch.test.ts",
       "blob": "b75ddbdcbfb093184d927379fa67f3e887c71762",
-      "sha256": "35062b7da152416ffda759856ad66661079ddc9715997adde0ba7409ae574afd",
+      "sha256": "f6fa3414a669edcb1b95f7084b69d0451fddf7ec3fa059d0eaae521fa69cf83d",
       "method": "patch",
-      "description": "PATCHES.md:84 - P-T-01 `core/src/y-prosemirror-patch.test.ts`（测试适配）：Huhu 不安装独立 `y-prosemirror`（`@tiptap/y-tiptap` 自带同源实现，补丁登记在 pnpm-workspace.yaml）：`REPO_ROOT` 改为向上找 `pnpm-workspace.yaml`；`import.meta.resolve` 换成 `createRequire(...).resolve`（vite-node 没有它）；去掉 `y-prosemirror` 的 4 个断言与补丁文件存在性检查，只校验 `@tiptap/y-tiptap` 的两份 bundle 与补丁文件、依赖树不变量（`reachedPackages` 只要求 `y-tiptap`）。"
+      "description": "PATCHES.md:84 - P-T-01 `core/src/y-prosemirror-patch.test.ts`（测试适配）：Huhu 不安装独立 `y-prosemirror`（`@tiptap/y-tiptap` 自带同源实现，补丁登记在 pnpm-workspace.yaml）：`REPO_ROOT` 改为向上找 `pnpm-workspace.yaml`；`import.meta.resolve` 换成 `createRequire(...).resolve`（vite-node 没有它）；去掉 `y-prosemirror` 的 4 个断言与补丁文件存在性检查，只校验 `@tiptap/y-tiptap` 的两份 bundle 与补丁文件、依赖树不变量（`reachedPackages` 只要求 `y-tiptap`）；依赖树扫描改为异步、16 路有限并发读取，超时放宽到 300 秒（全量 vendor 套件并行时，同步逐包扫描会阻塞 Vitest worker 的 RPC 心跳）。"
     },
     {
       "target": "server-bridge/agent-activity.ts",
