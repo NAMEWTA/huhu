@@ -6,7 +6,7 @@ import { SpaceLayoutSchema, WorkspaceTargetSchema, WorkspaceViewSchema } from ".
 import { TargetProvider, type TargetWorkspaces } from "./target-workspaces.js";
 
 import { workbenchGitSummarySchema } from "./workbench-changes.js";
-import { closeInput, closePreview, closePreviewOutput, placementInput } from "./workspace-layout.js";
+import { closeInput, closePreview, closePreviewOutput, placementInput, workspaceCloseOutput } from "./workspace-layout.js";
 
 const base = { plugin: "homecli", exposable: false, defaultExposed: false, desktopOnly: true } as const;
 const read = { ...base, scope: "read", risk: "normal" } as const;
@@ -78,7 +78,7 @@ export const targetWorkspaceDescriptors = {
     title: "关闭目标分栏",
     description: "以同一个版本保存关闭集合，按确认与当前控制权终止进程。",
     input: closeInput.extend(selection.shape),
-    output: WorkspaceViewSchema,
+    output: workspaceCloseOutput,
   }),
   terminals: defineCapabilityDescriptor({
     ...read,

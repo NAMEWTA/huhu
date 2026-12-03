@@ -1,8 +1,9 @@
 import { Badge, Button, IconButton, TerminalView, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
 import type { EngineEndpoint } from "@huhu/workbench";
 import { Terminal, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { WorkbenchAgent } from "../shared/workbench-agents.js";
+import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
 
 export type LiveTerminalSelection = {
@@ -26,6 +27,8 @@ export function LiveWorkspaceTerminal({
   onSave,
   onClose,
   onReconnect,
+  onInterrupt,
+  onTerminate,
 }: {
   selection: LiveTerminalSelection;
   visible: boolean;
@@ -34,9 +37,12 @@ export function LiveWorkspaceTerminal({
   onSave?: (() => void) | undefined;
   onClose(): void;
   onReconnect(): void;
+  onInterrupt?: ((controlId: string) => void) | undefined;
+  onTerminate?: ((controlId: string, trigger: HTMLElement) => void) | undefined;
 }) {
   const [state, setState] = useState<TerminalConnectionState>("connecting");
   const [control, setControl] = useState<TerminalControl>();
+  const heading = useRef<HTMLElement>(null);
   const preferences = useTerminalPreferences();
   const display = useMemo(() => terminalDisplay(preferences), [preferences]);
   const { agent, owner, sessionId, request, error } = selection;
@@ -62,10 +68,29 @@ export function LiveWorkspaceTerminal({
         </div>
       </header>
       <section className="homecli-live-terminal" aria-label="当前终端" data-testid="homecli-live-terminal">
-        <header className="homecli-live-terminal-heading">
+        <header ref={heading} className="homecli-live-terminal-heading">
           <Terminal size={14} aria-hidden />
           <strong>{agent.title}</strong>
           <span>{agent.address}</span>
+          {state === "open" && !finished && control?.canInput && onInterrupt && onTerminate && (
+            <WorkbenchMenu label="分栏更多操作" testId="live-terminal-menu">
+              {(close) => (
+                <>
+                  <Button onClick={() => close(() => onInterrupt(control.id))}>中断当前命令</Button>
+                  <Button
+                    onClick={() => {
+                      const anchor = heading.current?.querySelector<HTMLElement>('[data-testid="live-terminal-menu"]');
+                      close(() => {
+                        if (anchor) onTerminate(control.id, anchor);
+                      });
+                    }}
+                  >
+                    终止进程…
+                  </Button>
+                </>
+              )}
+            </WorkbenchMenu>
+          )}
         </header>
         {finished || disconnected ? (
           <div className="homecli-live-notice hu-callout">

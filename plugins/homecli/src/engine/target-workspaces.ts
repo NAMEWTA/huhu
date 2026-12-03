@@ -10,7 +10,7 @@ import { machineTerminalId, type MachineTerminalView } from "../shared/machines.
 import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
 import type { HcMachines } from "./hc-machines.js";
 import { hasRemoteTerminalControl } from "./terminal-bridge.js";
-import { affectedChildren, closeSelection, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
+import { affectedChildren, childImpact, closeResults, closeSelection, previewHideAll, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
 import type { SpaceStore } from "./spaces.js";
 import { assertInside, selectTargetMachine, TargetMachine, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
 
@@ -32,10 +32,6 @@ type CloseRequest = LayoutBasis & z.infer<typeof closePreview>;
 type RemoteRow = Terminal & { status?: { state?: string; app?: string }; status_ms?: number };
 const parkedLabel = "huhu.workspace.parked";
 const terminalIdLabel = "huhu.hc-terminal";
-
-function childImpact(child: Terminal) {
-  return [processBinding(child), scopedParent(child), child.labels?.[terminalIdLabel], child.labels?.["huhu.session"], child.labels?.["huhu.vault"]];
-}
 
 export function readAcceptedTargetLayout(files: VaultFiles, device: string, document: string) {
   const entry = files.read(cachedPath(device, document));
@@ -264,9 +260,11 @@ export class TargetWorkspaces {
     const { target, space } = await this.target(input, signal, false);
     const client = target.binding.client;
     const ids = new Set(selected.leaves.flatMap(({ sessionId }) => (sessionId ? [sessionId] : [])));
+    if (input.selection.kind === "session") ids.add(input.selection.id);
     const index = await this.inventory(client, signal);
     const effects = new Map<string, CloseEffect>();
     const roots = new Map<string, { terminal: TerminalFacts; children: Terminal[] }>();
+    const descendants = new Map<string, Terminal[]>();
     for (const id of ids) {
       const terminal = await this.workspaceTerminal(space, id, signal).catch(() => undefined);
       signal?.throwIfAborted();
@@ -275,6 +273,7 @@ export class TargetWorkspaces {
       const manual = terminal && !input.observers?.includes(id) && hasRemoteTerminalControl(this.machines, terminal, input.controls?.[id]);
       const ownership = terminal?.identity.controlled ? "task" : manual ? "manual" : "observer";
       const children = state === "running" ? affectedChildren(address, index) : [];
+      descendants.set(address, children);
       const blocked = children.some((child) => {
         const childId = child.labels?.[terminalIdLabel];
         return !processBinding(child) || !!child.labels?.["huhu.session"] || (!!childId && !ids.has(childId)) || (!!child.labels?.["huhu.vault"] && child.labels["huhu.vault"] !== this.vaultId);
@@ -297,38 +296,58 @@ export class TargetWorkspaces {
       }
     }
     const cascaded = new Set<string>();
-    for (const [address, root] of roots) {
-      for (const child of root.children) {
-        cascaded.add(child.address);
+    for (const [address, children] of descendants) {
+      for (const child of children) {
+        const terminate = roots.has(address);
+        if (terminate) cascaded.add(child.address);
         const parent = scopedParent(child) ?? address;
         const existing = effects.get(child.address);
-        if (existing) existing.parent = parent;
-        else effects.set(child.address, { address: child.address, name: child.name ?? child.address, state: "running", action: "terminate", ownership: "manual", parent, generation: launchHash(processBinding(child)) });
+        if (existing) {
+          existing.parent = parent;
+          if (terminate) existing.action = "terminate";
+        } else
+          effects.set(child.address, {
+            address: child.address,
+            name: child.name ?? child.address,
+            state: "running",
+            action: terminate ? "terminate" : "hide",
+            ownership: child.labels?.["huhu.session"] ? "task" : terminate ? "manual" : "observer",
+            parent,
+            generation: launchHash(processBinding(child)),
+          });
       }
     }
     const impacts = [...effects.values()].sort((a, b) => a.address.localeCompare(b.address));
     const preview = {
       confirmation: launchHash({ spaceId: input.spaceId, spaceRevision: input.spaceRevision, version: current.version, selection: input.selection, impacts }),
+      machine: target.binding.machine.name,
+      tabs: current.layout.tabs.length - selected.layout.tabs.length,
       terminals: impacts,
       closesTab: selected.layout.tabs.length !== current.layout.tabs.length,
       closesSpace: selected.layout.tabs.length === 0,
     };
-    return { client, space, layout: selected.layout, preview, roots: [...roots].filter(([address]) => !cascaded.has(address)) };
+    return { client, space, layout: selected.layout, preview, index, roots: [...roots].filter(([address]) => !cascaded.has(address)) };
   }
 
   async previewClose(input: CloseRequest, signal?: AbortSignal) {
-    return (await this.selectedEffects(input, await this.atVersion(input, signal), signal)).preview;
+    const current = await this.atVersion(input, signal);
+    if (input.selection.kind === "space") {
+      const { target } = await this.target(input, signal, false);
+      return previewHideAll(current, target.binding.machine.name, input.spaceRevision);
+    }
+    return (await this.selectedEffects(input, current, signal)).preview;
   }
 
   async close(input: LayoutBasis & z.infer<typeof closeInput>, signal?: AbortSignal) {
     const current = await this.atVersion(input, signal);
+    if (input.selection.kind === "space" && (input.terminate || input.confirmation !== previewHideAll(current, "", input.spaceRevision).confirmation)) throw errors.versionConflict(String(current.version));
     if (!input.terminate) {
       const selected = closeSelection(current.layout, input.selection);
       if (!selected) throw errors.versionConflict(String(current.version));
-      return this.publishLayout(input, current.version, selected.layout, signal);
+      return { ...(await this.publishLayout(input, current.version, selected.layout, signal)), results: [] };
     }
     const plan = await this.selectedEffects(input, current, signal);
-    if (input.confirmation !== plan.preview.confirmation) throw errors.versionConflict(String(current.version));
+    if (input.confirmation !== plan.preview.confirmation) throw new HuhuError("VERSION_CONFLICT", "终止影响已变化，请重新预览后确认。");
     const workspace = await this.publishLayout(input, current.version, plan.layout, signal);
     for (const [address, root] of plan.roots) {
       try {
@@ -353,10 +372,10 @@ export class TargetWorkspaces {
         const result = await plan.client.call<Terminal>("terminal.kill", { terminal: address }, signal);
         if (result.state !== "finished") throw errors.permissionDenied("远端终止结果尚未核实");
       } catch {
-        throw new HuhuError("RUN_UNKNOWN", `分栏已关闭，远端终端 ${address} 的退出尚未核实。`);
+        break;
       }
     }
-    return workspace;
+    return { ...workspace, results: await closeResults(plan.client, plan.preview.terminals, plan.index) };
   }
 
   async paneAction(input: TargetSelection & { sessionId: string; controlId: string; operation: { kind: "interrupt" } | { kind: "rename"; name: string } }, signal?: AbortSignal) {

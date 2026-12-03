@@ -157,7 +157,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     const diagnostic = process.env["HUHU_PERF_DIAGNOSTICS"] === "1" ? observeFloodBridge(sessionId) : undefined;
     const holder = controllers.get(sessionId);
     const taken = holder !== undefined && holder.ws.readyState === holder.ws.OPEN;
-    const controlId = !s?.controlled && !requested.observe && !taken && (!hcTerminal || d.machines?.allowsInput(sessionId)) ? randomUUID() : undefined;
+    const controlId = !s?.controlled && !s?.dispatchOwned && !requested.observe && !taken && (!hcTerminal || d.machines?.allowsInput(sessionId)) ? randomUUID() : undefined;
     const ownership = hcTerminal ? undefined : d.ownership;
     const recoveryOnly = controlId !== undefined && ownership !== undefined && d.sessions.reviewInputPending(sessionId);
     const reconnect = () => {
@@ -190,7 +190,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     const queue: { data: Buffer; isBinary: boolean }[] = [];
     let term: Awaited<ReturnType<typeof attachTerminal>> | null = null;
     const handle = (data: Buffer, isBinary: boolean) => {
-      if (!term || opts.observe || d.signal?.aborted) return; // 观察者不能输入
+      if (!term || opts.observe || !lease || controllers.get(sessionId) !== lease || ws.readyState !== ws.OPEN || d.signal?.aborted) return;
       if (isBinary) return data.length <= 1024 * 1024 ? term.write(data) : undefined; // 单条输入过大直接忽略（也避免帧编码异常）
       try {
         const m = JSON.parse(data.toString("utf8")) as { type?: string; cols?: number; rows?: number };

@@ -10,6 +10,7 @@ import {
   onOpenAgentSessionRequest,
   queryKey,
   registerExitParticipant,
+  requestOpenTask,
   useCapability,
   useEngine,
   useModuleIcons,
@@ -37,7 +38,8 @@ import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
 import type { DerivedSpace, LiveTerminals, WorkbenchAgent } from "../shared/workbench-agents.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
-import { WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
+import { describeCloseResults, WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
+import type { WorkspaceCloseResult } from "../engine/workspace-layout.js";
 import {
   leaves,
   emptyLayout,
@@ -84,7 +86,7 @@ type LaunchRecovery = {
   outcome: "unknown" | "not-created";
 };
 
-type CloseRequest = { spaceId: string; baseVersion: number; selection: CloseSelection; controls: Record<string, string>; observers: string[] };
+type CloseRequest = { spaceId: string; spaceRevision?: number; baseVersion: number; selection: CloseSelection; controls: Record<string, string>; observers: string[] };
 type CloseDialog = { request: CloseRequest; preview: ClosePreview; navigation: number; settle(result: boolean): void };
 
 function openTerminalLink(url: string) {
@@ -134,7 +136,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setSpaceForm(null);
     setSpaceError(null);
   }
-  const [requestSpaceClose, setRequestSpaceClose] = useState<string>();
+  const [hideAll, setHideAll] = useState<{ space: Space; version: number; preview: ClosePreview }>();
+  const hideAllTrigger = useRef<HTMLElement | null>(null);
+  const checkingHideAll = useRef(false);
   const [worktreeSpace, setWorktreeSpace] = useState<string>();
   const [renamingPane, setRenamingPane] = useState<{ id: string; name: string }>();
   const cancelDeleteSpace = useRef<HTMLButtonElement>(null);
@@ -464,10 +468,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [workspaceActive, remote]);
-  async function act(cap: string, id: string) {
+  async function act(cap: string, id: string, controlId?: string) {
     setError(null);
     try {
-      await engine.call(cap, { id }, { write: true });
+      await engine.call(cap, { id, ...(controlId && { controlId }) }, { write: true });
+      if (controlId) setNotice("已向原进程发送中断。");
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -531,7 +536,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   type Destination = { tab: string; leaf: PaneLeaf };
 
-  async function commitWorkspace(operation: () => Promise<WorkspaceView>, onSaved?: (view: WorkspaceView) => Destination | null) {
+  async function commitWorkspace(operation: () => Promise<WorkspaceView>, onSaved?: (view: WorkspaceView) => Destination | null, remember = rememberWorkspace) {
     if (writeReceipt.current) return false;
     const generation = navigation.current;
     const finish = beginWrite();
@@ -539,7 +544,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setError(null);
     try {
       const view = await operation();
-      await rememberWorkspace(view);
+      await remember(view);
       confirmed = true;
       if (navigation.current === generation && onSaved) {
         const focus = onSaved(view);
@@ -632,9 +637,109 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }
 
   async function applyClose(request: CloseRequest, terminate: boolean, confirmation?: string) {
-    const saved = await commitWorkspace(() => engine.call<WorkspaceView>("homecli.layout.local.close", { ...request, terminate, ...(confirmation && { confirmation }) }, { write: true }), nextCloseFocus);
-    if (saved && request.selection.kind === "space") hideSpace(request.spaceId);
-    return saved;
+    const remote = request.spaceRevision !== undefined;
+    return commitWorkspace(
+      async () => {
+        const { results, ...view } = await engine.call<WorkspaceCloseResult>(remote ? "homecli.layout.close" : "homecli.layout.local.close", { ...request, terminate, ...(confirmation && { confirmation }) }, { write: true });
+        setNotice(terminate ? describeCloseResults(results) || "已收起视图，保留受保护的终端。" : "已收起视图，原终端可从 Agents 接回。");
+        return view;
+      },
+      request.selection.kind === "session" ? undefined : nextCloseFocus,
+      remote
+        ? async (view) => {
+            qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", { spaceId: request.spaceId, spaceRevision: request.spaceRevision }), view);
+          }
+        : undefined,
+    );
+  }
+
+  function hidePane(tab: string, leaf: string) {
+    if (!view || !editable) return;
+    void applyClose({ spaceId: view.spaceId, baseVersion: view.version, selection: { kind: "pane", tab, leaf }, controls: {}, observers: [] }, false);
+  }
+
+  async function requestDetachedTermination(id: string, controlId: string, trigger: HTMLElement) {
+    const current = remote ? targetView.data : view;
+    if (!current?.writable || writeReceipt.current || closeWaiting.current) return;
+    const begun = navigation.current;
+    closeWaiting.current = true;
+    closeTrigger.current = trigger;
+    const request: CloseRequest = {
+      spaceId: current.spaceId,
+      ...(remote && { spaceRevision: remote.revision }),
+      baseVersion: current.version,
+      selection: { kind: "session", id },
+      controls: { [id]: controlId },
+      observers: [],
+    };
+    try {
+      const preview = await engine.call<ClosePreview>(remote ? "homecli.layout.closePreview" : "homecli.layout.local.closePreview", request);
+      if (begun !== navigation.current) return;
+      await new Promise<boolean>((settle) => {
+        closeResolution.current = settle;
+        setClosing({ request, preview, navigation: begun, settle });
+      });
+    } catch (failure) {
+      if (begun === navigation.current) setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      closeWaiting.current = false;
+    }
+  }
+
+  async function requestCloseAllViews(item: Space, from?: HTMLElement | null) {
+    if (writeReceipt.current || checkingHideAll.current || hideAll) return;
+    checkingHideAll.current = true;
+    const begun = navigation.current;
+    hideAllTrigger.current = from ?? document.querySelector<HTMLElement>(`[data-testid="homecli-space-item"][data-space-id="${CSS.escape(item.id)}"]`);
+    setError(null);
+    try {
+      const prefix = item.machineId ? "homecli.layout" : "homecli.layout.local";
+      const scope = { spaceId: item.id, ...(item.machineId && { spaceRevision: item.revision }) };
+      const current = await engine.call<WorkspaceView>(`${prefix}.get`, scope);
+      const preview = await engine.call<ClosePreview>(`${prefix}.closePreview`, { ...scope, spaceRevision: item.revision, baseVersion: current.version, selection: { kind: "space" } });
+      if (begun === navigation.current) setHideAll({ space: item, version: current.version, preview });
+    } catch (failure) {
+      if (begun === navigation.current) setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      checkingHideAll.current = false;
+    }
+  }
+
+  async function confirmHideAll() {
+    if (!hideAll || writeReceipt.current) return;
+    const { space: item, version, preview } = hideAll;
+    const remote = !!item.machineId;
+    const prefix = remote ? "homecli.layout" : "homecli.layout.local";
+    const scope = { spaceId: item.id, ...(remote && { spaceRevision: item.revision }) };
+    const saved = await commitWorkspace(
+      async () => {
+        const { results: _results, ...view } = await engine.call<WorkspaceCloseResult>(
+          `${prefix}.close`,
+          {
+            ...scope,
+            spaceRevision: item.revision,
+            selection: { kind: "space" },
+            baseVersion: version,
+            confirmation: preview.confirmation,
+            terminate: false,
+          },
+          { write: true },
+        );
+        setNotice(`已收起 ${item.name} 的 ${preview.tabs} 个标签。`);
+        return view;
+      },
+      undefined,
+      remote
+        ? async (view) => {
+            qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", scope), view);
+          }
+        : undefined,
+    );
+    if (saved && item.id === toolSpace?.id) {
+      clearLiveTerminal();
+      setActive(null);
+    }
+    setHideAll(undefined);
   }
 
   function cancelClose() {
@@ -648,6 +753,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     if (!workspaceActive) {
       ++navigation.current;
       cancelClose();
+      setHideAll(undefined);
       setMoveSource(null);
     }
   }, [workspaceActive]);
@@ -673,11 +779,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     try {
       const preview = await engine.call<ClosePreview>("homecli.layout.local.closePreview", request);
       if (begun !== navigation.current) return false;
-      if (!preview.terminals.some(({ action, ownership, state }) => action === "terminate" || ownership === "task" || state === "unknown")) {
-        const saved = await applyClose(request, false);
-        if (saved && preview.terminals.some(({ action }) => action === "hide")) setNotice("已收起观察视图，原终端继续运行。");
-        return saved;
-      }
+      if (selection.kind === "tabs" && preview.terminals.every(({ state }) => state === "ended")) return await applyClose(request, false);
       return await new Promise<boolean>((settle) => {
         closeResolution.current = settle;
         setClosing({ request, preview, navigation: begun, settle });
@@ -693,8 +795,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   async function confirmClose(terminate: boolean) {
     if (!closing || closeResolution.current !== closing.settle || writeReceipt.current) return;
     const { request, preview, settle } = closing;
-    const result = await applyClose(request, terminate, preview.confirmation);
-    if (result && (!terminate || preview.terminals.some(({ action }) => action === "hide"))) setNotice("保留的终端可从 Agents 继续查看。");
+    let result = true;
+    if (!terminate && request.selection.kind === "session") clearLiveTerminal();
+    else result = await applyClose(request, terminate, preview.confirmation);
     closeResolution.current = null;
     setClosing(null);
     settle(result);
@@ -924,6 +1027,21 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     void liveAgents.refetch();
   }
 
+  function taskRunLink(sessionId?: string | null) {
+    const task = allSessions.find(({ id }) => id === sessionId)?.waiting?.taskRun;
+    if (!task || !onNavigate || !modules.tasks) return null;
+    return (
+      <Button
+        onClick={() => {
+          requestOpenTask(task.taskId, { runId: task.runId });
+          onNavigate("tasks");
+        }}
+      >
+        打开原任务
+      </Button>
+    );
+  }
+
   async function launchTemplate(name: string) {
     if (!toolSpace) return;
     try {
@@ -1012,12 +1130,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const selectedAgents = agentRows.filter((agent) => (desktop ? agent.spaceId === (liveTerminal?.owner.id ?? toolSpace?.id) : true));
   const needsAttention = selectedAgents.filter(({ activity }) => activity === "action").length;
   const localWritable = view?.writable ?? desktop;
-
-  useEffect(() => {
-    if (!requestSpaceClose || requestSpaceClose !== space?.id || remote || !editable) return;
-    setRequestSpaceClose(undefined);
-    void requestClose({ kind: "space" });
-  }, [requestSpaceClose, space?.id, remote, editable]);
 
   const quickActions: WorkbenchCommand[] = [
     { id: "new-space", label: "新建 Space", run: () => openNewSpace(remote ? machine : undefined) },
@@ -1135,10 +1247,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 actions={{
                   select: openSpace,
                   hide: (item) => hideSpace(item.id),
-                  close: (item) => {
-                    selectWorkbenchSpace(item);
-                    setRequestSpaceClose(item.id);
-                  },
+                  close: (item) => void requestCloseAllViews(item),
                   edit: (item) => {
                     const machine = hosts.data?.machines.find(({ id }) => id === item.machineId);
                     setSpaceForm({ id: item.id, revision: item.revision, name: item.name, folder: item.root, ...(machine && { machine }) });
@@ -1179,6 +1288,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         </aside>
         {liveTerminal ? (
           <section className="homecli-main" aria-label={liveTerminal.owner.name}>
+            {(error || notice) && <p role="status">{error ?? notice}</p>}
+            {taskRunLink(liveTerminal.agent.sessionId)}
+            {liveTerminal.agent.sessionId && modules.automations && onNavigate && <SessionPlanLinks sessionId={liveTerminal.agent.sessionId} onNavigate={onNavigate} />}
             <LiveWorkspaceTerminal
               key={liveTerminal.connection}
               selection={liveTerminal}
@@ -1190,6 +1302,20 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 liveCloseFocus.current?.focus();
               }}
               onReconnect={() => reconnectLiveTerminal(liveTerminal)}
+              onInterrupt={
+                liveTerminal.agent.sessionId
+                  ? (controlId) => {
+                      const id = liveTerminal.agent.sessionId!;
+                      if (!remote) void act("homecli.sessions.interrupt", id, controlId);
+                      else
+                        void engine.call("homecli.layout.paneAction", { spaceId: remote.id, spaceRevision: remote.revision, sessionId: id, controlId, operation: { kind: "interrupt" } }, { write: true }).then(
+                          () => setNotice("已向原进程发送中断。"),
+                          (failure: Error) => setError(failure.message),
+                        );
+                    }
+                  : undefined
+              }
+              onTerminate={liveTerminal.agent.sessionId ? (controlId, trigger) => void requestDetachedTermination(liveTerminal.agent.sessionId!, controlId, trigger) : undefined}
               onSave={
                 liveTerminal.derivedId && localWritable
                   ? () => {
@@ -1209,7 +1335,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         ) : remote ? (
           <section className="homecli-main" aria-label={remote.name}>
             {!targetView.data && mainTools}
-            {error || presetStatus ? <p role="status">{error ?? presetStatus}</p> : null}
+            {error || notice || presetStatus ? <p role="status">{error ?? notice ?? presetStatus}</p> : null}
             {targetView.isError ? <p role="alert">{targetView.error.message}</p> : null}
             {targetView.data ? (
               <TargetWorkspaceCanvas
@@ -1219,9 +1345,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 cli={targetCli.data ?? []}
                 connected={machine?.state === "connected"}
                 onView={(next) => qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", scope), next)}
-                onHide={() => hideSpace(remote.id)}
-                requestSpaceClose={requestSpaceClose === remote.id}
-                onCloseRequested={() => setRequestSpaceClose(undefined)}
                 onOpenSettings={() => onNavigate?.("settings", "homecli")}
                 onReview={() => setAux("changes")}
                 requestedSession={remoteFocus}
@@ -1330,6 +1453,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 }
               />
             </div>
+            {taskRunLink(currentSession)}
             {currentSession && modules.automations && onNavigate && <SessionPlanLinks sessionId={currentSession} onNavigate={onNavigate} />}
             {menu?.trigger ? (
               <LaunchMenu
@@ -1485,7 +1609,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     const next = movePane(view.layout, { tab: tab.id, leaf: source }, { tab: tab.id, leaf: target }, "center", createRequestId());
                     if (next !== view.layout) void edit(view, next, { tab: tab.id, leaf });
                   }}
-                  onClose={(leafId, trigger) => void requestClose({ kind: "pane", tab: tab.id, leaf: leafId }, trigger)}
+                  onClose={(leafId) => hidePane(tab.id, leafId)}
+                  onTerminate={(leafId, trigger) => void requestClose({ kind: "pane", tab: tab.id, leaf: leafId }, trigger)}
                   onPark={parkPane}
                   canControl={(leafId) => terminalControls.get(leafId)?.canInput === true}
                   onOpenLink={terminalLink}
@@ -1509,7 +1634,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     setActive(sessionId);
                   }}
                   onTerminalControl={updateTerminalControl}
-                  onInterrupt={(id) => void act("homecli.sessions.interrupt", id)}
+                  onInterrupt={(id, leaf) => {
+                    const control = terminalControls.get(leaf);
+                    if (control?.canInput) void act("homecli.sessions.interrupt", id, control.id);
+                  }}
                   onRename={(id) => {
                     const session = list.find((item) => item.id === id);
                     if (session) setRenamingPane({ id, name: session.name });
@@ -1530,6 +1658,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         {closing && closing.navigation === navigation.current ? (
           <WorkspaceCloseDialog kind={closing.request.selection.kind} preview={closing.preview} trigger={closeTrigger} busy={busy} onCancel={cancelClose} onConfirm={(terminate) => void confirmClose(terminate)} />
         ) : null}
+        {hideAll && (
+          <WorkspaceCloseDialog
+            kind="space"
+            space={{ name: hideAll.space.name, root: hideAll.space.root, running: agentRows.filter(({ spaceId, activity }) => spaceId === hideAll.space.id && activity !== "ended" && activity !== "unknown").length }}
+            preview={hideAll.preview}
+            trigger={hideAllTrigger}
+            busy={busy}
+            onCancel={() => setHideAll(undefined)}
+            onConfirm={() => void confirmHideAll()}
+          />
+        )}
         {spaceDelete ? (
           <Dialog
             open

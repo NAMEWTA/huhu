@@ -10,7 +10,8 @@ import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession } from "./WorkspaceCanvas.js";
-import { WorkspaceCloseDialog, type ClosePreview, type CloseSelection } from "./WorkspaceCloseDialog.js";
+import { describeCloseResults, WorkspaceCloseDialog, type ClosePreview, type CloseSelection } from "./WorkspaceCloseDialog.js";
+import type { WorkspaceCloseResult } from "../engine/workspace-layout.js";
 
 type Scope = { spaceId: string; spaceRevision: number };
 type CloseRequest = Scope & { baseVersion: number; selection: CloseSelection; controls: Record<string, string> };
@@ -27,9 +28,6 @@ export function TargetWorkspaceCanvas({
   scope,
   view,
   onView,
-  onHide,
-  requestSpaceClose,
-  onCloseRequested,
   onOpenSettings,
   onReview,
   cli,
@@ -42,9 +40,6 @@ export function TargetWorkspaceCanvas({
   scope: Scope;
   view: WorkspaceView;
   onView(view: WorkspaceView): void;
-  onHide(): void;
-  requestSpaceClose: boolean;
-  onCloseRequested(): void;
   onOpenSettings(): void;
   onReview(): void;
   cli: { provider: string; path: string | null }[];
@@ -268,6 +263,7 @@ export function TargetWorkspaceCanvas({
     if (!controlId) return;
     void perform(async () => {
       await engine.call("homecli.layout.paneAction", { ...scope, sessionId: id, controlId, operation }, { write: true });
+      if (operation.kind === "interrupt") setNotice("已向原进程发送中断。");
       const rows = await engine.call<TerminalStatus[]>("homecli.layout.terminals", scope);
       setTerminals((previous) => ({ ...previous, ...Object.fromEntries(rows.map((row) => [row.id, row])) }));
     });
@@ -278,10 +274,9 @@ export function TargetWorkspaceCanvas({
   }
 
   async function applyClose(input: CloseRequest, terminate: boolean, confirmation?: string) {
-    const result = await engine.call<WorkspaceView>("homecli.layout.close", { ...input, terminate, ...(confirmation && { confirmation }) }, { write: true });
-    onView(result);
-    if (input.selection.kind === "space") onHide();
-    if (!terminate) setNotice("已收起视图，原终端继续运行。");
+    const { results, ...saved } = await engine.call<WorkspaceCloseResult>("homecli.layout.close", { ...input, terminate, ...(confirmation && { confirmation }) }, { write: true });
+    onView(saved);
+    setNotice(terminate ? describeCloseResults(results) || "已收起视图，保留受保护的终端。" : "已收起视图，原终端可从 Agents 接回。");
   }
 
   function requestClose(selection: CloseSelection, from?: HTMLElement | null) {
@@ -291,18 +286,11 @@ export function TargetWorkspaceCanvas({
     const input = { ...versioned, selection, controls: controlIds };
     void perform(async () => {
       const preview = await engine.call<ClosePreview>("homecli.layout.closePreview", input);
-      if (preview.terminals.some(({ state }) => state !== "ended")) setClosing({ input, preview });
+      if (selection.kind === "pane" || preview.terminals.some(({ state }) => state !== "ended")) setClosing({ input, preview });
       else await applyClose(input, false);
     });
     return false;
   }
-
-  useEffect(() => {
-    if (!requestSpaceClose || !editable) return;
-    onCloseRequested();
-    if (view.layout.tabs.length) requestClose({ kind: "space" });
-    else onHide();
-  }, [requestSpaceClose, editable]);
 
   function park(leaf: string) {
     if (!tab) return;
@@ -518,7 +506,10 @@ export function TargetWorkspaceCanvas({
             onZoom={(id) => {
               if (tab) setZoom((items) => ({ ...items, [tab.id]: zoom === id ? null : id }));
             }}
-            onClose={(leaf, from) => {
+            onClose={(leaf) => {
+              if (tab && editable) void perform(() => applyClose({ ...versioned, selection: { kind: "pane", tab: tab.id, leaf }, controls: {} }, false));
+            }}
+            onTerminate={(leaf, from) => {
               if (tab) requestClose({ kind: "pane", tab: tab.id, leaf }, from);
             }}
             onPark={park}

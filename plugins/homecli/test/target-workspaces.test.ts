@@ -305,7 +305,9 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const request = { ...input, baseVersion: kept.version, selection: { kind: "tabs" as const, ids: kept.layout.tabs.map(({ id }) => id) }, controls: { [first.terminal.id]: proof!, [second.terminal.id]: secondWs.control()! } };
     const foreignChild = "box/t9";
     fake.terminals.set(foreignChild, { ...row, address: foreignChild, pid: 4344, labels: { "huhu.vault": "external-vault" }, parent: second.terminal.address, die_with_parent: true });
-    expect((await workspaces.previewClose(request)).terminals.find(({ address }) => address === second.terminal.address)?.action).toBe("hide");
+    expect((await workspaces.previewClose(request)).terminals).toEqual(
+      expect.arrayContaining([expect.objectContaining({ address: second.terminal.address, action: "hide" }), expect.objectContaining({ address: foreignChild, action: "hide", parent: second.terminal.address })]),
+    );
     fake.terminals.delete(foreignChild);
     const initialPreview = await workspaces.previewClose(request);
     expect(initialPreview.terminals.map(({ action }) => action)).toEqual(["terminate", "terminate", "hide"]);
@@ -318,7 +320,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     expect(currentPreview.terminals.map(({ action }) => action)).toEqual(["hide", "terminate", "hide"]);
     const point = fake.calls.length;
     const closed = await workspaces.close({ ...request, confirmation: currentPreview.confirmation, terminate: true });
-    expect(closed).toMatchObject({ version: kept.version + 1, layout: { tabs: [] } });
+    expect(closed).toMatchObject({ version: kept.version + 1, layout: { tabs: [] }, results: [{ address: second.terminal.address, state: "ended" }] });
     expect(
       fake.calls
         .slice(point)
