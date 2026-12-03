@@ -34,14 +34,14 @@ export function CheckoutLaunch({ worktree, compact, disabled, unavailable, onLau
   );
 }
 
-export function worktreeForDirectory(worktrees: readonly Worktree[], directory: string | undefined) {
+export function worktreeForDirectory<T extends { root: string }>(worktrees: readonly T[], directory: string | undefined) {
   if (!directory) return undefined;
   const pathKey = (value: string) => {
     const normalized = value.replaceAll("\\", "/").replace(/\/+$/u, "");
     return /^[a-z]:/iu.test(normalized) || normalized.startsWith("//") ? normalized.toLowerCase() : normalized;
   };
   const cwd = pathKey(directory);
-  let selected: Worktree | undefined;
+  let selected: T | undefined;
   for (const worktree of worktrees) {
     const root = pathKey(worktree.root);
     if ((cwd === root || cwd.startsWith(root + "/")) && (!selected || worktree.root.length > selected.root.length)) selected = worktree;

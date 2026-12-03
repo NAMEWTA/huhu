@@ -6,6 +6,7 @@ import type { HerdrCore } from "@huhu/herdr-client";
 import type { WorkbenchHistoryRow, WorkbenchHistoryTarget } from "../../shared/native-history.js";
 import { agyTranscriptPaths, isFullAgyTranscript, parseAgyIndex } from "./agy-history.js";
 import { launchHash } from "../launch-binding.js";
+import { verifyGitCheckout, verifyLocalCheckout } from "../project-worktrees.js";
 import type { SpaceStore } from "../spaces.js";
 import { assertInside, selectTargetMachine, TargetMachine, targetPath, type TargetPlatform } from "../target-machine.js";
 import type { HistoryFile, HistoryFiles } from "./evidence-window.js";
@@ -17,7 +18,7 @@ const firstBytes = 128 * 1024;
 const recordPath = /^[^\p{Cc}]+\.jsonl$/u;
 
 function identity(value: WorkbenchHistoryTarget): WorkbenchHistoryTarget {
-  return { machineId: value.machineId, spaceId: value.spaceId, spaceRevision: value.spaceRevision, provider: value.provider };
+  return { machineId: value.machineId, spaceId: value.spaceId, spaceRevision: value.spaceRevision, provider: value.provider, ...(value.checkoutRoot && { checkoutRoot: value.checkoutRoot }) };
 }
 
 async function remoteCatalog(target: TargetMachine, platform: TargetPlatform, provider: WorkbenchHistoryTarget["provider"], cwd: string, nativeId?: string) {
@@ -97,7 +98,8 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
       const profile = provider === "pi" ? (env["PI_CODING_AGENT_SESSION_DIR"] ?? path.join(env["PI_CODING_AGENT_DIR"] ?? path.join(home, ".pi", "agent"), "sessions")) : nativeHistoryProfile(provider, env, home);
       if (!profile) return { files: [], limited: false };
       const profileId = launchHash([machineId, provider, profile]);
-      const scanOptions = { roots: [space.root], providers: [provider], env, home };
+      const root = target.checkoutRoot ? (await verifyLocalCheckout(space.root, target.checkoutRoot, signal)).root : space.root;
+      const scanOptions = { roots: [root], providers: [provider], env, home };
       const listing = await projection.scan(scanOptions, { fresh: Boolean(source) });
       const entries = source ? listing.entries.filter((entry) => entry.nativeSessionId === source.nativeSessionId) : listing.entries;
       const files: HistoryFile[] = [];
@@ -145,13 +147,19 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
     if (selected.coreId !== space.coreId || (source && source.coreId !== space.coreId)) return { files: [], limited: false };
     const host = new TargetMachine(selected, signal);
     if ((await host.directory(space.os, space.root)) !== space.root) throw errors.versionConflict(String(space.revision));
-    const catalog = await remoteCatalog(host, space.os, provider, space.root, source && provider !== "pi" && isValidNativeId(source.nativeSessionId) ? source.nativeSessionId : undefined);
+    const paths = targetPath(space.os);
+    const checkout = target.checkoutRoot
+      ? await verifyGitCheckout((directory, args) => host.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", ...args], directory), space.root, target.checkoutRoot, paths, undefined, signal)
+      : undefined;
+    const root = checkout?.root ?? space.root;
+    if (checkout && paths.relative(root, await host.directory(space.os, root))) throw errors.versionConflict(String(space.revision));
+    spaces.remote(spaceId, spaceRevision);
+    const catalog = await remoteCatalog(host, space.os, provider, root, source && provider !== "pi" && isValidNativeId(source.nativeSessionId) ? source.nativeSessionId : undefined);
     if (!catalog) return { files: [], limited: false };
     const { profile } = catalog;
     const profileId = launchHash([machineId, provider, profile]);
     if (source && source.profileId !== profileId) return { files: [], limited: false };
     const files: HistoryFile[] = [];
-    const paths = targetPath(space.os);
     const indexPath = paths.join(profile, "history.jsonl");
     const index = provider === "agy" ? await remoteRange(host, space.os, space.root, indexPath, 0, firstBytes).catch(() => undefined) : undefined;
     const tail = index && index.size > firstBytes ? await remoteRange(host, space.os, space.root, indexPath, index.size - firstBytes, firstBytes).catch(() => undefined) : index;
@@ -186,7 +194,7 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
         if (!nativeSessionId || !isValidNativeId(nativeSessionId) || !rawCwd || !style.isAbsolute(rawCwd)) continue;
         if (source && source.nativeSessionId !== nativeSessionId) continue;
         const cwd = await host.directory(space.os, rawCwd);
-        assertInside(space.os, space.root, cwd);
+        assertInside(space.os, root, cwd);
         const sourceId = launchHash([vaultId, machineId, space.coreId, profileId, nativeSessionId, canonical, cwd, range.physical]);
         const sourceRevision = launchHash([sourceId, range.stamp, launchHash(range.data.toString("base64"))]);
         const row: WorkbenchHistoryRow = {
@@ -223,7 +231,7 @@ export function historyFiles(options: { core: HerdrCore; spaces: SpaceStore; pro
         if (foundAgyIds.has(summary.id) || (source && summary.id !== source.nativeSessionId) || !summary.directories[0]) continue;
         try {
           const cwd = await host.directory(space.os, summary.directories[0]);
-          assertInside(space.os, space.root, cwd);
+          assertInside(space.os, root, cwd);
           const sourceId = launchHash([vaultId, machineId, space.coreId, profileId, summary.id, indexPath, cwd, index.physical]);
           const row: WorkbenchHistoryRow = {
             ...target,

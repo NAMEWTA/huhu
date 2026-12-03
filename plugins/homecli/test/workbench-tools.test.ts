@@ -73,3 +73,44 @@ test("desktop Changes mounts its capabilities, rejects stale confirmation and co
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("Git file previews and confirmation revisions are bound to the verified checkout", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "huhu-pane-scope-"));
+  const checkout = `${root}-review`;
+  let engine: RunningEngine | undefined;
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
+  try {
+    git(root, "init", "-b", "main");
+    await writeFile(path.join(root, "same.md"), "共同基线\n");
+    git(root, "add", "same.md");
+    git(root, "commit", "-m", "initial");
+    git(root, "worktree", "add", "-b", "review", checkout);
+    git(checkout, "commit", "--allow-empty", "-m", "review only");
+    const mainHead = git(root, "rev-parse", "HEAD");
+    const reviewHead = git(checkout, "rev-parse", "HEAD");
+    await writeFile(path.join(root, "same.md"), "主树的草稿\n");
+    await writeFile(path.join(checkout, "same.md"), "审查树的草稿\n");
+    engine = await boot({ vaultPath: root, create: true });
+    const call = async <T>(capability: string, input: unknown): Promise<T> => {
+      const result = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      if (!result.ok) throw Object.assign(new Error(result.error.message), { code: result.error.code });
+      return result.data as T;
+    };
+    const [space] = await call<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
+    const main = { spaceId: space!.id, spaceRevision: space!.revision };
+    const review = { ...main, checkoutRoot: checkout };
+    const { revision } = await call<{ revision: string }>("homecli.workspaces.local.changes", review);
+    await expect(call("homecli.workspaces.local.files.open", { ...review, path: "same.md" })).resolves.toMatchObject({ text: "审查树的草稿\n" });
+    await expect(call<string>("homecli.workspaces.local.diff", { ...review, revision, path: "same.md" })).resolves.toContain("+审查树的草稿");
+    await expect(call("homecli.workspaces.local.gitHistory", { ...review, request: { kind: "history", ref: "@head", limit: 5 } })).resolves.toMatchObject({ head: reviewHead, branch: "refs/heads/review" });
+    const write = { paths: ["same.md"], message: "reviewed", revision };
+    await expect(call("homecli.workspaces.local.commit", { ...main, ...write })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await call("homecli.workspaces.local.commit", { ...review, ...write });
+    expect(git(root, "rev-parse", "HEAD")).toBe(mainHead);
+    expect(git(checkout, "show", "HEAD:same.md")).toBe("审查树的草稿");
+  } finally {
+    await engine?.shutdown();
+    await rm(checkout, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
+  }
+});

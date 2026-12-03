@@ -318,6 +318,27 @@ export class TargetWorkspaces {
     return this.publishLayout(input, current.version, next.layout, signal, terminalId);
   }
 
+  async launchHistory(input: LayoutBasis & CheckoutSelection, id: string, directory: string, program: { argv: string[]; env?: Record<string, string> }, signal: AbortSignal) {
+    const { space, target, cwd: root } = await this.checkout(input, signal);
+    const cwd = await target.directory(space.os, directory);
+    assertInside(space.os, root, cwd);
+    const intent = launchHash(["history", space.id, space.revision, root, cwd, program]);
+    const recover = () => this.machines.recoverWorkspaceLaunch(id, { spaceId: space.id, coreId: space.coreId, machineId: space.machineId, intent }, signal);
+    const previous = await recover();
+    const current = await this.layout(input, signal);
+    if (previous && sessionPlacement(current.layout, previous.terminal.id)) return { terminal: previous.terminal, workspace: current };
+    if (!current.writable || current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
+    const terminal =
+      previous?.terminal ??
+      (await this.machines.launchProgram({ id: space.machineId, name: target.binding.machine.name }, cwd, id, program, signal, {
+        id: space.id,
+        assertCurrent: () => this.spaces.remote(space.id, space.revision),
+        launch: { intent, coreId: space.coreId, document: this.docKey(space) },
+      }));
+    const workspace = await this.attachTerminal(input, terminal.id, { kind: "tab" }, signal);
+    return { terminal, workspace };
+  }
+
   private async workspaceTerminal(space: ReturnType<SpaceStore["remote"]>, id: string, signal?: AbortSignal) {
     const terminal = await this.machines.terminal(id, signal);
     if (terminal.identity.machineId !== space.machineId || terminal.identity.coreId !== space.coreId) throw errors.permissionDenied("终端与目标工作区的机器绑定不一致");
@@ -330,8 +351,7 @@ export class TargetWorkspaces {
     return new Map(terminals.map((row) => [row.address, row]));
   }
 
-  private verifiedRow(terminal: TerminalFacts, inventory: ReadonlyMap<string, RemoteRow>) {
-    const row = inventory.get(terminal.view.address);
+  private verifiedRow(terminal: TerminalFacts, row: RemoteRow | undefined) {
     if (!row) return undefined;
     try {
       terminal.verifyTerminal(row);
@@ -352,7 +372,7 @@ export class TargetWorkspaces {
       ids.map(async (id) => {
         const facts = await this.workspaceTerminal(space, id, signal).catch(() => undefined);
         if (!facts) return undefined;
-        const row = this.verifiedRow(facts, inventory);
+        const row = this.verifiedRow(facts, inventory.get(facts.view.address));
         const status = row?.status?.state;
         const attention =
           facts.state === "finished" ? `finished:${facts.identity.processGeneration}` : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? facts.identity.processGeneration}` : undefined;
@@ -361,7 +381,7 @@ export class TargetWorkspaces {
           .at(-1)
           ?.replace(/\.(exe|cmd|bat)$/iu, "");
         const provider = row?.status?.app || (executable && agentById(executable)?.id);
-        return { ...facts.view, ...(attention && { attention }), ...(provider && { provider }), ...(row?.cwd && { cwd: row.cwd }) };
+        return { ...facts.view, generation: facts.identity.processGeneration, ...(attention && { attention }), ...(provider && { provider }), ...(row?.cwd && { cwd: row.cwd }) };
       }),
     );
     signal?.throwIfAborted();
@@ -392,7 +412,7 @@ export class TargetWorkspaces {
         const childId = child.labels?.[terminalIdLabel];
         return !processBinding(child) || !!child.labels?.["huhu.session"] || (!!childId && !ids.has(childId)) || (!!child.labels?.["huhu.vault"] && child.labels["huhu.vault"] !== this.vaultId);
       });
-      const action = state === "ended" ? "closed" : terminal && state === "running" && manual && !blocked && this.verifiedRow(terminal, index)?.state === "live" ? "terminate" : "hide";
+      const action = state === "ended" ? "closed" : terminal && state === "running" && manual && !blocked && this.verifiedRow(terminal, index.get(terminal.view.address))?.state === "live" ? "terminate" : "hide";
       if (action === "terminate" && terminal) roots.set(address, { terminal, children });
       effects.set(address, {
         address,
@@ -471,7 +491,7 @@ export class TargetWorkspaces {
         if (
           terminal.state !== "live" ||
           terminal.identity.processGeneration !== root.terminal.identity.processGeneration ||
-          this.verifiedRow(terminal, inventory)?.state !== "live" ||
+          this.verifiedRow(terminal, inventory.get(terminal.view.address))?.state !== "live" ||
           !isDeepStrictEqual(children.map(childImpact), root.children.map(childImpact)) ||
           !hasRemoteTerminalControl(this.machines, terminal, input.controls?.[terminal.view.id])
         )
@@ -502,18 +522,21 @@ export class TargetWorkspaces {
     return { ok: true as const };
   }
 
-  async parked(input: TargetSelection, signal?: AbortSignal): Promise<MachineTerminalView[]> {
+  async parked(input: TargetSelection, signal?: AbortSignal) {
     const { target, space } = await this.target(input, signal, false);
     const document = this.docKey(space);
     const view = await this.layout(input, signal);
     const { terminals } = await target.binding.client.call<{ terminals: Terminal[] }>("terminal.list", { labels: { [parkedLabel]: document } }, signal);
-    const result: MachineTerminalView[] = [];
+    const result: (MachineTerminalView & { cwd?: string; generation: string })[] = [];
     for (const candidate of terminals) {
       const id = machineTerminalId.safeParse(candidate.labels?.[terminalIdLabel]);
       if (!id.success || candidate.labels?.[parkedLabel] !== document || sessionPlacement(view.layout, id.data)) continue;
       const terminal = await this.workspaceTerminal(space, id.data, signal).catch(() => undefined);
       signal?.throwIfAborted();
-      if (terminal?.state === "live" && terminal.view.address === candidate.address) result.push(terminal.view);
+      if (terminal?.state === "live" && terminal.view.address === candidate.address) {
+        const row = this.verifiedRow(terminal, candidate);
+        if (row) result.push({ ...terminal.view, generation: terminal.identity.processGeneration, ...(row.cwd && { cwd: row.cwd }) });
+      }
     }
     return result;
   }
@@ -587,41 +610,41 @@ export class TargetWorkspaces {
     return target.readFile(space.os, cwd, targetRelative(path));
   }
 
-  private async gitContext(input: TargetSelection, signal?: AbortSignal) {
-    const { space, target } = await this.target(input, signal);
-    const git = (argv: string[], cwd = space.root) => target.expect(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], cwd);
+  private async gitContext(input: CheckoutSelection, signal?: AbortSignal) {
+    const { space, target, cwd } = await this.checkout(input, signal);
+    const git = (argv: string[], directory = cwd) => target.expect(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], directory);
     const root = (await git(["rev-parse", "--show-toplevel"])).trim();
-    if (targetPath(space.os).relative(root, space.root) !== "") throw errors.invalidInput("请选中该 Git 仓库的根目录");
-    return { space, target, git };
+    if (targetPath(space.os).relative(root, cwd) !== "") throw errors.invalidInput("请选中该 Git 仓库的根目录");
+    return { space, target, cwd, git };
   }
 
-  private async reviewedGit(input: TargetSelection, signal?: AbortSignal) {
-    const { target, space } = await this.gitContext(input, signal);
+  private async reviewedGit(input: CheckoutSelection, signal?: AbortSignal) {
+    const { target, space, cwd } = await this.gitContext(input, signal);
     const git = (argv: string[], stdin?: string) =>
-      target.run(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], space.root, 30, stdin);
-    return workbenchGit(git, [space.machineId, space.coreId, space.root]);
+      target.run(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], cwd, 30, stdin);
+    return workbenchGit(git, [space.machineId, space.coreId, cwd]);
   }
 
-  async gitSummary(input: TargetSelection, signal?: AbortSignal) {
-    const { target, space } = await this.target(input, signal);
-    return workbenchGitSummary((argv) => target.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", ...argv], space.root));
+  async gitSummary(input: CheckoutSelection, signal?: AbortSignal) {
+    const { target, cwd } = await this.checkout(input, signal);
+    return workbenchGitSummary((argv) => target.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", ...argv], cwd));
   }
 
-  async gitHistory(input: TargetSelection, request: GitHistoryRequest, signal?: AbortSignal) {
-    const { space, target } = await this.gitContext(input, signal);
-    const git = (args: string[]) => target.run(["git", "-c", "core.fsmonitor=false", ...args], space.root, 15, undefined, gitHistoryEnvironment);
+  async gitHistory(input: CheckoutSelection, request: GitHistoryRequest, signal?: AbortSignal) {
+    const { cwd, target } = await this.gitContext(input, signal);
+    const git = (args: string[]) => target.run(["git", "-c", "core.fsmonitor=false", ...args], cwd, 15, undefined, gitHistoryEnvironment);
     return readGitHistory(git, request, (name) => !protectedKindOf(name));
   }
 
-  async changes(input: TargetSelection, signal?: AbortSignal) {
+  async changes(input: CheckoutSelection, signal?: AbortSignal) {
     return (await this.reviewedGit(input, signal)).status();
   }
 
-  async diff(input: TargetSelection, path: string, revision: string, signal?: AbortSignal) {
+  async diff(input: CheckoutSelection, path: string, revision: string, signal?: AbortSignal) {
     return (await this.reviewedGit(input, signal)).diff(targetRelative(path), revision);
   }
 
-  async commit(input: TargetSelection, paths: string[], message: string, revision: string, signal?: AbortSignal) {
+  async commit(input: CheckoutSelection, paths: string[], message: string, revision: string, signal?: AbortSignal) {
     this.files.assertWritable();
     return (await this.reviewedGit(input, signal)).commit(paths.map(targetRelative), message, revision, signal);
   }

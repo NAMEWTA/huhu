@@ -32,7 +32,7 @@ export interface SessionRecord {
   exitedAt?: string;
   requestId: string;
   launchReceipt?: LaunchReceipt;
-  historyLaunch?: { history: NonNullable<LaunchInput["history"]>; spaceRevision: number; selection: string; cwd: string; codex?: CodexHistoryReceipt; dispatch?: { id: string; configurationId: string } };
+  historyLaunch?: { history: NonNullable<LaunchInput["history"]>; spaceRevision: number; selection: string; cwd: string; checkoutRoot?: string; codex?: CodexHistoryReceipt; dispatch?: { id: string; configurationId: string } };
   controlled?: "codex";
   writableDispatch?: true;
   dispatchOwned?: true;
@@ -562,8 +562,9 @@ export class SessionsService {
   private async prepareLaunch(input: Omit<LaunchInput, "requestId">, newPiId?: string, historyCandidates?: ReadonlyMap<string, string | null>, signal = this.d.signal) {
     const space = this.d.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
     // cmd.exe 把盘符的扩展路径当作 UNC。常规长度的本机路径可用普通盘符形式启动。
-    if (input.checkoutRoot && input.cwd !== undefined && input.cwd !== input.checkoutRoot) throw errors.invalidInput("启动目录与所选工作树不一致");
-    const directory = input.checkoutRoot ? (await verifyLocalCheckout(space.root, input.checkoutRoot, signal)).root : this.launchDirectory(space.root, input.cwd);
+    if (!input.history && input.checkoutRoot && input.cwd !== undefined && input.cwd !== input.checkoutRoot) throw errors.invalidInput("启动目录与所选工作树不一致");
+    const checkout = input.checkoutRoot ? (await verifyLocalCheckout(space.root, input.checkoutRoot, signal)).root : space.root;
+    const directory = this.launchDirectory(checkout, input.cwd);
     const cwd = localDrivePath(directory);
     const approvedDirectory = input.approvedDirectory;
     if (approvedDirectory && !matchesProtectedDirectory(cwd, approvedDirectory)) throw this.approvedDirectoryChanged();
@@ -630,7 +631,7 @@ export class SessionsService {
       }
     }
     if (approvedDirectory && (input.provider !== "shell" || !(env || input.approvedShell) || !argv)) throw errors.invalidInput("批准的工作目录仅用于受保护终端命令");
-    return { space, cwd, argv, env, controlled, nativeSessionId, codexHistory };
+    return { space, cwd, checkoutRoot: localDrivePath(checkout), argv, env, controlled, nativeSessionId, codexHistory };
   }
 
   private currentHistorySource(input: Pick<LaunchInput, "provider" | "history">, cwd: string, candidates?: ReadonlyMap<string, string | null>): boolean {
@@ -787,7 +788,7 @@ export class SessionsService {
       literalIntentHash: intent.literalHash,
       executionHash,
       argvHash: argv && !input.template ? launchHash(argv) : null,
-      checkoutRoot: input.checkoutRoot ? cwd : localDrivePath(space.root),
+      checkoutRoot: prepared.checkoutRoot,
     };
     const history = input.history;
     const nativeSessionId = history
@@ -876,7 +877,7 @@ export class SessionsService {
     this.d.spaces.validateForLaunch(space.id, input.spaceRevision);
     if (history) {
       try {
-        if (localDrivePath(this.launchDirectory(space.root, cwd)) !== cwd || !this.currentHistorySource(input, cwd)) throw errors.invalidInput("原生会话来源已变化");
+        if (localDrivePath(this.launchDirectory(prepared.checkoutRoot, cwd)) !== cwd || !this.currentHistorySource(input, cwd)) throw errors.invalidInput("原生会话来源已变化");
       } catch {
         throw this.confirmNotCreated(current, receipt, "run", "原生会话来源已变化，启动请求尚未发送");
       }
@@ -908,6 +909,7 @@ export class SessionsService {
             spaceRevision: input.spaceRevision,
             selection: input.historySelection ?? "",
             cwd: input.cwd ?? cwd,
+            ...(input.checkoutRoot && { checkoutRoot: input.checkoutRoot }),
             ...(codexHistoryStage && { codex: codexHistoryStage.receipt }),
             ...(input.resumeDispatchId && input.expectedConfigurationId && { dispatch: { id: input.resumeDispatchId, configurationId: input.expectedConfigurationId } }),
           }
@@ -1206,6 +1208,7 @@ export class SessionsService {
       spaceRevision: frozen.spaceRevision,
       provider: session.provider,
       cwd: frozen.cwd,
+      ...(frozen.checkoutRoot && { checkoutRoot: frozen.checkoutRoot }),
       history: frozen.history,
       historySelection: selection,
       ...(frozen.dispatch && { controlled: "codex", resumeDispatchId: frozen.dispatch.id, expectedConfigurationId: frozen.dispatch.configurationId }),

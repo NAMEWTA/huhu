@@ -201,7 +201,7 @@ test("同一启动请求并发和布局冲突取回原回执，保留检出和�
     expect(launch.receipt).toMatchObject({ machineId: "host-box", coreId: "fixture-engine-core", address: "box/t4", spaceId: box.id, checkoutRoot: "/srv/review" });
     expect(launch.receipt.processGeneration).not.toBe(first.receipt.processGeneration);
     expect(sessionPlacement(launch.workspace.layout, input.id)).toBeNull();
-    expect(await workspaces.parked(scope(box))).toContainEqual(launch.terminal);
+    expect(await workspaces.parked(scope(box))).toContainEqual({ ...launch.terminal, cwd: "/srv/review", generation: launch.receipt.processGeneration });
     expect(await workspaces.parked(scope(lab))).toEqual([]);
     expect(fake.terminals.get("box/t4")).toMatchObject({ cwd: "/srv/review", argv: ["/opt/box/codex", "--fixture", "two words"], labels: { "huhu.space": box.id } });
     fake.runGit("host-box", ["worktree", "remove", "../review"]);
@@ -411,7 +411,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const parked = await workspaces.layout(input);
 
     expect(sessionPlacement(parked.layout, first.terminal.id)).toBeNull();
-    expect(await workspaces.parked(input)).toEqual([first.terminal]);
+    expect(await workspaces.parked(input)).toEqual([expect.objectContaining({ ...first.terminal, generation: first.receipt.processGeneration })]);
     const { api, capabilities } = capabilityFixture(vault.files, root);
     registerWorkbenchAgents(api, {} as never, spaces, core, machines, workspaces);
     const agents = await capabilities.get("homecli.sessions.agents")!.handler({ signal: new AbortController().signal } as never, input);
@@ -807,7 +807,12 @@ test("同机独立 clone 与双机同路径的工作树分别归属，打开无�
     expect(fake.terminals.size).toBe(0);
     const cwd = position.worktree.root;
     fake.write("host-box", "box-review/readme.txt", "linked checkout");
-    expect(await workspaces.file({ ...scope(box), checkoutRoot: cwd }, "readme.txt")).toEqual({ kind: "text", text: "linked checkout" });
+    const checkout = { ...scope(box), checkoutRoot: cwd };
+    expect(await workspaces.file(checkout, "readme.txt")).toEqual({ kind: "text", text: "linked checkout" });
+    const { revision } = await workspaces.changes(checkout);
+    await expect(workspaces.diff(checkout, "readme.txt", revision)).resolves.toContain("+linked checkout");
+    await expect(workspaces.commit(scope(box), ["readme.txt"], "linked only", revision)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(workspaces.gitHistory(checkout, { kind: "history", ref: "@head", limit: 10 })).resolves.toMatchObject({ branch: "refs/heads/feat/review" });
     const run = await workspaces.launch({ ...scope(box), checkoutRoot: cwd, baseVersion: 0, provider: "shell", id: requestId(96), target: { kind: "tab" } });
     expect(run.workspace.spaceId).toBe(box.id);
     expect(fake.terminals.get(run.terminal.address)?.cwd).toBe(cwd);
@@ -815,6 +820,7 @@ test("同机独立 clone 与双机同路径的工作树分别归属，打开无�
     expect((await workspaces.worktrees(scope(box))).worktrees).toContainEqual(expect.objectContaining({ root: cwd, branch: null, head: expect.stringMatching(/^[a-f0-9]{40}$/u) }));
     fake.runGit("host-box", ["worktree", "move", "../box-review", "../box-moved"]);
     await expect(workspaces.openWorktree(scope(box), cwd)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(workspaces.changes(checkout)).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect((await workspaces.worktrees(scope(box))).worktrees.map(({ root }) => root)).toEqual(["/srv/app", "/srv/box-moved"]);
   } finally {
     await fixture.close();

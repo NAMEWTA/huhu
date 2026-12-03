@@ -91,6 +91,7 @@ export function WorkbenchAuxiliary({
   onEscape = onClose,
   actions,
   bodyRef,
+  scrollMemory,
   children,
 }: {
   title: string;
@@ -98,9 +99,17 @@ export function WorkbenchAuxiliary({
   onEscape?: (() => void) | undefined;
   actions?: ReactNode;
   bodyRef?: RefObject<HTMLDivElement | null>;
+  scrollMemory?: { key: string; positions: Map<string, number> };
   children: ReactNode;
 }) {
   const panel = useRef<HTMLElement>(null);
+  const internalBody = useRef<HTMLDivElement>(null);
+  const body = bodyRef ?? internalBody;
+  const scrollKey = scrollMemory?.key;
+  const positions = scrollMemory?.positions;
+  useLayoutEffect(() => {
+    if (body.current && scrollKey !== undefined) body.current.scrollTop = positions?.get(scrollKey) ?? 0;
+  }, [body, positions, scrollKey]);
   useLayoutEffect(() => {
     const active = document.activeElement;
     const element = panel.current;
@@ -127,7 +136,13 @@ export function WorkbenchAuxiliary({
         {actions}
         <IconButton icon={X} label={`关闭 ${title}`} onClick={onClose} />
       </header>
-      <div ref={bodyRef} className="homecli-tools-scroll">
+      <div
+        ref={body}
+        className="homecli-tools-scroll"
+        onScroll={(event) => {
+          if (scrollKey !== undefined) positions?.set(scrollKey, event.currentTarget.scrollTop);
+        }}
+      >
         {children}
       </div>
     </aside>

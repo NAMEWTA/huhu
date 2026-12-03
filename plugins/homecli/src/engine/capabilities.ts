@@ -101,7 +101,7 @@ const Ok = z.object({ ok: z.literal(true) });
 export const SessionSelection = z.object({ spaceId: z.string().optional(), spaceRevision: z.int().positive().optional(), generation: z.string().optional(), expectedRevision: z.string().optional() });
 const CoreStatus = z.object({ state: z.string(), version: z.string().nullable(), coreId: z.string().optional(), pid: z.int().positive().optional(), error: z.string().optional() });
 const HistoryProvider = z.enum(agentIds);
-export const HistoryScope = z.object({ spaceId: z.string(), allSpaces: z.boolean().default(false) });
+export const HistoryScope = z.object({ spaceId: z.string(), allSpaces: z.boolean().default(false), checkoutRoot: z.string().min(1).max(4096).optional() });
 export const HistoryReference = HistoryScope.extend({
   provider: HistoryProvider,
   nativeSessionId: z.string(),
@@ -478,7 +478,7 @@ export const mainAgentDescriptors = {
     title: "定位历史会话",
     description: "查看已核实的会话及其原分栏。",
     input: HistoryReference,
-    output: z.object({ spaceId: z.string(), sessionId: z.string(), terminalId: z.string(), tab: z.string(), leaf: z.string() }),
+    output: z.object({ spaceId: z.string(), sessionId: z.string(), terminalId: z.string(), generation: z.string(), tab: z.string(), leaf: z.string() }),
   }),
   reviewDiff: defineCapabilityDescriptor({
     ...publicAgentTool,
@@ -488,7 +488,7 @@ export const mainAgentDescriptors = {
     title: "读取变更审查快照",
     description: "查看工作台最近读取的 Git 变更。",
     timeoutMs: 60_000,
-    input: z.object({ spaceId: z.string(), spaceRevision: z.int().positive().optional() }),
+    input: z.object({ spaceId: z.string(), spaceRevision: z.int().positive().optional(), checkoutRoot: z.string().min(1).max(4096).optional() }),
     output: z.object({ isRepo: z.boolean(), hasHead: z.boolean(), truncated: z.boolean(), files: z.array(ReviewFile), observedAt: z.string().optional(), diffRevision: z.string().optional() }),
   }),
   reviewComments: defineCapabilityDescriptor({
