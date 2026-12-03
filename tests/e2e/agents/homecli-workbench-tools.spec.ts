@@ -137,12 +137,9 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await file.getByRole("treeitem", { name: "same.md", exact: true }).press("Enter");
     await expect(file.getByRole("region", { name: "所选文件" })).toContainText("右栏未提交");
     await page.getByRole("button", { name: "转到工作区或 Agent（Ctrl+K）" }).click();
-    const search = page.getByRole("searchbox", { name: "搜索工作区或 Agent" });
-    await search.fill("hc05-main-shell");
-    await page
-      .getByRole("dialog", { name: "转到工作区或 Agent" })
-      .getByRole("button", { name: /hc05-main-shell/ })
-      .click();
+    const search = page.getByRole("dialog", { name: "转到工作区或 Agent" });
+    await search.getByRole("searchbox", { name: "搜索工作区或 Agent" }).fill(left.receipt.address);
+    await search.getByRole("button").filter({ hasText: left.receipt.address }).click();
     await expect(pane(left.sessionId)).toHaveAttribute("data-active", "true");
     await expect(file.getByRole("region", { name: "所选文件" })).toContainText("左栏未提交");
     await focus(right);
@@ -206,12 +203,13 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
   const config = mkdtempSync(path.join(tmpdir(), "huhu-hc05-history-"));
   const command = path.join(config, "pi-fixture");
   const historyId = "hc05-linked-history";
+  const historyTitle = "右侧工作树原始会话";
   let review = "";
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
   try {
     writeFileSync(command, "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; *) echo 'hc05 Pi ready'; cat;; esac\n", { mode: 0o755 });
-    fixture = await openApp({ PI_CODING_AGENT_DIR: config, PI_CODING_AGENT_SESSION_DIR: config }, (root) => {
+    fixture = await openApp({}, (root) => {
       review = root + "-history";
       git(root, "init", "-b", "main", "--template=");
       git(root, "commit", "--allow-empty", "-m", "共同提交");
@@ -220,13 +218,22 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
       const timestamp = "2026-12-01T10:00:00.000Z";
       const rows = [
         { type: "session", version: 3, id: historyId, timestamp, cwd: path.join(review, "src") },
-        { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: "右侧工作树原始会话" } },
+        { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: [{ type: "text", text: historyTitle }] } },
       ];
       writeFileSync(path.join(config, historyId + ".jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
     });
     const { page, vault } = fixture;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
-    await desktopCall(page, "homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: null, agents: { pi: { command } } });
+    await desktopCall(page, "homecli.runtime.settings.update", {
+      expectedRevision: 0,
+      defaultAgent: null,
+      agents: {
+        pi: { command, env: { PI_CODING_AGENT_DIR: config, PI_CODING_AGENT_SESSION_DIR: config } },
+        claude: { enabled: false },
+        codex: { enabled: false },
+        agy: { enabled: false },
+      },
+    });
     const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
     const space = spaces.find(({ root }) => root === vault)!;
     const basis = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: space.id });
@@ -243,9 +250,23 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator('[data-session-id="' + id + '"]'));
     await expect(pane(shell.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     await pane(shell.sessionId).locator(".xterm-helper-textarea").focus();
-    await page.getByRole("button", { name: "历史", exact: true }).click();
+    const [reply] = await Promise.all([
+      page.waitForResponse((response) => {
+        const request = response.request();
+        if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/v1/call") return false;
+        const call = request.postDataJSON();
+        return call?.capability === "homecli.history.local.list" && call.input?.spaceId === space.id;
+      }),
+      page.getByRole("button", { name: "历史", exact: true }).click(),
+    ]);
+    expect(reply.request().postDataJSON().input.checkoutRoot).toBe(review);
+    expect(await reply.json()).toMatchObject({
+      ok: true,
+      data: { entries: [expect.objectContaining({ nativeSessionId: historyId, title: historyTitle, cwd: path.join(review, "src"), canResume: true })] },
+    });
     const history = page.getByRole("complementary", { name: "会话历史", exact: true });
-    await history.getByTestId("history-item").filter({ hasText: "右侧工作树原始会话" }).getByTestId("history-view").click();
+    const historyEntry = history.getByRole("button", { name: `查看记录 ${historyTitle}`, exact: true });
+    await historyEntry.click();
     await history.getByTestId("history-resume").click();
     await page.getByTestId("history-launch").getByRole("button", { name: "恢复会话" }).click();
     const sessions = () => desktopCall<{ id: string; nativeSessionId?: string; cwd: string }[]>(page, "homecli.sessions.list");
@@ -253,7 +274,9 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === historyId)!;
     expect(restored.id).not.toBe(shell.sessionId);
     await expect(pane(restored.id).locator(".xterm-rows")).toContainText("hc05 Pi ready");
-    await history.getByTestId("history-item").filter({ hasText: "右侧工作树原始会话" }).getByTestId("history-view").click();
+    await page.getByTestId("homecli-workspace-tabstrip").getByRole("tab").first().click();
+    await expect(pane(shell.sessionId)).toHaveAttribute("data-active", "true");
+    await historyEntry.click();
     await history.getByTestId("history-locate").click();
     await expect(history).toBeHidden();
     await expect(pane(restored.id)).toHaveAttribute("data-active", "true");

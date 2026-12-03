@@ -138,6 +138,14 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
     { id: "one", spaceId: space.id, name: "左终端", cwd: main, provider: "shell", terminalId: "t1", state: "running" },
     { id: "two", spaceId: space.id, name: "右终端", cwd: review, provider: "shell", terminalId: "t2", state: "running" },
   ]);
+  fake.data.set("homecli.sessions.live", {
+    coreId: "fixture-core",
+    spaces: [],
+    agents: [
+      { id: "agent-one", sessionId: "one", parentId: null, spaceId: space.id, title: "左栏终端的实时标题", address: "t1", cwd: main, provider: "shell", activity: "running" },
+      { id: "agent-two", sessionId: "two", parentId: null, spaceId: space.id, title: "右栏终端的实时标题", address: "t2", cwd: review, provider: "shell", activity: "running" },
+    ],
+  });
   fake.data.set("homecli.workspaces.local.gitSummary", { branch: "main" });
   fake.data.set("homecli.workspaces.local.worktree.list", {
     worktrees: [
@@ -187,7 +195,13 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   await click(row("src/")!);
   await vi.waitFor(() => expect(row("src/main.md")).toBeTruthy());
   await focus("right");
-  await focus("left");
+  await click(button("转到工作区或 Agent（Ctrl+K）"));
+  await fill(dialog().querySelector<HTMLInputElement>('input[type="search"]')!, "t1");
+  const hit = dialog().querySelector<HTMLButtonElement>("button[data-agent-command-active]")!;
+  expect(hit.textContent).toContain("左栏终端的实时标题");
+  expect(hit.textContent).toContain("t1");
+  await click(hit);
+  expect(pane("left").dataset.active).toBe("true");
   await vi.waitFor(() => expect(row("src/main.md")).toBeTruthy());
 
   await click(button("Changes"));

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,6 +14,65 @@ import { boot, type RunningEngine } from "../src/boot.js";
 import { WORKSPACE_DOCUMENT, emptyLayout, leaves, placeSession, splitPane, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 
 const coreBinary = process.env["HUHU_AGENT_LAUNCH_TEST_BIN"];
+
+test.skipIf(process.platform === "win32")("桌面历史使用关联工作树的 Pi 资料，主树没有该条记录", async () => {
+  const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-pi-")));
+  const vault = path.join(fixture, "vault");
+  const checkout = path.join(fixture, "review");
+  const cwd = path.join(checkout, "src");
+  const profile = path.join(fixture, "pi");
+  const nativeSessionId = "hc05-linked-history";
+  const title = "右侧工作树原始会话";
+  const command = path.join(profile, "pi-fixture");
+  const git = (...args: string[]) => execFileSync("git", ["-C", vault, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" });
+  const listen = vi.spyOn(kernel, "startEngineServer").mockResolvedValue({ port: 0, close: async () => {} } as kernel.RunningServer);
+  const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue("absent");
+  let engine: RunningEngine | undefined;
+  const data = async (capability: string, input: unknown) => {
+    const reply = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    assert(reply.ok, JSON.stringify(reply));
+    return reply.data;
+  };
+  try {
+    mkdirSync(vault);
+    mkdirSync(profile);
+    git("init", "-b", "main", "--template=");
+    git("commit", "--allow-empty", "-m", "共同提交");
+    git("worktree", "add", "-b", "review", checkout);
+    mkdirSync(cwd);
+    writeFileSync(command, "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; esac\n", { mode: 0o755 });
+    const timestamp = "2026-12-01T10:00:00.000Z";
+    const rows = [
+      { type: "session", version: 3, id: nativeSessionId, timestamp, cwd },
+      { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: title } },
+    ];
+    writeFileSync(path.join(profile, nativeSessionId + ".jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
+    for (const key of ["ANTIGRAVITY_CLI_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_SESSION_DIR"]) vi.stubEnv(key, path.join(fixture, "empty-profile"));
+    engine = await boot({ vaultPath: vault, create: true });
+    await data("homecli.runtime.settings.update", {
+      expectedRevision: 0,
+      defaultAgent: null,
+      agents: {
+        pi: { command, env: { PI_CODING_AGENT_SESSION_DIR: profile } },
+        claude: { enabled: false },
+        codex: { enabled: false },
+        agy: { enabled: false },
+      },
+    });
+    const [space] = (await data("homecli.workspaces.local.list", {})) as { id: string; root: string }[];
+    expect(space?.root).toBe(vault);
+    const selection = { spaceId: space!.id, allSpaces: false, query: "", filter: "all", offset: 0, limit: 50 };
+    const linked = await data("homecli.history.local.list", { ...selection, checkoutRoot: checkout });
+    expect(linked).toMatchObject({ entries: [{ nativeSessionId, cwd, title, canResume: true }], total: 1 });
+    expect(await data("homecli.history.local.list", { ...selection, provider: "pi" })).toMatchObject({ entries: [], total: 0 });
+  } finally {
+    await engine?.shutdown();
+    vi.unstubAllEnvs();
+    peek.mockRestore();
+    listen.mockRestore();
+    rmSync(fixture, { recursive: true, force: true });
+  }
+});
 
 test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目标 Core", async () => {
   const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-backup-")));
