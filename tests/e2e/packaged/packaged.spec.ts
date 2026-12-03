@@ -340,10 +340,16 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     await page.getByRole("button", { name: "创建", exact: true }).click();
     const runNow = page.getByRole("button", { name: "立即运行", exact: true });
     await expect(runNow).toBeEnabled();
-    const listed = await call("automations.list");
-    expect(listed.ok).toBe(true);
-    const rules = listed.data as { id: string; title: string; version: string }[];
-    const rule = rules.find(({ title }) => title === "打包后的规则");
+    // 表单关闭与规则文件落盘、列表重读不是同一时刻：按列表实际读回为准。
+    let rule: { id: string; version: string; data: { title: string } } | undefined;
+    await expect
+      .poll(async () => {
+        const listed = await call("automations.list");
+        expect(listed.ok).toBe(true);
+        rule = (listed.data as { id: string; version: string; data: { title: string } }[]).find(({ data }) => data.title === "打包后的规则");
+        return rule !== undefined;
+      })
+      .toBe(true);
     if (!rule) throw new Error("未找到已创建的扫描规则");
     expect(await call("automations.preview", { id: rule.id, expectedVersion: rule.version })).toMatchObject({
       ok: true,

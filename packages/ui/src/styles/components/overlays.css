@@ -308,8 +308,17 @@ dialog.hu-modal[data-closing] {
   overflow: hidden;
   background: var(--bg);
 }
+/* 已访问但未显示的面板保留样式与布局缓存，再次显示时不必重算整棵子树；面板本身也不绘制。 */
 .hu-crossfade-pane[hidden] {
-  display: none;
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  content-visibility: hidden;
+}
+@supports not (content-visibility: hidden) {
+  .hu-crossfade-pane[hidden] {
+    display: none;
+  }
 }
 .hu-crossfade-pane[data-layer="leaving"] {
   position: absolute;

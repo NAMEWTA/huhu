@@ -1259,15 +1259,17 @@ esac
     await agent();
     await page.getByTestId("homecli-space-item").filter({ hasText: homeSpace!.name }).click();
     await openAgentHistory(page);
-    const history = page.getByTestId("history-item").filter({ hasText: "W8 原历史" });
-    await history.getByTestId("history-resume").click();
+    // 恢复按钮在所选记录的预览区（history-transcript），不在列表行内。
+    await page.getByTestId("history-item").filter({ hasText: "W8 原历史" }).getByTestId("history-view").click();
+    await page.getByTestId("history-transcript").getByTestId("history-resume").click();
     await page.getByTestId("history-launch").getByRole("button", { name: "恢复会话" }).click();
     await expect.poll(() => sessions(homeSpace!.id)).toContainEqual(expect.objectContaining({ nativeSessionId: "fixture-w8-pi-history", state: "running" }));
     await expect.poll(() => readFile(piLaunch, "utf8").catch(() => "")).toBe(`${vault}\n${source}\n`);
     expect(await readFile(source, "utf8")).toBe(original);
     const next = await call<TaskDto>("tasks.agent.create", { title: "W8 已关闭目标", body: "只用原会话", execution: { spaceId: homeSpace!.id, target: { mode: "existing", sessionId: session.id } } });
-    await call("tasks.dispatch", { taskId: next.id, dispatchId: randomUUID(), expectedVersion: next.version, inputRevision: next.inputRevision, inputHash: next.inputHash });
-    await expect.poll(() => listDispatches(call, next.id)).toMatchObject([{ state: "blocked", reason: "target_unavailable" }]);
+    // 派发准入在受理前核对目标会话：已结束的原会话直接拒绝，不生成派遣记录。
+    await expect(call("tasks.dispatch", { taskId: next.id, dispatchId: randomUUID(), expectedVersion: next.version, inputRevision: next.inputRevision, inputHash: next.inputHash })).rejects.toThrow("所选会话已结束");
+    expect(await listDispatches(call, next.id)).toEqual([]);
     await expect.poll(comments).toHaveLength(1);
     const core = await call<{ version: string }>("homecli.runtime.coreStatus");
     const codexVersion = execFileSync(provider!, ["--version"], { env, encoding: "utf8" }).trim();
@@ -1343,6 +1345,9 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     expect(await call<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id })).toEqual(original);
     const restoredPage = target.page;
     const read = caller(restoredPage);
+    // 恢复数据包本身不启动 Core；打开 homecli 时按 #19 的首屏准备核对宿主 HC，不属于隐式启动会话。
+    expect(await read("homecli.runtime.coreStatus")).toMatchObject({ state: "idle" });
+    await expect(lstat(candidateCoreEndpoint(target.env))).rejects.toMatchObject({ code: "ENOENT" });
     await restoredPage.getByRole("button", { name: "homecli", exact: true }).first().click();
     await restoredPage
       .getByTestId("homecli-space-item")
@@ -1361,8 +1366,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     expect(await read("homecli.workspaces.local.list")).toContainEqual(expect.objectContaining({ id: outside.id, root: "", binding: { status: "needs-binding", reason: "external" } }));
     await expect(restoredPage.getByText("请在此 Vault 中重新选择外部工作目录。", { exact: false })).toBeVisible();
     await expect(restoredPage.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true })).toBeDisabled();
-    expect(await read("homecli.runtime.coreStatus")).toMatchObject({ state: "idle" });
-    await expect(lstat(candidateCoreEndpoint(target.env))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await read("homecli.sessions.list", { spaceId: space.id })).toEqual([]);
     await expect(lstat(path.join(targetDir, ".huhu/runtime", machineId(), "herdr"))).rejects.toMatchObject({ code: "ENOENT" });
     await testInfo.attach("workspace-package-restore", { contentType: "application/json", body: JSON.stringify({ exported, original: { version: original.version, panes: before.length }, restored }) });
   }, [

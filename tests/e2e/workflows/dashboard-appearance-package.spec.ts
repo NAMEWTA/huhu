@@ -201,9 +201,31 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
     expect(existsSync(layoutFile)).toBe(false);
 
     // 鼠标在手柄上直接拖动：释放前真实顺序不变，释放后落到目标位。
+    // 单列放大后，首页滚动区（约 377px）矮于「我的任务」顶边到笔记手柄的距离。拖动段临时加高窗口（宽度不变，仍为单列），
+    // 再让目标卡片顶边落在滚动区顶部稍下方，起点手柄和落点同在视口内，真实指针事件才能送达；拖动后恢复原高度。
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(800, 1200));
+    await expect.poll(() => page.evaluate(() => window.innerHeight)).toBeGreaterThan(780);
+    await expect(board.locator(".hu-dashboard-canvas")).toHaveAttribute("data-dashboard-narrow", "true");
     const box = async (id: string) => (await board.locator(`[data-instance-id="${id}"]`).boundingBox())!;
-    const grip = (await handle("default-notes").boundingBox())!;
-    const target = await box("default-tasks");
+    // 拖到滚动区上缘会触发自动滚动，因此每次拖动前重新定位并量取起点与落点。
+    const placeDrag = async () => {
+      await board.locator('[data-instance-id="default-tasks"]').evaluate((element) => {
+        element.scrollIntoView({ block: "start", behavior: "instant" });
+        for (let node = element.parentElement; node; node = node.parentElement) {
+          if (node.scrollHeight > node.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(node).overflowY)) {
+            node.scrollTo({ top: node.scrollTop - 24, behavior: "instant" });
+            break;
+          }
+        }
+      });
+      const grip = (await handle("default-notes").boundingBox())!;
+      const target = await box("default-tasks");
+      const viewportHeight = await page.evaluate(() => window.innerHeight);
+      expect(target.y).toBeGreaterThan(0);
+      expect(grip.y + grip.height).toBeLessThan(viewportHeight);
+      return { grip, target };
+    };
+    let { grip, target } = await placeDrag();
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
     await page.mouse.move(grip.x + grip.width / 2, grip.y - 20, { steps: 4 });
@@ -216,12 +238,15 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
     await page.mouse.up();
     expect(await domOrder()).toEqual(initial);
 
+    ({ grip, target } = await placeDrag());
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
     await page.mouse.move(grip.x + grip.width / 2, grip.y - 20, { steps: 4 });
     await page.mouse.move(grip.x + grip.width / 2, target.y - 4, { steps: 8 });
     await page.mouse.up();
     await expect.poll(domOrder).toEqual(["default-metrics", "default-notes", "default-tasks", "default-focus"]);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(800, 900));
+    await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(600);
 
     // 触屏：长按手柄 280ms 才拾起；提前滑动取消并交还滚动；pointercancel 回位。
     const cdp = await page.context().newCDPSession(page);
