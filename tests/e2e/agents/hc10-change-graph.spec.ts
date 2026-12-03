@@ -51,11 +51,12 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
     await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
     const changes = page.getByRole("complementary", { name: "工作区变更" });
-    const pending = node(changes.getByRole("tree", { name: "变更文件" }), "pending.md");
+    const pending = node(changes.getByRole("tree", { name: "未提交变更" }), "pending.md");
     await pending.click();
     const before = fingerprint(vault);
     await changes.getByRole("button", { name: "打开图谱" }).click();
-    const graph = page.getByTestId("commit-graph");
+    const graph = page.getByRole("region", { name: "Git 提交图谱" });
+    await expect(changes).toBeHidden();
     await expect(graph.getByRole("columnheader")).toHaveText(["分支 / 标签", "图谱", "提交说明", "作者", "日期"]);
     await expect(row(graph, source.head).locator("[data-graph-node]")).toHaveAttribute("data-graph-node", "head");
     await expect(row(graph, source.side)).toContainText("review-v1");
@@ -81,9 +82,9 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     await expect(pending).toHaveAttribute("aria-selected", "true");
     expect(fingerprint(vault)).toEqual(before);
 
-    await changes.getByLabel("提交说明").fill("确认后提交");
     await changes.getByRole("button", { name: "提交…", exact: true }).click();
     const confirm = page.getByRole("dialog", { name: "确认提交文件" });
+    await confirm.getByLabel("提交说明").fill("确认后提交");
     await expect(confirm.getByRole("checkbox", { name: /pending\.md/ })).toBeChecked();
     await confirm.getByRole("button", { name: "提交所选 1 个文件" }).click();
     await expect(changes.getByRole("status").filter({ hasText: "已提交" })).toBeVisible();
@@ -128,11 +129,14 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
       await pull.click();
       const incomingFile = preview.getByRole("treeitem", { name: "incoming.md", exact: true });
       await incomingFile.click();
-      await expect(preview.getByRole("region", { name: "差异 incoming.md" })).toContainText("远端真实版本");
+      const incomingDiff = preview.getByRole("region", { name: "差异 incoming.md" });
+      await expect(incomingDiff).toContainText("远端真实版本");
+      await incomingDiff.getByRole("tab", { name: "并排", exact: true }).click();
       const before = fingerprint(vault);
       const remoteBefore = git(remote, "show-ref");
       await page.getByRole("button", { name: "打开图谱" }).click();
-      const graph = page.getByTestId("commit-graph");
+      const graph = page.getByRole("region", { name: "Git 提交图谱" });
+      await expect(preview).toBeHidden();
       await expect(row(graph, incoming)).toBeVisible();
       await graph.getByLabel("范围").selectOption("@head");
       await expect(row(graph, source.head)).toBeVisible();
@@ -143,6 +147,7 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
       await graph.getByRole("button", { name: "返回同步对比" }).click();
       await expect(pull).toHaveAttribute("aria-selected", "true");
       await expect(incomingFile).toHaveAttribute("aria-selected", "true");
+      await expect(incomingDiff.getByRole("tab", { name: "并排", exact: true })).toHaveAttribute("aria-selected", "true");
       expect(fingerprint(vault)).toEqual(before);
       expect(git(remote, "show-ref")).toBe(remoteBefore);
 

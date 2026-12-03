@@ -1,11 +1,12 @@
-import { Button, ChangeFileTree, CommitGraph, Dialog, Field, ReviewPatch, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
+import { Button, ChangeFileTree, CommitGraph, Dialog, Field, ReviewDiff, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useId, useMemo } from "react";
+import { GitBranch } from "lucide-react";
 import type { Space } from "../shared/space.js";
 
 type Status = { files: { path: string; state: string }[]; revision: string; branch: string };
 type GitScope = { spaceId: string; spaceRevision: number; checkoutRoot?: string | undefined };
-type Confirmation = { scope: GitScope; root: string; status: Status; message: string; paths: string[] };
+type Confirmation = { scope: GitScope; root: string; status: Status; paths: string[] };
 export type WorkspaceChangeBrowsing = {
   selected?: string | undefined;
   graph?: CommitGraphSelection | undefined;
@@ -16,6 +17,30 @@ export type WorkspaceChangeBrowsing = {
   error?: string | undefined;
 };
 
+export function WorkspaceChangeGraph({
+  space,
+  remote,
+  checkoutRoot,
+  selection,
+  onSelectionChange,
+  onClose,
+}: {
+  space: Space;
+  remote: boolean;
+  checkoutRoot: string | undefined;
+  selection: CommitGraphSelection | undefined;
+  onSelectionChange(selection: CommitGraphSelection): void;
+  onClose(): void;
+}) {
+  const engine = useEngine();
+  const { id: spaceId, revision: spaceRevision } = space;
+  const load = useCallback<LoadGitHistory>(
+    (request, signal) => engine.call(remote ? "homecli.workspaces.gitHistory" : "homecli.workspaces.local.gitHistory", { spaceId, spaceRevision, checkoutRoot, request }, { signal }),
+    [engine, remote, spaceId, spaceRevision, checkoutRoot],
+  );
+  return <CommitGraph key={engine.connectionGeneration} root={checkoutRoot ?? space.root} source="工作区变更" returnLabel="返回工作区变更" load={load} selection={selection} onSelectionChange={onSelectionChange} onClose={onClose} />;
+}
+
 export function WorkbenchChanges({
   space,
   remote,
@@ -23,6 +48,7 @@ export function WorkbenchChanges({
   checkoutRoot,
   browsing,
   remember,
+  onOpenGraph,
 }: {
   space: Space;
   remote: boolean;
@@ -30,6 +56,7 @@ export function WorkbenchChanges({
   checkoutRoot?: string | undefined;
   browsing?: WorkspaceChangeBrowsing | undefined;
   remember(patch: WorkspaceChangeBrowsing): void;
+  onOpenGraph(trigger: HTMLButtonElement): void;
 }) {
   const engine = useEngine();
   const qc = useQueryClient();
@@ -37,15 +64,10 @@ export function WorkbenchChanges({
   const { id: spaceId, revision: spaceRevision } = space;
   const scope = { spaceId, spaceRevision, checkoutRoot };
   const root = checkoutRoot ?? space.root;
-  const [graphOpen, setGraphOpen] = useState(false);
-  const loadGraph = useCallback<LoadGitHistory>(
-    (request, signal) => engine.call(remote ? "homecli.workspaces.gitHistory" : "homecli.workspaces.local.gitHistory", { spaceId, spaceRevision, checkoutRoot, request }, { signal }),
-    [engine, remote, spaceId, spaceRevision, checkoutRoot],
-  );
   const keys = remote ? (["homecli.workspaces.changes", "homecli.workspaces.diff", "homecli.workspaces.commit"] as const) : (["homecli.workspaces.local.changes", "homecli.workspaces.local.diff", "homecli.workspaces.local.commit"] as const);
   const changes = useCapability<Status>(keys[0], scope);
   const files = useMemo(() => changes.data?.files.map(({ path, state }) => ({ id: path, path, status: state })) ?? [], [changes.data]);
-  const { selected, message = "", confirm, receipt, graph, busy = false, error } = browsing ?? {};
+  const { selected, message = "", confirm, receipt, busy = false, error } = browsing ?? {};
   const file = changes.data?.files.find(({ path }) => path === selected);
   const diff = useCapability<string>(keys[1], { ...scope, path: selected, revision: changes.data?.revision }, { enabled: !!file });
 
@@ -53,7 +75,7 @@ export function WorkbenchChanges({
     if (busy) return;
     remember({ busy: true, error: undefined });
     try {
-      const result = await engine.call<{ commit: string }>(keys[2], { ...checked.scope, paths: checked.paths, message: checked.message, revision: checked.status.revision }, { write: true });
+      const result = await engine.call<{ commit: string }>(keys[2], { ...checked.scope, paths: checked.paths, message: message.trim(), revision: checked.status.revision }, { write: true });
       remember({ confirm: undefined, message: "", receipt: result.commit.slice(0, 10) });
       await changes.refetch();
       void qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && (queryKey[1] === "homecli.workspaces.gitSummary" || queryKey[1] === "homecli.workspaces.local.gitSummary") });
@@ -66,46 +88,57 @@ export function WorkbenchChanges({
 
   return (
     <div className="homecli-tools-panel-section">
-      <div className="homecli-tools-section-head">
-        <small>{changes.data?.branch || "Git"}</small>
+      <div className="homecli-tools-scope">
+        <strong>工作区变更</strong>
         <code title={root}>{root}</code>
-        <Button onClick={() => setGraphOpen(true)}>打开图谱</Button>
-        <Button disabled={changes.isFetching} onClick={() => void changes.refetch()}>
-          刷新
-        </Button>
       </div>
       {changes.isError ? <p role="alert">{changes.error.message}</p> : null}
       {changes.isFetching && !changes.data ? <p role="status">正在读取变更…</p> : null}
       {receipt ? <p role="status">已提交 {receipt}</p> : null}
-      {changes.data ? <ChangeFileTree files={files} selected={selected} onSelect={(path) => remember({ selected: path })} empty="没有未提交的变更。" /> : null}
-      {file ? diff.isError ? <p role="alert">{diff.error.message}</p> : diff.data === undefined ? <p role="status">正在读取差异…</p> : <ReviewPatch label={`差异 ${file.path}`} patch={diff.data} /> : null}
-      {writable && changes.data ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!changes.data?.files.length || !message.trim()) return;
-            remember({ error: undefined, confirm: { scope, root, status: changes.data, message: message.trim(), paths: changes.data.files.map(({ path }) => path) } });
-          }}
-        >
-          <Field label="提交说明" htmlFor={messageId}>
-            <input id={messageId} name="message" value={message} onChange={(event) => remember({ message: event.target.value })} maxLength={2048} required />
-          </Field>
-          <Button type="submit" disabled={!message.trim() || !changes.data.files.length || changes.isFetching}>
-            提交…
-          </Button>
-        </form>
+      {changes.data ? (
+        <div className="homecli-change-branch">
+          <GitBranch size={15} aria-hidden />
+          <strong>{changes.data.branch || "分离 HEAD"}</strong>
+        </div>
       ) : null}
-      {graphOpen ? (
-        <CommitGraph
-          key={engine.connectionGeneration}
-          root={root}
-          source="工作区变更"
-          returnLabel="返回工作区变更"
-          load={loadGraph}
-          selection={graph}
-          onSelectionChange={(selection) => remember({ graph: selection })}
-          onClose={() => setGraphOpen(false)}
-        />
+      <ChangeFileTree
+        title="未提交变更"
+        files={files}
+        selected={selected}
+        onSelect={(path) => remember({ selected: path })}
+        empty={changes.data ? "工作树干净，没有未提交的变更。" : null}
+        actions={
+          <Button icon={GitBranch} onClick={(event) => onOpenGraph(event.currentTarget)}>
+            打开图谱
+          </Button>
+        }
+      />
+      {file ? (
+        diff.isError ? (
+          <p role="alert">{diff.error.message}</p>
+        ) : diff.data === undefined ? (
+          <p role="status">正在读取差异…</p>
+        ) : (
+          <ReviewDiff path={file.path} gitPatch={diff.data} comparison={{ labels: ["HEAD", "工作树"] }} mode="unified" />
+        )
+      ) : null}
+      {changes.data ? (
+        <div className="homecli-change-actions">
+          {writable && changes.data.files.length > 0 ? (
+            <Button
+              disabled={changes.isFetching || busy}
+              onClick={() => {
+                if (!changes.data) return;
+                remember({ error: undefined, confirm: { scope, root, status: changes.data, paths: changes.data.files.map(({ path }) => path) } });
+              }}
+            >
+              提交…
+            </Button>
+          ) : null}
+          <Button variant="ghost" disabled={changes.isFetching} onClick={() => void changes.refetch()}>
+            刷新
+          </Button>
+        </div>
       ) : null}
       {confirm && writable ? (
         <Dialog
@@ -120,7 +153,7 @@ export function WorkbenchChanges({
               <Button disabled={busy} onClick={() => remember({ confirm: undefined })}>
                 取消
               </Button>
-              <Button variant="primary" disabled={busy || !confirm.paths.length} onClick={() => void commit(confirm)}>
+              <Button variant="primary" disabled={busy || !confirm.paths.length || !message.trim()} onClick={() => void commit(confirm)}>
                 提交所选 {confirm.paths.length} 个文件
               </Button>
             </>
@@ -147,8 +180,8 @@ export function WorkbenchChanges({
               </li>
             ))}
           </ul>
-          <Field label="提交说明">
-            <pre className="homecli-commit-message">{confirm.message}</pre>
+          <Field label="提交说明" htmlFor={messageId}>
+            <input id={messageId} name="message" value={message} disabled={busy} onChange={(event) => remember({ message: event.target.value })} maxLength={2048} required />
           </Field>
         </Dialog>
       ) : null}

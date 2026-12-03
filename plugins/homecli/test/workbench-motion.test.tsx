@@ -199,6 +199,19 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
       if (request.kind === "commit") return { kind: "commit", commit: request.id === parent.id ? parent : head, changes: [{ path: "source.md", oldPath: null, status: "A" }], truncated: false };
       return { kind: "file", before: { kind: "absent" }, after: { kind: "text", text: "图谱中的版本" } };
     }
+    if (name === "homecli.workspaces.review.diff") {
+      const { checkoutRoot } = value as { checkoutRoot?: string };
+      const text = checkoutRoot === review ? "右栏审查内容" : "左栏审查内容";
+      return {
+        isRepo: true,
+        hasHead: true,
+        files: [
+          { path: "aaa.md", status: "added", hunks: [], additions: 0, deletions: 0 },
+          { path: "src/same.md", status: "modified", hunks: [{ header: "@@", lines: [{ kind: "add", newLine: 1, text }] }], additions: 1, deletions: 0 },
+        ],
+      };
+    }
+    if (name === "homecli.workspaces.review.comments") return [];
     if (name === "homecli.workspaces.local.commit") return { commit: "abc123" };
     if (name !== "homecli.workspaces.local.files.list") return {};
     const input = value as { checkoutRoot?: string; directory: string };
@@ -237,16 +250,20 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   await vi.waitFor(() => expect(row("src/main.md")).toBeTruthy());
 
   await click(button("Changes"));
-  const draft = () => outer.querySelector<HTMLInputElement>('input[name="message"]')!;
+  const draft = () => dialog().querySelector<HTMLInputElement>('input[name="message"]')!;
+  await click(button("提交…"));
   await fill(draft(), "左栏草稿");
+  await click(button("取消"));
   await focus("right");
+  await click(button("提交…"));
   expect(draft().value).toBe("");
   await fill(draft(), "右栏草稿");
   await focus("left");
+  await click(button("提交…"));
   expect(draft().value).toBe("左栏草稿");
+  await click(button("取消"));
   await focus("right");
   expect(draft().value).toBe("右栏草稿");
-  await click(button("提交…"));
   expect(dialog().textContent).toContain(review);
   await focus("left");
   expect(dialog()).toBeNull();
@@ -256,16 +273,48 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
     ["homecli.workspaces.local.commit", { spaceId: space.id, spaceRevision: space.revision, checkoutRoot: review, paths: ["same.md"], message: "右栏草稿", revision: "status" }, { write: true }],
   ]);
 
+  const graph = () => outer.querySelector<HTMLElement>('[data-testid="commit-graph"]')!;
+  const changes = () => outer.querySelector<HTMLElement>('aside[aria-label="工作区变更"]')!;
+  const terminal = pane("right").querySelector('[data-testid="homecli-pty"]');
   await click(button("打开图谱"));
+  expect(graph().tagName).toBe("SECTION");
+  expect(graph().closest(".homecli-graph-main")).toBeTruthy();
+  expect(changes().hidden).toBe(true);
+  expect(pane("right").querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+  await vi.waitFor(() => expect(graph().querySelector('[aria-label="差异 source.md"]')?.textContent).toContain("图谱中的版本"));
   await vi.waitFor(() => expect(button("右侧前一提交")).toBeDefined());
   await click(button("右侧前一提交"));
-  await vi.waitFor(() => expect(dialog().querySelector('[aria-label="差异 source.md"]')?.textContent).toContain("图谱中的版本"));
+  await vi.waitFor(() => expect(graph().querySelector('[aria-label="差异 source.md"]')?.textContent).toContain("图谱中的版本"));
   await click(button("返回工作区变更"));
+  expect(changes().hidden).toBe(false);
+  expect(pane("right").dataset.active).toBe("true");
+  expect(pane("right").querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
   await focus("left");
   await focus("right");
   await click(button("打开图谱"));
   await vi.waitFor(() => expect(button("右侧前一提交")?.getAttribute("aria-pressed")).toBe("true"));
   await click(button("返回工作区变更"));
+  const reviewPanel = () => outer.querySelector('[data-testid="review-panel"]');
+  for (const [leaf, checkoutRoot, text] of [
+    ["left", undefined, "左栏审查内容"],
+    ["right", review, "右栏审查内容"],
+  ] as const) {
+    await focus(leaf);
+    const menu = pane(leaf).querySelector<HTMLButtonElement>('[data-testid="workspace-pane-menu"]')!;
+    async function toggleReview() {
+      await click(menu);
+      const toggle = document.querySelector<HTMLButtonElement>('[data-testid="homecli-review-toggle"]')!;
+      await click(toggle);
+    }
+    await toggleReview();
+    const currentRow = () => reviewPanel()?.querySelector("file-tree-container")?.shadowRoot?.querySelector<HTMLButtonElement>('[role="treeitem"][data-item-path="src/same.md"]');
+    await vi.waitFor(() => expect(currentRow()?.getAttribute("aria-label")).toContain("same.md"));
+    await act(() => void currentRow()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true })));
+    expect(reviewPanel()?.textContent).toContain(text);
+    expect(capability("homecli.workspaces.review.diff").at(-1)?.[1]).toMatchObject({ checkoutRoot });
+    await toggleReview();
+    expect(reviewPanel()).toBeNull();
+  }
   await click(button("历史"));
   expect(fake.historyReads).toHaveBeenLastCalledWith(expect.objectContaining({ checkoutRoot: review }));
 });

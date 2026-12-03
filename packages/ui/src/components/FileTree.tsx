@@ -1,6 +1,6 @@
 import type { FileTree as FileTreeModel } from "@pierre/trees";
 import { FileTree as PierreTree, useFileTree, type FileTreeProps as PierreTreeProps } from "@pierre/trees/react";
-import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import type { FileTreeEntry } from "./file-tree-directory.js";
 import { applyFileTreeFolderIcon, fileTreeDensity, fileTreeIcons, fileTreeRowCSS, fileTreeStyle } from "./file-tree-presentation.js";
 
@@ -18,6 +18,16 @@ function directoryHandle(model: FileTreeModel, path: string) {
 export function FileTreeSurface({ style, ...props }: PierreTreeProps) {
   return <PierreTree {...props} style={{ ...fileTreeStyle, ...style }} />;
 }
+
+const panelSelectionStyle = {
+  "--trees-selected-bg-override": "var(--muted-bg)",
+  "--trees-selected-focused-border-color-override": "transparent",
+} as CSSProperties;
+const panelRowCSS = `${fileTreeRowCSS}
+  [data-type="item"][data-item-selected="true"]:focus-visible {
+    box-shadow: inset 0 -2px var(--focus);
+  }
+`;
 
 export function FileTree({
   label,
@@ -57,7 +67,7 @@ export function FileTree({
     initialExpandedPaths: [...(expanded ?? (initiallyOpen ? knownDirectories : []))].map((path) => `${path}/`),
     initialSelectedPaths: selected ? [selected] : [],
     icons: fileTreeIcons(),
-    unsafeCSS: fileTreeRowCSS,
+    unsafeCSS: panelRowCSS,
     renderRowDecoration: ({ item }) => {
       const detail = latestItems.current.get(item.path.replace(/\/$/, ""))?.detail;
       return detail ? { text: detail, title: detail } : null;
@@ -180,7 +190,7 @@ export function FileTree({
 
   return (
     <div className="hu-file-tree">
-      <FileTreeSurface model={model} onClickCapture={activate} onKeyDownCapture={handleKeyboard} />
+      <FileTreeSurface style={panelSelectionStyle} model={model} onClickCapture={activate} onKeyDownCapture={handleKeyboard} />
     </div>
   );
 }

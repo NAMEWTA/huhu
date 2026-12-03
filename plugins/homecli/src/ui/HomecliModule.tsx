@@ -33,7 +33,7 @@ import type { RegisteredSpace, WorktreeLocation } from "../engine/project-worktr
 import { WorkbenchAgentTree, useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./WorkbenchAgentTree.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
 import { WorkbenchAuxiliary, WorkbenchPalette, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
-import { WorkbenchChanges, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
+import { WorkbenchChanges, WorkspaceChangeGraph, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
 import { locatePane, paneCheckout, paneToolKey, resolveSavedFocus, type PaneContext } from "./pane-tools.js";
 import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspaceCanvas.js";
 import { TargetHistory } from "./TargetHistory.js";
@@ -330,6 +330,16 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       Boolean(remote && !paneContext && targetView.data?.layout.tabs.some(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId))));
   const checkoutUnavailable = checkout.unavailable || checkoutPending || Boolean(checkoutRoot && checkoutListing.isError) || Boolean(paneContext?.sessionId && !observedDirectory && !explicitCheckout);
   const toolKey = toolSpace ? paneToolKey(engine.vaultId, toolSpace, paneContext, checkoutRoot) : "";
+  const [graphScope, setGraphScope] = useState<string>();
+  const graphTrigger = useRef<HTMLButtonElement>(null);
+  const graphShown = !!graphScope && graphScope === toolKey && !sessionPage && aux === "changes" && !checkoutUnavailable;
+  useLayoutEffect(() => {
+    if (graphScope && !graphShown) setGraphScope(undefined);
+  }, [graphScope, graphShown]);
+  function closeGraph() {
+    setGraphScope(undefined);
+    requestAnimationFrame(() => graphTrigger.current?.focus({ preventScroll: true }));
+  }
   const currentToolKey = useRef(toolKey);
   useLayoutEffect(() => {
     currentToolKey.current = toolKey;
@@ -1539,7 +1549,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   return (
     <div className="homecli-workbench-root">
-      <div className={`hu-module-layout homecli-layout${!sessionPage && aux && toolSpace ? " homecli-aux-open" : ""}${sidebarHidden ? " homecli-sidebar-hidden" : ""}`} data-testid="homecli-module" data-session-view={sessionPage?.kind}>
+      <div
+        className={`hu-module-layout homecli-layout${!sessionPage && !graphShown && aux && toolSpace ? " homecli-aux-open" : ""}${sidebarHidden ? " homecli-sidebar-hidden" : ""}`}
+        data-testid="homecli-module"
+        data-session-view={sessionPage?.kind}
+      >
         <aside className="homecli-spaces" aria-label={t.spaces}>
           <header className="homecli-brand">
             <strong>{t.title}</strong>
@@ -1602,7 +1616,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         </aside>
         <SessionBrowser page={sessionPage} machines={sessionMachines} spaces={allSpaces} directories={derivedSpaces} agents={visibleAgents} onOpen={chooseAgent} footer={footer} />
         {liveTerminal ? (
-          <section className="homecli-main" aria-label={liveTerminal.owner.name} hidden={!!sessionPage}>
+          <section className="homecli-main" aria-label={liveTerminal.owner.name} hidden={!!sessionPage || graphShown}>
             {spaceHeader}
             {error && <p role="status">{error}</p>}
             {taskRunLink(liveTerminal.agent.sessionId)}
@@ -1619,7 +1633,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               key={`${liveTerminal.connection}:${attachedAgent?.address ?? liveTerminal.agent.address ?? ""}`}
               selection={liveTerminal}
               endpoint={engine.endpoint}
-              visible={workspaceActive}
+              visible={workspaceActive && !graphShown}
               ended={liveEnded}
               invalid={liveInvalid}
               offline={liveOffline}
@@ -1678,7 +1692,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             {footer}
           </section>
         ) : remote ? (
-          <section className="homecli-main" aria-label={remote.name} hidden={!!sessionPage}>
+          <section className="homecli-main" aria-label={remote.name} hidden={!!sessionPage || graphShown}>
             {spaceHeader}
             {!targetView.data && mainTools}
             {!remoteOnline && (
@@ -1741,7 +1755,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             {footer}
           </section>
         ) : (
-          <section className="homecli-main" hidden={!!sessionPage}>
+          <section className="homecli-main" hidden={!!sessionPage || graphShown}>
             {spaceHeader}
             <HcRuntimeStatus desktop={desktop && workspaceActive} compact onReady={onCoreReady} />
             {presetStatus ? <p role="status">{presetStatus}</p> : null}
@@ -1957,7 +1971,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                       baseUrl={engine.endpoint.baseUrl}
                       token={engine.endpoint.token}
                       sessionId={preview.id}
-                      visible={workspaceActive}
+                      visible={workspaceActive && !graphShown}
                       scrollbackSearch
                       onOpenLink={terminalLink}
                       ariaLabel={t.terminalLabel}
@@ -1973,7 +1987,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 <WorkspaceCanvas
                   key={space?.id}
                   pane={tab.pane}
-                  visible={workspaceActive}
+                  visible={workspaceActive && !graphShown}
                   active={currentLeaf?.id ?? null}
                   terminalFocus={livePaneFocus}
                   zoom={zoom}
@@ -2239,8 +2253,22 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             </Field>
           </Dialog>
         ) : null}
+        {graphShown && toolSpace ? (
+          <div className="homecli-graph-main">
+            <WorkspaceChangeGraph
+              key={toolKey}
+              space={toolSpace}
+              remote={!!remote}
+              checkoutRoot={checkoutRoot}
+              selection={workspaceChangeBrowsing[toolKey]?.graph}
+              onSelectionChange={(graph) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], graph } }))}
+              onClose={closeGraph}
+            />
+          </div>
+        ) : null}
         {aux && toolSpace ? (
           <WorkbenchAuxiliary
+            hidden={graphShown}
             title={aux === "history" ? "会话历史" : aux === "files" ? "工作区文件" : "工作区变更"}
             bodyRef={auxiliaryBody}
             scrollMemory={{ key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]), positions: auxiliaryScroll.current }}
@@ -2316,6 +2344,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 remote={!!remote}
                 checkoutRoot={checkoutRoot}
                 browsing={workspaceChangeBrowsing[toolKey]}
+                onOpenGraph={(trigger) => {
+                  graphTrigger.current = trigger;
+                  setGraphScope(toolKey);
+                }}
                 remember={(patch) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], ...patch } }))}
                 writable={desktop && (remote ? remoteOnline && targetView.data?.writable === true : view?.writable === true)}
               />

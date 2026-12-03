@@ -1,9 +1,9 @@
 import { ArrowLeft, GitBranch, ListFilter, RotateCw } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { GitHistoryRequest, GitHistoryResponse, HistoryFileContent } from "../git-history/read.js";
 import { ChangeFileTree } from "./ChangeFileTree.js";
 import { commitSelection, graphRefs, graphRows } from "./commit-graph-model.js";
-import { Dialog } from "./Dialog.js";
+import { FileIcon } from "./FileIcon.js";
 import { ReviewDiff } from "./ReviewDiff.js";
 import { Button, IconButton } from "./ui.js";
 
@@ -71,25 +71,27 @@ function Lanes({ row }: { row: ReturnType<typeof graphRows>[number] }) {
   );
 }
 
+const commitTime = (at: string) => at.slice(0, 16).replace("T", " ");
+
 const states = { absent: "此版本无文件", binary: "二进制文件", truncated: "文件超过预览上限", unavailable: "版本不可用", restricted: "受保护文件，无法预览内容" };
 
 export function GitFileComparison({ path, before, after, labels }: { path: string; before: HistoryFileContent; after: HistoryFileContent; labels: readonly [string, string] }) {
   const isText = (side: HistoryFileContent) => side.kind === "text" || side.kind === "absent";
+  const missing = [before, after].flatMap((side, index) => (side.kind === "text" ? [] : [`${labels[index]} · ${states[side.kind]}`]));
+  if (isText(before) && isText(after) && (before.kind === "text" || after.kind === "text")) {
+    return <ReviewDiff before={before.kind === "text" ? before.text : ""} after={after.kind === "text" ? after.text : ""} path={path} mode="unified" comparison={{ labels, notes: missing }} />;
+  }
   return (
-    <section className="hu-git-file-comparison" aria-label={`差异 ${path}`}>
-      <p>
-        <strong>{labels[0]}</strong> → <strong>{labels[1]}</strong>
-      </p>
-      {[before, after].map((side, index) =>
-        side.kind === "text" ? null : (
-          <p key={index} role="status">
-            {labels[index]} · {states[side.kind]}
-          </p>
-        ),
-      )}
-      {isText(before) && isText(after) && (before.kind === "text" || after.kind === "text") ? (
-        <ReviewDiff before={before.kind === "text" ? before.text : ""} after={after.kind === "text" ? after.text : ""} path={path} mode="unified" />
-      ) : null}
+    <section className="hu-review-diff hu-review-comparison" aria-label={`差异 ${path}`}>
+      <header className="hu-review-header">
+        <FileIcon name={path} />
+        <strong>{path}</strong>
+      </header>
+      {missing.map((message) => (
+        <p key={message} role="status">
+          {message}
+        </p>
+      ))}
     </section>
   );
 }
@@ -106,12 +108,14 @@ function CommitDetails({ id, load, selected, onSelect, onParent }: { id: string;
     <>
       <h2>{commit.subject}</h2>
       <p>
-        {commit.author} · <time dateTime={commit.at}>{commit.at.slice(0, 10)}</time>
+        {commit.author} · <time dateTime={commit.at}>{commitTime(commit.at)}</time>
       </p>
       <dl>
         <dt>提交</dt>
         <dd>
-          <code>{commit.id}</code>
+          <code title={commit.id} aria-label={commit.id}>
+            {commit.id.slice(0, 12)}
+          </code>
         </dd>
         <dt>父提交</dt>
         <dd>
@@ -168,6 +172,9 @@ export function CommitGraph({
     else setSelection(next);
   }
   const select = (commit: string) => change({ commit, file: undefined });
+  const heading = useId();
+  const back = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => back.current?.focus({ preventScroll: true }), []);
   const [revision, setRevision] = useState(0);
   const gesture = useRef<{ x: number; width: number } | null>(null);
   const result = useGraphRead<"history">({ kind: "history", ref, limit }, load, revision);
@@ -188,17 +195,31 @@ export function CommitGraph({
     change({ width: Math.max(44, Math.min(220, Math.round(next))) });
   }
   return (
-    <Dialog open title="Git 提交图谱" wide onClose={onClose} testId="commit-graph" className="hu-commit-graph-dialog">
-      <div className="hu-graph-source">
-        <GitBranch size={15} aria-hidden />
-        <strong>{source}</strong>
-        <code title={root}>{root}</code>
-        {data?.branch ? <span>{data.branch.replace(/^refs\/heads\//u, "")}</span> : null}
-        {data?.head && !data.branch ? <span>分离 HEAD</span> : null}
-        <Button icon={ArrowLeft} onClick={onClose}>
+    <section
+      aria-labelledby={heading}
+      data-testid="commit-graph"
+      className="hu-commit-graph-page"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      <header className="hu-graph-page-heading">
+        <div>
+          <small>{source}</small>
+          <h2 id={heading}>Git 提交图谱</h2>
+          <div className="hu-graph-source">
+            <GitBranch size={15} aria-hidden />
+            <code title={root}>{root}</code>
+            {data?.branch ? <strong>{data.branch.replace(/^refs\/heads\//u, "")}</strong> : null}
+            {data?.head && !data.branch ? <span>分离 HEAD</span> : null}
+          </div>
+        </div>
+        <Button ref={back} icon={ArrowLeft} onClick={onClose}>
           {returnLabel}
         </Button>
-      </div>
+      </header>
       <div className="hu-commit-graph">
         <div className="hu-graph-toolbar">
           <label>
@@ -293,7 +314,7 @@ export function CommitGraph({
                       </td>
                       <td title={row.commit.author}>{row.commit.author}</td>
                       <td>
-                        <time dateTime={row.commit.at}>{row.commit.at.slice(0, 10)}</time>
+                        <time dateTime={row.commit.at}>{commitTime(row.commit.at).slice(5)}</time>
                       </td>
                     </tr>
                   ))}
@@ -313,6 +334,6 @@ export function CommitGraph({
           </div>
         ) : null}
       </div>
-    </Dialog>
+    </section>
   );
 }

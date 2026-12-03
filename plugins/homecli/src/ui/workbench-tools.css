@@ -936,18 +936,6 @@
   .homecli-hc-preparation {
     padding-inline: 8px;
   }
-  .homecli-commit-message {
-    margin: 0;
-    padding: 6px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    background: var(--muted-bg);
-    font: inherit;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    max-block-size: 8lh;
-    overflow: auto;
-  }
   .homecli-scoped-terminal {
     position: relative;
     height: 100%;
@@ -1262,5 +1250,71 @@
   .homecli-relay-notice small {
     display: block;
     overflow-wrap: anywhere;
+  }
+}
+
+@layer modules {
+  .homecli-graph-main {
+    grid-column: 2;
+    grid-row: 1;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .homecli-tools-scope {
+    display: grid;
+    min-inline-size: 0;
+    gap: 2px 6px;
+    padding: 4px 0;
+  }
+  .homecli-tools-scope > code {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .homecli-tools-file-scope {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .homecli-tools-file-scope > button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .homecli-change-branch {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 7px;
+    background: var(--muted-bg);
+    border-radius: 4px;
+  }
+  .homecli-change-actions {
+    display: flex;
+    gap: 5px;
+    justify-content: flex-end;
+  }
+
+  .homecli-file-preview {
+    min-inline-size: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--panel);
+  }
+  .homecli-file-preview-heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 7px;
+    background: var(--muted-bg);
+    border-block-end: 1px solid var(--line);
+  }
+  .homecli-file-preview-heading h3 {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    font-size: 12px;
+  }
+  .homecli-file-preview :is(pre, p) {
+    padding: 6px 7px;
   }
 }

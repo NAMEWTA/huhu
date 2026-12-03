@@ -72,10 +72,13 @@ test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", asyn
     await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
     const changes = page.getByRole("complementary", { name: "工作区变更" });
     await changes.getByRole("treeitem", { name: /reviewed\.txt/ }).click();
-    await expect(changes.getByRole("region", { name: "差异 reviewed.txt" })).toContainText("+reviewed edit");
-    await changes.getByLabel("提交说明").fill("reviewed");
+    const diff = changes.getByRole("region", { name: "差异 reviewed.txt" });
+    await expect(diff).toContainText("reviewed edit");
+    await diff.getByRole("tab", { name: "并排", exact: true }).click();
+    await expect(diff.getByRole("tab", { name: "并排", exact: true })).toHaveAttribute("aria-selected", "true");
     await changes.getByRole("button", { name: "提交…", exact: true }).click();
     const confirmation = page.getByRole("dialog", { name: "确认提交文件" });
+    await confirmation.getByLabel("提交说明").fill("reviewed");
     await expect(confirmation.getByRole("checkbox", { name: /reviewed\.txt/ })).toBeChecked();
     writeFileSync(path.join(vault, "reviewed.txt"), "changed again\n");
     await confirmation.getByRole("button", { name: /提交所选/ }).click();
@@ -123,10 +126,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     for (const item of [left, right]) await expect(pane(item.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     const focus = (session: WorkspaceLaunchView) => pane(session.sessionId).locator(".xterm-helper-textarea").focus();
     const file = page.getByRole("complementary", { name: "工作区文件", exact: true });
-    await page
-      .getByTestId("space-session")
-      .and(page.locator(`[data-session-id="${left.sessionId}"]`))
-      .click();
+    await focus(left);
     await expect(pane(left.sessionId)).toHaveAttribute("data-active", "true");
     await page.getByRole("button", { name: "Files", exact: true }).click();
     await file.getByRole("treeitem", { name: "src", exact: true }).press("ArrowRight");
@@ -149,7 +149,9 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await changes.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
     await expect(changes.getByRole("region", { name: "差异 src/same.md" })).toContainText("右栏未提交");
     await changes.getByRole("button", { name: "打开图谱" }).click();
-    const graph = page.getByTestId("commit-graph");
+    const graph = page.getByRole("region", { name: "Git 提交图谱" });
+    await expect(changes).toBeHidden();
+    await expect(graph.getByRole("region", { name: "差异 review.md" })).toContainText("仅右栏的提交");
     await graph.getByRole("button", { name: "右侧提交", exact: true }).click();
     await graph.getByRole("treeitem", { name: /review\.md/ }).press("Enter");
     await expect(graph.getByRole("region", { name: "差异 review.md" })).toContainText("仅右栏的提交");

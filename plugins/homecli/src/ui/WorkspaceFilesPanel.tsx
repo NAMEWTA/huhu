@@ -1,4 +1,4 @@
-import { Button, DirectoryFileTree, IconButton, fileTreeAncestors, type LoadFileTreePage } from "@huhu/ui";
+import { Button, DirectoryFileTree, FileIcon, IconButton, fileTreeAncestors, type LoadFileTreePage } from "@huhu/ui";
 import type { VaultListOutput } from "@huhu/contracts";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { ArrowLeft, RefreshCw } from "lucide-react";
@@ -84,7 +84,8 @@ export function WorkspaceFilesPanel({
 
   return (
     <section className="homecli-tools-panel-section" aria-label="文档与目录">
-      <div className="homecli-tools-section-head">
+      <div className="homecli-tools-scope homecli-tools-file-scope">
+        <strong>工作区文件</strong>
         <code title={root}>{root}</code>
         <IconButton icon={RefreshCw} label="刷新目录" onClick={() => setRefresh((value) => value + 1)} />
       </div>
@@ -102,11 +103,12 @@ export function WorkspaceFilesPanel({
         loadPage={loadPage}
       />
       {selected ? (
-        <section aria-label="所选文件">
-          <div className="homecli-tools-section-head">
+        <section className="homecli-file-preview" aria-label="所选文件">
+          <header className="homecli-file-preview-heading">
+            <FileIcon name={selected} />
             <h3 title={selected}>{selected}</h3>
             <IconButton icon={ArrowLeft} label="返回文件树" onClick={() => browse({ ...view, preview: false })} />
-          </div>
+          </header>
           {preview.isError ? <p role="alert">{preview.error.message}</p> : null}
           {preview.isFetching && !preview.data ? <p role="status">正在打开文件…</p> : null}
           {preview.data?.kind === "text" ? <FileTextPreview text={preview.data.text} start={selected === initialPath?.path ? initialPath?.line : undefined} /> : null}

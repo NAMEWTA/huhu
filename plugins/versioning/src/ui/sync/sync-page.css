@@ -1,0 +1,11 @@
+@layer modules {
+  .hu-sync-page {
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .version-sync-main:has(.hu-commit-graph-page) {
+    padding: 0;
+    overflow: hidden;
+  }
+}
