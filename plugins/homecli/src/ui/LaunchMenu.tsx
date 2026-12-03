@@ -1,4 +1,4 @@
-import { Button, FormDialog } from "@huhu/ui";
+import { Button, FormDialog, requestDialogClose } from "@huhu/ui";
 import { scoreText, useCapability } from "@huhu/workbench";
 import { BookOpen, Search } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
@@ -297,7 +297,17 @@ function LaunchConfiguration({ entry, settings }: { entry: AgentCatalogEntry; se
     if (!next.fast) setFast(undefined);
   }
   function searchKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229 || !matches[0]) return;
+    if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key === "Escape") {
+      const dialog = event.currentTarget.closest<HTMLDialogElement>("dialog[open]");
+      if (dialog) {
+        // Chromium otherwise uses Escape to clear the model search.
+        event.preventDefault();
+        requestDialogClose(dialog);
+      }
+      return;
+    }
+    if (event.key !== "Enter" || !matches[0]) return;
     event.preventDefault();
     selectModel(matches[0].id);
   }

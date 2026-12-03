@@ -26,7 +26,7 @@ import { HcMachinesDialog } from "./HcMachinesDialog.js";
 import { ProtectedLaunchDialog } from "./ProtectedLaunchDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
 import { WorkspaceFilesPanel } from "./WorkspaceFilesPanel.js";
-import { WorkspaceWorktrees, useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
+import { CheckoutLaunch, WorkspaceWorktrees, useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
 import type { RegisteredSpace, WorktreeLocation } from "../engine/project-worktrees.js";
 import { WorkbenchAgentTree, useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./WorkbenchAgentTree.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
@@ -298,6 +298,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     : worktreeForDirectory(projectTrees ?? [], observedDirectory ?? toolSpace?.root);
   const checkoutRoot = currentCheckout?.root !== toolSpace?.root ? currentCheckout?.root : undefined;
   const checkoutUnavailable = currentCheckout?.availability === "missing" || (!!checkoutRoot && checkoutListing.isError) || (!!projectTrees?.length && !!observedDirectory && !currentCheckout);
+  const checkoutLanding = explicitCheckout && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root ? currentCheckout : undefined;
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
   const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
   const editable = Boolean(view?.writable && !busy && !workspace.isFetching && !workspace.isError);
@@ -1524,8 +1525,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 }}
                 checkoutRoot={checkoutRoot}
                 checkoutUnavailable={checkoutUnavailable}
-                showCheckoutLanding={!!explicitCheckout && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root}
-                launchDirectory={currentCheckout?.root ?? remote.root}
+                checkoutLanding={checkoutLanding}
                 {...(selectedAgents.length && {
                   activeSessions: {
                     count: selectedAgents.length,
@@ -1572,16 +1572,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     </div>
                   ))
               : null}
-            {explicitCheckout && tab && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root && (
-              <div className="homecli-checkout-landing">
-                <strong>{worktreeLabel(explicitCheckout)}</strong>
-                <code>{explicitCheckout.root}</code>
-                {checkoutUnavailable && <span role="status">工作树目录待核对</span>}
-                <Button icon={Plus} disabled={!editable || checkoutUnavailable} onClick={(event) => setMenu(startTarget({ kind: "tab" }, event.currentTarget))}>
-                  启动第一个会话
-                </Button>
-              </div>
-            )}
             <div
               className="homecli-tabs"
               onContextMenuCapture={(event) => {
@@ -1722,6 +1712,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 <Button onClick={() => void Promise.all([workspace.refetch(), sessions.refetch()])}>重试定位</Button>
               </div>
             ) : null}
+            {checkoutLanding && (
+              <CheckoutLaunch
+                worktree={checkoutLanding}
+                compact={Boolean(preview || (tab && hasPane(tab.pane)))}
+                disabled={!editable}
+                unavailable={checkoutUnavailable}
+                onLaunch={(trigger) => setMenu(startTarget({ kind: "tab" }, trigger))}
+              />
+            )}
             {preview ? (
               <div className="homecli-workspace-preview" data-testid="workspace-session-preview">
                 <div className="homecli-workspace-pane-header">
@@ -1847,7 +1846,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                   }}
                 />
               </div>
-            ) : !space || view ? (
+            ) : checkoutLanding ? null : !space || view ? (
               <div className="homecli-workspace-empty">
                 {space ? (
                   <EmptyState

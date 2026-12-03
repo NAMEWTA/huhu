@@ -1,4 +1,4 @@
-import { Button, Dialog, Field } from "@huhu/ui";
+import { Button, Dialog, EmptyState, Field } from "@huhu/ui";
 import { host, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { ArrowLeft, FolderOpen, Plus, RefreshCw } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
@@ -11,6 +11,27 @@ export function useProjectWorktrees(space: Space | null | undefined, remote: boo
 
 export function worktreeLabel(worktree: Worktree) {
   return worktree.branch ?? (worktree.head ? `分离 HEAD · ${worktree.head.slice(0, 7)}` : "分离 HEAD");
+}
+
+export function CheckoutLaunch({ worktree, compact, disabled, unavailable, onLaunch }: { worktree: Worktree; compact: boolean; disabled: boolean; unavailable?: boolean | undefined; onLaunch(trigger: HTMLButtonElement): void }) {
+  const label = worktreeLabel(worktree);
+  const action = (
+    <Button icon={Plus} disabled={disabled || unavailable} onClick={(event) => onLaunch(event.currentTarget)}>
+      在此工作树启动
+    </Button>
+  );
+  return compact ? (
+    <div className="homecli-checkout-landing">
+      <strong>{label}</strong>
+      <code>{worktree.root}</code>
+      {unavailable && <span role="status">工作树目录待核对</span>}
+      {action}
+    </div>
+  ) : (
+    <div className="homecli-workspace-empty">
+      <EmptyState icon={FolderOpen} title={unavailable ? "工作树目录待核对" : "这个工作树还没有活跃会话"} hint={`${label} · ${worktree.root}`} action={action} />
+    </div>
+  );
 }
 
 export function worktreeForDirectory(worktrees: readonly Worktree[], directory: string | undefined) {

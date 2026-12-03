@@ -598,7 +598,8 @@ test("homecli Codex 启动菜单在 1280 和 1440 宽度保留完整顶栏和原
       expect(box?.width).toBeLessThanOrEqual(17);
       expect(box?.height).toBeLessThanOrEqual(17);
       await expect(page.getByRole("textbox", { name: "附加提示词" })).toBeVisible();
-      await page.keyboard.press("Escape");
+      await expect(search).toBeFocused();
+      await search.press("Escape");
       await expect(launcher).toBeHidden();
       await expect(workbench.getByRole("button", { name: "新建目标标签" })).toBeFocused();
     }
@@ -866,7 +867,10 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     await atlasReview.click();
     await expect(heading.getByRole("heading", { name: "Atlas", exact: true })).toBeVisible();
     await expect(heading.getByText("box · /srv/atlas-review · feat/review", { exact: true })).toBeVisible();
-    await expect(module.getByRole("button", { name: "启动第一个会话" })).toBeEnabled();
+    const start = module.getByRole("button", { name: "在此工作树启动", exact: true });
+    await expect(start).toHaveCount(1);
+    await expect(start).toBeEnabled();
+    await expect(module.getByRole("button", { name: "启动第一个会话", exact: true })).toHaveCount(0);
     expect(core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"])).toBe(listBefore);
     expect(core.terminals.size).toBe(initialRuns);
     const saved = await desktopCall<Space[]>(page, "homecli.workspaces.list", {});
@@ -942,7 +946,7 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     core.write("host-box", "review/readme.txt", "review only");
     await files.getByRole("button", { name: "readme.txt", exact: true }).click();
     await expect(files.getByLabel("所选文件")).toContainText("review only");
-    await module.getByRole("button", { name: "启动第一个会话", exact: true }).click();
+    await module.getByRole("button", { name: "在此工作树启动", exact: true }).click();
     await expect(page.getByTestId("launch-menu")).toContainText("/srv/review");
     await page.getByTestId("launch-shell").click();
     await expect.poll(() => core.terminals.get("box/t4")?.cwd).toBe("/srv/review");
@@ -955,14 +959,16 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await expect(confirmation.getByText("readme.txt", { exact: true })).toBeVisible();
     await confirmation.getByRole("button", { name: "取消", exact: true }).click();
     await expect(review).toBeVisible();
-    expect(core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"])).toContain("/srv/review");
+    const reviewPath = core.runGit("host-box", ["rev-parse", "--show-toplevel"], "review").trim();
+    const inventory = () => core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"]).split("\0");
+    expect(inventory()).toContain(`worktree ${reviewPath}`);
     expect(core.runGit("host-box", ["restore", "readme.txt"], "review")).toBe("");
     core.terminals.get("box/t4")!.state = "finished";
     await review.getByRole("button", { name: "移除…" }).click();
     if (await confirmation.getByRole("checkbox").count()) await confirmation.getByRole("checkbox").check();
     await confirmation.getByRole("button", { name: "移除 worktree", exact: true }).click();
     await expect(review).toHaveCount(0);
-    expect(core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"])).not.toContain("/srv/review");
+    expect(inventory()).not.toContain(`worktree ${reviewPath}`);
     expect((await desktopCall<Space[]>(page, "homecli.workspaces.list", {})).map(({ id }) => id)).toEqual([space.id]);
     expect(core.terminals.get("box/t3")?.state).toBe("live");
   } finally {

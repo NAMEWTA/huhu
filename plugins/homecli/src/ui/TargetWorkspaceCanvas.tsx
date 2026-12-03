@@ -7,7 +7,7 @@ import { leaves, movePane, replacePane, sessionPlacement, type ManagedLaunchRece
 import { emptyAgentSettings } from "../shared/index.js";
 import type { Worktree } from "../engine/project-worktrees.js";
 import { LaunchMenu, type LaunchFormSelection, type LaunchDestination, type LaunchOptions } from "./LaunchMenu.js";
-import { worktreeForDirectory } from "./WorkspaceWorktrees.js";
+import { CheckoutLaunch, worktreeForDirectory } from "./WorkspaceWorktrees.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
@@ -48,8 +48,7 @@ export function TargetWorkspaceCanvas({
   onDirectoryFocus,
   checkoutRoot,
   checkoutUnavailable,
-  showCheckoutLanding,
-  launchDirectory,
+  checkoutLanding,
   onOpenLink,
   toolbar,
   activeSessions,
@@ -72,8 +71,7 @@ export function TargetWorkspaceCanvas({
   onDirectoryFocus?(cwd: string | undefined, fromPane?: boolean): void;
   checkoutRoot?: string | undefined;
   checkoutUnavailable?: boolean;
-  showCheckoutLanding?: boolean;
-  launchDirectory?: string | undefined;
+  checkoutLanding?: Worktree | undefined;
   requestedSession?: { id: string; request: string } | undefined;
   onOpenLink?(link: string): void;
   toolbar?: ReactNode;
@@ -498,14 +496,14 @@ export function TargetWorkspaceCanvas({
           }
         />
       </div>
-      {showCheckoutLanding && tab && (
-        <div className="homecli-checkout-landing">
-          <code>{launchDirectory}</code>
-          {checkoutUnavailable && <span role="status">工作树目录待核对</span>}
-          <Button icon={Plus} disabled={!editable || checkoutUnavailable} onClick={(event) => chooseLaunch({ kind: "tab" }, event.currentTarget)}>
-            启动第一个会话
-          </Button>
-        </div>
+      {checkoutLanding && (
+        <CheckoutLaunch
+          worktree={checkoutLanding}
+          compact={Boolean(parkPreview || (activePane && hasPane(activePane.pane)))}
+          disabled={!editable}
+          unavailable={checkoutUnavailable}
+          onLaunch={(trigger) => chooseLaunch({ kind: "tab" }, trigger)}
+        />
       )}
       {launcher ? (
         <LaunchMenu
@@ -624,7 +622,7 @@ export function TargetWorkspaceCanvas({
             )}
           />
         </div>
-      ) : !parkPreview ? (
+      ) : !parkPreview && !checkoutLanding ? (
         <div className="homecli-workspace-empty">
           <EmptyState
             icon={FolderOpen}

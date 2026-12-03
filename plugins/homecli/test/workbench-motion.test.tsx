@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { act, type ReactNode } from "react";
+import { act, useRef, useState, type ReactNode } from "react";
 import { CrossfadeSwitch, MotionProvider, type MotionPreference } from "@huhu/ui";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
@@ -10,6 +10,7 @@ import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
 import { LaunchMenu } from "../src/ui/LaunchMenu.js";
 import { emptyAgentSettings } from "../src/shared/settings.js";
+import { emptyLayout } from "../src/shared/workspace-layout.js";
 import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
 import { HistoryPanel } from "../src/ui/history/HistoryPanel.js";
@@ -145,6 +146,50 @@ test("启动表单使用选中检出和分栏方向，重复提交只发一次",
   expect(launch.mock.calls).toEqual([[selection]]);
 });
 
+test("模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点", async () => {
+  const launch = vi.fn();
+  function Launcher() {
+    const [open, setOpen] = useState(false);
+    const trigger = useRef<HTMLButtonElement>(null);
+    return (
+      <>
+        <button type="button" ref={trigger} onClick={() => setOpen(true)}>
+          新建目标标签
+        </button>
+        {open && (
+          <LaunchMenu
+            trigger={trigger.current}
+            machine="box"
+            space="开发"
+            root="/srv/app"
+            destination={{ target: { kind: "tab" } }}
+            detected={[{ id: "codex", displayName: "Codex", installed: true }]}
+            settings={emptyAgentSettings()}
+            onLaunch={launch}
+            onOpenSettings={() => undefined}
+            onClose={() => setOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
+  await mount(<Launcher />);
+  const trigger = button("新建目标标签");
+  await click(trigger);
+  await click(dialog().querySelector<HTMLInputElement>('input[value="codex"]')!);
+  const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(() => search.focus());
+  await fill(search, "GPT-6.2");
+  await act(() => search.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true })));
+  expect(dialog()).not.toBeNull();
+  const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  await act(() => search.dispatchEvent(escape));
+  expect(escape.defaultPrevented).toBe(true);
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  expect(launch).not.toHaveBeenCalled();
+});
+
 function swipeHistory() {
   const bar = outer.querySelector<HTMLElement>('[aria-label="历史提供方"]')!;
   bar.getBoundingClientRect = () => new DOMRect(0, 0, 500, 40);
@@ -271,27 +316,34 @@ test("当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选
   expect(outer.textContent).toContain("另一个项目");
 });
 
-test("Space 标题保留项目名，选择关联检出后更新目录和分支", async () => {
+test.each([false, true])("Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=%s）", async (remote) => {
+  const owner = remote ? { ...space, machineId: "host-box" } : space;
+  const prefix = remote ? "homecli.workspaces" : "homecli.workspaces.local";
+  const machine = remote ? "box" : "本机";
   const primary = { root: space.root, branch: "main", head: null, primary: true, availability: "available" };
   const checkout = { ...primary, root: "/work/review", branch: "feat/review", primary: false };
   fake.desktop = true;
-  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
-  fake.data.set("homecli.workspaces.list", []);
-  fake.data.set("homecli.workspaces.local.list", [space]);
-  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
-  fake.data.set("homecli.workspaces.local.gitSummary", { branch: "main", ahead: 0, behind: 0, linked: false });
-  fake.data.set("homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [primary, checkout] });
-  fake.call.mockResolvedValue({ spaceId: space.id, spaceRevision: space.revision, worktree: checkout });
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: remote ? [{ id: owner.machineId, name: machine, state: "connected" }] : [] });
+  fake.data.set("homecli.workspaces.list", remote ? [owner] : []);
+  fake.data.set("homecli.workspaces.local.list", remote ? [] : [owner]);
+  fake.data.set(remote ? "homecli.layout.get" : "homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: emptyLayout(space.id) });
+  fake.data.set(`${prefix}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
+  fake.data.set(remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [primary, checkout] });
+  fake.call.mockImplementation(async (name) => (name.startsWith("homecli.layout.") ? [] : { spaceId: space.id, spaceRevision: space.revision, worktree: checkout }));
   rememberSpaceSelection("fixture", space.id);
   await mount(<HomecliModule section="" onSection={() => {}} />);
   await click(button("展开 开发 项目"));
   const header = outer.querySelector(".homecli-space-heading")!;
-  expect(header.querySelector("small")?.textContent).toContain("本机 · /work/example");
+  expect(header.querySelector("small")?.textContent).toContain(`${machine} · /work/example`);
   await click(outer.querySelector<HTMLElement>('[data-checkout-root="/work/review"]')!);
-  expect(header.querySelector("small")?.textContent).toContain("本机 · /work/review");
+  expect(header.querySelector("small")?.textContent).toContain(`${machine} · /work/review`);
   expect(header.querySelector("small")?.textContent).toContain("feat/review");
   expect(header.querySelector("h2")?.textContent).toBe("开发");
   expect(header.querySelector('[aria-label="开发 的 Space 操作"]')).not.toBeNull();
+  const launchButtons = [...outer.querySelectorAll("button")].filter(({ textContent }) => /^(启动第一个会话|在此工作树启动)$/u.test(textContent?.trim() ?? ""));
+  expect(launchButtons.map(({ textContent }) => textContent?.trim())).toEqual(["在此工作树启动"]);
+  await click(launchButtons[0]!);
+  expect(dialog().querySelector("code")?.textContent).toBe(checkout.root);
 });
 
 test("新建环境只保留普通值和保护变量名称，提交后清空", async () => {
