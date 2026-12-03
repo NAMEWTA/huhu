@@ -1,6 +1,6 @@
 # Home CLI · 按机器组织的持久 Space
 
-2026-12-03，交互方案 v5，待用户走查。打开 [可操作原型](prototype/index.html)，初始画面是本机的「Huhu 开发」。项目下可以看到主工作树与 feat/review。另一个项目 Atlas 也有同名分支，ubuntu26 下还有远程的「Huhu 开发」。[走查步骤与版本](prototype-review.md)
+2026-12-03，交互方案 v5（`fd8aa7a8…`），已获用户确认（[批次 Q6](../2026-12-02-tasks-motion-efficiency-program/decisions.md#q6)）。打开 [可操作原型](prototype/index.html)，初始画面是本机的「Huhu 开发」。项目下可以看到主工作树与 feat/review。另一个项目 Atlas 也有同名分支，ubuntu26 下还有远程的「Huhu 开发」。[走查步骤与版本](prototype-review.md)
 
 ## 用户想完成的事
 

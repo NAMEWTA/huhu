@@ -20,3 +20,11 @@
 | `.agents/dev/worktree/wave-tasks` | `feat/wave-tasks` | nx01 → nx02 → nx03（Tasks v3 契约与后端） |
 | `.agents/dev/worktree/wave-motion` | `feat/wave-motion` | mo01 → mo02 → mo03（工作台外壳、收件箱导航与操作及 `packages/ui` 核心原语），随后 mo06 |
 | `.agents/dev/worktree/wave-motion-b` | `feat/wave-motion-b` | mo05 → mo07 → mo04（首页翻卡/排序原语、邮箱三步原语、图片共享元素与折叠头图） |
+
+
+## 2026-12-03 本机重启与接续（Lead）
+
+- 15:41 本机重启（`uptime` 15:50 时为 9 分钟），Core 内 t295–t298、t29k、t29m 全部终止，无存活 worker。工作区文件完好，Lead 接手剩余工作，不再新开 worker。
+- 重启前本机负载 160–218：本任务 W 与 huhu-s1 的 E2E 每次启动临时 Vault 都留下一个私有 `herdr-core serve`，累计 265 个，Lead 已按工作目录与已删除的临时 Vault 结束它们。`tests/e2e/helpers/launch.ts` 新增 `stopVaultProcesses` 在用例关闭时结束仍带该临时 Vault 的进程。
+- t29m 未交回执；其改动（packaged、git、external-agent、dashboard、smoke-cli、versioning 单测）由 Lead 审查接收，删除 versioning 单测中的调查探针与人为延迟，按调用归属 Git 命令的改法保留，定向单测 5/5 通过。
+- t295–t298（阶段二）与 t29k 已交回执，由 Lead 统一验收，结论写入各业务验收报告。

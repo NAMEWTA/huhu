@@ -67,7 +67,7 @@
 
 | 版本 | 可恢复资源 | 反馈范围 |
 | --- | --- | --- |
-| v5 · 当前 | 13 个本地资源，目录 SHA-256 为 `fd8aa7a87fe9d71480f00c10b0bf49c6f592b3a4deacf0af00b65ad19aa07c6a`。[v5 离线快照](../../../../temp/dev/2026-12-03-homecli-persistent-spaces/homecli-spaces-v5-fd8aa7a87fe9.zip) | 一次点击检测并视情况更新选定机器，四个优先级标题和各会话使用统一状态标记。此版待用户走查。 |
+| v5 · 已确认 | 13 个本地资源，目录 SHA-256 为 `fd8aa7a87fe9d71480f00c10b0bf49c6f592b3a4deacf0af00b65ad19aa07c6a`。[v5 离线快照](../../../../temp/dev/2026-12-03-homecli-persistent-spaces/homecli-spaces-v5-fd8aa7a87fe9.zip) | 一次点击检测并视情况更新选定机器，四个优先级标题和各会话使用统一状态标记。2026-12-03 用户已确认（[批次 Q6](../2026-12-02-tasks-motion-efficiency-program/decisions.md#q6)）。 |
 | v4 · 第三轮批注后 | 13 个本地资源，目录 SHA-256 为 `bc80e18271b11ca45d1b6c5233f984c39a42c0d43d0659e6c4137827275b204d`。[v4 离线快照](../../../../temp/dev/2026-12-03-homecli-persistent-spaces/homecli-spaces-v4-bc80e18271b1.zip) | 根据第三轮批注修订了 Space 菜单、机器入口和 HC 升级。用户据此版提出第四轮的两张批注。 |
 | v3 · 第二轮批注后 | 12 个本地资源，目录 SHA-256 为 `2772746bd920d025143ed39f2431a9c215fb73a696194425a092e01ad35ea95a`。[v3 离线快照](../../../../temp/dev/2026-12-03-homecli-persistent-spaces/homecli-spaces-v3-2772746bd920.zip) | 第二轮批注已落实到标题栏、机器管理与会话工具栏。用户基于此版的 Space 操作画面提出本轮批注。 |
 | v2 · 第一轮批注后 | 12 个本地资源，目录 SHA-256 为 `aa334741d8f23cbb73b240756aa5cf36677d99800cf46b508fcea1b6cebfc2cf`。[v2 离线快照](../../../../temp/dev/2026-12-03-homecli-persistent-spaces/homecli-spaces-v2-aa334741d8f2.zip) | 全项目文件树、两处图谱和 Space 颜色已按批注修订。用户看过此版并提出第二轮三处批注。没有整版签认。 |
@@ -79,4 +79,8 @@
 
 用户已确认同机外部会话唯一匹配、每个项目一个 Space、同项目的不同 worktree 可在一个标签里并排，文件与变更跟随当前分栏。前三轮批注确定了全项目文件树、Orca 图谱与 Vault 对比、Space 分色、工作树标题栏图标、紧凑机器行、会话筛选和仿 herdr-app 的 Space 菜单。第四轮明确了「检测与更新」的名称、一次完成及显示最新版号，并要求四个会话状态标题带小色标。
 
-待对着 v5 确认的是刷新图标所在的位置、完成反馈的长度、四种色标与形状的辨识度，以及此前尚未确认的具体页面。产品实施尚未启动。[决策原文与九张批注](decisions.md) · [本轮走查](#检测与更新和会话色标)
+**v5 已确认（2026-12-03）。** 用户在批次编排完成后答复：
+
+> 原型确认
+
+确认对象为指纹 `fd8aa7a87fe9d71480f00c10b0bf49c6f592b3a4deacf0af00b65ad19aa07c6a` 的 v5 全部 13 个本地文件，覆盖工作台侧栏与跨工作树分栏、全项目文件树与图标、工作区变更与 Orca 提交图谱／Vault 同步对比、Space 识别色与紧凑菜单、文件标题栏分支图标、单行机器管理与一键「检测与更新」HC、全部会话筛选分组及四种状态色标。界面实施与 Linux 视觉对照验收均以该版本为可见行为依据，实现与原型不一致时先改实现（[批次 Q6](../2026-12-02-tasks-motion-efficiency-program/decisions.md#q6)）。产品实施尚未启动，排在批次阶段二之后推进。[决策原文与九张批注](decisions.md) · [任务计划](plan.md)
