@@ -2716,9 +2716,13 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     await expect(panes).toHaveCount(6);
     expect(await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id")))).toEqual(idsBefore);
 
+    const closeReceipt = page.waitForResponse((response) => {
+      const request = response.request();
+      return response.url().endsWith("/api/v1/call") && request.method() === "POST" && request.postDataJSON()?.capability === "homecli.layout.local.close";
+    });
     await first.getByTestId("workspace-pane-close").click();
-    await expect(page.getByTestId("workspace-pane-close-dialog")).toBeVisible();
-    await page.getByRole("button", { name: "收起分栏" }).click();
+    expect(await (await closeReceipt).json()).toMatchObject({ ok: true });
+    await expect(page.getByTestId("workspace-pane-close-dialog")).toHaveCount(0);
     await expect(panes).toHaveCount(5);
     await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
 
@@ -2819,8 +2823,9 @@ test("homecli 关窗等分栏保存回执，再打开看到已提交布局", asy
     page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.route("**/api/v1/call", async (route) => {
-      const body = route.request().postDataJSON() as { capability?: string } | null;
+      const body = route.request().postDataJSON() as { capability?: string; input?: unknown } | null;
       if (body?.capability !== "homecli.layout.local.close") return route.continue();
+      expect(body.input).toMatchObject({ selection: { kind: "pane" }, terminate: false });
       const result = await route.fetch();
       expect(await result.json()).toMatchObject({ ok: true, data: { layout: { tabs: [] } } });
       kept.resolve();
@@ -2832,7 +2837,6 @@ test("homecli 关窗等分栏保存回执，再打开看到已提交布局", asy
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     await page.getByTestId("workspace-pane-close").click();
-    await page.getByRole("button", { name: "收起分栏" }).click();
     await kept.promise;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
     await expect(page.waitForEvent("close", { timeout: 500 })).rejects.toThrow(/Timeout/);

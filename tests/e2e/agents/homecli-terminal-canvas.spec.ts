@@ -157,7 +157,9 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
     const menu = page.getByRole("button", { name: "分栏更多操作", exact: true });
     await menu.click();
     await page.getByRole("button", { name: "中断当前命令" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "已向原进程发送中断" })).toBeVisible();
+    const notice = page.getByRole("status").filter({ hasText: "已向原进程发送中断。" });
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toBeVisible();
     await shellLine(page, terminal, `printf 'AFTER-%d\\n' "$$"`);
     await expect(rows).toContainText(`AFTER-${pid}`);
     expect(await sessions()).toMatchObject([{ id: original!.id, terminalId: original!.terminalId, state: "running" }]);
@@ -209,13 +211,18 @@ test("A16 从非当前 Space 收起全部视图保留两个 Space 的原进程�
   try {
     const { strip, spaceId, read } = await createTabs(page, 2);
     const source = page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`));
-    const sourceName = await source.locator("span").first().innerText();
+    const projects = await call<{ id: string; name: string }[]>(page, "homecli.workspaces.local.list", {});
+    const sourceName = projects.find(({ id }) => id === spaceId)!.name;
     const before = await read();
     const directory = path.join(vault, "current-project");
     mkdirSync(directory);
-    const current = await call<{ id: string }>(page, "homecli.workspaces.local.save", { name: "当前项目", root: directory });
-    const currentRow = page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${current.id}"]`));
-    await currentRow.click();
+    await page.getByTestId("space-new").click();
+    const creation = page.getByTestId("space-dialog");
+    await creation.getByLabel("Space 名称").fill("当前项目");
+    await creation.getByLabel("工作目录").fill(directory);
+    await creation.getByTestId("space-save").click();
+    const currentRow = page.getByTestId("homecli-space-item").filter({ hasText: "当前项目" });
+    await expect(currentRow).toHaveAttribute("aria-pressed", "true");
     await strip.getByRole("button", { name: "新终端" }).click();
     await page.getByTestId("launch-shell").click();
     const currentPane = page.getByTestId("workspace-pane").getByTestId("terminal-view");

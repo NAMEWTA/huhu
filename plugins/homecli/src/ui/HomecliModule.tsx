@@ -1195,7 +1195,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   );
   const footer = (
     <footer className="homecli-workbench-footer" data-testid="core-status">
-      <small title={notice ?? undefined}>
+      <small>
         <Monitor size={12} aria-hidden /> {(liveTerminal ? liveTerminal.agent.machine : machine?.name) ?? "本机"}
         {!liveTerminal?.derivedId && branches.data?.branch && (
           <>
@@ -1206,11 +1206,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         {" · "}
         {selectedAgents.length} 个 agent{needsAttention ? `（${needsAttention} 个需要处理）` : ""}
       </small>
-      {notice ? (
-        <span role="status" className="homecli-footer-notice">
-          {notice}
-        </span>
-      ) : null}
+      <span role="status" className="homecli-footer-notice" title={notice ?? undefined}>
+        {notice}
+      </span>
       <Button variant="ghost" onClick={() => setPalette("commands")}>
         Ctrl+Shift+P 命令
       </Button>
@@ -1288,7 +1286,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         </aside>
         {liveTerminal ? (
           <section className="homecli-main" aria-label={liveTerminal.owner.name}>
-            {(error || notice) && <p role="status">{error ?? notice}</p>}
+            {error && <p role="status">{error}</p>}
             {taskRunLink(liveTerminal.agent.sessionId)}
             {liveTerminal.agent.sessionId && modules.automations && onNavigate && <SessionPlanLinks sessionId={liveTerminal.agent.sessionId} onNavigate={onNavigate} />}
             <LiveWorkspaceTerminal
@@ -1335,7 +1333,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         ) : remote ? (
           <section className="homecli-main" aria-label={remote.name}>
             {!targetView.data && mainTools}
-            {error || notice || presetStatus ? <p role="status">{error ?? notice ?? presetStatus}</p> : null}
+            {error || presetStatus ? <p role="status">{error ?? presetStatus}</p> : null}
             {targetView.isError ? <p role="alert">{targetView.error.message}</p> : null}
             {targetView.data ? (
               <TargetWorkspaceCanvas
