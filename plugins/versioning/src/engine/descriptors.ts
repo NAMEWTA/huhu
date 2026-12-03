@@ -1,7 +1,8 @@
+import { gitHistoryPath, gitHistoryRequest, gitHistoryResponse } from "@huhu/ui/git-history";
 import { defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { ConfigureGitAuth, GitAuthSummary } from "./remote-auth.js";
-import { SyncConfigPatch, SyncConfigSchema } from "./sync.js";
+import { SyncComparison, SyncConfigPatch, SyncConfigSchema } from "./sync.js";
 import { PlanSummarySchema } from "@huhu/contracts";
 
 const Entry = z.object({ id: z.string(), at: z.string(), source: z.string(), title: z.string().nullable(), path: z.string(), size: z.number() });
@@ -61,6 +62,17 @@ export const versioningTools = {
     scope: "admin",
     input: z.object({}),
     output: z.object({ created: z.boolean(), gitignore: z.string() }),
+  }),
+  gitHistory: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.history",
+    title: "读取 Vault 提交图谱",
+    description: "读取当前 Vault 项目仓库的引用、提交、父提交和文件版本。",
+    scope: "read",
+    risk: "high",
+    input: z.object({ request: gitHistoryRequest }),
+    output: gitHistoryResponse,
   }),
   gitLog: descriptor({ name: "git.log", title: "Git 提交历史", description: "Git 提交历史", ...common, risk: "normal", scope: "read", input: z.object({ limit: z.number().int().min(1).max(500).default(50) }), output: z.array(Commit) }),
   gitDiff: descriptor({
@@ -160,7 +172,22 @@ export const versioningTools = {
     scope: "execute",
     timeoutMs: 120_000,
     input: z.object({ expected: SyncTarget.optional() }),
-    output: z.object({ push: z.array(z.string()), skipped: z.array(z.object({ path: z.string(), reason: z.string() })), pull: z.array(z.string()), ahead: z.number(), behind: z.number() }),
+    output: z.object({ push: z.array(z.string()), skipped: z.array(z.object({ path: z.string(), reason: z.string() })), pull: z.array(z.string()), ahead: z.number(), behind: z.number(), comparison: SyncComparison }),
+  }),
+  syncPreviewFile: descriptor({
+    ...common,
+    exposable: false,
+    name: "sync.preview.file",
+    title: "读取 Vault 同步预览文件",
+    description: "比较预览所用基线与待同步版本。",
+    scope: "read",
+    risk: "high",
+    input: z.object({
+      comparison: SyncComparison,
+      direction: z.enum(["push", "pull"]),
+      path: gitHistoryPath,
+    }),
+    output: gitHistoryResponse,
   }),
   syncRun: descriptor({
     name: "sync.run",

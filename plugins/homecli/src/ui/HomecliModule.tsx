@@ -1754,7 +1754,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 }}
               />
             ) : aux === "changes" ? (
-              <WorkbenchChanges key={toolSpace.id} space={toolSpace} remote={!!remote} writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)} />
+              <WorkbenchChanges
+                key={JSON.stringify([toolSpace.machineId, toolSpace.id, toolSpace.revision, toolSpace.root])}
+                space={toolSpace}
+                remote={!!remote}
+                writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)}
+              />
             ) : remote ? (
               <TargetHistory
                 key={remote.id}

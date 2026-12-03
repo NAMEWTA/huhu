@@ -11,6 +11,7 @@
 @import "./components/review.css" layer(components);
 @import "./components/change-etc.css" layer(components);
 @import "./components/file-tree.css" layer(components);
+@import "./components/commit-graph.css" layer(components);
 @import "./components/global.css" layer(components);
 @import "./components/vault-resource-etc.css" layer(components);
 @import "./components/tw.css" layer(components);

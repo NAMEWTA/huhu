@@ -307,3 +307,30 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
     </section>
   );
 }
+
+/** 已有 Git 补丁提供统一视图，保留 hunk 标记与文件状态。 */
+export function ReviewPatch({ patch, label = "Git 差异" }: { patch: string; label?: string }) {
+  let inHunk = false;
+  const rows = patch.split("\n").map((line) => {
+    if (line.startsWith("diff --git ")) inHunk = false;
+    if (line.startsWith("@@ ")) inHunk = true;
+    const kind = inHunk && line.startsWith("+") ? "add" : inHunk && line.startsWith("-") ? "remove" : "same";
+    return { kind, line };
+  });
+  return (
+    <section className="hu-review-diff" aria-label={label}>
+      <div className="hu-review-body hu-review-unified">
+        <div className="hu-review-column-labels">
+          <span>统一差异 · − 删除 / + 新增</span>
+        </div>
+        {rows.map(({ kind, line }, index) => (
+          <div key={index} className={`hu-review-unified-row ${kind}`}>
+            <span aria-hidden="true" />
+            <i>{kind === "add" ? "+" : kind === "remove" ? "−" : " "}</i>
+            <code>{kind === "same" ? line || " " : line.slice(1) || " "}</code>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -1,4 +1,4 @@
-import { Badge, Button, ChangeFileTree, Combobox, CrossfadeSwitch, EmptyState, ReviewDiff, Segmented, buildDiffRows } from "@huhu/ui";
+import { Badge, Button, ChangeFileTree, Combobox, CrossfadeSwitch, EmptyState, ReviewDiff, ReviewPatch, Segmented, buildDiffRows } from "@huhu/ui";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { CapabilityError, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { useState } from "react";
@@ -255,26 +255,6 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
   );
 }
 
-/** git.diff 返回的统一差异文本 → 与 ReviewDiff 同款的统一视图（只读）。 */
-function PatchView({ patch }: { patch: string }) {
-  const rows = patch.split("\n");
-  return (
-    <section className="hu-review-diff" aria-label="Git 差异">
-      <div className="hu-review-body review-unified">
-        {rows.map((line, i) => {
-          const kind = line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "remove" : "same";
-          return (
-            <div key={i} className={`hu-review-unified-row ${kind}`}>
-              <i>{kind === "add" ? "+" : kind === "remove" ? "−" : " "}</i>
-              <code>{kind === "same" ? line : line.slice(1) || " "}</code>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
 type GitArea = "worktree" | "staged" | "commits";
 
 function GitPage() {
@@ -402,7 +382,7 @@ function GitPage() {
             <strong>{area === "commits" ? (commit?.subject ?? "—") : (target?.path ?? "—")}</strong>
           </div>
         </div>
-        {diff.data?.diff ? <PatchView patch={diff.data.diff} /> : <EmptyState icon={GitBranch} title="当前没有可比较的变更" hint="查看和预览不会改写文件。" />}
+        {diff.data?.diff ? <ReviewPatch patch={diff.data.diff} /> : <EmptyState icon={GitBranch} title="当前没有可比较的变更" hint="查看和预览不会改写文件。" />}
         <details className="hu-version-v9-manual" open={area === "staged"}>
           <summary>手动暂存与提交</summary>
           <form

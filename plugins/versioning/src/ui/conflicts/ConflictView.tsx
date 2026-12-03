@@ -286,6 +286,10 @@ function Block({ seg, n, choice, onChoice }: { seg: Extract<Seg, { kind: "confli
   return (
     <fieldset data-testid="conflict-block" aria-label={label}>
       <legend>{label}</legend>
+      <details>
+        <summary>共同基线</summary>
+        <pre data-testid="block-base">{seg.base}</pre>
+      </details>
       <div className="hu-row" style={{ alignItems: "flex-start" }}>
         <div>
           <strong>{t.conflicts.ours}</strong>

@@ -1,6 +1,6 @@
-import { Button, ChangeFileTree, Dialog, Field } from "@huhu/ui";
+import { Button, ChangeFileTree, CommitGraph, Dialog, Field, ReviewPatch, type LoadGitHistory } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { useId, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import type { Space } from "../shared/space.js";
 
 type Status = { files: { path: string; state: string }[]; revision: string; branch: string };
@@ -10,7 +10,13 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
   const engine = useEngine();
   const qc = useQueryClient();
   const messageId = useId();
-  const scope = { spaceId: space.id, spaceRevision: space.revision };
+  const { id: spaceId, revision: spaceRevision } = space;
+  const scope = { spaceId, spaceRevision };
+  const [graphOpen, setGraphOpen] = useState(false);
+  const loadGraph = useCallback<LoadGitHistory>(
+    (request, signal) => engine.call(remote ? "homecli.workspaces.gitHistory" : "homecli.workspaces.local.gitHistory", { spaceId, spaceRevision, request }, { signal }),
+    [engine, remote, spaceId, spaceRevision],
+  );
   const keys = remote ? (["homecli.workspaces.changes", "homecli.workspaces.diff", "homecli.workspaces.commit"] as const) : (["homecli.workspaces.local.changes", "homecli.workspaces.local.diff", "homecli.workspaces.local.commit"] as const);
   const changes = useCapability<Status>(keys[0], scope);
   const files = useMemo(() => changes.data?.files.map(({ path, state }) => ({ id: path, path, status: state })) ?? [], [changes.data]);
@@ -44,6 +50,8 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
     <div className="homecli-tools-panel-section">
       <div className="homecli-tools-section-head">
         <small>{changes.data?.branch || "Git"}</small>
+        <code title={space.root}>{space.root}</code>
+        <Button onClick={() => setGraphOpen(true)}>打开图谱</Button>
         <Button disabled={changes.isFetching} onClick={() => void changes.refetch()}>
           刷新
         </Button>
@@ -52,7 +60,7 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
       {changes.isFetching && !changes.data ? <p role="status">正在读取变更…</p> : null}
       {receipt ? <p role="status">已提交 {receipt}</p> : null}
       {changes.data ? <ChangeFileTree files={files} selected={selected} onSelect={select} empty="没有未提交的变更。" /> : null}
-      {file ? <section aria-label={`差异 ${file.path}`}>{diff.isError ? <p role="alert">{diff.error.message}</p> : <pre>{diff.data ?? "正在读取差异…"}</pre>}</section> : null}
+      {file ? diff.isError ? <p role="alert">{diff.error.message}</p> : diff.data === undefined ? <p role="status">正在读取差异…</p> : <ReviewPatch label={`差异 ${file.path}`} patch={diff.data} /> : null}
       {writable && changes.data ? (
         <form
           onSubmit={(event) => {
@@ -69,6 +77,16 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
             提交…
           </Button>
         </form>
+      ) : null}
+      {graphOpen ? (
+        <CommitGraph
+          key={JSON.stringify([engine.connectionGeneration, space.machineId, spaceId, spaceRevision, space.root])}
+          root={space.root}
+          source="工作区变更"
+          returnLabel="返回工作区变更"
+          load={loadGraph}
+          onClose={() => setGraphOpen(false)}
+        />
       ) : null}
       {confirm ? (
         <Dialog
